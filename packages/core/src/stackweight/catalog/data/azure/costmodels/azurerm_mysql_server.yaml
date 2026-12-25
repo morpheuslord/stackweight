@@ -1,0 +1,34 @@
+# azurerm_mysql_server: compute by vCores, storage and extra backups of the retired single
+# server.
+type: azurerm_mysql_server
+provider: azure
+references:
+  - https://azure.microsoft.com/en-us/pricing/details/mysql/server/
+components:
+  - id: vcore_hours
+    unit: hour
+    quantity: "month_hours * double(attrs.sku_name.part('_', -1))"
+    price:
+      service: Azure Database for MySQL
+      filters:
+        productName: "Azure Database for MySQL Single Server ${attrs.sku_name.startsWith('B_') ? 'Basic' : attrs.sku_name.startsWith('GP_') ? 'General Purpose' : 'Memory Optimized'} - Compute Gen5"
+        skuName: "1 vCore"
+  - id: storage
+    unit: GB-month
+    quantity: "attrs.storage_mb / 1024.0"
+    price:
+      service: Azure Database for MySQL
+      filters:
+        productName: "Azure Database for MySQL Single Server ${attrs.sku_name.startsWith('B_') ? 'Basic' : 'General Purpose'} - Storage"
+        meterName_suffix: Data Stored
+  - id: backup_storage
+    unit: GB-month
+    unit_bytes: 1073741824
+    quantity: "usage.backup_stored_bytes / unit_bytes"
+    usage_keys: [backup_stored_bytes]
+    skip_without_usage: true
+    price:
+      service: Azure Database for MySQL
+      filters:
+        productName: Azure Database for MySQL Single Server - Backup Storage
+        meterName: "Backup ${has(attrs.geo_redundant_backup_enabled) && attrs.geo_redundant_backup_enabled ? 'GRS' : 'LRS'} Data Stored"

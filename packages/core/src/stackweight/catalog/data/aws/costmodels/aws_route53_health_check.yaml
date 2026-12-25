@@ -1,0 +1,38 @@
+# aws_route53_health_check: a basic health check, and each optional feature (HTTPS, string
+# matching, fast interval, latency measurement). Endpoints are taken to be outside AWS, which
+# costs more; checks of AWS endpoints cost less and the first 50 are free.
+type: aws_route53_health_check
+provider: aws
+references:
+  - https://aws.amazon.com/route53/pricing/
+components:
+  - id: health_check
+    unit: check-month
+    quantity: "1"
+    when: "!(attrs.type in ['CALCULATED', 'CLOUDWATCH_METRIC'])"
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonRoute53
+      region: aws-other
+      filters:
+        usagetype_name: Health-Check-Non-AWS
+  - id: health_check_options
+    unit: option-month
+    quantity: "(attrs.type.startsWith('HTTPS') ? 1.0 : 0.0) + (attrs.type.endsWith('STR_MATCH') ? 1.0 : 0.0) + (has(attrs.request_interval) && attrs.request_interval == 10 ? 1.0 : 0.0) + (has(attrs.measure_latency) && attrs.measure_latency == true ? 1.0 : 0.0)"
+    when: "!(attrs.type in ['CALCULATED', 'CLOUDWATCH_METRIC'])"
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonRoute53
+      region: aws-other
+      filters:
+        usagetype_name: Health-Check-Option-Non-AWS
+  - id: calculated_check
+    unit: check-month
+    quantity: "1"
+    when: "attrs.type in ['CALCULATED', 'CLOUDWATCH_METRIC']"
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonRoute53
+      region: aws-other
+      filters:
+        usagetype_name: Health-Check-AWS

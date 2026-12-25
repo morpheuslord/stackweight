@@ -1,0 +1,34 @@
+# aws_transfer_server: protocol hours for each protocol the server offers, and data in and out.
+type: aws_transfer_server
+provider: aws
+references:
+  - https://aws.amazon.com/aws-transfer-family/pricing/
+components:
+  - id: protocol_hours
+    unit: hour
+    quantity: "month_hours * (has(attrs.protocols) ? size(attrs.protocols) : 1)"
+    filters_checked: 2026-12-25
+    price:
+      service: AWSTransfer
+      filters:
+        usagetype_name: ProtocolHours
+  - id: uploads
+    unit: GB
+    unit_bytes: 1073741824
+    quantity: "usage.received_bytes_per_month / unit_bytes"
+    usage_keys: [received_bytes_per_month]
+    filters_checked: 2026-12-25
+    price:
+      service: AWSTransfer
+      filters:
+        usagetype_name: UploadBytes
+  - id: downloads
+    unit: GB
+    unit_bytes: 1073741824
+    quantity: "usage.sent_bytes_per_month / unit_bytes"
+    usage_keys: [sent_bytes_per_month]
+    filters_checked: 2026-12-25
+    price:
+      service: AWSTransfer
+      filters:
+        usagetype_name: DownloadBytes

@@ -1,0 +1,48 @@
+# azurerm_sql_managed_instance: vCores by tier, the SQL Server licence, and storage beyond the
+# 32 GB included.
+# Follows Infracost's cost model for this type (Apache-2.0; see THIRD_PARTY_NOTICES.md).
+type: azurerm_sql_managed_instance
+provider: azure
+derived_from_infracost: true
+references:
+  - https://azure.microsoft.com/en-us/pricing/details/azure-sql-managed-instance/single/
+components:
+  - id: vcore_hours
+    unit: hour
+    quantity: "month_hours"
+    price:
+      service: SQL Managed Instance
+      filters:
+        productName: "SQL Managed Instance ${attrs.sku_name.startsWith('BC') ? 'Business Critical' : 'General Purpose'} - ${attrs.sku_name.endsWith('Gen8IM') ? 'Premium Series Memory Optimized Compute' : attrs.sku_name.endsWith('Gen8IH') ? 'Premium Series Compute' : 'Compute Gen5'}"
+        skuName: "${string(int(attrs.vcores))} vCore"
+  - id: licence_hours
+    unit: hour
+    quantity: "month_hours * attrs.vcores"
+    when: "!(has(attrs.license_type) && attrs.license_type == 'BasePrice')"
+    price:
+      service: SQL Managed Instance
+      region: Global
+      filters:
+        productName: "SQL Managed Instance ${attrs.sku_name.startsWith('BC') ? 'Business Critical' : 'General Purpose'} - SQL License"
+        meterName: vCore
+  - id: extra_storage
+    unit: GB-month
+    quantity: "attrs.storage_size_in_gb - 32.0"
+    when: "attrs.storage_size_in_gb > 32"
+    price:
+      service: SQL Managed Instance
+      filters:
+        productName: SQL Managed Instance General Purpose - Storage
+        skuName: General Purpose
+        meterName_suffix: Data Stored
+  - id: backup_storage
+    unit: GB-month
+    unit_bytes: 1073741824
+    quantity: "usage.backup_stored_bytes / unit_bytes"
+    usage_keys: [backup_stored_bytes]
+    skip_without_usage: true
+    price:
+      service: SQL Managed Instance
+      filters:
+        productName: SQL Managed Instance PITR Backup Storage
+        meterName: LRS Data Stored

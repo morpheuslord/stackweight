@@ -1,0 +1,18 @@
+# aws_efs_replication_configuration: data copied to the replica each month within the region
+# pays no transfer; the replica file system pays its own storage, given here because Terraform
+# does not manage it.
+type: aws_efs_replication_configuration
+provider: aws
+references:
+  - https://aws.amazon.com/efs/pricing/
+components:
+  - id: replica_storage
+    unit: GB-month
+    unit_bytes: 1073741824
+    quantity: "usage.stored_bytes / unit_bytes"
+    usage_keys: [stored_bytes]
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonEFS
+      filters:
+        usagetype_name: TimedStorage-ByteHrs

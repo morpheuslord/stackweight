@@ -22,17 +22,20 @@ output, byte for byte, when serialised with sorted keys.
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping, Sequence
+from dataclasses import replace
 from decimal import Decimal
 from typing import Any
 
 from stackweight.catalog import Catalog
 from stackweight.catalog.activation import plain_attributes, plain_value, subnet_count
 from stackweight.catalog.expansions import cost_carrier
+from stackweight.catalog.filters import cached_expression
 from stackweight.catalog.schema import CostComponent, CostModel
-from stackweight.estimate.account import AccountPricing
+from stackweight.estimate.account import AccountPricing, allowances_for
 from stackweight.estimate.account_charges import account_charges
 from stackweight.estimate.adjustments import PricingAdjustments
 from stackweight.estimate.alternatives import alternatives
+from stackweight.estimate.automatic import automatic_discounts
 from stackweight.estimate.commitments import commitment_components
 from stackweight.estimate.components import (
     ComponentRequest,
@@ -42,7 +45,7 @@ from stackweight.estimate.components import (
 )
 from stackweight.estimate.coverage import compute_coverage, compute_totals
 from stackweight.estimate.derived import UsageContext, derive_usage
-from stackweight.estimate.hidden import hidden_components
+from stackweight.estimate.hidden import hidden_components, resource_hidden_components
 from stackweight.estimate.inputs import (
     EstimateGraph,
     assumed_keys,
@@ -50,6 +53,7 @@ from stackweight.estimate.inputs import (
     mark_assumed,
     usage_activation,
 )
+from stackweight.estimate.machine import machine_spec
 from stackweight.estimate.memo import PricedResource, PricingMemo, usage_key
 from stackweight.estimate.model import (
     ZERO,
@@ -60,60 +64,22 @@ from stackweight.estimate.model import (
     UnpricedReason,
     UsageMap,
 )
-from stackweight.estimate.settle import cost_range, discount_components, display_total
+from stackweight.estimate.settle import (
+    cost_range,
+    credit_components,
+    discount_components,
+    display_total,
+)
 from stackweight.expr import ExpressionError
 from stackweight.graph.outside import DECLARED_PRICE, OUTSIDE_TYPE
 from stackweight.models.resource import Resource
 from stackweight.models.values import AttrValue, Source, Unknown
+from stackweight.pricing.day import pricing_day
 from stackweight.pricing.declared import DeclaredPrices
 from stackweight.pricing.source import PriceSource
+from stackweight.units import HOURS_PER_MONTH
 
-__all__ = ["INSTANCE_TYPE_ATTRIBUTES", "EstimateEngine", "machine_type_name"]
-
-INSTANCE_TYPE_ATTRIBUTES: Mapping[str, tuple[str, ...]] = {
-    # instance_class: RDS; node_type: ElastiCache.
-    "aws": ("instance_type", "instance_class", "node_type"),
-    "azure": ("size", "sku", "vm_size"),
-    # settings.tier: the Cloud SQL tier, read from the first settings block.
-    "gcp": ("machine_type", "settings.tier"),
-}
-"""Attributes that name a machine type, read to look up ``spec`` for component expressions.
-
-A dotted name is a path into nested blocks; a block given as a list is read at index 0, so
-``settings.tier`` reads ``settings[0].tier``. The first name that is set wins.
-"""
-
-
-def machine_type_name(provider: str, attrs: Mapping[str, Any]) -> str | Unknown | None:
-    """Return the machine type a resource names, from its plain attribute values.
-
-    Args:
-        provider: The resource's provider.
-        attrs: Attribute values as :func:`~stackweight.catalog.activation.plain_attributes`
-            returns them.
-
-    Returns:
-        The first name in :data:`INSTANCE_TYPE_ATTRIBUTES` that holds text, the ``Unknown`` met
-        on the way to it, or ``None`` when no such attribute is set.
-    """
-    for name in INSTANCE_TYPE_ATTRIBUTES.get(provider, ()):
-        value = _at_path(attrs, name.split("."))
-        if isinstance(value, Unknown | str):
-            return value
-    return None
-
-
-def _at_path(value: object, path: list[str]) -> object:
-    for key in path:
-        if isinstance(value, list):
-            value = value[0] if value else None
-        if isinstance(value, Unknown):
-            return value
-        if not isinstance(value, Mapping):
-            return None
-        value = value.get(key)
-    return value
-
+__all__ = ["EstimateEngine"]
 
 _PROGRESS_REPORTS = 50
 """Most pricing progress reports in one estimate."""
@@ -143,6 +109,7 @@ class EstimateEngine:
         on_resource: Callable[[int, int], None] | None = None,
         memo: PricingMemo | None = None,
         context: UsageContext | None = None,
+        offers: bool = True,
     ) -> Estimate:
         """Estimate the monthly cost of ``graph``.
 
@@ -159,11 +126,13 @@ class EstimateEngine:
                 parts are priced.
             context: Settings for the usage the engine derives before pricing (see
                 :mod:`stackweight.estimate.derived`); the defaults when ``None``.
+            offers: Look for cheaper plans and settings. A sweep reads totals only and leaves
+                them out, because every offer prices its resource again.
 
         Returns:
             The estimate.
         """
-        context = context or UsageContext()
+        context = replace(context or UsageContext(), month_hours=adjustments.month_hours)
         derived = derive_usage(graph, usage, context)
         usage, assumed = derived.usage, derived.assumed
         components: list[PricedComponent] = []
@@ -176,7 +145,13 @@ class EstimateEngine:
             on_resource(0, total)
         for done, address in enumerate(addresses, start=1):
             state, reason, priced = self._memo_resource(
-                graph.resources[address], graph, usage, excluded, memo, assumed
+                graph.resources[address],
+                graph,
+                usage,
+                excluded,
+                memo,
+                assumed,
+                adjustments.month_hours,
             )
             states[address] = state
             if reason is not None:
@@ -186,19 +161,51 @@ class EstimateEngine:
                 on_resource(done, total)
         components.extend(
             hidden_components(
-                graph, usage, flows, self._catalog, self._prices, excluded, memo, assumed
+                graph,
+                usage,
+                flows,
+                self._catalog,
+                self._prices,
+                excluded,
+                memo,
+                assumed,
+                adjustments.month_hours,
             )
         )
-        allowances = self._catalog.free_allowances()
+        counted = (r for a, r in graph.resources.items() if a not in excluded)
+        allowances = allowances_for(
+            self._catalog.free_allowances(), counted, adjustments.month_hours
+        )
         fees, plan_credits = account_charges(graph, self._catalog, self._prices, excluded)
         components.extend(fees)
         account = AccountPricing(components, allowances, plan_credits)
         components = account.settled(adjustments.free_allowances)
-        components.extend(commitment_components(components, adjustments.commitments, self._prices))
+        committed, covered = commitment_components(
+            components, adjustments.commitments, self._prices, self._catalog.commitment_names()
+        )
+        automatic = automatic_discounts(
+            components, self._catalog.automatic_discounts(), covered, adjustments.month_hours
+        )
+        components.extend([*committed, *automatic])
         components.extend(discount_components(components, adjustments.discount_pct))
+        components.extend(credit_components(components, adjustments.credits_usd))
         components.sort(key=_order)
         line_items = [pc.item for pc in components]
-        offered = alternatives(graph, usage, line_items, self._catalog, self._prices, excluded)
+
+        def reprice(resource: Resource) -> list[LineItem]:
+            found = self._resource(
+                resource, graph, usage, excluded, assumed, adjustments.month_hours
+            )[2]
+            hidden = resource_hidden_components(
+                resource, graph, usage, self._catalog, self._prices, adjustments.month_hours
+            )
+            return [pc.item for pc in (*found, *hidden)]
+
+        offered = (
+            alternatives(graph, usage, line_items, self._catalog, self._prices, excluded, reprice)
+            if offers
+            else []
+        )
         totals = compute_totals(components)
         usd_range = cost_range(components, adjustments, allowances, plan_credits)
         display = (
@@ -254,14 +261,15 @@ class EstimateEngine:
         excluded: frozenset[str],
         memo: PricingMemo | None,
         assumed: frozenset[tuple[str, str]] = frozenset(),
+        month_hours: int = HOURS_PER_MONTH,
     ) -> PricedResource:
         if memo is None:
-            return self._resource(resource, graph, usage, excluded, assumed)
+            return self._resource(resource, graph, usage, excluded, assumed, month_hours)
         mine = assumed_keys(assumed, resource.address)
         key = usage_key(resource.address, usage.get(resource.address, {}), mine)
         found = memo.resources.get(key)
         if found is None:
-            found = self._resource(resource, graph, usage, excluded, assumed)
+            found = self._resource(resource, graph, usage, excluded, assumed, month_hours)
             memo.resources[key] = found
         return found
 
@@ -272,6 +280,7 @@ class EstimateEngine:
         usage: UsageMap,
         excluded: frozenset[str],
         assumed: frozenset[tuple[str, str]] = frozenset(),
+        month_hours: int = HOURS_PER_MONTH,
     ) -> tuple[ResourceState, str | None, list[PricedComponent]]:
         if resource.address in excluded:
             return ResourceState.EXCLUDED, "excluded in this scenario", []
@@ -291,6 +300,7 @@ class EstimateEngine:
             graph,
             usage.get(resource.address, {}),
             assumed_keys(assumed, resource.address),
+            month_hours,
         )
         unpriced = [pc.item.reason for pc in priced if not pc.item.priced]
         if unpriced:
@@ -308,6 +318,7 @@ class EstimateEngine:
         graph: EstimateGraph,
         figures: Mapping[str, float | Unknown],
         assumed: frozenset[str] = frozenset(),
+        month_hours: int = HOURS_PER_MONTH,
     ) -> list[PricedComponent]:
         region = _placement(graph.region_of(resource.address), resource.placement.region)
         zone = _placement(graph.zone_of(resource.address), resource.placement.zone)
@@ -319,6 +330,9 @@ class EstimateEngine:
             "region": region,
             "zone": zone,
             "subnet_count": subnet_count(resource),
+            "tables": model.tables,
+            "month_hours": month_hours,
+            "priced_on": self._day(resource.provider),
         }
         out: list[PricedComponent] = []
         for component in model.components:
@@ -335,7 +349,7 @@ class EstimateEngine:
             if component.unit_bytes is not None:
                 activation["unit_bytes"] = component.unit_bytes
             if any(r == "spec" or r.startswith("spec.") for r in refs):
-                activation["spec"] = self._spec(resource, attrs, region)
+                activation["spec"] = machine_spec(self._prices, resource, attrs, region)
             request = ComponentRequest(
                 address=resource.address,
                 provider=resource.provider,
@@ -349,22 +363,44 @@ class EstimateEngine:
             priced = price_component(component, request, self._prices)
             if priced is not None:
                 out.append(priced)
+        out.extend(self._gaps(model, resource, attrs, region))
         return out
 
-    def _spec(
-        self, resource: Resource, attrs: Mapping[str, Any], region: object
-    ) -> dict[str, Any] | Unknown:
-        if not isinstance(region, str):
-            return region if isinstance(region, Unknown) else Unknown.of("region not known")
-        value = machine_type_name(resource.provider, attrs)
-        if value is None:
-            return Unknown.of(f"{resource.type} names no machine type")
-        if isinstance(value, Unknown):
-            return value
-        spec = self._prices.instance_spec(resource.provider, value, region)
-        if spec is None:
-            return Unknown.of(f"no published size for {value} in {region}")
-        return spec.model_dump()
+    def _day(self, provider: str) -> str:
+        return pricing_day(self._prices, provider)
+
+    def _gaps(
+        self, model: CostModel, resource: Resource, attrs: Mapping[str, Any], region: object
+    ) -> list[PricedComponent]:
+        """Return an unpriced line for each shape of the resource the model has no price for."""
+        out: list[PricedComponent] = []
+        for gap in model.gaps:
+            try:
+                applies = cached_expression(gap.when).evaluate(
+                    {
+                        "attrs": attrs,
+                        "region": region,
+                        "tables": model.tables,
+                        "priced_on": self._day(resource.provider),
+                    }
+                )
+            except ExpressionError:
+                continue  # it reads an attribute the code leaves out, so the shape is not it
+            if applies is not True:
+                continue  # an unknown input already leaves the components that read it unpriced
+            item = LineItem(
+                address=resource.address,
+                component_id=gap.id,
+                category="fixed",
+                quantity=None,
+                unit="month",
+                unit_price_usd=None,
+                monthly_usd=None,
+                priced=False,
+                reason=f"{UnpricedReason.NO_COST_MODEL.value}: {gap.reason}",
+            )
+            out.append(PricedComponent(item, resource.provider, model.type))
+        return out
 
 
 def _present(

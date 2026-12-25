@@ -32,6 +32,8 @@ SPEC_FUNCTIONS = [
     "upper",
     "regex",
     "regexall",
+    "basename",
+    "dirname",
     "replace",
     "split",
     "strrev",

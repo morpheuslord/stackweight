@@ -1,39 +1,58 @@
-# azurerm_cosmosdb_account: provisioned throughput in every region of the account, serverless
-# request units, and storage. Throughput is set on databases and containers, so it is entered
-# as usage on the account.
+# azurerm_cosmosdb_account: request units and storage in every region of the account. Throughput
+# set on a database or container in the code is priced there; give only the rest here.
 # Follows Infracost's cost model for this type (Apache-2.0; see THIRD_PARTY_NOTICES.md).
-# Price filters use the field names of the Azure Retail Prices API (service is serviceName).
 type: azurerm_cosmosdb_account
 provider: azure
 derived_from_infracost: true
 references:
-  - https://azure.microsoft.com/en-us/pricing/details/cosmos-db/autoscale-provisioned/
-  - https://azure.microsoft.com/en-us/pricing/details/cosmos-db/serverless/
+  - https://azure.microsoft.com/en-us/pricing/details/cosmos-db/
 components:
   - id: provisioned_throughput
     unit: 100 RU/s-hour
-    quantity: "730 * usage.provisioned_ru_per_s / 100.0 * size(attrs.geo_location)"
+    quantity: "month_hours * usage.provisioned_ru_per_s / 100.0 * (has(attrs.geo_location) ? size(attrs.geo_location) : 1)"
     usage_keys: [provisioned_ru_per_s]
+    skip_without_usage: true
     when: "!(has(attrs.capabilities) && attrs.capabilities.exists(c, c.name == 'EnableServerless'))"
+    filters_checked: 2026-12-25
     price:
       service: Azure Cosmos DB
       filters:
-        meterName: 100 RU/s
+        productName: Azure Cosmos DB
+        skuName: "${(has(attrs.multiple_write_locations_enabled) && attrs.multiple_write_locations_enabled) || (has(attrs.enable_multiple_write_locations) && attrs.enable_multiple_write_locations) ? 'mRUs' : 'RUs'}"
+        meterName: "100 ${(has(attrs.multiple_write_locations_enabled) && attrs.multiple_write_locations_enabled) || (has(attrs.enable_multiple_write_locations) && attrs.enable_multiple_write_locations) ? 'Multi-master ' : ''}RU/s"
   - id: serverless_request_units
     unit: million RUs
     quantity: "usage.request_units_per_month / 1000000.0"
     usage_keys: [request_units_per_month]
     when: "has(attrs.capabilities) && attrs.capabilities.exists(c, c.name == 'EnableServerless')"
+    filters_checked: 2026-12-25
     price:
       service: Azure Cosmos DB
       filters:
-        meterName_contains: Serverless
+        productName: Azure Cosmos DB serverless
+        meterName: "1M RUs"
   - id: storage
     unit: GB-month
     unit_bytes: 1073741824
-    quantity: "usage.stored_bytes / unit_bytes * size(attrs.geo_location)"
+    quantity: "usage.stored_bytes / unit_bytes * (has(attrs.geo_location) ? size(attrs.geo_location) : 1)"
     usage_keys: [stored_bytes]
+    filters_checked: 2026-12-25
     price:
       service: Azure Cosmos DB
       filters:
+        productName: Azure Cosmos DB
+        skuName: RUs
         meterName: Data Stored
+  - id: backup_storage
+    unit: GB-month
+    unit_bytes: 1073741824
+    quantity: "usage.backup_stored_bytes / unit_bytes"
+    usage_keys: [backup_stored_bytes]
+    skip_without_usage: true
+    when: "has(attrs.backup) && has(attrs.backup[0].type) && attrs.backup[0].type == 'Continuous' && !(has(attrs.backup[0].tier) && attrs.backup[0].tier == 'Continuous7Days')"
+    filters_checked: 2026-12-25
+    price:
+      service: Azure Cosmos DB
+      filters:
+        productName: Azure Cosmos DB - PITR
+        meterName: Cont 30D Bckp Continuous Backup

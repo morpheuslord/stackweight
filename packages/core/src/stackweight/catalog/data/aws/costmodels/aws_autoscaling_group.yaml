@@ -1,8 +1,7 @@
-# aws_autoscaling_group: instance hours for the group's desired capacity. The instance type
-# lives in the launch template, not in the group's arguments: set instance_type on the group
-# in a scenario (or from the template) to price it; until then the component is unpriced.
+# aws_autoscaling_group: instance hours and root volumes for the group's desired capacity (its
+# minimum size when no desired capacity is set). The instance type and the root volume come from
+# the launch template or launch configuration the group refers to.
 # Follows Infracost's cost model for this type (Apache-2.0; see THIRD_PARTY_NOTICES.md).
-# Price filters use the attribute names of the AWS Price List API offer files.
 type: aws_autoscaling_group
 provider: aws
 derived_from_infracost: true
@@ -12,7 +11,9 @@ references:
 components:
   - id: instance_hours
     unit: hour
-    quantity: "730 * (has(attrs.desired_capacity) ? attrs.desired_capacity : attrs.min_size)"
+    quantity: "month_hours * (has(attrs.desired_capacity) ? attrs.desired_capacity : attrs.min_size)"
+    when: "!has(attrs.spot_only) || attrs.spot_only != true"
+    filters_checked: 2026-12-25
     price:
       service: AmazonEC2
       unit: Hrs
@@ -24,3 +25,19 @@ components:
         preInstalledSw: NA
         capacitystatus: Used
         licenseModel: No License required
+  - id: root_volumes
+    unit: GB-month
+    quantity: "attrs.root_volume_size * (has(attrs.desired_capacity) ? attrs.desired_capacity : attrs.min_size)"
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonEC2
+      filters:
+        productFamily: Storage
+        volumeApiName: "${attrs.root_volume_type}"
+        usagetype_not_contains: MULTI_AZ
+gaps:
+  - id: spot_instances
+    when: "has(attrs.spot_only) && attrs.spot_only == true"
+    reason: >-
+      the group runs on Spot capacity, whose price changes all day and is not in the price
+      list; set an on-demand instance type in a scenario to see the most it can cost

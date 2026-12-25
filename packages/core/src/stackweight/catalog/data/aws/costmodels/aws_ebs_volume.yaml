@@ -1,7 +1,7 @@
-# aws_ebs_volume: provisioned storage, and IOPS and throughput above the included baseline.
-# gp3 includes 3,000 IOPS and 125 MiB/s; io1 and io2 charge for every provisioned IOPS.
+# aws_ebs_volume: provisioned storage, and IOPS and throughput above the included baseline. gp3
+# includes 3,000 IOPS and 125 MiB/s; io1 and io2 charge for every provisioned IOPS, io2 in tiers
+# at 32,000 and 64,000. Magnetic volumes also pay per million I/O requests.
 # Follows Infracost's cost model for this type (Apache-2.0; see THIRD_PARTY_NOTICES.md).
-# Price filters use the attribute names of the AWS Price List API offer files.
 type: aws_ebs_volume
 provider: aws
 derived_from_infracost: true
@@ -12,38 +12,77 @@ components:
   - id: storage
     unit: GB-month
     quantity: "attrs.size"
+    filters_checked: 2026-12-25
     price:
       service: AmazonEC2
-      unit: GB-Mo
       filters:
         productFamily: Storage
         volumeApiName: "${attrs.type}"
+        usagetype_not_contains: MULTI_AZ
   - id: provisioned_iops
     unit: IOPS-month
-    quantity: "attrs.iops"
+    quantity: "attrs.type == 'io2' && attrs.iops > 32000 ? 32000.0 : attrs.iops"
     when: "attrs.type == 'io1' || attrs.type == 'io2'"
+    filters_checked: 2026-12-25
     price:
       service: AmazonEC2
       filters:
         productFamily: System Operation
         group: EBS IOPS
         volumeApiName: "${attrs.type}"
+        usagetype_not_contains: MULTI_AZ
+  - id: provisioned_iops_tier2
+    unit: IOPS-month
+    quantity: "(attrs.iops > 64000 ? 64000.0 : attrs.iops) - 32000.0"
+    when: "attrs.type == 'io2' && attrs.iops > 32000"
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonEC2
+      filters:
+        group: EBS IOPS Tier 2
+        volumeApiName: io2
+        usagetype_not_contains: MULTI_AZ
+  - id: provisioned_iops_tier3
+    unit: IOPS-month
+    quantity: "attrs.iops - 64000.0"
+    when: "attrs.type == 'io2' && attrs.iops > 64000"
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonEC2
+      filters:
+        group: EBS IOPS Tier 3
+        volumeApiName: io2
+        usagetype_not_contains: MULTI_AZ
   - id: gp3_extra_iops
     unit: IOPS-month
     quantity: "attrs.iops - 3000"
     when: "attrs.type == 'gp3' && attrs.iops > 3000"
+    filters_checked: 2026-12-25
     price:
       service: AmazonEC2
       filters:
         productFamily: System Operation
         group: EBS IOPS
         volumeApiName: gp3
+        usagetype_not_contains: MULTI_AZ
   - id: gp3_extra_throughput
     unit: GiBps-month
     quantity: "(attrs.throughput - 125) / 1024.0"
     when: "attrs.type == 'gp3' && attrs.throughput > 125"
+    filters_checked: 2026-12-25
     price:
       service: AmazonEC2
       filters:
         productFamily: Provisioned Throughput
         volumeApiName: gp3
+        usagetype_not_contains: MULTI_AZ
+  - id: magnetic_io
+    unit: request
+    quantity: "usage.io_requests_per_month"
+    usage_keys: [io_requests_per_month]
+    when: "attrs.type == 'standard'"
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonEC2
+      filters:
+        usagetype_name: "EBS:VolumeIOUsage"

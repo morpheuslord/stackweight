@@ -11,6 +11,7 @@ components:
     unit: parameter-month
     quantity: "1"
     when: "attrs.tier == 'Advanced'"
+    filters_checked: 2026-12-25
     price:
       service: AWSSystemsManager
       filters:

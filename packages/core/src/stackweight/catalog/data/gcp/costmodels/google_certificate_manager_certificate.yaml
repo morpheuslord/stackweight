@@ -1,0 +1,14 @@
+# google_certificate_manager_certificate: a monthly price for each certificate after the first
+# hundred.
+type: google_certificate_manager_certificate
+provider: gcp
+references:
+  - https://cloud.google.com/certificate-manager/pricing
+components:
+  - id: certificate
+    unit: certificate-month
+    quantity: "1"
+    price:
+      service: Certificate Manager
+      filters:
+        description: Certificates usage

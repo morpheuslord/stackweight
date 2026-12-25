@@ -1,0 +1,29 @@
+# aws_neptune_cluster_instance: Amazon Neptune instance hours, or capacity units for a
+# serverless instance (its smallest capacity all month without a figure).
+type: aws_neptune_cluster_instance
+provider: aws
+references:
+  - https://aws.amazon.com/neptune/pricing/
+components:
+  - id: instance_hours
+    unit: hour
+    quantity: "month_hours"
+    when: "attrs.instance_class != 'db.serverless'"
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonNeptune
+      unit: Hrs
+      filters:
+        productFamily: Database Instance
+        instanceType: "${attrs.instance_class}"
+        usagetype_contains: "${has(attrs.storage_type) && attrs.storage_type == 'iopt1' ? 'InstanceUsageIOOptimized:' : 'InstanceUsage:'}"
+  - id: serverless_capacity
+    unit: NCU-hour
+    quantity: "has(usage.capacity_unit_hours_per_month) ? usage.capacity_unit_hours_per_month : month_hours * attrs.serverless_min_ncu"
+    optional_usage_keys: [capacity_unit_hours_per_month]
+    when: "attrs.instance_class == 'db.serverless'"
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonNeptune
+      filters:
+        usagetype_name: "${has(attrs.storage_type) && attrs.storage_type == 'iopt1' ? 'Neptune:ServerlessIOOptimizedUsage' : 'Neptune:ServerlessUsage'}"

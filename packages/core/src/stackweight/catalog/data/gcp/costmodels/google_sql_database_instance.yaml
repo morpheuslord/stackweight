@@ -1,36 +1,102 @@
-# google_sql_database_instance: Enterprise edition vCPU and memory hours for the tier, and
-# storage. Regional (high availability) instances use the regional rates, which cover the
-# standby. Shared-core tiers (db-f1-micro, db-g1-small) are not covered.
+# google_sql_database_instance: vCPU and memory hours of the tier in the Enterprise or
+# Enterprise Plus edition, storage and backups. A regional instance pays the rates that include
+# its standby. An old engine version adds extended support, and SQL Server its licence.
 # Follows Infracost's cost model for this type (Apache-2.0; see THIRD_PARTY_NOTICES.md).
-# Price filters use the SKU fields of the Cloud Billing Catalog API: description,
-# resource_family, resource_group and usage_type (category.resourceFamily and so on).
 type: google_sql_database_instance
 provider: gcp
 derived_from_infracost: true
 references:
   - https://cloud.google.com/sql/pricing
+  - https://cloud.google.com/sql/docs/mysql/extended-support
+  - https://docs.cloud.google.com/sql/docs/postgres/db-versions
+  - https://docs.cloud.google.com/sql/docs/mysql/db-versions
+tables:
+  # The day each version starts to pay for extended support.
+  extended_support:
+    MYSQL_5_6: "2025-05-01"
+    MYSQL_5_7: "2025-05-01"
+    MYSQL_8_0: "2027-01-01"
+    POSTGRES_9_6: "2025-05-01"
+    POSTGRES_10: "2025-05-01"
+    POSTGRES_11: "2025-05-01"
+    POSTGRES_12: "2025-05-01"
+    POSTGRES_13: "2026-02-01"
+    POSTGRES_14: "2027-02-01"
+    POSTGRES_15: "2028-02-01"
+    POSTGRES_16: "2029-02-01"
+    POSTGRES_17: "2030-02-01"
 components:
   - id: vcpu_hours
     unit: vCPU-hour
-    quantity: "730 * spec.vcpu"
+    quantity: "month_hours * spec.vcpu"
+    when: "!(has(attrs.settings[0].activation_policy) && attrs.settings[0].activation_policy == 'NEVER') && !(attrs.settings[0].tier in ['db-f1-micro', 'db-g1-small'])"
     price:
       service: Cloud SQL
       filters:
-        usage_type: OnDemand
-        description_prefix: "Cloud SQL for ${attrs.database_version.startsWith('POSTGRES') ? 'PostgreSQL' : (attrs.database_version.startsWith('MYSQL') ? 'MySQL' : 'SQL Server')}: ${attrs.settings[0].availability_type == 'REGIONAL' ? 'Regional' : 'Zonal'} - vCPU"
+        description_prefix: "Cloud SQL for ${attrs.database_version.startsWith('POSTGRES') ? 'PostgreSQL' : (attrs.database_version.startsWith('MYSQL') ? 'MySQL' : 'SQL Server')}: ${attrs.settings[0].availability_type == 'REGIONAL' ? 'Regional' : 'Zonal'} - ${(attrs.settings[0].tier.startsWith('db-perf-optimized') || attrs.settings[0].tier.startsWith('db-c4a')) ? (attrs.settings[0].tier.startsWith('db-c4a') ? 'Enterprise Plus C4A ' : 'Enterprise Plus ' + attrs.settings[0].tier.part('-', 3) + ' ') : ''}vCPU in"
   - id: memory_hours
     unit: GiB-hour
-    quantity: "730 * spec.memory_gib"
+    quantity: "month_hours * spec.memory_gib"
+    when: "!(has(attrs.settings[0].activation_policy) && attrs.settings[0].activation_policy == 'NEVER') && !(attrs.settings[0].tier in ['db-f1-micro', 'db-g1-small'])"
     price:
       service: Cloud SQL
       filters:
-        usage_type: OnDemand
-        description_prefix: "Cloud SQL for ${attrs.database_version.startsWith('POSTGRES') ? 'PostgreSQL' : (attrs.database_version.startsWith('MYSQL') ? 'MySQL' : 'SQL Server')}: ${attrs.settings[0].availability_type == 'REGIONAL' ? 'Regional' : 'Zonal'} - RAM"
+        description_prefix: "Cloud SQL for ${attrs.database_version.startsWith('POSTGRES') ? 'PostgreSQL' : (attrs.database_version.startsWith('MYSQL') ? 'MySQL' : 'SQL Server')}: ${attrs.settings[0].availability_type == 'REGIONAL' ? 'Regional' : 'Zonal'} - ${(attrs.settings[0].tier.startsWith('db-perf-optimized') || attrs.settings[0].tier.startsWith('db-c4a')) ? (attrs.settings[0].tier.startsWith('db-c4a') ? 'Enterprise Plus C4A ' : 'Enterprise Plus ' + attrs.settings[0].tier.part('-', 3) + ' ') : ''}RAM in"
+  - id: instance_hours
+    unit: hour
+    quantity: "month_hours"
+    when: "!(has(attrs.settings[0].activation_policy) && attrs.settings[0].activation_policy == 'NEVER') && attrs.settings[0].tier in ['db-f1-micro', 'db-g1-small']"
+    price:
+      service: Cloud SQL
+      filters:
+        description_prefix: "Cloud SQL for ${attrs.database_version.startsWith('POSTGRES') ? 'PostgreSQL' : (attrs.database_version.startsWith('MYSQL') ? 'MySQL' : 'SQL Server')}: ${attrs.settings[0].availability_type == 'REGIONAL' ? 'Regional' : 'Zonal'} - ${attrs.settings[0].tier == 'db-f1-micro' ? 'Micro' : 'Small'} instance in"
   - id: storage
     unit: GiB-month
     quantity: "attrs.settings[0].disk_size"
     price:
       service: Cloud SQL
       filters:
-        usage_type: OnDemand
-        description_prefix: "Cloud SQL for ${attrs.database_version.startsWith('POSTGRES') ? 'PostgreSQL' : (attrs.database_version.startsWith('MYSQL') ? 'MySQL' : 'SQL Server')}: ${attrs.settings[0].availability_type == 'REGIONAL' ? 'Regional' : 'Zonal'} - ${attrs.settings[0].disk_type == 'PD_HDD' ? 'Low cost storage' : 'Standard storage'}"
+        description_prefix: "Cloud SQL for ${attrs.database_version.startsWith('POSTGRES') ? 'PostgreSQL' : (attrs.database_version.startsWith('MYSQL') ? 'MySQL' : 'SQL Server')}: ${attrs.settings[0].availability_type == 'REGIONAL' ? 'Regional' : 'Zonal'} - ${(attrs.settings[0].tier.startsWith('db-perf-optimized') || attrs.settings[0].tier.startsWith('db-c4a')) ? 'Enterprise Plus Standard Storage in' : (attrs.settings[0].disk_type == 'PD_HDD' ? 'Low cost storage in' : 'Standard storage in')}"
+  - id: backups
+    unit: GiB-month
+    unit_bytes: 1073741824
+    quantity: "usage.backup_bytes / unit_bytes"
+    usage_keys: [backup_bytes]
+    skip_without_usage: true
+    price:
+      service: Cloud SQL
+      filters:
+        description_prefix: "Cloud SQL: Backups in"
+  - id: extended_support
+    unit: vCPU-hour
+    quantity: "month_hours * spec.vcpu"
+    when: "!(has(attrs.settings[0].activation_policy) && attrs.settings[0].activation_policy == 'NEVER') && attrs.database_version in tables.extended_support && tables.extended_support[attrs.database_version] <= priced_on && !(attrs.settings[0].tier in ['db-f1-micro', 'db-g1-small'])"
+    price:
+      service: Cloud SQL
+      filters:
+        description_prefix: "Cloud SQL for ${attrs.database_version.startsWith('POSTGRES') ? 'PostgreSQL' : (attrs.database_version.startsWith('MYSQL') ? 'MySQL' : 'SQL Server')}: ${attrs.settings[0].availability_type == 'REGIONAL' ? 'Regional' : 'Zonal'} - ${(attrs.settings[0].tier.startsWith('db-perf-optimized') || attrs.settings[0].tier.startsWith('db-c4a')) ? 'Enterprise Plus ' : ''}Extended support vCPU v${attrs.database_version.capture('([0-9]+_?[0-9]*)$').replace('_', '')} in"
+  - id: extended_support_shared_core
+    unit: hour
+    quantity: "month_hours"
+    when: "!(has(attrs.settings[0].activation_policy) && attrs.settings[0].activation_policy == 'NEVER') && attrs.database_version in tables.extended_support && tables.extended_support[attrs.database_version] <= priced_on && attrs.settings[0].tier in ['db-f1-micro', 'db-g1-small']"
+    price:
+      service: Cloud SQL
+      filters:
+        description_prefix: "Cloud SQL for ${attrs.database_version.startsWith('POSTGRES') ? 'PostgreSQL' : 'MySQL'}: ${attrs.settings[0].availability_type == 'REGIONAL' ? 'Regional' : 'Zonal'} - Extended support ${attrs.settings[0].tier.replace('db-', '')} v${attrs.database_version.capture('([0-9]+_?[0-9]*)$').replace('_', '')} in"
+  # Each vCPU needs a licence and an instance at least four; a standby needs none of its own. The
+  # price of machines with more than four vCPUs is the one for a single vCPU.
+  - id: sql_server_licence
+    unit: vCPU-hour
+    quantity: "month_hours * (spec.vcpu > 4 ? double(spec.vcpu) : 4.0)"
+    when: "!(has(attrs.settings[0].activation_policy) && attrs.settings[0].activation_policy == 'NEVER') && attrs.database_version.startsWith('SQLSERVER') && !attrs.database_version.contains('EXPRESS')"
+    price:
+      service: Compute Engine
+      region: global
+      filters:
+        description_prefix: "Licensing Fee for ${attrs.database_version.contains('2017') ? 'CloudSQL SQL Server 2017 ' : 'SQL Server ' + attrs.database_version.part('_', 1) + ' '}${attrs.database_version.contains('ENTERPRISE') ? 'Enterprise' : attrs.database_version.contains('STANDARD') ? 'Standard' : 'Web'}${attrs.database_version.contains('2017') ? '' : ' for Cloud SQL'} on VM with more than 4 VCPU"
+gaps:
+  - id: data_cache
+    when: "has(attrs.settings[0].data_cache_config) && size(attrs.settings[0].data_cache_config) > 0 && has(attrs.settings[0].data_cache_config[0].data_cache_enabled) && attrs.settings[0].data_cache_config[0].data_cache_enabled == true"
+    reason: >-
+      the data cache is billed for the local SSD that comes with the machine size; add it
+      under services in the load definitions with the price from the Cloud SQL page

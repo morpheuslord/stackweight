@@ -164,6 +164,17 @@ def test_unknown_wins_over_missing_variable() -> None:
     assert out == Unknown.of("a")
 
 
+def test_a_number_written_as_text_is_read_when_a_number_is_needed() -> None:
+    shorter = compile_expression("attrs.period < 60 ? 1 : 2")
+    assert shorter.evaluate({"attrs": {"period": "300"}}) == 2
+    assert compile_expression("attrs.n * 2.0").evaluate({"attrs": {"n": "1.5"}}) == 3
+    # A version stays the text it is, and a text that is no number stays an error.
+    version = compile_expression("attrs.version == '1.30'")
+    assert version.evaluate({"attrs": {"version": "1.30"}}) is True
+    with pytest.raises(ExpressionError, match="overload"):
+        shorter.evaluate({"attrs": {"period": "soon"}})
+
+
 def test_no_io_functions() -> None:
     with pytest.raises(ExpressionError):
         compile_expression('open("/etc/passwd")')

@@ -1,0 +1,14 @@
+# aws_kendra_index: index hours by edition.
+type: aws_kendra_index
+provider: aws
+references:
+  - https://aws.amazon.com/kendra/pricing/
+components:
+  - id: index_hours
+    unit: hour
+    quantity: "month_hours"
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonKendra
+      filters:
+        usagetype_name: "${has(attrs.edition) && attrs.edition == 'DEVELOPER_EDITION' ? 'KendraDeveloperEdition' : has(attrs.edition) && attrs.edition == 'GEN_AI_ENTERPRISE_EDITION' ? 'Kendra-GenAI-Ent-Base-Capacity' : 'Kendra-Enterprise-Edition'}"

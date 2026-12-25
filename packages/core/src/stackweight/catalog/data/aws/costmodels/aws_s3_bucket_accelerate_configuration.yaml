@@ -1,0 +1,13 @@
+# aws_s3_bucket_accelerate_configuration: data sent through the edge network costs more for each
+# GB.
+type: aws_s3_bucket_accelerate_configuration
+provider: aws
+references:
+  - https://aws.amazon.com/s3/pricing/
+components: []
+gaps:
+  - id: accelerated_transfer
+    when: "attrs.status == 'Enabled'"
+    reason: >-
+      accelerated uploads and downloads pay a surcharge that depends on the edge location; add
+      the GB you expect as an outside service

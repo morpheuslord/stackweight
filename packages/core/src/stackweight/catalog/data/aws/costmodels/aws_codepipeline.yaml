@@ -1,0 +1,26 @@
+# aws_codepipeline: a V1 pipeline by the month it is active, or action minutes of a V2 pipeline.
+# One V1 pipeline and 100 minutes a month are free.
+type: aws_codepipeline
+provider: aws
+references:
+  - https://aws.amazon.com/codepipeline/pricing/
+components:
+  - id: active_pipeline
+    unit: pipeline-month
+    quantity: "1"
+    when: "!has(attrs.pipeline_type) || attrs.pipeline_type == 'V1'"
+    filters_checked: 2026-12-25
+    price:
+      service: AWSCodePipeline
+      filters:
+        usagetype_name: activePipeline
+  - id: action_minutes
+    unit: minute
+    quantity: "usage.build_minutes_per_month"
+    usage_keys: [build_minutes_per_month]
+    when: "has(attrs.pipeline_type) && attrs.pipeline_type == 'V2'"
+    filters_checked: 2026-12-25
+    price:
+      service: AWSCodePipeline
+      filters:
+        usagetype_name: actionExecutionMinute

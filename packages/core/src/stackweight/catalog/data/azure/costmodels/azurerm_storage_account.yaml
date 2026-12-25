@@ -1,8 +1,8 @@
-# azurerm_storage_account: block blob capacity and operations for general purpose v2 accounts
-# at the account's access tier and redundancy. Data out to the internet is priced per flow by
-# azure.bandwidth_egress.
+# azurerm_storage_account: blobs kept in the default access tier, reads, writes, data read from
+# the Cool and Cold tiers, and copies to the paired region. File shares, queues and tables are
+# priced on their own resources. Files deleted early from Cool (30 days), Cold (90) or Archive
+# (180) are billed for the rest of that time.
 # Follows Infracost's cost model for this type (Apache-2.0; see THIRD_PARTY_NOTICES.md).
-# Price filters use the field names of the Azure Retail Prices API (service is serviceName).
 type: azurerm_storage_account
 provider: azure
 derived_from_infracost: true
@@ -14,32 +14,133 @@ components:
     unit_bytes: 1073741824
     quantity: "usage.stored_bytes / unit_bytes"
     usage_keys: [stored_bytes]
-    when: "attrs.account_kind == 'StorageV2'"
+    when: "attrs.account_kind in ['StorageV2', 'BlobStorage'] && attrs.account_tier == 'Standard'"
+    filters_checked: 2026-12-25
     price:
       service: Storage
       filters:
-        productName: General Block Blob v2
-        skuName: "${attrs.access_tier} ${attrs.account_replication_type == 'RAGRS' ? 'RA-GRS' : (attrs.account_replication_type == 'RAGZRS' ? 'RA-GZRS' : attrs.account_replication_type)}"
-        meterName: "${attrs.access_tier} ${attrs.account_replication_type == 'RAGRS' ? 'RA-GRS' : (attrs.account_replication_type == 'RAGZRS' ? 'RA-GZRS' : attrs.account_replication_type)} Data Stored"
+        productName: "${attrs.account_kind == 'BlobStorage' ? 'Blob Storage' : has(attrs.is_hns_enabled) && attrs.is_hns_enabled ? 'General Block Blob v2 Hierarchical Namespace' : 'General Block Blob v2'}"
+        skuName: "${attrs.access_tier} ${attrs.account_replication_type == 'RAGRS' ? 'RA-GRS' : attrs.account_replication_type == 'RAGZRS' ? 'RA-GZRS' : attrs.account_replication_type}"
+        meterName_suffix: Data Stored
   - id: write_operations
     unit: 10K operations
     quantity: "usage.write_operations_per_month / 10000.0"
     usage_keys: [write_operations_per_month]
-    when: "attrs.account_kind == 'StorageV2'"
+    when: "attrs.account_kind in ['StorageV2', 'BlobStorage'] && attrs.account_tier == 'Standard'"
+    filters_checked: 2026-12-25
     price:
       service: Storage
       filters:
-        productName: General Block Blob v2
-        skuName: "${attrs.access_tier} ${attrs.account_replication_type == 'RAGRS' ? 'RA-GRS' : (attrs.account_replication_type == 'RAGZRS' ? 'RA-GZRS' : attrs.account_replication_type)}"
-        meterName: "${attrs.access_tier} ${attrs.account_replication_type == 'RAGRS' ? 'RA-GRS' : (attrs.account_replication_type == 'RAGZRS' ? 'RA-GZRS' : attrs.account_replication_type)} Write Operations"
+        productName: "${attrs.account_kind == 'BlobStorage' ? 'Blob Storage' : has(attrs.is_hns_enabled) && attrs.is_hns_enabled ? 'General Block Blob v2 Hierarchical Namespace' : 'General Block Blob v2'}"
+        skuName: "${attrs.access_tier} ${attrs.account_replication_type == 'RAGRS' ? 'RA-GRS' : attrs.account_replication_type == 'RAGZRS' ? 'RA-GZRS' : attrs.account_replication_type}"
+        meterName_suffix: Write Operations
   - id: read_operations
     unit: 10K operations
     quantity: "usage.read_operations_per_month / 10000.0"
     usage_keys: [read_operations_per_month]
-    when: "attrs.account_kind == 'StorageV2'"
+    when: "attrs.account_kind in ['StorageV2', 'BlobStorage'] && attrs.account_tier == 'Standard'"
+    filters_checked: 2026-12-25
     price:
       service: Storage
       filters:
-        productName: General Block Blob v2
-        skuName: "${attrs.access_tier} ${attrs.account_replication_type == 'RAGRS' ? 'RA-GRS' : (attrs.account_replication_type == 'RAGZRS' ? 'RA-GZRS' : attrs.account_replication_type)}"
-        meterName: "${attrs.access_tier} ${attrs.account_replication_type == 'RAGRS' ? 'RA-GRS' : (attrs.account_replication_type == 'RAGZRS' ? 'RA-GZRS' : attrs.account_replication_type)} Read Operations"
+        productName: "${attrs.account_kind == 'BlobStorage' ? 'Blob Storage' : has(attrs.is_hns_enabled) && attrs.is_hns_enabled ? 'General Block Blob v2 Hierarchical Namespace' : 'General Block Blob v2'}"
+        skuName: "${attrs.access_tier} ${attrs.account_replication_type == 'RAGRS' ? 'RA-GRS' : attrs.account_replication_type == 'RAGZRS' ? 'RA-GZRS' : attrs.account_replication_type}"
+        meterName_suffix: Read Operations
+  - id: data_retrieval
+    unit: GB
+    unit_bytes: 1073741824
+    quantity: "usage.retrieved_bytes_per_month / unit_bytes"
+    usage_keys: [retrieved_bytes_per_month]
+    skip_without_usage: true
+    when: "attrs.account_kind in ['StorageV2', 'BlobStorage'] && attrs.account_tier == 'Standard' && attrs.access_tier in ['Cool', 'Cold']"
+    filters_checked: 2026-12-25
+    price:
+      service: Storage
+      filters:
+        productName: "${attrs.account_kind == 'BlobStorage' ? 'Blob Storage' : has(attrs.is_hns_enabled) && attrs.is_hns_enabled ? 'General Block Blob v2 Hierarchical Namespace' : 'General Block Blob v2'}"
+        skuName: "${attrs.access_tier} ${attrs.account_replication_type == 'RAGRS' ? 'RA-GRS' : attrs.account_replication_type == 'RAGZRS' ? 'RA-GZRS' : attrs.account_replication_type}"
+        meterName_suffix: Data Retrieval
+  - id: early_deletion
+    unit: GB-month
+    unit_bytes: 1073741824
+    quantity: "usage.early_deleted_bytes / unit_bytes"
+    usage_keys: [early_deleted_bytes]
+    skip_without_usage: true
+    when: "attrs.account_kind in ['StorageV2', 'BlobStorage'] && attrs.account_tier == 'Standard' && attrs.access_tier in ['Cool', 'Cold']"
+    filters_checked: 2026-12-25
+    price:
+      service: Storage
+      filters:
+        productName: "${attrs.account_kind == 'BlobStorage' ? 'Blob Storage' : has(attrs.is_hns_enabled) && attrs.is_hns_enabled ? 'General Block Blob v2 Hierarchical Namespace' : 'General Block Blob v2'}"
+        skuName: "${attrs.access_tier} ${attrs.account_replication_type == 'RAGRS' ? 'RA-GRS' : attrs.account_replication_type == 'RAGZRS' ? 'RA-GZRS' : attrs.account_replication_type}"
+        meterName_suffix: Early Delete
+  - id: geo_replication
+    unit: GB
+    unit_bytes: 1073741824
+    quantity: "usage.write_bytes_per_month / unit_bytes"
+    usage_keys: [write_bytes_per_month]
+    skip_without_usage: true
+    when: "attrs.account_replication_type.contains('G')"
+    filters_checked: 2026-12-25
+    price:
+      service: Storage
+      filters:
+        productName: Storage - Bandwidth
+        meterName: Geo-Replication v2 Data Transfer
+  - id: premium_capacity
+    unit: GB-month
+    unit_bytes: 1073741824
+    quantity: "usage.stored_bytes / unit_bytes"
+    usage_keys: [stored_bytes]
+    when: "attrs.account_tier == 'Premium' && attrs.account_kind == 'BlockBlobStorage'"
+    filters_checked: 2026-12-25
+    price:
+      service: Storage
+      filters:
+        productName: Premium Block Blob
+        meterName: "Premium ${attrs.account_replication_type == 'RAGRS' ? 'RA-GRS' : attrs.account_replication_type == 'RAGZRS' ? 'RA-GZRS' : attrs.account_replication_type} Data Stored"
+  - id: premium_write_operations
+    unit: 10K operations
+    quantity: "usage.write_operations_per_month / 10000.0"
+    usage_keys: [write_operations_per_month]
+    when: "attrs.account_tier == 'Premium' && attrs.account_kind == 'BlockBlobStorage'"
+    filters_checked: 2026-12-25
+    price:
+      service: Storage
+      filters:
+        productName: Premium Block Blob
+        meterName: "Premium ${attrs.account_replication_type == 'RAGRS' ? 'RA-GRS' : attrs.account_replication_type == 'RAGZRS' ? 'RA-GZRS' : attrs.account_replication_type} Write Operations"
+  - id: premium_read_operations
+    unit: 10K operations
+    quantity: "usage.read_operations_per_month / 10000.0"
+    usage_keys: [read_operations_per_month]
+    when: "attrs.account_tier == 'Premium' && attrs.account_kind == 'BlockBlobStorage'"
+    filters_checked: 2026-12-25
+    price:
+      service: Storage
+      filters:
+        productName: Premium Block Blob
+        meterName: "Premium ${attrs.account_replication_type == 'RAGRS' ? 'RA-GRS' : attrs.account_replication_type == 'RAGZRS' ? 'RA-GZRS' : attrs.account_replication_type} Read Operations"
+  - id: general_purpose_v1_capacity
+    unit: GB-month
+    unit_bytes: 1073741824
+    quantity: "usage.stored_bytes / unit_bytes"
+    usage_keys: [stored_bytes]
+    when: "attrs.account_kind == 'Storage' && attrs.account_tier == 'Standard'"
+    filters_checked: 2026-12-25
+    price:
+      service: Storage
+      filters:
+        productName: General Block Blob
+        skuName: "Standard ${attrs.account_replication_type == 'RAGRS' ? 'RA-GRS' : attrs.account_replication_type == 'RAGZRS' ? 'RA-GZRS' : attrs.account_replication_type}"
+        meterName_suffix: Data Stored
+gaps:
+  - id: file_shares
+    when: "attrs.account_kind == 'FileStorage'"
+    reason: >-
+      a FileStorage account is priced by the shares in it (azurerm_storage_share)
+  - id: premium_page_blobs
+    when: "attrs.account_tier == 'Premium' && attrs.account_kind in ['StorageV2', 'Storage']"
+    reason: >-
+      premium page blobs are billed by the size of each blob; give each disk as
+      azurerm_managed_disk

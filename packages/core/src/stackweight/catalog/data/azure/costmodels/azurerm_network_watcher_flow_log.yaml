@@ -1,0 +1,18 @@
+# azurerm_network_watcher_flow_log: network logs collected beyond the 5 GB that are free;
+# Traffic Analytics is billed as logs of its workspace.
+# Follows Infracost's cost model for this type (Apache-2.0; see THIRD_PARTY_NOTICES.md).
+type: azurerm_network_watcher_flow_log
+provider: azure
+derived_from_infracost: true
+references:
+  - https://azure.microsoft.com/en-us/pricing/details/network-watcher/
+components:
+  - id: logs_collected
+    unit: GB
+    unit_bytes: 1073741824
+    quantity: "usage.log_bytes_ingested_per_month / unit_bytes"
+    usage_keys: [log_bytes_ingested_per_month]
+    price:
+      service: Network Watcher
+      filters:
+        meterName: Standard Network Logs Collected

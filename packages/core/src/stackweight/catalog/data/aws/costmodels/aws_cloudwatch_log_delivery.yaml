@@ -1,0 +1,18 @@
+# aws_cloudwatch_log_delivery: service logs delivered by CloudWatch; the destination is priced
+# on its own.
+type: aws_cloudwatch_log_delivery
+provider: aws
+references:
+  - https://aws.amazon.com/cloudwatch/pricing/
+components:
+  - id: delivered
+    unit: GB
+    unit_bytes: 1073741824
+    quantity: "usage.log_ingested_bytes_per_month / unit_bytes"
+    usage_keys: [log_ingested_bytes_per_month]
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonCloudWatch
+      filters:
+        usagetype_name: VendedLog-Bytes
+        group: Ingested Logs

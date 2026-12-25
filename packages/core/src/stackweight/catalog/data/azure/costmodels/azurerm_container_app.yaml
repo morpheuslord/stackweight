@@ -1,0 +1,35 @@
+# azurerm_container_app: vCPU seconds, memory and requests of the Consumption plan. The first
+# 180,000 vCPU seconds, 360,000 GiB seconds and 2 million requests a month are free. Without
+# running hours the smallest number of replicas counts, all month.
+type: azurerm_container_app
+provider: azure
+references:
+  - https://azure.microsoft.com/en-us/pricing/details/container-apps/
+components:
+  - id: vcpu_seconds
+    unit: vCPU-second
+    quantity: "3600.0 * (has(usage.running_hours_per_month) ? usage.running_hours_per_month : month_hours * (has(attrs.template[0].min_replicas) ? attrs.template[0].min_replicas : 0.0)) * attrs.template[0].container[0].cpu"
+    optional_usage_keys: [running_hours_per_month]
+    price:
+      service: Azure Container Apps
+      filters:
+        productName: Azure Container Apps
+        meterName: Standard vCPU Active Usage
+  - id: memory_seconds
+    unit: GiB-second
+    quantity: "3600.0 * (has(usage.running_hours_per_month) ? usage.running_hours_per_month : month_hours * (has(attrs.template[0].min_replicas) ? attrs.template[0].min_replicas : 0.0)) * double(attrs.template[0].container[0].memory.replace('Gi', ''))"
+    optional_usage_keys: [running_hours_per_month]
+    price:
+      service: Azure Container Apps
+      filters:
+        productName: Azure Container Apps
+        meterName: Standard Memory Active Usage
+  - id: requests
+    unit: million requests
+    quantity: "usage.requests_per_month / 1000000.0"
+    usage_keys: [requests_per_month]
+    price:
+      service: Azure Container Apps
+      filters:
+        productName: Azure Container Apps
+        meterName: Standard Requests

@@ -1,0 +1,38 @@
+# azurerm_servicebus_namespace: messaging units of a Premium namespace, or the base price of a
+# Standard one, and operations.
+# Follows Infracost's cost model for this type (Apache-2.0; see THIRD_PARTY_NOTICES.md).
+type: azurerm_servicebus_namespace
+provider: azure
+derived_from_infracost: true
+references:
+  - https://azure.microsoft.com/en-us/pricing/details/service-bus/
+components:
+  - id: messaging_units
+    unit: hour
+    quantity: "month_hours * (has(attrs.capacity) && attrs.capacity > 0 ? attrs.capacity : 1.0)"
+    when: "attrs.sku == 'Premium'"
+    price:
+      service: Service Bus
+      filters:
+        skuName: Premium
+        meterName_suffix: Messaging Unit
+  - id: base_hours
+    unit: hour
+    quantity: "month_hours"
+    when: "attrs.sku == 'Standard'"
+    price:
+      service: Service Bus
+      unit: "1/Hour"
+      filters:
+        skuName: Standard
+        meterName_suffix: Base Unit
+  - id: operations
+    unit: million operations
+    quantity: "usage.messages_per_month / 1000000.0"
+    usage_keys: [messages_per_month]
+    when: "attrs.sku != 'Premium'"
+    price:
+      service: Service Bus
+      filters:
+        skuName: "${attrs.sku}"
+        meterName_suffix: Messaging Operations

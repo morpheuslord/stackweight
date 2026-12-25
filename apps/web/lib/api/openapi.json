@@ -10253,7 +10253,22 @@
               "partial_upfront",
               "all_upfront"
             ],
-            "title": "Payment"
+            "title": "Payment",
+            "default": "no_upfront"
+          },
+          "discount_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Discount Pct"
           }
         },
         "additionalProperties": false,
@@ -10262,11 +10277,10 @@
           "provider",
           "kind",
           "coverage_pct",
-          "term_years",
-          "payment"
+          "term_years"
         ],
         "title": "Commitment",
-        "description": "A savings plan or reserved capacity that covers part of a provider's compute.\n\nAttributes:\n    provider: ``aws``, ``azure`` or ``gcp``.\n    kind: ``savings_plan`` or ``reserved``.\n    coverage_pct: The percentage (0 to 100) of eligible compute hours covered.\n    term_years: 1 or 3.\n    payment: How the commitment is paid."
+        "description": "A savings plan or reserved capacity that covers part of a provider's compute.\n\nAttributes:\n    provider: ``aws``, ``azure`` or ``gcp``.\n    kind: ``savings_plan`` or ``reserved``.\n    coverage_pct: The percentage (0 to 100) of eligible compute hours covered.\n    term_years: 1 or 3.\n    payment: How the commitment is paid.\n    discount_pct: The percentage the commitment takes off, from the provider's console or\n        pricing page. With it the price list is not asked: the way to enter a plan whose\n        rates no price list holds, such as an AWS Savings Plan or a Google Cloud flexible\n        commitment, or a rate of your own agreement."
       },
       "Comparison": {
         "properties": {
@@ -14275,6 +14289,21 @@
             "title": "Commitments",
             "default": []
           },
+          "credits_usd": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "type": "object",
+            "title": "Credits Usd",
+            "default": {}
+          },
           "range_low": {
             "type": "number",
             "minimum": 0.0,
@@ -14301,12 +14330,19 @@
             "type": "boolean",
             "title": "Free Allowances",
             "default": true
+          },
+          "month_hours": {
+            "type": "integer",
+            "maximum": 744.0,
+            "minimum": 1.0,
+            "title": "Month Hours",
+            "default": 730
           }
         },
         "additionalProperties": false,
         "type": "object",
         "title": "PricingAdjustments",
-        "description": "A project's pricing settings.\n\nAttributes:\n    discount_pct: Percentage off per provider (0 to 100), applied after commitments.\n    commitments: Savings plans or reserved capacity, at most one per provider and kind.\n    range_low: Usage multiplier for the low end of the range.\n    range_high: Usage multiplier for the high end of the range.\n    display: The display currency, if any.\n    free_allowances: Subtract the providers' always-free monthly allowances (CloudFront's\n        first 1 TB, the first 100 GB of internet egress and so on), each once per\n        account. Turn off for an account whose allowance is already used elsewhere."
+        "description": "A project's pricing settings.\n\nAttributes:\n    discount_pct: Percentage off per provider (0 to 100), applied after commitments.\n    commitments: Savings plans or reserved capacity, at most one per provider and kind.\n    credits_usd: Dollars of credit each provider's bill gets this month: the promotional\n        credit of a new account, or one from a support or startup programme. The person\n        says how much falls in the month, because a credit ends when it is used up or its\n        date passes. It pays for what is left after every discount, never more.\n    range_low: Usage multiplier for the low end of the range.\n    range_high: Usage multiplier for the high end of the range.\n    display: The display currency, if any.\n    free_allowances: Subtract the providers' always-free monthly allowances (CloudFront's\n        first 1 TB, the first 100 GB of internet egress and so on), each once per\n        account. Turn off for an account whose allowance is already used elsewhere.\n    month_hours: Hours the stack runs in the month: 730, the average month, unless set. Use\n        672 to 744 for one calendar month, or fewer for a stack that is switched off at\n        night. Everything billed by the hour follows it; usage figures and what is billed\n        by the month (storage, a key, a zone) stay as given."
       },
       "PricingAdjustments-Output": {
         "properties": {
@@ -14325,6 +14361,14 @@
             "type": "array",
             "title": "Commitments",
             "default": []
+          },
+          "credits_usd": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Credits Usd",
+            "default": {}
           },
           "range_low": {
             "type": "number",
@@ -14352,12 +14396,19 @@
             "type": "boolean",
             "title": "Free Allowances",
             "default": true
+          },
+          "month_hours": {
+            "type": "integer",
+            "maximum": 744.0,
+            "minimum": 1.0,
+            "title": "Month Hours",
+            "default": 730
           }
         },
         "additionalProperties": false,
         "type": "object",
         "title": "PricingAdjustments",
-        "description": "A project's pricing settings.\n\nAttributes:\n    discount_pct: Percentage off per provider (0 to 100), applied after commitments.\n    commitments: Savings plans or reserved capacity, at most one per provider and kind.\n    range_low: Usage multiplier for the low end of the range.\n    range_high: Usage multiplier for the high end of the range.\n    display: The display currency, if any.\n    free_allowances: Subtract the providers' always-free monthly allowances (CloudFront's\n        first 1 TB, the first 100 GB of internet egress and so on), each once per\n        account. Turn off for an account whose allowance is already used elsewhere."
+        "description": "A project's pricing settings.\n\nAttributes:\n    discount_pct: Percentage off per provider (0 to 100), applied after commitments.\n    commitments: Savings plans or reserved capacity, at most one per provider and kind.\n    credits_usd: Dollars of credit each provider's bill gets this month: the promotional\n        credit of a new account, or one from a support or startup programme. The person\n        says how much falls in the month, because a credit ends when it is used up or its\n        date passes. It pays for what is left after every discount, never more.\n    range_low: Usage multiplier for the low end of the range.\n    range_high: Usage multiplier for the high end of the range.\n    display: The display currency, if any.\n    free_allowances: Subtract the providers' always-free monthly allowances (CloudFront's\n        first 1 TB, the first 100 GB of internet egress and so on), each once per\n        account. Turn off for an account whose allowance is already used elsewhere.\n    month_hours: Hours the stack runs in the month: 730, the average month, unless set. Use\n        672 to 744 for one calendar month, or fewer for a stack that is switched off at\n        night. Everything billed by the hour follows it; usage figures and what is billed\n        by the month (storage, a key, a zone) stay as given."
       },
       "ProfileKind": {
         "type": "string",
@@ -14546,6 +14597,23 @@
             "maxItems": 20,
             "title": "Commitments"
           },
+          "credits": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "propertyNames": {
+              "$ref": "#/components/schemas/ProviderName"
+            },
+            "type": "object",
+            "title": "Credits"
+          },
+          "month_hours": {
+            "type": "integer",
+            "maximum": 744.0,
+            "minimum": 1.0,
+            "title": "Month Hours",
+            "default": 730
+          },
           "default_definition_set_id": {
             "anyOf": [
               {
@@ -14607,7 +14675,7 @@
         "additionalProperties": false,
         "type": "object",
         "title": "ProjectSettings",
-        "description": "Settings one project controls.\n\nAttributes:\n    retain_uploads: Keep uploaded archives after parsing (deleted by default).\n    discounts: Discount percentage per provider, shown as an adjustment in estimates.\n    commitments: Commitment coverage, shown as an adjustment in estimates.\n    default_definition_set_id: Definition set used for new scenarios.\n    default_regions: Per provider, the region priced for a resource whose region the\n        stack does not say. The value is marked as a default in every source badge.\n    display_currency: Currency the project's figures are shown in.\n    apply_free_allowances: Subtract the providers' always-free monthly allowances\n        (CloudFront's first 1 TB, the first 100 GB of internet egress and so on) once per\n        account, as negative line items. Turn off when the cloud account already uses\n        them for something else.\n    estimate_month: Which month of the stack's life scenarios price when they do not\n        say: stored data is the starting figure plus that many months of growth.\n    viewers: Where the project's users are, as a share per edge geography adding up to\n        1, for scenarios and definitions that do not say; ``None`` means near the\n        stack's region."
+        "description": "Settings one project controls.\n\nAttributes:\n    retain_uploads: Keep uploaded archives after parsing (deleted by default).\n    discounts: Discount percentage per provider, shown as an adjustment in estimates.\n    commitments: Commitment coverage, shown as an adjustment in estimates.\n    credits: Dollars of credit each provider's bill gets in a month, such as the credit of\n        a new account, shown as an adjustment that pays what is left after the discounts.\n    month_hours: Hours the stack runs in a month: 730, the average month, unless set.\n    default_definition_set_id: Definition set used for new scenarios.\n    default_regions: Per provider, the region priced for a resource whose region the\n        stack does not say. The value is marked as a default in every source badge.\n    display_currency: Currency the project's figures are shown in.\n    apply_free_allowances: Subtract the providers' always-free monthly allowances\n        (CloudFront's first 1 TB, the first 100 GB of internet egress and so on) once per\n        account, as negative line items. Turn off when the cloud account already uses\n        them for something else.\n    estimate_month: Which month of the stack's life scenarios price when they do not\n        say: stored data is the starting figure plus that many months of growth.\n    viewers: Where the project's users are, as a share per edge geography adding up to\n        1, for scenarios and definitions that do not say; ``None`` means near the\n        stack's region."
       },
       "ProjectUpdateIn": {
         "properties": {
@@ -18024,7 +18092,19 @@
               "partial_upfront",
               "all_upfront"
             ],
-            "title": "Payment"
+            "title": "Payment",
+            "default": "no_upfront"
+          },
+          "discount_pct": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Discount Pct"
           }
         },
         "additionalProperties": false,
@@ -18033,11 +18113,10 @@
           "provider",
           "kind",
           "coverage_pct",
-          "term_years",
-          "payment"
+          "term_years"
         ],
         "title": "Commitment",
-        "description": "A savings plan or reserved capacity that covers part of a provider's compute.\n\nAttributes:\n    provider: ``aws``, ``azure`` or ``gcp``.\n    kind: ``savings_plan`` or ``reserved``.\n    coverage_pct: The percentage (0 to 100) of eligible compute hours covered.\n    term_years: 1 or 3.\n    payment: How the commitment is paid."
+        "description": "A savings plan or reserved capacity that covers part of a provider's compute.\n\nAttributes:\n    provider: ``aws``, ``azure`` or ``gcp``.\n    kind: ``savings_plan`` or ``reserved``.\n    coverage_pct: The percentage (0 to 100) of eligible compute hours covered.\n    term_years: 1 or 3.\n    payment: How the commitment is paid.\n    discount_pct: The percentage the commitment takes off, from the provider's console or\n        pricing page. With it the price list is not asked: the way to enter a plan whose\n        rates no price list holds, such as an AWS Savings Plan or a Google Cloud flexible\n        commitment, or a rate of your own agreement."
       },
       "stackweight_server__project_settings__Commitment": {
         "properties": {
@@ -18069,6 +18148,27 @@
               3
             ],
             "title": "Term Years"
+          },
+          "payment": {
+            "type": "string",
+            "enum": [
+              "no_upfront",
+              "partial_upfront",
+              "all_upfront"
+            ],
+            "title": "Payment",
+            "default": "no_upfront"
+          },
+          "discount_percent": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Discount Percent"
           }
         },
         "additionalProperties": false,
@@ -18080,7 +18180,7 @@
           "term_years"
         ],
         "title": "Commitment",
-        "description": "Savings plan or reserved capacity coverage for one provider.\n\nAttributes:\n    provider: Cloud provider.\n    kind: ``savings_plan`` or ``reserved``.\n    coverage_percent: Share of eligible usage the commitment covers.\n    term_years: Commitment term."
+        "description": "Savings plan or reserved capacity coverage for one provider.\n\nAttributes:\n    provider: Cloud provider.\n    kind: ``savings_plan`` or ``reserved``.\n    coverage_percent: Share of eligible usage the commitment covers.\n    term_years: Commitment term.\n    payment: How the commitment is paid; the price list has a rate for each way.\n    discount_percent: What the commitment takes off, from the provider's console or pricing\n        page. With it the price list is not asked, which is how to enter a savings plan or a\n        flexible commitment whose rates no price list holds."
       },
       "Problem": {
         "type": "object",

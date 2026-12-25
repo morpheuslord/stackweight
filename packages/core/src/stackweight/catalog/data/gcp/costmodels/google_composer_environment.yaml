@@ -1,0 +1,21 @@
+# google_composer_environment: the environment fee by its size. The machines and database behind
+# it depend on the version and on how busy the workflows are.
+type: google_composer_environment
+provider: gcp
+references:
+  - https://cloud.google.com/composer/pricing
+components:
+  - id: environment_fee
+    unit: hour
+    quantity: "month_hours"
+    price:
+      service: Cloud Composer
+      filters:
+        description_prefix: "${has(attrs.config[0].environment_size) ? (attrs.config[0].environment_size.contains('LARGE') ? 'Large' : (attrs.config[0].environment_size.contains('MEDIUM') ? 'Medium' : 'Small')) : 'Small'} Cloud Composer Environment Fee"
+gaps:
+  - id: compute
+    when: "true"
+    reason: >-
+      the workers, scheduler, web server and database of the environment are billed by vCPU,
+      memory and storage as they scale; add their usual monthly cost under services in the
+      load definitions

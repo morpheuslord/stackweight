@@ -1,30 +1,55 @@
-# google_compute_forwarding_rule: the forwarding rule service charge and data processed by
-# the load balancer. The minimum charge covers up to five rules per region; each rule is
-# priced here at that rate.
+# google_compute_forwarding_rule: a project's first five rules in a region share one hourly
+# price and each one after them costs less. An internal Application Load Balancer pays for its
+# three proxy instances instead of its rule. Every GiB taken in or sent back is charged.
 # Follows Infracost's cost model for this type (Apache-2.0; see THIRD_PARTY_NOTICES.md).
-# Price filters use the SKU fields of the Cloud Billing Catalog API: description,
-# resource_family, resource_group and usage_type (category.resourceFamily and so on).
 type: google_compute_forwarding_rule
 provider: gcp
 derived_from_infracost: true
 references:
-  - https://cloud.google.com/vpc/network-pricing#lb
+  - https://cloud.google.com/load-balancing/pricing
+tables:
+  balancer:
+    "EXTERNAL": "Regional External Passthrough Network Load Balancer"
+    "INTERNAL": "Regional Internal Passthrough Network Load Balancer"
+    "EXTERNAL_MANAGED": "Regional External Application Load Balancer"
+    "INTERNAL_MANAGED": "Regional Internal Application Load Balancer"
 components:
   - id: rule_hours
     unit: hour
-    quantity: "730"
+    quantity: "month_hours"
+    when: "attrs.target_kind != 'endpoint' && (has(attrs.load_balancing_scheme) ? attrs.load_balancing_scheme : 'EXTERNAL') != 'INTERNAL_MANAGED'"
+    bundle:
+      charged: 730
+      covers: 3650
+      beyond:
+        description_prefix: "${(has(attrs.load_balancing_scheme) ? attrs.load_balancing_scheme : 'EXTERNAL') == 'EXTERNAL_MANAGED' ? 'Regional External Application Load Balancer Forwarding Rule Additional' : 'Cloud Load Balancer Forwarding Rule Additional'}"
     price:
-      service: Compute Engine
+      service: Networking
       filters:
-        usage_type: OnDemand
-        description_contains: Forwarding Rule Minimum Service Charge
+        description_prefix: "${(has(attrs.load_balancing_scheme) ? attrs.load_balancing_scheme : 'EXTERNAL') == 'EXTERNAL_MANAGED' ? 'Regional External Application Load Balancer Forwarding Rule Minimum' : 'Cloud Load Balancer Forwarding Rule Minimum'}"
   - id: data_processed
     unit: GiB
     unit_bytes: 1073741824
     quantity: "usage.bytes_processed_per_month / unit_bytes"
     usage_keys: [bytes_processed_per_month]
+    when: "attrs.target_kind != 'endpoint'"
     price:
-      service: Compute Engine
+      service: Networking
       filters:
-        usage_type: OnDemand
-        description_contains: Load Balancing Data Processing
+        description_prefix: "${tables.balancer[(has(attrs.load_balancing_scheme) ? attrs.load_balancing_scheme : 'EXTERNAL')]} Inbound Data Processing"
+  - id: proxy_instance_hours
+    unit: hour
+    quantity: "month_hours * 3"
+    when: "attrs.target_kind != 'endpoint' && (has(attrs.load_balancing_scheme) ? attrs.load_balancing_scheme : 'EXTERNAL') == 'INTERNAL_MANAGED'"
+    price:
+      service: Networking
+      filters:
+        description_prefix: Regional Internal Application Load Balancer Proxy Instance Charge
+  - id: endpoint_hours
+    unit: hour
+    quantity: "month_hours"
+    when: "attrs.target_kind == 'endpoint'"
+    price:
+      service: Networking
+      filters:
+        description_prefix: Networking Private Service Connect Consumer End Point

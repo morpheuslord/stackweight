@@ -1,8 +1,6 @@
-# google_compute_disk: zonal persistent disk capacity by disk type. Hyperdisk and extreme
-# disk performance charges are not covered.
+# google_compute_disk: provisioned GiB by disk type, and the IOPS and throughput bought apart. A
+# Hyperdisk Balanced volume comes with 3,000 IOPS and 140 MiB/s.
 # Follows Infracost's cost model for this type (Apache-2.0; see THIRD_PARTY_NOTICES.md).
-# Price filters use the SKU fields of the Cloud Billing Catalog API: description,
-# resource_family, resource_group and usage_type (category.resourceFamily and so on).
 type: google_compute_disk
 provider: gcp
 derived_from_infracost: true
@@ -15,5 +13,36 @@ components:
     price:
       service: Compute Engine
       filters:
-        usage_type: OnDemand
-        description_prefix: "${attrs.type == 'pd-ssd' ? 'SSD backed PD Capacity' : (attrs.type == 'pd-balanced' ? 'Balanced PD Capacity' : (attrs.type == 'pd-extreme' ? 'Extreme PD Capacity' : 'Storage PD Capacity'))}"
+        description_prefix: "${tables.disk[attrs.type.capture('([^/]+)$')]}"
+  - id: extreme_iops
+    unit: IOPS-month
+    quantity: "attrs.provisioned_iops"
+    when: "attrs.type.capture('([^/]+)$') in ['pd-extreme', 'hyperdisk-extreme'] && has(attrs.provisioned_iops)"
+    price:
+      service: Compute Engine
+      filters:
+        description_prefix: "${attrs.type.capture('([^/]+)$') == 'pd-extreme' ? 'Extreme PD IOPS' : 'Hyperdisk Extreme IOPS in'}"
+  - id: iops_above_baseline
+    unit: IOPS-month
+    quantity: "double(attrs.provisioned_iops) > 3000.0 ? double(attrs.provisioned_iops) - 3000.0 : 0.0"
+    when: "attrs.type.capture('([^/]+)$').startsWith('hyperdisk-balanced') && has(attrs.provisioned_iops)"
+    price:
+      service: Compute Engine
+      filters:
+        description_prefix: "${attrs.type.capture('([^/]+)$') == 'hyperdisk-balanced' ? 'Hyperdisk Balanced IOPS in' : 'Hyperdisk Balanced High Availability Iops in'}"
+  - id: throughput_above_baseline
+    unit: MiBps-month
+    quantity: "double(attrs.provisioned_throughput) > 140.0 ? double(attrs.provisioned_throughput) - 140.0 : 0.0"
+    when: "attrs.type.capture('([^/]+)$').startsWith('hyperdisk-balanced') && has(attrs.provisioned_throughput)"
+    price:
+      service: Compute Engine
+      filters:
+        description_prefix: "${attrs.type.capture('([^/]+)$') == 'hyperdisk-balanced' ? 'Hyperdisk Balanced Throughput in' : 'Hyperdisk Balanced High Availability Throughput in'}"
+  - id: throughput
+    unit: MiBps-month
+    quantity: "attrs.provisioned_throughput"
+    when: "attrs.type.capture('([^/]+)$') in ['hyperdisk-ml', 'hyperdisk-throughput'] && has(attrs.provisioned_throughput)"
+    price:
+      service: Compute Engine
+      filters:
+        description_prefix: "${attrs.type.capture('([^/]+)$') == 'hyperdisk-ml' ? 'Hyperdisk ML Throughput in' : 'Hyperdisk Throughput Throughput in'}"

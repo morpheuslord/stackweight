@@ -396,7 +396,13 @@ The project settings page holds, under Estimates and uploads:
   your own figure (an enterprise or partner discount), shown as an adjustment, not a price
   Stackweight looks up.
 - Commitments: savings plans or reserved capacity, each with a provider, a coverage
-  percentage and a one or three year term.
+  percentage, a one or three year term and how it is paid (nothing, part or all up front).
+  Leave Saving (%) blank to look the committed rate up in the price list. Fill it in for a
+  commitment the price list does not hold, such as an AWS Savings Plan.
+- Credits, in dollars a month for each provider: the credit of a new account, or one from a
+  startup or support programme. They are taken off last, and never below zero.
+- Hours in the month. 730 is the average month; use 672 to 744 to compare with one bill, or
+  fewer for a stack that is switched off at night. Usage and storage figures do not change.
 - The month of the stack's life to price (1 by default). Buckets, tables and logs that keep
   what users upload hold their starting figure plus that many months of growth, so later
   months cost more. A scenario's own month (`load_inputs.month`) wins.
@@ -411,8 +417,9 @@ price. Viewers and editors see the values but cannot change them.
 
 The Inspector's cost summary says which month is priced and where the users are, under
 "What this price assumes", and lists cheaper ways to pay under "Cheaper ways to pay": a
-CloudFront flat-rate plan the usage fits, or an S3 gateway endpoint where S3 traffic pays NAT
-processing, each with what it would save. Those savings are not in the total.
+CloudFront flat-rate plan the usage fits, an S3 gateway endpoint where S3 traffic pays NAT
+processing, Valkey instead of Redis OSS, gp3 instead of gp2 volumes, or a version that is still
+in standard support, each with what it would save. Those savings are not in the total.
 
 ## The definitions script editor
 

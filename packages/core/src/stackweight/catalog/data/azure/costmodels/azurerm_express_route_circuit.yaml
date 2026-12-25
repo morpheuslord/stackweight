@@ -1,0 +1,13 @@
+# azurerm_express_route_circuit: a circuit has a monthly port price by bandwidth, tier and
+# billing zone.
+type: azurerm_express_route_circuit
+provider: azure
+references:
+  - https://azure.microsoft.com/en-us/pricing/details/expressroute/
+components: []
+gaps:
+  - id: circuit
+    when: "true"
+    reason: >-
+      the monthly price depends on the bandwidth, tier and peering location; add it as an
+      outside service with the price from the ExpressRoute page

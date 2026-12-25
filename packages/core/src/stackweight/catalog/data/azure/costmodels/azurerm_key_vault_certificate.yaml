@@ -1,0 +1,18 @@
+# azurerm_key_vault_certificate: the fee each time a certificate from a public authority renews.
+type: azurerm_key_vault_certificate
+provider: azure
+references:
+  - https://azure.microsoft.com/en-us/pricing/details/key-vault/
+components:
+  - id: renewals
+    unit: renewal
+    quantity: "usage.renewals_per_month"
+    usage_keys: [renewals_per_month]
+    skip_without_usage: true
+    filters_checked: 2026-12-25
+    price:
+      service: Key Vault
+      filters:
+        productName: Key Vault
+        skuName: Standard
+        meterName: Certificate Renewal Request

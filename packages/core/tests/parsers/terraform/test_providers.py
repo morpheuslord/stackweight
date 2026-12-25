@@ -3,6 +3,7 @@ from pathlib import Path
 
 import pytest
 
+from stackweight.catalog import Catalog
 from stackweight.catalog.schema import DataSourceAssumption
 from stackweight.models.values import AttrValue, Source, Unknown
 from stackweight.parsers.terraform.evaluator import Evaluation, TerraformEvaluator
@@ -231,3 +232,19 @@ def test_attr_value_sources():
     unknown = attr_value(ev([1, Unknown.of("x")]), None)
     assert unknown.source is Source.UNKNOWN and unknown.value == [1, None]
     assert unknown.reason == "x"
+
+
+def test_an_image_family_says_which_system_the_machine_gets() -> None:
+    body = {
+        "project": AttrValue(value="windows-cloud", source=Source.CODE),
+        "family": AttrValue(value="windows-2022", source=Source.CODE),
+        "name": AttrValue(value=None, source=Source.CODE),
+    }
+    assumptions = Catalog.load_builtin().data_source_assumptions()
+    attrs = evaluate_data_source("google_compute_image", body, assumptions)
+    assert attrs["self_link"].value == ("projects/windows-cloud/global/images/family/windows-2022")
+    assert attrs["self_link"].source is Source.ASSUMED
+
+    body["name"] = AttrValue(value="windows-server-2022-dc-v1", source=Source.CODE)
+    attrs = evaluate_data_source("google_compute_image", body, assumptions)
+    assert "configuration sets name" in (attrs["id"].reason or "")

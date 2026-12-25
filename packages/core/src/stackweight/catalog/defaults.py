@@ -1,6 +1,7 @@
 """Fill attributes the code leaves unset with the provider's documented defaults.
 
-A default only fills an attribute that is absent. Values from code, variables or overrides
+A default only fills an attribute that is absent or null, which is how a module passes on an
+argument its caller left out. Values from code, variables or overrides
 are never replaced, and an attribute that is present but unknown stays unknown: the default
 would be a guess about a value the code does set.
 
@@ -19,7 +20,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Final
 
-from stackweight.catalog.activation import resource_activation
+from stackweight.catalog.activation import plain_value, resource_activation
 from stackweight.catalog.filters import cached_expression
 from stackweight.catalog.loader import Catalog
 from stackweight.catalog.schema import DefaultRule
@@ -63,16 +64,20 @@ def apply_defaults(resource: Resource, catalog: Catalog) -> Resource:
 
 def _absent(name: str, attributes: Mapping[str, AttrValue]) -> bool:
     if name in attributes:
-        return False
+        return _is_null(attributes[name])
     head, *rest = name.split(".")
     if not rest:
         return True
     block = attributes.get(head)
-    if block is None:
+    if block is None or _is_null(block):
         return True
-    if block.is_unknown:
-        return False
-    return _lookup(block.value, rest) is _ABSENT
+    # A block with one part that is not known (the id of a network, say) is marked unknown as a
+    # whole; the rest of it can still be read, and what it leaves out has its default.
+    return _lookup(plain_value(block), rest) is _ABSENT
+
+
+def _is_null(value: AttrValue) -> bool:
+    return not value.is_unknown and value.value is None
 
 
 def _lookup(value: object, path: list[str]) -> object:
@@ -82,9 +87,11 @@ def _lookup(value: object, path: list[str]) -> object:
                 return _ABSENT
             value = value[0]
         if isinstance(value, dict):
-            if key not in value:
+            if value.get(key) is None:
                 return _ABSENT
             value = value[key]
+        elif isinstance(value, Unknown):
+            return value
         else:
             return _ABSENT
     return value

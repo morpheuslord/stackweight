@@ -1,0 +1,36 @@
+# aws_opensearchserverless_collection: OpenSearch compute units for indexing and search, and
+# stored data. A collection keeps at least half a unit of each running (one with standby
+# replicas on, the default); units are shared by the collections that use the same key.
+type: aws_opensearchserverless_collection
+provider: aws
+references:
+  - https://aws.amazon.com/opensearch-service/pricing/
+components:
+  - id: indexing_units
+    unit: OCU-hour
+    quantity: "has(usage.indexing_unit_hours_per_month) ? usage.indexing_unit_hours_per_month : month_hours * (has(attrs.standby_replicas) && attrs.standby_replicas == 'DISABLED' ? 0.5 : 1.0)"
+    optional_usage_keys: [indexing_unit_hours_per_month]
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonES
+      filters:
+        usagetype_name: IndexingOCU
+  - id: search_units
+    unit: OCU-hour
+    quantity: "has(usage.search_unit_hours_per_month) ? usage.search_unit_hours_per_month : month_hours * (has(attrs.standby_replicas) && attrs.standby_replicas == 'DISABLED' ? 0.5 : 1.0)"
+    optional_usage_keys: [search_unit_hours_per_month]
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonES
+      filters:
+        usagetype_name: SearchOCU
+  - id: storage
+    unit: GB-month
+    unit_bytes: 1073741824
+    quantity: "usage.stored_bytes / unit_bytes"
+    usage_keys: [stored_bytes]
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonES
+      filters:
+        usagetype_name: StorageUsedInS3ByteHour

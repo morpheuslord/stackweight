@@ -260,3 +260,69 @@ def test_new_connections_follow_requests_when_not_given() -> None:
     derived = derive_usage(SimpleGraph([lb]), usage, UsageContext())
     assert derived.usage[lb.address]["new_connections_per_s"] == pytest.approx(100.0)
     assert (lb.address, "new_connections_per_s") in derived.assumed
+
+
+def test_rule_evaluations_count_the_rules_beyond_ten() -> None:
+    lb = resource(
+        "aws_lb.edge", attrs={"load_balancer_type": "application", "listener_rule_count": 60}
+    )
+    # 100 requests a second against 50 billed rules: 5 capacity units of 1,000 evaluations.
+    usage = {
+        lb.address: {
+            "requests_per_month": 100.0 * 730 * 3600,
+            "new_connections_per_s": 0.0,
+            "active_connections": 0.0,
+            "bytes_processed_per_month": 0.0,
+        }
+    }
+    derived = derive_usage(SimpleGraph([lb]), usage, UsageContext())
+    assert derived.usage[lb.address][LCU_KEY] == pytest.approx(5 * 730)
+
+
+def test_capacity_units_follow_the_hours_of_the_month() -> None:
+    lb = resource("aws_lb.inspect", attrs={"load_balancer_type": "gateway"})
+    usage = {
+        lb.address: {
+            "bytes_processed_per_month": 720 * GIB,
+            "active_connections": 120_000.0,
+            "new_connections_per_s": 0.0,
+        }
+    }
+    derived = derive_usage(SimpleGraph([lb]), usage, UsageContext(month_hours=720))
+    # 120,000 connections are two units of a gateway load balancer, more than its 1 GB an hour.
+    assert derived.usage[lb.address][LCU_KEY] == pytest.approx(2 * 720)
+
+
+def test_a_cloud_nat_serves_the_machines_without_an_address() -> None:
+    public = [{"network": "default", "access_config": [{}]}]
+    nat = resource("google_compute_router_nat.out")
+    stack = SimpleGraph(
+        [
+            nat,
+            resource("google_compute_instance.private"),
+            resource("google_compute_instance.public", attrs={"network_interface": public}),
+            resource("google_compute_instance_group_manager.web", attrs={"target_size": 4}),
+            resource(
+                "google_container_node_pool.main",
+                attrs={"node_count": 2, "node_locations": ["us-central1-a", "us-central1-b"]},
+            ),
+        ]
+    )
+    derived = derive_usage(stack, {}, UsageContext())
+    assert derived.usage[nat.address]["vm_count"] == 1 + 4 + 2 * 2
+    assert (nat.address, "vm_count") in derived.assumed
+    given = derive_usage(stack, {nat.address: {"vm_count": 3.0}}, UsageContext())
+    assert given.usage[nat.address]["vm_count"] == 3
+
+
+def test_a_burstable_machine_is_assumed_to_stay_within_its_baseline() -> None:
+    key = "cpu_credit_vcpu_hours_per_month"
+    items = [
+        resource("aws_instance.a", attrs={"instance_type": "t3.medium"}),
+        resource("aws_instance.hot", attrs={"instance_type": "t4g.medium"}),
+        resource("aws_instance.steady", attrs={"instance_type": "m5.large"}),
+    ]
+    given = {"aws_instance.hot": {key: 90.0}}
+    derived = derive_usage(SimpleGraph(items), given, UsageContext())
+    assert derived.usage == {"aws_instance.a": {key: 0.0}, "aws_instance.hot": {key: 90.0}}
+    assert derived.assumed == {("aws_instance.a", key)}

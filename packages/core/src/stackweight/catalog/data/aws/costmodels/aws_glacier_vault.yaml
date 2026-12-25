@@ -1,0 +1,16 @@
+# aws_glacier_vault: archives kept (S3 Glacier Flexible Retrieval).
+type: aws_glacier_vault
+provider: aws
+references:
+  - https://aws.amazon.com/s3/glacier/pricing/
+components:
+  - id: storage
+    unit: GB-month
+    unit_bytes: 1073741824
+    quantity: "usage.archive_stored_bytes / unit_bytes"
+    usage_keys: [archive_stored_bytes]
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonGlacier
+      filters:
+        usagetype_name: TimedStorage-ByteHrs

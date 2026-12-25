@@ -4,8 +4,9 @@ import pytest
 from support.resources import make_resource
 
 from stackweight.catalog import Catalog
+from stackweight.catalog.activation import plain_attributes
 from stackweight.catalog.defaults import apply_defaults
-from stackweight.models.values import AttrValue, Source
+from stackweight.models.values import AttrValue, Source, Unknown
 
 FIXTURE = Path(__file__).parents[1] / "fixtures" / "catalog"
 
@@ -76,6 +77,19 @@ def test_conditional_defaults_pick_the_rule_that_applies(catalog: Catalog) -> No
     assert without.attributes["multi_az"].value is False
 
 
+def test_a_block_with_one_unknown_part_still_gets_its_defaults() -> None:
+    catalog = Catalog.load_builtin()
+    block = [{"volume_size": 50, "kms_key_id": "${aws_kms_key.main.arn}"}]
+    partly = AttrValue(
+        value=block, source=Source.UNKNOWN, reason="known after apply: aws_kms_key.main.arn"
+    )
+    out = apply_defaults(make_resource("aws_instance.api", {"root_block_device": partly}), catalog)
+    (root,) = plain_attributes(out.attributes)["root_block_device"]
+    assert root["volume_size"] == 50
+    assert root["volume_type"] == "gp3"
+    assert isinstance(root["kms_key_id"], Unknown)
+
+
 def test_condition_on_unknown_makes_the_default_unknown(catalog: Catalog) -> None:
     engine = AttrValue.unknown("variable has no value: engine")
     out = apply_defaults(make_resource("aws_db_instance.a", {"engine": engine}), catalog)
@@ -101,3 +115,8 @@ def test_types_without_defaults_and_data_sources_are_unchanged(catalog: Catalog)
     assert apply_defaults(bucket, catalog) is bucket
     data = make_resource("aws_instance.x", {}, mode="data")
     assert apply_defaults(data, catalog) is data
+
+
+def test_null_counts_as_not_set(catalog: Catalog) -> None:
+    out = apply_defaults(make_resource("aws_db_instance.a", {"multi_az": None}), catalog)
+    assert out.attributes["multi_az"].value is False

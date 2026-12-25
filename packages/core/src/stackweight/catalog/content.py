@@ -6,6 +6,8 @@ from dataclasses import dataclass, field
 
 from stackweight.catalog.schema import (
     AccountCharge,
+    AutomaticDiscount,
+    CommitmentName,
     CostModel,
     DataSourceAssumption,
     DefaultRule,
@@ -15,7 +17,10 @@ from stackweight.catalog.schema import (
     FreeAllowance,
     FreeTypes,
     HiddenRule,
+    LinkRule,
     ManualUsageKey,
+    SharedTables,
+    SwapRule,
     UsageMapping,
 )
 from stackweight.pricing.pages import PricePage
@@ -53,11 +58,16 @@ class CatalogContent:
     hidden: list[Located[HiddenRule]] = field(default_factory=list)
     free: list[Located[FreeTypes]] = field(default_factory=list)
     edges: list[Located[EdgeRule]] = field(default_factory=list)
+    links: list[Located[LinkRule]] = field(default_factory=list)
+    tables: list[Located[SharedTables]] = field(default_factory=list)
     usage_maps: list[Located[UsageMapping]] = field(default_factory=list)
     assumptions: list[Located[DataSourceAssumption]] = field(default_factory=list)
     allowances: list[Located[FreeAllowance]] = field(default_factory=list)
     manual_keys: list[Located[ManualUsageKey]] = field(default_factory=list)
     plans: list[Located[FlatRatePlan]] = field(default_factory=list)
+    swaps: list[Located[SwapRule]] = field(default_factory=list)
     account_charges: list[Located[AccountCharge]] = field(default_factory=list)
+    automatic: list[Located[AutomaticDiscount]] = field(default_factory=list)
+    commitment_names: list[Located[CommitmentName]] = field(default_factory=list)
     price_pages: list[Located[PricePage]] = field(default_factory=list)
     issues: list[CatalogIssue] = field(default_factory=list)

@@ -1,0 +1,12 @@
+# google_looker_instance: a yearly platform fee by edition, and users.
+type: google_looker_instance
+provider: gcp
+references:
+  - https://cloud.google.com/looker/pricing
+components: []
+gaps:
+  - id: price
+    when: "true"
+    reason: >-
+      Looker is sold on a contract; add your monthly fee under services in the load
+      definitions

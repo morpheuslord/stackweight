@@ -1,0 +1,30 @@
+# aws_fsx_lustre_file_system: storage by deployment type and throughput per TiB, and backups.
+type: aws_fsx_lustre_file_system
+provider: aws
+references:
+  - https://aws.amazon.com/fsx/lustre/pricing/
+components:
+  - id: storage
+    unit: GB-month
+    quantity: "attrs.storage_capacity"
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonFSx
+      filters:
+        fileSystemType: Lustre
+        productFamily: Storage
+        deploymentOption: "${attrs.deployment_type.startsWith('PERSISTENT') ? 'Persistent' : 'Single-AZ'}"
+        throughputCapacity: "${attrs.deployment_type in ['PERSISTENT_1', 'PERSISTENT_2'] ? string(int(attrs.per_unit_storage_throughput)) : 'N/A'}"
+        storageType: "${attrs.storage_type}"
+  - id: backups
+    unit: GB-month
+    unit_bytes: 1073741824
+    quantity: "usage.backup_stored_bytes / unit_bytes"
+    usage_keys: [backup_stored_bytes]
+    skip_without_usage: true
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonFSx
+      filters:
+        fileSystemType: Lustre
+        usagetype_contains: BackupUsage

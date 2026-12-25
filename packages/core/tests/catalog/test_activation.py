@@ -13,6 +13,14 @@ def test_plain_value_strips_provenance_and_keeps_unknown_reason() -> None:
     assert plain_value(AttrValue.unknown("not set")) == Unknown.of("not set")
 
 
+def test_flags_written_as_text_are_flags() -> None:
+    attrs = {"monitoring": code("true"), "disks": code([{"encrypted": "false", "name": "truest"}])}
+    assert plain_attributes(attrs) == {
+        "monitoring": True,
+        "disks": [{"encrypted": False, "name": "truest"}],
+    }
+
+
 def test_dotted_defaults_merge_into_first_block() -> None:
     attrs = {
         "root_block_device": code([{"volume_size": 30}, {"volume_size": 5}]),
@@ -62,3 +70,12 @@ def test_resource_activation_has_attrs_region_and_zone() -> None:
     bare = make_resource("aws_instance.b", {}, region=None)
     activation = resource_activation(bare)
     assert activation["region"] == Unknown.of("not set")
+
+
+def test_null_arguments_are_left_out() -> None:
+    attributes = {
+        "kms_key_id": AttrValue(value=None, source=Source.CODE),
+        "disk": AttrValue(value=[{"size": 20, "type": None}], source=Source.CODE),
+        "disk.type": AttrValue(value="standard", source=Source.DEFAULT),
+    }
+    assert plain_attributes(attributes) == {"disk": [{"size": 20, "type": "standard"}]}

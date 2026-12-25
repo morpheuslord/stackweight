@@ -1,0 +1,25 @@
+# aws_transfer_connector: files moved by an SFTP connector: each call and the data.
+type: aws_transfer_connector
+provider: aws
+references:
+  - https://aws.amazon.com/aws-transfer-family/pricing/
+components:
+  - id: calls
+    unit: call
+    quantity: "usage.requests_per_month"
+    usage_keys: [requests_per_month]
+    filters_checked: 2026-12-25
+    price:
+      service: AWSTransfer
+      filters:
+        usagetype_name: SFTPConnectorCall-SendFilePath
+  - id: data
+    unit: GB
+    unit_bytes: 1073741824
+    quantity: "usage.sent_bytes_per_month / unit_bytes"
+    usage_keys: [sent_bytes_per_month]
+    filters_checked: 2026-12-25
+    price:
+      service: AWSTransfer
+      filters:
+        usagetype_name: SFTPConnector-SendBytes

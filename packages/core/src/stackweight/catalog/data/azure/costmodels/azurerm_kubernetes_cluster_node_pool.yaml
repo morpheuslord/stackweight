@@ -1,20 +1,21 @@
-# azurerm_kubernetes_cluster_node_pool: VM hours for the pool's nodes.
+# azurerm_kubernetes_cluster_node_pool: the nodes of the pool and their OS disks.
 # Follows Infracost's cost model for this type (Apache-2.0; see THIRD_PARTY_NOTICES.md).
-# Price filters use the field names of the Azure Retail Prices API (service is serviceName).
 type: azurerm_kubernetes_cluster_node_pool
 provider: azure
 derived_from_infracost: true
 references:
   - https://azure.microsoft.com/en-us/pricing/details/kubernetes-service/
   - https://azure.microsoft.com/en-us/pricing/details/virtual-machines/linux/
+  - https://learn.microsoft.com/en-us/azure/aks/concepts-storage
 components:
   - id: linux_vm_hours
     unit: hour
-    quantity: "730 * attrs.node_count"
-    when: "attrs.os_type == 'Linux'"
+    quantity: "month_hours * (has(attrs.node_count) ? attrs.node_count : has(attrs.min_count) ? attrs.min_count : 1.0)"
+    when: "attrs.os_type == 'Linux' && !(has(attrs.priority) && attrs.priority == 'Spot')"
+    filters_checked: 2026-12-25
     price:
       service: Virtual Machines
-      unit: 1 Hour
+      unit: "1 Hour"
       filters:
         armSkuName: "${attrs.vm_size}"
         productName_not_contains: Windows
@@ -22,13 +23,36 @@ components:
         meterName_not_contains: Low Priority
   - id: windows_vm_hours
     unit: hour
-    quantity: "730 * attrs.node_count"
-    when: "attrs.os_type == 'Windows'"
+    quantity: "month_hours * (has(attrs.node_count) ? attrs.node_count : has(attrs.min_count) ? attrs.min_count : 1.0)"
+    when: "attrs.os_type == 'Windows' && !(has(attrs.priority) && attrs.priority == 'Spot')"
+    filters_checked: 2026-12-25
     price:
       service: Virtual Machines
-      unit: 1 Hour
+      unit: "1 Hour"
       filters:
         armSkuName: "${attrs.vm_size}"
         productName_contains: Windows
         skuName_not_contains: Spot
         meterName_not_contains: Low Priority
+  - id: spot_vm_hours
+    unit: hour
+    quantity: "month_hours * (has(attrs.node_count) ? attrs.node_count : has(attrs.min_count) ? attrs.min_count : 1.0)"
+    when: "attrs.os_type == 'Linux' && has(attrs.priority) && attrs.priority == 'Spot'"
+    filters_checked: 2026-12-25
+    price:
+      service: Virtual Machines
+      unit: "1 Hour"
+      filters:
+        armSkuName: "${attrs.vm_size}"
+        productName_not_contains: Windows
+        skuName_contains: Spot
+  - id: node_os_disk_months
+    unit: disk-month
+    quantity: "(has(attrs.node_count) ? attrs.node_count : has(attrs.min_count) ? attrs.min_count : 1.0)"
+    when: "!(has(attrs.os_disk_type) && attrs.os_disk_type == 'Ephemeral')"
+    filters_checked: 2026-12-25
+    price:
+      service: Storage
+      filters:
+        productName: "${(attrs.vm_size.matches('^[Ss]tandard_[A-Za-z]+[0-9]+(-[0-9]+)?[a-rt-z]*s') ? 'Premium_LRS' : 'StandardSSD_LRS').startsWith('Premium') ? 'Premium SSD Managed Disks' : (attrs.vm_size.matches('^[Ss]tandard_[A-Za-z]+[0-9]+(-[0-9]+)?[a-rt-z]*s') ? 'Premium_LRS' : 'StandardSSD_LRS').startsWith('StandardSSD') ? 'Standard SSD Managed Disks' : 'Standard HDD Managed Disks'}"
+        meterName: "${((attrs.vm_size.matches('^[Ss]tandard_[A-Za-z]+[0-9]+(-[0-9]+)?[a-rt-z]*s') ? 'Premium_LRS' : 'StandardSSD_LRS').startsWith('Premium') ? 'P' : (attrs.vm_size.matches('^[Ss]tandard_[A-Za-z]+[0-9]+(-[0-9]+)?[a-rt-z]*s') ? 'Premium_LRS' : 'StandardSSD_LRS').startsWith('StandardSSD') ? 'E' : 'S') + ((has(attrs.os_disk_size_gb) ? double(attrs.os_disk_size_gb) : spec.vcpu < 8 ? 128.0 : spec.vcpu < 16 ? 256.0 : spec.vcpu < 64 ? 512.0 : 1024.0) <= 4 && !(attrs.vm_size.matches('^[Ss]tandard_[A-Za-z]+[0-9]+(-[0-9]+)?[a-rt-z]*s') ? 'Premium_LRS' : 'StandardSSD_LRS').startsWith('Standard_') ? '1' : (has(attrs.os_disk_size_gb) ? double(attrs.os_disk_size_gb) : spec.vcpu < 8 ? 128.0 : spec.vcpu < 16 ? 256.0 : spec.vcpu < 64 ? 512.0 : 1024.0) <= 8 && !(attrs.vm_size.matches('^[Ss]tandard_[A-Za-z]+[0-9]+(-[0-9]+)?[a-rt-z]*s') ? 'Premium_LRS' : 'StandardSSD_LRS').startsWith('Standard_') ? '2' : (has(attrs.os_disk_size_gb) ? double(attrs.os_disk_size_gb) : spec.vcpu < 8 ? 128.0 : spec.vcpu < 16 ? 256.0 : spec.vcpu < 64 ? 512.0 : 1024.0) <= 16 && !(attrs.vm_size.matches('^[Ss]tandard_[A-Za-z]+[0-9]+(-[0-9]+)?[a-rt-z]*s') ? 'Premium_LRS' : 'StandardSSD_LRS').startsWith('Standard_') ? '3' : (has(attrs.os_disk_size_gb) ? double(attrs.os_disk_size_gb) : spec.vcpu < 8 ? 128.0 : spec.vcpu < 16 ? 256.0 : spec.vcpu < 64 ? 512.0 : 1024.0) <= 32 ? '4' : (has(attrs.os_disk_size_gb) ? double(attrs.os_disk_size_gb) : spec.vcpu < 8 ? 128.0 : spec.vcpu < 16 ? 256.0 : spec.vcpu < 64 ? 512.0 : 1024.0) <= 64 ? '6' : (has(attrs.os_disk_size_gb) ? double(attrs.os_disk_size_gb) : spec.vcpu < 8 ? 128.0 : spec.vcpu < 16 ? 256.0 : spec.vcpu < 64 ? 512.0 : 1024.0) <= 128 ? '10' : (has(attrs.os_disk_size_gb) ? double(attrs.os_disk_size_gb) : spec.vcpu < 8 ? 128.0 : spec.vcpu < 16 ? 256.0 : spec.vcpu < 64 ? 512.0 : 1024.0) <= 256 ? '15' : (has(attrs.os_disk_size_gb) ? double(attrs.os_disk_size_gb) : spec.vcpu < 8 ? 128.0 : spec.vcpu < 16 ? 256.0 : spec.vcpu < 64 ? 512.0 : 1024.0) <= 512 ? '20' : (has(attrs.os_disk_size_gb) ? double(attrs.os_disk_size_gb) : spec.vcpu < 8 ? 128.0 : spec.vcpu < 16 ? 256.0 : spec.vcpu < 64 ? 512.0 : 1024.0) <= 1024 ? '30' : (has(attrs.os_disk_size_gb) ? double(attrs.os_disk_size_gb) : spec.vcpu < 8 ? 128.0 : spec.vcpu < 16 ? 256.0 : spec.vcpu < 64 ? 512.0 : 1024.0) <= 2048 ? '40' : (has(attrs.os_disk_size_gb) ? double(attrs.os_disk_size_gb) : spec.vcpu < 8 ? 128.0 : spec.vcpu < 16 ? 256.0 : spec.vcpu < 64 ? 512.0 : 1024.0) <= 4096 ? '50' : (has(attrs.os_disk_size_gb) ? double(attrs.os_disk_size_gb) : spec.vcpu < 8 ? 128.0 : spec.vcpu < 16 ? 256.0 : spec.vcpu < 64 ? 512.0 : 1024.0) <= 8192 ? '60' : (has(attrs.os_disk_size_gb) ? double(attrs.os_disk_size_gb) : spec.vcpu < 8 ? 128.0 : spec.vcpu < 16 ? 256.0 : spec.vcpu < 64 ? 512.0 : 1024.0) <= 16384 ? '70' : '80') + ' ' + ((attrs.vm_size.matches('^[Ss]tandard_[A-Za-z]+[0-9]+(-[0-9]+)?[a-rt-z]*s') ? 'Premium_LRS' : 'StandardSSD_LRS').endsWith('ZRS') ? 'ZRS' : 'LRS') + ' Disk'}"

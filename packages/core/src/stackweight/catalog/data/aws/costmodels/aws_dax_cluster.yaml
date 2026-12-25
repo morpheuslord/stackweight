@@ -1,0 +1,14 @@
+# aws_dax_cluster: node hours for the DynamoDB Accelerator cluster.
+type: aws_dax_cluster
+provider: aws
+references:
+  - https://aws.amazon.com/dynamodb/pricing/provisioned/
+components:
+  - id: node_hours
+    unit: hour
+    quantity: "month_hours * attrs.replication_factor"
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonDAX
+      filters:
+        usagetype_name: "NodeUsage:${attrs.node_type}"

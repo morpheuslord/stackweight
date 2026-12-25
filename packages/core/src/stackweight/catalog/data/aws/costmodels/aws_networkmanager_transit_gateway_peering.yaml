@@ -1,0 +1,14 @@
+# aws_networkmanager_transit_gateway_peering: Cloud WAN peering hours with a transit gateway.
+type: aws_networkmanager_transit_gateway_peering
+provider: aws
+references:
+  - https://aws.amazon.com/cloud-wan/pricing/
+components:
+  - id: peering_hours
+    unit: hour
+    quantity: "month_hours"
+    filters_checked: 2026-12-25
+    price:
+      service: AWSCloudWAN
+      filters:
+        usagetype_name: CloudWAN-Peering-Hours

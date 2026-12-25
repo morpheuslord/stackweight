@@ -1,0 +1,18 @@
+# azurerm_traffic_manager_profile: DNS queries answered.
+# Follows Infracost's cost model for this type (Apache-2.0; see THIRD_PARTY_NOTICES.md).
+type: azurerm_traffic_manager_profile
+provider: azure
+derived_from_infracost: true
+references:
+  - https://azure.microsoft.com/en-us/pricing/details/traffic-manager/
+components:
+  - id: queries
+    unit: million queries
+    quantity: "usage.queries_per_month / 1000000.0"
+    usage_keys: [queries_per_month]
+    price:
+      service: Traffic Manager
+      region: Zone 1
+      filters:
+        skuName: Azure Endpoint
+        meterName: DNS Queries

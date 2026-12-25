@@ -1,0 +1,13 @@
+# aws_spot_fleet_request: instances bought at the Spot price, which changes with demand and is
+# not in the price list.
+type: aws_spot_fleet_request
+provider: aws
+references:
+  - https://aws.amazon.com/ec2/spot/pricing/
+components: []
+gaps:
+  - id: spot_price
+    when: "true"
+    reason: >-
+      Spot prices change with demand and are not published in the price list; add your average
+      Spot price as an outside service

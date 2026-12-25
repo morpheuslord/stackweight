@@ -1,0 +1,16 @@
+# aws_globalaccelerator_custom_routing_accelerator: the fixed hourly fee; the data transfer
+# premium is not included.
+type: aws_globalaccelerator_custom_routing_accelerator
+provider: aws
+references:
+  - https://aws.amazon.com/global-accelerator/pricing/
+components:
+  - id: accelerator_hours
+    unit: hour
+    quantity: "month_hours"
+    filters_checked: 2026-12-25
+    price:
+      service: AWSGlobalAccelerator
+      region: aws-other
+      filters:
+        usagetype_name: Global-Accelerator-fixed-fee

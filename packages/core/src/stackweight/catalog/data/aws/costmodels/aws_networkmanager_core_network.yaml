@@ -1,0 +1,16 @@
+# aws_networkmanager_core_network: Cloud WAN core network edges, one per edge location in the
+# policy.
+type: aws_networkmanager_core_network
+provider: aws
+references:
+  - https://aws.amazon.com/cloud-wan/pricing/
+components:
+  - id: edge_hours
+    unit: hour
+    quantity: "month_hours * usage.edge_locations"
+    usage_keys: [edge_locations]
+    filters_checked: 2026-12-25
+    price:
+      service: AWSCloudWAN
+      filters:
+        usagetype_name: CloudWAN-CoreNetworkEdge-Hours

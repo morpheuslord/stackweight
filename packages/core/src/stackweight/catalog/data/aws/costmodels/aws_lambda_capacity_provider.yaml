@@ -1,0 +1,12 @@
+# aws_lambda_capacity_provider: EC2 instances and a management fee for Lambda Managed Instances.
+type: aws_lambda_capacity_provider
+provider: aws
+references:
+  - https://aws.amazon.com/lambda/pricing/
+components: []
+gaps:
+  - id: instances_chosen_by_lambda
+    when: "true"
+    reason: >-
+      Lambda chooses how many instances run and of which type; describe the usual fleet as
+      aws_instance resources and add the 15 percent management fee

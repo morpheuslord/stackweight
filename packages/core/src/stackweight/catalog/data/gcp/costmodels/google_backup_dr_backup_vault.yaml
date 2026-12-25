@@ -1,0 +1,12 @@
+# google_backup_dr_backup_vault: protected data by kind of workload.
+type: google_backup_dr_backup_vault
+provider: gcp
+references:
+  - https://cloud.google.com/backup-disaster-recovery/pricing
+components: []
+gaps:
+  - id: price
+    when: "true"
+    reason: >-
+      the vault bills the data it protects at a price for each kind of workload; add it under
+      services in the load definitions

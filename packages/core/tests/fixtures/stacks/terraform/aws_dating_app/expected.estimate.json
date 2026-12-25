@@ -10,8 +10,8 @@
         "data_out",
         "https_requests"
       ],
-      "replaces_usd": "23.00000000",
-      "saving_usd": "8.00000000",
+      "replaces_usd": "23.0000000",
+      "saving_usd": "8.0000000",
       "title": "CloudFront Pro flat-rate plan"
     }
   ],
@@ -38,12 +38,12 @@
       "flow": null,
       "input_sources": {},
       "label": "AWS free allowance: CloudFront 1 TB data out",
-      "monthly_usd": "-17.00000",
+      "monthly_usd": "-17.0000",
       "price_skus": [
         "FIXTURE-CF-OUT-EU"
       ],
       "priced": true,
-      "quantity": "200.0",
+      "quantity": "200",
       "reason": null,
       "rule_id": "aws.free.cloudfront_data_out",
       "snapshot_id": "aws-20261201T000000Z-f31ed8416e6f",
@@ -59,12 +59,12 @@
       "flow": null,
       "input_sources": {},
       "label": "AWS free allowance: CloudFront 10 million requests",
-      "monthly_usd": "-6.00000000",
+      "monthly_usd": "-6.0000000",
       "price_skus": [
         "FIXTURE-CF-HTTPS-EU"
       ],
       "priced": true,
-      "quantity": "5000000.0",
+      "quantity": "5000000",
       "reason": null,
       "rule_id": "aws.free.cloudfront_requests",
       "snapshot_id": "aws-20261201T000000Z-f31ed8416e6f",
@@ -80,7 +80,7 @@
       "flow": null,
       "input_sources": {},
       "label": "AWS free allowance: CloudWatch Logs 5 GB ingested",
-      "monthly_usd": "-2.50000",
+      "monthly_usd": "-2.5000",
       "price_skus": [
         "FIXTURE-CW-LOG-INGESTION"
       ],
@@ -91,7 +91,7 @@
       "snapshot_id": "aws-20261201T000000Z-f31ed8416e6f",
       "tier_pool": null,
       "unit": "GB",
-      "unit_price_usd": "-0.50000"
+      "unit_price_usd": "-0.5000"
     },
     {
       "address": "adjustment.aws",
@@ -101,7 +101,7 @@
       "flow": null,
       "input_sources": {},
       "label": "AWS free allowance: CloudWatch Logs 5 GB stored",
-      "monthly_usd": "-0.15000",
+      "monthly_usd": "-0.1500",
       "price_skus": [
         "FIXTURE-CW-LOG-STORAGE"
       ],
@@ -112,7 +112,7 @@
       "snapshot_id": "aws-20261201T000000Z-f31ed8416e6f",
       "tier_pool": null,
       "unit": "GB-month",
-      "unit_price_usd": "-0.03000"
+      "unit_price_usd": "-0.0300"
     },
     {
       "address": "aws_cloudfront_distribution.media",
@@ -125,12 +125,12 @@
         "usage.bytes_out_per_month": "usage"
       },
       "label": null,
-      "monthly_usd": "17.00000",
+      "monthly_usd": "17.0000",
       "price_skus": [
         "FIXTURE-CF-OUT-EU"
       ],
       "priced": true,
-      "quantity": "200.0",
+      "quantity": "200",
       "reason": null,
       "rule_id": null,
       "snapshot_id": "aws-20261201T000000Z-f31ed8416e6f",
@@ -149,12 +149,12 @@
         "usage.requests_per_month": "usage"
       },
       "label": null,
-      "monthly_usd": "6.00000000",
+      "monthly_usd": "6.0000000",
       "price_skus": [
         "FIXTURE-CF-HTTPS-EU"
       ],
       "priced": true,
-      "quantity": "5000000.0",
+      "quantity": "5000000",
       "reason": null,
       "rule_id": null,
       "snapshot_id": "aws-20261201T000000Z-f31ed8416e6f",
@@ -200,12 +200,12 @@
         "storage_type": "code"
       },
       "label": null,
-      "monthly_usd": "26.00000",
+      "monthly_usd": "26.0000",
       "price_skus": [
         "FIXTURE-RDS-GP3-PG-MAZ"
       ],
       "priced": true,
-      "quantity": "100.0",
+      "quantity": "100",
       "reason": null,
       "rule_id": null,
       "snapshot_id": "aws-20261201T000000Z-f31ed8416e6f",
@@ -225,12 +225,12 @@
         "usage.backup_stored_bytes": "usage"
       },
       "label": null,
-      "monthly_usd": "4.75000",
+      "monthly_usd": "4.7500",
       "price_skus": [
         "FIXTURE-RDS-BACKUP"
       ],
       "priced": true,
-      "quantity": "50.0",
+      "quantity": "50",
       "reason": null,
       "rule_id": null,
       "snapshot_id": "aws-20261201T000000Z-f31ed8416e6f",
@@ -322,7 +322,7 @@
         "FIXTURE-EC2-CPUCREDITS-T3"
       ],
       "priced": true,
-      "quantity": "0.0",
+      "quantity": "0",
       "reason": null,
       "rule_id": null,
       "snapshot_id": "aws-20261201T000000Z-f31ed8416e6f",
@@ -340,12 +340,12 @@
         "root_block_device": "code"
       },
       "label": null,
-      "monthly_usd": "2.64000",
+      "monthly_usd": "2.6400",
       "price_skus": [
         "FIXTURE-EBS-GP3"
       ],
       "priced": true,
-      "quantity": "30.0",
+      "quantity": "30",
       "reason": null,
       "rule_id": "aws.ebs_root_volumes",
       "snapshot_id": "aws-20261201T000000Z-f31ed8416e6f",
@@ -395,7 +395,7 @@
         "FIXTURE-EC2-CPUCREDITS-T3"
       ],
       "priced": true,
-      "quantity": "0.0",
+      "quantity": "0",
       "reason": null,
       "rule_id": null,
       "snapshot_id": "aws-20261201T000000Z-f31ed8416e6f",
@@ -413,12 +413,12 @@
         "root_block_device": "code"
       },
       "label": null,
-      "monthly_usd": "2.64000",
+      "monthly_usd": "2.6400",
       "price_skus": [
         "FIXTURE-EBS-GP3"
       ],
       "priced": true,
-      "quantity": "30.0",
+      "quantity": "30",
       "reason": null,
       "rule_id": "aws.ebs_root_volumes",
       "snapshot_id": "aws-20261201T000000Z-f31ed8416e6f",
@@ -463,12 +463,12 @@
         "usage.cpu_credit_vcpu_hours_per_month": "usage"
       },
       "label": null,
-      "monthly_usd": "0.60000",
+      "monthly_usd": "0.6000",
       "price_skus": [
         "FIXTURE-EC2-CPUCREDITS-T3"
       ],
       "priced": true,
-      "quantity": "12.0",
+      "quantity": "12",
       "reason": null,
       "rule_id": null,
       "snapshot_id": "aws-20261201T000000Z-f31ed8416e6f",
@@ -486,12 +486,12 @@
         "root_block_device": "code"
       },
       "label": null,
-      "monthly_usd": "2.64000",
+      "monthly_usd": "2.6400",
       "price_skus": [
         "FIXTURE-EBS-GP3"
       ],
       "priced": true,
-      "quantity": "30.0",
+      "quantity": "30",
       "reason": null,
       "rule_id": "aws.ebs_root_volumes",
       "snapshot_id": "aws-20261201T000000Z-f31ed8416e6f",
@@ -537,12 +537,12 @@
         "usage.rule_evaluations_per_s": "usage"
       },
       "label": null,
-      "monthly_usd": "4.67200",
+      "monthly_usd": "4.6720",
       "price_skus": [
         "FIXTURE-ALB-LCU"
       ],
       "priced": true,
-      "quantity": "584.0",
+      "quantity": "584",
       "reason": null,
       "rule_id": "aws.lb_capacity_units",
       "snapshot_id": "aws-20261201T000000Z-f31ed8416e6f",
@@ -562,12 +562,12 @@
         "subnet_count": "derived"
       },
       "label": null,
-      "monthly_usd": "7.30000",
+      "monthly_usd": "7.3000",
       "price_skus": [
         "FIXTURE-VPC-PUBLIC-IPV4"
       ],
       "priced": true,
-      "quantity": "1460.0",
+      "quantity": "1460",
       "reason": null,
       "rule_id": "aws.public_ipv4",
       "snapshot_id": "aws-20261201T000000Z-f31ed8416e6f",
@@ -606,12 +606,12 @@
         "usage.get_requests_per_month": "usage"
       },
       "label": null,
-      "monthly_usd": "0.80000000",
+      "monthly_usd": "0.8000000",
       "price_skus": [
         "FIXTURE-S3-TIER2"
       ],
       "priced": true,
-      "quantity": "2000000.0",
+      "quantity": "2000000",
       "reason": null,
       "rule_id": null,
       "snapshot_id": "aws-20261201T000000Z-f31ed8416e6f",
@@ -629,12 +629,12 @@
         "usage.put_requests_per_month": "usage"
       },
       "label": null,
-      "monthly_usd": "1.0000000",
+      "monthly_usd": "1.000000",
       "price_skus": [
         "FIXTURE-S3-TIER1"
       ],
       "priced": true,
-      "quantity": "200000.0",
+      "quantity": "200000",
       "reason": null,
       "rule_id": null,
       "snapshot_id": "aws-20261201T000000Z-f31ed8416e6f",
@@ -652,12 +652,12 @@
         "usage.stored_bytes": "usage"
       },
       "label": null,
-      "monthly_usd": "11.50000",
+      "monthly_usd": "11.5000",
       "price_skus": [
         "FIXTURE-S3-STANDARD"
       ],
       "priced": true,
-      "quantity": "500.0",
+      "quantity": "500",
       "reason": null,
       "rule_id": null,
       "snapshot_id": "aws-20261201T000000Z-f31ed8416e6f",
@@ -717,12 +717,12 @@
         "usage.log_bytes_ingested_per_month": "usage"
       },
       "label": null,
-      "monthly_usd": "15.00000",
+      "monthly_usd": "15.0000",
       "price_skus": [
         "FIXTURE-CW-LOG-INGESTION"
       ],
       "priced": true,
-      "quantity": "30.0",
+      "quantity": "30",
       "reason": null,
       "rule_id": null,
       "snapshot_id": "aws-20261201T000000Z-f31ed8416e6f",
@@ -740,12 +740,12 @@
         "usage.log_stored_bytes": "usage"
       },
       "label": null,
-      "monthly_usd": "0.60000",
+      "monthly_usd": "0.6000",
       "price_skus": [
         "FIXTURE-CW-LOG-STORAGE"
       ],
       "priced": true,
-      "quantity": "20.0",
+      "quantity": "20",
       "reason": null,
       "rule_id": null,
       "snapshot_id": "aws-20261201T000000Z-f31ed8416e6f",
@@ -756,8 +756,8 @@
   ],
   "month": 1,
   "range_usd": [
-    "326.425400000",
-    "357.563000000"
+    "326.42540000",
+    "357.56300000"
   ],
   "resource_reasons": {
     "aws_cloudfront_origin_access_control.media": "free: the catalog lists aws_cloudfront_origin_access_control as free",
@@ -832,22 +832,22 @@
   },
   "totals": {
     "by_category": {
-      "fixed": "286.61000",
-      "hidden": "19.89200",
-      "usage": "31.60000000"
+      "fixed": "286.6100",
+      "hidden": "19.8920",
+      "usage": "31.6000000"
     },
     "by_provider": {
-      "aws": "338.10200000"
+      "aws": "338.1020000"
     },
     "by_service": {
-      "AmazonCloudFront": "0E-8",
-      "AmazonCloudWatch": "12.95000",
-      "AmazonEC2": "165.03200",
-      "AmazonRDS": "135.87000",
-      "AmazonS3": "13.30000000",
-      "AmazonVPC": "10.95000"
+      "AmazonCloudFront": "0E-7",
+      "AmazonCloudWatch": "12.9500",
+      "AmazonEC2": "165.0320",
+      "AmazonRDS": "135.8700",
+      "AmazonS3": "13.3000000",
+      "AmazonVPC": "10.9500"
     },
-    "total_usd": "338.10200000"
+    "total_usd": "338.1020000"
   },
   "viewers": null
 }

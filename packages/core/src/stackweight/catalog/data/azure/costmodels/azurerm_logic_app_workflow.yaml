@@ -1,0 +1,12 @@
+# azurerm_logic_app_workflow: a consumption workflow bills for every action and connector call.
+type: azurerm_logic_app_workflow
+provider: azure
+references:
+  - https://azure.microsoft.com/en-us/pricing/details/logic-apps/
+components: []
+gaps:
+  - id: price
+    when: "true"
+    reason: >-
+      a workflow pays for each action and connector call; add the number you expect as an
+      outside service with the price from the Logic Apps page

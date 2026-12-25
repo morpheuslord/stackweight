@@ -1,9 +1,7 @@
-# google_compute_address: external static addresses, priced at the in-use rate. An address
-# left unattached costs more, and addresses used by some forwarding rules cost nothing, so
-# check the pricing page for addresses in those states. Internal addresses are free.
+# google_compute_address: an external IPv4 address in use by a virtual machine or a NAT gateway.
+# An address of a forwarding rule or a VPN gateway is free, and a reserved address that nothing
+# uses costs more.
 # Follows Infracost's cost model for this type (Apache-2.0; see THIRD_PARTY_NOTICES.md).
-# Price filters use the SKU fields of the Cloud Billing Catalog API: description,
-# resource_family, resource_group and usage_type (category.resourceFamily and so on).
 type: google_compute_address
 provider: gcp
 derived_from_infracost: true
@@ -12,10 +10,9 @@ references:
 components:
   - id: address_hours
     unit: hour
-    quantity: "730"
-    when: "attrs.address_type != 'INTERNAL'"
+    quantity: "month_hours"
+    when: "attrs.address_type != 'INTERNAL' && !(has(attrs.ip_version) && attrs.ip_version == 'IPV6') && !(has(attrs.purpose) && attrs.purpose in ['IPSEC_INTERCONNECT', 'PRIVATE_SERVICE_CONNECT', 'SHARED_LOADBALANCER_VIP'])"
     price:
       service: Compute Engine
       filters:
-        usage_type: OnDemand
         description_prefix: External IP Charge on a Standard VM

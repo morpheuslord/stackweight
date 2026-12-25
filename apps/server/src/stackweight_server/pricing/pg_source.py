@@ -42,9 +42,10 @@ __all__ = [
 NO_SNAPSHOT: Final = "none"
 """Snapshot id reported for a provider with no active snapshot."""
 
-_OPERATORS: Final = ("_not_contains", "_isuffix", "_suffix", "_prefix", "_contains")
+_OPERATORS: Final = ("_not_contains", "_isuffix", "_suffix", "_prefix", "_contains", "_name")
 _NUMBER = re.compile(r"(\d+(?:\.\d+)?)")
-_AWS_SPEC_SERVICE: Final = "AmazonEC2"
+_AWS_SPEC_SERVICES: Final = {"db.": "AmazonRDS", "cache.": "AmazonElastiCache"}
+"""The service whose price rows give a size, by the size's prefix; EC2 for the others."""
 _STREAM_CHUNK: Final = 1000
 DEFAULT_CACHE_POINTS: Final = 20_000
 """Most price points :class:`PgPriceSource` keeps cached (each holds its row's attributes)."""
@@ -75,7 +76,7 @@ def _operator(key: str, wanted: str) -> tuple[sql.Composable, list[object]]:
         base = key[: -len(op)]
         text = sql.SQL("(attributes ->> %s)")
         escaped = _escape_like(wanted)
-        if op == "_suffix":
+        if op in ("_suffix", "_name"):  # filters_match checks the region code before a name
             test, value = sql.SQL("{} LIKE %s ESCAPE '\\'").format(text), "%" + escaped
         elif op == "_isuffix":
             text = sql.SQL("lower(attributes ->> %s)")
@@ -140,6 +141,13 @@ def find_statement(snapshot: str, query: PriceQuery) -> tuple[sql.Composed, list
         "WHERE {} ORDER BY sku, unit, tier_start NULLS FIRST, id"
     ).format(sql.SQL(" AND ").join(conditions))
     return statement, params
+
+
+def _aws_spec_service(instance_type: str) -> str:
+    for prefix, service in _AWS_SPEC_SERVICES.items():
+        if instance_type.startswith(prefix):
+            return service
+    return "AmazonEC2"
 
 
 def _first_number(text: str | None) -> float | None:
@@ -370,7 +378,8 @@ class PgPriceSource:
     def instance_spec(self, provider: str, instance_type: str, region: str) -> InstanceSpec | None:
         """Return the published size of an instance type.
 
-        AWS sizes come from the EC2 price rows' attributes for ``region``. Azure and GCP price
+        AWS sizes come from the attributes of the EC2, RDS or ElastiCache price rows for
+        ``region``. Azure and GCP price
         lists carry no machine sizes, so theirs come from the published size files shipped
         with the core package (:func:`~stackweight.pricing.published_specs.published_spec`);
         they do not depend on the region or on a price snapshot. Other providers, and names
@@ -401,7 +410,7 @@ class PgPriceSource:
                 "AND service = %s AND region = %s AND (attributes ->> 'instanceType') = %s "
                 "ORDER BY sku LIMIT 1"
             ),
-            [snapshot, _AWS_SPEC_SERVICE, region, instance_type],
+            [snapshot, _aws_spec_service(instance_type), region, instance_type],
         )
         if not rows:
             return None

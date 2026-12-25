@@ -1,0 +1,16 @@
+# aws_cloudwatch_event_api_destination: calls to the endpoint outside AWS, in 64 KB units.
+type: aws_cloudwatch_event_api_destination
+provider: aws
+references:
+  - https://aws.amazon.com/eventbridge/pricing/
+components:
+  - id: invocations
+    unit: request
+    quantity: "usage.invocations_per_month"
+    usage_keys: [invocations_per_month]
+    filters_checked: 2026-12-25
+    price:
+      service: AWSEvents
+      filters:
+        usagetype_name: Invocation-64K-Chunks
+        productFamily: CloudWatch Events

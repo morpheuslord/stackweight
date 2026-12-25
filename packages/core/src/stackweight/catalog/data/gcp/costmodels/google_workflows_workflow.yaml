@@ -1,0 +1,24 @@
+# google_workflows_workflow: steps run: internal ones, and external ones that call an address
+# outside Google.
+type: google_workflows_workflow
+provider: gcp
+references:
+  - https://cloud.google.com/workflows/pricing
+components:
+  - id: internal_steps
+    unit: step
+    quantity: "usage.internal_steps_per_month"
+    usage_keys: [internal_steps_per_month]
+    price:
+      service: Workflows
+      filters:
+        description: Internal Steps
+  - id: external_steps
+    unit: step
+    quantity: "usage.external_steps_per_month"
+    usage_keys: [external_steps_per_month]
+    skip_without_usage: true
+    price:
+      service: Workflows
+      filters:
+        description: External Steps

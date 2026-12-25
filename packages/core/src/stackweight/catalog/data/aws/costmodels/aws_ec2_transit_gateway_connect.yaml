@@ -1,0 +1,25 @@
+# aws_ec2_transit_gateway_connect: attachment hours and data processed by the transit gateway.
+# The transit gateway itself (aws_ec2_transit_gateway) has no charge of its own.
+type: aws_ec2_transit_gateway_connect
+provider: aws
+references:
+  - https://aws.amazon.com/transit-gateway/pricing/
+components:
+  - id: attachment_hours
+    unit: hour
+    quantity: "month_hours"
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonVPC
+      filters:
+        usagetype_name: TransitGateway-Hours
+  - id: data_processed
+    unit: GB
+    unit_bytes: 1073741824
+    quantity: "usage.bytes_processed_per_month / unit_bytes"
+    usage_keys: [bytes_processed_per_month]
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonVPC
+      filters:
+        usagetype_name: TransitGateway-Bytes

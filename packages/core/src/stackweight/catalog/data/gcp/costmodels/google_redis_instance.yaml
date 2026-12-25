@@ -1,8 +1,6 @@
-# google_redis_instance: provisioned capacity per GiB-hour at the rate of the instance's tier
-# and capacity band (M1 for 1 to 4 GiB up to M5 above 100 GiB).
+# google_redis_instance: provisioned GiB by service tier and size band. With read replicas every
+# node is billed.
 # Follows Infracost's cost model for this type (Apache-2.0; see THIRD_PARTY_NOTICES.md).
-# Price filters use the SKU fields of the Cloud Billing Catalog API: description,
-# resource_family, resource_group and usage_type (category.resourceFamily and so on).
 type: google_redis_instance
 provider: gcp
 derived_from_infracost: true
@@ -11,9 +9,17 @@ references:
 components:
   - id: capacity
     unit: GiB-hour
-    quantity: "730 * attrs.memory_size_gb"
+    quantity: "month_hours * attrs.memory_size_gb"
+    when: "!(has(attrs.read_replicas_mode) && attrs.read_replicas_mode == 'READ_REPLICAS_ENABLED')"
     price:
       service: Cloud Memorystore for Redis
       filters:
-        usage_type: OnDemand
         description_prefix: "Redis Capacity ${attrs.tier == 'STANDARD_HA' ? 'Standard' : 'Basic'} M${attrs.memory_size_gb <= 4 ? '1' : (attrs.memory_size_gb <= 10 ? '2' : (attrs.memory_size_gb <= 35 ? '3' : (attrs.memory_size_gb <= 100 ? '4' : '5')))}"
+  - id: node_capacity
+    unit: GiB-hour
+    quantity: "month_hours * attrs.memory_size_gb * (1 + (has(attrs.replica_count) ? attrs.replica_count : 2))"
+    when: "has(attrs.read_replicas_mode) && attrs.read_replicas_mode == 'READ_REPLICAS_ENABLED'"
+    price:
+      service: Cloud Memorystore for Redis
+      filters:
+        description_prefix: "Redis Standard Node Capacity M${attrs.memory_size_gb <= 4 ? '1' : (attrs.memory_size_gb <= 10 ? '2' : (attrs.memory_size_gb <= 35 ? '3' : (attrs.memory_size_gb <= 100 ? '4' : '5')))}"

@@ -3,8 +3,9 @@
 # carries no machine sizes, so they come from Google's general-purpose pricing page, which lists
 # vCPUs and memory (GiB) for each predefined type. Each family names that page and the day it
 # was read. Only vCPU and memory are listed; network_gbps stays unknown.
-# Left out because the page text read did not include them: E2 shared-core types (e2-micro,
-# e2-small, e2-medium), n1-highmem and n1-highcpu, and bare-metal C3 types.
+# Shared-core sizes hold the CPUs the machine sees; what is billed is a share of them, which the
+# cost models know. f1-micro and g1-small see one CPU. Sizes that come with a local SSD are
+# left out, because the SSD is part of their price.
 provider: gcp
 families:
   - family: E2
@@ -167,3 +168,495 @@ families:
       c3-highcpu-44: {vcpu: 44, memory_gib: 88}
       c3-highcpu-88: {vcpu: 88, memory_gib: 176}
       c3-highcpu-176: {vcpu: 176, memory_gib: 352}
+  - family: C4
+    source: https://cloud.google.com/products/compute/pricing/general-purpose
+    retrieved: 2026-12-25
+    sizes:
+      c4-standard-2: {vcpu: 2, memory_gib: 7}
+      c4-standard-4: {vcpu: 4, memory_gib: 15}
+      c4-standard-8: {vcpu: 8, memory_gib: 30}
+      c4-standard-16: {vcpu: 16, memory_gib: 60}
+      c4-standard-24: {vcpu: 24, memory_gib: 90}
+      c4-standard-32: {vcpu: 32, memory_gib: 120}
+      c4-standard-48: {vcpu: 48, memory_gib: 180}
+      c4-standard-96: {vcpu: 96, memory_gib: 360}
+      c4-standard-144: {vcpu: 144, memory_gib: 540}
+      c4-standard-192: {vcpu: 192, memory_gib: 720}
+      c4-standard-288: {vcpu: 288, memory_gib: 1080}
+      c4-standard-288-metal: {vcpu: 288, memory_gib: 1080}
+      c4-highmem-2: {vcpu: 2, memory_gib: 15}
+      c4-highmem-4: {vcpu: 4, memory_gib: 31}
+      c4-highmem-8: {vcpu: 8, memory_gib: 62}
+      c4-highmem-16: {vcpu: 16, memory_gib: 124}
+      c4-highmem-24: {vcpu: 24, memory_gib: 186}
+      c4-highmem-32: {vcpu: 32, memory_gib: 248}
+      c4-highmem-48: {vcpu: 48, memory_gib: 372}
+      c4-highmem-96: {vcpu: 96, memory_gib: 744}
+      c4-highmem-144: {vcpu: 144, memory_gib: 1116}
+      c4-highmem-192: {vcpu: 192, memory_gib: 1488}
+      c4-highmem-288: {vcpu: 288, memory_gib: 2232}
+      c4-highmem-288-metal: {vcpu: 288, memory_gib: 2232}
+      c4-highcpu-2: {vcpu: 2, memory_gib: 4}
+      c4-highcpu-4: {vcpu: 4, memory_gib: 8}
+      c4-highcpu-8: {vcpu: 8, memory_gib: 16}
+      c4-highcpu-16: {vcpu: 16, memory_gib: 32}
+      c4-highcpu-24: {vcpu: 24, memory_gib: 48}
+      c4-highcpu-32: {vcpu: 32, memory_gib: 64}
+      c4-highcpu-48: {vcpu: 48, memory_gib: 96}
+      c4-highcpu-96: {vcpu: 96, memory_gib: 192}
+      c4-highcpu-144: {vcpu: 144, memory_gib: 288}
+      c4-highcpu-192: {vcpu: 192, memory_gib: 384}
+      c4-highcpu-288: {vcpu: 288, memory_gib: 576}
+      c4-highcpu-288-metal: {vcpu: 288, memory_gib: 576}
+  - family: C4A
+    source: https://cloud.google.com/products/compute/pricing/general-purpose
+    retrieved: 2026-12-25
+    sizes:
+      c4a-standard-1: {vcpu: 1, memory_gib: 4}
+      c4a-standard-2: {vcpu: 2, memory_gib: 8}
+      c4a-standard-4: {vcpu: 4, memory_gib: 16}
+      c4a-standard-8: {vcpu: 8, memory_gib: 32}
+      c4a-standard-16: {vcpu: 16, memory_gib: 64}
+      c4a-standard-32: {vcpu: 32, memory_gib: 128}
+      c4a-standard-48: {vcpu: 48, memory_gib: 192}
+      c4a-standard-64: {vcpu: 64, memory_gib: 256}
+      c4a-standard-72: {vcpu: 72, memory_gib: 288}
+      c4a-highmem-1: {vcpu: 1, memory_gib: 8}
+      c4a-highmem-2: {vcpu: 2, memory_gib: 16}
+      c4a-highmem-4: {vcpu: 4, memory_gib: 32}
+      c4a-highmem-8: {vcpu: 8, memory_gib: 64}
+      c4a-highmem-16: {vcpu: 16, memory_gib: 128}
+      c4a-highmem-32: {vcpu: 32, memory_gib: 256}
+      c4a-highmem-48: {vcpu: 48, memory_gib: 384}
+      c4a-highmem-64: {vcpu: 64, memory_gib: 512}
+      c4a-highmem-72: {vcpu: 72, memory_gib: 576}
+      c4a-highmem-96-metal: {vcpu: 96, memory_gib: 768}
+      c4a-highcpu-1: {vcpu: 1, memory_gib: 2}
+      c4a-highcpu-2: {vcpu: 2, memory_gib: 4}
+      c4a-highcpu-4: {vcpu: 4, memory_gib: 8}
+      c4a-highcpu-8: {vcpu: 8, memory_gib: 16}
+      c4a-highcpu-16: {vcpu: 16, memory_gib: 32}
+      c4a-highcpu-32: {vcpu: 32, memory_gib: 64}
+      c4a-highcpu-48: {vcpu: 48, memory_gib: 96}
+      c4a-highcpu-64: {vcpu: 64, memory_gib: 128}
+      c4a-highcpu-72: {vcpu: 72, memory_gib: 144}
+  - family: C4D
+    source: https://cloud.google.com/products/compute/pricing/general-purpose
+    retrieved: 2026-12-25
+    sizes:
+      c4d-standard-2: {vcpu: 2, memory_gib: 7}
+      c4d-standard-4: {vcpu: 4, memory_gib: 15}
+      c4d-standard-8: {vcpu: 8, memory_gib: 31}
+      c4d-standard-16: {vcpu: 16, memory_gib: 62}
+      c4d-standard-32: {vcpu: 32, memory_gib: 124}
+      c4d-standard-48: {vcpu: 48, memory_gib: 186}
+      c4d-standard-64: {vcpu: 64, memory_gib: 248}
+      c4d-standard-96: {vcpu: 96, memory_gib: 372}
+      c4d-standard-192: {vcpu: 192, memory_gib: 744}
+      c4d-standard-384: {vcpu: 384, memory_gib: 1488}
+      c4d-standard-384-metal: {vcpu: 384, memory_gib: 1536}
+      c4d-highmem-2: {vcpu: 2, memory_gib: 15}
+      c4d-highmem-4: {vcpu: 4, memory_gib: 31}
+      c4d-highmem-8: {vcpu: 8, memory_gib: 63}
+      c4d-highmem-16: {vcpu: 16, memory_gib: 126}
+      c4d-highmem-32: {vcpu: 32, memory_gib: 252}
+      c4d-highmem-48: {vcpu: 48, memory_gib: 378}
+      c4d-highmem-64: {vcpu: 64, memory_gib: 504}
+      c4d-highmem-96: {vcpu: 96, memory_gib: 756}
+      c4d-highmem-192: {vcpu: 192, memory_gib: 1512}
+      c4d-highmem-384: {vcpu: 384, memory_gib: 3024}
+      c4d-highmem-384-metal: {vcpu: 384, memory_gib: 3072}
+      c4d-highcpu-2: {vcpu: 2, memory_gib: 3}
+      c4d-highcpu-4: {vcpu: 4, memory_gib: 7}
+      c4d-highcpu-8: {vcpu: 8, memory_gib: 15}
+      c4d-highcpu-16: {vcpu: 16, memory_gib: 30}
+      c4d-highcpu-32: {vcpu: 32, memory_gib: 60}
+      c4d-highcpu-48: {vcpu: 48, memory_gib: 90}
+      c4d-highcpu-64: {vcpu: 64, memory_gib: 120}
+      c4d-highcpu-96: {vcpu: 96, memory_gib: 180}
+      c4d-highcpu-192: {vcpu: 192, memory_gib: 360}
+      c4d-highcpu-384: {vcpu: 384, memory_gib: 720}
+      c4d-highcpu-384-metal: {vcpu: 384, memory_gib: 768}
+  - family: N4D
+    source: https://cloud.google.com/products/compute/pricing/general-purpose
+    retrieved: 2026-12-25
+    sizes:
+      n4d-standard-2: {vcpu: 2, memory_gib: 8}
+      n4d-standard-4: {vcpu: 4, memory_gib: 16}
+      n4d-standard-8: {vcpu: 8, memory_gib: 32}
+      n4d-standard-16: {vcpu: 16, memory_gib: 64}
+      n4d-standard-32: {vcpu: 32, memory_gib: 128}
+      n4d-standard-48: {vcpu: 48, memory_gib: 192}
+      n4d-standard-64: {vcpu: 64, memory_gib: 256}
+      n4d-standard-80: {vcpu: 80, memory_gib: 320}
+      n4d-standard-96: {vcpu: 96, memory_gib: 384}
+      n4d-highmem-2: {vcpu: 2, memory_gib: 16}
+      n4d-highmem-4: {vcpu: 4, memory_gib: 32}
+      n4d-highmem-8: {vcpu: 8, memory_gib: 64}
+      n4d-highmem-16: {vcpu: 16, memory_gib: 128}
+      n4d-highmem-32: {vcpu: 32, memory_gib: 256}
+      n4d-highmem-48: {vcpu: 48, memory_gib: 384}
+      n4d-highmem-64: {vcpu: 64, memory_gib: 512}
+      n4d-highmem-80: {vcpu: 80, memory_gib: 640}
+      n4d-highmem-96: {vcpu: 96, memory_gib: 768}
+      n4d-highcpu-2: {vcpu: 2, memory_gib: 4}
+      n4d-highcpu-4: {vcpu: 4, memory_gib: 8}
+      n4d-highcpu-8: {vcpu: 8, memory_gib: 16}
+      n4d-highcpu-16: {vcpu: 16, memory_gib: 32}
+      n4d-highcpu-32: {vcpu: 32, memory_gib: 64}
+      n4d-highcpu-48: {vcpu: 48, memory_gib: 96}
+      n4d-highcpu-64: {vcpu: 64, memory_gib: 128}
+      n4d-highcpu-80: {vcpu: 80, memory_gib: 160}
+      n4d-highcpu-96: {vcpu: 96, memory_gib: 192}
+  - family: N4A
+    source: https://cloud.google.com/products/compute/pricing/general-purpose
+    retrieved: 2026-12-25
+    sizes:
+      n4a-standard-1: {vcpu: 1, memory_gib: 4}
+      n4a-standard-2: {vcpu: 2, memory_gib: 8}
+      n4a-standard-4: {vcpu: 4, memory_gib: 16}
+      n4a-standard-8: {vcpu: 8, memory_gib: 32}
+      n4a-standard-16: {vcpu: 16, memory_gib: 64}
+      n4a-standard-32: {vcpu: 32, memory_gib: 128}
+      n4a-standard-48: {vcpu: 48, memory_gib: 192}
+      n4a-standard-64: {vcpu: 64, memory_gib: 256}
+      n4a-highmem-1: {vcpu: 1, memory_gib: 8}
+      n4a-highmem-2: {vcpu: 2, memory_gib: 16}
+      n4a-highmem-4: {vcpu: 4, memory_gib: 32}
+      n4a-highmem-8: {vcpu: 8, memory_gib: 64}
+      n4a-highmem-16: {vcpu: 16, memory_gib: 128}
+      n4a-highmem-32: {vcpu: 32, memory_gib: 256}
+      n4a-highmem-48: {vcpu: 48, memory_gib: 384}
+      n4a-highmem-64: {vcpu: 64, memory_gib: 512}
+      n4a-highcpu-1: {vcpu: 1, memory_gib: 2}
+      n4a-highcpu-2: {vcpu: 2, memory_gib: 4}
+      n4a-highcpu-4: {vcpu: 4, memory_gib: 8}
+      n4a-highcpu-8: {vcpu: 8, memory_gib: 16}
+      n4a-highcpu-16: {vcpu: 16, memory_gib: 32}
+      n4a-highcpu-32: {vcpu: 32, memory_gib: 64}
+      n4a-highcpu-48: {vcpu: 48, memory_gib: 96}
+      n4a-highcpu-64: {vcpu: 64, memory_gib: 128}
+  - family: C3
+    source: https://cloud.google.com/products/compute/pricing/general-purpose
+    retrieved: 2026-12-25
+    sizes:
+      c3-standard-192-metal: {vcpu: 192, memory_gib: 768}
+      c3-highmem-192-metal: {vcpu: 192, memory_gib: 1536}
+      c3-highcpu-192-metal: {vcpu: 192, memory_gib: 512}
+  - family: C3D
+    source: https://cloud.google.com/products/compute/pricing/general-purpose
+    retrieved: 2026-12-25
+    sizes:
+      c3d-standard-4: {vcpu: 4, memory_gib: 16}
+      c3d-standard-16: {vcpu: 16, memory_gib: 64}
+      c3d-standard-30: {vcpu: 30, memory_gib: 120}
+      c3d-standard-60: {vcpu: 60, memory_gib: 240}
+      c3d-standard-90: {vcpu: 90, memory_gib: 360}
+      c3d-standard-180: {vcpu: 180, memory_gib: 720}
+      c3d-standard-360: {vcpu: 360, memory_gib: 1440}
+      c3d-highmem-4: {vcpu: 4, memory_gib: 32}
+      c3d-highmem-8: {vcpu: 8, memory_gib: 64}
+      c3d-highmem-16: {vcpu: 16, memory_gib: 128}
+      c3d-highmem-30: {vcpu: 30, memory_gib: 240}
+      c3d-highmem-60: {vcpu: 60, memory_gib: 480}
+      c3d-highmem-90: {vcpu: 90, memory_gib: 720}
+      c3d-highmem-180: {vcpu: 180, memory_gib: 1440}
+      c3d-highmem-360: {vcpu: 360, memory_gib: 2880}
+      c3d-highcpu-4: {vcpu: 4, memory_gib: 8}
+      c3d-highcpu-8: {vcpu: 8, memory_gib: 16}
+      c3d-highcpu-16: {vcpu: 16, memory_gib: 32}
+      c3d-highcpu-30: {vcpu: 30, memory_gib: 60}
+      c3d-highcpu-60: {vcpu: 60, memory_gib: 120}
+      c3d-highcpu-90: {vcpu: 90, memory_gib: 180}
+      c3d-highcpu-180: {vcpu: 180, memory_gib: 360}
+      c3d-highcpu-360: {vcpu: 360, memory_gib: 720}
+      c3d-standard-8: {vcpu: 8, memory_gib: 32}
+  - family: E2 shared core
+    source: https://cloud.google.com/products/compute/pricing/general-purpose
+    retrieved: 2026-12-25
+    sizes:
+      e2-micro: {vcpu: 2, memory_gib: 1}
+      e2-small: {vcpu: 2, memory_gib: 2}
+      e2-medium: {vcpu: 2, memory_gib: 4}
+  - family: T2A
+    source: https://cloud.google.com/products/compute/pricing/general-purpose
+    retrieved: 2026-12-25
+    sizes:
+      t2a-standard-1: {vcpu: 1, memory_gib: 4}
+      t2a-standard-2: {vcpu: 2, memory_gib: 8}
+      t2a-standard-4: {vcpu: 4, memory_gib: 16}
+      t2a-standard-8: {vcpu: 8, memory_gib: 32}
+      t2a-standard-16: {vcpu: 16, memory_gib: 64}
+      t2a-standard-32: {vcpu: 32, memory_gib: 128}
+      t2a-standard-48: {vcpu: 48, memory_gib: 192}
+  - family: N1 high memory and high CPU
+    source: https://cloud.google.com/products/compute/pricing/general-purpose
+    retrieved: 2026-12-25
+    sizes:
+      n1-highmem-2: {vcpu: 2, memory_gib: 13}
+      n1-highmem-4: {vcpu: 4, memory_gib: 26}
+      n1-highmem-8: {vcpu: 8, memory_gib: 52}
+      n1-highmem-16: {vcpu: 16, memory_gib: 104}
+      n1-highmem-32: {vcpu: 32, memory_gib: 208}
+      n1-highmem-64: {vcpu: 64, memory_gib: 416}
+      n1-highmem-96: {vcpu: 96, memory_gib: 624}
+      n1-highcpu-2: {vcpu: 2, memory_gib: 1.8}
+      n1-highcpu-4: {vcpu: 4, memory_gib: 3.6}
+      n1-highcpu-8: {vcpu: 8, memory_gib: 7.2}
+      n1-highcpu-16: {vcpu: 16, memory_gib: 14.4}
+      n1-highcpu-32: {vcpu: 32, memory_gib: 28.8}
+      n1-highcpu-64: {vcpu: 64, memory_gib: 57.6}
+      n1-highcpu-96: {vcpu: 96, memory_gib: 86.4}
+  - family: f1-micro
+    source: https://cloud.google.com/products/compute/pricing/general-purpose
+    retrieved: 2026-12-25
+    sizes:
+      f1-micro: {vcpu: 1, memory_gib: 0.6}
+  - family: g1-small
+    source: https://cloud.google.com/products/compute/pricing/general-purpose
+    retrieved: 2026-12-25
+    sizes:
+      g1-small: {vcpu: 1, memory_gib: 1.7}
+  - family: H4D
+    source: https://cloud.google.com/products/compute/pricing/compute-optimized
+    retrieved: 2026-12-25
+    sizes:
+      h4d-standard-192: {vcpu: 192, memory_gib: 720}
+      h4d-highmem-192: {vcpu: 192, memory_gib: 1488}
+      h4d-megamem-192: {vcpu: 192, memory_gib: 3024}
+  - family: H3
+    source: https://cloud.google.com/products/compute/pricing/compute-optimized
+    retrieved: 2026-12-25
+    sizes:
+      h3-standard-88: {vcpu: 88, memory_gib: 352}
+  - family: C2
+    source: https://cloud.google.com/products/compute/pricing/compute-optimized
+    retrieved: 2026-12-25
+    sizes:
+      c2-standard-4: {vcpu: 4, memory_gib: 16}
+      c2-standard-8: {vcpu: 8, memory_gib: 32}
+      c2-standard-16: {vcpu: 16, memory_gib: 64}
+      c2-standard-30: {vcpu: 30, memory_gib: 120}
+      c2-standard-60: {vcpu: 60, memory_gib: 240}
+  - family: C2D
+    source: https://cloud.google.com/products/compute/pricing/compute-optimized
+    retrieved: 2026-12-25
+    sizes:
+      c2d-standard-2: {vcpu: 2, memory_gib: 8}
+      c2d-standard-4: {vcpu: 4, memory_gib: 16}
+      c2d-standard-8: {vcpu: 8, memory_gib: 32}
+      c2d-standard-16: {vcpu: 16, memory_gib: 64}
+      c2d-standard-32: {vcpu: 32, memory_gib: 128}
+      c2d-standard-56: {vcpu: 56, memory_gib: 224}
+      c2d-standard-112: {vcpu: 112, memory_gib: 448}
+      c2d-highmem-2: {vcpu: 2, memory_gib: 16}
+      c2d-highmem-4: {vcpu: 4, memory_gib: 32}
+      c2d-highmem-8: {vcpu: 8, memory_gib: 64}
+      c2d-highmem-16: {vcpu: 16, memory_gib: 128}
+      c2d-highmem-32: {vcpu: 32, memory_gib: 256}
+      c2d-highmem-56: {vcpu: 56, memory_gib: 448}
+      c2d-highmem-112: {vcpu: 112, memory_gib: 896}
+      c2d-highcpu-2: {vcpu: 2, memory_gib: 4}
+      c2d-highcpu-4: {vcpu: 4, memory_gib: 8}
+      c2d-highcpu-8: {vcpu: 8, memory_gib: 16}
+      c2d-highcpu-16: {vcpu: 16, memory_gib: 32}
+      c2d-highcpu-32: {vcpu: 32, memory_gib: 64}
+      c2d-highcpu-56: {vcpu: 56, memory_gib: 128}
+      c2d-highcpu-112: {vcpu: 112, memory_gib: 224}
+  - family: M4
+    source: https://cloud.google.com/products/compute/pricing/memory-optimized
+    retrieved: 2026-12-25
+    sizes:
+      m4-ultramem-56: {vcpu: 56, memory_gib: 1488}
+      m4-ultramem-112: {vcpu: 112, memory_gib: 2976}
+      m4-ultramem-224: {vcpu: 224, memory_gib: 5952}
+      m4-megamem-28: {vcpu: 28, memory_gib: 372}
+      m4-megamem-56: {vcpu: 56, memory_gib: 744}
+      m4-megamem-112: {vcpu: 112, memory_gib: 1488}
+      m4-megamem-224: {vcpu: 224, memory_gib: 2976}
+      m4-hypermem-16: {vcpu: 16, memory_gib: 248}
+      m4-hypermem-32: {vcpu: 32, memory_gib: 496}
+      m4-hypermem-64: {vcpu: 64, memory_gib: 992}
+  - family: M3
+    source: https://cloud.google.com/products/compute/pricing/memory-optimized
+    retrieved: 2026-12-25
+    sizes:
+      m3-ultramem-32: {vcpu: 32, memory_gib: 976}
+      m3-ultramem-64: {vcpu: 64, memory_gib: 1952}
+      m3-ultramem-128: {vcpu: 128, memory_gib: 3904}
+      m3-megamem-64: {vcpu: 64, memory_gib: 976}
+      m3-megamem-128: {vcpu: 128, memory_gib: 1952}
+  - family: M2
+    source: https://cloud.google.com/products/compute/pricing/memory-optimized
+    retrieved: 2026-12-25
+    sizes:
+      m2-ultramem-208: {vcpu: 208, memory_gib: 5888}
+      m2-ultramem-416: {vcpu: 416, memory_gib: 11776}
+      m2-megamem-416: {vcpu: 416, memory_gib: 5888}
+      m2-hypermem-416: {vcpu: 416, memory_gib: 8832}
+  - family: M1
+    source: https://cloud.google.com/products/compute/pricing/memory-optimized
+    retrieved: 2026-12-25
+    sizes:
+      m1-ultramem-40: {vcpu: 40, memory_gib: 961}
+      m1-ultramem-80: {vcpu: 80, memory_gib: 1922}
+      m1-ultramem-160: {vcpu: 160, memory_gib: 3844}
+      m1-megamem-96: {vcpu: 96, memory_gib: 1433.6}
+  - family: C4 with local SSD
+    source: https://cloud.google.com/products/compute/pricing/general-purpose
+    retrieved: 2026-12-25
+    sizes:
+      c4-standard-4-lssd: {vcpu: 4, memory_gib: 15}
+      c4-standard-8-lssd: {vcpu: 8, memory_gib: 30}
+      c4-standard-16-lssd: {vcpu: 16, memory_gib: 60}
+      c4-standard-24-lssd: {vcpu: 24, memory_gib: 90}
+      c4-standard-32-lssd: {vcpu: 32, memory_gib: 120}
+      c4-standard-48-lssd: {vcpu: 48, memory_gib: 180}
+      c4-standard-96-lssd: {vcpu: 96, memory_gib: 360}
+      c4-standard-144-lssd: {vcpu: 144, memory_gib: 540}
+      c4-standard-192-lssd: {vcpu: 192, memory_gib: 720}
+      c4-standard-288-lssd: {vcpu: 288, memory_gib: 1080}
+      c4-standard-288-lssd-metal: {vcpu: 288, memory_gib: 1080}
+      c4-highmem-4-lssd: {vcpu: 4, memory_gib: 31}
+      c4-highmem-8-lssd: {vcpu: 8, memory_gib: 62}
+      c4-highmem-16-lssd: {vcpu: 16, memory_gib: 124}
+      c4-highmem-24-lssd: {vcpu: 24, memory_gib: 186}
+      c4-highmem-32-lssd: {vcpu: 32, memory_gib: 248}
+      c4-highmem-48-lssd: {vcpu: 48, memory_gib: 372}
+      c4-highmem-96-lssd: {vcpu: 96, memory_gib: 744}
+      c4-highmem-144-lssd: {vcpu: 144, memory_gib: 1116}
+      c4-highmem-192-lssd: {vcpu: 192, memory_gib: 1488}
+      c4-highmem-288-lssd: {vcpu: 288, memory_gib: 2232}
+      c4-highmem-288-lssd-metal: {vcpu: 288, memory_gib: 2232}
+  - family: C4A with local SSD
+    source: https://cloud.google.com/products/compute/pricing/general-purpose
+    retrieved: 2026-12-25
+    sizes:
+      c4a-standard-4-lssd: {vcpu: 4, memory_gib: 16}
+      c4a-standard-8-lssd: {vcpu: 8, memory_gib: 32}
+      c4a-standard-16-lssd: {vcpu: 16, memory_gib: 64}
+      c4a-standard-32-lssd: {vcpu: 32, memory_gib: 128}
+      c4a-standard-48-lssd: {vcpu: 48, memory_gib: 192}
+      c4a-standard-64-lssd: {vcpu: 64, memory_gib: 256}
+      c4a-standard-72-lssd: {vcpu: 72, memory_gib: 288}
+      c4a-highmem-4-lssd: {vcpu: 4, memory_gib: 32}
+      c4a-highmem-8-lssd: {vcpu: 8, memory_gib: 64}
+      c4a-highmem-16-lssd: {vcpu: 16, memory_gib: 128}
+      c4a-highmem-32-lssd: {vcpu: 32, memory_gib: 256}
+      c4a-highmem-48-lssd: {vcpu: 48, memory_gib: 384}
+      c4a-highmem-64-lssd: {vcpu: 64, memory_gib: 512}
+      c4a-highmem-72-lssd: {vcpu: 72, memory_gib: 576}
+  - family: C4D with local SSD
+    source: https://cloud.google.com/products/compute/pricing/general-purpose
+    retrieved: 2026-12-25
+    sizes:
+      c4d-standard-8-lssd: {vcpu: 8, memory_gib: 31}
+      c4d-standard-16-lssd: {vcpu: 16, memory_gib: 62}
+      c4d-standard-32-lssd: {vcpu: 32, memory_gib: 124}
+      c4d-standard-48-lssd: {vcpu: 48, memory_gib: 186}
+      c4d-standard-64-lssd: {vcpu: 64, memory_gib: 248}
+      c4d-standard-96-lssd: {vcpu: 96, memory_gib: 372}
+      c4d-standard-192-lssd: {vcpu: 192, memory_gib: 744}
+      c4d-standard-384-lssd: {vcpu: 384, memory_gib: 1488}
+      c4d-standard-384-lssd-metal: {vcpu: 384, memory_gib: 1536}
+      c4d-highmem-8-lssd: {vcpu: 8, memory_gib: 63}
+      c4d-highmem-16-lssd: {vcpu: 16, memory_gib: 126}
+      c4d-highmem-32-lssd: {vcpu: 32, memory_gib: 252}
+      c4d-highmem-48-lssd: {vcpu: 48, memory_gib: 378}
+      c4d-highmem-64-lssd: {vcpu: 64, memory_gib: 504}
+      c4d-highmem-96-lssd: {vcpu: 96, memory_gib: 756}
+      c4d-highmem-192-lssd: {vcpu: 192, memory_gib: 1512}
+      c4d-highmem-384-lssd: {vcpu: 384, memory_gib: 3024}
+      c4d-highmem-384-lssd-metal: {vcpu: 384, memory_gib: 3072}
+  - family: H4D with local SSD
+    source: https://cloud.google.com/products/compute/pricing/compute-optimized
+    retrieved: 2026-12-25
+    sizes:
+      h4d-highmem-192-lssd: {vcpu: 192, memory_gib: 1488}
+  - family: Z3 with local SSD
+    source: https://cloud.google.com/products/compute/pricing/storage-optimized
+    retrieved: 2026-12-25
+    sizes:
+      z3-highmem-14-standardlssd: {vcpu: 14, memory_gib: 112}
+      z3-highmem-22-standardlssd: {vcpu: 22, memory_gib: 176}
+      z3-highmem-44-standardlssd: {vcpu: 44, memory_gib: 352}
+      z3-highmem-88-standardlssd: {vcpu: 88, memory_gib: 704}
+      z3-highmem-176-standardlssd: {vcpu: 176, memory_gib: 1408}
+      z3-highmem-8-highlssd: {vcpu: 8, memory_gib: 64}
+      z3-highmem-16-highlssd: {vcpu: 16, memory_gib: 128}
+      z3-highmem-22-highlssd: {vcpu: 22, memory_gib: 176}
+      z3-highmem-32-highlssd: {vcpu: 32, memory_gib: 256}
+      z3-highmem-44-highlssd: {vcpu: 44, memory_gib: 352}
+      z3-highmem-88-highlssd: {vcpu: 88, memory_gib: 704}
+      z3-highmem-192-highlssd-metal: {vcpu: 192, memory_gib: 1536}
+  - family: A2 with GPUs
+    source: https://cloud.google.com/products/compute/pricing/accelerator-optimized
+    retrieved: 2026-12-25
+    sizes:
+      a2-ultragpu-1g: {vcpu: 12, memory_gib: 170}
+      a2-ultragpu-2g: {vcpu: 24, memory_gib: 340}
+      a2-ultragpu-4g: {vcpu: 48, memory_gib: 680}
+      a2-ultragpu-8g: {vcpu: 96, memory_gib: 1360}
+      a2-highgpu-1g: {vcpu: 12, memory_gib: 85}
+      a2-highgpu-2g: {vcpu: 24, memory_gib: 170}
+      a2-highgpu-4g: {vcpu: 48, memory_gib: 340}
+      a2-highgpu-8g: {vcpu: 96, memory_gib: 680}
+      a2-megagpu-16g: {vcpu: 96, memory_gib: 1360}
+  - family: A3 with GPUs
+    source: https://cloud.google.com/products/compute/pricing/accelerator-optimized
+    retrieved: 2026-12-25
+    sizes:
+      a3-ultragpu-8g: {vcpu: 224, memory_gib: 2952}
+      a3-megagpu-8g: {vcpu: 208, memory_gib: 1872}
+      a3-highgpu-8g: {vcpu: 208, memory_gib: 1871}
+  - family: A4 with GPUs
+    source: https://cloud.google.com/products/compute/pricing/accelerator-optimized
+    retrieved: 2026-12-25
+    sizes:
+      a4-highgpu-8g: {vcpu: 224, memory_gib: 3968}
+  - family: G2 with GPUs
+    source: https://cloud.google.com/products/compute/pricing/accelerator-optimized
+    retrieved: 2026-12-25
+    sizes:
+      g2-standard-4: {vcpu: 4, memory_gib: 16}
+      g2-standard-8: {vcpu: 8, memory_gib: 32}
+      g2-standard-12: {vcpu: 12, memory_gib: 48}
+      g2-standard-16: {vcpu: 16, memory_gib: 64}
+      g2-standard-24: {vcpu: 24, memory_gib: 96}
+      g2-standard-32: {vcpu: 32, memory_gib: 128}
+      g2-standard-48: {vcpu: 48, memory_gib: 192}
+      g2-standard-96: {vcpu: 96, memory_gib: 384}
+  - family: Cloud SQL Enterprise Plus
+    source: https://docs.cloud.google.com/sql/docs/mysql/machine-series-overview
+    retrieved: 2026-12-25
+    sizes:
+      db-perf-optimized-N-2: {vcpu: 2, memory_gib: 16}
+      db-perf-optimized-N-4: {vcpu: 4, memory_gib: 32}
+      db-perf-optimized-N-8: {vcpu: 8, memory_gib: 64}
+      db-perf-optimized-N-16: {vcpu: 16, memory_gib: 128}
+      db-perf-optimized-N-32: {vcpu: 32, memory_gib: 256}
+      db-perf-optimized-N-48: {vcpu: 48, memory_gib: 384}
+      db-perf-optimized-N-64: {vcpu: 64, memory_gib: 512}
+      db-perf-optimized-N-80: {vcpu: 80, memory_gib: 640}
+      db-perf-optimized-N-96: {vcpu: 96, memory_gib: 768}
+      db-perf-optimized-N-128: {vcpu: 128, memory_gib: 864}
+      db-perf-optimized-C4-2: {vcpu: 2, memory_gib: 15}
+      db-perf-optimized-C4-4: {vcpu: 4, memory_gib: 31}
+      db-perf-optimized-C4-8: {vcpu: 8, memory_gib: 62}
+      db-perf-optimized-C4D-2: {vcpu: 2, memory_gib: 15}
+      db-perf-optimized-C4D-4: {vcpu: 4, memory_gib: 31}
+      db-perf-optimized-C4D-8: {vcpu: 8, memory_gib: 63}
+      db-perf-optimized-C4D-16: {vcpu: 16, memory_gib: 126}
+      db-perf-optimized-C4D-32: {vcpu: 32, memory_gib: 252}
+      db-perf-optimized-C4D-48: {vcpu: 48, memory_gib: 378}
+      db-perf-optimized-C4D-64: {vcpu: 64, memory_gib: 504}
+      db-perf-optimized-C4D-96: {vcpu: 96, memory_gib: 756}
+      db-perf-optimized-C4D-192: {vcpu: 192, memory_gib: 1512}
+      db-c4a-highmem-2: {vcpu: 2, memory_gib: 16}
+      db-c4a-highmem-4: {vcpu: 4, memory_gib: 32}
+      db-c4a-highmem-8: {vcpu: 8, memory_gib: 64}
+      db-c4a-highmem-16: {vcpu: 16, memory_gib: 128}
+      db-c4a-highmem-32: {vcpu: 32, memory_gib: 256}
+      db-c4a-highmem-48: {vcpu: 48, memory_gib: 384}
+      db-c4a-highmem-64: {vcpu: 64, memory_gib: 512}
+      db-c4a-highmem-72: {vcpu: 72, memory_gib: 576}

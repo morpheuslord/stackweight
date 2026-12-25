@@ -1,0 +1,24 @@
+# aws_grafana_workspace: people who edit and people who view dashboards in the month.
+type: aws_grafana_workspace
+provider: aws
+references:
+  - https://aws.amazon.com/grafana/pricing/
+components:
+  - id: editors
+    unit: user
+    quantity: "usage.editor_users"
+    usage_keys: [editor_users]
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonGrafana
+      filters:
+        usagetype_name: "Grafana:EditorUser"
+  - id: viewers
+    unit: user
+    quantity: "usage.viewer_users"
+    usage_keys: [viewer_users]
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonGrafana
+      filters:
+        usagetype_name: "Grafana:ViewerUser"

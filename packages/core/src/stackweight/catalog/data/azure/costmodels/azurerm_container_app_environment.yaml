@@ -1,0 +1,13 @@
+# azurerm_container_app_environment: an environment of consumption apps is free; dedicated
+# workload profiles pay for their nodes.
+type: azurerm_container_app_environment
+provider: azure
+references:
+  - https://azure.microsoft.com/en-us/pricing/details/container-apps/
+components: []
+gaps:
+  - id: price
+    when: "has(attrs.workload_profile) && attrs.workload_profile.exists(p, p.workload_profile_type != 'Consumption')"
+    reason: >-
+      a dedicated workload profile pays a management fee and for its vCPUs and memory; add it
+      as an outside service

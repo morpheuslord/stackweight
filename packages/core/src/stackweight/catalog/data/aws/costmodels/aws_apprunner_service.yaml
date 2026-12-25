@@ -1,0 +1,64 @@
+# aws_apprunner_service: provisioned memory for the smallest number of instances kept warm, and
+# vCPU and memory while instances handle requests (active_instance_hours_per_month).
+type: aws_apprunner_service
+provider: aws
+references:
+  - https://aws.amazon.com/apprunner/pricing/
+tables:
+  vcpu:
+    "256": 0.25
+    "512": 0.5
+    "1024": 1
+    "2048": 2
+    "4096": 4
+    "0.25 vCPU": 0.25
+    "0.5 vCPU": 0.5
+    "1 vCPU": 1
+    "2 vCPU": 2
+    "4 vCPU": 4
+  memory_gb:
+    "2048": 2
+    "3072": 3
+    "4096": 4
+    "6144": 6
+    "8192": 8
+    "10240": 10
+    "12288": 12
+    "512": 0.5
+    "1024": 1
+    "0.5 GB": 0.5
+    "1 GB": 1
+    "2 GB": 2
+    "3 GB": 3
+    "4 GB": 4
+    "6 GB": 6
+    "8 GB": 8
+    "10 GB": 10
+    "12 GB": 12
+components:
+  - id: provisioned_memory
+    unit: GB-hour
+    quantity: "month_hours * (has(attrs.min_size) ? attrs.min_size : 1.0) * tables.memory_gb[has(attrs.instance_configuration) && has(attrs.instance_configuration[0].memory) ? string(attrs.instance_configuration[0].memory) : '2048']"
+    filters_checked: 2026-12-25
+    price:
+      service: AWSAppRunner
+      filters:
+        usagetype_name: AppRunner-Provisioned-GB-hours
+  - id: active_vcpu
+    unit: vCPU-hour
+    quantity: "usage.active_instance_hours_per_month * tables.vcpu[has(attrs.instance_configuration) && has(attrs.instance_configuration[0].cpu) ? string(attrs.instance_configuration[0].cpu) : '1024']"
+    usage_keys: [active_instance_hours_per_month]
+    filters_checked: 2026-12-25
+    price:
+      service: AWSAppRunner
+      filters:
+        usagetype_name: AppRunner-vCPU-hours
+  - id: automatic_deployments
+    unit: application-month
+    quantity: "1"
+    when: "has(attrs.source_configuration) && has(attrs.source_configuration[0].auto_deployments_enabled) && attrs.source_configuration[0].auto_deployments_enabled == true"
+    filters_checked: 2026-12-25
+    price:
+      service: AWSAppRunner
+      filters:
+        usagetype_name: AppRunner-AutomaticDeployment

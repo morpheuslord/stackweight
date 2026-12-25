@@ -1,0 +1,96 @@
+# azurerm_virtual_machine: the older virtual machine type: hours at the Linux or Windows rate,
+# its OS disk and its managed data disks.
+type: azurerm_virtual_machine
+provider: azure
+references:
+  - https://azure.microsoft.com/en-us/pricing/details/virtual-machines/linux/
+  - https://azure.microsoft.com/en-us/pricing/details/virtual-machines/windows/
+  - https://azure.microsoft.com/en-us/pricing/details/managed-disks/
+components:
+  - id: vm_hours
+    unit: hour
+    quantity: "month_hours"
+    when: "!(has(attrs.os_profile_windows_config) || (has(attrs.storage_os_disk) && has(attrs.storage_os_disk[0].os_type) && attrs.storage_os_disk[0].os_type == 'Windows'))"
+    price:
+      service: Virtual Machines
+      unit: "1 Hour"
+      filters:
+        armSkuName: "${attrs.vm_size}"
+        productName_not_contains: Windows
+        skuName_not_contains: Spot
+        meterName_not_contains: Low Priority
+  - id: windows_vm_hours
+    unit: hour
+    quantity: "month_hours"
+    when: "(has(attrs.os_profile_windows_config) || (has(attrs.storage_os_disk) && has(attrs.storage_os_disk[0].os_type) && attrs.storage_os_disk[0].os_type == 'Windows')) && !(has(attrs.license_type) && attrs.license_type in ['Windows_Server', 'Windows_Client'])"
+    price:
+      service: Virtual Machines
+      unit: "1 Hour"
+      filters:
+        armSkuName: "${attrs.vm_size}"
+        productName_contains: Windows
+        skuName_not_contains: Spot
+        meterName_not_contains: Low Priority
+  - id: licence_brought_vm_hours
+    unit: hour
+    quantity: "month_hours"
+    when: "(has(attrs.os_profile_windows_config) || (has(attrs.storage_os_disk) && has(attrs.storage_os_disk[0].os_type) && attrs.storage_os_disk[0].os_type == 'Windows')) && has(attrs.license_type) && attrs.license_type in ['Windows_Server', 'Windows_Client']"
+    price:
+      service: Virtual Machines
+      unit: "1 Hour"
+      filters:
+        armSkuName: "${attrs.vm_size}"
+        productName_not_contains: Windows
+        skuName_not_contains: Spot
+        meterName_not_contains: Low Priority
+  - id: os_disk_months
+    unit: disk-month
+    quantity: "1"
+    when: "has(attrs.storage_os_disk[0].managed_disk_type) && has(attrs.storage_os_disk[0].disk_size_gb)"
+    price:
+      service: Storage
+      filters:
+        productName: "${attrs.storage_os_disk[0].managed_disk_type.startsWith('Premium') ? 'Premium SSD Managed Disks' : attrs.storage_os_disk[0].managed_disk_type.startsWith('StandardSSD') ? 'Standard SSD Managed Disks' : 'Standard HDD Managed Disks'}"
+        meterName: "${(attrs.storage_os_disk[0].managed_disk_type.startsWith('Premium') ? 'P' : attrs.storage_os_disk[0].managed_disk_type.startsWith('StandardSSD') ? 'E' : 'S') + (attrs.storage_os_disk[0].disk_size_gb <= 4 && !attrs.storage_os_disk[0].managed_disk_type.startsWith('Standard_') ? '1' : attrs.storage_os_disk[0].disk_size_gb <= 8 && !attrs.storage_os_disk[0].managed_disk_type.startsWith('Standard_') ? '2' : attrs.storage_os_disk[0].disk_size_gb <= 16 && !attrs.storage_os_disk[0].managed_disk_type.startsWith('Standard_') ? '3' : attrs.storage_os_disk[0].disk_size_gb <= 32 ? '4' : attrs.storage_os_disk[0].disk_size_gb <= 64 ? '6' : attrs.storage_os_disk[0].disk_size_gb <= 128 ? '10' : attrs.storage_os_disk[0].disk_size_gb <= 256 ? '15' : attrs.storage_os_disk[0].disk_size_gb <= 512 ? '20' : attrs.storage_os_disk[0].disk_size_gb <= 1024 ? '30' : attrs.storage_os_disk[0].disk_size_gb <= 2048 ? '40' : attrs.storage_os_disk[0].disk_size_gb <= 4096 ? '50' : attrs.storage_os_disk[0].disk_size_gb <= 8192 ? '60' : attrs.storage_os_disk[0].disk_size_gb <= 16384 ? '70' : '80') + ' ' + (attrs.storage_os_disk[0].managed_disk_type.endsWith('ZRS') ? 'ZRS' : 'LRS') + ' Disk'}"
+  - id: data_disk_0_months
+    unit: disk-month
+    quantity: "1"
+    when: "has(attrs.storage_data_disk) && size(attrs.storage_data_disk) > 0 && has(attrs.storage_data_disk[0].managed_disk_type) && has(attrs.storage_data_disk[0].disk_size_gb)"
+    price:
+      service: Storage
+      filters:
+        productName: "${attrs.storage_data_disk[0].managed_disk_type.startsWith('Premium') ? 'Premium SSD Managed Disks' : attrs.storage_data_disk[0].managed_disk_type.startsWith('StandardSSD') ? 'Standard SSD Managed Disks' : 'Standard HDD Managed Disks'}"
+        meterName: "${(attrs.storage_data_disk[0].managed_disk_type.startsWith('Premium') ? 'P' : attrs.storage_data_disk[0].managed_disk_type.startsWith('StandardSSD') ? 'E' : 'S') + (attrs.storage_data_disk[0].disk_size_gb <= 4 && !attrs.storage_data_disk[0].managed_disk_type.startsWith('Standard_') ? '1' : attrs.storage_data_disk[0].disk_size_gb <= 8 && !attrs.storage_data_disk[0].managed_disk_type.startsWith('Standard_') ? '2' : attrs.storage_data_disk[0].disk_size_gb <= 16 && !attrs.storage_data_disk[0].managed_disk_type.startsWith('Standard_') ? '3' : attrs.storage_data_disk[0].disk_size_gb <= 32 ? '4' : attrs.storage_data_disk[0].disk_size_gb <= 64 ? '6' : attrs.storage_data_disk[0].disk_size_gb <= 128 ? '10' : attrs.storage_data_disk[0].disk_size_gb <= 256 ? '15' : attrs.storage_data_disk[0].disk_size_gb <= 512 ? '20' : attrs.storage_data_disk[0].disk_size_gb <= 1024 ? '30' : attrs.storage_data_disk[0].disk_size_gb <= 2048 ? '40' : attrs.storage_data_disk[0].disk_size_gb <= 4096 ? '50' : attrs.storage_data_disk[0].disk_size_gb <= 8192 ? '60' : attrs.storage_data_disk[0].disk_size_gb <= 16384 ? '70' : '80') + ' ' + (attrs.storage_data_disk[0].managed_disk_type.endsWith('ZRS') ? 'ZRS' : 'LRS') + ' Disk'}"
+  - id: data_disk_1_months
+    unit: disk-month
+    quantity: "1"
+    when: "has(attrs.storage_data_disk) && size(attrs.storage_data_disk) > 1 && has(attrs.storage_data_disk[1].managed_disk_type) && has(attrs.storage_data_disk[1].disk_size_gb)"
+    price:
+      service: Storage
+      filters:
+        productName: "${attrs.storage_data_disk[1].managed_disk_type.startsWith('Premium') ? 'Premium SSD Managed Disks' : attrs.storage_data_disk[1].managed_disk_type.startsWith('StandardSSD') ? 'Standard SSD Managed Disks' : 'Standard HDD Managed Disks'}"
+        meterName: "${(attrs.storage_data_disk[1].managed_disk_type.startsWith('Premium') ? 'P' : attrs.storage_data_disk[1].managed_disk_type.startsWith('StandardSSD') ? 'E' : 'S') + (attrs.storage_data_disk[1].disk_size_gb <= 4 && !attrs.storage_data_disk[1].managed_disk_type.startsWith('Standard_') ? '1' : attrs.storage_data_disk[1].disk_size_gb <= 8 && !attrs.storage_data_disk[1].managed_disk_type.startsWith('Standard_') ? '2' : attrs.storage_data_disk[1].disk_size_gb <= 16 && !attrs.storage_data_disk[1].managed_disk_type.startsWith('Standard_') ? '3' : attrs.storage_data_disk[1].disk_size_gb <= 32 ? '4' : attrs.storage_data_disk[1].disk_size_gb <= 64 ? '6' : attrs.storage_data_disk[1].disk_size_gb <= 128 ? '10' : attrs.storage_data_disk[1].disk_size_gb <= 256 ? '15' : attrs.storage_data_disk[1].disk_size_gb <= 512 ? '20' : attrs.storage_data_disk[1].disk_size_gb <= 1024 ? '30' : attrs.storage_data_disk[1].disk_size_gb <= 2048 ? '40' : attrs.storage_data_disk[1].disk_size_gb <= 4096 ? '50' : attrs.storage_data_disk[1].disk_size_gb <= 8192 ? '60' : attrs.storage_data_disk[1].disk_size_gb <= 16384 ? '70' : '80') + ' ' + (attrs.storage_data_disk[1].managed_disk_type.endsWith('ZRS') ? 'ZRS' : 'LRS') + ' Disk'}"
+  - id: data_disk_2_months
+    unit: disk-month
+    quantity: "1"
+    when: "has(attrs.storage_data_disk) && size(attrs.storage_data_disk) > 2 && has(attrs.storage_data_disk[2].managed_disk_type) && has(attrs.storage_data_disk[2].disk_size_gb)"
+    price:
+      service: Storage
+      filters:
+        productName: "${attrs.storage_data_disk[2].managed_disk_type.startsWith('Premium') ? 'Premium SSD Managed Disks' : attrs.storage_data_disk[2].managed_disk_type.startsWith('StandardSSD') ? 'Standard SSD Managed Disks' : 'Standard HDD Managed Disks'}"
+        meterName: "${(attrs.storage_data_disk[2].managed_disk_type.startsWith('Premium') ? 'P' : attrs.storage_data_disk[2].managed_disk_type.startsWith('StandardSSD') ? 'E' : 'S') + (attrs.storage_data_disk[2].disk_size_gb <= 4 && !attrs.storage_data_disk[2].managed_disk_type.startsWith('Standard_') ? '1' : attrs.storage_data_disk[2].disk_size_gb <= 8 && !attrs.storage_data_disk[2].managed_disk_type.startsWith('Standard_') ? '2' : attrs.storage_data_disk[2].disk_size_gb <= 16 && !attrs.storage_data_disk[2].managed_disk_type.startsWith('Standard_') ? '3' : attrs.storage_data_disk[2].disk_size_gb <= 32 ? '4' : attrs.storage_data_disk[2].disk_size_gb <= 64 ? '6' : attrs.storage_data_disk[2].disk_size_gb <= 128 ? '10' : attrs.storage_data_disk[2].disk_size_gb <= 256 ? '15' : attrs.storage_data_disk[2].disk_size_gb <= 512 ? '20' : attrs.storage_data_disk[2].disk_size_gb <= 1024 ? '30' : attrs.storage_data_disk[2].disk_size_gb <= 2048 ? '40' : attrs.storage_data_disk[2].disk_size_gb <= 4096 ? '50' : attrs.storage_data_disk[2].disk_size_gb <= 8192 ? '60' : attrs.storage_data_disk[2].disk_size_gb <= 16384 ? '70' : '80') + ' ' + (attrs.storage_data_disk[2].managed_disk_type.endsWith('ZRS') ? 'ZRS' : 'LRS') + ' Disk'}"
+  - id: data_disk_3_months
+    unit: disk-month
+    quantity: "1"
+    when: "has(attrs.storage_data_disk) && size(attrs.storage_data_disk) > 3 && has(attrs.storage_data_disk[3].managed_disk_type) && has(attrs.storage_data_disk[3].disk_size_gb)"
+    price:
+      service: Storage
+      filters:
+        productName: "${attrs.storage_data_disk[3].managed_disk_type.startsWith('Premium') ? 'Premium SSD Managed Disks' : attrs.storage_data_disk[3].managed_disk_type.startsWith('StandardSSD') ? 'Standard SSD Managed Disks' : 'Standard HDD Managed Disks'}"
+        meterName: "${(attrs.storage_data_disk[3].managed_disk_type.startsWith('Premium') ? 'P' : attrs.storage_data_disk[3].managed_disk_type.startsWith('StandardSSD') ? 'E' : 'S') + (attrs.storage_data_disk[3].disk_size_gb <= 4 && !attrs.storage_data_disk[3].managed_disk_type.startsWith('Standard_') ? '1' : attrs.storage_data_disk[3].disk_size_gb <= 8 && !attrs.storage_data_disk[3].managed_disk_type.startsWith('Standard_') ? '2' : attrs.storage_data_disk[3].disk_size_gb <= 16 && !attrs.storage_data_disk[3].managed_disk_type.startsWith('Standard_') ? '3' : attrs.storage_data_disk[3].disk_size_gb <= 32 ? '4' : attrs.storage_data_disk[3].disk_size_gb <= 64 ? '6' : attrs.storage_data_disk[3].disk_size_gb <= 128 ? '10' : attrs.storage_data_disk[3].disk_size_gb <= 256 ? '15' : attrs.storage_data_disk[3].disk_size_gb <= 512 ? '20' : attrs.storage_data_disk[3].disk_size_gb <= 1024 ? '30' : attrs.storage_data_disk[3].disk_size_gb <= 2048 ? '40' : attrs.storage_data_disk[3].disk_size_gb <= 4096 ? '50' : attrs.storage_data_disk[3].disk_size_gb <= 8192 ? '60' : attrs.storage_data_disk[3].disk_size_gb <= 16384 ? '70' : '80') + ' ' + (attrs.storage_data_disk[3].managed_disk_type.endsWith('ZRS') ? 'ZRS' : 'LRS') + ' Disk'}"
+gaps:
+  - id: unmanaged_disks
+    when: "has(attrs.storage_os_disk[0].vhd_uri)"
+    reason: >-
+      unmanaged disks are page blobs of a storage account; give their size as stored data
+      there

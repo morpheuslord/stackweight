@@ -1,13 +1,20 @@
-# google_storage_bucket: storage by class and location type, and Class A and Class B
-# operations. Dual-region buckets are not covered. Data out is priced by gcp.egress.
+# google_storage_bucket: data stored by class and place, operations of class A (writes, lists)
+# and class B (reads), and the retrieval price of the colder classes.
 # Follows Infracost's cost model for this type (Apache-2.0; see THIRD_PARTY_NOTICES.md).
-# Price filters use the SKU fields of the Cloud Billing Catalog API: description,
-# resource_family, resource_group and usage_type (category.resourceFamily and so on).
 type: google_storage_bucket
 provider: gcp
 derived_from_infracost: true
 references:
   - https://cloud.google.com/storage/pricing
+tables:
+  class:
+    "STANDARD": "Standard"
+    "NEARLINE": "Nearline"
+    "COLDLINE": "Coldline"
+    "ARCHIVE": "Archive"
+    "REGIONAL": "Standard"
+    "MULTI_REGIONAL": "Standard"
+    "DURABLE_REDUCED_AVAILABILITY": "Durable Reduced Availability"
 components:
   - id: storage
     unit: GiB-month
@@ -17,26 +24,33 @@ components:
     price:
       service: Cloud Storage
       filters:
-        usage_type: OnDemand
-        resource_family: Storage
-        resource_group: "${attrs.storage_class == 'NEARLINE' ? 'NearlineStorage' : (attrs.storage_class == 'COLDLINE' ? 'ColdlineStorage' : (attrs.storage_class == 'ARCHIVE' ? 'ArchiveStorage' : (attrs.location in ['US', 'EU', 'ASIA'] ? 'MultiRegionalStorage' : 'RegionalStorage')))}"
+        description_prefix: "${tables.class[attrs.storage_class]} Storage"
+        description_contains: "${attrs.location in ['US', 'EU', 'ASIA', 'us', 'eu', 'asia'] ? 'Multi-region' : ((attrs.location in ['NAM4', 'EUR4', 'ASIA1', 'EUR5', 'EUR7', 'EUR8', 'nam4', 'eur4', 'asia1'] || (has(attrs.custom_placement_config) && size(attrs.custom_placement_config) > 0)) ? 'Dual-region' : 'Storage')}"
+        description_not_contains: "${attrs.location in ['US', 'EU', 'ASIA', 'us', 'eu', 'asia'] || (attrs.location in ['NAM4', 'EUR4', 'ASIA1', 'EUR5', 'EUR7', 'EUR8', 'nam4', 'eur4', 'asia1'] || (has(attrs.custom_placement_config) && size(attrs.custom_placement_config) > 0)) ? 'Early Delete' : 'ual-region'}"
   - id: class_a_operations
-    unit: 10K operations
-    quantity: "usage.class_a_operations_per_month / 10000.0"
+    unit: operation
+    quantity: "usage.class_a_operations_per_month"
     usage_keys: [class_a_operations_per_month]
     price:
       service: Cloud Storage
       filters:
-        usage_type: OnDemand
-        description_prefix: "${attrs.storage_class == 'NEARLINE' ? 'Nearline' : (attrs.storage_class == 'COLDLINE' ? 'Coldline' : (attrs.storage_class == 'ARCHIVE' ? 'Archive' : 'Standard'))}"
-        description_contains: Class A Operations
+        description: "${attrs.location in ['US', 'EU', 'ASIA', 'us', 'eu', 'asia'] ? 'Multi-Region' : ((attrs.location in ['NAM4', 'EUR4', 'ASIA1', 'EUR5', 'EUR7', 'EUR8', 'nam4', 'eur4', 'asia1'] || (has(attrs.custom_placement_config) && size(attrs.custom_placement_config) > 0)) ? 'Dual-Region' : 'Regional')} ${tables.class[attrs.storage_class]} Class A Operations"
   - id: class_b_operations
-    unit: 10K operations
-    quantity: "usage.class_b_operations_per_month / 10000.0"
+    unit: operation
+    quantity: "usage.class_b_operations_per_month"
     usage_keys: [class_b_operations_per_month]
     price:
       service: Cloud Storage
       filters:
-        usage_type: OnDemand
-        description_prefix: "${attrs.storage_class == 'NEARLINE' ? 'Nearline' : (attrs.storage_class == 'COLDLINE' ? 'Coldline' : (attrs.storage_class == 'ARCHIVE' ? 'Archive' : 'Standard'))}"
-        description_contains: Class B Operations
+        description: "${attrs.location in ['US', 'EU', 'ASIA', 'us', 'eu', 'asia'] ? 'Multi-Region' : ((attrs.location in ['NAM4', 'EUR4', 'ASIA1', 'EUR5', 'EUR7', 'EUR8', 'nam4', 'eur4', 'asia1'] || (has(attrs.custom_placement_config) && size(attrs.custom_placement_config) > 0)) ? 'Dual-Region' : 'Regional')} ${tables.class[attrs.storage_class]} Class B Operations"
+  - id: retrieval
+    unit: GiB
+    unit_bytes: 1073741824
+    quantity: "usage.retrieved_bytes_per_month / unit_bytes"
+    usage_keys: [retrieved_bytes_per_month]
+    skip_without_usage: true
+    when: "attrs.storage_class in ['NEARLINE', 'COLDLINE', 'ARCHIVE']"
+    price:
+      service: Cloud Storage
+      filters:
+        description: "${tables.class[attrs.storage_class]} Data Retrieval"

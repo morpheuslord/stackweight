@@ -1,0 +1,12 @@
+# google_vertex_ai_endpoint: machines of the models deployed to it.
+type: google_vertex_ai_endpoint
+provider: gcp
+references:
+  - https://cloud.google.com/vertex-ai/pricing
+components: []
+gaps:
+  - id: price
+    when: "true"
+    reason: >-
+      an endpoint is billed for the machines of the models deployed to it; describe them as
+      google_compute_instance

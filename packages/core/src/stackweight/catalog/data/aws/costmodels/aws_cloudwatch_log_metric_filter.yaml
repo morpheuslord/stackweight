@@ -1,0 +1,15 @@
+# aws_cloudwatch_log_metric_filter: the custom metric the filter publishes. The first ten of an
+# account are free.
+type: aws_cloudwatch_log_metric_filter
+provider: aws
+references:
+  - https://aws.amazon.com/cloudwatch/pricing/
+components:
+  - id: custom_metric
+    unit: metric
+    quantity: "1"
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonCloudWatch
+      filters:
+        usagetype_name: "CW:MetricMonitorUsage"

@@ -1,0 +1,14 @@
+# google_privateca_ca_pool: certificates issued in the month, by tier, cheaper in volume.
+type: google_privateca_ca_pool
+provider: gcp
+references:
+  - https://cloud.google.com/certificate-authority-service/pricing
+components:
+  - id: certificates
+    unit: certificate
+    quantity: "usage.certificates_issued_per_month"
+    usage_keys: [certificates_issued_per_month]
+    price:
+      service: Certificate Authority Service
+      filters:
+        description: "Issued Certificate Count (${attrs.tier == 'DEVOPS' ? 'DevOps' : 'Enterprise'})"

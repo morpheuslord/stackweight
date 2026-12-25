@@ -1,0 +1,12 @@
+# aws_savingsplans_savings_plan: a commitment to spend an amount every hour.
+type: aws_savingsplans_savings_plan
+provider: aws
+references:
+  - https://aws.amazon.com/savingsplans/pricing/
+components: []
+gaps:
+  - id: price
+    when: "true"
+    reason: >-
+      a savings plan is a promise to spend, not a charge of its own; set its share and
+      discount under commitments in the project settings

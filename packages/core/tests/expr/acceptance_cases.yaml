@@ -237,3 +237,25 @@
   source: size(attrs.items)
   activation: {attrs: {items: {$range: 20000}}}
   error: list
+
+# Text helpers for sizes that hold a number, such as "standard-4" or "ml.m5.large"
+- name: replace_text
+  source: attrs.size.replace('ml.', '')
+  activation: {attrs: {size: ml.m5.large}}
+  result: m5.large
+- name: part_of_text
+  source: double(attrs.size.part('-', 1)) * 2.0
+  activation: {attrs: {size: standard-4}}
+  result: 8.0
+- name: part_from_the_end
+  source: attrs.size.part('-', -1)
+  activation: {attrs: {size: custom-4-8192}}
+  result: "8192"
+- name: capture_a_number
+  source: double(attrs.size.capture('_[A-Z]+([0-9]+)')) + 0.0
+  activation: {attrs: {size: Standard_D16ds_v5}}
+  result: 16.0
+- name: capture_without_a_match_is_empty
+  source: attrs.size.capture('_v([0-9]+)$')
+  activation: {attrs: {size: Standard_B1ms}}
+  result: ""

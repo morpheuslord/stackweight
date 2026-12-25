@@ -1,7 +1,6 @@
-# aws_msk_cluster: broker hours and broker storage for provisioned clusters.
+# aws_msk_cluster: broker hours, the disks of Standard brokers with the throughput bought for
+# them, tiered storage, and what Express brokers take in and keep.
 # Follows Infracost's cost model for this type (Apache-2.0; see THIRD_PARTY_NOTICES.md).
-# Price filters use the attribute names of the AWS Price List API offer files. Broker rows name
-# the broker in the usage type as Kafka.<size>, so the match ignores letter case.
 type: aws_msk_cluster
 provider: aws
 derived_from_infracost: true
@@ -10,21 +9,69 @@ references:
 components:
   - id: broker_hours
     unit: hour
-    quantity: "730 * attrs.number_of_broker_nodes"
+    quantity: "month_hours * attrs.number_of_broker_nodes"
+    filters_checked: 2026-12-25
     price:
       service: AmazonMSK
       unit: hours
       filters:
-        group: Broker
         operation: RunBroker
         usagetype_isuffix: "-${attrs.broker_node_group_info[0].instance_type}"
   - id: broker_storage
     unit: GB-month
-    quantity: "attrs.number_of_broker_nodes * attrs.broker_node_group_info[0].storage_info[0].ebs_storage_info[0].volume_size"
+    quantity: "double(attrs.number_of_broker_nodes) * double(attrs.broker_node_group_info[0].storage_info[0].ebs_storage_info[0].volume_size)"
+    when: "!attrs.broker_node_group_info[0].instance_type.startsWith('express') && has(attrs.broker_node_group_info[0].storage_info) && size(attrs.broker_node_group_info[0].storage_info) > 0 && has(attrs.broker_node_group_info[0].storage_info[0].ebs_storage_info) && size(attrs.broker_node_group_info[0].storage_info[0].ebs_storage_info) > 0 && has(attrs.broker_node_group_info[0].storage_info[0].ebs_storage_info[0].volume_size)"
+    filters_checked: 2026-12-25
     price:
       service: AmazonMSK
-      unit: GB-Mo
       filters:
-        group: Storage
-        operation: RunVolume
-        usagetype_suffix: Kafka.Storage.GP2
+        usagetype_name: Kafka.Storage.GP2
+  - id: storage_throughput
+    unit: MiBps-month
+    quantity: "double(attrs.number_of_broker_nodes) * double(attrs.broker_node_group_info[0].storage_info[0].ebs_storage_info[0].provisioned_throughput[0].volume_throughput)"
+    when: "!attrs.broker_node_group_info[0].instance_type.startsWith('express') && has(attrs.broker_node_group_info[0].storage_info) && size(attrs.broker_node_group_info[0].storage_info) > 0 && has(attrs.broker_node_group_info[0].storage_info[0].ebs_storage_info) && size(attrs.broker_node_group_info[0].storage_info[0].ebs_storage_info) > 0 && has(attrs.broker_node_group_info[0].storage_info[0].ebs_storage_info[0].volume_size) && has(attrs.broker_node_group_info[0].storage_info[0].ebs_storage_info[0].provisioned_throughput) && size(attrs.broker_node_group_info[0].storage_info[0].ebs_storage_info[0].provisioned_throughput) > 0 && has(attrs.broker_node_group_info[0].storage_info[0].ebs_storage_info[0].provisioned_throughput[0].enabled) && attrs.broker_node_group_info[0].storage_info[0].ebs_storage_info[0].provisioned_throughput[0].enabled == true"
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonMSK
+      filters:
+        usagetype_name: Kafka.Throughput
+  - id: tiered_storage
+    unit: GB-month
+    unit_bytes: 1073741824
+    quantity: "usage.tiered_stored_bytes / unit_bytes"
+    usage_keys: [tiered_stored_bytes]
+    when: "has(attrs.storage_mode) && attrs.storage_mode == 'TIERED'"
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonMSK
+      filters:
+        usagetype_name: Kafka.Storage.Tiered
+  - id: express_data_in
+    unit: GB
+    unit_bytes: 1073741824
+    quantity: "usage.received_bytes_per_month / unit_bytes"
+    usage_keys: [received_bytes_per_month]
+    when: "attrs.broker_node_group_info[0].instance_type.startsWith('express')"
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonMSK
+      filters:
+        usagetype_name: Express.In-Bytes
+        operation: Data-In
+  - id: express_storage
+    unit: GB-month
+    unit_bytes: 1073741824
+    quantity: "usage.stored_bytes / unit_bytes"
+    usage_keys: [stored_bytes]
+    when: "attrs.broker_node_group_info[0].instance_type.startsWith('express')"
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonMSK
+      filters:
+        usagetype_name: Express.Storage
+gaps:
+  - id: broker_storage_size
+    when: "!attrs.broker_node_group_info[0].instance_type.startsWith('express') && !(has(attrs.broker_node_group_info[0].storage_info) && size(attrs.broker_node_group_info[0].storage_info) > 0 && has(attrs.broker_node_group_info[0].storage_info[0].ebs_storage_info) && size(attrs.broker_node_group_info[0].storage_info[0].ebs_storage_info) > 0 && has(attrs.broker_node_group_info[0].storage_info[0].ebs_storage_info[0].volume_size))"
+    reason: >-
+      the size of the brokers' disks is not set in the code; set volume_size under
+      ebs_storage_info

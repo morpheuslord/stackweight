@@ -1,0 +1,48 @@
+# google_compute_global_forwarding_rule: a project's first five global rules share one hourly
+# price and each one after them costs less. The load balancer also charges for each GiB it takes
+# in or sends back.
+type: google_compute_global_forwarding_rule
+provider: gcp
+references:
+  - https://cloud.google.com/load-balancing/pricing
+components:
+  - id: rule_hours
+    unit: hour
+    quantity: "month_hours"
+    when: "attrs.target_kind != 'endpoint' && (has(attrs.load_balancing_scheme) ? attrs.load_balancing_scheme : 'EXTERNAL') != 'INTERNAL_MANAGED'"
+    bundle:
+      charged: 730
+      covers: 3650
+      beyond:
+        description_prefix: Cloud Load Balancer Forwarding Rule Additional Global
+    price:
+      service: Networking
+      region: global
+      filters:
+        description_prefix: Cloud Load Balancer Forwarding Rule Minimum Global
+  - id: data_processed
+    unit: GiB
+    unit_bytes: 1073741824
+    quantity: "usage.bytes_processed_per_month / unit_bytes"
+    usage_keys: [bytes_processed_per_month]
+    when: "attrs.target_kind != 'endpoint'"
+    price:
+      service: Networking
+      filters:
+        description_prefix: "${(has(attrs.load_balancing_scheme) ? attrs.load_balancing_scheme : 'EXTERNAL') == 'INTERNAL_MANAGED' ? 'Cross Regional Internal Application Load Balancer Inbound Data Processing' : 'Global External Application Load Balancer Inbound Data Processing'}"
+  - id: proxy_instance_hours
+    unit: hour
+    quantity: "month_hours * 3"
+    when: "attrs.target_kind != 'endpoint' && (has(attrs.load_balancing_scheme) ? attrs.load_balancing_scheme : 'EXTERNAL') == 'INTERNAL_MANAGED'"
+    price:
+      service: Networking
+      filters:
+        description_prefix: Cross Regional Internal Application Load Balancer Proxy Instance Charge
+  - id: endpoint_hours
+    unit: hour
+    quantity: "month_hours"
+    when: "attrs.target_kind == 'endpoint'"
+    price:
+      service: Networking
+      filters:
+        description_prefix: Networking Private Service Connect Consumer End Point

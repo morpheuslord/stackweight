@@ -1,0 +1,27 @@
+# azurerm_databricks_workspace: Databricks units by workload; the virtual machines of its
+# clusters come on top.
+# Follows Infracost's cost model for this type (Apache-2.0; see THIRD_PARTY_NOTICES.md).
+type: azurerm_databricks_workspace
+provider: azure
+derived_from_infracost: true
+references:
+  - https://azure.microsoft.com/en-us/pricing/details/databricks/
+components:
+  - id: all_purpose_units
+    unit: DBU
+    quantity: "usage.all_purpose_dbu_per_month"
+    usage_keys: [all_purpose_dbu_per_month]
+    skip_without_usage: true
+    price:
+      service: Azure Databricks
+      filters:
+        skuName: "${attrs.sku == 'premium' ? 'Premium' : 'Standard'} All-purpose Compute"
+  - id: jobs_units
+    unit: DBU
+    quantity: "usage.jobs_dbu_per_month"
+    usage_keys: [jobs_dbu_per_month]
+    skip_without_usage: true
+    price:
+      service: Azure Databricks
+      filters:
+        skuName: "${attrs.sku == 'premium' ? 'Premium' : 'Standard'} Jobs Compute"

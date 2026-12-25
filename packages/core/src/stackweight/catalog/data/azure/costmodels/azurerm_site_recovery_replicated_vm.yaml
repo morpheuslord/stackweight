@@ -1,0 +1,12 @@
+# azurerm_site_recovery_replicated_vm: a monthly price for each replicated machine.
+type: azurerm_site_recovery_replicated_vm
+provider: azure
+references:
+  - https://azure.microsoft.com/en-us/pricing/details/site-recovery/
+components: []
+gaps:
+  - id: price
+    when: "true"
+    reason: >-
+      a replicated machine has a monthly price after its first 31 days, and its replica disks
+      cost as managed disks; add both

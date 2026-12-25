@@ -1,0 +1,16 @@
+# aws_db_proxy_endpoint: an extra proxy endpoint is an interface endpoint, billed in each zone
+# it has a subnet in.
+type: aws_db_proxy_endpoint
+provider: aws
+references:
+  - https://aws.amazon.com/rds/proxy/pricing/
+  - https://aws.amazon.com/privatelink/pricing/
+components:
+  - id: endpoint_hours
+    unit: hour
+    quantity: "month_hours * size(attrs.vpc_subnet_ids)"
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonVPC
+      filters:
+        usagetype_name: VpcEndpoint-Hours

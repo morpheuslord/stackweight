@@ -1,0 +1,24 @@
+# aws_bedrockagentcore_agent_runtime: vCPU and memory a runtime uses while sessions run.
+type: aws_bedrockagentcore_agent_runtime
+provider: aws
+references:
+  - https://aws.amazon.com/bedrock/agentcore/pricing/
+components:
+  - id: vcpu_hours
+    unit: vCPU-hour
+    quantity: "usage.vcpu_hours_per_month"
+    usage_keys: [vcpu_hours_per_month]
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonBedrockAgentCore
+      filters:
+        usagetype_name: "Runtime:Consumption-based:vCPU"
+  - id: memory_hours
+    unit: GB-hour
+    quantity: "usage.memory_gb_hours_per_month"
+    usage_keys: [memory_gb_hours_per_month]
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonBedrockAgentCore
+      filters:
+        usagetype_name: "Runtime:Consumption-based:Memory"

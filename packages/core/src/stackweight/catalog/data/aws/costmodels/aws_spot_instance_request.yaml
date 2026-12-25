@@ -1,0 +1,12 @@
+# aws_spot_instance_request: Spot Instances have no list price.
+type: aws_spot_instance_request
+provider: aws
+references:
+  - https://aws.amazon.com/ec2/spot/pricing/
+components: []
+gaps:
+  - id: spot_price
+    when: "true"
+    reason: >-
+      the Spot price changes all day and is not in the price list; replace the type with an
+      on-demand instance in a scenario to see the most it can cost

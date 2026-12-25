@@ -10,8 +10,8 @@ page its figures were copied from and the day it was read.
 Azure size names are matched without regard to case, as Azure does; GCP names are matched as
 written (they are lower case).
 
-Cloud SQL custom tiers need no file: their name carries the size (see
-:func:`cloud_sql_custom_spec`).
+Cloud SQL custom tiers and Compute Engine custom machine types need no file: their name carries
+the size (see :func:`cloud_sql_custom_spec` and :func:`custom_machine_spec`).
 """
 
 from __future__ import annotations
@@ -34,6 +34,7 @@ __all__ = [
     "DATA_DIR",
     "PUBLISHED_PROVIDERS",
     "cloud_sql_custom_spec",
+    "custom_machine_spec",
     "load_published_specs",
     "published_spec",
     "read_spec_file",
@@ -55,6 +56,17 @@ type _Provider = Literal["azure", "gcp"]
 # Only that exact form is read; N4 names (db-custom-N4-...) and any suffix are left out.
 _CLOUD_SQL_CUSTOM: Final = re.compile(r"db-custom-([1-9][0-9]*)-([1-9][0-9]*)")
 _MIB_PER_GIB: Final = 1024
+
+# Compute Engine custom machine types are named [SERIES-]custom-{vCPUs}-{memory in MB}, with
+# -ext for extended memory; N1 names have no series, as "Create a VM with a custom machine
+# type" states (https://docs.cloud.google.com/compute/docs/instances/creating-instance-with-custom-machine-type,
+# read 2026-12-25). The shared-core E2 forms (e2-custom-micro-1024) name a size in place of the
+# vCPUs, and a guest sees two.
+_CUSTOM_MACHINE: Final = re.compile(
+    r"(?:(?:n2|n2d|n4|n4a|n4d|e2|g2)-)?custom-([1-9][0-9]*)-([1-9][0-9]*)(?:-ext)?"
+)
+_CUSTOM_SHARED: Final = re.compile(r"e2-custom-(?:micro|small|medium)-([1-9][0-9]*)")
+_SHARED_CORE_VCPUS: Final = 2
 
 
 class _Size(BaseModel):
@@ -152,12 +164,36 @@ def cloud_sql_custom_spec(name: str) -> InstanceSpec | None:
     )
 
 
+def custom_machine_spec(name: str) -> InstanceSpec | None:
+    """Read the size from a custom machine type name such as ``n2-custom-4-8192``.
+
+    Args:
+        name: The machine type.
+
+    Returns:
+        The vCPUs and memory the name states, or ``None`` when it is not a custom type's name.
+    """
+    shared = _CUSTOM_SHARED.fullmatch(name)
+    match = shared or _CUSTOM_MACHINE.fullmatch(name)
+    if match is None:
+        return None
+    return InstanceSpec(
+        vcpu=_SHARED_CORE_VCPUS if shared else int(match[1]),
+        memory_gib=int(match[1] if shared else match[2]) / _MIB_PER_GIB,
+        network_gbps=None,
+        ebs_mbps=None,
+    )
+
+
 def published_spec(provider: str, name: str) -> InstanceSpec | None:
     """Return the published size of machine type ``name``, or ``None`` when not listed.
 
-    GCP names not in the size file are also read as Cloud SQL custom tiers.
+    GCP names not in the size file are also read as Cloud SQL custom tiers and as custom machine
+    types.
     """
-    found = load_published_specs(provider).get(_key(provider, name))
+    # Cloud SQL sells the N1 sizes under their own name with db- in front.
+    known = name.removeprefix("db-") if provider == "gcp" and name.startswith("db-n1-") else name
+    found = load_published_specs(provider).get(_key(provider, known))
     if found is None and provider == "gcp":
-        return cloud_sql_custom_spec(name)
+        return cloud_sql_custom_spec(name) or custom_machine_spec(name)
     return found

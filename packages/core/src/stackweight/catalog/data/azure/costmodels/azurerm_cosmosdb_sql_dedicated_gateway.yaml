@@ -1,0 +1,15 @@
+# azurerm_cosmosdb_sql_dedicated_gateway: gateway instances by size.
+type: azurerm_cosmosdb_sql_dedicated_gateway
+provider: azure
+references:
+  - https://azure.microsoft.com/en-us/pricing/details/cosmos-db/
+components:
+  - id: instance_hours
+    unit: hour
+    quantity: "month_hours * attrs.instance_count"
+    filters_checked: 2026-12-25
+    price:
+      service: Azure Cosmos DB
+      filters:
+        productName_prefix: Azure Cosmos DB Dedicated Gateway
+        meterName: "${attrs.instance_size.replace('Cosmos.', '')}"

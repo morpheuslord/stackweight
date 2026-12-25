@@ -1,0 +1,13 @@
+# aws_bedrockagent_agent: an agent is free; the model it uses is billed by the tokens it reads
+# and writes.
+type: aws_bedrockagent_agent
+provider: aws
+references:
+  - https://aws.amazon.com/bedrock/pricing/
+components: []
+gaps:
+  - id: model_tokens
+    when: "true"
+    reason: >-
+      the cost is the tokens of the model it calls, which depends on the model and the length
+      of each conversation; add the model as an outside service with your price per request

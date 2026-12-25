@@ -1,0 +1,180 @@
+# Provider defaults, from the Terraform provider documentation of each type.
+- type: google_compute_instance_group_manager
+  attribute: target_size
+  value: 1
+  source: assumed
+  reason: an autoscaler sets the number of machines; one assumed
+  reference: https://registry.terraform.io/providers/hashicorp/google/latest/docs/resources/compute_instance_group_manager
+- type: google_compute_region_instance_group_manager
+  attribute: target_size
+  value: 1
+  source: assumed
+  reason: an autoscaler sets the number of machines; one assumed
+  reference: https://registry.terraform.io/providers/hashicorp/google/latest/docs/resources/compute_region_instance_group_manager
+- type: google_container_node_pool
+  attribute: initial_node_count
+  value: 1
+  source: assumed
+  reason: the number of nodes is not in the code; one per zone assumed
+  reference: https://registry.terraform.io/providers/hashicorp/google/latest/docs/resources/container_node_pool
+- type: google_container_cluster
+  attribute: initial_node_count
+  value: 1
+  source: assumed
+  reason: the default pool starts with one node in each zone when the code gives no number
+  reference: https://registry.terraform.io/providers/hashicorp/google/latest/docs/resources/container_cluster
+- type: google_compute_region_disk
+  attribute: type
+  value: "pd-standard"
+  source: default
+  reference: https://registry.terraform.io/providers/hashicorp/google/latest/docs/resources/compute_region_disk
+- type: google_compute_disk
+  attribute: size
+  value: 10
+  source: assumed
+  reason: a disk made from an image or a snapshot takes its size; 10 GB, the size of most public Linux images, assumed
+  when: "has(attrs.image) || has(attrs.snapshot)"
+  reference: https://registry.terraform.io/providers/hashicorp/google/latest/docs/resources/compute_disk
+- type: google_compute_region_disk
+  attribute: size
+  value: 10
+  source: assumed
+  reason: a disk made from an image or a snapshot takes its size; 10 GB, the size of most public Linux images, assumed
+  when: "has(attrs.image) || has(attrs.snapshot)"
+  reference: https://registry.terraform.io/providers/hashicorp/google/latest/docs/resources/compute_region_disk
+- type: google_compute_disk
+  attribute: size
+  value: 500
+  source: default
+  when: "(attrs.type.endsWith('pd-standard'))"
+  reference: https://cloud.google.com/sdk/gcloud/reference/compute/disks/create
+- type: google_compute_disk
+  attribute: size
+  value: 100
+  source: default
+  when: "!(attrs.type.endsWith('pd-standard'))"
+  reference: https://cloud.google.com/sdk/gcloud/reference/compute/disks/create
+- type: google_compute_region_disk
+  attribute: size
+  value: 500
+  source: default
+  when: "(attrs.type.endsWith('pd-standard'))"
+  reference: https://cloud.google.com/sdk/gcloud/reference/compute/disks/create
+- type: google_compute_region_disk
+  attribute: size
+  value: 100
+  source: default
+  when: "!(attrs.type.endsWith('pd-standard'))"
+  reference: https://cloud.google.com/sdk/gcloud/reference/compute/disks/create
+- type: google_cloud_run_service
+  attribute: template.spec.containers.resources.limits
+  value: {"cpu": "1", "memory": "512Mi"}
+  source: default
+  reference: https://cloud.google.com/run/docs/configuring/services/memory-limits
+- type: google_cloud_run_v2_job
+  attribute: template.template.containers.resources.limits
+  value: {"cpu": "1", "memory": "512Mi"}
+  source: default
+  reference: https://registry.terraform.io/providers/hashicorp/google/latest/docs/resources/cloud_run_v2_job
+- type: google_cloud_run_v2_worker_pool
+  attribute: template.containers.resources.limits
+  value: {"cpu": "1", "memory": "512Mi"}
+  source: default
+  reference: https://registry.terraform.io/providers/hashicorp/google/latest/docs/resources/cloud_run_v2_worker_pool
+- type: google_cloudfunctions_function
+  attribute: available_memory_mb
+  value: 256
+  source: default
+  reference: https://registry.terraform.io/providers/hashicorp/google/latest/docs/resources/cloudfunctions_function
+- type: google_alloydb_instance
+  attribute: machine_config.cpu_count
+  value: 2
+  source: assumed
+  reason: the machine size is not in the code; the smallest common one, 2 vCPUs, assumed
+  reference: https://registry.terraform.io/providers/hashicorp/google/latest/docs/resources/alloydb_instance
+- type: google_vpc_access_connector
+  attribute: machine_type
+  value: "e2-micro"
+  source: default
+  reference: https://registry.terraform.io/providers/hashicorp/google/latest/docs/resources/vpc_access_connector
+- type: google_vpc_access_connector
+  attribute: min_instances
+  value: 2
+  source: default
+  reference: https://registry.terraform.io/providers/hashicorp/google/latest/docs/resources/vpc_access_connector
+- type: google_privateca_certificate_authority
+  attribute: tier
+  value: "ENTERPRISE"
+  source: assumed
+  reason: the pool that holds the tier is not in the code; the Enterprise tier assumed
+  reference: https://registry.terraform.io/providers/hashicorp/google/latest/docs/resources/privateca_certificate_authority
+- type: google_workbench_instance
+  attribute: gce_setup.machine_type
+  value: "e2-standard-4"
+  source: assumed
+  reason: the machine type is not in the code; the default of the console, e2-standard-4, assumed
+  reference: https://registry.terraform.io/providers/hashicorp/google/latest/docs/resources/workbench_instance
+- type: google_dataproc_cluster
+  attribute: cluster_config.master_config.machine_type
+  value: "n1-standard-4"
+  source: assumed
+  reason: the machine type is not in the code; n1-standard-4 assumed
+  reference: https://registry.terraform.io/providers/hashicorp/google/latest/docs/resources/dataproc_cluster
+- type: google_dataproc_cluster
+  attribute: cluster_config.worker_config.machine_type
+  value: "n1-standard-4"
+  source: assumed
+  reason: the machine type is not in the code; n1-standard-4 assumed
+  reference: https://registry.terraform.io/providers/hashicorp/google/latest/docs/resources/dataproc_cluster
+- type: google_cloudbuild_worker_pool
+  attribute: worker_config.machine_type
+  value: "e2-standard-2"
+  source: assumed
+  reason: the machine type is not in the code; e2-standard-2 assumed
+  reference: https://registry.terraform.io/providers/hashicorp/google/latest/docs/resources/cloudbuild_worker_pool
+# Whether a rule is the front of a load balancer or an endpoint of Private Service Connect: they
+# have different prices. A target that is not known is taken for a load balancer's.
+- type: google_compute_forwarding_rule
+  attribute: target_kind
+  value: endpoint
+  source: default
+  when: "has(attrs.target) && (attrs.target.contains('serviceAttachments') || attrs.target in ['all-apis', 'vpc-sc'])"
+  reference: https://registry.terraform.io/providers/hashicorp/google/latest/docs/resources/compute_forwarding_rule
+- type: google_compute_forwarding_rule
+  attribute: target_kind
+  value: balancer
+  source: default
+  when: "!(has(attrs.target) && (attrs.target.contains('serviceAttachments') || attrs.target in ['all-apis', 'vpc-sc']))"
+  reference: https://registry.terraform.io/providers/hashicorp/google/latest/docs/resources/compute_forwarding_rule
+- type: google_compute_forwarding_rule
+  attribute: target_kind
+  value: balancer
+  source: assumed
+  reason: the target is not known; most forwarding rules are the front of a load balancer
+  reference: https://registry.terraform.io/providers/hashicorp/google/latest/docs/resources/compute_forwarding_rule
+# Whether a rule is the front of a load balancer or an endpoint of Private Service Connect: they
+# have different prices. A target that is not known is taken for a load balancer's.
+- type: google_compute_global_forwarding_rule
+  attribute: target_kind
+  value: endpoint
+  source: default
+  when: "has(attrs.target) && (attrs.target.contains('serviceAttachments') || attrs.target in ['all-apis', 'vpc-sc'])"
+  reference: https://registry.terraform.io/providers/hashicorp/google/latest/docs/resources/compute_global_forwarding_rule
+- type: google_compute_global_forwarding_rule
+  attribute: target_kind
+  value: balancer
+  source: default
+  when: "!(has(attrs.target) && (attrs.target.contains('serviceAttachments') || attrs.target in ['all-apis', 'vpc-sc']))"
+  reference: https://registry.terraform.io/providers/hashicorp/google/latest/docs/resources/compute_global_forwarding_rule
+- type: google_compute_global_forwarding_rule
+  attribute: target_kind
+  value: balancer
+  source: assumed
+  reason: the target is not known; most forwarding rules are the front of a load balancer
+  reference: https://registry.terraform.io/providers/hashicorp/google/latest/docs/resources/compute_global_forwarding_rule
+- type: google_container_cluster
+  attribute: location
+  value: provider-zone
+  source: assumed
+  reason: no region or zone is written, so the cluster goes to the provider's zone; a cluster in one zone is assumed
+  reference: https://registry.terraform.io/providers/hashicorp/google/latest/docs/resources/container_cluster

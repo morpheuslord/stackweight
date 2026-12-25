@@ -46,6 +46,7 @@ from decimal import ROUND_CEILING, Decimal
 from stackweight.catalog.schema import AccountCharge, FreeAllowance
 from stackweight.estimate.components import PricedComponent
 from stackweight.estimate.model import LineItem, TierPool
+from stackweight.models.resource import Resource
 from stackweight.models.values import Source
 from stackweight.pricing.errors import TierError
 from stackweight.pricing.matcher import filters_match, tiered_cost
@@ -59,6 +60,7 @@ __all__ = [
     "AccountPricing",
     "Allowances",
     "allowance_label",
+    "allowances_for",
     "is_pool_member",
 ]
 
@@ -87,6 +89,35 @@ class AccountCredit:
 def allowance_label(provider: str, allowance: FreeAllowance) -> str:
     """Return the line item label for ``allowance``: ``AWS free allowance: <label>``."""
     return f"{provider_label(provider)} free allowance: {allowance.label}"
+
+
+def allowances_for(
+    allowances: Allowances, resources: Iterable[Resource], month_hours: int
+) -> list[tuple[str, FreeAllowance]]:
+    """Return the allowances this stack gets, with hourly amounts added up over the month.
+
+    Args:
+        allowances: The catalog's allowances with their provider.
+        resources: The stack's resources that count, without the excluded ones.
+        month_hours: Hours in the month.
+    """
+    switches = {a.enabled_by.type for _, a in allowances if a.enabled_by is not None}
+    on = {
+        (resource.type, name)
+        for resource in resources
+        if resource.type in switches
+        for name, value in resource.attributes.items()
+        if value.value is True
+    }
+    out: list[tuple[str, FreeAllowance]] = []
+    for provider, allowance in allowances:
+        switch = allowance.enabled_by
+        if switch is not None and not any((switch.type, n) in on for n in switch.attributes):
+            continue
+        if allowance.per_hour:
+            allowance = allowance.model_copy(update={"amount": allowance.amount * month_hours})
+        out.append((provider, allowance))
+    return out
 
 
 def is_pool_member(pc: PricedComponent) -> bool:

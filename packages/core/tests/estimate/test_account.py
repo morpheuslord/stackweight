@@ -6,9 +6,15 @@ from datetime import date
 from decimal import Decimal
 
 import pytest
+from support.estimating import resource
 
-from stackweight.catalog.schema import FreeAllowance
-from stackweight.estimate.account import FREE_ALLOWANCE_ID, AccountPricing, allowance_label
+from stackweight.catalog.schema import AllowanceSwitch, FreeAllowance
+from stackweight.estimate.account import (
+    FREE_ALLOWANCE_ID,
+    AccountPricing,
+    allowance_label,
+    allowances_for,
+)
 from stackweight.estimate.adjustments import PricingAdjustments
 from stackweight.estimate.components import PricedComponent
 from stackweight.estimate.coverage import compute_totals
@@ -292,3 +298,22 @@ def test_range_at_factor_one_equals_the_total(apply: bool) -> None:
     settled = AccountPricing(parts, allowances).settled(apply_allowances=apply)
     adjustments = PricingAdjustments(range_low=1.0, range_high=1.0, free_allowances=apply)
     assert cost_range(settled, adjustments, allowances) == (total(settled), total(settled))
+
+
+def test_an_allowance_that_must_be_switched_on_and_one_by_the_hour() -> None:
+    always = allowance(id="always")
+    provider, base = allowance(amount="10", id="opt_in")
+    switched = base.model_copy(
+        update={
+            "per_hour": True,
+            "enabled_by": AllowanceSwitch(
+                type="azurerm_cosmosdb_account", attributes=["free_tier_enabled"]
+            ),
+        }
+    )
+    offered = [always, (provider, switched)]
+    off = resource("azurerm_cosmosdb_account.a", attrs={"free_tier_enabled": False})
+    on = resource("azurerm_cosmosdb_account.b", attrs={"free_tier_enabled": True})
+    assert [a.id for _, a in allowances_for(offered, [off], 730)] == ["always"]
+    found = allowances_for(offered, [off, on], 720)
+    assert [(a.id, a.amount) for _, a in found] == [("always", Decimal(5)), ("opt_in", 7200)]

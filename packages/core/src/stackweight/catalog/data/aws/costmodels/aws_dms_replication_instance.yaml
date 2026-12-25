@@ -1,0 +1,23 @@
+# aws_dms_replication_instance: replication instance hours and log storage.
+type: aws_dms_replication_instance
+provider: aws
+references:
+  - https://aws.amazon.com/dms/pricing/
+components:
+  - id: instance_hours
+    unit: hour
+    quantity: "month_hours"
+    filters_checked: 2026-12-25
+    price:
+      service: AWSDatabaseMigrationSvc
+      filters:
+        usagetype_name: "${attrs.multi_az ? 'Multi-AZUsg' : 'InstanceUsg'}:${attrs.replication_instance_class}"
+  - id: extra_storage
+    unit: GB-month
+    quantity: "attrs.allocated_storage - (attrs.replication_instance_class.startsWith('dms.t') ? 50.0 : 100.0)"
+    when: "attrs.allocated_storage > (attrs.replication_instance_class.startsWith('dms.t') ? 50 : 100)"
+    filters_checked: 2026-12-25
+    price:
+      service: AWSDatabaseMigrationSvc
+      filters:
+        usagetype_name: "${attrs.multi_az ? 'DMS:Multi-AZ-GP2-Storage' : 'DMS:GP2-Storage'}"

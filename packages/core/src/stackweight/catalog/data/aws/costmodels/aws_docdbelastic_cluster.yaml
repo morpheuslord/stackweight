@@ -1,0 +1,25 @@
+# aws_docdbelastic_cluster: elastic cluster shards by vCPU-hour (two copies of each shard by
+# default) and storage.
+type: aws_docdbelastic_cluster
+provider: aws
+references:
+  - https://aws.amazon.com/documentdb/pricing/
+components:
+  - id: shard_vcpu
+    unit: vCPU-hour
+    quantity: "month_hours * attrs.shard_capacity * attrs.shard_count * (has(attrs.shard_instance_count) ? attrs.shard_instance_count : 2.0)"
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonDocDB
+      filters:
+        usagetype_name: ElasticCPUUsage
+  - id: storage
+    unit: GB-month
+    unit_bytes: 1073741824
+    quantity: "usage.stored_bytes / unit_bytes"
+    usage_keys: [stored_bytes]
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonDocDB
+      filters:
+        usagetype_name: ElasticStorageUsage

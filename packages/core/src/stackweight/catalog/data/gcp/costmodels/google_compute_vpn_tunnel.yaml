@@ -1,0 +1,13 @@
+# google_compute_vpn_tunnel: an hourly price for each tunnel. Data out is charged as egress.
+type: google_compute_vpn_tunnel
+provider: gcp
+references:
+  - https://cloud.google.com/network-connectivity/docs/vpn/pricing
+components:
+  - id: tunnel_hours
+    unit: hour
+    quantity: "month_hours"
+    price:
+      service: Networking
+      filters:
+        description_prefix: Networking Cloud VPN Tunnel

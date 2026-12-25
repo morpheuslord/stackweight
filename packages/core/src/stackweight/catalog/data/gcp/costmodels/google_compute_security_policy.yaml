@@ -1,0 +1,30 @@
+# google_compute_security_policy: a monthly price for the policy and for each rule, and a price
+# for each request it looks at.
+type: google_compute_security_policy
+provider: gcp
+references:
+  - https://cloud.google.com/armor/pricing
+components:
+  - id: policy
+    unit: policy-month
+    quantity: "1"
+    price:
+      service: Networking
+      filters:
+        description: Networking Cloud Armor Policy
+  - id: rules
+    unit: rule-month
+    quantity: "double(size(attrs.rule))"
+    when: "has(attrs.rule) && size(attrs.rule) > 0"
+    price:
+      service: Networking
+      filters:
+        description: Networking Cloud Armor Rule
+  - id: requests
+    unit: request
+    quantity: "usage.requests_per_month"
+    usage_keys: [requests_per_month]
+    price:
+      service: Networking
+      filters:
+        description: Networking Cloud Armor Requests

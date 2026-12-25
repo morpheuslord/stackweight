@@ -1,0 +1,11 @@
+# azurerm_relay_namespace: listeners by the hour and messages.
+type: azurerm_relay_namespace
+provider: azure
+references:
+  - https://azure.microsoft.com/en-us/pricing/details/service-bus/
+components: []
+gaps:
+  - id: price
+    when: "true"
+    reason: >-
+      each listener pays by the hour; add it as an outside service

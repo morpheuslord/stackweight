@@ -1,0 +1,13 @@
+# aws_ecs_task_set: tasks of one deployment set. Its size comes from the service that owns it,
+# so it is priced there.
+type: aws_ecs_task_set
+provider: aws
+references:
+  - https://aws.amazon.com/ecs/pricing/
+components: []
+gaps:
+  - id: shared_with_service
+    when: "true"
+    reason: >-
+      the tasks are counted on aws_ecs_service; add the extra tasks a deployment runs beside
+      the old set by raising the service count

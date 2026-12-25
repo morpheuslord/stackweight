@@ -1,0 +1,13 @@
+# google_active_directory_domain: hours of the domain in each region.
+type: google_active_directory_domain
+provider: gcp
+references:
+  - https://cloud.google.com/managed-microsoft-ad/pricing
+components:
+  - id: domain_hours
+    unit: hour
+    quantity: "month_hours * size(attrs.locations)"
+    price:
+      service: Managed Service for Microsoft Active Directory
+      filters:
+        description: Managed Service for Microsoft Active Directory

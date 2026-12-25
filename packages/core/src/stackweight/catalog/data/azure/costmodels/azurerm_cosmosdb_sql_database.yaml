@@ -1,0 +1,30 @@
+# azurerm_cosmosdb_sql_database: throughput provisioned here, in every region of the account;
+# without one it uses that of its database or of the serverless account. An autoscale maximum is
+# billed for the highest rate each hour reached.
+type: azurerm_cosmosdb_sql_database
+provider: azure
+references:
+  - https://azure.microsoft.com/en-us/pricing/details/cosmos-db/
+components:
+  - id: provisioned_throughput
+    unit: 100 RU/s-hour
+    quantity: "month_hours * attrs.throughput / 100.0 * (has(attrs.account_regions) ? attrs.account_regions : 1)"
+    when: "has(attrs.throughput)"
+    filters_checked: 2026-12-25
+    price:
+      service: Azure Cosmos DB
+      filters:
+        productName: Azure Cosmos DB
+        skuName: "${has(attrs.account_multi_write) && attrs.account_multi_write ? 'mRUs' : 'RUs'}"
+        meterName: "100 ${has(attrs.account_multi_write) && attrs.account_multi_write ? 'Multi-master ' : ''}RU/s"
+  - id: autoscale_throughput
+    unit: 100 RU/s-hour
+    quantity: "month_hours * usage.provisioned_ru_per_s / 100.0 * (has(attrs.account_regions) ? attrs.account_regions : 1)"
+    usage_keys: [provisioned_ru_per_s]
+    when: "has(attrs.autoscale_settings)"
+    filters_checked: 2026-12-25
+    price:
+      service: Azure Cosmos DB
+      filters:
+        productName: Azure Cosmos DB autoscale
+        meterName: AP1 100 RUs

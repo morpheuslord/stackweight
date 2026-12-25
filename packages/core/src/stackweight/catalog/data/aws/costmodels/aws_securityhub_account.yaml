@@ -1,0 +1,25 @@
+# aws_securityhub_account: security checks and findings brought in from other products.
+type: aws_securityhub_account
+provider: aws
+references:
+  - https://aws.amazon.com/security-hub/pricing/
+components:
+  - id: security_checks
+    unit: check
+    quantity: "usage.security_checks_per_month"
+    usage_keys: [security_checks_per_month]
+    filters_checked: 2026-12-25
+    price:
+      service: AWSSecurityHub
+      filters:
+        usagetype_name: PaidComplianceCheck
+  - id: findings
+    unit: event
+    quantity: "usage.findings_per_month"
+    usage_keys: [findings_per_month]
+    skip_without_usage: true
+    filters_checked: 2026-12-25
+    price:
+      service: AWSSecurityHub
+      filters:
+        usagetype_name: "OtherProduct:PaidFindingsIngestion"

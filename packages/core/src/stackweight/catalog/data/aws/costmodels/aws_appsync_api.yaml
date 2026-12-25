@@ -1,0 +1,25 @@
+# aws_appsync_api: an Event API: messages in and out, and the minutes clients stay connected.
+type: aws_appsync_api
+provider: aws
+references:
+  - https://aws.amazon.com/appsync/pricing/
+components:
+  - id: operations
+    unit: operation
+    quantity: "usage.realtime_messages_per_month"
+    usage_keys: [realtime_messages_per_month]
+    filters_checked: 2026-12-25
+    price:
+      service: AWSAppSync
+      filters:
+        usagetype_name: EventAPI-Operation
+  - id: connection_minutes
+    unit: minute
+    quantity: "usage.connection_minutes_per_month"
+    usage_keys: [connection_minutes_per_month]
+    skip_without_usage: true
+    filters_checked: 2026-12-25
+    price:
+      service: AWSAppSync
+      filters:
+        usagetype_name: EventAPI-ConnectionDuration

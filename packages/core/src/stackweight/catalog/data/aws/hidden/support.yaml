@@ -1,23 +1,24 @@
-# Extended support charges for engine and Kubernetes versions past standard support.
-# The version lists follow the providers' release calendars as of 2026-12-19; update them
-# when a version leaves standard support.
+# Extended support: what a version past the end of its standard support costs on top. The days
+# are in ../tables.yaml and are compared with the day of the price snapshot, so a version starts
+# to be charged, and year three doubles, on the day the provider says.
 - id: aws.eks_extended_support
   title: EKS extended support
   provider: aws
   scope: resource
   applies_to: [aws_eks_cluster]
-  when: "has(resource.attrs.version) && resource.attrs.version in ['1.23', '1.24', '1.25', '1.26', '1.27', '1.28', '1.29', '1.30', '1.31', '1.32', '1.33']"
+  when: "has(resource.attrs.version) && string(resource.attrs.version) in tables.eks_extended_support && tables.eks_extended_support[string(resource.attrs.version)] <= priced_on && !(has(resource.attrs.upgrade_policy) && size(resource.attrs.upgrade_policy) > 0 && has(resource.attrs.upgrade_policy[0].support_type) && resource.attrs.upgrade_policy[0].support_type == 'STANDARD')"
   components:
     - id: extended_support_hours
       unit: hour
-      quantity: "730"
+      quantity: "month_hours"
       price:
         service: AmazonEKS
         filters:
           usagetype_suffix: AmazonEKS-Hours:extendedSupport
   explanation: >-
     An EKS cluster on a Kubernetes version past standard support pays the extended support
-    rate for its control plane, several times the standard rate.
+    rate on top of the hourly one, six times as much in all. With the upgrade policy STANDARD,
+    AWS upgrades the cluster at that point instead and nothing is added.
   reference: https://docs.aws.amazon.com/eks/latest/userguide/kubernetes-versions.html
 - id: aws.rds_extended_support
   title: RDS extended support
@@ -25,20 +26,104 @@
   scope: resource
   applies_to: [aws_db_instance, aws_rds_cluster_instance]
   when: >-
-    has(resource.attrs.engine_version) && (
-    ((resource.attrs.engine == 'postgres' || resource.attrs.engine == 'aurora-postgresql')
-      && (resource.attrs.engine_version.startsWith('11') || resource.attrs.engine_version.startsWith('12') || resource.attrs.engine_version.startsWith('13')))
-    || (resource.attrs.engine == 'mysql' && (resource.attrs.engine_version.startsWith('5.7') || resource.attrs.engine_version.startsWith('8.0')))
-    || (resource.attrs.engine == 'aurora-mysql' && resource.attrs.engine_version.startsWith('5.7')))
+    has(resource.attrs.engine_version) && has(resource.attrs.engine)
+    && (resource.attrs.engine + ':' + (resource.attrs.engine.contains('postgres') ? resource.attrs.engine_version.capture('^([0-9]+)') : resource.attrs.engine_version.capture('^([0-9]+[.][0-9]+)'))) in tables.rds_extended_support
+    && tables.rds_extended_support[resource.attrs.engine + ':' + (resource.attrs.engine.contains('postgres') ? resource.attrs.engine_version.capture('^([0-9]+)') : resource.attrs.engine_version.capture('^([0-9]+[.][0-9]+)'))] <= priced_on
   components:
     - id: extended_support_vcpu_hours
       unit: vCPU-hour
-      quantity: "730 * spec.vcpu * (has(resource.attrs.multi_az) && resource.attrs.multi_az == true ? 2 : 1)"
+      quantity: "month_hours * spec.vcpu * (has(resource.attrs.multi_az) && resource.attrs.multi_az == true ? 2 : 1)"
+      when: "resource.attrs.instance_class != 'db.serverless'"
       price:
         service: AmazonRDS
         filters:
-          usagetype_contains: ExtendedSupport:Yr1-Yr2
+          usagetype_name: "ExtendedSupport:${tables.rds_extended_year_three[resource.attrs.engine + ':' + (resource.attrs.engine.contains('postgres') ? resource.attrs.engine_version.capture('^([0-9]+)') : resource.attrs.engine_version.capture('^([0-9]+[.][0-9]+)'))] <= priced_on ? 'Yr3' : 'Yr1-Yr2'}:${tables.rds_extended_name[resource.attrs.engine + ':' + (resource.attrs.engine.contains('postgres') ? resource.attrs.engine_version.capture('^([0-9]+)') : resource.attrs.engine_version.capture('^([0-9]+[.][0-9]+)'))]}"
+    - id: extended_support_acu_hours
+      unit: ACU-hour
+      quantity: "has(usage.acu_hours_per_month) ? usage.acu_hours_per_month : month_hours * resource.attrs.serverless_min_acu"
+      optional_usage_keys: [acu_hours_per_month]
+      when: "resource.attrs.instance_class == 'db.serverless'"
+      price:
+        service: AmazonRDS
+        filters:
+          usagetype_name: "ExtendedSupport:${tables.rds_extended_year_three[resource.attrs.engine + ':' + (resource.attrs.engine.contains('postgres') ? resource.attrs.engine_version.capture('^([0-9]+)') : resource.attrs.engine_version.capture('^([0-9]+[.][0-9]+)'))] <= priced_on ? 'Yr3' : 'Yr1-Yr2'}:ASv2:${tables.rds_extended_name[resource.attrs.engine + ':' + (resource.attrs.engine.contains('postgres') ? resource.attrs.engine_version.capture('^([0-9]+)') : resource.attrs.engine_version.capture('^([0-9]+[.][0-9]+)'))]}"
   explanation: >-
-    RDS and Aurora charge per vCPU hour for an engine major version past the end of standard
-    support. The rate shown is the one for the first two years; it rises in the third.
+    RDS and Aurora charge for every vCPU hour (or capacity unit hour) of an engine major version
+    past the end of standard support. For most engines the rate doubles in the third year.
   reference: https://aws.amazon.com/rds/extended-support/pricing/
+- id: aws.elasticache_extended_support
+  title: ElastiCache extended support
+  provider: aws
+  scope: resource
+  applies_to: [aws_elasticache_cluster, aws_elasticache_replication_group]
+  when: >-
+    has(resource.attrs.engine_version) && resource.attrs.engine == 'redis' && !has(resource.attrs.replication_group_id)
+    && string(resource.attrs.engine_version).capture('^([0-9]+)') in tables.cache_extended_support && tables.cache_extended_support[string(resource.attrs.engine_version).capture('^([0-9]+)')] <= priced_on
+  components:
+    - id: extended_support_node_hours
+      unit: hour
+      quantity: "month_hours * (resource.type == 'aws_elasticache_cluster' ? resource.attrs.num_cache_nodes : has(resource.attrs.num_node_groups) ? resource.attrs.num_node_groups * (resource.attrs.replicas_per_node_group + 1) : has(resource.attrs.number_cache_clusters) ? resource.attrs.number_cache_clusters : resource.attrs.num_cache_clusters)"
+      price:
+        service: AmazonElastiCache
+        unit: Hrs
+        filters:
+          usagetype_name: "ExtendedSupport${tables.cache_extended_year_three[string(resource.attrs.engine_version).capture('^([0-9]+)')] <= priced_on ? 'Yr3' : 'Yr1_Yr2'}-NodeUsage:${resource.attrs.node_type}"
+  explanation: >-
+    Redis OSS versions past the end of standard support add 80% to the price of every node, and
+    160% from the third year. Valkey and later versions do not.
+  reference: https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/extended-support-versions.html
+- id: aws.opensearch_extended_support
+  title: OpenSearch extended support
+  provider: aws
+  scope: resource
+  applies_to: [aws_opensearch_domain, aws_elasticsearch_domain]
+  when: >-
+    (resource.type == 'aws_elasticsearch_domain' ? has(resource.attrs.elasticsearch_version) : has(resource.attrs.engine_version)) && (resource.type == 'aws_elasticsearch_domain' ? 'Elasticsearch_' + string(resource.attrs.elasticsearch_version) : resource.attrs.engine_version) in tables.search_extended_support && tables.search_extended_support[(resource.type == 'aws_elasticsearch_domain' ? 'Elasticsearch_' + string(resource.attrs.elasticsearch_version) : resource.attrs.engine_version)] <= priced_on
+  components:
+    - id: extended_support_data_nodes
+      unit: hour
+      quantity: "month_hours * resource.attrs.cluster_config[0].instance_count"
+      when: "(resource.type == 'aws_elasticsearch_domain' ? 'Elasticsearch_' + string(resource.attrs.elasticsearch_version) : resource.attrs.engine_version) in tables.search_extended_full_price && tables.search_extended_full_price[(resource.type == 'aws_elasticsearch_domain' ? 'Elasticsearch_' + string(resource.attrs.elasticsearch_version) : resource.attrs.engine_version)] <= priced_on"
+      price:
+        service: AmazonES
+        filters:
+          usagetype_name: "EnhancedOSExtendedSupport:${resource.attrs.cluster_config[0].instance_type.replace('.search', '').replace('.elasticsearch', '')}"
+    - id: extended_support_master_nodes
+      unit: hour
+      quantity: "month_hours * resource.attrs.cluster_config[0].dedicated_master_count"
+      when: "(resource.type == 'aws_elasticsearch_domain' ? 'Elasticsearch_' + string(resource.attrs.elasticsearch_version) : resource.attrs.engine_version) in tables.search_extended_full_price && tables.search_extended_full_price[(resource.type == 'aws_elasticsearch_domain' ? 'Elasticsearch_' + string(resource.attrs.elasticsearch_version) : resource.attrs.engine_version)] <= priced_on && has(resource.attrs.cluster_config[0].dedicated_master_enabled) && resource.attrs.cluster_config[0].dedicated_master_enabled == true"
+      price:
+        service: AmazonES
+        filters:
+          usagetype_name: "EnhancedOSExtendedSupport:${resource.attrs.cluster_config[0].dedicated_master_type.replace('.search', '').replace('.elasticsearch', '')}"
+    - id: extended_support_normalized_hours
+      unit: normalized instance hour
+      quantity: "month_hours * (double(resource.attrs.cluster_config[0].instance_count) * tables.normalized_units[resource.attrs.cluster_config[0].instance_type.replace('.search', '').replace('.elasticsearch', '').part('.', 1)] + (has(resource.attrs.cluster_config[0].dedicated_master_enabled) && resource.attrs.cluster_config[0].dedicated_master_enabled == true ? double(resource.attrs.cluster_config[0].dedicated_master_count) * tables.normalized_units[resource.attrs.cluster_config[0].dedicated_master_type.replace('.search', '').replace('.elasticsearch', '').part('.', 1)] : 0.0))"
+      when: "!((resource.type == 'aws_elasticsearch_domain' ? 'Elasticsearch_' + string(resource.attrs.elasticsearch_version) : resource.attrs.engine_version) in tables.search_extended_full_price && tables.search_extended_full_price[(resource.type == 'aws_elasticsearch_domain' ? 'Elasticsearch_' + string(resource.attrs.elasticsearch_version) : resource.attrs.engine_version)] <= priced_on)"
+      price:
+        service: AmazonES
+        filters:
+          usagetype_name: OpenSearchExtendedSupport
+  explanation: >-
+    Search engine versions past the end of standard support pay a rate for each normalized
+    instance hour, and the oldest of them, since 7 November 2026, as much again as the instances
+    themselves cost.
+  reference: https://docs.aws.amazon.com/opensearch-service/latest/developerguide/what-is.html
+- id: aws.documentdb_extended_support
+  title: DocumentDB extended support
+  provider: aws
+  scope: resource
+  applies_to: [aws_docdb_cluster_instance]
+  when: "has(resource.attrs.engine_version) && resource.attrs.engine_version.startsWith('3.6') && '2026-03-31' <= priced_on && resource.attrs.instance_class != 'db.serverless'"
+  components:
+    - id: extended_support_vcpu_hours
+      unit: vCPU-hour
+      quantity: "month_hours * spec.vcpu"
+      price:
+        service: AmazonDocDB
+        filters:
+          usagetype_name: "ExtendedSupport:${'2028-03-31' <= priced_on ? 'Yr3' : 'Yr1-Yr2'}:DocumentDB3.6:${resource.attrs.instance_class.part('.', 1)}"
+  explanation: >-
+    DocumentDB 3.6 left standard support on 30 March 2026. Every vCPU hour of its instances is
+    charged on top, twice as much from the third year.
+  reference: https://docs.aws.amazon.com/documentdb/latest/developerguide/docdb-version-support-dates.html

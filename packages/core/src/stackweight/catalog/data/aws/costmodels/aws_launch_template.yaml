@@ -1,8 +1,7 @@
-# aws_launch_template: instances launched from the template outside an Auto Scaling group
-# in the stack. Instances that a group launches are priced by aws_autoscaling_group, so
-# leave instance_count at 0 for templates that only a group uses.
+# aws_launch_template: instances started from this template outside any group. Groups, node
+# groups and instances that refer to it are priced on their own; give instance_count only for
+# instances started another way.
 # Follows Infracost's cost model for this type (Apache-2.0; see THIRD_PARTY_NOTICES.md).
-# Price filters use the attribute names of the AWS Price List API offer files.
 type: aws_launch_template
 provider: aws
 derived_from_infracost: true
@@ -11,8 +10,10 @@ references:
 components:
   - id: instance_hours
     unit: hour
-    quantity: "730 * usage.instance_count"
+    quantity: "month_hours * usage.instance_count"
     usage_keys: [instance_count]
+    skip_without_usage: true
+    filters_checked: 2026-12-25
     price:
       service: AmazonEC2
       unit: Hrs

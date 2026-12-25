@@ -1,0 +1,17 @@
+# azurerm_eventgrid_system_topic: operations beyond the 100,000 that are free each month.
+# Follows Infracost's cost model for this type (Apache-2.0; see THIRD_PARTY_NOTICES.md).
+type: azurerm_eventgrid_system_topic
+provider: azure
+derived_from_infracost: true
+references:
+  - https://azure.microsoft.com/en-us/pricing/details/event-grid/
+components:
+  - id: operations
+    unit: 100K operations
+    quantity: "usage.messages_per_month / 100000.0"
+    usage_keys: [messages_per_month]
+    price:
+      service: Event Grid
+      filters:
+        skuName: Standard
+        meterName: Standard Operations

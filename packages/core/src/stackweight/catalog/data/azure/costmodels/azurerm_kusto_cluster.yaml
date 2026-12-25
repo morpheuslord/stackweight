@@ -1,16 +1,29 @@
-# azurerm_kusto_cluster: the Azure Data Explorer markup on each running engine core. The
-# virtual machines, disks and network of the cluster are billed as such and not covered here.
-# Price filters use the field names of the Azure Retail Prices API (service is serviceName).
+# azurerm_kusto_cluster: the engine machines, a fee for each of their vCores (none for a Dev
+# cluster) and two managing machines. Storage and data management come on top.
 type: azurerm_kusto_cluster
 provider: azure
 references:
   - https://azure.microsoft.com/en-us/pricing/details/data-explorer/
 components:
-  - id: engine_hours
+  - id: engine_vm_hours
+    unit: hour
+    quantity: "month_hours * (has(attrs.sku[0].capacity) ? attrs.sku[0].capacity : 2.0)"
+    filters_checked: 2026-12-25
+    price:
+      service: Virtual Machines
+      unit: "1 Hour"
+      filters:
+        armSkuName: "${attrs.sku[0].name.replace('Dev(No SLA)_', '')}"
+        productName_not_contains: Windows
+        skuName_not_contains: Spot
+        meterName_not_contains: Low Priority
+  - id: engine_fee
     unit: vCore-hour
-    quantity: "usage.vcpu_hours_per_month"
-    usage_keys: [vcpu_hours_per_month]
+    quantity: "month_hours * (has(attrs.sku[0].capacity) ? attrs.sku[0].capacity : 2.0) * spec.vcpu"
+    when: "!attrs.sku[0].name.startsWith('Dev')"
+    filters_checked: 2026-12-25
     price:
       service: Azure Data Explorer
       filters:
+        productName: Azure Data Explorer
         meterName_contains: Engine

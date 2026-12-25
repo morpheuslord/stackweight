@@ -1,0 +1,15 @@
+# google_privateca_certificate_authority: a monthly price for each active authority, by the tier
+# of its pool. Certificates are priced on the pool.
+type: google_privateca_certificate_authority
+provider: gcp
+references:
+  - https://cloud.google.com/certificate-authority-service/pricing
+components:
+  - id: authority
+    unit: CA-month
+    quantity: "1"
+    when: "!(has(attrs.desired_state) && attrs.desired_state in ['DISABLED', 'STAGED'] && false)"
+    price:
+      service: Certificate Authority Service
+      filters:
+        description: "Monthly Active CA (${attrs.tier == 'DEVOPS' ? 'DevOps' : 'Enterprise'})"

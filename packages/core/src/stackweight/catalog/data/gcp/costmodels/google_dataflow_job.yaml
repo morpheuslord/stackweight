@@ -1,0 +1,12 @@
+# google_dataflow_job: workers by vCPU, memory and disk while the job runs.
+type: google_dataflow_job
+provider: gcp
+references:
+  - https://cloud.google.com/dataflow/pricing
+components: []
+gaps:
+  - id: price
+    when: "true"
+    reason: >-
+      a job is billed for its workers while it runs; add its usual monthly cost under services
+      in the load definitions

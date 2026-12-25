@@ -1,0 +1,16 @@
+# aws_vpc_ipam_pool: addresses that IPAM keeps track of in the advanced tier; the free tier has
+# no charge.
+type: aws_vpc_ipam_pool
+provider: aws
+references:
+  - https://aws.amazon.com/vpc/pricing/
+components:
+  - id: active_addresses
+    unit: IP-hour
+    quantity: "usage.active_ip_addresses * month_hours"
+    usage_keys: [active_ip_addresses]
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonVPC
+      filters:
+        usagetype_name: IPAddressManager-IP-Hours

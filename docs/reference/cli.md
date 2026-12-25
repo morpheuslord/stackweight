@@ -249,7 +249,7 @@ cost](../getting-started/estimate.md) for a walk-through.
 | `PATH` | yes | A stack directory, a `.zip` archive, or a `ParsedStack` JSON file written by `stackweight parse` |
 | `--prices FILE` | yes | Price snapshot file. Repeat for several providers; two files for one provider are an error |
 | `--usage FILE` | no | YAML or JSON mapping of resource address to usage key to monthly figure. Keys about bytes also take size literals such as `500 GiB` |
-| `--adjustments FILE` | no | YAML or JSON with `discount_pct`, `commitments`, `range_low`, `range_high`, `display` and `free_allowances` |
+| `--adjustments FILE` | no | YAML or JSON with `discount_pct`, `commitments`, `credits_usd`, `month_hours`, `range_low`, `range_high`, `display` and `free_allowances`; see [Adjustments](../getting-started/estimate.md#adjustments) |
 | `--format` | no | `table` (default) or `json`. JSON has sorted keys and is the same, byte for byte, for the same inputs |
 | `--out FILE` | no | Write the output to `FILE`; standard output then gets `wrote FILE: total X USD per month` |
 | `--catalog DIRECTORY` | no | Use this catalog directory instead of the shipped one. It must pass `catalog validate` |

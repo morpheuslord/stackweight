@@ -1,0 +1,26 @@
+# azurerm_network_ddos_protection_plan: the plan, which covers 100 public addresses.
+# Follows Infracost's cost model for this type (Apache-2.0; see THIRD_PARTY_NOTICES.md).
+type: azurerm_network_ddos_protection_plan
+provider: azure
+derived_from_infracost: true
+references:
+  - https://azure.microsoft.com/en-us/pricing/details/ddos-protection/
+components:
+  - id: plan_hours
+    unit: hour
+    quantity: "month_hours"
+    price:
+      service: Azure DDOS Protection
+      filters:
+        skuName: Network Protection
+        meterName: Network Protection Plan
+  - id: extra_addresses
+    unit: address-month
+    quantity: "usage.connections_beyond_included"
+    usage_keys: [connections_beyond_included]
+    skip_without_usage: true
+    price:
+      service: Azure DDOS Protection
+      filters:
+        skuName: Network Protection
+        meterName: Network Protection Resource

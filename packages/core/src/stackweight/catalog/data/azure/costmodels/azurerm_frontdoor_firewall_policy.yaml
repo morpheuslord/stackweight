@@ -1,0 +1,51 @@
+# azurerm_frontdoor_firewall_policy: the policy, its own rules and managed rule sets, and
+# requests checked.
+type: azurerm_frontdoor_firewall_policy
+provider: azure
+references:
+  - https://azure.microsoft.com/en-us/pricing/details/frontdoor/
+components:
+  - id: policy
+    unit: policy-month
+    quantity: "1"
+    filters_checked: 2026-12-25
+    price:
+      service: Azure Front Door Service
+      region: Zone 1
+      filters:
+        productName: Azure Front Door Service
+        meterName: Standard Policy
+  - id: custom_rules
+    unit: rule-month
+    quantity: "size(attrs.custom_rule)"
+    when: "has(attrs.custom_rule) && size(attrs.custom_rule) > 0"
+    filters_checked: 2026-12-25
+    price:
+      service: Azure Front Door Service
+      region: Zone 1
+      filters:
+        productName: Azure Front Door Service
+        meterName: Standard Rule
+  - id: managed_rule_sets
+    unit: ruleset-month
+    quantity: "size(attrs.managed_rule)"
+    when: "has(attrs.managed_rule) && size(attrs.managed_rule) > 0"
+    filters_checked: 2026-12-25
+    price:
+      service: Azure Front Door Service
+      region: Zone 1
+      filters:
+        productName: Azure Front Door Service
+        meterName: Standard Default Ruleset
+  - id: requests
+    unit: million requests
+    quantity: "usage.requests_per_month / 1000000.0"
+    usage_keys: [requests_per_month]
+    when: "has(attrs.custom_rule) && size(attrs.custom_rule) > 0"
+    filters_checked: 2026-12-25
+    price:
+      service: Azure Front Door Service
+      region: Zone 1
+      filters:
+        productName: Azure Front Door Service
+        meterName: Standard Requests

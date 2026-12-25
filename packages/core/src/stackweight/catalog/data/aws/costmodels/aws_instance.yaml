@@ -12,8 +12,9 @@ references:
 components:
   - id: instance_hours
     unit: hour
-    quantity: "730"
+    quantity: "month_hours"
     when: "attrs.tenancy != 'host'"
+    filters_checked: 2026-12-25
     price:
       service: AmazonEC2
       unit: Hrs
@@ -29,6 +30,7 @@ components:
     unit: metric
     quantity: "7"
     when: "attrs.monitoring == true"
+    filters_checked: 2026-12-25
     price:
       service: AmazonCloudWatch
       filters:
@@ -38,7 +40,8 @@ components:
     unit: vCPU-hour
     quantity: "usage.cpu_credit_vcpu_hours_per_month"
     usage_keys: [cpu_credit_vcpu_hours_per_month]
-    when: "attrs.instance_type.startsWith('t3') || attrs.instance_type.startsWith('t4g')"
+    when: "(attrs.instance_type.startsWith('t3') || attrs.instance_type.startsWith('t4g')) && !(has(attrs.credit_specification) && size(attrs.credit_specification) > 0 && has(attrs.credit_specification[0].cpu_credits) && attrs.credit_specification[0].cpu_credits == 'standard')"
+    filters_checked: 2026-12-25
     price:
       service: AmazonEC2
       filters:

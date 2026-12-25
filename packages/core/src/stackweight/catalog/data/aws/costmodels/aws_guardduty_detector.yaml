@@ -1,0 +1,56 @@
+# aws_guardduty_detector: management events, flow and DNS logs, and the protection plans whose
+# figures are given.
+type: aws_guardduty_detector
+provider: aws
+references:
+  - https://aws.amazon.com/guardduty/pricing/
+components:
+  - id: management_events
+    unit: event
+    quantity: "usage.management_events_per_month"
+    usage_keys: [management_events_per_month]
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonGuardDuty
+      filters:
+        usagetype_name: PaidEventsAnalyzed
+  - id: flow_and_dns_logs
+    unit: GB
+    unit_bytes: 1073741824
+    quantity: "usage.log_bytes_analysed_per_month / unit_bytes"
+    usage_keys: [log_bytes_analysed_per_month]
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonGuardDuty
+      filters:
+        usagetype_name: PaidEventsAnalyzed-Bytes
+  - id: s3_events
+    unit: event
+    quantity: "usage.data_events_per_month"
+    usage_keys: [data_events_per_month]
+    skip_without_usage: true
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonGuardDuty
+      filters:
+        usagetype_name: PaidS3DataEventsAnalyzed
+  - id: eks_audit_logs
+    unit: event
+    quantity: "usage.audit_events_per_month"
+    usage_keys: [audit_events_per_month]
+    skip_without_usage: true
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonGuardDuty
+      filters:
+        usagetype_name: PaidKubernetesAuditLogsAnalyzed
+  - id: runtime_monitoring
+    unit: vCPU-month
+    quantity: "usage.monitored_vcpus"
+    usage_keys: [monitored_vcpus]
+    skip_without_usage: true
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonGuardDuty
+      filters:
+        usagetype_name: PaidEC2vCPUMonitored

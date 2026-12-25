@@ -227,9 +227,16 @@ export const mockProjects: Project[] = [
     settings: {
       retain_uploads: false,
       apply_free_allowances: true,
+      month_hours: 730,
       discounts: { aws: "8" },
       commitments: [
-        { provider: "aws", kind: "savings_plan", coverage_percent: "60", term_years: 1 },
+        {
+          provider: "aws",
+          kind: "savings_plan",
+          coverage_percent: "60",
+          term_years: 1,
+          payment: "no_upfront",
+        },
       ],
       default_definition_set_id: null,
       default_regions: { aws: "ap-south-1" },
@@ -314,6 +321,7 @@ export const mockProjects: Project[] = [
     settings: {
       retain_uploads: false,
       apply_free_allowances: true,
+      month_hours: 730,
       discounts: {},
       commitments: [],
       display_currency: "USD",
@@ -378,6 +386,7 @@ export const mockProjects: Project[] = [
     settings: {
       retain_uploads: false,
       apply_free_allowances: true,
+      month_hours: 730,
       discounts: {},
       commitments: [],
       display_currency: "USD",
@@ -400,6 +409,7 @@ export const mockProjects: Project[] = [
     settings: {
       retain_uploads: false,
       apply_free_allowances: true,
+      month_hours: 730,
       discounts: {},
       commitments: [],
       display_currency: "USD",

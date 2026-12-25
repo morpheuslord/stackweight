@@ -1,48 +1,174 @@
-# azurerm_mssql_database: provisioned vCore compute (General Purpose and Business Critical,
-# Gen5), DTU databases (billed per day) and General Purpose storage. Serverless and
-# Hyperscale databases are not covered.
+# azurerm_mssql_database: compute by service tier and vCores or DTUs, the SQL Server licence
+# included in the pay-as-you-go price, and storage. The free Basic, Standard and Premium
+# allowance covers the storage up to the size a DTU tier includes.
 # Follows Infracost's cost model for this type (Apache-2.0; see THIRD_PARTY_NOTICES.md).
-# Price filters use the field names of the Azure Retail Prices API (service is serviceName).
 type: azurerm_mssql_database
 provider: azure
 derived_from_infracost: true
 references:
   - https://azure.microsoft.com/en-us/pricing/details/azure-sql-database/single/
+  - https://learn.microsoft.com/en-us/azure/azure-sql/database/service-tiers-vcore
 components:
   - id: general_purpose_vcores
-    unit: vCore-hour
-    quantity: "730 * (attrs.sku_name.endsWith('_2') ? 2 : attrs.sku_name.endsWith('_4') ? 4 : attrs.sku_name.endsWith('_6') ? 6 : attrs.sku_name.endsWith('_8') ? 8 : attrs.sku_name.endsWith('_10') ? 10 : attrs.sku_name.endsWith('_12') ? 12 : attrs.sku_name.endsWith('_14') ? 14 : attrs.sku_name.endsWith('_16') ? 16 : attrs.sku_name.endsWith('_18') ? 18 : attrs.sku_name.endsWith('_20') ? 20 : attrs.sku_name.endsWith('_24') ? 24 : attrs.sku_name.endsWith('_32') ? 32 : attrs.sku_name.endsWith('_40') ? 40 : attrs.sku_name.endsWith('_80') ? 80 : attrs.sku_name.endsWith('_128') ? 128 : double(attrs.sku_name))"
+    unit: hour
+    quantity: "month_hours * double(attrs.sku_name.part('_', -1))"
     when: "attrs.sku_name.startsWith('GP_Gen5_')"
+    filters_checked: 2026-12-25
     price:
       service: SQL Database
       filters:
         productName: SQL Database Single/Elastic Pool General Purpose - Compute Gen5
+        skuName: "1 vCore"
         meterName: vCore
+  - id: zone_redundancy_vcores
+    unit: hour
+    quantity: "month_hours * double(attrs.sku_name.part('_', -1))"
+    when: "attrs.sku_name.startsWith('GP_Gen5_') && has(attrs.zone_redundant) && attrs.zone_redundant"
+    filters_checked: 2026-12-25
+    price:
+      service: SQL Database
+      filters:
+        productName: SQL Database Single/Elastic Pool General Purpose - Compute Gen5
+        skuName: "1 vCore Zone Redundancy"
+        meterName: Zone Redundancy vCore
   - id: business_critical_vcores
-    unit: vCore-hour
-    quantity: "730 * (attrs.sku_name.endsWith('_2') ? 2 : attrs.sku_name.endsWith('_4') ? 4 : attrs.sku_name.endsWith('_6') ? 6 : attrs.sku_name.endsWith('_8') ? 8 : attrs.sku_name.endsWith('_10') ? 10 : attrs.sku_name.endsWith('_12') ? 12 : attrs.sku_name.endsWith('_14') ? 14 : attrs.sku_name.endsWith('_16') ? 16 : attrs.sku_name.endsWith('_18') ? 18 : attrs.sku_name.endsWith('_20') ? 20 : attrs.sku_name.endsWith('_24') ? 24 : attrs.sku_name.endsWith('_32') ? 32 : attrs.sku_name.endsWith('_40') ? 40 : attrs.sku_name.endsWith('_80') ? 80 : attrs.sku_name.endsWith('_128') ? 128 : double(attrs.sku_name))"
+    unit: hour
+    quantity: "month_hours * double(attrs.sku_name.part('_', -1))"
     when: "attrs.sku_name.startsWith('BC_Gen5_')"
+    filters_checked: 2026-12-25
     price:
       service: SQL Database
       filters:
         productName: SQL Database Single/Elastic Pool Business Critical - Compute Gen5
+        skuName: "1 vCore"
         meterName: vCore
-  - id: dtu_days
-    unit: day
-    quantity: "730.0 / 24.0"
-    when: "attrs.sku_name == 'Basic' || attrs.sku_name.matches('^[SP][0-9]+$')"
+  - id: hyperscale_vcores
+    unit: hour
+    quantity: "month_hours * double(attrs.sku_name.part('_', -1)) * (1.0 + (has(attrs.read_replica_count) ? attrs.read_replica_count : 0.0))"
+    when: "attrs.sku_name.startsWith('HS_Gen5_')"
+    filters_checked: 2026-12-25
     price:
       service: SQL Database
       filters:
-        productName_contains: SQL Database Single
+        productName: SQL Database SingleDB/Elastic Pool Hyperscale - Compute Gen5
+        skuName: "1 vCore"
+        meterName: vCore
+  - id: serverless_vcores
+    unit: vCore-hour
+    quantity: "usage.vcore_hours_per_month"
+    usage_keys: [vcore_hours_per_month]
+    when: "attrs.sku_name.startsWith('GP_S_Gen5_')"
+    filters_checked: 2026-12-25
+    price:
+      service: SQL Database
+      filters:
+        productName: SQL Database General Purpose - Serverless - Compute Gen5
+        skuName: "1 vCore"
+        meterName: vCore
+  - id: hyperscale_serverless_vcores
+    unit: vCore-hour
+    quantity: "usage.vcore_hours_per_month"
+    usage_keys: [vcore_hours_per_month]
+    when: "attrs.sku_name.startsWith('HS_S_Gen5_')"
+    filters_checked: 2026-12-25
+    price:
+      service: SQL Database
+      filters:
+        productName: SQL Database Hyperscale - Serverless - Compute Gen5
+        meterName: "1 vCore"
+  - id: general_purpose_licence
+    unit: hour
+    quantity: "month_hours * double(attrs.sku_name.part('_', -1))"
+    when: "attrs.sku_name.startsWith('GP_Gen5_') && !(has(attrs.license_type) && attrs.license_type == 'BasePrice')"
+    filters_checked: 2026-12-25
+    price:
+      service: SQL Database
+      region: Global
+      filters:
+        productName: SQL Database Single/Elastic Pool General Purpose - SQL License
+  - id: business_critical_licence
+    unit: hour
+    quantity: "month_hours * double(attrs.sku_name.part('_', -1))"
+    when: "attrs.sku_name.startsWith('BC_Gen5_') && !(has(attrs.license_type) && attrs.license_type == 'BasePrice')"
+    filters_checked: 2026-12-25
+    price:
+      service: SQL Database
+      region: Global
+      filters:
+        productName: SQL Database Single/Elastic Pool Business Critical - SQL License
+  - id: dtu_days
+    unit: day
+    quantity: "month_hours / 24.0"
+    when: "attrs.sku_name == 'Basic' || attrs.sku_name.matches('^[SP][0-9]+$')"
+    filters_checked: 2026-12-25
+    price:
+      service: SQL Database
+      filters:
+        productName_prefix: "SQL Database Single "
         skuName: "${attrs.sku_name == 'Basic' ? 'B' : attrs.sku_name}"
-        meterName_suffix: DTUs
+        meterName_contains: DTU
   - id: general_purpose_storage
     unit: GB-month
-    quantity: "attrs.max_size_gb"
-    when: "attrs.sku_name.startsWith('GP_Gen5_') && has(attrs.max_size_gb)"
+    quantity: "(has(attrs.max_size_gb) ? double(attrs.max_size_gb) : 32.0)"
+    when: "attrs.sku_name.startsWith('GP_')"
+    filters_checked: 2026-12-25
     price:
       service: SQL Database
       filters:
         productName: SQL Database Single/Elastic Pool General Purpose - Storage
-        meterName: General Purpose Data Stored
+        meterName: "General Purpose${has(attrs.zone_redundant) && attrs.zone_redundant ? ' Zone Redundancy' : ''} Data Stored"
+  - id: business_critical_storage
+    unit: GB-month
+    quantity: "(has(attrs.max_size_gb) ? double(attrs.max_size_gb) : 32.0)"
+    when: "attrs.sku_name.startsWith('BC_')"
+    filters_checked: 2026-12-25
+    price:
+      service: SQL Database
+      filters:
+        productName: SQL Database Single/Elastic Pool Business Critical - Storage
+        meterName: Business Critical Data Stored
+  - id: hyperscale_storage
+    unit: GB-month
+    unit_bytes: 1073741824
+    quantity: "usage.stored_bytes / unit_bytes"
+    usage_keys: [stored_bytes]
+    when: "attrs.sku_name.startsWith('HS_')"
+    filters_checked: 2026-12-25
+    price:
+      service: SQL Database
+      filters:
+        productName: SQL Database Hyperscale - Storage
+        meterName: Hyperscale Data Stored
+  - id: extra_dtu_storage
+    unit: GB-month
+    quantity: "attrs.max_size_gb - (attrs.sku_name.startsWith('P') ? 500.0 : 250.0)"
+    when: "attrs.sku_name.matches('^(S[3-9]|S12|P[1-6])$') && has(attrs.max_size_gb) && attrs.max_size_gb > (attrs.sku_name.startsWith('P') ? 500 : 250)"
+    filters_checked: 2026-12-25
+    price:
+      service: SQL Database
+      filters:
+        productName: "SQL Database ${attrs.sku_name.startsWith('P') ? 'Premium' : 'Standard'} - Storage"
+        meterName: Data Stored
+  - id: backup_storage
+    unit: GB-month
+    unit_bytes: 1073741824
+    quantity: "usage.backup_stored_bytes / unit_bytes"
+    usage_keys: [backup_stored_bytes]
+    skip_without_usage: true
+    when: "!(attrs.sku_name == 'Basic' || attrs.sku_name.matches('^[SP][0-9]+$')) && !(attrs.sku_name == 'ElasticPool')"
+    filters_checked: 2026-12-25
+    price:
+      service: SQL Database
+      filters:
+        productName: SQL Database Single/Elastic Pool PITR Backup Storage
+        meterName: "${has(attrs.storage_account_type) && attrs.storage_account_type == 'Local' ? 'LRS' : has(attrs.storage_account_type) && attrs.storage_account_type == 'Zone' ? 'ZRS' : 'RA-GRS'} Data Stored"
+gaps:
+  - id: elastic_pool
+    when: "attrs.sku_name == 'ElasticPool' && !has(attrs.elastic_pool_id)"
+    reason: >-
+      the database is in an elastic pool, which carries the price (azurerm_mssql_elasticpool)
+  - id: other_hardware
+    when: "!(attrs.sku_name.startsWith('GP_Gen5_') || attrs.sku_name.startsWith('BC_Gen5_') || attrs.sku_name.startsWith('HS_Gen5_') || attrs.sku_name.startsWith('GP_S_Gen5_') || attrs.sku_name.startsWith('HS_S_Gen5_') || attrs.sku_name == 'Basic' || attrs.sku_name.matches('^[SP][0-9]+$') || attrs.sku_name == 'ElasticPool' || attrs.sku_name == 'Free')"
+    reason: >-
+      only Gen5, serverless and DTU sizes are priced so far; add this one as an outside
+      service with the price from the SQL Database page

@@ -1,0 +1,15 @@
+# azurerm_monitor_scheduled_query_rules_alert: a log alert by how often it runs.
+# Follows Infracost's cost model for this type (Apache-2.0; see THIRD_PARTY_NOTICES.md).
+type: azurerm_monitor_scheduled_query_rules_alert
+provider: azure
+derived_from_infracost: true
+references:
+  - https://azure.microsoft.com/en-us/pricing/details/monitor/
+components:
+  - id: rule
+    unit: rule-month
+    quantity: "1"
+    price:
+      service: Azure Monitor
+      filters:
+        meterName: "Alerts System Log Monitored at ${(has(attrs.frequency) ? attrs.frequency : 15.0) < 10 ? '5' : (has(attrs.frequency) ? attrs.frequency : 15.0) < 15 ? '10' : '15'} Minute Frequency"

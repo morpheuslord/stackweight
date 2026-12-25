@@ -1,0 +1,15 @@
+# google_cloudbuild_trigger: build minutes on the default pool.
+type: google_cloudbuild_trigger
+provider: gcp
+references:
+  - https://cloud.google.com/build/pricing
+components:
+  - id: build_minutes
+    unit: minute
+    quantity: "usage.build_minutes_per_month"
+    usage_keys: [build_minutes_per_month]
+    skip_without_usage: true
+    price:
+      service: Cloud Build
+      filters:
+        description: Build time e2-standard-2

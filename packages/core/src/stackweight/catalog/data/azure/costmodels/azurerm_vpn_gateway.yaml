@@ -1,0 +1,15 @@
+# azurerm_vpn_gateway: site-to-site scale units of a virtual hub (500 Mbps each).
+# Follows Infracost's cost model for this type (Apache-2.0; see THIRD_PARTY_NOTICES.md).
+type: azurerm_vpn_gateway
+provider: azure
+derived_from_infracost: true
+references:
+  - https://azure.microsoft.com/en-us/pricing/details/virtual-wan/
+components:
+  - id: scale_unit_hours
+    unit: hour
+    quantity: "month_hours * (has(attrs.scale_unit) ? attrs.scale_unit : 1.0)"
+    price:
+      service: Virtual WAN
+      filters:
+        skuName: VPN S2S Scale Unit

@@ -1,0 +1,26 @@
+# aws_eks_fargate_profile: pods that match the profile run on Fargate and are billed for the
+# vCPU and memory they ask for.
+type: aws_eks_fargate_profile
+provider: aws
+references:
+  - https://aws.amazon.com/fargate/pricing/
+  - https://aws.amazon.com/eks/pricing/
+components:
+  - id: pod_vcpu
+    unit: vCPU-hour
+    quantity: "usage.vcpu_hours_per_month"
+    usage_keys: [vcpu_hours_per_month]
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonEKS
+      filters:
+        usagetype_name: "Fargate-vCPU-Hours:perCPU"
+  - id: pod_memory
+    unit: GB-hour
+    quantity: "usage.memory_gb_hours_per_month"
+    usage_keys: [memory_gb_hours_per_month]
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonEKS
+      filters:
+        usagetype_name: Fargate-GB-Hours

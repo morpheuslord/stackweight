@@ -1,0 +1,52 @@
+# aws_batch_compute_environment: AWS Batch is free; jobs pay for the Fargate vCPU and memory
+# they hold. Compute environments on EC2 or Spot start instances only while jobs run, so their
+# instance hours are given as usage.
+type: aws_batch_compute_environment
+provider: aws
+references:
+  - https://aws.amazon.com/batch/pricing/
+  - https://aws.amazon.com/fargate/pricing/
+components:
+  - id: fargate_vcpu
+    unit: vCPU-hour
+    quantity: "usage.vcpu_hours_per_month"
+    usage_keys: [vcpu_hours_per_month]
+    when: "attrs.compute_resources[0].type.startsWith('FARGATE')"
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonECS
+      filters:
+        usagetype_name: "Fargate-vCPU-Hours:perCPU"
+  - id: fargate_memory
+    unit: GB-hour
+    quantity: "usage.memory_gb_hours_per_month"
+    usage_keys: [memory_gb_hours_per_month]
+    when: "attrs.compute_resources[0].type.startsWith('FARGATE')"
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonECS
+      filters:
+        usagetype_name: Fargate-GB-Hours
+  - id: instance_hours
+    unit: hour
+    quantity: "usage.running_hours_per_month"
+    usage_keys: [running_hours_per_month]
+    when: "attrs.compute_resources[0].type == 'EC2' && attrs.compute_resources[0].instance_type[0].contains('.')"
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonEC2
+      unit: Hrs
+      filters:
+        productFamily: Compute Instance
+        instanceType: "${attrs.compute_resources[0].instance_type[0]}"
+        operatingSystem: Linux
+        tenancy: Shared
+        preInstalledSw: NA
+        capacitystatus: Used
+        licenseModel: No License required
+gaps:
+  - id: spot_or_family
+    when: "attrs.compute_resources[0].type == 'SPOT' || (attrs.compute_resources[0].type == 'EC2' && !attrs.compute_resources[0].instance_type[0].contains('.'))"
+    reason: >-
+      AWS picks the instance (Spot capacity or a whole instance family), so there is no one
+      price; name one instance size in a scenario to price it

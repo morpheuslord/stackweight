@@ -1,0 +1,26 @@
+# aws_sesv2_dedicated_ip_pool: dedicated sending addresses: the standard kind by address, the
+# managed kind by account.
+type: aws_sesv2_dedicated_ip_pool
+provider: aws
+references:
+  - https://aws.amazon.com/ses/pricing/
+components:
+  - id: dedicated_addresses
+    unit: address-month
+    quantity: "usage.active_addresses"
+    usage_keys: [active_addresses]
+    when: "!has(attrs.scaling_mode) || attrs.scaling_mode != 'MANAGED'"
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonSES
+      filters:
+        usagetype_name: DIP-Hours
+  - id: managed_subscription
+    unit: month
+    quantity: "1"
+    when: "has(attrs.scaling_mode) && attrs.scaling_mode == 'MANAGED'"
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonSES
+      filters:
+        usagetype_name: DIP-Managed-Acc-Sub-Hours

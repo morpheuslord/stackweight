@@ -1,0 +1,24 @@
+# aws_paymentcryptography_key: the key each month, and the calls that use it.
+type: aws_paymentcryptography_key
+provider: aws
+references:
+  - https://aws.amazon.com/payment-cryptography/pricing/
+components:
+  - id: active_key
+    unit: key-month
+    quantity: "1"
+    when: "!has(attrs.enabled) || attrs.enabled != false"
+    filters_checked: 2026-12-25
+    price:
+      service: PaymentCryptography
+      filters:
+        usagetype_name: ActiveKeys
+  - id: requests
+    unit: request
+    quantity: "usage.requests_per_month"
+    usage_keys: [requests_per_month]
+    filters_checked: 2026-12-25
+    price:
+      service: PaymentCryptography
+      filters:
+        usagetype_name: Requests

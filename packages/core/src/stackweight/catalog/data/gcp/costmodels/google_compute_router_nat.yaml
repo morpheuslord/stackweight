@@ -1,23 +1,31 @@
-# google_compute_router_nat: Cloud NAT gateway uptime, charged per VM using the gateway up
-# to 32 VMs, and data processed.
+# google_compute_router_nat: an hourly price for each virtual machine that uses the gateway, up
+# to 32 of them and one price for any number beyond, each GiB in both directions, and its
+# external addresses. A private gateway has one hourly price and no addresses to pay for.
 # Follows Infracost's cost model for this type (Apache-2.0; see THIRD_PARTY_NOTICES.md).
-# Price filters use the SKU fields of the Cloud Billing Catalog API: description,
-# resource_family, resource_group and usage_type (category.resourceFamily and so on).
 type: google_compute_router_nat
 provider: gcp
 derived_from_infracost: true
 references:
   - https://cloud.google.com/nat/pricing
 components:
+  # Beyond 32 machines the page asks a flat hourly price, that of 44 / 1.4 machines.
   - id: gateway_uptime
-    unit: VM-hour
-    quantity: "730 * (usage.vm_count > 32 ? 32.0 : usage.vm_count)"
+    unit: hour
+    quantity: "month_hours * (usage.vm_count > 32 ? 44.0 / 1.4 : usage.vm_count)"
     usage_keys: [vm_count]
+    when: "!(has(attrs.type) && attrs.type == 'PRIVATE')"
     price:
       service: Networking
       filters:
-        usage_type: OnDemand
-        description_contains: NAT Gateway Uptime
+        description_prefix: Networking Cloud Nat Gateway Uptime
+  - id: private_gateway_uptime
+    unit: hour
+    quantity: "month_hours"
+    when: "has(attrs.type) && attrs.type == 'PRIVATE'"
+    price:
+      service: Networking
+      filters:
+        description_prefix: Networking Private Nat Gateway Uptime
   - id: data_processed
     unit: GiB
     unit_bytes: 1073741824
@@ -26,5 +34,12 @@ components:
     price:
       service: Networking
       filters:
-        usage_type: OnDemand
-        description_contains: NAT Gateway Data Processing
+        description_prefix: "${(has(attrs.type) && attrs.type == 'PRIVATE' ? 'Networking Private Nat Data Processing' : 'Networking Cloud Nat Data Processing')}"
+  - id: address_hours
+    unit: hour
+    quantity: "month_hours * (has(attrs.nat_ips) && size(attrs.nat_ips) > 0 ? 0 : 1)"
+    when: "!(has(attrs.type) && attrs.type == 'PRIVATE')"
+    price:
+      service: Networking
+      filters:
+        description_prefix: Networking Cloud NAT IP Usage

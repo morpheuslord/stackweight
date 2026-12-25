@@ -1,0 +1,16 @@
+# aws_dms_replication_config: serverless replication capacity. Without a figure the smallest
+# capacity is taken to run all month.
+type: aws_dms_replication_config
+provider: aws
+references:
+  - https://aws.amazon.com/dms/pricing/
+components:
+  - id: capacity_hours
+    unit: DCU-hour
+    quantity: "has(usage.capacity_unit_hours_per_month) ? usage.capacity_unit_hours_per_month : month_hours * (has(attrs.compute_config[0].min_capacity_units) ? double(attrs.compute_config[0].min_capacity_units) : 1.0)"
+    optional_usage_keys: [capacity_unit_hours_per_month]
+    filters_checked: 2026-12-25
+    price:
+      service: AWSDatabaseMigrationSvc
+      filters:
+        usagetype_name: "DMSServerlessRep${has(attrs.compute_config[0].multi_az) && attrs.compute_config[0].multi_az == true ? 'MultiAZ' : ''}CapacityUsg:1"

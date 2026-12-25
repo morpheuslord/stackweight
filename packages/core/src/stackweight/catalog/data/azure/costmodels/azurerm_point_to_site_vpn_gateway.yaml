@@ -1,0 +1,24 @@
+# azurerm_point_to_site_vpn_gateway: point-to-site scale units and users connected.
+# Follows Infracost's cost model for this type (Apache-2.0; see THIRD_PARTY_NOTICES.md).
+type: azurerm_point_to_site_vpn_gateway
+provider: azure
+derived_from_infracost: true
+references:
+  - https://azure.microsoft.com/en-us/pricing/details/virtual-wan/
+components:
+  - id: scale_unit_hours
+    unit: hour
+    quantity: "month_hours * attrs.scale_unit"
+    price:
+      service: Virtual WAN
+      filters:
+        skuName: VPN P2S Scale Unit
+  - id: user_hours
+    unit: connection-hour
+    quantity: "usage.connection_minutes_per_month / 60.0"
+    usage_keys: [connection_minutes_per_month]
+    skip_without_usage: true
+    price:
+      service: Virtual WAN
+      filters:
+        skuName: VPN P2S Connection Unit

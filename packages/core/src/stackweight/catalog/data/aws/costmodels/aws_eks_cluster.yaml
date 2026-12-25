@@ -1,6 +1,6 @@
-# aws_eks_cluster: control plane hours at the standard rate. A cluster on a Kubernetes version
-# past standard support pays the extended support rate instead, priced by the hidden-cost rule
-# aws.eks_extended_support; the version list in "when" matches that rule.
+# aws_eks_cluster: control plane hours at the standard rate, and the provisioned control plane
+# when one is chosen. A version past standard support pays the extended support rate on top of
+# both, priced by the hidden-cost rule aws.eks_extended_support.
 # Follows Infracost's cost model for this type (Apache-2.0; see THIRD_PARTY_NOTICES.md).
 # Price filters use the attribute names of the AWS Price List API offer files.
 type: aws_eks_cluster
@@ -12,9 +12,18 @@ references:
 components:
   - id: cluster_hours
     unit: hour
-    quantity: "730"
-    when: "!(has(attrs.version) && attrs.version in ['1.23', '1.24', '1.25', '1.26', '1.27', '1.28', '1.29', '1.30', '1.31', '1.32', '1.33'])"
+    quantity: "month_hours"
+    filters_checked: 2026-12-25
     price:
       service: AmazonEKS
       filters:
         usagetype_suffix: AmazonEKS-Hours:perCluster
+  - id: provisioned_control_plane
+    unit: hour
+    quantity: "month_hours"
+    when: "has(attrs.control_plane_scaling_config) && size(attrs.control_plane_scaling_config) > 0 && has(attrs.control_plane_scaling_config[0].tier) && attrs.control_plane_scaling_config[0].tier.startsWith('tier-')"
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonEKS
+      filters:
+        usagetype_name: "AmazonEKS-Hours:${attrs.control_plane_scaling_config[0].tier.replace('tier-', '').replace('xl', 'XL')}-ProvisionedTier"

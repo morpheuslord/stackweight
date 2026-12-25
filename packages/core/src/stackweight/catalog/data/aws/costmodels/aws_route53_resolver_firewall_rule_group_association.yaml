@@ -1,0 +1,16 @@
+# aws_route53_resolver_firewall_rule_group_association: queries the DNS Firewall checks in the
+# VPC.
+type: aws_route53_resolver_firewall_rule_group_association
+provider: aws
+references:
+  - https://aws.amazon.com/route53/pricing/
+components:
+  - id: queries
+    unit: query
+    quantity: "usage.queries_per_month"
+    usage_keys: [queries_per_month]
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonRoute53
+      filters:
+        usagetype_name: DNS-FirewallQueries

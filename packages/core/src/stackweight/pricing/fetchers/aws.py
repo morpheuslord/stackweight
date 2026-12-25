@@ -33,6 +33,10 @@ the rows of the geography near the region (India for ap-south-1) for viewers the
 others for viewers elsewhere (see :mod:`stackweight.pricing.edge`). The cost model picks a
 geography by the usage type's prefix. The always-free ``Global`` rows are not copied.
 
+Prices outside any region (a Route 53 hosted zone, a web ACL on CloudFront, a Global Accelerator)
+sit in the same ``aws-other`` region file of their service. It is small and always read, even
+when only some regions are asked for, because a stack in any region needs it.
+
 Savings Plans offer files are not read yet; AWS savings plan prices are therefore not in
 snapshots built by this fetcher.
 """
@@ -158,7 +162,8 @@ class AwsBulkFetcher:
             if service == _CLOUDFRONT:
                 yield from self._cloudfront(regions)
                 continue
-            for region, path in self._region_files(service, regions):
+            wanted = None if regions is None else regions | {_EDGE_FILE}
+            for region, path in self._region_files(service, wanted):
                 yield from self._read_region(service, region, path)
 
     def _cloudfront(self, regions: set[str] | None) -> Iterator[PriceRow]:

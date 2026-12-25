@@ -1,0 +1,29 @@
+# azurerm_bastion_host: host hours by tier and data out.
+# Follows Infracost's cost model for this type (Apache-2.0; see THIRD_PARTY_NOTICES.md).
+type: azurerm_bastion_host
+provider: azure
+derived_from_infracost: true
+references:
+  - https://azure.microsoft.com/en-us/pricing/details/azure-bastion/
+components:
+  - id: host_hours
+    unit: hour
+    quantity: "month_hours"
+    when: "attrs.sku != 'Developer'"
+    price:
+      service: Azure Bastion
+      filters:
+        skuName: "${attrs.sku}"
+        meterName: "${attrs.sku} Gateway"
+  - id: data_out
+    unit: GB
+    unit_bytes: 1073741824
+    quantity: "usage.sent_bytes_per_month / unit_bytes"
+    usage_keys: [sent_bytes_per_month]
+    skip_without_usage: true
+    when: "attrs.sku != 'Developer'"
+    price:
+      service: Azure Bastion
+      filters:
+        skuName: "${attrs.sku}"
+        meterName: "${attrs.sku} Data Transfer Out"

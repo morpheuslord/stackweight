@@ -1,0 +1,11 @@
+# azurerm_confidential_ledger: a daily price for each ledger.
+type: azurerm_confidential_ledger
+provider: azure
+references:
+  - https://azure.microsoft.com/en-us/pricing/details/azure-confidential-ledger/
+components: []
+gaps:
+  - id: price
+    when: "true"
+    reason: >-
+      a ledger has a daily price; add it as an outside service with the price from its page

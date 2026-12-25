@@ -1,0 +1,15 @@
+# aws_wafv2_rule_group: rules in a group of your own; the web ACLs that use it pay for the group
+# as one rule.
+type: aws_wafv2_rule_group
+provider: aws
+references:
+  - https://aws.amazon.com/waf/pricing/
+components:
+  - id: rules
+    unit: rule-month
+    quantity: "has(attrs.rule) ? size(attrs.rule) : 0"
+    filters_checked: 2026-12-25
+    price:
+      service: awswaf
+      filters:
+        usagetype_name: RuleV2

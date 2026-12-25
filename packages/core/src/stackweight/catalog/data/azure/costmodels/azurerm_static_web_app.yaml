@@ -1,0 +1,16 @@
+# azurerm_static_web_app: the monthly price of a Standard app; the Free plan costs nothing.
+type: azurerm_static_web_app
+provider: azure
+references:
+  - https://azure.microsoft.com/en-us/pricing/details/app-service/static/
+components:
+  - id: app
+    unit: app-month
+    quantity: "1"
+    when: "has(attrs.sku_tier) && attrs.sku_tier == 'Standard'"
+    filters_checked: 2026-12-25
+    price:
+      service: Azure App Service
+      filters:
+        productName: Static Web Apps
+        meterName: Standard App

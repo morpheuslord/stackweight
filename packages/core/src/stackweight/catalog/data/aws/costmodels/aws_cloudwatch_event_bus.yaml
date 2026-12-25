@@ -1,0 +1,16 @@
+# aws_cloudwatch_event_bus: custom events published to the bus, in 64 KB units. Events from AWS
+# services on the default bus are free.
+type: aws_cloudwatch_event_bus
+provider: aws
+references:
+  - https://aws.amazon.com/eventbridge/pricing/
+components:
+  - id: events
+    unit: event
+    quantity: "usage.messages_per_month"
+    usage_keys: [messages_per_month]
+    filters_checked: 2026-12-25
+    price:
+      service: AWSEvents
+      filters:
+        usagetype_name: Event-64K-Chunks

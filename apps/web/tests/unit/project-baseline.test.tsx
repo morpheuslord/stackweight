@@ -47,6 +47,7 @@ const out: Schema<"ProjectOut"> = {
   settings: {
     retain_uploads: false,
     apply_free_allowances: true,
+    month_hours: 730,
     discounts: {},
     commitments: [],
     display_currency: "USD",

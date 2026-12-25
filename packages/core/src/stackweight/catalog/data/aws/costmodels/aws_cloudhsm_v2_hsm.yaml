@@ -1,0 +1,14 @@
+# aws_cloudhsm_v2_hsm: one hardware security module by the hour.
+type: aws_cloudhsm_v2_hsm
+provider: aws
+references:
+  - https://aws.amazon.com/cloudhsm/pricing/
+components:
+  - id: hsm_hours
+    unit: hour
+    quantity: "month_hours"
+    filters_checked: 2026-12-25
+    price:
+      service: CloudHSM
+      filters:
+        usagetype_name: CloudHSMv2Usage

@@ -1,0 +1,12 @@
+# aws_route53domains_domain: a yearly registration fee by top-level domain.
+type: aws_route53domains_domain
+provider: aws
+references:
+  - https://aws.amazon.com/route53/pricing/
+components: []
+gaps:
+  - id: price
+    when: "true"
+    reason: >-
+      a domain has a yearly fee that depends on its ending; add a twelfth of it under services
+      in the load definitions

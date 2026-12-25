@@ -176,13 +176,14 @@ def test_cel_context_and_usage_checks(write_catalog, cost_model, hidden_rule):
     found = messages(Catalog.load_dir(root))
     prefix = "aws/costmodels/aws_nat_gateway.yaml: aws_nat_gateway component hours"
     assert (
-        f"{prefix} quantity: reads 'flow'; it may read only attrs, "
-        f"region, spec, subnet_count, unit_bytes, usage, zone" in found
+        f"{prefix} quantity: reads 'flow'; it may read only attrs, month_hours, priced_on, "
+        f"region, spec, subnet_count, tables, unit_bytes, usage, zone" in found
     )
     assert f"{prefix} when: reads usage.other, not in usage_keys" in found
     assert (
         f"{prefix} filter usageType: reads 'resource'; it may read "
-        f"only attrs, region, spec, subnet_count, unit_bytes, usage, zone" in found
+        f"only attrs, month_hours, priced_on, region, spec, subnet_count, tables, "
+        f"unit_bytes, usage, zone" in found
     )
     assert any(m.startswith(f"{prefix}: filter a: filter value 'x*y' has '*'") for m in found)
     assert any(m.startswith(f"{prefix}: filter b: filter value") and "unclosed" in m for m in found)
@@ -395,3 +396,26 @@ def test_builtin_free_allowances_name_their_source():
     for _, allowance in allowances:
         assert allowance.source.scheme == "https"
         assert allowance.checked.year >= 2026
+
+
+def test_shared_tables_serve_every_model_and_hidden_rule(write_catalog, cost_model, hidden_rule):
+    own = cost_model(quantity="tables.size[attrs.size]")
+    own["tables"] = {"size": {"small": 3}}
+    hidden = hidden_rule()
+    hidden["components"][0]["quantity"] = "tables.size[resource.attrs.size]"
+    root = write_catalog(
+        {
+            "aws/costmodels/aws_nat_gateway.yaml": own,
+            "aws/hidden/rules.yaml": [hidden],
+            "aws/tables.yaml": {
+                "references": ["https://example.com/sizes"],
+                "tables": {"size": {"small": 1, "large": 2}, "family": {"a": "b"}},
+            },
+        }
+    )
+    catalog = Catalog.load_dir(root)
+    assert catalog.validate() == []
+    model = catalog.cost_model("aws_nat_gateway")
+    assert model is not None
+    assert model.tables == {"size": {"small": 3}, "family": {"a": "b"}}
+    assert catalog.hidden_rules()[0].tables["size"] == {"small": 1, "large": 2}

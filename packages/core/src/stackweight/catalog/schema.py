@@ -8,8 +8,8 @@ Evaluation contexts (the names a CEL string may read):
 
 - cost component ``quantity``, ``when`` and price filter templates: ``attrs`` (the resource's
   attributes as plain values), ``usage`` (monthly usage figures named in ``usage_keys``),
-  ``unit_bytes``, ``region``, ``zone`` and ``spec`` (the instance specification from the
-  price source: ``vcpu``, ``memory_gib``);
+  ``tables`` (the cost model's own lookup tables), ``unit_bytes``, ``region``, ``zone`` and
+  ``spec`` (the instance specification from the price source: ``vcpu``, ``memory_gib``);
 - hidden rule with ``scope: resource``: ``resource`` (``type``, ``attrs``, ``zone``,
   ``region``), ``usage``, ``unit_bytes`` and ``spec``;
 - hidden rule with ``scope: flow``: ``flow`` (``bytes_per_month``, ``source_zone``,
@@ -49,7 +49,6 @@ from stackweight.units import HOURS_PER_MONTH, SECONDS_PER_MONTH
 
 __all__ = [
     "PROVIDER_PREFIXES",
-    "REGION_PLACEHOLDER",
     "AccountCharge",
     "CostComponent",
     "CostModel",
@@ -60,7 +59,9 @@ __all__ = [
     "FlatRatePlan",
     "FreeAllowance",
     "FreeTypes",
+    "Gap",
     "HiddenRule",
+    "LinkRule",
     "ManualUsageKey",
     "PriceMatch",
     "PriceSelector",
@@ -103,6 +104,33 @@ type RuleId = Annotated[str, AfterValidator(_check_id)]
 type Key = Annotated[str, AfterValidator(_check_key)]
 
 
+class Bundle(_Model):
+    """A price that covers several of a thing, with another price for each one beyond them.
+
+    Google Cloud charges one amount for up to five forwarding rules and a smaller amount for
+    every rule after the fifth. All rules of the account count together, so the bundle becomes
+    volume tiers on the component's price: the first ``charged`` units at that price, nothing
+    up to ``covers`` units, then ``beyond``.
+
+    Attributes:
+        charged: The units billed for the bundle however many of the covered ones are used, in
+            a month of 730 hours.
+        covers: The units the bundle covers in such a month.
+        beyond: Price filters of each unit after them, in the same service.
+    """
+
+    charged: Decimal = Field(gt=0)
+    covers: Decimal = Field(gt=0)
+    beyond: dict[str, str] = Field(min_length=1)
+
+    @model_validator(mode="after")
+    def _covers_more(self) -> Self:
+        if self.covers <= self.charged:
+            msg = "covers must be more than charged"
+            raise ValueError(msg)
+        return self
+
+
 class CostComponent(_Model):
     """One priced part of a resource, such as instance hours or data processed.
 
@@ -120,6 +148,7 @@ class CostComponent(_Model):
             ``usage_keys`` is not set: for charges only some stacks have, such as data a CDN
             sends to the origin, or traffic from viewers in another edge geography.
         price: How to find the unit price in a price snapshot.
+        bundle: Set when the price covers several units of an account; see :class:`Bundle`.
         when: CEL condition; the component is skipped when it is false.
         filters_checked: The day the price filters were last checked against a live price
             list. Components without it are listed for checking in the coverage report.
@@ -133,6 +162,7 @@ class CostComponent(_Model):
     optional_usage_keys: list[Key] = []
     skip_without_usage: bool = False
     price: PriceSelector
+    bundle: Bundle | None = None
     when: str | None = None
     filters_checked: date | None = None
 
@@ -179,6 +209,37 @@ type Components = Annotated[
 ]
 
 
+class Gap(_Model):
+    """A shape of a resource type the cost model cannot price, and why.
+
+    Without it a resource whose components all sit out (a disk type the model does not know)
+    would show no charge at all, which reads as free.
+
+    Attributes:
+        id: Unique within the cost model, shared with the components' ids.
+        when: CEL condition; the gap shows as an unpriced line when it is true.
+        reason: Why there is no price and what the person can do, in plain words.
+    """
+
+    id: RuleId
+    when: str
+    reason: str = Field(min_length=1)
+
+
+class SharedTables(_Model):
+    """Lookup tables every cost model and hidden rule of one provider can read.
+
+    A cost model's own table of the same name comes first.
+
+    Attributes:
+        references: The provider pages the tables were written from.
+        tables: The tables, read as ``tables.<name>[key]``.
+    """
+
+    references: list[HttpUrl] = Field(min_length=1)
+    tables: dict[Key, dict[str, str | float]] = Field(min_length=1)
+
+
 class CostModel(_Model):
     """How to price one resource type.
 
@@ -187,14 +248,28 @@ class CostModel(_Model):
         provider: The cloud provider.
         references: The provider's pricing or documentation pages the model was written from.
         derived_from_infracost: Whether the model follows an Infracost cost model.
+        tables: Lookup tables the expressions read as ``tables.<name>[key]``: the name a price
+            list uses for a size, or the vCPUs of a SKU. A key the table lacks leaves the
+            component unpriced, with a reason that names the key. The provider's ``tables.yaml``
+            holds the ones several types read.
         components: The priced parts.
+        gaps: Shapes of the type that have no price, each with its reason.
     """
 
     type: str
     provider: ProviderName
     references: list[HttpUrl] = Field(min_length=1)
     derived_from_infracost: bool = False
-    components: Components
+    tables: dict[Key, dict[str, str | float]] = {}
+    components: Annotated[list[CostComponent], AfterValidator(_unique_component_ids)]
+    gaps: list[Gap] = []
+
+    @model_validator(mode="after")
+    def _prices_something(self) -> Self:
+        if not self.components and not self.gaps:
+            msg = "a cost model needs a component or a gap"
+            raise ValueError(msg)
+        return self
 
 
 class DefaultRule(_Model):
@@ -267,6 +342,7 @@ class HiddenRule(_Model):
             true. An unknown value lets ``when`` decide. Use it for cases that rule a charge
             out whatever ``when`` would say (a flow to a service that has no zones).
         when: CEL condition; the rule fires when it is true.
+        tables: Lookup tables a resource rule reads, as in a cost model.
         components: The line items the rule adds.
         explanation: Plain words shown in the UI.
         reference: The provider page that documents the charge.
@@ -279,6 +355,7 @@ class HiddenRule(_Model):
     applies_to: list[str] = Field(min_length=1)
     unless: str | None = None
     when: str
+    tables: dict[Key, dict[str, str | float]] = {}
     components: Components
     explanation: str = Field(min_length=1)
     reference: HttpUrl
@@ -299,6 +376,31 @@ class EdgeRule(_Model):
     attribute: str
     kind: EdgeKind
     placement_from: str | None = None
+
+
+class LinkRule(_Model):
+    """An attribute a type takes from a resource it refers to.
+
+    An autoscaling group names a launch template and the template names the instance type; an
+    ECS service names a task definition and that holds the task's size. The graph builder
+    copies the value onto the referring resource (see :mod:`stackweight.graph.links`), so its
+    cost model, defaults and capacity read it like any other attribute. An attribute the code
+    sets itself is never replaced.
+
+    Attributes:
+        type: The resource type that receives the attribute.
+        attribute: The attribute filled in.
+        via: The attributes whose reference is followed, tried in order.
+        target: The type referred to.
+        value: CEL over the target's ``attrs`` giving the value. A target that does not set
+            what it reads leaves the attribute unset.
+    """
+
+    type: str
+    attribute: Key
+    via: list[Key] = Field(min_length=1)
+    target: str
+    value: str
 
 
 class UsageMapping(_Model):
@@ -325,8 +427,8 @@ class UsageMapping(_Model):
         return value
 
 
-REGION_PLACEHOLDER: Final = "{region}"
-"""Written in an assumed string value; replaced with the data source's region."""
+_PLACEHOLDER: Final = re.compile(r"\{([a-z][a-z0-9_]*)\}")
+"""A name in an assumed value: ``{region}``, or an argument the data source sets."""
 
 
 class DataSourceAssumption(_Model):
@@ -334,8 +436,9 @@ class DataSourceAssumption(_Model):
 
     ``attributes`` apply in every region. ``regions`` adds values for named regions only:
     when it is set, a data source in a region it does not list stays unknown. Any string value
-    may hold ``{region}``, which becomes the data source's region; a data source whose region
-    is not known then stays unknown.
+    may hold ``{region}``, which becomes the data source's region, and ``{name}`` for any
+    argument the data source sets, such as the ``{family}`` of an image. A data source whose
+    region or argument is not known then stays unknown.
 
     Attributes:
         type: The data source type, such as ``aws_availability_zones``.
@@ -364,14 +467,17 @@ class DataSourceAssumption(_Model):
             raise ValueError(msg)
         return self
 
-    def values_for(self, region: str | None) -> dict[str, JSONValue] | str:
+    def values_for(
+        self, region: str | None, arguments: Mapping[str, str] | None = None
+    ) -> dict[str, JSONValue] | str:
         """Return the assumed values for a data source in ``region``.
 
         Args:
             region: The data source's region, or ``None`` when it is not known.
+            arguments: The text arguments the data source sets in configuration.
 
         Returns:
-            The values, with ``{region}`` filled in, or the reason nothing can be assumed.
+            The values, with the placeholders filled in, or the reason nothing can be assumed.
         """
         values: dict[str, JSONValue] = dict(self.attributes)
         if self.regions:
@@ -380,30 +486,33 @@ class DataSourceAssumption(_Model):
             if region not in self.regions:
                 return f"no assumed values for region {region}"
             values.update(self.regions[region])
-        if _mentions_region(values):
-            if region is None:
-                return "region not known"
-            return {k: _fill_region(v, region) for k, v in values.items()}
-        return values
+        names = sorted({name for value in values.values() for name in _placeholders(value)})
+        fill = dict(arguments or {})
+        if region is not None:
+            fill["region"] = region
+        missing = [name for name in names if name not in fill]
+        if missing:
+            return f"{missing[0]} not known"
+        return {key: _fill(value, fill) for key, value in values.items()} if names else values
 
 
-def _mentions_region(value: JSONValue) -> bool:
+def _placeholders(value: JSONValue) -> set[str]:
     if isinstance(value, str):
-        return REGION_PLACEHOLDER in value
+        return set(_PLACEHOLDER.findall(value))
     if isinstance(value, list):
-        return any(_mentions_region(v) for v in value)
+        return {name for item in value for name in _placeholders(item)}
     if isinstance(value, dict):
-        return any(_mentions_region(v) for v in value.values())
-    return False
+        return {name for item in value.values() for name in _placeholders(item)}
+    return set()
 
 
-def _fill_region(value: JSONValue, region: str) -> JSONValue:
+def _fill(value: JSONValue, fill: Mapping[str, str]) -> JSONValue:
     if isinstance(value, str):
-        return value.replace(REGION_PLACEHOLDER, region)
+        return _PLACEHOLDER.sub(lambda match: fill[match[1]], value)
     if isinstance(value, list):
-        return [_fill_region(v, region) for v in value]
+        return [_fill(item, fill) for item in value]
     if isinstance(value, dict):
-        return {k: _fill_region(v, region) for k, v in value.items()}
+        return {key: _fill(item, fill) for key, item in value.items()}
     return value
 
 
@@ -447,6 +556,33 @@ class FlatRatePlan(_Model):
         return self
 
 
+class SwapRule(_Model):
+    """A setting that costs less for the same work, offered next to the estimate.
+
+    The resource is priced again with the setting changed; the difference is the saving (see
+    :mod:`stackweight.estimate.swaps`). Only for a change that keeps what the resource does: the
+    same nodes with another engine, the same volume of a newer kind.
+
+    Attributes:
+        id: Unique rule id, such as ``aws.valkey``.
+        applies_to: The resource types.
+        when: CEL over ``attrs``, ``tables`` and ``priced_on``: whether the change is possible.
+        set: Attribute (or dotted path into the first nested block) to its new value; ``null``
+            takes the attribute out.
+        title: A short name, such as ``Valkey instead of Redis OSS``.
+        explanation: Plain words on what changes and what to check first.
+        reference: The provider page it follows.
+    """
+
+    id: RuleId
+    applies_to: list[str] = Field(min_length=1)
+    when: str
+    set: dict[str, JSONValue] = Field(min_length=1)
+    title: str = Field(min_length=1, max_length=80)
+    explanation: str = Field(min_length=1)
+    reference: HttpUrl
+
+
 class FreeTypes(_Model):
     """Resource types that cost nothing by themselves.
 
@@ -457,6 +593,18 @@ class FreeTypes(_Model):
 
     references: list[HttpUrl] = Field(min_length=1)
     types: list[str]
+
+
+class AllowanceSwitch(_Model):
+    """What turns an allowance on: an attribute that must be true on a resource of the stack.
+
+    Attributes:
+        type: The resource type, such as ``azurerm_cosmosdb_account``.
+        attributes: Names of the attribute, any of which may be true (providers rename them).
+    """
+
+    type: str = Field(min_length=1)
+    attributes: list[str] = Field(min_length=1)
 
 
 class FreeAllowance(_Model):
@@ -474,9 +622,13 @@ class FreeAllowance(_Model):
             (``usagetype_suffix: DataTransfer-Out-Bytes``); every one must match.
         unit: The line item unit ``amount`` is in, such as ``GB`` or ``request``; only line
             items in this unit are matched.
-        amount: Units free each month.
+        amount: Units free each month, or each hour with ``per_hour``.
         scope: ``account`` (once for the whole stack), ``region`` (once per region) or
             ``resource`` (once per resource).
+        per_hour: The provider gives ``amount`` in every hour, so the month's amount follows
+            the hours of the month.
+        enabled_by: The setting that turns the allowance on, for one an account has to choose;
+            ``None`` for an allowance everybody gets.
         source: The provider page that states the allowance.
         checked: The day the source was read.
     """
@@ -488,12 +640,14 @@ class FreeAllowance(_Model):
     unit: str = Field(min_length=1)
     amount: Decimal = Field(gt=0)
     scope: Literal["account", "region", "resource"]
+    per_hour: bool = False
+    enabled_by: AllowanceSwitch | None = None
     source: HttpUrl
     checked: date
 
 
 class PriceMatch(_Model):
-    """Which prices an account credit pays for.
+    """Which prices an account credit pays for, or an automatic discount applies to.
 
     Attributes:
         service: The price's service code.
@@ -502,6 +656,41 @@ class PriceMatch(_Model):
 
     service: str = Field(min_length=1)
     filters: dict[str, str] = {}
+
+
+class AutomaticDiscount(_Model):
+    """A discount the provider applies by itself to a machine that runs the whole month.
+
+    Attributes:
+        id: Unique within the provider, such as ``sustained_use_n1``.
+        label: What it is, in plain words, shown on its line item.
+        levels: The percentages of the price paid in each equal part of the month, first to
+            last: ``[100, 80, 60, 40]`` averages 70% over a full month.
+        prices: The prices it applies to.
+        source: The provider page that states the discount.
+        checked: The day the source was read.
+    """
+
+    id: Key
+    label: str = Field(min_length=1)
+    levels: list[Decimal] = Field(min_length=1)
+    prices: list[PriceMatch] = Field(min_length=1)
+    source: HttpUrl
+    checked: date
+
+
+class CommitmentName(_Model):
+    """Where a price list files the committed rate of an on-demand price under another name.
+
+    Attributes:
+        service: The price's service code, the same for both.
+        price: Conditions on the on-demand price's attributes.
+        commitment: The filters of its committed rate, without the term.
+    """
+
+    service: str = Field(min_length=1)
+    price: dict[str, str] = Field(min_length=1)
+    commitment: dict[str, str] = Field(min_length=1)
 
 
 class AccountCharge(_Model):

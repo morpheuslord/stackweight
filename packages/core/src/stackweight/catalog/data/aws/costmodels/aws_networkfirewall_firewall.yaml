@@ -1,0 +1,26 @@
+# aws_networkfirewall_firewall: firewall endpoint hours in every zone it has a subnet in, and
+# traffic processed. A NAT gateway used with a firewall endpoint is not charged for the same
+# hours and bytes; that saving is not taken off here.
+type: aws_networkfirewall_firewall
+provider: aws
+references:
+  - https://aws.amazon.com/network-firewall/pricing/
+components:
+  - id: endpoint_hours
+    unit: hour
+    quantity: "month_hours * size(attrs.subnet_mapping)"
+    filters_checked: 2026-12-25
+    price:
+      service: AWSNetworkFirewall
+      filters:
+        usagetype_name: Endpoint-Hour
+  - id: data_processed
+    unit: GB
+    unit_bytes: 1073741824
+    quantity: "usage.bytes_processed_per_month / unit_bytes"
+    usage_keys: [bytes_processed_per_month]
+    filters_checked: 2026-12-25
+    price:
+      service: AWSNetworkFirewall
+      filters:
+        usagetype_name: Traffic-GB-Processed

@@ -1,0 +1,13 @@
+# google_network_services_edge_cache_origin: Media CDN is sold on an agreement with a price for each region and volume,
+# so its price is the person's to give.
+type: google_network_services_edge_cache_origin
+provider: gcp
+references:
+  - https://cloud.google.com/media-cdn
+components: []
+gaps:
+  - id: price
+    when: "true"
+    reason: >-
+      Media CDN is sold on an agreement; add your monthly cost for the origin under services in the
+      load definitions

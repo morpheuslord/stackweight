@@ -1,0 +1,26 @@
+# google_alloydb_cluster: data the cluster keeps and its backups. Compute is billed on the
+# instances.
+type: google_alloydb_cluster
+provider: gcp
+references:
+  - https://cloud.google.com/alloydb/pricing
+components:
+  - id: storage
+    unit: GiB-month
+    unit_bytes: 1073741824
+    quantity: "usage.stored_bytes / unit_bytes"
+    usage_keys: [stored_bytes]
+    price:
+      service: AlloyDB
+      filters:
+        description_prefix: AlloyDB Cluster Database Storage in
+  - id: backups
+    unit: GiB-month
+    unit_bytes: 1073741824
+    quantity: "usage.backup_bytes / unit_bytes"
+    usage_keys: [backup_bytes]
+    skip_without_usage: true
+    price:
+      service: AlloyDB
+      filters:
+        description_prefix: AlloyDB Backup Storage in

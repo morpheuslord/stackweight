@@ -11,7 +11,7 @@ from stackweight.catalog import Catalog
 from stackweight.catalog.activation import plain_attributes, plain_value, subnet_count
 from stackweight.catalog.filters import cached_expression, render_filters
 from stackweight.catalog.loader import BUILTIN_DIR
-from stackweight.catalog.schema import CostComponent
+from stackweight.catalog.schema import CostComponent, CostModel
 from stackweight.graph.build import build_graph
 from stackweight.models.parsed_stack import ParsedStack
 from stackweight.models.resource import Resource
@@ -102,7 +102,6 @@ PLAN_COST_MODELS = [
     "azurerm_key_vault",
     "azurerm_cdn_frontdoor_profile",
     "google_compute_instance",
-    "google_compute_instance_template",
     "google_compute_instance_group_manager",
     "google_compute_disk",
     "google_compute_address",
@@ -205,11 +204,16 @@ def test_no_price_values_in_catalog_files() -> None:
         assert not re.search(r"\$\s*\d|usd\w*[\"']?\s*:|\d\s*usd", text, re.IGNORECASE), path
 
 
-def _component_activation(resource: Resource, component: CostComponent) -> dict[str, Any]:
+def _component_activation(
+    resource: Resource, component: CostComponent, model: CostModel | None = None
+) -> dict[str, Any]:
     return {
+        "tables": model.tables if model else {},
         "attrs": plain_attributes(resource.attributes),
         "usage": dict.fromkeys(component.usage_keys, 1000.0),
         "unit_bytes": float(component.unit_bytes or 1),
+        "month_hours": 730,
+        "priced_on": "2026-12-25",
         "region": plain_value(resource.placement.region),
         "zone": plain_value(resource.placement.zone),
         "subnet_count": subnet_count(resource),
@@ -234,7 +238,7 @@ def test_fixture_components_evaluate(fixture: Path, catalog: Catalog) -> None:
             continue
         model = catalog.cost_model(resource.type)
         for component in model.components if model else []:
-            _evaluate(component, _component_activation(resource, component))
+            _evaluate(component, _component_activation(resource, component, model))
         for rule in catalog.hidden_rules(resource.provider):
             if rule.scope != "resource" or resource.type not in rule.applies_to:
                 continue
@@ -248,7 +252,11 @@ def test_fixture_components_evaluate(fixture: Path, catalog: Catalog) -> None:
                         "region": base["region"],
                         "subnet_count": base["subnet_count"],
                     },
-                    **{k: base[k] for k in ("usage", "unit_bytes", "spec")},
+                    **{
+                        k: base[k]
+                        for k in ("usage", "unit_bytes", "month_hours", "priced_on", "spec")
+                    },
+                    "tables": rule.tables,
                 }
                 if cached_expression(rule.when).evaluate(activation) is True:
                     _evaluate(component, activation)

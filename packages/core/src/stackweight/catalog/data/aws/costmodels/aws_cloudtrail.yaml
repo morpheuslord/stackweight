@@ -1,0 +1,37 @@
+# aws_cloudtrail: data events, Insights and further copies of management events. The first copy
+# of management events in each region is free.
+type: aws_cloudtrail
+provider: aws
+references:
+  - https://aws.amazon.com/cloudtrail/pricing/
+components:
+  - id: data_events
+    unit: event
+    quantity: "usage.data_events_per_month"
+    usage_keys: [data_events_per_month]
+    when: "(has(attrs.event_selector) && attrs.event_selector.exists(e, has(e.data_resource))) || has(attrs.advanced_event_selector)"
+    filters_checked: 2026-12-25
+    price:
+      service: AWSCloudTrail
+      filters:
+        usagetype_name: DataEventsRecorded
+  - id: insights
+    unit: event
+    quantity: "usage.management_events_per_month"
+    usage_keys: [management_events_per_month]
+    when: "has(attrs.insight_selector) && size(attrs.insight_selector) > 0"
+    filters_checked: 2026-12-25
+    price:
+      service: AWSCloudTrail
+      filters:
+        usagetype_name: InsightsEvents
+  - id: extra_management_events
+    unit: event
+    quantity: "usage.extra_management_events_per_month"
+    usage_keys: [extra_management_events_per_month]
+    skip_without_usage: true
+    filters_checked: 2026-12-25
+    price:
+      service: AWSCloudTrail
+      filters:
+        usagetype_name: PaidEventsRecorded

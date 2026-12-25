@@ -9,6 +9,7 @@ runs in linear time and Python's engines backtrack, so every match runs with a t
 
 from __future__ import annotations
 
+import posixpath
 import re
 
 import regex
@@ -150,6 +151,23 @@ def _go_replacement(template: str, compiled: regex.Pattern[str]) -> str:
     return "".join(out)
 
 
+@fn("basename")
+def _basename(*args: HclValue) -> HclValue:
+    """The last part of a path; the file does not have to exist."""
+    arity("basename", args, 1)
+    path = _text("basename", args[0])
+    return path.rstrip("/").rsplit("/", 1)[-1] or ("/" if path else ".")
+
+
+@fn("dirname")
+def _dirname(*args: HclValue) -> HclValue:
+    """Everything before the last part of a path."""
+    arity("dirname", args, 1)
+    path = _text("dirname", args[0])
+    head, slash, _ = path.rpartition("/")
+    return posixpath.normpath(head) if head else ("/" if slash else ".")
+
+
 @fn("replace")
 def _replace(*args: HclValue) -> HclValue:
     arity("replace", args, 3)
@@ -253,4 +271,6 @@ FUNCTIONS: list[HclFunction] = [
     _trimprefix,
     _trimsuffix,
     _trimspace,
+    _basename,
+    _dirname,
 ]

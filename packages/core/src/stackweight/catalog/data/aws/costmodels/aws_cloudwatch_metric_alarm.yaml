@@ -11,6 +11,7 @@ components:
     unit: alarm-month
     quantity: "1"
     when: "!has(attrs.period) || attrs.period >= 60"
+    filters_checked: 2026-12-25
     price:
       service: AmazonCloudWatch
       filters:
@@ -20,6 +21,7 @@ components:
     unit: alarm-month
     quantity: "1"
     when: "has(attrs.period) && attrs.period < 60"
+    filters_checked: 2026-12-25
     price:
       service: AmazonCloudWatch
       filters:

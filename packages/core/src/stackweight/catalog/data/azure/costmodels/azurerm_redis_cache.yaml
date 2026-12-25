@@ -1,7 +1,6 @@
-# azurerm_redis_cache: hourly charge for the cache size. Standard and Premium prices cover the
-# primary and its replica; Premium clusters pay per shard.
+# azurerm_redis_cache: the cache by tier and size, one for each shard and extra replica of a
+# Premium cache.
 # Follows Infracost's cost model for this type (Apache-2.0; see THIRD_PARTY_NOTICES.md).
-# Price filters use the field names of the Azure Retail Prices API (service is serviceName).
 type: azurerm_redis_cache
 provider: azure
 derived_from_infracost: true
@@ -10,9 +9,10 @@ references:
 components:
   - id: cache_hours
     unit: hour
-    quantity: "730 * (attrs.sku_name == 'Premium' && has(attrs.shard_count) ? attrs.shard_count : 1)"
+    quantity: "month_hours * (attrs.sku_name == 'Premium' && has(attrs.shard_count) && attrs.shard_count > 0 ? attrs.shard_count : 1.0)"
+    filters_checked: 2026-12-25
     price:
       service: Redis Cache
       filters:
         productName: "Azure Redis Cache ${attrs.sku_name}"
-        meterName: "${attrs.family}${attrs.capacity} Cache Instance"
+        meterName: "${attrs.family}${string(int(attrs.capacity))} Cache Instance"

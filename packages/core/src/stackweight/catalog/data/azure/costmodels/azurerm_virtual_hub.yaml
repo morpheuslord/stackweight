@@ -1,0 +1,29 @@
+# azurerm_virtual_hub: hub hours and data its router processes. A Basic hub is free.
+# Follows Infracost's cost model for this type (Apache-2.0; see THIRD_PARTY_NOTICES.md).
+type: azurerm_virtual_hub
+provider: azure
+derived_from_infracost: true
+references:
+  - https://azure.microsoft.com/en-us/pricing/details/virtual-wan/
+components:
+  - id: hub_hours
+    unit: hour
+    quantity: "month_hours"
+    when: "!(has(attrs.sku) && attrs.sku == 'Basic')"
+    price:
+      service: Virtual WAN
+      filters:
+        skuName: Standard Hub
+        meterName: Standard Hub Unit
+  - id: data_processed
+    unit: GB
+    unit_bytes: 1073741824
+    quantity: "usage.bytes_processed_per_month / unit_bytes"
+    usage_keys: [bytes_processed_per_month]
+    skip_without_usage: true
+    when: "!(has(attrs.sku) && attrs.sku == 'Basic')"
+    price:
+      service: Virtual WAN
+      filters:
+        skuName: Standard Hub
+        meterName: Standard Hub Data Processed

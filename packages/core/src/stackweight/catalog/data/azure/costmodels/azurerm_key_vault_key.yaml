@@ -1,0 +1,27 @@
+# azurerm_key_vault_key: the monthly price of a key kept in an HSM; software keys pay only for
+# operations, on the vault.
+type: azurerm_key_vault_key
+provider: azure
+references:
+  - https://azure.microsoft.com/en-us/pricing/details/key-vault/
+components:
+  - id: hsm_rsa_2048_key
+    unit: key-month
+    quantity: "1"
+    when: "attrs.key_type == 'RSA-HSM' && has(attrs.key_size) && attrs.key_size == 2048"
+    filters_checked: 2026-12-25
+    price:
+      service: Key Vault
+      filters:
+        productName: Key Vault
+        meterName: Premium HSM-protected RSA 2048-bit key
+  - id: hsm_advanced_key
+    unit: key-month
+    quantity: "1"
+    when: "attrs.key_type.endsWith('-HSM') && !(attrs.key_type == 'RSA-HSM' && has(attrs.key_size) && attrs.key_size == 2048)"
+    filters_checked: 2026-12-25
+    price:
+      service: Key Vault
+      filters:
+        productName: Key Vault
+        meterName: Premium HSM-protected Advanced Key

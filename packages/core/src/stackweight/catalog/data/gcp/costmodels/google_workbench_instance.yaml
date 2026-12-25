@@ -1,0 +1,91 @@
+# google_workbench_instance: the virtual machine and its disks. Workbench adds a management fee
+# for each vCPU.
+type: google_workbench_instance
+provider: gcp
+references:
+  - https://cloud.google.com/vertex-ai/pricing#notebooks
+components:
+  - id: vcpu_hours
+    unit: vCPU-hour
+    quantity: "month_hours * (attrs.gce_setup[0].machine_type.capture('^(e2-(?:custom-)?(?:micro|small|medium))') in tables.shared_core ? tables.shared_core[attrs.gce_setup[0].machine_type.capture('^(e2-(?:custom-)?(?:micro|small|medium))')] : double(spec.vcpu))"
+    when: "!(attrs.gce_setup[0].machine_type.capture('^(custom|[a-z0-9]+-custom|f1-micro|g1-small|m4-ultramem-224|a3-mega|a3-ultra|[a-z0-9]+)') in tables.small_instance)"
+    price:
+      service: Compute Engine
+      filters:
+        description_prefix: "${tables.machine_family[attrs.gce_setup[0].machine_type.capture('^(custom|[a-z0-9]+-custom|f1-micro|g1-small|m4-ultramem-224|a3-mega|a3-ultra|[a-z0-9]+)')]} Core running in"
+  - id: memory_hours
+    unit: GiB-hour
+    quantity: "month_hours * (attrs.gce_setup[0].machine_type.endsWith('-ext') ? tables.extended_above_gib[attrs.gce_setup[0].machine_type.capture('^(custom|[a-z0-9]+-custom|f1-micro|g1-small|m4-ultramem-224|a3-mega|a3-ultra|[a-z0-9]+)')] * double(spec.vcpu) : spec.memory_gib)"
+    when: "!(attrs.gce_setup[0].machine_type.capture('^(custom|[a-z0-9]+-custom|f1-micro|g1-small|m4-ultramem-224|a3-mega|a3-ultra|[a-z0-9]+)') in tables.small_instance)"
+    price:
+      service: Compute Engine
+      filters:
+        description_prefix: "${tables.machine_family[attrs.gce_setup[0].machine_type.capture('^(custom|[a-z0-9]+-custom|f1-micro|g1-small|m4-ultramem-224|a3-mega|a3-ultra|[a-z0-9]+)')]} Ram running in"
+  - id: extended_memory_hours
+    unit: GiB-hour
+    quantity: "month_hours * (spec.memory_gib - tables.extended_above_gib[attrs.gce_setup[0].machine_type.capture('^(custom|[a-z0-9]+-custom|f1-micro|g1-small|m4-ultramem-224|a3-mega|a3-ultra|[a-z0-9]+)')] * double(spec.vcpu))"
+    when: "attrs.gce_setup[0].machine_type.endsWith('-ext')"
+    price:
+      service: Compute Engine
+      filters:
+        description_prefix: "${tables.extended_memory[attrs.gce_setup[0].machine_type.capture('^(custom|[a-z0-9]+-custom|f1-micro|g1-small|m4-ultramem-224|a3-mega|a3-ultra|[a-z0-9]+)')]}"
+  - id: instance_hours
+    unit: hour
+    quantity: "month_hours"
+    when: "attrs.gce_setup[0].machine_type.capture('^(custom|[a-z0-9]+-custom|f1-micro|g1-small|m4-ultramem-224|a3-mega|a3-ultra|[a-z0-9]+)') in tables.small_instance"
+    price:
+      service: Compute Engine
+      filters:
+        description_prefix: "${tables.small_instance[attrs.gce_setup[0].machine_type.capture('^(custom|[a-z0-9]+-custom|f1-micro|g1-small|m4-ultramem-224|a3-mega|a3-ultra|[a-z0-9]+)')]} running in"
+  - id: large_memory_vcpu_premium
+    unit: vCPU-hour
+    quantity: "month_hours * double(spec.vcpu)"
+    when: "attrs.gce_setup[0].machine_type.startsWith('m2-')"
+    price:
+      service: Compute Engine
+      filters:
+        description_prefix: Memory Optimized Upgrade Premium for Memory-optimized Instance Core
+  - id: large_memory_premium
+    unit: GiB-hour
+    quantity: "month_hours * spec.memory_gib"
+    when: "attrs.gce_setup[0].machine_type.startsWith('m2-')"
+    price:
+      service: Compute Engine
+      filters:
+        description_prefix: Memory Optimized Upgrade Premium for Memory-optimized Instance Ram
+  - id: machine_gpu_hours
+    unit: GPU-hour
+    quantity: "month_hours * tables.bundled_gpus[attrs.gce_setup[0].machine_type]"
+    when: "attrs.gce_setup[0].machine_type in tables.bundled_gpus"
+    price:
+      service: Compute Engine
+      filters:
+        description_prefix: "${tables.gpu[tables.bundled_gpu_type[attrs.gce_setup[0].machine_type]]} running in"
+  - id: machine_local_ssd
+    unit: GiB-month
+    quantity: "1.0 * tables.bundled_ssd_gib[attrs.gce_setup[0].machine_type]"
+    when: "attrs.gce_setup[0].machine_type in tables.bundled_ssd_gib"
+    price:
+      service: Compute Engine
+      filters:
+        description_prefix: "${attrs.gce_setup[0].machine_type.capture('^(custom|[a-z0-9]+-custom|f1-micro|g1-small|m4-ultramem-224|a3-mega|a3-ultra|[a-z0-9]+)') in tables.local_ssd ? tables.local_ssd[attrs.gce_setup[0].machine_type.capture('^(custom|[a-z0-9]+-custom|f1-micro|g1-small|m4-ultramem-224|a3-mega|a3-ultra|[a-z0-9]+)')] : 'SSD backed Local Storage'}"
+  - id: boot_disk
+    unit: GiB-month
+    quantity: "has(attrs.gce_setup[0].boot_disk) && size(attrs.gce_setup[0].boot_disk) > 0 && has(attrs.gce_setup[0].boot_disk[0].disk_size_gb) ? double(attrs.gce_setup[0].boot_disk[0].disk_size_gb) : 150.0"
+    price:
+      service: Compute Engine
+      filters:
+        description_prefix: Balanced PD Capacity
+  - id: data_disk
+    unit: GiB-month
+    quantity: "has(attrs.gce_setup[0].data_disks) && size(attrs.gce_setup[0].data_disks) > 0 && has(attrs.gce_setup[0].data_disks[0].disk_size_gb) ? double(attrs.gce_setup[0].data_disks[0].disk_size_gb) : 100.0"
+    price:
+      service: Compute Engine
+      filters:
+        description_prefix: Balanced PD Capacity
+gaps:
+  - id: gpus
+    when: "has(attrs.gce_setup[0].accelerator_configs) && size(attrs.gce_setup[0].accelerator_configs) > 0"
+    reason: >-
+      the GPUs of the notebook are billed by the hour; describe the same machine as
+      google_compute_instance with guest_accelerator to price them

@@ -31,7 +31,15 @@ except that stored data grows from the figure given.
   of the time profile (:attr:`UsageContext.time_profile`): figures from the load follow the
   hour's multiplier, figures given by hand (:attr:`UsageContext.fixed`) stay as given. With
   no ``new_connections_per_s``, the load's requests open one new connection per
-  ``1 / NEW_CONNECTION_RATIO`` requests (keep-alive; an assumption).
+  ``1 / NEW_CONNECTION_RATIO`` requests (keep-alive; an assumption). With no
+  ``rule_evaluations_per_s``, each request is checked against the listener rules the code
+  holds beyond the first :data:`FREE_LISTENER_RULES`, which AWS does not bill.
+- **Machines behind a Cloud NAT.** The gateway's hourly price counts the virtual machines that
+  use it. With no ``vm_count``, the stack's machines without an address of their own are
+  counted, groups and node pools by their size.
+- **Burstable machines.** A T3 or T4g instance in unlimited mode pays for the vCPU hours above
+  its baseline. With no ``cpu_credit_vcpu_hours_per_month`` it is assumed to stay within it, so
+  the charge is nothing and marked as assumed: give the figure for a machine that runs hot.
 - **Viewer geography.** When the definitions or the scenario say where viewers are
   (:attr:`UsageContext.viewers`), each CDN distribution gets ``viewer_share_home`` (the share
   served by the edge geography near its region) and ``viewer_share_<geography>`` for each
@@ -52,9 +60,11 @@ from typing import Final
 from stackweight.catalog.activation import plain_value
 from stackweight.estimate.inputs import EstimateGraph
 from stackweight.estimate.model import UsageMap
+from stackweight.graph.listener_rules import LISTENER_RULES
 from stackweight.models.resource import Resource
 from stackweight.models.values import Unknown
 from stackweight.pricing.edge import VIEWER_GEOGRAPHIES, edge_geography
+from stackweight.units import HOURS_PER_MONTH
 
 __all__ = [
     "BACKUP_KEY",
@@ -105,23 +115,41 @@ NEW_CONNECTIONS_KEY: Final = "new_connections_per_s"
 LB_REQUESTS_KEY: Final = "requests_per_month"
 NEW_CONNECTION_RATIO: Final = 0.1
 """New connections per request at a load balancer: clients and CDNs keep connections open."""
-_HOURS_PER_MONTH: Final = 730.0
-_SECONDS_PER_MONTH: Final = _HOURS_PER_MONTH * 3600
-_GB_HOUR: Final = 1024**3 * _HOURS_PER_MONTH
+RULES_KEY: Final = "rule_evaluations_per_s"
+FREE_LISTENER_RULES: Final = 10
+"""Listener rules a load balancer checks each request against without charge."""
+_GIB: Final = 1024**3
+_BYTES_KEY: Final = "bytes_processed_per_month"
+VM_COUNT_KEY: Final = "vm_count"
+CREDITS_KEY: Final = "cpu_credit_vcpu_hours_per_month"
+_BURSTABLE: Final = ("t3", "t4g")
+"""AWS instance families that can burst beyond their baseline for a charge."""
+_MACHINE_GROUPS: Final = frozenset(
+    {
+        "google_compute_instance_group_manager",
+        "google_compute_region_instance_group_manager",
+    }
+)
 _CAPACITY_UNITS: Final[dict[str, tuple[tuple[str, float], ...]]] = {
     "application": (
         ("new_connections_per_s", 25.0),
         ("active_connections", 3000.0),
-        ("bytes_processed_per_month", _GB_HOUR),
-        ("rule_evaluations_per_s", 1000.0),
+        (_BYTES_KEY, float(_GIB)),
+        (RULES_KEY, 1000.0),
+    ),
+    "gateway": (
+        ("new_connections_per_s", 600.0),
+        ("active_connections", 60000.0),
+        (_BYTES_KEY, float(_GIB)),
     ),
     "network": (
         ("new_connections_per_s", 800.0),
         ("active_connections", 100000.0),
-        ("bytes_processed_per_month", _GB_HOUR),
+        (_BYTES_KEY, float(_GIB)),
     ),
 }
-"""Per load balancer type: each dimension's usage key and what one capacity unit covers."""
+"""Per load balancer type: each dimension's usage key and what one capacity unit covers (bytes
+per hour for the bytes of a month)."""
 
 EDGE_TYPES: Final = frozenset({"aws_cloudfront_distribution"})
 """CDN types whose prices depend on where viewers are."""
@@ -139,7 +167,6 @@ compress more. Give ``log_stored_bytes`` when the real figure is known.
 DAYS_PER_MONTH: Final = 365 / 12
 DEFAULT_BACKUP_RETENTION_DAYS: Final = 1
 """RDS keeps automated backups one day when the code does not say (the API default)."""
-_GIB: Final = 1024**3
 
 
 def share_key(geography: str) -> str:
@@ -159,12 +186,15 @@ class UsageContext:
         time_profile: 24 hourly multipliers of average load; ``None`` for a flat day.
         fixed: ``(address, key)`` figures given by hand or in the definitions, which do not
             follow the load hour by hour.
+        month_hours: Hours the stack runs in the month (see
+            :class:`~stackweight.estimate.adjustments.PricingAdjustments`).
     """
 
     month: int = 1
     viewers: Mapping[str, float] | None = None
     time_profile: tuple[float, ...] | None = None
     fixed: frozenset[tuple[str, str]] = frozenset()
+    month_hours: int = HOURS_PER_MONTH
 
 
 @dataclass(frozen=True, slots=True)
@@ -184,6 +214,8 @@ def derive_usage(graph: EstimateGraph, usage: UsageMap, context: UsageContext) -
     _backups(graph, out, assumed)
     _serverless(graph, out, assumed)
     _capacity_units(graph, out, context, assumed)
+    _nat_machines(graph, out, assumed)
+    _surplus_credits(graph, out, assumed)
     if context.viewers:
         _viewer_shares(graph, out, context.viewers)
     return DerivedUsage(usage=out, assumed=frozenset(assumed))
@@ -302,10 +334,18 @@ def _capacity_units(
         if figures is None:
             continue
         requests = _number(figures.get(LB_REQUESTS_KEY))
-        if NEW_CONNECTIONS_KEY not in figures and requests is not None:
-            figures[NEW_CONNECTIONS_KEY] = requests / _SECONDS_PER_MONTH * NEW_CONNECTION_RATIO
+        per_s = requests / (context.month_hours * 3600.0) if requests is not None else None
+        if NEW_CONNECTIONS_KEY not in figures and per_s is not None:
+            figures[NEW_CONNECTIONS_KEY] = per_s * NEW_CONNECTION_RATIO
             assumed.add((address, NEW_CONNECTIONS_KEY))
-        values = [(_number(figures.get(key)), per_unit, key) for key, per_unit in dimensions]
+        if RULES_KEY not in figures:
+            billed = (_number(_attr(resource, LISTENER_RULES)) or 0.0) - FREE_LISTENER_RULES
+            if billed <= 0 or per_s is not None:
+                figures[RULES_KEY] = max(0.0, billed) * (per_s or 0.0)
+        values = [
+            (_per_hour(figures, key, context.month_hours), per_unit, key)
+            for key, per_unit in dimensions
+        ]
         if LCU_KEY in figures or any(v is None for v, _, _ in values):
             continue
         hours = math.fsum(
@@ -316,9 +356,57 @@ def _capacity_units(
             for scale in profile
         )
         # Rounded to a millionth of a unit hour, so a flat day gives the monthly figure exactly.
-        figures[LCU_KEY] = round(hours * _HOURS_PER_MONTH / len(profile), 6)
+        figures[LCU_KEY] = round(hours * context.month_hours / len(profile), 6)
         if any((address, key) in assumed for _, _, key in values):
             assumed.add((address, LCU_KEY))
+
+
+def _per_hour(figures: Mapping[str, object], key: str, month_hours: int) -> float | None:
+    """Return a figure as the capacity units count it: a month's bytes as bytes per hour."""
+    value = _number(figures.get(key))
+    return value / month_hours if value is not None and key == _BYTES_KEY else value
+
+
+def _nat_machines(graph: EstimateGraph, usage: UsageMap, assumed: set[tuple[str, str]]) -> None:
+    gateways = [
+        address
+        for address, resource in graph.resources.items()
+        if resource.type == "google_compute_router_nat"
+        and resource.mode != "data"
+        and VM_COUNT_KEY not in usage.get(address, {})
+    ]
+    if not gateways:
+        return
+    machines = sum(_private_machines(r) for r in graph.resources.values() if r.mode != "data")
+    for address in gateways:
+        usage.setdefault(address, {})[VM_COUNT_KEY] = max(1.0, machines / len(gateways))
+        assumed.add((address, VM_COUNT_KEY))
+
+
+def _surplus_credits(graph: EstimateGraph, usage: UsageMap, assumed: set[tuple[str, str]]) -> None:
+    for address, resource in graph.resources.items():
+        if resource.type != "aws_instance" or resource.mode == "data":
+            continue
+        if CREDITS_KEY in usage.get(address, {}):
+            continue
+        if str(_attr(resource, "instance_type")).startswith(_BURSTABLE):
+            usage.setdefault(address, {})[CREDITS_KEY] = 0.0
+            assumed.add((address, CREDITS_KEY))
+
+
+def _private_machines(resource: Resource) -> float:
+    """Return how many virtual machines without an address of their own a resource runs."""
+    if resource.type == "google_compute_instance":
+        interfaces = _attr(resource, "network_interface")
+        cards = interfaces if isinstance(interfaces, list) else []
+        return 0.0 if any(isinstance(c, dict) and c.get("access_config") for c in cards) else 1.0
+    if resource.type in _MACHINE_GROUPS:
+        return _number(_attr(resource, "target_size")) or 1.0
+    if resource.type == "google_container_node_pool":
+        places = _attr(resource, "node_locations")
+        zones = len(places) if isinstance(places, list) and places else 1
+        return (_number(_attr(resource, "node_count")) or 1.0) * zones
+    return 0.0
 
 
 def _template_value(resource: Resource, name: str) -> object:

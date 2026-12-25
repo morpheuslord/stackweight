@@ -1,8 +1,6 @@
 # aws_elasticache_cluster: cache node hours. Nodes of a cluster that joins a replication group
 # are priced by aws_elasticache_replication_group, so they are skipped here.
 # Follows Infracost's cost model for this type (Apache-2.0; see THIRD_PARTY_NOTICES.md).
-# Price filters use the attribute names of the AWS Price List API offer files. Node hours leave
-# out the paid extended support rows, which share the node's instance type.
 type: aws_elasticache_cluster
 provider: aws
 derived_from_infracost: true
@@ -11,27 +9,26 @@ references:
 components:
   - id: node_hours
     unit: hour
-    quantity: "730 * attrs.num_cache_nodes"
+    quantity: "month_hours * attrs.num_cache_nodes"
     when: "!has(attrs.replication_group_id)"
+    filters_checked: 2026-12-25
     price:
       service: AmazonElastiCache
       unit: Hrs
       filters:
         productFamily: Cache Instance
         instanceType: "${attrs.node_type}"
-        cacheEngine: "${attrs.engine == 'memcached' ? 'Memcached' : (attrs.engine == 'valkey' ? 'Valkey' : 'Redis')}"
-        usagetype_contains: "NodeUsage:"
-        usagetype_not_contains: ExtendedSupport
-  # Only clusters that keep automatic snapshots (snapshot_retention_limit above 0) store any.
+        cacheEngine: "${attrs.engine == 'memcached' ? 'Memcached' : attrs.engine == 'valkey' ? 'Valkey' : 'Redis'}"
+        usagetype_name: "NodeUsage:${attrs.node_type}"
   - id: snapshot_storage
     unit: GB-month
     unit_bytes: 1073741824
     quantity: "usage.backup_stored_bytes / unit_bytes"
     usage_keys: [backup_stored_bytes]
     when: "attrs.snapshot_retention_limit > 0"
+    filters_checked: 2026-12-25
     price:
       service: AmazonElastiCache
       filters:
         productFamily: Storage Snapshot
-        cacheEngine: "${attrs.engine == 'memcached' ? 'Memcached' : (attrs.engine == 'valkey' ? 'Valkey' : 'Redis')}"
-        usagetype_contains: "ElastiCache:BackupUsage"
+        usagetype_name: "ElastiCache:BackupUsage${attrs.engine == 'valkey' ? ':Valkey' : ''}"

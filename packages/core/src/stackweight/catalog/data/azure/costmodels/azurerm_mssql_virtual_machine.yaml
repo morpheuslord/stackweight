@@ -1,0 +1,13 @@
+# azurerm_mssql_virtual_machine: the extension is free; SQL Server on a virtual machine is
+# licensed by vCPU through its image.
+type: azurerm_mssql_virtual_machine
+provider: azure
+references:
+  - https://azure.microsoft.com/en-us/pricing/details/virtual-machines/sql-server-standard/
+components: []
+gaps:
+  - id: price
+    when: "!(has(attrs.sql_license_type) && attrs.sql_license_type in ['AHUB', 'DR'])"
+    reason: >-
+      a pay-as-you-go SQL Server licence is billed by vCPU on top of the machine; add it as an
+      outside service, or set the licence to AHUB if you bring your own

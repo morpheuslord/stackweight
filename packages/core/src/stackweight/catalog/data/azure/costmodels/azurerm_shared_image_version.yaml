@@ -1,0 +1,17 @@
+# azurerm_shared_image_version: snapshot storage of every replica in every region.
+type: azurerm_shared_image_version
+provider: azure
+references:
+  - https://azure.microsoft.com/en-us/pricing/details/managed-disks/
+components:
+  - id: replica_storage
+    unit: GB-month
+    unit_bytes: 1073741824
+    quantity: "usage.stored_bytes / unit_bytes"
+    usage_keys: [stored_bytes]
+    filters_checked: 2026-12-25
+    price:
+      service: Storage
+      filters:
+        productName: Standard HDD Managed Disks
+        meterName: LRS Snapshots

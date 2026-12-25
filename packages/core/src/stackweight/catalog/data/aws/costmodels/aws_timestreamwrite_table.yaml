@@ -1,0 +1,37 @@
+# aws_timestreamwrite_table: data written, kept in the memory store and in the magnetic store.
+# Queries are billed by the compute they use and are not included.
+type: aws_timestreamwrite_table
+provider: aws
+references:
+  - https://aws.amazon.com/timestream/pricing/
+components:
+  - id: writes
+    unit: GB
+    unit_bytes: 1073741824
+    quantity: "usage.received_bytes_per_month / unit_bytes"
+    usage_keys: [received_bytes_per_month]
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonTimestream
+      filters:
+        usagetype_name: DataIngestion-Bytes
+  - id: memory_store
+    unit: GB-hour
+    unit_bytes: 1073741824
+    quantity: "month_hours * usage.memory_stored_bytes / unit_bytes"
+    usage_keys: [memory_stored_bytes]
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonTimestream
+      filters:
+        usagetype_name: MemoryStore-ByteHrs
+  - id: magnetic_store
+    unit: GB-month
+    unit_bytes: 1073741824
+    quantity: "usage.stored_bytes / unit_bytes"
+    usage_keys: [stored_bytes]
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonTimestream
+      filters:
+        usagetype_name: MagneticStore-ByteHrs

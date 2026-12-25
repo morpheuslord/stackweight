@@ -1,0 +1,25 @@
+# aws_dynamodb_table_replica: storage and writes of the replica in its own region.
+type: aws_dynamodb_table_replica
+provider: aws
+references:
+  - https://aws.amazon.com/dynamodb/pricing/
+components:
+  - id: storage
+    unit: GB-month
+    unit_bytes: 1073741824
+    quantity: "usage.stored_bytes / unit_bytes"
+    usage_keys: [stored_bytes]
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonDynamoDB
+      filters:
+        usagetype_name: TimedStorage-ByteHrs
+  - id: replicated_writes
+    unit: request
+    quantity: "usage.write_requests_per_month"
+    usage_keys: [write_requests_per_month]
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonDynamoDB
+      filters:
+        usagetype_name: ReplWriteRequestUnits

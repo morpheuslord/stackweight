@@ -15,7 +15,7 @@ components:
       filters: {usd: "${attrs.declared_price.per_month}"}
   - id: running_hours
     unit: hour
-    quantity: "has(usage.running_hours_per_month) ? usage.running_hours_per_month : 730.0"
+    quantity: "has(usage.running_hours_per_month) ? usage.running_hours_per_month : month_hours"
     optional_usage_keys: [running_hours_per_month]
     when: "has(attrs.declared_price) && has(attrs.declared_price.per_hour)"
     price:

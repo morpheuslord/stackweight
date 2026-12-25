@@ -1,0 +1,15 @@
+# azurerm_application_insights_standard_web_test: a web test for each run and place.
+# Follows Infracost's cost model for this type (Apache-2.0; see THIRD_PARTY_NOTICES.md).
+type: azurerm_application_insights_standard_web_test
+provider: azure
+derived_from_infracost: true
+references:
+  - https://azure.microsoft.com/en-us/pricing/details/monitor/
+components:
+  - id: runs
+    unit: test
+    quantity: "month_hours * 3600.0 / (has(attrs.frequency) ? attrs.frequency : 300.0) * size(attrs.geo_locations)"
+    price:
+      service: Azure Monitor
+      filters:
+        skuName: Standard Web Test

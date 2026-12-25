@@ -1,0 +1,15 @@
+# google_filestore_backup: the data the backup keeps.
+type: google_filestore_backup
+provider: gcp
+references:
+  - https://cloud.google.com/filestore/pricing
+components:
+  - id: storage
+    unit: GiB-month
+    unit_bytes: 1073741824
+    quantity: "usage.stored_bytes / unit_bytes"
+    usage_keys: [stored_bytes]
+    price:
+      service: Cloud Filestore
+      filters:
+        description_prefix: Filestore Backup Usage

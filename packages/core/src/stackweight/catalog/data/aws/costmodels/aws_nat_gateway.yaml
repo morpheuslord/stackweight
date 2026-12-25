@@ -1,5 +1,6 @@
-# aws_nat_gateway: gateway hours. Data processing is priced per flow by the hidden-cost rule
-# aws.nat_data_processing, so it is not repeated here.
+# aws_nat_gateway: gateway hours. Data that the load sends through the gateway is priced per flow
+# by the hidden-cost rule aws.nat_data_processing; a figure entered here is what comes on top of
+# it, or all of it when there are no load definitions.
 # Follows Infracost's cost model for this type (Apache-2.0; see THIRD_PARTY_NOTICES.md).
 # Price filters use the attribute names of the AWS Price List API offer files. The operation
 # NatGateway keeps out the regional NAT gateway rows, whose usage type ends the same way.
@@ -11,7 +12,8 @@ references:
 components:
   - id: hours
     unit: hour
-    quantity: "730"
+    quantity: "month_hours"
+    filters_checked: 2026-12-25
     price:
       service: AmazonEC2
       unit: Hrs
@@ -19,3 +21,17 @@ components:
         productFamily: NAT Gateway
         operation: NatGateway
         usagetype_suffix: NatGateway-Hours
+  - id: other_data_processed
+    unit: GB
+    unit_bytes: 1073741824
+    quantity: "usage.other_bytes_processed_per_month / unit_bytes"
+    usage_keys: [other_bytes_processed_per_month]
+    skip_without_usage: true
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonEC2
+      unit: GB
+      filters:
+        productFamily: NAT Gateway
+        operation: NatGateway
+        usagetype_suffix: NatGateway-Bytes

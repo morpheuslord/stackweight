@@ -1,0 +1,38 @@
+# aws_neptune_cluster: Amazon Neptune storage, I/O requests (none on I/O-optimized storage) and
+# backups; the instances are priced by aws_neptune_cluster_instance.
+type: aws_neptune_cluster
+provider: aws
+references:
+  - https://aws.amazon.com/neptune/pricing/
+components:
+  - id: storage
+    unit: GB-month
+    unit_bytes: 1073741824
+    quantity: "usage.stored_bytes / unit_bytes"
+    usage_keys: [stored_bytes]
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonNeptune
+      filters:
+        usagetype_name: "${has(attrs.storage_type) && attrs.storage_type == 'iopt1' ? 'IO-OptimizedStorageUsage' : 'StorageUsage'}"
+  - id: io_requests
+    unit: request
+    quantity: "usage.io_requests_per_month"
+    usage_keys: [io_requests_per_month]
+    when: "!(has(attrs.storage_type) && attrs.storage_type == 'iopt1')"
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonNeptune
+      filters:
+        usagetype_name: StorageIOUsage
+  - id: backup_storage
+    unit: GB-month
+    unit_bytes: 1073741824
+    quantity: "usage.backup_stored_bytes / unit_bytes"
+    usage_keys: [backup_stored_bytes]
+    skip_without_usage: true
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonNeptune
+      filters:
+        usagetype_name: BackupUsage

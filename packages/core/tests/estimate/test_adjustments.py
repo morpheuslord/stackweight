@@ -227,7 +227,10 @@ def test_commitment_price_missing_is_reported_not_silent():
 def test_aws_savings_plan_not_in_price_list_is_reported():
     est = run([web()], PricingAdjustments(commitments=[commitment(kind="savings_plan")]))
     line = next(i for i in est.line_items if i.address == "adjustment.aws")
-    assert line.reason == "commitment_price_not_found: aws price lists have no savings_plan term"
+    assert line.reason == (
+        "commitment_price_not_found: aws price lists have no savings_plan term; "
+        "give the plan's discount_pct"
+    )
 
 
 def test_azure_reservation_price_spread_over_term():

@@ -1,0 +1,41 @@
+# azurerm_windows_virtual_machine_scale_set: hours of every instance with a Windows licence.
+type: azurerm_windows_virtual_machine_scale_set
+provider: azure
+references:
+  - https://azure.microsoft.com/en-us/pricing/details/virtual-machines/windows/
+components:
+  - id: vm_hours
+    unit: hour
+    quantity: "month_hours * attrs.instances"
+    when: "!(has(attrs.priority) && attrs.priority == 'Spot') && !(has(attrs.license_type) && attrs.license_type in ['Windows_Server', 'Windows_Client'])"
+    price:
+      service: Virtual Machines
+      unit: "1 Hour"
+      filters:
+        armSkuName: "${attrs.sku}"
+        productName_contains: Windows
+        skuName_not_contains: Spot
+        meterName_not_contains: Low Priority
+  - id: licence_brought_vm_hours
+    unit: hour
+    quantity: "month_hours * attrs.instances"
+    when: "!(has(attrs.priority) && attrs.priority == 'Spot') && has(attrs.license_type) && attrs.license_type in ['Windows_Server', 'Windows_Client']"
+    price:
+      service: Virtual Machines
+      unit: "1 Hour"
+      filters:
+        armSkuName: "${attrs.sku}"
+        productName_not_contains: Windows
+        skuName_not_contains: Spot
+        meterName_not_contains: Low Priority
+  - id: spot_vm_hours
+    unit: hour
+    quantity: "month_hours * attrs.instances"
+    when: "has(attrs.priority) && attrs.priority == 'Spot'"
+    price:
+      service: Virtual Machines
+      unit: "1 Hour"
+      filters:
+        armSkuName: "${attrs.sku}"
+        productName_contains: Windows
+        skuName_contains: Spot

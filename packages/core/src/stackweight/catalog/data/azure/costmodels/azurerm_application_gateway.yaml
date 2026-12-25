@@ -1,7 +1,7 @@
-# azurerm_application_gateway: v2 gateways charge a fixed hourly amount and per capacity unit
-# hour. The average capacity units per hour depend on traffic and are entered as usage.
+# azurerm_application_gateway: the fixed hourly price and capacity units of a v2 gateway, or the
+# instances of a v1 gateway by size. Without a usage figure the capacity set, or the smallest
+# autoscale capacity, is what is billed.
 # Follows Infracost's cost model for this type (Apache-2.0; see THIRD_PARTY_NOTICES.md).
-# Price filters use the field names of the Azure Retail Prices API (service is serviceName).
 type: azurerm_application_gateway
 provider: azure
 derived_from_infracost: true
@@ -10,20 +10,45 @@ references:
 components:
   - id: fixed_hours
     unit: hour
-    quantity: "730"
-    when: "attrs.sku[0].tier.endsWith('_v2')"
+    quantity: "month_hours"
+    when: "attrs.sku[0].tier in ['Standard_v2', 'WAF_v2', 'Basic']"
+    filters_checked: 2026-12-25
     price:
       service: Application Gateway
       filters:
-        productName: "Application Gateway ${attrs.sku[0].tier == 'WAF_v2' ? 'WAF v2' : 'Standard v2'}"
-        meterName_contains: Fixed Cost
+        productName: "Application Gateway ${attrs.sku[0].tier == 'WAF_v2' ? 'WAF v2' : attrs.sku[0].tier == 'Basic' ? 'Basic v2' : 'Standard v2'}"
+        meterName: "${attrs.sku[0].tier == 'Basic' ? 'Basic' : 'Standard'} Fixed Cost"
   - id: capacity_units
     unit: capacity unit-hour
-    quantity: "730 * usage.capacity_units"
-    usage_keys: [capacity_units]
-    when: "attrs.sku[0].tier.endsWith('_v2')"
+    quantity: "month_hours * (has(attrs.sku[0].capacity) ? (has(usage.capacity_units) && usage.capacity_units > 10.0 * attrs.sku[0].capacity ? usage.capacity_units : 10.0 * attrs.sku[0].capacity) : has(attrs.autoscale_configuration) ? (has(usage.capacity_units) && usage.capacity_units > 10.0 * attrs.autoscale_configuration[0].min_capacity ? usage.capacity_units : 10.0 * attrs.autoscale_configuration[0].min_capacity) : has(usage.capacity_units) ? usage.capacity_units : 1.0)"
+    optional_usage_keys: [capacity_units]
+    when: "attrs.sku[0].tier in ['Standard_v2', 'WAF_v2', 'Basic']"
+    filters_checked: 2026-12-25
     price:
       service: Application Gateway
       filters:
-        productName: "Application Gateway ${attrs.sku[0].tier == 'WAF_v2' ? 'WAF v2' : 'Standard v2'}"
-        meterName_contains: Capacity Units
+        productName: "Application Gateway ${attrs.sku[0].tier == 'WAF_v2' ? 'WAF v2' : attrs.sku[0].tier == 'Basic' ? 'Basic v2' : 'Standard v2'}"
+        meterName: "${attrs.sku[0].tier == 'Basic' ? 'Basic' : 'Standard'} Capacity Units"
+  - id: v1_instance_hours
+    unit: hour
+    quantity: "month_hours * (has(attrs.sku[0].capacity) ? attrs.sku[0].capacity : 1.0)"
+    when: "!(attrs.sku[0].tier in ['Standard_v2', 'WAF_v2', 'Basic'])"
+    filters_checked: 2026-12-25
+    price:
+      service: Application Gateway
+      filters:
+        productName: "${attrs.sku[0].tier == 'WAF' ? 'WAF Application Gateway' : 'Basic Application Gateway'}"
+        meterName: "${attrs.sku[0].name.part('_', 1)} Gateway"
+  - id: v1_data_processed
+    unit: GB
+    unit_bytes: 1073741824
+    quantity: "usage.bytes_processed_per_month / unit_bytes"
+    usage_keys: [bytes_processed_per_month]
+    skip_without_usage: true
+    when: "!(attrs.sku[0].tier in ['Standard_v2', 'WAF_v2', 'Basic'])"
+    filters_checked: 2026-12-25
+    price:
+      service: Application Gateway
+      filters:
+        productName: Basic Application Gateway
+        meterName: "${attrs.sku[0].name.part('_', 1)} Data Processed"

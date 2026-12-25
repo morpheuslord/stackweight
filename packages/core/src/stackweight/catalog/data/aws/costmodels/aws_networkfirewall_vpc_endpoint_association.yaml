@@ -1,0 +1,15 @@
+# aws_networkfirewall_vpc_endpoint_association: hours of one more endpoint of a firewall, at the
+# rate of secondary endpoints. The traffic is on the firewall.
+type: aws_networkfirewall_vpc_endpoint_association
+provider: aws
+references:
+  - https://aws.amazon.com/network-firewall/pricing/
+components:
+  - id: endpoint_hours
+    unit: hour
+    quantity: "month_hours"
+    filters_checked: 2026-12-25
+    price:
+      service: AWSNetworkFirewall
+      filters:
+        usagetype_name: Secondary-Endpoint-Hour

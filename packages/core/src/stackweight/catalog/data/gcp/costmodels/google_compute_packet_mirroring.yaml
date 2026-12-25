@@ -1,0 +1,15 @@
+# google_compute_packet_mirroring: each GiB copied to the collector.
+type: google_compute_packet_mirroring
+provider: gcp
+references:
+  - https://cloud.google.com/vpc/network-pricing
+components:
+  - id: data_mirrored
+    unit: GiB
+    unit_bytes: 1073741824
+    quantity: "usage.bytes_processed_per_month / unit_bytes"
+    usage_keys: [bytes_processed_per_month]
+    price:
+      service: Compute Engine
+      filters:
+        description_prefix: "Network Packet Mirroring: Data Processing Charge"

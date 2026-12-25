@@ -24,7 +24,7 @@ from pydantic import BaseModel, ConfigDict
 from stackweight.benchmarks.model import CapacityFigure
 from stackweight.benchmarks.source import BenchmarkSource
 from stackweight.catalog.activation import plain_attributes
-from stackweight.estimate.engine import machine_type_name
+from stackweight.estimate.machine import machine_type_name
 from stackweight.load.operations import DIMENSION_UNITS, Dimension
 from stackweight.load.routing import DemandFigure, RoutingResult
 from stackweight.load.trace import TraceStore

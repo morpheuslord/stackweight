@@ -14,7 +14,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from typing import Final, Literal
 
-from stackweight.estimate.engine import machine_type_name
+from stackweight.estimate.machine import machine_type_name
 from stackweight.pricing.source import InstanceSpec, PriceSource
 from stackweight.timeline.facts import (
     BURSTABLE_AWS,

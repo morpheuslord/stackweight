@@ -1,0 +1,24 @@
+# aws_sagemaker_notebook_instance: instance hours (all month unless running hours are given) and
+# volume.
+type: aws_sagemaker_notebook_instance
+provider: aws
+references:
+  - https://aws.amazon.com/sagemaker/ai/pricing/
+components:
+  - id: instance_hours
+    unit: hour
+    quantity: "has(usage.running_hours_per_month) ? usage.running_hours_per_month : month_hours"
+    optional_usage_keys: [running_hours_per_month]
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonSageMaker
+      filters:
+        usagetype_name: "Notebk:${attrs.instance_type}"
+  - id: volume
+    unit: GB-month
+    quantity: "attrs.volume_size"
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonSageMaker
+      filters:
+        usagetype_name: "Notebk:VolumeUsage.gp2"

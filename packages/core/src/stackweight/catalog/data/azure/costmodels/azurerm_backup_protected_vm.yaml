@@ -1,0 +1,18 @@
+# azurerm_backup_protected_vm: the monthly price of a protected machine: one unit up to 500 GB,
+# half of one up to 50 GB, and one more for each further 500 GB.
+# Follows Infracost's cost model for this type (Apache-2.0; see THIRD_PARTY_NOTICES.md).
+type: azurerm_backup_protected_vm
+provider: azure
+derived_from_infracost: true
+references:
+  - https://azure.microsoft.com/en-us/pricing/details/backup/
+components:
+  - id: protected_instance
+    unit: instance-month
+    quantity: "usage.protected_instances"
+    usage_keys: [protected_instances]
+    price:
+      service: Backup
+      filters:
+        productName: Backup
+        meterName: Azure VM Protected Instances

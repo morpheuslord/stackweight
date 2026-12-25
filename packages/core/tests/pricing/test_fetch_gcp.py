@@ -51,8 +51,9 @@ def test_gcp_pages_with_next_page_token(recorded, fake_time):
     assert core[0].unit == "h"
     assert core[0].service == "Compute Engine"
     assert core[0].attributes["resourceGroup"] == "CPU"
-    # preemptible SKUs are skipped
-    assert not any(r.sku == "FIX1-0000-0002" for r in rows)
+    spot = [r for r in rows if r.sku == "FIX1-0000-0002"]
+    assert spot
+    assert {(r.term, r.attributes["usageType"]) for r in spot} == {("on_demand", "Preemptible")}
     egress = sorted((r for r in rows if r.sku == "FIX1-0000-0003"), key=lambda r: r.tier_start)
     assert [(r.tier_start, r.usd_per_unit) for r in egress] == [
         (0, 0),
@@ -161,3 +162,28 @@ def test_gcp_sku_without_pricing_skipped(fake_time):
         assert (
             list(fetcher(client, fake_time).resume("FIX0-0000-0001", "Compute Engine", None)) == []
         )
+
+
+@respx.mock
+def test_gcp_prices_that_hold_everywhere_are_always_read(fake_time):
+    def sku(name: str, region: str) -> dict[str, object]:
+        rate = {"startUsageAmount": 0, "unitPrice": {"currencyCode": "USD", "nanos": 45000000}}
+        return {
+            "skuId": name,
+            "category": {"usageType": "OnDemand"},
+            "serviceRegions": [region],
+            "pricingInfo": [
+                {
+                    "effectiveTime": "2026-01-01",
+                    "pricingExpression": {"usageUnit": "h", "tieredRates": [rate]},
+                }
+            ],
+        }
+
+    page = {"skus": [sku("everywhere", "global"), sku("here", "us-east1"), sku("there", "asia")]}
+    respx.get(SKUS).mock(return_value=httpx.Response(200, json=page))
+    with httpx.Client() as client:
+        rows = list(
+            fetcher(client, fake_time).resume("FIX0-0000-0001", "Compute Engine", {"us-east1"})
+        )
+    assert [(r.sku, r.region) for r in rows] == [("everywhere", "global"), ("here", "us-east1")]

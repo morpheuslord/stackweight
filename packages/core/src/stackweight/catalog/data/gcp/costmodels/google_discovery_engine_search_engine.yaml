@@ -1,0 +1,12 @@
+# google_discovery_engine_search_engine: queries of Vertex AI Search.
+type: google_discovery_engine_search_engine
+provider: gcp
+references:
+  - https://cloud.google.com/generative-ai-app-builder/pricing
+components: []
+gaps:
+  - id: price
+    when: "true"
+    reason: >-
+      Vertex AI Search bills queries by edition; add the number you expect under services in
+      the load definitions

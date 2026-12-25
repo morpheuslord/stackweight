@@ -1,0 +1,26 @@
+# aws_mq_broker: broker instance hours by deployment (single, active/standby pair or a three-
+# node RabbitMQ cluster) and message storage.
+type: aws_mq_broker
+provider: aws
+references:
+  - https://aws.amazon.com/amazon-mq/pricing/
+components:
+  - id: broker_hours
+    unit: hour
+    quantity: "month_hours"
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonMQ
+      filters:
+        usagetype_name: "${attrs.engine_type.matches('^(?i)rabbitmq$') ? (attrs.deployment_mode == 'CLUSTER_MULTI_AZ' ? 'RabbitMQ-3-InstanceUsage' : 'RabbitMQ-Single-InstanceUsage') : (attrs.deployment_mode == 'ACTIVE_STANDBY_MULTI_AZ' ? 'Multi-AZUsage' : 'Single-AZUsage')}:${attrs.host_instance_type.replace('xlarge', 'xl').replace('.xl', '.xlarge')}"
+        operation_prefix: CreateBroker
+  - id: storage
+    unit: GB-month
+    unit_bytes: 1073741824
+    quantity: "usage.stored_bytes / unit_bytes"
+    usage_keys: [stored_bytes]
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonMQ
+      filters:
+        usagetype_name: "${attrs.engine_type.matches('^(?i)rabbitmq$') ? 'TimedStorage-RabbitMQ-ByteHrs' : has(attrs.storage_type) && attrs.storage_type == 'ebs' ? 'TimedStorage-EBS-ByteHrs' : 'TimedStorage-ByteHrs'}"

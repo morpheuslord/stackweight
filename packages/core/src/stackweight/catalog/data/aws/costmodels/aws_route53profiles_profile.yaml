@@ -1,0 +1,15 @@
+# aws_route53profiles_profile: hours of a Route 53 Profile. The price covers the first 100 VPCs
+# of all profiles in the account.
+type: aws_route53profiles_profile
+provider: aws
+references:
+  - https://aws.amazon.com/route53/pricing/
+components:
+  - id: profile_hours
+    unit: hour
+    quantity: "month_hours"
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonRoute53
+      filters:
+        usagetype_name: DNS-ProfileBasePackage

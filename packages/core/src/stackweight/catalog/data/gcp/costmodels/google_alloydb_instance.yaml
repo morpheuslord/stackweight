@@ -1,0 +1,21 @@
+# google_alloydb_instance: vCPU and memory hours, 8 GiB for each vCPU. A regional primary runs
+# two nodes and a read pool the number it asks for.
+type: google_alloydb_instance
+provider: gcp
+references:
+  - https://cloud.google.com/alloydb/pricing
+components:
+  - id: vcpu_hours
+    unit: vCPU-hour
+    quantity: "month_hours * double(attrs.machine_config[0].cpu_count) * (has(attrs.instance_type) && attrs.instance_type == 'READ_POOL' ? double(attrs.read_pool_config[0].node_count) : (has(attrs.availability_type) && attrs.availability_type == 'ZONAL' ? 1.0 : 2.0))"
+    price:
+      service: AlloyDB
+      filters:
+        description_prefix: AlloyDB Instance vCPU Cores in
+  - id: memory_hours
+    unit: GiB-hour
+    quantity: "month_hours * 8.0 * double(attrs.machine_config[0].cpu_count) * (has(attrs.instance_type) && attrs.instance_type == 'READ_POOL' ? double(attrs.read_pool_config[0].node_count) : (has(attrs.availability_type) && attrs.availability_type == 'ZONAL' ? 1.0 : 2.0))"
+    price:
+      service: AlloyDB
+      filters:
+        description_prefix: AlloyDB Instance RAM Usage in

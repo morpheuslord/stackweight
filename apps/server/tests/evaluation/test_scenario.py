@@ -107,6 +107,31 @@ def test_default_adjustments_from_settings() -> None:
     assert default_adjustments(ProjectSettings(), OrgSettings()).display is None
 
 
+def test_default_adjustments_carry_the_bill_settings() -> None:
+    project = ProjectSettings.model_validate(
+        {
+            "month_hours": 672,
+            "credits": {"aws": "250"},
+            "commitments": [
+                {
+                    "provider": "aws",
+                    "kind": "savings_plan",
+                    "coverage_percent": 60,
+                    "term_years": 3,
+                    "payment": "all_upfront",
+                    "discount_percent": 42,
+                }
+            ],
+        }
+    )
+    adjustments = default_adjustments(project, OrgSettings())
+    assert adjustments.month_hours == 672
+    assert adjustments.credits_usd == {"aws": Decimal(250)}
+    (plan,) = adjustments.commitments
+    assert (plan.payment, plan.discount_pct) == ("all_upfront", Decimal(42))
+    assert default_adjustments(ProjectSettings(), OrgSettings()).month_hours == 730
+
+
 def test_default_adjustments_free_allowance_switch() -> None:
     assert default_adjustments(ProjectSettings(), OrgSettings()).free_allowances is True
     off = ProjectSettings.of({"apply_free_allowances": False})

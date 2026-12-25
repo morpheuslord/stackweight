@@ -7,7 +7,7 @@ references:
 components:
   - id: shard_hours
     unit: shard-hour
-    quantity: "730.0 * double(attrs.shard_count)"
+    quantity: "month_hours * double(attrs.shard_count)"
     when: "!(has(attrs.stream_mode_details) && size(attrs.stream_mode_details) > 0 && attrs.stream_mode_details[0].stream_mode == 'ON_DEMAND')"
     filters_checked: 2026-12-24
     price:
@@ -30,7 +30,7 @@ components:
         usagetype_suffix: PutRequestPayloadUnits
   - id: stream_hours
     unit: stream-hour
-    quantity: "730"
+    quantity: "month_hours"
     when: "has(attrs.stream_mode_details) && size(attrs.stream_mode_details) > 0 && attrs.stream_mode_details[0].stream_mode == 'ON_DEMAND'"
     filters_checked: 2026-12-24
     price:

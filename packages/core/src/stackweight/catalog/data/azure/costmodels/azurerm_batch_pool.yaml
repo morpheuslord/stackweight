@@ -1,0 +1,12 @@
+# azurerm_batch_pool: the nodes of the pool as virtual machines.
+type: azurerm_batch_pool
+provider: azure
+references:
+  - https://azure.microsoft.com/en-us/pricing/details/batch/
+components: []
+gaps:
+  - id: price
+    when: "true"
+    reason: >-
+      the pool pays for its nodes as virtual machines; describe the usual number as
+      azurerm_linux_virtual_machine_scale_set

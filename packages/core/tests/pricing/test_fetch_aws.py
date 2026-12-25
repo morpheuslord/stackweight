@@ -288,7 +288,7 @@ def test_live_ec2_columns_cover_every_catalog_filter_key():
         if component.price.service != "AmazonEC2":
             continue
         for key in component.price.filters:
-            for op in ("_not_contains", "_suffix", "_prefix", "_contains"):
+            for op in ("_not_contains", "_suffix", "_prefix", "_contains", "_name"):
                 key = key.removesuffix(op)
             wanted.add(key)
     assert wanted <= keys, sorted(wanted - keys)

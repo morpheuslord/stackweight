@@ -11,12 +11,12 @@ references:
 components:
   - id: compute
     unit: replica-hour
-    quantity: "730.0 * 3.0 * (has(attrs.processing_units) ? double(attrs.processing_units) / 1000.0 : has(attrs.num_nodes) ? double(attrs.num_nodes) : 1.0)"
+    quantity: "month_hours * 3.0 * (has(attrs.processing_units) ? double(attrs.processing_units) / 1000.0 : has(attrs.num_nodes) ? double(attrs.num_nodes) : 1.0)"
     when: "!has(attrs.config) || !(attrs.config.contains('nam') || attrs.config.contains('eur'))"
     price:
       service: Cloud Spanner
       filters:
-        usage_type: OnDemand
+        usageType: OnDemand
         description_prefix: "${has(attrs.edition) && attrs.edition == 'ENTERPRISE_PLUS' ? 'Read-Write Replica for Enterprise Plus Edition' : has(attrs.edition) && attrs.edition == 'ENTERPRISE' ? 'Read-Write Replica for Enterprise Edition' : 'Read-Write Replica for Standard Edition'}"
   - id: storage
     unit: GiB-month
@@ -27,5 +27,5 @@ components:
     price:
       service: Cloud Spanner
       filters:
-        usage_type: OnDemand
+        usageType: OnDemand
         description_prefix: SSD Storage for Replica

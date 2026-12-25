@@ -1,0 +1,29 @@
+# aws_flow_log: the logs written, to S3 or Firehose. Logs to CloudWatch are priced by the hidden
+# charge aws.flow_logs.
+type: aws_flow_log
+provider: aws
+references:
+  - https://aws.amazon.com/cloudwatch/pricing/
+components:
+  - id: logs_to_s3
+    unit: GB
+    unit_bytes: 1073741824
+    quantity: "usage.log_bytes_ingested_per_month / unit_bytes"
+    usage_keys: [log_bytes_ingested_per_month]
+    when: "has(attrs.log_destination_type) && attrs.log_destination_type == 's3'"
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonCloudWatch
+      filters:
+        usagetype_name: S3-Egress-Bytes
+  - id: logs_to_firehose
+    unit: GB
+    unit_bytes: 1073741824
+    quantity: "usage.log_bytes_ingested_per_month / unit_bytes"
+    usage_keys: [log_bytes_ingested_per_month]
+    when: "has(attrs.log_destination_type) && attrs.log_destination_type == 'kinesis-data-firehose'"
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonCloudWatch
+      filters:
+        usagetype_name: FH-Egress-Bytes

@@ -1,0 +1,19 @@
+# azurerm_cdn_endpoint: data sent to users, at the rates of billing zone 1.
+# Follows Infracost's cost model for this type (Apache-2.0; see THIRD_PARTY_NOTICES.md).
+type: azurerm_cdn_endpoint
+provider: azure
+derived_from_infracost: true
+references:
+  - https://azure.microsoft.com/en-us/pricing/details/cdn/
+components:
+  - id: data_out
+    unit: GB
+    unit_bytes: 1073741824
+    quantity: "usage.bytes_out_per_month / unit_bytes"
+    usage_keys: [bytes_out_per_month]
+    price:
+      service: Content Delivery Network
+      region: Zone 1
+      filters:
+        productName: "Azure CDN from ${attrs.profile_sku.part('_', 1)}"
+        meterName_suffix: "${attrs.profile_sku.part('_', 0)} Data Transfer"

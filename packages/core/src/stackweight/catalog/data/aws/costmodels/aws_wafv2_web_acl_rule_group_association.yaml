@@ -1,0 +1,15 @@
+# aws_wafv2_web_acl_rule_group_association: a rule group in a web ACL counts as one rule; a paid
+# managed group has its own subscription.
+type: aws_wafv2_web_acl_rule_group_association
+provider: aws
+references:
+  - https://aws.amazon.com/waf/pricing/
+components:
+  - id: rule
+    unit: rule-month
+    quantity: "1"
+    filters_checked: 2026-12-25
+    price:
+      service: awswaf
+      filters:
+        usagetype_name: RuleV2

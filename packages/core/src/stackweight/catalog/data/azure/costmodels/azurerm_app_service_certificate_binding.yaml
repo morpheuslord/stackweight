@@ -1,0 +1,18 @@
+# azurerm_app_service_certificate_binding: an IP-based certificate binding has a monthly price;
+# one based on the server name is free.
+type: azurerm_app_service_certificate_binding
+provider: azure
+references:
+  - https://azure.microsoft.com/en-us/pricing/details/app-service/
+components:
+  - id: ip_ssl
+    unit: month
+    quantity: "1"
+    when: "has(attrs.ssl_state) && attrs.ssl_state == 'IpBasedEnabled'"
+    filters_checked: 2026-12-25
+    price:
+      service: Azure App Service
+      region: Global
+      filters:
+        productName: Azure App Service SSL Connections
+        meterName: IP SSL Connection

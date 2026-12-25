@@ -58,8 +58,9 @@ Two more things link load to the "fixed" part of the bill:
 | Google Cloud Storage Nearline, Coldline, Archive | GB-month | 30, 90 and 365 days |
 
 A month is not always 730 hours: it is 672 to 744. Stackweight uses 730 (the yearly
-average), so a 31-day month bills about 2% more than the estimate and February about 8%
-less.
+average) unless you set the hours of the month, so a 31-day month bills about 2% more than the
+default estimate and February about 8% less
+([Hours in the month](../getting-started/estimate.md#hours-in-the-month)).
 
 Volume tiers and free allowances are worked out on the account's total use of each price,
 not per resource: Stackweight sums the line items on one price before it runs the tiers.
@@ -76,6 +77,11 @@ not per resource: Stackweight sums the line items on one price before it runs th
 | ElastiCache node | node hours by type and engine | Valkey nodes cost less than Redis OSS nodes of the same size. |
 | Application / network load balancer | hours, plus capacity units (usage) | |
 | NAT gateway | hours, plus GB processed (usage) | One gateway per zone is the usual design. |
+| EKS cluster | $0.10 per hour in standard support, $0.60 in extended support | A provisioned control plane adds its own hourly price. |
+| MSK cluster | broker hours; disks and provisioned throughput of Standard brokers | Express brokers pay for data written and stored instead of disks. |
+| Dedicated host | the whole machine per hour, by family | Instances on it are not billed again; their disks are. |
+| Cloud WAN | core network edges and attachments per hour, plus GB processed | |
+| WAF web ACL | per ACL, rule and million requests; bot control and account protection extra | On 1 February 2027 AWS replaces the fees for ACLs and rules with an hourly price for each protected resource. |
 | Public IPv4 address | $0.005 per hour per address, in use or idle | Covers Elastic IPs, instance public IPs and each zone node of an internet-facing load balancer. |
 | KMS key | per key-month, plus requests | |
 | Secrets Manager secret | per secret-month, plus API calls | RDS-managed master passwords create one. |
@@ -104,21 +110,32 @@ not per resource: Stackweight sums the line items on one price before it runs th
 | CloudWatch Logs | GB ingested (Standard or Infrequent Access class), Logs Insights GB scanned | 5 GB per month free across ingestion, storage and scans. Vended logs are tiered. |
 | Lambda | requests per million and GB-seconds | 1 million requests and 400,000 GB-seconds per month free. Arm costs less. |
 | DynamoDB | on-demand read and write request units, or provisioned capacity hours | One read unit covers 4 KB strongly consistent (half for eventually consistent); one write unit covers 1 KB. 25 GB storage free. |
-| KMS | requests per 10,000 | 20,000 requests per month free. |
+| KMS | requests per 10,000 | 20,000 requests per month free. Requests with elliptic curve and large RSA keys cost five times as much and have no free part. |
 | Route 53 | queries per million | |
+
+### Extended support
+
+An engine or Kubernetes version keeps running after its standard support ends, and AWS then bills
+extended support for it: per cluster hour (EKS), per vCPU hour (RDS, Aurora, DocumentDB), or as a
+share of the node price (ElastiCache). The rate rises in the third year for most engines.
+Stackweight holds the end dates of every version and compares them with the day of the price
+snapshot. When a cluster or database pays it, "Could save" shows what an upgrade takes off.
 
 ### Discounts and free tiers
 
 - **Savings Plans and Reserved Instances** cut compute hours by up to about 72% for a one- or
   three-year commitment. **Spot** cuts up to 90% with interruptions. Stackweight shows
-  commitments as separate negative lines.
+  commitments as separate negative lines. Reserved Instance rates come from the price list; for a
+  Savings Plan you give the percentage it saves
+  ([Commitments](../getting-started/estimate.md#commitments)).
 - **Always-free allowances** apply to every account every month: CloudFront 1 TB out and 10
-  million requests, internet egress 100 GB, SQS 1 million requests, CloudWatch 5 GB of logs,
-  Lambda 1 million requests and 400,000 GB-seconds, KMS 20,000 requests. They are pooled per
-  account, not per resource. Stackweight takes each off once, as its own line (project
+  million requests, internet egress 100 GB, SQS 1 million requests, CloudWatch 5 GB of logs, 10
+  alarms and 3 dashboards, Lambda 1 million requests and 400,000 GB-seconds, Step Functions 4,000
+  transitions, KMS 20,000 requests and others. They are pooled per account, not per resource. Stackweight takes each off once, as its own line (project
   setting "Apply free allowances").
 - **New-account free tier.** Accounts created from 15 July 2025 get credits instead of the
-  older 12-month free tier. Stackweight leaves both out.
+  older 12-month free tier. Stackweight leaves both out unless you say how much credit falls in
+  the month ([Credits](../getting-started/estimate.md#credits)).
 - **CloudFront flat-rate plans** (Free, Pro $15, Business $200, Premium $1,000 per month per
   distribution, with request and data allowances and no overage charges) are an alternative
   to pay-as-you-go pricing for many sites.
@@ -148,16 +165,16 @@ Sources: [EC2 on-demand pricing](https://aws.amazon.com/ec2/pricing/on-demand/),
 | Resource | Provisioned | Accumulated | Usage |
 | --- | --- | --- | --- |
 | Virtual machines and scale sets | instance hours by size and OS | | |
-| Managed disks | per disk per month by size tier (P10, E10, S10 and so on); Premium SSD v2 and Ultra by GB, IOPS and throughput | snapshots by GB-month | Standard HDD and SSD transactions per 10,000 |
+| Managed disks | per disk per month by size tier (P10, E10, S10 and so on), rounded up to the next one; Premium SSD v2 and Ultra by GB, IOPS and throughput | snapshots by GB-month | Standard HDD and SSD transactions per 10,000 |
 | Public IP | Standard static IPv4 per hour | | |
 | NAT gateway | hours | | GB processed |
 | Load Balancer (Standard) | rules per hour (first five priced together) | | GB processed |
-| Application Gateway v2 | fixed hours | | capacity units per hour |
+| Application Gateway v2 | fixed hours; each instance of the minimum reserves 10 capacity units | | capacity units per hour above that |
 | Front Door | base fee per profile per month | | requests, GB to clients, GB to origin |
 | Blob storage | | GB-month by tier, with early deletion for cool, cold and archive | operations per 10,000, retrieval per GB |
-| PostgreSQL flexible server | vCore hours, storage GB-month; zone-redundant HA doubles both | backups beyond 100% of provisioned storage | |
+| PostgreSQL flexible server | vCore hours, storage GB-month; zone-redundant HA doubles both; extended support per vCore for old versions | backups beyond 100% of provisioned storage | |
 | Azure Cache for Redis | instance hours by tier and size | | |
-| Cosmos DB | provisioned or autoscale RU/s hours | GB-month | serverless request units |
+| Cosmos DB | provisioned or autoscale RU/s hours in every region, 400 RU/s when nothing is set; one free tier account gets 1,000 RU/s and 25 GB | GB-month | serverless request units |
 | Functions (Consumption, Flex) | Flex always-ready instances | | executions and GB-seconds; 1 million executions and 400,000 GB-seconds free |
 | Log Analytics | commitment tiers | retention beyond the included period | GB ingested; 5 GB per billing account per month free |
 | Bandwidth | | | internet egress in tiers, first 100 GB per month free; inter-region transfer |
@@ -185,13 +202,13 @@ Sources: [Linux VM pricing](https://azure.microsoft.com/pricing/details/virtual-
 
 | Resource | Provisioned | Accumulated | Usage |
 | --- | --- | --- | --- |
-| Compute Engine | vCPU and memory hours by machine family; sustained use discounts apply automatically to some families (not E2) | | |
+| Compute Engine | vCPU and memory hours by machine family; paid image licences; GPUs and local SSDs | | |
 | Persistent Disk, Hyperdisk | GB-month provisioned; Hyperdisk IOPS and throughput | snapshots by GB-month | |
 | External IPv4 | per hour for each in-use or reserved address | | |
-| Cloud NAT | gateway hours per VM, up to 32 VMs | | GB processed |
+| Cloud NAT | gateway hours per VM up to 32 VMs, then one flat price | | GB processed |
 | Cloud Load Balancing | forwarding rule hours (first five priced together) | | GB processed |
 | Cloud CDN | | | cache egress, cache fill, requests |
-| Cloud SQL | vCPU and memory hours, storage; HA doubles them | backups | |
+| Cloud SQL | vCPU and memory hours, storage; HA doubles them; licences for SQL Server (four vCPUs at least); extended support for old versions | backups | |
 | Memorystore for Redis | GB-hours of provisioned capacity by tier | | |
 | Cloud Storage | | GB-month by class, with minimum durations | Class A and Class B operations, retrieval |
 | Cloud Run, Cloud Functions (2nd gen) | minimum instances | | vCPU-seconds, GiB-seconds and requests, with a monthly free grant |
@@ -200,8 +217,13 @@ Sources: [Linux VM pricing](https://azure.microsoft.com/pricing/details/virtual-
 | GKE | cluster management fee per hour (one zonal or Autopilot cluster per billing account is covered by a free credit) | | |
 | Network | | | internet egress by tier and destination; inter-zone $0.01 per GB charged once, on egress from the source zone; inter-region by distance |
 
+**Sustained use discounts** come by themselves. An N1, N2, N2D, C2, M1 or M2 machine that runs
+the whole month costs 20% or 30% less, because each quarter of the month is cheaper than the one
+before. E2 and the newer families get none. Stackweight takes the discount off as its own line.
+
 Committed use discounts (resource- or spend-based) and spot VMs work like reservations and
-spot elsewhere.
+spot elsewhere. Resource-based rates come from the price list. For a flexible, spend-based
+commitment you give the percentage it saves.
 
 Sources: [VM instance pricing](https://cloud.google.com/compute/vm-instance-pricing),
 [Disk and image pricing](https://cloud.google.com/compute/disks-image-pricing),
@@ -256,6 +278,8 @@ in any stack, with the provider that charges them.
 | Logs from every request | GB ingested, then stored | yes | yes | beyond 50 GiB |
 | Encryption with a customer managed key | per request | yes | yes | yes |
 | Backups and snapshots | beyond the allowance | beyond 100% of DB storage | beyond 100% | per GB |
+
+How close the estimates come to the providers' own examples is on the [Accuracy](accuracy.md) page.
 
 Taxes are out of scope. Bills for accounts in India, for example, add 18% GST on top of the
 list prices; other countries add VAT or sales tax.

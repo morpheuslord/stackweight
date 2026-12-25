@@ -1,0 +1,12 @@
+# aws_workspaces_workspace: the monthly fee of a virtual desktop.
+type: aws_workspaces_workspace
+provider: aws
+references:
+  - https://aws.amazon.com/workspaces/pricing/
+components: []
+gaps:
+  - id: bundle_not_named
+    when: "true"
+    reason: >-
+      the monthly price depends on the bundle, which the code names only by its id; look up
+      the bundle and add the price as an outside service

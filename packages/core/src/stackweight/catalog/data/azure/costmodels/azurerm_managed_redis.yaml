@@ -1,0 +1,15 @@
+# azurerm_managed_redis: the cache by its size, twice with high availability.
+type: azurerm_managed_redis
+provider: azure
+references:
+  - https://azure.microsoft.com/en-us/pricing/details/cache/
+components:
+  - id: cache_hours
+    unit: hour
+    quantity: "month_hours * (has(attrs.high_availability_enabled) && !attrs.high_availability_enabled ? 1.0 : 2.0)"
+    filters_checked: 2026-12-25
+    price:
+      service: Redis Cache
+      filters:
+        productName: "Azure Managed Redis - ${attrs.sku_name.startsWith('Balanced') ? 'Balanced' : attrs.sku_name.startsWith('Memory') ? 'Memory Optimized' : attrs.sku_name.startsWith('Compute') ? 'Compute Optimized' : 'Flash Optimized'}"
+        meterName: "${attrs.sku_name.part('_', -1)} Cache Instance"

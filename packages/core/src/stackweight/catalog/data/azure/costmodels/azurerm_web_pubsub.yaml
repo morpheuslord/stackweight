@@ -1,0 +1,11 @@
+# azurerm_web_pubsub: units by the day.
+type: azurerm_web_pubsub
+provider: azure
+references:
+  - https://azure.microsoft.com/en-us/pricing/details/web-pubsub/
+components: []
+gaps:
+  - id: price
+    when: "!(has(attrs.sku) && attrs.sku.startsWith('Free'))"
+    reason: >-
+      a unit has a daily price; add it as an outside service with the price from its page

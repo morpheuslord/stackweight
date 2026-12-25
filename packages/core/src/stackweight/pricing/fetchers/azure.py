@@ -10,7 +10,9 @@ Requests go to ``https://prices.azure.com/api/retail/prices`` with API version
 ``2023-01-01-preview`` (the version that returns savings plan prices) and an OData
 ``$filter`` on ``serviceName`` and ``armRegionName``. Each answer holds ``Items`` and a
 ``NextPageLink``; the fetcher follows the link until it is empty, at no more than
-``rate_limit_per_s`` requests a second, retrying 429 and 5xx answers with backoff.
+``rate_limit_per_s`` requests a second, retrying 429 and 5xx answers with backoff. Some services
+file prices under no region or under a billing zone (Front Door, DNS, internet egress), so
+those are read as well when only some regions are asked for.
 
 Item fields read: ``currencyCode``, ``retailPrice``, ``unitOfMeasure``, ``tierMinimumUnits``,
 ``armRegionName``, ``meterId``, ``type`` (``Consumption`` becomes on-demand, ``Reservation``
@@ -42,6 +44,8 @@ from stackweight.pricing.source import Term
 DEFAULT_URL: Final = "https://prices.azure.com/api/retail/prices"
 API_VERSION: Final = "2023-01-01-preview"
 _TERMS: Final[dict[str, Term]] = {"Consumption": "on_demand", "Reservation": "reserved"}
+PLACELESS_REGIONS: Final = ("", "Global", *(f"Zone {n}" for n in range(1, 9)))
+"""``armRegionName`` values that are no region: prices that hold everywhere or per billing zone."""
 _ATTRIBUTES: Final = (
     "armSkuName",
     "skuName",
@@ -98,10 +102,16 @@ class AzureRetailFetcher:
                 URL for :meth:`resume`.
         """
         for service in sorted(services):
-            for region in sorted(regions) if regions is not None else [None]:
-                clause = f"serviceName eq {odata_string(service)}"
-                if region is not None:
-                    clause += f" and armRegionName eq {odata_string(region)}"
+            by_service = f"serviceName eq {odata_string(service)}"
+            clauses = [by_service]
+            if regions is not None:
+                named = sorted(regions - set(PLACELESS_REGIONS))
+                clauses = [
+                    f"{by_service} and armRegionName eq {odata_string(region)}" for region in named
+                ]
+                placeless = (f"armRegionName eq {odata_string(r)}" for r in PLACELESS_REGIONS)
+                clauses.append(f"{by_service} and ({' or '.join(placeless)})")
+            for clause in clauses:
                 first = str(
                     httpx.URL(self._url, params={"api-version": API_VERSION, "$filter": clause})
                 )

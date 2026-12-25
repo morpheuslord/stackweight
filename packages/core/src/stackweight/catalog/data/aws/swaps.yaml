@@ -1,0 +1,57 @@
+# Settings that cost less for the same work. The estimate prices the resource again with each one
+# and offers those that save something; nothing here changes a total.
+- id: aws.valkey
+  applies_to: [aws_elasticache_replication_group, aws_elasticache_cluster, aws_elasticache_serverless_cache]
+  when: "attrs.engine == 'redis' && !has(attrs.replication_group_id)"
+  set: {engine: valkey, engine_version: "8.0"}
+  title: Valkey instead of Redis OSS
+  explanation: >-
+    The same nodes cost 20% less with the Valkey engine, and a serverless cache a third less and
+    from a tenth of the smallest size. Valkey speaks the protocol of Redis OSS 7.2; ElastiCache
+    upgrades a Redis OSS cache to it in place.
+  reference: https://aws.amazon.com/elasticache/pricing/
+- id: aws.gp3_volume
+  applies_to: [aws_ebs_volume]
+  when: "attrs.type == 'gp2' && attrs.size <= 1000"
+  set: {type: gp3}
+  title: gp3 volume instead of gp2
+  explanation: >-
+    A gp3 volume costs a fifth less for each GB and gives 3,000 IOPS and 125 MB/s at any size,
+    which is as much as a gp2 volume up to 1,000 GB. The type can be changed while in use.
+  reference: https://aws.amazon.com/ebs/pricing/
+- id: aws.gp3_root_volume
+  applies_to: [aws_instance]
+  when: "has(attrs.root_block_device) && size(attrs.root_block_device) > 0 && has(attrs.root_block_device[0].volume_type) && attrs.root_block_device[0].volume_type == 'gp2' && attrs.root_block_device[0].volume_size <= 1000"
+  set: {root_block_device.volume_type: gp3}
+  title: gp3 root volume instead of gp2
+  explanation: >-
+    A gp3 volume costs a fifth less for each GB and gives 3,000 IOPS and 125 MB/s at any size,
+    which is as much as a gp2 volume up to 1,000 GB. The type can be changed while in use.
+  reference: https://aws.amazon.com/ebs/pricing/
+- id: aws.eks_standard_support
+  applies_to: [aws_eks_cluster]
+  when: "has(attrs.version) && string(attrs.version) in tables.eks_extended_support && tables.eks_extended_support[string(attrs.version)] <= priced_on"
+  set: {version: null}
+  title: Kubernetes version in standard support
+  explanation: >-
+    The cluster's version is past the end of standard support and pays the extended support rate.
+    Upgrading one version at a time to one that is supported ends the charge.
+  reference: https://docs.aws.amazon.com/eks/latest/userguide/kubernetes-versions.html
+- id: aws.database_standard_support
+  applies_to: [aws_db_instance, aws_rds_cluster_instance, aws_docdb_cluster_instance]
+  when: "has(attrs.engine_version)"
+  set: {engine_version: null}
+  title: Engine version in standard support
+  explanation: >-
+    The engine version is past the end of standard support and pays for every vCPU hour. A major
+    version upgrade ends the charge; test it on a copy first.
+  reference: https://aws.amazon.com/rds/extended-support/pricing/
+- id: aws.search_standard_support
+  applies_to: [aws_opensearch_domain, aws_elasticsearch_domain]
+  when: "true"
+  set: {engine_version: null, elasticsearch_version: null}
+  title: Engine version in standard support
+  explanation: >-
+    The engine version is past the end of standard support and pays extended support on every
+    node. An in-place upgrade to a supported version ends the charge.
+  reference: https://docs.aws.amazon.com/opensearch-service/latest/developerguide/what-is.html

@@ -1,0 +1,15 @@
+# aws_lambda_provisioned_concurrency_config: memory kept warm, by the GB-second, all month.
+# Requests and run time are priced on the function.
+type: aws_lambda_provisioned_concurrency_config
+provider: aws
+references:
+  - https://aws.amazon.com/lambda/pricing/
+components:
+  - id: provisioned_concurrency
+    unit: GB-second
+    quantity: "month_hours * 3600.0 * attrs.provisioned_concurrent_executions * attrs.memory_size / 1024.0"
+    filters_checked: 2026-12-25
+    price:
+      service: AWSLambda
+      filters:
+        usagetype_name: "${has(attrs.architectures) && attrs.architectures[0] == 'arm64' ? 'Lambda-Provisioned-Concurrency-ARM' : 'Lambda-Provisioned-Concurrency'}"

@@ -51,8 +51,9 @@ def test_fixes_are_played_and_priced(spike: Evaluation) -> None:
     early = next(f for do, f in fixes.items() if "ready before the rise" in do)
     assert early.holds
     assert not any("let it grow" in do for do in fixes), "it breaks before it is at its maximum"
-    # Three more instances at the fixture's 0.10 USD an hour.
-    assert early.usd_per_month == Decimal("219.00")
+    # Three more instances at the fixture's 0.10 USD an hour, each with an 8 GB root volume at
+    # 0.091 USD per GB.
+    assert early.usd_per_month == Decimal("219.00") + Decimal("2.18")
     survival = timeline.survival
     assert survival is not None
     assert survival.holds

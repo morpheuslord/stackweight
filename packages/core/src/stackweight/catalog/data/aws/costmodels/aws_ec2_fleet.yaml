@@ -1,0 +1,13 @@
+# aws_ec2_fleet: instances a fleet starts at the target capacity, on the instance type its
+# overrides pick.
+type: aws_ec2_fleet
+provider: aws
+references:
+  - https://aws.amazon.com/ec2/pricing/
+components: []
+gaps:
+  - id: mixed_types
+    when: "true"
+    reason: >-
+      the fleet chooses among several instance types when it starts; describe the usual mix as
+      aws_instance resources

@@ -1,0 +1,12 @@
+# aws_msk_vpc_connection: private connections to a cluster by the hour.
+type: aws_msk_vpc_connection
+provider: aws
+references:
+  - https://aws.amazon.com/msk/pricing/
+components: []
+gaps:
+  - id: connection_hours
+    when: "true"
+    reason: >-
+      private connectivity is billed by the hour for each cluster and sign-in method and by
+      the GB; add it as an outside service with the price from the MSK page

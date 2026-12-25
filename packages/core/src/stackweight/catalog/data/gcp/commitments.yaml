@@ -1,0 +1,243 @@
+# Committed use rates by the on-demand price they stand in for. The Cloud Billing Catalog API
+# names them apart: `E2 Instance Core running in Americas` and `Commitment v1: E2 Cpu in
+# Americas for 1 Year`. A custom machine type uses the commitment of its family.
+- service: Compute Engine
+  price: {description_prefix: "A2 Instance Core running in"}
+  commitment: {description_prefix: "Commitment v1: A2 Cpu in"}
+- service: Compute Engine
+  price: {description_prefix: "A2 Instance Ram running in"}
+  commitment: {description_prefix: "Commitment v1: A2 Ram in"}
+- service: Compute Engine
+  price: {description_prefix: "A3 Instance Core running in"}
+  commitment: {description_prefix: "Commitment v1: A3 Cpu in"}
+- service: Compute Engine
+  price: {description_prefix: "A3 Instance Ram running in"}
+  commitment: {description_prefix: "Commitment v1: A3 Ram in"}
+- service: Compute Engine
+  price: {description_prefix: "A3Plus Instance Core running in"}
+  commitment: {description_prefix: "Commitment v1: A3Plus Cpu in"}
+- service: Compute Engine
+  price: {description_prefix: "A3Plus Instance Ram running in"}
+  commitment: {description_prefix: "Commitment v1: A3Plus Ram in"}
+- service: Compute Engine
+  price: {description_prefix: "A3Ultra Instance Core running in"}
+  commitment: {description_prefix: "Commitment v1: A3Ultra Cpu in"}
+- service: Compute Engine
+  price: {description_prefix: "A3Ultra Instance Ram running in"}
+  commitment: {description_prefix: "Commitment v1: A3Ultra Ram in"}
+- service: Compute Engine
+  price: {description_prefix: "C2D AMD Instance Core running in"}
+  commitment: {description_prefix: "Commitment v1: C2D AMD Cpu in"}
+- service: Compute Engine
+  price: {description_prefix: "C2D AMD Instance Ram running in"}
+  commitment: {description_prefix: "Commitment v1: C2D AMD Ram in"}
+- service: Compute Engine
+  price: {description_prefix: "C3 Instance Core running in"}
+  commitment: {description_prefix: "Commitment v1: C3 Cpu in"}
+- service: Compute Engine
+  price: {description_prefix: "C3 Instance Ram running in"}
+  commitment: {description_prefix: "Commitment v1: C3 Ram in"}
+- service: Compute Engine
+  price: {description_prefix: "C3D Instance Core running in"}
+  commitment: {description_prefix: "Commitment v1: C3D Cpu in"}
+- service: Compute Engine
+  price: {description_prefix: "C3D Instance Ram running in"}
+  commitment: {description_prefix: "Commitment v1: C3D Ram in"}
+- service: Compute Engine
+  price: {description_prefix: "C4 Instance Core running in"}
+  commitment: {description_prefix: "Commitment v1: C4 Cpu in"}
+- service: Compute Engine
+  price: {description_prefix: "C4 Instance Ram running in"}
+  commitment: {description_prefix: "Commitment v1: C4 Ram in"}
+- service: Compute Engine
+  price: {description_prefix: "C4A Arm Instance Core running in"}
+  commitment: {description_prefix: "Commitment v1: C4A Arm Cpu in"}
+- service: Compute Engine
+  price: {description_prefix: "C4A Arm Instance Ram running in"}
+  commitment: {description_prefix: "Commitment v1: C4A Arm Ram in"}
+- service: Compute Engine
+  price: {description_prefix: "C4D Instance Core running in"}
+  commitment: {description_prefix: "Commitment v1: C4D Cpu in"}
+- service: Compute Engine
+  price: {description_prefix: "C4D Instance Ram running in"}
+  commitment: {description_prefix: "Commitment v1: C4D Ram in"}
+- service: Compute Engine
+  price: {description_prefix: "E2 Instance Core running in"}
+  commitment: {description_prefix: "Commitment v1: E2 Cpu in"}
+- service: Compute Engine
+  price: {description_prefix: "E2 Instance Ram running in"}
+  commitment: {description_prefix: "Commitment v1: E2 Ram in"}
+- service: Compute Engine
+  price: {description_prefix: "E2 Custom Instance Core running in"}
+  commitment: {description_prefix: "Commitment v1: E2 Cpu in"}
+- service: Compute Engine
+  price: {description_prefix: "E2 Custom Instance Ram running in"}
+  commitment: {description_prefix: "Commitment v1: E2 Ram in"}
+- service: Compute Engine
+  price: {description_prefix: "G2 Instance Core running in"}
+  commitment: {description_prefix: "Commitment v1: G2 Cpu in"}
+- service: Compute Engine
+  price: {description_prefix: "G2 Instance Ram running in"}
+  commitment: {description_prefix: "Commitment v1: G2 Ram in"}
+- service: Compute Engine
+  price: {description_prefix: "G2 Custom Instance Core running in"}
+  commitment: {description_prefix: "Commitment v1: G2 Cpu in"}
+- service: Compute Engine
+  price: {description_prefix: "G2 Custom Instance Ram running in"}
+  commitment: {description_prefix: "Commitment v1: G2 Ram in"}
+- service: Compute Engine
+  price: {description_prefix: "H3 Instance Core running in"}
+  commitment: {description_prefix: "Commitment v1: H3 Cpu in"}
+- service: Compute Engine
+  price: {description_prefix: "H3 Instance Ram running in"}
+  commitment: {description_prefix: "Commitment v1: H3 Ram in"}
+- service: Compute Engine
+  price: {description_prefix: "H4D Instance Core running in"}
+  commitment: {description_prefix: "Commitment v1: H4D Cpu in"}
+- service: Compute Engine
+  price: {description_prefix: "H4D Instance Ram running in"}
+  commitment: {description_prefix: "Commitment v1: H4D Ram in"}
+- service: Compute Engine
+  price: {description_prefix: "M3 Memory-optimized Instance Core running in"}
+  commitment: {description_prefix: "Commitment v1: M3 Memory-optimized Cpu in"}
+- service: Compute Engine
+  price: {description_prefix: "M3 Memory-optimized Instance Ram running in"}
+  commitment: {description_prefix: "Commitment v1: M3 Memory-optimized Ram in"}
+- service: Compute Engine
+  price: {description_prefix: "M4 Instance Core running in"}
+  commitment: {description_prefix: "Commitment v1: M4 Cpu in"}
+- service: Compute Engine
+  price: {description_prefix: "M4 Instance Ram running in"}
+  commitment: {description_prefix: "Commitment v1: M4 Ram in"}
+- service: Compute Engine
+  price: {description_prefix: "M4Ultramem224 Instance Core running in"}
+  commitment: {description_prefix: "Commitment v1: M4Ultramem224 Cpu in"}
+- service: Compute Engine
+  price: {description_prefix: "M4Ultramem224 Instance Ram running in"}
+  commitment: {description_prefix: "Commitment v1: M4Ultramem224 Ram in"}
+- service: Compute Engine
+  price: {description_prefix: "Memory-optimized Instance Core running in"}
+  commitment: {description_prefix: "Commitment v1: Memory-optimized Cpu in"}
+- service: Compute Engine
+  price: {description_prefix: "Memory-optimized Instance Ram running in"}
+  commitment: {description_prefix: "Commitment v1: Memory-optimized Ram in"}
+- service: Compute Engine
+  price: {description_prefix: "N2 Instance Core running in"}
+  commitment: {description_prefix: "Commitment v1: N2 Cpu in"}
+- service: Compute Engine
+  price: {description_prefix: "N2 Instance Ram running in"}
+  commitment: {description_prefix: "Commitment v1: N2 Ram in"}
+- service: Compute Engine
+  price: {description_prefix: "N2 Custom Instance Core running in"}
+  commitment: {description_prefix: "Commitment v1: N2 Cpu in"}
+- service: Compute Engine
+  price: {description_prefix: "N2 Custom Instance Ram running in"}
+  commitment: {description_prefix: "Commitment v1: N2 Ram in"}
+- service: Compute Engine
+  price: {description_prefix: "N2D AMD Instance Core running in"}
+  commitment: {description_prefix: "Commitment v1: N2D AMD Cpu in"}
+- service: Compute Engine
+  price: {description_prefix: "N2D AMD Instance Ram running in"}
+  commitment: {description_prefix: "Commitment v1: N2D AMD Ram in"}
+- service: Compute Engine
+  price: {description_prefix: "N2D AMD Custom Instance Core running in"}
+  commitment: {description_prefix: "Commitment v1: N2D AMD Cpu in"}
+- service: Compute Engine
+  price: {description_prefix: "N2D AMD Custom Instance Ram running in"}
+  commitment: {description_prefix: "Commitment v1: N2D AMD Ram in"}
+- service: Compute Engine
+  price: {description_prefix: "N4 Instance Core running in"}
+  commitment: {description_prefix: "Commitment v1: N4 Cpu in"}
+- service: Compute Engine
+  price: {description_prefix: "N4 Instance Ram running in"}
+  commitment: {description_prefix: "Commitment v1: N4 Ram in"}
+- service: Compute Engine
+  price: {description_prefix: "N4 Custom Instance Core running in"}
+  commitment: {description_prefix: "Commitment v1: N4 Cpu in"}
+- service: Compute Engine
+  price: {description_prefix: "N4 Custom Instance Ram running in"}
+  commitment: {description_prefix: "Commitment v1: N4 Ram in"}
+- service: Compute Engine
+  price: {description_prefix: "N4A Instance Core running in"}
+  commitment: {description_prefix: "Commitment v1: N4A Cpu in"}
+- service: Compute Engine
+  price: {description_prefix: "N4A Instance Ram running in"}
+  commitment: {description_prefix: "Commitment v1: N4A Ram in"}
+- service: Compute Engine
+  price: {description_prefix: "N4A Custom Instance Core running in"}
+  commitment: {description_prefix: "Commitment v1: N4A Cpu in"}
+- service: Compute Engine
+  price: {description_prefix: "N4A Custom Instance Ram running in"}
+  commitment: {description_prefix: "Commitment v1: N4A Ram in"}
+- service: Compute Engine
+  price: {description_prefix: "N4D Instance Core running in"}
+  commitment: {description_prefix: "Commitment v1: N4D Cpu in"}
+- service: Compute Engine
+  price: {description_prefix: "N4D Instance Ram running in"}
+  commitment: {description_prefix: "Commitment v1: N4D Ram in"}
+- service: Compute Engine
+  price: {description_prefix: "N4D Custom Instance Core running in"}
+  commitment: {description_prefix: "Commitment v1: N4D Cpu in"}
+- service: Compute Engine
+  price: {description_prefix: "N4D Custom Instance Ram running in"}
+  commitment: {description_prefix: "Commitment v1: N4D Ram in"}
+- service: Compute Engine
+  price: {description_prefix: "T2D AMD Instance Core running in"}
+  commitment: {description_prefix: "Commitment v1: T2D AMD Cpu in"}
+- service: Compute Engine
+  price: {description_prefix: "T2D AMD Instance Ram running in"}
+  commitment: {description_prefix: "Commitment v1: T2D AMD Ram in"}
+- service: Compute Engine
+  price: {description_prefix: "Z3 Instance Core running in"}
+  commitment: {description_prefix: "Commitment v1: Z3 Cpu in"}
+- service: Compute Engine
+  price: {description_prefix: "Z3 Instance Ram running in"}
+  commitment: {description_prefix: "Commitment v1: Z3 Ram in"}
+- service: Compute Engine
+  price: {description_prefix: "N1 Predefined Instance Core running in"}
+  commitment: {description_prefix: "Commitment v1: Cpu in"}
+- service: Compute Engine
+  price: {description_prefix: "Custom Instance Core running in"}
+  commitment: {description_prefix: "Commitment v1: Cpu in"}
+- service: Compute Engine
+  price: {description_prefix: "Compute optimized Core running in"}
+  commitment: {description_prefix: "Commitment: Compute optimized Core running in"}
+- service: Compute Engine
+  price: {description_prefix: "N1 Predefined Instance Ram running in"}
+  commitment: {description_prefix: "Commitment v1: Ram in"}
+- service: Compute Engine
+  price: {description_prefix: "Custom Instance Ram running in"}
+  commitment: {description_prefix: "Commitment v1: Ram in"}
+- service: Compute Engine
+  price: {description_prefix: "Compute optimized Ram running in"}
+  commitment: {description_prefix: "Commitment: Compute optimized Ram running in"}
+- service: Compute Engine
+  price: {description_prefix: "Nvidia Tesla T4 GPU running in"}
+  commitment: {description_prefix: "Commitment v1: Nvidia Tesla T4 GPU running in"}
+- service: Compute Engine
+  price: {description_prefix: "Nvidia Tesla P4 GPU running in"}
+  commitment: {description_prefix: "Commitment v1: Nvidia Tesla P4 GPU running in"}
+- service: Compute Engine
+  price: {description_prefix: "Nvidia Tesla P100 GPU running in"}
+  commitment: {description_prefix: "Commitment v1: Nvidia Tesla P100 GPU running in"}
+- service: Compute Engine
+  price: {description_prefix: "Nvidia Tesla V100 GPU running in"}
+  commitment: {description_prefix: "Commitment v1: Nvidia Tesla V100 GPU running in"}
+- service: Compute Engine
+  price: {description_prefix: "Nvidia Tesla A100 GPU running in"}
+  commitment: {description_prefix: "Commitment v1: Nvidia Tesla A100 GPU running in"}
+- service: Compute Engine
+  price: {description_prefix: "Nvidia Tesla A100 80GB GPU running in"}
+  commitment: {description_prefix: "Commitment v1: Nvidia Tesla A100 80GB GPU running in"}
+- service: Compute Engine
+  price: {description_prefix: "Nvidia L4 GPU running in"}
+  commitment: {description_prefix: "Commitment v1: Nvidia L4 GPU running in"}
+- service: Compute Engine
+  price: {description_prefix: "Nvidia H100 80GB GPU running in"}
+  commitment: {description_prefix: "Commitment v1: Nvidia H100 80GB GPU running in"}
+- service: Compute Engine
+  price: {description_prefix: "Nvidia H100 80GB Plus GPU running in"}
+  commitment: {description_prefix: "Commitment v1: Nvidia H100 80GB Plus GPU running in"}
+- service: Compute Engine
+  price: {description_prefix: "H200 141GB GPU running in"}
+  commitment: {description_prefix: "Commitment v1: H200 141GB GPU running in"}

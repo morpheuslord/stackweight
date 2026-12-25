@@ -16,8 +16,11 @@ SKU fields read: ``skuId``, ``description``, ``category`` (``resourceFamily``,
 ``resourceGroup``, ``usageType``), ``serviceRegions``, and the last entry of ``pricingInfo``
 (``effectiveTime`` and ``pricingExpression`` with ``usageUnit`` and ``tieredRates``; a
 rate's price is ``units`` plus ``nanos`` billionths). ``usageType`` ``OnDemand`` becomes
-on-demand and ``Commit1Yr``/``Commit3Yr`` become reserved; other usage types (such as
-``Preemptible``) are skipped. One row is written per region in ``serviceRegions``.
+on-demand, and so does ``Preemptible``: a Spot price is paid by the hour with no promise, and its
+description starts with ``Spot Preemptible``, which keeps it apart from the standard one.
+``Commit1Yr``/``Commit3Yr`` become reserved; other usage types are skipped. One row is written
+per region in ``serviceRegions``. Prices filed under ``global`` are always read, whatever
+regions are asked for: they hold in every region.
 """
 
 from __future__ import annotations
@@ -33,11 +36,13 @@ from stackweight.pricing.errors import FetchError
 from stackweight.pricing.fetchers.base import PoliteHttp, PriceRow, require_https
 from stackweight.pricing.fetchers.jsonpages import decode_json_object, text
 from stackweight.pricing.source import Term
+from stackweight.providers import GLOBAL_REGION
 
 DEFAULT_BASE_URL: Final = "https://cloudbilling.googleapis.com/v1"
 _NANOS: Final = Decimal(10) ** 9
 _TERMS: Final[dict[str, Term]] = {
     "OnDemand": "on_demand",
+    "Preemptible": "on_demand",
     "Commit1Yr": "reserved",
     "Commit3Yr": "reserved",
 }
@@ -183,7 +188,7 @@ def _rows(sku: dict[str, Any], service: str, regions: set[str] | None) -> Iterat
         attributes = {k: v for k, v in attributes.items() if v}
         rows: list[PriceRow] = []
         for region in sorted({text(r) for r in sku.get("serviceRegions") or []}):
-            if regions is not None and region not in regions:
+            if regions is not None and region not in regions and region != GLOBAL_REGION:
                 continue
             rows.extend(
                 PriceRow(

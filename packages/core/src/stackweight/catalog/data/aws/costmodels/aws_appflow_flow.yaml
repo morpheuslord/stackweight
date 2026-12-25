@@ -1,0 +1,25 @@
+# aws_appflow_flow: flow runs and data processed.
+type: aws_appflow_flow
+provider: aws
+references:
+  - https://aws.amazon.com/appflow/pricing/
+components:
+  - id: runs
+    unit: run
+    quantity: "usage.invocations_per_month"
+    usage_keys: [invocations_per_month]
+    filters_checked: 2026-12-25
+    price:
+      service: AppFlow
+      filters:
+        usagetype_name: FlowRun
+  - id: data_processed
+    unit: GB
+    unit_bytes: 1073741824
+    quantity: "usage.bytes_processed_per_month / unit_bytes"
+    usage_keys: [bytes_processed_per_month]
+    filters_checked: 2026-12-25
+    price:
+      service: AppFlow
+      filters:
+        usagetype_name: DataProcDestAWS-Bytes

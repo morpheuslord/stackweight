@@ -1,0 +1,16 @@
+# aws_ec2_host: the whole machine by family, whatever runs on it. Instances with host tenancy
+# are not billed again.
+type: aws_ec2_host
+provider: aws
+references:
+  - https://aws.amazon.com/ec2/dedicated-hosts/pricing/
+components:
+  - id: host_hours
+    unit: hour
+    quantity: "month_hours"
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonEC2
+      filters:
+        productFamily: Dedicated Host
+        usagetype_name: "HostUsage:${has(attrs.instance_family) ? attrs.instance_family : attrs.instance_type.capture('^([a-z0-9-]+)')}"

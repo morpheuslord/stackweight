@@ -1,0 +1,17 @@
+# azurerm_traffic_manager_external_endpoint: the monthly health check of an endpoint.
+# Follows Infracost's cost model for this type (Apache-2.0; see THIRD_PARTY_NOTICES.md).
+type: azurerm_traffic_manager_external_endpoint
+provider: azure
+derived_from_infracost: true
+references:
+  - https://azure.microsoft.com/en-us/pricing/details/traffic-manager/
+components:
+  - id: health_check
+    unit: endpoint-month
+    quantity: "1"
+    price:
+      service: Traffic Manager
+      region: Zone 1
+      filters:
+        skuName: Non-Azure Endpoint
+        meterName: Non-Azure Endpoint Health Checks

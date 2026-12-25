@@ -1,0 +1,17 @@
+# aws_rds_export_task: snapshot data exported to S3; the files are stored in the bucket.
+type: aws_rds_export_task
+provider: aws
+references:
+  - https://aws.amazon.com/rds/pricing/
+components:
+  - id: exported
+    unit: GB
+    unit_bytes: 1073741824
+    quantity: "usage.bytes_processed_per_month / unit_bytes"
+    usage_keys: [bytes_processed_per_month]
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonRDS
+      filters:
+        usagetype_name: "RDS:SnapshotExportToS3"
+        databaseEngine: PostgreSQL

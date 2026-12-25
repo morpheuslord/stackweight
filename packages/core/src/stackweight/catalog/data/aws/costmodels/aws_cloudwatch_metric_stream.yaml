@@ -1,0 +1,16 @@
+# aws_cloudwatch_metric_stream: metric updates streamed: one per metric and minute, or what
+# usage gives.
+type: aws_cloudwatch_metric_stream
+provider: aws
+references:
+  - https://aws.amazon.com/cloudwatch/pricing/
+components:
+  - id: metric_updates
+    unit: update
+    quantity: "usage.metric_updates_per_month"
+    usage_keys: [metric_updates_per_month]
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonCloudWatch
+      filters:
+        usagetype_name: "CW:MetricStreamUsage"

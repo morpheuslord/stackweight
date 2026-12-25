@@ -1,0 +1,35 @@
+# aws_prometheus_workspace: samples ingested, kept and read by queries.
+type: aws_prometheus_workspace
+provider: aws
+references:
+  - https://aws.amazon.com/prometheus/pricing/
+components:
+  - id: samples_ingested
+    unit: sample
+    quantity: "usage.metric_samples_per_month"
+    usage_keys: [metric_samples_per_month]
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonPrometheus
+      filters:
+        usagetype_name: "AMP:MetricSampleCount"
+  - id: storage
+    unit: GB-month
+    unit_bytes: 1073741824
+    quantity: "usage.stored_bytes / unit_bytes"
+    usage_keys: [stored_bytes]
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonPrometheus
+      filters:
+        usagetype_name: "AMP:MetricStorageByteHrs"
+  - id: query_samples
+    unit: sample
+    quantity: "usage.query_samples_per_month"
+    usage_keys: [query_samples_per_month]
+    skip_without_usage: true
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonPrometheus
+      filters:
+        usagetype_name: "AMP:QuerySamplesProcessed"

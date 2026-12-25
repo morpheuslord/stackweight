@@ -1,0 +1,25 @@
+# google_datastream_stream: changed data that the stream moves, and data it copies at the start.
+type: google_datastream_stream
+provider: gcp
+references:
+  - https://cloud.google.com/datastream/pricing
+components:
+  - id: change_data
+    unit: GiB
+    unit_bytes: 1073741824
+    quantity: "usage.bytes_processed_per_month / unit_bytes"
+    usage_keys: [bytes_processed_per_month]
+    price:
+      service: Datastream
+      filters:
+        description_prefix: CDC Bytes Processed
+  - id: backfill
+    unit: GiB
+    unit_bytes: 1073741824
+    quantity: "usage.backfill_bytes_per_month / unit_bytes"
+    usage_keys: [backfill_bytes_per_month]
+    skip_without_usage: true
+    price:
+      service: Datastream
+      filters:
+        description_prefix: Backfill Bytes Processed

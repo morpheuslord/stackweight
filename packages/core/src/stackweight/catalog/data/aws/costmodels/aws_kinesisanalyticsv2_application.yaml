@@ -1,0 +1,36 @@
+# aws_kinesisanalyticsv2_application: processing units for a Flink application that runs all
+# month: its parallelism over parallelism per unit, plus one for orchestration, and 50 GB of
+# running storage per unit.
+type: aws_kinesisanalyticsv2_application
+provider: aws
+references:
+  - https://aws.amazon.com/managed-service-apache-flink/pricing/
+components:
+  - id: processing_units
+    unit: KPU-hour
+    quantity: "month_hours * ((has(attrs.application_configuration[0].flink_application_configuration[0].parallelism_configuration[0].parallelism) ? attrs.application_configuration[0].flink_application_configuration[0].parallelism_configuration[0].parallelism : 1.0) / (has(attrs.application_configuration[0].flink_application_configuration[0].parallelism_configuration[0].parallelism_per_kpu) ? attrs.application_configuration[0].flink_application_configuration[0].parallelism_configuration[0].parallelism_per_kpu : 1.0) + 1.0)"
+    when: "has(attrs.application_configuration) && has(attrs.application_configuration[0].flink_application_configuration)"
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonKinesisAnalytics
+      filters:
+        usagetype_name: KPU-Hour-Java
+  - id: running_storage
+    unit: GB-month
+    quantity: "50.0 * ((has(attrs.application_configuration[0].flink_application_configuration[0].parallelism_configuration[0].parallelism) ? attrs.application_configuration[0].flink_application_configuration[0].parallelism_configuration[0].parallelism : 1.0) / (has(attrs.application_configuration[0].flink_application_configuration[0].parallelism_configuration[0].parallelism_per_kpu) ? attrs.application_configuration[0].flink_application_configuration[0].parallelism_configuration[0].parallelism_per_kpu : 1.0))"
+    when: "has(attrs.application_configuration) && has(attrs.application_configuration[0].flink_application_configuration)"
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonKinesisAnalytics
+      filters:
+        usagetype_name: RunningApplicationStorage
+  - id: processing_units_given
+    unit: KPU-hour
+    quantity: "usage.capacity_unit_hours_per_month"
+    usage_keys: [capacity_unit_hours_per_month]
+    when: "!has(attrs.application_configuration) || !has(attrs.application_configuration[0].flink_application_configuration)"
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonKinesisAnalytics
+      filters:
+        usagetype_name: KPU-Hour-Java

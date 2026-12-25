@@ -7,9 +7,9 @@ Do not edit it by hand.
 
 | Provider | Cost models | Free types | Hidden-cost rules | Expansions |
 |---|---|---|---|---|
-| AWS | 49 | 83 | 15 | 3 |
-| Azure | 27 | 38 | 5 | 6 |
-| Google Cloud | 22 | 26 | 4 | 2 |
+| AWS | 254 | 1249 | 18 | 3 |
+| Azure | 154 | 833 | 6 | 6 |
+| Google Cloud | 90 | 937 | 5 | 2 |
 | Cloudflare | 13 | 90 | 0 | 0 |
 | Vercel | 2 | 27 | 0 | 0 |
 | Netlify | 1 | 10 | 0 | 0 |
@@ -26,270 +26,3542 @@ Do not edit it by hand.
 
 | Type | Priced parts | Based on Infracost |
 |---|---|---|
+| `aws_accessanalyzer_analyzer` | `unused_access` (usage), `internal_access` (usage) | no |
+| `aws_acmpca_certificate` |  | no |
+| `aws_acmpca_certificate_authority` | `authority` (fixed), `certificates` (usage) | no |
+| `aws_amplify_app` | `build_minutes` (usage), `storage` (usage), `data_served` (usage), `ssr_requests` (usage), `ssr_duration` (usage) | no |
 | `aws_api_gateway_rest_api` | `requests` (usage) | yes |
+| `aws_api_gateway_stage` | `cache_hours` (fixed) | no |
 | `aws_apigatewayv2_api` | `http_requests` (usage), `websocket_messages` (usage), `websocket_connection_minutes` (usage) | yes |
+| `aws_appflow_flow` | `runs` (usage), `data_processed` (usage) | no |
+| `aws_apprunner_service` | `provisioned_memory` (fixed), `active_vcpu` (usage), `automatic_deployments` (fixed) | no |
+| `aws_appsync_api` | `operations` (usage), `connection_minutes` (usage) | no |
+| `aws_appsync_api_cache` | `cache_hours` (fixed) | no |
+| `aws_appsync_graphql_api` | `operations` (usage), `realtime_updates` (usage), `connection_minutes` (usage) | no |
 | `aws_athena_capacity_reservation` | `reserved_capacity` (fixed) | no |
 | `aws_athena_workgroup` | `data_scanned` (usage) | no |
-| `aws_autoscaling_group` | `instance_hours` (fixed) | yes |
+| `aws_autoscaling_group` | `instance_hours` (fixed), `root_volumes` (fixed) | yes |
+| `aws_backup_vault` | `warm_storage` (usage) | no |
+| `aws_batch_compute_environment` | `fargate_vcpu` (usage), `fargate_memory` (usage), `instance_hours` (usage) | no |
+| `aws_bedrockagent_agent` |  | no |
+| `aws_bedrockagentcore_agent_runtime` | `vcpu_hours` (usage), `memory_hours` (usage) | no |
 | `aws_cloudfront_distribution` | `data_out` (usage), `https_requests` (usage), `data_to_origin` (usage), `data_out_united_states` (usage), `https_requests_united_states` (usage), `data_to_origin_united_states` (usage), `data_out_canada` (usage), `https_requests_canada` (usage), `data_to_origin_canada` (usage), `data_out_europe` (usage), `https_requests_europe` (usage), `data_to_origin_europe` (usage), `data_out_india` (usage), `https_requests_india` (usage), `data_to_origin_india` (usage), `data_out_japan` (usage), `https_requests_japan` (usage), `data_to_origin_japan` (usage), `data_out_australia` (usage), `https_requests_australia` (usage), `data_to_origin_australia` (usage), `data_out_asia_pacific` (usage), `https_requests_asia_pacific` (usage), `data_to_origin_asia_pacific` (usage), `data_out_middle_east` (usage), `https_requests_middle_east` (usage), `data_to_origin_middle_east` (usage), `data_out_south_africa` (usage), `https_requests_south_africa` (usage), `data_to_origin_south_africa` (usage), `data_out_south_america` (usage), `https_requests_south_america` (usage), `data_to_origin_south_america` (usage) | yes |
+| `aws_cloudfront_function` | `invocations` (usage) | no |
+| `aws_cloudfront_monitoring_subscription` | `metrics` (fixed) | no |
+| `aws_cloudhsm_v2_hsm` | `hsm_hours` (fixed) | no |
+| `aws_cloudtrail` | `data_events` (usage), `insights` (usage), `extra_management_events` (usage) | no |
+| `aws_cloudtrail_event_data_store` | `ingestion` (usage), `queries` (usage) | no |
 | `aws_cloudwatch_composite_alarm` | `composite_alarm` (fixed) | no |
+| `aws_cloudwatch_contributor_insight_rule` | `rule` (fixed), `matched_events` (usage) | no |
+| `aws_cloudwatch_dashboard` | `dashboard` (fixed) | no |
+| `aws_cloudwatch_event_api_destination` | `invocations` (usage) | no |
+| `aws_cloudwatch_event_archive` | `archived` (usage), `storage` (usage) | no |
+| `aws_cloudwatch_event_bus` | `events` (usage) | no |
+| `aws_cloudwatch_log_data_protection_policy` | `scanned` (usage) | no |
+| `aws_cloudwatch_log_delivery` | `delivered` (usage) | no |
 | `aws_cloudwatch_log_group` | `ingestion` (usage), `ingestion_infrequent_access` (usage), `storage` (usage) | yes |
+| `aws_cloudwatch_log_metric_filter` | `custom_metric` (fixed) | no |
 | `aws_cloudwatch_metric_alarm` | `standard_alarm` (fixed), `high_resolution_alarm` (fixed) | no |
-| `aws_db_instance` | `instance_hours` (fixed), `storage` (fixed), `provisioned_iops` (fixed), `backup_storage` (usage) | yes |
-| `aws_dynamodb_table` | `read_capacity` (fixed), `write_capacity` (fixed), `read_requests` (usage), `write_requests` (usage), `storage` (usage) | yes |
-| `aws_ebs_volume` | `storage` (fixed), `provisioned_iops` (fixed), `gp3_extra_iops` (fixed), `gp3_extra_throughput` (fixed) | yes |
+| `aws_cloudwatch_metric_stream` | `metric_updates` (usage) | no |
+| `aws_codeartifact_repository` | `storage` (usage), `requests` (usage) | no |
+| `aws_codebuild_project` | `build_minutes` (usage), `lambda_build_seconds` (usage) | no |
+| `aws_codecommit_repository` | `active_users` (usage) | no |
+| `aws_codepipeline` | `active_pipeline` (fixed), `action_minutes` (usage) | no |
+| `aws_cognito_user_pool` | `active_users` (usage), `federated_users` (usage), `machine_tokens` (usage) | no |
+| `aws_config_config_rule` | `evaluations` (usage) | no |
+| `aws_config_configuration_recorder` | `configuration_items` (usage) | no |
+| `aws_config_conformance_pack` | `evaluations` (usage) | no |
+| `aws_config_organization_conformance_pack` | `evaluations` (usage) | no |
+| `aws_config_organization_custom_policy_rule` | `evaluations` (usage) | no |
+| `aws_config_organization_custom_rule` | `evaluations` (usage) | no |
+| `aws_config_organization_managed_rule` | `evaluations` (usage) | no |
+| `aws_datasync_task` | `data_copied` (usage) | no |
+| `aws_dax_cluster` | `node_hours` (fixed) | no |
+| `aws_db_cluster_snapshot` | `storage` (usage) | no |
+| `aws_db_instance` | `instance_hours` (fixed), `licensed_instance_hours` (fixed), `storage` (fixed), `provisioned_iops` (fixed), `gp3_extra_iops` (fixed), `gp3_extra_throughput` (fixed), `database_insights` (fixed), `backup_storage` (usage) | yes |
+| `aws_db_instance_automated_backups_replication` | `storage` (usage) | no |
+| `aws_db_proxy` | `proxy_vcpu_hours` (fixed) | no |
+| `aws_db_proxy_endpoint` | `endpoint_hours` (fixed) | no |
+| `aws_db_snapshot` | `storage` (usage) | no |
+| `aws_db_snapshot_copy` | `storage` (usage) | no |
+| `aws_detective_graph` | `data_ingested` (usage) | no |
+| `aws_directory_service_directory` | `directory_hours` (fixed) | no |
+| `aws_dms_replication_config` | `capacity_hours` (usage) | no |
+| `aws_dms_replication_instance` | `instance_hours` (fixed), `extra_storage` (fixed) | no |
+| `aws_docdb_cluster` | `storage` (usage), `io_requests` (usage), `backup_storage` (usage) | no |
+| `aws_docdb_cluster_instance` | `instance_hours` (fixed), `serverless_capacity` (usage) | no |
+| `aws_docdb_cluster_snapshot` | `storage` (usage) | no |
+| `aws_docdbelastic_cluster` | `shard_vcpu` (fixed), `storage` (usage) | no |
+| `aws_dsql_cluster` | `processing_units` (usage), `storage` (usage) | no |
+| `aws_dx_connection` | `port_hours` (fixed) | no |
+| `aws_dynamodb_contributor_insights` |  | no |
+| `aws_dynamodb_table` | `read_capacity` (fixed), `write_capacity` (fixed), `index_1_read_capacity` (fixed), `index_2_read_capacity` (fixed), `index_3_read_capacity` (fixed), `index_4_read_capacity` (fixed), `index_5_read_capacity` (fixed), `index_1_write_capacity` (fixed), `index_2_write_capacity` (fixed), `index_3_write_capacity` (fixed), `index_4_write_capacity` (fixed), `index_5_write_capacity` (fixed), `read_requests` (usage), `write_requests` (usage), `replica_writes` (usage), `storage` (usage), `point_in_time_recovery` (usage), `stream_reads` (usage) | yes |
+| `aws_dynamodb_table_replica` | `storage` (usage), `replicated_writes` (usage) | no |
+| `aws_ebs_fast_snapshot_restore` | `dsu_hours` (fixed) | no |
+| `aws_ebs_snapshot` | `storage` (usage) | no |
+| `aws_ebs_snapshot_copy` | `storage` (usage) | no |
+| `aws_ebs_volume` | `storage` (fixed), `provisioned_iops` (fixed), `provisioned_iops_tier2` (fixed), `provisioned_iops_tier3` (fixed), `gp3_extra_iops` (fixed), `gp3_extra_throughput` (fixed), `magnetic_io` (usage) | yes |
+| `aws_ec2_capacity_reservation` | `reserved_hours` (fixed) | no |
+| `aws_ec2_client_vpn_endpoint` | `connection_hours` (usage) | no |
+| `aws_ec2_client_vpn_network_association` | `association_hours` (fixed) | no |
+| `aws_ec2_fleet` |  | no |
+| `aws_ec2_host` | `host_hours` (fixed) | no |
+| `aws_ec2_network_insights_analysis` | `analysis` (fixed) | no |
+| `aws_ec2_network_insights_path` | `analyses` (usage) | no |
+| `aws_ec2_traffic_mirror_session` | `mirror_hours` (fixed) | no |
+| `aws_ec2_transit_gateway_connect` | `attachment_hours` (fixed), `data_processed` (usage) | no |
+| `aws_ec2_transit_gateway_peering_attachment` | `attachment_hours` (fixed) | no |
 | `aws_ec2_transit_gateway_vpc_attachment` | `attachment_hours` (fixed), `data_processed` (usage) | yes |
 | `aws_ecr_repository` | `storage` (usage) | yes |
-| `aws_ecs_service` | `fargate_vcpu` (usage), `fargate_memory` (usage) | yes |
-| `aws_efs_file_system` | `standard_storage` (usage), `provisioned_throughput` (fixed), `elastic_reads` (usage), `elastic_writes` (usage) | yes |
+| `aws_ecrpublic_repository` | `storage` (usage) | no |
+| `aws_ecs_service` | `fargate_vcpu` (fixed), `fargate_memory` (fixed), `fargate_vcpu_given` (usage), `fargate_memory_given` (usage), `windows_licence` (fixed), `extra_ephemeral_storage` (fixed) | yes |
+| `aws_ecs_task_set` |  | no |
+| `aws_efs_file_system` | `standard_storage` (usage), `infrequent_access_storage` (usage), `archive_storage` (usage), `provisioned_throughput` (fixed), `elastic_reads` (usage), `elastic_writes` (usage), `infrequent_access_reads` (usage) | yes |
+| `aws_efs_replication_configuration` | `replica_storage` (usage) | no |
 | `aws_eip` | `address_hours` (fixed) | yes |
-| `aws_eks_cluster` | `cluster_hours` (fixed) | yes |
+| `aws_eks_capability` | `capability_hours` (fixed) | no |
+| `aws_eks_cluster` | `cluster_hours` (fixed), `provisioned_control_plane` (fixed) | yes |
+| `aws_eks_fargate_profile` | `pod_vcpu` (usage), `pod_memory` (usage) | no |
 | `aws_eks_node_group` | `instance_hours` (fixed), `node_volumes` (fixed) | yes |
+| `aws_elastic_beanstalk_environment` | `instance_hours` (fixed) | no |
 | `aws_elasticache_cluster` | `node_hours` (fixed), `snapshot_storage` (usage) | yes |
 | `aws_elasticache_replication_group` | `node_hours` (fixed), `snapshot_storage` (usage) | yes |
+| `aws_elasticache_serverless_cache` | `cached_data` (usage), `processing_units` (usage), `snapshot_storage` (usage) | no |
+| `aws_elasticsearch_domain` | `data_node_hours` (fixed), `master_node_hours` (fixed), `warm_node_hours` (fixed), `managed_storage` (usage), `storage` (fixed), `gp3_extra_iops` (fixed), `provisioned_iops` (fixed) | no |
+| `aws_elb` | `hours` (fixed), `data_processed` (usage) | no |
+| `aws_emr_cluster` | `master_ec2` (fixed), `master_emr` (fixed), `core_ec2` (fixed), `core_emr` (fixed) | no |
+| `aws_emr_instance_group` | `ec2_hours` (fixed), `emr_hours` (fixed) | no |
 | `aws_emrserverless_application` | `vcpu_hours` (usage), `memory_hours` (usage) | no |
+| `aws_flow_log` | `logs_to_s3` (usage), `logs_to_firehose` (usage) | no |
+| `aws_fms_policy` | `policy` (fixed) | no |
+| `aws_fsx_backup` | `storage` (usage) | no |
+| `aws_fsx_lustre_file_system` | `storage` (fixed), `backups` (usage) | no |
+| `aws_fsx_ontap_file_system` | `storage` (fixed), `throughput` (fixed), `extra_iops` (fixed), `capacity_pool` (usage), `backups` (usage) | no |
+| `aws_fsx_openzfs_file_system` | `storage` (fixed), `throughput` (fixed), `extra_iops` (fixed), `backups` (usage) | no |
+| `aws_fsx_windows_file_system` | `storage` (fixed), `throughput` (fixed), `backups` (usage) | no |
+| `aws_glacier_vault` | `storage` (usage) | no |
+| `aws_globalaccelerator_accelerator` | `accelerator_hours` (fixed), `transfer_premium` (usage) | no |
+| `aws_globalaccelerator_custom_routing_accelerator` | `accelerator_hours` (fixed) | no |
 | `aws_glue_crawler` | `crawler_runs` (usage) | no |
 | `aws_glue_job` | `job_runs` (usage) | no |
+| `aws_grafana_workspace` | `editors` (usage), `viewers` (usage) | no |
+| `aws_guardduty_detector` | `management_events` (usage), `flow_and_dns_logs` (usage), `s3_events` (usage), `eks_audit_logs` (usage), `runtime_monitoring` (usage) | no |
+| `aws_guardduty_detector_feature` |  | no |
+| `aws_inspector2_enabler` | `ec2_instances` (usage), `container_images` (usage), `container_rescans` (usage), `functions` (usage) | no |
 | `aws_instance` | `instance_hours` (fixed), `detailed_monitoring` (fixed), `cpu_credits` (usage) | yes |
+| `aws_iot_topic_rule` | `rules_triggered` (usage), `actions` (usage), `messages` (usage), `connection_minutes` (usage) | no |
+| `aws_kendra_index` | `index_hours` (fixed) | no |
+| `aws_keyspaces_table` | `read_requests` (usage), `write_requests` (usage), `read_capacity` (fixed), `write_capacity` (fixed), `storage` (usage), `point_in_time_recovery` (usage) | no |
 | `aws_kinesis_firehose_delivery_stream` | `data_ingested` (usage), `format_conversion` (usage), `dynamic_partitioning` (usage) | no |
 | `aws_kinesis_stream` | `shard_hours` (fixed), `payload_units` (usage), `stream_hours` (fixed), `data_in` (usage), `data_out` (usage) | no |
+| `aws_kinesis_stream_consumer` | `consumer_shard_hours` (usage), `data_read` (usage) | no |
+| `aws_kinesis_video_stream` | `data_in` (usage), `data_out` (usage), `storage` (usage) | no |
+| `aws_kinesisanalyticsv2_application` | `processing_units` (fixed), `running_storage` (fixed), `processing_units_given` (usage) | no |
+| `aws_kms_external_key` | `key_months` (fixed), `requests` (usage) | no |
 | `aws_kms_key` | `key_months` (fixed) | yes |
-| `aws_lambda_function` | `requests` (usage), `duration_x86` (usage), `duration_arm` (usage) | yes |
+| `aws_kms_replica_external_key` | `key_months` (fixed), `requests` (usage) | no |
+| `aws_kms_replica_key` | `key_months` (fixed), `requests` (usage) | no |
+| `aws_lambda_capacity_provider` |  | no |
+| `aws_lambda_function` | `requests` (usage), `duration_x86` (usage), `duration_arm` (usage), `ephemeral_storage` (usage) | yes |
+| `aws_lambda_provisioned_concurrency_config` | `provisioned_concurrency` (fixed) | no |
+| `aws_launch_configuration` | `instance_hours` (usage) | no |
 | `aws_launch_template` | `instance_hours` (usage) | yes |
 | `aws_lb` | `application_hours` (fixed), `network_hours` (fixed), `gateway_hours` (fixed) | yes |
-| `aws_msk_cluster` | `broker_hours` (fixed), `broker_storage` (fixed) | yes |
-| `aws_nat_gateway` | `hours` (fixed) | yes |
-| `aws_opensearch_domain` | `data_node_hours` (fixed), `master_node_hours` (fixed), `storage` (fixed) | yes |
-| `aws_rds_cluster` | `storage` (usage), `io_requests` (usage), `storage_io_optimized` (usage), `backup_storage` (usage) | yes |
-| `aws_rds_cluster_instance` | `instance_hours` (fixed), `serverless_capacity` (usage) | yes |
+| `aws_lightsail_container_service` | `node_hours` (fixed) | no |
+| `aws_lightsail_disk` | `storage` (fixed) | no |
+| `aws_lightsail_instance` | `bundle_hours` (fixed) | no |
+| `aws_lightsail_lb` | `hours` (fixed) | no |
+| `aws_macie2_account` | `bucket_inventory` (usage), `data_inspected` (usage) | no |
+| `aws_memorydb_cluster` | `node_hours` (fixed), `data_written` (usage), `snapshot_storage` (usage) | no |
+| `aws_memorydb_snapshot` | `storage` (usage) | no |
+| `aws_mq_broker` | `broker_hours` (fixed), `storage` (usage) | no |
+| `aws_msk_cluster` | `broker_hours` (fixed), `broker_storage` (fixed), `storage_throughput` (fixed), `tiered_storage` (usage), `express_data_in` (usage), `express_storage` (usage) | yes |
+| `aws_msk_serverless_cluster` | `cluster_hours` (fixed), `partition_hours` (usage), `data_in` (usage), `data_out` (usage), `storage` (usage) | no |
+| `aws_msk_vpc_connection` |  | no |
+| `aws_mskconnect_connector` | `unit_hours` (fixed) | no |
+| `aws_mwaa_environment` | `environment_hours` (fixed), `extra_worker_hours` (fixed), `database_storage` (usage) | no |
+| `aws_nat_gateway` | `hours` (fixed), `other_data_processed` (usage) | yes |
+| `aws_neptune_cluster` | `storage` (usage), `io_requests` (usage), `backup_storage` (usage) | no |
+| `aws_neptune_cluster_instance` | `instance_hours` (fixed), `serverless_capacity` (usage) | no |
+| `aws_neptune_cluster_snapshot` | `storage` (usage) | no |
+| `aws_networkfirewall_firewall` | `endpoint_hours` (fixed), `data_processed` (usage) | no |
+| `aws_networkfirewall_vpc_endpoint_association` | `endpoint_hours` (fixed) | no |
+| `aws_networkmanager_connect_attachment` | `attachment_hours` (fixed), `data_processed` (usage) | no |
+| `aws_networkmanager_core_network` | `edge_hours` (usage) | no |
+| `aws_networkmanager_dx_gateway_attachment` | `attachment_hours` (fixed), `data_processed` (usage) | no |
+| `aws_networkmanager_site_to_site_vpn_attachment` | `attachment_hours` (fixed), `data_processed` (usage) | no |
+| `aws_networkmanager_transit_gateway_peering` | `peering_hours` (fixed) | no |
+| `aws_networkmanager_vpc_attachment` | `attachment_hours` (fixed), `data_processed` (usage) | no |
+| `aws_opensearch_domain` | `data_node_hours` (fixed), `master_node_hours` (fixed), `warm_node_hours` (fixed), `managed_storage` (usage), `storage` (fixed), `gp3_extra_iops` (fixed), `provisioned_iops` (fixed) | yes |
+| `aws_opensearchserverless_collection` | `indexing_units` (usage), `search_units` (usage), `storage` (usage) | no |
+| `aws_opensearchserverless_vpc_endpoint` | `endpoint_hours` (fixed) | no |
+| `aws_osis_pipeline` | `ingestion_units` (usage) | no |
+| `aws_paymentcryptography_key` | `active_key` (fixed), `requests` (usage) | no |
+| `aws_pipes_pipe` | `requests` (usage) | no |
+| `aws_prometheus_scraper` | `collector_hours` (fixed), `samples_collected` (usage) | no |
+| `aws_prometheus_workspace` | `samples_ingested` (usage), `storage` (usage), `query_samples` (usage) | no |
+| `aws_rds_cluster` | `storage` (usage), `io_requests` (usage), `storage_io_optimized` (usage), `backtrack` (usage), `multi_az_cluster_instances` (fixed), `multi_az_cluster_storage` (fixed), `multi_az_cluster_iops` (fixed), `backup_storage` (usage) | yes |
+| `aws_rds_cluster_instance` | `instance_hours` (fixed), `serverless_capacity` (usage), `database_insights` (fixed) | yes |
+| `aws_rds_export_task` | `exported` (usage) | no |
+| `aws_rds_global_cluster` | `replicated_writes` (usage) | no |
 | `aws_redshift_cluster` | `node_hours` (fixed), `managed_storage` (usage) | no |
 | `aws_redshiftserverless_namespace` | `managed_storage` (usage) | no |
 | `aws_redshiftserverless_workgroup` | `rpu_hours` (usage) | no |
+| `aws_route53_health_check` | `health_check` (fixed), `health_check_options` (fixed), `calculated_check` (fixed) | no |
 | `aws_route53_record` | `standard_queries` (usage) | yes |
+| `aws_route53_resolver_endpoint` | `interface_hours` (fixed), `queries` (usage) | no |
+| `aws_route53_resolver_firewall_domain_list` | `domains` (fixed) | no |
+| `aws_route53_resolver_firewall_rule_group_association` | `queries` (usage) | no |
+| `aws_route53_traffic_policy_instance` | `policy_record` (fixed) | no |
 | `aws_route53_zone` | `hosted_zone` (fixed) | yes |
-| `aws_s3_bucket` | `standard_storage` (usage), `put_requests` (usage), `get_requests` (usage) | yes |
+| `aws_route53domains_domain` |  | no |
+| `aws_route53domains_registered_domain` |  | no |
+| `aws_route53profiles_profile` | `profile_hours` (fixed) | no |
+| `aws_rum_app_monitor` | `events` (usage) | no |
+| `aws_s3_bucket` | `standard_storage` (usage), `put_requests` (usage), `get_requests` (usage), `infrequent_access_storage` (usage), `one_zone_storage` (usage), `glacier_instant_storage` (usage), `glacier_flexible_storage` (usage), `deep_archive_storage` (usage), `intelligent_tiering_storage` (usage), `intelligent_tiering_monitoring` (usage), `infrequent_access_retrieval` (usage), `glacier_instant_retrieval` (usage), `infrequent_access_early_deletion` (usage), `glacier_instant_early_deletion` (usage), `lifecycle_transitions` (usage) | yes |
+| `aws_s3_bucket_accelerate_configuration` |  | no |
+| `aws_s3_bucket_analytics_configuration` | `objects_analyzed` (usage) | no |
+| `aws_s3_bucket_intelligent_tiering_configuration` | `monitored_objects` (usage) | no |
+| `aws_s3_bucket_inventory` | `objects_listed` (usage) | no |
+| `aws_s3_bucket_metadata_configuration` | `updates` (usage), `objects` (usage) | no |
+| `aws_s3_bucket_metric` | `custom_metrics` (fixed) | no |
+| `aws_s3_bucket_replication_configuration` | `replicated_put_requests` (usage), `replication_time_control` (usage) | no |
+| `aws_s3_directory_bucket` | `storage` (usage), `put_requests` (usage), `get_requests` (usage), `data_uploaded` (usage), `data_retrieved` (usage) | no |
+| `aws_s3files_file_system` | `fast_storage` (usage), `data_read` (usage), `data_written` (usage) | no |
+| `aws_s3tables_table_bucket` | `storage` (usage), `put_requests` (usage), `get_requests` (usage), `monitored_objects` (usage) | no |
+| `aws_s3vectors_vector_bucket` | `storage` (usage), `puts` (usage), `queries` (usage) | no |
+| `aws_sagemaker_app` | `instance_hours` (usage) | no |
+| `aws_sagemaker_endpoint_configuration` | `instance_hours` (fixed), `serverless_duration` (usage) | no |
+| `aws_sagemaker_mlflow_tracking_server` | `server_hours` (fixed), `storage` (usage) | no |
+| `aws_sagemaker_notebook_instance` | `instance_hours` (usage), `volume` (fixed) | no |
+| `aws_savingsplans_savings_plan` |  | no |
+| `aws_scheduler_schedule` | `runs` (usage) | no |
+| `aws_schemas_discoverer` | `events` (usage) | no |
 | `aws_secretsmanager_secret` | `secret_months` (fixed) | yes |
+| `aws_securityhub_account` | `security_checks` (usage), `findings` (usage) | no |
+| `aws_securitylake_data_lake` | `ingestion` (usage), `normalization` (usage) | no |
+| `aws_service_discovery_private_dns_namespace` | `hosted_zone` (fixed) | no |
+| `aws_service_discovery_public_dns_namespace` | `hosted_zone` (fixed) | no |
+| `aws_service_discovery_service` | `registered_instances` (usage), `lookups` (usage) | no |
+| `aws_ses_domain_identity` | `email_sent` (usage), `attachments` (usage) | no |
+| `aws_sesv2_dedicated_ip_pool` | `dedicated_addresses` (usage), `managed_subscription` (fixed) | no |
+| `aws_sesv2_email_identity` | `email_sent` (usage), `attachments` (usage) | no |
+| `aws_sfn_state_machine` | `state_transitions` (usage), `express_requests` (usage), `express_duration` (usage) | no |
+| `aws_shield_protection` | `protected_transfer` (usage) | no |
+| `aws_shield_subscription` |  | no |
 | `aws_sns_topic` | `publish_requests` (usage) | yes |
+| `aws_spot_fleet_request` |  | no |
+| `aws_spot_instance_request` |  | no |
 | `aws_sqs_queue` | `requests` (usage) | yes |
 | `aws_ssm_parameter` | `advanced_parameter` (fixed) | yes |
-| `aws_vpc_endpoint` | `endpoint_hours` (fixed), `data_processed` (usage) | yes |
+| `aws_ssmincidents_response_plan` | `plan` (fixed) | no |
+| `aws_storagegateway_gateway` | `data_written` (usage), `volume_storage` (usage) | no |
+| `aws_synthetics_canary` | `runs` (usage) | no |
+| `aws_timestreaminfluxdb_db_instance` | `instance_hours` (fixed), `storage` (fixed) | no |
+| `aws_timestreamwrite_table` | `writes` (usage), `memory_store` (usage), `magnetic_store` (usage) | no |
+| `aws_transfer_connector` | `calls` (usage), `data` (usage) | no |
+| `aws_transfer_server` | `protocol_hours` (fixed), `uploads` (usage), `downloads` (usage) | no |
+| `aws_transfer_web_app` | `unit_hours` (fixed) | no |
+| `aws_verifiedaccess_endpoint` | `application_hours` (fixed), `data_processed` (usage) | no |
+| `aws_verifiedpermissions_policy_store` | `authorization_requests` (usage) | no |
+| `aws_vpc_encryption_control` | `hours` (fixed) | no |
+| `aws_vpc_endpoint` | `endpoint_hours` (fixed), `data_processed` (usage), `gateway_load_balancer_hours` (fixed), `gateway_load_balancer_data` (usage), `resource_endpoint_hours` (fixed) | yes |
+| `aws_vpc_ipam` | `active_addresses` (usage) | no |
+| `aws_vpc_ipam_pool` | `active_addresses` (usage) | no |
+| `aws_vpc_route_server_endpoint` | `endpoint_hours` (fixed) | no |
+| `aws_vpclattice_service` | `service_hours` (fixed), `data_processed` (usage) | no |
 | `aws_vpn_connection` | `connection_hours` (fixed) | yes |
-| `aws_wafv2_web_acl` | `web_acl` (fixed), `rules` (fixed), `requests` (usage) | yes |
+| `aws_waf_web_acl` | `web_acl` (fixed), `rules` (fixed), `requests` (usage) | no |
+| `aws_wafregional_web_acl` | `web_acl` (fixed), `rules` (fixed), `requests` (usage) | no |
+| `aws_wafv2_rule_group` | `rules` (fixed) | no |
+| `aws_wafv2_web_acl` | `web_acl` (fixed), `rules` (fixed), `requests` (usage), `bot_control` (fixed), `bot_control_requests` (usage), `account_takeover_prevention` (fixed) | yes |
+| `aws_wafv2_web_acl_rule` | `rule` (fixed) | no |
+| `aws_wafv2_web_acl_rule_group_association` | `rule` (fixed) | no |
+| `aws_workspaces_workspace` |  | no |
+| `aws_xray_group` | `traces` (usage) | no |
+| `aws_xray_sampling_rule` | `traces` (usage) | no |
 
 Free types (no charge of their own):
 
+- `aws_accessanalyzer_archive_rule`
+- `aws_account_alternate_contact`
+- `aws_account_primary_contact`
+- `aws_account_region`
 - `aws_acm_certificate`
 - `aws_acm_certificate_validation`
+- `aws_acmpca_certificate_authority_certificate`
+- `aws_acmpca_permission`
+- `aws_acmpca_policy`
+- `aws_ami`
+- `aws_ami_launch_permission`
+- `aws_amplify_backend_environment`
+- `aws_amplify_branch`
+- `aws_amplify_domain_association`
+- `aws_amplify_webhook`
+- `aws_api_gateway_account`
+- `aws_api_gateway_api_key`
+- `aws_api_gateway_authorizer`
+- `aws_api_gateway_base_path_mapping`
+- `aws_api_gateway_client_certificate`
 - `aws_api_gateway_deployment`
+- `aws_api_gateway_documentation_part`
+- `aws_api_gateway_documentation_version`
+- `aws_api_gateway_domain_name`
+- `aws_api_gateway_domain_name_access_association`
+- `aws_api_gateway_gateway_response`
 - `aws_api_gateway_integration`
+- `aws_api_gateway_integration_response`
 - `aws_api_gateway_method`
+- `aws_api_gateway_method_response`
+- `aws_api_gateway_method_settings`
+- `aws_api_gateway_model`
+- `aws_api_gateway_request_validator`
 - `aws_api_gateway_resource`
+- `aws_api_gateway_rest_api_policy`
+- `aws_api_gateway_rest_api_put`
+- `aws_api_gateway_usage_plan`
+- `aws_api_gateway_usage_plan_key`
+- `aws_api_gateway_vpc_link`
+- `aws_apigatewayv2_api_mapping`
+- `aws_apigatewayv2_authorizer`
+- `aws_apigatewayv2_deployment`
+- `aws_apigatewayv2_domain_name`
 - `aws_apigatewayv2_integration`
+- `aws_apigatewayv2_integration_response`
+- `aws_apigatewayv2_model`
 - `aws_apigatewayv2_route`
+- `aws_apigatewayv2_route_response`
+- `aws_apigatewayv2_routing_rule`
 - `aws_apigatewayv2_stage`
+- `aws_apigatewayv2_vpc_link`
+- `aws_app_cookie_stickiness_policy`
+- `aws_appautoscaling_policy`
+- `aws_appautoscaling_scheduled_action`
+- `aws_appautoscaling_target`
+- `aws_appconfig_application`
+- `aws_appconfig_configuration_profile`
+- `aws_appconfig_deployment_strategy`
+- `aws_appconfig_environment`
+- `aws_appconfig_extension`
+- `aws_appconfig_extension_association`
+- `aws_appconfig_hosted_configuration_version`
+- `aws_appflow_connector_profile`
+- `aws_appintegrations_data_integration`
+- `aws_appintegrations_event_integration`
+- `aws_applicationinsights_application`
+- `aws_appmesh_gateway_route`
+- `aws_appmesh_mesh`
+- `aws_appmesh_route`
+- `aws_appmesh_virtual_gateway`
+- `aws_appmesh_virtual_node`
+- `aws_appmesh_virtual_router`
+- `aws_appmesh_virtual_service`
+- `aws_apprunner_auto_scaling_configuration_version`
+- `aws_apprunner_connection`
+- `aws_apprunner_custom_domain_association`
+- `aws_apprunner_default_auto_scaling_configuration_version`
+- `aws_apprunner_deployment`
+- `aws_apprunner_observability_configuration`
+- `aws_apprunner_vpc_connector`
+- `aws_apprunner_vpc_ingress_connection`
+- `aws_appstream_directory_config`
+- `aws_appstream_fleet_stack_association`
+- `aws_appstream_stack`
+- `aws_appstream_user`
+- `aws_appstream_user_stack_association`
+- `aws_appsync_api_key`
+- `aws_appsync_channel_namespace`
+- `aws_appsync_datasource`
+- `aws_appsync_domain_name`
+- `aws_appsync_domain_name_api_association`
+- `aws_appsync_function`
+- `aws_appsync_resolver`
+- `aws_appsync_source_api_association`
+- `aws_appsync_type`
+- `aws_arczonalshift_autoshift_observer_notification_status`
+- `aws_arczonalshift_zonal_autoshift_configuration`
+- `aws_athena_data_catalog`
 - `aws_athena_database`
 - `aws_athena_named_query`
 - `aws_athena_prepared_statement`
+- `aws_auditmanager_account_registration`
+- `aws_auditmanager_assessment_delegation`
+- `aws_auditmanager_assessment_report`
+- `aws_auditmanager_control`
+- `aws_auditmanager_framework`
+- `aws_auditmanager_framework_share`
+- `aws_auditmanager_organization_admin_account_registration`
+- `aws_autoscaling_attachment`
+- `aws_autoscaling_group_tag`
+- `aws_autoscaling_lifecycle_hook`
+- `aws_autoscaling_notification`
 - `aws_autoscaling_policy`
+- `aws_autoscaling_schedule`
+- `aws_autoscaling_traffic_source_attachment`
+- `aws_autoscalingplans_scaling_plan`
+- `aws_backup_framework`
+- `aws_backup_global_settings`
+- `aws_backup_plan`
+- `aws_backup_region_settings`
+- `aws_backup_report_plan`
+- `aws_backup_restore_testing_plan`
+- `aws_backup_restore_testing_selection`
+- `aws_backup_selection`
+- `aws_backup_vault_lock_configuration`
+- `aws_backup_vault_notifications`
+- `aws_backup_vault_policy`
+- `aws_batch_job_definition`
+- `aws_batch_job_queue`
+- `aws_batch_scheduling_policy`
+- `aws_bcmdataexports_export`
+- `aws_bedrock_enforced_guardrail_configuration`
+- `aws_bedrock_foundation_model_agreement`
+- `aws_bedrock_guardrail_resource_policy`
+- `aws_bedrock_guardrail_version`
+- `aws_bedrock_inference_profile`
+- `aws_bedrock_model_invocation_logging_configuration`
+- `aws_bedrock_use_case_for_model_access`
+- `aws_bedrockagent_agent_action_group`
+- `aws_bedrockagent_agent_alias`
+- `aws_bedrockagent_agent_collaborator`
+- `aws_bedrockagent_agent_knowledge_base_association`
+- `aws_bedrockagent_data_source`
+- `aws_bedrockagent_prompt`
+- `aws_bedrockagentcore_agent_runtime_endpoint`
+- `aws_bedrockagentcore_api_key_credential_provider`
+- `aws_bedrockagentcore_browser_profile`
+- `aws_bedrockagentcore_gateway_rule`
+- `aws_bedrockagentcore_gateway_target`
+- `aws_bedrockagentcore_oauth2_credential_provider`
+- `aws_bedrockagentcore_resource_policy`
+- `aws_bedrockagentcore_token_vault_cmk`
+- `aws_bedrockagentcore_workload_identity`
+- `aws_bedrockdataautomation_blueprint`
+- `aws_bedrockdataautomation_library`
+- `aws_billing_view`
+- `aws_budgets_budget`
+- `aws_ce_anomaly_monitor`
+- `aws_ce_anomaly_subscription`
+- `aws_ce_cost_allocation_tag`
+- `aws_ce_cost_category`
+- `aws_chatbot_slack_channel_configuration`
+- `aws_chatbot_teams_channel_configuration`
+- `aws_chime_voice_connector_group`
+- `aws_chime_voice_connector_logging`
+- `aws_chime_voice_connector_origination`
+- `aws_chime_voice_connector_streaming`
+- `aws_chime_voice_connector_termination`
+- `aws_chime_voice_connector_termination_credentials`
+- `aws_chimesdkvoice_global_settings`
+- `aws_chimesdkvoice_sip_rule`
+- `aws_cleanrooms_collaboration`
+- `aws_cleanrooms_configured_table`
+- `aws_cloud9_environment_membership`
+- `aws_cloudcontrolapi_resource`
+- `aws_cloudformation_stack`
+- `aws_cloudformation_stack_instances`
+- `aws_cloudformation_stack_set`
+- `aws_cloudformation_stack_set_instance`
+- `aws_cloudfront_cache_policy`
+- `aws_cloudfront_connection_group`
+- `aws_cloudfront_continuous_deployment_policy`
+- `aws_cloudfront_field_level_encryption_config`
+- `aws_cloudfront_field_level_encryption_profile`
+- `aws_cloudfront_key_group`
 - `aws_cloudfront_origin_access_control`
 - `aws_cloudfront_origin_access_identity`
+- `aws_cloudfront_origin_request_policy`
+- `aws_cloudfront_public_key`
+- `aws_cloudfront_realtime_log_config`
+- `aws_cloudfront_response_headers_policy`
+- `aws_cloudfront_trust_store`
+- `aws_cloudfront_vpc_origin`
+- `aws_cloudfrontkeyvaluestore_key`
+- `aws_cloudfrontkeyvaluestore_keys_exclusive`
+- `aws_cloudhsm_v2_cluster`
+- `aws_cloudsearch_domain_service_access_policy`
+- `aws_cloudtrail_organization_delegated_admin_account`
+- `aws_cloudwatch_alarm_mute_rule`
+- `aws_cloudwatch_event_bus_policy`
+- `aws_cloudwatch_event_connection`
+- `aws_cloudwatch_event_permission`
+- `aws_cloudwatch_event_rule`
+- `aws_cloudwatch_event_target`
+- `aws_cloudwatch_log_account_policy`
+- `aws_cloudwatch_log_anomaly_detector`
+- `aws_cloudwatch_log_delivery_destination`
+- `aws_cloudwatch_log_delivery_destination_policy`
+- `aws_cloudwatch_log_delivery_source`
+- `aws_cloudwatch_log_destination`
+- `aws_cloudwatch_log_destination_policy`
+- `aws_cloudwatch_log_index_policy`
+- `aws_cloudwatch_log_resource_policy`
+- `aws_cloudwatch_log_s3_table_integration_source`
+- `aws_cloudwatch_log_storage_tier_policy`
+- `aws_cloudwatch_log_stream`
+- `aws_cloudwatch_log_subscription_filter`
+- `aws_cloudwatch_log_transformer`
+- `aws_cloudwatch_query_definition`
+- `aws_cloudwatch_resource_metrics_configuration`
+- `aws_codeartifact_domain`
+- `aws_codeartifact_domain_permissions_policy`
+- `aws_codeartifact_repository_permissions_policy`
+- `aws_codebuild_report_group`
+- `aws_codebuild_resource_policy`
+- `aws_codebuild_source_credential`
+- `aws_codebuild_webhook`
+- `aws_codecatalyst_source_repository`
+- `aws_codecommit_approval_rule_template`
+- `aws_codecommit_approval_rule_template_association`
+- `aws_codecommit_trigger`
+- `aws_codeconnections_connection`
+- `aws_codeconnections_host`
+- `aws_codedeploy_app`
+- `aws_codedeploy_deployment_config`
+- `aws_codedeploy_deployment_group`
+- `aws_codepipeline_custom_action_type`
+- `aws_codepipeline_webhook`
+- `aws_codestarconnections_connection`
+- `aws_codestarconnections_host`
+- `aws_codestarnotifications_notification_rule`
+- `aws_cognito_identity_pool`
+- `aws_cognito_identity_pool_provider_principal_tag`
+- `aws_cognito_identity_pool_roles_attachment`
+- `aws_cognito_identity_provider`
+- `aws_cognito_log_delivery_configuration`
+- `aws_cognito_managed_login_branding`
+- `aws_cognito_managed_user_pool_client`
+- `aws_cognito_resource_server`
+- `aws_cognito_risk_configuration`
+- `aws_cognito_user`
+- `aws_cognito_user_group`
+- `aws_cognito_user_in_group`
+- `aws_cognito_user_pool_client`
+- `aws_cognito_user_pool_domain`
+- `aws_cognito_user_pool_ui_customization`
+- `aws_computeoptimizer_enrollment_status`
+- `aws_computeoptimizer_recommendation_preferences`
+- `aws_config_aggregate_authorization`
+- `aws_config_configuration_aggregator`
+- `aws_config_configuration_recorder_status`
+- `aws_config_connector`
+- `aws_config_delivery_channel`
+- `aws_config_remediation_configuration`
+- `aws_config_retention_configuration`
+- `aws_connect_bot_association`
+- `aws_connect_contact_flow`
+- `aws_connect_contact_flow_module`
+- `aws_connect_hours_of_operation`
+- `aws_connect_instance_storage_config`
+- `aws_connect_lambda_function_association`
+- `aws_connect_phone_number_contact_flow_association`
+- `aws_connect_queue`
+- `aws_connect_quick_connect`
+- `aws_connect_routing_profile`
+- `aws_connect_security_profile`
+- `aws_connect_user`
+- `aws_connect_user_hierarchy_group`
+- `aws_connect_user_hierarchy_structure`
+- `aws_connect_vocabulary`
+- `aws_controltower_baseline`
+- `aws_controltower_control`
+- `aws_controltower_landing_zone`
+- `aws_costoptimizationhub_enrollment_status`
+- `aws_costoptimizationhub_preferences`
+- `aws_cur_report_definition`
+- `aws_customer_gateway`
+- `aws_customerprofiles_profile`
+- `aws_dataexchange_event_action`
+- `aws_dataexchange_revision`
+- `aws_dataexchange_revision_assets`
+- `aws_datapipeline_pipeline_definition`
+- `aws_datasync_agent`
+- `aws_datasync_location_azure_blob`
+- `aws_datasync_location_efs`
+- `aws_datasync_location_fsx_lustre_file_system`
+- `aws_datasync_location_fsx_ontap_file_system`
+- `aws_datasync_location_fsx_openzfs_file_system`
+- `aws_datasync_location_fsx_windows_file_system`
+- `aws_datasync_location_hdfs`
+- `aws_datasync_location_nfs`
+- `aws_datasync_location_object_storage`
+- `aws_datasync_location_s3`
+- `aws_datasync_location_smb`
+- `aws_datazone_asset_type`
+- `aws_datazone_environment_blueprint_configuration`
+- `aws_datazone_environment_profile`
+- `aws_datazone_form_type`
+- `aws_datazone_glossary`
+- `aws_datazone_glossary_term`
+- `aws_datazone_policy_grant`
+- `aws_datazone_project`
+- `aws_datazone_user_profile`
+- `aws_dax_parameter_group`
+- `aws_dax_subnet_group`
+- `aws_db_event_subscription`
+- `aws_db_instance_role_association`
 - `aws_db_option_group`
 - `aws_db_parameter_group`
+- `aws_db_proxy_default_target_group`
+- `aws_db_proxy_target`
 - `aws_db_subnet_group`
 - `aws_default_network_acl`
 - `aws_default_route_table`
 - `aws_default_security_group`
+- `aws_default_subnet`
+- `aws_default_vpc`
+- `aws_default_vpc_dhcp_options`
+- `aws_detective_invitation_accepter`
+- `aws_detective_member`
+- `aws_detective_organization_admin_account`
+- `aws_detective_organization_configuration`
+- `aws_devicefarm_device_pool`
+- `aws_devicefarm_network_profile`
+- `aws_devicefarm_upload`
+- `aws_devopsguru_event_sources_config`
+- `aws_devopsguru_notification_channel`
+- `aws_devopsguru_service_integration`
+- `aws_directory_service_conditional_forwarder`
+- `aws_directory_service_directory_setting`
+- `aws_directory_service_ip_route`
+- `aws_directory_service_ip_routes_exclusive`
+- `aws_directory_service_log_subscription`
+- `aws_directory_service_radius_settings`
+- `aws_directory_service_shared_directory_accepter`
+- `aws_directory_service_trust`
+- `aws_directoryservicedata_group`
+- `aws_directoryservicedata_user`
+- `aws_dlm_lifecycle_policy`
+- `aws_dms_certificate`
+- `aws_dms_data_provider`
+- `aws_dms_endpoint`
+- `aws_dms_event_subscription`
+- `aws_dms_instance_profile`
+- `aws_dms_migration_project`
+- `aws_dms_replication_subnet_group`
+- `aws_dms_replication_task`
+- `aws_dms_s3_endpoint`
+- `aws_docdb_cluster_parameter_group`
+- `aws_docdb_event_subscription`
+- `aws_docdb_global_cluster`
+- `aws_docdb_subnet_group`
+- `aws_dsql_cluster_peering`
+- `aws_dsql_cluster_policy`
+- `aws_dx_bgp_peer`
+- `aws_dx_connection_association`
+- `aws_dx_connection_confirmation`
+- `aws_dx_gateway`
+- `aws_dx_gateway_association`
+- `aws_dx_gateway_association_proposal`
+- `aws_dx_hosted_private_virtual_interface`
+- `aws_dx_hosted_private_virtual_interface_accepter`
+- `aws_dx_hosted_public_virtual_interface`
+- `aws_dx_hosted_public_virtual_interface_accepter`
+- `aws_dx_hosted_transit_virtual_interface`
+- `aws_dx_hosted_transit_virtual_interface_accepter`
+- `aws_dx_macsec_key_association`
+- `aws_dx_private_virtual_interface`
+- `aws_dx_public_virtual_interface`
+- `aws_dx_transit_virtual_interface`
+- `aws_dynamodb_resource_policy`
+- `aws_dynamodb_table_item`
+- `aws_dynamodb_tag`
+- `aws_ebs_default_kms_key`
+- `aws_ebs_encryption_by_default`
+- `aws_ebs_snapshot_block_public_access`
+- `aws_ec2_allowed_images_settings`
+- `aws_ec2_availability_zone_group`
+- `aws_ec2_capacity_manager`
+- `aws_ec2_carrier_gateway`
+- `aws_ec2_client_vpn_authorization_rule`
+- `aws_ec2_client_vpn_route`
+- `aws_ec2_default_credit_specification`
+- `aws_ec2_image_block_public_access`
+- `aws_ec2_instance_connect_endpoint`
+- `aws_ec2_instance_metadata_defaults`
+- `aws_ec2_instance_state`
+- `aws_ec2_local_gateway_route`
+- `aws_ec2_local_gateway_route_table`
+- `aws_ec2_local_gateway_route_table_virtual_interface_group_association`
+- `aws_ec2_local_gateway_route_table_vpc_association`
+- `aws_ec2_managed_prefix_list`
+- `aws_ec2_managed_prefix_list_entry`
+- `aws_ec2_network_insights_access_scope`
+- `aws_ec2_secondary_subnet`
+- `aws_ec2_serial_console_access`
+- `aws_ec2_subnet_cidr_reservation`
+- `aws_ec2_tag`
+- `aws_ec2_traffic_mirror_filter`
+- `aws_ec2_traffic_mirror_filter_rule`
+- `aws_ec2_traffic_mirror_target`
 - `aws_ec2_transit_gateway`
+- `aws_ec2_transit_gateway_connect_peer`
+- `aws_ec2_transit_gateway_default_route_table_association`
+- `aws_ec2_transit_gateway_default_route_table_propagation`
+- `aws_ec2_transit_gateway_metering_policy_entry`
+- `aws_ec2_transit_gateway_multicast_domain`
+- `aws_ec2_transit_gateway_multicast_domain_association`
+- `aws_ec2_transit_gateway_multicast_group_member`
+- `aws_ec2_transit_gateway_multicast_group_source`
+- `aws_ec2_transit_gateway_peering_attachment_accepter`
+- `aws_ec2_transit_gateway_policy_table`
+- `aws_ec2_transit_gateway_policy_table_association`
+- `aws_ec2_transit_gateway_policy_table_entry`
+- `aws_ec2_transit_gateway_prefix_list_reference`
+- `aws_ec2_transit_gateway_route`
+- `aws_ec2_transit_gateway_route_table`
+- `aws_ec2_transit_gateway_route_table_association`
+- `aws_ec2_transit_gateway_route_table_propagation`
+- `aws_ec2_transit_gateway_vpc_attachment_accepter`
+- `aws_ecr_account_setting`
+- `aws_ecr_lifecycle_policy`
+- `aws_ecr_pull_through_cache_rule`
+- `aws_ecr_pull_time_update_exclusion`
+- `aws_ecr_registry_policy`
+- `aws_ecr_registry_scanning_configuration`
+- `aws_ecr_replication_configuration`
+- `aws_ecr_repository_creation_template`
+- `aws_ecr_repository_policy`
+- `aws_ecrpublic_repository_policy`
+- `aws_ecs_account_setting_default`
+- `aws_ecs_capacity_provider`
 - `aws_ecs_cluster`
+- `aws_ecs_cluster_capacity_providers`
+- `aws_ecs_daemon_task_definition`
+- `aws_ecs_tag`
 - `aws_ecs_task_definition`
+- `aws_efs_access_point`
+- `aws_efs_backup_policy`
+- `aws_efs_file_system_policy`
+- `aws_efs_mount_target`
 - `aws_egress_only_internet_gateway`
+- `aws_eip_association`
+- `aws_eip_domain_name`
+- `aws_eks_access_entry`
+- `aws_eks_access_policy_association`
 - `aws_eks_addon`
+- `aws_eks_identity_provider_config`
+- `aws_eks_pod_identity_association`
+- `aws_elastic_beanstalk_application`
+- `aws_elastic_beanstalk_application_version`
+- `aws_elastic_beanstalk_configuration_template`
+- `aws_elasticache_global_replication_group`
 - `aws_elasticache_parameter_group`
 - `aws_elasticache_subnet_group`
+- `aws_elasticache_user`
+- `aws_elasticache_user_group`
+- `aws_elasticache_user_group_association`
+- `aws_elasticsearch_domain_policy`
+- `aws_elasticsearch_domain_saml_options`
+- `aws_elastictranscoder_preset`
+- `aws_elb_attachment`
+- `aws_emr_block_public_access_configuration`
+- `aws_emr_managed_scaling_policy`
+- `aws_emr_security_configuration`
+- `aws_emr_studio`
+- `aws_emr_studio_session_mapping`
+- `aws_emrcontainers_job_template`
+- `aws_emrcontainers_virtual_cluster`
+- `aws_evidently_feature`
+- `aws_evidently_segment`
+- `aws_fis_safety_lever_state`
+- `aws_fis_target_account_configuration`
+- `aws_fms_admin_account`
+- `aws_fms_resource_set`
+- `aws_fsx_data_repository_association`
+- `aws_fsx_ontap_storage_virtual_machine`
+- `aws_fsx_ontap_volume`
+- `aws_fsx_openzfs_snapshot`
+- `aws_fsx_openzfs_volume`
+- `aws_fsx_s3_access_point_attachment`
+- `aws_gamelift_alias`
+- `aws_gamelift_build`
+- `aws_gamelift_game_session_queue`
+- `aws_gamelift_script`
+- `aws_glacier_vault_lock`
+- `aws_globalaccelerator_cross_account_attachment`
+- `aws_globalaccelerator_custom_routing_endpoint_group`
+- `aws_globalaccelerator_custom_routing_listener`
+- `aws_globalaccelerator_endpoint_group`
+- `aws_globalaccelerator_listener`
+- `aws_glue_catalog`
 - `aws_glue_catalog_database`
 - `aws_glue_catalog_table`
+- `aws_glue_classifier`
 - `aws_glue_connection`
+- `aws_glue_data_catalog_encryption_settings`
+- `aws_glue_data_quality_ruleset`
+- `aws_glue_partition`
+- `aws_glue_partition_index`
+- `aws_glue_registry`
+- `aws_glue_resource_policy`
+- `aws_glue_schema`
 - `aws_glue_security_configuration`
 - `aws_glue_trigger`
+- `aws_glue_user_defined_function`
 - `aws_glue_workflow`
+- `aws_grafana_license_association`
+- `aws_grafana_role_association`
+- `aws_grafana_workspace_api_key`
+- `aws_grafana_workspace_saml_configuration`
+- `aws_grafana_workspace_service_account`
+- `aws_grafana_workspace_service_account_token`
+- `aws_guardduty_filter`
+- `aws_guardduty_invite_accepter`
+- `aws_guardduty_ipset`
+- `aws_guardduty_member`
+- `aws_guardduty_member_detector_feature`
+- `aws_guardduty_organization_admin_account`
+- `aws_guardduty_organization_configuration`
+- `aws_guardduty_organization_configuration_feature`
+- `aws_guardduty_publishing_destination`
+- `aws_guardduty_threatintelset`
+- `aws_iam_access_key`
+- `aws_iam_account_alias`
+- `aws_iam_account_password_policy`
 - `aws_iam_group`
+- `aws_iam_group_membership`
+- `aws_iam_group_policies_exclusive`
+- `aws_iam_group_policy`
+- `aws_iam_group_policy_attachment`
+- `aws_iam_group_policy_attachments_exclusive`
 - `aws_iam_instance_profile`
 - `aws_iam_openid_connect_provider`
+- `aws_iam_organizations_features`
+- `aws_iam_outbound_web_identity_federation`
 - `aws_iam_policy`
 - `aws_iam_policy_attachment`
 - `aws_iam_role`
+- `aws_iam_role_policies_exclusive`
 - `aws_iam_role_policy`
 - `aws_iam_role_policy_attachment`
+- `aws_iam_role_policy_attachments_exclusive`
+- `aws_iam_saml_provider`
+- `aws_iam_security_token_service_preferences`
+- `aws_iam_server_certificate`
+- `aws_iam_service_linked_role`
+- `aws_iam_service_specific_credential`
+- `aws_iam_signing_certificate`
 - `aws_iam_user`
+- `aws_iam_user_group_membership`
+- `aws_iam_user_login_profile`
+- `aws_iam_user_policies_exclusive`
+- `aws_iam_user_policy`
+- `aws_iam_user_policy_attachment`
+- `aws_iam_user_policy_attachments_exclusive`
+- `aws_iam_user_ssh_key`
+- `aws_iam_virtual_mfa_device`
+- `aws_identitystore_group`
+- `aws_identitystore_group_membership`
+- `aws_identitystore_user`
+- `aws_imagebuilder_component`
+- `aws_imagebuilder_container_recipe`
+- `aws_imagebuilder_distribution_configuration`
+- `aws_imagebuilder_image_pipeline`
+- `aws_imagebuilder_image_recipe`
+- `aws_imagebuilder_infrastructure_configuration`
+- `aws_imagebuilder_lifecycle_policy`
+- `aws_imagebuilder_workflow`
+- `aws_inspector2_delegated_admin_account`
+- `aws_inspector2_filter`
+- `aws_inspector2_member_association`
+- `aws_inspector2_organization_configuration`
+- `aws_inspector_assessment_target`
+- `aws_inspector_resource_group`
 - `aws_internet_gateway`
+- `aws_internet_gateway_attachment`
+- `aws_invoicing_invoice_unit`
+- `aws_iot_authorizer`
+- `aws_iot_billing_group`
+- `aws_iot_ca_certificate`
+- `aws_iot_certificate`
+- `aws_iot_domain_configuration`
+- `aws_iot_event_configurations`
+- `aws_iot_indexing_configuration`
+- `aws_iot_logging_options`
+- `aws_iot_policy`
+- `aws_iot_policy_attachment`
+- `aws_iot_provisioning_template`
+- `aws_iot_role_alias`
+- `aws_iot_thing`
+- `aws_iot_thing_group`
+- `aws_iot_thing_group_membership`
+- `aws_iot_thing_principal_attachment`
+- `aws_iot_thing_type`
+- `aws_iot_topic_rule_destination`
+- `aws_ivs_playback_key_pair`
+- `aws_ivs_recording_configuration`
+- `aws_ivschat_logging_configuration`
+- `aws_kendra_experience`
+- `aws_kendra_faq`
+- `aws_kendra_query_suggestions_block_list`
+- `aws_kendra_thesaurus`
 - `aws_key_pair`
+- `aws_keyspaces_keyspace`
+- `aws_kinesis_account_settings`
+- `aws_kinesis_resource_policy`
 - `aws_kms_alias`
+- `aws_kms_ciphertext`
+- `aws_kms_custom_key_store`
+- `aws_kms_grant`
+- `aws_kms_key_policy`
+- `aws_lakeformation_data_cells_filter`
+- `aws_lakeformation_data_lake_settings`
+- `aws_lakeformation_identity_center_configuration`
+- `aws_lakeformation_lf_tag`
+- `aws_lakeformation_lf_tag_expression`
+- `aws_lakeformation_opt_in`
 - `aws_lakeformation_permissions`
 - `aws_lakeformation_resource`
+- `aws_lakeformation_resource_lf_tag`
+- `aws_lakeformation_resource_lf_tags`
+- `aws_lambda_alias`
+- `aws_lambda_code_signing_config`
 - `aws_lambda_event_source_mapping`
+- `aws_lambda_function_event_invoke_config`
+- `aws_lambda_function_recursion_config`
+- `aws_lambda_function_scaling_config`
+- `aws_lambda_function_url`
+- `aws_lambda_invocation`
+- `aws_lambda_layer_version`
+- `aws_lambda_layer_version_permission`
 - `aws_lambda_permission`
+- `aws_lambda_resource_policy`
+- `aws_lambda_runtime_management_config`
+- `aws_lb_cookie_stickiness_policy`
 - `aws_lb_listener`
+- `aws_lb_listener_certificate`
 - `aws_lb_listener_rule`
+- `aws_lb_ssl_negotiation_policy`
 - `aws_lb_target_group`
 - `aws_lb_target_group_attachment`
+- `aws_lb_trust_store`
+- `aws_lb_trust_store_revocation`
+- `aws_lex_bot_alias`
+- `aws_lex_intent`
+- `aws_lex_slot_type`
+- `aws_lexv2models_bot_locale`
+- `aws_lexv2models_bot_version`
+- `aws_lexv2models_intent`
+- `aws_lexv2models_slot`
+- `aws_lexv2models_slot_type`
+- `aws_licensemanager_association`
+- `aws_licensemanager_grant`
+- `aws_licensemanager_grant_accepter`
+- `aws_licensemanager_license_configuration`
+- `aws_lightsail_bucket_access_key`
+- `aws_lightsail_bucket_resource_access`
+- `aws_lightsail_certificate`
+- `aws_lightsail_container_service_deployment_version`
+- `aws_lightsail_disk_attachment`
+- `aws_lightsail_domain`
+- `aws_lightsail_domain_entry`
+- `aws_lightsail_instance_public_ports`
+- `aws_lightsail_key_pair`
+- `aws_lightsail_lb_attachment`
+- `aws_lightsail_lb_certificate`
+- `aws_lightsail_lb_certificate_attachment`
+- `aws_lightsail_lb_https_redirection_policy`
+- `aws_lightsail_lb_stickiness_policy`
+- `aws_lightsail_static_ip`
+- `aws_lightsail_static_ip_attachment`
+- `aws_load_balancer_backend_server_policy`
+- `aws_load_balancer_listener_policy`
+- `aws_load_balancer_policy`
+- `aws_location_tracker_association`
+- `aws_m2_application`
+- `aws_m2_deployment`
+- `aws_macie2_classification_export_configuration`
+- `aws_macie2_custom_data_identifier`
+- `aws_macie2_findings_filter`
+- `aws_macie2_invitation_accepter`
+- `aws_macie2_member`
+- `aws_macie2_organization_admin_account`
+- `aws_macie2_organization_configuration`
 - `aws_main_route_table_association`
+- `aws_media_store_container_policy`
+- `aws_medialive_input_security_group`
+- `aws_memorydb_acl`
+- `aws_memorydb_parameter_group`
+- `aws_memorydb_subnet_group`
+- `aws_memorydb_user`
+- `aws_mq_configuration`
+- `aws_msk_cluster_policy`
+- `aws_msk_configuration`
+- `aws_msk_scram_secret_association`
+- `aws_msk_single_scram_secret_association`
+- `aws_msk_topic`
+- `aws_mskconnect_custom_plugin`
+- `aws_mskconnect_worker_configuration`
+- `aws_nat_gateway_eip_association`
+- `aws_neptune_cluster_endpoint`
+- `aws_neptune_cluster_parameter_group`
+- `aws_neptune_event_subscription`
+- `aws_neptune_parameter_group`
+- `aws_neptune_subnet_group`
+- `aws_neptunegraph_private_graph_endpoint`
 - `aws_network_acl`
+- `aws_network_acl_association`
 - `aws_network_acl_rule`
 - `aws_network_interface`
+- `aws_network_interface_attachment`
+- `aws_network_interface_permission`
+- `aws_network_interface_sg_attachment`
+- `aws_networkfirewall_firewall_policy`
+- `aws_networkfirewall_firewall_transit_gateway_attachment_accepter`
+- `aws_networkfirewall_logging_configuration`
+- `aws_networkfirewall_resource_policy`
+- `aws_networkfirewall_rule_group`
+- `aws_networkflowmonitor_scope`
+- `aws_networkmanager_attachment_accepter`
+- `aws_networkmanager_attachment_routing_policy_label`
+- `aws_networkmanager_connect_peer`
+- `aws_networkmanager_connection`
+- `aws_networkmanager_core_network_policy_attachment`
+- `aws_networkmanager_customer_gateway_association`
+- `aws_networkmanager_device`
+- `aws_networkmanager_global_network`
+- `aws_networkmanager_link`
+- `aws_networkmanager_link_association`
+- `aws_networkmanager_prefix_list_association`
+- `aws_networkmanager_site`
+- `aws_networkmanager_transit_gateway_connect_peer_association`
+- `aws_networkmanager_transit_gateway_registration`
+- `aws_networkmanager_transit_gateway_route_table_attachment`
+- `aws_notifications_channel_association`
+- `aws_notifications_event_rule`
+- `aws_notifications_managed_notification_account_contact_association`
+- `aws_notifications_managed_notification_additional_channel_association`
+- `aws_notifications_notification_configuration`
+- `aws_notifications_notification_hub`
+- `aws_notifications_organizational_unit_association`
+- `aws_notifications_organizations_access`
+- `aws_notificationscontacts_email_contact`
+- `aws_oam_link`
+- `aws_oam_sink`
+- `aws_oam_sink_policy`
+- `aws_observabilityadmin_centralization_rule_for_organization`
+- `aws_observabilityadmin_dataset_integration`
+- `aws_observabilityadmin_s3_table_integration`
+- `aws_observabilityadmin_telemetry_enrichment`
+- `aws_observabilityadmin_telemetry_evaluation`
+- `aws_observabilityadmin_telemetry_evaluation_for_organization`
+- `aws_observabilityadmin_telemetry_rule`
+- `aws_observabilityadmin_telemetry_rule_for_organization`
+- `aws_opensearch_application`
+- `aws_opensearch_authorize_vpc_endpoint_access`
+- `aws_opensearch_domain_policy`
+- `aws_opensearch_domain_saml_options`
+- `aws_opensearch_inbound_connection_accepter`
+- `aws_opensearch_outbound_connection`
+- `aws_opensearch_package`
+- `aws_opensearch_package_association`
+- `aws_opensearchserverless_access_policy`
+- `aws_opensearchserverless_collection_group`
+- `aws_opensearchserverless_lifecycle_policy`
+- `aws_opensearchserverless_security_config`
+- `aws_opensearchserverless_security_policy`
+- `aws_organizations_account`
+- `aws_organizations_aws_service_access`
+- `aws_organizations_delegated_administrator`
+- `aws_organizations_organization`
+- `aws_organizations_organizational_unit`
+- `aws_organizations_policy`
+- `aws_organizations_policy_attachment`
+- `aws_organizations_resource_policy`
+- `aws_organizations_tag`
+- `aws_osis_pipeline_endpoint`
+- `aws_osis_resource_policy`
+- `aws_paymentcryptography_key_alias`
+- `aws_pinpoint_adm_channel`
+- `aws_pinpoint_apns_channel`
+- `aws_pinpoint_apns_sandbox_channel`
+- `aws_pinpoint_apns_voip_channel`
+- `aws_pinpoint_apns_voip_sandbox_channel`
+- `aws_pinpoint_baidu_channel`
+- `aws_pinpoint_email_channel`
+- `aws_pinpoint_email_template`
+- `aws_pinpoint_event_stream`
+- `aws_pinpoint_gcm_channel`
+- `aws_pinpoint_sms_channel`
+- `aws_pinpointsmsvoicev2_account_default_protect_configuration`
+- `aws_pinpointsmsvoicev2_configuration_set`
+- `aws_pinpointsmsvoicev2_event_destination`
+- `aws_pinpointsmsvoicev2_keyword`
+- `aws_pinpointsmsvoicev2_opt_out_list`
+- `aws_pinpointsmsvoicev2_pool`
+- `aws_pinpointsmsvoicev2_protect_configuration`
+- `aws_pinpointsmsvoicev2_protect_configuration_association`
+- `aws_pinpointsmsvoicev2_resource_policy`
 - `aws_placement_group`
+- `aws_prometheus_alert_manager_definition`
+- `aws_prometheus_query_logging_configuration`
+- `aws_prometheus_resource_policy`
+- `aws_prometheus_rule_group_namespace`
+- `aws_prometheus_scraper_logging_configuration`
+- `aws_prometheus_workspace_configuration`
+- `aws_proxy_protocol_policy`
+- `aws_quicksight_account_custom_permission`
+- `aws_quicksight_account_settings`
+- `aws_quicksight_analysis`
+- `aws_quicksight_custom_permissions`
+- `aws_quicksight_dashboard`
+- `aws_quicksight_data_set`
+- `aws_quicksight_data_source`
+- `aws_quicksight_folder`
+- `aws_quicksight_folder_membership`
+- `aws_quicksight_group`
+- `aws_quicksight_group_membership`
+- `aws_quicksight_iam_policy_assignment`
+- `aws_quicksight_ingestion`
+- `aws_quicksight_ip_restriction`
+- `aws_quicksight_key_registration`
+- `aws_quicksight_namespace`
+- `aws_quicksight_refresh_schedule`
+- `aws_quicksight_role_custom_permission`
+- `aws_quicksight_role_membership`
+- `aws_quicksight_template`
+- `aws_quicksight_template_alias`
+- `aws_quicksight_theme`
+- `aws_quicksight_user_custom_permission`
+- `aws_quicksight_vpc_connection`
+- `aws_ram_permission`
+- `aws_ram_principal_association`
+- `aws_ram_resource_association`
+- `aws_ram_resource_share`
+- `aws_ram_resource_share_accepter`
+- `aws_ram_resource_share_associations_exclusive`
+- `aws_ram_sharing_with_organization`
+- `aws_rbin_rule`
+- `aws_rds_certificate`
+- `aws_rds_cluster_endpoint`
 - `aws_rds_cluster_parameter_group`
+- `aws_rds_cluster_role_association`
+- `aws_rds_custom_db_engine_version`
+- `aws_rds_instance_state`
+- `aws_rds_tenant_database`
+- `aws_redshift_authentication_profile`
+- `aws_redshift_cluster_iam_roles`
+- `aws_redshift_data_share_authorization`
+- `aws_redshift_data_share_consumer_association`
+- `aws_redshift_endpoint_authorization`
+- `aws_redshift_event_subscription`
+- `aws_redshift_hsm_client_certificate`
+- `aws_redshift_hsm_configuration`
+- `aws_redshift_idc_application`
+- `aws_redshift_integration`
+- `aws_redshift_logging`
+- `aws_redshift_namespace_registration`
 - `aws_redshift_parameter_group`
+- `aws_redshift_partner`
+- `aws_redshift_resource_policy`
+- `aws_redshift_scheduled_action`
+- `aws_redshift_snapshot_copy_grant`
+- `aws_redshift_snapshot_schedule`
+- `aws_redshift_snapshot_schedule_association`
 - `aws_redshift_subnet_group`
+- `aws_redshift_usage_limit`
+- `aws_redshiftdata_statement`
+- `aws_redshiftserverless_custom_domain_association`
+- `aws_redshiftserverless_endpoint_access`
+- `aws_redshiftserverless_resource_policy`
+- `aws_redshiftserverless_usage_limit`
+- `aws_resiliencehub_resiliency_policy`
+- `aws_resourceexplorer2_index`
+- `aws_resourceexplorer2_view`
+- `aws_resourcegroups_group`
+- `aws_resourcegroups_resource`
+- `aws_rolesanywhere_profile`
+- `aws_rolesanywhere_trust_anchor`
 - `aws_route`
+- `aws_route53_cidr_collection`
+- `aws_route53_cidr_location`
+- `aws_route53_delegation_set`
+- `aws_route53_hosted_zone_dnssec`
+- `aws_route53_key_signing_key`
+- `aws_route53_query_log`
+- `aws_route53_records_exclusive`
+- `aws_route53_resolver_config`
+- `aws_route53_resolver_dnssec_config`
+- `aws_route53_resolver_firewall_config`
+- `aws_route53_resolver_firewall_rule`
+- `aws_route53_resolver_firewall_rule_group`
+- `aws_route53_resolver_query_log_config_association`
+- `aws_route53_resolver_rule`
+- `aws_route53_resolver_rule_association`
+- `aws_route53_traffic_policy`
+- `aws_route53_vpc_association_authorization`
+- `aws_route53_zone_association`
+- `aws_route53domains_delegation_signer_record`
+- `aws_route53profiles_resource_association`
+- `aws_route53recoverycontrolconfig_control_panel`
+- `aws_route53recoverycontrolconfig_routing_control`
+- `aws_route53recoverycontrolconfig_safety_rule`
+- `aws_route53recoveryreadiness_cell`
+- `aws_route53recoveryreadiness_recovery_group`
+- `aws_route53recoveryreadiness_resource_set`
 - `aws_route_table`
 - `aws_route_table_association`
+- `aws_rum_metrics_destination`
+- `aws_s3_access_point`
+- `aws_s3_account_public_access_block`
+- `aws_s3_bucket_abac`
+- `aws_s3_bucket_acl`
 - `aws_s3_bucket_cors_configuration`
 - `aws_s3_bucket_lifecycle_configuration`
+- `aws_s3_bucket_logging`
+- `aws_s3_bucket_notification`
+- `aws_s3_bucket_object`
+- `aws_s3_bucket_object_lock_configuration`
 - `aws_s3_bucket_ownership_controls`
 - `aws_s3_bucket_policy`
 - `aws_s3_bucket_public_access_block`
+- `aws_s3_bucket_request_payment_configuration`
 - `aws_s3_bucket_server_side_encryption_configuration`
 - `aws_s3_bucket_versioning`
+- `aws_s3_bucket_website_configuration`
+- `aws_s3_object`
+- `aws_s3_object_copy`
+- `aws_s3control_access_grant`
+- `aws_s3control_access_grants_instance_resource_policy`
+- `aws_s3control_access_grants_location`
+- `aws_s3control_access_point_policy`
+- `aws_s3control_bucket_lifecycle_configuration`
+- `aws_s3control_bucket_policy`
+- `aws_s3control_directory_bucket_access_point_scope`
+- `aws_s3control_multi_region_access_point_policy`
+- `aws_s3control_multi_region_access_point_routes`
+- `aws_s3control_object_lambda_access_point_policy`
+- `aws_s3files_file_system_policy`
+- `aws_s3files_mount_target`
+- `aws_s3files_synchronization_configuration`
+- `aws_s3tables_namespace`
+- `aws_s3tables_table`
+- `aws_s3tables_table_bucket_policy`
+- `aws_s3tables_table_policy`
+- `aws_s3vectors_index`
+- `aws_s3vectors_vector_bucket_policy`
+- `aws_sagemaker_algorithm`
+- `aws_sagemaker_app_image_config`
+- `aws_sagemaker_code_repository`
+- `aws_sagemaker_device`
+- `aws_sagemaker_device_fleet`
+- `aws_sagemaker_domain`
+- `aws_sagemaker_endpoint`
+- `aws_sagemaker_flow_definition`
+- `aws_sagemaker_hub`
+- `aws_sagemaker_hub_content_reference`
+- `aws_sagemaker_human_task_ui`
+- `aws_sagemaker_image`
+- `aws_sagemaker_image_version`
+- `aws_sagemaker_inference_component`
+- `aws_sagemaker_model`
+- `aws_sagemaker_model_card`
+- `aws_sagemaker_model_package_group`
+- `aws_sagemaker_model_package_group_policy`
+- `aws_sagemaker_notebook_instance_lifecycle_configuration`
+- `aws_sagemaker_project`
+- `aws_sagemaker_servicecatalog_portfolio_status`
+- `aws_sagemaker_space`
+- `aws_sagemaker_studio_lifecycle_config`
+- `aws_sagemaker_user_profile`
+- `aws_sagemaker_workforce`
+- `aws_sagemaker_workteam`
+- `aws_scheduler_schedule_group`
+- `aws_schemas_registry`
+- `aws_schemas_registry_policy`
+- `aws_schemas_schema`
+- `aws_secretsmanager_secret_policy`
+- `aws_secretsmanager_secret_rotation`
 - `aws_secretsmanager_secret_version`
+- `aws_secretsmanager_tag`
 - `aws_security_group`
 - `aws_security_group_rule`
+- `aws_securityhub_account_v2`
+- `aws_securityhub_action_target`
+- `aws_securityhub_aggregator_v2`
+- `aws_securityhub_automation_rule`
+- `aws_securityhub_automation_rule_v2`
+- `aws_securityhub_configuration_policy`
+- `aws_securityhub_configuration_policy_association`
+- `aws_securityhub_connector_v2`
+- `aws_securityhub_feature_v2`
+- `aws_securityhub_finding_aggregator`
+- `aws_securityhub_insight`
+- `aws_securityhub_invite_accepter`
+- `aws_securityhub_member`
+- `aws_securityhub_organization_admin_account`
+- `aws_securityhub_organization_configuration`
+- `aws_securityhub_product_subscription`
+- `aws_securityhub_standards_control`
+- `aws_securityhub_standards_control_association`
+- `aws_securityhub_standards_subscription`
+- `aws_securitylake_subscriber`
+- `aws_securitylake_subscriber_notification`
+- `aws_serverlessapplicationrepository_cloudformation_stack`
+- `aws_service_discovery_http_namespace`
+- `aws_servicecatalog_budget_resource_association`
+- `aws_servicecatalog_constraint`
+- `aws_servicecatalog_organizations_access`
+- `aws_servicecatalog_portfolio`
+- `aws_servicecatalog_portfolio_share`
+- `aws_servicecatalog_principal_portfolio_association`
+- `aws_servicecatalog_product`
+- `aws_servicecatalog_product_portfolio_association`
+- `aws_servicecatalog_provisioning_artifact`
+- `aws_servicecatalog_service_action`
+- `aws_servicecatalog_tag_option`
+- `aws_servicecatalog_tag_option_resource_association`
+- `aws_servicecatalogappregistry_application`
+- `aws_servicecatalogappregistry_attribute_group`
+- `aws_servicecatalogappregistry_attribute_group_association`
+- `aws_servicequotas_auto_management`
+- `aws_servicequotas_service_quota`
+- `aws_servicequotas_template`
+- `aws_servicequotas_template_association`
+- `aws_ses_active_receipt_rule_set`
+- `aws_ses_configuration_set`
+- `aws_ses_domain_dkim`
+- `aws_ses_domain_identity_verification`
+- `aws_ses_domain_mail_from`
+- `aws_ses_email_identity`
+- `aws_ses_event_destination`
+- `aws_ses_identity_notification_topic`
+- `aws_ses_identity_policy`
+- `aws_ses_receipt_filter`
+- `aws_ses_receipt_rule_set`
+- `aws_ses_template`
+- `aws_sesv2_account_suppression_attributes`
+- `aws_sesv2_configuration_set`
+- `aws_sesv2_configuration_set_event_destination`
+- `aws_sesv2_contact_list`
+- `aws_sesv2_dedicated_ip_assignment`
+- `aws_sesv2_email_identity_feedback_attributes`
+- `aws_sesv2_email_identity_mail_from_attributes`
+- `aws_sesv2_email_identity_policy`
+- `aws_sesv2_tenant_resource_association`
+- `aws_sfn_activity`
+- `aws_sfn_alias`
+- `aws_shield_application_layer_automatic_response`
+- `aws_shield_drt_access_log_bucket_association`
+- `aws_shield_drt_access_role_arn_association`
+- `aws_shield_proactive_engagement`
+- `aws_shield_protection_group`
+- `aws_shield_protection_health_check_association`
+- `aws_signer_signing_job`
+- `aws_signer_signing_profile`
+- `aws_signer_signing_profile_permission`
+- `aws_snapshot_create_volume_permission`
+- `aws_sns_platform_application`
+- `aws_sns_topic_data_protection_policy`
+- `aws_sns_topic_policy`
 - `aws_sns_topic_subscription`
+- `aws_spot_datafeed_subscription`
 - `aws_sqs_queue_policy`
+- `aws_sqs_queue_redrive_allow_policy`
+- `aws_sqs_queue_redrive_policy`
+- `aws_ssm_activation`
+- `aws_ssm_association`
+- `aws_ssm_default_patch_baseline`
+- `aws_ssm_document`
+- `aws_ssm_maintenance_window`
+- `aws_ssm_maintenance_window_target`
+- `aws_ssm_maintenance_window_task`
+- `aws_ssm_patch_baseline`
+- `aws_ssm_patch_group`
+- `aws_ssm_resource_data_sync`
+- `aws_ssm_service_setting`
+- `aws_ssmcontacts_contact`
+- `aws_ssmcontacts_contact_channel`
+- `aws_ssmcontacts_plan`
+- `aws_ssmcontacts_rotation`
+- `aws_ssmquicksetup_configuration_manager`
+- `aws_ssoadmin_account_assignment`
+- `aws_ssoadmin_application`
+- `aws_ssoadmin_application_access_scope`
+- `aws_ssoadmin_application_assignment`
+- `aws_ssoadmin_application_assignment_configuration`
+- `aws_ssoadmin_customer_managed_policy_attachment`
+- `aws_ssoadmin_customer_managed_policy_attachments_exclusive`
+- `aws_ssoadmin_instance_access_control_attributes`
+- `aws_ssoadmin_managed_policy_attachment`
+- `aws_ssoadmin_managed_policy_attachments_exclusive`
+- `aws_ssoadmin_permission_set`
+- `aws_ssoadmin_permission_set_inline_policy`
+- `aws_ssoadmin_permissions_boundary_attachment`
+- `aws_ssoadmin_region`
+- `aws_ssoadmin_trusted_token_issuer`
+- `aws_storagegateway_cache`
+- `aws_storagegateway_cached_iscsi_volume`
+- `aws_storagegateway_file_system_association`
+- `aws_storagegateway_nfs_file_share`
+- `aws_storagegateway_smb_file_share`
+- `aws_storagegateway_stored_iscsi_volume`
+- `aws_storagegateway_tape_pool`
+- `aws_storagegateway_upload_buffer`
+- `aws_storagegateway_working_storage`
 - `aws_subnet`
+- `aws_synthetics_group`
+- `aws_synthetics_group_association`
+- `aws_timestreamwrite_database`
+- `aws_transcribe_medical_vocabulary`
+- `aws_transcribe_vocabulary`
+- `aws_transcribe_vocabulary_filter`
+- `aws_transfer_access`
+- `aws_transfer_certificate`
+- `aws_transfer_host_key`
+- `aws_transfer_profile`
+- `aws_transfer_ssh_key`
+- `aws_transfer_tag`
+- `aws_transfer_user`
+- `aws_transfer_web_app_customization`
+- `aws_transfer_workflow`
+- `aws_uxc_account_customizations`
+- `aws_verifiedaccess_group`
+- `aws_verifiedaccess_instance_logging_configuration`
+- `aws_verifiedaccess_instance_trust_provider_attachment`
+- `aws_verifiedaccess_trust_provider`
+- `aws_verifiedpermissions_identity_source`
+- `aws_verifiedpermissions_policy`
+- `aws_verifiedpermissions_policy_template`
+- `aws_verifiedpermissions_schema`
+- `aws_volume_attachment`
 - `aws_vpc`
+- `aws_vpc_block_public_access_exclusion`
+- `aws_vpc_block_public_access_options`
 - `aws_vpc_dhcp_options`
 - `aws_vpc_dhcp_options_association`
+- `aws_vpc_endpoint_connection_accepter`
+- `aws_vpc_endpoint_connection_notification`
+- `aws_vpc_endpoint_policy`
+- `aws_vpc_endpoint_private_dns`
+- `aws_vpc_endpoint_route_table_association`
+- `aws_vpc_endpoint_security_group_association`
+- `aws_vpc_endpoint_service`
+- `aws_vpc_endpoint_service_allowed_principal`
+- `aws_vpc_endpoint_service_private_dns_verification`
+- `aws_vpc_endpoint_subnet_association`
+- `aws_vpc_ipam_organization_admin_account`
+- `aws_vpc_ipam_pool_cidr`
+- `aws_vpc_ipam_pool_cidr_allocation`
+- `aws_vpc_ipam_preview_next_cidr`
+- `aws_vpc_ipam_resource_discovery`
+- `aws_vpc_ipam_resource_discovery_association`
+- `aws_vpc_ipam_scope`
+- `aws_vpc_ipv4_cidr_block_association`
+- `aws_vpc_ipv6_cidr_block_association`
+- `aws_vpc_peering_connection`
+- `aws_vpc_peering_connection_accepter`
+- `aws_vpc_peering_connection_options`
+- `aws_vpc_route_server`
+- `aws_vpc_route_server_peer`
+- `aws_vpc_route_server_propagation`
+- `aws_vpc_route_server_vpc_association`
 - `aws_vpc_security_group_egress_rule`
 - `aws_vpc_security_group_ingress_rule`
+- `aws_vpc_security_group_rules_exclusive`
+- `aws_vpc_security_group_vpc_association`
+- `aws_vpclattice_access_log_subscription`
+- `aws_vpclattice_auth_policy`
+- `aws_vpclattice_domain_verification`
+- `aws_vpclattice_listener`
+- `aws_vpclattice_listener_rule`
+- `aws_vpclattice_resource_gateway`
+- `aws_vpclattice_resource_policy`
+- `aws_vpclattice_service_network`
+- `aws_vpclattice_service_network_resource_association`
+- `aws_vpclattice_service_network_service_association`
+- `aws_vpclattice_service_network_vpc_association`
+- `aws_vpclattice_target_group`
+- `aws_vpclattice_target_group_attachment`
+- `aws_vpn_connection_route`
+- `aws_vpn_gateway`
+- `aws_vpn_gateway_attachment`
+- `aws_vpn_gateway_route_propagation`
+- `aws_waf_byte_match_set`
+- `aws_waf_geo_match_set`
+- `aws_waf_ipset`
+- `aws_waf_rate_based_rule`
+- `aws_waf_regex_match_set`
+- `aws_waf_regex_pattern_set`
+- `aws_waf_rule`
+- `aws_waf_rule_group`
+- `aws_waf_size_constraint_set`
+- `aws_waf_sql_injection_match_set`
+- `aws_waf_xss_match_set`
+- `aws_wafregional_byte_match_set`
+- `aws_wafregional_geo_match_set`
+- `aws_wafregional_ipset`
+- `aws_wafregional_rate_based_rule`
+- `aws_wafregional_regex_match_set`
+- `aws_wafregional_regex_pattern_set`
+- `aws_wafregional_rule`
+- `aws_wafregional_rule_group`
+- `aws_wafregional_size_constraint_set`
+- `aws_wafregional_sql_injection_match_set`
+- `aws_wafregional_web_acl_association`
+- `aws_wafregional_xss_match_set`
+- `aws_wafv2_api_key`
+- `aws_wafv2_ip_set`
+- `aws_wafv2_regex_pattern_set`
+- `aws_wafv2_web_acl_association`
+- `aws_wafv2_web_acl_logging_configuration`
+- `aws_workmail_default_domain`
+- `aws_workmail_domain`
+- `aws_workmail_group`
+- `aws_workspaces_connection_alias`
+- `aws_workspaces_ip_group`
+- `aws_workspacesweb_browser_settings`
+- `aws_workspacesweb_browser_settings_association`
+- `aws_workspacesweb_data_protection_settings`
+- `aws_workspacesweb_data_protection_settings_association`
+- `aws_workspacesweb_identity_provider`
+- `aws_workspacesweb_ip_access_settings`
+- `aws_workspacesweb_ip_access_settings_association`
+- `aws_workspacesweb_network_settings`
+- `aws_workspacesweb_network_settings_association`
+- `aws_workspacesweb_session_logger`
+- `aws_workspacesweb_session_logger_association`
+- `aws_workspacesweb_trust_store`
+- `aws_workspacesweb_trust_store_association`
+- `aws_workspacesweb_user_access_logging_settings`
+- `aws_workspacesweb_user_access_logging_settings_association`
+- `aws_workspacesweb_user_settings`
+- `aws_workspacesweb_user_settings_association`
+- `aws_xray_encryption_config`
+- `aws_xray_indexing_rule`
+- `aws_xray_resource_policy`
+- `aws_xray_trace_segment_destination`
 
 ## Azure
 
 | Type | Priced parts | Based on Infracost |
 |---|---|---|
-| `azurerm_application_gateway` | `fixed_hours` (fixed), `capacity_units` (usage) | yes |
+| `azurerm_active_directory_domain_service` | `domain_hours` (fixed) | yes |
+| `azurerm_api_management` | `unit_hours` (fixed), `calls` (usage) | yes |
+| `azurerm_app_configuration` | `store_days` (fixed) | yes |
+| `azurerm_app_service_certificate_binding` | `ip_ssl` (fixed) | no |
+| `azurerm_app_service_certificate_order` | `certificate` (fixed) | no |
+| `azurerm_app_service_custom_hostname_binding` | `ip_ssl` (fixed) | no |
+| `azurerm_app_service_environment_v3` |  | no |
+| `azurerm_app_service_plan` | `linux_worker_hours` (fixed), `windows_worker_hours` (fixed), `shared_app_hours` (fixed), `elastic_premium_vcpu` (fixed), `elastic_premium_memory` (fixed) | no |
+| `azurerm_app_service_slot_custom_hostname_binding` | `ip_ssl` (fixed) | no |
+| `azurerm_application_gateway` | `fixed_hours` (fixed), `capacity_units` (usage), `v1_instance_hours` (fixed), `v1_data_processed` (usage) | yes |
+| `azurerm_application_insights` | `ingestion` (usage), `retention` (usage) | no |
+| `azurerm_application_insights_standard_web_test` | `runs` (fixed) | yes |
+| `azurerm_automation_account` | `job_minutes` (usage) | yes |
+| `azurerm_backup_protected_vm` | `protected_instance` (usage) | yes |
+| `azurerm_bastion_host` | `host_hours` (fixed), `data_out` (usage) | yes |
+| `azurerm_batch_pool` |  | no |
+| `azurerm_capacity_reservation` | `reserved_vm_hours` (fixed) | no |
+| `azurerm_cdn_endpoint` | `data_out` (usage) | yes |
 | `azurerm_cdn_frontdoor_profile` | `base_fee` (fixed), `requests` (usage), `data_out` (usage), `data_to_origin` (usage) | yes |
-| `azurerm_cosmosdb_account` | `provisioned_throughput` (usage), `serverless_request_units` (usage), `storage` (usage) | yes |
-| `azurerm_data_factory` | `activity_runs` (usage), `data_movement` (usage) | yes |
+| `azurerm_cognitive_account` |  | no |
+| `azurerm_cognitive_deployment` |  | no |
+| `azurerm_confidential_ledger` |  | no |
+| `azurerm_container_app` | `vcpu_seconds` (usage), `memory_seconds` (usage), `requests` (usage) | no |
+| `azurerm_container_app_environment` |  | no |
+| `azurerm_container_group` | `vcpu_hours` (fixed), `memory_hours` (fixed) | no |
+| `azurerm_container_registry` | `registry_days` (fixed), `extra_storage` (usage) | yes |
+| `azurerm_cosmosdb_account` | `provisioned_throughput` (usage), `serverless_request_units` (usage), `storage` (usage), `backup_storage` (usage) | yes |
+| `azurerm_cosmosdb_cassandra_keyspace` | `provisioned_throughput` (fixed), `autoscale_throughput` (usage) | no |
+| `azurerm_cosmosdb_cassandra_table` | `provisioned_throughput` (fixed), `autoscale_throughput` (usage) | no |
+| `azurerm_cosmosdb_gremlin_database` | `provisioned_throughput` (fixed), `autoscale_throughput` (usage) | no |
+| `azurerm_cosmosdb_gremlin_graph` | `provisioned_throughput` (fixed), `autoscale_throughput` (usage) | no |
+| `azurerm_cosmosdb_mongo_collection` | `provisioned_throughput` (fixed), `autoscale_throughput` (usage) | no |
+| `azurerm_cosmosdb_mongo_database` | `provisioned_throughput` (fixed), `autoscale_throughput` (usage) | no |
+| `azurerm_cosmosdb_sql_container` | `provisioned_throughput` (fixed), `autoscale_throughput` (usage) | no |
+| `azurerm_cosmosdb_sql_database` | `provisioned_throughput` (fixed), `autoscale_throughput` (usage) | no |
+| `azurerm_cosmosdb_sql_dedicated_gateway` | `instance_hours` (fixed) | no |
+| `azurerm_cosmosdb_table` | `provisioned_throughput` (fixed), `autoscale_throughput` (usage) | no |
+| `azurerm_data_factory` | `activity_runs` (usage), `data_movement` (usage), `pipeline_activities` (usage) | yes |
+| `azurerm_data_factory_integration_runtime_azure` | `data_flow_vcores` (usage) | no |
+| `azurerm_data_protection_backup_vault` |  | no |
+| `azurerm_databricks_workspace` | `all_purpose_units` (usage), `jobs_units` (usage) | yes |
+| `azurerm_dns_zone` | `zone_months` (fixed), `queries` (usage) | no |
+| `azurerm_eventgrid_domain` | `operations` (usage) | yes |
+| `azurerm_eventgrid_system_topic` | `operations` (usage) | yes |
+| `azurerm_eventgrid_topic` | `operations` (usage) | yes |
+| `azurerm_eventhub_cluster` | `capacity_units` (fixed) | no |
 | `azurerm_eventhub_namespace` | `capacity` (fixed), `ingress_events` (usage) | yes |
+| `azurerm_express_route_circuit` |  | no |
+| `azurerm_express_route_connection` | `connection_hours` (fixed) | yes |
+| `azurerm_express_route_gateway` | `scale_unit_hours` (fixed) | yes |
+| `azurerm_firewall` | `deployment_hours` (fixed), `data_processed` (usage) | yes |
+| `azurerm_frontdoor` | `routing_rule_hours` (fixed), `included_rule_hours` (fixed), `data_out` (usage), `data_in` (usage) | no |
+| `azurerm_frontdoor_firewall_policy` | `policy` (fixed), `custom_rules` (fixed), `managed_rule_sets` (fixed), `requests` (usage) | no |
+| `azurerm_function_app` | `executions` (usage), `execution_time` (usage) | no |
+| `azurerm_function_app_flex_consumption` | `executions` (usage), `execution_time` (usage) | no |
+| `azurerm_hdinsight_hadoop_cluster` | `head_node_hours` (fixed), `worker_node_hours` (fixed), `zookeeper_node_hours` (fixed) | yes |
+| `azurerm_hdinsight_hbase_cluster` | `head_node_hours` (fixed), `worker_node_hours` (fixed), `zookeeper_node_hours` (fixed) | yes |
+| `azurerm_hdinsight_interactive_query_cluster` | `head_node_hours` (fixed), `worker_node_hours` (fixed), `zookeeper_node_hours` (fixed) | yes |
+| `azurerm_hdinsight_kafka_cluster` | `head_node_hours` (fixed), `worker_node_hours` (fixed), `zookeeper_node_hours` (fixed) | yes |
+| `azurerm_hdinsight_spark_cluster` | `head_node_hours` (fixed), `worker_node_hours` (fixed), `zookeeper_node_hours` (fixed) | yes |
+| `azurerm_image` | `storage` (usage) | no |
+| `azurerm_iothub` | `units` (fixed) | yes |
+| `azurerm_iothub_dps` | `operations` (usage) | yes |
 | `azurerm_key_vault` | `operations` (usage) | yes |
-| `azurerm_kubernetes_cluster` | `standard_tier_hours` (fixed), `default_pool_vm_hours` (fixed) | yes |
-| `azurerm_kubernetes_cluster_node_pool` | `linux_vm_hours` (fixed), `windows_vm_hours` (fixed) | yes |
-| `azurerm_kusto_cluster` | `engine_hours` (usage) | no |
-| `azurerm_lb` | `included_rules_hours` (fixed), `data_processed` (usage) | yes |
+| `azurerm_key_vault_certificate` | `renewals` (usage) | no |
+| `azurerm_key_vault_key` | `hsm_rsa_2048_key` (fixed), `hsm_advanced_key` (fixed) | no |
+| `azurerm_key_vault_managed_hardware_security_module` | `pool_hours` (fixed) | no |
+| `azurerm_kubernetes_automatic_cluster` | `control_plane_hours` (fixed) | no |
+| `azurerm_kubernetes_cluster` | `standard_tier_hours` (fixed), `long_term_support_hours` (fixed), `default_pool_vm_hours` (fixed), `node_os_disk_months` (fixed) | yes |
+| `azurerm_kubernetes_cluster_node_pool` | `linux_vm_hours` (fixed), `windows_vm_hours` (fixed), `spot_vm_hours` (fixed), `node_os_disk_months` (fixed) | yes |
+| `azurerm_kusto_cluster` | `engine_vm_hours` (fixed), `engine_fee` (fixed) | no |
+| `azurerm_lb` | `included_rules_hours` (fixed), `data_processed` (usage), `gateway_hours` (fixed), `gateway_data` (usage) | yes |
 | `azurerm_linux_function_app` | `executions` (usage), `execution_time` (usage) | yes |
-| `azurerm_linux_virtual_machine` | `vm_hours` (fixed) | yes |
-| `azurerm_linux_virtual_machine_scale_set` | `vm_hours` (fixed) | yes |
-| `azurerm_log_analytics_workspace` | `retention` (usage) | yes |
-| `azurerm_managed_disk` | `disk_months` (fixed) | yes |
-| `azurerm_mssql_database` | `general_purpose_vcores` (fixed), `business_critical_vcores` (fixed), `dtu_days` (fixed), `general_purpose_storage` (fixed) | yes |
+| `azurerm_linux_virtual_machine` | `vm_hours` (fixed), `spot_vm_hours` (fixed) | yes |
+| `azurerm_linux_virtual_machine_scale_set` | `vm_hours` (fixed), `spot_vm_hours` (fixed) | yes |
+| `azurerm_log_analytics_solution` |  | no |
+| `azurerm_log_analytics_workspace` | `ingestion` (usage), `retention` (usage) | yes |
+| `azurerm_logic_app_workflow` |  | no |
+| `azurerm_machine_learning_compute_cluster` |  | no |
+| `azurerm_machine_learning_compute_instance` |  | no |
+| `azurerm_managed_disk` | `disk_months` (fixed), `operations` (usage), `v2_capacity` (fixed), `v2_iops` (fixed), `v2_throughput` (fixed), `ultra_capacity` (fixed), `ultra_iops` (fixed), `ultra_throughput` (fixed), `bursting` (fixed) | yes |
+| `azurerm_managed_redis` | `cache_hours` (fixed) | no |
+| `azurerm_mariadb_server` | `vcore_hours` (fixed), `storage` (fixed), `backup_storage` (usage) | no |
+| `azurerm_monitor_action_group` | `emails` (usage) | no |
+| `azurerm_monitor_metric_alert` | `watched_metrics` (fixed) | yes |
+| `azurerm_monitor_scheduled_query_rules_alert` | `rule` (fixed) | yes |
+| `azurerm_monitor_scheduled_query_rules_alert_v2` | `rule` (fixed) | yes |
+| `azurerm_mssql_database` | `general_purpose_vcores` (fixed), `zone_redundancy_vcores` (fixed), `business_critical_vcores` (fixed), `hyperscale_vcores` (fixed), `serverless_vcores` (usage), `hyperscale_serverless_vcores` (usage), `general_purpose_licence` (fixed), `business_critical_licence` (fixed), `dtu_days` (fixed), `general_purpose_storage` (fixed), `business_critical_storage` (fixed), `hyperscale_storage` (usage), `extra_dtu_storage` (fixed), `backup_storage` (usage) | yes |
+| `azurerm_mssql_elasticpool` | `dtu_days` (fixed), `general_purpose_vcores` (fixed), `business_critical_vcores` (fixed), `hyperscale_vcores` (fixed), `general_purpose_licence` (fixed), `business_critical_licence` (fixed), `general_purpose_storage` (fixed), `business_critical_storage` (fixed) | no |
+| `azurerm_mssql_managed_instance` | `vcore_hours` (fixed), `licence_hours` (fixed), `extra_storage` (fixed), `backup_storage` (usage) | yes |
+| `azurerm_mssql_virtual_machine` |  | no |
+| `azurerm_mysql_flexible_server` | `vcore_hours` (fixed), `burstable_hours` (fixed), `storage` (fixed), `backup_storage` (usage) | yes |
+| `azurerm_mysql_server` | `vcore_hours` (fixed), `storage` (fixed), `backup_storage` (usage) | no |
 | `azurerm_nat_gateway` | `gateway_hours` (fixed), `data_processed` (usage) | yes |
-| `azurerm_postgresql_flexible_server` | `vcore_hours` (fixed), `burstable_hours` (fixed), `storage` (fixed) | yes |
+| `azurerm_netapp_pool` | `capacity` (fixed) | no |
+| `azurerm_network_ddos_protection_plan` | `plan_hours` (fixed), `extra_addresses` (usage) | yes |
+| `azurerm_network_watcher_flow_log` | `logs_collected` (usage) | yes |
+| `azurerm_notification_hub_namespace` | `unit` (fixed) | yes |
+| `azurerm_orchestrated_virtual_machine_scale_set` | `vm_hours` (fixed), `windows_vm_hours` (fixed) | no |
+| `azurerm_point_to_site_vpn_gateway` | `scale_unit_hours` (fixed), `user_hours` (usage) | yes |
+| `azurerm_postgresql_flexible_server` | `vcore_hours` (fixed), `burstable_hours` (fixed), `storage` (fixed), `premium_v2_storage` (fixed), `backup_storage` (usage), `extended_support` (fixed) | yes |
+| `azurerm_postgresql_server` | `vcore_hours` (fixed), `storage` (fixed), `backup_storage` (usage) | no |
+| `azurerm_powerbi_embedded` | `node_hours` (fixed) | yes |
+| `azurerm_private_dns_resolver_dns_forwarding_ruleset` | `ruleset` (fixed) | no |
+| `azurerm_private_dns_resolver_inbound_endpoint` | `endpoint` (fixed) | no |
+| `azurerm_private_dns_resolver_outbound_endpoint` | `endpoint` (fixed) | no |
 | `azurerm_private_dns_zone` | `zone_months` (fixed), `queries` (usage) | yes |
+| `azurerm_private_endpoint` | `endpoint_hours` (fixed), `data_in` (usage), `data_out` (usage) | no |
 | `azurerm_public_ip` | `address_hours` (fixed) | yes |
+| `azurerm_public_ip_prefix` | `address_hours` (fixed) | no |
+| `azurerm_purview_account` |  | no |
+| `azurerm_recovery_services_vault` | `storage` (usage) | yes |
 | `azurerm_redis_cache` | `cache_hours` (fixed) | yes |
-| `azurerm_service_plan` | `linux_worker_hours` (fixed), `windows_worker_hours` (fixed) | yes |
-| `azurerm_storage_account` | `blob_capacity` (usage), `write_operations` (usage), `read_operations` (usage) | yes |
+| `azurerm_relay_namespace` |  | no |
+| `azurerm_route_server` |  | no |
+| `azurerm_search_service` | `search_unit_hours` (fixed) | yes |
+| `azurerm_security_center_subscription_pricing` |  | no |
+| `azurerm_sentinel_log_analytics_workspace_onboarding` |  | no |
+| `azurerm_service_plan` | `linux_worker_hours` (fixed), `windows_worker_hours` (fixed), `shared_app_hours` (fixed), `elastic_premium_vcpu` (fixed), `elastic_premium_memory` (fixed), `workflow_vcpu` (fixed), `workflow_memory` (fixed) | yes |
+| `azurerm_servicebus_namespace` | `messaging_units` (fixed), `base_hours` (fixed), `operations` (usage) | yes |
+| `azurerm_shared_image_version` | `replica_storage` (usage) | no |
+| `azurerm_signalr_service` | `unit_days` (fixed), `messages` (usage) | yes |
+| `azurerm_site_recovery_replicated_vm` |  | no |
+| `azurerm_snapshot` | `storage` (usage) | no |
+| `azurerm_sql_database` | `dtu_days` (fixed), `default_dtu_days` (fixed) | no |
+| `azurerm_sql_managed_instance` | `vcore_hours` (fixed), `licence_hours` (fixed), `extra_storage` (fixed), `backup_storage` (usage) | yes |
+| `azurerm_static_site` | `app` (fixed) | no |
+| `azurerm_static_web_app` | `app` (fixed) | no |
+| `azurerm_storage_account` | `blob_capacity` (usage), `write_operations` (usage), `read_operations` (usage), `data_retrieval` (usage), `early_deletion` (usage), `geo_replication` (usage), `premium_capacity` (usage), `premium_write_operations` (usage), `premium_read_operations` (usage), `general_purpose_v1_capacity` (usage) | yes |
+| `azurerm_storage_encryption_scope` | `scope` (fixed) | no |
+| `azurerm_storage_queue` | `capacity` (usage), `operations` (usage) | no |
+| `azurerm_storage_share` | `capacity` (usage), `write_operations` (usage), `read_operations` (usage), `premium_provisioned` (fixed) | no |
+| `azurerm_storage_table` | `capacity` (usage), `operations` (usage) | no |
+| `azurerm_stream_analytics_job` |  | no |
 | `azurerm_synapse_spark_pool` | `vcore_hours` (usage) | yes |
-| `azurerm_synapse_sql_pool` | `pool_hours` (usage) | yes |
+| `azurerm_synapse_sql_pool` | `pool_hours` (usage), `storage` (usage) | yes |
 | `azurerm_synapse_workspace` | `serverless_sql` (usage) | yes |
-| `azurerm_windows_virtual_machine` | `vm_hours` (fixed) | yes |
+| `azurerm_traffic_manager_azure_endpoint` | `health_check` (fixed) | yes |
+| `azurerm_traffic_manager_external_endpoint` | `health_check` (fixed) | yes |
+| `azurerm_traffic_manager_nested_endpoint` | `health_check` (fixed) | yes |
+| `azurerm_traffic_manager_profile` | `queries` (usage) | yes |
+| `azurerm_virtual_hub` | `hub_hours` (fixed), `data_processed` (usage) | yes |
+| `azurerm_virtual_machine` | `vm_hours` (fixed), `windows_vm_hours` (fixed), `licence_brought_vm_hours` (fixed), `os_disk_months` (fixed), `data_disk_0_months` (fixed), `data_disk_1_months` (fixed), `data_disk_2_months` (fixed), `data_disk_3_months` (fixed) | no |
+| `azurerm_virtual_machine_scale_set` | `vm_hours` (fixed), `windows_vm_hours` (fixed) | no |
+| `azurerm_virtual_network_gateway` | `gateway_hours` (fixed), `express_route_gateway_hours` (fixed), `extra_point_to_site` (usage) | yes |
+| `azurerm_virtual_network_gateway_connection` | `extra_tunnel_hours` (usage) | yes |
+| `azurerm_virtual_network_peering` | `data_out` (usage), `data_in` (usage) | no |
+| `azurerm_vmware_private_cloud` |  | no |
+| `azurerm_vpn_gateway` | `scale_unit_hours` (fixed) | yes |
+| `azurerm_vpn_gateway_connection` | `connection_hours` (fixed) | yes |
+| `azurerm_web_pubsub` |  | no |
+| `azurerm_windows_function_app` | `executions` (usage), `execution_time` (usage) | no |
+| `azurerm_windows_virtual_machine` | `vm_hours` (fixed), `licence_brought_vm_hours` (fixed), `spot_vm_hours` (fixed) | yes |
+| `azurerm_windows_virtual_machine_scale_set` | `vm_hours` (fixed), `licence_brought_vm_hours` (fixed), `spot_vm_hours` (fixed) | no |
 
 Free types (no charge of their own):
 
+- `azurerm_aadb2c_directory`
+- `azurerm_active_directory_domain_service_trust`
+- `azurerm_advanced_threat_protection`
+- `azurerm_advisor_suppression`
+- `azurerm_ai_foundry_project`
+- `azurerm_api_connection`
+- `azurerm_api_management_api`
+- `azurerm_api_management_api_diagnostic`
+- `azurerm_api_management_api_operation`
+- `azurerm_api_management_api_operation_policy`
+- `azurerm_api_management_api_operation_tag`
+- `azurerm_api_management_api_policy`
+- `azurerm_api_management_api_release`
+- `azurerm_api_management_api_schema`
+- `azurerm_api_management_api_tag`
+- `azurerm_api_management_api_tag_description`
+- `azurerm_api_management_api_version_set`
+- `azurerm_api_management_authorization_server`
+- `azurerm_api_management_backend`
+- `azurerm_api_management_certificate`
+- `azurerm_api_management_custom_domain`
+- `azurerm_api_management_diagnostic`
+- `azurerm_api_management_email_template`
+- `azurerm_api_management_gateway_api`
+- `azurerm_api_management_gateway_certificate_authority`
+- `azurerm_api_management_gateway_host_name_configuration`
+- `azurerm_api_management_global_schema`
+- `azurerm_api_management_group`
+- `azurerm_api_management_group_user`
+- `azurerm_api_management_identity_provider_aad`
+- `azurerm_api_management_identity_provider_aadb2c`
+- `azurerm_api_management_identity_provider_facebook`
+- `azurerm_api_management_identity_provider_google`
+- `azurerm_api_management_identity_provider_microsoft`
+- `azurerm_api_management_identity_provider_twitter`
+- `azurerm_api_management_logger`
+- `azurerm_api_management_named_value`
+- `azurerm_api_management_notification_recipient_email`
+- `azurerm_api_management_notification_recipient_user`
+- `azurerm_api_management_openid_connect_provider`
+- `azurerm_api_management_policy`
+- `azurerm_api_management_policy_fragment`
+- `azurerm_api_management_product`
+- `azurerm_api_management_product_api`
+- `azurerm_api_management_product_group`
+- `azurerm_api_management_product_policy`
+- `azurerm_api_management_product_tag`
+- `azurerm_api_management_redis_cache`
+- `azurerm_api_management_subscription`
+- `azurerm_api_management_tag`
+- `azurerm_api_management_user`
+- `azurerm_api_management_workspace_api_version_set`
+- `azurerm_api_management_workspace_certificate`
+- `azurerm_api_management_workspace_named_value`
+- `azurerm_api_management_workspace_policy`
+- `azurerm_api_management_workspace_policy_fragment`
+- `azurerm_app_configuration_feature`
+- `azurerm_app_configuration_key`
+- `azurerm_app_service`
+- `azurerm_app_service_certificate`
+- `azurerm_app_service_connection`
+- `azurerm_app_service_managed_certificate`
+- `azurerm_app_service_public_certificate`
+- `azurerm_app_service_slot`
+- `azurerm_app_service_slot_virtual_network_swift_connection`
+- `azurerm_app_service_source_control`
+- `azurerm_app_service_source_control_slot`
+- `azurerm_app_service_virtual_network_swift_connection`
+- `azurerm_application_insights_analytics_item`
+- `azurerm_application_insights_api_key`
+- `azurerm_application_insights_smart_detection_rule`
+- `azurerm_application_insights_workbook`
+- `azurerm_application_insights_workbook_template`
+- `azurerm_application_load_balancer_security_policy`
+- `azurerm_application_security_group`
+- `azurerm_arc_kubernetes_cluster`
+- `azurerm_arc_machine`
+- `azurerm_attestation_provider`
+- `azurerm_automanage_configuration`
+- `azurerm_automation_certificate`
+- `azurerm_automation_connection`
+- `azurerm_automation_connection_certificate`
+- `azurerm_automation_connection_classic_certificate`
+- `azurerm_automation_connection_service_principal`
+- `azurerm_automation_connection_type`
+- `azurerm_automation_credential`
+- `azurerm_automation_hybrid_runbook_worker`
+- `azurerm_automation_hybrid_runbook_worker_group`
+- `azurerm_automation_job_schedule`
+- `azurerm_automation_module`
+- `azurerm_automation_powershell72_module`
+- `azurerm_automation_python3_package`
+- `azurerm_automation_runbook`
+- `azurerm_automation_runtime_environment`
+- `azurerm_automation_runtime_environment_package`
+- `azurerm_automation_schedule`
+- `azurerm_automation_source_control`
+- `azurerm_automation_variable_bool`
+- `azurerm_automation_variable_datetime`
+- `azurerm_automation_variable_int`
+- `azurerm_automation_variable_object`
+- `azurerm_automation_variable_string`
+- `azurerm_automation_webhook`
+- `azurerm_availability_set`
+- `azurerm_backup_policy_file_share`
+- `azurerm_backup_policy_vm`
+- `azurerm_backup_policy_vm_workload`
+- `azurerm_batch_account`
+- `azurerm_batch_application`
+- `azurerm_batch_certificate`
+- `azurerm_batch_job`
+- `azurerm_billing_account_cost_management_export`
+- `azurerm_blueprint_assignment`
+- `azurerm_bot_channel_alexa`
+- `azurerm_bot_channel_direct_line_speech`
+- `azurerm_bot_channel_directline`
+- `azurerm_bot_channel_email`
+- `azurerm_bot_channel_facebook`
+- `azurerm_bot_channel_line`
+- `azurerm_bot_channel_ms_teams`
+- `azurerm_bot_channel_slack`
+- `azurerm_bot_channel_sms`
+- `azurerm_bot_channel_web_chat`
+- `azurerm_bot_connection`
+- `azurerm_capacity_reservation_group`
+- `azurerm_cdn_endpoint_custom_domain`
+- `azurerm_cdn_frontdoor_batch_rule_set`
+- `azurerm_cdn_frontdoor_custom_domain`
+- `azurerm_cdn_frontdoor_custom_domain_association`
+- `azurerm_cdn_frontdoor_endpoint`
+- `azurerm_cdn_frontdoor_firewall_policy`
+- `azurerm_cdn_frontdoor_origin`
+- `azurerm_cdn_frontdoor_origin_group`
+- `azurerm_cdn_frontdoor_route`
+- `azurerm_cdn_frontdoor_rule`
+- `azurerm_cdn_frontdoor_rule_set`
+- `azurerm_cdn_frontdoor_secret`
+- `azurerm_cdn_frontdoor_security_policy`
+- `azurerm_cdn_profile`
+- `azurerm_chaos_studio_capability`
+- `azurerm_chaos_studio_experiment`
+- `azurerm_chaos_studio_target`
+- `azurerm_cognitive_account_connection_account_key`
+- `azurerm_cognitive_account_connection_account_managed_identity`
+- `azurerm_cognitive_account_connection_api_key`
+- `azurerm_cognitive_account_connection_custom_keys`
+- `azurerm_cognitive_account_connection_entra_id`
+- `azurerm_cognitive_account_customer_managed_key`
+- `azurerm_cognitive_account_project`
+- `azurerm_cognitive_account_project_connection_entra_id`
+- `azurerm_cognitive_account_rai_blocklist`
+- `azurerm_cognitive_account_rai_policy`
+- `azurerm_communication_service_email_domain_association`
+- `azurerm_consumption_budget_management_group`
+- `azurerm_consumption_budget_resource_group`
+- `azurerm_consumption_budget_subscription`
+- `azurerm_container_app_custom_domain`
+- `azurerm_container_app_environment_certificate`
+- `azurerm_container_app_environment_custom_domain`
+- `azurerm_container_app_environment_dapr_component`
+- `azurerm_container_app_environment_managed_certificate`
+- `azurerm_container_app_environment_storage`
+- `azurerm_container_connected_registry`
+- `azurerm_container_registry_cache_rule`
+- `azurerm_container_registry_credential_set`
+- `azurerm_container_registry_scope_map`
+- `azurerm_container_registry_task`
+- `azurerm_container_registry_task_schedule_run_now`
+- `azurerm_container_registry_token`
+- `azurerm_container_registry_token_password`
+- `azurerm_container_registry_webhook`
+- `azurerm_cosmosdb_mongo_role_definition`
+- `azurerm_cosmosdb_mongo_user_definition`
+- `azurerm_cosmosdb_postgresql_coordinator_configuration`
+- `azurerm_cosmosdb_postgresql_firewall_rule`
+- `azurerm_cosmosdb_postgresql_node_configuration`
+- `azurerm_cosmosdb_postgresql_role`
+- `azurerm_cosmosdb_sql_function`
+- `azurerm_cosmosdb_sql_role_assignment`
+- `azurerm_cosmosdb_sql_role_definition`
+- `azurerm_cosmosdb_sql_stored_procedure`
+- `azurerm_cosmosdb_sql_trigger`
+- `azurerm_cost_anomaly_alert`
+- `azurerm_cost_management_scheduled_action`
+- `azurerm_custom_provider`
+- `azurerm_dashboard_grafana_managed_private_endpoint`
+- `azurerm_data_factory_credential_service_principal`
+- `azurerm_data_factory_credential_user_managed_identity`
+- `azurerm_data_factory_custom_dataset`
+- `azurerm_data_factory_customer_managed_key`
+- `azurerm_data_factory_data_flow`
+- `azurerm_data_factory_dataset_azure_blob`
+- `azurerm_data_factory_dataset_azure_sql_table`
+- `azurerm_data_factory_dataset_binary`
+- `azurerm_data_factory_dataset_cosmosdb_sqlapi`
+- `azurerm_data_factory_dataset_delimited_text`
+- `azurerm_data_factory_dataset_http`
+- `azurerm_data_factory_dataset_json`
+- `azurerm_data_factory_dataset_mysql`
 - `azurerm_data_factory_dataset_parquet`
+- `azurerm_data_factory_dataset_postgresql`
+- `azurerm_data_factory_dataset_snowflake`
+- `azurerm_data_factory_dataset_sql_server_table`
+- `azurerm_data_factory_flowlet_data_flow`
+- `azurerm_data_factory_integration_runtime_self_hosted`
+- `azurerm_data_factory_linked_custom_service`
 - `azurerm_data_factory_linked_service_azure_blob_storage`
+- `azurerm_data_factory_linked_service_azure_databricks`
+- `azurerm_data_factory_linked_service_azure_file_storage`
+- `azurerm_data_factory_linked_service_azure_function`
+- `azurerm_data_factory_linked_service_azure_search`
+- `azurerm_data_factory_linked_service_azure_sql_database`
+- `azurerm_data_factory_linked_service_azure_table_storage`
+- `azurerm_data_factory_linked_service_cosmosdb`
+- `azurerm_data_factory_linked_service_cosmosdb_mongoapi`
+- `azurerm_data_factory_linked_service_data_lake_storage_gen2`
+- `azurerm_data_factory_linked_service_key_vault`
+- `azurerm_data_factory_linked_service_kusto`
+- `azurerm_data_factory_linked_service_mysql`
+- `azurerm_data_factory_linked_service_odata`
+- `azurerm_data_factory_linked_service_odbc`
+- `azurerm_data_factory_linked_service_postgresql`
+- `azurerm_data_factory_linked_service_sftp`
+- `azurerm_data_factory_linked_service_snowflake`
+- `azurerm_data_factory_linked_service_sql_managed_instance`
+- `azurerm_data_factory_linked_service_sql_server`
+- `azurerm_data_factory_linked_service_synapse`
+- `azurerm_data_factory_linked_service_web`
+- `azurerm_data_factory_managed_private_endpoint`
 - `azurerm_data_factory_pipeline`
+- `azurerm_data_factory_trigger_blob_event`
+- `azurerm_data_factory_trigger_custom_event`
 - `azurerm_data_factory_trigger_schedule`
+- `azurerm_data_factory_trigger_tumbling_window`
+- `azurerm_data_lake_analytics_firewall_rule`
+- `azurerm_data_lake_store_firewall_rule`
+- `azurerm_data_protection_backup_policy_blob_storage`
+- `azurerm_data_protection_backup_policy_cosmosdb_account`
+- `azurerm_data_protection_backup_policy_data_lake_storage`
+- `azurerm_data_protection_backup_policy_disk`
+- `azurerm_data_protection_backup_policy_kubernetes_cluster`
+- `azurerm_data_protection_backup_policy_mysql_flexible_server`
+- `azurerm_data_protection_backup_policy_postgresql_flexible_server`
+- `azurerm_data_protection_backup_vault_customer_managed_key`
+- `azurerm_data_protection_backup_vault_resource_guard_association`
+- `azurerm_data_protection_resource_guard`
+- `azurerm_data_share_account`
+- `azurerm_data_share_dataset_blob_storage`
+- `azurerm_data_share_dataset_data_lake_gen2`
+- `azurerm_data_share_dataset_kusto_cluster`
+- `azurerm_data_share_dataset_kusto_database`
+- `azurerm_database_migration_project`
+- `azurerm_databricks_access_connector`
+- `azurerm_databricks_virtual_network_peering`
+- `azurerm_databricks_workspace_customer_managed_key`
+- `azurerm_databricks_workspace_root_dbfs_customer_managed_key`
+- `azurerm_datadog_monitor_sso_configuration`
+- `azurerm_datadog_monitor_tag_rule`
+- `azurerm_dedicated_host`
+- `azurerm_dedicated_host_group`
+- `azurerm_dev_center`
+- `azurerm_dev_center_attached_network`
+- `azurerm_dev_center_catalog`
+- `azurerm_dev_center_dev_box_definition`
+- `azurerm_dev_center_environment_type`
+- `azurerm_dev_center_gallery`
+- `azurerm_dev_center_project`
+- `azurerm_dev_center_project_environment_type`
+- `azurerm_dev_test_global_vm_shutdown_schedule`
+- `azurerm_dev_test_lab`
+- `azurerm_dev_test_policy`
+- `azurerm_dev_test_schedule`
+- `azurerm_dev_test_virtual_network`
+- `azurerm_digital_twins_endpoint_eventgrid`
+- `azurerm_digital_twins_endpoint_eventhub`
+- `azurerm_digital_twins_endpoint_servicebus`
+- `azurerm_digital_twins_time_series_database_connection`
+- `azurerm_disk_access`
+- `azurerm_disk_encryption_set`
+- `azurerm_dns_a_record`
+- `azurerm_dns_aaaa_record`
+- `azurerm_dns_caa_record`
+- `azurerm_dns_cname_record`
+- `azurerm_dns_mx_record`
+- `azurerm_dns_ns_record`
+- `azurerm_dns_ptr_record`
+- `azurerm_dns_srv_record`
+- `azurerm_dns_txt_record`
+- `azurerm_dynatrace_tag_rules`
+- `azurerm_email_communication_service_domain`
+- `azurerm_email_communication_service_domain_sender_username`
+- `azurerm_eventgrid_domain_topic`
+- `azurerm_eventgrid_event_subscription`
+- `azurerm_eventgrid_namespace_topic`
+- `azurerm_eventgrid_partner_configuration`
+- `azurerm_eventgrid_partner_registration`
+- `azurerm_eventgrid_system_topic_event_subscription`
 - `azurerm_eventhub`
 - `azurerm_eventhub_authorization_rule`
 - `azurerm_eventhub_consumer_group`
+- `azurerm_eventhub_namespace_authorization_rule`
+- `azurerm_eventhub_namespace_customer_managed_key`
+- `azurerm_eventhub_namespace_disaster_recovery_config`
+- `azurerm_eventhub_namespace_schema_group`
+- `azurerm_express_route_circuit_authorization`
+- `azurerm_express_route_circuit_peering`
+- `azurerm_express_route_port_authorization`
+- `azurerm_extended_location_custom_location`
+- `azurerm_federated_identity_credential`
+- `azurerm_firewall_application_rule_collection`
+- `azurerm_firewall_nat_rule_collection`
+- `azurerm_firewall_network_rule_collection`
+- `azurerm_firewall_policy`
+- `azurerm_firewall_policy_rule_collection_group`
+- `azurerm_frontdoor_custom_https_configuration`
+- `azurerm_frontdoor_rules_engine`
+- `azurerm_function_app_active_slot`
+- `azurerm_function_app_connection`
+- `azurerm_function_app_function`
+- `azurerm_function_app_hybrid_connection`
+- `azurerm_gallery_application`
+- `azurerm_gallery_application_version`
+- `azurerm_healthcare_medtech_service_fhir_destination`
+- `azurerm_healthcare_workspace`
+- `azurerm_horizondb_firewall_rule`
+- `azurerm_iot_security_device_group`
+- `azurerm_iotcentral_application_network_rule_set`
+- `azurerm_iotcentral_organization`
+- `azurerm_iothub_certificate`
+- `azurerm_iothub_consumer_group`
+- `azurerm_iothub_dps_certificate`
+- `azurerm_iothub_dps_shared_access_policy`
+- `azurerm_iothub_endpoint_cosmosdb_account`
+- `azurerm_iothub_endpoint_eventhub`
+- `azurerm_iothub_endpoint_servicebus_queue`
+- `azurerm_iothub_endpoint_servicebus_topic`
+- `azurerm_iothub_endpoint_storage_container`
+- `azurerm_iothub_enrichment`
+- `azurerm_iothub_fallback_route`
+- `azurerm_iothub_file_upload`
+- `azurerm_iothub_route`
+- `azurerm_iothub_shared_access_policy`
+- `azurerm_ip_group`
+- `azurerm_ip_group_cidr`
 - `azurerm_key_vault_access_policy`
+- `azurerm_key_vault_certificate_contacts`
+- `azurerm_key_vault_certificate_issuer`
+- `azurerm_key_vault_managed_hardware_security_module_key`
+- `azurerm_key_vault_managed_hardware_security_module_key_rotation_policy`
+- `azurerm_key_vault_managed_hardware_security_module_role_assignment`
+- `azurerm_key_vault_managed_hardware_security_module_role_definition`
+- `azurerm_key_vault_managed_storage_account`
+- `azurerm_key_vault_managed_storage_account_sas_token_definition`
+- `azurerm_key_vault_secret`
+- `azurerm_kubernetes_cluster_deployment_safeguard`
+- `azurerm_kubernetes_cluster_trusted_access_role_binding`
+- `azurerm_kubernetes_fleet_manager`
+- `azurerm_kubernetes_fleet_member`
+- `azurerm_kubernetes_fleet_update_run`
+- `azurerm_kubernetes_fleet_update_strategy`
+- `azurerm_kubernetes_flux_configuration`
+- `azurerm_kusto_attached_database_configuration`
+- `azurerm_kusto_cluster_customer_managed_key`
+- `azurerm_kusto_cluster_managed_private_endpoint`
+- `azurerm_kusto_cluster_principal_assignment`
+- `azurerm_kusto_cosmosdb_data_connection`
 - `azurerm_kusto_database`
+- `azurerm_kusto_database_principal_assignment`
+- `azurerm_kusto_eventgrid_data_connection`
+- `azurerm_kusto_eventhub_data_connection`
+- `azurerm_kusto_iothub_data_connection`
+- `azurerm_kusto_script`
 - `azurerm_lb_backend_address_pool`
+- `azurerm_lb_backend_address_pool_address`
+- `azurerm_lb_nat_pool`
+- `azurerm_lb_nat_rule`
+- `azurerm_lb_outbound_rule`
 - `azurerm_lb_probe`
 - `azurerm_lb_rule`
+- `azurerm_lighthouse_assignment`
+- `azurerm_lighthouse_definition`
+- `azurerm_linux_function_app_slot`
+- `azurerm_linux_web_app`
+- `azurerm_linux_web_app_slot`
+- `azurerm_local_network_gateway`
+- `azurerm_log_analytics_cluster_customer_managed_key`
+- `azurerm_log_analytics_data_export_rule`
+- `azurerm_log_analytics_datasource_windows_event`
+- `azurerm_log_analytics_datasource_windows_performance_counter`
+- `azurerm_log_analytics_linked_service`
+- `azurerm_log_analytics_linked_storage_account`
+- `azurerm_log_analytics_query_pack`
+- `azurerm_log_analytics_query_pack_query`
+- `azurerm_log_analytics_saved_search`
+- `azurerm_log_analytics_storage_insights`
+- `azurerm_log_analytics_workspace_table`
+- `azurerm_log_analytics_workspace_table_custom_log`
+- `azurerm_log_analytics_workspace_table_microsoft`
+- `azurerm_logic_app_action_custom`
+- `azurerm_logic_app_action_http`
+- `azurerm_logic_app_integration_account_agreement`
+- `azurerm_logic_app_integration_account_assembly`
+- `azurerm_logic_app_integration_account_batch_configuration`
+- `azurerm_logic_app_integration_account_certificate`
+- `azurerm_logic_app_integration_account_map`
+- `azurerm_logic_app_integration_account_partner`
+- `azurerm_logic_app_integration_account_schema`
+- `azurerm_logic_app_integration_account_session`
+- `azurerm_logic_app_standard`
+- `azurerm_logic_app_trigger_custom`
+- `azurerm_logic_app_trigger_http_request`
+- `azurerm_logic_app_trigger_recurrence`
+- `azurerm_machine_learning_datastore_blobstorage`
+- `azurerm_machine_learning_datastore_datalake_gen2`
+- `azurerm_machine_learning_datastore_fileshare`
+- `azurerm_machine_learning_workspace`
+- `azurerm_machine_learning_workspace_network_outbound_rule_fqdn`
+- `azurerm_machine_learning_workspace_network_outbound_rule_private_endpoint`
+- `azurerm_machine_learning_workspace_network_outbound_rule_service_tag`
+- `azurerm_maintenance_assignment_dedicated_host`
+- `azurerm_maintenance_assignment_dynamic_scope`
+- `azurerm_maintenance_assignment_virtual_machine`
+- `azurerm_maintenance_assignment_virtual_machine_scale_set`
+- `azurerm_maintenance_configuration`
+- `azurerm_managed_application`
+- `azurerm_managed_application_definition`
+- `azurerm_managed_disk_sas_token`
+- `azurerm_managed_redis_access_policy_assignment`
+- `azurerm_managed_redis_geo_replication`
+- `azurerm_management_group`
+- `azurerm_management_group_policy_assignment`
+- `azurerm_management_group_policy_exemption`
+- `azurerm_management_group_policy_remediation`
+- `azurerm_management_group_policy_set_definition`
+- `azurerm_management_group_subscription_association`
+- `azurerm_management_group_template_deployment`
+- `azurerm_management_lock`
+- `azurerm_mariadb_configuration`
+- `azurerm_mariadb_database`
+- `azurerm_mariadb_firewall_rule`
+- `azurerm_mariadb_virtual_network_rule`
+- `azurerm_marketplace_agreement`
+- `azurerm_marketplace_role_assignment`
+- `azurerm_mongo_cluster_firewall_rule`
+- `azurerm_mongo_cluster_user`
+- `azurerm_monitor_aad_diagnostic_setting`
+- `azurerm_monitor_activity_log_alert`
+- `azurerm_monitor_alert_processing_rule_action_group`
+- `azurerm_monitor_alert_processing_rule_suppression`
+- `azurerm_monitor_alert_prometheus_rule_group`
+- `azurerm_monitor_autoscale_setting`
+- `azurerm_monitor_data_collection_endpoint`
+- `azurerm_monitor_data_collection_rule`
+- `azurerm_monitor_data_collection_rule_association`
 - `azurerm_monitor_diagnostic_setting`
+- `azurerm_monitor_private_link_scope`
+- `azurerm_monitor_private_link_scoped_service`
+- `azurerm_monitor_scheduled_query_rules_log`
+- `azurerm_monitor_smart_detector_alert_rule`
+- `azurerm_mssql_database_extended_auditing_policy`
+- `azurerm_mssql_database_vulnerability_assessment_rule_baseline`
+- `azurerm_mssql_failover_group`
 - `azurerm_mssql_firewall_rule`
+- `azurerm_mssql_job`
+- `azurerm_mssql_job_credential`
+- `azurerm_mssql_job_schedule`
+- `azurerm_mssql_job_step`
+- `azurerm_mssql_job_target_group`
+- `azurerm_mssql_managed_instance_active_directory_administrator`
+- `azurerm_mssql_managed_instance_failover_group`
+- `azurerm_mssql_managed_instance_security_alert_policy`
+- `azurerm_mssql_managed_instance_start_stop_schedule`
+- `azurerm_mssql_managed_instance_transparent_data_encryption`
+- `azurerm_mssql_managed_instance_vulnerability_assessment`
+- `azurerm_mssql_outbound_firewall_rule`
 - `azurerm_mssql_server`
+- `azurerm_mssql_server_dns_alias`
+- `azurerm_mssql_server_extended_auditing_policy`
+- `azurerm_mssql_server_microsoft_support_auditing_policy`
+- `azurerm_mssql_server_security_alert_policy`
+- `azurerm_mssql_server_transparent_data_encryption`
+- `azurerm_mssql_server_vulnerability_assessment`
+- `azurerm_mssql_virtual_machine_availability_group_listener`
+- `azurerm_mssql_virtual_machine_group`
+- `azurerm_mssql_virtual_network_rule`
+- `azurerm_mysql_active_directory_administrator`
+- `azurerm_mysql_configuration`
+- `azurerm_mysql_database`
+- `azurerm_mysql_firewall_rule`
+- `azurerm_mysql_flexible_database`
+- `azurerm_mysql_flexible_server_active_directory_administrator`
+- `azurerm_mysql_flexible_server_configuration`
+- `azurerm_mysql_flexible_server_firewall_rule`
+- `azurerm_mysql_virtual_network_rule`
 - `azurerm_nat_gateway_public_ip_association`
+- `azurerm_nat_gateway_public_ip_prefix_association`
+- `azurerm_netapp_account`
+- `azurerm_netapp_account_encryption`
+- `azurerm_netapp_backup_policy`
+- `azurerm_netapp_backup_vault`
+- `azurerm_netapp_snapshot`
+- `azurerm_netapp_snapshot_policy`
+- `azurerm_netapp_volume`
+- `azurerm_netapp_volume_bucket`
+- `azurerm_netapp_volume_bucket_with_server`
+- `azurerm_netapp_volume_group_oracle`
+- `azurerm_netapp_volume_group_sap_hana`
+- `azurerm_netapp_volume_quota_rule`
+- `azurerm_network_function_azure_traffic_collector`
+- `azurerm_network_function_collector_policy`
 - `azurerm_network_interface`
+- `azurerm_network_interface_application_gateway_backend_address_pool_association`
+- `azurerm_network_interface_application_security_group_association`
+- `azurerm_network_interface_backend_address_pool_association`
+- `azurerm_network_interface_nat_rule_association`
 - `azurerm_network_interface_security_group_association`
+- `azurerm_network_manager_admin_rule`
+- `azurerm_network_manager_admin_rule_collection`
+- `azurerm_network_manager_connectivity_configuration`
+- `azurerm_network_manager_deployment`
+- `azurerm_network_manager_ipam_pool_static_cidr`
+- `azurerm_network_manager_management_group_connection`
+- `azurerm_network_manager_network_group`
+- `azurerm_network_manager_routing_configuration`
+- `azurerm_network_manager_routing_rule`
+- `azurerm_network_manager_routing_rule_collection`
+- `azurerm_network_manager_scope_connection`
+- `azurerm_network_manager_security_admin_configuration`
+- `azurerm_network_manager_static_member`
+- `azurerm_network_manager_subscription_connection`
+- `azurerm_network_manager_verifier_workspace`
+- `azurerm_network_manager_verifier_workspace_reachability_analysis_intent`
+- `azurerm_network_profile`
 - `azurerm_network_security_group`
+- `azurerm_network_security_perimeter`
+- `azurerm_network_security_perimeter_access_rule`
+- `azurerm_network_security_perimeter_association`
+- `azurerm_network_security_perimeter_profile`
 - `azurerm_network_security_rule`
+- `azurerm_network_watcher`
+- `azurerm_new_relic_tag_rule`
+- `azurerm_nginx_api_key`
+- `azurerm_nginx_certificate`
+- `azurerm_nginx_configuration`
+- `azurerm_notification_hub`
+- `azurerm_notification_hub_authorization_rule`
+- `azurerm_pim_active_role_assignment`
+- `azurerm_pim_eligible_role_assignment`
+- `azurerm_policy_assignment`
+- `azurerm_policy_definition`
+- `azurerm_policy_set_definition`
+- `azurerm_policy_virtual_machine_configuration_assignment`
+- `azurerm_portal_dashboard`
+- `azurerm_portal_tenant_configuration`
+- `azurerm_postgresql_configuration`
+- `azurerm_postgresql_database`
+- `azurerm_postgresql_firewall_rule`
+- `azurerm_postgresql_flexible_server_active_directory_administrator`
 - `azurerm_postgresql_flexible_server_configuration`
 - `azurerm_postgresql_flexible_server_database`
 - `azurerm_postgresql_flexible_server_firewall_rule`
+- `azurerm_postgresql_flexible_server_virtual_endpoint`
+- `azurerm_postgresql_virtual_network_rule`
+- `azurerm_private_dns_a_record`
+- `azurerm_private_dns_aaaa_record`
+- `azurerm_private_dns_cname_record`
+- `azurerm_private_dns_mx_record`
+- `azurerm_private_dns_ptr_record`
+- `azurerm_private_dns_resolver`
+- `azurerm_private_dns_resolver_forwarding_rule`
+- `azurerm_private_dns_resolver_virtual_network_link`
+- `azurerm_private_dns_srv_record`
+- `azurerm_private_dns_txt_record`
 - `azurerm_private_dns_zone_virtual_network_link`
+- `azurerm_private_endpoint_application_security_group_association`
+- `azurerm_private_link_service`
+- `azurerm_proximity_placement_group`
+- `azurerm_recovery_services_vault_resource_guard_association`
+- `azurerm_redis_cache_access_policy`
+- `azurerm_redis_cache_access_policy_assignment`
+- `azurerm_redis_firewall_rule`
+- `azurerm_redis_linked_server`
+- `azurerm_relay_hybrid_connection_authorization_rule`
+- `azurerm_relay_namespace_authorization_rule`
 - `azurerm_resource_group`
+- `azurerm_resource_group_cost_management_export`
+- `azurerm_resource_group_cost_management_view`
+- `azurerm_resource_group_policy_assignment`
+- `azurerm_resource_group_policy_exemption`
+- `azurerm_resource_group_policy_remediation`
+- `azurerm_resource_group_template_deployment`
+- `azurerm_resource_management_private_link`
+- `azurerm_resource_management_private_link_association`
+- `azurerm_resource_policy_assignment`
+- `azurerm_resource_policy_exemption`
+- `azurerm_resource_policy_remediation`
+- `azurerm_resource_provider_feature_registration`
+- `azurerm_resource_provider_registration`
 - `azurerm_role_assignment`
+- `azurerm_role_definition`
+- `azurerm_role_management_policy`
 - `azurerm_route`
+- `azurerm_route_filter`
+- `azurerm_route_map`
+- `azurerm_route_server_bgp_connection`
 - `azurerm_route_table`
+- `azurerm_search_service_datasource_blob`
+- `azurerm_search_shared_private_link_service`
+- `azurerm_security_center_assessment`
+- `azurerm_security_center_assessment_policy`
+- `azurerm_security_center_automation`
+- `azurerm_security_center_contact`
+- `azurerm_security_center_server_vulnerability_assessment_virtual_machine`
+- `azurerm_security_center_server_vulnerability_assessments_setting`
+- `azurerm_security_center_setting`
+- `azurerm_security_center_workspace`
+- `azurerm_sentinel_alert_rule_anomaly_built_in`
+- `azurerm_sentinel_alert_rule_anomaly_duplicate`
+- `azurerm_sentinel_alert_rule_fusion`
+- `azurerm_sentinel_alert_rule_machine_learning_behavior_analytics`
+- `azurerm_sentinel_alert_rule_ms_security_incident`
+- `azurerm_sentinel_alert_rule_nrt`
+- `azurerm_sentinel_alert_rule_scheduled`
+- `azurerm_sentinel_alert_rule_threat_intelligence`
+- `azurerm_sentinel_automation_rule`
+- `azurerm_sentinel_data_connector_aws_cloud_trail`
+- `azurerm_sentinel_data_connector_aws_s3`
+- `azurerm_sentinel_data_connector_azure_active_directory`
+- `azurerm_sentinel_data_connector_azure_advanced_threat_protection`
+- `azurerm_sentinel_data_connector_azure_security_center`
+- `azurerm_sentinel_data_connector_dynamics_365`
+- `azurerm_sentinel_data_connector_iot`
+- `azurerm_sentinel_data_connector_microsoft_cloud_app_security`
+- `azurerm_sentinel_data_connector_microsoft_defender_advanced_threat_protection`
+- `azurerm_sentinel_data_connector_microsoft_threat_intelligence`
+- `azurerm_sentinel_data_connector_microsoft_threat_protection`
+- `azurerm_sentinel_data_connector_office_365`
+- `azurerm_sentinel_data_connector_office_365_project`
+- `azurerm_sentinel_data_connector_office_atp`
+- `azurerm_sentinel_data_connector_office_irm`
+- `azurerm_sentinel_data_connector_office_power_bi`
+- `azurerm_sentinel_data_connector_threat_intelligence`
+- `azurerm_sentinel_data_connector_threat_intelligence_taxii`
+- `azurerm_sentinel_metadata`
+- `azurerm_sentinel_threat_intelligence_indicator`
+- `azurerm_sentinel_watchlist`
+- `azurerm_sentinel_watchlist_item`
+- `azurerm_service_fabric_cluster`
+- `azurerm_servicebus_namespace_authorization_rule`
+- `azurerm_servicebus_namespace_customer_managed_key`
+- `azurerm_servicebus_namespace_disaster_recovery_config`
+- `azurerm_servicebus_namespace_network_rule_set`
+- `azurerm_servicebus_queue`
+- `azurerm_servicebus_queue_authorization_rule`
+- `azurerm_servicebus_subscription`
+- `azurerm_servicebus_subscription_rule`
+- `azurerm_servicebus_topic`
+- `azurerm_servicebus_topic_authorization_rule`
+- `azurerm_shared_image`
+- `azurerm_shared_image_gallery`
+- `azurerm_signalr_service_custom_certificate`
+- `azurerm_signalr_service_custom_domain`
+- `azurerm_signalr_service_network_acl`
+- `azurerm_signalr_shared_private_link_resource`
+- `azurerm_site_recovery_fabric`
+- `azurerm_site_recovery_hyperv_network_mapping`
+- `azurerm_site_recovery_hyperv_replication_policy`
+- `azurerm_site_recovery_hyperv_replication_policy_association`
+- `azurerm_site_recovery_network_mapping`
+- `azurerm_site_recovery_protection_container`
+- `azurerm_site_recovery_protection_container_mapping`
+- `azurerm_site_recovery_replication_policy`
+- `azurerm_site_recovery_replication_recovery_plan`
+- `azurerm_site_recovery_services_vault_hyperv_site`
+- `azurerm_site_recovery_vmware_replication_policy`
+- `azurerm_site_recovery_vmware_replication_policy_association`
+- `azurerm_source_control_token`
+- `azurerm_spring_cloud_api_portal_custom_domain`
+- `azurerm_spring_cloud_app_cosmosdb_association`
+- `azurerm_spring_cloud_app_dynamics_application_performance_monitoring`
+- `azurerm_spring_cloud_app_mysql_association`
+- `azurerm_spring_cloud_app_redis_association`
+- `azurerm_spring_cloud_application_insights_application_performance_monitoring`
+- `azurerm_spring_cloud_application_live_view`
+- `azurerm_spring_cloud_build_pack_binding`
+- `azurerm_spring_cloud_builder`
+- `azurerm_spring_cloud_certificate`
+- `azurerm_spring_cloud_configuration_service`
+- `azurerm_spring_cloud_connection`
+- `azurerm_spring_cloud_custom_domain`
+- `azurerm_spring_cloud_customized_accelerator`
+- `azurerm_spring_cloud_dev_tool_portal`
+- `azurerm_spring_cloud_dynatrace_application_performance_monitoring`
+- `azurerm_spring_cloud_elastic_application_performance_monitoring`
+- `azurerm_spring_cloud_gateway_custom_domain`
+- `azurerm_spring_cloud_gateway_route_config`
+- `azurerm_spring_cloud_new_relic_application_performance_monitoring`
+- `azurerm_spring_cloud_storage`
+- `azurerm_sql_failover_group`
+- `azurerm_sql_firewall_rule`
+- `azurerm_sql_server`
+- `azurerm_ssh_public_key`
+- `azurerm_stack_hci_deployment_setting`
+- `azurerm_stack_hci_extension`
+- `azurerm_stack_hci_logical_network`
+- `azurerm_stack_hci_marketplace_gallery_image`
+- `azurerm_stack_hci_network_interface`
+- `azurerm_stack_hci_storage_path`
+- `azurerm_static_site_custom_domain`
+- `azurerm_static_web_app_custom_domain`
+- `azurerm_static_web_app_function_app_registration`
+- `azurerm_storage_account_customer_managed_key`
+- `azurerm_storage_account_local_user`
+- `azurerm_storage_account_network_rules`
+- `azurerm_storage_account_queue_properties`
+- `azurerm_storage_account_static_website`
+- `azurerm_storage_account_table_properties`
+- `azurerm_storage_blob`
+- `azurerm_storage_blob_inventory_policy`
 - `azurerm_storage_container`
+- `azurerm_storage_container_immutability_policy`
 - `azurerm_storage_data_lake_gen2_filesystem`
+- `azurerm_storage_data_lake_gen2_path`
+- `azurerm_storage_management_policy`
+- `azurerm_storage_mover`
+- `azurerm_storage_mover_agent`
+- `azurerm_storage_mover_job_definition`
+- `azurerm_storage_mover_project`
+- `azurerm_storage_mover_source_endpoint`
+- `azurerm_storage_mover_target_endpoint`
+- `azurerm_storage_object_replication`
+- `azurerm_storage_share_directory`
+- `azurerm_storage_share_file`
+- `azurerm_storage_sync`
+- `azurerm_storage_sync_cloud_endpoint`
+- `azurerm_storage_sync_group`
+- `azurerm_storage_table_entity`
+- `azurerm_stream_analytics_function_javascript_uda`
+- `azurerm_stream_analytics_function_javascript_udf`
+- `azurerm_stream_analytics_job_schedule`
+- `azurerm_stream_analytics_job_storage_account`
+- `azurerm_stream_analytics_managed_private_endpoint`
+- `azurerm_stream_analytics_output_blob`
+- `azurerm_stream_analytics_output_cosmosdb`
+- `azurerm_stream_analytics_output_eventhub`
+- `azurerm_stream_analytics_output_function`
+- `azurerm_stream_analytics_output_mssql`
+- `azurerm_stream_analytics_output_powerbi`
+- `azurerm_stream_analytics_output_servicebus_queue`
+- `azurerm_stream_analytics_output_servicebus_topic`
+- `azurerm_stream_analytics_output_synapse`
+- `azurerm_stream_analytics_output_table`
+- `azurerm_stream_analytics_reference_input_blob`
+- `azurerm_stream_analytics_reference_input_mssql`
+- `azurerm_stream_analytics_stream_input_blob`
+- `azurerm_stream_analytics_stream_input_eventhub`
+- `azurerm_stream_analytics_stream_input_eventhub_v2`
+- `azurerm_stream_analytics_stream_input_iothub`
 - `azurerm_subnet`
 - `azurerm_subnet_nat_gateway_association`
 - `azurerm_subnet_network_security_group_association`
 - `azurerm_subnet_route_table_association`
+- `azurerm_subnet_service_endpoint_storage_policy`
+- `azurerm_subscription`
+- `azurerm_subscription_cost_management_export`
+- `azurerm_subscription_cost_management_view`
+- `azurerm_subscription_policy_assignment`
+- `azurerm_subscription_policy_exemption`
+- `azurerm_subscription_policy_remediation`
+- `azurerm_subscription_template_deployment`
 - `azurerm_synapse_firewall_rule`
+- `azurerm_synapse_integration_runtime_self_hosted`
+- `azurerm_synapse_linked_service`
+- `azurerm_synapse_managed_private_endpoint`
+- `azurerm_synapse_private_link_hub`
 - `azurerm_synapse_role_assignment`
+- `azurerm_synapse_sql_pool_extended_auditing_policy`
+- `azurerm_synapse_sql_pool_security_alert_policy`
+- `azurerm_synapse_sql_pool_vulnerability_assessment`
+- `azurerm_synapse_sql_pool_vulnerability_assessment_baseline`
+- `azurerm_synapse_sql_pool_workload_classifier`
+- `azurerm_synapse_sql_pool_workload_group`
+- `azurerm_synapse_workspace_aad_admin`
+- `azurerm_synapse_workspace_extended_auditing_policy`
+- `azurerm_synapse_workspace_key`
+- `azurerm_synapse_workspace_security_alert_policy`
+- `azurerm_synapse_workspace_sql_aad_admin`
+- `azurerm_synapse_workspace_vulnerability_assessment`
+- `azurerm_system_center_virtual_machine_manager_cloud`
+- `azurerm_template_deployment`
+- `azurerm_tenant_template_deployment`
 - `azurerm_user_assigned_identity`
+- `azurerm_virtual_desktop_application`
+- `azurerm_virtual_desktop_application_group`
+- `azurerm_virtual_desktop_host_pool`
+- `azurerm_virtual_desktop_host_pool_registration_info`
+- `azurerm_virtual_desktop_scaling_plan`
+- `azurerm_virtual_desktop_scaling_plan_host_pool_association`
+- `azurerm_virtual_desktop_workspace`
+- `azurerm_virtual_desktop_workspace_application_group_association`
+- `azurerm_virtual_hub_bgp_connection`
+- `azurerm_virtual_hub_connection`
+- `azurerm_virtual_hub_route_table`
+- `azurerm_virtual_hub_route_table_route`
+- `azurerm_virtual_hub_routing_intent`
+- `azurerm_virtual_machine_data_disk_attachment`
+- `azurerm_virtual_machine_extension`
+- `azurerm_virtual_machine_gallery_application_assignment`
+- `azurerm_virtual_machine_run_command`
+- `azurerm_virtual_machine_scale_set_extension`
+- `azurerm_virtual_machine_scale_set_packet_capture`
+- `azurerm_virtual_machine_scale_set_standby_pool`
 - `azurerm_virtual_network`
+- `azurerm_virtual_network_dns_servers`
+- `azurerm_virtual_wan`
+- `azurerm_vmware_express_route_authorization`
+- `azurerm_vmware_netapp_volume_attachment`
+- `azurerm_vpn_gateway_nat_rule`
+- `azurerm_vpn_server_configuration`
+- `azurerm_vpn_server_configuration_policy_group`
+- `azurerm_vpn_site`
+- `azurerm_web_app_active_slot`
+- `azurerm_web_app_hybrid_connection`
+- `azurerm_web_application_firewall_policy`
+- `azurerm_web_pubsub_custom_certificate`
+- `azurerm_web_pubsub_custom_domain`
+- `azurerm_web_pubsub_hub`
+- `azurerm_web_pubsub_network_acl`
+- `azurerm_web_pubsub_shared_private_link_resource`
+- `azurerm_web_pubsub_socketio`
+- `azurerm_windows_function_app_slot`
+- `azurerm_windows_web_app`
+- `azurerm_windows_web_app_slot`
 
 ## Google Cloud
 
 | Type | Priced parts | Based on Infracost |
 |---|---|---|
+| `google_active_directory_domain` | `domain_hours` (fixed) | no |
+| `google_alloydb_cluster` | `storage` (usage), `backups` (usage) | no |
+| `google_alloydb_instance` | `vcpu_hours` (fixed), `memory_hours` (fixed) | no |
+| `google_apigee_organization` |  | no |
+| `google_artifact_registry_repository` | `storage` (usage) | no |
+| `google_backup_dr_backup_vault` |  | no |
 | `google_bigquery_dataset` | `queries` (usage), `active_storage` (usage) | no |
 | `google_bigquery_reservation` | `baseline_slots` (fixed) | no |
 | `google_bigtable_instance` | `node_hours` (fixed), `storage` (usage) | no |
-| `google_cloud_run_v2_service` | `requests` (usage), `vcpu_seconds` (usage), `memory_seconds` (usage) | yes |
+| `google_certificate_manager_certificate` | `certificate` (fixed) | no |
+| `google_cloud_ids_endpoint` | `endpoint_hours` (fixed) | no |
+| `google_cloud_run_service` | `requests` (usage), `vcpu_seconds` (usage), `memory_seconds` (usage), `idle_vcpu_seconds` (fixed), `idle_memory_seconds` (fixed) | no |
+| `google_cloud_run_v2_job` | `vcpu_seconds` (usage), `memory_seconds` (usage) | no |
+| `google_cloud_run_v2_service` | `requests` (usage), `vcpu_seconds` (usage), `memory_seconds` (usage), `idle_vcpu_seconds` (fixed), `idle_memory_seconds` (fixed) | yes |
+| `google_cloud_run_v2_worker_pool` | `vcpu_seconds` (fixed), `memory_seconds` (fixed) | no |
+| `google_cloud_scheduler_job` | `job` (fixed) | no |
+| `google_cloud_tasks_queue` | `operations` (usage) | no |
+| `google_cloudbuild_trigger` | `build_minutes` (usage) | no |
+| `google_cloudbuild_worker_pool` | `vcpu_minutes` (usage), `memory_minutes` (usage) | no |
 | `google_cloudfunctions2_function` | `invocations` (usage), `vcpu_seconds` (usage), `memory_seconds` (usage) | yes |
+| `google_cloudfunctions_function` | `invocations` (usage), `vcpu_seconds` (usage), `memory_seconds` (usage) | no |
+| `google_composer_environment` | `environment_fee` (fixed) | no |
 | `google_compute_address` | `address_hours` (fixed) | yes |
-| `google_compute_disk` | `capacity` (fixed) | yes |
-| `google_compute_forwarding_rule` | `rule_hours` (fixed), `data_processed` (usage) | yes |
-| `google_compute_global_address` | `address_hours` (fixed) | yes |
-| `google_compute_instance` | `vcpu_hours` (fixed), `memory_hours` (fixed) | yes |
-| `google_compute_instance_group_manager` | `vcpu_hours` (fixed), `memory_hours` (fixed) | yes |
-| `google_compute_instance_template` | `vcpu_hours` (usage), `memory_hours` (usage) | yes |
-| `google_compute_router_nat` | `gateway_uptime` (usage), `data_processed` (usage) | yes |
-| `google_container_cluster` | `management_fee` (fixed), `default_pool_vcpu_hours` (fixed), `default_pool_memory_hours` (fixed), `default_pool_boot_disks` (fixed) | yes |
-| `google_container_node_pool` | `vcpu_hours` (fixed), `memory_hours` (fixed), `boot_disks` (fixed) | yes |
-| `google_kms_crypto_key` | `active_key_versions` (usage), `operations` (usage) | yes |
-| `google_pubsub_topic` | `publish_throughput` (usage) | yes |
-| `google_redis_instance` | `capacity` (fixed) | yes |
+| `google_compute_disk` | `capacity` (fixed), `extreme_iops` (fixed), `iops_above_baseline` (fixed), `throughput_above_baseline` (fixed), `throughput` (fixed) | yes |
+| `google_compute_forwarding_rule` | `rule_hours` (fixed), `data_processed` (usage), `proxy_instance_hours` (fixed), `endpoint_hours` (fixed) | yes |
+| `google_compute_global_forwarding_rule` | `rule_hours` (fixed), `data_processed` (usage), `proxy_instance_hours` (fixed), `endpoint_hours` (fixed) | no |
+| `google_compute_image` | `storage` (usage) | no |
+| `google_compute_instance` | `vcpu_hours` (fixed), `memory_hours` (fixed), `extended_memory_hours` (fixed), `instance_hours` (fixed), `large_memory_vcpu_premium` (fixed), `large_memory_premium` (fixed), `machine_gpu_hours` (fixed), `machine_local_ssd` (fixed), `gpu_hours` (fixed), `local_ssd` (fixed), `windows_licence` (fixed), `rhel_licence` (fixed) | yes |
+| `google_compute_instance_from_template` | `vcpu_hours` (fixed), `memory_hours` (fixed), `extended_memory_hours` (fixed), `instance_hours` (fixed), `large_memory_vcpu_premium` (fixed), `large_memory_premium` (fixed), `machine_gpu_hours` (fixed), `machine_local_ssd` (fixed), `gpu_hours` (fixed), `boot_disk` (fixed) | no |
+| `google_compute_instance_group_manager` | `vcpu_hours` (fixed), `memory_hours` (fixed), `extended_memory_hours` (fixed), `instance_hours` (fixed), `large_memory_vcpu_premium` (fixed), `large_memory_premium` (fixed), `machine_gpu_hours` (fixed), `machine_local_ssd` (fixed), `gpu_hours` (fixed), `boot_disks` (fixed), `second_disks` (fixed), `third_disks` (fixed), `boot_disks_from_image` (fixed), `external_addresses` (fixed), `windows_licence` (fixed), `rhel_licence` (fixed) | yes |
+| `google_compute_interconnect` | `circuit_hours` (fixed) | no |
+| `google_compute_interconnect_attachment` | `attachment_hours` (fixed) | no |
+| `google_compute_machine_image` | `storage` (usage) | no |
+| `google_compute_node_group` |  | no |
+| `google_compute_packet_mirroring` | `data_mirrored` (usage) | no |
+| `google_compute_region_disk` | `capacity` (fixed), `extreme_iops` (fixed), `iops_above_baseline` (fixed), `throughput_above_baseline` (fixed), `throughput` (fixed) | no |
+| `google_compute_region_instance_group_manager` | `vcpu_hours` (fixed), `memory_hours` (fixed), `extended_memory_hours` (fixed), `instance_hours` (fixed), `large_memory_vcpu_premium` (fixed), `large_memory_premium` (fixed), `machine_gpu_hours` (fixed), `machine_local_ssd` (fixed), `gpu_hours` (fixed), `boot_disks` (fixed), `second_disks` (fixed), `third_disks` (fixed), `boot_disks_from_image` (fixed), `external_addresses` (fixed), `windows_licence` (fixed), `rhel_licence` (fixed) | no |
+| `google_compute_region_security_policy` | `policy` (fixed), `rules` (fixed), `requests` (usage) | no |
+| `google_compute_region_security_policy_rule` | `rule` (fixed) | no |
+| `google_compute_reservation` | `vcpu_hours` (fixed), `memory_hours` (fixed), `extended_memory_hours` (fixed), `instance_hours` (fixed), `large_memory_vcpu_premium` (fixed), `large_memory_premium` (fixed), `machine_gpu_hours` (fixed), `machine_local_ssd` (fixed) | no |
+| `google_compute_router_nat` | `gateway_uptime` (usage), `private_gateway_uptime` (fixed), `data_processed` (usage), `address_hours` (fixed) | yes |
+| `google_compute_security_policy` | `policy` (fixed), `rules` (fixed), `requests` (usage) | no |
+| `google_compute_security_policy_rule` | `rule` (fixed) | no |
+| `google_compute_snapshot` | `storage` (usage) | no |
+| `google_compute_vpn_tunnel` | `tunnel_hours` (fixed) | no |
+| `google_container_cluster` | `management_fee` (fixed), `default_pool_vcpu_hours` (fixed), `default_pool_memory_hours` (fixed), `default_pool_extended_memory_hours` (fixed), `default_pool_instance_hours` (fixed), `default_pool_large_memory_vcpu_premium` (fixed), `default_pool_large_memory_premium` (fixed), `default_pool_machine_gpu_hours` (fixed), `default_pool_machine_local_ssd` (fixed), `default_pool_boot_disks` (fixed), `default_pool_local_ssd` (fixed), `pod_vcpu` (usage), `pod_memory` (usage), `pod_storage` (usage) | yes |
+| `google_container_node_pool` | `vcpu_hours` (fixed), `memory_hours` (fixed), `extended_memory_hours` (fixed), `instance_hours` (fixed), `large_memory_vcpu_premium` (fixed), `large_memory_premium` (fixed), `machine_gpu_hours` (fixed), `machine_local_ssd` (fixed), `gpu_hours` (fixed), `boot_disks` (fixed), `local_ssd` (fixed) | yes |
+| `google_data_fusion_instance` | `instance_hours` (fixed) | no |
+| `google_dataflow_job` |  | no |
+| `google_dataproc_cluster` | `master_vcpu_hours` (fixed), `master_memory_hours` (fixed), `master_disks` (fixed), `worker_vcpu_hours` (fixed), `worker_memory_hours` (fixed), `worker_disks` (fixed), `service_fee` (fixed) | no |
+| `google_datastream_stream` | `change_data` (usage), `backfill` (usage) | no |
+| `google_discovery_engine_data_store` |  | no |
+| `google_discovery_engine_search_engine` |  | no |
+| `google_dns_managed_zone` | `zone` (fixed), `queries` (usage) | no |
+| `google_eventarc_message_bus` | `messages` (usage) | no |
+| `google_eventarc_pipeline` | `messages` (usage) | no |
+| `google_filestore_backup` | `storage` (usage) | no |
+| `google_filestore_instance` | `capacity` (fixed), `small_instance_fee` (fixed) | no |
+| `google_firestore_database` | `reads` (usage), `writes` (usage), `deletes` (usage), `storage` (usage) | no |
+| `google_kms_crypto_key` | `active_versions` (usage), `operations` (usage), `hsm_asymmetric_versions` (usage), `hsm_asymmetric_operations` (usage) | yes |
+| `google_logging_billing_account_bucket_config` | `long_retention` (usage), `ingestion` (usage) | no |
+| `google_logging_folder_bucket_config` | `long_retention` (usage), `ingestion` (usage) | no |
+| `google_logging_organization_bucket_config` | `long_retention` (usage), `ingestion` (usage) | no |
+| `google_logging_project_bucket_config` | `long_retention` (usage), `ingestion` (usage) | no |
+| `google_looker_instance` |  | no |
+| `google_managed_kafka_cluster` | `compute_units` (fixed), `local_storage` (fixed), `storage` (usage) | no |
+| `google_managed_kafka_connect_cluster` | `compute_units` (fixed) | no |
+| `google_memcache_instance` | `vcpu_hours` (fixed), `memory_hours` (fixed) | no |
+| `google_memorystore_instance` | `node_hours` (fixed) | no |
+| `google_network_connectivity_spoke` | `spoke_hours` (fixed) | no |
+| `google_network_management_connectivity_test` | `runs` (usage) | no |
+| `google_network_services_edge_cache_origin` |  | no |
+| `google_network_services_edge_cache_service` |  | no |
+| `google_privateca_ca_pool` | `certificates` (usage) | no |
+| `google_privateca_certificate_authority` | `authority` (fixed) | no |
+| `google_pubsub_subscription` | `delivery_throughput` (usage), `retained_messages` (usage) | no |
+| `google_pubsub_topic` | `publish_throughput` (usage), `retained_messages` (usage) | yes |
+| `google_redis_cluster` | `node_hours` (fixed) | no |
+| `google_redis_instance` | `capacity` (fixed), `node_capacity` (fixed) | yes |
+| `google_secret_manager_regional_secret` | `active_versions` (usage), `access_operations` (usage) | no |
 | `google_secret_manager_secret` | `active_versions` (usage), `access_operations` (usage) | yes |
+| `google_sourcerepo_repository` | `users` (usage) | no |
 | `google_spanner_instance` | `compute` (fixed), `storage` (usage) | no |
-| `google_sql_database_instance` | `vcpu_hours` (fixed), `memory_hours` (fixed), `storage` (fixed) | yes |
-| `google_storage_bucket` | `storage` (usage), `class_a_operations` (usage), `class_b_operations` (usage) | yes |
+| `google_sql_database_instance` | `vcpu_hours` (fixed), `memory_hours` (fixed), `instance_hours` (fixed), `storage` (fixed), `backups` (usage), `extended_support` (fixed), `extended_support_shared_core` (fixed), `sql_server_licence` (fixed) | yes |
+| `google_storage_bucket` | `storage` (usage), `class_a_operations` (usage), `class_b_operations` (usage), `retrieval` (usage) | yes |
+| `google_vertex_ai_endpoint` |  | no |
+| `google_vertex_ai_index_endpoint_deployed_index` | `serving_hours` (fixed) | no |
+| `google_vpc_access_connector` | `vcpu_hours` (fixed), `memory_hours` (fixed), `instance_hours` (fixed) | no |
+| `google_workbench_instance` | `vcpu_hours` (fixed), `memory_hours` (fixed), `extended_memory_hours` (fixed), `instance_hours` (fixed), `large_memory_vcpu_premium` (fixed), `large_memory_premium` (fixed), `machine_gpu_hours` (fixed), `machine_local_ssd` (fixed), `boot_disk` (fixed), `data_disk` (fixed) | no |
+| `google_workflows_workflow` | `internal_steps` (usage), `external_steps` (usage) | no |
 
 Free types (no charge of their own):
 
+- `google_access_context_manager_access_level`
+- `google_access_context_manager_access_level_condition`
+- `google_access_context_manager_access_levels`
+- `google_access_context_manager_access_policy`
+- `google_access_context_manager_access_policy_iam`
+- `google_access_context_manager_access_policy_iam_binding`
+- `google_access_context_manager_access_policy_iam_member`
+- `google_access_context_manager_authorized_orgs_desc`
+- `google_access_context_manager_egress_policy`
+- `google_access_context_manager_gcp_user_access_binding`
+- `google_access_context_manager_ingress_policy`
+- `google_access_context_manager_service_perimeter`
+- `google_access_context_manager_service_perimeter_dry_run_egress_policy`
+- `google_access_context_manager_service_perimeter_dry_run_ingress_policy`
+- `google_access_context_manager_service_perimeter_dry_run_resource`
+- `google_access_context_manager_service_perimeter_egress_policy`
+- `google_access_context_manager_service_perimeter_ingress_policy`
+- `google_access_context_manager_service_perimeter_resource`
+- `google_access_context_manager_service_perimeters`
+- `google_active_directory_domain_trust`
+- `google_active_directory_peering`
+- `google_agent_identity_auth_provider_iam`
+- `google_alloydb_user`
+- `google_api_gateway_api`
+- `google_api_gateway_api_config`
+- `google_api_gateway_api_config_iam`
+- `google_api_gateway_api_config_iam_binding`
+- `google_api_gateway_api_iam`
+- `google_api_gateway_api_iam_binding`
+- `google_api_gateway_gateway_iam`
+- `google_api_gateway_gateway_iam_binding`
+- `google_apigee_api`
+- `google_apigee_api_deployment`
+- `google_apigee_api_product`
+- `google_apigee_app_group`
+- `google_apigee_control_plane_access`
+- `google_apigee_data_collector`
+- `google_apigee_datastore`
+- `google_apigee_developer`
+- `google_apigee_developer_app`
+- `google_apigee_dns_zone`
+- `google_apigee_env_keystore`
+- `google_apigee_env_references`
+- `google_apigee_envgroup`
+- `google_apigee_envgroup_attachment`
+- `google_apigee_environment_addons_config`
+- `google_apigee_environment_api_revision_deployment`
+- `google_apigee_environment_debugmask`
+- `google_apigee_environment_iam`
+- `google_apigee_environment_iam_binding`
+- `google_apigee_environment_iam_member`
+- `google_apigee_environment_keyvaluemaps`
+- `google_apigee_environment_keyvaluemaps_entries`
+- `google_apigee_flowhook`
+- `google_apigee_instance_attachment`
+- `google_apigee_keystores_aliases_key_cert_file`
+- `google_apigee_keystores_aliases_pkcs12`
+- `google_apigee_keystores_aliases_self_signed_cert`
+- `google_apigee_security_feedback`
+- `google_apigee_security_monitoring_condition`
+- `google_apigee_security_profile_v2`
+- `google_apigee_security_settings`
+- `google_apigee_sharedflow`
+- `google_apigee_sharedflow_deployment`
+- `google_apigee_space`
+- `google_apigee_sync_authorization`
+- `google_apigee_target_server`
+- `google_apigee_trace_config_override`
+- `google_apihub_attribute`
+- `google_apihub_curation`
+- `google_apihub_host_project_registration`
+- `google_apihub_plugin`
+- `google_apihub_plugin_instance`
+- `google_apihub_runtime_project_attachment`
+- `google_apikeys_key`
+- `google_app_engine_application`
+- `google_app_engine_application_url_dispatch_rules`
+- `google_app_engine_domain_mapping`
+- `google_app_engine_firewall_rule`
+- `google_app_engine_service_network_settings`
+- `google_app_engine_service_split_traffic`
+- `google_apphub_application`
+- `google_apphub_boundary`
+- `google_apphub_service`
+- `google_apphub_service_project_attachment`
+- `google_apphub_workload`
+- `google_artifact_registry_project_config`
+- `google_artifact_registry_repository_iam`
+- `google_artifact_registry_repository_iam_binding`
+- `google_artifact_registry_repository_iam_member`
+- `google_artifact_registry_rule`
+- `google_artifact_registry_vpcsc_config`
+- `google_assured_workloads_workload`
+- `google_backup_dr_auto_protection_policy`
+- `google_backup_dr_auto_protection_policy_binding`
+- `google_backup_dr_backup_plan`
+- `google_backup_dr_backup_plan_association`
+- `google_backup_dr_service_config`
+- `google_beyondcorp_security_gateway_application_iam`
+- `google_beyondcorp_security_gateway_iam`
+- `google_biglake_catalog`
+- `google_biglake_database`
+- `google_biglake_hive_catalog_iam`
+- `google_biglake_hive_database_iam`
+- `google_biglake_hive_table_iam`
+- `google_biglake_iceberg_catalog_iam`
+- `google_biglake_iceberg_namespace_iam`
+- `google_biglake_iceberg_table_iam`
+- `google_biglake_table`
+- `google_bigquery_analytics_hub_data_exchange`
+- `google_bigquery_analytics_hub_data_exchange_iam`
+- `google_bigquery_analytics_hub_data_exchange_iam_binding`
+- `google_bigquery_analytics_hub_data_exchange_iam_member`
+- `google_bigquery_analytics_hub_data_exchange_subscription`
+- `google_bigquery_analytics_hub_listing`
+- `google_bigquery_analytics_hub_listing_iam`
+- `google_bigquery_analytics_hub_listing_iam_binding`
+- `google_bigquery_analytics_hub_listing_subscription`
+- `google_bigquery_analytics_hub_query_template`
+- `google_bigquery_connection`
+- `google_bigquery_connection_iam`
+- `google_bigquery_connection_iam_binding`
+- `google_bigquery_connection_iam_member`
+- `google_bigquery_data_transfer_config`
+- `google_bigquery_data_transfer_data_source_enrollment`
+- `google_bigquery_datapolicy_data_policy`
+- `google_bigquery_datapolicy_data_policy_iam`
+- `google_bigquery_datapolicyv2_data_policy`
+- `google_bigquery_datapolicyv2_data_policy_iam`
 - `google_bigquery_dataset_access`
+- `google_bigquery_dataset_iam`
+- `google_bigquery_dataset_iam_binding`
 - `google_bigquery_dataset_iam_member`
+- `google_bigquery_dataset_iam_policy`
+- `google_bigquery_job`
+- `google_bigquery_reservation_assignment`
+- `google_bigquery_reservation_group`
+- `google_bigquery_routine`
+- `google_bigquery_routine_iam`
+- `google_bigquery_row_access_policy`
 - `google_bigquery_table`
+- `google_bigquery_table_iam`
+- `google_bigquery_table_iam_policy`
 - `google_bigtable_app_profile`
+- `google_bigtable_authorized_view`
+- `google_bigtable_gc_policy`
+- `google_bigtable_instance_iam`
+- `google_bigtable_instance_iam_binding`
+- `google_bigtable_logical_view`
+- `google_bigtable_schema_bundle`
 - `google_bigtable_table`
+- `google_bigtable_table_iam`
+- `google_billing_account_iam`
+- `google_billing_account_iam_binding`
+- `google_billing_account_iam_member`
+- `google_billing_budget`
+- `google_billing_project_info`
+- `google_billing_subaccount`
+- `google_binary_authorization_attestor`
+- `google_binary_authorization_attestor_iam`
+- `google_binary_authorization_attestor_iam_binding`
+- `google_binary_authorization_policy`
+- `google_certificate_manager_certificate_issuance_config`
+- `google_certificate_manager_certificate_map`
+- `google_certificate_manager_certificate_map_entry`
+- `google_certificate_manager_dns_authorization`
+- `google_certificate_manager_trust_config`
+- `google_cloud_asset_folder_feed`
+- `google_cloud_asset_organization_feed`
+- `google_cloud_asset_project_feed`
+- `google_cloud_identity_group`
+- `google_cloud_identity_group_membership`
+- `google_cloud_identity_inbound_oidc_sso_profile`
+- `google_cloud_identity_inbound_saml_sso_profile`
+- `google_cloud_identity_inbound_saml_sso_profile_idp_credential`
+- `google_cloud_identity_inbound_sso_assignment`
+- `google_cloud_identity_policy`
+- `google_cloud_quotas_quota_adjuster_settings`
+- `google_cloud_quotas_quota_preference`
+- `google_cloud_run_domain_mapping`
+- `google_cloud_run_service_iam`
+- `google_cloud_run_service_iam_binding`
+- `google_cloud_run_service_iam_member`
+- `google_cloud_run_service_iam_policy`
+- `google_cloud_run_v2_instance_iam`
+- `google_cloud_run_v2_job_iam`
+- `google_cloud_run_v2_job_iam_binding`
+- `google_cloud_run_v2_service_iam`
+- `google_cloud_run_v2_service_iam_binding`
+- `google_cloud_run_v2_service_iam_member`
+- `google_cloud_run_v2_worker_pool_iam`
+- `google_cloud_run_v2_worker_pool_iam_binding`
+- `google_cloud_tasks_queue_iam`
+- `google_cloudbuild_bitbucket_server_config`
+- `google_cloudbuild_github_enterprise_config`
+- `google_cloudbuildv2_connection`
+- `google_cloudbuildv2_connection_iam`
+- `google_cloudbuildv2_connection_iam_binding`
+- `google_cloudbuildv2_connection_iam_member`
+- `google_cloudbuildv2_repository`
+- `google_clouddeploy_automation`
+- `google_clouddeploy_custom_target_type`
+- `google_clouddeploy_custom_target_type_iam`
+- `google_clouddeploy_delivery_pipeline_iam`
+- `google_clouddeploy_delivery_pipeline_iam_binding`
+- `google_clouddeploy_delivery_pipeline_iam_member`
+- `google_clouddeploy_deploy_policy`
+- `google_clouddeploy_target`
+- `google_clouddeploy_target_iam`
+- `google_clouddeploy_target_iam_binding`
+- `google_clouddeploy_target_iam_member`
+- `google_cloudfunctions2_function_iam`
+- `google_cloudfunctions2_function_iam_binding`
+- `google_cloudfunctions2_function_iam_member`
+- `google_cloudfunctions_function_iam`
+- `google_cloudfunctions_function_iam_binding`
+- `google_colab_runtime_template`
+- `google_colab_runtime_template_iam`
+- `google_colab_schedule`
+- `google_composer_user_workloads_config_map`
+- `google_composer_user_workloads_secret`
+- `google_compute_attached_disk`
+- `google_compute_autoscaler`
+- `google_compute_backend_bucket`
+- `google_compute_backend_bucket_iam`
+- `google_compute_backend_bucket_signed_url_key`
+- `google_compute_backend_service`
+- `google_compute_backend_service_iam`
+- `google_compute_backend_service_signed_url_key`
+- `google_compute_bulk_per_instance_config`
+- `google_compute_dhcp_options_config`
+- `google_compute_disk_iam`
+- `google_compute_disk_resource_policy_attachment`
+- `google_compute_external_vpn_gateway`
 - `google_compute_firewall`
+- `google_compute_firewall_policy`
+- `google_compute_firewall_policy_association`
+- `google_compute_firewall_policy_iam`
+- `google_compute_firewall_policy_rule`
+- `google_compute_firewall_policy_with_rules`
+- `google_compute_global_address`
+- `google_compute_global_network_endpoint`
+- `google_compute_global_network_endpoint_group`
+- `google_compute_global_vm_extension_policy`
+- `google_compute_ha_controller`
+- `google_compute_ha_vpn_gateway`
+- `google_compute_health_check`
+- `google_compute_http_health_check`
+- `google_compute_https_health_check`
+- `google_compute_image_iam`
+- `google_compute_instance_group`
+- `google_compute_instance_group_membership`
+- `google_compute_instance_group_named_port`
+- `google_compute_instance_iam`
+- `google_compute_instance_iam_binding`
+- `google_compute_instance_iam_member`
+- `google_compute_instance_settings`
+- `google_compute_instance_template`
+- `google_compute_instance_template_iam`
+- `google_compute_instant_snapshot_iam`
+- `google_compute_interconnect_attachment_group`
+- `google_compute_interconnect_group`
+- `google_compute_machine_image_iam`
+- `google_compute_managed_ssl_certificate`
 - `google_compute_network`
+- `google_compute_network_attachment`
+- `google_compute_network_endpoint`
+- `google_compute_network_endpoint_group`
+- `google_compute_network_endpoints`
+- `google_compute_network_firewall_policy`
+- `google_compute_network_firewall_policy_association`
+- `google_compute_network_firewall_policy_iam`
+- `google_compute_network_firewall_policy_packet_mirroring_rule`
+- `google_compute_network_firewall_policy_rule`
+- `google_compute_network_firewall_policy_with_rules`
+- `google_compute_network_peering`
+- `google_compute_network_peering_routes_config`
+- `google_compute_node_template`
+- `google_compute_organization_security_policy`
+- `google_compute_organization_security_policy_association`
+- `google_compute_organization_security_policy_rule`
+- `google_compute_organization_snapshot_recycle_bin_policy`
+- `google_compute_per_instance_config`
+- `google_compute_preview_feature`
+- `google_compute_project_default_network_tier`
+- `google_compute_project_metadata`
+- `google_compute_project_metadata_item`
+- `google_compute_region_autoscaler`
+- `google_compute_region_backend_bucket`
+- `google_compute_region_backend_bucket_iam`
+- `google_compute_region_backend_service`
+- `google_compute_region_backend_service_iam`
+- `google_compute_region_composite_health_check`
+- `google_compute_region_disk_iam`
+- `google_compute_region_disk_resource_policy_attachment`
+- `google_compute_region_health_aggregation_policy`
+- `google_compute_region_health_check`
+- `google_compute_region_health_source`
+- `google_compute_region_instance_template`
+- `google_compute_region_instant_snapshot_iam`
+- `google_compute_region_network_endpoint`
+- `google_compute_region_network_endpoint_group`
+- `google_compute_region_network_firewall_policy`
+- `google_compute_region_network_firewall_policy_association`
+- `google_compute_region_network_firewall_policy_iam`
+- `google_compute_region_network_firewall_policy_rule`
+- `google_compute_region_network_firewall_policy_with_rules`
+- `google_compute_region_network_policy`
+- `google_compute_region_network_policy_traffic_classification_rule`
+- `google_compute_region_per_instance_config`
+- `google_compute_region_resize_request`
+- `google_compute_region_ssl_certificate`
+- `google_compute_region_ssl_policy`
+- `google_compute_region_target_http_proxy`
+- `google_compute_region_target_https_proxy`
+- `google_compute_region_target_tcp_proxy`
+- `google_compute_region_url_map`
+- `google_compute_resize_request`
+- `google_compute_resource_policy`
+- `google_compute_resource_policy_attachment`
+- `google_compute_rollout_plan`
 - `google_compute_route`
 - `google_compute_router`
+- `google_compute_router_interface`
+- `google_compute_router_named_set`
+- `google_compute_router_nat_address`
+- `google_compute_router_peer`
+- `google_compute_router_route_policy`
+- `google_compute_service_attachment`
+- `google_compute_shared_vpc_host_project`
+- `google_compute_shared_vpc_service_project`
+- `google_compute_snapshot_iam`
+- `google_compute_snapshot_recycle_bin_policy`
+- `google_compute_snapshot_settings`
+- `google_compute_ssl_certificate`
+- `google_compute_ssl_policy`
+- `google_compute_storage_pool_iam`
 - `google_compute_subnetwork`
+- `google_compute_subnetwork_iam`
+- `google_compute_subnetwork_iam_binding`
+- `google_compute_subnetwork_iam_member`
+- `google_compute_target_grpc_proxy`
+- `google_compute_target_http_proxy`
+- `google_compute_target_https_proxy`
+- `google_compute_target_instance`
+- `google_compute_target_pool`
+- `google_compute_target_ssl_proxy`
+- `google_compute_target_tcp_proxy`
+- `google_compute_url_map`
+- `google_compute_vpn_gateway`
+- `google_compute_wire_group`
+- `google_compute_zone_vm_extension_policy`
+- `google_config_deployment`
+- `google_container_analysis_note`
+- `google_container_analysis_note_iam`
+- `google_container_analysis_occurrence`
+- `google_container_registry`
+- `google_data_catalog_entry`
+- `google_data_catalog_entry_group`
+- `google_data_catalog_entry_group_iam`
+- `google_data_catalog_policy_tag`
+- `google_data_catalog_policy_tag_iam`
+- `google_data_catalog_policy_tag_iam_binding`
+- `google_data_catalog_policy_tag_iam_member`
+- `google_data_catalog_tag`
+- `google_data_catalog_tag_template`
+- `google_data_catalog_tag_template_iam`
+- `google_data_catalog_taxonomy`
+- `google_data_catalog_taxonomy_iam`
+- `google_data_catalog_taxonomy_iam_binding`
+- `google_data_catalog_taxonomy_iam_member`
+- `google_data_fusion_instance_iam`
+- `google_data_loss_prevention_content_policy`
+- `google_data_loss_prevention_deidentify_template`
+- `google_data_loss_prevention_inspect_template`
+- `google_data_loss_prevention_stored_info_type`
+- `google_database_migration_service_connection_profile`
+- `google_database_migration_service_private_connection`
+- `google_dataform_config`
+- `google_dataform_folder`
+- `google_dataform_repository`
+- `google_dataform_repository_iam`
+- `google_dataform_repository_iam_binding`
+- `google_dataform_repository_iam_member`
+- `google_dataform_repository_release_config`
+- `google_dataform_repository_workflow_config`
+- `google_dataform_team_folder`
+- `google_dataplex_aspect_type`
+- `google_dataplex_aspect_type_iam`
+- `google_dataplex_aspect_type_iam_binding`
+- `google_dataplex_aspect_type_iam_member`
+- `google_dataplex_asset_iam`
+- `google_dataplex_data_asset`
+- `google_dataplex_data_product`
+- `google_dataplex_data_product_data_asset`
+- `google_dataplex_data_product_iam`
+- `google_dataplex_datascan_iam`
+- `google_dataplex_datascan_iam_binding`
+- `google_dataplex_datascan_iam_member`
+- `google_dataplex_entry`
+- `google_dataplex_entry_group`
+- `google_dataplex_entry_group_iam`
+- `google_dataplex_entry_link`
+- `google_dataplex_entry_type`
+- `google_dataplex_entry_type_iam`
+- `google_dataplex_glossary`
+- `google_dataplex_glossary_category`
+- `google_dataplex_glossary_iam`
+- `google_dataplex_glossary_term`
+- `google_dataplex_lake_iam`
+- `google_dataplex_lake_iam_binding`
+- `google_dataplex_metadata_feed`
+- `google_dataplex_task_iam`
+- `google_dataplex_zone_iam`
+- `google_dataplex_zone_iam_binding`
+- `google_dataproc_autoscaling_policy`
+- `google_dataproc_autoscaling_policy_iam`
+- `google_dataproc_cluster_iam`
+- `google_dataproc_cluster_iam_binding`
+- `google_dataproc_cluster_iam_member`
+- `google_dataproc_job_iam`
+- `google_dataproc_metastore_database_iam`
+- `google_dataproc_metastore_federation_iam`
+- `google_dataproc_metastore_service_iam`
+- `google_dataproc_metastore_table_iam`
+- `google_dataproc_session_template`
+- `google_dataproc_workflow_template`
+- `google_datastream_connection_profile`
+- `google_datastream_private_connection`
+- `google_deployment_manager_deployment`
+- `google_design_center_space_iam`
+- `google_developer_connect_account_connector`
+- `google_developer_connect_connection`
+- `google_developer_connect_git_repository_link`
+- `google_developer_connect_insights_config`
+- `google_discovery_engine_data_store_iam`
+- `google_discovery_engine_search_engine_iam`
+- `google_discovery_engine_search_engine_iam_binding`
+- `google_discovery_engine_search_engine_iam_member`
+- `google_dns_managed_zone_iam`
+- `google_dns_managed_zone_iam_binding`
+- `google_dns_policy`
+- `google_dns_record_set`
+- `google_dns_response_policy`
+- `google_dns_response_policy_rule`
+- `google_endpoints_service`
+- `google_endpoints_service_consumers_iam`
+- `google_endpoints_service_iam`
+- `google_endpoints_service_iam_binding`
+- `google_essential_contacts_contact`
+- `google_eventarc_channel`
+- `google_eventarc_enrollment`
+- `google_eventarc_google_api_source`
+- `google_eventarc_google_channel_config`
+- `google_eventarc_pipeline_iam`
+- `google_eventarc_trigger`
+- `google_filestore_snapshot`
+- `google_firebase_ai_logic_config`
+- `google_firebase_ai_logic_prompt_template`
+- `google_firebase_ai_logic_prompt_template_lock`
+- `google_firebase_android_app`
+- `google_firebase_app_check_app_attest_config`
+- `google_firebase_app_check_debug_token`
+- `google_firebase_app_check_device_check_config`
+- `google_firebase_app_check_play_integrity_config`
+- `google_firebase_app_check_recaptcha_enterprise_config`
+- `google_firebase_app_check_recaptcha_v3_config`
+- `google_firebase_app_check_resource_policy`
+- `google_firebase_app_check_service_config`
+- `google_firebase_app_hosting_default_domain`
+- `google_firebase_app_hosting_domain`
+- `google_firebase_app_hosting_traffic`
+- `google_firebase_apple_app`
+- `google_firebase_hosting_channel`
+- `google_firebase_hosting_custom_domain`
+- `google_firebase_hosting_release`
+- `google_firebase_hosting_version`
+- `google_firebase_project`
+- `google_firebase_remote_config_remote_config`
+- `google_firebase_storage_bucket`
+- `google_firebase_storage_default_bucket`
+- `google_firebase_web_app`
+- `google_firebaserules_release`
+- `google_firebaserules_ruleset`
+- `google_firestore_backup_schedule`
+- `google_firestore_field`
+- `google_firestore_index`
+- `google_firestore_user_creds`
+- `google_folder`
+- `google_folder_access_approval_settings`
+- `google_folder_iam`
+- `google_folder_iam_audit_config`
+- `google_folder_iam_binding`
+- `google_folder_iam_member`
+- `google_folder_organization_policy`
+- `google_folder_service_identity`
+- `google_gemini_code_tools_setting`
+- `google_gemini_code_tools_setting_binding`
+- `google_gemini_data_analytics_data_agent_iam`
+- `google_gemini_data_sharing_with_google_setting`
+- `google_gemini_data_sharing_with_google_setting_binding`
+- `google_gemini_gda_observability_setting`
+- `google_gemini_gda_observability_setting_binding`
+- `google_gemini_gemini_gcp_enablement_setting`
+- `google_gemini_gemini_gcp_enablement_setting_binding`
+- `google_gemini_gibq_observability_setting`
+- `google_gemini_gibq_observability_setting_binding`
+- `google_gemini_logging_setting`
+- `google_gemini_logging_setting_binding`
+- `google_gemini_release_channel_setting`
+- `google_gemini_release_channel_setting_binding`
+- `google_gemini_repository_group_iam`
+- `google_gke_backup_backup_channel`
+- `google_gke_backup_backup_plan_iam`
+- `google_gke_backup_restore_channel`
+- `google_gke_backup_restore_plan`
+- `google_gke_backup_restore_plan_iam`
+- `google_gke_hub_feature`
+- `google_gke_hub_feature_iam`
+- `google_gke_hub_feature_membership`
+- `google_gke_hub_fleet`
+- `google_gke_hub_membership`
+- `google_gke_hub_membership_binding`
+- `google_gke_hub_membership_iam`
+- `google_gke_hub_membership_rbac_role_binding`
+- `google_gke_hub_namespace`
+- `google_gke_hub_rollout_sequence`
+- `google_gke_hub_scope`
+- `google_gke_hub_scope_iam`
+- `google_gke_hub_scope_iam_member`
+- `google_gke_hub_scope_rbac_role_binding`
+- `google_healthcare_consent_store_iam`
+- `google_healthcare_dataset_iam`
+- `google_healthcare_dicom_store_iam`
+- `google_healthcare_fhir_store_iam`
+- `google_healthcare_hl7_v2_store_iam`
+- `google_iam_access_boundary_policy`
+- `google_iam_deny_policy`
+- `google_iam_folder_access_policy`
+- `google_iam_folders_policy_binding`
+- `google_iam_oauth_client`
+- `google_iam_oauth_client_credential`
+- `google_iam_organization_access_policy`
+- `google_iam_organizations_policy_binding`
+- `google_iam_principal_access_boundary_policy`
+- `google_iam_project_access_policy`
+- `google_iam_projects_policy_binding`
+- `google_iam_workforce_pool`
+- `google_iam_workforce_pool_iam`
+- `google_iam_workforce_pool_provider`
+- `google_iam_workforce_pool_provider_key`
+- `google_iam_workforce_pool_provider_scim_tenant`
+- `google_iam_workforce_pool_provider_scim_token`
+- `google_iam_workload_identity_pool`
+- `google_iam_workload_identity_pool_iam`
+- `google_iam_workload_identity_pool_managed_identity`
+- `google_iam_workload_identity_pool_namespace`
+- `google_iam_workload_identity_pool_provider`
+- `google_iap_agent_registry_agent_iam`
+- `google_iap_agent_registry_endpoint_iam`
+- `google_iap_agent_registry_iam`
+- `google_iap_agent_registry_mcp_server_iam`
+- `google_iap_app_engine_service_iam`
+- `google_iap_app_engine_version_iam`
+- `google_iap_location_web_iam`
+- `google_iap_settings`
+- `google_iap_tunnel_dest_group`
+- `google_iap_tunnel_dest_group_iam`
+- `google_iap_tunnel_iam`
+- `google_iap_tunnel_instance_iam`
+- `google_iap_tunnel_instance_iam_binding`
+- `google_iap_tunnel_instance_iam_member`
+- `google_iap_web_backend_service_iam`
+- `google_iap_web_backend_service_iam_member`
+- `google_iap_web_cloud_run_service_iam`
+- `google_iap_web_cloud_run_service_iam_binding`
+- `google_iap_web_cloud_run_service_iam_member`
+- `google_iap_web_forwarding_rule_service_iam`
+- `google_iap_web_iam`
+- `google_iap_web_region_backend_service_iam`
+- `google_iap_web_region_forwarding_rule_service_iam`
+- `google_iap_web_type_app_engine_iam`
+- `google_iap_web_type_compute_iam`
+- `google_identity_platform_config`
+- `google_identity_platform_default_supported_idp_config`
+- `google_identity_platform_inbound_saml_config`
+- `google_identity_platform_oauth_idp_config`
+- `google_identity_platform_tenant`
+- `google_identity_platform_tenant_default_supported_idp_config`
+- `google_identity_platform_tenant_inbound_saml_config`
+- `google_identity_platform_tenant_oauth_idp_config`
+- `google_integrations_auth_config`
+- `google_integrations_certificate`
+- `google_integrations_client`
+- `google_integrations_sfdc_channel`
+- `google_integrations_sfdc_instance`
+- `google_kms_autokey_config`
+- `google_kms_crypto_key_iam`
+- `google_kms_crypto_key_iam_binding`
+- `google_kms_crypto_key_iam_member`
+- `google_kms_ekm_connection`
+- `google_kms_ekm_connection_iam`
+- `google_kms_folder_kaj_policy_config`
+- `google_kms_key_handle`
 - `google_kms_key_ring`
+- `google_kms_key_ring_iam`
+- `google_kms_key_ring_iam_binding`
+- `google_kms_key_ring_iam_member`
+- `google_kms_key_ring_import_job`
+- `google_kms_organization_kaj_policy_config`
+- `google_kms_project_autokey_config`
+- `google_kms_project_kaj_policy_config`
+- `google_kms_secret_ciphertext`
+- `google_logging_billing_account_exclusion`
+- `google_logging_billing_account_sink`
+- `google_logging_folder_exclusion`
+- `google_logging_folder_settings`
+- `google_logging_folder_sink`
+- `google_logging_linked_dataset`
+- `google_logging_log_scope`
+- `google_logging_log_view`
+- `google_logging_log_view_iam`
+- `google_logging_log_view_iam_binding`
+- `google_logging_log_view_iam_member`
+- `google_logging_metric`
+- `google_logging_organization_exclusion`
+- `google_logging_organization_settings`
+- `google_logging_organization_sink`
+- `google_logging_project_exclusion`
+- `google_logging_project_sink`
+- `google_logging_saved_query`
+- `google_managed_kafka_acl`
+- `google_managed_kafka_acl_binding`
+- `google_managed_kafka_connector`
+- `google_managed_kafka_topic`
+- `google_memorystore_acl_policy`
+- `google_memorystore_auth_token`
+- `google_memorystore_instance_desired_user_created_endpoints`
+- `google_memorystore_token_auth_user`
+- `google_migration_center_assets_export_job`
+- `google_migration_center_discovery_client`
+- `google_migration_center_group`
+- `google_migration_center_import_data_file`
+- `google_migration_center_import_job`
+- `google_migration_center_preference_set`
+- `google_migration_center_report`
+- `google_migration_center_report_config`
+- `google_migration_center_settings`
+- `google_migration_center_source`
+- `google_monitoring_alert_policy`
+- `google_monitoring_custom_service`
+- `google_monitoring_dashboard`
+- `google_monitoring_group`
+- `google_monitoring_metric_descriptor`
+- `google_monitoring_monitored_project`
+- `google_monitoring_notification_channel`
+- `google_monitoring_service`
+- `google_monitoring_slo`
+- `google_monitoring_snooze`
+- `google_monitoring_uptime_check_config`
+- `google_netapp_active_directory`
+- `google_netapp_backup_policy`
+- `google_netapp_backup_vault`
+- `google_netapp_host_group`
+- `google_netapp_kmsconfig`
+- `google_netapp_volume`
+- `google_netapp_volume_quota_rule`
+- `google_network_connectivity_destination`
+- `google_network_connectivity_gateway_advertised_route`
+- `google_network_connectivity_group`
+- `google_network_connectivity_hub`
+- `google_network_connectivity_hub_iam`
+- `google_network_connectivity_internal_range`
+- `google_network_connectivity_policy_based_route`
+- `google_network_connectivity_regional_endpoint`
+- `google_network_connectivity_service_connection_policy`
+- `google_network_management_organization_vpc_flow_logs_config`
+- `google_network_management_vpc_flow_logs_config`
+- `google_network_security_address_group`
+- `google_network_security_address_group_iam`
+- `google_network_security_authorization_policy`
+- `google_network_security_authz_policy`
+- `google_network_security_backend_authentication_config`
+- `google_network_security_client_tls_policy`
+- `google_network_security_firewall_endpoint_association`
+- `google_network_security_gateway_security_policy`
+- `google_network_security_gateway_security_policy_rule`
+- `google_network_security_intercept_deployment`
+- `google_network_security_intercept_deployment_group`
+- `google_network_security_intercept_endpoint_group`
+- `google_network_security_intercept_endpoint_group_association`
+- `google_network_security_mirroring_deployment`
+- `google_network_security_mirroring_deployment_group`
+- `google_network_security_mirroring_endpoint`
+- `google_network_security_mirroring_endpoint_group`
+- `google_network_security_mirroring_endpoint_group_association`
+- `google_network_security_security_profile`
+- `google_network_security_security_profile_group`
+- `google_network_security_server_tls_policy`
+- `google_network_security_tls_inspection_policy`
+- `google_network_security_url_lists`
+- `google_network_services_authz_extension`
+- `google_network_services_edge_cache_keyset`
+- `google_network_services_endpoint_policy`
+- `google_network_services_grpc_route`
+- `google_network_services_http_route`
+- `google_network_services_mesh`
+- `google_network_services_service_binding`
+- `google_network_services_service_lb_policies`
+- `google_network_services_tcp_route`
+- `google_network_services_tls_route`
+- `google_observability_bucket`
+- `google_observability_folder_settings`
+- `google_observability_link`
+- `google_observability_organization_settings`
+- `google_observability_project_settings`
+- `google_observability_trace_scope`
+- `google_oracle_database_autonomous_database_wallet`
+- `google_oracle_database_odb_dns_zone`
+- `google_oracle_database_odb_network`
+- `google_oracle_database_odb_subnet`
+- `google_org_policy_custom_constraint`
+- `google_org_policy_policy`
+- `google_organization_access_approval_settings`
+- `google_organization_iam`
+- `google_organization_iam_audit_config`
+- `google_organization_iam_binding`
+- `google_organization_iam_custom_role`
+- `google_organization_iam_member`
+- `google_organization_policy`
+- `google_organization_service_identity`
+- `google_os_config_guest_policies`
+- `google_os_config_os_policy_assignment`
+- `google_os_config_patch_deployment`
+- `google_os_config_v2_policy_orchestrator`
+- `google_os_config_v2_policy_orchestrator_for_folder`
+- `google_os_config_v2_policy_orchestrator_for_organization`
+- `google_os_login_ssh_public_key`
+- `google_privateca_ca_pool_iam`
+- `google_privateca_ca_pool_iam_binding`
+- `google_privateca_ca_pool_iam_member`
+- `google_privateca_certificate`
+- `google_privateca_certificate_template`
+- `google_privateca_certificate_template_iam`
+- `google_privileged_access_manager_entitlement`
+- `google_privileged_access_manager_settings`
+- `google_project`
+- `google_project_access_approval_settings`
+- `google_project_default_service_accounts`
+- `google_project_iam`
+- `google_project_iam_audit_config`
 - `google_project_iam_binding`
+- `google_project_iam_custom_role`
 - `google_project_iam_member`
+- `google_project_iam_member_remove`
 - `google_project_iam_policy`
+- `google_project_organization_policy`
 - `google_project_service`
+- `google_project_service_identity`
+- `google_project_usage_export_bucket`
+- `google_public_ca_external_account_key`
+- `google_pubsub_schema`
+- `google_pubsub_schema_iam`
+- `google_pubsub_subscription_iam`
+- `google_pubsub_subscription_iam_binding`
+- `google_pubsub_subscription_iam_member`
+- `google_pubsub_topic_iam`
+- `google_pubsub_topic_iam_binding`
 - `google_pubsub_topic_iam_member`
+- `google_redis_cluster_acl_policy`
+- `google_redis_cluster_auth_token`
+- `google_redis_cluster_token_auth_user`
+- `google_redis_cluster_user_created_connections`
+- `google_resource_manager_boundary`
+- `google_resource_manager_boundary_config`
+- `google_resource_manager_capability`
+- `google_resource_manager_capability_config`
+- `google_resource_manager_lien`
+- `google_runtimeconfig_config`
+- `google_runtimeconfig_config_iam`
+- `google_runtimeconfig_variable`
+- `google_scc_event_threat_detection_custom_module`
+- `google_scc_folder_custom_module`
+- `google_scc_folder_notification_config`
+- `google_scc_folder_scc_big_query_export`
+- `google_scc_management_folder_security_health_analytics_custom_module`
+- `google_scc_management_organization_event_threat_detection_custom_module`
+- `google_scc_management_organization_security_health_analytics_custom_module`
+- `google_scc_management_project_security_health_analytics_custom_module`
+- `google_scc_mute_config`
+- `google_scc_notification_config`
+- `google_scc_notification_service_account`
+- `google_scc_organization_custom_module`
+- `google_scc_organization_scc_big_query_export`
+- `google_scc_project_custom_module`
+- `google_scc_project_notification_config`
+- `google_scc_project_scc_big_query_export`
+- `google_scc_source`
+- `google_scc_source_iam`
+- `google_scc_v2_folder_mute_config`
+- `google_scc_v2_folder_notification_config`
+- `google_scc_v2_folder_scc_big_query_export`
+- `google_scc_v2_organization_mute_config`
+- `google_scc_v2_organization_notification_config`
+- `google_scc_v2_organization_scc_big_query_export`
+- `google_scc_v2_organization_scc_big_query_exports`
+- `google_scc_v2_organization_source`
+- `google_scc_v2_organization_source_iam`
+- `google_scc_v2_project_mute_config`
+- `google_scc_v2_project_notification_config`
+- `google_scc_v2_project_scc_big_query_export`
+- `google_secret_manager_regional_secret_iam`
+- `google_secret_manager_regional_secret_iam_binding`
+- `google_secret_manager_regional_secret_iam_member`
+- `google_secret_manager_regional_secret_version`
+- `google_secret_manager_secret_iam`
+- `google_secret_manager_secret_iam_binding`
+- `google_secret_manager_secret_iam_member`
 - `google_secret_manager_secret_version`
+- `google_secure_source_manager_instance_iam`
+- `google_secure_source_manager_instance_iam_binding`
+- `google_secure_source_manager_instance_iam_member`
+- `google_secure_source_manager_repository_iam`
+- `google_secure_source_manager_repository_iam_binding`
+- `google_secure_source_manager_repository_iam_member`
+- `google_security_scanner_scan_config`
+- `google_securityposture_posture`
+- `google_securityposture_posture_deployment`
 - `google_service_account`
+- `google_service_account_iam`
+- `google_service_account_iam_binding`
 - `google_service_account_iam_member`
 - `google_service_account_key`
+- `google_service_directory_endpoint`
+- `google_service_directory_namespace`
+- `google_service_directory_namespace_iam`
+- `google_service_directory_namespace_iam_binding`
+- `google_service_directory_service`
+- `google_service_directory_service_iam`
+- `google_service_directory_service_iam_binding`
 - `google_service_networking_connection`
+- `google_service_networking_peered_dns_domain`
+- `google_service_networking_vpc_service_controls`
+- `google_service_usage_consumer_quota_override`
+- `google_service_usage_v2_consumer_policy`
+- `google_site_verification_owner`
+- `google_site_verification_web_resource`
+- `google_sourcerepo_repository_iam`
+- `google_sourcerepo_repository_iam_binding`
+- `google_sourcerepo_repository_iam_member`
+- `google_spanner_backup_schedule`
 - `google_spanner_database`
+- `google_spanner_database_iam`
+- `google_spanner_database_iam_binding`
+- `google_spanner_database_iam_member`
+- `google_spanner_instance_config`
+- `google_spanner_instance_iam`
+- `google_spanner_instance_iam_binding`
+- `google_spanner_instance_iam_member`
 - `google_sql_database`
+- `google_sql_provision_script`
+- `google_sql_source_representation_instance`
+- `google_sql_ssl_cert`
 - `google_sql_user`
+- `google_storage_batch_operations_job`
+- `google_storage_bucket_access_control`
+- `google_storage_bucket_acl`
+- `google_storage_bucket_iam`
 - `google_storage_bucket_iam_binding`
 - `google_storage_bucket_iam_member`
+- `google_storage_bucket_object`
+- `google_storage_control_folder_intelligence_config`
+- `google_storage_control_organization_intelligence_config`
+- `google_storage_control_project_feature_config`
+- `google_storage_control_project_intelligence_config`
+- `google_storage_default_object_access_control`
+- `google_storage_default_object_acl`
+- `google_storage_folder`
+- `google_storage_hmac_key`
+- `google_storage_managed_folder`
+- `google_storage_managed_folder_iam`
+- `google_storage_managed_folder_iam_binding`
+- `google_storage_managed_folder_iam_member`
+- `google_storage_notification`
+- `google_storage_object_access_control`
+- `google_storage_object_acl`
+- `google_storage_transfer_agent_pool`
+- `google_storage_transfer_job`
+- `google_tags_location_tag_binding`
+- `google_tags_tag_binding`
+- `google_tags_tag_key`
+- `google_tags_tag_key_iam`
+- `google_tags_tag_key_iam_binding`
+- `google_tags_tag_key_iam_member`
+- `google_tags_tag_value`
+- `google_tags_tag_value_iam`
+- `google_tags_tag_value_iam_binding`
+- `google_tags_tag_value_iam_member`
+- `google_vertex_ai_agent_anomaly_detection_scope`
+- `google_vertex_ai_cache_config`
+- `google_vertex_ai_dataset`
+- `google_vertex_ai_endpoint_iam`
+- `google_vertex_ai_evaluation_item`
+- `google_vertex_ai_evaluation_metric`
+- `google_vertex_ai_feature_group`
+- `google_vertex_ai_feature_group_feature`
+- `google_vertex_ai_feature_group_iam`
+- `google_vertex_ai_feature_online_store_featureview_iam`
+- `google_vertex_ai_feature_online_store_iam`
+- `google_vertex_ai_featurestore_entitytype`
+- `google_vertex_ai_featurestore_entitytype_feature`
+- `google_vertex_ai_featurestore_entitytype_iam`
+- `google_vertex_ai_featurestore_iam`
+- `google_vertex_ai_index`
+- `google_vertex_ai_index_endpoint`
+- `google_vertex_ai_metadata_store`
+- `google_vertex_ai_model`
+- `google_vertex_ai_publisher_model_config`
+- `google_vertex_ai_reasoning_engine_iam`
+- `google_vertex_ai_semantic_governance_policy`
+- `google_vertex_ai_tensorboard_experiment`
+- `google_vertex_ai_tensorboard_run`
+- `google_vmwareengine_datastore`
+- `google_vmwareengine_external_access_rule`
+- `google_vmwareengine_network`
+- `google_vmwareengine_network_peering`
+- `google_vmwareengine_network_policy`
+- `google_vmwareengine_subnet`
+- `google_workbench_instance_iam`
+- `google_workbench_instance_iam_binding`
+- `google_workload_identity_service_agent`
+- `google_workstations_workstation_config_iam`
+- `google_workstations_workstation_config_iam_binding`
+- `google_workstations_workstation_config_iam_member`
+- `google_workstations_workstation_iam`
+- `google_workstations_workstation_iam_binding`
+- `google_workstations_workstation_iam_member`
 
 ## Cloudflare
 
@@ -658,28 +3930,33 @@ Free types (no charge of their own):
 |---|---|---|---|
 | `aws.cloudwatch_logs` | resource | `aws_lambda_function`, `aws_ecs_task_definition`, `aws_api_gateway_stage`, `aws_flow_log` | CloudWatch Logs charges per GB ingested. Lambda functions, ECS tasks using the awslogs driver, API Gateway access logs and VPC flow logs all send logs there by default. |
 | `aws.cross_az_transfer` | flow | `*` | Data between availability zones in the same region is charged per GB in each direction: once leaving the source zone and once entering the target zone. Traffic to and from regional services and load balancers is not charged this way. When AWS picks the zone (a database or cache in a multi-zone subnet group), the estimate charges the expected share that crosses zones. |
+| `aws.documentdb_extended_support` | resource | `aws_docdb_cluster_instance` | DocumentDB 3.6 left standard support on 30 March 2026. Every vCPU hour of its instances is charged on top, twice as much from the third year. |
 | `aws.ebs_root_volumes` | resource | `aws_instance` | Every instance has an EBS root volume that is charged like any other volume, even when the code never declares it. |
 | `aws.ebs_snapshots` | resource | `aws_backup_plan`, `aws_dlm_lifecycle_policy` | Backup plans and lifecycle policies keep EBS snapshots, which are charged per GB-month of changed blocks stored. |
-| `aws.eks_extended_support` | resource | `aws_eks_cluster` | An EKS cluster on a Kubernetes version past standard support pays the extended support rate for its control plane, several times the standard rate. |
+| `aws.eks_extended_support` | resource | `aws_eks_cluster` | An EKS cluster on a Kubernetes version past standard support pays the extended support rate on top of the hourly one, six times as much in all. With the upgrade policy STANDARD, AWS upgrades the cluster at that point instead and nothing is added. |
+| `aws.elasticache_extended_support` | resource | `aws_elasticache_cluster`, `aws_elasticache_replication_group` | Redis OSS versions past the end of standard support add 80% to the price of every node, and 160% from the third year. Valkey and later versions do not. |
 | `aws.inter_region_transfer` | flow | `*` | Data sent to another AWS region, to a resource of this stack or to a hosted service that runs there, is charged per GB by the pair of regions. Data coming in is free. |
 | `aws.internet_egress` | flow | `*` | Data sent from AWS to the internet is charged per GB in tiers. CloudFront's data out is priced by its own cost model. |
-| `aws.kms_keys` | resource | `aws_kms_key` | Each customer managed key also charges for requests, including the encrypt and decrypt calls that other services such as S3 and EBS make on your behalf. |
+| `aws.kms_keys` | resource | `aws_kms_key` | Each customer managed key also charges for requests, including the encrypt and decrypt calls that other services such as S3 and EBS make on your behalf. Signing and encrypting with an elliptic curve, ML-DSA or larger RSA key costs five times as much, and those requests have no free 20,000. |
 | `aws.lb_capacity_units` | resource | `aws_lb` | Load balancers charge per capacity unit hour on top of their hourly charge. Each hour is billed on the largest of new connections, active connections, data processed and (for application load balancers) rule evaluations, divided by what one unit covers. The estimate works out each hour of the day's load profile and adds them up, so a sharp evening peak costs more than the monthly average would show. |
 | `aws.nat_data_processing` | flow | `*` | A NAT gateway charges for every GB it processes, in addition to its hourly charge. The amount comes from the data flows that pass through it. |
+| `aws.opensearch_extended_support` | resource | `aws_opensearch_domain`, `aws_elasticsearch_domain` | Search engine versions past the end of standard support pay a rate for each normalized instance hour, and the oldest of them, since 7 November 2026, as much again as the instances themselves cost. |
 | `aws.public_ipv4` | resource | `aws_instance`, `aws_lb` | AWS charges by the hour for every public IPv4 address. An instance launched with a public address and each zone node of an internet-facing load balancer hold one. Elastic IPs are priced by their own cost model, so a NAT gateway's address is counted there. |
-| `aws.rds_extended_support` | resource | `aws_db_instance`, `aws_rds_cluster_instance` | RDS and Aurora charge per vCPU hour for an engine major version past the end of standard support. The rate shown is the one for the first two years; it rises in the third. |
+| `aws.rds_extended_support` | resource | `aws_db_instance`, `aws_rds_cluster_instance` | RDS and Aurora charge for every vCPU hour (or capacity unit hour) of an engine major version past the end of standard support. For most engines the rate doubles in the third year. |
 | `aws.rds_managed_secret` | resource | `aws_db_instance`, `aws_rds_cluster` | With manage_master_user_password, RDS keeps the master password in a Secrets Manager secret that it creates and rotates. The secret is charged by the month like any other. |
 | `aws.regional_public_transfer` | flow | `*` | The service at the other end runs in AWS in the same region, so data over public addresses is charged at the regional rate in each direction instead of as internet egress. A private endpoint or peering, where the service offers one, changes this charge. |
 | `aws.secrets_manager` | resource | `aws_secretsmanager_secret` | Secrets Manager charges for API calls in addition to the monthly fee per secret. Applications that read a secret on every request can make this the larger charge. |
 | `azure.bandwidth_egress` | flow | `*` | Data sent from Azure to the internet is charged per GB in tiers after the first 100 GB each month. The bandwidth pricing page lists no charge for transfer between availability zones in one region, so inter-zone flows add nothing here. |
 | `azure.inter_region_transfer` | flow | `*` | Data sent to another Azure region, to a resource of this stack or to a hosted service that runs there, is charged per GB by the sending region. Data coming in is free. |
+| `azure.lb_overage_rules` | resource | `azurerm_lb_rule`, `azurerm_lb_outbound_rule` | A Standard load balancer includes five load balancing and outbound rules in its hourly price. Each further rule is charged by the hour. |
 | `azure.log_analytics_ingestion` | resource | `azurerm_monitor_diagnostic_setting` | A diagnostic setting that sends logs or metrics to a Log Analytics workspace is charged per GB ingested by the workspace, on top of the resource it watches. |
-| `azure.managed_disk_os` | resource | `azurerm_linux_virtual_machine`, `azurerm_windows_virtual_machine`, `azurerm_linux_virtual_machine_scale_set` | Every virtual machine and scale set instance has a managed OS disk, billed at the size tier that holds it, even when the code declares no azurerm_managed_disk. |
-| `azure.public_ip` | resource | `azurerm_kubernetes_cluster`, `azurerm_linux_virtual_machine_scale_set` | Standard public IP addresses are charged by the hour. AKS creates one for the outbound load balancer unless another outbound type is set, and a scale set with a public IP configuration gives every instance its own address. Addresses declared as azurerm_public_ip are priced by their own cost model. |
-| `gcp.boot_disks` | resource | `google_compute_instance` | Every instance has a boot persistent disk, charged per GiB-month by disk type, even when the code declares no google_compute_disk. |
-| `gcp.cloud_logging_ingestion` | resource | `google_container_cluster`, `google_cloud_run_v2_service`, `google_cloudfunctions2_function`, `google_compute_instance` | Cloud Logging charges per GiB of logs stored above the free allotment each project gets per month. GKE clusters, Cloud Run services, functions and instances with the Ops Agent write logs by default. The free allotment is shared by the whole project. |
+| `azure.managed_disk_os` | resource | `azurerm_linux_virtual_machine`, `azurerm_windows_virtual_machine`, `azurerm_linux_virtual_machine_scale_set`, `azurerm_windows_virtual_machine_scale_set` | Every virtual machine and scale set instance has a managed OS disk, billed at the size tier that holds it, even when the code declares no azurerm_managed_disk. A disk kept on the host itself (diff_disk_settings) is free. |
+| `azure.public_ip` | resource | `azurerm_kubernetes_cluster`, `azurerm_linux_virtual_machine_scale_set`, `azurerm_windows_virtual_machine_scale_set` | Standard public IP addresses are charged by the hour. AKS creates one for the outbound load balancer unless another outbound type is set, and a scale set with a public IP configuration gives every instance its own address. Addresses declared as azurerm_public_ip are priced by their own cost model. |
+| `gcp.boot_disks` | resource | `google_compute_instance` | Every instance has a boot disk, charged per GiB-month by disk type, even when the code declares no google_compute_disk, and also while the instance is stopped. |
+| `gcp.cloud_logging_ingestion` | resource | `google_container_cluster`, `google_cloud_run_v2_service`, `google_cloud_run_service`, `google_cloud_run_v2_job`, `google_cloudfunctions2_function`, `google_cloudfunctions_function` | Cloud Logging charges per GiB of logs stored above the free allotment each project gets per month. GKE clusters, Cloud Run services and functions write logs by default. The free allotment is shared by the whole project. |
 | `gcp.egress` | flow | `*` | Google Cloud charges per GiB for data sent to the internet, between regions and between zones in the same region. A hosted service in the same region is reached at the inter-zone rate. The rate to another region depends on the pair of regions; the estimate uses the lowest one listed from the sending region and names the others as alternatives. |
 | `gcp.external_ip` | resource | `google_compute_instance` | An access_config block without nat_ip gives the instance an ephemeral external IPv4 address, which is charged by the hour like a static one. Static addresses (google_compute_address) are priced by their own cost model. Forwarding rule addresses are covered by the forwarding rule's charge. |
+| `gcp.vm_logging` | resource | `google_compute_instance`, `google_compute_instance_group_manager`, `google_compute_region_instance_group_manager` | A virtual machine sends logs to Cloud Logging once the Ops Agent is installed on it, which no template does by itself. Give log_bytes_ingested_per_month for machines that have it. |
 | `mongodbatlas.data_transfer` | flow | `mongodbatlas_advanced_cluster`, `mongodbatlas_cluster` | Atlas passes on the cloud's transfer charge for data its clusters send: least inside the region, more to another region and most to the internet. The page gives a range; the estimate uses the top of the range inside a region and the lowest rate elsewhere, which is the rate for United States regions. |
 
 ## Expansion rules
@@ -710,356 +3987,535 @@ component unpriced with reason `price_not_found`; it never produces a wrong pric
 
 | Where | Component | Service | Filters |
 |---|---|---|---|
-| `aws_api_gateway_rest_api` | `requests` | AmazonApiGateway | productFamily = API Calls; usagetype_suffix = ApiGatewayRequest |
-| `aws_apigatewayv2_api` | `http_requests` | AmazonApiGateway | productFamily = API Calls; usagetype_suffix = ApiGatewayHttpRequest |
-| `aws_apigatewayv2_api` | `websocket_messages` | AmazonApiGateway | productFamily = WebSocket; usagetype_suffix = ApiGatewayMessage |
-| `aws_apigatewayv2_api` | `websocket_connection_minutes` | AmazonApiGateway | productFamily = WebSocket; usagetype_suffix = ApiGatewayMinute |
-| `aws_autoscaling_group` | `instance_hours` | AmazonEC2 | capacitystatus = Used; instanceType = ${attrs.instance_type}; licenseModel = No License required; operatingSystem = ${attrs.operating_system}; preInstalledSw = NA; productFamily = Compute Instance; tenancy = Shared |
-| `aws_cloudfront_distribution` | `data_out` | AmazonCloudFront | productFamily = Data Transfer; transferType = CloudFront Outbound; usagetype_prefix = ${(region.startsWith('ap-northeast-1') \|\| region.startsWith('ap-northeast-3') ? 'JP' : (region.startsWith('ap-southeast-2') \|\| region.startsWith('ap-southeast-4') \|\| region.startsWith('ap-southeast-6') ? 'AU' : (region.startsWith('ap-south-') ? 'IN' : (region.startsWith('ap-') ? 'AP' : (region.startsWith('us-gov-') ? 'none' : (region.startsWith('us-') ? 'US' : (region.startsWith('ca-') ? 'CA' : (region.startsWith('eu-') ? 'EU' : (region.startsWith('me-') \|\| region.startsWith('il-') ? 'ME' : (region.startsWith('af-') ? 'ZA' : (region.startsWith('sa-') ? 'SA' : 'none')))))))))))}- |
-| `aws_cloudfront_distribution` | `https_requests` | AmazonCloudFront | productFamily = Request; requestType = CloudFront-Request-Tier2; usagetype_prefix = ${(region.startsWith('ap-northeast-1') \|\| region.startsWith('ap-northeast-3') ? 'JP' : (region.startsWith('ap-southeast-2') \|\| region.startsWith('ap-southeast-4') \|\| region.startsWith('ap-southeast-6') ? 'AU' : (region.startsWith('ap-south-') ? 'IN' : (region.startsWith('ap-') ? 'AP' : (region.startsWith('us-gov-') ? 'none' : (region.startsWith('us-') ? 'US' : (region.startsWith('ca-') ? 'CA' : (region.startsWith('eu-') ? 'EU' : (region.startsWith('me-') \|\| region.startsWith('il-') ? 'ME' : (region.startsWith('af-') ? 'ZA' : (region.startsWith('sa-') ? 'SA' : 'none')))))))))))}- |
-| `aws_cloudfront_distribution` | `data_to_origin` | AmazonCloudFront | productFamily = Data Transfer; transferType = CloudFront to Origin; usagetype_prefix = ${(region.startsWith('ap-northeast-1') \|\| region.startsWith('ap-northeast-3') ? 'JP' : (region.startsWith('ap-southeast-2') \|\| region.startsWith('ap-southeast-4') \|\| region.startsWith('ap-southeast-6') ? 'AU' : (region.startsWith('ap-south-') ? 'IN' : (region.startsWith('ap-') ? 'AP' : (region.startsWith('us-gov-') ? 'none' : (region.startsWith('us-') ? 'US' : (region.startsWith('ca-') ? 'CA' : (region.startsWith('eu-') ? 'EU' : (region.startsWith('me-') \|\| region.startsWith('il-') ? 'ME' : (region.startsWith('af-') ? 'ZA' : (region.startsWith('sa-') ? 'SA' : 'none')))))))))))}- |
-| `aws_cloudfront_distribution` | `data_out_united_states` | AmazonCloudFront | productFamily = Data Transfer; transferType = CloudFront Outbound; usagetype = US-DataTransfer-Out-Bytes |
-| `aws_cloudfront_distribution` | `https_requests_united_states` | AmazonCloudFront | productFamily = Request; requestType = CloudFront-Request-Tier2; usagetype = US-Requests-Tier2-HTTPS |
-| `aws_cloudfront_distribution` | `data_to_origin_united_states` | AmazonCloudFront | productFamily = Data Transfer; transferType = CloudFront to Origin; usagetype = US-DataTransfer-Out-OBytes |
-| `aws_cloudfront_distribution` | `data_out_canada` | AmazonCloudFront | productFamily = Data Transfer; transferType = CloudFront Outbound; usagetype = CA-DataTransfer-Out-Bytes |
-| `aws_cloudfront_distribution` | `https_requests_canada` | AmazonCloudFront | productFamily = Request; requestType = CloudFront-Request-Tier2; usagetype = CA-Requests-Tier2-HTTPS |
-| `aws_cloudfront_distribution` | `data_to_origin_canada` | AmazonCloudFront | productFamily = Data Transfer; transferType = CloudFront to Origin; usagetype = CA-DataTransfer-Out-OBytes |
-| `aws_cloudfront_distribution` | `data_out_europe` | AmazonCloudFront | productFamily = Data Transfer; transferType = CloudFront Outbound; usagetype = EU-DataTransfer-Out-Bytes |
-| `aws_cloudfront_distribution` | `https_requests_europe` | AmazonCloudFront | productFamily = Request; requestType = CloudFront-Request-Tier2; usagetype = EU-Requests-Tier2-HTTPS |
-| `aws_cloudfront_distribution` | `data_to_origin_europe` | AmazonCloudFront | productFamily = Data Transfer; transferType = CloudFront to Origin; usagetype = EU-DataTransfer-Out-OBytes |
-| `aws_cloudfront_distribution` | `data_out_india` | AmazonCloudFront | productFamily = Data Transfer; transferType = CloudFront Outbound; usagetype = IN-DataTransfer-Out-Bytes |
-| `aws_cloudfront_distribution` | `https_requests_india` | AmazonCloudFront | productFamily = Request; requestType = CloudFront-Request-Tier2; usagetype = IN-Requests-Tier2-HTTPS |
-| `aws_cloudfront_distribution` | `data_to_origin_india` | AmazonCloudFront | productFamily = Data Transfer; transferType = CloudFront to Origin; usagetype = IN-DataTransfer-Out-OBytes |
-| `aws_cloudfront_distribution` | `data_out_japan` | AmazonCloudFront | productFamily = Data Transfer; transferType = CloudFront Outbound; usagetype = JP-DataTransfer-Out-Bytes |
-| `aws_cloudfront_distribution` | `https_requests_japan` | AmazonCloudFront | productFamily = Request; requestType = CloudFront-Request-Tier2; usagetype = JP-Requests-Tier2-HTTPS |
-| `aws_cloudfront_distribution` | `data_to_origin_japan` | AmazonCloudFront | productFamily = Data Transfer; transferType = CloudFront to Origin; usagetype = JP-DataTransfer-Out-OBytes |
-| `aws_cloudfront_distribution` | `data_out_australia` | AmazonCloudFront | productFamily = Data Transfer; transferType = CloudFront Outbound; usagetype = AU-DataTransfer-Out-Bytes |
-| `aws_cloudfront_distribution` | `https_requests_australia` | AmazonCloudFront | productFamily = Request; requestType = CloudFront-Request-Tier2; usagetype = AU-Requests-Tier2-HTTPS |
-| `aws_cloudfront_distribution` | `data_to_origin_australia` | AmazonCloudFront | productFamily = Data Transfer; transferType = CloudFront to Origin; usagetype = AU-DataTransfer-Out-OBytes |
-| `aws_cloudfront_distribution` | `data_out_asia_pacific` | AmazonCloudFront | productFamily = Data Transfer; transferType = CloudFront Outbound; usagetype = AP-DataTransfer-Out-Bytes |
-| `aws_cloudfront_distribution` | `https_requests_asia_pacific` | AmazonCloudFront | productFamily = Request; requestType = CloudFront-Request-Tier2; usagetype = AP-Requests-Tier2-HTTPS |
-| `aws_cloudfront_distribution` | `data_to_origin_asia_pacific` | AmazonCloudFront | productFamily = Data Transfer; transferType = CloudFront to Origin; usagetype = AP-DataTransfer-Out-OBytes |
-| `aws_cloudfront_distribution` | `data_out_middle_east` | AmazonCloudFront | productFamily = Data Transfer; transferType = CloudFront Outbound; usagetype = ME-DataTransfer-Out-Bytes |
-| `aws_cloudfront_distribution` | `https_requests_middle_east` | AmazonCloudFront | productFamily = Request; requestType = CloudFront-Request-Tier2; usagetype = ME-Requests-Tier2-HTTPS |
-| `aws_cloudfront_distribution` | `data_to_origin_middle_east` | AmazonCloudFront | productFamily = Data Transfer; transferType = CloudFront to Origin; usagetype = ME-DataTransfer-Out-OBytes |
-| `aws_cloudfront_distribution` | `data_out_south_africa` | AmazonCloudFront | productFamily = Data Transfer; transferType = CloudFront Outbound; usagetype = ZA-DataTransfer-Out-Bytes |
-| `aws_cloudfront_distribution` | `https_requests_south_africa` | AmazonCloudFront | productFamily = Request; requestType = CloudFront-Request-Tier2; usagetype = ZA-Requests-Tier2-HTTPS |
-| `aws_cloudfront_distribution` | `data_to_origin_south_africa` | AmazonCloudFront | productFamily = Data Transfer; transferType = CloudFront to Origin; usagetype = ZA-DataTransfer-Out-OBytes |
-| `aws_cloudfront_distribution` | `data_out_south_america` | AmazonCloudFront | productFamily = Data Transfer; transferType = CloudFront Outbound; usagetype = SA-DataTransfer-Out-Bytes |
-| `aws_cloudfront_distribution` | `https_requests_south_america` | AmazonCloudFront | productFamily = Request; requestType = CloudFront-Request-Tier2; usagetype = SA-Requests-Tier2-HTTPS |
-| `aws_cloudfront_distribution` | `data_to_origin_south_america` | AmazonCloudFront | productFamily = Data Transfer; transferType = CloudFront to Origin; usagetype = SA-DataTransfer-Out-OBytes |
-| `aws_cloudwatch_composite_alarm` | `composite_alarm` | AmazonCloudWatch | productFamily = Alarm; usagetype_suffix = CW:CompositeAlarmMonitorUsage |
-| `aws_cloudwatch_log_group` | `ingestion` | AmazonCloudWatch | productFamily = Data Payload; usagetype_suffix = DataProcessing-Bytes |
-| `aws_cloudwatch_log_group` | `ingestion_infrequent_access` | AmazonCloudWatch | productFamily = Data Payload; usagetype_suffix = DataProcessingIA-Bytes |
-| `aws_cloudwatch_log_group` | `storage` | AmazonCloudWatch | productFamily = Storage Snapshot; usagetype_suffix = TimedStorage-ByteHrs |
-| `aws_cloudwatch_metric_alarm` | `standard_alarm` | AmazonCloudWatch | productFamily = Alarm; usagetype_suffix = CW:AlarmMonitorUsage |
-| `aws_cloudwatch_metric_alarm` | `high_resolution_alarm` | AmazonCloudWatch | productFamily = Alarm; usagetype_suffix = CW:HighResAlarmMonitorUsage |
-| `aws_db_instance` | `instance_hours` | AmazonRDS | databaseEngine = ${attrs.engine == 'postgres' ? 'PostgreSQL' : (attrs.engine == 'mysql' ? 'MySQL' : (attrs.engine == 'mariadb' ? 'MariaDB' : attrs.engine))}; deploymentOption = ${attrs.multi_az ? 'Multi-AZ' : 'Single-AZ'}; instanceType = ${attrs.instance_class}; productFamily = Database Instance |
-| `aws_db_instance` | `storage` | AmazonRDS | databaseEngine = ${attrs.engine == 'postgres' ? 'PostgreSQL' : (attrs.engine == 'mysql' ? 'MySQL' : (attrs.engine == 'mariadb' ? 'MariaDB' : attrs.engine))}; deploymentOption = ${attrs.multi_az ? 'Multi-AZ' : 'Single-AZ'}; productFamily = Database Storage; volumeType = ${attrs.storage_type == 'gp3' ? 'General Purpose-GP3' : (attrs.storage_type == 'io1' ? 'Provisioned IOPS' : (attrs.storage_type == 'io2' ? 'Provisioned IOPS-IO2' : (attrs.storage_type == 'standard' ? 'Magnetic' : 'General Purpose')))} |
-| `aws_db_instance` | `provisioned_iops` | AmazonRDS | databaseEngine = ${attrs.engine == 'postgres' ? 'PostgreSQL' : (attrs.engine == 'mysql' ? 'MySQL' : (attrs.engine == 'mariadb' ? 'MariaDB' : attrs.engine))}; deploymentOption = ${attrs.multi_az ? 'Multi-AZ' : 'Single-AZ'}; productFamily = Provisioned IOPS |
-| `aws_db_instance` | `backup_storage` | AmazonRDS | databaseEngine = ${attrs.engine == 'postgres' ? 'PostgreSQL' : (attrs.engine == 'mysql' ? 'MySQL' : (attrs.engine == 'mariadb' ? 'MariaDB' : 'Any'))}; productFamily = Storage Snapshot; usagetype_suffix = RDS:ChargedBackupUsage |
-| `aws_dynamodb_table` | `read_capacity` | AmazonDynamoDB | group = DDB-ReadUnits; productFamily = Provisioned IOPS |
-| `aws_dynamodb_table` | `write_capacity` | AmazonDynamoDB | group = DDB-WriteUnits; productFamily = Provisioned IOPS |
-| `aws_dynamodb_table` | `read_requests` | AmazonDynamoDB | group = DDB-ReadUnits; productFamily = Amazon DynamoDB PayPerRequest Throughput |
-| `aws_dynamodb_table` | `write_requests` | AmazonDynamoDB | group = DDB-WriteUnits; productFamily = Amazon DynamoDB PayPerRequest Throughput |
-| `aws_dynamodb_table` | `storage` | AmazonDynamoDB | productFamily = Database Storage; usagetype_suffix = TimedStorage-ByteHrs |
-| `aws_ebs_volume` | `storage` | AmazonEC2 | productFamily = Storage; volumeApiName = ${attrs.type} |
-| `aws_ebs_volume` | `provisioned_iops` | AmazonEC2 | group = EBS IOPS; productFamily = System Operation; volumeApiName = ${attrs.type} |
-| `aws_ebs_volume` | `gp3_extra_iops` | AmazonEC2 | group = EBS IOPS; productFamily = System Operation; volumeApiName = gp3 |
-| `aws_ebs_volume` | `gp3_extra_throughput` | AmazonEC2 | productFamily = Provisioned Throughput; volumeApiName = gp3 |
-| `aws_ec2_transit_gateway_vpc_attachment` | `attachment_hours` | AmazonVPC | usagetype_suffix = TransitGateway-Hours |
-| `aws_ec2_transit_gateway_vpc_attachment` | `data_processed` | AmazonVPC | usagetype_suffix = TransitGateway-Bytes |
-| `aws_ecr_repository` | `storage` | AmazonECR | usagetype_suffix = TimedStorage-ByteHrs |
-| `aws_ecs_service` | `fargate_vcpu` | AmazonECS | usagetype_suffix = Fargate-vCPU-Hours:perCPU |
-| `aws_ecs_service` | `fargate_memory` | AmazonECS | usagetype_suffix = Fargate-GB-Hours |
-| `aws_efs_file_system` | `standard_storage` | AmazonEFS | productFamily = Storage; storageClass = General Purpose |
-| `aws_efs_file_system` | `provisioned_throughput` | AmazonEFS | productFamily = Provisioned Throughput |
-| `aws_efs_file_system` | `elastic_reads` | AmazonEFS | usagetype_suffix = ElasticThroughput-Read-Bytes |
-| `aws_efs_file_system` | `elastic_writes` | AmazonEFS | usagetype_suffix = ElasticThroughput-Write-Bytes |
-| `aws_eip` | `address_hours` | AmazonVPC | usagetype_suffix = PublicIPv4:InUseAddress |
-| `aws_eks_cluster` | `cluster_hours` | AmazonEKS | usagetype_suffix = AmazonEKS-Hours:perCluster |
-| `aws_eks_node_group` | `instance_hours` | AmazonEC2 | capacitystatus = Used; instanceType = ${attrs.instance_types[0]}; licenseModel = No License required; operatingSystem = Linux; preInstalledSw = NA; productFamily = Compute Instance; tenancy = Shared |
-| `aws_eks_node_group` | `node_volumes` | AmazonEC2 | productFamily = Storage; volumeApiName = ${attrs.disk_volume_type} |
-| `aws_elasticache_cluster` | `node_hours` | AmazonElastiCache | cacheEngine = ${attrs.engine == 'memcached' ? 'Memcached' : (attrs.engine == 'valkey' ? 'Valkey' : 'Redis')}; instanceType = ${attrs.node_type}; productFamily = Cache Instance; usagetype_contains = NodeUsage:; usagetype_not_contains = ExtendedSupport |
-| `aws_elasticache_cluster` | `snapshot_storage` | AmazonElastiCache | cacheEngine = ${attrs.engine == 'memcached' ? 'Memcached' : (attrs.engine == 'valkey' ? 'Valkey' : 'Redis')}; productFamily = Storage Snapshot; usagetype_contains = ElastiCache:BackupUsage |
-| `aws_elasticache_replication_group` | `node_hours` | AmazonElastiCache | cacheEngine = ${attrs.engine == 'memcached' ? 'Memcached' : (attrs.engine == 'valkey' ? 'Valkey' : 'Redis')}; instanceType = ${attrs.node_type}; productFamily = Cache Instance; usagetype_contains = NodeUsage:; usagetype_not_contains = ExtendedSupport |
-| `aws_elasticache_replication_group` | `snapshot_storage` | AmazonElastiCache | cacheEngine = ${attrs.engine == 'memcached' ? 'Memcached' : (attrs.engine == 'valkey' ? 'Valkey' : 'Redis')}; productFamily = Storage Snapshot; usagetype_contains = ElastiCache:BackupUsage |
-| `aws_instance` | `instance_hours` | AmazonEC2 | capacitystatus = Used; instanceType = ${attrs.instance_type}; licenseModel = No License required; operatingSystem = ${attrs.operating_system}; preInstalledSw = NA; productFamily = Compute Instance; tenancy = ${attrs.tenancy == 'dedicated' ? 'Dedicated' : 'Shared'} |
-| `aws_instance` | `detailed_monitoring` | AmazonCloudWatch | productFamily = Metric; usagetype_suffix = CW:MetricMonitorUsage |
-| `aws_instance` | `cpu_credits` | AmazonEC2 | operatingSystem = ${attrs.operating_system}; productFamily = CPU Credits; usagetype_suffix = CPUCredits:${attrs.instance_type.startsWith('t3a') ? 't3a' : (attrs.instance_type.startsWith('t4g') ? 't4g' : 't3')} |
-| `aws_kms_key` | `key_months` | awskms | productFamily = Encryption Key; usagetype_suffix = KMS-Keys |
-| `aws_lambda_function` | `requests` | AWSLambda | group = AWS-Lambda-Requests |
-| `aws_lambda_function` | `duration_x86` | AWSLambda | group = AWS-Lambda-Duration |
-| `aws_lambda_function` | `duration_arm` | AWSLambda | group = AWS-Lambda-Duration-ARM |
-| `aws_launch_template` | `instance_hours` | AmazonEC2 | capacitystatus = Used; instanceType = ${attrs.instance_type}; licenseModel = No License required; operatingSystem = ${attrs.operating_system}; preInstalledSw = NA; productFamily = Compute Instance; tenancy = Shared |
-| `aws_lb` | `application_hours` | AmazonEC2 | productFamily = Load Balancer-Application; usagetype_suffix = LoadBalancerUsage |
-| `aws_lb` | `network_hours` | AmazonEC2 | productFamily = Load Balancer-Network; usagetype_suffix = LoadBalancerUsage |
-| `aws_lb` | `gateway_hours` | AmazonEC2 | productFamily = Load Balancer-Gateway; usagetype_suffix = LoadBalancerUsage |
-| `aws_msk_cluster` | `broker_hours` | AmazonMSK | group = Broker; operation = RunBroker; usagetype_isuffix = -${attrs.broker_node_group_info[0].instance_type} |
-| `aws_msk_cluster` | `broker_storage` | AmazonMSK | group = Storage; operation = RunVolume; usagetype_suffix = Kafka.Storage.GP2 |
-| `aws_nat_gateway` | `hours` | AmazonEC2 | operation = NatGateway; productFamily = NAT Gateway; usagetype_suffix = NatGateway-Hours |
-| `aws_opensearch_domain` | `data_node_hours` | AmazonES | instanceType = ${attrs.cluster_config[0].instance_type}; productFamily = Amazon OpenSearch Service Instance |
-| `aws_opensearch_domain` | `master_node_hours` | AmazonES | instanceType = ${attrs.cluster_config[0].dedicated_master_type}; productFamily = Amazon OpenSearch Service Instance |
-| `aws_opensearch_domain` | `storage` | AmazonES | productFamily = Amazon OpenSearch Service Volume; storageMedia = ${attrs.ebs_options[0].volume_type == 'gp2' ? 'GP2' : 'GP3'} |
-| `aws_rds_cluster` | `storage` | AmazonRDS | databaseEngine = ${attrs.engine == 'aurora-postgresql' ? 'Aurora PostgreSQL' : 'Aurora MySQL'}; usagetype_suffix = Aurora:StorageUsage |
-| `aws_rds_cluster` | `io_requests` | AmazonRDS | databaseEngine = ${attrs.engine == 'aurora-postgresql' ? 'Aurora PostgreSQL' : 'Aurora MySQL'}; usagetype_suffix = Aurora:StorageIOUsage |
-| `aws_rds_cluster` | `storage_io_optimized` | AmazonRDS | databaseEngine = ${attrs.engine == 'aurora-postgresql' ? 'Aurora PostgreSQL' : 'Aurora MySQL'}; usagetype_suffix = Aurora:IO-OptimizedStorageUsage |
-| `aws_rds_cluster` | `backup_storage` | AmazonRDS | databaseEngine = ${attrs.engine == 'aurora-postgresql' ? 'Aurora PostgreSQL' : 'Aurora MySQL'}; usagetype_suffix = Aurora:BackupUsage |
-| `aws_rds_cluster_instance` | `instance_hours` | AmazonRDS | databaseEngine = ${attrs.engine == 'aurora-postgresql' ? 'Aurora PostgreSQL' : 'Aurora MySQL'}; instanceType = ${attrs.instance_class}; productFamily = Database Instance |
-| `aws_rds_cluster_instance` | `serverless_capacity` | AmazonRDS | databaseEngine = ${attrs.engine == 'aurora-postgresql' ? 'Aurora PostgreSQL' : 'Aurora MySQL'}; usagetype_contains = ServerlessV2Usage |
-| `aws_route53_record` | `standard_queries` | AmazonRoute53 | productFamily = DNS Query; usagetype_suffix = DNS-Queries |
-| `aws_route53_zone` | `hosted_zone` | AmazonRoute53 | productFamily = DNS Zone |
-| `aws_s3_bucket` | `standard_storage` | AmazonS3 | productFamily = Storage; volumeType = Standard |
-| `aws_s3_bucket` | `put_requests` | AmazonS3 | group = S3-API-Tier1; productFamily = API Request; usagetype_suffix = Requests-Tier1 |
-| `aws_s3_bucket` | `get_requests` | AmazonS3 | group = S3-API-Tier2; productFamily = API Request; usagetype_suffix = Requests-Tier2 |
-| `aws_secretsmanager_secret` | `secret_months` | AWSSecretsManager | productFamily = Secret; usagetype_suffix = AWSSecretsManager-Secrets |
-| `aws_sns_topic` | `publish_requests` | AmazonSNS | productFamily = API Request; usagetype_suffix = Requests-Tier1 |
-| `aws_sqs_queue` | `requests` | AWSQueueService | productFamily = API Request; queueType = ${attrs.fifo_queue ? 'FIFO (first-in, first-out)' : 'Standard'} |
-| `aws_ssm_parameter` | `advanced_parameter` | AWSSystemsManager | usagetype_suffix = PS-Advanced-Param-Tier1 |
-| `aws_vpc_endpoint` | `endpoint_hours` | AmazonVPC | productFamily = VpcEndpoint; usagetype_suffix = VpcEndpoint-Hours |
-| `aws_vpc_endpoint` | `data_processed` | AmazonVPC | productFamily = VpcEndpoint; usagetype_suffix = VpcEndpoint-Bytes |
-| `aws_vpn_connection` | `connection_hours` | AmazonVPC | usagetype_suffix = VPN-Usage-Hours:ipsec.1 |
-| `aws_wafv2_web_acl` | `web_acl` | awswaf | usagetype_suffix = WebACLV2 |
-| `aws_wafv2_web_acl` | `rules` | awswaf | usagetype_suffix = RuleV2 |
-| `aws_wafv2_web_acl` | `requests` | awswaf | usagetype_suffix = RequestV2-Tier1 |
-| `azurerm_application_gateway` | `fixed_hours` | Application Gateway | meterName_contains = Fixed Cost; productName = Application Gateway ${attrs.sku[0].tier == 'WAF_v2' ? 'WAF v2' : 'Standard v2'} |
-| `azurerm_application_gateway` | `capacity_units` | Application Gateway | meterName_contains = Capacity Units; productName = Application Gateway ${attrs.sku[0].tier == 'WAF_v2' ? 'WAF v2' : 'Standard v2'} |
-| `azurerm_cdn_frontdoor_profile` | `base_fee` | Azure Front Door Service | meterName = ${attrs.sku_name == 'Premium_AzureFrontDoor' ? 'Premium' : 'Standard'} Base Fees |
-| `azurerm_cdn_frontdoor_profile` | `requests` | Azure Front Door Service | meterName = ${attrs.sku_name == 'Premium_AzureFrontDoor' ? 'Premium' : 'Standard'} Requests |
-| `azurerm_cdn_frontdoor_profile` | `data_out` | Azure Front Door Service | meterName = ${attrs.sku_name == 'Premium_AzureFrontDoor' ? 'Premium' : 'Standard'} Data Transfer Out |
-| `azurerm_cdn_frontdoor_profile` | `data_to_origin` | Azure Front Door Service | meterName = ${attrs.sku_name == 'Premium_AzureFrontDoor' ? 'Premium' : 'Standard'} Data Transfer In; productName = Azure Front Door |
-| `azurerm_cosmosdb_account` | `provisioned_throughput` | Azure Cosmos DB | meterName = 100 RU/s |
-| `azurerm_cosmosdb_account` | `serverless_request_units` | Azure Cosmos DB | meterName_contains = Serverless |
-| `azurerm_cosmosdb_account` | `storage` | Azure Cosmos DB | meterName = Data Stored |
-| `azurerm_data_factory` | `activity_runs` | Azure Data Factory v2 | meterName = Cloud Orchestration Activity Run; productName = Azure Data Factory v2 |
-| `azurerm_data_factory` | `data_movement` | Azure Data Factory v2 | meterName = Cloud Data Movement; productName = Azure Data Factory v2 |
-| `azurerm_eventhub_namespace` | `capacity` | Event Hubs | meterName_suffix = ${attrs.sku == 'Premium' ? 'Processing Unit' : 'Throughput Unit'}; skuName = ${attrs.sku} |
-| `azurerm_eventhub_namespace` | `ingress_events` | Event Hubs | meterName_suffix = Ingress Events; skuName = ${attrs.sku} |
-| `azurerm_key_vault` | `operations` | Key Vault | meterName = Operations; skuName = ${attrs.sku_name == 'premium' ? 'Premium' : 'Standard'} |
-| `azurerm_kubernetes_cluster` | `standard_tier_hours` | Azure Kubernetes Service | meterName_contains = Uptime SLA; skuName = Standard |
-| `azurerm_kubernetes_cluster` | `default_pool_vm_hours` | Virtual Machines | armSkuName = ${attrs.default_node_pool[0].vm_size}; meterName_not_contains = Low Priority; productName_not_contains = Windows; skuName_not_contains = Spot |
-| `azurerm_kubernetes_cluster_node_pool` | `linux_vm_hours` | Virtual Machines | armSkuName = ${attrs.vm_size}; meterName_not_contains = Low Priority; productName_not_contains = Windows; skuName_not_contains = Spot |
-| `azurerm_kubernetes_cluster_node_pool` | `windows_vm_hours` | Virtual Machines | armSkuName = ${attrs.vm_size}; meterName_not_contains = Low Priority; productName_contains = Windows; skuName_not_contains = Spot |
-| `azurerm_kusto_cluster` | `engine_hours` | Azure Data Explorer | meterName_contains = Engine |
-| `azurerm_lb` | `included_rules_hours` | Load Balancer | meterName = Standard Included LB Rules and Outbound Rules |
-| `azurerm_lb` | `data_processed` | Load Balancer | meterName = Standard Data Processed |
-| `azurerm_linux_function_app` | `executions` | Functions | meterName = Standard Total Executions |
-| `azurerm_linux_function_app` | `execution_time` | Functions | meterName = Standard Execution Time |
-| `azurerm_linux_virtual_machine` | `vm_hours` | Virtual Machines | armSkuName = ${attrs.size}; meterName_not_contains = Low Priority; productName_not_contains = Windows; skuName_not_contains = Spot |
-| `azurerm_linux_virtual_machine_scale_set` | `vm_hours` | Virtual Machines | armSkuName = ${attrs.sku}; meterName_not_contains = Low Priority; productName_not_contains = Windows; skuName_not_contains = Spot |
-| `azurerm_log_analytics_workspace` | `retention` | Log Analytics | meterName_contains = Data Retention |
-| `azurerm_managed_disk` | `disk_months` | Storage | productName = ${attrs.storage_account_type.startsWith('Premium') ? 'Premium SSD Managed Disks' : (attrs.storage_account_type.startsWith('StandardSSD') ? 'Standard SSD Managed Disks' : 'Standard HDD Managed Disks')}; skuName = ${(attrs.storage_account_type.startsWith('Premium') ? 'P' : (attrs.storage_account_type.startsWith('StandardSSD') ? 'E' : 'S')) + (attrs.disk_size_gb <= 4 && !attrs.storage_account_type.startsWith('Standard_') ? '1' : attrs.disk_size_gb <= 8 && !attrs.storage_account_type.startsWith('Standard_') ? '2' : attrs.disk_size_gb <= 16 && !attrs.storage_account_type.startsWith('Standard_') ? '3' : attrs.disk_size_gb <= 32 ? '4' : attrs.disk_size_gb <= 64 ? '6' : attrs.disk_size_gb <= 128 ? '10' : attrs.disk_size_gb <= 256 ? '15' : attrs.disk_size_gb <= 512 ? '20' : attrs.disk_size_gb <= 1024 ? '30' : attrs.disk_size_gb <= 2048 ? '40' : attrs.disk_size_gb <= 4096 ? '50' : attrs.disk_size_gb <= 8192 ? '60' : attrs.disk_size_gb <= 16384 ? '70' : '80') + ' ' + (attrs.storage_account_type.endsWith('ZRS') ? 'ZRS' : 'LRS')} |
-| `azurerm_mssql_database` | `general_purpose_vcores` | SQL Database | meterName = vCore; productName = SQL Database Single/Elastic Pool General Purpose - Compute Gen5 |
-| `azurerm_mssql_database` | `business_critical_vcores` | SQL Database | meterName = vCore; productName = SQL Database Single/Elastic Pool Business Critical - Compute Gen5 |
-| `azurerm_mssql_database` | `dtu_days` | SQL Database | meterName_suffix = DTUs; productName_contains = SQL Database Single; skuName = ${attrs.sku_name == 'Basic' ? 'B' : attrs.sku_name} |
-| `azurerm_mssql_database` | `general_purpose_storage` | SQL Database | meterName = General Purpose Data Stored; productName = SQL Database Single/Elastic Pool General Purpose - Storage |
-| `azurerm_nat_gateway` | `gateway_hours` | NAT Gateway | meterName = Standard Gateway |
-| `azurerm_nat_gateway` | `data_processed` | NAT Gateway | meterName = Standard Data Processed |
-| `azurerm_postgresql_flexible_server` | `vcore_hours` | Azure Database for PostgreSQL | meterName = vCore; productName = Azure Database for PostgreSQL Flexible Server ${attrs.sku_name.startsWith('GP_') ? 'General Purpose' : 'Memory Optimized'} ${attrs.sku_name.matches('_D[0-9]+ds_v4$') ? 'Ddsv4' : (attrs.sku_name.matches('_D[0-9]+ds_v5$') ? 'Ddsv5' : (attrs.sku_name.matches('_D[0-9]+s_v3$') ? 'Dsv3' : (attrs.sku_name.matches('_E[0-9]+ds_v4$') ? 'Edsv4' : (attrs.sku_name.matches('_E[0-9]+ds_v5$') ? 'Edsv5' : (attrs.sku_name.matches('_E[0-9]+s_v3$') ? 'Esv3' : 'unsupported series')))))} Series Compute |
-| `azurerm_postgresql_flexible_server` | `burstable_hours` | Azure Database for PostgreSQL | meterName = ${attrs.sku_name == 'B_Standard_B1ms' ? 'B1MS' : attrs.sku_name == 'B_Standard_B2s' ? 'B2S' : attrs.sku_name == 'B_Standard_B2ms' ? 'B2MS' : attrs.sku_name == 'B_Standard_B4ms' ? 'B4MS' : attrs.sku_name == 'B_Standard_B8ms' ? 'B8MS' : attrs.sku_name == 'B_Standard_B12ms' ? 'B12MS' : attrs.sku_name == 'B_Standard_B16ms' ? 'B16MS' : attrs.sku_name == 'B_Standard_B20ms' ? 'B20MS' : 'unsupported size'}; productName = Azure Database for PostgreSQL Flexible Server Burstable BS Series Compute |
-| `azurerm_postgresql_flexible_server` | `storage` | Azure Database for PostgreSQL | meterName = Storage Data Stored; productName = Az DB for PostgreSQL Flexible Server Storage |
-| `azurerm_private_dns_zone` | `zone_months` | Azure DNS | meterName = Private Zone |
-| `azurerm_private_dns_zone` | `queries` | Azure DNS | meterName = Private Queries |
-| `azurerm_public_ip` | `address_hours` | Virtual Network | meterName = ${attrs.sku} IPv4 ${attrs.sku == 'Standard' ? 'Static' : attrs.allocation_method} Public IP; productName = IP Addresses |
-| `azurerm_redis_cache` | `cache_hours` | Redis Cache | meterName = ${attrs.family}${attrs.capacity} Cache Instance; productName = Azure Redis Cache ${attrs.sku_name} |
-| `azurerm_service_plan` | `linux_worker_hours` | Azure App Service | productName_suffix = Linux; skuName = ${attrs.sku_name == 'P0v3' ? 'P0 v3' : attrs.sku_name == 'P1v3' ? 'P1 v3' : attrs.sku_name == 'P2v3' ? 'P2 v3' : attrs.sku_name == 'P3v3' ? 'P3 v3' : attrs.sku_name == 'P1mv3' ? 'P1m v3' : attrs.sku_name == 'P2mv3' ? 'P2m v3' : attrs.sku_name == 'P3mv3' ? 'P3m v3' : attrs.sku_name == 'P4mv3' ? 'P4m v3' : attrs.sku_name == 'P5mv3' ? 'P5m v3' : attrs.sku_name == 'P1v2' ? 'P1 v2' : attrs.sku_name == 'P2v2' ? 'P2 v2' : attrs.sku_name == 'P3v2' ? 'P3 v2' : attrs.sku_name == 'I1v2' ? 'I1 v2' : attrs.sku_name == 'I2v2' ? 'I2 v2' : attrs.sku_name == 'I3v2' ? 'I3 v2' : attrs.sku_name} |
-| `azurerm_service_plan` | `windows_worker_hours` | Azure App Service | productName_not_contains = Linux; skuName = ${attrs.sku_name == 'P0v3' ? 'P0 v3' : attrs.sku_name == 'P1v3' ? 'P1 v3' : attrs.sku_name == 'P2v3' ? 'P2 v3' : attrs.sku_name == 'P3v3' ? 'P3 v3' : attrs.sku_name == 'P1mv3' ? 'P1m v3' : attrs.sku_name == 'P2mv3' ? 'P2m v3' : attrs.sku_name == 'P3mv3' ? 'P3m v3' : attrs.sku_name == 'P4mv3' ? 'P4m v3' : attrs.sku_name == 'P5mv3' ? 'P5m v3' : attrs.sku_name == 'P1v2' ? 'P1 v2' : attrs.sku_name == 'P2v2' ? 'P2 v2' : attrs.sku_name == 'P3v2' ? 'P3 v2' : attrs.sku_name == 'I1v2' ? 'I1 v2' : attrs.sku_name == 'I2v2' ? 'I2 v2' : attrs.sku_name == 'I3v2' ? 'I3 v2' : attrs.sku_name} |
-| `azurerm_storage_account` | `blob_capacity` | Storage | meterName = ${attrs.access_tier} ${attrs.account_replication_type == 'RAGRS' ? 'RA-GRS' : (attrs.account_replication_type == 'RAGZRS' ? 'RA-GZRS' : attrs.account_replication_type)} Data Stored; productName = General Block Blob v2; skuName = ${attrs.access_tier} ${attrs.account_replication_type == 'RAGRS' ? 'RA-GRS' : (attrs.account_replication_type == 'RAGZRS' ? 'RA-GZRS' : attrs.account_replication_type)} |
-| `azurerm_storage_account` | `write_operations` | Storage | meterName = ${attrs.access_tier} ${attrs.account_replication_type == 'RAGRS' ? 'RA-GRS' : (attrs.account_replication_type == 'RAGZRS' ? 'RA-GZRS' : attrs.account_replication_type)} Write Operations; productName = General Block Blob v2; skuName = ${attrs.access_tier} ${attrs.account_replication_type == 'RAGRS' ? 'RA-GRS' : (attrs.account_replication_type == 'RAGZRS' ? 'RA-GZRS' : attrs.account_replication_type)} |
-| `azurerm_storage_account` | `read_operations` | Storage | meterName = ${attrs.access_tier} ${attrs.account_replication_type == 'RAGRS' ? 'RA-GRS' : (attrs.account_replication_type == 'RAGZRS' ? 'RA-GZRS' : attrs.account_replication_type)} Read Operations; productName = General Block Blob v2; skuName = ${attrs.access_tier} ${attrs.account_replication_type == 'RAGRS' ? 'RA-GRS' : (attrs.account_replication_type == 'RAGZRS' ? 'RA-GZRS' : attrs.account_replication_type)} |
-| `azurerm_synapse_spark_pool` | `vcore_hours` | Azure Synapse Analytics | productName = Azure Synapse Analytics Serverless Apache Spark Pool - Memory Optimized; skuName = vCore |
-| `azurerm_synapse_sql_pool` | `pool_hours` | Azure Synapse Analytics | productName_contains = Dedicated SQL Pool; skuName = ${attrs.sku_name} |
-| `azurerm_synapse_workspace` | `serverless_sql` | Azure Synapse Analytics | productName = Azure Synapse Analytics Serverless SQL Pool |
-| `azurerm_windows_virtual_machine` | `vm_hours` | Virtual Machines | armSkuName = ${attrs.size}; meterName_not_contains = Low Priority; productName_contains = Windows; skuName_not_contains = Spot |
-| `cloudflare_argo` | `smart_routing` | Zone plans | price = argo |
-| `cloudflare_argo` | `smart_routing_traffic` | Zone plans | price = not_published |
-| `cloudflare_argo_smart_routing` | `smart_routing` | Zone plans | price = argo |
-| `cloudflare_argo_smart_routing` | `smart_routing_traffic` | Zone plans | price = not_published |
-| `cloudflare_certificate_pack` | `advanced_certificates` | Zone plans | price = advanced_certificates |
-| `cloudflare_custom_hostname` | `hostname` | Cloudflare for SaaS | price = custom_hostname |
-| `cloudflare_d1_database` | `rows_read` | D1 | price = rows_read |
-| `cloudflare_d1_database` | `rows_written` | D1 | price = rows_written |
-| `cloudflare_d1_database` | `storage` | D1 | price = storage |
-| `cloudflare_load_balancer` | `dns_queries` | Zone plans | price = not_published |
-| `cloudflare_pages_project` | `function_requests` | Workers | price = requests |
-| `cloudflare_pages_project` | `function_cpu_time` | Workers | price = cpu_ms |
-| `cloudflare_queue` | `operations` | Queues | price = operations |
-| `cloudflare_r2_bucket` | `storage` | R2 | price = storage |
-| `cloudflare_r2_bucket` | `class_a_operations` | R2 | price = class_a |
-| `cloudflare_r2_bucket` | `class_b_operations` | R2 | price = class_b |
-| `cloudflare_r2_bucket` | `infrequent_storage` | R2 | price = ia_storage |
-| `cloudflare_r2_bucket` | `infrequent_class_a_operations` | R2 | price = ia_class_a |
-| `cloudflare_r2_bucket` | `infrequent_class_b_operations` | R2 | price = ia_class_b |
-| `cloudflare_r2_bucket` | `infrequent_retrieval` | R2 | price = ia_retrieval |
-| `cloudflare_workers_kv_namespace` | `reads` | Workers KV | price = reads |
-| `cloudflare_workers_kv_namespace` | `writes` | Workers KV | price = writes |
-| `cloudflare_workers_kv_namespace` | `storage` | Workers KV | price = storage |
-| `cloudflare_workers_script` | `requests` | Workers | price = requests |
-| `cloudflare_workers_script` | `cpu_time` | Workers | price = cpu_ms |
-| `cloudflare_zone` | `pro_plan` | Zone plans | price = pro |
-| `cloudflare_zone` | `business_plan` | Zone plans | price = business |
-| `cloudflare_zone` | `enterprise_plan` | Zone plans | price = not_published |
-| `cloudflare_zone_subscription` | `pro_plan` | Zone plans | price = pro |
-| `cloudflare_zone_subscription` | `business_plan` | Zone plans | price = business |
-| `cloudflare_zone_subscription` | `enterprise_plan` | Zone plans | price = not_published |
-| `databricks_cluster` | `dbu` | Databricks | price = not_published |
-| `databricks_job` | `dbu` | Databricks | price = not_published |
-| `databricks_sql_endpoint` | `dbu` | Databricks | price = not_published |
-| `google_bigquery_dataset` | `queries` | BigQuery | description_prefix = Analysis (; usage_type = OnDemand |
-| `google_bigquery_dataset` | `active_storage` | BigQuery | description_prefix = Active Logical Storage; usage_type = OnDemand |
-| `google_bigquery_reservation` | `baseline_slots` | BigQuery Reservation API | description_prefix = ${has(attrs.edition) && attrs.edition == 'STANDARD' ? 'BigQuery Standard Edition for' : has(attrs.edition) && attrs.edition == 'ENTERPRISE_PLUS' ? 'BigQuery Enterprise Plus Edition for' : 'BigQuery Enterprise Edition for'}; usage_type = OnDemand |
-| `google_bigtable_instance` | `node_hours` | Cloud Bigtable | description_prefix = Server Node in; usage_type = OnDemand |
-| `google_bigtable_instance` | `storage` | Cloud Bigtable | description_prefix = ${has(attrs.cluster) && size(attrs.cluster) > 0 && has(attrs.cluster[0].storage_type) && attrs.cluster[0].storage_type == 'HDD' ? 'HDD storage in' : 'SSD storage in'}; usage_type = OnDemand |
-| `google_cloud_run_v2_service` | `requests` | Cloud Run | description_contains = Requests; usage_type = OnDemand |
-| `google_cloud_run_v2_service` | `vcpu_seconds` | Cloud Run | description_contains = CPU Allocation Time; usage_type = OnDemand |
-| `google_cloud_run_v2_service` | `memory_seconds` | Cloud Run | description_contains = Memory Allocation Time; usage_type = OnDemand |
-| `google_cloudfunctions2_function` | `invocations` | Cloud Run Functions | description_contains = Invocations; usage_type = OnDemand |
-| `google_cloudfunctions2_function` | `vcpu_seconds` | Cloud Run Functions | description_contains = CPU Allocation Time; usage_type = OnDemand |
-| `google_cloudfunctions2_function` | `memory_seconds` | Cloud Run Functions | description_contains = Memory Allocation Time; usage_type = OnDemand |
-| `google_compute_address` | `address_hours` | Compute Engine | description_prefix = External IP Charge on a Standard VM; usage_type = OnDemand |
-| `google_compute_disk` | `capacity` | Compute Engine | description_prefix = ${attrs.type == 'pd-ssd' ? 'SSD backed PD Capacity' : (attrs.type == 'pd-balanced' ? 'Balanced PD Capacity' : (attrs.type == 'pd-extreme' ? 'Extreme PD Capacity' : 'Storage PD Capacity'))}; usage_type = OnDemand |
-| `google_compute_forwarding_rule` | `rule_hours` | Compute Engine | description_contains = Forwarding Rule Minimum Service Charge; usage_type = OnDemand |
-| `google_compute_forwarding_rule` | `data_processed` | Compute Engine | description_contains = Load Balancing Data Processing; usage_type = OnDemand |
-| `google_compute_global_address` | `address_hours` | Compute Engine | description_prefix = External IP Charge on a Standard VM; usage_type = OnDemand |
-| `google_compute_instance` | `vcpu_hours` | Compute Engine | description_prefix = ${has(attrs.scheduling) && size(attrs.scheduling) > 0 && ((has(attrs.scheduling[0].preemptible) && attrs.scheduling[0].preemptible == true) \|\| (has(attrs.scheduling[0].provisioning_model) && attrs.scheduling[0].provisioning_model == 'SPOT')) ? 'Spot Preemptible ' : ''}${attrs.machine_type.startsWith('n2d-') ? 'N2D' : (attrs.machine_type.startsWith('n2-') ? 'N2' : (attrs.machine_type.startsWith('n4-') ? 'N4' : (attrs.machine_type.startsWith('e2-') ? 'E2' : (attrs.machine_type.startsWith('c2d-') ? 'C2D' : (attrs.machine_type.startsWith('c3-') ? 'C3' : (attrs.machine_type.startsWith('t2d-') ? 'T2D' : (attrs.machine_type.startsWith('n1-') ? 'N1 Predefined' : 'unsupported machine family')))))))} Instance Core running in; usage_type = OnDemand |
-| `google_compute_instance` | `memory_hours` | Compute Engine | description_prefix = ${has(attrs.scheduling) && size(attrs.scheduling) > 0 && ((has(attrs.scheduling[0].preemptible) && attrs.scheduling[0].preemptible == true) \|\| (has(attrs.scheduling[0].provisioning_model) && attrs.scheduling[0].provisioning_model == 'SPOT')) ? 'Spot Preemptible ' : ''}${attrs.machine_type.startsWith('n2d-') ? 'N2D' : (attrs.machine_type.startsWith('n2-') ? 'N2' : (attrs.machine_type.startsWith('n4-') ? 'N4' : (attrs.machine_type.startsWith('e2-') ? 'E2' : (attrs.machine_type.startsWith('c2d-') ? 'C2D' : (attrs.machine_type.startsWith('c3-') ? 'C3' : (attrs.machine_type.startsWith('t2d-') ? 'T2D' : (attrs.machine_type.startsWith('n1-') ? 'N1 Predefined' : 'unsupported machine family')))))))} Instance Ram running in; usage_type = OnDemand |
-| `google_compute_instance_group_manager` | `vcpu_hours` | Compute Engine | description_prefix = ${attrs.machine_type.startsWith('n2d-') ? 'N2D' : (attrs.machine_type.startsWith('n2-') ? 'N2' : (attrs.machine_type.startsWith('n4-') ? 'N4' : (attrs.machine_type.startsWith('e2-') ? 'E2' : (attrs.machine_type.startsWith('c2d-') ? 'C2D' : (attrs.machine_type.startsWith('c3-') ? 'C3' : (attrs.machine_type.startsWith('t2d-') ? 'T2D' : (attrs.machine_type.startsWith('n1-') ? 'N1 Predefined' : 'unsupported machine family')))))))} Instance Core running in; usage_type = OnDemand |
-| `google_compute_instance_group_manager` | `memory_hours` | Compute Engine | description_prefix = ${attrs.machine_type.startsWith('n2d-') ? 'N2D' : (attrs.machine_type.startsWith('n2-') ? 'N2' : (attrs.machine_type.startsWith('n4-') ? 'N4' : (attrs.machine_type.startsWith('e2-') ? 'E2' : (attrs.machine_type.startsWith('c2d-') ? 'C2D' : (attrs.machine_type.startsWith('c3-') ? 'C3' : (attrs.machine_type.startsWith('t2d-') ? 'T2D' : (attrs.machine_type.startsWith('n1-') ? 'N1 Predefined' : 'unsupported machine family')))))))} Instance Ram running in; usage_type = OnDemand |
-| `google_compute_instance_template` | `vcpu_hours` | Compute Engine | description_prefix = ${attrs.machine_type.startsWith('n2d-') ? 'N2D' : (attrs.machine_type.startsWith('n2-') ? 'N2' : (attrs.machine_type.startsWith('n4-') ? 'N4' : (attrs.machine_type.startsWith('e2-') ? 'E2' : (attrs.machine_type.startsWith('c2d-') ? 'C2D' : (attrs.machine_type.startsWith('c3-') ? 'C3' : (attrs.machine_type.startsWith('t2d-') ? 'T2D' : (attrs.machine_type.startsWith('n1-') ? 'N1 Predefined' : 'unsupported machine family')))))))} Instance Core running in; usage_type = OnDemand |
-| `google_compute_instance_template` | `memory_hours` | Compute Engine | description_prefix = ${attrs.machine_type.startsWith('n2d-') ? 'N2D' : (attrs.machine_type.startsWith('n2-') ? 'N2' : (attrs.machine_type.startsWith('n4-') ? 'N4' : (attrs.machine_type.startsWith('e2-') ? 'E2' : (attrs.machine_type.startsWith('c2d-') ? 'C2D' : (attrs.machine_type.startsWith('c3-') ? 'C3' : (attrs.machine_type.startsWith('t2d-') ? 'T2D' : (attrs.machine_type.startsWith('n1-') ? 'N1 Predefined' : 'unsupported machine family')))))))} Instance Ram running in; usage_type = OnDemand |
-| `google_compute_router_nat` | `gateway_uptime` | Networking | description_contains = NAT Gateway Uptime; usage_type = OnDemand |
-| `google_compute_router_nat` | `data_processed` | Networking | description_contains = NAT Gateway Data Processing; usage_type = OnDemand |
-| `google_container_cluster` | `management_fee` | Kubernetes Engine | description_prefix = ${attrs.enable_autopilot ? 'Autopilot' : (attrs.location.matches('^[a-z]+-[a-z]+[0-9]+$') ? 'Regional' : 'Zonal')} Kubernetes Clusters; usage_type = OnDemand |
-| `google_container_cluster` | `default_pool_vcpu_hours` | Compute Engine | description_prefix = ${attrs.node_config[0].machine_type.startsWith('n2d-') ? 'N2D' : (attrs.node_config[0].machine_type.startsWith('n2-') ? 'N2' : (attrs.node_config[0].machine_type.startsWith('n4-') ? 'N4' : (attrs.node_config[0].machine_type.startsWith('e2-') ? 'E2' : (attrs.node_config[0].machine_type.startsWith('c2d-') ? 'C2D' : (attrs.node_config[0].machine_type.startsWith('c3-') ? 'C3' : (attrs.node_config[0].machine_type.startsWith('t2d-') ? 'T2D' : (attrs.node_config[0].machine_type.startsWith('n1-') ? 'N1 Predefined' : 'unsupported machine family')))))))} Instance Core running in; usage_type = OnDemand |
-| `google_container_cluster` | `default_pool_memory_hours` | Compute Engine | description_prefix = ${attrs.node_config[0].machine_type.startsWith('n2d-') ? 'N2D' : (attrs.node_config[0].machine_type.startsWith('n2-') ? 'N2' : (attrs.node_config[0].machine_type.startsWith('n4-') ? 'N4' : (attrs.node_config[0].machine_type.startsWith('e2-') ? 'E2' : (attrs.node_config[0].machine_type.startsWith('c2d-') ? 'C2D' : (attrs.node_config[0].machine_type.startsWith('c3-') ? 'C3' : (attrs.node_config[0].machine_type.startsWith('t2d-') ? 'T2D' : (attrs.node_config[0].machine_type.startsWith('n1-') ? 'N1 Predefined' : 'unsupported machine family')))))))} Instance Ram running in; usage_type = OnDemand |
-| `google_container_cluster` | `default_pool_boot_disks` | Compute Engine | description_prefix = ${attrs.node_config[0].disk_type == 'pd-ssd' ? 'SSD backed PD Capacity' : (attrs.node_config[0].disk_type == 'pd-standard' ? 'Storage PD Capacity' : 'Balanced PD Capacity')}; usage_type = OnDemand |
-| `google_container_node_pool` | `vcpu_hours` | Compute Engine | description_prefix = ${attrs.node_config[0].machine_type.startsWith('n2d-') ? 'N2D' : (attrs.node_config[0].machine_type.startsWith('n2-') ? 'N2' : (attrs.node_config[0].machine_type.startsWith('n4-') ? 'N4' : (attrs.node_config[0].machine_type.startsWith('e2-') ? 'E2' : (attrs.node_config[0].machine_type.startsWith('c2d-') ? 'C2D' : (attrs.node_config[0].machine_type.startsWith('c3-') ? 'C3' : (attrs.node_config[0].machine_type.startsWith('t2d-') ? 'T2D' : (attrs.node_config[0].machine_type.startsWith('n1-') ? 'N1 Predefined' : 'unsupported machine family')))))))} Instance Core running in; usage_type = OnDemand |
-| `google_container_node_pool` | `memory_hours` | Compute Engine | description_prefix = ${attrs.node_config[0].machine_type.startsWith('n2d-') ? 'N2D' : (attrs.node_config[0].machine_type.startsWith('n2-') ? 'N2' : (attrs.node_config[0].machine_type.startsWith('n4-') ? 'N4' : (attrs.node_config[0].machine_type.startsWith('e2-') ? 'E2' : (attrs.node_config[0].machine_type.startsWith('c2d-') ? 'C2D' : (attrs.node_config[0].machine_type.startsWith('c3-') ? 'C3' : (attrs.node_config[0].machine_type.startsWith('t2d-') ? 'T2D' : (attrs.node_config[0].machine_type.startsWith('n1-') ? 'N1 Predefined' : 'unsupported machine family')))))))} Instance Ram running in; usage_type = OnDemand |
-| `google_container_node_pool` | `boot_disks` | Compute Engine | description_prefix = ${attrs.node_config[0].disk_type == 'pd-ssd' ? 'SSD backed PD Capacity' : (attrs.node_config[0].disk_type == 'pd-standard' ? 'Storage PD Capacity' : 'Balanced PD Capacity')}; usage_type = OnDemand |
-| `google_kms_crypto_key` | `active_key_versions` | Cloud Key Management Service (KMS) | description_prefix = Active ${has(attrs.version_template) && size(attrs.version_template) > 0 && attrs.version_template[0].protection_level == 'HSM' ? 'HSM' : 'software'} symmetric key versions; usage_type = OnDemand |
-| `google_kms_crypto_key` | `operations` | Cloud Key Management Service (KMS) | description_prefix = Cryptographic operations with a ${has(attrs.version_template) && size(attrs.version_template) > 0 && attrs.version_template[0].protection_level == 'HSM' ? 'HSM' : 'software'} symmetric key; usage_type = OnDemand |
-| `google_pubsub_topic` | `publish_throughput` | Cloud Pub/Sub | description_contains = Message Delivery Basic; usage_type = OnDemand |
-| `google_redis_instance` | `capacity` | Cloud Memorystore for Redis | description_prefix = Redis Capacity ${attrs.tier == 'STANDARD_HA' ? 'Standard' : 'Basic'} M${attrs.memory_size_gb <= 4 ? '1' : (attrs.memory_size_gb <= 10 ? '2' : (attrs.memory_size_gb <= 35 ? '3' : (attrs.memory_size_gb <= 100 ? '4' : '5')))}; usage_type = OnDemand |
-| `google_secret_manager_secret` | `active_versions` | Secret Manager | description_contains = Secret version replica storage; usage_type = OnDemand |
-| `google_secret_manager_secret` | `access_operations` | Secret Manager | description_contains = Access operations; usage_type = OnDemand |
-| `google_spanner_instance` | `compute` | Cloud Spanner | description_prefix = ${has(attrs.edition) && attrs.edition == 'ENTERPRISE_PLUS' ? 'Read-Write Replica for Enterprise Plus Edition' : has(attrs.edition) && attrs.edition == 'ENTERPRISE' ? 'Read-Write Replica for Enterprise Edition' : 'Read-Write Replica for Standard Edition'}; usage_type = OnDemand |
-| `google_spanner_instance` | `storage` | Cloud Spanner | description_prefix = SSD Storage for Replica; usage_type = OnDemand |
-| `google_sql_database_instance` | `vcpu_hours` | Cloud SQL | description_prefix = Cloud SQL for ${attrs.database_version.startsWith('POSTGRES') ? 'PostgreSQL' : (attrs.database_version.startsWith('MYSQL') ? 'MySQL' : 'SQL Server')}: ${attrs.settings[0].availability_type == 'REGIONAL' ? 'Regional' : 'Zonal'} - vCPU; usage_type = OnDemand |
-| `google_sql_database_instance` | `memory_hours` | Cloud SQL | description_prefix = Cloud SQL for ${attrs.database_version.startsWith('POSTGRES') ? 'PostgreSQL' : (attrs.database_version.startsWith('MYSQL') ? 'MySQL' : 'SQL Server')}: ${attrs.settings[0].availability_type == 'REGIONAL' ? 'Regional' : 'Zonal'} - RAM; usage_type = OnDemand |
-| `google_sql_database_instance` | `storage` | Cloud SQL | description_prefix = Cloud SQL for ${attrs.database_version.startsWith('POSTGRES') ? 'PostgreSQL' : (attrs.database_version.startsWith('MYSQL') ? 'MySQL' : 'SQL Server')}: ${attrs.settings[0].availability_type == 'REGIONAL' ? 'Regional' : 'Zonal'} - ${attrs.settings[0].disk_type == 'PD_HDD' ? 'Low cost storage' : 'Standard storage'}; usage_type = OnDemand |
-| `google_storage_bucket` | `storage` | Cloud Storage | resource_family = Storage; resource_group = ${attrs.storage_class == 'NEARLINE' ? 'NearlineStorage' : (attrs.storage_class == 'COLDLINE' ? 'ColdlineStorage' : (attrs.storage_class == 'ARCHIVE' ? 'ArchiveStorage' : (attrs.location in ['US', 'EU', 'ASIA'] ? 'MultiRegionalStorage' : 'RegionalStorage')))}; usage_type = OnDemand |
-| `google_storage_bucket` | `class_a_operations` | Cloud Storage | description_contains = Class A Operations; description_prefix = ${attrs.storage_class == 'NEARLINE' ? 'Nearline' : (attrs.storage_class == 'COLDLINE' ? 'Coldline' : (attrs.storage_class == 'ARCHIVE' ? 'Archive' : 'Standard'))}; usage_type = OnDemand |
-| `google_storage_bucket` | `class_b_operations` | Cloud Storage | description_contains = Class B Operations; description_prefix = ${attrs.storage_class == 'NEARLINE' ? 'Nearline' : (attrs.storage_class == 'COLDLINE' ? 'Coldline' : (attrs.storage_class == 'ARCHIVE' ? 'Archive' : 'Standard'))}; usage_type = OnDemand |
-| `mongodbatlas_advanced_cluster` | `nodes_aws` | Atlas on AWS | price = dedicated; tier = ${attrs.instance_size} |
-| `mongodbatlas_advanced_cluster` | `nodes_azure` | Atlas on Azure | price = dedicated; tier = ${attrs.instance_size} |
-| `mongodbatlas_advanced_cluster` | `nodes_gcp` | Atlas on Google Cloud | price = dedicated; tier = ${attrs.instance_size} |
-| `mongodbatlas_advanced_cluster` | `extra_storage` | Atlas on AWS | price = not_published |
-| `mongodbatlas_advanced_cluster` | `flex_0_ops` | Atlas Flex | operations_prefix = 0 - 100; price = flex |
-| `mongodbatlas_advanced_cluster` | `flex_100_ops` | Atlas Flex | operations_prefix = 100 - 200; price = flex |
-| `mongodbatlas_advanced_cluster` | `flex_200_ops` | Atlas Flex | operations_prefix = 200 - 300; price = flex |
-| `mongodbatlas_advanced_cluster` | `flex_300_ops` | Atlas Flex | operations_prefix = 300 - 400; price = flex |
-| `mongodbatlas_advanced_cluster` | `flex_400_ops` | Atlas Flex | operations_prefix = 400 - 500; price = flex |
-| `mongodbatlas_cluster` | `nodes_aws` | Atlas on AWS | price = dedicated; tier = ${attrs.instance_size} |
-| `mongodbatlas_cluster` | `nodes_azure` | Atlas on Azure | price = dedicated; tier = ${attrs.instance_size} |
-| `mongodbatlas_cluster` | `nodes_gcp` | Atlas on Google Cloud | price = dedicated; tier = ${attrs.instance_size} |
-| `mongodbatlas_cluster` | `extra_storage` | Atlas on AWS | price = not_published |
-| `mongodbatlas_cluster` | `flex_0_ops` | Atlas Flex | operations_prefix = 0 - 100; price = flex |
-| `mongodbatlas_cluster` | `flex_100_ops` | Atlas Flex | operations_prefix = 100 - 200; price = flex |
-| `mongodbatlas_cluster` | `flex_200_ops` | Atlas Flex | operations_prefix = 200 - 300; price = flex |
-| `mongodbatlas_cluster` | `flex_300_ops` | Atlas Flex | operations_prefix = 300 - 400; price = flex |
-| `mongodbatlas_cluster` | `flex_400_ops` | Atlas Flex | operations_prefix = 400 - 500; price = flex |
-| `mongodbatlas_flex_cluster` | `flex_0_ops` | Atlas Flex | operations_prefix = 0 - 100; price = flex |
-| `mongodbatlas_flex_cluster` | `flex_100_ops` | Atlas Flex | operations_prefix = 100 - 200; price = flex |
-| `mongodbatlas_flex_cluster` | `flex_200_ops` | Atlas Flex | operations_prefix = 200 - 300; price = flex |
-| `mongodbatlas_flex_cluster` | `flex_300_ops` | Atlas Flex | operations_prefix = 300 - 400; price = flex |
-| `mongodbatlas_flex_cluster` | `flex_400_ops` | Atlas Flex | operations_prefix = 400 - 500; price = flex |
-| `neon_endpoint` | `compute_launch` | Neon | price = launch_compute |
-| `neon_endpoint` | `compute_scale` | Neon | price = scale_compute |
-| `neon_project` | `compute_launch` | Neon | price = launch_compute |
-| `neon_project` | `compute_scale` | Neon | price = scale_compute |
-| `neon_project` | `storage` | Neon | price = storage |
-| `neon_project` | `transfer` | Neon | price = transfer |
-| `neon_project` | `history` | Neon | price = history |
-| `netlify_site_build_settings` | `requests` | Netlify | price = requests |
-| `netlify_site_build_settings` | `bandwidth` | Netlify | price = bandwidth |
-| `netlify_site_build_settings` | `function_compute` | Netlify | price = compute |
-| `netlify_site_build_settings` | `deploys` | Netlify | price = deploys |
-| `outside_service` | `monthly_fee` | Declared | usd = ${attrs.declared_price.per_month} |
-| `outside_service` | `running_hours` | Declared | usd = ${attrs.declared_price.per_hour} |
-| `outside_service` | `credits` | Declared | usd = ${attrs.declared_price.per_credit} |
-| `outside_service` | `credits_used` | Declared | usd = ${attrs.declared_price.per_credit} |
-| `outside_service` | `calls` | Declared | usd = ${attrs.declared_price.per_call} |
-| `outside_service` | `data_out` | Declared | usd = ${attrs.declared_price.per_gb_out} |
-| `outside_service` | `data_in` | Declared | usd = ${attrs.declared_price.per_gb_in} |
-| `outside_service` | `storage` | Declared | usd = ${attrs.declared_price.per_gb_month} |
-| `outside_service` | `data_scanned` | Declared | usd = ${attrs.declared_price.per_tb_scanned} |
-| `outside_service` | `not_priced` | Declared | price = not_published |
-| `rediscloud_active_active_subscription` | `subscription` | Redis Cloud | price = not_published |
-| `rediscloud_essentials_subscription` | `subscription` | Redis Cloud | price = not_published |
-| `rediscloud_subscription` | `subscription` | Redis Cloud | price = not_published |
-| `snowflake_database` | `storage` | Snowflake | price = not_published |
-| `snowflake_warehouse` | `credits` | Snowflake | price = not_published |
-| `supabase_branch` | `compute` | Supabase | price = compute; size = Micro |
-| `supabase_edge_function` | `function_calls` | Supabase | price = function_calls |
-| `supabase_project` | `compute` | Supabase | price = compute; size = ${attrs.compute_size} |
-| `supabase_project` | `disk` | Supabase | price = disk |
-| `supabase_project` | `egress` | Supabase | price = egress |
-| `supabase_project` | `file_storage` | Supabase | price = file_storage |
-| `supabase_project` | `active_users` | Supabase | price = active_users |
-| `supabase_project` | `function_calls` | Supabase | price = function_calls |
-| `supabase_project` | `realtime_messages` | Supabase | price = realtime_messages |
-| `upstash_redis_database` | `commands` | Upstash Redis | price = commands |
-| `upstash_redis_database` | `storage` | Upstash Redis | price = storage |
-| `upstash_redis_database` | `bandwidth` | Upstash Redis | price = bandwidth |
-| `upstash_redis_database` | `fixed_plan` | Upstash Redis | price = fixed; tier = Fixed ${attrs.fixed_tier} |
-| `upstash_redis_database` | `fixed_read_regions` | Upstash Redis | price = fixed_read_region; tier = Fixed ${attrs.fixed_tier} |
-| `vercel_blob_store` | `storage` | Vercel | price = blob_storage |
-| `vercel_blob_store` | `simple_operations` | Vercel | price = blob_simple |
-| `vercel_blob_store` | `advanced_operations` | Vercel | price = blob_advanced |
-| `vercel_blob_store` | `data_transfer` | Vercel | price = blob_transfer |
-| `vercel_project` | `cdn_requests` | Vercel | price = cdn_requests |
-| `vercel_project` | `fast_data_transfer` | Vercel | price = fast_data_transfer |
-| `vercel_project` | `function_invocations` | Vercel | price = invocations |
-| `vercel_project` | `function_active_cpu` | Vercel | price = active_cpu |
-| `vercel_project` | `function_memory` | Vercel | price = provisioned_memory |
-| `vercel_project` | `fast_origin_transfer` | Vercel | price = fast_origin_transfer |
-| rule `aws.cloudwatch_logs` | `lambda_log_ingestion` | AmazonCloudWatch | productFamily = Data Payload; usagetype_suffix = DataProcessing-Bytes |
-| rule `aws.cloudwatch_logs` | `ecs_log_ingestion` | AmazonCloudWatch | productFamily = Data Payload; usagetype_suffix = DataProcessing-Bytes |
-| rule `aws.cloudwatch_logs` | `access_log_ingestion` | AmazonCloudWatch | productFamily = Data Payload; usagetype_suffix = DataProcessing-Bytes |
-| rule `aws.cloudwatch_logs` | `flow_log_ingestion` | AmazonCloudWatch | productFamily = Data Payload; usagetype_suffix = DataProcessing-Bytes |
-| rule `aws.cross_az_transfer` | `inter_zone_transfer` | AWSDataTransfer | productFamily = Data Transfer; transferType = IntraRegion; usagetype_not_contains = Global; usagetype_suffix = DataTransfer-Regional-Bytes |
-| rule `aws.ebs_root_volumes` | `root_volume_storage` | AmazonEC2 | productFamily = Storage; volumeApiName = ${resource.attrs.root_block_device[0].volume_type} |
-| rule `aws.ebs_snapshots` | `snapshot_storage` | AmazonEC2 | productFamily = Storage Snapshot; usagetype_suffix = EBS:SnapshotUsage |
-| rule `aws.eks_extended_support` | `extended_support_hours` | AmazonEKS | usagetype_suffix = AmazonEKS-Hours:extendedSupport |
-| rule `aws.inter_region_transfer` | `inter_region_transfer` | AWSDataTransfer | productFamily = Data Transfer; toRegionCode = ${flow.target_region}; transferType = InterRegion Outbound |
-| rule `aws.internet_egress` | `data_out` | AWSDataTransfer | productFamily = Data Transfer; transferType = AWS Outbound; usagetype_not_contains = Global; usagetype_suffix = DataTransfer-Out-Bytes |
-| rule `aws.kms_keys` | `requests` | awskms | usagetype_suffix = KMS-Requests |
-| rule `aws.lb_capacity_units` | `application_lcu` | AmazonEC2 | productFamily = Load Balancer-Application; usagetype_suffix = LCUUsage |
-| rule `aws.lb_capacity_units` | `network_lcu` | AmazonEC2 | productFamily = Load Balancer-Network; usagetype_suffix = LCUUsage |
-| rule `aws.nat_data_processing` | `data_processed` | AmazonEC2 | operation = NatGateway; productFamily = NAT Gateway; usagetype_suffix = NatGateway-Bytes |
-| rule `aws.public_ipv4` | `instance_address` | AmazonVPC | usagetype_suffix = PublicIPv4:InUseAddress |
-| rule `aws.public_ipv4` | `load_balancer_node_addresses` | AmazonVPC | usagetype_suffix = PublicIPv4:InUseAddress |
-| rule `aws.rds_extended_support` | `extended_support_vcpu_hours` | AmazonRDS | usagetype_contains = ExtendedSupport:Yr1-Yr2 |
-| rule `aws.rds_managed_secret` | `secret_months` | AWSSecretsManager | productFamily = Secret; usagetype_suffix = AWSSecretsManager-Secrets |
-| rule `aws.regional_public_transfer` | `regional_transfer` | AWSDataTransfer | productFamily = Data Transfer; transferType = IntraRegion; usagetype_not_contains = Global; usagetype_suffix = DataTransfer-Regional-Bytes |
-| rule `aws.secrets_manager` | `api_calls` | AWSSecretsManager | usagetype_suffix = AWSSecretsManager-APIRequest |
-| rule `azure.bandwidth_egress` | `internet_egress` | Bandwidth | meterName = Standard Data Transfer Out; productName = Rtn Preference: MGN |
-| rule `azure.inter_region_transfer` | `inter_region_transfer` | Bandwidth | meterName = Standard Inter-Region Data Transfer; productName = Rtn Preference: MGN |
-| rule `azure.log_analytics_ingestion` | `ingestion` | Log Analytics | meterName_contains = Data Ingestion |
-| rule `azure.managed_disk_os` | `os_disk_months` | Storage | productName = ${resource.attrs.os_disk[0].storage_account_type.startsWith('Premium') ? 'Premium SSD Managed Disks' : (resource.attrs.os_disk[0].storage_account_type.startsWith('StandardSSD') ? 'Standard SSD Managed Disks' : 'Standard HDD Managed Disks')}; skuName = ${(resource.attrs.os_disk[0].storage_account_type.startsWith('Premium') ? 'P' : (resource.attrs.os_disk[0].storage_account_type.startsWith('StandardSSD') ? 'E' : 'S')) + (resource.attrs.os_disk[0].disk_size_gb <= 4 && !resource.attrs.os_disk[0].storage_account_type.startsWith('Standard_') ? '1' : resource.attrs.os_disk[0].disk_size_gb <= 8 && !resource.attrs.os_disk[0].storage_account_type.startsWith('Standard_') ? '2' : resource.attrs.os_disk[0].disk_size_gb <= 16 && !resource.attrs.os_disk[0].storage_account_type.startsWith('Standard_') ? '3' : resource.attrs.os_disk[0].disk_size_gb <= 32 ? '4' : resource.attrs.os_disk[0].disk_size_gb <= 64 ? '6' : resource.attrs.os_disk[0].disk_size_gb <= 128 ? '10' : resource.attrs.os_disk[0].disk_size_gb <= 256 ? '15' : resource.attrs.os_disk[0].disk_size_gb <= 512 ? '20' : resource.attrs.os_disk[0].disk_size_gb <= 1024 ? '30' : resource.attrs.os_disk[0].disk_size_gb <= 2048 ? '40' : resource.attrs.os_disk[0].disk_size_gb <= 4096 ? '50' : resource.attrs.os_disk[0].disk_size_gb <= 8192 ? '60' : resource.attrs.os_disk[0].disk_size_gb <= 16384 ? '70' : '80') + ' ' + (resource.attrs.os_disk[0].storage_account_type.endsWith('ZRS') ? 'ZRS' : 'LRS')} |
-| rule `azure.public_ip` | `aks_outbound_address` | Virtual Network | meterName = Standard IPv4 Static Public IP; productName = IP Addresses |
-| rule `azure.public_ip` | `scale_set_instance_addresses` | Virtual Network | meterName = Standard IPv4 Static Public IP; productName = IP Addresses |
-| rule `gcp.boot_disks` | `boot_disk_capacity` | Compute Engine | description_prefix = ${resource.attrs.boot_disk[0].initialize_params[0].type == 'pd-ssd' ? 'SSD backed PD Capacity' : (resource.attrs.boot_disk[0].initialize_params[0].type == 'pd-balanced' ? 'Balanced PD Capacity' : (resource.attrs.boot_disk[0].initialize_params[0].type == 'pd-extreme' ? 'Extreme PD Capacity' : 'Storage PD Capacity'))}; usage_type = OnDemand |
-| rule `gcp.cloud_logging_ingestion` | `log_ingestion` | Cloud Logging | description_contains = Log Volume; usage_type = OnDemand |
-| rule `gcp.egress` | `internet_egress` | Compute Engine | description_prefix = Network Internet Data Transfer Out from; usage_type = OnDemand |
-| rule `gcp.egress` | `regional_egress` | Compute Engine | description_prefix = Network Inter Zone Data Transfer Out; usage_type = OnDemand |
-| rule `gcp.egress` | `inter_zone_egress` | Compute Engine | description_prefix = Network Inter Zone Data Transfer Out; usage_type = OnDemand |
-| rule `gcp.egress` | `inter_region_egress` | Compute Engine | description_prefix = Network Inter Region Data Transfer Out from; usage_type = OnDemand |
-| rule `gcp.external_ip` | `ephemeral_addresses` | Compute Engine | description_prefix = External IP Charge on a Standard VM; usage_type = OnDemand |
-| rule `mongodbatlas.data_transfer` | `aws_same_region` | Atlas data transfer | price = aws_same_region |
-| rule `mongodbatlas.data_transfer` | `aws_other_region` | Atlas data transfer | price = aws_other_region |
-| rule `mongodbatlas.data_transfer` | `aws_internet` | Atlas data transfer | price = aws_internet |
-| rule `mongodbatlas.data_transfer` | `azure_same_region` | Atlas data transfer | price = azure_same_region |
-| rule `mongodbatlas.data_transfer` | `azure_out` | Atlas data transfer | price = azure_internet |
-| rule `mongodbatlas.data_transfer` | `gcp_same_region` | Atlas data transfer | price = gcp_same_region |
-| rule `mongodbatlas.data_transfer` | `gcp_out` | Atlas data transfer | price = gcp_internet |
+| `azurerm_active_directory_domain_service` | `domain_hours` | Azure Active Directory Domain Services | `meterName: ${attrs.sku} User Forest`; `skuName: ${attrs.sku}` |
+| `azurerm_api_management` | `unit_hours` | API Management | `meterName: ${attrs.sku_name.part('_', 0)} Unit`; `skuName: ${attrs.sku_name.part('_', 0)}` |
+| `azurerm_api_management` | `calls` | API Management | `skuName: Consumption` |
+| `azurerm_app_configuration` | `store_days` | App Configuration | `meterName: Standard Instance`; `skuName: Standard` |
+| `azurerm_application_insights_standard_web_test` | `runs` | Azure Monitor | `skuName: Standard Web Test` |
+| `azurerm_automation_account` | `job_minutes` | Automation | `meterName: Basic Runtime`; `skuName: Basic` |
+| `azurerm_backup_protected_vm` | `protected_instance` | Backup | `meterName: Azure VM Protected Instances`; `productName: Backup` |
+| `azurerm_bastion_host` | `host_hours` | Azure Bastion | `meterName: ${attrs.sku} Gateway`; `skuName: ${attrs.sku}` |
+| `azurerm_bastion_host` | `data_out` | Azure Bastion | `meterName: ${attrs.sku} Data Transfer Out`; `skuName: ${attrs.sku}` |
+| `azurerm_cdn_endpoint` | `data_out` | Content Delivery Network | `meterName_suffix: ${attrs.profile_sku.part('_', 0)} Data Transfer`; `productName: Azure CDN from ${attrs.profile_sku.part('_', 1)}` |
+| `azurerm_container_app` | `vcpu_seconds` | Azure Container Apps | `meterName: Standard vCPU Active Usage`; `productName: Azure Container Apps` |
+| `azurerm_container_app` | `memory_seconds` | Azure Container Apps | `meterName: Standard Memory Active Usage`; `productName: Azure Container Apps` |
+| `azurerm_container_app` | `requests` | Azure Container Apps | `meterName: Standard Requests`; `productName: Azure Container Apps` |
+| `azurerm_container_group` | `vcpu_hours` | Container Instances | `meterName: Standard${false ? ' Windows Software' : ''} vCPU Duration`; `productName: Container Instances` |
+| `azurerm_container_group` | `memory_hours` | Container Instances | `meterName: Standard Memory Duration`; `productName: Container Instances` |
+| `azurerm_container_registry` | `registry_days` | Container Registry | `meterName: ${attrs.sku} Registry Unit`; `productName: Container Registry` |
+| `azurerm_container_registry` | `extra_storage` | Container Registry | `meterName: Data Stored`; `productName: Container Registry` |
+| `azurerm_databricks_workspace` | `all_purpose_units` | Azure Databricks | `skuName: ${attrs.sku == 'premium' ? 'Premium' : 'Standard'} All-purpose Compute` |
+| `azurerm_databricks_workspace` | `jobs_units` | Azure Databricks | `skuName: ${attrs.sku == 'premium' ? 'Premium' : 'Standard'} Jobs Compute` |
+| `azurerm_eventgrid_domain` | `operations` | Event Grid | `meterName: Standard Operations`; `skuName: Standard` |
+| `azurerm_eventgrid_system_topic` | `operations` | Event Grid | `meterName: Standard Operations`; `skuName: Standard` |
+| `azurerm_eventgrid_topic` | `operations` | Event Grid | `meterName: Standard Operations`; `skuName: Standard` |
+| `azurerm_express_route_connection` | `connection_hours` | Virtual WAN | `skuName: ExpressRoute Connection Unit` |
+| `azurerm_express_route_gateway` | `scale_unit_hours` | Virtual WAN | `skuName: ExpressRoute Scale Unit` |
+| `azurerm_firewall` | `deployment_hours` | Azure Firewall | `meterName: ${attrs.sku_tier} Deployment` |
+| `azurerm_firewall` | `data_processed` | Azure Firewall | `meterName: ${attrs.sku_tier} Data Processed` |
+| `azurerm_hdinsight_hadoop_cluster` | `head_node_hours` | HDInsight | `armSkuName: ${attrs.roles[0].head_node[0].vm_size}` |
+| `azurerm_hdinsight_hadoop_cluster` | `worker_node_hours` | HDInsight | `armSkuName: ${attrs.roles[0].worker_node[0].vm_size}` |
+| `azurerm_hdinsight_hadoop_cluster` | `zookeeper_node_hours` | HDInsight | `armSkuName: ${attrs.roles[0].zookeeper_node[0].vm_size}` |
+| `azurerm_hdinsight_hbase_cluster` | `head_node_hours` | HDInsight | `armSkuName: ${attrs.roles[0].head_node[0].vm_size}` |
+| `azurerm_hdinsight_hbase_cluster` | `worker_node_hours` | HDInsight | `armSkuName: ${attrs.roles[0].worker_node[0].vm_size}` |
+| `azurerm_hdinsight_hbase_cluster` | `zookeeper_node_hours` | HDInsight | `armSkuName: ${attrs.roles[0].zookeeper_node[0].vm_size}` |
+| `azurerm_hdinsight_interactive_query_cluster` | `head_node_hours` | HDInsight | `armSkuName: ${attrs.roles[0].head_node[0].vm_size}` |
+| `azurerm_hdinsight_interactive_query_cluster` | `worker_node_hours` | HDInsight | `armSkuName: ${attrs.roles[0].worker_node[0].vm_size}` |
+| `azurerm_hdinsight_interactive_query_cluster` | `zookeeper_node_hours` | HDInsight | `armSkuName: ${attrs.roles[0].zookeeper_node[0].vm_size}` |
+| `azurerm_hdinsight_kafka_cluster` | `head_node_hours` | HDInsight | `armSkuName: ${attrs.roles[0].head_node[0].vm_size}` |
+| `azurerm_hdinsight_kafka_cluster` | `worker_node_hours` | HDInsight | `armSkuName: ${attrs.roles[0].worker_node[0].vm_size}` |
+| `azurerm_hdinsight_kafka_cluster` | `zookeeper_node_hours` | HDInsight | `armSkuName: ${attrs.roles[0].zookeeper_node[0].vm_size}` |
+| `azurerm_hdinsight_spark_cluster` | `head_node_hours` | HDInsight | `armSkuName: ${attrs.roles[0].head_node[0].vm_size}` |
+| `azurerm_hdinsight_spark_cluster` | `worker_node_hours` | HDInsight | `armSkuName: ${attrs.roles[0].worker_node[0].vm_size}` |
+| `azurerm_hdinsight_spark_cluster` | `zookeeper_node_hours` | HDInsight | `armSkuName: ${attrs.roles[0].zookeeper_node[0].vm_size}` |
+| `azurerm_image` | `storage` | Storage | `meterName: ${has(attrs.zone_resilient) && attrs.zone_resilient ? 'ZRS' : 'LRS'} Snapshots`; `productName: Standard HDD Managed Disks` |
+| `azurerm_iothub` | `units` | IoT Hub | `meterName_suffix: Unit`; `skuName: ${attrs.sku[0].name}` |
+| `azurerm_iothub_dps` | `operations` | IoT Hub | `meterName_suffix: Operations`; `skuName: S1` |
+| `azurerm_linux_virtual_machine` | `vm_hours` | Virtual Machines | `armSkuName: ${attrs.size}`; `meterName_not_contains: Low Priority`; `productName_not_contains: Windows`; `skuName_not_contains: Spot` |
+| `azurerm_linux_virtual_machine` | `spot_vm_hours` | Virtual Machines | `armSkuName: ${attrs.size}`; `productName_not_contains: Windows`; `skuName_contains: Spot` |
+| `azurerm_linux_virtual_machine_scale_set` | `vm_hours` | Virtual Machines | `armSkuName: ${attrs.sku}`; `meterName_not_contains: Low Priority`; `productName_not_contains: Windows`; `skuName_not_contains: Spot` |
+| `azurerm_linux_virtual_machine_scale_set` | `spot_vm_hours` | Virtual Machines | `armSkuName: ${attrs.sku}`; `productName_not_contains: Windows`; `skuName_contains: Spot` |
+| `azurerm_managed_disk` | `disk_months` | Storage | `meterName: ${(attrs.storage_account_type.startsWith('Premium') ? 'P' : attrs.storage_account_type.startsWith('StandardSSD') ? 'E' : 'S') + (attrs.disk_size_gb <= 4 && !attrs.storage_account_type.startsWith('Standard_') ? '1' : attrs.disk_size_gb <= 8 && !attrs.storage_account_type.startsWith('Standard_') ? '2' : attrs.disk_size_gb <= 16 && !attrs.storage_account_type.startsWith('Standard_') ? '3' : attrs.disk_size_gb <= 32 ? '4' : attrs.disk_size_gb <= 64 ? '6' : attrs.disk_size_gb <= 128 ? '10' : attrs.disk_size_gb <= 256 ? '15' : attrs.disk_size_gb <= 512 ? '20' : attrs.disk_size_gb <= 1024 ? '30' : attrs.disk_size_gb <= 2048 ? '40' : attrs.disk_size_gb <= 4096 ? '50' : attrs.disk_size_gb <= 8192 ? '60' : attrs.disk_size_gb <= 16384 ? '70' : '80') + ' ' + (attrs.storage_account_type.endsWith('ZRS') ? 'ZRS' : 'LRS') + ' Disk'}`; `productName: ${attrs.storage_account_type.startsWith('Premium') ? 'Premium SSD Managed Disks' : attrs.storage_account_type.startsWith('StandardSSD') ? 'Standard SSD Managed Disks' : 'Standard HDD Managed Disks'}` |
+| `azurerm_managed_disk` | `operations` | Storage | `meterName: ${(attrs.storage_account_type.startsWith('Premium') ? 'P' : attrs.storage_account_type.startsWith('StandardSSD') ? 'E' : 'S') + (attrs.disk_size_gb <= 4 && !attrs.storage_account_type.startsWith('Standard_') ? '1' : attrs.disk_size_gb <= 8 && !attrs.storage_account_type.startsWith('Standard_') ? '2' : attrs.disk_size_gb <= 16 && !attrs.storage_account_type.startsWith('Standard_') ? '3' : attrs.disk_size_gb <= 32 ? '4' : attrs.disk_size_gb <= 64 ? '6' : attrs.disk_size_gb <= 128 ? '10' : attrs.disk_size_gb <= 256 ? '15' : attrs.disk_size_gb <= 512 ? '20' : attrs.disk_size_gb <= 1024 ? '30' : attrs.disk_size_gb <= 2048 ? '40' : attrs.disk_size_gb <= 4096 ? '50' : attrs.disk_size_gb <= 8192 ? '60' : attrs.disk_size_gb <= 16384 ? '70' : '80') + ' ' + (attrs.storage_account_type.endsWith('ZRS') ? 'ZRS' : 'LRS') + ' Disk Operations'}`; `productName: ${attrs.storage_account_type.startsWith('StandardSSD') ? 'Standard SSD Managed Disks' : 'Standard HDD Managed Disks'}` |
+| `azurerm_managed_disk` | `v2_capacity` | Storage | `meterName: Premium LRS Provisioned Capacity`; `productName: Azure Premium SSD v2` |
+| `azurerm_managed_disk` | `v2_iops` | Storage | `meterName: Premium LRS Provisioned IOPS`; `productName: Azure Premium SSD v2` |
+| `azurerm_managed_disk` | `v2_throughput` | Storage | `meterName: Premium LRS Provisioned Throughput (MBps)`; `productName: Azure Premium SSD v2` |
+| `azurerm_managed_disk` | `ultra_capacity` | Storage | `meterName: Ultra LRS Provisioned Capacity`; `productName: Ultra Disks` |
+| `azurerm_managed_disk` | `ultra_iops` | Storage | `meterName: Ultra LRS Provisioned IOPS`; `productName: Ultra Disks` |
+| `azurerm_managed_disk` | `ultra_throughput` | Storage | `meterName: Ultra LRS Provisioned Throughput (MBps)`; `productName: Ultra Disks` |
+| `azurerm_managed_disk` | `bursting` | Storage | `meterName: ${attrs.storage_account_type.endsWith('ZRS') ? 'ZRS' : 'LRS'} Burst Enablement`; `productName: Premium SSD Managed Disks` |
+| `azurerm_mariadb_server` | `vcore_hours` | Azure Database for MariaDB | `productName: Azure Database for MariaDB Single Server ${attrs.sku_name.startsWith('B_') ? 'Basic' : attrs.sku_name.startsWith('GP_') ? 'General Purpose' : 'Memory Optimized'} - Compute Gen5`; `skuName: 1 vCore` |
+| `azurerm_mariadb_server` | `storage` | Azure Database for MariaDB | `meterName_suffix: Data Stored`; `productName: Azure Database for MariaDB Single Server ${attrs.sku_name.startsWith('B_') ? 'Basic' : 'General Purpose'} - Storage` |
+| `azurerm_mariadb_server` | `backup_storage` | Azure Database for MariaDB | `meterName: Backup ${has(attrs.geo_redundant_backup_enabled) && attrs.geo_redundant_backup_enabled ? 'GRS' : 'LRS'} Data Stored`; `productName: Azure Database for MariaDB Single Server - Backup Storage` |
+| `azurerm_monitor_action_group` | `emails` | Azure Monitor | `skuName: Emails` |
+| `azurerm_monitor_metric_alert` | `watched_metrics` | Azure Monitor | `meterName: Alerts Metric Monitored` |
+| `azurerm_monitor_scheduled_query_rules_alert` | `rule` | Azure Monitor | `meterName: Alerts System Log Monitored at ${(has(attrs.frequency) ? attrs.frequency : 15.0) < 10 ? '5' : (has(attrs.frequency) ? attrs.frequency : 15.0) < 15 ? '10' : '15'} Minute Frequency` |
+| `azurerm_monitor_scheduled_query_rules_alert_v2` | `rule` | Azure Monitor | `meterName: Alerts System Log Monitored at ${attrs.evaluation_frequency == 'PT1M' ? '1' : attrs.evaluation_frequency == 'PT5M' ? '5' : attrs.evaluation_frequency == 'PT10M' ? '10' : '15'} Minute Frequency` |
+| `azurerm_mssql_managed_instance` | `vcore_hours` | SQL Managed Instance | `productName: SQL Managed Instance ${attrs.sku_name.startsWith('BC') ? 'Business Critical' : 'General Purpose'} - ${attrs.sku_name.endsWith('Gen8IM') ? 'Premium Series Memory Optimized Compute' : attrs.sku_name.endsWith('Gen8IH') ? 'Premium Series Compute' : 'Compute Gen5'}`; `skuName: ${string(int(attrs.vcores))} vCore` |
+| `azurerm_mssql_managed_instance` | `licence_hours` | SQL Managed Instance | `meterName: vCore`; `productName: SQL Managed Instance ${attrs.sku_name.startsWith('BC') ? 'Business Critical' : 'General Purpose'} - SQL License` |
+| `azurerm_mssql_managed_instance` | `extra_storage` | SQL Managed Instance | `meterName_suffix: Data Stored`; `productName: SQL Managed Instance General Purpose - Storage`; `skuName: General Purpose` |
+| `azurerm_mssql_managed_instance` | `backup_storage` | SQL Managed Instance | `meterName: LRS Data Stored`; `productName: SQL Managed Instance PITR Backup Storage` |
+| `azurerm_mysql_flexible_server` | `vcore_hours` | Azure Database for MySQL | `productName: Azure Database for MySQL Flexible Server ${attrs.sku_name.startsWith('GP_') ? 'General Purpose' : 'Memory Optimized'} ${attrs.sku_name.capture('Standard_([DE])[0-9]') + attrs.sku_name.capture('Standard_[DE][0-9]+([a-z]+)') + attrs.sku_name.capture('_(v[0-9]+)$')} Series Compute`; `skuName: ${attrs.sku_name.capture('Standard_[DE]([0-9]+)')} vCore` |
+| `azurerm_mysql_flexible_server` | `burstable_hours` | Azure Database for MySQL | `productName_contains: Flexible Server Burstable BS Series Compute`; `skuName_isuffix: ${attrs.sku_name.part('_', -1)}` |
+| `azurerm_mysql_flexible_server` | `storage` | Azure Database for MySQL | `meterName: Storage Data Stored`; `productName: Azure Database for MySQL Flexible Server Storage` |
+| `azurerm_mysql_flexible_server` | `backup_storage` | Azure Database for MySQL | `meterName: Backup Storage LRS Data Stored`; `productName: Azure Database for MySQL Flexible Server Backup Storage` |
+| `azurerm_mysql_server` | `vcore_hours` | Azure Database for MySQL | `productName: Azure Database for MySQL Single Server ${attrs.sku_name.startsWith('B_') ? 'Basic' : attrs.sku_name.startsWith('GP_') ? 'General Purpose' : 'Memory Optimized'} - Compute Gen5`; `skuName: 1 vCore` |
+| `azurerm_mysql_server` | `storage` | Azure Database for MySQL | `meterName_suffix: Data Stored`; `productName: Azure Database for MySQL Single Server ${attrs.sku_name.startsWith('B_') ? 'Basic' : 'General Purpose'} - Storage` |
+| `azurerm_mysql_server` | `backup_storage` | Azure Database for MySQL | `meterName: Backup ${has(attrs.geo_redundant_backup_enabled) && attrs.geo_redundant_backup_enabled ? 'GRS' : 'LRS'} Data Stored`; `productName: Azure Database for MySQL Single Server - Backup Storage` |
+| `azurerm_netapp_pool` | `capacity` | Azure NetApp Files | `meterName: ${attrs.service_level} Capacity`; `productName: Azure NetApp Files` |
+| `azurerm_network_ddos_protection_plan` | `plan_hours` | Azure DDOS Protection | `meterName: Network Protection Plan`; `skuName: Network Protection` |
+| `azurerm_network_ddos_protection_plan` | `extra_addresses` | Azure DDOS Protection | `meterName: Network Protection Resource`; `skuName: Network Protection` |
+| `azurerm_network_watcher_flow_log` | `logs_collected` | Network Watcher | `meterName: Standard Network Logs Collected` |
+| `azurerm_notification_hub_namespace` | `unit` | Notification Hubs | `meterName: ${attrs.sku_name} Unit`; `productName: Notification Hubs` |
+| `azurerm_orchestrated_virtual_machine_scale_set` | `vm_hours` | Virtual Machines | `armSkuName: ${attrs.sku_name}`; `meterName_not_contains: Low Priority`; `productName_not_contains: Windows`; `skuName_not_contains: Spot` |
+| `azurerm_orchestrated_virtual_machine_scale_set` | `windows_vm_hours` | Virtual Machines | `armSkuName: ${attrs.sku_name}`; `meterName_not_contains: Low Priority`; `productName_contains: Windows`; `skuName_not_contains: Spot` |
+| `azurerm_point_to_site_vpn_gateway` | `scale_unit_hours` | Virtual WAN | `skuName: VPN P2S Scale Unit` |
+| `azurerm_point_to_site_vpn_gateway` | `user_hours` | Virtual WAN | `skuName: VPN P2S Connection Unit` |
+| `azurerm_powerbi_embedded` | `node_hours` | Power BI Embedded | `skuName: ${attrs.sku_name}` |
+| `azurerm_recovery_services_vault` | `storage` | Backup | `meterName: ${has(attrs.storage_mode_type) && attrs.storage_mode_type == 'LocallyRedundant' ? 'LRS' : has(attrs.storage_mode_type) && attrs.storage_mode_type == 'ZoneRedundant' ? 'ZRS' : 'GRS'} Data Stored`; `productName: Backup`; `skuName: Azure VM` |
+| `azurerm_search_service` | `search_unit_hours` | Azure Cognitive Search | `meterName: ${tables.meter[attrs.sku]}` |
+| `azurerm_service_plan` | `workflow_vcpu` | Logic Apps | `meterName: Standard vCPU Duration` |
+| `azurerm_service_plan` | `workflow_memory` | Logic Apps | `meterName: Standard Memory Duration` |
+| `azurerm_servicebus_namespace` | `messaging_units` | Service Bus | `meterName_suffix: Messaging Unit`; `skuName: Premium` |
+| `azurerm_servicebus_namespace` | `base_hours` | Service Bus | `meterName_suffix: Base Unit`; `skuName: Standard` |
+| `azurerm_servicebus_namespace` | `operations` | Service Bus | `meterName_suffix: Messaging Operations`; `skuName: ${attrs.sku}` |
+| `azurerm_signalr_service` | `unit_days` | SignalR | `meterName: ${attrs.sku[0].name.startsWith('Premium') ? 'Premium' : 'Standard'} Unit` |
+| `azurerm_signalr_service` | `messages` | SignalR | `meterName: ${attrs.sku[0].name.startsWith('Premium') ? 'Premium' : 'Standard'} Message` |
+| `azurerm_snapshot` | `storage` | Storage | `meterName: LRS Snapshots`; `productName: Standard HDD Managed Disks` |
+| `azurerm_sql_managed_instance` | `vcore_hours` | SQL Managed Instance | `productName: SQL Managed Instance ${attrs.sku_name.startsWith('BC') ? 'Business Critical' : 'General Purpose'} - ${attrs.sku_name.endsWith('Gen8IM') ? 'Premium Series Memory Optimized Compute' : attrs.sku_name.endsWith('Gen8IH') ? 'Premium Series Compute' : 'Compute Gen5'}`; `skuName: ${string(int(attrs.vcores))} vCore` |
+| `azurerm_sql_managed_instance` | `licence_hours` | SQL Managed Instance | `meterName: vCore`; `productName: SQL Managed Instance ${attrs.sku_name.startsWith('BC') ? 'Business Critical' : 'General Purpose'} - SQL License` |
+| `azurerm_sql_managed_instance` | `extra_storage` | SQL Managed Instance | `meterName_suffix: Data Stored`; `productName: SQL Managed Instance General Purpose - Storage`; `skuName: General Purpose` |
+| `azurerm_sql_managed_instance` | `backup_storage` | SQL Managed Instance | `meterName: LRS Data Stored`; `productName: SQL Managed Instance PITR Backup Storage` |
+| `azurerm_synapse_workspace` | `serverless_sql` | Azure Synapse Analytics | `productName: Azure Synapse Analytics Serverless SQL Pool` |
+| `azurerm_traffic_manager_azure_endpoint` | `health_check` | Traffic Manager | `meterName: Azure Endpoint Health Checks`; `skuName: Azure Endpoint` |
+| `azurerm_traffic_manager_external_endpoint` | `health_check` | Traffic Manager | `meterName: Non-Azure Endpoint Health Checks`; `skuName: Non-Azure Endpoint` |
+| `azurerm_traffic_manager_nested_endpoint` | `health_check` | Traffic Manager | `meterName: Azure Endpoint Health Checks`; `skuName: Azure Endpoint` |
+| `azurerm_traffic_manager_profile` | `queries` | Traffic Manager | `meterName: DNS Queries`; `skuName: Azure Endpoint` |
+| `azurerm_virtual_hub` | `hub_hours` | Virtual WAN | `meterName: Standard Hub Unit`; `skuName: Standard Hub` |
+| `azurerm_virtual_hub` | `data_processed` | Virtual WAN | `meterName: Standard Hub Data Processed`; `skuName: Standard Hub` |
+| `azurerm_virtual_machine` | `vm_hours` | Virtual Machines | `armSkuName: ${attrs.vm_size}`; `meterName_not_contains: Low Priority`; `productName_not_contains: Windows`; `skuName_not_contains: Spot` |
+| `azurerm_virtual_machine` | `windows_vm_hours` | Virtual Machines | `armSkuName: ${attrs.vm_size}`; `meterName_not_contains: Low Priority`; `productName_contains: Windows`; `skuName_not_contains: Spot` |
+| `azurerm_virtual_machine` | `licence_brought_vm_hours` | Virtual Machines | `armSkuName: ${attrs.vm_size}`; `meterName_not_contains: Low Priority`; `productName_not_contains: Windows`; `skuName_not_contains: Spot` |
+| `azurerm_virtual_machine` | `os_disk_months` | Storage | `meterName: ${(attrs.storage_os_disk[0].managed_disk_type.startsWith('Premium') ? 'P' : attrs.storage_os_disk[0].managed_disk_type.startsWith('StandardSSD') ? 'E' : 'S') + (attrs.storage_os_disk[0].disk_size_gb <= 4 && !attrs.storage_os_disk[0].managed_disk_type.startsWith('Standard_') ? '1' : attrs.storage_os_disk[0].disk_size_gb <= 8 && !attrs.storage_os_disk[0].managed_disk_type.startsWith('Standard_') ? '2' : attrs.storage_os_disk[0].disk_size_gb <= 16 && !attrs.storage_os_disk[0].managed_disk_type.startsWith('Standard_') ? '3' : attrs.storage_os_disk[0].disk_size_gb <= 32 ? '4' : attrs.storage_os_disk[0].disk_size_gb <= 64 ? '6' : attrs.storage_os_disk[0].disk_size_gb <= 128 ? '10' : attrs.storage_os_disk[0].disk_size_gb <= 256 ? '15' : attrs.storage_os_disk[0].disk_size_gb <= 512 ? '20' : attrs.storage_os_disk[0].disk_size_gb <= 1024 ? '30' : attrs.storage_os_disk[0].disk_size_gb <= 2048 ? '40' : attrs.storage_os_disk[0].disk_size_gb <= 4096 ? '50' : attrs.storage_os_disk[0].disk_size_gb <= 8192 ? '60' : attrs.storage_os_disk[0].disk_size_gb <= 16384 ? '70' : '80') + ' ' + (attrs.storage_os_disk[0].managed_disk_type.endsWith('ZRS') ? 'ZRS' : 'LRS') + ' Disk'}`; `productName: ${attrs.storage_os_disk[0].managed_disk_type.startsWith('Premium') ? 'Premium SSD Managed Disks' : attrs.storage_os_disk[0].managed_disk_type.startsWith('StandardSSD') ? 'Standard SSD Managed Disks' : 'Standard HDD Managed Disks'}` |
+| `azurerm_virtual_machine` | `data_disk_0_months` | Storage | `meterName: ${(attrs.storage_data_disk[0].managed_disk_type.startsWith('Premium') ? 'P' : attrs.storage_data_disk[0].managed_disk_type.startsWith('StandardSSD') ? 'E' : 'S') + (attrs.storage_data_disk[0].disk_size_gb <= 4 && !attrs.storage_data_disk[0].managed_disk_type.startsWith('Standard_') ? '1' : attrs.storage_data_disk[0].disk_size_gb <= 8 && !attrs.storage_data_disk[0].managed_disk_type.startsWith('Standard_') ? '2' : attrs.storage_data_disk[0].disk_size_gb <= 16 && !attrs.storage_data_disk[0].managed_disk_type.startsWith('Standard_') ? '3' : attrs.storage_data_disk[0].disk_size_gb <= 32 ? '4' : attrs.storage_data_disk[0].disk_size_gb <= 64 ? '6' : attrs.storage_data_disk[0].disk_size_gb <= 128 ? '10' : attrs.storage_data_disk[0].disk_size_gb <= 256 ? '15' : attrs.storage_data_disk[0].disk_size_gb <= 512 ? '20' : attrs.storage_data_disk[0].disk_size_gb <= 1024 ? '30' : attrs.storage_data_disk[0].disk_size_gb <= 2048 ? '40' : attrs.storage_data_disk[0].disk_size_gb <= 4096 ? '50' : attrs.storage_data_disk[0].disk_size_gb <= 8192 ? '60' : attrs.storage_data_disk[0].disk_size_gb <= 16384 ? '70' : '80') + ' ' + (attrs.storage_data_disk[0].managed_disk_type.endsWith('ZRS') ? 'ZRS' : 'LRS') + ' Disk'}`; `productName: ${attrs.storage_data_disk[0].managed_disk_type.startsWith('Premium') ? 'Premium SSD Managed Disks' : attrs.storage_data_disk[0].managed_disk_type.startsWith('StandardSSD') ? 'Standard SSD Managed Disks' : 'Standard HDD Managed Disks'}` |
+| `azurerm_virtual_machine` | `data_disk_1_months` | Storage | `meterName: ${(attrs.storage_data_disk[1].managed_disk_type.startsWith('Premium') ? 'P' : attrs.storage_data_disk[1].managed_disk_type.startsWith('StandardSSD') ? 'E' : 'S') + (attrs.storage_data_disk[1].disk_size_gb <= 4 && !attrs.storage_data_disk[1].managed_disk_type.startsWith('Standard_') ? '1' : attrs.storage_data_disk[1].disk_size_gb <= 8 && !attrs.storage_data_disk[1].managed_disk_type.startsWith('Standard_') ? '2' : attrs.storage_data_disk[1].disk_size_gb <= 16 && !attrs.storage_data_disk[1].managed_disk_type.startsWith('Standard_') ? '3' : attrs.storage_data_disk[1].disk_size_gb <= 32 ? '4' : attrs.storage_data_disk[1].disk_size_gb <= 64 ? '6' : attrs.storage_data_disk[1].disk_size_gb <= 128 ? '10' : attrs.storage_data_disk[1].disk_size_gb <= 256 ? '15' : attrs.storage_data_disk[1].disk_size_gb <= 512 ? '20' : attrs.storage_data_disk[1].disk_size_gb <= 1024 ? '30' : attrs.storage_data_disk[1].disk_size_gb <= 2048 ? '40' : attrs.storage_data_disk[1].disk_size_gb <= 4096 ? '50' : attrs.storage_data_disk[1].disk_size_gb <= 8192 ? '60' : attrs.storage_data_disk[1].disk_size_gb <= 16384 ? '70' : '80') + ' ' + (attrs.storage_data_disk[1].managed_disk_type.endsWith('ZRS') ? 'ZRS' : 'LRS') + ' Disk'}`; `productName: ${attrs.storage_data_disk[1].managed_disk_type.startsWith('Premium') ? 'Premium SSD Managed Disks' : attrs.storage_data_disk[1].managed_disk_type.startsWith('StandardSSD') ? 'Standard SSD Managed Disks' : 'Standard HDD Managed Disks'}` |
+| `azurerm_virtual_machine` | `data_disk_2_months` | Storage | `meterName: ${(attrs.storage_data_disk[2].managed_disk_type.startsWith('Premium') ? 'P' : attrs.storage_data_disk[2].managed_disk_type.startsWith('StandardSSD') ? 'E' : 'S') + (attrs.storage_data_disk[2].disk_size_gb <= 4 && !attrs.storage_data_disk[2].managed_disk_type.startsWith('Standard_') ? '1' : attrs.storage_data_disk[2].disk_size_gb <= 8 && !attrs.storage_data_disk[2].managed_disk_type.startsWith('Standard_') ? '2' : attrs.storage_data_disk[2].disk_size_gb <= 16 && !attrs.storage_data_disk[2].managed_disk_type.startsWith('Standard_') ? '3' : attrs.storage_data_disk[2].disk_size_gb <= 32 ? '4' : attrs.storage_data_disk[2].disk_size_gb <= 64 ? '6' : attrs.storage_data_disk[2].disk_size_gb <= 128 ? '10' : attrs.storage_data_disk[2].disk_size_gb <= 256 ? '15' : attrs.storage_data_disk[2].disk_size_gb <= 512 ? '20' : attrs.storage_data_disk[2].disk_size_gb <= 1024 ? '30' : attrs.storage_data_disk[2].disk_size_gb <= 2048 ? '40' : attrs.storage_data_disk[2].disk_size_gb <= 4096 ? '50' : attrs.storage_data_disk[2].disk_size_gb <= 8192 ? '60' : attrs.storage_data_disk[2].disk_size_gb <= 16384 ? '70' : '80') + ' ' + (attrs.storage_data_disk[2].managed_disk_type.endsWith('ZRS') ? 'ZRS' : 'LRS') + ' Disk'}`; `productName: ${attrs.storage_data_disk[2].managed_disk_type.startsWith('Premium') ? 'Premium SSD Managed Disks' : attrs.storage_data_disk[2].managed_disk_type.startsWith('StandardSSD') ? 'Standard SSD Managed Disks' : 'Standard HDD Managed Disks'}` |
+| `azurerm_virtual_machine` | `data_disk_3_months` | Storage | `meterName: ${(attrs.storage_data_disk[3].managed_disk_type.startsWith('Premium') ? 'P' : attrs.storage_data_disk[3].managed_disk_type.startsWith('StandardSSD') ? 'E' : 'S') + (attrs.storage_data_disk[3].disk_size_gb <= 4 && !attrs.storage_data_disk[3].managed_disk_type.startsWith('Standard_') ? '1' : attrs.storage_data_disk[3].disk_size_gb <= 8 && !attrs.storage_data_disk[3].managed_disk_type.startsWith('Standard_') ? '2' : attrs.storage_data_disk[3].disk_size_gb <= 16 && !attrs.storage_data_disk[3].managed_disk_type.startsWith('Standard_') ? '3' : attrs.storage_data_disk[3].disk_size_gb <= 32 ? '4' : attrs.storage_data_disk[3].disk_size_gb <= 64 ? '6' : attrs.storage_data_disk[3].disk_size_gb <= 128 ? '10' : attrs.storage_data_disk[3].disk_size_gb <= 256 ? '15' : attrs.storage_data_disk[3].disk_size_gb <= 512 ? '20' : attrs.storage_data_disk[3].disk_size_gb <= 1024 ? '30' : attrs.storage_data_disk[3].disk_size_gb <= 2048 ? '40' : attrs.storage_data_disk[3].disk_size_gb <= 4096 ? '50' : attrs.storage_data_disk[3].disk_size_gb <= 8192 ? '60' : attrs.storage_data_disk[3].disk_size_gb <= 16384 ? '70' : '80') + ' ' + (attrs.storage_data_disk[3].managed_disk_type.endsWith('ZRS') ? 'ZRS' : 'LRS') + ' Disk'}`; `productName: ${attrs.storage_data_disk[3].managed_disk_type.startsWith('Premium') ? 'Premium SSD Managed Disks' : attrs.storage_data_disk[3].managed_disk_type.startsWith('StandardSSD') ? 'Standard SSD Managed Disks' : 'Standard HDD Managed Disks'}` |
+| `azurerm_virtual_machine_scale_set` | `vm_hours` | Virtual Machines | `armSkuName: ${attrs.sku[0].name}`; `meterName_not_contains: Low Priority`; `productName_not_contains: Windows`; `skuName_not_contains: Spot` |
+| `azurerm_virtual_machine_scale_set` | `windows_vm_hours` | Virtual Machines | `armSkuName: ${attrs.sku[0].name}`; `meterName_not_contains: Low Priority`; `productName_contains: Windows`; `skuName_not_contains: Spot` |
+| `azurerm_virtual_network_gateway` | `gateway_hours` | VPN Gateway | `meterName: ${attrs.sku == 'Basic' ? 'Basic Gateway' : attrs.sku}` |
+| `azurerm_virtual_network_gateway` | `express_route_gateway_hours` | ExpressRoute | `meterName: ${attrs.sku} Gateway`; `productName: ExpressRoute Gateway` |
+| `azurerm_virtual_network_gateway` | `extra_point_to_site` | VPN Gateway | `meterName_contains: P2S Connection`; `skuName: ${attrs.sku}` |
+| `azurerm_virtual_network_gateway_connection` | `extra_tunnel_hours` | VPN Gateway | `meterName_contains: S2S Connection`; `skuName: ${attrs.gateway_sku}` |
+| `azurerm_vpn_gateway` | `scale_unit_hours` | Virtual WAN | `skuName: VPN S2S Scale Unit` |
+| `azurerm_vpn_gateway_connection` | `connection_hours` | Virtual WAN | `skuName: VPN S2S Connection Unit` |
+| `azurerm_windows_virtual_machine` | `vm_hours` | Virtual Machines | `armSkuName: ${attrs.size}`; `meterName_not_contains: Low Priority`; `productName_contains: Windows`; `skuName_not_contains: Spot` |
+| `azurerm_windows_virtual_machine` | `licence_brought_vm_hours` | Virtual Machines | `armSkuName: ${attrs.size}`; `meterName_not_contains: Low Priority`; `productName_not_contains: Windows`; `skuName_not_contains: Spot` |
+| `azurerm_windows_virtual_machine` | `spot_vm_hours` | Virtual Machines | `armSkuName: ${attrs.size}`; `productName_contains: Windows`; `skuName_contains: Spot` |
+| `azurerm_windows_virtual_machine_scale_set` | `vm_hours` | Virtual Machines | `armSkuName: ${attrs.sku}`; `meterName_not_contains: Low Priority`; `productName_contains: Windows`; `skuName_not_contains: Spot` |
+| `azurerm_windows_virtual_machine_scale_set` | `licence_brought_vm_hours` | Virtual Machines | `armSkuName: ${attrs.sku}`; `meterName_not_contains: Low Priority`; `productName_not_contains: Windows`; `skuName_not_contains: Spot` |
+| `azurerm_windows_virtual_machine_scale_set` | `spot_vm_hours` | Virtual Machines | `armSkuName: ${attrs.sku}`; `productName_contains: Windows`; `skuName_contains: Spot` |
+| `cloudflare_argo` | `smart_routing` | Zone plans | `price: argo` |
+| `cloudflare_argo` | `smart_routing_traffic` | Zone plans | `price: not_published` |
+| `cloudflare_argo_smart_routing` | `smart_routing` | Zone plans | `price: argo` |
+| `cloudflare_argo_smart_routing` | `smart_routing_traffic` | Zone plans | `price: not_published` |
+| `cloudflare_certificate_pack` | `advanced_certificates` | Zone plans | `price: advanced_certificates` |
+| `cloudflare_custom_hostname` | `hostname` | Cloudflare for SaaS | `price: custom_hostname` |
+| `cloudflare_d1_database` | `rows_read` | D1 | `price: rows_read` |
+| `cloudflare_d1_database` | `rows_written` | D1 | `price: rows_written` |
+| `cloudflare_d1_database` | `storage` | D1 | `price: storage` |
+| `cloudflare_load_balancer` | `dns_queries` | Zone plans | `price: not_published` |
+| `cloudflare_pages_project` | `function_requests` | Workers | `price: requests` |
+| `cloudflare_pages_project` | `function_cpu_time` | Workers | `price: cpu_ms` |
+| `cloudflare_queue` | `operations` | Queues | `price: operations` |
+| `cloudflare_r2_bucket` | `storage` | R2 | `price: storage` |
+| `cloudflare_r2_bucket` | `class_a_operations` | R2 | `price: class_a` |
+| `cloudflare_r2_bucket` | `class_b_operations` | R2 | `price: class_b` |
+| `cloudflare_r2_bucket` | `infrequent_storage` | R2 | `price: ia_storage` |
+| `cloudflare_r2_bucket` | `infrequent_class_a_operations` | R2 | `price: ia_class_a` |
+| `cloudflare_r2_bucket` | `infrequent_class_b_operations` | R2 | `price: ia_class_b` |
+| `cloudflare_r2_bucket` | `infrequent_retrieval` | R2 | `price: ia_retrieval` |
+| `cloudflare_workers_kv_namespace` | `reads` | Workers KV | `price: reads` |
+| `cloudflare_workers_kv_namespace` | `writes` | Workers KV | `price: writes` |
+| `cloudflare_workers_kv_namespace` | `storage` | Workers KV | `price: storage` |
+| `cloudflare_workers_script` | `requests` | Workers | `price: requests` |
+| `cloudflare_workers_script` | `cpu_time` | Workers | `price: cpu_ms` |
+| `cloudflare_zone` | `pro_plan` | Zone plans | `price: pro` |
+| `cloudflare_zone` | `business_plan` | Zone plans | `price: business` |
+| `cloudflare_zone` | `enterprise_plan` | Zone plans | `price: not_published` |
+| `cloudflare_zone_subscription` | `pro_plan` | Zone plans | `price: pro` |
+| `cloudflare_zone_subscription` | `business_plan` | Zone plans | `price: business` |
+| `cloudflare_zone_subscription` | `enterprise_plan` | Zone plans | `price: not_published` |
+| `databricks_cluster` | `dbu` | Databricks | `price: not_published` |
+| `databricks_job` | `dbu` | Databricks | `price: not_published` |
+| `databricks_sql_endpoint` | `dbu` | Databricks | `price: not_published` |
+| `google_active_directory_domain` | `domain_hours` | Managed Service for Microsoft Active Directory | `description: Managed Service for Microsoft Active Directory` |
+| `google_alloydb_cluster` | `storage` | AlloyDB | `description_prefix: AlloyDB Cluster Database Storage in` |
+| `google_alloydb_cluster` | `backups` | AlloyDB | `description_prefix: AlloyDB Backup Storage in` |
+| `google_alloydb_instance` | `vcpu_hours` | AlloyDB | `description_prefix: AlloyDB Instance vCPU Cores in` |
+| `google_alloydb_instance` | `memory_hours` | AlloyDB | `description_prefix: AlloyDB Instance RAM Usage in` |
+| `google_artifact_registry_repository` | `storage` | Artifact Registry | `description: Artifact Registry Storage` |
+| `google_bigquery_dataset` | `queries` | BigQuery | `description_not_contains: Slots`; `description_prefix: Analysis` |
+| `google_bigquery_dataset` | `active_storage` | BigQuery | `description_prefix: Active ${has(attrs.storage_billing_model) && attrs.storage_billing_model == 'PHYSICAL' ? 'Physical' : 'Logical'} Storage` |
+| `google_bigquery_reservation` | `baseline_slots` | BigQuery Reservation API | `description_prefix: ${has(attrs.edition) && attrs.edition == 'STANDARD' ? 'BigQuery Standard Edition for' : has(attrs.edition) && attrs.edition == 'ENTERPRISE_PLUS' ? 'BigQuery Enterprise Plus Edition for' : 'BigQuery Enterprise Edition for'}`; `usageType: OnDemand` |
+| `google_bigtable_instance` | `node_hours` | Cloud Bigtable | `description_not_contains: trial`; `description_prefix: Server Node`; `usageType: OnDemand` |
+| `google_bigtable_instance` | `storage` | Cloud Bigtable | `description_not_contains: trial`; `description_prefix: ${has(attrs.cluster) && size(attrs.cluster) > 0 && has(attrs.cluster[0].storage_type) && attrs.cluster[0].storage_type == 'HDD' ? 'HDD storage' : 'SSD storage'}`; `usageType: OnDemand` |
+| `google_certificate_manager_certificate` | `certificate` | Certificate Manager | `description: Certificates usage` |
+| `google_cloud_ids_endpoint` | `endpoint_hours` | Cloud IDS | `description: Cloud IDS` |
+| `google_cloud_run_service` | `requests` | Cloud Run | `description: Requests` |
+| `google_cloud_run_service` | `vcpu_seconds` | Cloud Run | `description_contains: (${(has(attrs.template[0].metadata) && size(attrs.template[0].metadata) > 0 && has(attrs.template[0].metadata[0].annotations) && 'run.googleapis.com/cpu-throttling' in attrs.template[0].metadata[0].annotations && string(attrs.template[0].metadata[0].annotations['run.googleapis.com/cpu-throttling']) == 'false') ? 'Instance' : 'Request'}-based billing)`; `description_prefix: Services CPU` |
+| `google_cloud_run_service` | `memory_seconds` | Cloud Run | `description_contains: (${(has(attrs.template[0].metadata) && size(attrs.template[0].metadata) > 0 && has(attrs.template[0].metadata[0].annotations) && 'run.googleapis.com/cpu-throttling' in attrs.template[0].metadata[0].annotations && string(attrs.template[0].metadata[0].annotations['run.googleapis.com/cpu-throttling']) == 'false') ? 'Instance' : 'Request'}-based billing)`; `description_prefix: Services Memory` |
+| `google_cloud_run_service` | `idle_vcpu_seconds` | Cloud Run | `description_prefix: Services Min Instance CPU` |
+| `google_cloud_run_service` | `idle_memory_seconds` | Cloud Run | `description_prefix: Services Min Instance Memory` |
+| `google_cloud_run_v2_job` | `vcpu_seconds` | Cloud Run | `description_prefix: Jobs CPU in` |
+| `google_cloud_run_v2_job` | `memory_seconds` | Cloud Run | `description_prefix: Jobs Memory in` |
+| `google_cloud_run_v2_service` | `requests` | Cloud Run | `description: Requests` |
+| `google_cloud_run_v2_service` | `vcpu_seconds` | Cloud Run | `description_contains: (${(has(attrs.template[0].containers[0].resources[0].cpu_idle) && attrs.template[0].containers[0].resources[0].cpu_idle == false) ? 'Instance' : 'Request'}-based billing)`; `description_prefix: Services CPU` |
+| `google_cloud_run_v2_service` | `memory_seconds` | Cloud Run | `description_contains: (${(has(attrs.template[0].containers[0].resources[0].cpu_idle) && attrs.template[0].containers[0].resources[0].cpu_idle == false) ? 'Instance' : 'Request'}-based billing)`; `description_prefix: Services Memory` |
+| `google_cloud_run_v2_service` | `idle_vcpu_seconds` | Cloud Run | `description_prefix: Services Min Instance CPU` |
+| `google_cloud_run_v2_service` | `idle_memory_seconds` | Cloud Run | `description_prefix: Services Min Instance Memory` |
+| `google_cloud_run_v2_worker_pool` | `vcpu_seconds` | Cloud Run | `description_prefix: Worker Pools CPU in` |
+| `google_cloud_run_v2_worker_pool` | `memory_seconds` | Cloud Run | `description_prefix: Worker Pools Memory in` |
+| `google_cloud_scheduler_job` | `job` | Cloud Scheduler | `description: Jobs` |
+| `google_cloud_tasks_queue` | `operations` | Cloud Tasks | `description: Operations` |
+| `google_cloudbuild_trigger` | `build_minutes` | Cloud Build | `description: Build time e2-standard-2` |
+| `google_cloudbuild_worker_pool` | `vcpu_minutes` | Cloud Build | `description_prefix: E2 cpu utilization per minute in` |
+| `google_cloudbuild_worker_pool` | `memory_minutes` | Cloud Build | `description_prefix: E2 ram utilization per minute in` |
+| `google_cloudfunctions2_function` | `invocations` | Cloud Run Functions | `description: Cloud Run Functions Invocations` |
+| `google_cloudfunctions2_function` | `vcpu_seconds` | Cloud Run Functions | `description_prefix: Cloud Run functions CPU (Request-based billing) in` |
+| `google_cloudfunctions2_function` | `memory_seconds` | Cloud Run Functions | `description_prefix: Cloud Run functions Memory (Request-based billing) in` |
+| `google_cloudfunctions_function` | `invocations` | Cloud Run Functions | `description: Cloud Run Functions (1st Gen) Invocations` |
+| `google_cloudfunctions_function` | `vcpu_seconds` | Cloud Run Functions | `description_prefix: Cloud Run functions (1st Gen) CPU` |
+| `google_cloudfunctions_function` | `memory_seconds` | Cloud Run Functions | `description_prefix: Cloud Run functions (1st Gen) Memory` |
+| `google_composer_environment` | `environment_fee` | Cloud Composer | `description_prefix: ${has(attrs.config[0].environment_size) ? (attrs.config[0].environment_size.contains('LARGE') ? 'Large' : (attrs.config[0].environment_size.contains('MEDIUM') ? 'Medium' : 'Small')) : 'Small'} Cloud Composer Environment Fee` |
+| `google_compute_address` | `address_hours` | Compute Engine | `description_prefix: External IP Charge on a Standard VM` |
+| `google_compute_disk` | `capacity` | Compute Engine | `description_prefix: ${tables.disk[attrs.type.capture('([^/]+)$')]}` |
+| `google_compute_disk` | `extreme_iops` | Compute Engine | `description_prefix: ${attrs.type.capture('([^/]+)$') == 'pd-extreme' ? 'Extreme PD IOPS' : 'Hyperdisk Extreme IOPS in'}` |
+| `google_compute_disk` | `iops_above_baseline` | Compute Engine | `description_prefix: ${attrs.type.capture('([^/]+)$') == 'hyperdisk-balanced' ? 'Hyperdisk Balanced IOPS in' : 'Hyperdisk Balanced High Availability Iops in'}` |
+| `google_compute_disk` | `throughput_above_baseline` | Compute Engine | `description_prefix: ${attrs.type.capture('([^/]+)$') == 'hyperdisk-balanced' ? 'Hyperdisk Balanced Throughput in' : 'Hyperdisk Balanced High Availability Throughput in'}` |
+| `google_compute_disk` | `throughput` | Compute Engine | `description_prefix: ${attrs.type.capture('([^/]+)$') == 'hyperdisk-ml' ? 'Hyperdisk ML Throughput in' : 'Hyperdisk Throughput Throughput in'}` |
+| `google_compute_forwarding_rule` | `rule_hours` | Networking | `description_prefix: ${(has(attrs.load_balancing_scheme) ? attrs.load_balancing_scheme : 'EXTERNAL') == 'EXTERNAL_MANAGED' ? 'Regional External Application Load Balancer Forwarding Rule Minimum' : 'Cloud Load Balancer Forwarding Rule Minimum'}` |
+| `google_compute_forwarding_rule` | `data_processed` | Networking | `description_prefix: ${tables.balancer[(has(attrs.load_balancing_scheme) ? attrs.load_balancing_scheme : 'EXTERNAL')]} Inbound Data Processing` |
+| `google_compute_forwarding_rule` | `proxy_instance_hours` | Networking | `description_prefix: Regional Internal Application Load Balancer Proxy Instance Charge` |
+| `google_compute_forwarding_rule` | `endpoint_hours` | Networking | `description_prefix: Networking Private Service Connect Consumer End Point` |
+| `google_compute_global_forwarding_rule` | `rule_hours` | Networking | `description_prefix: Cloud Load Balancer Forwarding Rule Minimum Global` |
+| `google_compute_global_forwarding_rule` | `data_processed` | Networking | `description_prefix: ${(has(attrs.load_balancing_scheme) ? attrs.load_balancing_scheme : 'EXTERNAL') == 'INTERNAL_MANAGED' ? 'Cross Regional Internal Application Load Balancer Inbound Data Processing' : 'Global External Application Load Balancer Inbound Data Processing'}` |
+| `google_compute_global_forwarding_rule` | `proxy_instance_hours` | Networking | `description_prefix: Cross Regional Internal Application Load Balancer Proxy Instance Charge` |
+| `google_compute_global_forwarding_rule` | `endpoint_hours` | Networking | `description_prefix: Networking Private Service Connect Consumer End Point` |
+| `google_compute_image` | `storage` | Compute Engine | `description_prefix: Storage Image` |
+| `google_compute_instance` | `vcpu_hours` | Compute Engine | `description_prefix: ${(has(attrs.scheduling) && size(attrs.scheduling) > 0 && ((has(attrs.scheduling[0].preemptible) && attrs.scheduling[0].preemptible == true) \|\| (has(attrs.scheduling[0].provisioning_model) && attrs.scheduling[0].provisioning_model == 'SPOT'))) ? 'Spot Preemptible ' + tables.spot_family[attrs.machine_type.capture('^(custom\|[a-z0-9]+-custom\|f1-micro\|g1-small\|m4-ultramem-224\|a3-mega\|a3-ultra\|[a-z0-9]+)')] : tables.machine_family[attrs.machine_type.capture('^(custom\|[a-z0-9]+-custom\|f1-micro\|g1-small\|m4-ultramem-224\|a3-mega\|a3-ultra\|[a-z0-9]+)')]} Core running in` |
+| `google_compute_instance` | `memory_hours` | Compute Engine | `description_prefix: ${(has(attrs.scheduling) && size(attrs.scheduling) > 0 && ((has(attrs.scheduling[0].preemptible) && attrs.scheduling[0].preemptible == true) \|\| (has(attrs.scheduling[0].provisioning_model) && attrs.scheduling[0].provisioning_model == 'SPOT'))) ? 'Spot Preemptible ' + tables.spot_family[attrs.machine_type.capture('^(custom\|[a-z0-9]+-custom\|f1-micro\|g1-small\|m4-ultramem-224\|a3-mega\|a3-ultra\|[a-z0-9]+)')] : tables.machine_family[attrs.machine_type.capture('^(custom\|[a-z0-9]+-custom\|f1-micro\|g1-small\|m4-ultramem-224\|a3-mega\|a3-ultra\|[a-z0-9]+)')]} Ram running in` |
+| `google_compute_instance` | `extended_memory_hours` | Compute Engine | `description_prefix: ${(has(attrs.scheduling) && size(attrs.scheduling) > 0 && ((has(attrs.scheduling[0].preemptible) && attrs.scheduling[0].preemptible == true) \|\| (has(attrs.scheduling[0].provisioning_model) && attrs.scheduling[0].provisioning_model == 'SPOT'))) ? 'Spot Preemptible ' : ''}${tables.extended_memory[attrs.machine_type.capture('^(custom\|[a-z0-9]+-custom\|f1-micro\|g1-small\|m4-ultramem-224\|a3-mega\|a3-ultra\|[a-z0-9]+)')]}` |
+| `google_compute_instance` | `instance_hours` | Compute Engine | `description_prefix: ${(has(attrs.scheduling) && size(attrs.scheduling) > 0 && ((has(attrs.scheduling[0].preemptible) && attrs.scheduling[0].preemptible == true) \|\| (has(attrs.scheduling[0].provisioning_model) && attrs.scheduling[0].provisioning_model == 'SPOT'))) ? 'Spot Preemptible ' : ''}${tables.small_instance[attrs.machine_type.capture('^(custom\|[a-z0-9]+-custom\|f1-micro\|g1-small\|m4-ultramem-224\|a3-mega\|a3-ultra\|[a-z0-9]+)')]} running in` |
+| `google_compute_instance` | `large_memory_vcpu_premium` | Compute Engine | `description_prefix: Memory Optimized Upgrade Premium for Memory-optimized Instance Core` |
+| `google_compute_instance` | `large_memory_premium` | Compute Engine | `description_prefix: Memory Optimized Upgrade Premium for Memory-optimized Instance Ram` |
+| `google_compute_instance` | `machine_gpu_hours` | Compute Engine | `description_prefix: ${(has(attrs.scheduling) && size(attrs.scheduling) > 0 && ((has(attrs.scheduling[0].preemptible) && attrs.scheduling[0].preemptible == true) \|\| (has(attrs.scheduling[0].provisioning_model) && attrs.scheduling[0].provisioning_model == 'SPOT'))) ? 'Spot Preemptible ' : ''}${tables.gpu[tables.bundled_gpu_type[attrs.machine_type]]} running in` |
+| `google_compute_instance` | `machine_local_ssd` | Compute Engine | `description_prefix: ${(has(attrs.scheduling) && size(attrs.scheduling) > 0 && ((has(attrs.scheduling[0].preemptible) && attrs.scheduling[0].preemptible == true) \|\| (has(attrs.scheduling[0].provisioning_model) && attrs.scheduling[0].provisioning_model == 'SPOT'))) ? 'Spot Preemptible ' : ''}${attrs.machine_type.capture('^(custom\|[a-z0-9]+-custom\|f1-micro\|g1-small\|m4-ultramem-224\|a3-mega\|a3-ultra\|[a-z0-9]+)') in tables.local_ssd ? tables.local_ssd[attrs.machine_type.capture('^(custom\|[a-z0-9]+-custom\|f1-micro\|g1-small\|m4-ultramem-224\|a3-mega\|a3-ultra\|[a-z0-9]+)')] : 'SSD backed Local Storage'}` |
+| `google_compute_instance` | `gpu_hours` | Compute Engine | `description_prefix: ${(has(attrs.scheduling) && size(attrs.scheduling) > 0 && ((has(attrs.scheduling[0].preemptible) && attrs.scheduling[0].preemptible == true) \|\| (has(attrs.scheduling[0].provisioning_model) && attrs.scheduling[0].provisioning_model == 'SPOT'))) ? 'Spot Preemptible ' : ''}${tables.gpu[attrs.guest_accelerator[0].type.capture('([^/]+)$')]} running in` |
+| `google_compute_instance` | `local_ssd` | Compute Engine | `description_prefix: ${(has(attrs.scheduling) && size(attrs.scheduling) > 0 && ((has(attrs.scheduling[0].preemptible) && attrs.scheduling[0].preemptible == true) \|\| (has(attrs.scheduling[0].provisioning_model) && attrs.scheduling[0].provisioning_model == 'SPOT'))) ? 'Spot Preemptible ' : ''}SSD backed Local Storage` |
+| `google_compute_instance` | `windows_licence` | Compute Engine | `description_prefix: Licensing Fee for Windows Server 2019 Datacenter Edition (CPU cost)` |
+| `google_compute_instance` | `rhel_licence` | Compute Engine | `description_prefix: Licensing Fee for Red Hat Enterprise Linux ${attrs.boot_disk[0].initialize_params[0].image.capture('rhel-?([0-9]+)')} on VM with ${spec.vcpu <= 8 ? 'up to 8' : (spec.vcpu < 128 ? '9 to 127' : '128')} VCPU` |
+| `google_compute_instance_from_template` | `vcpu_hours` | Compute Engine | `description_prefix: ${(has(attrs.scheduling) && size(attrs.scheduling) > 0 && ((has(attrs.scheduling[0].preemptible) && attrs.scheduling[0].preemptible == true) \|\| (has(attrs.scheduling[0].provisioning_model) && attrs.scheduling[0].provisioning_model == 'SPOT'))) ? 'Spot Preemptible ' + tables.spot_family[attrs.machine_type.capture('^(custom\|[a-z0-9]+-custom\|f1-micro\|g1-small\|m4-ultramem-224\|a3-mega\|a3-ultra\|[a-z0-9]+)')] : tables.machine_family[attrs.machine_type.capture('^(custom\|[a-z0-9]+-custom\|f1-micro\|g1-small\|m4-ultramem-224\|a3-mega\|a3-ultra\|[a-z0-9]+)')]} Core running in` |
+| `google_compute_instance_from_template` | `memory_hours` | Compute Engine | `description_prefix: ${(has(attrs.scheduling) && size(attrs.scheduling) > 0 && ((has(attrs.scheduling[0].preemptible) && attrs.scheduling[0].preemptible == true) \|\| (has(attrs.scheduling[0].provisioning_model) && attrs.scheduling[0].provisioning_model == 'SPOT'))) ? 'Spot Preemptible ' + tables.spot_family[attrs.machine_type.capture('^(custom\|[a-z0-9]+-custom\|f1-micro\|g1-small\|m4-ultramem-224\|a3-mega\|a3-ultra\|[a-z0-9]+)')] : tables.machine_family[attrs.machine_type.capture('^(custom\|[a-z0-9]+-custom\|f1-micro\|g1-small\|m4-ultramem-224\|a3-mega\|a3-ultra\|[a-z0-9]+)')]} Ram running in` |
+| `google_compute_instance_from_template` | `extended_memory_hours` | Compute Engine | `description_prefix: ${(has(attrs.scheduling) && size(attrs.scheduling) > 0 && ((has(attrs.scheduling[0].preemptible) && attrs.scheduling[0].preemptible == true) \|\| (has(attrs.scheduling[0].provisioning_model) && attrs.scheduling[0].provisioning_model == 'SPOT'))) ? 'Spot Preemptible ' : ''}${tables.extended_memory[attrs.machine_type.capture('^(custom\|[a-z0-9]+-custom\|f1-micro\|g1-small\|m4-ultramem-224\|a3-mega\|a3-ultra\|[a-z0-9]+)')]}` |
+| `google_compute_instance_from_template` | `instance_hours` | Compute Engine | `description_prefix: ${(has(attrs.scheduling) && size(attrs.scheduling) > 0 && ((has(attrs.scheduling[0].preemptible) && attrs.scheduling[0].preemptible == true) \|\| (has(attrs.scheduling[0].provisioning_model) && attrs.scheduling[0].provisioning_model == 'SPOT'))) ? 'Spot Preemptible ' : ''}${tables.small_instance[attrs.machine_type.capture('^(custom\|[a-z0-9]+-custom\|f1-micro\|g1-small\|m4-ultramem-224\|a3-mega\|a3-ultra\|[a-z0-9]+)')]} running in` |
+| `google_compute_instance_from_template` | `large_memory_vcpu_premium` | Compute Engine | `description_prefix: Memory Optimized Upgrade Premium for Memory-optimized Instance Core` |
+| `google_compute_instance_from_template` | `large_memory_premium` | Compute Engine | `description_prefix: Memory Optimized Upgrade Premium for Memory-optimized Instance Ram` |
+| `google_compute_instance_from_template` | `machine_gpu_hours` | Compute Engine | `description_prefix: ${(has(attrs.scheduling) && size(attrs.scheduling) > 0 && ((has(attrs.scheduling[0].preemptible) && attrs.scheduling[0].preemptible == true) \|\| (has(attrs.scheduling[0].provisioning_model) && attrs.scheduling[0].provisioning_model == 'SPOT'))) ? 'Spot Preemptible ' : ''}${tables.gpu[tables.bundled_gpu_type[attrs.machine_type]]} running in` |
+| `google_compute_instance_from_template` | `machine_local_ssd` | Compute Engine | `description_prefix: ${(has(attrs.scheduling) && size(attrs.scheduling) > 0 && ((has(attrs.scheduling[0].preemptible) && attrs.scheduling[0].preemptible == true) \|\| (has(attrs.scheduling[0].provisioning_model) && attrs.scheduling[0].provisioning_model == 'SPOT'))) ? 'Spot Preemptible ' : ''}${attrs.machine_type.capture('^(custom\|[a-z0-9]+-custom\|f1-micro\|g1-small\|m4-ultramem-224\|a3-mega\|a3-ultra\|[a-z0-9]+)') in tables.local_ssd ? tables.local_ssd[attrs.machine_type.capture('^(custom\|[a-z0-9]+-custom\|f1-micro\|g1-small\|m4-ultramem-224\|a3-mega\|a3-ultra\|[a-z0-9]+)')] : 'SSD backed Local Storage'}` |
+| `google_compute_instance_from_template` | `gpu_hours` | Compute Engine | `description_prefix: ${(has(attrs.scheduling) && size(attrs.scheduling) > 0 && ((has(attrs.scheduling[0].preemptible) && attrs.scheduling[0].preemptible == true) \|\| (has(attrs.scheduling[0].provisioning_model) && attrs.scheduling[0].provisioning_model == 'SPOT'))) ? 'Spot Preemptible ' : ''}${tables.gpu[attrs.guest_accelerator[0].type.capture('([^/]+)$')]} running in` |
+| `google_compute_instance_from_template` | `boot_disk` | Compute Engine | `description_prefix: ${tables.disk[has(attrs.disk[0].disk_type) ? attrs.disk[0].disk_type : 'pd-standard']}` |
+| `google_compute_instance_group_manager` | `vcpu_hours` | Compute Engine | `description_prefix: ${(has(attrs.scheduling) && size(attrs.scheduling) > 0 && ((has(attrs.scheduling[0].preemptible) && attrs.scheduling[0].preemptible == true) \|\| (has(attrs.scheduling[0].provisioning_model) && attrs.scheduling[0].provisioning_model == 'SPOT'))) ? 'Spot Preemptible ' + tables.spot_family[attrs.machine_type.capture('^(custom\|[a-z0-9]+-custom\|f1-micro\|g1-small\|m4-ultramem-224\|a3-mega\|a3-ultra\|[a-z0-9]+)')] : tables.machine_family[attrs.machine_type.capture('^(custom\|[a-z0-9]+-custom\|f1-micro\|g1-small\|m4-ultramem-224\|a3-mega\|a3-ultra\|[a-z0-9]+)')]} Core running in` |
+| `google_compute_instance_group_manager` | `memory_hours` | Compute Engine | `description_prefix: ${(has(attrs.scheduling) && size(attrs.scheduling) > 0 && ((has(attrs.scheduling[0].preemptible) && attrs.scheduling[0].preemptible == true) \|\| (has(attrs.scheduling[0].provisioning_model) && attrs.scheduling[0].provisioning_model == 'SPOT'))) ? 'Spot Preemptible ' + tables.spot_family[attrs.machine_type.capture('^(custom\|[a-z0-9]+-custom\|f1-micro\|g1-small\|m4-ultramem-224\|a3-mega\|a3-ultra\|[a-z0-9]+)')] : tables.machine_family[attrs.machine_type.capture('^(custom\|[a-z0-9]+-custom\|f1-micro\|g1-small\|m4-ultramem-224\|a3-mega\|a3-ultra\|[a-z0-9]+)')]} Ram running in` |
+| `google_compute_instance_group_manager` | `extended_memory_hours` | Compute Engine | `description_prefix: ${(has(attrs.scheduling) && size(attrs.scheduling) > 0 && ((has(attrs.scheduling[0].preemptible) && attrs.scheduling[0].preemptible == true) \|\| (has(attrs.scheduling[0].provisioning_model) && attrs.scheduling[0].provisioning_model == 'SPOT'))) ? 'Spot Preemptible ' : ''}${tables.extended_memory[attrs.machine_type.capture('^(custom\|[a-z0-9]+-custom\|f1-micro\|g1-small\|m4-ultramem-224\|a3-mega\|a3-ultra\|[a-z0-9]+)')]}` |
+| `google_compute_instance_group_manager` | `instance_hours` | Compute Engine | `description_prefix: ${(has(attrs.scheduling) && size(attrs.scheduling) > 0 && ((has(attrs.scheduling[0].preemptible) && attrs.scheduling[0].preemptible == true) \|\| (has(attrs.scheduling[0].provisioning_model) && attrs.scheduling[0].provisioning_model == 'SPOT'))) ? 'Spot Preemptible ' : ''}${tables.small_instance[attrs.machine_type.capture('^(custom\|[a-z0-9]+-custom\|f1-micro\|g1-small\|m4-ultramem-224\|a3-mega\|a3-ultra\|[a-z0-9]+)')]} running in` |
+| `google_compute_instance_group_manager` | `large_memory_vcpu_premium` | Compute Engine | `description_prefix: Memory Optimized Upgrade Premium for Memory-optimized Instance Core` |
+| `google_compute_instance_group_manager` | `large_memory_premium` | Compute Engine | `description_prefix: Memory Optimized Upgrade Premium for Memory-optimized Instance Ram` |
+| `google_compute_instance_group_manager` | `machine_gpu_hours` | Compute Engine | `description_prefix: ${(has(attrs.scheduling) && size(attrs.scheduling) > 0 && ((has(attrs.scheduling[0].preemptible) && attrs.scheduling[0].preemptible == true) \|\| (has(attrs.scheduling[0].provisioning_model) && attrs.scheduling[0].provisioning_model == 'SPOT'))) ? 'Spot Preemptible ' : ''}${tables.gpu[tables.bundled_gpu_type[attrs.machine_type]]} running in` |
+| `google_compute_instance_group_manager` | `machine_local_ssd` | Compute Engine | `description_prefix: ${(has(attrs.scheduling) && size(attrs.scheduling) > 0 && ((has(attrs.scheduling[0].preemptible) && attrs.scheduling[0].preemptible == true) \|\| (has(attrs.scheduling[0].provisioning_model) && attrs.scheduling[0].provisioning_model == 'SPOT'))) ? 'Spot Preemptible ' : ''}${attrs.machine_type.capture('^(custom\|[a-z0-9]+-custom\|f1-micro\|g1-small\|m4-ultramem-224\|a3-mega\|a3-ultra\|[a-z0-9]+)') in tables.local_ssd ? tables.local_ssd[attrs.machine_type.capture('^(custom\|[a-z0-9]+-custom\|f1-micro\|g1-small\|m4-ultramem-224\|a3-mega\|a3-ultra\|[a-z0-9]+)')] : 'SSD backed Local Storage'}` |
+| `google_compute_instance_group_manager` | `gpu_hours` | Compute Engine | `description_prefix: ${(has(attrs.scheduling) && size(attrs.scheduling) > 0 && ((has(attrs.scheduling[0].preemptible) && attrs.scheduling[0].preemptible == true) \|\| (has(attrs.scheduling[0].provisioning_model) && attrs.scheduling[0].provisioning_model == 'SPOT'))) ? 'Spot Preemptible ' : ''}${tables.gpu[attrs.guest_accelerator[0].type.capture('([^/]+)$')]} running in` |
+| `google_compute_instance_group_manager` | `boot_disks` | Compute Engine | `description_prefix: ${tables.disk[has(attrs.disk[0].disk_type) ? attrs.disk[0].disk_type : 'pd-standard']}` |
+| `google_compute_instance_group_manager` | `second_disks` | Compute Engine | `description_prefix: ${tables.disk[has(attrs.disk[1].disk_type) ? attrs.disk[1].disk_type : 'pd-standard']}` |
+| `google_compute_instance_group_manager` | `third_disks` | Compute Engine | `description_prefix: ${tables.disk[has(attrs.disk[2].disk_type) ? attrs.disk[2].disk_type : 'pd-standard']}` |
+| `google_compute_instance_group_manager` | `boot_disks_from_image` | Compute Engine | `description_prefix: ${tables.disk[has(attrs.disk[0].disk_type) ? attrs.disk[0].disk_type : 'pd-standard']}` |
+| `google_compute_instance_group_manager` | `external_addresses` | Compute Engine | `description_prefix: External IP Charge on a Standard VM` |
+| `google_compute_instance_group_manager` | `windows_licence` | Compute Engine | `description_prefix: Licensing Fee for Windows Server 2019 Datacenter Edition (CPU cost)` |
+| `google_compute_instance_group_manager` | `rhel_licence` | Compute Engine | `description_prefix: Licensing Fee for Red Hat Enterprise Linux ${attrs.disk[0].source_image.capture('rhel-?([0-9]+)')} on VM with ${spec.vcpu <= 8 ? 'up to 8' : (spec.vcpu < 128 ? '9 to 127' : '128')} VCPU` |
+| `google_compute_interconnect` | `circuit_hours` | Compute Engine | `description_prefix: Cloud Interconnect - ${attrs.link_type.contains('400G') ? '400Gbps' : (attrs.link_type.contains('100G') ? '100Gbps' : '10Gbps')} Dedicated circuit` |
+| `google_compute_interconnect_attachment` | `attachment_hours` | Compute Engine | `description_prefix: Cloud Interconnect - ${tables.bandwidth[has(attrs.bandwidth) ? attrs.bandwidth : 'BPS_10G']} VLAN attachment via ${has(attrs.type) && attrs.type == 'PARTNER' ? 'Google partner' : 'Dedicated Interconnect'}` |
+| `google_compute_machine_image` | `storage` | Compute Engine | `description_prefix: Storage Machine Image` |
+| `google_compute_packet_mirroring` | `data_mirrored` | Compute Engine | `description_prefix: Network Packet Mirroring: Data Processing Charge` |
+| `google_compute_region_disk` | `capacity` | Compute Engine | `description_prefix: ${attrs.type.contains('hyperdisk') ? '' : 'Regional '}${tables.disk[attrs.type.capture('([^/]+)$')]}` |
+| `google_compute_region_disk` | `extreme_iops` | Compute Engine | `description_prefix: ${attrs.type.capture('([^/]+)$') == 'pd-extreme' ? 'Extreme PD IOPS' : 'Hyperdisk Extreme IOPS in'}` |
+| `google_compute_region_disk` | `iops_above_baseline` | Compute Engine | `description_prefix: ${attrs.type.capture('([^/]+)$') == 'hyperdisk-balanced' ? 'Hyperdisk Balanced IOPS in' : 'Hyperdisk Balanced High Availability Iops in'}` |
+| `google_compute_region_disk` | `throughput_above_baseline` | Compute Engine | `description_prefix: ${attrs.type.capture('([^/]+)$') == 'hyperdisk-balanced' ? 'Hyperdisk Balanced Throughput in' : 'Hyperdisk Balanced High Availability Throughput in'}` |
+| `google_compute_region_disk` | `throughput` | Compute Engine | `description_prefix: ${attrs.type.capture('([^/]+)$') == 'hyperdisk-ml' ? 'Hyperdisk ML Throughput in' : 'Hyperdisk Throughput Throughput in'}` |
+| `google_compute_region_instance_group_manager` | `vcpu_hours` | Compute Engine | `description_prefix: ${(has(attrs.scheduling) && size(attrs.scheduling) > 0 && ((has(attrs.scheduling[0].preemptible) && attrs.scheduling[0].preemptible == true) \|\| (has(attrs.scheduling[0].provisioning_model) && attrs.scheduling[0].provisioning_model == 'SPOT'))) ? 'Spot Preemptible ' + tables.spot_family[attrs.machine_type.capture('^(custom\|[a-z0-9]+-custom\|f1-micro\|g1-small\|m4-ultramem-224\|a3-mega\|a3-ultra\|[a-z0-9]+)')] : tables.machine_family[attrs.machine_type.capture('^(custom\|[a-z0-9]+-custom\|f1-micro\|g1-small\|m4-ultramem-224\|a3-mega\|a3-ultra\|[a-z0-9]+)')]} Core running in` |
+| `google_compute_region_instance_group_manager` | `memory_hours` | Compute Engine | `description_prefix: ${(has(attrs.scheduling) && size(attrs.scheduling) > 0 && ((has(attrs.scheduling[0].preemptible) && attrs.scheduling[0].preemptible == true) \|\| (has(attrs.scheduling[0].provisioning_model) && attrs.scheduling[0].provisioning_model == 'SPOT'))) ? 'Spot Preemptible ' + tables.spot_family[attrs.machine_type.capture('^(custom\|[a-z0-9]+-custom\|f1-micro\|g1-small\|m4-ultramem-224\|a3-mega\|a3-ultra\|[a-z0-9]+)')] : tables.machine_family[attrs.machine_type.capture('^(custom\|[a-z0-9]+-custom\|f1-micro\|g1-small\|m4-ultramem-224\|a3-mega\|a3-ultra\|[a-z0-9]+)')]} Ram running in` |
+| `google_compute_region_instance_group_manager` | `extended_memory_hours` | Compute Engine | `description_prefix: ${(has(attrs.scheduling) && size(attrs.scheduling) > 0 && ((has(attrs.scheduling[0].preemptible) && attrs.scheduling[0].preemptible == true) \|\| (has(attrs.scheduling[0].provisioning_model) && attrs.scheduling[0].provisioning_model == 'SPOT'))) ? 'Spot Preemptible ' : ''}${tables.extended_memory[attrs.machine_type.capture('^(custom\|[a-z0-9]+-custom\|f1-micro\|g1-small\|m4-ultramem-224\|a3-mega\|a3-ultra\|[a-z0-9]+)')]}` |
+| `google_compute_region_instance_group_manager` | `instance_hours` | Compute Engine | `description_prefix: ${(has(attrs.scheduling) && size(attrs.scheduling) > 0 && ((has(attrs.scheduling[0].preemptible) && attrs.scheduling[0].preemptible == true) \|\| (has(attrs.scheduling[0].provisioning_model) && attrs.scheduling[0].provisioning_model == 'SPOT'))) ? 'Spot Preemptible ' : ''}${tables.small_instance[attrs.machine_type.capture('^(custom\|[a-z0-9]+-custom\|f1-micro\|g1-small\|m4-ultramem-224\|a3-mega\|a3-ultra\|[a-z0-9]+)')]} running in` |
+| `google_compute_region_instance_group_manager` | `large_memory_vcpu_premium` | Compute Engine | `description_prefix: Memory Optimized Upgrade Premium for Memory-optimized Instance Core` |
+| `google_compute_region_instance_group_manager` | `large_memory_premium` | Compute Engine | `description_prefix: Memory Optimized Upgrade Premium for Memory-optimized Instance Ram` |
+| `google_compute_region_instance_group_manager` | `machine_gpu_hours` | Compute Engine | `description_prefix: ${(has(attrs.scheduling) && size(attrs.scheduling) > 0 && ((has(attrs.scheduling[0].preemptible) && attrs.scheduling[0].preemptible == true) \|\| (has(attrs.scheduling[0].provisioning_model) && attrs.scheduling[0].provisioning_model == 'SPOT'))) ? 'Spot Preemptible ' : ''}${tables.gpu[tables.bundled_gpu_type[attrs.machine_type]]} running in` |
+| `google_compute_region_instance_group_manager` | `machine_local_ssd` | Compute Engine | `description_prefix: ${(has(attrs.scheduling) && size(attrs.scheduling) > 0 && ((has(attrs.scheduling[0].preemptible) && attrs.scheduling[0].preemptible == true) \|\| (has(attrs.scheduling[0].provisioning_model) && attrs.scheduling[0].provisioning_model == 'SPOT'))) ? 'Spot Preemptible ' : ''}${attrs.machine_type.capture('^(custom\|[a-z0-9]+-custom\|f1-micro\|g1-small\|m4-ultramem-224\|a3-mega\|a3-ultra\|[a-z0-9]+)') in tables.local_ssd ? tables.local_ssd[attrs.machine_type.capture('^(custom\|[a-z0-9]+-custom\|f1-micro\|g1-small\|m4-ultramem-224\|a3-mega\|a3-ultra\|[a-z0-9]+)')] : 'SSD backed Local Storage'}` |
+| `google_compute_region_instance_group_manager` | `gpu_hours` | Compute Engine | `description_prefix: ${(has(attrs.scheduling) && size(attrs.scheduling) > 0 && ((has(attrs.scheduling[0].preemptible) && attrs.scheduling[0].preemptible == true) \|\| (has(attrs.scheduling[0].provisioning_model) && attrs.scheduling[0].provisioning_model == 'SPOT'))) ? 'Spot Preemptible ' : ''}${tables.gpu[attrs.guest_accelerator[0].type.capture('([^/]+)$')]} running in` |
+| `google_compute_region_instance_group_manager` | `boot_disks` | Compute Engine | `description_prefix: ${tables.disk[has(attrs.disk[0].disk_type) ? attrs.disk[0].disk_type : 'pd-standard']}` |
+| `google_compute_region_instance_group_manager` | `second_disks` | Compute Engine | `description_prefix: ${tables.disk[has(attrs.disk[1].disk_type) ? attrs.disk[1].disk_type : 'pd-standard']}` |
+| `google_compute_region_instance_group_manager` | `third_disks` | Compute Engine | `description_prefix: ${tables.disk[has(attrs.disk[2].disk_type) ? attrs.disk[2].disk_type : 'pd-standard']}` |
+| `google_compute_region_instance_group_manager` | `boot_disks_from_image` | Compute Engine | `description_prefix: ${tables.disk[has(attrs.disk[0].disk_type) ? attrs.disk[0].disk_type : 'pd-standard']}` |
+| `google_compute_region_instance_group_manager` | `external_addresses` | Compute Engine | `description_prefix: External IP Charge on a Standard VM` |
+| `google_compute_region_instance_group_manager` | `windows_licence` | Compute Engine | `description_prefix: Licensing Fee for Windows Server 2019 Datacenter Edition (CPU cost)` |
+| `google_compute_region_instance_group_manager` | `rhel_licence` | Compute Engine | `description_prefix: Licensing Fee for Red Hat Enterprise Linux ${attrs.disk[0].source_image.capture('rhel-?([0-9]+)')} on VM with ${spec.vcpu <= 8 ? 'up to 8' : (spec.vcpu < 128 ? '9 to 127' : '128')} VCPU` |
+| `google_compute_region_security_policy` | `policy` | Networking | `description: Networking Cloud Armor Policy Regional` |
+| `google_compute_region_security_policy` | `rules` | Networking | `description: Networking Cloud Armor Rule Regional` |
+| `google_compute_region_security_policy` | `requests` | Networking | `description: Networking Cloud Armor Requests Regional` |
+| `google_compute_region_security_policy_rule` | `rule` | Networking | `description: Networking Cloud Armor Rule Regional` |
+| `google_compute_reservation` | `vcpu_hours` | Compute Engine | `description_prefix: ${tables.machine_family[attrs.specific_reservation[0].instance_properties[0].machine_type.capture('^(custom\|[a-z0-9]+-custom\|f1-micro\|g1-small\|m4-ultramem-224\|a3-mega\|a3-ultra\|[a-z0-9]+)')]} Core running in` |
+| `google_compute_reservation` | `memory_hours` | Compute Engine | `description_prefix: ${tables.machine_family[attrs.specific_reservation[0].instance_properties[0].machine_type.capture('^(custom\|[a-z0-9]+-custom\|f1-micro\|g1-small\|m4-ultramem-224\|a3-mega\|a3-ultra\|[a-z0-9]+)')]} Ram running in` |
+| `google_compute_reservation` | `extended_memory_hours` | Compute Engine | `description_prefix: ${tables.extended_memory[attrs.specific_reservation[0].instance_properties[0].machine_type.capture('^(custom\|[a-z0-9]+-custom\|f1-micro\|g1-small\|m4-ultramem-224\|a3-mega\|a3-ultra\|[a-z0-9]+)')]}` |
+| `google_compute_reservation` | `instance_hours` | Compute Engine | `description_prefix: ${tables.small_instance[attrs.specific_reservation[0].instance_properties[0].machine_type.capture('^(custom\|[a-z0-9]+-custom\|f1-micro\|g1-small\|m4-ultramem-224\|a3-mega\|a3-ultra\|[a-z0-9]+)')]} running in` |
+| `google_compute_reservation` | `large_memory_vcpu_premium` | Compute Engine | `description_prefix: Memory Optimized Upgrade Premium for Memory-optimized Instance Core` |
+| `google_compute_reservation` | `large_memory_premium` | Compute Engine | `description_prefix: Memory Optimized Upgrade Premium for Memory-optimized Instance Ram` |
+| `google_compute_reservation` | `machine_gpu_hours` | Compute Engine | `description_prefix: ${tables.gpu[tables.bundled_gpu_type[attrs.specific_reservation[0].instance_properties[0].machine_type]]} running in` |
+| `google_compute_reservation` | `machine_local_ssd` | Compute Engine | `description_prefix: ${attrs.specific_reservation[0].instance_properties[0].machine_type.capture('^(custom\|[a-z0-9]+-custom\|f1-micro\|g1-small\|m4-ultramem-224\|a3-mega\|a3-ultra\|[a-z0-9]+)') in tables.local_ssd ? tables.local_ssd[attrs.specific_reservation[0].instance_properties[0].machine_type.capture('^(custom\|[a-z0-9]+-custom\|f1-micro\|g1-small\|m4-ultramem-224\|a3-mega\|a3-ultra\|[a-z0-9]+)')] : 'SSD backed Local Storage'}` |
+| `google_compute_router_nat` | `gateway_uptime` | Networking | `description_prefix: Networking Cloud Nat Gateway Uptime` |
+| `google_compute_router_nat` | `private_gateway_uptime` | Networking | `description_prefix: Networking Private Nat Gateway Uptime` |
+| `google_compute_router_nat` | `data_processed` | Networking | `description_prefix: ${(has(attrs.type) && attrs.type == 'PRIVATE' ? 'Networking Private Nat Data Processing' : 'Networking Cloud Nat Data Processing')}` |
+| `google_compute_router_nat` | `address_hours` | Networking | `description_prefix: Networking Cloud NAT IP Usage` |
+| `google_compute_security_policy` | `policy` | Networking | `description: Networking Cloud Armor Policy` |
+| `google_compute_security_policy` | `rules` | Networking | `description: Networking Cloud Armor Rule` |
+| `google_compute_security_policy` | `requests` | Networking | `description: Networking Cloud Armor Requests` |
+| `google_compute_security_policy_rule` | `rule` | Networking | `description: Networking Cloud Armor Rule` |
+| `google_compute_snapshot` | `storage` | Compute Engine | `description_prefix: ${has(attrs.snapshot_type) && attrs.snapshot_type == 'ARCHIVE' ? 'Regional Archive Snapshot Data Storage' : 'Storage PD Snapshot'}` |
+| `google_compute_vpn_tunnel` | `tunnel_hours` | Networking | `description_prefix: Networking Cloud VPN Tunnel` |
+| `google_container_cluster` | `management_fee` | Kubernetes Engine | `description_prefix: ${attrs.enable_autopilot ? 'Autopilot' : (attrs.location.matches('^[a-z]+-[a-z]+[0-9]+$') ? 'Regional' : 'Zonal')} Kubernetes Clusters` |
+| `google_container_cluster` | `default_pool_vcpu_hours` | Compute Engine | `description_prefix: ${((has(attrs.node_config[0].preemptible) && attrs.node_config[0].preemptible == true) \|\| (has(attrs.node_config[0].spot) && attrs.node_config[0].spot == true)) ? 'Spot Preemptible ' + tables.spot_family[attrs.node_config[0].machine_type.capture('^(custom\|[a-z0-9]+-custom\|f1-micro\|g1-small\|m4-ultramem-224\|a3-mega\|a3-ultra\|[a-z0-9]+)')] : tables.machine_family[attrs.node_config[0].machine_type.capture('^(custom\|[a-z0-9]+-custom\|f1-micro\|g1-small\|m4-ultramem-224\|a3-mega\|a3-ultra\|[a-z0-9]+)')]} Core running in` |
+| `google_container_cluster` | `default_pool_memory_hours` | Compute Engine | `description_prefix: ${((has(attrs.node_config[0].preemptible) && attrs.node_config[0].preemptible == true) \|\| (has(attrs.node_config[0].spot) && attrs.node_config[0].spot == true)) ? 'Spot Preemptible ' + tables.spot_family[attrs.node_config[0].machine_type.capture('^(custom\|[a-z0-9]+-custom\|f1-micro\|g1-small\|m4-ultramem-224\|a3-mega\|a3-ultra\|[a-z0-9]+)')] : tables.machine_family[attrs.node_config[0].machine_type.capture('^(custom\|[a-z0-9]+-custom\|f1-micro\|g1-small\|m4-ultramem-224\|a3-mega\|a3-ultra\|[a-z0-9]+)')]} Ram running in` |
+| `google_container_cluster` | `default_pool_extended_memory_hours` | Compute Engine | `description_prefix: ${((has(attrs.node_config[0].preemptible) && attrs.node_config[0].preemptible == true) \|\| (has(attrs.node_config[0].spot) && attrs.node_config[0].spot == true)) ? 'Spot Preemptible ' : ''}${tables.extended_memory[attrs.node_config[0].machine_type.capture('^(custom\|[a-z0-9]+-custom\|f1-micro\|g1-small\|m4-ultramem-224\|a3-mega\|a3-ultra\|[a-z0-9]+)')]}` |
+| `google_container_cluster` | `default_pool_instance_hours` | Compute Engine | `description_prefix: ${((has(attrs.node_config[0].preemptible) && attrs.node_config[0].preemptible == true) \|\| (has(attrs.node_config[0].spot) && attrs.node_config[0].spot == true)) ? 'Spot Preemptible ' : ''}${tables.small_instance[attrs.node_config[0].machine_type.capture('^(custom\|[a-z0-9]+-custom\|f1-micro\|g1-small\|m4-ultramem-224\|a3-mega\|a3-ultra\|[a-z0-9]+)')]} running in` |
+| `google_container_cluster` | `default_pool_large_memory_vcpu_premium` | Compute Engine | `description_prefix: Memory Optimized Upgrade Premium for Memory-optimized Instance Core` |
+| `google_container_cluster` | `default_pool_large_memory_premium` | Compute Engine | `description_prefix: Memory Optimized Upgrade Premium for Memory-optimized Instance Ram` |
+| `google_container_cluster` | `default_pool_machine_gpu_hours` | Compute Engine | `description_prefix: ${((has(attrs.node_config[0].preemptible) && attrs.node_config[0].preemptible == true) \|\| (has(attrs.node_config[0].spot) && attrs.node_config[0].spot == true)) ? 'Spot Preemptible ' : ''}${tables.gpu[tables.bundled_gpu_type[attrs.node_config[0].machine_type]]} running in` |
+| `google_container_cluster` | `default_pool_machine_local_ssd` | Compute Engine | `description_prefix: ${((has(attrs.node_config[0].preemptible) && attrs.node_config[0].preemptible == true) \|\| (has(attrs.node_config[0].spot) && attrs.node_config[0].spot == true)) ? 'Spot Preemptible ' : ''}${attrs.node_config[0].machine_type.capture('^(custom\|[a-z0-9]+-custom\|f1-micro\|g1-small\|m4-ultramem-224\|a3-mega\|a3-ultra\|[a-z0-9]+)') in tables.local_ssd ? tables.local_ssd[attrs.node_config[0].machine_type.capture('^(custom\|[a-z0-9]+-custom\|f1-micro\|g1-small\|m4-ultramem-224\|a3-mega\|a3-ultra\|[a-z0-9]+)')] : 'SSD backed Local Storage'}` |
+| `google_container_cluster` | `default_pool_boot_disks` | Compute Engine | `description_prefix: ${tables.disk[attrs.node_config[0].disk_type]}` |
+| `google_container_cluster` | `default_pool_local_ssd` | Compute Engine | `description_prefix: SSD backed Local Storage` |
+| `google_container_cluster` | `pod_vcpu` | Kubernetes Engine | `description_prefix: Autopilot Pod mCPU Requests` |
+| `google_container_cluster` | `pod_memory` | Kubernetes Engine | `description_prefix: Autopilot Pod Memory Requests` |
+| `google_container_cluster` | `pod_storage` | Kubernetes Engine | `description_prefix: Autopilot Pod Ephemeral Storage Requests` |
+| `google_container_node_pool` | `vcpu_hours` | Compute Engine | `description_prefix: ${((has(attrs.node_config[0].preemptible) && attrs.node_config[0].preemptible == true) \|\| (has(attrs.node_config[0].spot) && attrs.node_config[0].spot == true)) ? 'Spot Preemptible ' + tables.spot_family[attrs.node_config[0].machine_type.capture('^(custom\|[a-z0-9]+-custom\|f1-micro\|g1-small\|m4-ultramem-224\|a3-mega\|a3-ultra\|[a-z0-9]+)')] : tables.machine_family[attrs.node_config[0].machine_type.capture('^(custom\|[a-z0-9]+-custom\|f1-micro\|g1-small\|m4-ultramem-224\|a3-mega\|a3-ultra\|[a-z0-9]+)')]} Core running in` |
+| `google_container_node_pool` | `memory_hours` | Compute Engine | `description_prefix: ${((has(attrs.node_config[0].preemptible) && attrs.node_config[0].preemptible == true) \|\| (has(attrs.node_config[0].spot) && attrs.node_config[0].spot == true)) ? 'Spot Preemptible ' + tables.spot_family[attrs.node_config[0].machine_type.capture('^(custom\|[a-z0-9]+-custom\|f1-micro\|g1-small\|m4-ultramem-224\|a3-mega\|a3-ultra\|[a-z0-9]+)')] : tables.machine_family[attrs.node_config[0].machine_type.capture('^(custom\|[a-z0-9]+-custom\|f1-micro\|g1-small\|m4-ultramem-224\|a3-mega\|a3-ultra\|[a-z0-9]+)')]} Ram running in` |
+| `google_container_node_pool` | `extended_memory_hours` | Compute Engine | `description_prefix: ${((has(attrs.node_config[0].preemptible) && attrs.node_config[0].preemptible == true) \|\| (has(attrs.node_config[0].spot) && attrs.node_config[0].spot == true)) ? 'Spot Preemptible ' : ''}${tables.extended_memory[attrs.node_config[0].machine_type.capture('^(custom\|[a-z0-9]+-custom\|f1-micro\|g1-small\|m4-ultramem-224\|a3-mega\|a3-ultra\|[a-z0-9]+)')]}` |
+| `google_container_node_pool` | `instance_hours` | Compute Engine | `description_prefix: ${((has(attrs.node_config[0].preemptible) && attrs.node_config[0].preemptible == true) \|\| (has(attrs.node_config[0].spot) && attrs.node_config[0].spot == true)) ? 'Spot Preemptible ' : ''}${tables.small_instance[attrs.node_config[0].machine_type.capture('^(custom\|[a-z0-9]+-custom\|f1-micro\|g1-small\|m4-ultramem-224\|a3-mega\|a3-ultra\|[a-z0-9]+)')]} running in` |
+| `google_container_node_pool` | `large_memory_vcpu_premium` | Compute Engine | `description_prefix: Memory Optimized Upgrade Premium for Memory-optimized Instance Core` |
+| `google_container_node_pool` | `large_memory_premium` | Compute Engine | `description_prefix: Memory Optimized Upgrade Premium for Memory-optimized Instance Ram` |
+| `google_container_node_pool` | `machine_gpu_hours` | Compute Engine | `description_prefix: ${((has(attrs.node_config[0].preemptible) && attrs.node_config[0].preemptible == true) \|\| (has(attrs.node_config[0].spot) && attrs.node_config[0].spot == true)) ? 'Spot Preemptible ' : ''}${tables.gpu[tables.bundled_gpu_type[attrs.node_config[0].machine_type]]} running in` |
+| `google_container_node_pool` | `machine_local_ssd` | Compute Engine | `description_prefix: ${((has(attrs.node_config[0].preemptible) && attrs.node_config[0].preemptible == true) \|\| (has(attrs.node_config[0].spot) && attrs.node_config[0].spot == true)) ? 'Spot Preemptible ' : ''}${attrs.node_config[0].machine_type.capture('^(custom\|[a-z0-9]+-custom\|f1-micro\|g1-small\|m4-ultramem-224\|a3-mega\|a3-ultra\|[a-z0-9]+)') in tables.local_ssd ? tables.local_ssd[attrs.node_config[0].machine_type.capture('^(custom\|[a-z0-9]+-custom\|f1-micro\|g1-small\|m4-ultramem-224\|a3-mega\|a3-ultra\|[a-z0-9]+)')] : 'SSD backed Local Storage'}` |
+| `google_container_node_pool` | `gpu_hours` | Compute Engine | `description_prefix: ${((has(attrs.node_config[0].preemptible) && attrs.node_config[0].preemptible == true) \|\| (has(attrs.node_config[0].spot) && attrs.node_config[0].spot == true)) ? 'Spot Preemptible ' : ''}${tables.gpu[attrs.node_config[0].guest_accelerator[0].type.capture('([^/]+)$')]} running in` |
+| `google_container_node_pool` | `boot_disks` | Compute Engine | `description_prefix: ${tables.disk[attrs.node_config[0].disk_type]}` |
+| `google_container_node_pool` | `local_ssd` | Compute Engine | `description_prefix: SSD backed Local Storage` |
+| `google_data_fusion_instance` | `instance_hours` | Cloud Data Fusion | `description: Data Fusion ${attrs.type == 'ENTERPRISE' ? 'Enterprise' : (attrs.type == 'BASIC' ? 'Basic' : 'Developer')}` |
+| `google_dataproc_cluster` | `master_vcpu_hours` | Compute Engine | `description_prefix: ${tables.machine_family[attrs.cluster_config[0].master_config[0].machine_type.capture('^(custom\|[a-z0-9]+-custom\|f1-micro\|g1-small\|m4-ultramem-224\|a3-mega\|a3-ultra\|[a-z0-9]+)')]} Core running in` |
+| `google_dataproc_cluster` | `master_memory_hours` | Compute Engine | `description_prefix: ${tables.machine_family[attrs.cluster_config[0].master_config[0].machine_type.capture('^(custom\|[a-z0-9]+-custom\|f1-micro\|g1-small\|m4-ultramem-224\|a3-mega\|a3-ultra\|[a-z0-9]+)')]} Ram running in` |
+| `google_dataproc_cluster` | `master_disks` | Compute Engine | `description_prefix: ${tables.disk[has(attrs.cluster_config[0].master_config[0].disk_config) && size(attrs.cluster_config[0].master_config[0].disk_config) > 0 && has(attrs.cluster_config[0].master_config[0].disk_config[0].boot_disk_type) ? attrs.cluster_config[0].master_config[0].disk_config[0].boot_disk_type : 'pd-standard']}` |
+| `google_dataproc_cluster` | `worker_vcpu_hours` | Compute Engine | `description_prefix: ${tables.machine_family[attrs.cluster_config[0].worker_config[0].machine_type.capture('^(custom\|[a-z0-9]+-custom\|f1-micro\|g1-small\|m4-ultramem-224\|a3-mega\|a3-ultra\|[a-z0-9]+)')]} Core running in` |
+| `google_dataproc_cluster` | `worker_memory_hours` | Compute Engine | `description_prefix: ${tables.machine_family[attrs.cluster_config[0].worker_config[0].machine_type.capture('^(custom\|[a-z0-9]+-custom\|f1-micro\|g1-small\|m4-ultramem-224\|a3-mega\|a3-ultra\|[a-z0-9]+)')]} Ram running in` |
+| `google_dataproc_cluster` | `worker_disks` | Compute Engine | `description_prefix: ${tables.disk[has(attrs.cluster_config[0].worker_config[0].disk_config) && size(attrs.cluster_config[0].worker_config[0].disk_config) > 0 && has(attrs.cluster_config[0].worker_config[0].disk_config[0].boot_disk_type) ? attrs.cluster_config[0].worker_config[0].disk_config[0].boot_disk_type : 'pd-standard']}` |
+| `google_dataproc_cluster` | `service_fee` | Compute Engine | `description_prefix: Licensing Fee for Google Cloud Dataproc (CPU cost)` |
+| `google_datastream_stream` | `change_data` | Datastream | `description_prefix: CDC Bytes Processed` |
+| `google_datastream_stream` | `backfill` | Datastream | `description_prefix: Backfill Bytes Processed` |
+| `google_dns_managed_zone` | `zone` | Cloud DNS | `description: ManagedZone` |
+| `google_dns_managed_zone` | `queries` | Cloud DNS | `description: DNS Query (port 53)` |
+| `google_eventarc_message_bus` | `messages` | Eventarc | `description_prefix: Events Published to an Eventarc Bus` |
+| `google_eventarc_pipeline` | `messages` | Eventarc | `description_prefix: Events sent to an Eventarc Pipeline` |
+| `google_filestore_backup` | `storage` | Cloud Filestore | `description_prefix: Filestore Backup Usage` |
+| `google_filestore_instance` | `capacity` | Cloud Filestore | `description_prefix: Filestore Capacity ${tables.tier[attrs.tier]}` |
+| `google_filestore_instance` | `small_instance_fee` | Cloud Filestore | `description_prefix: Filestore Small Instance Provisioning Fee` |
+| `google_firestore_database` | `reads` | App Engine | `description_not_contains: named`; `description_prefix: Cloud Firestore Read Ops` |
+| `google_firestore_database` | `writes` | App Engine | `description_not_contains: named`; `description_prefix: Cloud Firestore Entity Writes` |
+| `google_firestore_database` | `deletes` | App Engine | `description_not_contains: named`; `description_prefix: Cloud Firestore Entity Deletes` |
+| `google_firestore_database` | `storage` | App Engine | `description_not_contains: named`; `description_prefix: Cloud Firestore Storage` |
+| `google_kms_crypto_key` | `active_versions` | Cloud Key Management Service | `description: Active ${tables.version[(has(attrs.version_template) && size(attrs.version_template) > 0 && has(attrs.version_template[0].protection_level) ? attrs.version_template[0].protection_level : 'SOFTWARE') + ' ' + (has(attrs.purpose) ? attrs.purpose : 'ENCRYPT_DECRYPT')]} key versions` |
+| `google_kms_crypto_key` | `operations` | Cloud Key Management Service | `description: ${tables.operation[(has(attrs.version_template) && size(attrs.version_template) > 0 && has(attrs.version_template[0].protection_level) ? attrs.version_template[0].protection_level : 'SOFTWARE') + ' ' + (has(attrs.purpose) ? attrs.purpose : 'ENCRYPT_DECRYPT')]}` |
+| `google_kms_crypto_key` | `hsm_asymmetric_versions` | Cloud Key Management Service | `description: Active HSM ${attrs.version_template[0].algorithm.contains('RSA') ? 'RSA ' + attrs.version_template[0].algorithm.capture('_(2048\|3072\|4096)') + ' bit' : 'ECDSA ' + (attrs.version_template[0].algorithm.contains('P384') ? 'P-384' : 'P-256')} key versions` |
+| `google_kms_crypto_key` | `hsm_asymmetric_operations` | Cloud Key Management Service | `description_prefix: HSM cryptographic operations with a` |
+| `google_logging_billing_account_bucket_config` | `long_retention` | Cloud Logging | `description: Log Retention cost` |
+| `google_logging_billing_account_bucket_config` | `ingestion` | Cloud Logging | `description: Log Storage cost` |
+| `google_logging_folder_bucket_config` | `long_retention` | Cloud Logging | `description: Log Retention cost` |
+| `google_logging_folder_bucket_config` | `ingestion` | Cloud Logging | `description: Log Storage cost` |
+| `google_logging_organization_bucket_config` | `long_retention` | Cloud Logging | `description: Log Retention cost` |
+| `google_logging_organization_bucket_config` | `ingestion` | Cloud Logging | `description: Log Storage cost` |
+| `google_logging_project_bucket_config` | `long_retention` | Cloud Logging | `description: Log Retention cost` |
+| `google_logging_project_bucket_config` | `ingestion` | Cloud Logging | `description: Log Storage cost` |
+| `google_managed_kafka_cluster` | `compute_units` | Managed Service for Apache Kafka | `description_prefix: Data Compute Units in` |
+| `google_managed_kafka_cluster` | `local_storage` | Managed Service for Apache Kafka | `description_prefix: Local Storage in` |
+| `google_managed_kafka_cluster` | `storage` | Managed Service for Apache Kafka | `description_prefix: Long Term Regional Storage in` |
+| `google_managed_kafka_connect_cluster` | `compute_units` | Managed Service for Apache Kafka | `description_prefix: Managed Kafka Connect Data Compute Units in` |
+| `google_memcache_instance` | `vcpu_hours` | Cloud Memorystore for Memcached | `description_prefix: Custom Core M${attrs.node_config[0].memory_size_mb <= 4096 ? '1' : '2'}` |
+| `google_memcache_instance` | `memory_hours` | Cloud Memorystore for Memcached | `description_prefix: Custom RAM M${attrs.node_config[0].memory_size_mb <= 4096 ? '1' : '2'}` |
+| `google_memorystore_instance` | `node_hours` | Cloud Memorystore | `description_prefix: ${tables.node[has(attrs.node_type) ? attrs.node_type : 'HIGHMEM_MEDIUM']} Node` |
+| `google_network_connectivity_spoke` | `spoke_hours` | Networking | `description_prefix: Networking Network Connectivity Center Spoke Hours ${has(attrs.linked_vpn_tunnels) ? 'VPN spoke' : (has(attrs.linked_interconnect_attachments) ? 'Interconnect Spoke' : (has(attrs.linked_router_appliance_instances) ? 'Router Appliance Spoke' : 'VPC Network Spoke'))}` |
+| `google_network_management_connectivity_test` | `runs` | Networking | `description: Network Intelligence Center Connectivity Tests Runs` |
+| `google_privateca_ca_pool` | `certificates` | Certificate Authority Service | `description: Issued Certificate Count (${attrs.tier == 'DEVOPS' ? 'DevOps' : 'Enterprise'})` |
+| `google_privateca_certificate_authority` | `authority` | Certificate Authority Service | `description: Monthly Active CA (${attrs.tier == 'DEVOPS' ? 'DevOps' : 'Enterprise'})` |
+| `google_pubsub_subscription` | `delivery_throughput` | Cloud Pub/Sub | `description: ${has(attrs.bigquery_config) && size(attrs.bigquery_config) > 0 ? 'Message Delivery to BigQuery' : (has(attrs.cloud_storage_config) && size(attrs.cloud_storage_config) > 0 ? 'Message Delivery to Google Cloud Storage' : 'Message Delivery Basic')}` |
+| `google_pubsub_subscription` | `retained_messages` | Cloud Pub/Sub | `description: Subscriptions retained acknowledged messages` |
+| `google_pubsub_topic` | `publish_throughput` | Cloud Pub/Sub | `description: Message Delivery Basic` |
+| `google_pubsub_topic` | `retained_messages` | Cloud Pub/Sub | `description: Topics message backlog` |
+| `google_redis_cluster` | `node_hours` | Cloud Memorystore for Redis | `description_prefix: Redis Cluster Node ${tables.node[has(attrs.node_type) ? attrs.node_type : 'REDIS_HIGHMEM_MEDIUM']}` |
+| `google_redis_instance` | `capacity` | Cloud Memorystore for Redis | `description_prefix: Redis Capacity ${attrs.tier == 'STANDARD_HA' ? 'Standard' : 'Basic'} M${attrs.memory_size_gb <= 4 ? '1' : (attrs.memory_size_gb <= 10 ? '2' : (attrs.memory_size_gb <= 35 ? '3' : (attrs.memory_size_gb <= 100 ? '4' : '5')))}` |
+| `google_redis_instance` | `node_capacity` | Cloud Memorystore for Redis | `description_prefix: Redis Standard Node Capacity M${attrs.memory_size_gb <= 4 ? '1' : (attrs.memory_size_gb <= 10 ? '2' : (attrs.memory_size_gb <= 35 ? '3' : (attrs.memory_size_gb <= 100 ? '4' : '5')))}` |
+| `google_secret_manager_regional_secret` | `active_versions` | Secret Manager | `description: Secret version replica storage` |
+| `google_secret_manager_regional_secret` | `access_operations` | Secret Manager | `description: Secret access operations` |
+| `google_secret_manager_secret` | `active_versions` | Secret Manager | `description: Secret version replica storage` |
+| `google_secret_manager_secret` | `access_operations` | Secret Manager | `description: Secret access operations` |
+| `google_sourcerepo_repository` | `users` | Source Repository | `description: Monthly Active Users` |
+| `google_spanner_instance` | `compute` | Cloud Spanner | `description_prefix: ${has(attrs.edition) && attrs.edition == 'ENTERPRISE_PLUS' ? 'Read-Write Replica for Enterprise Plus Edition' : has(attrs.edition) && attrs.edition == 'ENTERPRISE' ? 'Read-Write Replica for Enterprise Edition' : 'Read-Write Replica for Standard Edition'}`; `usageType: OnDemand` |
+| `google_spanner_instance` | `storage` | Cloud Spanner | `description_prefix: SSD Storage for Replica`; `usageType: OnDemand` |
+| `google_sql_database_instance` | `vcpu_hours` | Cloud SQL | `description_prefix: Cloud SQL for ${attrs.database_version.startsWith('POSTGRES') ? 'PostgreSQL' : (attrs.database_version.startsWith('MYSQL') ? 'MySQL' : 'SQL Server')}: ${attrs.settings[0].availability_type == 'REGIONAL' ? 'Regional' : 'Zonal'} - ${(attrs.settings[0].tier.startsWith('db-perf-optimized') \|\| attrs.settings[0].tier.startsWith('db-c4a')) ? (attrs.settings[0].tier.startsWith('db-c4a') ? 'Enterprise Plus C4A ' : 'Enterprise Plus ' + attrs.settings[0].tier.part('-', 3) + ' ') : ''}vCPU in` |
+| `google_sql_database_instance` | `memory_hours` | Cloud SQL | `description_prefix: Cloud SQL for ${attrs.database_version.startsWith('POSTGRES') ? 'PostgreSQL' : (attrs.database_version.startsWith('MYSQL') ? 'MySQL' : 'SQL Server')}: ${attrs.settings[0].availability_type == 'REGIONAL' ? 'Regional' : 'Zonal'} - ${(attrs.settings[0].tier.startsWith('db-perf-optimized') \|\| attrs.settings[0].tier.startsWith('db-c4a')) ? (attrs.settings[0].tier.startsWith('db-c4a') ? 'Enterprise Plus C4A ' : 'Enterprise Plus ' + attrs.settings[0].tier.part('-', 3) + ' ') : ''}RAM in` |
+| `google_sql_database_instance` | `instance_hours` | Cloud SQL | `description_prefix: Cloud SQL for ${attrs.database_version.startsWith('POSTGRES') ? 'PostgreSQL' : (attrs.database_version.startsWith('MYSQL') ? 'MySQL' : 'SQL Server')}: ${attrs.settings[0].availability_type == 'REGIONAL' ? 'Regional' : 'Zonal'} - ${attrs.settings[0].tier == 'db-f1-micro' ? 'Micro' : 'Small'} instance in` |
+| `google_sql_database_instance` | `storage` | Cloud SQL | `description_prefix: Cloud SQL for ${attrs.database_version.startsWith('POSTGRES') ? 'PostgreSQL' : (attrs.database_version.startsWith('MYSQL') ? 'MySQL' : 'SQL Server')}: ${attrs.settings[0].availability_type == 'REGIONAL' ? 'Regional' : 'Zonal'} - ${(attrs.settings[0].tier.startsWith('db-perf-optimized') \|\| attrs.settings[0].tier.startsWith('db-c4a')) ? 'Enterprise Plus Standard Storage in' : (attrs.settings[0].disk_type == 'PD_HDD' ? 'Low cost storage in' : 'Standard storage in')}` |
+| `google_sql_database_instance` | `backups` | Cloud SQL | `description_prefix: Cloud SQL: Backups in` |
+| `google_sql_database_instance` | `extended_support` | Cloud SQL | `description_prefix: Cloud SQL for ${attrs.database_version.startsWith('POSTGRES') ? 'PostgreSQL' : (attrs.database_version.startsWith('MYSQL') ? 'MySQL' : 'SQL Server')}: ${attrs.settings[0].availability_type == 'REGIONAL' ? 'Regional' : 'Zonal'} - ${(attrs.settings[0].tier.startsWith('db-perf-optimized') \|\| attrs.settings[0].tier.startsWith('db-c4a')) ? 'Enterprise Plus ' : ''}Extended support vCPU v${attrs.database_version.capture('([0-9]+_?[0-9]*)$').replace('_', '')} in` |
+| `google_sql_database_instance` | `extended_support_shared_core` | Cloud SQL | `description_prefix: Cloud SQL for ${attrs.database_version.startsWith('POSTGRES') ? 'PostgreSQL' : 'MySQL'}: ${attrs.settings[0].availability_type == 'REGIONAL' ? 'Regional' : 'Zonal'} - Extended support ${attrs.settings[0].tier.replace('db-', '')} v${attrs.database_version.capture('([0-9]+_?[0-9]*)$').replace('_', '')} in` |
+| `google_sql_database_instance` | `sql_server_licence` | Compute Engine | `description_prefix: Licensing Fee for ${attrs.database_version.contains('2017') ? 'CloudSQL SQL Server 2017 ' : 'SQL Server ' + attrs.database_version.part('_', 1) + ' '}${attrs.database_version.contains('ENTERPRISE') ? 'Enterprise' : attrs.database_version.contains('STANDARD') ? 'Standard' : 'Web'}${attrs.database_version.contains('2017') ? '' : ' for Cloud SQL'} on VM with more than 4 VCPU` |
+| `google_storage_bucket` | `storage` | Cloud Storage | `description_contains: ${attrs.location in ['US', 'EU', 'ASIA', 'us', 'eu', 'asia'] ? 'Multi-region' : ((attrs.location in ['NAM4', 'EUR4', 'ASIA1', 'EUR5', 'EUR7', 'EUR8', 'nam4', 'eur4', 'asia1'] \|\| (has(attrs.custom_placement_config) && size(attrs.custom_placement_config) > 0)) ? 'Dual-region' : 'Storage')}`; `description_not_contains: ${attrs.location in ['US', 'EU', 'ASIA', 'us', 'eu', 'asia'] \|\| (attrs.location in ['NAM4', 'EUR4', 'ASIA1', 'EUR5', 'EUR7', 'EUR8', 'nam4', 'eur4', 'asia1'] \|\| (has(attrs.custom_placement_config) && size(attrs.custom_placement_config) > 0)) ? 'Early Delete' : 'ual-region'}`; `description_prefix: ${tables.class[attrs.storage_class]} Storage` |
+| `google_storage_bucket` | `class_a_operations` | Cloud Storage | `description: ${attrs.location in ['US', 'EU', 'ASIA', 'us', 'eu', 'asia'] ? 'Multi-Region' : ((attrs.location in ['NAM4', 'EUR4', 'ASIA1', 'EUR5', 'EUR7', 'EUR8', 'nam4', 'eur4', 'asia1'] \|\| (has(attrs.custom_placement_config) && size(attrs.custom_placement_config) > 0)) ? 'Dual-Region' : 'Regional')} ${tables.class[attrs.storage_class]} Class A Operations` |
+| `google_storage_bucket` | `class_b_operations` | Cloud Storage | `description: ${attrs.location in ['US', 'EU', 'ASIA', 'us', 'eu', 'asia'] ? 'Multi-Region' : ((attrs.location in ['NAM4', 'EUR4', 'ASIA1', 'EUR5', 'EUR7', 'EUR8', 'nam4', 'eur4', 'asia1'] \|\| (has(attrs.custom_placement_config) && size(attrs.custom_placement_config) > 0)) ? 'Dual-Region' : 'Regional')} ${tables.class[attrs.storage_class]} Class B Operations` |
+| `google_storage_bucket` | `retrieval` | Cloud Storage | `description: ${tables.class[attrs.storage_class]} Data Retrieval` |
+| `google_vertex_ai_index_endpoint_deployed_index` | `serving_hours` | Vertex AI | `description_prefix: Vector Search Index Serving ${has(attrs.dedicated_resources) && size(attrs.dedicated_resources) > 0 ? attrs.dedicated_resources[0].machine_spec[0].machine_type : 'e2-standard-16'} in` |
+| `google_vpc_access_connector` | `vcpu_hours` | Compute Engine | `description_prefix: E2 Instance Core running in` |
+| `google_vpc_access_connector` | `memory_hours` | Compute Engine | `description_prefix: E2 Instance Ram running in` |
+| `google_vpc_access_connector` | `instance_hours` | Compute Engine | `description_prefix: Micro Instance with burstable CPU running in` |
+| `google_workbench_instance` | `vcpu_hours` | Compute Engine | `description_prefix: ${tables.machine_family[attrs.gce_setup[0].machine_type.capture('^(custom\|[a-z0-9]+-custom\|f1-micro\|g1-small\|m4-ultramem-224\|a3-mega\|a3-ultra\|[a-z0-9]+)')]} Core running in` |
+| `google_workbench_instance` | `memory_hours` | Compute Engine | `description_prefix: ${tables.machine_family[attrs.gce_setup[0].machine_type.capture('^(custom\|[a-z0-9]+-custom\|f1-micro\|g1-small\|m4-ultramem-224\|a3-mega\|a3-ultra\|[a-z0-9]+)')]} Ram running in` |
+| `google_workbench_instance` | `extended_memory_hours` | Compute Engine | `description_prefix: ${tables.extended_memory[attrs.gce_setup[0].machine_type.capture('^(custom\|[a-z0-9]+-custom\|f1-micro\|g1-small\|m4-ultramem-224\|a3-mega\|a3-ultra\|[a-z0-9]+)')]}` |
+| `google_workbench_instance` | `instance_hours` | Compute Engine | `description_prefix: ${tables.small_instance[attrs.gce_setup[0].machine_type.capture('^(custom\|[a-z0-9]+-custom\|f1-micro\|g1-small\|m4-ultramem-224\|a3-mega\|a3-ultra\|[a-z0-9]+)')]} running in` |
+| `google_workbench_instance` | `large_memory_vcpu_premium` | Compute Engine | `description_prefix: Memory Optimized Upgrade Premium for Memory-optimized Instance Core` |
+| `google_workbench_instance` | `large_memory_premium` | Compute Engine | `description_prefix: Memory Optimized Upgrade Premium for Memory-optimized Instance Ram` |
+| `google_workbench_instance` | `machine_gpu_hours` | Compute Engine | `description_prefix: ${tables.gpu[tables.bundled_gpu_type[attrs.gce_setup[0].machine_type]]} running in` |
+| `google_workbench_instance` | `machine_local_ssd` | Compute Engine | `description_prefix: ${attrs.gce_setup[0].machine_type.capture('^(custom\|[a-z0-9]+-custom\|f1-micro\|g1-small\|m4-ultramem-224\|a3-mega\|a3-ultra\|[a-z0-9]+)') in tables.local_ssd ? tables.local_ssd[attrs.gce_setup[0].machine_type.capture('^(custom\|[a-z0-9]+-custom\|f1-micro\|g1-small\|m4-ultramem-224\|a3-mega\|a3-ultra\|[a-z0-9]+)')] : 'SSD backed Local Storage'}` |
+| `google_workbench_instance` | `boot_disk` | Compute Engine | `description_prefix: Balanced PD Capacity` |
+| `google_workbench_instance` | `data_disk` | Compute Engine | `description_prefix: Balanced PD Capacity` |
+| `google_workflows_workflow` | `internal_steps` | Workflows | `description: Internal Steps` |
+| `google_workflows_workflow` | `external_steps` | Workflows | `description: External Steps` |
+| `mongodbatlas_advanced_cluster` | `nodes_aws` | Atlas on AWS | `price: dedicated`; `tier: ${attrs.instance_size}` |
+| `mongodbatlas_advanced_cluster` | `nodes_azure` | Atlas on Azure | `price: dedicated`; `tier: ${attrs.instance_size}` |
+| `mongodbatlas_advanced_cluster` | `nodes_gcp` | Atlas on Google Cloud | `price: dedicated`; `tier: ${attrs.instance_size}` |
+| `mongodbatlas_advanced_cluster` | `extra_storage` | Atlas on AWS | `price: not_published` |
+| `mongodbatlas_advanced_cluster` | `flex_0_ops` | Atlas Flex | `operations_prefix: 0 - 100`; `price: flex` |
+| `mongodbatlas_advanced_cluster` | `flex_100_ops` | Atlas Flex | `operations_prefix: 100 - 200`; `price: flex` |
+| `mongodbatlas_advanced_cluster` | `flex_200_ops` | Atlas Flex | `operations_prefix: 200 - 300`; `price: flex` |
+| `mongodbatlas_advanced_cluster` | `flex_300_ops` | Atlas Flex | `operations_prefix: 300 - 400`; `price: flex` |
+| `mongodbatlas_advanced_cluster` | `flex_400_ops` | Atlas Flex | `operations_prefix: 400 - 500`; `price: flex` |
+| `mongodbatlas_cluster` | `nodes_aws` | Atlas on AWS | `price: dedicated`; `tier: ${attrs.instance_size}` |
+| `mongodbatlas_cluster` | `nodes_azure` | Atlas on Azure | `price: dedicated`; `tier: ${attrs.instance_size}` |
+| `mongodbatlas_cluster` | `nodes_gcp` | Atlas on Google Cloud | `price: dedicated`; `tier: ${attrs.instance_size}` |
+| `mongodbatlas_cluster` | `extra_storage` | Atlas on AWS | `price: not_published` |
+| `mongodbatlas_cluster` | `flex_0_ops` | Atlas Flex | `operations_prefix: 0 - 100`; `price: flex` |
+| `mongodbatlas_cluster` | `flex_100_ops` | Atlas Flex | `operations_prefix: 100 - 200`; `price: flex` |
+| `mongodbatlas_cluster` | `flex_200_ops` | Atlas Flex | `operations_prefix: 200 - 300`; `price: flex` |
+| `mongodbatlas_cluster` | `flex_300_ops` | Atlas Flex | `operations_prefix: 300 - 400`; `price: flex` |
+| `mongodbatlas_cluster` | `flex_400_ops` | Atlas Flex | `operations_prefix: 400 - 500`; `price: flex` |
+| `mongodbatlas_flex_cluster` | `flex_0_ops` | Atlas Flex | `operations_prefix: 0 - 100`; `price: flex` |
+| `mongodbatlas_flex_cluster` | `flex_100_ops` | Atlas Flex | `operations_prefix: 100 - 200`; `price: flex` |
+| `mongodbatlas_flex_cluster` | `flex_200_ops` | Atlas Flex | `operations_prefix: 200 - 300`; `price: flex` |
+| `mongodbatlas_flex_cluster` | `flex_300_ops` | Atlas Flex | `operations_prefix: 300 - 400`; `price: flex` |
+| `mongodbatlas_flex_cluster` | `flex_400_ops` | Atlas Flex | `operations_prefix: 400 - 500`; `price: flex` |
+| `neon_endpoint` | `compute_launch` | Neon | `price: launch_compute` |
+| `neon_endpoint` | `compute_scale` | Neon | `price: scale_compute` |
+| `neon_project` | `compute_launch` | Neon | `price: launch_compute` |
+| `neon_project` | `compute_scale` | Neon | `price: scale_compute` |
+| `neon_project` | `storage` | Neon | `price: storage` |
+| `neon_project` | `transfer` | Neon | `price: transfer` |
+| `neon_project` | `history` | Neon | `price: history` |
+| `netlify_site_build_settings` | `requests` | Netlify | `price: requests` |
+| `netlify_site_build_settings` | `bandwidth` | Netlify | `price: bandwidth` |
+| `netlify_site_build_settings` | `function_compute` | Netlify | `price: compute` |
+| `netlify_site_build_settings` | `deploys` | Netlify | `price: deploys` |
+| `outside_service` | `monthly_fee` | Declared | `usd: ${attrs.declared_price.per_month}` |
+| `outside_service` | `running_hours` | Declared | `usd: ${attrs.declared_price.per_hour}` |
+| `outside_service` | `credits` | Declared | `usd: ${attrs.declared_price.per_credit}` |
+| `outside_service` | `credits_used` | Declared | `usd: ${attrs.declared_price.per_credit}` |
+| `outside_service` | `calls` | Declared | `usd: ${attrs.declared_price.per_call}` |
+| `outside_service` | `data_out` | Declared | `usd: ${attrs.declared_price.per_gb_out}` |
+| `outside_service` | `data_in` | Declared | `usd: ${attrs.declared_price.per_gb_in}` |
+| `outside_service` | `storage` | Declared | `usd: ${attrs.declared_price.per_gb_month}` |
+| `outside_service` | `data_scanned` | Declared | `usd: ${attrs.declared_price.per_tb_scanned}` |
+| `outside_service` | `not_priced` | Declared | `price: not_published` |
+| `rediscloud_active_active_subscription` | `subscription` | Redis Cloud | `price: not_published` |
+| `rediscloud_essentials_subscription` | `subscription` | Redis Cloud | `price: not_published` |
+| `rediscloud_subscription` | `subscription` | Redis Cloud | `price: not_published` |
+| `snowflake_database` | `storage` | Snowflake | `price: not_published` |
+| `snowflake_warehouse` | `credits` | Snowflake | `price: not_published` |
+| `supabase_branch` | `compute` | Supabase | `price: compute`; `size: Micro` |
+| `supabase_edge_function` | `function_calls` | Supabase | `price: function_calls` |
+| `supabase_project` | `compute` | Supabase | `price: compute`; `size: ${attrs.compute_size}` |
+| `supabase_project` | `disk` | Supabase | `price: disk` |
+| `supabase_project` | `egress` | Supabase | `price: egress` |
+| `supabase_project` | `file_storage` | Supabase | `price: file_storage` |
+| `supabase_project` | `active_users` | Supabase | `price: active_users` |
+| `supabase_project` | `function_calls` | Supabase | `price: function_calls` |
+| `supabase_project` | `realtime_messages` | Supabase | `price: realtime_messages` |
+| `upstash_redis_database` | `commands` | Upstash Redis | `price: commands` |
+| `upstash_redis_database` | `storage` | Upstash Redis | `price: storage` |
+| `upstash_redis_database` | `bandwidth` | Upstash Redis | `price: bandwidth` |
+| `upstash_redis_database` | `fixed_plan` | Upstash Redis | `price: fixed`; `tier: Fixed ${attrs.fixed_tier}` |
+| `upstash_redis_database` | `fixed_read_regions` | Upstash Redis | `price: fixed_read_region`; `tier: Fixed ${attrs.fixed_tier}` |
+| `vercel_blob_store` | `storage` | Vercel | `price: blob_storage` |
+| `vercel_blob_store` | `simple_operations` | Vercel | `price: blob_simple` |
+| `vercel_blob_store` | `advanced_operations` | Vercel | `price: blob_advanced` |
+| `vercel_blob_store` | `data_transfer` | Vercel | `price: blob_transfer` |
+| `vercel_project` | `cdn_requests` | Vercel | `price: cdn_requests` |
+| `vercel_project` | `fast_data_transfer` | Vercel | `price: fast_data_transfer` |
+| `vercel_project` | `function_invocations` | Vercel | `price: invocations` |
+| `vercel_project` | `function_active_cpu` | Vercel | `price: active_cpu` |
+| `vercel_project` | `function_memory` | Vercel | `price: provisioned_memory` |
+| `vercel_project` | `fast_origin_transfer` | Vercel | `price: fast_origin_transfer` |
+| rule `aws.cloudwatch_logs` | `lambda_log_ingestion` | AmazonCloudWatch | `productFamily: Data Payload`; `usagetype_suffix: DataProcessing-Bytes` |
+| rule `aws.cloudwatch_logs` | `ecs_log_ingestion` | AmazonCloudWatch | `productFamily: Data Payload`; `usagetype_suffix: DataProcessing-Bytes` |
+| rule `aws.cloudwatch_logs` | `access_log_ingestion` | AmazonCloudWatch | `productFamily: Data Payload`; `usagetype_suffix: DataProcessing-Bytes` |
+| rule `aws.cloudwatch_logs` | `flow_log_ingestion` | AmazonCloudWatch | `productFamily: Data Payload`; `usagetype_suffix: DataProcessing-Bytes` |
+| rule `aws.cross_az_transfer` | `inter_zone_transfer` | AWSDataTransfer | `productFamily: Data Transfer`; `transferType: IntraRegion`; `usagetype_not_contains: Global`; `usagetype_suffix: DataTransfer-Regional-Bytes` |
+| rule `aws.documentdb_extended_support` | `extended_support_vcpu_hours` | AmazonDocDB | `usagetype_name: ExtendedSupport:${'2028-03-31' <= priced_on ? 'Yr3' : 'Yr1-Yr2'}:DocumentDB3.6:${resource.attrs.instance_class.part('.', 1)}` |
+| rule `aws.ebs_root_volumes` | `root_volume_storage` | AmazonEC2 | `productFamily: Storage`; `volumeApiName: ${resource.attrs.root_block_device[0].volume_type}` |
+| rule `aws.ebs_snapshots` | `snapshot_storage` | AmazonEC2 | `productFamily: Storage Snapshot`; `usagetype_suffix: EBS:SnapshotUsage` |
+| rule `aws.eks_extended_support` | `extended_support_hours` | AmazonEKS | `usagetype_suffix: AmazonEKS-Hours:extendedSupport` |
+| rule `aws.elasticache_extended_support` | `extended_support_node_hours` | AmazonElastiCache | `usagetype_name: ExtendedSupport${tables.cache_extended_year_three[string(resource.attrs.engine_version).capture('^([0-9]+)')] <= priced_on ? 'Yr3' : 'Yr1_Yr2'}-NodeUsage:${resource.attrs.node_type}` |
+| rule `aws.inter_region_transfer` | `inter_region_transfer` | AWSDataTransfer | `productFamily: Data Transfer`; `toRegionCode: ${flow.target_region}`; `transferType: InterRegion Outbound` |
+| rule `aws.internet_egress` | `data_out` | AWSDataTransfer | `productFamily: Data Transfer`; `transferType: AWS Outbound`; `usagetype_not_contains: Global`; `usagetype_suffix: DataTransfer-Out-Bytes` |
+| rule `aws.kms_keys` | `requests` | awskms | `usagetype_name: ${!has(resource.attrs.customer_master_key_spec) \|\| resource.attrs.customer_master_key_spec in ['SYMMETRIC_DEFAULT', 'HMAC_224', 'HMAC_256', 'HMAC_384', 'HMAC_512'] ? 'KMS-Requests' : resource.attrs.customer_master_key_spec == 'RSA_2048' ? 'KMS-Requests-Asymmetric-RSA_2048' : 'KMS-Requests-Asymmetric'}` |
+| rule `aws.lb_capacity_units` | `application_lcu` | AmazonEC2 | `productFamily: Load Balancer-Application`; `usagetype_suffix: LCUUsage` |
+| rule `aws.lb_capacity_units` | `network_lcu` | AmazonEC2 | `productFamily: Load Balancer-Network`; `usagetype_suffix: LCUUsage` |
+| rule `aws.lb_capacity_units` | `gateway_lcu` | AWSELB | `productFamily: Load Balancer-Gateway`; `usagetype_name: LCUUsage` |
+| rule `aws.nat_data_processing` | `data_processed` | AmazonEC2 | `operation: NatGateway`; `productFamily: NAT Gateway`; `usagetype_suffix: NatGateway-Bytes` |
+| rule `aws.opensearch_extended_support` | `extended_support_data_nodes` | AmazonES | `usagetype_name: EnhancedOSExtendedSupport:${resource.attrs.cluster_config[0].instance_type.replace('.search', '').replace('.elasticsearch', '')}` |
+| rule `aws.opensearch_extended_support` | `extended_support_master_nodes` | AmazonES | `usagetype_name: EnhancedOSExtendedSupport:${resource.attrs.cluster_config[0].dedicated_master_type.replace('.search', '').replace('.elasticsearch', '')}` |
+| rule `aws.opensearch_extended_support` | `extended_support_normalized_hours` | AmazonES | `usagetype_name: OpenSearchExtendedSupport` |
+| rule `aws.public_ipv4` | `instance_address` | AmazonVPC | `usagetype_suffix: PublicIPv4:InUseAddress` |
+| rule `aws.public_ipv4` | `load_balancer_node_addresses` | AmazonVPC | `usagetype_suffix: PublicIPv4:InUseAddress` |
+| rule `aws.rds_extended_support` | `extended_support_vcpu_hours` | AmazonRDS | `usagetype_name: ExtendedSupport:${tables.rds_extended_year_three[resource.attrs.engine + ':' + (resource.attrs.engine.contains('postgres') ? resource.attrs.engine_version.capture('^([0-9]+)') : resource.attrs.engine_version.capture('^([0-9]+[.][0-9]+)'))] <= priced_on ? 'Yr3' : 'Yr1-Yr2'}:${tables.rds_extended_name[resource.attrs.engine + ':' + (resource.attrs.engine.contains('postgres') ? resource.attrs.engine_version.capture('^([0-9]+)') : resource.attrs.engine_version.capture('^([0-9]+[.][0-9]+)'))]}` |
+| rule `aws.rds_extended_support` | `extended_support_acu_hours` | AmazonRDS | `usagetype_name: ExtendedSupport:${tables.rds_extended_year_three[resource.attrs.engine + ':' + (resource.attrs.engine.contains('postgres') ? resource.attrs.engine_version.capture('^([0-9]+)') : resource.attrs.engine_version.capture('^([0-9]+[.][0-9]+)'))] <= priced_on ? 'Yr3' : 'Yr1-Yr2'}:ASv2:${tables.rds_extended_name[resource.attrs.engine + ':' + (resource.attrs.engine.contains('postgres') ? resource.attrs.engine_version.capture('^([0-9]+)') : resource.attrs.engine_version.capture('^([0-9]+[.][0-9]+)'))]}` |
+| rule `aws.rds_managed_secret` | `secret_months` | AWSSecretsManager | `productFamily: Secret`; `usagetype_suffix: AWSSecretsManager-Secrets` |
+| rule `aws.regional_public_transfer` | `regional_transfer` | AWSDataTransfer | `productFamily: Data Transfer`; `transferType: IntraRegion`; `usagetype_not_contains: Global`; `usagetype_suffix: DataTransfer-Regional-Bytes` |
+| rule `aws.secrets_manager` | `api_calls` | AWSSecretsManager | `usagetype_name: AWSSecretsManagerAPIRequest` |
+| rule `azure.bandwidth_egress` | `internet_egress` | Bandwidth | `meterName: Standard Data Transfer Out`; `productName: Rtn Preference: MGN` |
+| rule `azure.inter_region_transfer` | `inter_region_transfer` | Bandwidth | `meterName: Standard Inter-Region Data Transfer`; `productName: Rtn Preference: MGN` |
+| rule `azure.log_analytics_ingestion` | `ingestion` | Log Analytics | `meterName_contains: Data Ingestion` |
+| rule `azure.public_ip` | `aks_outbound_address` | Virtual Network | `meterName: Standard IPv4 Static Public IP`; `productName: IP Addresses` |
+| rule `azure.public_ip` | `scale_set_instance_addresses` | Virtual Network | `meterName: Standard IPv4 Static Public IP`; `productName: IP Addresses` |
+| rule `gcp.boot_disks` | `boot_disk_capacity` | Compute Engine | `description_prefix: ${tables.disk[resource.attrs.boot_disk[0].initialize_params[0].type]}` |
+| rule `gcp.cloud_logging_ingestion` | `log_ingestion` | Cloud Logging | `description: Log Storage cost` |
+| rule `gcp.egress` | `internet_egress` | Compute Engine | `description_prefix: Network Internet Data Transfer Out from` |
+| rule `gcp.egress` | `regional_egress` | Compute Engine | `description_prefix: Network Inter Zone Data Transfer Out` |
+| rule `gcp.egress` | `inter_zone_egress` | Compute Engine | `description_prefix: Network Inter Zone Data Transfer Out` |
+| rule `gcp.egress` | `inter_region_egress` | Compute Engine | `description_prefix: Network Inter Region Data Transfer Out from` |
+| rule `gcp.external_ip` | `ephemeral_addresses` | Compute Engine | `description_prefix: External IP Charge on a Standard VM` |
+| rule `gcp.vm_logging` | `log_ingestion` | Cloud Logging | `description: Log Storage cost` |
+| rule `mongodbatlas.data_transfer` | `aws_same_region` | Atlas data transfer | `price: aws_same_region` |
+| rule `mongodbatlas.data_transfer` | `aws_other_region` | Atlas data transfer | `price: aws_other_region` |
+| rule `mongodbatlas.data_transfer` | `aws_internet` | Atlas data transfer | `price: aws_internet` |
+| rule `mongodbatlas.data_transfer` | `azure_same_region` | Atlas data transfer | `price: azure_same_region` |
+| rule `mongodbatlas.data_transfer` | `azure_out` | Atlas data transfer | `price: azure_internet` |
+| rule `mongodbatlas.data_transfer` | `gcp_same_region` | Atlas data transfer | `price: gcp_same_region` |
+| rule `mongodbatlas.data_transfer` | `gcp_out` | Atlas data transfer | `price: gcp_internet` |

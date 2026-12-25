@@ -1,0 +1,17 @@
+# azurerm_app_configuration: the store by day, and each replica.
+# Follows Infracost's cost model for this type (Apache-2.0; see THIRD_PARTY_NOTICES.md).
+type: azurerm_app_configuration
+provider: azure
+derived_from_infracost: true
+references:
+  - https://azure.microsoft.com/en-us/pricing/details/app-configuration/
+components:
+  - id: store_days
+    unit: day
+    quantity: "month_hours / 24.0 * (1.0 + (has(attrs.replica) ? size(attrs.replica) : 0.0))"
+    when: "has(attrs.sku) && attrs.sku == 'standard'"
+    price:
+      service: App Configuration
+      filters:
+        skuName: Standard
+        meterName: Standard Instance

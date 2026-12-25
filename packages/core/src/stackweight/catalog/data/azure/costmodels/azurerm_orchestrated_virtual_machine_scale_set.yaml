@@ -1,0 +1,38 @@
+# azurerm_orchestrated_virtual_machine_scale_set: hours of every instance of a flexible scale
+# set.
+type: azurerm_orchestrated_virtual_machine_scale_set
+provider: azure
+references:
+  - https://azure.microsoft.com/en-us/pricing/details/virtual-machines/linux/
+  - https://azure.microsoft.com/en-us/pricing/details/virtual-machines/windows/
+components:
+  - id: vm_hours
+    unit: hour
+    quantity: "month_hours * attrs.instances"
+    when: "has(attrs.sku_name) && !(has(attrs.os_profile) && has(attrs.os_profile[0].windows_configuration))"
+    price:
+      service: Virtual Machines
+      unit: "1 Hour"
+      filters:
+        armSkuName: "${attrs.sku_name}"
+        productName_not_contains: Windows
+        skuName_not_contains: Spot
+        meterName_not_contains: Low Priority
+  - id: windows_vm_hours
+    unit: hour
+    quantity: "month_hours * attrs.instances"
+    when: "has(attrs.sku_name) && has(attrs.os_profile) && has(attrs.os_profile[0].windows_configuration)"
+    price:
+      service: Virtual Machines
+      unit: "1 Hour"
+      filters:
+        armSkuName: "${attrs.sku_name}"
+        productName_contains: Windows
+        skuName_not_contains: Spot
+        meterName_not_contains: Low Priority
+gaps:
+  - id: no_size
+    when: "!has(attrs.sku_name)"
+    reason: >-
+      the scale set names no size of its own; its machines are priced on
+      azurerm_linux_virtual_machine or azurerm_windows_virtual_machine

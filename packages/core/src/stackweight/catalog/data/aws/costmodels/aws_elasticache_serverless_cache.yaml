@@ -1,0 +1,37 @@
+# aws_elasticache_serverless_cache: data kept (at least 1 GB metered, 100 MB for Valkey) and
+# ElastiCache Processing Units, one per KB of simple reads and writes.
+type: aws_elasticache_serverless_cache
+provider: aws
+references:
+  - https://aws.amazon.com/elasticache/pricing/
+components:
+  - id: cached_data
+    unit: GB-hour
+    unit_bytes: 1073741824
+    quantity: "month_hours * (usage.stored_bytes / unit_bytes > (attrs.engine == 'valkey' ? 0.1 : 1.0) ? usage.stored_bytes / unit_bytes : (attrs.engine == 'valkey' ? 0.1 : 1.0))"
+    usage_keys: [stored_bytes]
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonElastiCache
+      filters:
+        usagetype_name: "CachedData:${attrs.engine == 'memcached' ? 'Memcached' : attrs.engine == 'valkey' ? 'Valkey' : 'Redis'}"
+  - id: processing_units
+    unit: ECPU
+    quantity: "usage.processing_units_per_month"
+    usage_keys: [processing_units_per_month]
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonElastiCache
+      filters:
+        usagetype_name: "ElastiCacheProcessingUnits:${attrs.engine == 'memcached' ? 'Memcached' : attrs.engine == 'valkey' ? 'Valkey' : 'Redis'}"
+  - id: snapshot_storage
+    unit: GB-month
+    unit_bytes: 1073741824
+    quantity: "usage.backup_stored_bytes / unit_bytes"
+    usage_keys: [backup_stored_bytes]
+    skip_without_usage: true
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonElastiCache
+      filters:
+        usagetype_name: "BackupUsage:${attrs.engine == 'memcached' ? 'Memcached' : attrs.engine == 'valkey' ? 'Valkey' : 'Redis'}"

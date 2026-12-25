@@ -9,12 +9,16 @@ Defaults for nested blocks are stored under dotted names (``root_block_device.vo
 so their provenance stays separate from the block written in code. :func:`plain_attributes`
 merges them into the first block, which is where Terraform's nested blocks keep their
 arguments: ``attrs.root_block_device[0].volume_type``.
+
+An attribute set to null counts as not set, as it does in Terraform and Ansible: a module
+passes ``kms_key_id = null`` on when its caller gives none. Such keys are left out, so
+``has()`` is false for them and the provider's default applies.
 """
 
 from __future__ import annotations
 
 from collections.abc import Mapping
-from typing import Any
+from typing import Any, Final
 
 __all__ = [
     "placement_values",
@@ -54,6 +58,9 @@ def _known_parts(value: JSONValue, reason: Unknown) -> Any:  # noqa: ANN401
     return reason if isinstance(value, str) and "${" in value else value
 
 
+_FLAGS: Final = {"true": True, "false": False}
+
+
 def plain_attributes(attributes: Mapping[str, AttrValue]) -> dict[str, Any]:
     """Return attribute values by name with dotted defaults merged into their blocks.
 
@@ -62,13 +69,30 @@ def plain_attributes(attributes: Mapping[str, AttrValue]) -> dict[str, Any]:
     out: dict[str, Any] = {}
     dotted: list[tuple[list[str], JSONValue | Unknown]] = []
     for name in sorted(attributes):
+        value = _without_nulls(plain_value(attributes[name]))
+        if value is None:
+            continue
         if "." in name:
-            dotted.append((name.split("."), plain_value(attributes[name])))
+            dotted.append((name.split("."), value))
         else:
-            out[name] = plain_value(attributes[name])
+            out[name] = value
     for path, value in sorted(dotted, key=lambda item: len(item[0])):
         out[path[0]] = _merge(out.get(path[0]), path[1:], value)
     return out
+
+
+def _without_nulls(value: Any) -> Any:  # noqa: ANN401
+    """Return ``value`` without the keys of its blocks that are null.
+
+    ``"true"`` and ``"false"`` written as text become what they mean, as in the provider's tool.
+    """
+    if isinstance(value, str):
+        return _FLAGS.get(value, value)
+    if isinstance(value, dict):
+        return {k: _without_nulls(v) for k, v in value.items() if v is not None}
+    if isinstance(value, list):
+        return [_without_nulls(v) for v in value]
+    return value
 
 
 def _merge(container: Any, path: list[str], value: Any) -> Any:  # noqa: ANN401

@@ -8,7 +8,7 @@ references:
 components:
   - id: nodes_aws
     unit: hour
-    quantity: "730 * attrs.node_sets"
+    quantity: "month_hours * attrs.node_sets"
     when: "attrs.cluster_kind == 'dedicated' && attrs.cloud_provider == 'aws'"
     price:
       service: Atlas on AWS
@@ -18,7 +18,7 @@ components:
         tier: "${attrs.instance_size}"
   - id: nodes_azure
     unit: hour
-    quantity: "730 * attrs.node_sets"
+    quantity: "month_hours * attrs.node_sets"
     when: "attrs.cluster_kind == 'dedicated' && attrs.cloud_provider == 'azure'"
     price:
       service: Atlas on Azure
@@ -28,7 +28,7 @@ components:
         tier: "${attrs.instance_size}"
   - id: nodes_gcp
     unit: hour
-    quantity: "730 * attrs.node_sets"
+    quantity: "month_hours * attrs.node_sets"
     when: "attrs.cluster_kind == 'dedicated' && attrs.cloud_provider == 'gcp'"
     price:
       service: Atlas on Google Cloud

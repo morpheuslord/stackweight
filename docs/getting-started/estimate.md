@@ -28,25 +28,30 @@ uv run stackweight estimate packages/core/tests/fixtures/stacks/terraform/aws_da
 The table lists one line item per cost component, then the totals:
 
 ```text
-RESOURCE                                          COMPONENT                     CATEGORY         QUANTITY  MONTHLY USD
-aws_cloudfront_distribution.media                 data_out                      usage              200 GB        17.00
+RESOURCE                                          COMPONENT                                           CATEGORY         QUANTITY  MONTHLY USD
+adjustment.aws                                    AWS free allowance: CloudFront 1 TB data out        usage              200 GB       -17.00
 ...
-aws_nat_gateway.a                                 hours                         fixed            730 hour        35.04
+aws_cloudfront_distribution.media                 data_out                                            usage              200 GB        17.00
 ...
-module.logs.aws_cloudwatch_log_group.this["alb"]  storage                       usage                   -            -
-module.logs.aws_cloudwatch_log_group.this["api"]  storage                       usage         20 GB-month         0.60
+aws_nat_gateway.a                                 hours                                               fixed            730 hour        35.04
+...
+module.logs.aws_cloudwatch_log_group.this["alb"]  ingestion                                           usage                   -            -
+module.logs.aws_cloudwatch_log_group.this["api"]  ingestion                                           usage               30 GB        15.00
+...
 
-Total: 341.45 USD per month
-Range: 327.38 to 364.91 USD per month
+Total: 338.10 USD per month
+Range: 326.43 to 357.56 USD per month
 Coverage: 97% of resources (7 priced, 3 with assumptions, 26 free, 1 not priced, 0 excluded)
+Could save 8.00 USD per month: CloudFront Pro flat-rate plan for aws_cloudfront_distribution.media (15.00 instead of 23.00; not in the total)
 Not priced:
-  module.logs.aws_cloudwatch_log_group.this["alb"]: unknown_input: usage figure log_stored_bytes is not set for module.logs.aws_cloudwatch_log_group.this["alb"]
-  aws_lb.api (aws.public_ipv4): unknown_input: known after apply: aws_subnet.public_a.id; known after apply: aws_subnet.public_b.id
-Prices: aws aws-20261220T214510Z-f9b747dc0c9c
+  module.logs.aws_cloudwatch_log_group.this["alb"]: unknown_input: usage figure log_bytes_ingested_per_month is not set for module.logs.aws_cloudwatch_log_group.this["alb"]
+  aws_db_instance.main (aws.rds_managed_secret): price_not_found: AWSSecretsManager {productFamily=Secret, usagetype_suffix=AWSSecretsManager-Secrets} in eu-west-1
+Prices: aws aws-20261225T100949Z-f31ed8416e6f
 ```
 
 The `alb` log group has no usage figure in the fixture on purpose, so it shows how a
-missing figure is reported. Add `--format json` for the full estimate with the price SKU,
+missing figure is reported. The secret has no price because the made-up price file does not
+hold one. "Could save" lists [cheaper settings and plans](#cheaper-ways-to-run-the-same-thing). Add `--format json` for the full estimate with the price SKU,
 snapshot id and input sources of every line item.
 
 ## Price snapshots
@@ -110,22 +115,74 @@ figure for an address that is not in the stack prints a warning.
 
 ## Adjustments
 
-`--adjustments FILE` takes discounts, commitments, the range multipliers and a display
-currency, in YAML or JSON:
+`--adjustments FILE` takes discounts, commitments, credits, the hours of the month, the range
+multipliers and a display currency, in YAML or JSON:
 
 ```yaml
-discount_pct: {aws: 10}
+month_hours: 744
 commitments:
-  - {provider: aws, kind: savings_plan, coverage_pct: 50, term_years: 1, payment: no_upfront}
+  - {provider: aws, kind: savings_plan, coverage_pct: 50, term_years: 1, discount_pct: 27}
+discount_pct: {aws: 10}
+credits_usd: {aws: 100}
 range_low: 0.7
 range_high: 1.5
 display: {code: EUR, usd_rate: 0.9, rate_date: 2026-12-01}
 free_allowances: true
 ```
 
-Each adjustment is a line item of its own (`adjustment:discount`, for example), so the
-estimate shows what was taken off. The range scales usage-based quantities by `range_low`
-and `range_high`.
+With the stack above (`--adjustments adjustments.yaml`), the lines and totals become:
+
+```text
+adjustment.aws                                    AWS credit                                          fixed             100 USD      -100.00
+adjustment.aws                                    adjustment:discount                                 fixed        329.7702 USD       -32.98
+...
+aws_instance.api[0]                               instance_hours                                      fixed            744 hour        33.48
+aws_instance.api[0]                               adjustment:savings_plan                             fixed            372 hour        -4.52
+...
+Total: 196.79 USD per month
+Range: 186.26 to 214.35 USD per month
+In EUR: 177.11 (167.63 to 192.91), converted at 0.9 on 2026-12-01
+```
+
+Each adjustment is a line item of its own, so the estimate shows what was taken off. The
+range scales usage-based quantities by `range_low` and `range_high`.
+
+| Key | Meaning |
+| --- | --- |
+| `month_hours` | Hours the stack runs in the month, 1 to 744. The default is 730, the average month. |
+| `commitments` | Savings plans or reserved capacity, at most one of each `kind` per provider. |
+| `discount_pct` | Percentage off per provider, taken after commitments. |
+| `credits_usd` | Dollars of credit per provider in the month, taken last and never more than the bill. |
+| `free_allowances` | Take off what every account gets free each month. On by default. |
+| `range_low`, `range_high` | Usage multipliers of the low and high end of the range. |
+| `display` | A second currency at a rate you give. |
+
+### Commitments
+
+`coverage_pct` is the share of the eligible compute hours the commitment covers. There are
+two ways to say what it saves:
+
+- **From the price list.** Leave `discount_pct` out. Stackweight looks for the committed rate
+  of the same machine, with the `term_years` and `payment` given (`no_upfront`,
+  `partial_upfront` or `all_upfront`). This works for AWS Reserved Instances (EC2, RDS,
+  ElastiCache and others), Azure reservations, and Google Cloud's resource-based
+  commitments, when the snapshot holds those rows. When it does not, the line says
+  `commitment_price_not_found`; nothing is guessed.
+- **From you.** Give `discount_pct`, the percentage the commitment takes off. Use this for an
+  AWS Savings Plan, whose rate files are too large to keep in a snapshot (more than 300 MB
+  for each region), and for Google Cloud's flexible commitments. The
+  [Savings Plans page](https://aws.amazon.com/savingsplans/compute-pricing/) and the
+  provider's console show the rate for your machine: `100 x (1 - committed rate / on-demand
+  rate)`.
+
+### Credits
+
+A new AWS account gets up to 200 dollars of credit, a new Google Cloud account 300 dollars, and
+startup or support programmes give more. Say how much of it falls in the month under
+`credits_usd`. Stackweight does not guess, because a credit stops when it is used up or its
+date passes.
+
+### Free allowances
 
 `free_allowances` (on by default) takes off what every account gets free each month, such
 as CloudFront's first 1 TB and 10 million requests, the first 100 GB of internet egress and
@@ -139,9 +196,46 @@ Volume tiers are also worked out for the stack as a whole, as providers bill the
 instances that each send 6 TB to the internet are priced on 12 TB, so the second tier
 applies. Such line items carry `tier_pool` with the summed quantity.
 
-Months are 730 hours, the average of a year. A 31-day month bills about 2% more for hourly
-charges and February about 8% less; the yearly total is right. The display currency converts the totals at the rate you give; Stackweight
-does not look exchange rates up.
+### Hours in the month
+
+A month is 730 hours, the average of a year, so the yearly total is right. To compare with one
+bill, set `month_hours` to that month's hours: 744 for 31 days, 720 for 30, 672 for February.
+To price a stack that is switched off at night, give the hours it runs. Everything billed by the
+hour follows the setting. Usage figures, stored data and monthly fees stay as they are.
+
+### Currency
+
+The display currency converts the totals at the rate you give; Stackweight does not look
+exchange rates up.
+
+## Figures it works out and figures it assumes
+
+The estimate reads what the code says, then fills in what the provider does when the code says
+nothing. An assumed value is marked as assumed with its reason; change it with a usage figure or
+an override.
+
+| Case | What is used |
+| --- | --- |
+| An argument is left out | The provider's documented default, with the page it comes from |
+| `t3` and `t4g` instances without a CPU figure | No surplus CPU credits. Load definitions give the real figure when a script or action carries CPU work, or set `cpu_credit_vcpu_hours_per_month` |
+| An old engine or Kubernetes version | Extended support is charged from the day it starts, compared with the day of the price snapshot |
+| A NAT gateway without load definitions | Set `other_bytes_processed_per_month` for the data that goes through it |
+| Google Cloud machines that run all month | The sustained use discount Google applies by itself, as its own line |
+| An image read through `google_compute_image` | The operating system and licence of its `family` |
+
+## Cheaper ways to run the same thing
+
+Under "Could save" the estimate lists settings and plans that cost less for the same work. It
+prices the resource again with each one, so the saving is worked out from the same price
+snapshot. None of them changes the total.
+
+| Offer | When |
+| --- | --- |
+| Valkey instead of Redis OSS | An ElastiCache cache on the Redis OSS engine |
+| gp3 instead of gp2 | A gp2 volume or root volume of up to 1,000 GB |
+| A version in standard support | An EKS cluster, database or search domain that pays extended support |
+| A CloudFront flat-rate plan | The distribution's use fits a plan that costs less |
+| An S3 gateway endpoint | S3 traffic goes through a NAT gateway |
 
 ## Reading the result
 

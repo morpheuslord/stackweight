@@ -1,0 +1,24 @@
+# aws_appsync_api_cache: cache hours by size.
+type: aws_appsync_api_cache
+provider: aws
+references:
+  - https://aws.amazon.com/appsync/pricing/
+tables:
+  size:
+    "SMALL": "1.55GB"
+    "MEDIUM": "3.22GB"
+    "LARGE": "12.3GB"
+    "XLARGE": "25.05GB"
+    "LARGE_2X": "50.47GB"
+    "LARGE_4X": "101.38GB"
+    "LARGE_8X": "203.26GB"
+    "LARGE_12X": "317.77GB"
+components:
+  - id: cache_hours
+    unit: hour
+    quantity: "month_hours"
+    filters_checked: 2026-12-25
+    price:
+      service: AWSAppSync
+      filters:
+        usagetype_name: "AppSyncCacheUsage:${tables.size[attrs.type]}"

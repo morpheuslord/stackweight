@@ -1,53 +1,102 @@
-# aws_rds_cluster: Aurora cluster storage, I/O requests and backup storage. Instances are
-# priced by aws_rds_cluster_instance. I/O-Optimized clusters pay a higher storage rate and no
-# I/O charge.
+# aws_rds_cluster: Aurora storage, I/O requests (none on Aurora I/O-Optimized) and backups; the
+# instances are priced by aws_rds_cluster_instance. A cluster with engine mysql or postgres is a
+# Multi-AZ DB cluster: three instances with their own storage, priced here with the readable
+# standbys rates.
 # Follows Infracost's cost model for this type (Apache-2.0; see THIRD_PARTY_NOTICES.md).
-# Price filters use the attribute names of the AWS Price List API offer files.
 type: aws_rds_cluster
 provider: aws
 derived_from_infracost: true
 references:
   - https://aws.amazon.com/rds/aurora/pricing/
+  - https://aws.amazon.com/rds/mysql/pricing/
 components:
   - id: storage
     unit: GB-month
     unit_bytes: 1073741824
     quantity: "usage.stored_bytes / unit_bytes"
     usage_keys: [stored_bytes]
-    when: "!has(attrs.storage_type) || attrs.storage_type != 'aurora-iopt1'"
+    when: "attrs.engine.startsWith('aurora') && !(has(attrs.storage_type) && attrs.storage_type == 'aurora-iopt1')"
+    filters_checked: 2026-12-25
     price:
       service: AmazonRDS
       filters:
-        databaseEngine: "${attrs.engine == 'aurora-postgresql' ? 'Aurora PostgreSQL' : 'Aurora MySQL'}"
-        usagetype_suffix: Aurora:StorageUsage
+        usagetype_name: "Aurora:StorageUsage"
   - id: io_requests
-    unit: million requests
-    quantity: "usage.io_requests_per_month / 1000000.0"
+    unit: request
+    quantity: "usage.io_requests_per_month"
     usage_keys: [io_requests_per_month]
-    when: "!has(attrs.storage_type) || attrs.storage_type != 'aurora-iopt1'"
+    when: "attrs.engine.startsWith('aurora') && !(has(attrs.storage_type) && attrs.storage_type == 'aurora-iopt1')"
+    filters_checked: 2026-12-25
     price:
       service: AmazonRDS
       filters:
-        databaseEngine: "${attrs.engine == 'aurora-postgresql' ? 'Aurora PostgreSQL' : 'Aurora MySQL'}"
-        usagetype_suffix: Aurora:StorageIOUsage
+        usagetype_name: "Aurora:StorageIOUsage"
   - id: storage_io_optimized
     unit: GB-month
     unit_bytes: 1073741824
     quantity: "usage.stored_bytes / unit_bytes"
     usage_keys: [stored_bytes]
-    when: "has(attrs.storage_type) && attrs.storage_type == 'aurora-iopt1'"
+    when: "attrs.engine.startsWith('aurora') && has(attrs.storage_type) && attrs.storage_type == 'aurora-iopt1'"
+    filters_checked: 2026-12-25
     price:
       service: AmazonRDS
       filters:
-        databaseEngine: "${attrs.engine == 'aurora-postgresql' ? 'Aurora PostgreSQL' : 'Aurora MySQL'}"
-        usagetype_suffix: Aurora:IO-OptimizedStorageUsage
+        usagetype_name: "Aurora:IO-OptimizedStorageUsage"
+  - id: backtrack
+    unit: change record
+    quantity: "usage.backtrack_records_per_month"
+    usage_keys: [backtrack_records_per_month]
+    when: "has(attrs.backtrack_window) && attrs.backtrack_window > 0"
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonRDS
+      filters:
+        usagetype_name: "Aurora:BacktrackUsage"
+  - id: multi_az_cluster_instances
+    unit: hour
+    quantity: "month_hours"
+    when: "!attrs.engine.startsWith('aurora')"
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonRDS
+      unit: Hrs
+      filters:
+        productFamily: Database Instance
+        instanceType: "${attrs.db_cluster_instance_class}"
+        databaseEngine: "${attrs.engine == 'mysql' ? 'MySQL' : 'PostgreSQL'}"
+        deploymentOption: "Multi-AZ (readable standbys)"
+  - id: multi_az_cluster_storage
+    unit: GB-month
+    quantity: "attrs.allocated_storage"
+    when: "!attrs.engine.startsWith('aurora')"
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonRDS
+      unit: GB-Mo
+      filters:
+        productFamily: Database Storage
+        databaseEngine: "${attrs.engine == 'mysql' ? 'MySQL' : 'PostgreSQL'}"
+        deploymentOption: "Multi-AZ (readable standbys)"
+        volumeType: "${has(attrs.storage_type) && attrs.storage_type == 'gp3' ? 'General Purpose-GP3' : has(attrs.storage_type) && attrs.storage_type == 'io2' ? 'Provisioned IOPS-IO2' : 'Provisioned IOPS'}"
+  - id: multi_az_cluster_iops
+    unit: IOPS-month
+    quantity: "attrs.iops"
+    when: "!attrs.engine.startsWith('aurora') && has(attrs.iops) && !(has(attrs.storage_type) && attrs.storage_type == 'gp3')"
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonRDS
+      filters:
+        productFamily: Provisioned IOPS
+        databaseEngine: "${attrs.engine == 'mysql' ? 'MySQL' : 'PostgreSQL'}"
+        deploymentOption: "Multi-AZ (readable standbys)"
+        usagetype_name: "RDS:Multi-AZCluster-${has(attrs.storage_type) && attrs.storage_type == 'io2' ? 'IO2-' : ''}PIOPS"
   - id: backup_storage
     unit: GB-month
     unit_bytes: 1073741824
     quantity: "usage.backup_stored_bytes / unit_bytes"
     usage_keys: [backup_stored_bytes]
+    filters_checked: 2026-12-25
     price:
       service: AmazonRDS
       filters:
-        databaseEngine: "${attrs.engine == 'aurora-postgresql' ? 'Aurora PostgreSQL' : 'Aurora MySQL'}"
-        usagetype_suffix: Aurora:BackupUsage
+        usagetype_name: "${attrs.engine.startsWith('aurora') ? 'Aurora:BackupUsage' : 'RDS:ChargedBackupUsage'}"

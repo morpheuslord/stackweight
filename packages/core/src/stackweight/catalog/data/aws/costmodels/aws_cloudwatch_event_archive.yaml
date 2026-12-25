@@ -1,0 +1,26 @@
+# aws_cloudwatch_event_archive: events archived and kept for replay.
+type: aws_cloudwatch_event_archive
+provider: aws
+references:
+  - https://aws.amazon.com/eventbridge/pricing/
+components:
+  - id: archived
+    unit: GB
+    unit_bytes: 1073741824
+    quantity: "usage.received_bytes_per_month / unit_bytes"
+    usage_keys: [received_bytes_per_month]
+    filters_checked: 2026-12-25
+    price:
+      service: AWSEvents
+      filters:
+        usagetype_name: ArchivedEvents-Bytes
+  - id: storage
+    unit: GB-month
+    unit_bytes: 1073741824
+    quantity: "usage.stored_bytes / unit_bytes"
+    usage_keys: [stored_bytes]
+    filters_checked: 2026-12-25
+    price:
+      service: AWSEvents
+      filters:
+        usagetype_name: TimedStorage-ByteHrs

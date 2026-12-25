@@ -6,20 +6,23 @@ Every failure becomes an unpriced line item with a reason; nothing is guessed or
 from __future__ import annotations
 
 import math
+import re
 from collections.abc import Mapping
 from dataclasses import dataclass, field, replace
 from decimal import Decimal
-from typing import Any, Literal
+from typing import Any, Final, Literal
 
 from stackweight.catalog.filters import cached_expression, render_filters, template_sources
-from stackweight.catalog.schema import CostComponent
+from stackweight.catalog.schema import Bundle, CostComponent
 from stackweight.estimate.model import Flow, LineItem, UnpricedReason
 from stackweight.expr import ExpressionError
 from stackweight.models.values import Source, Unknown
 from stackweight.pricing.errors import TierError
-from stackweight.pricing.matcher import select_price, tiered_cost
+from stackweight.pricing.lookup import find_price
+from stackweight.pricing.matcher import tiered_cost
 from stackweight.pricing.selector import PriceSelector
 from stackweight.pricing.source import PricePoint, PriceQuery, PriceSource
+from stackweight.units import HOURS_PER_MONTH
 
 __all__ = [
     "ComponentRequest",
@@ -100,13 +103,23 @@ def component_references(component: CostComponent) -> frozenset[str]:
     return frozenset(refs)
 
 
+_NUMBER: Final = re.compile(r"[0-9]{1,15}([.][0-9]{1,15})?")
+
+
 def to_quantity(value: object) -> Decimal | None:
-    """Return a CEL result as a non-negative finite ``Decimal``, or ``None`` when it is not one."""
+    """Return a CEL result as a non-negative finite ``Decimal``, or ``None`` when it is not one.
+
+    A quantity read straight from the code can be a number written as text (``disk_size = "100"``).
+    """
+    if isinstance(value, str) and _NUMBER.fullmatch(value):
+        value = float(value)
     if isinstance(value, bool) or not isinstance(value, int | float):
         return None
     if isinstance(value, float) and not math.isfinite(value):
         return None
-    number = Decimal(value) if isinstance(value, int) else Decimal(repr(value))
+    # Figures reach expressions as doubles, so 730 hours come back as 730.0: keep them whole.
+    whole = isinstance(value, int) or value.is_integer()
+    number = Decimal(int(value)) if whole else Decimal(repr(value))
     return number if number >= 0 else None
 
 
@@ -146,6 +159,9 @@ def price_component(
             return unpriced(UnpricedReason.INVALID_QUANTITY, f"quantity is {raw!r}")
         filters = render_filters(component.price.filters, request.activation)
     except ExpressionError as exc:
+        missing = _missing_key(exc)
+        if missing is not None:
+            return unpriced(UnpricedReason.UNKNOWN_INPUT, missing)
         return unpriced(UnpricedReason.EXPRESSION_FAILED, str(exc))
     if isinstance(filters, Unknown):
         return unpriced(UnpricedReason.UNKNOWN_INPUT, filters.reason_text(), quantity)
@@ -161,7 +177,8 @@ def price_component(
         filters=filters,
         term=selector.term,
     )
-    selection = select_price(prices.find(query), selector)
+    found = find_price(prices, query, selector)
+    selection, region = found if found is not None else (None, region)
     if selection is None and "not_published" in filters.values():
         detail = (
             "there is no published price to read; give one under services in the load definitions"
@@ -170,6 +187,13 @@ def price_component(
     if selection is None:
         detail = f"{service} {_describe(filters)} in {region}"
         return unpriced(UnpricedReason.PRICE_NOT_FOUND, detail, quantity)
+    if component.bundle is not None:
+        tiers = _bundle_tiers(
+            component.bundle, selection.tiers[0], query, selector, request, prices
+        )
+        if isinstance(tiers, str):
+            return unpriced(UnpricedReason.PRICE_NOT_FOUND, tiers, quantity)
+        selection = selection.model_copy(update={"tiers": tiers})
     try:
         monthly = tiered_cost(quantity, selection.tiers)
     except TierError as exc:
@@ -203,6 +227,38 @@ def price_component(
     )
 
 
+def _bundle_tiers(
+    bundle: Bundle,
+    covered: PricePoint,
+    query: PriceQuery,
+    selector: PriceSelector,
+    request: ComponentRequest,
+    prices: PriceSource,
+) -> list[PricePoint] | str:
+    """Return the volume tiers of a bundle price, or what could not be found for them."""
+    filters = render_filters(bundle.beyond, request.activation)
+    if isinstance(filters, Unknown):
+        return filters.reason_text()
+    beyond = find_price(
+        prices,
+        query.model_copy(update={"filters": filters}),
+        selector.model_copy(update={"filters": filters}),
+    )
+    if beyond is None:
+        return f"{query.service} {_describe(filters)} in {query.region}"
+    month = Decimal(request.activation.get("month_hours", HOURS_PER_MONTH)) / HOURS_PER_MONTH
+    charged, covers = bundle.charged * month, bundle.covers * month
+    rates = (
+        (Decimal(0), charged, covered.usd_per_unit),
+        (charged, covers, Decimal(0)),
+        (covers, None, beyond[0].tiers[0].usd_per_unit),
+    )
+    return [
+        covered.model_copy(update={"tier_start": start, "tier_end": end, "usd_per_unit": rate})
+        for start, end, rate in rates
+    ]
+
+
 def unpriced_component(
     component: CostComponent,
     request: ComponentRequest,
@@ -214,6 +270,24 @@ def unpriced_component(
     return PricedComponent(
         item, request.provider, component.price.service, scalable=_scalable(component, request)
     )
+
+
+_MISSING_KEY: Final = re.compile(r'Key not found in map : "([^"]*)"')
+
+
+def _missing_key(error: ExpressionError) -> str | None:
+    """Say in plain words which input an expression did not find, or ``None``.
+
+    An expression that reads ``attrs.instance_type`` when the code leaves it out fails with the
+    key it missed, and so does a table lookup for a size the catalog does not list.
+    """
+    found = _MISSING_KEY.search(error.message)
+    if found is None:
+        return None
+    name = found.group(1)
+    if re.search(rf"\battrs\b.*\.{re.escape(name)}\b", error.source):
+        return f"{name} is not set in the code"
+    return f"the catalog does not list {name!r}"
 
 
 def _scalable(component: CostComponent, request: ComponentRequest) -> bool:

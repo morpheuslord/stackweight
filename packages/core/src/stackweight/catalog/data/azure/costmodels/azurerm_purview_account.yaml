@@ -1,0 +1,11 @@
+# azurerm_purview_account: capacity units by the hour.
+type: azurerm_purview_account
+provider: azure
+references:
+  - https://azure.microsoft.com/en-us/pricing/details/purview/
+components: []
+gaps:
+  - id: price
+    when: "true"
+    reason: >-
+      Purview pays for capacity units and scans; add them as an outside service

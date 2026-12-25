@@ -1,0 +1,15 @@
+# azurerm_express_route_connection: one circuit connection by the hour.
+# Follows Infracost's cost model for this type (Apache-2.0; see THIRD_PARTY_NOTICES.md).
+type: azurerm_express_route_connection
+provider: azure
+derived_from_infracost: true
+references:
+  - https://azure.microsoft.com/en-us/pricing/details/virtual-wan/
+components:
+  - id: connection_hours
+    unit: hour
+    quantity: "month_hours"
+    price:
+      service: Virtual WAN
+      filters:
+        skuName: ExpressRoute Connection Unit

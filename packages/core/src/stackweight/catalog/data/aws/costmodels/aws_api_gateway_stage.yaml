@@ -1,0 +1,25 @@
+# aws_api_gateway_stage: cache hours when the stage has a cache. Requests are priced on the API.
+type: aws_api_gateway_stage
+provider: aws
+references:
+  - https://aws.amazon.com/api-gateway/pricing/
+tables:
+  cache:
+    "0.5": "0.5GB"
+    "1.6": "1.55GB"
+    "6.1": "6.05GB"
+    "13.5": "13.5GB"
+    "28.4": "28.4GB"
+    "58.2": "58.2GB"
+    "118": "118GB"
+    "237": "237GB"
+components:
+  - id: cache_hours
+    unit: hour
+    quantity: "month_hours"
+    when: "has(attrs.cache_cluster_enabled) && attrs.cache_cluster_enabled == true"
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonApiGateway
+      filters:
+        usagetype_name: "ApiGatewayCacheUsage:${tables.cache[has(attrs.cache_cluster_size) ? string(attrs.cache_cluster_size) : '0.5']}"

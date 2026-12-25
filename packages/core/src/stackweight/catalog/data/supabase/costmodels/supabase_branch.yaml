@@ -6,7 +6,7 @@ references:
 components:
   - id: compute
     unit: hour
-    quantity: "730"
+    quantity: "month_hours"
     price:
       service: Supabase
       region: global

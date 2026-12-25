@@ -5,6 +5,7 @@ Selection is deterministic: the same candidates and selector always give the sam
 
 from __future__ import annotations
 
+import re
 from collections import defaultdict
 from collections.abc import Iterable, Mapping
 from decimal import Decimal, InvalidOperation
@@ -23,7 +24,12 @@ __all__ = [
     "wildcard_match",
 ]
 
-_OPERATORS: Final = ("_not_contains", "_isuffix", "_suffix", "_prefix", "_contains")
+_OPERATORS: Final = ("_not_contains", "_isuffix", "_suffix", "_prefix", "_contains", "_name")
+
+# The region code AWS writes before most usage types: USE1-, APS3-, EU-, and the long form
+# (us-east-1-) a few services use. US East (N. Virginia) often has none. Every short code but
+# Ireland's ends in a digit, which tells it from a variant such as IA- (infrequent access).
+_REGION_CODE: Final = re.compile(r"(?:EU|[A-Z]{2,4}\d|[a-z]{2}(?:-[a-z]+)+-\d)-")
 
 # Parts of an AWS usage type that mark a variant of a standard price: paid extended support
 # for an old engine version, the regional form of a NAT gateway, S3 object annotation
@@ -44,6 +50,9 @@ def filters_match(attributes: Mapping[str, str], filters: Mapping[str, str]) -> 
     key ending in ``_isuffix`` matches the end ignoring letter case (``-kafka.m5.large``
     matches ``APS3-Kafka.m5.large``), and a key ending in ``_not_contains`` matches when that
     attribute does not hold the text, so a catalog can leave out variants such as spot prices.
+    A key ending in ``_name`` matches an AWS usage type by its whole name whatever region code
+    stands before it: ``Endpoint-Hour`` matches ``EU-Endpoint-Hour``, not
+    ``EU-Secondary-Endpoint-Hour``.
     Any other filter on a missing attribute fails, ``_not_contains`` included.
 
     Args:
@@ -91,8 +100,18 @@ def _operator_match(attributes: Mapping[str, str], key: str, wanted: str) -> boo
                 return actual.startswith(wanted)
             if op == "_not_contains":
                 return wanted not in actual
+            if op == "_name":
+                return _usage_name(actual, wanted)
             return wanted in actual
     return False
+
+
+def _usage_name(actual: str, wanted: str) -> bool:
+    if actual == wanted:
+        return True
+    if not actual.endswith(wanted):
+        return False
+    return _REGION_CODE.fullmatch(actual[: -len(wanted)]) is not None
 
 
 def normalise_tiers(points: Iterable[PricePoint]) -> list[PricePoint] | None:
@@ -148,9 +167,10 @@ def select_price(candidates: list[PricePoint], selector: PriceSelector) -> Price
     groups whose tiers do not form a contiguous range from zero; then order the prices by each
     ``tie_break`` attribute (lowest first, numbers compared as numbers, a missing attribute
     last), then standard rows before variants whose usage type names extended support, a
-    regional NAT gateway or annotation requests, then by the first tier's unit price, then by
-    SKU. The first wins and the rest are
-    recorded as alternatives.
+    regional NAT gateway or annotation requests, then prices that charge before ones that are
+    $0 in every tier (a price list files what is waived for some customers next to what
+    everyone pays), then by the first tier's unit price, then by SKU. The first wins and the
+    rest are recorded as alternatives.
 
     Args:
         candidates: Prices from :meth:`PriceSource.find` for the resource's region.
@@ -165,7 +185,13 @@ def select_price(candidates: list[PricePoint], selector: PriceSelector) -> Price
             continue
         if not filters_match(p.attributes, selector.filters):
             continue
-        groups[(p.sku, p.unit)].append(p)
+        group = groups[(p.sku, p.unit)]
+        # Azure lists one meter under each name its size has had, with the same price.
+        if all(
+            (q.tier_start, q.tier_end, q.usd_per_unit) != (p.tier_start, p.tier_end, p.usd_per_unit)
+            for q in group
+        ):
+            group.append(p)
     prices = [tiers for group in groups.values() if (tiers := normalise_tiers(group))]
     if not prices:
         return None
@@ -173,7 +199,8 @@ def select_price(candidates: list[PricePoint], selector: PriceSelector) -> Price
     def order(tiers: list[PricePoint]) -> tuple[object, ...]:
         first = tiers[0]
         keys = tuple(_tie_key(first.attributes.get(name)) for name in selector.tie_break)
-        return (*keys, _is_variant(first), first.usd_per_unit, first.sku, first.unit)
+        waived = all(t.usd_per_unit == 0 for t in tiers)
+        return (*keys, _is_variant(first), waived, first.usd_per_unit, first.sku, first.unit)
 
     prices.sort(key=order)
     chosen = prices[0]

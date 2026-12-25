@@ -1,0 +1,88 @@
+# google_compute_instance_from_template: an instance with the machine type of its template,
+# unless it names its own. Its disks are those of the template.
+type: google_compute_instance_from_template
+provider: gcp
+references:
+  - https://cloud.google.com/compute/vm-instance-pricing
+  - https://cloud.google.com/products/compute/pricing/general-purpose
+components:
+  - id: vcpu_hours
+    unit: vCPU-hour
+    quantity: "month_hours * (attrs.machine_type.capture('^(e2-(?:custom-)?(?:micro|small|medium))') in tables.shared_core ? tables.shared_core[attrs.machine_type.capture('^(e2-(?:custom-)?(?:micro|small|medium))')] : double(spec.vcpu))"
+    when: "!(attrs.machine_type.capture('^(custom|[a-z0-9]+-custom|f1-micro|g1-small|m4-ultramem-224|a3-mega|a3-ultra|[a-z0-9]+)') in tables.small_instance)"
+    price:
+      service: Compute Engine
+      filters:
+        description_prefix: "${(has(attrs.scheduling) && size(attrs.scheduling) > 0 && ((has(attrs.scheduling[0].preemptible) && attrs.scheduling[0].preemptible == true) || (has(attrs.scheduling[0].provisioning_model) && attrs.scheduling[0].provisioning_model == 'SPOT'))) ? 'Spot Preemptible ' + tables.spot_family[attrs.machine_type.capture('^(custom|[a-z0-9]+-custom|f1-micro|g1-small|m4-ultramem-224|a3-mega|a3-ultra|[a-z0-9]+)')] : tables.machine_family[attrs.machine_type.capture('^(custom|[a-z0-9]+-custom|f1-micro|g1-small|m4-ultramem-224|a3-mega|a3-ultra|[a-z0-9]+)')]} Core running in"
+  - id: memory_hours
+    unit: GiB-hour
+    quantity: "month_hours * (attrs.machine_type.endsWith('-ext') ? tables.extended_above_gib[attrs.machine_type.capture('^(custom|[a-z0-9]+-custom|f1-micro|g1-small|m4-ultramem-224|a3-mega|a3-ultra|[a-z0-9]+)')] * double(spec.vcpu) : spec.memory_gib)"
+    when: "!(attrs.machine_type.capture('^(custom|[a-z0-9]+-custom|f1-micro|g1-small|m4-ultramem-224|a3-mega|a3-ultra|[a-z0-9]+)') in tables.small_instance)"
+    price:
+      service: Compute Engine
+      filters:
+        description_prefix: "${(has(attrs.scheduling) && size(attrs.scheduling) > 0 && ((has(attrs.scheduling[0].preemptible) && attrs.scheduling[0].preemptible == true) || (has(attrs.scheduling[0].provisioning_model) && attrs.scheduling[0].provisioning_model == 'SPOT'))) ? 'Spot Preemptible ' + tables.spot_family[attrs.machine_type.capture('^(custom|[a-z0-9]+-custom|f1-micro|g1-small|m4-ultramem-224|a3-mega|a3-ultra|[a-z0-9]+)')] : tables.machine_family[attrs.machine_type.capture('^(custom|[a-z0-9]+-custom|f1-micro|g1-small|m4-ultramem-224|a3-mega|a3-ultra|[a-z0-9]+)')]} Ram running in"
+  - id: extended_memory_hours
+    unit: GiB-hour
+    quantity: "month_hours * (spec.memory_gib - tables.extended_above_gib[attrs.machine_type.capture('^(custom|[a-z0-9]+-custom|f1-micro|g1-small|m4-ultramem-224|a3-mega|a3-ultra|[a-z0-9]+)')] * double(spec.vcpu))"
+    when: "attrs.machine_type.endsWith('-ext')"
+    price:
+      service: Compute Engine
+      filters:
+        description_prefix: "${(has(attrs.scheduling) && size(attrs.scheduling) > 0 && ((has(attrs.scheduling[0].preemptible) && attrs.scheduling[0].preemptible == true) || (has(attrs.scheduling[0].provisioning_model) && attrs.scheduling[0].provisioning_model == 'SPOT'))) ? 'Spot Preemptible ' : ''}${tables.extended_memory[attrs.machine_type.capture('^(custom|[a-z0-9]+-custom|f1-micro|g1-small|m4-ultramem-224|a3-mega|a3-ultra|[a-z0-9]+)')]}"
+  - id: instance_hours
+    unit: hour
+    quantity: "month_hours"
+    when: "attrs.machine_type.capture('^(custom|[a-z0-9]+-custom|f1-micro|g1-small|m4-ultramem-224|a3-mega|a3-ultra|[a-z0-9]+)') in tables.small_instance"
+    price:
+      service: Compute Engine
+      filters:
+        description_prefix: "${(has(attrs.scheduling) && size(attrs.scheduling) > 0 && ((has(attrs.scheduling[0].preemptible) && attrs.scheduling[0].preemptible == true) || (has(attrs.scheduling[0].provisioning_model) && attrs.scheduling[0].provisioning_model == 'SPOT'))) ? 'Spot Preemptible ' : ''}${tables.small_instance[attrs.machine_type.capture('^(custom|[a-z0-9]+-custom|f1-micro|g1-small|m4-ultramem-224|a3-mega|a3-ultra|[a-z0-9]+)')]} running in"
+  - id: large_memory_vcpu_premium
+    unit: vCPU-hour
+    quantity: "month_hours * double(spec.vcpu)"
+    when: "attrs.machine_type.startsWith('m2-')"
+    price:
+      service: Compute Engine
+      filters:
+        description_prefix: Memory Optimized Upgrade Premium for Memory-optimized Instance Core
+  - id: large_memory_premium
+    unit: GiB-hour
+    quantity: "month_hours * spec.memory_gib"
+    when: "attrs.machine_type.startsWith('m2-')"
+    price:
+      service: Compute Engine
+      filters:
+        description_prefix: Memory Optimized Upgrade Premium for Memory-optimized Instance Ram
+  - id: machine_gpu_hours
+    unit: GPU-hour
+    quantity: "month_hours * tables.bundled_gpus[attrs.machine_type]"
+    when: "attrs.machine_type in tables.bundled_gpus"
+    price:
+      service: Compute Engine
+      filters:
+        description_prefix: "${(has(attrs.scheduling) && size(attrs.scheduling) > 0 && ((has(attrs.scheduling[0].preemptible) && attrs.scheduling[0].preemptible == true) || (has(attrs.scheduling[0].provisioning_model) && attrs.scheduling[0].provisioning_model == 'SPOT'))) ? 'Spot Preemptible ' : ''}${tables.gpu[tables.bundled_gpu_type[attrs.machine_type]]} running in"
+  - id: machine_local_ssd
+    unit: GiB-month
+    quantity: "1.0 * tables.bundled_ssd_gib[attrs.machine_type]"
+    when: "attrs.machine_type in tables.bundled_ssd_gib"
+    price:
+      service: Compute Engine
+      filters:
+        description_prefix: "${(has(attrs.scheduling) && size(attrs.scheduling) > 0 && ((has(attrs.scheduling[0].preemptible) && attrs.scheduling[0].preemptible == true) || (has(attrs.scheduling[0].provisioning_model) && attrs.scheduling[0].provisioning_model == 'SPOT'))) ? 'Spot Preemptible ' : ''}${attrs.machine_type.capture('^(custom|[a-z0-9]+-custom|f1-micro|g1-small|m4-ultramem-224|a3-mega|a3-ultra|[a-z0-9]+)') in tables.local_ssd ? tables.local_ssd[attrs.machine_type.capture('^(custom|[a-z0-9]+-custom|f1-micro|g1-small|m4-ultramem-224|a3-mega|a3-ultra|[a-z0-9]+)')] : 'SSD backed Local Storage'}"
+  - id: gpu_hours
+    unit: GPU-hour
+    quantity: "month_hours * double(attrs.guest_accelerator[0].count)"
+    when: "has(attrs.guest_accelerator) && size(attrs.guest_accelerator) > 0 && !(attrs.machine_type in tables.bundled_gpus)"
+    price:
+      service: Compute Engine
+      filters:
+        description_prefix: "${(has(attrs.scheduling) && size(attrs.scheduling) > 0 && ((has(attrs.scheduling[0].preemptible) && attrs.scheduling[0].preemptible == true) || (has(attrs.scheduling[0].provisioning_model) && attrs.scheduling[0].provisioning_model == 'SPOT'))) ? 'Spot Preemptible ' : ''}${tables.gpu[attrs.guest_accelerator[0].type.capture('([^/]+)$')]} running in"
+  - id: boot_disk
+    unit: GiB-month
+    quantity: "has(attrs.disk[0].disk_size_gb) ? double(attrs.disk[0].disk_size_gb) : 10.0"
+    when: "has(attrs.disk) && size(attrs.disk) > 0"
+    price:
+      service: Compute Engine
+      filters:
+        description_prefix: "${tables.disk[has(attrs.disk[0].disk_type) ? attrs.disk[0].disk_type : 'pd-standard']}"

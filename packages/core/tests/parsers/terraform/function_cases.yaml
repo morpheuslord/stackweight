@@ -104,6 +104,16 @@ functions:
       - {expr: 'regexall("[a-z]+", "1234abcd5678efgh9")', result: ["abcd", "efgh"]}
       - {expr: 'length(regexall("[a-z]+", "1234abcd5678efgh9"))', result: 2}
       - {expr: 'length(regexall("[a-z]+", "123456789")) > 0', result: false}
+  basename:
+    cases:
+      - {expr: 'basename("foo/bar/baz.txt")', result: "baz.txt"}
+      - {expr: 'basename("modules/web/")', result: "web", derived: true}
+      - {expr: 'basename("")', result: ".", derived: true}
+  dirname:
+    cases:
+      - {expr: 'dirname("foo/bar/baz.txt")', result: "foo/bar"}
+      - {expr: 'dirname("/main.tf")', result: "/", derived: true}
+      - {expr: 'dirname("main.tf")', result: ".", derived: true}
   replace:
     cases:
       - {expr: 'replace("1 + 2 + 3", "+", "-")', result: "1 - 2 - 3"}

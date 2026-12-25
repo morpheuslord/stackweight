@@ -1,0 +1,19 @@
+# azurerm_capacity_reservation: reserved capacity costs the same as the machines it holds a
+# place for, used or not. Machines that run in it are not billed again: leave their hours out.
+type: azurerm_capacity_reservation
+provider: azure
+references:
+  - https://azure.microsoft.com/en-us/pricing/details/virtual-machines/linux/
+components:
+  - id: reserved_vm_hours
+    unit: hour
+    quantity: "month_hours * attrs.sku[0].capacity"
+    filters_checked: 2026-12-25
+    price:
+      service: Virtual Machines
+      unit: "1 Hour"
+      filters:
+        armSkuName: "${attrs.sku[0].name}"
+        productName_not_contains: Windows
+        skuName_not_contains: Spot
+        meterName_not_contains: Low Priority

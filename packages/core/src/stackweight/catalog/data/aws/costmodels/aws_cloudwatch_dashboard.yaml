@@ -1,0 +1,16 @@
+# aws_cloudwatch_dashboard: the monthly fee per dashboard. The first three of an account are
+# free.
+type: aws_cloudwatch_dashboard
+provider: aws
+references:
+  - https://aws.amazon.com/cloudwatch/pricing/
+components:
+  - id: dashboard
+    unit: dashboard-month
+    quantity: "1"
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonCloudWatch
+      region: aws-other
+      filters:
+        usagetype_name: DashboardsUsageHour

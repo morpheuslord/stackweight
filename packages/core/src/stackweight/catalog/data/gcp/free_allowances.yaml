@@ -6,112 +6,270 @@
 # replaces that tier with the allowance below, so it is counted once with the scope given
 # here rather than once per region, and can be switched off. Filters use the catalog's SKU
 # fields as Stackweight stores them; `unit` is the line item's unit. Cloud Logging's 50 GiB
-# is per project; a stack is treated as one project.
+# is per project; a stack is treated as one project. Firestore's daily amounts are counted for
+# a month of 30.4 days.
 - id: cloud_run_requests
   label: Cloud Run 2 million requests
   service: Cloud Run
   filters:
-    usage_type: OnDemand
-    description_contains: Requests
+    description: Requests
   unit: request
   amount: 2000000
   scope: account
   source: https://cloud.google.com/run/pricing
-  checked: 2026-12-23
+  checked: 2026-12-25
 - id: cloud_run_vcpu
   label: Cloud Run 180,000 vCPU-seconds
   service: Cloud Run
   filters:
-    usage_type: OnDemand
-    description_contains: CPU Allocation Time
+    description_prefix: Services CPU
+    description_contains: "(Request"
   unit: vCPU-second
   amount: 180000
   scope: account
   source: https://cloud.google.com/run/pricing
-  checked: 2026-12-23
+  checked: 2026-12-25
 - id: cloud_run_memory
   label: Cloud Run 360,000 GiB-seconds
   service: Cloud Run
   filters:
-    usage_type: OnDemand
-    description_contains: Memory Allocation Time
+    description_prefix: Services Memory
+    description_contains: "(Request"
   unit: GiB-second
   amount: 360000
   scope: account
   source: https://cloud.google.com/run/pricing
-  checked: 2026-12-23
+  checked: 2026-12-25
+- id: cloud_run_instance_vcpu
+  label: Cloud Run 240,000 vCPU-seconds of instance-based services
+  service: Cloud Run
+  filters:
+    description_prefix: Services CPU
+    description_contains: "(Instance"
+  unit: vCPU-second
+  amount: 240000
+  scope: account
+  source: https://cloud.google.com/run/pricing
+  checked: 2026-12-25
+- id: cloud_run_instance_memory
+  label: Cloud Run 450,000 GiB-seconds of instance-based services
+  service: Cloud Run
+  filters:
+    description_prefix: Services Memory
+    description_contains: "(Instance"
+  unit: GiB-second
+  amount: 450000
+  scope: account
+  source: https://cloud.google.com/run/pricing
+  checked: 2026-12-25
+- id: cloud_run_job_vcpu
+  label: Cloud Run jobs 240,000 vCPU-seconds
+  service: Cloud Run
+  filters:
+    description_prefix: Jobs CPU
+  unit: vCPU-second
+  amount: 240000
+  scope: account
+  source: https://cloud.google.com/run/pricing
+  checked: 2026-12-25
+- id: cloud_run_job_memory
+  label: Cloud Run jobs 450,000 GiB-seconds
+  service: Cloud Run
+  filters:
+    description_prefix: Jobs Memory
+  unit: GiB-second
+  amount: 450000
+  scope: account
+  source: https://cloud.google.com/run/pricing
+  checked: 2026-12-25
 - id: functions_invocations
   label: Cloud Run functions 2 million invocations
   service: Cloud Run Functions
   filters:
-    usage_type: OnDemand
     description_contains: Invocations
   unit: invocation
   amount: 2000000
   scope: account
   source: https://cloud.google.com/functions/pricing
-  checked: 2026-12-23
+  checked: 2026-12-25
+- id: functions_vcpu
+  label: Cloud Run functions 180,000 vCPU-seconds
+  service: Cloud Run Functions
+  filters:
+    description_prefix: Cloud Run functions CPU
+  unit: vCPU-second
+  amount: 180000
+  scope: account
+  source: https://cloud.google.com/functions/pricing
+  checked: 2026-12-25
+- id: functions_memory
+  label: Cloud Run functions 360,000 GiB-seconds
+  service: Cloud Run Functions
+  filters:
+    description_prefix: Cloud Run functions Memory
+  unit: GiB-second
+  amount: 360000
+  scope: account
+  source: https://cloud.google.com/functions/pricing
+  checked: 2026-12-25
 - id: cloud_logging
   label: Cloud Logging 50 GiB
   service: Cloud Logging
   filters:
-    usage_type: OnDemand
-    description_contains: Log Volume
+    description: Log Storage cost
   unit: GiB
   amount: 50
   scope: account
   source: https://cloud.google.com/stackdriver/pricing
-  checked: 2026-12-23
+  checked: 2026-12-25
 - id: pubsub_throughput
   label: Pub/Sub 10 GiB
   service: Cloud Pub/Sub
   filters:
-    usage_type: OnDemand
-    description_contains: Message Delivery Basic
+    description: Message Delivery Basic
   unit: TiB
   amount: 0.009765625
   scope: account
   source: https://cloud.google.com/pubsub/pricing
-  checked: 2026-12-23
+  checked: 2026-12-25
 - id: secret_manager_versions
   label: Secret Manager 6 active secret versions
   service: Secret Manager
   filters:
-    description_contains: Secret version replica storage
+    description: Secret version replica storage
   unit: version-month
   amount: 6
   scope: account
   source: https://cloud.google.com/secret-manager/pricing
-  checked: 2026-12-23
+  checked: 2026-12-25
 - id: secret_manager_access
   label: Secret Manager 10,000 access operations
   service: Secret Manager
   filters:
-    description_contains: Access operations
-  unit: 10K operations
-  amount: 1
+    description: Secret access operations
+  unit: operation
+  amount: 10000
   scope: account
   source: https://cloud.google.com/secret-manager/pricing
-  checked: 2026-12-23
+  checked: 2026-12-25
 - id: bigquery_queries
   label: BigQuery 1 TiB of queries
   service: BigQuery
   filters:
-    usage_type: OnDemand
-    description_prefix: "Analysis ("
+    description_prefix: Analysis
   unit: TiB
   amount: 1
   scope: account
   source: https://cloud.google.com/bigquery/pricing
-  checked: 2026-12-24
+  checked: 2026-12-25
 - id: bigquery_storage
   label: BigQuery 10 GiB stored
   service: BigQuery
   filters:
-    usage_type: OnDemand
     description_prefix: Active Logical Storage
   unit: GiB-month
   amount: 10
   scope: account
   source: https://cloud.google.com/bigquery/pricing
-  checked: 2026-12-24
+  checked: 2026-12-25
+- id: gke_cluster
+  label: GKE management of one zonal or Autopilot cluster
+  service: Kubernetes Engine
+  filters:
+    description_contains: Kubernetes Clusters
+    description_not_contains: Regional
+  unit: hour
+  amount: 744
+  scope: account
+  source: https://cloud.google.com/kubernetes-engine/pricing
+  checked: 2026-12-25
+- id: artifact_registry_storage
+  label: Artifact Registry 0.5 GiB stored
+  service: Artifact Registry
+  filters:
+    description: Artifact Registry Storage
+  unit: GiB-month
+  amount: 0.5
+  scope: account
+  source: https://cloud.google.com/artifact-registry/pricing
+  checked: 2026-12-25
+- id: scheduler_jobs
+  label: Cloud Scheduler 3 jobs
+  service: Cloud Scheduler
+  filters:
+    description: Jobs
+  unit: job-day
+  amount: 93
+  scope: account
+  source: https://cloud.google.com/scheduler/pricing
+  checked: 2026-12-25
+- id: tasks_operations
+  label: Cloud Tasks 1 million operations
+  service: Cloud Tasks
+  filters:
+    description: Operations
+  unit: operation
+  amount: 1000000
+  scope: account
+  source: https://cloud.google.com/tasks/pricing
+  checked: 2026-12-25
+- id: workflows_internal_steps
+  label: Workflows 5,000 internal steps
+  service: Workflows
+  filters:
+    description: Internal Steps
+  unit: step
+  amount: 5000
+  scope: account
+  source: https://cloud.google.com/workflows/pricing
+  checked: 2026-12-25
+- id: workflows_external_steps
+  label: Workflows 2,000 external steps
+  service: Workflows
+  filters:
+    description: External Steps
+  unit: step
+  amount: 2000
+  scope: account
+  source: https://cloud.google.com/workflows/pricing
+  checked: 2026-12-25
+- id: certificate_manager
+  label: Certificate Manager 100 certificates
+  service: Certificate Manager
+  filters:
+    description: Certificates usage
+  unit: certificate-month
+  amount: 100
+  scope: account
+  source: https://cloud.google.com/certificate-manager/pricing
+  checked: 2026-12-25
+- id: firestore_reads
+  label: Firestore 50,000 reads a day
+  service: App Engine
+  filters:
+    description_prefix: Cloud Firestore Read Ops
+  unit: operation
+  amount: 1520833
+  scope: account
+  source: https://cloud.google.com/firestore/pricing
+  checked: 2026-12-25
+- id: firestore_writes
+  label: Firestore 20,000 writes a day
+  service: App Engine
+  filters:
+    description_prefix: Cloud Firestore Entity Writes
+  unit: operation
+  amount: 608333
+  scope: account
+  source: https://cloud.google.com/firestore/pricing
+  checked: 2026-12-25
+- id: firestore_deletes
+  label: Firestore 20,000 deletes a day
+  service: App Engine
+  filters:
+    description_prefix: Cloud Firestore Entity Deletes
+  unit: operation
+  amount: 608333
+  scope: account
+  source: https://cloud.google.com/firestore/pricing
+  checked: 2026-12-25

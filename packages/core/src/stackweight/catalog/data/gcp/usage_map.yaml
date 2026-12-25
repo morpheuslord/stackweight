@@ -39,3 +39,35 @@
   dimension: scan_bytes_per_s
   usage_key: scanned_bytes_per_month
   factor: SECONDS_PER_MONTH
+- type: google_compute_global_forwarding_rule
+  dimension: network_bps
+  usage_key: bytes_processed_per_month
+  factor: SECONDS_PER_MONTH
+- type: google_compute_security_policy
+  dimension: api_request_per_s
+  usage_key: requests_per_month
+  factor: SECONDS_PER_MONTH
+- type: google_compute_region_security_policy
+  dimension: api_request_per_s
+  usage_key: requests_per_month
+  factor: SECONDS_PER_MONTH
+- type: google_dns_managed_zone
+  dimension: dns_query_per_s
+  usage_key: queries_per_month
+  factor: SECONDS_PER_MONTH
+- type: google_cloud_run_service
+  dimension: api_request_per_s
+  usage_key: requests_per_month
+  factor: SECONDS_PER_MONTH
+- type: google_cloudfunctions_function
+  dimension: function_invocation_per_s
+  usage_key: invocations_per_month
+  factor: SECONDS_PER_MONTH
+- type: google_pubsub_subscription
+  dimension: bytes_per_s
+  usage_key: bytes_delivered_per_month
+  factor: SECONDS_PER_MONTH
+- type: google_secret_manager_regional_secret
+  dimension: access_ops_per_s
+  usage_key: access_operations_per_month
+  factor: SECONDS_PER_MONTH

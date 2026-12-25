@@ -1,0 +1,843 @@
+# AWS: the worked examples of its pricing pages, read through a web reader on the day given.
+# Free tier and month length follow each page: most count 720 hours.
+- id: lambda-mobile-backend
+  source: https://aws.amazon.com/lambda/pricing/
+  read: '2026-12-24'
+  says: '3 million requests of 120 ms at 1,536 MB after the free tier: compute $2.33, requests $0.40,
+    total $2.73'
+  stack:
+    aws_lambda_function.fn: {memory_size: 1536}
+  usage:
+    aws_lambda_function.fn: {invocations_per_month: 3000000.0, avg_duration_ms: 120, log_bytes_ingested_per_month: 0}
+  expect: {total: '2.73'}
+
+- id: lambda-telemetry
+  source: https://aws.amazon.com/lambda/pricing/
+  read: '2026-12-24'
+  says: '7.44 million requests of 2 s at 1,024 MB, free tier used elsewhere: $248.00 and $1.49, total
+    $249.49'
+  stack:
+    aws_lambda_function.fn: {memory_size: 1024}
+  usage:
+    aws_lambda_function.fn: {invocations_per_month: 7440000.0, avg_duration_ms: 2000, log_bytes_ingested_per_month: 0}
+  adjustments: {free_allowances: false}
+  expect: {total: '249.49'}
+
+- id: lambda-nlp-tickets
+  source: https://aws.amazon.com/lambda/pricing/
+  read: '2026-12-24'
+  says: '6 million requests of 280 ms at 4,096 MB with 2,048 MB of ephemeral storage: $105.33, $1.00
+    and $0.08, total $106.41'
+  stack:
+    aws_lambda_function.fn:
+      memory_size: 4096
+      ephemeral_storage:
+      - {size: 2048}
+  usage:
+    aws_lambda_function.fn: {invocations_per_month: 6000000.0, avg_duration_ms: 280, log_bytes_ingested_per_month: 0}
+  expect: {total: '106.41'}
+
+- id: alb-bytes-set-the-charge
+  source: https://aws.amazon.com/elasticloadbalancing/pricing/
+  read: '2026-12-24'
+  says: '1 new connection a second, 1.08 GB an hour, 60 rules at 5 requests a second: 1.08 LCU, $0.03114
+    an hour, $22.42 a month'
+  stack:
+    aws_lb.main: {load_balancer_type: application, internal: true}
+  usage:
+    aws_lb.main: {new_connections_per_s: 1, active_connections: 120, bytes_processed_per_month: 834941642342,
+      rule_evaluations_per_s: 250}
+  adjustments: {month_hours: 720}
+  expect: {total: '22.42'}
+
+- id: alb-active-connections-set-the-charge
+  source: https://aws.amazon.com/elasticloadbalancing/pricing/
+  read: '2026-12-24'
+  says: '100 new connections a second for 3 minutes, 20 rules: 6 LCU, $0.048 an hour, $34.56 a month
+    without the hourly charge'
+  stack:
+    aws_lb.main: {load_balancer_type: application, internal: true}
+  usage:
+    aws_lb.main: {new_connections_per_s: 100, active_connections: 18000, bytes_processed_per_month: 278313880781,
+      rule_evaluations_per_s: 4000}
+  adjustments: {month_hours: 720}
+  expect:
+    total: '34.56'
+    only: [application_lcu]
+
+- id: alb-lambda-and-instances
+  source: https://aws.amazon.com/elasticloadbalancing/pricing/
+  read: '2026-12-24'
+  says: 2.88 LCU of bytes, $0.0455 an hour, $32.76 a month
+  stack:
+    aws_lb.main: {load_balancer_type: application, internal: true}
+  usage:
+    aws_lb.main: {new_connections_per_s: 1, active_connections: 120, bytes_processed_per_month: 2226511046246,
+      rule_evaluations_per_s: 2000}
+  adjustments: {month_hours: 720}
+  expect: {total: '32.76'}
+
+- id: nlb-bytes-set-the-charge
+  source: https://aws.amazon.com/elasticloadbalancing/pricing/
+  read: '2026-12-24'
+  says: 1.08 NLCU at $0.006, $0.0289 an hour, $20.86 a month
+  stack:
+    aws_lb.main: {load_balancer_type: network, internal: true}
+  usage:
+    aws_lb.main: {new_connections_per_s: 1, active_connections: 120, bytes_processed_per_month: 834941642342}
+  adjustments: {month_hours: 720}
+  expect: {total: '20.86'}
+
+- id: gwlb-one-zone
+  source: https://aws.amazon.com/elasticloadbalancing/pricing/
+  read: '2026-12-24'
+  says: 1.08 GLCU at $0.004, load balancer $0.0168 an hour, $12.10 a month
+  stack:
+    aws_lb.main: {load_balancer_type: gateway, internal: true}
+  usage:
+    aws_lb.main: {new_connections_per_s: 1, active_connections: 120, bytes_processed_per_month: 834941642342}
+  adjustments: {month_hours: 720}
+  expect: {total: '12.10'}
+
+- id: gwlb-active-connections
+  source: https://aws.amazon.com/elasticloadbalancing/pricing/
+  read: '2026-12-24'
+  says: 0.4 GLCU of active connections, $0.0141 an hour, $10.15 a month
+  stack:
+    aws_lb.main: {load_balancer_type: gateway, internal: true}
+  usage:
+    aws_lb.main: {new_connections_per_s: 100, active_connections: 24000, bytes_processed_per_month: 278313880781}
+  adjustments: {month_hours: 720}
+  expect: {total: '10.15'}
+
+- id: clb-website
+  source: https://aws.amazon.com/elasticloadbalancing/pricing/
+  read: '2026-12-24'
+  says: 'one Classic Load Balancer for 30 days and 100 GB: $18.00 and $0.80, total $18.80'
+  stack:
+    aws_elb.site: {internal: true}
+  usage:
+    aws_elb.site: {bytes_processed_per_month: 107374182400}
+  adjustments: {month_hours: 720}
+  expect: {total: '18.80'}
+
+- id: dynamodb-on-demand
+  source: https://aws.amazon.com/dynamodb/pricing/on-demand/
+  read: '2026-12-24'
+  says: '3.55 million reads and writes of 1 KB, 27 GB of which 25 GB are free: $2.22, $0.44 and $0.50,
+    total $3.16'
+  stack:
+    aws_dynamodb_table.t: {billing_mode: PAY_PER_REQUEST}
+  usage:
+    aws_dynamodb_table.t: {stored_bytes: 28991029248, read_request_units_per_month: 3550000.0, write_request_units_per_month: 3550000.0}
+  expect: {total: '3.16'}
+
+- id: dynamodb-on-demand-large-table
+  source: https://aws.amazon.com/dynamodb/pricing/on-demand/
+  read: '2026-12-24'
+  says: '42.5 million reads and writes, 1.2 TB: $26.56, $5.31 and $293.75, total $325.62 (the page counts
+    1.2 TB as 1,200 GB)'
+  stack:
+    aws_dynamodb_table.t: {billing_mode: PAY_PER_REQUEST}
+  usage:
+    aws_dynamodb_table.t: {stored_bytes: 1288490188800, read_request_units_per_month: 42500000.0, write_request_units_per_month: 42500000.0}
+  expect: {total: '325.62'}
+
+- id: dynamodb-infrequent-access
+  source: https://aws.amazon.com/dynamodb/pricing/on-demand/
+  read: '2026-12-24'
+  says: 'the same table in Standard-IA: $33.15, $6.59 and $120.00, total $159.74'
+  stack:
+    aws_dynamodb_table.t: {billing_mode: PAY_PER_REQUEST, table_class: STANDARD_INFREQUENT_ACCESS}
+  usage:
+    aws_dynamodb_table.t: {stored_bytes: 1288490188800, read_request_units_per_month: 42500000.0, write_request_units_per_month: 42500000.0}
+  expect: {total: '159.74'}
+
+- id: dynamodb-provisioned-large-table
+  source: https://aws.amazon.com/dynamodb/pricing/provisioned/
+  read: '2026-12-24'
+  says: '160 write and 160 read units after the free 25 of each, 1.2 TB: $63.18, $12.63 and $293.75,
+    total $369.57'
+  stack:
+    aws_dynamodb_table.t: {billing_mode: PROVISIONED, read_capacity: 160, write_capacity: 160}
+  usage:
+    aws_dynamodb_table.t: {stored_bytes: 1288490188800}
+  adjustments: {month_hours: 720}
+  expect: {total: '369.57'}
+
+- id: dynamodb-provisioned-infrequent-access
+  source: https://aws.amazon.com/dynamodb/pricing/provisioned/
+  read: '2026-12-24'
+  says: 'the same table in Standard-IA, which has no free units: $92.16, $18.43 and $120.00, total $230.59'
+  stack:
+    aws_dynamodb_table.t: {billing_mode: PROVISIONED, read_capacity: 160, write_capacity: 160, table_class: STANDARD_INFREQUENT_ACCESS}
+  usage:
+    aws_dynamodb_table.t: {stored_bytes: 1288490188800}
+  adjustments: {month_hours: 720}
+  expect: {total: '230.59'}
+
+- id: api-gateway-http-web-app
+  source: https://aws.amazon.com/api-gateway/pricing/
+  read: '2026-12-24'
+  says: '432 million requests: 300 million at $1.00 and 132 million at $0.90 a million, total $418.80'
+  stack:
+    aws_apigatewayv2_api.api: {protocol_type: HTTP}
+  usage:
+    aws_apigatewayv2_api.api: {requests_per_month: 432000000.0}
+  adjustments: {free_allowances: false}
+  expect: {total: '418.80'}
+
+- id: api-gateway-http-uploads
+  source: https://aws.amazon.com/api-gateway/pricing/
+  read: '2026-12-24'
+  says: '9.72 million billed requests: $9.72'
+  stack:
+    aws_apigatewayv2_api.api: {protocol_type: HTTP}
+  usage:
+    aws_apigatewayv2_api.api: {requests_per_month: 9720000.0}
+  adjustments: {free_allowances: false}
+  expect: {total: '9.72'}
+
+- id: api-gateway-rest-small
+  source: https://aws.amazon.com/api-gateway/pricing/
+  read: '2026-12-24'
+  says: '5 million calls at $3.50 a million: $17.50 before data transfer'
+  stack:
+    aws_api_gateway_rest_api.api: {}
+  usage:
+    aws_api_gateway_rest_api.api: {requests_per_month: 5000000.0}
+  adjustments: {free_allowances: false}
+  expect: {total: '17.50'}
+
+- id: api-gateway-rest-volume-tiers
+  source: https://aws.amazon.com/api-gateway/pricing/
+  read: '2026-12-24'
+  says: '15 billion calls through three volume tiers: $1,165.50, $1,867.60 and $33,320.00, total $36,353.10'
+  stack:
+    aws_api_gateway_rest_api.api: {}
+  usage:
+    aws_api_gateway_rest_api.api: {requests_per_month: 15000000000.0}
+  adjustments: {free_allowances: false}
+  expect: {total: '36353.10'}
+
+- id: api-gateway-websocket-chat
+  source: https://aws.amazon.com/api-gateway/pricing/
+  read: '2026-12-24'
+  says: '18 million messages and 21.6 million connection minutes: $18.00 and $5.40, total $23.40'
+  stack:
+    aws_apigatewayv2_api.api: {protocol_type: WEBSOCKET}
+  usage:
+    aws_apigatewayv2_api.api: {messages_per_month: 18000000.0, connection_minutes_per_month: 21600000.0}
+  adjustments: {free_allowances: false}
+  expect: {total: '23.40'}
+
+- id: api-gateway-cache
+  source: https://aws.amazon.com/api-gateway/pricing/
+  read: '2026-12-24'
+  says: 'a 1.6 GB cache at $0.038 an hour: $0.912 a day, $27.36 for 30 days'
+  stack:
+    aws_api_gateway_stage.s: {cache_cluster_enabled: true, cache_cluster_size: '1.6'}
+  usage:
+    aws_api_gateway_stage.s: {log_bytes_ingested_per_month: 0}
+  adjustments: {month_hours: 720}
+  expect: {total: '27.36'}
+
+- id: fargate-linux
+  source: https://aws.amazon.com/fargate/pricing/
+  read: '2026-12-24'
+  says: '5 tasks of 1 vCPU, 2 GB and 30 GB of storage, 10 minutes a day for 30 days: $1.01, $0.22 and
+    $0.03, total $1.26'
+  stack:
+    aws_ecs_service.s:
+      launch_type: FARGATE
+      desired_count: 5
+      task_definition: {ref: aws_ecs_task_definition.t}
+    aws_ecs_task_definition.t:
+      requires_compatibilities: [FARGATE]
+      cpu: 1024
+      memory: 2048
+      ephemeral_storage:
+      - {size_in_gib: 30}
+      container_definitions: '[]'
+  usage:
+    aws_ecs_task_definition.t: {log_bytes_ingested_per_month: 0}
+  adjustments: {month_hours: 5}
+  expect: {total: '1.26'}
+
+- id: fargate-arm
+  source: https://aws.amazon.com/fargate/pricing/
+  read: '2026-12-24'
+  says: 'the same tasks on Arm: $0.81, $0.18 and $0.03, total $1.02'
+  stack:
+    aws_ecs_service.s:
+      launch_type: FARGATE
+      desired_count: 5
+      task_definition: {ref: aws_ecs_task_definition.t}
+    aws_ecs_task_definition.t:
+      requires_compatibilities: [FARGATE]
+      cpu: 1024
+      memory: 2048
+      ephemeral_storage:
+      - {size_in_gib: 30}
+      runtime_platform:
+      - {cpu_architecture: ARM64, operating_system_family: LINUX}
+      container_definitions: '[]'
+  usage:
+    aws_ecs_task_definition.t: {log_bytes_ingested_per_month: 0}
+  adjustments: {month_hours: 5}
+  expect: {total: '1.02'}
+
+- id: fargate-windows
+  source: https://aws.amazon.com/fargate/pricing/
+  read: '2026-12-24'
+  says: '10 Windows tasks of 1 vCPU and 2 GB, an hour a day for 30 days: $27.45, $13.80 for the system
+    and $6.00, total $47.25'
+  stack:
+    aws_ecs_service.s:
+      launch_type: FARGATE
+      desired_count: 10
+      task_definition: {ref: aws_ecs_task_definition.t}
+    aws_ecs_task_definition.t:
+      requires_compatibilities: [FARGATE]
+      cpu: 1024
+      memory: 2048
+      runtime_platform:
+      - {cpu_architecture: X86_64, operating_system_family: WINDOWS_SERVER_2022_CORE}
+      container_definitions: '[]'
+  usage:
+    aws_ecs_task_definition.t: {log_bytes_ingested_per_month: 0}
+  adjustments: {month_hours: 30}
+  page_prices:
+  - service: AmazonECS
+    filters: {usagetype_name: 'Fargate-Windows-vCPU-Hours:perCPU'}
+    usd: '0.0915'
+  - service: AmazonECS
+    filters: {usagetype_name: Fargate-Windows-GB-Hours}
+    usd: '0.01'
+  expect: {total: '47.25'}
+
+- id: step-functions-standard
+  source: https://aws.amazon.com/step-functions/pricing/
+  read: '2026-12-24'
+  says: '400,000 transitions, 4,000 of them free: $9.90'
+  stack:
+    aws_sfn_state_machine.m: {type: STANDARD}
+  usage:
+    aws_sfn_state_machine.m: {state_transitions_per_month: 400000.0}
+  expect: {total: '9.90'}
+
+- id: step-functions-branches
+  source: https://aws.amazon.com/step-functions/pricing/
+  read: '2026-12-24'
+  says: '900,000 transitions, 4,000 of them free: $22.40'
+  stack:
+    aws_sfn_state_machine.m: {type: STANDARD}
+  usage:
+    aws_sfn_state_machine.m: {state_transitions_per_month: 900000.0}
+  expect: {total: '22.40'}
+
+- id: step-functions-express
+  source: https://aws.amazon.com/step-functions/pricing/
+  read: '2026-12-24'
+  says: '1 million workflows of 30 s billed at 64 MB: $1.00 and $31.26, total $32.26'
+  stack:
+    aws_sfn_state_machine.m: {type: EXPRESS}
+  usage:
+    aws_sfn_state_machine.m: {invocations_per_month: 1000000.0, avg_duration_ms: 30000, memory_gib: 0.0625}
+  expect: {total: '32.26'}
+
+- id: step-functions-express-tiers
+  source: https://aws.amazon.com/step-functions/pricing/
+  read: '2026-12-24'
+  says: '100 million workflows of 10 s: $100.00 and $382.97 over three duration tiers, total $482.97'
+  stack:
+    aws_sfn_state_machine.m: {type: EXPRESS}
+  usage:
+    aws_sfn_state_machine.m: {invocations_per_month: 100000000.0, avg_duration_ms: 10000, memory_gib: 0.0625}
+  expect: {total: '482.97'}
+
+- id: secrets-manager-web-app
+  source: https://aws.amazon.com/secrets-manager/pricing/
+  read: '2026-12-24'
+  says: '15 secrets and about 4,040 calls: $6.00 and $0.02, total $6.02'
+  stack:
+    aws_secretsmanager_secret.s0: {}
+    aws_secretsmanager_secret.s1: {}
+    aws_secretsmanager_secret.s2: {}
+    aws_secretsmanager_secret.s3: {}
+    aws_secretsmanager_secret.s4: {}
+    aws_secretsmanager_secret.s5: {}
+    aws_secretsmanager_secret.s6: {}
+    aws_secretsmanager_secret.s7: {}
+    aws_secretsmanager_secret.s8: {}
+    aws_secretsmanager_secret.s9: {}
+    aws_secretsmanager_secret.s10: {}
+    aws_secretsmanager_secret.s11: {}
+    aws_secretsmanager_secret.s12: {}
+    aws_secretsmanager_secret.s13: {}
+    aws_secretsmanager_secret.s14: {}
+  usage:
+    aws_secretsmanager_secret.s0: {api_calls_per_month: 269.3333333333333}
+    aws_secretsmanager_secret.s1: {api_calls_per_month: 269.3333333333333}
+    aws_secretsmanager_secret.s2: {api_calls_per_month: 269.3333333333333}
+    aws_secretsmanager_secret.s3: {api_calls_per_month: 269.3333333333333}
+    aws_secretsmanager_secret.s4: {api_calls_per_month: 269.3333333333333}
+    aws_secretsmanager_secret.s5: {api_calls_per_month: 269.3333333333333}
+    aws_secretsmanager_secret.s6: {api_calls_per_month: 269.3333333333333}
+    aws_secretsmanager_secret.s7: {api_calls_per_month: 269.3333333333333}
+    aws_secretsmanager_secret.s8: {api_calls_per_month: 269.3333333333333}
+    aws_secretsmanager_secret.s9: {api_calls_per_month: 269.3333333333333}
+    aws_secretsmanager_secret.s10: {api_calls_per_month: 269.3333333333333}
+    aws_secretsmanager_secret.s11: {api_calls_per_month: 269.3333333333333}
+    aws_secretsmanager_secret.s12: {api_calls_per_month: 269.3333333333333}
+    aws_secretsmanager_secret.s13: {api_calls_per_month: 269.3333333333333}
+    aws_secretsmanager_secret.s14: {api_calls_per_month: 269.3333333333333}
+  expect: {total: '6.02'}
+
+- id: ebs-gp3
+  source: https://aws.amazon.com/ebs/pricing/
+  read: '2026-12-24'
+  says: 2,000 GB, 10,000 IOPS and 500 MB/s for 12 hours of a 30-day month cost $3.50, so $210.00 for
+    the month
+  stack:
+    aws_ebs_volume.v: {type: gp3, size: 2000, iops: 10000, throughput: 500}
+  usage:
+    aws_ebs_volume.v: {snapshot_stored_bytes: 0}
+  expect: {total: '210'}
+
+- id: ebs-gp2
+  source: https://aws.amazon.com/ebs/pricing/
+  read: '2026-12-24'
+  says: 2,000 GB for 12 hours cost $3.33, so $200.00 for the month
+  stack:
+    aws_ebs_volume.v: {type: gp2, size: 2000}
+  usage:
+    aws_ebs_volume.v: {snapshot_stored_bytes: 0}
+  expect: {total: '200'}
+
+- id: ebs-io1
+  source: https://aws.amazon.com/ebs/pricing/
+  read: '2026-12-24'
+  says: 2,000 GB and 1,000 IOPS for 12 hours cost $5.25, so $315.00 for the month
+  stack:
+    aws_ebs_volume.v: {type: io1, size: 2000, iops: 1000}
+  usage:
+    aws_ebs_volume.v: {snapshot_stored_bytes: 0}
+  expect: {total: '315'}
+
+- id: ebs-io2
+  source: https://aws.amazon.com/ebs/pricing/
+  read: '2026-12-24'
+  says: 2,000 GB and 1,000 IOPS for 12 hours cost $5.25, so $315.00 for the month
+  stack:
+    aws_ebs_volume.v: {type: io2, size: 2000, iops: 1000}
+  usage:
+    aws_ebs_volume.v: {snapshot_stored_bytes: 0}
+  expect: {total: '315'}
+
+- id: ebs-io2-iops-tiers
+  source: https://aws.amazon.com/ebs/pricing/
+  read: '2026-12-24'
+  says: 2,000 GB and 60,000 IOPS for 12 hours cost $60.30 over two IOPS tiers, so $3,618.00 for the
+    month
+  stack:
+    aws_ebs_volume.v: {type: io2, size: 2000, iops: 60000}
+  usage:
+    aws_ebs_volume.v: {snapshot_stored_bytes: 0}
+  expect: {total: '3618'}
+
+- id: ebs-st1
+  source: https://aws.amazon.com/ebs/pricing/
+  read: '2026-12-24'
+  says: 2,000 GB for 12 hours cost $1.50, so $90.00 for the month
+  stack:
+    aws_ebs_volume.v: {type: st1, size: 2000}
+  usage:
+    aws_ebs_volume.v: {snapshot_stored_bytes: 0}
+  expect: {total: '90'}
+
+- id: ebs-sc1
+  source: https://aws.amazon.com/ebs/pricing/
+  read: '2026-12-24'
+  says: 2,000 GB for 12 hours cost $0.50, so $30.00 for the month
+  stack:
+    aws_ebs_volume.v: {type: sc1, size: 2000}
+  usage:
+    aws_ebs_volume.v: {snapshot_stored_bytes: 0}
+  expect: {total: '30'}
+
+- id: kinesis-on-demand
+  source: https://aws.amazon.com/kinesis/data-streams/pricing/
+  read: '2026-12-24'
+  says: '1,000 records of 3 KB a second with one consumer: 7,413.12 GB in and out and the stream hours,
+    $593.04, $296.50 and $28.80, total $918.34'
+  stack:
+    aws_kinesis_stream.k:
+      stream_mode_details:
+      - {stream_mode: ON_DEMAND}
+  usage:
+    aws_kinesis_stream.k: {received_bytes_per_month: 7959776990331, sent_bytes_per_month: 7959776990331}
+  adjustments: {month_hours: 720}
+  expect: {total: '918.34'}
+
+- id: kinesis-provisioned
+  source: https://aws.amazon.com/kinesis/data-streams/pricing/
+  read: '2026-12-24'
+  says: '4 shards for 31 days and 535.68 million PUT units: $44.64 and $7.50, total $52.14'
+  stack:
+    aws_kinesis_stream.k:
+      shard_count: 4
+      stream_mode_details:
+      - {stream_mode: PROVISIONED}
+  usage:
+    aws_kinesis_stream.k: {messages_per_month: 535680000.0, received_bytes_per_month: 9599385600000.0}
+  adjustments: {month_hours: 744}
+  expect: {total: '52.14'}
+
+- id: kms-ebs
+  source: https://aws.amazon.com/kms/pricing/
+  read: '2026-12-24'
+  says: 'one key and 750 requests within the free 20,000: $1.00'
+  stack:
+    aws_kms_key.k: {}
+  usage:
+    aws_kms_key.k: {requests_per_month: 750}
+  expect: {total: '1.00'}
+
+- id: kms-s3
+  source: https://aws.amazon.com/kms/pricing/
+  read: '2026-12-24'
+  says: 'one key and 2,010,000 requests, 20,000 of them free: $1.00 and $5.97, total $6.97'
+  stack:
+    aws_kms_key.k: {}
+  usage:
+    aws_kms_key.k: {requests_per_month: 2010000}
+  expect: {total: '6.97'}
+
+- id: kms-file-signing
+  source: https://aws.amazon.com/kms/pricing/
+  read: '2026-12-24'
+  says: 'an ECC P-256 key and 100,000 signatures at $0.15 for 10,000: $1.00 and $1.50, total $2.50'
+  stack:
+    aws_kms_key.k: {customer_master_key_spec: ECC_NIST_P256, key_usage: SIGN_VERIFY}
+  usage:
+    aws_kms_key.k: {requests_per_month: 100000.0}
+  expect: {total: '2.50'}
+
+- id: route53-zone-tiers
+  source: https://aws.amazon.com/route53/pricing/
+  read: '2026-12-24'
+  says: '30 zones without the Advanced option: 25 at $0.50 and 5 at $0.10, total $13.00'
+  stack:
+    aws_route53_zone.z0: {}
+    aws_route53_zone.z1: {}
+    aws_route53_zone.z2: {}
+    aws_route53_zone.z3: {}
+    aws_route53_zone.z4: {}
+    aws_route53_zone.z5: {}
+    aws_route53_zone.z6: {}
+    aws_route53_zone.z7: {}
+    aws_route53_zone.z8: {}
+    aws_route53_zone.z9: {}
+    aws_route53_zone.z10: {}
+    aws_route53_zone.z11: {}
+    aws_route53_zone.z12: {}
+    aws_route53_zone.z13: {}
+    aws_route53_zone.z14: {}
+    aws_route53_zone.z15: {}
+    aws_route53_zone.z16: {}
+    aws_route53_zone.z17: {}
+    aws_route53_zone.z18: {}
+    aws_route53_zone.z19: {}
+    aws_route53_zone.z20: {}
+    aws_route53_zone.z21: {}
+    aws_route53_zone.z22: {}
+    aws_route53_zone.z23: {}
+    aws_route53_zone.z24: {}
+    aws_route53_zone.z25: {}
+    aws_route53_zone.z26: {}
+    aws_route53_zone.z27: {}
+    aws_route53_zone.z28: {}
+    aws_route53_zone.z29: {}
+  expect: {total: '13.00'}
+
+- id: route53-dns-firewall
+  source: https://aws.amazon.com/route53/pricing/
+  read: '2026-12-24'
+  says: '2 billion queries through a Foundational rule group: $600 and $400, total $1,000'
+  stack:
+    aws_route53_resolver_firewall_rule_group_association.a: {}
+  usage:
+    aws_route53_resolver_firewall_rule_group_association.a: {queries_per_month: 2000000000.0}
+  expect: {total: '1000'}
+
+- id: public-ipv4-addresses
+  source: https://aws.amazon.com/vpc/pricing/
+  read: '2026-12-24'
+  says: '7 addresses in use for 720 hours at $0.005: $25.20'
+  stack:
+    aws_eip.a0: {}
+    aws_eip.a1: {}
+    aws_eip.a2: {}
+    aws_eip.a3: {}
+    aws_eip.a4: {}
+    aws_eip.a5: {}
+    aws_eip.a6: {}
+  adjustments: {month_hours: 720}
+  expect: {total: '25.20'}
+
+- id: nat-gateway-hours
+  source: https://aws.amazon.com/vpc/pricing/
+  read: '2026-12-24'
+  says: $0.045 an hour for the gateway, $32.40 for 720 hours
+  stack:
+    aws_nat_gateway.n: {}
+  adjustments: {month_hours: 720}
+  expect: {total: '32.40'}
+
+- id: glue-etl-job
+  source: https://aws.amazon.com/glue/pricing/
+  read: '2026-12-24'
+  says: '6 DPUs for 15 minutes at $0.44 an hour: $0.66'
+  stack:
+    aws_glue_job.j:
+      max_capacity: 6
+      command:
+      - {name: glueetl}
+  usage:
+    aws_glue_job.j: {invocations_per_month: 1, avg_duration_ms: 900000}
+  expect: {total: '0.66'}
+
+- id: glue-crawler
+  source: https://aws.amazon.com/glue/pricing/
+  read: '2026-12-24'
+  says: 'a crawler on 2 DPUs for half an hour: $0.44'
+  stack:
+    aws_glue_crawler.c: {}
+  usage:
+    aws_glue_crawler.c: {dpu_hours_per_month: 1}
+  expect: {total: '0.44'}
+
+- id: eks-standard-support
+  source: https://aws.amazon.com/eks/pricing/
+  read: '2026-12-24'
+  says: 'a cluster in standard support for 30 days: $72'
+  stack:
+    aws_eks_cluster.c: {}
+  adjustments: {month_hours: 720}
+  expect: {total: '72'}
+
+- id: cloudwatch-alarms
+  source: https://aws.amazon.com/cloudwatch/pricing/
+  read: '2026-12-24'
+  says: '4 standard alarms and a composite one, free alarms used elsewhere: $0.40 and $0.50, total $0.90'
+  stack:
+    aws_cloudwatch_metric_alarm.a0: {period: 60}
+    aws_cloudwatch_metric_alarm.a1: {period: 60}
+    aws_cloudwatch_metric_alarm.a2: {period: 60}
+    aws_cloudwatch_metric_alarm.a3: {period: 60}
+    aws_cloudwatch_composite_alarm.all: {}
+  adjustments: {free_allowances: false}
+  expect: {total: '0.90'}
+
+- id: elasticache-serverless-start
+  source: https://aws.amazon.com/elasticache/pricing/
+  read: '2026-12-24'
+  says: '10 GB and 180 million ECPUs in an hour on Valkey: $0.84 and $0.414, total $1.254'
+  stack:
+    aws_elasticache_serverless_cache.c: {engine: valkey}
+  usage:
+    aws_elasticache_serverless_cache.c: {stored_bytes: 10737418240, processing_units_per_month: 180000000.0}
+  adjustments: {month_hours: 1}
+  expect: {total: '1.254'}
+
+- id: elasticache-serverless-spiky
+  source: https://aws.amazon.com/elasticache/pricing/
+  read: '2026-12-24'
+  says: '10 GB with 100 GB for two hours a day, 17.5 GB on average, and 630 million ECPUs an hour: $1.47
+    and $1.449, total $2.919'
+  stack:
+    aws_elasticache_serverless_cache.c: {engine: valkey}
+  usage:
+    aws_elasticache_serverless_cache.c: {stored_bytes: 18790481920, processing_units_per_month: 630000000.0}
+  adjustments: {month_hours: 1}
+  expect: {total: '2.919'}
+
+- id: elasticache-serverless-leaderboard
+  source: https://aws.amazon.com/elasticache/pricing/
+  read: '2026-12-24'
+  says: '100 GB and 5,400 million ECPUs in an hour on Valkey: $8.40 and $12.42, total $20.82'
+  stack:
+    aws_elasticache_serverless_cache.c: {engine: valkey}
+  usage:
+    aws_elasticache_serverless_cache.c: {stored_bytes: 107374182400, processing_units_per_month: 5400000000.0}
+  adjustments: {month_hours: 1}
+  expect: {total: '20.82'}
+
+- id: elasticache-serverless-memcached
+  source: https://aws.amazon.com/elasticache/pricing/
+  read: '2026-12-24'
+  says: '30.83 GB on average and 480 million ECPUs in an hour on Memcached: $3.85 and $1.63, total $5.48'
+  stack:
+    aws_elasticache_serverless_cache.c: {engine: memcached}
+  usage:
+    aws_elasticache_serverless_cache.c: {stored_bytes: 33103460434, processing_units_per_month: 480000000.0}
+  adjustments: {month_hours: 1}
+  expect: {total: '5.48'}
+
+- id: elasticache-valkey-nodes
+  source: https://aws.amazon.com/elasticache/pricing/
+  read: '2026-12-24'
+  says: '12 cache.r7g.xlarge nodes of Valkey at $0.3496 an hour: $4.1952 before data transfer'
+  stack:
+    aws_elasticache_replication_group.r: {engine: valkey, node_type: cache.r7g.xlarge, num_node_groups: 6,
+      replicas_per_node_group: 1, snapshot_retention_limit: 0}
+  adjustments: {month_hours: 1}
+  expect: {total: '4.1952'}
+
+- id: elasticache-memcached-nodes
+  source: https://aws.amazon.com/elasticache/pricing/
+  read: '2026-12-24'
+  says: 'two clusters of 7 cache.r7g.xlarge nodes of Memcached at $0.437 an hour: $6.12 before data
+    transfer'
+  stack:
+    aws_elasticache_cluster.a: {engine: memcached, node_type: cache.r7g.xlarge, num_cache_nodes: 7}
+    aws_elasticache_cluster.b: {engine: memcached, node_type: cache.r7g.xlarge, num_cache_nodes: 7}
+  adjustments: {month_hours: 1}
+  expect: {total: '6.12'}
+
+- id: elasticache-extended-support
+  source: https://aws.amazon.com/elasticache/pricing/
+  read: '2026-12-24'
+  says: 'a cache.m5.large on Redis OSS 5 in Ohio: $0.1560 an hour and 80% more, $0.2808'
+  stack:
+    aws_elasticache_cluster.c: {engine: redis, engine_version: 5.0.6, node_type: cache.m5.large, num_cache_nodes: 1}
+  adjustments: {month_hours: 1}
+  expect: {total: '0.2808'}
+
+- id: eks-extended-support
+  source: https://aws.amazon.com/eks/pricing/
+  read: '2026-12-24'
+  says: 'a cluster on a version in extended support: $0.60 an hour, $432 for 30 days'
+  stack:
+    aws_eks_cluster.c: {version: '1.33'}
+  adjustments: {month_hours: 720}
+  expect: {total: '432'}
+
+- id: access-analyzer-unused
+  source: https://aws.amazon.com/iam/access-analyzer/pricing/
+  read: '2026-12-24'
+  says: '70 roles and users at $0.20: $14 a month'
+  stack:
+    aws_accessanalyzer_analyzer.a: {type: ACCOUNT_UNUSED_ACCESS}
+  usage:
+    aws_accessanalyzer_analyzer.a: {monitored_identities: 70}
+  expect: {total: '14'}
+
+- id: access-analyzer-internal
+  source: https://aws.amazon.com/iam/access-analyzer/pricing/
+  read: '2026-12-24'
+  says: '3 buckets and 5 tables at $9.00: $72 a month'
+  stack:
+    aws_accessanalyzer_analyzer.a: {type: ACCOUNT_INTERNAL_ACCESS}
+  usage:
+    aws_accessanalyzer_analyzer.a: {monitored_resources: 8}
+  expect: {total: '72'}
+
+- id: msk-tiered-m5
+  source: https://aws.amazon.com/msk/pricing/
+  read: '2026-12-25'
+  says: Three kafka.m5.large brokers for 31 days (468.72), 1 TB of primary storage (100) and 5,062.5
+    GB-months in the low-cost tier (303.75).
+  stack:
+    aws_msk_cluster.k:
+      number_of_broker_nodes: 3
+      storage_mode: TIERED
+      broker_node_group_info:
+      - instance_type: kafka.m5.large
+        storage_info:
+        - ebs_storage_info:
+          - {volume_size: '333.3333333333'}
+  usage:
+    aws_msk_cluster.k: {tiered_stored_bytes: 5435817984000}
+  adjustments: {month_hours: 744, free_allowances: false}
+  expect:
+    lines: {broker_hours: '468.72', broker_storage: '100.00', tiered_storage: '303.75'}
+
+- id: msk-express-m7g
+  source: https://aws.amazon.com/msk/pricing/
+  read: '2026-12-25'
+  says: Three express.m7g.large brokers for 31 days (910.66), 1 TB written (10) and kept (100).
+  stack:
+    aws_msk_cluster.k:
+      number_of_broker_nodes: 3
+      storage_mode: LOCAL
+      broker_node_group_info:
+      - {instance_type: express.m7g.large}
+  usage:
+    aws_msk_cluster.k: {received_bytes_per_month: 1073741824000, stored_bytes: 1073741824000}
+  adjustments: {month_hours: 744, free_allowances: false}
+  expect: {total: '1020.66'}
+
+- id: msk-express-m8g
+  source: https://aws.amazon.com/msk/pricing/
+  read: '2026-12-25'
+  says: 'Three express.m8g.large brokers for 31 days, 1 TB written and kept: 884 in all.'
+  stack:
+    aws_msk_cluster.k:
+      number_of_broker_nodes: 3
+      storage_mode: LOCAL
+      broker_node_group_info:
+      - {instance_type: express.m8g.large}
+  usage:
+    aws_msk_cluster.k: {received_bytes_per_month: 1073741824000, stored_bytes: 1073741824000}
+  adjustments: {month_hours: 744, free_allowances: false}
+  expect: {total: '884'}
+
+- id: msk-throughput
+  source: https://aws.amazon.com/msk/pricing/
+  read: '2026-12-25'
+  says: '300 MB/s bought for each of three brokers: 900 MB/s-months at 0.08.'
+  stack:
+    aws_msk_cluster.k:
+      number_of_broker_nodes: 3
+      storage_mode: LOCAL
+      broker_node_group_info:
+      - instance_type: kafka.m5.4xlarge
+        storage_info:
+        - ebs_storage_info:
+          - volume_size: 1000
+            provisioned_throughput:
+            - {enabled: true, volume_throughput: 300}
+  adjustments: {month_hours: 744, free_allowances: false}
+  expect:
+    lines: {storage_throughput: '72.00'}
+
+- id: dedicated-host-hand
+  source: https://aws.amazon.com/ec2/dedicated-hosts/pricing/
+  read: '2026-12-25'
+  says: 'Hand calculation: a c5 host at 3.366 an hour for 730 hours, and the instance on it, which adds
+    only its 8 GB disk (0.64).'
+  stack:
+    aws_ec2_host.h: {instance_family: c5}
+    aws_instance.i: {instance_type: c5.large, tenancy: host}
+  expect: {total: '2457.82'}
+
+- id: route53-profile-hand
+  source: https://aws.amazon.com/route53/pricing/
+  read: '2026-12-25'
+  says: 'Hand calculation: one Route 53 Profile at 0.75 an hour for 730 hours, 547.50 a month.'
+  stack:
+    aws_route53profiles_profile.p: {}
+  expect: {total: '547.50'}
+
+- id: cloud-wan-hand
+  source: https://aws.amazon.com/cloud-wan/pricing/
+  read: '2026-12-25'
+  says: 'Hand calculation: a VPN attachment at 0.065 an hour for 730 hours (47.45) and 1,000 GB at 0.02
+    (20).'
+  stack:
+    aws_networkmanager_site_to_site_vpn_attachment.a: {}
+  usage:
+    aws_networkmanager_site_to_site_vpn_attachment.a: {bytes_processed_per_month: 1073741824000}
+  expect: {total: '67.45'}

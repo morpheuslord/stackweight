@@ -1,0 +1,13 @@
+# google_compute_interconnect: the hourly price of each circuit.
+type: google_compute_interconnect
+provider: gcp
+references:
+  - https://cloud.google.com/network-connectivity/docs/interconnect/pricing
+components:
+  - id: circuit_hours
+    unit: hour
+    quantity: "month_hours * attrs.requested_link_count"
+    price:
+      service: Compute Engine
+      filters:
+        description_prefix: "Cloud Interconnect - ${attrs.link_type.contains('400G') ? '400Gbps' : (attrs.link_type.contains('100G') ? '100Gbps' : '10Gbps')} Dedicated circuit"
