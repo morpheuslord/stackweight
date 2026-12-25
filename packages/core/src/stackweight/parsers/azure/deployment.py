@@ -84,6 +84,8 @@ class FileScope(Scope):
 
     def function(self, name: str) -> UserFunction | None:
         """Return a function the file defines or imports."""
+        if not self.template.functions and not self.template.imports:
+            return None  # most templates define none, and every call asks
         found = self.template.functions.get(name)
         if found is None and self.template.language == "arm":
             _, found = _find(self.template.functions, name)
