@@ -271,8 +271,11 @@ def _assumed_values(
     assumption: DataSourceAssumption, body: Mapping[str, AttrValue], region: AttrValue | None
 ) -> dict[str, JSONValue] | str:
     """Return the values to assume, or why none can be."""
-    configured = sorted(k for k in assumption.skip_if_set if k in body)
+    configured = sorted(
+        k for k in assumption.skip_if_set if k in body and (body[k].is_unknown or body[k].value)
+    )
     if configured:
         return f"configuration sets {', '.join(configured)}"
     known = region.value if region is not None and not region.is_unknown else None
-    return assumption.values_for(known if isinstance(known, str) else None)
+    arguments = {k: v.value for k, v in body.items() if isinstance(v.value, str)}
+    return assumption.values_for(known if isinstance(known, str) else None, arguments)

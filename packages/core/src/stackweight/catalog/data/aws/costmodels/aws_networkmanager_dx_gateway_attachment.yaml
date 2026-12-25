@@ -1,0 +1,25 @@
+# aws_networkmanager_dx_gateway_attachment: Cloud WAN hours of a Direct Connect gateway
+# attachment and data processed.
+type: aws_networkmanager_dx_gateway_attachment
+provider: aws
+references:
+  - https://aws.amazon.com/cloud-wan/pricing/
+components:
+  - id: attachment_hours
+    unit: hour
+    quantity: "month_hours"
+    filters_checked: 2026-12-25
+    price:
+      service: AWSCloudWAN
+      filters:
+        usagetype_name: CloudWAN-Attachment-Hours
+  - id: data_processed
+    unit: GB
+    unit_bytes: 1073741824
+    quantity: "usage.bytes_processed_per_month / unit_bytes"
+    usage_keys: [bytes_processed_per_month]
+    filters_checked: 2026-12-25
+    price:
+      service: AWSCloudWAN
+      filters:
+        usagetype_name: CloudWAN-Bytes

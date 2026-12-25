@@ -1,0 +1,12 @@
+# aws_acmpca_certificate: one charge when the certificate is issued.
+type: aws_acmpca_certificate
+provider: aws
+references:
+  - https://aws.amazon.com/private-ca/pricing/
+components: []
+gaps:
+  - id: price
+    when: "true"
+    reason: >-
+      a certificate is charged once, when it is issued, and by a price that falls with the
+      number issued; add it under services in the load definitions if you issue many

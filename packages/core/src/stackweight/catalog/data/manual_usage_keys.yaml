@@ -303,3 +303,5 @@
   description: Bytes read each month.
 - key: runs_per_month
   description: Times it runs in a month.
+- key: tiered_stored_bytes
+  description: Average bytes kept in the low-cost tier of a Kafka cluster over the month.

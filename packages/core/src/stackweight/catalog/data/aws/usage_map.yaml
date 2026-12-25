@@ -423,3 +423,11 @@
   dimension: network_bps
   usage_key: bytes_processed_per_month
   factor: SECONDS_PER_MONTH
+- type: aws_paymentcryptography_key
+  dimension: requests_per_s
+  usage_key: requests_per_month
+  factor: SECONDS_PER_MONTH
+- type: aws_transfer_connector
+  dimension: requests_per_s
+  usage_key: requests_per_month
+  factor: SECONDS_PER_MONTH

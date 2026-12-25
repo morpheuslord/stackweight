@@ -160,3 +160,15 @@ def test_assumption_values_for_region():
     assert nested.values_for(None) == "region not known"
     fixed = DataSourceAssumption(type="aws_region", attributes={"n": 1}, reason="r", reference=REF)
     assert fixed.values_for(None) == {"n": 1}
+
+
+def test_assumption_fills_in_the_arguments_a_data_source_sets():
+    image = DataSourceAssumption(
+        type="google_compute_image",
+        attributes={"self_link": "projects/{project}/global/images/family/{family}"},
+        reason="r",
+        reference=REF,
+    )
+    found = image.values_for(None, {"project": "rhel-cloud", "family": "rhel-9"})
+    assert found == {"self_link": "projects/rhel-cloud/global/images/family/rhel-9"}
+    assert image.values_for(None, {"project": "rhel-cloud"}) == "family not known"

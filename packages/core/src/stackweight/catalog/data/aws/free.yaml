@@ -77,6 +77,7 @@ types:
   - aws_appautoscaling_policy
   - aws_appautoscaling_scheduled_action
   - aws_appautoscaling_target
+  - aws_appconfig_application
   - aws_appconfig_configuration_profile
   - aws_appconfig_deployment_strategy
   - aws_appconfig_environment
@@ -118,6 +119,7 @@ types:
   - aws_appsync_type
   - aws_arczonalshift_autoshift_observer_notification_status
   - aws_arczonalshift_zonal_autoshift_configuration
+  - aws_athena_data_catalog
   - aws_athena_database
   - aws_athena_named_query
   - aws_athena_prepared_statement
@@ -150,10 +152,12 @@ types:
   - aws_batch_job_definition
   - aws_batch_job_queue
   - aws_batch_scheduling_policy
+  - aws_bcmdataexports_export
   - aws_bedrock_enforced_guardrail_configuration
   - aws_bedrock_foundation_model_agreement
   - aws_bedrock_guardrail_resource_policy
   - aws_bedrock_guardrail_version
+  - aws_bedrock_inference_profile
   - aws_bedrock_model_invocation_logging_configuration
   - aws_bedrock_use_case_for_model_access
   - aws_bedrockagent_agent_action_group
@@ -434,6 +438,7 @@ types:
   - aws_ec2_transit_gateway_default_route_table_association
   - aws_ec2_transit_gateway_default_route_table_propagation
   - aws_ec2_transit_gateway_metering_policy_entry
+  - aws_ec2_transit_gateway_multicast_domain
   - aws_ec2_transit_gateway_multicast_domain_association
   - aws_ec2_transit_gateway_multicast_group_member
   - aws_ec2_transit_gateway_multicast_group_source
@@ -702,6 +707,7 @@ types:
   - aws_load_balancer_backend_server_policy
   - aws_load_balancer_listener_policy
   - aws_load_balancer_policy
+  - aws_location_tracker_association
   - aws_m2_application
   - aws_m2_deployment
   - aws_macie2_classification_export_configuration
@@ -931,6 +937,7 @@ types:
   - aws_route53recoverycontrolconfig_routing_control
   - aws_route53recoverycontrolconfig_safety_rule
   - aws_route53recoveryreadiness_cell
+  - aws_route53recoveryreadiness_recovery_group
   - aws_route53recoveryreadiness_resource_set
   - aws_route_table
   - aws_route_table_association
@@ -1084,6 +1091,7 @@ types:
   - aws_signer_signing_profile
   - aws_signer_signing_profile_permission
   - aws_snapshot_create_volume_permission
+  - aws_sns_platform_application
   - aws_sns_topic_data_protection_policy
   - aws_sns_topic_policy
   - aws_sns_topic_subscription
@@ -1095,6 +1103,7 @@ types:
   - aws_ssm_association
   - aws_ssm_default_patch_baseline
   - aws_ssm_document
+  - aws_ssm_maintenance_window
   - aws_ssm_maintenance_window_target
   - aws_ssm_maintenance_window_task
   - aws_ssm_patch_baseline
@@ -1103,6 +1112,7 @@ types:
   - aws_ssm_service_setting
   - aws_ssmcontacts_contact
   - aws_ssmcontacts_contact_channel
+  - aws_ssmcontacts_plan
   - aws_ssmcontacts_rotation
   - aws_ssmquicksetup_configuration_manager
   - aws_ssoadmin_account_assignment

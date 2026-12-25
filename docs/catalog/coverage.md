@@ -7,7 +7,7 @@ Do not edit it by hand.
 
 | Provider | Cost models | Free types | Hidden-cost rules | Expansions |
 |---|---|---|---|---|
-| AWS | 233 | 1239 | 18 | 3 |
+| AWS | 254 | 1249 | 18 | 3 |
 | Azure | 154 | 833 | 6 | 6 |
 | Google Cloud | 90 | 937 | 5 | 2 |
 | Cloudflare | 13 | 90 | 0 | 0 |
@@ -27,6 +27,7 @@ Do not edit it by hand.
 | Type | Priced parts | Based on Infracost |
 |---|---|---|
 | `aws_accessanalyzer_analyzer` | `unused_access` (usage), `internal_access` (usage) | no |
+| `aws_acmpca_certificate` |  | no |
 | `aws_acmpca_certificate_authority` | `authority` (fixed), `certificates` (usage) | no |
 | `aws_amplify_app` | `build_minutes` (usage), `storage` (usage), `data_served` (usage), `ssr_requests` (usage), `ssr_duration` (usage) | no |
 | `aws_api_gateway_rest_api` | `requests` (usage) | yes |
@@ -34,6 +35,7 @@ Do not edit it by hand.
 | `aws_apigatewayv2_api` | `http_requests` (usage), `websocket_messages` (usage), `websocket_connection_minutes` (usage) | yes |
 | `aws_appflow_flow` | `runs` (usage), `data_processed` (usage) | no |
 | `aws_apprunner_service` | `provisioned_memory` (fixed), `active_vcpu` (usage), `automatic_deployments` (fixed) | no |
+| `aws_appsync_api` | `operations` (usage), `connection_minutes` (usage) | no |
 | `aws_appsync_api_cache` | `cache_hours` (fixed) | no |
 | `aws_appsync_graphql_api` | `operations` (usage), `realtime_updates` (usage), `connection_minutes` (usage) | no |
 | `aws_athena_capacity_reservation` | `reserved_capacity` (fixed) | no |
@@ -70,6 +72,8 @@ Do not edit it by hand.
 | `aws_config_configuration_recorder` | `configuration_items` (usage) | no |
 | `aws_config_conformance_pack` | `evaluations` (usage) | no |
 | `aws_config_organization_conformance_pack` | `evaluations` (usage) | no |
+| `aws_config_organization_custom_policy_rule` | `evaluations` (usage) | no |
+| `aws_config_organization_custom_rule` | `evaluations` (usage) | no |
 | `aws_config_organization_managed_rule` | `evaluations` (usage) | no |
 | `aws_datasync_task` | `data_copied` (usage) | no |
 | `aws_dax_cluster` | `node_hours` (fixed) | no |
@@ -86,6 +90,7 @@ Do not edit it by hand.
 | `aws_dms_replication_instance` | `instance_hours` (fixed), `extra_storage` (fixed) | no |
 | `aws_docdb_cluster` | `storage` (usage), `io_requests` (usage), `backup_storage` (usage) | no |
 | `aws_docdb_cluster_instance` | `instance_hours` (fixed), `serverless_capacity` (usage) | no |
+| `aws_docdb_cluster_snapshot` | `storage` (usage) | no |
 | `aws_docdbelastic_cluster` | `shard_vcpu` (fixed), `storage` (usage) | no |
 | `aws_dsql_cluster` | `processing_units` (usage), `storage` (usage) | no |
 | `aws_dx_connection` | `port_hours` (fixed) | no |
@@ -100,6 +105,7 @@ Do not edit it by hand.
 | `aws_ec2_client_vpn_endpoint` | `connection_hours` (usage) | no |
 | `aws_ec2_client_vpn_network_association` | `association_hours` (fixed) | no |
 | `aws_ec2_fleet` |  | no |
+| `aws_ec2_host` | `host_hours` (fixed) | no |
 | `aws_ec2_network_insights_analysis` | `analysis` (fixed) | no |
 | `aws_ec2_network_insights_path` | `analyses` (usage) | no |
 | `aws_ec2_traffic_mirror_session` | `mirror_hours` (fixed) | no |
@@ -167,8 +173,9 @@ Do not edit it by hand.
 | `aws_lightsail_lb` | `hours` (fixed) | no |
 | `aws_macie2_account` | `bucket_inventory` (usage), `data_inspected` (usage) | no |
 | `aws_memorydb_cluster` | `node_hours` (fixed), `data_written` (usage), `snapshot_storage` (usage) | no |
+| `aws_memorydb_snapshot` | `storage` (usage) | no |
 | `aws_mq_broker` | `broker_hours` (fixed), `storage` (usage) | no |
-| `aws_msk_cluster` | `broker_hours` (fixed), `broker_storage` (fixed) | yes |
+| `aws_msk_cluster` | `broker_hours` (fixed), `broker_storage` (fixed), `storage_throughput` (fixed), `tiered_storage` (usage), `express_data_in` (usage), `express_storage` (usage) | yes |
 | `aws_msk_serverless_cluster` | `cluster_hours` (fixed), `partition_hours` (usage), `data_in` (usage), `data_out` (usage), `storage` (usage) | no |
 | `aws_msk_vpc_connection` |  | no |
 | `aws_mskconnect_connector` | `unit_hours` (fixed) | no |
@@ -176,13 +183,20 @@ Do not edit it by hand.
 | `aws_nat_gateway` | `hours` (fixed), `other_data_processed` (usage) | yes |
 | `aws_neptune_cluster` | `storage` (usage), `io_requests` (usage), `backup_storage` (usage) | no |
 | `aws_neptune_cluster_instance` | `instance_hours` (fixed), `serverless_capacity` (usage) | no |
+| `aws_neptune_cluster_snapshot` | `storage` (usage) | no |
 | `aws_networkfirewall_firewall` | `endpoint_hours` (fixed), `data_processed` (usage) | no |
+| `aws_networkfirewall_vpc_endpoint_association` | `endpoint_hours` (fixed) | no |
+| `aws_networkmanager_connect_attachment` | `attachment_hours` (fixed), `data_processed` (usage) | no |
 | `aws_networkmanager_core_network` | `edge_hours` (usage) | no |
+| `aws_networkmanager_dx_gateway_attachment` | `attachment_hours` (fixed), `data_processed` (usage) | no |
+| `aws_networkmanager_site_to_site_vpn_attachment` | `attachment_hours` (fixed), `data_processed` (usage) | no |
+| `aws_networkmanager_transit_gateway_peering` | `peering_hours` (fixed) | no |
 | `aws_networkmanager_vpc_attachment` | `attachment_hours` (fixed), `data_processed` (usage) | no |
 | `aws_opensearch_domain` | `data_node_hours` (fixed), `master_node_hours` (fixed), `warm_node_hours` (fixed), `managed_storage` (usage), `storage` (fixed), `gp3_extra_iops` (fixed), `provisioned_iops` (fixed) | yes |
 | `aws_opensearchserverless_collection` | `indexing_units` (usage), `search_units` (usage), `storage` (usage) | no |
 | `aws_opensearchserverless_vpc_endpoint` | `endpoint_hours` (fixed) | no |
 | `aws_osis_pipeline` | `ingestion_units` (usage) | no |
+| `aws_paymentcryptography_key` | `active_key` (fixed), `requests` (usage) | no |
 | `aws_pipes_pipe` | `requests` (usage) | no |
 | `aws_prometheus_scraper` | `collector_hours` (fixed), `samples_collected` (usage) | no |
 | `aws_prometheus_workspace` | `samples_ingested` (usage), `storage` (usage), `query_samples` (usage) | no |
@@ -200,6 +214,9 @@ Do not edit it by hand.
 | `aws_route53_resolver_firewall_rule_group_association` | `queries` (usage) | no |
 | `aws_route53_traffic_policy_instance` | `policy_record` (fixed) | no |
 | `aws_route53_zone` | `hosted_zone` (fixed) | yes |
+| `aws_route53domains_domain` |  | no |
+| `aws_route53domains_registered_domain` |  | no |
+| `aws_route53profiles_profile` | `profile_hours` (fixed) | no |
 | `aws_rum_app_monitor` | `events` (usage) | no |
 | `aws_s3_bucket` | `standard_storage` (usage), `put_requests` (usage), `get_requests` (usage), `infrequent_access_storage` (usage), `one_zone_storage` (usage), `glacier_instant_storage` (usage), `glacier_flexible_storage` (usage), `deep_archive_storage` (usage), `intelligent_tiering_storage` (usage), `intelligent_tiering_monitoring` (usage), `infrequent_access_retrieval` (usage), `glacier_instant_retrieval` (usage), `infrequent_access_early_deletion` (usage), `glacier_instant_early_deletion` (usage), `lifecycle_transitions` (usage) | yes |
 | `aws_s3_bucket_accelerate_configuration` |  | no |
@@ -217,6 +234,7 @@ Do not edit it by hand.
 | `aws_sagemaker_endpoint_configuration` | `instance_hours` (fixed), `serverless_duration` (usage) | no |
 | `aws_sagemaker_mlflow_tracking_server` | `server_hours` (fixed), `storage` (usage) | no |
 | `aws_sagemaker_notebook_instance` | `instance_hours` (usage), `volume` (fixed) | no |
+| `aws_savingsplans_savings_plan` |  | no |
 | `aws_scheduler_schedule` | `runs` (usage) | no |
 | `aws_schemas_discoverer` | `events` (usage) | no |
 | `aws_secretsmanager_secret` | `secret_months` (fixed) | yes |
@@ -241,9 +259,12 @@ Do not edit it by hand.
 | `aws_synthetics_canary` | `runs` (usage) | no |
 | `aws_timestreaminfluxdb_db_instance` | `instance_hours` (fixed), `storage` (fixed) | no |
 | `aws_timestreamwrite_table` | `writes` (usage), `memory_store` (usage), `magnetic_store` (usage) | no |
+| `aws_transfer_connector` | `calls` (usage), `data` (usage) | no |
 | `aws_transfer_server` | `protocol_hours` (fixed), `uploads` (usage), `downloads` (usage) | no |
+| `aws_transfer_web_app` | `unit_hours` (fixed) | no |
 | `aws_verifiedaccess_endpoint` | `application_hours` (fixed), `data_processed` (usage) | no |
 | `aws_verifiedpermissions_policy_store` | `authorization_requests` (usage) | no |
+| `aws_vpc_encryption_control` | `hours` (fixed) | no |
 | `aws_vpc_endpoint` | `endpoint_hours` (fixed), `data_processed` (usage), `gateway_load_balancer_hours` (fixed), `gateway_load_balancer_data` (usage), `resource_endpoint_hours` (fixed) | yes |
 | `aws_vpc_ipam` | `active_addresses` (usage) | no |
 | `aws_vpc_ipam_pool` | `active_addresses` (usage) | no |
@@ -317,6 +338,7 @@ Free types (no charge of their own):
 - `aws_appautoscaling_policy`
 - `aws_appautoscaling_scheduled_action`
 - `aws_appautoscaling_target`
+- `aws_appconfig_application`
 - `aws_appconfig_configuration_profile`
 - `aws_appconfig_deployment_strategy`
 - `aws_appconfig_environment`
@@ -358,6 +380,7 @@ Free types (no charge of their own):
 - `aws_appsync_type`
 - `aws_arczonalshift_autoshift_observer_notification_status`
 - `aws_arczonalshift_zonal_autoshift_configuration`
+- `aws_athena_data_catalog`
 - `aws_athena_database`
 - `aws_athena_named_query`
 - `aws_athena_prepared_statement`
@@ -390,10 +413,12 @@ Free types (no charge of their own):
 - `aws_batch_job_definition`
 - `aws_batch_job_queue`
 - `aws_batch_scheduling_policy`
+- `aws_bcmdataexports_export`
 - `aws_bedrock_enforced_guardrail_configuration`
 - `aws_bedrock_foundation_model_agreement`
 - `aws_bedrock_guardrail_resource_policy`
 - `aws_bedrock_guardrail_version`
+- `aws_bedrock_inference_profile`
 - `aws_bedrock_model_invocation_logging_configuration`
 - `aws_bedrock_use_case_for_model_access`
 - `aws_bedrockagent_agent_action_group`
@@ -674,6 +699,7 @@ Free types (no charge of their own):
 - `aws_ec2_transit_gateway_default_route_table_association`
 - `aws_ec2_transit_gateway_default_route_table_propagation`
 - `aws_ec2_transit_gateway_metering_policy_entry`
+- `aws_ec2_transit_gateway_multicast_domain`
 - `aws_ec2_transit_gateway_multicast_domain_association`
 - `aws_ec2_transit_gateway_multicast_group_member`
 - `aws_ec2_transit_gateway_multicast_group_source`
@@ -942,6 +968,7 @@ Free types (no charge of their own):
 - `aws_load_balancer_backend_server_policy`
 - `aws_load_balancer_listener_policy`
 - `aws_load_balancer_policy`
+- `aws_location_tracker_association`
 - `aws_m2_application`
 - `aws_m2_deployment`
 - `aws_macie2_classification_export_configuration`
@@ -1171,6 +1198,7 @@ Free types (no charge of their own):
 - `aws_route53recoverycontrolconfig_routing_control`
 - `aws_route53recoverycontrolconfig_safety_rule`
 - `aws_route53recoveryreadiness_cell`
+- `aws_route53recoveryreadiness_recovery_group`
 - `aws_route53recoveryreadiness_resource_set`
 - `aws_route_table`
 - `aws_route_table_association`
@@ -1324,6 +1352,7 @@ Free types (no charge of their own):
 - `aws_signer_signing_profile`
 - `aws_signer_signing_profile_permission`
 - `aws_snapshot_create_volume_permission`
+- `aws_sns_platform_application`
 - `aws_sns_topic_data_protection_policy`
 - `aws_sns_topic_policy`
 - `aws_sns_topic_subscription`
@@ -1335,6 +1364,7 @@ Free types (no charge of their own):
 - `aws_ssm_association`
 - `aws_ssm_default_patch_baseline`
 - `aws_ssm_document`
+- `aws_ssm_maintenance_window`
 - `aws_ssm_maintenance_window_target`
 - `aws_ssm_maintenance_window_task`
 - `aws_ssm_patch_baseline`
@@ -1343,6 +1373,7 @@ Free types (no charge of their own):
 - `aws_ssm_service_setting`
 - `aws_ssmcontacts_contact`
 - `aws_ssmcontacts_contact_channel`
+- `aws_ssmcontacts_plan`
 - `aws_ssmcontacts_rotation`
 - `aws_ssmquicksetup_configuration_manager`
 - `aws_ssoadmin_account_assignment`
@@ -4005,8 +4036,6 @@ component unpriced with reason `price_not_found`; it never produces a wrong pric
 | `aws_instance` | `detailed_monitoring` | AmazonCloudWatch | productFamily = Metric; usagetype_suffix = CW:MetricMonitorUsage |
 | `aws_instance` | `cpu_credits` | AmazonEC2 | operatingSystem = ${attrs.operating_system}; productFamily = CPU Credits; usagetype_suffix = CPUCredits:${attrs.instance_type.startsWith('t3a') ? 't3a' : (attrs.instance_type.startsWith('t4g') ? 't4g' : 't3')} |
 | `aws_kms_key` | `key_months` | awskms | productFamily = Encryption Key; usagetype_suffix = KMS-Keys |
-| `aws_msk_cluster` | `broker_hours` | AmazonMSK | group = Broker; operation = RunBroker; usagetype_isuffix = -${attrs.broker_node_group_info[0].instance_type} |
-| `aws_msk_cluster` | `broker_storage` | AmazonMSK | group = Storage; operation = RunVolume; usagetype_suffix = Kafka.Storage.GP2 |
 | `aws_nat_gateway` | `hours` | AmazonEC2 | operation = NatGateway; productFamily = NAT Gateway; usagetype_suffix = NatGateway-Hours |
 | `aws_nat_gateway` | `other_data_processed` | AmazonEC2 | operation = NatGateway; productFamily = NAT Gateway; usagetype_suffix = NatGateway-Bytes |
 | `aws_sns_topic` | `publish_requests` | AmazonSNS | productFamily = API Request; usagetype_suffix = Requests-Tier1 |

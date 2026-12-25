@@ -743,3 +743,101 @@
   usage:
     aws_accessanalyzer_analyzer.a: {monitored_resources: 8}
   expect: {total: '72'}
+
+- id: msk-tiered-m5
+  source: https://aws.amazon.com/msk/pricing/
+  read: '2026-12-25'
+  says: Three kafka.m5.large brokers for 31 days (468.72), 1 TB of primary storage (100) and 5,062.5
+    GB-months in the low-cost tier (303.75).
+  stack:
+    aws_msk_cluster.k:
+      number_of_broker_nodes: 3
+      storage_mode: TIERED
+      broker_node_group_info:
+      - instance_type: kafka.m5.large
+        storage_info:
+        - ebs_storage_info:
+          - {volume_size: '333.3333333333'}
+  usage:
+    aws_msk_cluster.k: {tiered_stored_bytes: 5435817984000}
+  adjustments: {month_hours: 744, free_allowances: false}
+  expect:
+    lines: {broker_hours: '468.72', broker_storage: '100.00', tiered_storage: '303.75'}
+
+- id: msk-express-m7g
+  source: https://aws.amazon.com/msk/pricing/
+  read: '2026-12-25'
+  says: Three express.m7g.large brokers for 31 days (910.66), 1 TB written (10) and kept (100).
+  stack:
+    aws_msk_cluster.k:
+      number_of_broker_nodes: 3
+      storage_mode: LOCAL
+      broker_node_group_info:
+      - {instance_type: express.m7g.large}
+  usage:
+    aws_msk_cluster.k: {received_bytes_per_month: 1073741824000, stored_bytes: 1073741824000}
+  adjustments: {month_hours: 744, free_allowances: false}
+  expect: {total: '1020.66'}
+
+- id: msk-express-m8g
+  source: https://aws.amazon.com/msk/pricing/
+  read: '2026-12-25'
+  says: 'Three express.m8g.large brokers for 31 days, 1 TB written and kept: 884 in all.'
+  stack:
+    aws_msk_cluster.k:
+      number_of_broker_nodes: 3
+      storage_mode: LOCAL
+      broker_node_group_info:
+      - {instance_type: express.m8g.large}
+  usage:
+    aws_msk_cluster.k: {received_bytes_per_month: 1073741824000, stored_bytes: 1073741824000}
+  adjustments: {month_hours: 744, free_allowances: false}
+  expect: {total: '884'}
+
+- id: msk-throughput
+  source: https://aws.amazon.com/msk/pricing/
+  read: '2026-12-25'
+  says: '300 MB/s bought for each of three brokers: 900 MB/s-months at 0.08.'
+  stack:
+    aws_msk_cluster.k:
+      number_of_broker_nodes: 3
+      storage_mode: LOCAL
+      broker_node_group_info:
+      - instance_type: kafka.m5.4xlarge
+        storage_info:
+        - ebs_storage_info:
+          - volume_size: 1000
+            provisioned_throughput:
+            - {enabled: true, volume_throughput: 300}
+  adjustments: {month_hours: 744, free_allowances: false}
+  expect:
+    lines: {storage_throughput: '72.00'}
+
+- id: dedicated-host-hand
+  source: https://aws.amazon.com/ec2/dedicated-hosts/pricing/
+  read: '2026-12-25'
+  says: 'Hand calculation: a c5 host at 3.366 an hour for 730 hours, and the instance on it, which adds
+    only its 8 GB disk (0.64).'
+  stack:
+    aws_ec2_host.h: {instance_family: c5}
+    aws_instance.i: {instance_type: c5.large, tenancy: host}
+  expect: {total: '2457.82'}
+
+- id: route53-profile-hand
+  source: https://aws.amazon.com/route53/pricing/
+  read: '2026-12-25'
+  says: 'Hand calculation: one Route 53 Profile at 0.75 an hour for 730 hours, 547.50 a month.'
+  stack:
+    aws_route53profiles_profile.p: {}
+  expect: {total: '547.50'}
+
+- id: cloud-wan-hand
+  source: https://aws.amazon.com/cloud-wan/pricing/
+  read: '2026-12-25'
+  says: 'Hand calculation: a VPN attachment at 0.065 an hour for 730 hours (47.45) and 1,000 GB at 0.02
+    (20).'
+  stack:
+    aws_networkmanager_site_to_site_vpn_attachment.a: {}
+  usage:
+    aws_networkmanager_site_to_site_vpn_attachment.a: {bytes_processed_per_month: 1073741824000}
+  expect: {total: '67.45'}

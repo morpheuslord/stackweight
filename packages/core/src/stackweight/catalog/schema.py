@@ -49,7 +49,6 @@ from stackweight.units import HOURS_PER_MONTH, SECONDS_PER_MONTH
 
 __all__ = [
     "PROVIDER_PREFIXES",
-    "REGION_PLACEHOLDER",
     "AccountCharge",
     "CostComponent",
     "CostModel",
@@ -428,8 +427,8 @@ class UsageMapping(_Model):
         return value
 
 
-REGION_PLACEHOLDER: Final = "{region}"
-"""Written in an assumed string value; replaced with the data source's region."""
+_PLACEHOLDER: Final = re.compile(r"\{([a-z][a-z0-9_]*)\}")
+"""A name in an assumed value: ``{region}``, or an argument the data source sets."""
 
 
 class DataSourceAssumption(_Model):
@@ -437,8 +436,9 @@ class DataSourceAssumption(_Model):
 
     ``attributes`` apply in every region. ``regions`` adds values for named regions only:
     when it is set, a data source in a region it does not list stays unknown. Any string value
-    may hold ``{region}``, which becomes the data source's region; a data source whose region
-    is not known then stays unknown.
+    may hold ``{region}``, which becomes the data source's region, and ``{name}`` for any
+    argument the data source sets, such as the ``{family}`` of an image. A data source whose
+    region or argument is not known then stays unknown.
 
     Attributes:
         type: The data source type, such as ``aws_availability_zones``.
@@ -467,14 +467,17 @@ class DataSourceAssumption(_Model):
             raise ValueError(msg)
         return self
 
-    def values_for(self, region: str | None) -> dict[str, JSONValue] | str:
+    def values_for(
+        self, region: str | None, arguments: Mapping[str, str] | None = None
+    ) -> dict[str, JSONValue] | str:
         """Return the assumed values for a data source in ``region``.
 
         Args:
             region: The data source's region, or ``None`` when it is not known.
+            arguments: The text arguments the data source sets in configuration.
 
         Returns:
-            The values, with ``{region}`` filled in, or the reason nothing can be assumed.
+            The values, with the placeholders filled in, or the reason nothing can be assumed.
         """
         values: dict[str, JSONValue] = dict(self.attributes)
         if self.regions:
@@ -483,30 +486,33 @@ class DataSourceAssumption(_Model):
             if region not in self.regions:
                 return f"no assumed values for region {region}"
             values.update(self.regions[region])
-        if _mentions_region(values):
-            if region is None:
-                return "region not known"
-            return {k: _fill_region(v, region) for k, v in values.items()}
-        return values
+        names = sorted({name for value in values.values() for name in _placeholders(value)})
+        fill = dict(arguments or {})
+        if region is not None:
+            fill["region"] = region
+        missing = [name for name in names if name not in fill]
+        if missing:
+            return f"{missing[0]} not known"
+        return {key: _fill(value, fill) for key, value in values.items()} if names else values
 
 
-def _mentions_region(value: JSONValue) -> bool:
+def _placeholders(value: JSONValue) -> set[str]:
     if isinstance(value, str):
-        return REGION_PLACEHOLDER in value
+        return set(_PLACEHOLDER.findall(value))
     if isinstance(value, list):
-        return any(_mentions_region(v) for v in value)
+        return {name for item in value for name in _placeholders(item)}
     if isinstance(value, dict):
-        return any(_mentions_region(v) for v in value.values())
-    return False
+        return {name for item in value.values() for name in _placeholders(item)}
+    return set()
 
 
-def _fill_region(value: JSONValue, region: str) -> JSONValue:
+def _fill(value: JSONValue, fill: Mapping[str, str]) -> JSONValue:
     if isinstance(value, str):
-        return value.replace(REGION_PLACEHOLDER, region)
+        return _PLACEHOLDER.sub(lambda match: fill[match[1]], value)
     if isinstance(value, list):
-        return [_fill_region(v, region) for v in value]
+        return [_fill(item, fill) for item in value]
     if isinstance(value, dict):
-        return {k: _fill_region(v, region) for k, v in value.items()}
+        return {key: _fill(item, fill) for key, item in value.items()}
     return value
 
 

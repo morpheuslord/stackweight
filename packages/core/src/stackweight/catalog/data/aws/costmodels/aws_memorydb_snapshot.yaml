@@ -1,0 +1,16 @@
+# aws_memorydb_snapshot: snapshot storage. Snapshots are kept until deleted.
+type: aws_memorydb_snapshot
+provider: aws
+references:
+  - https://aws.amazon.com/memorydb/pricing/
+components:
+  - id: storage
+    unit: GB-month
+    unit_bytes: 1073741824
+    quantity: "usage.snapshot_stored_bytes / unit_bytes"
+    usage_keys: [snapshot_stored_bytes]
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonMemoryDB
+      filters:
+        usagetype_name: SnapshotUsage

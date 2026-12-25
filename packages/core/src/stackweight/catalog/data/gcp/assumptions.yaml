@@ -7,6 +7,10 @@
 # https://docs.cloud.google.com/compute/docs/regions-zones (africa-south1: africa-south1-a,
 # africa-south1-b, africa-south1-c).
 #
+# google_compute_image: a family names the newest image in it, so the family says which
+# operating system and licence the machine gets. Source, read on 2026-12-25:
+# https://docs.cloud.google.com/compute/docs/images/image-families-best-practices
+#
 # Not listed: google_client_config (the project and access token belong to the caller).
 - type: google_compute_zones
   regions:
@@ -16,3 +20,12 @@
     zone names listed by Google Cloud for the region; zones not available to a project may
     differ
   reference: https://docs.cloud.google.com/compute/docs/regions-zones
+- type: google_compute_image
+  attributes:
+    self_link: "projects/{project}/global/images/family/{family}"
+    id: "projects/{project}/global/images/family/{family}"
+  skip_if_set: [name, filter]
+  reason: >-
+    the image family stands for the newest image in it, which has the family's operating
+    system and licence
+  reference: https://docs.cloud.google.com/compute/docs/images/image-families-best-practices
