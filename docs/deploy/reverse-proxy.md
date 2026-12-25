@@ -1,7 +1,13 @@
 # Behind a reverse proxy
 
 Use this when a reverse proxy already handles TLS for your homelab (nginx, Caddy, Traefik,
-Nginx Proxy Manager and the like). Start the stack without the `tls` profile:
+Nginx Proxy Manager and the like) and Stackweight should be one more site on it. Set up the stack as in
+[Run Stackweight with Docker Compose](homelab.md) first.
+
+There are two ways. When your proxy can send two paths to two addresses, follow this page from here.
+When it takes one address per site, [let the bundled Caddy do that](#a-proxy-that-takes-one-address-per-site).
+
+Start the stack without the `tls` profile:
 
 ```sh
 docker compose up -d
@@ -23,7 +29,15 @@ The web app then listens on `127.0.0.1:3000` and the API on `127.0.0.1:8000`
   are meant for local checks only.
 
 Set `PUBLIC_BASE_URL` in `.env` to the address the proxy serves, such as
-`https://stackweight.example.com`, and restart with `docker compose up -d`.
+`https://stackweight.example.com`, and restart with `docker compose up -d`. To check, ask through the
+proxy; the answer comes from the API:
+
+```sh
+curl https://stackweight.example.com/api/v1/auth/config
+# {"oidc":{"enabled":false},"password_reset":false,"remember_days":30}
+```
+
+A page of HTML instead means that `/api/` went to the web app.
 
 ## Which addresses the API trusts
 
@@ -101,3 +115,37 @@ networks:
 Then proxy `/api/` to `http://server:8000` and the rest to `http://web:3000`. Its address is
 inside `FRONTEND_SUBNET`, so the API already trusts its forwarded headers. The network is
 called `stackweight_frontend` with the default project name.
+
+## A proxy that takes one address per site
+
+The bundled Caddy can split the paths and leave TLS to your proxy. In `.env`:
+
+```sh
+PUBLIC_BASE_URL=https://stackweight.example.com
+SITE_ADDRESS=:80
+HTTP_PORT=8080
+HTTPS_PORT=8443
+TRUSTED_PROXIES=172.30.250.0/24
+```
+
+```sh
+docker compose --profile tls up -d
+```
+
+Point the site of your proxy at `http://127.0.0.1:8080`, or at the host's address on that port when the
+proxy runs on another machine. Caddy publishes its ports on every address of the host, so limit them in
+your firewall.
+
+`TRUSTED_PROXIES` names the addresses whose `X-Forwarded-For` Caddy believes. A proxy on the same host
+arrives from the gateway of the frontend network, so give that network. With the default, sign-in
+limits and the audit log show the gateway's address for everybody. For a proxy on another host, give its
+address, such as `192.168.1.5/32`.
+
+## When something does not work
+
+| What you see | What to do |
+| --- | --- |
+| Signing in brings you back to the sign-in page | The browser reached the proxy over plain HTTP; the cookies are `Secure` |
+| Uploads stop with 413 | The proxy's own limit on the request body is smaller than the zip (`client_max_body_size` in nginx) |
+| Everybody shares one sign-in limit, or the audit log shows one address for all | The API does not trust the proxy: see [Which addresses the API trusts](#which-addresses-the-api-trusts) |
+| Links in mail point to another address | `PUBLIC_BASE_URL` is not the address of the proxy |

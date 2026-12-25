@@ -8,16 +8,22 @@ the administrator resets it with `stackweight-server reset-password`.
 Pick one provider with `MAIL_PROVIDER`:
 
 | `MAIL_PROVIDER` | What it uses | Good for |
-|---|---|---|
+| --- | --- | --- |
 | `none` | nothing | Trying Stackweight, or a server only you use |
 | `gmail` | Google's SMTP server with an app password | A homelab with a Gmail or Google Workspace account |
 | `resend` | The [Resend](https://resend.com) HTTP API | Mail from your own domain, no SMTP port needed |
 | `smtp` | Any SMTP server | Your own mail server, a relay, or another mail service |
 
 Every setting is listed in [Server configuration](../reference/server-configuration.md#outgoing-mail).
-In the Komodo stack, put the settings in the stack's Environment box. In the Docker Compose
-deployment, put plain settings in `.env` and passwords or keys in files under `secrets/`
-(see the comments in `.env.example`).
+
+Where they go depends on the deployment:
+
+- In the [Komodo stack](komodo.md), put all of them in the stack's Environment box and redeploy.
+- In the [Docker Compose deployment](homelab.md), put plain settings in `.env`. Write the password to
+  `secrets/smtp_password`, or the Resend key to `secrets/resend_api_key`, and make it readable
+  (`chmod 644`; the folder keeps others out). In `compose.yaml`, uncomment the matching `..._FILE` line,
+  the entry under `x-server-secrets`, and the two lines under `secrets:` at the end. Then run
+  `docker compose up -d`. The examples below show the setting in its plain form.
 
 ## Gmail or Google Workspace
 
@@ -89,8 +95,10 @@ sign-in links. Settings from older releases (`SMTP_FROM`, `SMTP_STARTTLS`) still
 ## Check that mail works
 
 The server refuses to start when a provider is missing a setting, and its log says which.
-Once it runs, send a test message:
+Once it runs, send a test message in one of three ways:
 
+- In the web app: **Instance administration**, **Mail**, **Send test email**. The tab also shows the
+  provider, the sender and the host in use.
 - Over the API: `POST /api/v1/admin/mail/test` with `{"to": "you@example.com"}` (or `{}` for
   your own address). The answer says whether the provider took the message and, if not, why.
 - From the command line, in the server container:
@@ -98,6 +106,20 @@ Once it runs, send a test message:
     ```sh
     docker compose exec server stackweight-server mail test --to you@example.com
     ```
+
+    ```text
+    Sent a test message to you@example.com through gmail.
+    ```
+
+Ten tests may be sent in 15 minutes. When it did not work, the answer names the reason:
+
+| Message | What to do |
+| --- | --- |
+| `Mail is not configured. Set MAIL_PROVIDER and its settings.` | The settings did not reach the container. Run `docker compose up -d` after changing `.env`; a restart does not read it again |
+| `The mail server refused the user name or password (code 535).` | For Gmail, use an app password, not the account's own. For others, check `SMTP_USERNAME` and the password |
+| `The mail server refused the sender address` | `MAIL_FROM` has to be an address this account may send from |
+| `Could not connect to smtp.example.com:587 in time.` | Check the host, the port and `SMTP_SECURITY`. The network may also block outgoing SMTP, which Resend does not need |
+| `The mail conversation failed` | `SMTP_SECURITY` does not fit the port: `starttls` for 587, `tls` for 465 |
 
 If the test says the message was sent but nothing arrives, look in the spam folder and, for
 your own domain, check its SPF and DKIM records.
@@ -116,4 +138,9 @@ Without mail, an administrator resets a password on the server:
 docker compose exec server stackweight-server reset-password --email person@example.com
 ```
 
-It asks for the new password, or with `--link` prints a one-time reset link to pass on.
+It asks for the new password, or with `--link` prints a one-time reset link to pass on:
+
+```text
+Reset link for person@example.com, valid once for 30 minutes:
+https://stackweight.example.com/reset-password?token=...
+```

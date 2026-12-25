@@ -2,7 +2,24 @@
 
 The server, its workers and the scheduler read their configuration from environment
 variables when they start. Each setting below is an upper-case variable. Names are not case
-sensitive. Unknown variables are ignored.
+sensitive. Unknown variables are ignored, so check the spelling of one that seems to do nothing. An
+empty variable counts as unset.
+
+Where to put them:
+
+- **[Docker Compose](../deploy/homelab.md)**: in `deploy/compose/.env`, whose every line reaches the
+  server. Passwords and keys go in files under `secrets/`.
+- **[Komodo](../deploy/komodo.md)**: in the stack's environment. Only the names that the compose file
+  lists reach the containers; [Other settings](../deploy/komodo.md#other-settings) shows how to add one.
+
+Run `docker compose up -d` after a change. A plain restart keeps the old values. When a value is not
+valid, the server stops at its start and the last lines of `docker compose logs server` say which
+setting and why:
+
+```text
+Value error, MAIL_PROVIDER=gmail needs SMTP_USERNAME (the Gmail or Workspace
+address) and SMTP_PASSWORD (a 16-character app password)
+```
 
 Settings marked **file** can also be read from a file: set `NAME_FILE` to the path instead of
 `NAME`, as Docker and Kubernetes secrets are usually mounted. Trailing newlines in the file
@@ -17,7 +34,7 @@ for example `PRICING_REGIONS='["us-east-1","eu-west-1"]'`.
 These four have no default; the server does not start without them.
 
 | Variable | File | Meaning |
-|---|---|---|
+| --- | --- | --- |
 | `DATABASE_URL` | file | PostgreSQL 16 or newer, as `postgresql://user:password@host:5432/name`. The server picks the asyncpg driver for the API and psycopg for the price tables. |
 | `REDIS_URL` | file | Redis 7.2 or newer, as `redis://host:6379/0`. Holds sessions, rate limits, job queues and scan progress events. |
 | `SECRET_KEY_ENCRYPTION` | file | One or more Fernet keys, separated by commas. The first encrypts; all of them decrypt, so keys can be rotated by putting the new key first. Generate one with `python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"`. |
@@ -26,7 +43,7 @@ These four have no default; the server does not start without them.
 ## Sessions and sign-in
 
 | Variable | Default | Meaning |
-|---|---|---|
+| --- | --- | --- |
 | `SESSION_IDLE_HOURS` | `12` | A session ends after this many hours without a request (1 to 720). Remembered sessions are exempt. |
 | `SESSION_ABSOLUTE_DAYS` | `7` | A session ends this many days after sign-in, whatever its use (1 to 90). |
 | `SESSION_REMEMBER_DAYS` | `30` | A session started with "Keep me signed in" lasts this many days from sign-in (1 to 90), or `SESSION_ABSOLUTE_DAYS` if that is longer, whatever its use. |
@@ -43,7 +60,7 @@ Changing the password, a reset and disabling the account end remembered sessions
 ## Uploads, agent submissions and jobs
 
 | Variable | Default | Meaning |
-|---|---|---|
+| --- | --- | --- |
 | `MAX_REQUEST_BODY_BYTES` | `10485760` (10 MiB) | Largest body of any other request, such as a scenario or an inline evaluation. Larger bodies get 413. |
 | `MAX_UPLOAD_BYTES` | `209715200` (200 MiB) | Largest zip upload. Bytes are counted while the body arrives; the request ends with 413 as soon as it passes the limit and the partial file is deleted. |
 | `MAX_AGENT_PAYLOAD_BYTES` | `67108864` (64 MiB) | Largest gzip body an agent may send, as sent. |
@@ -62,7 +79,7 @@ Changing the password, a reset and disabling the account end remembered sessions
 ## Pricing
 
 | Variable | Default | Meaning |
-|---|---|---|
+| --- | --- | --- |
 | `GCP_PRICING_API_KEY` | none (file) | API key for the Google Cloud Billing Catalog API ([how to create one](../deploy/komodo.md#google-cloud-prices)). GCP prices are not refreshed without it. AWS and Azure need no key. |
 | `PRICING_REFRESH_CRON` | `0 2 * * *` | When the scheduler queues a price refresh, as a five-field cron expression in UTC. |
 | `PRICING_REGIONS` | none | Regions to download AWS, Azure and Google Cloud prices for. All regions when unset. The other platforms are small and always read whole. A stack in a region left out shows its prices as Unknown. |
@@ -76,10 +93,11 @@ it with `force` in the API or `--force` on the command line.
 ## Single sign-on
 
 Single sign-on is on when `OIDC_ISSUER`, `OIDC_CLIENT_ID` and `OIDC_CLIENT_SECRET` are all
-set. Setting only some of them is an error.
+set. Setting only some of them is an error. [Single sign-on](../deploy/homelab.md#single-sign-on) has the
+steps, the redirect URI to register, and who gets an account.
 
 | Variable | Default | Meaning |
-|---|---|---|
+| --- | --- | --- |
 | `OIDC_ISSUER` | none | The provider's issuer URL. Its discovery document is read from `/.well-known/openid-configuration` under it. |
 | `OIDC_CLIENT_ID` | none | The client id registered with the provider. |
 | `OIDC_CLIENT_SECRET` | none (file) | The client secret. |
@@ -96,10 +114,9 @@ their password ask an administrator to run `stackweight-server reset-password`.
 When `MAIL_PROVIDER` is unset, the server sends through SMTP if `SMTP_HOST` and a sender
 are set (as releases before `MAIL_PROVIDER` did) and sends nothing otherwise. The server
 refuses to start when the chosen provider is missing a setting it needs, and says which.
-An empty variable counts as unset.
 
 | Variable | Default | Meaning |
-|---|---|---|
+| --- | --- | --- |
 | `MAIL_PROVIDER` | see above | `none`, `smtp`, `gmail` (Google SMTP with an app password) or `resend` (the Resend HTTP API). |
 | `MAIL_FROM` | `SMTP_FROM`, or `SMTP_USERNAME` for Gmail | Sender, as `sw@example.com` or `Stackweight <sw@example.com>`. With Resend it must be on a domain verified there. |
 | `SMTP_HOST` | none (`smtp.gmail.com` for Gmail) | Mail server host. |
@@ -119,19 +136,19 @@ message from `POST /api/v1/admin/mail/test` or with `stackweight-server mail tes
 
 Optional. Members can ask an AI provider to explain the computed load, cost, bottlenecks and
 division in plain words. It is off by default, and each organisation must turn it on too.
-Superadmins set it up in **Admin settings, AI**; these variables only seed the first default,
+Superadmins set it up under **Instance administration**, **AI**; these variables only seed the first default,
 used until an administrator saves settings there. See
 [AI explanations](../deploy/ai-explanations.md).
 
 | Variable | Default | Meaning |
-|---|---|---|
+| --- | --- | --- |
 | `AI_PROVIDER` | none | `none`, `openrouter`, `anthropic`, `openai` or `ollama`. Setting it turns explanations on for the instance (organisations still opt in). |
 | `AI_MODEL` | none | The model id as the provider names it, for example `llama3.1:8b` for Ollama. |
 | `AI_API_KEY` | none (file) | The provider's API key. Not needed for Ollama. Saved settings keep their key sealed with `SECRET_KEY_ENCRYPTION`. |
 | `AI_BASE_URL` | `http://ollama:11434` | Ollama's address, `http://` or `https://` only. Ignored for the hosted providers, which are only called on their official hosts. |
 | `AI_TIMEOUT_SECONDS` | `45` | How long one call may take (5 to 300). |
 | `AI_MAX_OUTPUT_TOKENS` | `900` | The longest reply asked for (64 to 8000). |
-| `AI_REQUESTS_PER_HOUR` | `30` | Explanations one person may ask for per hour. |
+| `AI_REQUESTS_PER_HOUR` | `30` | Explanations one person may ask for per hour (1 to 10000). |
 
 Only the API process calls the provider. Logs record the provider, model, token counts and
 duration of each call, never the prompt, the reply or the key.
@@ -139,10 +156,10 @@ duration of each call, never the prompt, the reply or the key.
 ## Instance
 
 | Variable | Default | Meaning |
-|---|---|---|
+| --- | --- | --- |
 | `SELF_SERVICE_ORGS` | `false` | Let any signed-in user create an organisation. When false, only instance administrators can. |
 | `MIGRATE_ON_START` | `true` | Upgrade the database schema when the API starts. Turn it off to run `stackweight-server migrate` yourself. |
-| `METRICS_ALLOWED_CIDRS` | `["127.0.0.1/32"]` | Client networks allowed to read `GET /metrics`. Others get 403. |
+| `METRICS_ALLOWED_CIDRS` | `["127.0.0.1/32"]` | Client networks allowed to read `GET /metrics`. Others get 403. In a container, requests from the host come from the Docker network's gateway: see [Metrics](../deploy/homelab.md#metrics). |
 | `LOG_LEVEL` | `INFO` | `DEBUG`, `INFO`, `WARNING`, `ERROR` or `CRITICAL`. Logs are JSON on standard output; fields named like passwords, secrets, tokens, keys, cookies and authorization headers, and values shaped like agent keys, are replaced before they are written. |
 
 ## Processes
@@ -150,8 +167,8 @@ duration of each call, never the prompt, the reply or the key.
 All processes read the same variables.
 
 | Process | Command | Needs internet |
-|---|---|---|
-| API | `uvicorn stackweight_server.main:create_app --factory` | no |
+| --- | --- | --- |
+| API | `uvicorn stackweight_server.main:create_app --factory` | only for single sign-on, outgoing mail and AI explanations |
 | Parse and evaluation worker | `dramatiq stackweight_server.jobs.worker --queues default` | no |
 | Pricing worker | `dramatiq stackweight_server.jobs.worker --queues pricing` | yes, to the providers' price lists |
 | Scheduler | `python -m stackweight_server.jobs.scheduler` | no |
@@ -159,11 +176,39 @@ All processes read the same variables.
 The scheduler only queues messages. Only the pricing worker downloads prices.
 
 In the server image the entry point starts each process by name: `api`, `worker`,
-`pricing-worker` and `scheduler`. `PRICING_WORKER_PROCESSES` and `PRICING_WORKER_THREADS`
-(both 1 by default) size the pricing worker. The Compose deployment runs all four; see
+`pricing-worker` and `scheduler`. `migrate` upgrades the database and ends, and anything else is run as a
+command. The Compose deployment runs all four; see
 [Run Stackweight with Docker Compose](../deploy/homelab.md).
 
+These variables are read by the entry point of the image, not by the server itself:
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `API_WORKERS` | `1` | API processes. |
+| `FORWARDED_ALLOW_IPS` | `127.0.0.1` (the frontend network in Compose, everything in Komodo) | Addresses the API accepts `X-Forwarded-For` and `X-Forwarded-Proto` from, separated by commas. See [Behind a reverse proxy](../deploy/reverse-proxy.md#which-addresses-the-api-trusts). |
+| `WORKER_PROCESSES`, `WORKER_THREADS` | `2`, `1` | Size of the worker. |
+| `PRICING_WORKER_PROCESSES`, `PRICING_WORKER_THREADS` | `1`, `1` | Size of the pricing worker. |
+| `WORKER_QUEUES` | `default` | The queue the worker serves. |
+
+And these are read by Docker Compose from `.env`, to fill in the compose files:
+
+| Variable | Default | Deployment | Meaning |
+| --- | --- | --- | --- |
+| `STACKWEIGHT_VERSION` | `latest`; a release in Komodo | both | Tag of both images. |
+| `STACKWEIGHT_SERVER_IMAGE`, `STACKWEIGHT_WEB_IMAGE` | the images on `ghcr.io` | Compose | Use other images, such as from your own registry. |
+| `BIND_ADDRESS`, `WEB_PORT`, `SERVER_PORT` | `127.0.0.1`, `3000`, `8000` | Compose | Where the web app and the API listen on the host. |
+| `HTTP_PORT`, `HTTPS_PORT` | `80`, `443`; `8080`, `8443` in Komodo | both | Host ports of Caddy. |
+| `SITE_ADDRESS` | `localhost` | Compose | The name or address Caddy serves, which decides how it gets a certificate. |
+| `TRUSTED_PROXIES` | `127.0.0.1/32` | Compose | Proxies in front of Caddy, separated by spaces. |
+| `FRONTEND_SUBNET` | `172.30.250.0/24` | Compose | Range of the network that Caddy, the web app and the API share. |
+| `WORKER_MEM_LIMIT`, `PRICING_WORKER_MEM_LIMIT`, `SCHEDULER_MEM_LIMIT` | `2g`, `1g`, `256m` | Compose | Memory limits. |
+| `LAN_HOST` | `localhost` | Komodo | The host's LAN address or name, for the certificate. |
+| `POSTGRES_DIR`, `REDIS_DIR`, `UPLOADS_DIR`, `CADDY_DIR` | `./data/...` | Komodo | Host folders for the data. |
+| `CLOUDFLARE_TUNNEL_TOKEN`, `CLOUDFLARED_VERSION`, `CLOUDFLARED_METRICS_PORT` | none, a pinned version, `20299` | Komodo | The Cloudflare Tunnel. |
+
 ## Administration commands
+
+Run them in the `server` container, with `docker compose exec server` in front.
 
 ```text
 stackweight-server migrate
@@ -171,13 +216,15 @@ stackweight-server create-superadmin --email EMAIL
 stackweight-server reset-password --email EMAIL [--link]
 stackweight-server mail test --to EMAIL
 stackweight-server pricing import FILE [--force]
-stackweight-server pricing refresh aws|azure|gcp [--force]
+stackweight-server pricing refresh PROVIDER [--force]
 stackweight-server openapi export [--out FILE] [--check]
 ```
 
 `pricing import` loads a snapshot file written by the core package and makes it the
 provider's active prices. `pricing refresh` downloads prices in the current process, so run
-it where internet access is allowed. `openapi export` prints or writes the API description.
+it where internet access is allowed: in the `pricing-worker` container. `PROVIDER` is `aws`, `azure`,
+`gcp`, `cloudflare`, `vercel`, `netlify`, `supabase`, `neon`, `mongodbatlas` or `upstash`. Neither has
+older estimates worked out again, as the web app does; restart the scheduler for that. `openapi export` prints or writes the API description.
 `reset-password` asks for a new password for an account and ends its sessions, or with
 `--link` prints a one-time reset link (valid 30 minutes) to pass on, for servers without
 mail. `mail test` sends a test message through the configured mail provider and prints the

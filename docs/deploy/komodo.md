@@ -2,7 +2,16 @@
 
 `deploy/komodo/compose.yaml` is a single-file Compose stack for homelabs. It needs no other
 file from the repository, so it works with Komodo's UI stacks (paste the compose file and
-the environment) as well as with a plain `docker compose up -d`.
+the environment) as well as with a plain `docker compose up -d`:
+
+```sh
+mkdir stackweight && cd stackweight
+base=https://raw.githubusercontent.com/morpheuslord/stackweight/main/deploy/komodo
+curl -fsSL $base/compose.yaml -o compose.yaml
+curl -fsSL $base/.env.example -o .env
+# fill in .env (see the table below), then:
+docker compose up -d
+```
 
 Compared with the [Docker Compose guide](homelab.md) it is deliberately simple:
 
@@ -20,18 +29,19 @@ Compared with the [Docker Compose guide](homelab.md) it is deliberately simple:
 2. Paste `deploy/komodo/.env.example` into the stack's Environment box and fill it in:
 
     | Setting | Value |
-    |---|---|
+    | --- | --- |
     | `PUBLIC_BASE_URL` | The address people open, such as `https://stackweight.example.com` (your Cloudflare hostname) |
     | `POSTGRES_PASSWORD`, `REDIS_PASSWORD` | `openssl rand -hex 24` for each (letters and digits only) |
     | `SECRET_KEY_ENCRYPTION` | `python3 -c "import base64,os; print(base64.urlsafe_b64encode(os.urandom(32)).decode())"`. Keep a copy with your backups: stored credentials can't be read without it |
     | `LAN_HOST` | The host's LAN IP or LAN name, such as `192.168.1.20` |
     | `HTTP_PORT`, `HTTPS_PORT` | Host ports, `8080` and `8443` by default |
     | `POSTGRES_DIR`, `REDIS_DIR`, `UPLOADS_DIR`, `CADDY_DIR` | Host folders for data, `./data/...` next to the compose file by default |
-    | `STACKWEIGHT_VERSION` | Image tag, `1.0.1` |
+    | `STACKWEIGHT_VERSION` | Image tag. The file names the release it belongs to |
     | `PRICING_REGIONS` | Optional. Leave it out (or `null`) for every region, the default; a JSON list such as `["ap-south-1"]` narrows the download. See [Prices](#prices) |
     | `GCP_PRICING_API_KEY` | Optional. A free Cloud Billing API key for Google Cloud prices. See [Prices](#prices) |
     | `CLOUDFLARE_TUNNEL_TOKEN` | The tunnel's token (see below). Not using Cloudflare? Delete the `cloudflared` service from the compose file |
     | `MAIL_PROVIDER` and its settings | Optional. `gmail`, `resend` or `smtp` for invitation emails and password resets; leave empty to send no mail. See [Email](email.md) |
+    | `AI_PROVIDER` and its settings | Optional, and easier to set in the web app. See [AI explanations](ai-explanations.md) |
 
 3. Deploy the stack. Every container (`postgres`, `redis`, `server`, `worker`,
    `pricing-worker`, `scheduler`, `web`, `caddy`, `cloudflared`) stays running and shows as
@@ -41,15 +51,40 @@ Compared with the [Docker Compose guide](homelab.md) it is deliberately simple:
    hour for AWS and five minutes for Azure (see [Prices](#prices)). Until it finishes, costs
    show as Unknown, never as $0, and the overview says that prices are still downloading.
    Scans uploaded meanwhile are priced again by themselves once the download finishes. After
-   that, prices refresh nightly at 02:00 UTC (`PRICING_REFRESH_CRON`). Instance
-   administration, Pricing shows each provider's state; the worker's log in Komodo shows
-   progress.
+   that, prices refresh nightly at 02:00 UTC. **Instance administration**, **Prices** in the web app
+   shows each provider's state; the log of `pricing-worker` in Komodo shows progress.
 5. Create the first administrator from the `server` container's terminal in Komodo (or
    `docker compose exec server ...`):
 
     ```sh
     stackweight-server create-superadmin --email you@example.com
     ```
+
+    It asks for a password twice, 12 characters or more. Then open `PUBLIC_BASE_URL`, or
+    `https://<LAN_HOST>:8443` on the LAN, and sign in.
+    [What to do next](homelab.md#create-the-first-administrator) is the same as in the other deployment.
+
+## Other settings
+
+Only the settings that `compose.yaml` names reach the containers. To use another one from
+[Server configuration](../reference/server-configuration.md), add it to the environment and one line
+for it under `x-server-environment` in the compose file, such as:
+
+```yaml
+x-server-environment: &server-environment
+  # ...
+  PRICING_REFRESH_CRON: ${PRICING_REFRESH_CRON:-0 2 * * *}
+  LOG_LEVEL: ${LOG_LEVEL:-INFO}
+```
+
+For [single sign-on](homelab.md#single-sign-on), add these three and set them in the environment. Empty
+values count as unset, so the lines can stay when you do not use it:
+
+```yaml
+  OIDC_ISSUER: ${OIDC_ISSUER:-}
+  OIDC_CLIENT_ID: ${OIDC_CLIENT_ID:-}
+  OIDC_CLIENT_SECRET: ${OIDC_CLIENT_SECRET:-}
+```
 
 ## Prices
 
@@ -62,7 +97,7 @@ snapshot files, a GitHub-hosted runner for the download, a 4-core host with Post
 for the load):
 
 | | AWS | Azure |
-|---|---|---|
+| --- | --- | --- |
 | Price rows | 8.6 million | 0.9 million |
 | Downloaded | about 6.5 GB of CSV (EC2 alone is 6 GB over 108 regions) | the Retail Prices API, page by page |
 | Download and parse | 11 minutes | 5 minutes |
@@ -110,7 +145,7 @@ Caddy is the one entry point. It sends `/api/*` to the API and everything else t
 app, on two host ports that are open on the LAN:
 
 | Port | What it serves |
-|---|---|
+| --- | --- |
 | `HTTP_PORT` (8080) | Plain HTTP. This is what the Cloudflare tunnel connects to |
 | `HTTPS_PORT` (8443) | HTTPS for LAN browsers: `https://<LAN_HOST>:8443` |
 
@@ -140,15 +175,20 @@ certificate on your devices: it is at `<CADDY_DIR>/caddy/pki/authorities/local/r
 `cloudflared` uses the host's network (`network_mode: host`), so it reaches the app through
 the host's LAN IP and port exactly as a LAN browser does, rather than through a Docker
 service name. Its health check uses a metrics port on the host's loopback,
-`127.0.0.1:20299`; set `CLOUDFLARED_METRICS_PORT` if something else uses that port. You can also run `cloudflared` somewhere else on your LAN instead; point the
-Public Hostname at the same `http://<host LAN IP>:<HTTP_PORT>`.
+`127.0.0.1:20299`; set `CLOUDFLARED_METRICS_PORT` if something else uses that port. You can also run
+`cloudflared` somewhere else on your LAN instead; point the Public Hostname at the same
+`http://<host LAN IP>:<HTTP_PORT>`.
+
+Cloudflare refuses request bodies over the limit of its plan (100 MB on the free one). Upload larger
+zips over the LAN address, or [scan with the agent](../getting-started/agent.md), which sends only the
+result.
 
 ## Data folders and ownership
 
 Docker creates missing folders as root. The containers then take ownership of their own:
 
 | Folder | Owner inside the container |
-|---|---|
+| --- | --- |
 | `POSTGRES_DIR` | `70` (postgres), set by the PostgreSQL image on first start |
 | `REDIS_DIR` | `999` (redis), set by the Redis image |
 | `UPLOADS_DIR` | `10001` (the Stackweight user). The `server` container starts as root, gives this folder to `10001`, then runs the API as `10001` |
@@ -157,16 +197,29 @@ Docker creates missing folders as root. The containers then take ownership of th
 If you create the folders yourself, or move them to an NFS share that squashes root, give
 them those owners first, for example `sudo chown -R 10001:10001 ./data/uploads`.
 
-Back up the four folders and your `.env` (above all `SECRET_KEY_ENCRYPTION`). The
-[backups and upgrades](backups-and-upgrades.md) page covers database dumps.
+Back up the database with a dump, the uploads folder and your `.env` (above all
+`SECRET_KEY_ENCRYPTION`). [Backups and upgrades](backups-and-upgrades.md#the-komodo-stack) has the
+commands.
 
 ## Upgrade
 
-Change `STACKWEIGHT_VERSION` and redeploy. The API runs database migrations when it starts.
+Read the [changelog](../project/changelog.md), take a backup, change `STACKWEIGHT_VERSION` and
+redeploy. The API runs database migrations when it starts. When the changelog names changes of the
+compose file, paste the new one too, with your own edits.
+
 After an upgrade to 1.0.1 the scheduler downloads the prices of the new platforms when it
 starts; scans of stacks that use them are priced again once it is done.
 
 ## Troubleshooting
+
+### The stack does not start
+
+| Message | What to do |
+| --- | --- |
+| `required variable POSTGRES_PASSWORD is missing a value: required` | Fill in that setting in the environment |
+| `required variable CLOUDFLARE_TUNNEL_TOKEN is missing a value: required, or delete the cloudflared service` | Set the tunnel's token, or take the `cloudflared` service out of the compose file |
+| `server` restarts, and its log ends with `SECRET_KEY_ENCRYPTION must be Fernet keys` | Make the key with the command in the table above; `openssl rand` output does not work |
+| `password authentication failed for user "stackweight"` | `POSTGRES_PASSWORD` was changed after the database was created. Set the old one again |
 
 ### A scan stays on "Evaluating the scenario", or says the calculation stopped
 
@@ -193,8 +246,8 @@ itself keeps running, so `OOMKilled` can read `false`.)
 
 Each evaluation process uses about 100 MB at rest and up to a few hundred MB while it runs,
 with every AWS and Azure region loaded. PostgreSQL needs memory of its own for the price
-table. If memory is short, set `EVAL_WORKERS=1` in the stack's Environment box and redeploy, or give the host more
-memory. `GET /readyz` reports `"evaluation": "restarted"` when it found the processes
+table. If memory is short, set `EVAL_WORKERS=1` in the stack's Environment box and redeploy, or give
+the host more memory. `GET /readyz` reports `"evaluation": "restarted"` when it found the processes
 stopped and started new ones.
 
 Before 1.0.0, a single price query on a host with every region loaded could read a whole
