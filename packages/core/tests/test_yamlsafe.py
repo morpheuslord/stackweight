@@ -6,6 +6,7 @@ import pytest
 import yaml
 from hypothesis import given, settings
 from hypothesis import strategies as st
+from yaml.nodes import MappingNode
 
 from stackweight.errors import StackweightError
 from stackweight.models.values import Unknown, first_unknown
@@ -20,6 +21,7 @@ from stackweight.yamlsafe import (
     YamlLimitExceeded,
     YamlLoadError,
     _describe,
+    compose_yaml,
     load_yaml,
     load_yaml_all,
 )
@@ -331,3 +333,37 @@ def test_track_lines_keeps_merges_and_limits() -> None:
 
 def test_marked_dict_line_defaults_to_none() -> None:
     assert MarkedDict(a=1).line is None
+
+
+def test_compose_keeps_foreign_tags_and_lines() -> None:
+    node = compose_yaml("a: !Sub '${b}'\nc: [!Ref d]\n")
+    assert isinstance(node, MappingNode)
+    (_, first), (key, second) = node.value
+    assert (first.tag, first.value) == ("!Sub", "${b}")
+    assert (key.start_mark.line, second.value[0].tag) == (1, "!Ref")
+    assert compose_yaml("") is None
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["a: [", "a: 1\n---\nb: 2\n", "a: &x [*x]", "a: \x00", "\t- a", "a: *nowhere"],
+)
+def test_compose_refuses_what_load_refuses(text: str) -> None:
+    with pytest.raises(YamlLoadError):
+        compose_yaml(text)
+
+
+def test_compose_keeps_the_limits() -> None:
+    with pytest.raises(YamlLimitExceeded):
+        compose_yaml(billion_laughs(9))
+    with pytest.raises(YamlLimitExceeded):
+        compose_yaml("[" * 300 + "]" * 300)
+    with pytest.raises(YamlLimitExceeded):
+        compose_yaml("a: 1\n" * 100, max_bytes=50)
+
+
+@settings(max_examples=300, deadline=None)
+@given(st.text(max_size=80))
+def test_compose_raises_only_yaml_load_error(text: str) -> None:
+    with contextlib.suppress(YamlLoadError):
+        compose_yaml(text)

@@ -23,12 +23,16 @@ from dataclasses import dataclass, field
 from typing import Any, Protocol, cast
 
 import yaml
+from yaml.composer import Composer
 from yaml.events import AliasEvent, NodeEvent
 from yaml.nodes import Node
 from yaml.reader import ReaderError
 
 from stackweight.errors import StackweightError
 from stackweight.models.values import Unknown
+
+# libyaml reads several times faster; the published PyYAML wheels all include it.
+_Events: Any = yaml.cyaml.CParser if yaml.__with_libyaml__ else yaml.SafeLoader  # type: ignore[attr-defined]
 
 MAX_YAML_ALIASES = 1000
 """Most alias references a load may expand, counting aliases inside aliased nodes."""
@@ -100,8 +104,8 @@ class _Tally:
     nodes: int = 0
 
 
-class _LimitedLoader(yaml.SafeLoader):
-    """``SafeLoader`` that counts expanded aliases, their size and nesting while composing.
+class _LimitedComposer(Composer):
+    """A composer that counts expanded aliases, their size and nesting while composing.
 
     Aliases share the node they point to, so loading stays cheap, but anything that walks
     the result visits each alias in full. The counts below bound that walk: the number of
@@ -109,8 +113,8 @@ class _LimitedLoader(yaml.SafeLoader):
     Merge keys (``<<: *x``) are aliases too, so the entries they copy are counted.
     """
 
-    def __init__(self, stream: str, limits: _Limits) -> None:
-        super().__init__(stream)
+    def _limit(self, limits: _Limits) -> None:
+        """Set the limits; call it before composing."""
         self._limits = limits
         self._added = _Tally()
         self._frames: list[_Tally] = []
@@ -123,7 +127,7 @@ class _LimitedLoader(yaml.SafeLoader):
         return node
 
     def compose_node(self, parent: Node | None, index: Any) -> Node | None:  # noqa: ANN401
-        if self.check_event(AliasEvent):
+        if isinstance(_peek(self), AliasEvent):
             self._count_alias(_peek(self))
             alias: Node | None = super().compose_node(parent, index)
             return alias
@@ -169,6 +173,24 @@ class _LimitedLoader(yaml.SafeLoader):
         if self._added.nodes > self._limits.alias_nodes:
             msg = f"aliases expand to more than {self._limits.alias_nodes} nodes"
             raise YamlLimitExceeded(msg)
+
+
+class _LimitedLoader(_LimitedComposer, yaml.SafeLoader):
+    """``SafeLoader`` that composes within limits."""
+
+    def __init__(self, stream: str, limits: _Limits) -> None:
+        super().__init__(stream)
+        self._limit(limits)
+
+
+class _NodeLoader(_LimitedComposer, _Events, yaml.resolver.Resolver):  # type: ignore[misc]
+    """Composes nodes within limits, reading events from libyaml where it is installed."""
+
+    def __init__(self, stream: str, limits: _Limits) -> None:
+        _Events.__init__(self, stream)
+        Composer.__init__(self)
+        yaml.resolver.Resolver.__init__(self)
+        self._limit(limits)
 
 
 def _construct_undefined(_loader: yaml.SafeLoader, node: Node) -> None:
@@ -240,9 +262,9 @@ class _Mark(Protocol):
     def column(self) -> int: ...
 
 
-def _peek(loader: yaml.SafeLoader) -> yaml.Event:
-    # The PyYAML stubs leave the parser methods unannotated.
-    peek = cast(Callable[[], yaml.Event], loader.peek_event)
+def _peek(loader: Composer) -> yaml.Event:
+    # The parser half of the loader has this method; the stubs leave it unannotated.
+    peek = cast(Callable[[], yaml.Event], loader.peek_event)  # type: ignore[attr-defined]
     return peek()
 
 
@@ -369,3 +391,48 @@ def load_yaml_all(
     loader_class = _LOADERS[timestamps_as_text, track_lines]
     documents: list[Any] = _load(text, limits, every=True, loader_class=loader_class)
     return documents
+
+
+def compose_yaml(
+    text: str,
+    *,
+    max_aliases: int = MAX_YAML_ALIASES,
+    max_bytes: int = MAX_YAML_BYTES,
+    max_depth: int = MAX_YAML_DEPTH,
+    max_alias_nodes: int = MAX_YAML_ALIAS_NODES,
+) -> Node | None:
+    """Read one YAML document as nodes, for formats with their own tags.
+
+    Nothing is constructed, so a tag such as ``!Sub`` is only a name on its node and the
+    caller decides what it means. An alias gives the same node object again.
+
+    Args:
+        text: The document.
+        max_aliases: Most alias references allowed, counting each alias's expansion.
+        max_bytes: Largest document size in UTF-8 bytes.
+        max_depth: Deepest nesting of collections.
+        max_alias_nodes: Most nodes that aliases may add once expanded.
+
+    Returns:
+        The root node; ``None`` for an empty document.
+
+    Raises:
+        YamlLimitExceeded: The document breaks a limit or holds a recursive alias.
+        YamlLoadError: The document is not valid YAML or the stream holds more than one.
+        ValueError: A limit is not positive.
+    """
+    limits = _Limits(aliases=max_aliases, alias_nodes=max_alias_nodes, depth=max_depth)
+    _check_limits(text, limits, max_bytes)
+    loader: _NodeLoader | None = None
+    try:
+        loader = _NodeLoader(text, limits)
+        node: Node | None = loader.get_single_node()
+    except yaml.YAMLError as e:
+        raise YamlLoadError(_describe(e)) from None
+    except RecursionError:
+        msg = "document nested too deeply to load"
+        raise YamlLimitExceeded(msg) from None
+    finally:
+        if loader is not None:
+            loader.dispose()
+    return node
