@@ -1,4 +1,6 @@
-# aws_elb: Classic Load Balancer hours and data processed.
+# aws_elb: Classic Load Balancer hours and data processed. It bills per GB, not in capacity
+# units. EKS makes one for a Service of type LoadBalancer that asks for no other kind.
+# Price filters use the attribute names of the AWS Price List API offer files.
 type: aws_elb
 provider: aws
 references:

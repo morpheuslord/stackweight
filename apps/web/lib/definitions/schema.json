@@ -215,7 +215,9 @@
         "cpu_ms_per_s",
         "memory_mb",
         "connections",
-        "storage_bytes"
+        "storage_bytes",
+        "pods",
+        "nodes"
       ],
       "title": "Dimension",
       "type": "string"

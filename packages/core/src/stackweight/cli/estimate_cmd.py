@@ -17,6 +17,7 @@ import typer
 
 from stackweight.cli.estimate_table import money, render_table
 from stackweight.cli.parse_cmd import (
+    ClusterSettings,
     ExtraVars,
     VarFiles,
     Vars,
@@ -131,11 +132,12 @@ def estimate_cmd(
     var: Vars = None,
     workspace: Workspace = "default",
     extra_var: ExtraVars = None,
+    cluster: ClusterSettings = None,
     quiet: Quiet = False,
 ) -> None:
     """Estimate the monthly cost of a stack from price snapshot files."""
-    options = parse_options(var_file, var, workspace, extra_var)
-    flags_given = bool(var_file or var or extra_var) or workspace != "default"
+    options = parse_options(var_file, var, workspace, extra_var, cluster)
+    flags_given = bool(var_file or var or extra_var or cluster) or workspace != "default"
     try:
         estimate = _run(path, prices, usage, adjustments, catalog, options, flags_given, quiet)
     except InputFailure as exc:

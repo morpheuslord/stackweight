@@ -23,6 +23,7 @@ from stackweight.graph.build import StackGraph
 from stackweight.models.parsed_stack import ParsedStack
 from stackweight.parsers.base import ParseOptions
 from stackweight.pricing.snapshot_source import SnapshotPriceSource
+from stackweight.providers import PRICED_PROVIDERS
 
 __all__ = [
     "EXIT_ERROR",
@@ -37,6 +38,9 @@ __all__ = [
 
 EXIT_ERROR: Final = 1
 """Exit code when an input cannot be used or the output cannot be written."""
+_KUBERNETES_WARNINGS: Final = ("kubernetes", "kustomize", "helm")
+_LISTED_AS_NOT_PRICED: Final = "kubernetes_custom_resource"
+_SHOWN_WARNINGS: Final = 5
 
 
 class OutputFormat(StrEnum):
@@ -64,12 +68,15 @@ def load_stack(path: Path, options: ParseOptions, parse_flags_given: bool) -> Pa
     """
     if path.is_dir() or zipfile.is_zipfile(path):
         try:
-            return parse_path(path, options)
+            stack = parse_path(path, options)
         except (StackweightError, NotADirectoryError) as exc:
             raise InputFailure(str(exc)) from None
+        _show_left_out(stack)
+        return stack
     if parse_flags_given:
         typer.echo(
-            "warning: --var-file, --var, --workspace and --extra-var apply only when parsing; "
+            "warning: --var-file, --var, --workspace, --extra-var and --cluster apply only when "
+            "parsing; "
             f"{path.name} is already parsed",
             err=True,
         )
@@ -80,6 +87,24 @@ def load_stack(path: Path, options: ParseOptions, parse_flags_given: bool) -> Pa
         raise InputFailure(msg) from None
     except OSError as exc:
         raise InputFailure(f"cannot read {path}: {exc.strerror}") from None
+
+
+def _show_left_out(stack: ParsedStack) -> None:
+    """Name what Kubernetes files leave out of the figures: a base, a chart, a broken file."""
+    found = [
+        w
+        for w in stack.warnings
+        if w.code.startswith(_KUBERNETES_WARNINGS) and w.code != _LISTED_AS_NOT_PRICED
+    ]
+    for warning in found[:_SHOWN_WARNINGS]:
+        origin = warning.origin
+        where = ""
+        if origin is not None:
+            where = f"{origin.file}:{origin.line}: " if origin.line else f"{origin.file}: "
+        typer.echo(f"warning: {where}{warning.message}", err=True)
+    if len(found) > _SHOWN_WARNINGS:
+        more = len(found) - _SHOWN_WARNINGS
+        typer.echo(f"warning: and {more} more; stackweight parse lists them all", err=True)
 
 
 def read_text(path: Path) -> str:
@@ -114,7 +139,8 @@ def load_catalog(directory: Path | None) -> Catalog:
 def warn_about_gaps(graph: StackGraph, prices: SnapshotPriceSource, usage: UsageMap) -> None:
     """Warn about providers without a price snapshot and usage that matches no resource."""
     providers = {r.provider for r in graph.resources.values() if r.mode != "data"}
-    for provider in sorted(providers - set(prices.providers)):
+    # A platform that publishes no prices has no snapshot to give.
+    for provider in sorted((providers & set(PRICED_PROVIDERS)) - set(prices.providers)):
         typer.echo(
             f"warning: no price snapshot for {provider}; its resources are not priced",
             err=True,

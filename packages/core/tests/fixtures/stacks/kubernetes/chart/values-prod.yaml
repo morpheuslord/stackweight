@@ -1,0 +1,8 @@
+ingress:
+  enabled: true
+  className: alb
+  annotations:
+    alb.ingress.kubernetes.io/scheme: internet-facing
+    alb.ingress.kubernetes.io/target-type: ip
+services:
+  frontend: {replicas: 6, autoscaling: {min: 6, max: 60}}

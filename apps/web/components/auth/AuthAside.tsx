@@ -27,8 +27,9 @@ export function AuthAside() {
           <span className="text-ink-3">and which part gives way first.</span>
         </p>
         <p className="mt-4 hidden max-w-[520px] text-lead text-ink-2 lg:block">
-          Upload Terraform or Ansible. Stackweight prices every resource, with a range, and loads it
-          with your traffic until something saturates.
+          Upload Terraform, Ansible, CloudFormation, CDK, Azure ARM, Bicep or Kubernetes.
+          Stackweight prices every resource, with a range, and loads it with your traffic until
+          something saturates.
         </p>
         <div className="mt-7 hidden items-center gap-3.5 lg:flex" aria-hidden>
           <div>

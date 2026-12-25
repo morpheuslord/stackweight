@@ -19,6 +19,7 @@ const SUFFIXES = [
   ".tpl",
 ];
 const EXTENSIONLESS_DIRS = new Set(["inventory", "group_vars", "host_vars"]);
+const EXTENSIONLESS_NAMES = new Set(["Kustomization"]);
 const MAX_PATH = 400;
 const MAX_SEGMENT = 255;
 
@@ -38,8 +39,8 @@ export function sourcePathProblem(path: string): string | null {
   const known = SUFFIXES.some((s) => lower.endsWith(s));
   const inVarsDir =
     !name.includes(".") && parts.slice(0, -1).some((p) => EXTENSIONLESS_DIRS.has(p));
-  if (!known && !inVarsDir)
-    return "The parsers read .tf, .tfvars, .yml, .yaml, .json, .template, .bicep, .bicepparam, .tpl, .ini and .cfg files, and files under inventory, group_vars or host_vars.";
+  if (!known && !inVarsDir && !EXTENSIONLESS_NAMES.has(name))
+    return "The parsers read .tf, .tfvars, .yml, .yaml, .json, .template, .bicep, .bicepparam, .tpl, .ini and .cfg files, Kustomization, and files under inventory, group_vars or host_vars.";
   return null;
 }
 

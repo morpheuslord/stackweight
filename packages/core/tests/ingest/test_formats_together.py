@@ -49,6 +49,23 @@ PLAYBOOK = """- hosts: localhost
       amazon.aws.s3_bucket: {name: shop-alerts, region: eu-west-1}
 """
 
+
+def manifest(name: str, replicas: str = "1") -> str:
+    """Return a Deployment."""
+    return f"""apiVersion: apps/v1
+kind: Deployment
+metadata: {{name: {name}}}
+spec:
+  replicas: {replicas}
+  selector: {{matchLabels: {{app: {name}}}}}
+  template:
+    metadata: {{labels: {{app: {name}}}}}
+    spec:
+      containers:
+        - {{name: app, image: nginx, resources: {{requests: {{cpu: 100m, memory: 64Mi}}}}}}
+"""
+
+
 STACK = {
     "terraform/main.tf": 'resource "aws_sqs_queue" "mail" {\n  name = "mail"\n}\n',
     "ansible/site.yml": PLAYBOOK,
@@ -60,6 +77,12 @@ STACK = {
     "azure/main.json": COMPILED,
     "azure/modules/address.bicep": ADDRESS,
     "arm/azuredeploy.json": ARM,
+    "k8s/web.yaml": manifest("web"),
+    "overlay/kustomization.yaml": "resources: [cache.yaml]\nnamespace: shop\n",
+    "overlay/cache.yaml": manifest("cache"),
+    "chart/Chart.yaml": "apiVersion: v2\nname: jobs\nversion: 1.0.0\n",
+    "chart/values.yaml": "replicas: 2\n",
+    "chart/templates/jobs.yaml": manifest("jobs", "{{ .Values.replicas }}"),
 }
 """One small deployment in every format."""
 
@@ -70,6 +93,7 @@ ROOTS: dict[Framework, list[str]] = {
     "cloudformation": ["aws/buckets.yaml"],
     "bicep": ["azure/main.bicep"],
     "arm": ["arm/azuredeploy.json"],
+    "kubernetes": ["chart", "k8s", "overlay"],
 }
 
 ADDRESSES = {
@@ -79,7 +103,11 @@ ADDRESSES = {
     "cdk.aws_sqs_queue.Shop/Jobs",
     "bicep.module.address.azurerm_public_ip.ip",
     "arm.azurerm_storage_account.stassets",
+    "kubernetes.chart:kubernetes_deployment.default/jobs",
+    "kubernetes.k8s:kubernetes_deployment.default/web",
+    "kubernetes.overlay:kubernetes_deployment.shop/cache",
 }
+CLUSTERS = {f"kubernetes.{root}:kubernetes_cluster.cluster" for root in ("chart", "k8s", "overlay")}
 
 LOOK_ALIKES = {
     "docker-compose.yaml": "services:\n  web: {image: nginx}\n",
@@ -93,6 +121,9 @@ LOOK_ALIKES = {
     ).replace("deploymentTemplate", "deploymentParameters"),
     "arm/createUiDefinition.json": '{"$schema": "https://schema.management.azure.com/schemas/'
     '0.1.2-preview/CreateUIDefinition.MultiVm.json#", "handler": "Microsoft.Azure.CreateUIDef"}',
+    "skaffold.yaml": "apiVersion: skaffold/v4beta11\nkind: Config\nbuild: {}\n",
+    "eksctl.yaml": "apiVersion: eksctl.io/v1alpha5\nkind: ClusterConfig\nmetadata: {name: a}\n",
+    "ansible/templates/web.yaml.j2": "apiVersion: v1\nkind: Service\nmetadata: {name: '{{ x }}'}\n",
     "locales/resources.json": '{"Resources": {"title": "Type: AWS::S3::Bucket"}}',
 }
 """Files that share words with a format and belong to none."""
@@ -119,7 +150,7 @@ def test_each_format_claims_its_own_files(tmp_path: Path, extra: dict[str, str])
     assert found == ROOTS
     stack = parse_stack(root, ParseOptions())
     assert stack.stack_kind == "mixed"
-    assert {r.address for r in stack.resources} == ADDRESSES
+    assert {r.address for r in stack.resources} == ADDRESSES | CLUSTERS
     assert warnings(stack) == []
 
 

@@ -14,6 +14,7 @@ from typing import Any
 
 from stackweight.estimate.components import PricedComponent
 from stackweight.estimate.model import ResourceState
+from stackweight.kubernetes.fitting import Fitter
 from stackweight.models.values import Unknown
 
 __all__ = ["FlowDecisionKey", "PricingMemo", "usage_key"]
@@ -39,7 +40,8 @@ class PricingMemo:
     ``region_zones`` keeps the zones the graph uses per region, read by cross-zone rules;
     ``flow_decisions`` whether each flow-scope rule fires for a flow, when its conditions do
     not read the flow's bytes (a sweep point changes only the bytes); ``flow_sources`` the plain
-    attributes of each flow's source.
+    attributes of each flow's source; ``fitter`` is what fits Kubernetes pods onto nodes, with
+    the packings it has worked out.
 
     Use one memo only for estimates of the same graph, catalog, prices, excluded
     addresses and month length.
@@ -50,3 +52,4 @@ class PricingMemo:
     region_zones: dict[str, frozenset[str]] | None = None
     flow_decisions: dict[FlowDecisionKey, tuple[bool, str | None]] = field(default_factory=dict)
     flow_sources: dict[str, dict[str, Any]] = field(default_factory=dict)
+    fitter: Fitter | None = None

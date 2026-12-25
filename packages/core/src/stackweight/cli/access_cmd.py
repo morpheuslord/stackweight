@@ -13,7 +13,14 @@ from typing import Annotated, Final
 import typer
 
 from stackweight.access import AccessMap, Reach, RolePermission, access_map
-from stackweight.cli.parse_cmd import ExtraVars, VarFiles, Vars, Workspace, parse_options
+from stackweight.cli.parse_cmd import (
+    ClusterSettings,
+    ExtraVars,
+    VarFiles,
+    Vars,
+    Workspace,
+    parse_options,
+)
 from stackweight.cli.stack_inputs import (
     EXIT_ERROR,
     InputFailure,
@@ -70,10 +77,11 @@ def access_cmd(
     var: Vars = None,
     workspace: Workspace = "default",
     extra_var: ExtraVars = None,
+    cluster: ClusterSettings = None,
 ) -> None:
     """Show who can reach each resource and what each role may do, from the stack's own rules."""
-    options = parse_options(var_file, var, workspace, extra_var)
-    flags_given = bool(var_file or var or extra_var) or workspace != "default"
+    options = parse_options(var_file, var, workspace, extra_var, cluster)
+    flags_given = bool(var_file or var or extra_var or cluster) or workspace != "default"
     try:
         stack = load_stack(path, options, flags_given)
         found, _ = access_map(build_graph(stack, load_catalog(catalog)))

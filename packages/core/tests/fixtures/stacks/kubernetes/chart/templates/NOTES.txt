@@ -1,0 +1,1 @@
+The store runs at http://{{ .Values.ingress.host }}.

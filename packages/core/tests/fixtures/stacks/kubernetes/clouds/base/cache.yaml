@@ -1,0 +1,23 @@
+apiVersion: apps/v1
+kind: StatefulSet
+metadata: {name: cache}
+spec:
+  serviceName: cache
+  replicas: 1
+  selector: {matchLabels: {app: cache}}
+  template:
+    metadata: {labels: {app: cache}}
+    spec:
+      containers:
+        - name: redis
+          image: redis:7.4
+          resources: {requests: {cpu: 250m, memory: 1Gi}, limits: {memory: 1Gi}}
+          volumeMounts: [{name: data, mountPath: /data}]
+  volumeClaimTemplates:
+    - metadata: {name: data}
+      spec: {accessModes: [ReadWriteOnce], resources: {requests: {storage: 32Gi}}}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: cache}
+spec: {clusterIP: None, selector: {app: cache}, ports: [{port: 6379}]}

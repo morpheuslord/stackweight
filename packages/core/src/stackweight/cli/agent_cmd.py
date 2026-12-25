@@ -32,6 +32,7 @@ from stackweight.cli.agent_config import (
 )
 from stackweight.cli.parse_cmd import (
     EXIT_STACK_ERROR,
+    ClusterSettings,
     ExtraVars,
     VarFiles,
     Vars,
@@ -144,6 +145,7 @@ def scan_cmd(
     var: Vars = None,
     workspace: Workspace = "default",
     extra_var: ExtraVars = None,
+    cluster: ClusterSettings = None,
     dry_run: Annotated[
         bool,
         typer.Option("--dry-run", help="Parse only. Nothing is sent and no key is needed."),
@@ -174,7 +176,7 @@ def scan_cmd(
     Only the ParsedStack is sent: resources, edges, unknowns and file and line references.
     File contents never leave this machine.
     """
-    options = parse_options(var_file, var, workspace, extra_var)
+    options = parse_options(var_file, var, workspace, extra_var, cluster)
     config: AgentConfig | None = None
     if not dry_run:
         try:

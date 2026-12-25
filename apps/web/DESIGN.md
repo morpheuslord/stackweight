@@ -4,8 +4,8 @@ Stackweight web design direction
 What the product is for
 -----------------------
 
-Stackweight is read by platform and security engineers who want two answers about a
-Terraform or Ansible stack: what it costs each month, and which part gives way first as
+Stackweight is read by platform and security engineers who want two answers about the
+stack their infrastructure code describes: what it costs each month, and which part gives way first as
 load grows. The interface is a working instrument, not a marketing page. Every visual
 choice below follows from that.
 

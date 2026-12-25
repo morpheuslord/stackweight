@@ -1,0 +1,249 @@
+"""The cluster that objects need when the stack does not say which one they run on.
+
+Manifests name no cloud, region or machine, and without them no node, disk or load balancer
+has a price. So each set of objects that has no cluster of its own gets a
+``kubernetes_cluster`` resource whose ``cloud``, ``region`` and ``node_type`` are unknown and can
+be filled in: in the app, in a scenario, or with ``--cluster`` on the command line. The cloud
+is assumed when the objects themselves show it, such as a StorageClass of the EBS driver.
+A stack with one cluster needs no choice, unless the objects are made for another cloud; one
+with several has to say which.
+"""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Iterable, Mapping
+from typing import Final, Literal
+
+from pydantic import BaseModel, ConfigDict, Field
+
+from stackweight.kubernetes.describe import WORKLOAD_TYPES
+from stackweight.kubernetes.karpenter import picks_nodes
+from stackweight.kubernetes.pools import CLUSTER_TYPES
+from stackweight.kubernetes.states import CHOICE_TYPE
+from stackweight.models.parsed_stack import ParsedStack, UnknownRecord
+from stackweight.models.resource import Resource
+from stackweight.models.values import AttrValue, JSONValue, Source
+
+__all__ = ["ClusterChoice", "scope_of", "with_cluster_choice"]
+
+_MODULES: Final = re.compile(r"(?:module\.[^.]+\.)+$")
+_TYPE: Final = re.compile(r"(?:^|[.:])((?:kubernetes|helm|kubectl)_[a-z0-9_]+\.)")
+_NEEDS: Final = WORKLOAD_TYPES | {
+    "kubernetes_gateway",
+    "kubernetes_ingress",
+    "kubernetes_persistent_volume_claim",
+}
+_SIGNS: Final[tuple[tuple[str, str], ...]] = (
+    ("ebs.csi.aws.com", "aws"),
+    ("ebs.csi.eks.amazonaws.com", "aws"),
+    ("efs.csi.aws.com", "aws"),
+    ("kubernetes.io/aws-ebs", "aws"),
+    ("disk.csi.azure.com", "azure"),
+    ("file.csi.azure.com", "azure"),
+    ("kubernetes.io/azure-disk", "azure"),
+    ("pd.csi.storage.gke.io", "gcp"),
+    ("kubernetes.io/gce-pd", "gcp"),
+)
+_CLASSES: Final[tuple[tuple[str, str], ...]] = (
+    ("alb", "aws"),
+    ("amazon-vpc-lattice", "aws"),
+    ("gce", "gcp"),
+    ("gke-", "gcp"),
+    ("webapprouting.kubernetes.azure.com", "azure"),
+    ("azure-application-gateway", "azure"),
+    ("azure-alb-", "azure"),
+)
+"""Classes that only one cloud's own controller answers to."""
+_ANNOTATIONS: Final[tuple[tuple[str, str], ...]] = (
+    ("alb.ingress.kubernetes.io/", "aws"),
+    ("service.beta.kubernetes.io/aws-", "aws"),
+    ("eks.amazonaws.com/", "aws"),
+    ("service.beta.kubernetes.io/azure-", "azure"),
+    ("networking.gke.io/", "gcp"),
+    ("cloud.google.com/", "gcp"),
+)
+_ASK: Final = {
+    "cloud": (
+        "no cluster in the stack for these objects; say which cloud they run on: aws, azure or gcp"
+    ),
+    "region": "no cluster in the stack; say which region it runs in",
+    "node_type": (
+        "no cluster in the stack; say which machine type its nodes are, such as m7i.large, "
+        "Standard_D4s_v5 or e2-standard-4 (or fargate or autopilot to pay per pod)"
+    ),
+}
+
+
+class ClusterChoice(BaseModel):
+    """What a person says about the cluster that the stack leaves out.
+
+    Attributes:
+        cloud: The cloud it runs on.
+        region: The cloud's region code.
+        node_type: The machine type of its nodes; ``fargate`` or ``autopilot`` for a cluster
+            that bills pods.
+        nodes: A fixed number of nodes; without it the pods decide.
+        min_nodes: The fewest nodes an autoscaler keeps.
+        max_nodes: The most nodes it starts.
+        cluster: With several clusters in the stack, the address of the one to use.
+    """
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    cloud: Literal["aws", "azure", "gcp"] | None = None
+    region: str | None = Field(default=None, min_length=1, max_length=60)
+    node_type: str | None = Field(default=None, min_length=1, max_length=80)
+    nodes: int | None = Field(default=None, ge=1, le=20_000)
+    min_nodes: int | None = Field(default=None, ge=1, le=20_000)
+    max_nodes: int | None = Field(default=None, ge=1, le=20_000)
+    cluster: str | None = Field(default=None, min_length=1, max_length=500)
+
+    def given(self) -> dict[str, JSONValue]:
+        """Return the settings that are set."""
+        return {k: v for k, v in self.model_dump(mode="json").items() if v is not None}
+
+
+def scope_of(resource: Resource) -> str:
+    """Return the part of an address before the resource's type and module path.
+
+    Objects with the same scope were declared by one root and run on one cluster.
+    """
+    match = _TYPE.search(resource.address)
+    before = resource.address[: match.start(1)] if match is not None else ""
+    return _MODULES.sub("", before)
+
+
+def _given(choices: Mapping[str, ClusterChoice], scope: str) -> dict[str, JSONValue]:
+    """Return what was said for a scope such as ``kubernetes.overlays/prod:``."""
+    root = scope.removeprefix("kubernetes.").rstrip(":.")
+    choice = choices.get(root) or choices.get("")
+    return choice.given() if choice is not None else {}
+
+
+def _cloud_signs(resources: Iterable[Resource]) -> tuple[str, str] | None:
+    """Return the cloud that objects point to and what shows it; ``None`` when they disagree."""
+    found: dict[str, str] = {}
+    for resource in resources:
+        provisioner = resource.attributes.get("provisioner")
+        if provisioner is not None:
+            for name, cloud in _SIGNS:
+                if provisioner.value == name:
+                    found.setdefault(cloud, f"{resource.name} uses {name}")
+        for name in ("ingress_class", "gateway_class"):
+            value = resource.attributes.get(name)
+            shown = value.value if value is not None else None
+            for prefix, cloud in _CLASSES:
+                if isinstance(shown, str) and shown.startswith(prefix):
+                    found.setdefault(cloud, f"{resource.name} uses the class {shown}")
+        annotations = resource.attributes.get("annotations")
+        kept = annotations.value if annotations is not None else None
+        for key in kept if isinstance(kept, dict) else ():
+            for prefix, cloud in _ANNOTATIONS:
+                if key.startswith(prefix):
+                    found.setdefault(cloud, f"{resource.name} is annotated {key}")
+    return next(iter(found.items())) if len(found) == 1 else None
+
+
+def _data_cluster(resources: Iterable[Resource]) -> tuple[str, Resource] | None:
+    """Return the cloud of a cluster that is looked up, not declared, when there is just one."""
+    found = [r for r in resources if r.type in CLUSTER_TYPES and r.mode == "data"]
+    return (CLUSTER_TYPES[found[0].type], found[0]) if len(found) == 1 else None
+
+
+def _attributes(
+    objects: list[Resource],
+    clusters: Mapping[str, str],
+    looked_up: tuple[str, Resource] | None,
+    given: Mapping[str, JSONValue],
+) -> dict[str, AttrValue] | None:
+    """Return what the objects' cluster is, or ``None`` when the stack settles it."""
+    sign = _cloud_signs(objects)
+    there = [a for a, cloud in clusters.items() if sign is None or cloud == sign[0]]
+    out: dict[str, AttrValue]
+    if len(clusters) > 1 and not given.keys() - {"cluster"}:
+        reason = f"the stack has {len(clusters)} clusters; say which one runs this: "
+        out = {"cluster": AttrValue.unknown(reason + ", ".join(list(clusters)[:5]))}
+        if sign is not None and len(there) == 1:
+            reason = f"{sign[1]}, and only this cluster is on that cloud"
+            out["cluster"] = AttrValue(value=there[0], source=Source.ASSUMED, reason=reason)
+    elif there and not given:
+        return None
+    elif "cluster" in given:
+        out = {}
+    else:
+        out = {name: AttrValue.unknown(reason) for name, reason in _ASK.items()}
+        if looked_up is not None:
+            cloud, source = looked_up
+            out["cloud"] = AttrValue(value=cloud, source=Source.DERIVED)
+            if not source.placement.region.is_unknown:
+                out["region"] = source.placement.region
+        elif sign is not None:
+            out["cloud"] = AttrValue(value=sign[0], source=Source.ASSUMED, reason=sign[1])
+        if any(picks_nodes(r) for r in objects) and out["cloud"].value in (None, "aws"):
+            del out["node_type"]  # the NodePool says what the machines are like
+    for name, value in given.items():
+        out[name] = AttrValue(value=value, source=Source.OVERRIDE)
+    return out
+
+
+def _needs_cluster(resource: Resource) -> bool:
+    """Whether what the object costs depends on the cluster it is applied to."""
+    if resource.type == "kubernetes_service":
+        kind = resource.attributes.get("service_type")
+        return kind is not None and kind.value == "LoadBalancer"
+    return resource.type in _NEEDS
+
+
+def with_cluster_choice(
+    stack: ParsedStack, choices: Mapping[str, ClusterChoice] | None = None
+) -> ParsedStack:
+    """Return ``stack`` with a cluster to fill in for each set of objects that needs one.
+
+    Args:
+        stack: The merged stack of every root.
+        choices: What the person already said, by the root directory of the objects; ``""``
+            is for every root without an answer of its own.
+    """
+    scopes: dict[str, list[Resource]] = {}
+    for resource in stack.resources:
+        if resource.provider == "kubernetes" and resource.mode == "managed":
+            scopes.setdefault(scope_of(resource), []).append(resource)
+    needing = {s: rs for s, rs in scopes.items() if any(_needs_cluster(r) for r in rs)}
+    clusters = {
+        r.address: CLUSTER_TYPES[r.type]
+        for r in stack.resources
+        if r.type in CLUSTER_TYPES and r.mode == "managed"
+    }
+    if not needing:
+        return stack
+    looked_up = _data_cluster(stack.resources)
+    resources, unknowns = list(stack.resources), list(stack.unknowns)
+    for scope, objects in sorted(needing.items()):
+        address = f"{scope}{CHOICE_TYPE}.cluster"
+        given = _given(choices or {}, scope)
+        attributes = _attributes(objects, clusters, looked_up, given)
+        if attributes is None:
+            continue
+        resources.append(
+            Resource(
+                address=address,
+                provider="kubernetes",
+                type=CHOICE_TYPE,
+                name="cluster",
+                attributes=attributes,
+            )
+        )
+        unknowns += [
+            UnknownRecord(address=address, attribute=n, reason=v.reason or "", fillable=True)
+            for n, v in attributes.items()
+            if v.is_unknown
+        ]
+    return stack.model_copy(
+        update={
+            "resources": sorted(resources, key=lambda r: r.address),
+            "unknowns": sorted(
+                unknowns, key=lambda u: (u.address or "", u.attribute or "", u.reason)
+            ),
+        }
+    )

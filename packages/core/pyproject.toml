@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 [project]
 name = "stackweight"
 dynamic = ["version"]
-description = "Cost, load and bottleneck estimation for Terraform and Ansible stacks, with a scan agent."
+description = "Cost, load and bottleneck estimation for Terraform, Ansible, CloudFormation, CDK, ARM, Bicep and Kubernetes, with a scan agent."
 readme = "README.md"
 requires-python = ">=3.12"
 license = "Apache-2.0"

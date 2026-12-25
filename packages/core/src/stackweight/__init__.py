@@ -1,4 +1,4 @@
-"""Stackweight: cost, load and bottleneck estimation for Terraform and Ansible stacks."""
+"""Stackweight: cost, load and bottleneck estimation from infrastructure code."""
 
 from stackweight.version import __version__
 

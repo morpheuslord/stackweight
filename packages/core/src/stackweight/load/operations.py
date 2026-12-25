@@ -119,6 +119,8 @@ class Dimension(StrEnum):
     MEMORY_MB = "memory_mb"
     CONNECTIONS = "connections"
     STORAGE_BYTES = "storage_bytes"
+    PODS = "pods"
+    NODES = "nodes"
 
 
 _BYTE_OPERATIONS: Final = frozenset(
@@ -174,12 +176,15 @@ DIMENSION_UNITS: Final[dict[Dimension, str]] = {
     Dimension.MEMORY_MB: "MB",
     Dimension.CONNECTIONS: "connections",
     Dimension.STORAGE_BYTES: "B/month",
+    Dimension.PODS: "pods",
+    Dimension.NODES: "nodes",
 }
 """The unit demand and capacity use on each dimension.
 
 ``network_bps`` is measured in bytes per second, like every byte amount in a definition;
 a benchmark that cites bits per second converts in its ``formula``. ``storage_bytes`` is
-growth per month.
+growth per month. ``pods`` and ``nodes`` are what a Kubernetes autoscaler has to start for
+the load, compared with the most it may start (:mod:`stackweight.load.cluster`).
 """
 
 

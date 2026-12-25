@@ -13,6 +13,9 @@ import re
 from collections.abc import Iterable, Iterator, Mapping
 from typing import Final
 
+from stackweight.endpoints import Endpoints
+from stackweight.kubernetes.describe import WORKLOAD_TYPES
+from stackweight.kubernetes.links import service_names
 from stackweight.models.graph import Edge, EdgeKind
 from stackweight.models.resource import Placement, Resource
 from stackweight.models.values import AttrValue, JSONValue, Source
@@ -55,6 +58,9 @@ _SETTINGS: Final[Mapping[str, tuple[str, ...]]] = {
     "vercel_project": ("environment",),
     "vercel_project_environment_variable": ("value",),
     "netlify_environment_variable": ("values",),
+    "kubernetes_config_map": ("connections",),
+    "kubernetes_service": ("external_name",),
+    **dict.fromkeys(sorted(WORKLOAD_TYPES), ("connections",)),
 }
 """Where each type keeps the settings of the code it runs."""
 
@@ -64,6 +70,7 @@ _RUNS: Final = frozenset(
         ("aws_ecs_service", "aws_ecs_task_definition"),
         ("aws_autoscaling_group", "aws_launch_template"),
         ("aws_instance", "aws_launch_template"),
+        *((workload, "kubernetes_config_map") for workload in WORKLOAD_TYPES),
     }
 )
 """What runs with settings that another resource holds."""
@@ -184,7 +191,7 @@ def _own(host: str, stack_names: frozenset[str]) -> bool:
     return lowered == "example.com" or lowered.endswith(_OWN) or lowered in stack_names
 
 
-def _found(resource: Resource, stack_names: frozenset[str]) -> Iterator[tuple[str, str | None]]:
+def _found(resource: Resource) -> Iterator[tuple[str, str | None]]:
     """Yield ``(host, scheme)`` for each address in a resource's settings."""
     for attribute in _SETTINGS.get(resource.type, ()):
         value = resource.attributes.get(attribute)
@@ -194,11 +201,11 @@ def _found(resource: Resource, stack_names: frozenset[str]) -> Iterator[tuple[st
             texts = _ASSIGNED.findall(text) if attribute in _SCRIPTS else [text]
             for part in texts:
                 for scheme, host in _URL.findall(part):
-                    if not _own(host, stack_names):
-                        yield host.lower(), scheme.lower()
+                    yield host.lower(), scheme.lower()
             bare = text.strip().rpartition(":")[0] if text.strip()[-1:].isdigit() else text.strip()
             named = _HOST_KEY.search(key) is not None and _HOST.fullmatch(bare) is not None
-            if attribute not in _SCRIPTS and named and not _own(bare, stack_names):
+            named = named or (attribute == "external_name" and _HOST.fullmatch(bare) is not None)
+            if attribute not in _SCRIPTS and named:
                 yield bare.lower(), None
 
 
@@ -226,6 +233,11 @@ def outside_resource(host: str, kind: str, *, label: str | None, address: str) -
     )
 
 
+def _text(resource: Resource, name: str) -> str | None:
+    value = resource.attributes.get(name)
+    return value.value if value is not None and isinstance(value.value, str) else None
+
+
 def _owners(types: Mapping[str, str], edges: Iterable[Edge]) -> dict[str, list[str]]:
     """Return, for settings kept apart from what runs with them, what that is."""
     owners: dict[str, list[str]] = {}
@@ -246,8 +258,9 @@ def outside_hosts(
     """Return a node for each outside host the stack's compute calls, and the calls as edges.
 
     A variable that belongs to a project (``vercel_project_environment_variable``) counts for
-    the project, and a task definition or launch template for what runs it. Hosts of the
-    stack's own zones and of the clouds' own services are left out.
+    the project, and a task definition or launch template for what runs it. A host a cloud
+    gave to one of the stack's own databases, caches or buckets becomes an edge to that
+    resource. Other hosts of the clouds' own services and of the stack's zones are left out.
     """
     listed = list(resources)
     names = {
@@ -257,22 +270,35 @@ def outside_hosts(
         for n in ("name", "zone", "hostname", "domain", "domain_name")
         if (value := r.attributes.get(n)) is not None and isinstance(value.value, str)
     }
+    names |= {
+        name
+        for r in listed
+        if r.type == "kubernetes_service"
+        for name in service_names(_text(r, "namespace") or "default", _text(r, "name") or r.name)
+    }
     owners = _owners({r.address: r.type for r in listed}, edges)
     nodes: dict[str, Resource] = {}
     calls: dict[tuple[str, str], Edge] = {}
+    endpoints = Endpoints(listed)
+    stack_names = frozenset(names)
     for resource in listed:
         if resource.type not in _SETTINGS or resource.derived_from is not None:
             continue
-        for host, scheme in _found(resource, frozenset(names)):
-            address = OUTSIDE_PREFIX + host
-            if address not in nodes:
+        for host, scheme in _found(resource):
+            inside = endpoints.find(host)
+            if inside is None and _own(host, stack_names):
+                continue
+            address = inside or OUTSIDE_PREFIX + host
+            if inside is None and address not in nodes:
                 if len(nodes) >= _MAX_HOSTS:
-                    return list(nodes.values()), list(calls.values())
+                    continue
                 service = known_service(host)
                 kind = _SCHEME_KINDS.get(scheme or "") or (service[1] if service else "api")
                 label = service[0] if service else None
                 nodes[address] = outside_resource(host, kind, label=label, address=address)
             for source in owners.get(resource.address, [resource.address]):
+                if source == address:
+                    continue  # a web app's own address among its settings
                 calls[source, address] = Edge(
                     source=source, target=address, kind=EdgeKind.DATA_FLOW, attribute="settings"
                 )

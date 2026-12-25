@@ -4,7 +4,7 @@
   title: Public IPv4 addresses
   provider: aws
   scope: resource
-  applies_to: [aws_instance, aws_lb]
+  applies_to: [aws_instance, aws_lb, aws_elb]
   when: "true"
   components:
     - id: instance_address
@@ -18,7 +18,7 @@
     - id: load_balancer_node_addresses
       unit: hour
       quantity: "month_hours * resource.subnet_count"
-      when: "resource.type == 'aws_lb' && resource.attrs.internal == false && resource.attrs.load_balancer_type != 'gateway'"
+      when: "(resource.type == 'aws_lb' && resource.attrs.internal == false && resource.attrs.load_balancer_type != 'gateway') || (resource.type == 'aws_elb' && !(has(resource.attrs.internal) && resource.attrs.internal == true))"
       price:
         service: AmazonVPC
         filters:
@@ -62,8 +62,8 @@
   # balancer: an application load balancer is not charged between zones, and a network
   # load balancer keeps traffic in the client's zone unless cross-zone load balancing is on.
   unless: >-
-    flow.source_type in ['aws_s3_bucket', 'aws_cloudfront_distribution', 'aws_cloudwatch_log_group', 'aws_sqs_queue', 'aws_sns_topic', 'aws_dynamodb_table', 'aws_lambda_function', 'aws_lb']
-    || flow.target_type in ['aws_s3_bucket', 'aws_cloudfront_distribution', 'aws_cloudwatch_log_group', 'aws_sqs_queue', 'aws_sns_topic', 'aws_dynamodb_table', 'aws_lambda_function', 'aws_lb']
+    flow.source_type in ['aws_s3_bucket', 'aws_cloudfront_distribution', 'aws_cloudwatch_log_group', 'aws_sqs_queue', 'aws_sns_topic', 'aws_dynamodb_table', 'aws_lambda_function', 'aws_lb', 'aws_elb']
+    || flow.target_type in ['aws_s3_bucket', 'aws_cloudfront_distribution', 'aws_cloudwatch_log_group', 'aws_sqs_queue', 'aws_sns_topic', 'aws_dynamodb_table', 'aws_lambda_function', 'aws_lb', 'aws_elb']
   when: "flow.crosses_zone && !flow.leaves_provider && !flow.crosses_region && flow.source_type.startsWith('aws_')"
   components:
     - id: inter_zone_transfer

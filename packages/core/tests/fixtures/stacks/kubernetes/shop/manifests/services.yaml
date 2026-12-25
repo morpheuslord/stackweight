@@ -1,0 +1,84 @@
+apiVersion: v1
+kind: List
+items:
+  - apiVersion: apps/v1
+    kind: Deployment
+    metadata: {name: catalogue, namespace: shop}
+    spec:
+      replicas: 2
+      selector: {matchLabels: {app: catalogue}}
+      template:
+        metadata: {labels: {app: catalogue}}
+        spec:
+          containers:
+            - name: catalogue
+              image: registry.example.com/shop/catalogue:4.2.0
+              envFrom: [{configMapRef: {name: catalogue}}]
+              resources:
+                requests: {cpu: 200m, memory: 512Mi}
+                limits: {memory: 512Mi}
+  - apiVersion: v1
+    kind: ConfigMap
+    metadata: {name: catalogue, namespace: shop}
+    data:
+      application.yaml: |
+        spring:
+          datasource:
+            url: jdbc:postgresql://shop-db.c9akciq32.ap-south-1.rds.amazonaws.com:5432/catalogue
+          redis: {host: "sessions-0.sessions.shop.svc.cluster.local"}
+  - apiVersion: v1
+    kind: Service
+    metadata: {name: catalogue, namespace: shop}
+    spec: {selector: {app: catalogue}, ports: [{port: 7000}]}
+  - apiVersion: apps/v1
+    kind: Deployment
+    metadata: {name: cart, namespace: shop}
+    spec:
+      replicas: 2
+      selector: {matchLabels: {app: cart}}
+      template:
+        metadata: {labels: {app: cart}}
+        spec:
+          containers:
+            - name: cart
+              image: registry.example.com/shop/cart:4.2.0
+              args: ["--store=redis://sessions:6379/0"]
+  - apiVersion: v1
+    kind: Service
+    metadata: {name: cart, namespace: shop}
+    spec: {selector: {app: cart}, ports: [{port: 7000}]}
+  - apiVersion: apps/v1
+    kind: Deployment
+    metadata: {name: checkout, namespace: shop}
+    spec:
+      replicas: 2
+      selector: {matchLabels: {app: checkout}}
+      template:
+        metadata: {labels: {app: checkout}}
+        spec:
+          initContainers:
+            - name: migrate
+              image: registry.example.com/shop/checkout:4.2.0
+              resources: {requests: {cpu: "1", memory: 512Mi}, limits: {cpu: "1", memory: 512Mi}}
+            - name: proxy
+              image: registry.example.com/tools/proxy:1.9
+              restartPolicy: Always
+              resources: {requests: {cpu: 50m, memory: 64Mi}, limits: {cpu: 200m, memory: 128Mi}}
+          containers:
+            - name: checkout
+              image: registry.example.com/shop/checkout:4.2.0
+              env:
+                - {name: PAYMENTS_URL, value: "https://api.stripe.com/v1"}
+                - name: DATABASE_URL
+                  valueFrom: {secretKeyRef: {name: checkout, key: url}}
+              resources:
+                requests: {cpu: 300m, memory: 384Mi}
+                limits: {cpu: "1", memory: 768Mi}
+  - apiVersion: v1
+    kind: Service
+    metadata: {name: checkout, namespace: shop}
+    spec: {selector: {app: checkout}, ports: [{port: 7000}]}
+  - apiVersion: v1
+    kind: Secret
+    metadata: {name: checkout, namespace: shop}
+    stringData: {url: "postgres://shop:hunter2-very-secret@db/checkout"}

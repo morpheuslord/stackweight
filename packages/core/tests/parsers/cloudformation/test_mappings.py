@@ -192,6 +192,8 @@ NO_CLOUDFORMATION_TYPE: Final = {
     *("aws_db_cluster_snapshot", "aws_db_snapshot", "aws_db_snapshot_copy", "aws_fsx_backup"),
     *("aws_ebs_snapshot", "aws_ebs_snapshot_copy", "aws_ebs_fast_snapshot_restore"),
     *("aws_rds_export_task", "aws_spot_instance_request", "aws_shield_subscription"),
+    # What the pods of a Kubernetes workload are billed as.
+    "aws_eks_fargate_pod",
     # A setting of another resource in CloudFormation, read there.
     *("aws_dynamodb_table_replica", "aws_wafv2_web_acl_rule"),
     *("aws_db_instance_automated_backups_replication", "aws_ses_domain_identity"),

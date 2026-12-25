@@ -1,0 +1,8 @@
+# AKS puts this on the cluster's Standard load balancer with a public address of its own.
+apiVersion: v1
+kind: Service
+metadata: {name: store}
+spec:
+  type: LoadBalancer
+  selector: {app: frontend}
+  ports: [{port: 443, targetPort: 8080}]

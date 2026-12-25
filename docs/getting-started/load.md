@@ -115,6 +115,8 @@ Prices: aws aws-20261225T090210Z-f31ed8416e6f
   Peak use above 100% means the resource cannot carry the peak load. `unbounded` means
   the demand is too large to hold as a number. `--top N` sets how many rows the table
   lists; the JSON has all of them.
+- `pods` and `nodes` are for Kubernetes: what the load makes an autoscaler start, against the
+  most it may start. See [Load on pods](kubernetes.md#load-on-pods).
 - **Saturation scale** is the multiple of every count driver at which peak use reaches
   100%. `2.33x` means the bucket's write rate runs out at 2.33 times today's users, and `0.1x`
   that the servers' CPU is full at a tenth of them. `-` means it stays under 100% up to the

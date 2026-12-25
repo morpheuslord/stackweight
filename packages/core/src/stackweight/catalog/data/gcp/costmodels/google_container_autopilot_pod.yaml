@@ -1,0 +1,29 @@
+# google_container_autopilot_pod: the pods of one Kubernetes workload on a GKE Autopilot
+# cluster. Stackweight adds it to the workload; no provider declares it. Autopilot bills the
+# CPU and memory running pods request, by the second. The CPU price is per mCPU-hour.
+# Price filters use the SKU fields of the Cloud Billing Catalog API: description and
+# usage_type (category.usageType).
+type: google_container_autopilot_pod
+provider: gcp
+references:
+  - https://cloud.google.com/kubernetes-engine/pricing
+  - https://cloud.google.com/skus/sku-groups/gke-autopilot-pods
+components:
+  - id: vcpu_hours
+    unit: mCPU-hour
+    quantity: "month_hours * attrs.pods * attrs.vcpu * 1000"
+    filters_checked: 2026-12-25
+    price:
+      service: Kubernetes Engine
+      filters:
+        usage_type: OnDemand
+        description_prefix: Autopilot Pod mCPU Requests
+  - id: memory_hours
+    unit: GiB-hour
+    quantity: "month_hours * attrs.pods * attrs.memory_gb"
+    filters_checked: 2026-12-25
+    price:
+      service: Kubernetes Engine
+      filters:
+        usage_type: OnDemand
+        description_prefix: Autopilot Pod Memory Requests

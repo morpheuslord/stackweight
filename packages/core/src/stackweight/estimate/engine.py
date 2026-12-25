@@ -52,6 +52,7 @@ from stackweight.estimate.inputs import (
     input_sources,
     mark_assumed,
     usage_activation,
+    with_resources,
 )
 from stackweight.estimate.machine import machine_spec
 from stackweight.estimate.memo import PricedResource, PricingMemo, usage_key
@@ -72,6 +73,9 @@ from stackweight.estimate.settle import (
 )
 from stackweight.expr import ExpressionError
 from stackweight.graph.outside import DECLARED_PRICE, OUTSIDE_TYPE
+from stackweight.kubernetes.fitting import NODE_FEES, FitGraph, Fitter, with_costs
+from stackweight.kubernetes.flows import through_nodes
+from stackweight.kubernetes.states import CLUSTER, COST_STATE
 from stackweight.models.resource import Resource
 from stackweight.models.values import AttrValue, Source, Unknown
 from stackweight.pricing.day import pricing_day
@@ -135,6 +139,13 @@ class EstimateEngine:
         context = replace(context or UsageContext(), month_hours=adjustments.month_hours)
         derived = derive_usage(graph, usage, context)
         usage, assumed = derived.usage, derived.assumed
+        fitter = self._fitter(graph, excluded, memo)
+        fitted = fitter.fit(usage, context.time_profile) if fitter is not None else None
+        if fitted is not None:
+            graph = with_resources(graph, fitted.resources)
+            flows = through_nodes(flows, graph.resources, fitted.hosts)
+            for address, counts in fitted.figures.items():
+                usage[address] = {**usage.get(address, {}), **counts}
         components: list[PricedComponent] = []
         states: dict[str, ResourceState] = {}
         reasons: dict[str, str] = {}
@@ -216,7 +227,13 @@ class EstimateEngine:
         snapshot_ids = {
             pc.provider: pc.item.snapshot_id for pc in components if pc.item.snapshot_id is not None
         }
+        clusters = (
+            with_costs(fitted.clusters, fitter, _node_costs(line_items))
+            if fitted is not None and fitter is not None
+            else []
+        )
         return Estimate(
+            clusters=clusters,
             line_items=line_items,
             alternatives=offered,
             month=context.month,
@@ -229,6 +246,21 @@ class EstimateEngine:
             snapshot_ids=dict(sorted(snapshot_ids.items())),
             display=display,
         )
+
+    def _fitter(
+        self, graph: EstimateGraph, excluded: frozenset[str], memo: PricingMemo | None
+    ) -> Fitter | None:
+        """Return what fits the graph's pods onto its nodes, or ``None`` without a cluster."""
+        if memo is not None and memo.fitter is not None:
+            return memo.fitter
+        if not isinstance(graph, FitGraph) or not any(
+            CLUSTER in r.attributes for r in graph.resources.values()
+        ):
+            return None
+        fitter = Fitter(graph, self._prices, excluded)
+        if memo is not None:
+            memo.fitter = fitter
+        return fitter
 
     def resource_cost(
         self, resource: Resource, graph: EstimateGraph, usage: UsageMap
@@ -287,6 +319,12 @@ class EstimateEngine:
         carrier = cost_carrier(resource, graph.resources, self._catalog)
         if carrier is not None:
             return ResourceState.FREE, f"cost carried by parent {carrier}", []
+        placed = resource.attributes.get(COST_STATE)
+        if placed is not None and not placed.is_unknown:
+            return ResourceState.FREE, str(placed.value), []
+        if placed is not None:
+            code = UnpricedReason.UNKNOWN_INPUT.value
+            return ResourceState.UNPRICED, f"{code}: {placed.reason}", []
         declared = DECLARED_PRICE in resource.attributes
         model = self._catalog.cost_model(OUTSIDE_TYPE if declared else resource.type)
         if model is None:
@@ -401,6 +439,17 @@ class EstimateEngine:
             )
             out.append(PricedComponent(item, resource.provider, model.type))
         return out
+
+
+def _node_costs(items: Sequence[LineItem]) -> dict[str, dict[str, Decimal | None]]:
+    """Return the cost of each resource's own components: no traffic, addresses or logs."""
+    out: dict[str, dict[str, Decimal | None]] = {}
+    for item in items:
+        if item.category == "hidden" and item.component_id not in NODE_FEES:
+            continue
+        if item.flow is None and not item.component_id.startswith("adjustment:"):
+            out.setdefault(item.address, {})[item.component_id] = item.monthly_usd
+    return out
 
 
 def _present(

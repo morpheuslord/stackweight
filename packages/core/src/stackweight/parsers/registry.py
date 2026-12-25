@@ -37,6 +37,8 @@ from stackweight.catalog.loader import Catalog
 from stackweight.catalog.schema import DataSourceAssumption
 from stackweight.ingest.archive import ExtractionResult
 from stackweight.ingest.inventory import StackInventory, detect_stack
+from stackweight.kubernetes.choice import with_cluster_choice
+from stackweight.kubernetes.repeats import repeated_workloads
 from stackweight.models.graph import Edge
 from stackweight.models.parsed_stack import (
     SCHEMA_VERSION,
@@ -63,6 +65,7 @@ FRAMEWORK_PARSERS: Final[Mapping[Framework, str]] = {
     "cdk": "stackweight.parsers.cloudformation.cdk:CdkParser",
     "arm": "stackweight.parsers.azure.parser:ArmParser",
     "bicep": "stackweight.parsers.azure.parser:BicepParser",
+    "kubernetes": "stackweight.parsers.kubernetes.parser:KubernetesParser",
 }
 """Where the parser class of each framework besides Terraform and Ansible is, as
 ``module:Class``. A module is imported when a stack first needs it."""
@@ -130,7 +133,12 @@ class StackParser:
         self._parsers: dict[Framework, RootParser] = dict(parsers or {})
 
     def parse(
-        self, root: Path, options: ParseOptions, *, allow_external_var_files: bool = False
+        self,
+        root: Path,
+        options: ParseOptions,
+        *,
+        allow_external_var_files: bool = False,
+        inventory: StackInventory | None = None,
     ) -> ParsedStack:
         """Parse every root of every framework under ``root`` into one ``ParsedStack``.
 
@@ -140,6 +148,7 @@ class StackParser:
                 to every root.
             allow_external_var_files: Accept absolute variable files outside ``root``. Only
                 set this for files a person named directly, never for uploaded options.
+            inventory: What to parse, when it is already known; else ``root`` is searched.
 
         Returns:
             The merged stack.
@@ -150,7 +159,7 @@ class StackParser:
         """
         created_at = self.clock()
         base = root.resolve()
-        inventory = detect_stack(base)
+        inventory = inventory or detect_stack(base)
         if inventory.kind == "empty":
             msg = f"no infrastructure code found in {root}: looked for {_known_frameworks()}"
             raise StackNotFound(msg)
@@ -170,10 +179,15 @@ class StackParser:
         parts.extend(self._ansible_parts(base, inventory, options, warnings))
         for framework, roots in inventory.roots.items():
             if framework not in ("terraform", "ansible"):
-                own = _framework_options(base, roots, options, allow_external_var_files, warnings)
+                own_options = _values_options if framework == "kubernetes" else _framework_options
+                own = own_options(base, roots, options, allow_external_var_files, warnings)
                 parts.extend(self._framework_parts(framework, base, roots, own))
         parts = _really_unused(parts, several_formats=len(inventory.roots) > 1)
-        return _merge(inventory, parts, warnings, created_at)
+        merged = _merge(inventory, parts, warnings, created_at)
+        repeats = repeated_workloads(merged.resources)
+        if repeats:
+            merged = merged.model_copy(update={"warnings": [*merged.warnings, *repeats]})
+        return with_cluster_choice(merged, options.clusters)
 
     def _ansible_parts(
         self,
@@ -232,10 +246,16 @@ def builtin_assumptions() -> Mapping[str, DataSourceAssumption]:
 
 
 def parse_stack(
-    root: Path, options: ParseOptions, *, allow_external_var_files: bool = False
+    root: Path,
+    options: ParseOptions,
+    *,
+    allow_external_var_files: bool = False,
+    inventory: StackInventory | None = None,
 ) -> ParsedStack:
     """Parse ``root`` with the default parsers. See :meth:`StackParser.parse`."""
-    return StackParser().parse(root, options, allow_external_var_files=allow_external_var_files)
+    return StackParser().parse(
+        root, options, allow_external_var_files=allow_external_var_files, inventory=inventory
+    )
 
 
 def apply_extraction(stack: ParsedStack, extraction: ExtractionResult) -> ParsedStack:
@@ -273,11 +293,39 @@ def _terraform_options(
     allow_external: bool,
     warnings: list[StackWarning],
 ) -> ParseOptions:
+    given = [f for f in options.var_files if not _is_values_file(f)]
+    kept = _usable_files(base, module_dir, given, allow_external, warnings)
+    return options.model_copy(update={"var_files": kept})
+
+
+def _is_values_file(path: Path) -> bool:
+    """Whether a variable file is for Helm: YAML, which Terraform does not read."""
+    return path.name.lower().endswith((".yaml", ".yml"))
+
+
+def _values_options(
+    base: Path,
+    _roots: list[Path],
+    options: ParseOptions,
+    allow_external: bool,
+    warnings: list[StackWarning],
+) -> ParseOptions:
+    """Return the options for charts: values files by their path from the stack."""
+    given = [f for f in options.var_files if _is_values_file(f)]
+    kept = _usable_files(base, base, given, allow_external, warnings)
+    return options.model_copy(update={"var_files": kept})
+
+
+def _usable_files(
+    base: Path,
+    directory: Path,
+    files: Iterable[Path],
+    allow_external: bool,
+    warnings: list[StackWarning],
+) -> list[Path]:
     kept: list[Path] = []
-    for given in options.var_files:
-        if given.suffix in (".yaml", ".yml"):  # a parameter file of another framework
-            continue
-        candidate = given if given.is_absolute() else module_dir / given
+    for given in files:
+        candidate = given if given.is_absolute() else directory / given
         resolved = candidate.resolve()
         inside = resolved.is_relative_to(base)
         if not inside and not (given.is_absolute() and allow_external):
@@ -296,7 +344,7 @@ def _terraform_options(
             )
         else:
             kept.append(resolved)
-    return options.model_copy(update={"var_files": kept})
+    return kept
 
 
 def _really_unused(parts: list[RootParse], *, several_formats: bool) -> list[RootParse]:

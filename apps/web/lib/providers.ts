@@ -7,7 +7,7 @@ import type { Schema } from "./api/paths";
 export type ProviderName = Schema<"ProviderName">;
 /** The providers whose prices the server downloads. */
 export type PricedProvider = Schema<"PricedProvider">;
-export type PlatformKind = "cloud" | "edge" | "hosting" | "data" | "outside";
+export type PlatformKind = "cloud" | "edge" | "hosting" | "data" | "cluster" | "outside";
 
 interface Platform {
   label: string;
@@ -30,6 +30,11 @@ export const PLATFORMS: Record<ProviderName, Platform> = {
   rediscloud: { label: "Redis Cloud", kind: "data", prefixes: ["rediscloud_"] },
   snowflake: { label: "Snowflake", kind: "data", prefixes: ["snowflake_"] },
   databricks: { label: "Databricks", kind: "data", prefixes: ["databricks_"] },
+  kubernetes: {
+    label: "Kubernetes",
+    kind: "cluster",
+    prefixes: ["kubernetes_", "helm_", "kubectl_"],
+  },
   outside: { label: "Outside services", kind: "outside", prefixes: ["outside_"] },
 };
 

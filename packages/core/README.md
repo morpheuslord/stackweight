@@ -22,8 +22,8 @@
 **Know what your infrastructure costs, how much load it carries and what breaks first, before
 you deploy it.**
 
-Stackweight reads Terraform and Ansible code without running it, and maps the app from the
-client to the last service it calls: AWS, Azure, Google Cloud, Cloudflare, Vercel, Netlify,
+Stackweight reads Terraform, Ansible, CloudFormation, CDK, Azure ARM, Bicep and Kubernetes
+code, Helm and Kustomize included, without running it, and maps the app from the client to the last service it calls: AWS, Azure, Google Cloud, Cloudflare, Vercel, Netlify,
 hosted databases such as Supabase, Neon, MongoDB Atlas and Upstash, and outside APIs. It
 prices every resource from the providers' own published prices, turns business numbers such as
 users and requests into load on each component, names the one that saturates first, and says
@@ -88,6 +88,12 @@ stackweight estimate ./my-terraform --prices aws.jsonl.gz
   templates, local modules and `existing` resources. About 300 Azure types map to the same
   resource types as Terraform. The Bicep and Azure tools are not needed and nothing is
   downloaded.
+- **Kubernetes.** Manifests, Kustomize overlays and Helm charts, read without `kubectl`,
+  `kustomize` or `helm`. Pods are packed onto the nodes of an EKS, AKS or GKE cluster by what
+  they ask for, with autoscalers, Karpenter, EKS Auto Mode, Fargate and Autopilot, and each
+  workload gets its share of the cost. Under load, the report names what is met first: the
+  pods' limits, the autoscaler's maximum, the node pool or the database behind them. See
+  [Estimate Kubernetes](https://github.com/morpheuslord/stackweight/blob/main/docs/getting-started/kubernetes.md).
 - **`stackweight parse`.** Parses a directory or a zip holding any of these formats, or
   several, into one `ParsedStack` file. Addresses of each format have their own prefix, so
   they never collide.

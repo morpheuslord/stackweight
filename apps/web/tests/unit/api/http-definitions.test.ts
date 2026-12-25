@@ -170,7 +170,7 @@ describe("catalog options", () => {
 
   it("has no options for a type of an unknown provider", async () => {
     const { api, requests } = source({});
-    expect(await api.catalogOptions("kubernetes_pod", "image")).toEqual([]);
+    expect(await api.catalogOptions("random_pet", "image")).toEqual([]);
     expect(requests).toHaveLength(0);
     expect(providerOfType("azurerm_linux_virtual_machine")).toBe("azure");
     expect(providerOfType("google_compute_instance")).toBe("gcp");

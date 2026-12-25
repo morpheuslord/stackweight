@@ -1,5 +1,5 @@
 site_name: Stackweight
-site_description: Cost, load and bottleneck estimation for Terraform and Ansible stacks.
+site_description: "Cost, load and bottleneck estimation from infrastructure code: Terraform, Ansible, CloudFormation, CDK, ARM, Bicep and Kubernetes."
 site_url: https://morpheuslord.github.io/stackweight/
 repo_url: https://github.com/morpheuslord/stackweight
 repo_name: morpheuslord/stackweight
@@ -54,6 +54,7 @@ nav:
       - Parse a CDK app: getting-started/cdk.md
       - Parse an Azure ARM template: getting-started/azure-arm.md
       - Parse a Bicep file: getting-started/bicep.md
+      - Estimate Kubernetes: getting-started/kubernetes.md
       - Estimate monthly cost: getting-started/estimate.md
       - Evaluate load and bottlenecks: getting-started/load.md
       - "A realistic example: a shop": getting-started/realistic-example.md

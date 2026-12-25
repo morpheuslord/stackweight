@@ -7,9 +7,9 @@ Do not edit it by hand.
 
 | Provider | Cost models | Free types | Hidden-cost rules | Expansions |
 |---|---|---|---|---|
-| AWS | 254 | 1250 | 18 | 3 |
+| AWS | 255 | 1250 | 19 | 3 |
 | Azure | 154 | 833 | 6 | 6 |
-| Google Cloud | 90 | 937 | 5 | 2 |
+| Google Cloud | 91 | 937 | 5 | 2 |
 | Cloudflare | 13 | 90 | 0 | 0 |
 | Vercel | 2 | 27 | 0 | 0 |
 | Netlify | 1 | 10 | 0 | 0 |
@@ -20,6 +20,7 @@ Do not edit it by hand.
 | Redis Cloud | 3 | 13 | 0 | 0 |
 | Snowflake | 2 | 33 | 0 | 0 |
 | Databricks | 3 | 34 | 0 | 0 |
+| Kubernetes | 0 | 37 | 0 | 0 |
 | Outside services | 1 | 0 | 0 | 0 |
 
 ## AWS
@@ -121,6 +122,7 @@ Do not edit it by hand.
 | `aws_eip` | `address_hours` (fixed) | yes |
 | `aws_eks_capability` | `capability_hours` (fixed) | no |
 | `aws_eks_cluster` | `cluster_hours` (fixed), `provisioned_control_plane` (fixed) | yes |
+| `aws_eks_fargate_pod` | `vcpu_hours` (fixed), `memory_hours` (fixed) | no |
 | `aws_eks_fargate_profile` | `pod_vcpu` (usage), `pod_memory` (usage) | no |
 | `aws_eks_node_group` | `instance_hours` (fixed), `node_volumes` (fixed) | yes |
 | `aws_elastic_beanstalk_environment` | `instance_hours` (fixed) | no |
@@ -2578,6 +2580,7 @@ Free types (no charge of their own):
 | `google_compute_security_policy_rule` | `rule` (fixed) | no |
 | `google_compute_snapshot` | `storage` (usage) | no |
 | `google_compute_vpn_tunnel` | `tunnel_hours` (fixed) | no |
+| `google_container_autopilot_pod` | `vcpu_hours` (fixed), `memory_hours` (fixed) | no |
 | `google_container_cluster` | `management_fee` (fixed), `default_pool_vcpu_hours` (fixed), `default_pool_memory_hours` (fixed), `default_pool_extended_memory_hours` (fixed), `default_pool_instance_hours` (fixed), `default_pool_large_memory_vcpu_premium` (fixed), `default_pool_large_memory_premium` (fixed), `default_pool_machine_gpu_hours` (fixed), `default_pool_machine_local_ssd` (fixed), `default_pool_boot_disks` (fixed), `default_pool_local_ssd` (fixed), `pod_vcpu` (usage), `pod_memory` (usage), `pod_storage` (usage) | yes |
 | `google_container_node_pool` | `vcpu_hours` (fixed), `memory_hours` (fixed), `extended_memory_hours` (fixed), `instance_hours` (fixed), `large_memory_vcpu_premium` (fixed), `large_memory_premium` (fixed), `machine_gpu_hours` (fixed), `machine_local_ssd` (fixed), `gpu_hours` (fixed), `boot_disks` (fixed), `local_ssd` (fixed) | yes |
 | `google_data_fusion_instance` | `instance_hours` (fixed) | no |
@@ -3919,6 +3922,51 @@ Free types (no charge of their own):
 - `databricks_workspace_conf`
 - `databricks_workspace_file`
 
+## Kubernetes
+
+| Type | Priced parts | Based on Infracost |
+|---|---|---|
+
+Free types (no charge of their own):
+
+- `kubernetes_annotations`
+- `kubernetes_api_service`
+- `kubernetes_certificate_signing_request`
+- `kubernetes_cluster_role`
+- `kubernetes_cluster_role_binding`
+- `kubernetes_config_map`
+- `kubernetes_config_map_v1_data`
+- `kubernetes_csi_driver`
+- `kubernetes_default_service_account`
+- `kubernetes_endpoint_slice`
+- `kubernetes_endpoints`
+- `kubernetes_env`
+- `kubernetes_gateway_class`
+- `kubernetes_horizontal_pod_autoscaler`
+- `kubernetes_http_route`
+- `kubernetes_ingress_class`
+- `kubernetes_labels`
+- `kubernetes_limit_range`
+- `kubernetes_mutating_webhook_configuration`
+- `kubernetes_namespace`
+- `kubernetes_network_policy`
+- `kubernetes_node_class`
+- `kubernetes_node_taint`
+- `kubernetes_pod_disruption_budget`
+- `kubernetes_priority_class`
+- `kubernetes_resource_quota`
+- `kubernetes_role`
+- `kubernetes_role_binding`
+- `kubernetes_runtime_class`
+- `kubernetes_scaled_object`
+- `kubernetes_secret`
+- `kubernetes_secret_v1_data`
+- `kubernetes_service`
+- `kubernetes_service_account`
+- `kubernetes_storage_class`
+- `kubernetes_token_request`
+- `kubernetes_validating_webhook_configuration`
+
 ## Outside services
 
 | Type | Priced parts | Based on Infracost |
@@ -3934,6 +3982,7 @@ Free types (no charge of their own):
 | `aws.documentdb_extended_support` | resource | `aws_docdb_cluster_instance` | DocumentDB 3.6 left standard support on 30 March 2026. Every vCPU hour of its instances is charged on top, twice as much from the third year. |
 | `aws.ebs_root_volumes` | resource | `aws_instance` | Every instance has an EBS root volume that is charged like any other volume, even when the code never declares it. |
 | `aws.ebs_snapshots` | resource | `aws_backup_plan`, `aws_dlm_lifecycle_policy` | Backup plans and lifecycle policies keep EBS snapshots, which are charged per GB-month of changed blocks stored. |
+| `aws.eks_auto_mode_fee` | resource | `aws_eks_node_group` | EKS Auto Mode starts and patches the nodes for you, and charges a fee an hour for each of them on top of the price of the instance. |
 | `aws.eks_extended_support` | resource | `aws_eks_cluster` | An EKS cluster on a Kubernetes version past standard support pays the extended support rate on top of the hourly one, six times as much in all. With the upgrade policy STANDARD, AWS upgrades the cluster at that point instead and nothing is added. |
 | `aws.elasticache_extended_support` | resource | `aws_elasticache_cluster`, `aws_elasticache_replication_group` | Redis OSS versions past the end of standard support add 80% to the price of every node, and 160% from the third year. Valkey and later versions do not. |
 | `aws.inter_region_transfer` | flow | `*` | Data sent to another AWS region, to a resource of this stack or to a hosted service that runs there, is charged per GB by the pair of regions. Data coming in is free. |
@@ -3942,7 +3991,7 @@ Free types (no charge of their own):
 | `aws.lb_capacity_units` | resource | `aws_lb` | Load balancers charge per capacity unit hour on top of their hourly charge. Each hour is billed on the largest of new connections, active connections, data processed and (for application load balancers) rule evaluations, divided by what one unit covers. The estimate works out each hour of the day's load profile and adds them up, so a sharp evening peak costs more than the monthly average would show. |
 | `aws.nat_data_processing` | flow | `*` | A NAT gateway charges for every GB it processes, in addition to its hourly charge. The amount comes from the data flows that pass through it. |
 | `aws.opensearch_extended_support` | resource | `aws_opensearch_domain`, `aws_elasticsearch_domain` | Search engine versions past the end of standard support pay a rate for each normalized instance hour, and the oldest of them, since 7 November 2026, as much again as the instances themselves cost. |
-| `aws.public_ipv4` | resource | `aws_instance`, `aws_lb` | AWS charges by the hour for every public IPv4 address. An instance launched with a public address and each zone node of an internet-facing load balancer hold one. Elastic IPs are priced by their own cost model, so a NAT gateway's address is counted there. |
+| `aws.public_ipv4` | resource | `aws_instance`, `aws_lb`, `aws_elb` | AWS charges by the hour for every public IPv4 address. An instance launched with a public address and each zone node of an internet-facing load balancer hold one. Elastic IPs are priced by their own cost model, so a NAT gateway's address is counted there. |
 | `aws.rds_extended_support` | resource | `aws_db_instance`, `aws_rds_cluster_instance` | RDS and Aurora charge for every vCPU hour (or capacity unit hour) of an engine major version past the end of standard support. For most engines the rate doubles in the third year. |
 | `aws.rds_managed_secret` | resource | `aws_db_instance`, `aws_rds_cluster` | With manage_master_user_password, RDS keeps the master password in a Secrets Manager secret that it creates and rotates. The secret is charged by the month like any other. |
 | `aws.regional_public_transfer` | flow | `*` | The service at the other end runs in AWS in the same region, so data over public addresses is charged at the regional rate in each direction instead of as internet egress. A private endpoint or peering, where the service offers one, changes this charge. |
@@ -4481,6 +4530,7 @@ component unpriced with reason `price_not_found`; it never produces a wrong pric
 | rule `aws.documentdb_extended_support` | `extended_support_vcpu_hours` | AmazonDocDB | `usagetype_name: ExtendedSupport:${'2028-03-31' <= priced_on ? 'Yr3' : 'Yr1-Yr2'}:DocumentDB3.6:${resource.attrs.instance_class.part('.', 1)}` |
 | rule `aws.ebs_root_volumes` | `root_volume_storage` | AmazonEC2 | `productFamily: Storage`; `volumeApiName: ${resource.attrs.root_block_device[0].volume_type}` |
 | rule `aws.ebs_snapshots` | `snapshot_storage` | AmazonEC2 | `productFamily: Storage Snapshot`; `usagetype_suffix: EBS:SnapshotUsage` |
+| rule `aws.eks_auto_mode_fee` | `auto_mode_hours` | AmazonEKS | `eKSProductType: AutoMode`; `instanceType: ${resource.attrs.instance_types[0]}` |
 | rule `aws.eks_extended_support` | `extended_support_hours` | AmazonEKS | `usagetype_suffix: AmazonEKS-Hours:extendedSupport` |
 | rule `aws.elasticache_extended_support` | `extended_support_node_hours` | AmazonElastiCache | `usagetype_name: ExtendedSupport${tables.cache_extended_year_three[string(resource.attrs.engine_version).capture('^([0-9]+)')] <= priced_on ? 'Yr3' : 'Yr1_Yr2'}-NodeUsage:${resource.attrs.node_type}` |
 | rule `aws.inter_region_transfer` | `inter_region_transfer` | AWSDataTransfer | `productFamily: Data Transfer`; `toRegionCode: ${flow.target_region}`; `transferType: InterRegion Outbound` |

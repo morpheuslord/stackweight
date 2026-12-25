@@ -7,7 +7,7 @@ import { Providers } from "./providers";
 
 export const metadata: Metadata = {
   title: { default: "Stackweight", template: "%s - Stackweight" },
-  description: "Cost, load and bottlenecks for Terraform and Ansible stacks.",
+  description: "Cost, load and bottlenecks from infrastructure code.",
 };
 
 export const viewport: Viewport = {

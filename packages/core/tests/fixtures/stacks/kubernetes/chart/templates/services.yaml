@@ -1,0 +1,54 @@
+{{- $full := include "names.full" . -}}
+{{- range $name, $service := .Values.services }}
+{{- $labels := include "names.labels" (dict "root" $ "name" $name) }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $full }}-{{ $name }}
+  labels: {{- $labels | nindent 4 }}
+spec:
+  {{- if not $service.autoscaling }}
+  replicas: {{ $service.replicas | default $.Values.defaults.replicas }}
+  {{- end }}
+  selector:
+    matchLabels: {app: {{ $name }}}
+  template:
+    metadata:
+      labels:
+        app: {{ $name }}
+        {{- $labels | nindent 8 }}
+      annotations:
+        checksum/config: {{ include (print $.Template.BasePath "/config.yaml") $ | sha256sum }}
+    spec:
+      containers:
+        {{- include "store.container" (dict "root" $ "name" $name "service" $service) | nindent 8 }}
+      {{- with $.Values.nodeSelector }}
+      nodeSelector: {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with $.Values.tolerations }}
+      tolerations: {{- toYaml . | nindent 8 }}
+      {{- end }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $full }}-{{ $name }}
+spec:
+  selector: {app: {{ $name }}}
+  ports: [{port: {{ $service.port }}}]
+{{- with $service.autoscaling }}
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: {{ $full }}-{{ $name }}
+spec:
+  scaleTargetRef: {apiVersion: apps/v1, kind: Deployment, name: {{ $full }}-{{ $name }}}
+  minReplicas: {{ .min }}
+  maxReplicas: {{ .max }}
+  metrics:
+    - type: Resource
+      resource: {name: cpu, target: {type: Utilization, averageUtilization: {{ .cpu }}}}
+{{- end }}
+{{- end }}

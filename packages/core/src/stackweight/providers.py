@@ -2,12 +2,14 @@
 
 A platform is a cloud (AWS, Azure, Google Cloud), an edge network (Cloudflare), a hosting
 platform (Vercel, Netlify), a managed data service (Supabase, Neon, MongoDB Atlas, Upstash,
-Redis Cloud, Snowflake, Databricks) or ``outside``: a service nobody's code declares, named
+Redis Cloud, Snowflake, Databricks), a ``kubernetes`` cluster, whose nodes, disks and load
+balancers belong to a cloud, or ``outside``: a service nobody's code declares, named
 in the load definitions or found in the application's settings.
 """
 
 from __future__ import annotations
 
+import re
 from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Final, Literal, get_args
@@ -42,6 +44,7 @@ type ProviderName = Literal[
     "rediscloud",
     "snowflake",
     "databricks",
+    "kubernetes",
     "outside",
 ]
 type PricedProvider = Literal[
@@ -57,7 +60,7 @@ type PricedProvider = Literal[
     "upstash",
 ]
 """The providers whose prices a program can read, from a price list or published pages."""
-type PlatformKind = Literal["cloud", "edge", "hosting", "data", "outside"]
+type PlatformKind = Literal["cloud", "edge", "hosting", "data", "cluster", "outside"]
 
 GLOBAL_REGION: Final = "global"
 """The region of a resource whose platform has no regions, and of prices that hold everywhere."""
@@ -107,6 +110,15 @@ _ALL: Final = (
     Platform("rediscloud", "Redis Cloud", "data", ("rediscloud_",), "rediscloud", True, "none"),
     Platform("snowflake", "Snowflake", "data", ("snowflake_",), "snowflake", False, "none"),
     Platform("databricks", "Databricks", "data", ("databricks_",), "databricks", False, "none"),
+    Platform(
+        "kubernetes",
+        "Kubernetes",
+        "cluster",
+        ("kubernetes_", "helm_", "kubectl_"),
+        "kubernetes",
+        True,
+        "none",
+    ),
     Platform(OUTSIDE, "Outside services", "outside", ("outside_",), OUTSIDE, False, "none"),
 )
 
@@ -143,6 +155,8 @@ _RENAMED_PREFIXES: Final = (
     ("cloudflare_access_", "cloudflare_zero_trust_access_"),
     ("cloudflare_tunnel", "cloudflare_zero_trust_tunnel_cloudflared"),
 )
+_KUBERNETES_VERSION: Final = re.compile(r"_v[0-9]+(?:(?:alpha|beta)[0-9]+)?$")
+_KUBERNETES_RENAMED: Final = {"kubernetes_daemon_set": "kubernetes_daemonset"}
 
 
 def canonical_type(resource_type: str) -> str:
@@ -153,6 +167,10 @@ def canonical_type(resource_type: str) -> str:
     the same thing, so the catalog knows only the current one; addresses keep the name the
     code uses. The AWS provider keeps ``aws_alb`` as another name of ``aws_lb``.
     """
+    if resource_type.startswith("kubernetes_"):
+        # kubernetes_deployment_v1 and kubernetes_deployment are one type.
+        plain = _KUBERNETES_VERSION.sub("", resource_type)
+        return _KUBERNETES_RENAMED.get(plain, plain)
     renamed = _RENAMED.get(resource_type)
     if renamed is not None:
         return renamed

@@ -86,7 +86,7 @@ Exit code 0 on success, 1 when a schema file cannot be read, 2 for a malformed o
 ## `stackweight parse`
 
 ```text
-stackweight parse PATH --out FILE [--var-file F]... [--var KEY=VALUE]... [--workspace W] [--extra-var KEY=VALUE]...
+stackweight parse PATH --out FILE [--var-file F]... [--var KEY=VALUE]... [--workspace W] [--extra-var KEY=VALUE]... [--cluster [ROOT:]KEY=VALUE,...]...
 ```
 
 Parses a stack and writes the result as [`ParsedStack`](parsed-stack.md) JSON. The stack may hold
@@ -100,19 +100,22 @@ one format or several, and the format of each part is found from the files:
 | AWS CDK | `cdk.json`, or a `cdk.out` folder | [CDK](../getting-started/cdk.md) |
 | Azure ARM | JSON files whose `$schema` is a deployment template's | [ARM templates](../getting-started/azure-arm.md) |
 | Bicep | `.bicep` files that deploy something and that no other file uses | [Bicep](../getting-started/bicep.md) |
+| Kubernetes | Manifests, folders with a `kustomization.yaml`, and Helm charts (`Chart.yaml`) | [Kubernetes](../getting-started/kubernetes.md) |
 
 Nothing in the stack is run. Terraform, CloudFormation, ARM and Bicep are evaluated by Stackweight's own
-evaluators, Ansible templates by a sandboxed Jinja environment with no lookups, and a CDK app is
-read from the `cdk.out` that `cdk synth` wrote.
+evaluators, Ansible templates by a sandboxed Jinja environment with no lookups, Helm templates and
+Kustomize overlays by Stackweight's own readers, and a CDK app is read from the `cdk.out` that
+`cdk synth` wrote.
 
 | Argument or option | Required | Meaning |
 |---|---|---|
-| `PATH` | yes | A stack directory or a `.zip` archive. A zip is checked and extracted into a temporary directory that is removed afterwards |
+| `PATH` | yes | A stack directory or a `.zip` archive. A zip is checked and extracted into a temporary directory that is removed afterwards. A Kustomize overlay's own directory is read with the bases it names beside it |
 | `--out FILE` | yes | File to write the JSON to. Its directory must exist; an existing file is replaced |
-| `--var-file F` | no | Terraform variable file (`.tfvars`, `.tfvars.json`), or a parameter file for CloudFormation, SAM and CDK (`.json`, `.yaml`, `samconfig.toml`) or for ARM and Bicep (`.json`, `.bicepparam`). A path that exists from the current directory is used as given; otherwise it is looked up from each root inside the stack and must stay inside it. Repeat for several files, applied in order |
-| `--var KEY=VALUE` | no | Terraform variable or template parameter that wins over every file. `AWS::Region`, `AWS::AccountId` and `AWS::StackName` can be given too, and for ARM and Bicep `location`, which also sets where the resource group is. In a stack of several formats, each takes the names it knows. A value starting with `[` or `{` is read as JSON; anything else is a string |
+| `--var-file F` | no | Terraform variable file (`.tfvars`, `.tfvars.json`), a parameter file for CloudFormation, SAM and CDK (`.json`, `.yaml`, `samconfig.toml`) or for ARM and Bicep (`.json`, `.bicepparam`), or a Helm values file (`.yaml`, `.yml`). A path that exists from the current directory is used as given; otherwise it is looked up from each root inside the stack (Helm values files from the stack itself) and must stay inside it. Repeat for several files, applied in order |
+| `--var KEY=VALUE` | no | Terraform variable, template parameter or Helm value (`image.tag=1.2`) that wins over every file. `AWS::Region`, `AWS::AccountId` and `AWS::StackName` can be given too, and for ARM and Bicep `location`, which also sets where the resource group is. In a stack of several formats, each takes the names it knows. A value starting with `[` or `{` is read as JSON; anything else is a string |
 | `--workspace W` | no | Value of `terraform.workspace`; default `default` |
 | `--extra-var KEY=VALUE` | no | Ansible extra var that wins over every other Ansible variable. Values are read the same way as `--var` |
+| `--cluster [ROOT:]KEY=VALUE,...` | no | What Kubernetes objects run on when the stack has no cluster, or which of its clusters. Keys: `cloud` (`aws`, `azure`, `gcp`), `region`, `node_type` (or `fargate`, `autopilot`), `nodes`, `min_nodes`, `max_nodes`, `cluster` (an address). With `ROOT:` it is for one directory of manifests only; repeat for several. See [Kubernetes](../getting-started/kubernetes.md#say-what-the-pods-run-on) |
 
 Every root in the stack is parsed and merged into one graph. `stack_kind` is the format that was read (`terraform`, `ansible` and so on), or `mixed` for
 more than one, and `frameworks` lists them all. Addresses never collide:
@@ -134,7 +137,11 @@ more than one, and `frameworks` lists them all. Addresses never collide:
 - ARM and Bicep addresses start with `arm.` and `bicep.`, then name the modules, the type and
   the resource: `arm.azurerm_linux_virtual_machine.vm-web-0`,
   `bicep.module.web[0].azurerm_public_ip.address`. With several templates the file's path and a
-  colon follow the prefix (`bicep.envs/prod/main.bicep:azurerm_virtual_network.vnet`).
+  colon follow the prefix (`bicep.envs/prod/main.bicep:azurerm_virtual_network.vnet`);
+- Kubernetes addresses are `kubernetes.<type>.<namespace>/<name>`, such as
+  `kubernetes.kubernetes_deployment.shop/web`. With several overlays, charts or directories
+  the root's path and a colon follow the prefix
+  (`kubernetes.overlays/production:kubernetes_deployment.shop/web`).
 
 Problems inside the stack do not stop the parse. Syntax errors, unreadable or
 vault-encrypted files, unmapped cloud modules and types, and skipped archive entries become
@@ -168,7 +175,7 @@ account. A rule that cannot be read is shown as not known, never as open or clos
 | `--fail-on-findings` | no | Exit with 1 when a warning was found, for use in CI |
 | `--catalog DIR` | no | Catalog directory to use instead of the one shipped with the package |
 
-It takes the same `--var-file`, `--var`, `--workspace` and `--extra-var` options as
+It takes the same `--var-file`, `--var`, `--workspace`, `--extra-var` and `--cluster` options as
 `stackweight parse`.
 
 Warnings are given for a resource behind Cloudflare or CloudFront that also accepts traffic
@@ -256,7 +263,7 @@ header (the others are still described), 2 when a file does not exist.
 ## `stackweight estimate`
 
 ```text
-stackweight estimate PATH --prices FILE... [--usage FILE] [--adjustments FILE] [--format table|json] [--out FILE] [--catalog DIRECTORY] [--var-file F]... [--var KEY=VALUE]... [--workspace W] [--extra-var KEY=VALUE]... [--quiet]
+stackweight estimate PATH --prices FILE... [--usage FILE] [--adjustments FILE] [--format table|json] [--out FILE] [--catalog DIRECTORY] [--var-file F]... [--var KEY=VALUE]... [--workspace W] [--extra-var KEY=VALUE]... [--cluster [ROOT:]KEY=VALUE,...]... [--quiet]
 ```
 
 Estimates the monthly cost of a stack. A directory or zip is parsed first, as
@@ -274,16 +281,19 @@ cost](../getting-started/estimate.md) for a walk-through.
 | `--format` | no | `table` (default) or `json`. JSON has sorted keys and is the same, byte for byte, for the same inputs |
 | `--out FILE` | no | Write the output to `FILE`; standard output then gets `wrote FILE: total X USD per month` |
 | `--catalog DIRECTORY` | no | Use this catalog directory instead of the shipped one. It must pass `catalog validate` |
-| `--var-file`, `--var`, `--workspace`, `--extra-var` | no | As for `stackweight parse`. Ignored, with a warning, when `PATH` is a `ParsedStack` file |
+| `--var-file`, `--var`, `--workspace`, `--extra-var`, `--cluster` | no | As for `stackweight parse`. Ignored, with a warning, when `PATH` is a `ParsedStack` file |
 | `--quiet`, `-q` | no | Do not show the progress line (see [Progress line](#progress-line)) |
 
 The table lists each line item (resource, component, category, quantity with its unit,
 monthly cost), then the total, the low and high range, the total in the display currency
 when one is set, the coverage counts, every resource or hidden-cost item that is not
-priced with its reason, and the snapshot id per provider.
+priced with its reason, and the snapshot id per provider. A stack with Kubernetes workloads
+also gets, per cluster, how many nodes the pods need, how full they are and each workload's
+share of their cost. When nothing at all could be priced, the total reads "not known".
 
 Warnings on standard error: a provider in the stack with no snapshot (its resources are
-not priced), and a usage entry whose address is not in the stack.
+not priced), a usage entry whose address is not in the stack, and what Kubernetes files leave
+out (a base or chart that is not there, a file with an error), at most five of them.
 
 | Exit code | When |
 |---|---|
@@ -294,7 +304,7 @@ not priced), and a usage entry whose address is not in the stack.
 ## `stackweight evaluate`
 
 ```text
-stackweight evaluate PATH --prices FILE... --definitions FILE [--scenario FILE] [--usage FILE] [--adjustments FILE] [--benchmarks DIR] [--profile SPEC | --csv FILE] [--sweep] [--top N] [--format table|json] [--out FILE] [--catalog DIRECTORY] [--var-file F]... [--var KEY=VALUE]... [--workspace W] [--extra-var KEY=VALUE]... [--quiet]
+stackweight evaluate PATH --prices FILE... --definitions FILE [--scenario FILE] [--usage FILE] [--adjustments FILE] [--benchmarks DIR] [--profile SPEC | --csv FILE] [--sweep] [--top N] [--format table|json] [--out FILE] [--catalog DIRECTORY] [--var-file F]... [--var KEY=VALUE]... [--workspace W] [--extra-var KEY=VALUE]... [--cluster [ROOT:]KEY=VALUE,...]... [--quiet]
 ```
 
 Evaluates cost, load and bottlenecks of a stack under one scenario. The stack is read as
@@ -318,7 +328,7 @@ library's capacities, then the stack is priced with the usage the load produced.
 | `--format` | no | `table` (default) or `json`. JSON is the canonical evaluation without its wall time: sorted keys, the same byte for byte for the same inputs |
 | `--out FILE` | no | Write the output to `FILE`; standard output then gets `wrote FILE: total X USD per month, top bottleneck ADDRESS DIMENSION at P%` |
 | `--catalog DIRECTORY` | no | As for `estimate` |
-| `--var-file`, `--var`, `--workspace`, `--extra-var` | no | As for `stackweight parse`. Ignored, with a warning, when `PATH` is a `ParsedStack` file |
+| `--var-file`, `--var`, `--workspace`, `--extra-var`, `--cluster` | no | As for `stackweight parse`. Ignored, with a warning, when `PATH` is a `ParsedStack` file |
 | `--quiet`, `-q` | no | Do not show the progress line (see [Progress line](#progress-line)) |
 
 The table shows the scenario name, the total, range, display currency and coverage as
@@ -443,7 +453,7 @@ the project. Only the parsed result is sent, never file contents.
 |---|---|---|
 | `PATH` | yes | A stack directory or a `.zip` archive |
 | `--project ID` | no | Project id; overrides the environment and the configuration file |
-| `--var-file`, `--var`, `--workspace`, `--extra-var` | no | As for `stackweight parse` |
+| `--var-file`, `--var`, `--workspace`, `--extra-var`, `--cluster` | no | As for `stackweight parse` |
 | `--dry-run` | no | Parse only. Nothing is sent and no URL or key is needed |
 | `--out FILE` | no | Also write the `ParsedStack` JSON that is sent (or would be) to `FILE` |
 | `--url`, `--ca-bundle`, `--allow-http` | no | As for `agent login`, for this run only |

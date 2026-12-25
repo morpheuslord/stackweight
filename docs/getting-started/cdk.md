@@ -110,8 +110,8 @@ The same shop written in Terraform, Ansible and CloudFormation gives the same fi
 | Function code, images and other assets | Not read. They are not needed in the zip |
 
 The app's own code, `node_modules` and the templates that `cdk.out` does not name are ignored. Two
-apps in one upload are both read. A CDK app may be in the same upload as Terraform, Ansible or
-CloudFormation.
+apps in one upload are both read. A CDK app may be in the same upload as any other
+format.
 
 ## Region and account
 

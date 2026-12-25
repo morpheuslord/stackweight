@@ -35,6 +35,7 @@ from stackweight.parsers.terraform.parser import TerraformParser
 | `var_overrides` | `dict[str, JSONValue]` | `{}` | Variable and template parameter values that win over every file. `AWS::Region`, `AWS::AccountId` and, for Azure templates, `location` may be among them |
 | `workspace` | `str` | `"default"` | Value of `terraform.workspace` |
 | `extra_vars` | `dict[str, JSONValue]` | `{}` | Ansible extra vars; they win over every other Ansible variable |
+| `clusters` | `dict[str, ClusterChoice]` | `{}` | What Kubernetes objects run on, by the directory they are in; `""` is for every directory without its own. See [Kubernetes](#kubernetes) |
 
 Unknown fields are rejected.
 
@@ -104,6 +105,33 @@ from stackweight.parsers.azure.parser import ArmParser, BicepParser
 
 `ArmParser(clock=...)` and `BicepParser(clock=...)` take a function that returns the time
 `utcNow()` gives.
+## Kubernetes
+
+```python
+from stackweight.kubernetes.choice import ClusterChoice
+from stackweight.parsers.registry import parse_stack
+```
+
+`parse_stack(root, options)` reads every format in a directory, manifests, Kustomize overlays and
+Helm charts included, into one [`ParsedStack`](parsed-stack.md). `var_files` with a `.yaml` or
+`.yml` name are Helm values files, and `var_overrides` are Helm values too
+(`{"image.tag": "1.2"}`).
+
+`ClusterChoice` says what the objects run on when the stack does not: `cloud`, `region`,
+`node_type`, `nodes`, `min_nodes`, `max_nodes`, or `cluster` for the address of one of several.
+Every field may be left out; what is missing becomes an unknown to fill in on the resource
+`kubernetes.kubernetes_cluster.cluster`.
+
+`Estimate.clusters` is a list of `ClusterFit`, one per cluster that runs something:
+
+| Field | Meaning |
+|---|---|
+| `address` | The cluster |
+| `pools` | Per node pool: `address`, `machine`, `nodes` (the average over the day) with `nodes_lowest` and `nodes_highest`, `limit`, `sized_by_pods`, what one node leaves for pods (`node_cpu`, `node_memory_gib`, `node_pods`), `cpu_share` and `memory_share` asked for, `monthly_usd` and `reason` |
+| `workloads` | Per workload: `address`, `pods` that run, the `cpu` and `memory_gib` they ask for, `runs_on`, `monthly_usd` and `note`. The amounts are shares of the pools' cost, not on top of it |
+| `unused_usd` | What the nodes cost that no workload asks for |
+| `waiting` | Pods without a node in the busiest hour, with the reason |
+| `notes` | What is assumed about the cluster |
 
 ## Safe ingestion
 
@@ -118,8 +146,9 @@ from stackweight.ingest.inventory import detect_stack
   `too_large`, `ratio`, `encrypted` or `not_a_zip`, and leaves nothing behind.
 - `ArchiveLimits` defaults: 20,000 entries, 1 GiB extracted, compression ratio 200.
 - `detect_stack(root)` returns a `StackInventory` with `kind` (the one format found, such as
-  `terraform` or `cloudformation`, or `mixed` or `empty`), `roots` (the roots of each format),
-  `terraform_roots`, `ansible_roots` and `files_total`.
+  `terraform` or `kubernetes`, or `mixed` or `empty`), `roots` (the roots of each format),
+  `terraform_roots`, `ansible_roots` and `files_total`. An overlay, a chart and a set of
+  manifests are each a root.
 
 ## YAML
 

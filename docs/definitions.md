@@ -114,6 +114,9 @@ nesting and evaluation cost.
 | `disk_bytes` | size (bytes it reads and writes) | `disk_bytes_per_s` |
 | `custom:<name>` | count | `custom:<name>_per_s` |
 
+Kubernetes clusters add two dimensions that no operation names, `pods` and `nodes`: what the load
+makes an autoscaler start, against the most it may start.
+
 Sizes are written as `2KiB`, `500KB` or a plain number of bytes; `KB`, `MB` and `GB` are
 powers of 1000 and `KiB`, `MiB` and `GiB` powers of 1024. Durations are written as `40ms`,
 `2s` or a plain number of milliseconds. A size on a count operation is an error.
@@ -208,8 +211,13 @@ Targets can be written as:
   Stackweight derives (a Multi-AZ standby, a load balancer's zone nodes); add `derived` to
   match those instead: `{type: aws_db_instance, tags: {role: primary}, derived: standby}`.
 
-Selectors do not depend on how the stack names its resources, so one definition file fits the
-Terraform, Ansible, CloudFormation and CDK versions of the same stack, whose addresses differ.
+A Kubernetes Ingress, Gateway or Service can be named too. It stands for what answers for it: the
+load balancer the cloud makes for it, or else the workloads the Service selects. See
+[Load on pods](getting-started/kubernetes.md#load-on-pods).
+
+Selectors do not depend on how the stack names its resources, so one definition file fits every
+version of the same stack, whether it is written for Terraform, Ansible, CloudFormation, CDK,
+ARM or Bicep, whose addresses differ.
 
 Splits: `even` divides each share equally; `all` gives every target the full share;
 `weighted` divides by `weights`; `by_zone` keeps each share in the source's zone and divides

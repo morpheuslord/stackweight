@@ -13,7 +13,14 @@ from typing import Protocol
 from stackweight.models.resource import Resource
 from stackweight.models.values import Source, Unknown
 
-__all__ = ["EstimateGraph", "assumed_keys", "input_sources", "mark_assumed", "usage_activation"]
+__all__ = [
+    "EstimateGraph",
+    "assumed_keys",
+    "input_sources",
+    "mark_assumed",
+    "usage_activation",
+    "with_resources",
+]
 
 
 class EstimateGraph(Protocol):
@@ -35,6 +42,32 @@ class EstimateGraph(Protocol):
     def region_of(self, address: str) -> str | None:
         """Return the resource's region, or ``None`` when not known."""
         ...
+
+
+class _Replaced:
+    """A graph with some of its resources replaced; places stay as they were."""
+
+    def __init__(self, graph: EstimateGraph, replaced: Mapping[str, Resource]) -> None:
+        self._graph = graph
+        self._resources = {**graph.resources, **replaced}
+
+    @property
+    def resources(self) -> Mapping[str, Resource]:
+        return self._resources
+
+    def zone_of(self, address: str) -> str | None:
+        return self._graph.zone_of(address)
+
+    def zones_of(self, address: str) -> list[str]:
+        return self._graph.zones_of(address)
+
+    def region_of(self, address: str) -> str | None:
+        return self._graph.region_of(address)
+
+
+def with_resources(graph: EstimateGraph, replaced: Mapping[str, Resource]) -> EstimateGraph:
+    """Return ``graph`` with resources replaced by address; nothing moves."""
+    return _Replaced(graph, replaced) if replaced else graph
 
 
 def usage_activation(

@@ -1,0 +1,21 @@
+# What AWS adds an hour to the price of each node that EKS Auto Mode runs. The rate depends on
+# the instance type, and is on demand whatever way the instance itself is bought.
+- id: aws.eks_auto_mode_fee
+  title: EKS Auto Mode management fee
+  provider: aws
+  scope: resource
+  applies_to: [aws_eks_node_group]
+  when: "has(resource.attrs.auto_mode) && resource.attrs.auto_mode == true"
+  components:
+    - id: auto_mode_hours
+      unit: hour
+      quantity: "month_hours * resource.attrs.scaling_config[0].desired_size"
+      price:
+        service: AmazonEKS
+        filters:
+          eKSProductType: AutoMode
+          instanceType: "${resource.attrs.instance_types[0]}"
+  explanation: >-
+    EKS Auto Mode starts and patches the nodes for you, and charges a fee an hour for each of
+    them on top of the price of the instance.
+  reference: https://aws.amazon.com/eks/pricing/

@@ -32,6 +32,7 @@ from stackweight.parsers.terraform.providers import (
 )
 from stackweight.parsers.terraform.references import Reference, find_references
 from stackweight.parsers.terraform.scope import Preevaluated, Scope
+from stackweight.parsers.terraform.secrets import without_secrets
 from stackweight.parsers.terraform.syntax import Conditional
 from stackweight.parsers.terraform.variables import unknown_record_for
 from stackweight.providers import canonical_type
@@ -113,7 +114,7 @@ class InstanceBuilder:
             type=canonical_type(type_),
             name=block.labels[1],
             mode="data" if block.kind is BlockKind.DATA else "managed",
-            attributes=attrs,
+            attributes=without_secrets(type_, attrs),
             placement=build_placement(region, attrs, targets, self.resources),
             conditional=_is_conditional(block),
             source_ref=Origin(file=block.origin.file, line=block.origin.line),

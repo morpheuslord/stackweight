@@ -1,0 +1,10 @@
+apiVersion: v2
+name: store
+description: The store of the kustomize fixture, as a chart
+type: application
+version: 2.4.0
+appVersion: "7.3.1"
+kubeVersion: ">=1.29.0-0"
+dependencies:
+  - {name: cache, version: 1.x.x, repository: "https://charts.example.com", condition: cache.enabled}
+  - {name: names, version: 0.1.0, repository: "file://charts/names"}

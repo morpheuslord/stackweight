@@ -1,0 +1,26 @@
+# aws_eks_fargate_pod: the pods of one Kubernetes workload that a Fargate profile runs.
+# Stackweight adds it to the workload; no provider declares it. Fargate bills each pod for the
+# size it is given, by the second. The first 20 GB of its storage are free.
+# Price filters use the attribute names of the AWS Price List API offer files.
+type: aws_eks_fargate_pod
+provider: aws
+references:
+  - https://aws.amazon.com/fargate/pricing/
+  - https://docs.aws.amazon.com/eks/latest/userguide/fargate-pod-configuration.html
+components:
+  - id: vcpu_hours
+    unit: vCPU-hour
+    quantity: "month_hours * attrs.pods * attrs.vcpu"
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonEKS
+      filters:
+        usagetype_name: "Fargate-vCPU-Hours:perCPU"
+  - id: memory_hours
+    unit: GB-hour
+    quantity: "month_hours * attrs.pods * attrs.memory_gb"
+    filters_checked: 2026-12-25
+    price:
+      service: AmazonEKS
+      filters:
+        usagetype_name: Fargate-GB-Hours

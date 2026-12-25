@@ -86,7 +86,7 @@ def detect_stack(root: Path) -> StackInventory:
     ansible: set[Path] = set()
     files_total = 0
     tree = Tree(base)
-    for directory, files in _walk(base):
+    for directory, files in walk_files(base):
         files_total += len(files)
         tree.add(directory, files)
         rel = directory.relative_to(base)
@@ -107,7 +107,23 @@ def detect_stack(root: Path) -> StackInventory:
     return StackInventory(kind=_kind(list(roots)), roots=roots, files_total=files_total)
 
 
-def _walk(base: Path) -> Iterable[tuple[Path, list[Path]]]:
+def tree_for(framework: Framework, base: Path) -> Tree:
+    """Return the files of ``base`` as the finder of ``framework`` sees them.
+
+    The finders before it have claimed theirs, so a parser that looks for its files again finds
+    the same ones the stack detector did.
+    """
+    tree = Tree(base)
+    for directory, files in walk_files(base):
+        tree.add(directory, files)
+    for name, finder in FINDERS:
+        if name == framework:
+            break
+        finder(tree)
+    return tree
+
+
+def walk_files(base: Path) -> Iterable[tuple[Path, list[Path]]]:
     """Yield each directory with its regular files, never following links."""
     for dirpath, dirnames, filenames in os.walk(base):  # followlinks is False by default
         directory = Path(dirpath)
@@ -153,7 +169,7 @@ def _is_playbook(path: Path) -> bool:
         text = path.read_text(encoding="utf-8")
     except UnicodeDecodeError:
         return False
-    if text.lstrip().startswith(_VAULT_HEADER) or not _may_be_list(text):
+    if text.lstrip().startswith(_VAULT_HEADER) or not _may_be_playbook(text):
         return False
     try:
         data: Any = load_yaml(text)
@@ -166,18 +182,20 @@ def _is_playbook(path: Path) -> bool:
     )
 
 
-def _may_be_list(text: str) -> bool:
-    """Whether a YAML document can be a list, from its first line that says anything.
+def _may_be_playbook(text: str) -> bool:
+    """Whether loading the YAML is worth it: a playbook is a list that names hosts or imports.
 
     Large templates of other frameworks are mappings, and reading one as YAML takes seconds.
     """
-    for line in text.splitlines():
-        start = line.lstrip()
-        if start and not start.startswith(("#", "%", "---", "\ufeff")):
-            return start.startswith(("-", "[", "&", "!"))
-        if start.startswith("---") and start.strip("- \t"):
-            return True
-    return True
+    if "hosts" not in text and "import_playbook" not in text:
+        return False
+    for raw in text.splitlines():
+        line = raw.strip().lstrip("\ufeff")
+        if line.startswith("---"):
+            line = line.strip("- \t") and line.removeprefix("---").strip()
+        if line and not line.startswith(("#", "%")):
+            return line.startswith(("-", "[", "&", "!"))
+    return False
 
 
 def _is_play(play: dict[Any, Any]) -> bool:

@@ -19,6 +19,10 @@ treats every input as hostile. This page describes the controls on `main` today.
   repetition, concatenation, string methods and filters are size-checked; each render has a
   time budget. A refused template becomes an unknown starting `template blocked`. Files
   outside the stack, including imports and includes that point there, are not read.
+- **Kubernetes without tools.** Helm templates and Kustomize overlays are evaluated by
+  Stackweight's own code with limits on steps, output size, nesting and regular expressions.
+  No plugin, hook or post-renderer runs, no chart or base is downloaded, `lookup` finds nothing,
+  and files outside the stack are not read. Values of Secrets are dropped as they are read.
 - **Safe archive extraction.** Absolute paths, `..` segments, drive letters and paths that
   resolve outside the extraction root are refused. Symlinks and special files are skipped.
   Entry count, streamed size (counted from real bytes, not headers) and per-entry

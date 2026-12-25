@@ -35,3 +35,12 @@ engines). `test_live_aws_rows.py` checks that every lookup selects exactly one o
 real AWS on-demand rows too, from the live ap-south-1 offer files of 2026-12-23 and 2026-12-24:
 data transfer, the data lake services with their look-alike rows, and the rows the
 `outside_app` stack uses. The tests that read them check each amount by hand.
+
+`aws_kubernetes.rows.jsonl` holds real on-demand rows from the ap-south-1 offer files of
+2026-12-25: EKS clusters, Fargate pods and Auto Mode fees, the machines, disks, load balancers, NAT gateway and
+database the `kubernetes/shop` stack uses. `test_kubernetes.py` checks the amounts by hand.
+
+`azure_kubernetes.rows.jsonl` holds real eastus rows of the Azure Retail Prices API from
+2026-12-25. `gcp_kubernetes.rows.jsonl` holds the names and ids of real us-central1 SKUs with the
+prices of Google Cloud's pricing pages (retrieved 2026-10-26): E2 machines, persistent disks,
+GKE clusters, Autopilot pods and forwarding rules. `test_kubernetes_clouds.py` reads both.

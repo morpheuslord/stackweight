@@ -16,10 +16,19 @@ import {
   type ChartPalette,
 } from "@/lib/charts/adapters";
 import type { CalcProgress } from "@/lib/progress";
+import { ClusterTables } from "./ClusterTables";
 import { EChart } from "./EChart";
 
 type TabIdT =
-  "overview" | "division" | "bottlenecks" | "sunburst" | "sweep" | "heatmap" | "waterfall" | "time";
+  | "overview"
+  | "division"
+  | "bottlenecks"
+  | "sunburst"
+  | "nodes"
+  | "sweep"
+  | "heatmap"
+  | "waterfall"
+  | "time";
 
 interface DockProps {
   evaluation: Evaluation;
@@ -54,6 +63,7 @@ export function ChartsToggle({ open, onToggle }: { open: boolean; onToggle: () =
 export function ChartsDock({ evaluation, view, comparison, sweepProgress, onClose }: DockProps) {
   const [tab, setTab] = useState<TabIdT>("overview");
   const { load, estimate } = evaluation;
+  const clusters = estimate.clusters ?? [];
 
   const sankey = useCallback(
     (p: ChartPalette, width: number) => toSankey(load.division, p, view, undefined, width),
@@ -126,6 +136,7 @@ export function ChartsDock({ evaluation, view, comparison, sweepProgress, onClos
     { id: "division", label: "Division" },
     { id: "bottlenecks", label: "Bottlenecks" },
     { id: "sunburst", label: "Cost sunburst" },
+    ...(clusters.length > 0 ? [{ id: "nodes" as const, label: "Nodes and pods" }] : []),
     { id: "sweep", label: "Load sweep" },
     { id: "heatmap", label: "Heatmap" },
     { id: "waterfall", label: "Waterfall" },
@@ -199,6 +210,7 @@ export function ChartsDock({ evaluation, view, comparison, sweepProgress, onClos
                   height={300}
                 />
               ) : null}
+              {tab === "nodes" ? <ClusterTables clusters={clusters} /> : null}
               {tab === "sweep" ? (
                 pendingSweep || noSweep ? (
                   calculating

@@ -305,3 +305,13 @@
   description: Times it runs in a month.
 - key: tiered_stored_bytes
   description: Average bytes kept in the low-cost tier of a Kafka cluster over the month.
+- key: run_minutes
+  description: How long one run of a Kubernetes CronJob takes, in minutes.
+- key: cpu_ms_per_s
+  description: CPU time the pods of a Kubernetes workload use together, in milliseconds per second (1000 is one core). The pod autoscaler follows it.
+- key: memory_mb
+  description: Memory the requests of a Kubernetes workload hold at once, in MB, all pods together.
+- key: requests_per_s
+  description: Requests per second a Kubernetes workload answers, for autoscalers that count requests.
+- key: messages_per_s
+  description: Queue messages per second a Kubernetes workload handles, for autoscalers that follow a queue.

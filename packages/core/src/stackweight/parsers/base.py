@@ -1,4 +1,4 @@
-"""The parser interface shared by the Terraform and Ansible parsers."""
+"""The parser interface every format's parser follows."""
 
 from __future__ import annotations
 
@@ -9,6 +9,7 @@ from typing import Protocol, runtime_checkable
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from stackweight.kubernetes.choice import ClusterChoice
 from stackweight.models.parsed_stack import ParsedStack
 from stackweight.models.values import JSONValue
 
@@ -21,6 +22,8 @@ class ParseOptions(BaseModel):
         var_overrides: per-scan variable values that win over every file.
         workspace: value of ``terraform.workspace``.
         extra_vars: Ansible extra vars.
+        clusters: what Kubernetes objects run on when the stack does not say, by the directory
+            they are in; ``""`` is for every directory without an entry of its own.
     """
 
     model_config = ConfigDict(extra="forbid")
@@ -29,6 +32,7 @@ class ParseOptions(BaseModel):
     var_overrides: dict[str, JSONValue] = Field(default_factory=dict)
     workspace: str = "default"
     extra_vars: dict[str, JSONValue] = Field(default_factory=dict)
+    clusters: dict[str, ClusterChoice] = Field(default_factory=dict)
 
 
 class Parser(Protocol):

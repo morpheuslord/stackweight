@@ -55,8 +55,8 @@ def root(  # pylint: disable=unused-argument  # --version is handled by its call
 ) -> None:
     """Estimate cost, load and bottlenecks from infrastructure code.
 
-    Reads Terraform, Ansible, CloudFormation, SAM, CDK, Azure ARM and Bicep, one format or
-    several in one stack.
+    Reads Terraform, Ansible, CloudFormation, SAM, CDK, Azure ARM, Bicep and Kubernetes
+    (manifests, Kustomize and Helm), one format or several in one stack.
     """
 
 

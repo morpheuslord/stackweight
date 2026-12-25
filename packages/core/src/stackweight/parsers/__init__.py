@@ -1,1 +1,1 @@
-"""Parsers that turn Terraform and Ansible stacks into a ``ParsedStack``."""
+"""Parsers that turn infrastructure code of every format into a ``ParsedStack``."""

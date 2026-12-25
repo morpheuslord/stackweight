@@ -101,7 +101,7 @@ components:
     unit: mCPU-hour
     quantity: "month_hours * 1000 * usage.pod_vcpu"
     usage_keys: [pod_vcpu]
-    when: "has(attrs.enable_autopilot) && attrs.enable_autopilot == true"
+    when: "has(attrs.enable_autopilot) && attrs.enable_autopilot == true && !has(attrs.pods_in_stack)"
     price:
       service: Kubernetes Engine
       filters:
@@ -110,7 +110,7 @@ components:
     unit: GiB-hour
     quantity: "month_hours * usage.pod_memory_gib"
     usage_keys: [pod_memory_gib]
-    when: "has(attrs.enable_autopilot) && attrs.enable_autopilot == true"
+    when: "has(attrs.enable_autopilot) && attrs.enable_autopilot == true && !has(attrs.pods_in_stack)"
     price:
       service: Kubernetes Engine
       filters:
@@ -120,7 +120,7 @@ components:
     quantity: "month_hours * usage.pod_storage_gib"
     usage_keys: [pod_storage_gib]
     skip_without_usage: true
-    when: "has(attrs.enable_autopilot) && attrs.enable_autopilot == true"
+    when: "has(attrs.enable_autopilot) && attrs.enable_autopilot == true && !has(attrs.pods_in_stack)"
     price:
       service: Kubernetes Engine
       filters:

@@ -340,6 +340,7 @@
         "rediscloud",
         "snowflake",
         "databricks",
+        "kubernetes",
         "outside"
       ],
       "type": "string"

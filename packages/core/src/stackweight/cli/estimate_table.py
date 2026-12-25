@@ -6,6 +6,7 @@ from collections.abc import Sequence
 from decimal import Decimal
 from typing import Final
 
+from stackweight.cli.cluster_table import cluster_lines
 from stackweight.estimate.model import Estimate, LineItem, ResourceState
 
 __all__ = ["money", "render_table", "summary_lines"]
@@ -56,7 +57,12 @@ def _grid(rows: Sequence[tuple[str, ...]]) -> list[str]:
 def summary_lines(estimate: Estimate) -> list[str]:
     """Return the total, the range, the display currency and coverage, one per line."""
     lines = [f"Total: {money(estimate.totals.total_usd)} USD per month"]
-    if estimate.range_usd is not None:
+    nothing = bool(estimate.coverage.counts.get(ResourceState.UNPRICED, 0)) and not any(
+        item.priced for item in estimate.line_items
+    )
+    if nothing:
+        lines = ["Total: not known, because nothing that costs money has a price yet"]
+    elif estimate.range_usd is not None:
         low, high = estimate.range_usd
         lines.append(f"Range: {money(low)} to {money(high)} USD per month")
     if (display := estimate.display) is not None:
@@ -104,6 +110,8 @@ def render_table(estimate: Estimate) -> str:
     lines.append("")
     lines.extend(summary_lines(estimate))
     lines.extend(_not_priced(estimate))
+    for cluster in estimate.clusters:
+        lines.extend(["", *cluster_lines(cluster), ""])
     if estimate.snapshot_ids:
         snapshots = ", ".join(f"{p} {s}" for p, s in estimate.snapshot_ids.items())
         lines.append(f"Prices: {snapshots}")

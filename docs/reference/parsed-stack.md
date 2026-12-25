@@ -26,13 +26,20 @@ Unknown fields are rejected when a `ParsedStack` is read.
 | Field | Meaning |
 |---|---|
 | `address` | Unique address, for example `module.app.aws_instance.api[0]`; `[*]` marks an instance whose count is unknown |
-| `provider` | `aws`, `azure` or `gcp` |
+| `provider` | `aws`, `azure`, `gcp`, `kubernetes`, or a platform such as `cloudflare` |
 | `type`, `name`, `mode` | Terraform type name, block name, `managed` or `data` |
 | `attributes` | Map of attribute name to AttrValue |
 | `placement` | `region`, `zone`, `network_id`, `subnet_id`, each an AttrValue |
 | `conditional` | True when a condition decides whether the resource exists |
 | `derived_from` | Parent address for resources implied by another one |
 | `source_ref` | File and line of the block |
+
+Kubernetes objects have the types of Terraform's Kubernetes provider, such as
+`kubernetes_deployment`, however they were declared. Their attributes are what decides cost and
+load, not the whole manifest: `replicas`, `pod_cpu_request`, `pod_memory_request_gib`,
+`pod_cpu_limit`, `node_selector`, `tolerations` and so on. When the stack has no cluster for them,
+the parser adds one resource, `kubernetes.kubernetes_cluster.cluster`, whose fillable unknowns
+(`cloud`, `region`, `node_type`) say what they run on.
 
 ## AttrValue
 

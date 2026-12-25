@@ -8,6 +8,7 @@ from collections import Counter
 from collections.abc import Mapping
 from typing import Any, Final
 
+from stackweight.endpoints import host_links
 from stackweight.models.parsed_stack import UnknownRecord
 from stackweight.models.values import AttrValue, Origin, Source, Unknown
 from stackweight.parsers.azure.blanks import Blank, Blanks, LimitReached, has_token
@@ -15,7 +16,6 @@ from stackweight.parsers.azure.context import group_location
 from stackweight.parsers.azure.engine import LOCATION, NO_LOCATION, Engine, Trace
 from stackweight.parsers.azure.evaluator import Dynamic
 from stackweight.parsers.azure.facts import Facts
-from stackweight.parsers.azure.hosts import host_links
 from stackweight.parsers.azure.identity import GROUP_TYPE, split_id
 from stackweight.parsers.azure.inline import with_inline
 from stackweight.parsers.azure.items import Collected, Item

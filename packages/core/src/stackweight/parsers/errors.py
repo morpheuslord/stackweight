@@ -6,4 +6,4 @@ from stackweight.errors import StackweightError
 
 
 class StackNotFound(StackweightError):
-    """The directory holds no Terraform root and no Ansible root."""
+    """The directory holds no root of any format."""

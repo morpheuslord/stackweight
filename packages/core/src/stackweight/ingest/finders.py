@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Final
 
 from stackweight.ingest.cloudformation import cdk_roots, template_roots
+from stackweight.ingest.kubernetes import find_kubernetes
 from stackweight.ingest.tree import Tree
 from stackweight.models.parsed_stack import Framework
 from stackweight.parsers.azure.finders import find_arm, find_bicep
@@ -26,5 +27,6 @@ FINDERS: Final[tuple[tuple[Framework, Finder], ...]] = (
     ("cloudformation", template_roots),
     ("bicep", find_bicep),
     ("arm", find_arm),
+    ("kubernetes", find_kubernetes),
 )
 """Each framework's finder, in the order they run."""

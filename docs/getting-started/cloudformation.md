@@ -194,7 +194,7 @@ entries have an AWS type. A template that another one nests is read as part of i
 template in the upload is a stack of its own, and all of them are estimated together. Leave out
 templates that you do not deploy.
 
-A template may be in the same upload as Terraform, Ansible or a CDK app.
+A template may be in the same upload as any other format.
 
 ## Parameters and region
 

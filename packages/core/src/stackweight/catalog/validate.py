@@ -11,6 +11,8 @@ from stackweight.catalog.content import CatalogContent, CatalogIssue, Located
 from stackweight.catalog.filters import cached_expression, filter_problem, template_sources
 from stackweight.catalog.schema import PROVIDER_PREFIXES, CostComponent
 from stackweight.expr import ExpressionError
+from stackweight.kubernetes.describe import WORKLOAD_TYPES
+from stackweight.kubernetes.replicas import SCALING_KEYS
 from stackweight.pricing.selector import PriceSelector
 
 COMPONENT_ROOTS: Final = frozenset(
@@ -375,6 +377,7 @@ def _check_usage_keys(content: CatalogContent) -> list[CatalogIssue]:
                 if key not in manual and (missing or not types):
                     msg = f"rule {rule.id}: usage key {key} has no usage mapping or manual entry"
                     issues.append(CatalogIssue(hidden.path, msg))
+    read |= {(t, key) for t in WORKLOAD_TYPES for key in SCALING_KEYS}
     for mapping in content.usage_maps:
         m = mapping.item
         if (m.type, m.usage_key) not in read:

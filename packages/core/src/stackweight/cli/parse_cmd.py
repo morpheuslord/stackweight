@@ -3,15 +3,19 @@
 from __future__ import annotations
 
 import json
+import re
 import tempfile
 import zipfile
 from pathlib import Path
 from typing import Annotated
 
 import typer
+from pydantic import ValidationError
 
 from stackweight.errors import StackweightError
 from stackweight.ingest.archive import ArchiveRejected, extract_archive
+from stackweight.ingest.overlays import overlay_with_bases
+from stackweight.kubernetes.choice import ClusterChoice
 from stackweight.models.parsed_stack import ParsedStack
 from stackweight.models.values import JSONValue
 from stackweight.parsers.base import ParseOptions
@@ -80,6 +84,54 @@ ExtraVars = Annotated[
     list[str] | None,
     typer.Option("--extra-var", help="Ansible extra var as key=value; wins over every file."),
 ]
+ClusterSettings = Annotated[
+    list[str] | None,
+    typer.Option(
+        "--cluster",
+        metavar="[ROOT:]KEY=VALUE,...",
+        help="What Kubernetes objects run on when the stack declares no cluster: "
+        "cloud=aws,region=eu-west-1,node_type=m7i.large and optionally nodes, min_nodes and "
+        "max_nodes; or cluster=ADDRESS when it declares several. Repeat it with ROOT: in front, "
+        "such as overlays/prod:cloud=gcp,..., to give one directory a cluster of its own.",
+    ),
+]
+
+
+_ROOT = re.compile(r"(?:([^=,]+):)?(.*)", re.DOTALL)
+
+
+def parse_clusters(texts: list[str] | None) -> dict[str, ClusterChoice]:
+    """Read each ``--cluster [ROOT:]cloud=aws,...`` by its root; ``""`` stands for all others.
+
+    Raises:
+        typer.BadParameter: A setting is not known or its value is not valid.
+    """
+    out: dict[str, ClusterChoice] = {}
+    for text in texts or []:
+        match = _ROOT.fullmatch(text)
+        root, settings = (match[1] or "", match[2]) if match is not None else ("", text)
+        out[root.strip("/")] = parse_cluster(settings)
+    return out
+
+
+def parse_cluster(text: str) -> ClusterChoice:
+    """Read ``cloud=aws,region=...``.
+
+    Raises:
+        typer.BadParameter: A setting is not known or its value is not valid.
+    """
+    given = dict(parse_assignment(part) for part in text.split(",") if part.strip())
+    try:
+        return ClusterChoice.model_validate(given, strict=False)
+    except ValidationError as exc:
+        first = exc.errors(include_url=False)[0]
+        name = ".".join(str(part) for part in first["loc"])
+        if first["type"] == "extra_forbidden":
+            known = ", ".join(ClusterChoice.model_fields)
+            msg = f"--cluster has no setting {name}; it takes {known}"
+        else:
+            msg = f"--cluster {name}: {first['msg']}"
+        raise typer.BadParameter(msg) from None
 
 
 def parse_options(
@@ -87,6 +139,7 @@ def parse_options(
     var: list[str] | None,
     workspace: str,
     extra_var: list[str] | None,
+    cluster: list[str] | None = None,
 ) -> ParseOptions:
     """Build parse options from the command-line values.
 
@@ -98,6 +151,7 @@ def parse_options(
         var_overrides=dict(parse_assignment(v) for v in var or []),
         workspace=workspace,
         extra_vars=dict(parse_assignment(v) for v in extra_var or []),
+        clusters=parse_clusters(cluster),
     )
 
 
@@ -113,9 +167,10 @@ def parse_cmd(
     var: Vars = None,
     workspace: Workspace = "default",
     extra_var: ExtraVars = None,
+    cluster: ClusterSettings = None,
 ) -> None:
     """Parse a stack into a ParsedStack JSON file."""
-    options = parse_options(var_file, var, workspace, extra_var)
+    options = parse_options(var_file, var, workspace, extra_var, cluster)
     try:
         stack = parse_path(path, options)
     except (StackweightError, NotADirectoryError) as exc:
@@ -136,12 +191,19 @@ def parse_cmd(
 def parse_path(path: Path, options: ParseOptions) -> ParsedStack:
     """Parse a stack directory, or a zip archive extracted into a temporary directory.
 
+    A Kustomize overlay is read with the bases it names, wherever they are on this computer,
+    as ``kubectl apply -k`` reads it.
+
     Raises:
         StackweightError: The stack holds no infrastructure code, or the zip is rejected.
         NotADirectoryError: ``path`` is a file that is not a zip archive.
     """
     if path.is_dir():
-        return parse_stack(path, options, allow_external_var_files=True)
+        overlay = overlay_with_bases(path)
+        if overlay is None:
+            return parse_stack(path, options, allow_external_var_files=True)
+        base, inventory = overlay
+        return parse_stack(base, options, allow_external_var_files=True, inventory=inventory)
     if not zipfile.is_zipfile(path):
         msg = f"{path} is not a directory or a zip archive"
         raise NotADirectoryError(msg)
