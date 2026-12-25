@@ -50,7 +50,7 @@ export function UploadDropzone({
         )}
       >
         <Upload aria-hidden size={18} strokeWidth={1.6} className="text-ink-2" />
-        <p className="text-[15px] font-medium text-ink">Drop a zip of Terraform or Ansible</p>
+        <p className="text-[15px] font-medium text-ink">Drop a zip of your repository</p>
         <p className="max-w-[34ch] text-caption text-ink-3">
           Up to 200 MiB. Include .terraform/modules for full coverage. Nothing in it runs.
         </p>

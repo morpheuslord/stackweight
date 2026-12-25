@@ -19,7 +19,7 @@ export function PageHead({
 }) {
   return (
     <div className={cn("page-head", className)} data-settle>
-      <div className="min-w-0 flex-1">
+      <div className="min-w-0 flex-1 max-sm:basis-full">
         {eyebrow ? <p className="eyebrow">{eyebrow}</p> : null}
         <h1 id={titleId} className={cn("page-title", eyebrow ? "mt-1.5" : undefined)}>
           {title}

@@ -16,8 +16,11 @@ interface TabsProps<T extends string> {
   value: T;
   onChange: (id: T) => void;
   className?: string;
-  /** seg: a segmented control; underline: text tabs with an ink rule under the active one. */
-  variant?: "seg" | "underline";
+  /**
+   * seg: a segmented control; underline: text tabs with an ink rule under the active one;
+   * chips: separate pills that scroll sideways on a phone.
+   */
+  variant?: "seg" | "underline" | "chips";
   size?: "sm" | "md";
 }
 
@@ -61,7 +64,7 @@ export function Tabs<T extends string>({
       role="tablist"
       aria-label={label}
       className={cn(
-        variant === "seg" ? "seg" : "utabs",
+        { seg: "seg", underline: "utabs", chips: "hx-chips big" }[variant],
         variant === "seg" && size === "sm" && "sm",
         className,
       )}

@@ -2,7 +2,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { scanAbilities } from "@/components/project/ScanActions";
-import { ScansScreen } from "@/components/project/ScansScreen";
+import { HistoryScreen } from "@/components/history/HistoryScreen";
 import { ScanFilesScreen } from "@/components/scans/ScanFilesScreen";
 import { mockScans } from "@/lib/mocks/projects";
 import { fileTree, languageOf, sourcePathProblem } from "@/lib/scan-files";
@@ -70,9 +70,9 @@ describe("source paths", () => {
   });
 });
 
-describe("the scans table menu", () => {
+describe("a scan's menu in the history", () => {
   it("renames a scan and back to its number", async () => {
-    renderWithClient(<ScansScreen org="atlas-team" slug="dating-app" />);
+    renderWithClient(<HistoryScreen org="atlas-team" slug="dating-app" />);
     await userEvent.click(await screen.findByRole("button", { name: "Actions for Scan #13" }));
     await userEvent.click(await screen.findByRole("menuitem", { name: "Rename" }));
     const dialog = await screen.findByRole("dialog", { name: "Rename Scan #13" });
@@ -84,25 +84,23 @@ describe("the scans table menu", () => {
   });
 
   it("deletes a scan after confirming", async () => {
-    renderWithClient(<ScansScreen org="atlas-team" slug="dating-app" />);
-    await userEvent.click(await screen.findByRole("button", { name: "Actions for Scan #10" }));
+    renderWithClient(<HistoryScreen org="atlas-team" slug="dating-app" />);
+    await userEvent.click(await screen.findByRole("button", { name: "Actions for Scan #17" }));
     await userEvent.click(await screen.findByRole("menuitem", { name: "Delete" }));
-    const dialog = await screen.findByRole("dialog", { name: "Delete Scan #10?" });
-    await userEvent.click(within(dialog).getByRole("button", { name: "Delete Scan #10" }));
+    const dialog = await screen.findByRole("dialog", { name: "Delete Scan #17?" });
+    await userEvent.click(within(dialog).getByRole("button", { name: "Delete Scan #17" }));
     await waitFor(() => {
-      expect(screen.queryByRole("button", { name: "Actions for Scan #10" })).toBeNull();
+      expect(screen.queryByRole("button", { name: "Actions for Scan #17" })).toBeNull();
     });
-    expect(mockScans.some((s) => s.id === "scan_10")).toBe(false);
+    expect(mockScans.some((s) => s.id === "scan_17")).toBe(false);
   });
 
   it("offers View files for an agent scan and Edit files for an upload", async () => {
-    renderWithClient(<ScansScreen org="atlas-team" slug="dating-app" />);
+    renderWithClient(<HistoryScreen org="atlas-team" slug="dating-app" />);
     await userEvent.click(await screen.findByRole("button", { name: "Actions for Scan #14" }));
     expect(await screen.findByRole("menuitem", { name: "View files" })).toBeVisible();
     await userEvent.keyboard("{Escape}");
-    await userEvent.click(
-      screen.getByRole("button", { name: "Actions for Mixed stack, before the cache" }),
-    );
+    await userEvent.click(screen.getByRole("button", { name: "Actions for Scan #12" }));
     await userEvent.click(await screen.findByRole("menuitem", { name: "Edit files" }));
     expect(push).toHaveBeenCalledWith("/atlas-team/p/dating-app/scans/scan_12/files");
   });
@@ -154,7 +152,7 @@ describe("the files page", () => {
     expect(made).toMatchObject({ parent_id: "scan_12", status: "queued", source: "upload" });
     expect(screen.getByRole("link", { name: /Compare with/ })).toHaveAttribute(
       "href",
-      `/atlas-team/p/dating-app/scans?compare=${made?.id ?? ""}`,
+      `/atlas-team/p/dating-app/compare?to=${String(made?.number)}`,
     );
   });
 

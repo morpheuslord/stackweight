@@ -10,16 +10,16 @@ import { useCreateAgentKey } from "@/lib/api/hooks/access";
 import type { Project } from "@/lib/api/types";
 import { ago } from "@/lib/format";
 import { now } from "@/lib/now";
+import { useOrigin } from "@/lib/useOrigin";
 import { NewKeyNotice } from "./NewKeyNotice";
 
-function commands(projectId: string, origin: string): string {
+function commands(slug: string, origin: string): string {
   return [
-    "# install the agent",
     "pip install stackweight",
-    "# point it at this server; the key comes from your keyring or the environment",
-    `stackweight agent login --url ${origin} --project ${projectId}`,
-    "# scan: parses here, sends only the resource list",
-    "stackweight agent scan ./infra --var-file prod.tfvars",
+    `stackweight login ${origin}`,
+    `stackweight clone ${slug}`,
+    "stackweight scan",
+    "stackweight push",
   ].join("\n");
 }
 
@@ -35,9 +35,7 @@ export function AgentSetup({
   const [naming, setNaming] = useState(false);
   const [name, setName] = useState("");
   const [error, setError] = useState<string | undefined>();
-  const origin =
-    typeof window === "undefined" ? "https://stackweight.example" : window.location.origin;
-  const text = commands(project.id, origin);
+  const text = commands(project.slug, useOrigin());
 
   const submit = (e: { preventDefault: () => void }) => {
     e.preventDefault();
@@ -59,8 +57,8 @@ export function AgentSetup({
   return (
     <div className="flex flex-col gap-3">
       <p className="max-w-[62ch] text-caption text-ink-2">
-        The agent parses on your machine and sends only the resource list, never file contents.
-        Check what it would send with <code>--dry-run</code>.
+        Run these in your repository. The agent reads it on your machine and sends only the resource
+        list, never your code.
       </p>
       <ErrorNote error={create.error} />
       {create.data ? <NewKeyNotice created={create.data} /> : null}

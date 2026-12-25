@@ -213,7 +213,10 @@ function FilesEditor({
           {scan.label} stays as it was.
         </p>
         <div className="mt-4 flex flex-wrap gap-2">
-          <Link className="btn primary no-underline" href={`${base}/scans?compare=${created.id}`}>
+          <Link
+            className="btn primary no-underline"
+            href={`${base}/compare?to=${String(created.number)}`}
+          >
             Compare with {scan.label}
           </Link>
           <Link className="btn no-underline" href={`${base}/scans`}>

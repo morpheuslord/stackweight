@@ -2,19 +2,27 @@
 
 import {
   ArrowRightLeft,
+  Boxes,
   Building2,
   ChevronDown,
   FileCode2,
   FolderKanban,
   Gauge,
+  GitBranch,
+  GitCompare,
+  History,
   KeyRound,
+  ListOrdered,
   LogOut,
   Moon,
+  Plus,
   Search,
   Settings,
   ShieldCheck,
+  Terminal,
   User,
   Users,
+  Workflow,
 } from "lucide-react";
 import Link from "next/link";
 import { useParams, usePathname, useRouter } from "next/navigation";
@@ -37,6 +45,7 @@ import { ThemeToggle, toggleTheme } from "@/components/ui/ThemeToggle";
 import { useMe, useSignOut } from "@/lib/api/hooks/auth";
 import { useProject, useScans } from "@/lib/api/hooks/projects";
 import { useUnknowns } from "@/lib/api/hooks/scans";
+import type { ScanSummary } from "@/lib/api/types";
 import { useCommands, useRegisterCommands, type Command } from "@/lib/commands";
 import { cn } from "@/lib/cn";
 import { STACK_KIND_LABELS } from "@/lib/stack-kinds";
@@ -66,13 +75,28 @@ export function orgTabs(org: string, pathname: string): Tab[] {
   ];
 }
 
+/** How many deployments the newest scan of the main line has; nothing while there is none. */
+function liveDeployments(scans: ScanSummary[] | undefined): number | undefined {
+  const head = scans?.find((s) => s.branch === "main" && s.status === "done");
+  return head?.deployments.filter((d) => d.role === "live").length || undefined;
+}
+
 /** Project pages, from the overview to settings. */
 export function projectTabs(base: string, pathname: string): Tab[] {
   const at = (p: string) => pathname === `${base}/${p}` || pathname.startsWith(`${base}/${p}/`);
   return [
     { href: base, label: "Overview", active: pathname === base },
-    { href: `${base}/scans`, label: "Scans", active: at("scans") },
-    { href: `${base}/definitions`, label: "Definitions", active: at("definitions") },
+    {
+      href: `${base}/deployments`,
+      label: "Deployments",
+      active: at("deployments") || at("agent"),
+    },
+    { href: `${base}/load`, label: "Load", active: at("load") || at("definitions") },
+    {
+      href: `${base}/scans`,
+      label: "History",
+      active: at("scans") || at("compare") || at("branches") || at("resource"),
+    },
     { href: `${base}/benchmarks`, label: "Benchmarks", active: at("benchmarks") },
     { href: `${base}/coverage`, label: "Coverage", active: at("coverage") },
     { href: `${base}/access`, label: "Access", active: at("access") },
@@ -100,11 +124,13 @@ export function AppHeader() {
   let tabs: Tab[] = [];
   if (projectBase && !params.scan) {
     tabs = projectTabs(projectBase, pathname).map((t) =>
-      t.label === "Scans"
+      t.label === "History"
         ? { ...t, count: scans.data?.length }
-        : t.label === "Coverage" && p?.latest_scan
-          ? { ...t, count: unknowns.data?.items.length }
-          : t,
+        : t.label === "Deployments"
+          ? { ...t, count: liveDeployments(scans.data) }
+          : t.label === "Coverage" && p?.latest_scan
+            ? { ...t, count: unknowns.data?.items.length }
+            : t,
     );
   } else if (inOrg && org && !projectBase) {
     tabs = orgTabs(org, pathname);
@@ -115,7 +141,7 @@ export function AppHeader() {
   return (
     <>
       <header className="sticky top-0 z-30 border-b border-line bg-surface">
-        <div className="flex h-[52px] items-center gap-3.5 px-[18px]">
+        <div className="flex h-[52px] items-center gap-3.5 px-[18px] max-sm:gap-2">
           <SessionGate />
           <Link
             href={org ? `/${org}/projects` : "/"}
@@ -126,10 +152,13 @@ export function AppHeader() {
           </Link>
           <nav
             aria-label="Location"
-            className="flex min-w-0 items-center gap-1.5 text-[13.5px] text-ink-3"
+            className="flex min-w-0 items-center gap-1.5 text-[13.5px] text-ink-3 max-sm:flex-1"
           >
-            <Slash />
-            <OrgSwitcher current={org} orgs={me.data?.orgs} />
+            {/* A phone has no room for the organisation once you are inside a scan. */}
+            <span className={cn("flex items-center gap-1.5", params.scan && "max-sm:hidden")}>
+              <Slash />
+              <OrgSwitcher current={org} orgs={me.data?.orgs} />
+            </span>
             {params.project && projectBase ? (
               <>
                 <Slash />
@@ -140,7 +169,9 @@ export function AppHeader() {
                 >
                   {p?.name ?? params.project}
                 </Link>
-                {p && !params.scan ? <span className="crumb-pill">{p.my_role}</span> : null}
+                {p && !params.scan ? (
+                  <span className="crumb-pill max-sm:hidden">{p.my_role}</span>
+                ) : null}
               </>
             ) : null}
             {params.scan && params.project ? (
@@ -166,7 +197,7 @@ export function AppHeader() {
               </>
             ) : null}
           </nav>
-          <span className="flex-1" />
+          <span className="flex-1 max-sm:hidden" />
           <button
             type="button"
             onClick={() => {
@@ -188,7 +219,9 @@ export function AppHeader() {
           >
             <Search aria-hidden size={15} />
           </button>
-          <MockBadge />
+          <span className="max-sm:hidden">
+            <MockBadge />
+          </span>
           <ThemeToggle />
           <UserMenu me={me.data} org={org} />
         </div>
@@ -246,7 +279,7 @@ function OrgSwitcher({
         >
           {name.slice(0, 1).toUpperCase()}
         </span>
-        <span className="font-medium text-ink">{name}</span>
+        <span className="font-medium text-ink max-sm:sr-only">{name}</span>
         <ChevronDown aria-hidden size={12} className="text-ink-3" />
       </MenuTrigger>
       <MenuContent className="w-60">
@@ -288,11 +321,11 @@ function ScanCrumb({ org, project, scan }: { org: string; project: string; scan:
   const short = scan.replace(/^scan_/, "");
   return (
     <>
-      <span className="max-w-[28ch] truncate font-medium text-ink" aria-current="page">
+      <span className="max-w-[28ch] min-w-[7ch] truncate font-medium text-ink" aria-current="page">
         {s ? s.label : `Scan ${short.length > 8 ? short.slice(0, 8) : short}`}
       </span>
       {s ? (
-        <span className="crumb-pill">
+        <span className="crumb-pill max-md:hidden">
           {STACK_KIND_LABELS[s.stack_kind]}
           {s.resource_count !== null ? ` · ${String(s.resource_count)} resources` : ""}
         </span>
@@ -322,8 +355,15 @@ function useShellCommands(org: string | undefined, projectBase: string | null, a
     if (projectBase) {
       for (const [label, path, icon] of [
         ["Project overview", "", <Gauge key="g" size={15} />],
-        ["Scans", "/scans", <FolderKanban key="s" size={15} />],
-        ["Definitions", "/definitions", <FileCode2 key="d" size={15} />],
+        ["History", "/scans", <History key="s" size={15} />],
+        ["New scan", "/scans?new=1", <Plus key="n" size={15} />],
+        ["Compare two scans", "/compare", <GitCompare key="c2" size={15} />],
+        ["Branches", "/branches", <GitBranch key="br" size={15} />],
+        ["Deployments", "/deployments", <Boxes key="d2" size={15} />],
+        ["Request flow", "/load", <Workflow key="f" size={15} />],
+        ["Load versions", "/load/versions", <ListOrdered key="lv" size={15} />],
+        ["Edit the load definition", "/definitions", <FileCode2 key="d" size={15} />],
+        ["Connect a repo with the agent", "/agent", <Terminal key="t" size={15} />],
         ["Benchmarks", "/benchmarks", <Gauge key="b" size={15} />],
         ["Coverage and unknowns", "/coverage", <ShieldCheck key="c" size={15} />],
         ["Access and agent keys", "/access", <KeyRound key="a" size={15} />],

@@ -244,7 +244,7 @@ export function AgentKeys({ projectId, projectName }: { projectId: string; proje
         </Dialog>
       </header>
       <ErrorNote error={revoke.error} />
-      <div className="overflow-x-auto">
+      <div className="relative overflow-x-auto">
         <table className="sw-table compact min-w-[820px]">
           <caption className="sr-only">Agent keys</caption>
           <thead>

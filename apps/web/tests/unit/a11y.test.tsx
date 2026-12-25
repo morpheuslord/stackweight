@@ -92,7 +92,7 @@ describe("axe: no serious or critical violations", () => {
 
   it("project home", async () => {
     await check(<ProjectHome org="atlas-team" slug="dating-app" />, () =>
-      screen.findByRole("heading", { name: "Scans" }),
+      screen.findByRole("heading", { name: "Latest scans" }),
     );
   });
 

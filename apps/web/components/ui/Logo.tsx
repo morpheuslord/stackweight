@@ -17,7 +17,7 @@ export function Logo() {
   return (
     <span className="inline-flex items-center gap-[9px] text-ink">
       <LogoMark />
-      <span className="text-[15px] font-semibold tracking-[-0.01em] [font-stretch:88%]">
+      <span className="max-sm:sr-only text-[15px] font-semibold tracking-[-0.01em] [font-stretch:88%]">
         Stackweight
       </span>
     </span>

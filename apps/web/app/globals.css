@@ -4,6 +4,7 @@
 @import "@fontsource/ibm-plex-mono/500.css";
 @import "../styles/tokens.css";
 @import "../styles/parts.css";
+@import "../styles/history.css";
 
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
