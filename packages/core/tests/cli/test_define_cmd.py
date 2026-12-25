@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pytest
 import yaml
+from click import unstyle
 from click.testing import Result
 from typer.testing import CliRunner
 
@@ -126,7 +127,7 @@ def test_without_a_terminal_the_open_questions_are_listed(tmp_path: Path) -> Non
 def test_a_wrong_answer_in_a_script_stops_it(tmp_path: Path, given: str, message: str) -> None:
     result = run(SERVERLESS, "--load", tmp_path / "load.yaml", "--yes", "--set", given)
     assert result.exit_code != 0
-    assert message in " ".join(result.output.replace("│", " ").split())
+    assert message in " ".join(unstyle(result.output).replace("│", " ").split())
     assert not (tmp_path / "load.yaml").exists()
 
 

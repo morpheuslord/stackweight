@@ -112,9 +112,7 @@ export const LESSONS: Lesson[] = [
           [1] <b>1</b>
         </L>
         <L>Sent as #21 on main.</L>
-        <div className="dim">
-          Skip the question with --commit or --new-scan.
-        </div>
+        <div className="dim">Skip the question with --commit or --new-scan.</div>
       </>
     ),
   },
