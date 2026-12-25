@@ -358,8 +358,7 @@ fields are listed under [the result](../reference/load-model.md#the-result).
 `stackweight evaluate --profile ...` adds the simulation to a normal evaluation. A profile can also
 be part of a scenario, as `load_inputs.load_profile`.
 
-How it works is in [the load model](../reference/load-model.md), and how close it comes to a
-request simulator and to a real system on the [accuracy page](../reference/accuracy.md#load).
+How it works is in [the load model](../reference/load-model.md).
 
 ## Scenarios
 

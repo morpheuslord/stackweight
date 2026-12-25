@@ -225,31 +225,6 @@ docker compose exec server stackweight-server create-superadmin --email you@exam
 Upload a zip, or scan from your own machine or pipeline: `stackweight agent scan` reads the code where
 it is and [sends only the result](https://github.com/morpheuslord/stackweight/blob/main/docs/getting-started/agent.md) to your server.
 
-## How accurate is it?
-
-Measured in December 2026. [Accuracy](https://github.com/morpheuslord/stackweight/blob/main/docs/reference/accuracy.md) has every figure and how to repeat it.
-
-**Load**, compared with a real application in containers (an API, PostgreSQL and Redis) that
-Stackweight was told only a few measured costs of:
-
-- It named the right first limit in all four setups, in both runs. The load at which that limit was
-  full was off by 14% at most.
-- Response times are good up to about 70% of a limit: half of the averages are off by less than 10%. The
-  worst case, a page that uses CPU, a cache and a query, was off by up to 42%.
-- **Above 80% of a limit they are a warning, not a time.** Half were within 12%, the other half off by
-  a third to three quarters, too high or too low.
-- Autoscaling was compared with a simulator only. Its delays come from the providers' documentation.
-
-**Cost**, compared with the providers' own arithmetic:
-
-- All 124 worked examples from the AWS, Azure and Google Cloud pricing pages come out within 1%.
-- Ten whole stacks agree with a calculation by hand, every line within half a cent.
-- These are published examples, not somebody's bill. Taxes, support plans, private terms and work nobody
-  described are [not in the estimate](https://github.com/morpheuslord/stackweight/blob/main/docs/reference/pricing-gaps.md).
-
-Use it to find what breaks first and roughly when. Before you promise a response time, run a load test
-with the numbers it gives you.
-
 ## Safe with your code
 
 - Files are parsed, never executed. Uploads go through an extractor that refuses paths outside the

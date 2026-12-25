@@ -2,8 +2,7 @@
 
 This page says how Stackweight works out response times, limits and what a load over time does
 to a stack: every formula, every figure it assumes, and the shape of the result. To use it,
-start with [Evaluate load over time](../getting-started/load.md#load-over-time). How close it
-comes to a request simulator and to a real system is on the [accuracy page](accuracy.md#load).
+start with [Evaluate load over time](../getting-started/load.md#load-over-time).
 
 ## From a stack to queues
 

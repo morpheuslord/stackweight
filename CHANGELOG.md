@@ -21,8 +21,7 @@ came before it are summed up in its entry.
   See [Load over time](https://morpheuslord.github.io/stackweight/getting-started/load/#load-over-time).
 - Response times. Every evaluation gives each action's average, median, 95th and 99th percentile
   at average and peak load, with the parts they are made of, from queueing theory. Compared with
-  a simulator that plays every request, and with a real system: see the
-  [accuracy page](https://morpheuslord.github.io/stackweight/reference/accuracy/#load).
+  a simulator that plays every request, and with a real system.
 - Limits. Every evaluation lists how far each limit goes: CPU, memory, disk operations and
   throughput, network, requests at once, connections, connection pools, NAT and App Service
   ports, requests per second and account quotas, and at what multiple of the load it is full.
@@ -39,7 +38,6 @@ came before it are summed up in its entry.
   See [Catalog coverage](https://morpheuslord.github.io/stackweight/catalog/coverage/).
 - Estimates checked against the providers' own arithmetic: 124 worked examples from the AWS, Azure
   and Google Cloud pricing pages within 1%, and ten whole stacks worked out by hand to the cent.
-  See [Accuracy](https://morpheuslord.github.io/stackweight/reference/accuracy/).
 - Hours in the month, monthly credits, and a saving percentage for commitments the price lists do
   not hold (AWS Savings Plans, Google Cloud flexible commitments): in the project settings, in the
   API and in `--adjustments` (`month_hours`, `credits_usd`, `discount_pct`).

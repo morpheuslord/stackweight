@@ -68,7 +68,7 @@ from the code becomes an unknown with a reason, never a guess and never zero.
   hold.
 - [Follow a request](getting-started/request-flow.md): one action from hop to hop through queues,
   functions and clouds.
-- [How load is worked out](reference/load-model.md) and [how accurate it is](reference/accuracy.md).
+- [How load is worked out](reference/load-model.md): every formula and every figure used.
 
 ## Know what it costs, and why it changed
 

@@ -1,8 +1,7 @@
 """Stacks priced the way the providers' own pages price them.
 
-Every case cites its page and the day it was read. ``docs/reference/accuracy.md`` lists them and
-how close the estimate comes. A case that fails means the engine or a cost model puts a bill
-together differently from the provider: fix that, not the case.
+Every case cites its page and the day it was read. A case that fails means the engine or a cost
+model puts a bill together differently from the provider: fix that, not the case.
 """
 
 from __future__ import annotations

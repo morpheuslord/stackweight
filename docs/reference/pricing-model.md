@@ -279,7 +279,5 @@ in any stack, with the provider that charges them.
 | Encryption with a customer managed key | per request | yes | yes | yes |
 | Backups and snapshots | beyond the allowance | beyond 100% of DB storage | beyond 100% | per GB |
 
-How close the estimates come to the providers' own examples is on the [Accuracy](accuracy.md) page.
-
 Taxes are out of scope. Bills for accounts in India, for example, add 18% GST on top of the
 list prices; other countries add VAT or sales tax.

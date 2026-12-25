@@ -1,9 +1,7 @@
 # Measuring a real system
 
 This runs a small real application under CPU limits, measures it, describes the same system to
-Stackweight and compares the two. The numbers on the
-[accuracy page](../../docs/reference/accuracy.md#load) come from here. It is not part of the tests
-or of CI: it needs Docker, a few minutes and a machine that is not too busy.
+Stackweight and compares the two. It is not part of the tests or of CI: it needs Docker, a few minutes and a machine that is not too busy.
 
 ## What runs
 

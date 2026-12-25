@@ -1,8 +1,7 @@
 """The load model against a simulator that plays every request.
 
 Each system is described once and given to both: :mod:`support.request_simulator` counts what
-happens to single requests, the load model computes it. The two share no code. The tolerances
-here are the ones the accuracy page states.
+happens to single requests, the load model computes it. The two share no code.
 """
 
 from __future__ import annotations
