@@ -132,7 +132,11 @@ async def test_load_results_stored_with_project_benchmark(
     )
     assert inline_util["util_peak"] == pytest.approx(0.5)
 
-    await run_evaluate(JobRuntime.from_services(services(app)), scan[1].id, with_sweep=True)
+    # The scan's own job comes first and uses what the scan arrived with, which had no load. The one
+    # queued here follows it and uses what is in force.
+    runtime = JobRuntime.from_services(services(app))
+    await run_evaluate(runtime, scan[1].id, with_sweep=True)
+    await run_evaluate(runtime, scan[1].id, with_sweep=True)
     async with client_for(app, world.viewer) as http:
         stored = (await http.get(f"/api/v1/evaluations/{body['evaluation_id']}")).json()
         again = (await http.post(f"/api/v1/scenarios/{scan[1].id}/evaluate")).json()
