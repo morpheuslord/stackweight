@@ -15,6 +15,7 @@ from typing import Annotated
 from pydantic import BaseModel, ConfigDict, Field
 
 from stackweight.estimate.adjustments import Commitment, DisplayCurrency, PricingAdjustments
+from stackweight.kubernetes.states import CHOICE_TYPE
 from stackweight.load.drivers import LoadInputs
 from stackweight.models.parsed_stack import ParsedStack
 from stackweight.models.resource import Placement, Resource
@@ -112,7 +113,10 @@ def _known(addresses: frozenset[str], address: str) -> bool:
 
 
 def _core_changes(
-    changes: Mapping[str, Mapping[str, JSONValue]], addresses: frozenset[str], ignored: set[str]
+    changes: Mapping[str, Mapping[str, JSONValue]],
+    addresses: frozenset[str],
+    ignored: set[str],
+    clusters: frozenset[str],
 ) -> dict[str, dict[str, JSONValue]]:
     out: dict[str, dict[str, JSONValue]] = {}
     for address, values in changes.items():
@@ -124,7 +128,9 @@ def _core_changes(
             if name == "count" and not _valid_count(value):
                 ignored.add(f"{address} (count {value!r})")
                 continue
-            kept["placement." + name if name in _PLACEMENT_FIELDS else name] = value
+            # A described cluster is told its region; it has no placement to change.
+            placed = name in _PLACEMENT_FIELDS and address not in clusters
+            kept["placement." + name if placed else name] = value
         if kept:
             out[address] = kept
     return out
@@ -159,6 +165,7 @@ def to_core_scenario(
         The core scenario and the keys that were dropped, sorted.
     """
     addresses = frozenset(r.address for r in stack.resources)
+    clusters = frozenset(r.address for r in stack.resources if r.type == CHOICE_TYPE)
     ignored: set[str] = set()
     toggles: dict[str, bool] = {}
     for address, on in spec.toggles.items():
@@ -168,10 +175,10 @@ def to_core_scenario(
             ignored.add(address)
     core = Scenario(
         name=name,
-        overrides=_core_changes(spec.overrides, addresses, ignored),
+        overrides=_core_changes(spec.overrides, addresses, ignored, clusters),
         toggles=toggles,
         added_resources=spec.added_resources,
-        attribute_fills=_core_changes(spec.attribute_fills, addresses, ignored),
+        attribute_fills=_core_changes(spec.attribute_fills, addresses, ignored, clusters),
         variable_fills=spec.variable_fills,
         load_inputs=spec.load_inputs,
         pricing=adjustments,

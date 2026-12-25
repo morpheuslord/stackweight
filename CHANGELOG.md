@@ -325,6 +325,8 @@ came before it are summed up in its entry.
   without a server still arrive.
 - The Definitions page opens in a project without scans, and its preview no longer shows 0 a
   second for an action that isn't saved yet.
+- Filling in the cloud, machine type and region of a Kubernetes cluster on the Coverage page
+  prices its nodes. The region was put in a place where nothing read it.
 
 ### Security
 
