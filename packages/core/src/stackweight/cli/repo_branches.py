@@ -7,7 +7,7 @@ import json
 from collections.abc import Iterator, Mapping, Sequence
 from decimal import Decimal
 from pathlib import Path
-from typing import Annotated, Literal
+from typing import Annotated, Final, Literal
 
 import typer
 
@@ -28,7 +28,7 @@ from stackweight.repo.errors import EXIT_USAGE, Conflicted, RefNotFound, RepoErr
 from stackweight.repo.files_index import Index
 from stackweight.repo.graph import ancestors, check_name, merge_base, resolve, title
 from stackweight.repo.pricing import Side
-from stackweight.repo.remote import Remote
+from stackweight.repo.remote import Refused, Remote
 from stackweight.repo.saving import Saved, Wanted, check_latest, first_branch, price_saved, save
 from stackweight.repo.store import Commit, Merging, Refs, Store
 from stackweight.repo.sync import bring_load
@@ -45,6 +45,8 @@ __all__ = [
 ]
 
 type Choice = Literal["ours", "theirs"]
+
+_FORBIDDEN: Final = 403
 
 
 @contextlib.contextmanager
@@ -380,7 +382,7 @@ def _merge(session: Session, plan: Merging, remote: Remote | None) -> None:
     with _changing(session) as changed:
         changed.merging = None
         changed.merged[branch] = saved.commit.id
-    price_saved(session, saved.commit, snapshots_of(session))
+    price_saved(session, saved.commit, snapshots_of(session), remote)
     load = result.taken.get(LOAD) == "theirs"
     say(f"{into} " + _taken(ours, theirs, result.taken, load).format(branch=branch))
     if saved.waiting in ("offline", "later"):
@@ -515,7 +517,7 @@ def _bring_back(folder: Path, which: str, message: str | None, offline: bool) ->
         of=commit.id,
     )
     saved = save(session, side_of(store, commit), wanted, remote)
-    price_saved(session, saved.commit, snapshots_of(session))
+    price_saved(session, saved.commit, snapshots_of(session), remote)
     where = _sent_line(saved, session.refs, refs.head)
     say(f"Back to {name}, {said}. It is {where}.")
     say("No scan is deleted, and neither your code nor what is running was touched.")
@@ -622,6 +624,17 @@ def tag_cmd(
                 say(line)
 
 
+def _mark_live(session: Session, which: str) -> str:
+    try:
+        return _set_tag(session, "live", which)
+    except Refused as exc:
+        if exc.status != _FORBIDDEN:
+            raise
+        msg = "this key may not mark what is live"
+        hint = "A maintainer does it in the web app: Mark as live, in the scan's menu."
+        raise Refused(msg, status=exc.status, problem=exc.problem, hint=hint) from None
+
+
 def live_cmd(
     which: Annotated[
         str | None,
@@ -638,7 +651,7 @@ def live_cmd(
             _drop_tag(session, "live")
             say("No scan is marked as live now.")
         elif which is not None:
-            say(f"{_set_tag(session, 'live', which)} is live now.")
+            say(f"{_mark_live(session, which)} is live now.")
         elif "live" in refs.tags:
             commit = session.store.commit(refs.tags["live"])
             say(f"{title(refs, commit.id)} is live: {commit.message}")

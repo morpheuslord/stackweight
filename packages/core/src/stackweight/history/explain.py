@@ -53,7 +53,7 @@ from stackweight.history.model import (
     ResourceChange,
     Step,
 )
-from stackweight.history.system import live_stack
+from stackweight.history.system import live_stack, short_names
 from stackweight.history.version import Leg, Version
 from stackweight.history.words import FRAMEWORK_NAMES, labels_of, money
 from stackweight.load.definitions import CompiledDefinitions
@@ -241,7 +241,10 @@ class _Explainer:
     def _mapped(self, definitions: CompiledDefinitions | None) -> CompiledDefinitions | None:
         if definitions is None or not self.renames:
             return definitions
-        return rename_targets(definitions, self.renames)
+        # A load definition may leave the deployment out, which only the earlier system can tell.
+        short = short_names(self.old.stack) if len(self.old.stack.deployments) > 1 else {}
+        written = {s: self.renames[full] for s, full in short.items() if full in self.renames}
+        return rename_targets(definitions, written | self.renames)
 
     def _says_same(self, definitions: CompiledDefinitions | None) -> bool:
         old = self.old.definitions

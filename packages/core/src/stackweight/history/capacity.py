@@ -7,12 +7,14 @@ from collections.abc import Mapping
 from decimal import Decimal
 from typing import Final
 
+from stackweight.benchmarks.source import NO_SPEC
 from stackweight.history.measure import State
 from stackweight.history.model import Capacity, Limit, LoadFix
 from stackweight.history.system import live_stack
 from stackweight.history.words import labels_of
 from stackweight.load.definitions import CompiledDefinitions
 from stackweight.load.drivers import LoadInputs
+from stackweight.load.engine import LoadResult
 from stackweight.load.schema import PEAK_FACTOR_DRIVER, DefinitionDoc
 from stackweight.models.parsed_stack import ParsedStack
 from stackweight.scenario.evaluator import Evaluation
@@ -26,6 +28,7 @@ __all__ = [
     "full_at_peak",
     "holds_users",
     "people_driver",
+    "unsized",
     "users_of",
 ]
 
@@ -103,10 +106,30 @@ def label_for(address: str, labels: Mapping[str, str]) -> str:
     return text.replace("_", "-")
 
 
+def unsized(load: LoadResult | None) -> list[str]:
+    """Return the servers that do some of the work and whose size nobody knows.
+
+    A server's size comes from the price list, with its price.
+    """
+    if load is None:
+        return []
+    return list(
+        dict.fromkeys(
+            u.address
+            for u in load.utilisation
+            if u.capacity is None and u.demand.per_s_peak > 0 and (u.reason or "").endswith(NO_SPEC)
+        )
+    )
+
+
 def holds_users(state: State, users: float | None) -> float | None:
-    """Return the users a system holds at peak before its first limit is reached."""
+    """Return the users a system holds at peak before its first limit is reached.
+
+    ``None`` when a server that does some of the work has no known size: the limits that are
+    known would then make the system look much stronger than it may be.
+    """
     ranked = _ranked(state)
-    if users is None or not ranked or ranked[0][0] <= 0:
+    if users is None or not ranked or ranked[0][0] <= 0 or unsized(state.load):
         return None
     return users / ranked[0][0]
 
@@ -164,6 +187,7 @@ def evaluation_capacity(
         unpriced={},
         limits={(u.address, u.limit): u for u in evaluation.load.limits},
         peak=evaluation.load.routing.peak_factor,
+        load=evaluation.load,
     )
     inputs = scenario.load_inputs
     profile = inputs.time_profile or (definitions.doc.time_profile if definitions else None)

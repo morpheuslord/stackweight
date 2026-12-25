@@ -4835,9 +4835,11 @@ export interface components {
          *
          *     Attributes:
          *         total_usd: The monthly total of the live system.
-         *         holds_users: Users it holds before its first limit is reached.
+         *         holds_users: Users it holds before its first limit is reached; ``None`` also when
+         *             ``unsized`` names a server.
          *         needs_users: Users the load definition asks for.
          *         first: The limit that is reached first.
+         *         unsized: Short names of the servers that do some of the work and whose size is not known.
          *         unpriced: Short names of what has no price at all.
          *         partly_priced: Short names of what has a part without a price.
          *         without_prices: Clouds in the system with no price list at all.
@@ -4852,6 +4854,11 @@ export interface components {
             /** Needs Users */
             needs_users?: number | null;
             first?: components["schemas"]["Limit"] | null;
+            /**
+             * Unsized
+             * @default []
+             */
+            unsized: string[];
             /**
              * Unpriced
              * @default []

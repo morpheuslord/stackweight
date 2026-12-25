@@ -19,6 +19,7 @@ __all__ = [
     "deployments",
     "holds",
     "holds_line",
+    "holds_words",
     "link_lines",
     "overlap_lines",
     "place",
@@ -34,10 +35,19 @@ _PLATFORMS: Final[Mapping[str, str]] = {
 }
 
 
-def holds(before: float | None, after: float | None) -> str | None:
+def holds(before: Figures | None, after: Figures) -> str | None:
     """Return what a system holds against before, or ``None`` when no load says."""
+    if after.unsized:
+        return (
+            f"not known: the size of {_things(after.unsized)} comes with a price, which is missing"
+        )
+    return holds_words(before.holds_users if before is not None else None, after.holds_users)
+
+
+def holds_words(before: float | None, after: float | None) -> str | None:
+    """Return ``1,390 to 1,410 users``; ``None`` when neither side is known."""
     if after is None:
-        return None
+        return f"{users(before)} users before, not known now" if before is not None else None
     if before is None:
         return f"{users(after)} users"
     if users(before) == users(after):
@@ -45,7 +55,7 @@ def holds(before: float | None, after: float | None) -> str | None:
     return f"{users(before)} to {users(after)} users"
 
 
-def holds_line(before: float | None, after: float | None) -> str | None:
+def holds_line(before: Figures | None, after: Figures) -> str | None:
     """Return ``Holds   1,410 users, same as before``."""
     text = holds(before, after)
     return f"  Holds   {text}" if text is not None else None

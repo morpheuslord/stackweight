@@ -236,11 +236,24 @@ def save_look(look: Look, wanted: Wanted, remote: Remote | None) -> Saved:
     return out
 
 
-def price_saved(session: Session, commit: Commit, snapshots: Sequence[Path]) -> None:
-    """Note what a version that no scan looked at costs, when there are price files here."""
-    if not snapshots:
+def price_saved(
+    session: Session, commit: Commit, snapshots: Sequence[Path], remote: Remote | None
+) -> None:
+    """Note what a version that no scan looked at costs, from price files here or the server.
+
+    It is recorded already, so a server that can't answer now is no reason to fail; the next
+    pull brings the figures.
+    """
+    side = session.side(commit)
+    if snapshots:
+        found = LocalPricer(snapshots).figures(side)
+    elif remote is not None:
+        try:
+            found = remote.preview(side, session.refs.head, None).after
+        except Refused:
+            return
+    else:
         return
-    found = LocalPricer(snapshots).figures(session.side(commit))
     with session.store.changing() as refs:
         note = refs.note(commit.id)
         note.total_usd = str(found.total_usd)

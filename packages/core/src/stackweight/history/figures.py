@@ -14,7 +14,7 @@ from pydantic import BaseModel, ConfigDict, PlainSerializer
 
 from stackweight.estimate.model import Estimate, Flow, ResourceState
 from stackweight.graph.distance import round_trip
-from stackweight.history.capacity import evaluation_capacity
+from stackweight.history.capacity import evaluation_capacity, unsized
 from stackweight.history.measure import total
 from stackweight.history.model import Limit
 from stackweight.history.system import live_stack
@@ -74,9 +74,11 @@ class Figures(_Model):
 
     Attributes:
         total_usd: The monthly total of the live system.
-        holds_users: Users it holds before its first limit is reached.
+        holds_users: Users it holds before its first limit is reached; ``None`` also when
+            ``unsized`` names a server.
         needs_users: Users the load definition asks for.
         first: The limit that is reached first.
+        unsized: Short names of the servers that do some of the work and whose size is not known.
         unpriced: Short names of what has no price at all.
         partly_priced: Short names of what has a part without a price.
         without_prices: Clouds in the system with no price list at all.
@@ -89,6 +91,7 @@ class Figures(_Model):
     holds_users: float | None = None
     needs_users: float | None = None
     first: Limit | None = None
+    unsized: list[str] = []
     unpriced: list[str] = []
     partly_priced: list[str] = []
     without_prices: list[ProviderName] = []
@@ -114,12 +117,34 @@ def _region(resource: Resource) -> str | None:
     return value if isinstance(value, str) else None
 
 
-def _delay(source: Resource, target: Resource) -> float | None:
-    here, there = _region(source), _region(target)
-    if here is None or there is None:
+def _text(resource: Resource, name: str) -> str | None:
+    found = resource.attributes.get(name)
+    return found.value if found is not None and isinstance(found.value, str) else None
+
+
+def _delay(
+    source: tuple[ProviderName, str | None], target: tuple[ProviderName, str | None]
+) -> float | None:
+    if source[1] is None or target[1] is None:
         return None
-    trip = round_trip((source.provider, here), (target.provider, there))
+    trip = round_trip((source[0], source[1]), (target[0], target[1]))
     return trip.ms if trip is not None else None
+
+
+def _clusters(stack: ParsedStack) -> dict[str, tuple[ProviderName, str | None]]:
+    """Return the cloud and region of the cluster each Kubernetes deployment runs on."""
+    clouds: dict[str, ProviderName] = {"eks": "aws", "aks": "azure", "gke": "gcp"}
+    out: dict[str, tuple[ProviderName, str | None]] = {}
+    for d in stack.deployments:
+        cloud = clouds.get(d.platform or "")
+        if cloud is None:
+            continue
+        own = [r for r in stack.resources if r.deployment == d.name]
+        regions = [_region(r) for r in own if r.provider == cloud]
+        # A cluster that no code makes has its region in its settings: somebody named it.
+        regions += [_text(r, "region") for r in own if r.type == "kubernetes_cluster"]
+        out[d.name] = cloud, next((g for g in regions if g is not None), None)
+    return out
 
 
 type _Pair = tuple[str, str, ProviderName, ProviderName]
@@ -130,23 +155,28 @@ def _crossings(
     load: LoadResult | None,
     owners: Mapping[str, str],
     resources: Mapping[str, Resource],
+    clusters: Mapping[str, tuple[ProviderName, str | None]],
 ) -> list[Crossing]:
     if load is None:
         return []
 
-    def ends(flow: Flow) -> tuple[_Pair, Resource, Resource] | None:
+    def place(name: str, resource: Resource) -> tuple[ProviderName, str | None]:
+        """Return the cloud and region something runs in; a pod is where its cluster is."""
+        if resource.provider == "kubernetes" and name in clusters:
+            return clusters[name]
+        return resource.provider, _region(resource)
+
+    def ends(flow: Flow) -> tuple[_Pair, float | None] | None:
         a, b = resources.get(_whole(flow.source)), resources.get(_whole(flow.target))
-        if (
-            a is None
-            or b is None
-            or a.provider == b.provider
-            or OUTSIDE in (a.provider, b.provider)
-        ):
+        if a is None or b is None or OUTSIDE in (a.provider, b.provider):
             return None
         one, two = owners.get(a.address), owners.get(b.address)
         if one is None or two is None or one == two:
             return None
-        return (one, two, a.provider, b.provider), a, b
+        here, there = place(one, a), place(two, b)
+        if here[0] == there[0]:
+            return None
+        return (one, two, here[0], there[0]), _delay(here, there)
 
     sent: dict[_Pair, float] = {}
     slowest: dict[_Pair, float | None] = {}
@@ -155,9 +185,9 @@ def _crossings(
         found = ends(flow)
         if found is None or not flow.bytes_per_month:
             continue
-        pair, a, b = found
+        pair, delay = found
         sent[pair] = sent.get(pair, 0.0) + flow.bytes_per_month
-        delays = [d for d in (_delay(a, b), slowest.get(pair)) if d is not None]
+        delays = [d for d in (delay, slowest.get(pair)) if d is not None]
         slowest[pair] = max(delays, default=None)
     for item in estimate.line_items:
         found = ends(item.flow) if item.flow is not None else None
@@ -238,6 +268,7 @@ def figures(
         holds_users=held.holds_users if held is not None else None,
         needs_users=held.users if held is not None else None,
         first=held.first if held is not None else None,
+        unsized=[labels[a] for a in unsized(load) if a in labels],
         unpriced=sorted(labels[a] for a in bare if a in labels),
         partly_priced=sorted(labels[a] for a in gaps - bare if a in labels),
         without_prices=[p for p in listed if p not in priced],
@@ -252,5 +283,5 @@ def figures(
             )
             for d in live.deployments
         ],
-        crossings=_crossings(estimate, load, owners, resources),
+        crossings=_crossings(estimate, load, owners, resources, _clusters(live)),
     )

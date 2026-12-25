@@ -31,6 +31,30 @@ resource store 'Microsoft.Storage/storageAccounts@2023-05-01' = {
 """
 
 
+FEED = """\
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: feed
+spec:
+  replicas: 2
+  selector:
+    matchLabels: {app: feed}
+  template:
+    metadata:
+      labels: {app: feed}
+    spec:
+      containers:
+        - name: feed
+          image: ghcr.io/example/feed:1.4
+          resources:
+            requests: {cpu: 500m, memory: 512Mi}
+          env:
+            - name: EVENTS_URL
+              value: https://sqs.ap-south-1.amazonaws.com/123456789012/shop-events
+"""
+
+
 @pytest.fixture(scope="module")
 def prices(tmp_path_factory: pytest.TempPathFactory) -> list[str]:
     files = photo_shop_snapshots(tmp_path_factory.mktemp("prices"))
@@ -191,11 +215,48 @@ def test_another_framework_needs_a_branch(shop: Shop) -> None:
     assert shop.run("branch", "bicep") == (
         "On branch bicep, from scan #1. The other 2 deployments come along unchanged.\n"
     )
-    assert "Saved as #2 on bicep." in shop.run("push", "-m", "Move the archive to Bicep")
+    out = shop.run("push", "-m", "Move the archive to Bicep")
+    assert "Saved as #2 on bicep." in out
+    # The load still names the Terraform address, so the storage costs nothing for a while.
+    assert ".stackweight/load names azurerm_storage_account.photos, which is not in the code" in out
+    change = json.loads(shop.run("diff", "main", "bicep", "--json"))
+    assert Decimal(change["before"]["total_usd"]) == total(shop, "main")
+    assert Decimal(change["after"]["total_usd"]) == total(shop, "bicep")
+    assert "archive: Terraform to Bicep. base, photos: same\n" in shop.run("diff", "main", "bicep")
     # On the branch itself, it goes back to where the branch came from.
     merged = shop.run("merge", "bicep")
     assert merged == "main takes archive from bicep. Its Terraform history stays.\n"
     assert "main, at #3" in shop.run("status")
+
+
+def test_no_users_are_claimed_when_a_server_has_no_known_size(shop: Shop) -> None:
+    """A machine that isn't in the price list would otherwise look as if it had no limit."""
+    pushed(shop)
+    shop.edit("infra/main.tf", "m6i.large", "m6i.metal")
+    held = "  Holds   not known: the size of api-1 and api-2 comes with a price, which is missing\n"
+    assert held in shop.run("scan")
+    out = shop.run("scan", "--fail-if", "users<1000", code=5)
+    assert "limit passed: users<1000" in out
+    assert held in shop.run("push", "-m", "Metal")
+    assert "  Holds   397,241 users before, not known now\n" in shop.run("diff", "1", "2")
+    assert "users" not in shop.run("log").splitlines()[0]
+
+
+def test_a_stage_on_another_cloud(shop: Shop) -> None:
+    pushed(shop)
+    (shop.folder / "feed").mkdir()
+    (shop.folder / "feed" / "feed.yaml").write_text(FEED, encoding="utf-8")
+    out = shop.run("scan")
+    assert "feed      Kubernetes   no cluster named   ./feed" in out
+    assert "what feed runs on" in out
+    on = "service=gke,region=asia-south1,node_type=e2-standard-4"
+    shop.run("scan", "--cluster", on)
+    shop.run("define", "--yes")
+    out = shop.run("scan")
+    assert "feed      Kubernetes   Google Cloud   ./feed" in out
+    crossing = next(line for line in out.splitlines() if "base to feed" in line)
+    assert "base to feed crosses from AWS to Google Cloud, +" in crossing
+    assert " ms, $" in crossing
 
 
 def test_a_folder_outside_the_project(shop: Shop, tmp_path: Path) -> None:
@@ -270,7 +331,7 @@ def _on_a_terminal(shop: Shop, args: list[str], answers: str) -> str:
             out += os.read(terminal, 4096)
         except OSError:
             break
-        if left and out.rstrip(b" ").endswith((b"]", b"]:")):
+        if left and out.endswith((b"] ", b"]: ")):
             os.write(terminal, left.pop(0).encode())
     os.waitpid(child, 0)
     text = out.decode().replace("\r\n", "\n")

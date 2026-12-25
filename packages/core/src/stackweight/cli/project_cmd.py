@@ -10,7 +10,7 @@ import typer
 
 from stackweight.cli.repo_basics import Folder, Json, answering, framework, table
 from stackweight.cli.repo_common import opened
-from stackweight.cli.repo_text import holds, place
+from stackweight.cli.repo_text import holds_words, place
 from stackweight.cli.signin import credentials_for
 from stackweight.history.words import join, money, number
 from stackweight.repo.errors import EXIT_USAGE, RefNotFound, RepoError
@@ -261,7 +261,7 @@ def _load_row(version: LoadVersion) -> tuple[str, ...]:
     used = join(f"#{s.number}" for s in version.used_by[-3:])
     more = len(version.used_by) - 3
     price = "" if version.delta_usd is None else _signed(version.delta_usd)
-    held = holds(None, version.holds_after) if version.holds_after is not None else None
+    held = holds_words(None, version.holds_after) if version.holds_after is not None else None
     return (
         f"load@{version.version}",
         (version.message or "").splitlines()[0][:60] if version.message else "",
