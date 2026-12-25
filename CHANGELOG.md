@@ -354,6 +354,8 @@ came before it are summed up in its entry.
   and day. It was saved and never shown.
 - The Division view draws a resource without a capacity figure in grey. It was red, as if it were
   full.
+- Columns in terminal sessions and code line up: wider spaces between words, meant for reading
+  text, pushed them apart.
 
 ### Security
 
