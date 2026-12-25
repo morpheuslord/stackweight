@@ -185,7 +185,13 @@ def select_price(candidates: list[PricePoint], selector: PriceSelector) -> Price
             continue
         if not filters_match(p.attributes, selector.filters):
             continue
-        groups[(p.sku, p.unit)].append(p)
+        group = groups[(p.sku, p.unit)]
+        # Azure lists one meter under each name its size has had, with the same price.
+        if all(
+            (q.tier_start, q.tier_end, q.usd_per_unit) != (p.tier_start, p.tier_end, p.usd_per_unit)
+            for q in group
+        ):
+            group.append(p)
     prices = [tiers for group in groups.values() if (tiers := normalise_tiers(group))]
     if not prices:
         return None

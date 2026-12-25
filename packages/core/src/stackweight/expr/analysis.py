@@ -29,8 +29,8 @@ from stackweight.expr.nodes import (
 
 # Functions an expression may call, with the accepted argument counts. Only the pure parts of
 # the CEL standard library that return JSON values are allowed; CEL has no I/O functions, and
-# nothing here reads files, the network, the clock or the environment. ``replace`` and
-# ``part`` are Stackweight's own (see :mod:`stackweight.expr.backend`).
+# nothing here reads files, the network, the clock or the environment. ``replace``,
+# ``part`` and ``capture`` are Stackweight's own (see :mod:`stackweight.expr.backend`).
 _GLOBAL_FUNCTIONS: Final[dict[str, int]] = {
     "size": 1,
     "int": 1,
@@ -49,6 +49,7 @@ _METHODS: Final[dict[str, int]] = {
     "matches": 1,
     "replace": 2,
     "part": 2,
+    "capture": 1,
 }
 
 # Static types used for numeric promotion. DYN marks a value read from the activation, whose
@@ -85,6 +86,7 @@ _CALL_TYPES: Final = {
     "matches": BOOL,
     "replace": STRING,
     "part": STRING,
+    "capture": STRING,
 }
 _PROMOTING_OPS: Final = frozenset({"+", "-", "*", "/", "<", "<=", ">", ">=", "==", "!=", "in"})
 _NUMERIC_RESULT_OPS: Final = frozenset({"+", "-", "*", "/"})

@@ -22,6 +22,8 @@ _ITERATION_BUDGET: Final = "Iteration budget exceeded"
 
 MAX_TEXT: Final = 10_000
 """Longest text :func:`_replace` returns, so nested calls cannot grow one without end."""
+MAX_SEARCHED: Final = 500
+"""Longest start of a text :func:`_capture` searches."""
 
 
 def _replace(text: str, old: str, new: str) -> str:
@@ -41,6 +43,16 @@ def _part(text: str, separator: str, index: int) -> str:
         msg = f"{text!r} has no part {index}"
         raise ValueError(msg)
     return pieces[index]
+
+
+def _capture(text: str, pattern: str) -> str:
+    """The first group of the first match of ``pattern``, or an empty text without a match.
+
+    Patterns come from catalog files, never from an uploaded stack; the text may, so only its
+    first characters are searched.
+    """
+    found = re.search(pattern, text[:MAX_SEARCHED])
+    return (found.group(1) or "") if found else ""
 
 
 _STRINGS: Final = cel.CelExtension(
@@ -70,10 +82,22 @@ _STRINGS: Final = cel.CelExtension(
                 )
             ],
         ),
+        cel.FunctionDecl(
+            "capture",
+            [
+                cel.Overload(
+                    "string_capture_string",
+                    cel.Type.STRING,
+                    [cel.Type.STRING, cel.Type.STRING],
+                    True,
+                    _capture,
+                )
+            ],
+        ),
     ],
 )
-"""Two string functions CEL's standard library lacks, for the names price lists use."""
-_STRING_CALL: Final = re.compile(r"\.(?:replace|part)\(")
+"""String functions CEL's standard library lacks, for the names price lists use."""
+_STRING_CALL: Final = re.compile(r"\.(?:replace|part|capture)\(")
 
 
 def _clean(message: str) -> str:

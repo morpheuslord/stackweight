@@ -84,3 +84,212 @@ families:
       Standard_D48as_v5: {vcpu: 48, memory_gib: 192}
       Standard_D64as_v5: {vcpu: 64, memory_gib: 256}
       Standard_D96as_v5: {vcpu: 96, memory_gib: 384}
+  - family: Dv2
+    source: https://learn.microsoft.com/en-us/azure/virtual-machines/sizes/general-purpose/dv2-series
+    retrieved: 2026-12-25
+    page_updated: 2026-09-25
+    sizes:
+      Standard_D1_v2: {vcpu: 1, memory_gib: 3.5}
+      Standard_D2_v2: {vcpu: 2, memory_gib: 7}
+      Standard_D3_v2: {vcpu: 4, memory_gib: 14}
+      Standard_D4_v2: {vcpu: 8, memory_gib: 28}
+      Standard_D5_v2: {vcpu: 16, memory_gib: 56}
+  - family: DSv2
+    source: https://learn.microsoft.com/en-us/azure/virtual-machines/sizes/general-purpose/dsv2-series
+    retrieved: 2026-12-25
+    page_updated: 2026-09-25
+    sizes:
+      Standard_DS1_v2: {vcpu: 1, memory_gib: 3.5}
+      Standard_DS2_v2: {vcpu: 2, memory_gib: 7}
+      Standard_DS3_v2: {vcpu: 4, memory_gib: 14}
+      Standard_DS4_v2: {vcpu: 8, memory_gib: 28}
+      Standard_DS5_v2: {vcpu: 16, memory_gib: 56}
+  - family: Ddsv5
+    source: https://learn.microsoft.com/en-us/azure/virtual-machines/sizes/general-purpose/ddsv5-series
+    retrieved: 2026-12-25
+    page_updated: 2026-07-27
+    sizes:
+      Standard_D2ds_v5: {vcpu: 2, memory_gib: 8}
+      Standard_D4ds_v5: {vcpu: 4, memory_gib: 16}
+      Standard_D8ds_v5: {vcpu: 8, memory_gib: 32}
+      Standard_D16ds_v5: {vcpu: 16, memory_gib: 64}
+      Standard_D32ds_v5: {vcpu: 32, memory_gib: 128}
+      Standard_D48ds_v5: {vcpu: 48, memory_gib: 192}
+      Standard_D64ds_v5: {vcpu: 64, memory_gib: 256}
+      Standard_D96ds_v5: {vcpu: 96, memory_gib: 384}
+  - family: Dadsv5
+    source: https://learn.microsoft.com/en-us/azure/virtual-machines/sizes/general-purpose/dadsv5-series
+    retrieved: 2026-12-25
+    page_updated: 2026-07-27
+    sizes:
+      Standard_D2ads_v5: {vcpu: 2, memory_gib: 8}
+      Standard_D4ads_v5: {vcpu: 4, memory_gib: 16}
+      Standard_D8ads_v5: {vcpu: 8, memory_gib: 32}
+      Standard_D16ads_v5: {vcpu: 16, memory_gib: 64}
+      Standard_D32ads_v5: {vcpu: 32, memory_gib: 128}
+      Standard_D48ads_v5: {vcpu: 48, memory_gib: 192}
+      Standard_D64ads_v5: {vcpu: 64, memory_gib: 256}
+      Standard_D96ads_v5: {vcpu: 96, memory_gib: 384}
+  - family: Dsv4
+    source: https://learn.microsoft.com/en-us/azure/virtual-machines/sizes/general-purpose/dsv4-series
+    retrieved: 2026-12-25
+    page_updated: 2026-03-11
+    sizes:
+      Standard_D2s_v4: {vcpu: 2, memory_gib: 8}
+      Standard_D4s_v4: {vcpu: 4, memory_gib: 16}
+      Standard_D8s_v4: {vcpu: 8, memory_gib: 32}
+      Standard_D16s_v4: {vcpu: 16, memory_gib: 64}
+      Standard_D32s_v4: {vcpu: 32, memory_gib: 128}
+      Standard_D48s_v4: {vcpu: 48, memory_gib: 192}
+      Standard_D64s_v4: {vcpu: 64, memory_gib: 256}
+  - family: Dasv4
+    source: https://learn.microsoft.com/en-us/azure/virtual-machines/sizes/general-purpose/dasv4-series
+    retrieved: 2026-12-25
+    page_updated: 2026-07-27
+    sizes:
+      Standard_D2as_v4: {vcpu: 2, memory_gib: 8}
+      Standard_D4as_v4: {vcpu: 4, memory_gib: 16}
+      Standard_D8as_v4: {vcpu: 8, memory_gib: 32}
+      Standard_D16as_v4: {vcpu: 16, memory_gib: 64}
+      Standard_D32as_v4: {vcpu: 32, memory_gib: 128}
+      Standard_D48as_v4: {vcpu: 48, memory_gib: 192}
+      Standard_D64as_v4: {vcpu: 64, memory_gib: 256}
+      Standard_D96as_v4: {vcpu: 96, memory_gib: 384}
+  - family: Ddsv4
+    source: https://learn.microsoft.com/en-us/azure/virtual-machines/sizes/general-purpose/ddsv4-series
+    retrieved: 2026-12-25
+    page_updated: 2026-07-27
+    sizes:
+      Standard_D2ds_v4: {vcpu: 2, memory_gib: 8}
+      Standard_D4ds_v4: {vcpu: 4, memory_gib: 16}
+      Standard_D8ds_v4: {vcpu: 8, memory_gib: 32}
+      Standard_D16ds_v4: {vcpu: 16, memory_gib: 64}
+      Standard_D32ds_v4: {vcpu: 32, memory_gib: 128}
+      Standard_D48ds_v4: {vcpu: 48, memory_gib: 192}
+      Standard_D64ds_v4: {vcpu: 64, memory_gib: 256}
+  - family: Bsv2
+    source: https://learn.microsoft.com/en-us/azure/virtual-machines/sizes/general-purpose/bsv2-series
+    retrieved: 2026-12-25
+    page_updated: 2026-03-11
+    sizes:
+      Standard_B2ts_v2: {vcpu: 2, memory_gib: 1}
+      Standard_B2ls_v2: {vcpu: 2, memory_gib: 4}
+      Standard_B4ls_v2: {vcpu: 4, memory_gib: 8}
+      Standard_B8ls_v2: {vcpu: 8, memory_gib: 16}
+      Standard_B16ls_v2: {vcpu: 16, memory_gib: 32}
+      Standard_B32ls_v2: {vcpu: 32, memory_gib: 64}
+      Standard_B2s_v2: {vcpu: 2, memory_gib: 8}
+      Standard_B4s_v2: {vcpu: 4, memory_gib: 16}
+      Standard_B8s_v2: {vcpu: 8, memory_gib: 32}
+      Standard_B16s_v2: {vcpu: 16, memory_gib: 64}
+      Standard_B32s_v2: {vcpu: 32, memory_gib: 128}
+  - family: Dsv6
+    source: https://learn.microsoft.com/en-us/azure/virtual-machines/sizes/general-purpose/dsv6-series
+    retrieved: 2026-12-25
+    page_updated: 2026-03-11
+    sizes:
+      Standard_D2s_v6: {vcpu: 2, memory_gib: 8}
+      Standard_D4s_v6: {vcpu: 4, memory_gib: 16}
+      Standard_D8s_v6: {vcpu: 8, memory_gib: 32}
+      Standard_D16s_v6: {vcpu: 16, memory_gib: 64}
+      Standard_D32s_v6: {vcpu: 32, memory_gib: 128}
+      Standard_D48s_v6: {vcpu: 48, memory_gib: 192}
+      Standard_D64s_v6: {vcpu: 64, memory_gib: 256}
+      Standard_D96s_v6: {vcpu: 96, memory_gib: 384}
+      Standard_D128s_v6: {vcpu: 128, memory_gib: 512}
+      Standard_D192s_v6: {vcpu: 192, memory_gib: 768}
+  - family: Dasv6
+    source: https://learn.microsoft.com/en-us/azure/virtual-machines/sizes/general-purpose/dasv6-series
+    retrieved: 2026-12-25
+    page_updated: 2026-08-27
+    sizes:
+      Standard_D2as_v6: {vcpu: 2, memory_gib: 8}
+      Standard_D4as_v6: {vcpu: 4, memory_gib: 16}
+      Standard_D8as_v6: {vcpu: 8, memory_gib: 32}
+      Standard_D16as_v6: {vcpu: 16, memory_gib: 64}
+      Standard_D32as_v6: {vcpu: 32, memory_gib: 128}
+      Standard_D48as_v6: {vcpu: 48, memory_gib: 192}
+      Standard_D64as_v6: {vcpu: 64, memory_gib: 256}
+      Standard_D96as_v6: {vcpu: 96, memory_gib: 384}
+  - family: Fsv2
+    source: https://learn.microsoft.com/en-us/azure/virtual-machines/sizes/compute-optimized/fsv2-series
+    retrieved: 2026-12-25
+    page_updated: 2026-07-27
+    sizes:
+      Standard_F2s_v2: {vcpu: 2, memory_gib: 4}
+      Standard_F4s_v2: {vcpu: 4, memory_gib: 8}
+      Standard_F8s_v2: {vcpu: 8, memory_gib: 16}
+      Standard_F16s_v2: {vcpu: 16, memory_gib: 32}
+      Standard_F32s_v2: {vcpu: 32, memory_gib: 64}
+      Standard_F48s_v2: {vcpu: 48, memory_gib: 96}
+      Standard_F64s_v2: {vcpu: 64, memory_gib: 128}
+      Standard_F72s_v2: {vcpu: 72, memory_gib: 144}
+  - family: Av2
+    source: https://learn.microsoft.com/en-us/azure/virtual-machines/sizes/general-purpose/av2-series
+    retrieved: 2026-12-25
+    page_updated: 2026-07-27
+    sizes:
+      Standard_A1_v2: {vcpu: 1, memory_gib: 2}
+      Standard_A2_v2: {vcpu: 2, memory_gib: 4}
+      Standard_A4_v2: {vcpu: 4, memory_gib: 8}
+      Standard_A8_v2: {vcpu: 8, memory_gib: 16}
+      Standard_A2m_v2: {vcpu: 2, memory_gib: 16}
+      Standard_A4m_v2: {vcpu: 4, memory_gib: 32}
+      Standard_A8m_v2: {vcpu: 8, memory_gib: 64}
+  - family: Dpsv5
+    source: https://learn.microsoft.com/en-us/azure/virtual-machines/sizes/general-purpose/dpsv5-series
+    retrieved: 2026-12-25
+    page_updated: 2026-03-11
+    sizes:
+      Standard_D2ps_v5: {vcpu: 2, memory_gib: 8}
+      Standard_D4ps_v5: {vcpu: 4, memory_gib: 16}
+      Standard_D8ps_v5: {vcpu: 8, memory_gib: 32}
+      Standard_D16ps_v5: {vcpu: 16, memory_gib: 64}
+      Standard_D32ps_v5: {vcpu: 32, memory_gib: 128}
+      Standard_D48ps_v5: {vcpu: 48, memory_gib: 192}
+      Standard_D64ps_v5: {vcpu: 64, memory_gib: 208}
+  - family: Esv5
+    source: https://learn.microsoft.com/en-us/azure/virtual-machines/sizes/memory-optimized/esv5-series
+    retrieved: 2026-12-25
+    page_updated: 2026-04-02
+    sizes:
+      Standard_E2s_v5: {vcpu: 2, memory_gib: 16}
+      Standard_E4s_v5: {vcpu: 4, memory_gib: 32}
+      Standard_E8s_v5: {vcpu: 8, memory_gib: 64}
+      Standard_E16s_v5: {vcpu: 16, memory_gib: 128}
+      Standard_E20s_v5: {vcpu: 20, memory_gib: 160}
+      Standard_E32s_v5: {vcpu: 32, memory_gib: 256}
+      Standard_E48s_v5: {vcpu: 48, memory_gib: 384}
+      Standard_E64s_v5: {vcpu: 64, memory_gib: 512}
+      Standard_E96s_v5: {vcpu: 96, memory_gib: 672}
+      Standard_E104is_v5: {vcpu: 104, memory_gib: 672}
+  - family: Easv5
+    source: https://learn.microsoft.com/en-us/azure/virtual-machines/sizes/memory-optimized/easv5-series
+    retrieved: 2026-12-25
+    page_updated: 2026-04-02
+    sizes:
+      Standard_E2as_v5: {vcpu: 2, memory_gib: 16}
+      Standard_E4as_v5: {vcpu: 4, memory_gib: 32}
+      Standard_E8as_v5: {vcpu: 8, memory_gib: 64}
+      Standard_E16as_v5: {vcpu: 16, memory_gib: 128}
+      Standard_E20as_v5: {vcpu: 20, memory_gib: 160}
+      Standard_E32as_v5: {vcpu: 32, memory_gib: 256}
+      Standard_E48as_v5: {vcpu: 48, memory_gib: 384}
+      Standard_E64as_v5: {vcpu: 64, memory_gib: 512}
+      Standard_E96as_v5: {vcpu: 96, memory_gib: 672}
+      Standard_E112ias_v5: {vcpu: 112, memory_gib: 672}
+  - family: Edsv5
+    source: https://learn.microsoft.com/en-us/azure/virtual-machines/sizes/memory-optimized/edsv5-series
+    retrieved: 2026-12-25
+    page_updated: 2026-04-02
+    sizes:
+      Standard_E2ds_v5: {vcpu: 2, memory_gib: 16}
+      Standard_E4ds_v5: {vcpu: 4, memory_gib: 32}
+      Standard_E8ds_v5: {vcpu: 8, memory_gib: 64}
+      Standard_E16ds_v5: {vcpu: 16, memory_gib: 128}
+      Standard_E20ds_v5: {vcpu: 20, memory_gib: 160}
+      Standard_E32ds_v5: {vcpu: 32, memory_gib: 256}
+      Standard_E48ds_v5: {vcpu: 48, memory_gib: 384}
+      Standard_E64ds_v5: {vcpu: 64, memory_gib: 512}
+      Standard_E96ds_v5: {vcpu: 96, memory_gib: 672}
+      Standard_E104ids_v5: {vcpu: 104, memory_gib: 672}

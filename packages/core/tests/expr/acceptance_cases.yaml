@@ -251,3 +251,11 @@
   source: attrs.size.part('-', -1)
   activation: {attrs: {size: custom-4-8192}}
   result: "8192"
+- name: capture_a_number
+  source: double(attrs.size.capture('_[A-Z]+([0-9]+)')) + 0.0
+  activation: {attrs: {size: Standard_D16ds_v5}}
+  result: 16.0
+- name: capture_without_a_match_is_empty
+  source: attrs.size.capture('_v([0-9]+)$')
+  activation: {attrs: {size: Standard_B1ms}}
+  result: ""

@@ -431,3 +431,11 @@ def test_selector_takes_a_place_that_is_no_region():
     assert PriceSelector(service="Bandwidth", filters={}, region="Zone 1").region
     with pytest.raises(ValueError, match="region"):
         PriceSelector(service="s", filters={}, region="")
+
+
+def test_meter_listed_twice_at_one_price_is_one_price():
+    """Azure lists a meter under each name its size has had."""
+    twice = [point("m", "0.27", armSkuName="old"), point("m", "0.27", armSkuName="new")]
+    picked = select_price(twice, PriceSelector(service="s", filters={}))
+    assert picked is not None
+    assert [t.usd_per_unit for t in picked.tiers] == [Decimal("0.27")]
