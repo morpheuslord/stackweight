@@ -17,6 +17,7 @@ from stackweight_server.db.models import (
     ScenarioRecord,
 )
 from stackweight_server.db.models.enums import ScanSource, ScanStatus
+from stackweight_server.repositories.history import HistoryRepository
 
 
 class ScanRepository:
@@ -39,8 +40,13 @@ class ScanRepository:
         created_by_agent_key_id: uuid.UUID | None = None,
         parent_scan_id: uuid.UUID | None = None,
         name: str | None = None,
+        branch_id: uuid.UUID | None = None,
+        message: str | None = None,
     ) -> Scan:
-        """Create a queued scan with the project's next number.
+        """Create a queued scan with the project's next number, on ``main`` unless told.
+
+        It joins the line of its branch once its stack is accepted, so a scan that could not be
+        read is never in the history of another one.
 
         The number comes from the project's scan count, raised in the same statement, so two
         scans made at once never share one and a deleted scan's number is never reused.
@@ -55,6 +61,8 @@ class ScanRepository:
         if number is None:
             msg = f"project {project_id} does not exist"
             raise LookupError(msg)
+        if branch_id is None:
+            branch_id = (await HistoryRepository(self.session).main(project_id)).id
         scan = Scan(
             project_id=project_id,
             source=source,
@@ -65,6 +73,8 @@ class ScanRepository:
             number=int(number),
             name=name,
             parent_scan_id=parent_scan_id,
+            branch_id=branch_id,
+            message=message,
         )
         self.session.add(scan)
         await self.session.flush()
@@ -174,6 +184,16 @@ class EvaluationRepository:
         )
         return result.scalar_one_or_none()
 
+    async def latest_for_scenario(self, scenario_id: uuid.UUID) -> EvaluationRecord | None:
+        """Return a scenario's newest stored evaluation."""
+        result = await self.session.execute(
+            select(EvaluationRecord)
+            .where(EvaluationRecord.scenario_id == scenario_id)
+            .order_by(EvaluationRecord.computed_at.desc())
+            .limit(1)
+        )
+        return result.scalar_one_or_none()
+
     async def add(
         self,
         *,
@@ -186,6 +206,7 @@ class EvaluationRepository:
         price_snapshot_id: uuid.UUID | None,
         definition_set_version_id: uuid.UUID | None,
         snapshot_ids: dict[str, str] | None = None,
+        engine_id: str | None = None,
     ) -> EvaluationRecord:
         """Store an evaluation."""
         record = EvaluationRecord(
@@ -198,6 +219,7 @@ class EvaluationRepository:
             price_snapshot_id=price_snapshot_id,
             definition_set_version_id=definition_set_version_id,
             snapshot_ids=snapshot_ids,
+            engine_id=engine_id,
         )
         self.session.add(record)
         await self.session.flush()

@@ -22,6 +22,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from stackweight.estimate.adjustments import PricingAdjustments
+from stackweight.history.model import Change
 from stackweight.load.drivers import LoadInputs
 from stackweight.load.upsize import ClassSuggestion
 from stackweight.models.parsed_stack import ParsedStack
@@ -37,6 +38,7 @@ from stackweight_server.evaluation.evaluator import (
     EvaluationInputError,
     EvaluationInputs,
     EvaluationOutput,
+    RecordedVersion,
     ScenarioEvaluator,
     input_hash,
 )
@@ -46,8 +48,11 @@ from stackweight_server.evaluation.scenario import ScenarioSpec, default_adjustm
 from stackweight_server.evaluation.worker import (
     EvaluationPool,
     evaluate_in_worker,
+    explain_in_worker,
     suggest_in_worker,
 )
+from stackweight_server.history import engine
+from stackweight_server.history.views import SystemSettingsBody
 from stackweight_server.jobs.events import JobEvents
 from stackweight_server.org_settings import OrgSettings
 from stackweight_server.project_settings import ProjectSettings
@@ -278,6 +283,7 @@ class Evaluations:
         spec = await self.with_project_defaults(scan, spec)
         adjustments = await self.adjustments_for(scan, spec)
         inputs = await evaluation_inputs(self.db, scan, spec)
+        stack = await self.arranged(stack, inputs)
         if uses_processes(self.executor):
             call = functools.partial(
                 suggest_in_worker, stack, spec, adjustments, inputs, address, dimension, target
@@ -305,6 +311,47 @@ class Evaluations:
         if record is None:
             raise EvaluationInputError("the scan has no parsed stack")
         return record.id, ParsedStack.model_validate(record.document)
+
+    @staticmethod
+    async def arranged(stack: ParsedStack, inputs: EvaluationInputs) -> ParsedStack:
+        """Return a stack with the project's present decisions about its deployments applied.
+
+        The stored stack is never rewritten: a recorded version keeps what it was made of.
+        """
+        if not inputs.system:
+            return stack
+        settings = SystemSettingsBody.model_validate_json(inputs.system)
+        return await asyncio.to_thread(engine.arrange, stack, settings)
+
+    async def explain(
+        self,
+        before: RecordedVersion,
+        after: RecordedVersion,
+        *,
+        same_inputs: bool,
+        progress: Callable[[int, int], None] | None = None,
+    ) -> Change:
+        """Compare two versions in the executor.
+
+        ``progress`` is only called when the engine runs in a thread of this process.
+
+        Raises:
+            EvaluationInputError: A version no longer fits its scenario or definitions.
+            EngineStopped: The process running it died twice.
+        """
+        if uses_processes(self.executor):
+            return await self._call(
+                functools.partial(explain_in_worker, before, after, same_inputs)
+            )
+        return await self._call(
+            functools.partial(
+                self.evaluator.explain,
+                before,
+                after,
+                same_inputs=same_inputs,
+                progress=progress,
+            )
+        )
 
     async def with_project_defaults(self, scan: Scan, spec: ScenarioSpec) -> ScenarioSpec:
         """Return ``spec`` with the project's month and viewers where the scenario sets none.
@@ -361,6 +408,7 @@ class Evaluations:
             r.provider for r in spec.added_resources
         }
         inputs = await evaluation_inputs(self.db, scan, spec)
+        stack = await self.arranged(stack, inputs)
         snapshots = await asyncio.to_thread(self.evaluator.snapshot_ids, providers)
         digest = input_hash(
             stack_id=stack_id,
@@ -423,6 +471,7 @@ class Evaluations:
             existing.computed_at = now
             existing.duration_ms = duration_ms
             existing.snapshot_ids = dict(snapshots)
+            existing.engine_id = self.evaluator.engine_id
             await self.db.flush()
             return existing
         if scenario_id is None:  # pragma: no cover - callers store only saved scenarios
@@ -439,6 +488,7 @@ class Evaluations:
                     price_snapshot_id=_snapshot_uuid(snapshots),
                     definition_set_version_id=inputs.definition_set_version_id,
                     snapshot_ids=dict(snapshots),
+                    engine_id=self.evaluator.engine_id,
                 )
                 record.sweep = sweep
         except IntegrityError:

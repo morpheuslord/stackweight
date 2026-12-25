@@ -151,6 +151,7 @@ def upgrade() -> None:
     sa.Column('detail', sa.Text(), server_default='', nullable=False),
     sa.Column('by_user_id', sa.Uuid(), nullable=True),
     sa.Column('definition_set_version_id', sa.Uuid(), nullable=True),
+    sa.Column('evaluation_id', sa.Uuid(), nullable=True),
     sa.Column('before_usd', sa.Numeric(), nullable=False),
     sa.Column('after_usd', sa.Numeric(), nullable=False),
     sa.Column('holds_before', sa.Float(), nullable=True),
@@ -161,12 +162,14 @@ def upgrade() -> None:
     sa.ForeignKeyConstraint(['branch_id'], ['branches.id'], name=op.f('fk_history_events_branch_id_branches'), ondelete='CASCADE'),
     sa.ForeignKeyConstraint(['by_user_id'], ['users.id'], name=op.f('fk_history_events_by_user_id_users'), ondelete='SET NULL'),
     sa.ForeignKeyConstraint(['definition_set_version_id'], ['definition_set_versions.id'], name=op.f('fk_history_events_definition_set_version_id_definition_set_versions'), ondelete='SET NULL'),
+    sa.ForeignKeyConstraint(['evaluation_id'], ['evaluations.id'], name=op.f('fk_history_events_evaluation_id_evaluations'), ondelete='SET NULL'),
     sa.ForeignKeyConstraint(['project_id'], ['projects.id'], name=op.f('fk_history_events_project_id_projects'), ondelete='CASCADE'),
     sa.ForeignKeyConstraint(['scan_id'], ['scans.id'], name=op.f('fk_history_events_scan_id_scans'), ondelete='CASCADE'),
     sa.PrimaryKeyConstraint('id', name=op.f('pk_history_events'))
     )
     op.create_index(op.f('ix_history_events_branch_id'), 'history_events', ['branch_id'], unique=False)
     op.create_index(op.f('ix_history_events_definition_set_version_id'), 'history_events', ['definition_set_version_id'], unique=False)
+    op.create_index(op.f('ix_history_events_evaluation_id'), 'history_events', ['evaluation_id'], unique=False)
     op.create_index('ix_history_events_project_id_at', 'history_events', ['project_id', 'at'], unique=False)
     op.create_index(op.f('ix_history_events_scan_id'), 'history_events', ['scan_id'], unique=False)
     op.create_table('scan_changes',
@@ -295,6 +298,7 @@ def downgrade() -> None:
     op.drop_index(op.f('ix_scan_changes_from_scan_id'), table_name='scan_changes')
     op.drop_table('scan_changes')
     op.drop_index(op.f('ix_history_events_scan_id'), table_name='history_events')
+    op.drop_index(op.f('ix_history_events_evaluation_id'), table_name='history_events')
     op.drop_index('ix_history_events_project_id_at', table_name='history_events')
     op.drop_index(op.f('ix_history_events_definition_set_version_id'), table_name='history_events')
     op.drop_index(op.f('ix_history_events_branch_id'), table_name='history_events')

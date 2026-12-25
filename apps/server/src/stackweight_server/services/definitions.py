@@ -98,8 +98,9 @@ class DefinitionSetState:
 
     @property
     def latest(self) -> DefinitionSetVersion | None:
-        """The newest version, if any."""
-        return self.versions[-1] if self.versions else None
+        """The newest version the whole project uses, if any; not one pushed on a branch."""
+        shared = [v for v in self.versions if v.branch_id is None]
+        return shared[-1] if shared else None
 
 
 @dataclass(frozen=True, slots=True)

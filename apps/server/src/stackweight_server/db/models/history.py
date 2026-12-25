@@ -138,6 +138,10 @@ class HistoryEvent(Keyed, Base):
     definition_set_version_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("definition_set_versions.id", ondelete="SET NULL"), index=True
     )
+    evaluation_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("evaluations.id", ondelete="SET NULL"), index=True
+    )
+    """The evaluation after it; the next event is measured from there."""
     before_usd: Mapped[Decimal] = mapped_column(Numeric, nullable=False)
     after_usd: Mapped[Decimal] = mapped_column(Numeric, nullable=False)
     holds_before: Mapped[float | None] = mapped_column(Float)

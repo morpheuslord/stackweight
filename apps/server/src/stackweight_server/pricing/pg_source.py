@@ -200,6 +200,8 @@ class PgPriceSource:
         cache_points: Most price points kept in the result cache, over all results; a result
             with more points than this is returned but not kept.
         snapshot_ttl_seconds: How long an active snapshot id is trusted.
+        pinned: Snapshots to read instead of the active one, by provider. A provider that is
+            not named, or whose snapshot has been deleted, is read from its active one.
         connect: Opens a connection; tests can pass their own.
     """
 
@@ -210,9 +212,11 @@ class PgPriceSource:
         cache_size: int = 4096,
         cache_points: int = DEFAULT_CACHE_POINTS,
         snapshot_ttl_seconds: float = 30.0,
+        pinned: Mapping[str, str] | None = None,
         connect: Connect | None = None,
     ) -> None:
         """Keep the settings; the connection opens on first use."""
+        self._pinned = dict(pinned or {})
         self._connect: Connect = connect or (lambda: psycopg.connect(dsn, autocommit=True))
         self._conn: psycopg.Connection[Any] | None = None
         self._lock = threading.RLock()
@@ -223,6 +227,17 @@ class PgPriceSource:
         self._ttl = snapshot_ttl_seconds
         self._snapshots: dict[str, tuple[float, str]] = {}
         self._specs: OrderedDict[tuple[str, str, str], InstanceSpec | None] = OrderedDict()
+
+    def at(self, snapshots: Mapping[str, str]) -> PgPriceSource:
+        """Return a source that reads these snapshots while they exist.
+
+        The result has a connection and caches of its own, or is this source when it already
+        reads all of them.
+        """
+        wanted = {p: s for p, s in snapshots.items() if s != NO_SNAPSHOT}
+        if all(self.snapshot_id(p) == s for p, s in wanted.items()):
+            return self
+        return PgPriceSource("", pinned=wanted, connect=self._connect, snapshot_ttl_seconds=600)
 
     def close(self) -> None:
         """Close the connection."""
@@ -268,10 +283,11 @@ class PgPriceSource:
                 return cached[1]
             rows = self._execute(
                 sql.SQL(
-                    "SELECT id FROM price_snapshots WHERE provider = %s AND status = 'active' "
-                    "ORDER BY activated_at DESC NULLS LAST LIMIT 1"
+                    "SELECT id FROM price_snapshots WHERE provider = %s "
+                    "AND (status = 'active' OR (status = 'superseded' AND id::text = %s)) "
+                    "ORDER BY (id::text = %s) DESC, activated_at DESC NULLS LAST LIMIT 1"
                 ),
-                [provider],
+                [provider, self._pinned.get(provider, ""), self._pinned.get(provider, "")],
             )
             found = str(rows[0][0]) if rows else NO_SNAPSHOT
             self._snapshots[provider] = (now, found)

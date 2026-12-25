@@ -1,12 +1,17 @@
 """The reprice job: evaluate baselines again after a provider's prices change.
 
-A scan's baseline is evaluated once, when the scan is ingested, and the project overview and
-scan list read that stored result. A scan uploaded before the first price download finished
-was priced with no prices at all, and every scan keeps the prices of the night it was
-evaluated. So when a provider's price snapshot becomes active, the pricing worker queues this
-job; it finds the done scans whose latest baseline evaluation used another snapshot of that
-provider (or none) and queues their evaluation again. The evaluation's input hash includes
-the snapshot ids, so each queued baseline is computed afresh and stored as its newest result.
+A scan's baseline is evaluated once, when the scan is ingested, and the history shows that
+result. When a provider's price snapshot becomes active, the pricing worker queues this job. It
+queues two kinds of baselines again:
+
+- those whose latest evaluation had no prices of that provider at all, because the scan came
+  before the first price download finished;
+- those of the scans people watch, the newest of each open branch and the live one, when their
+  latest evaluation used another snapshot. If that moves the total, the history gets an event.
+
+Older scans keep the prices of their time, as a record of what was estimated then. The
+evaluation's input hash includes the snapshot ids, so each queued baseline is computed afresh
+and stored as its newest result.
 
 The message is sent with a delay longer than the price source's snapshot cache, so the
 evaluation workers already see the new snapshot when they run.
@@ -22,8 +27,17 @@ from sqlalchemy import Select, and_, delete, func, or_, select
 from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from stackweight_server.db.models import EvaluationRecord, PriceSnapshot, Scan, ScenarioRecord
-from stackweight_server.db.models.enums import ScanStatus, SnapshotStatus
+from stackweight_server.db.models import (
+    Branch,
+    EvaluationRecord,
+    PriceSnapshot,
+    Scan,
+    ScanTag,
+    ScenarioRecord,
+)
+from stackweight_server.db.models.enums import BranchState, ScanStatus, SnapshotStatus
+from stackweight_server.db.models.history import LIVE_TAG
+from stackweight_server.history.figures import NO_PRICES
 from stackweight_server.jobs.runtime import JobRuntime
 
 _log = structlog.get_logger(__name__)
@@ -31,20 +45,22 @@ _log = structlog.get_logger(__name__)
 MAX_SCANS: Final = 2000
 """Most baselines queued by one run, newest scans first."""
 KEEP_EVALUATIONS: Final = 3
-"""Stored evaluations kept per baseline scenario; older ones are deleted by this job."""
+"""Stored evaluations kept per baseline scenario besides the one the history shows; older ones
+are deleted by this job."""
 
 
 def stale_baselines(provider: str, active: str) -> Select[Any]:
     """Select the baseline scenarios to evaluate again for ``provider``.
 
-    Each done scan's latest baseline evaluation is read. It is stale when it read
-    ``provider``'s prices from a snapshot other than ``active`` (``none`` included), or when
-    it was stored before evaluations recorded their snapshots.
+    Each done scan's latest baseline evaluation is read. It is stale when it had no prices of
+    ``provider``, when it was stored before evaluations recorded their snapshots, or, for a
+    watched scan, when it read them from a snapshot other than ``active``.
     """
     used = EvaluationRecord.snapshot_ids
     latest = (
         select(
             ScenarioRecord.id.label("scenario_id"),
+            Scan.id.label("scan_id"),
             Scan.created_at.label("created_at"),
             used.label("used"),
         )
@@ -56,9 +72,20 @@ def stale_baselines(provider: str, active: str) -> Select[Any]:
         .subquery()
     )
     read = latest.c.used[provider].astext
+    heads = select(Branch.head_scan_id).where(
+        Branch.state == BranchState.OPEN, Branch.head_scan_id.is_not(None)
+    )
+    live = select(ScanTag.scan_id).where(ScanTag.name == LIVE_TAG)
+    watched = or_(latest.c.scan_id.in_(heads), latest.c.scan_id.in_(live))
     return (
         select(latest.c.scenario_id)
-        .where(or_(latest.c.used.is_(None), and_(read.is_not(None), read != active)))
+        .where(
+            or_(
+                latest.c.used.is_(None),
+                read == NO_PRICES,
+                and_(watched, read.is_not(None), read != active),
+            )
+        )
         .order_by(latest.c.created_at.desc())
         .limit(MAX_SCANS)
     )
@@ -111,5 +138,6 @@ async def _prune(db: AsyncSession, scenario_ids: list[uuid.UUID]) -> None:
         .where(EvaluationRecord.scenario_id.in_(scenario_ids))
         .subquery()
     )
-    old = select(ranked.c.id).where(ranked.c.rank > KEEP_EVALUATIONS)
+    shown = select(Scan.recorded_evaluation_id).where(Scan.recorded_evaluation_id.is_not(None))
+    old = select(ranked.c.id).where(ranked.c.rank > KEEP_EVALUATIONS, ranked.c.id.not_in(shown))
     await db.execute(delete(EvaluationRecord).where(EvaluationRecord.id.in_(old)))

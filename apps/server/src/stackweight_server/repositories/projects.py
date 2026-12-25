@@ -10,7 +10,9 @@ from sqlalchemy import ColumnElement, delete, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from stackweight_server.db.models import AgentKey, Project, ProjectGrant, Scan, TeamMember
+from stackweight_server.db.models.history import MAIN_BRANCH
 from stackweight_server.rbac.permissions import AgentKeyScope, ProjectRole, SubjectType
+from stackweight_server.repositories.history import HistoryRepository
 
 
 @dataclass(frozen=True, slots=True)
@@ -51,10 +53,11 @@ class ProjectRepository:
     async def add(
         self, org_id: uuid.UUID, name: str, slug: str, created_by: uuid.UUID | None = None
     ) -> Project:
-        """Create a project, recording who created it."""
+        """Create a project with its branch ``main``, recording who created it."""
         project = Project(org_id=org_id, name=name, slug=slug, settings={}, created_by=created_by)
         self.session.add(project)
         await self.session.flush()
+        await HistoryRepository(self.session).add_branch(project.id, MAIN_BRANCH, protected=True)
         return project
 
     async def list_for_org(self, org_id: uuid.UUID) -> list[Project]:

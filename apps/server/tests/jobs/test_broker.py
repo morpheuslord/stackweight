@@ -37,10 +37,18 @@ def test_job_queue_routes_messages_to_queues() -> None:
     assert broker.queues[DEFAULT_QUEUE].qsize() == 0
 
 
-def test_register_actors_declares_parse_evaluate_and_reprice(settings: Settings) -> None:
+def test_register_actors_declares_every_background_job(settings: Settings) -> None:
     broker = StubBroker()
     actors = register_actors(broker, settings, evaluator=object())  # type: ignore[arg-type]
-    assert set(actors) == {"parse_upload", "evaluate_scenario", "reprice_baselines"}
+    assert set(actors) == {
+        "parse_upload",
+        "evaluate_scenario",
+        "reprice_baselines",
+        "compare_scan",
+        "compute_change",
+        "refresh_project",
+        "refresh_history",
+    }
     assert actors["reprice_baselines"].queue_name == DEFAULT_QUEUE
     assert actors["parse_upload"].queue_name == DEFAULT_QUEUE
     assert broker.get_actor("evaluate_scenario") is actors["evaluate_scenario"]

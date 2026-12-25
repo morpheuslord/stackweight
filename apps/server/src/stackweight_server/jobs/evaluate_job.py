@@ -3,10 +3,15 @@
 For a scan's baseline this is the last ingestion step: the scan moves from ``evaluating`` to
 ``done`` (or ``failed``) and subscribers get the final event. For other scenarios it computes
 the sweep after an interactive evaluation.
+
+A baseline's result is also written into the history (:mod:`stackweight_server.history.noting`):
+its first one is what the history shows for the scan, and a later one that moved the total of a
+branch's newest scan becomes an event. The comparison with the scan before is queued next.
 """
 
 from __future__ import annotations
 
+import asyncio
 import time
 import uuid
 
@@ -16,9 +21,11 @@ from stackweight_server.db.models import Scan
 from stackweight_server.db.models.enums import ScanStatus
 from stackweight_server.evaluation.progress import ProgressTarget
 from stackweight_server.evaluation.store import EvaluationInputError, Evaluations, spec_of
+from stackweight_server.history.noting import note
 from stackweight_server.jobs.broker import is_transient
 from stackweight_server.jobs.events import ScanEvent, scan_stream
 from stackweight_server.jobs.runtime import JobRuntime
+from stackweight_server.repositories.history import HistoryRepository
 from stackweight_server.repositories.scans import ScanRepository, ScenarioRepository
 from stackweight_server.services.ingest import fail_scan
 
@@ -60,7 +67,9 @@ async def run_evaluate(rt: JobRuntime, scenario_id: uuid.UUID, *, with_sweep: bo
             else None
         )
         try:
-            await Evaluations(db, rt.evaluator, observe=observe, events=rt.events).evaluate(
+            result = await Evaluations(
+                db, rt.evaluator, observe=observe, events=rt.events
+            ).evaluate(
                 scan,
                 spec_of(scenario),
                 scenario_id=scenario.id,
@@ -69,7 +78,21 @@ async def run_evaluate(rt: JobRuntime, scenario_id: uuid.UUID, *, with_sweep: bo
             )
             if finishes_scan:
                 await ScanRepository(db).set_status(scan.id, ScanStatus.DONE)
+            due: list[uuid.UUID] = []
+            if scenario.is_baseline and result.record is not None:
+                watched = await HistoryRepository(db).watched(scan.project_id)
+                due = await note(
+                    db,
+                    scan,
+                    scenario,
+                    result.record,
+                    result.output,
+                    watched.get(scan.id),
+                    watched=scan.id in watched,
+                )
             await db.commit()
+            for scan_id in due:
+                await asyncio.to_thread(rt.queue.compare_scan, scan_id)
             outcome = "done"
         except Exception as exc:  # pylint: disable=broad-exception-caught  # fails the job
             await db.rollback()

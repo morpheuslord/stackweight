@@ -31,11 +31,13 @@ from typing import Any, Final
 import redis as redis_sync
 
 from stackweight.estimate.adjustments import PricingAdjustments
+from stackweight.history.model import Change
 from stackweight.load.upsize import ClassSuggestion
 from stackweight.models.parsed_stack import ParsedStack
 from stackweight_server.evaluation.evaluator import (
     EvaluationInputs,
     EvaluationOutput,
+    RecordedVersion,
     ScenarioEvaluator,
 )
 from stackweight_server.evaluation.progress import BlockingReporter, ProgressTarget
@@ -123,6 +125,19 @@ def suggest_in_worker(
     return evaluator.suggest_class(
         stack, spec, adjustments, inputs, address, dimension=dimension, target=target
     )
+
+
+def explain_in_worker(before: RecordedVersion, after: RecordedVersion, same_inputs: bool) -> Change:
+    """Compare two versions with this process's evaluator.
+
+    Raises:
+        RuntimeError: The process was not started by :func:`process_pool`.
+    """
+    evaluator = _STATE.evaluator
+    if evaluator is None:
+        msg = "the evaluation worker was not initialised"
+        raise RuntimeError(msg)
+    return evaluator.explain(before, after, same_inputs=same_inputs)
 
 
 _LOG = logging.getLogger(__name__)

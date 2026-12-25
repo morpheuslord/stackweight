@@ -1,0 +1,204 @@
+"""Writing down what an evaluation means for the history.
+
+The first evaluation with prices is the one the history shows for a scan. A later one of the
+same scan can only differ because of something around the code: a price list, a new
+Stackweight, the load definition or the project's settings. When it moves the total of a
+branch's newest scan or of the live scan, that is an event between two scans.
+"""
+
+from __future__ import annotations
+
+import uuid
+from collections.abc import Mapping, Sequence
+from datetime import datetime
+from typing import Final
+
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from stackweight_server.db.models import (
+    Branch,
+    DefinitionSetVersion,
+    EvaluationRecord,
+    HistoryEvent,
+    Scan,
+    ScanParent,
+    ScenarioRecord,
+)
+from stackweight_server.db.models.enums import HistoryEventKind
+from stackweight_server.evaluation.evaluator import EvaluationOutput
+from stackweight_server.evaluation.store import output_of, spec_of
+from stackweight_server.history.figures import (
+    NO_PRICES,
+    Figures,
+    figures_of,
+    largest_moves,
+    record_on,
+)
+from stackweight_server.repositories.history import HistoryRepository
+
+_PROVIDERS: Final[Mapping[str, str]] = {"aws": "AWS", "azure": "Azure", "gcp": "Google Cloud"}
+
+
+async def _source(db: AsyncSession, version_id: uuid.UUID | None) -> str | None:
+    row = await db.get(DefinitionSetVersion, version_id) if version_id is not None else None
+    return row.source_yaml if row is not None else None
+
+
+async def _figures(
+    db: AsyncSession, scenario: ScenarioRecord, record: EvaluationRecord, output: EvaluationOutput
+) -> Figures:
+    source = await _source(db, record.definition_set_version_id)
+    return figures_of(output, spec_of(scenario), source)
+
+
+async def note(
+    db: AsyncSession,
+    scan: Scan,
+    scenario: ScenarioRecord,
+    record: EvaluationRecord,
+    output: EvaluationOutput,
+    branch: Branch | None,
+    *,
+    watched: bool,
+) -> list[uuid.UUID]:
+    """Write down a baseline evaluation; return the scans whose comparison is due.
+
+    Args:
+        db: Database session; the caller commits.
+        scan: The scan that was evaluated.
+        scenario: Its baseline scenario.
+        record: The stored evaluation.
+        output: What it holds.
+        branch: The branch whose newest scan this is, if it is one.
+        watched: Whether it is a branch's newest scan or the live scan.
+    """
+    if scan.recorded_evaluation_id is None or scan.total_usd is None:
+        figures = await _figures(db, scenario, record, output)
+        record_on(scan, record, figures)
+        scan.comparison = None
+        children = await db.execute(
+            select(ScanParent.scan_id).where(
+                ScanParent.parent_id == scan.id, ScanParent.position == 0
+            )
+        )
+        await db.flush()
+        return [scan.id, *children.scalars()]
+    if watched:
+        await _event(db, scan, scenario, record, output, branch)
+    return []
+
+
+async def _event(
+    db: AsyncSession,
+    scan: Scan,
+    scenario: ScenarioRecord,
+    record: EvaluationRecord,
+    output: EvaluationOutput,
+    branch: Branch | None,
+) -> None:
+    """Record what moved the total since it was last written down, if anything did."""
+    last = await HistoryRepository(db).last_event(scan.id)
+    known = last.evaluation_id if last is not None else scan.recorded_evaluation_id
+    if known == record.id:
+        return
+    before = await db.get(EvaluationRecord, known) if known is not None else None
+    before_usd = last.after_usd if last is not None else scan.total_usd
+    holds = last.holds_after if last is not None else scan.holds_users
+    now = await _figures(db, scenario, record, output)
+    if now.total_usd is None or before_usd is None:
+        return
+    kind = _cause(before, record)
+    moved = now.total_usd != before_usd or not _close(now.holds_users, holds)
+    on_main = branch is not None and branch.protected
+    if not moved and not (kind is HistoryEventKind.LOAD and on_main):
+        return
+    title, detail, user_id = await _words(db, kind, before, record, output)
+    db.add(
+        HistoryEvent(
+            project_id=scan.project_id,
+            branch_id=branch.id if branch is not None else None,
+            scan_id=scan.id,
+            kind=kind,
+            at=_later(record.computed_at, last.at if last is not None else None),
+            title=title[:200],
+            detail=detail,
+            by_user_id=user_id,
+            definition_set_version_id=(
+                record.definition_set_version_id if kind is HistoryEventKind.LOAD else None
+            ),
+            evaluation_id=record.id,
+            before_usd=before_usd,
+            after_usd=now.total_usd,
+            holds_before=holds,
+            holds_after=now.holds_users,
+        )
+    )
+    await db.flush()
+
+
+def _later(at: datetime, than: datetime | None) -> datetime:
+    return max(at, than) if than is not None else at
+
+
+def _close(a: float | None, b: float | None) -> bool:
+    if a is None or b is None:
+        return a is b
+    return abs(a - b) <= 1e-6 * max(abs(a), abs(b), 1.0)
+
+
+def _cause(before: EvaluationRecord | None, after: EvaluationRecord) -> HistoryEventKind:
+    """Return why two evaluations of one scan differ, the likeliest of several first.
+
+    An upgrade also brings new prices for what it can now price, so it comes before a price
+    pull; a load version is named only when neither changed.
+    """
+    if before is None:
+        return HistoryEventKind.PRICES
+    if before.engine_id != after.engine_id:
+        return HistoryEventKind.UPDATE
+    if before.definition_set_version_id != after.definition_set_version_id:
+        return HistoryEventKind.LOAD
+    if (before.snapshot_ids or {}) != (after.snapshot_ids or {}):
+        return HistoryEventKind.PRICES
+    return HistoryEventKind.SETTINGS
+
+
+def _pulled(before: EvaluationRecord | None, after: EvaluationRecord) -> Sequence[str]:
+    old = (before.snapshot_ids or {}) if before is not None else {}
+    new = after.snapshot_ids or {}
+    changed = [p for p in sorted(new) if new[p] != old.get(p, NO_PRICES)]
+    return [_PROVIDERS.get(p, p.capitalize()) for p in changed]
+
+
+async def _words(
+    db: AsyncSession,
+    kind: HistoryEventKind,
+    before: EvaluationRecord | None,
+    record: EvaluationRecord,
+    output: EvaluationOutput,
+) -> tuple[str, str, uuid.UUID | None]:
+    moves = ""
+    if before is not None:
+        moves = largest_moves(output_of(before).estimate, output.estimate)
+    if kind is HistoryEventKind.LOAD:
+        version = (
+            await db.get(DefinitionSetVersion, record.definition_set_version_id)
+            if record.definition_set_version_id is not None
+            else None
+        )
+        if version is None:
+            return "Load definition removed", moves, None
+        return (
+            f"Load definition v{version.version}",
+            version.message or moves,
+            version.created_by,
+        )
+    if kind is HistoryEventKind.PRICES:
+        names = _pulled(before, record)
+        listed = " and ".join(filter(None, [", ".join(names[:-1]), names[-1]])) if names else "New"
+        return f"{listed} prices pulled", moves, None
+    if kind is HistoryEventKind.UPDATE:
+        _, _, version_text = (record.engine_id or "").partition("/")
+        return f"Stackweight {version_text}".strip(), moves, None
+    return "Project settings changed", moves, None
