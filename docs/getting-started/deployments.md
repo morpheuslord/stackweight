@@ -93,8 +93,9 @@ cloud account. It reads:
 |---|---|
 | Terraform state | `data.terraform_remote_state.infra.outputs.queue_arn` |
 | A data source by name, id or tags | `data "aws_sqs_queue" "events" { name = "shop-events" }` |
+| A parameter that keeps a name | `data "aws_ssm_parameter" "queue" { name = "/shop/events-queue" }` |
 | A name or an ARN | `arn:aws:sqs:ap-south-1:123456789012:shop-events` |
-| A host name | an app setting that holds the address of a load balancer or database |
+| A host name | an app setting or a Kubernetes `ExternalName` with the address of a database |
 
 In the shop, the event source of `photos` reads the queue that `infra` declares, so a photo that is
 shared starts the function: see [Follow a request](request-flow.md).

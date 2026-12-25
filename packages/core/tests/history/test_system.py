@@ -11,6 +11,7 @@ from support.fixture_snapshot import PHOTO_SHOP
 from support.history import assert_adds_up, shop_evaluator, version
 
 from stackweight.history.explain import explain
+from stackweight.history.links import find_links
 from stackweight.history.system import (
     BOTH,
     Part,
@@ -25,6 +26,7 @@ from stackweight.history.system import (
     suggest_copies,
 )
 from stackweight.models.parsed_stack import ParsedStack
+from stackweight.models.values import AttrValue, Source
 from stackweight.parsers.base import ParseOptions
 from stackweight.parsers.registry import parse_stack
 
@@ -298,6 +300,61 @@ resource "aws_sqs_queue" "jobs" {
 }
 resource "aws_ecs_cluster" "main" { name = "main" }
 """
+
+
+def test_a_parameter_hands_on_what_it_holds(tmp_path: Path) -> None:
+    keeps = """
+    resource "aws_ssm_parameter" "queue" {
+      name  = "/shop/events-queue"
+      type  = "String"
+      value = aws_sqs_queue.events.arn
+    }
+    """
+    reads = """
+    provider "aws" { region = "ap-south-1" }
+    data "aws_ssm_parameter" "queue" { name = "/shop/events-queue" }
+    resource "aws_lambda_function" "resize" { function_name = "shop-resize" }
+    resource "aws_lambda_event_source_mapping" "events" {
+      event_source_arn = data.aws_ssm_parameter.queue.value
+      function_name    = aws_lambda_function.resize.arn
+    }
+    """
+    root = write(tmp_path, {"infra/main.tf": BASE + dedent(keeps), "photos/main.tf": reads})
+    stack = parse_stack(root, ParseOptions())
+    found = {(k.source, k.target): k.reason for k in stack.links}
+    way = "photos:aws_lambda_event_source_mapping.events", "infra:aws_sqs_queue.events"
+    assert found[way] == "reads it from the parameter /shop/events-queue"
+
+
+def test_a_cluster_reaches_a_database_by_its_host_name(tmp_path: Path) -> None:
+    """The settings are those the Kubernetes parser gives a service and a deployment."""
+    database = """
+    resource "aws_db_instance" "orders" { identifier = "shop-orders-db" }
+    """
+    stand_ins = """
+    resource "aws_instance" "service" { ami = "x" }
+    resource "aws_instance" "api" { ami = "x" }
+    """
+    root = write(tmp_path, {"infra/main.tf": BASE + dedent(database), "apps/main.tf": stand_ins})
+    stack = parse_stack(root, ParseOptions())
+    host = "shop-orders-db.c9akciq32rgw.ap-south-1.rds.amazonaws.com"
+    env = [{"name": "EVENTS_QUEUE", "value": "shop-events"}]
+    settings = {
+        "apps:aws_instance.service": ("kubernetes_service", {"external_name": host}),
+        "apps:aws_instance.api": ("kubernetes_deployment", {"container": [{"env": env}]}),
+    }
+    resources = []
+    for resource in stack.resources:
+        if resource.address in settings:
+            kind, values = settings[resource.address]
+            attributes = {k: AttrValue(value=v, source=Source.CODE) for k, v in values.items()}
+            resource = resource.model_copy(update={"type": kind, "attributes": attributes})
+        resources.append(resource)
+    linked = find_links(stack.model_copy(update={"resources": resources}))
+    assert {(k.source, k.target) for k in linked.links} == {
+        ("apps:aws_instance.service", "infra:aws_db_instance.orders"),
+        ("apps:aws_instance.api", "infra:aws_sqs_queue.events"),
+    }
 
 
 def test_the_same_thing_in_two_deployments_counts_once(tmp_path: Path) -> None:
