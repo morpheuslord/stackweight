@@ -66,8 +66,8 @@ came before it are summed up in its entry.
 - The scan list and the project list no longer open every stored estimate: with 3,000 scans they
   answer in a fraction of a second instead of 10 to 17. Migration 0009 keeps the figures they show
   beside each evaluation. It rewrites the evaluations table once, about a second for each 1,000.
-- A text search in the price library ignores upper and lower case twice as fast, so searching all
-  EC2 prices of a region finishes before its time limit.
+- Searching the price library for a word is twice as fast, so a search through all EC2 prices of a
+  region no longer runs into its time limit on a server that is not busy.
 - **Bottleneck lists can change for the same stack.** The new benchmarks give a capacity to
   resources that were listed as not assessable before, so a database's or a virtual machine's CPU
   can now be the first bottleneck. Costs don't change.

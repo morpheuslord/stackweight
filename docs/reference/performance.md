@@ -110,15 +110,14 @@ On a busy machine a budget can fail by a little. Run that test again by itself.
 
 ## What makes a scan slow
 
-- **The load sweep.** It works the stack out at 20 loads. It costs one to three
-  more evaluations. `stackweight evaluate` computes it only with `--sweep`; the server does so
-  in the background.
+- **The load sweep.** It works the stack out at 20 loads. It costs one to three more evaluations.
+  `stackweight evaluate` computes it only with `--sweep`; the server does so in the background.
 - **Resources that differ.** Resources of the same type, place and settings are priced once and
   shared. 5,000 machines from a few modules are quick; 5,000 different ones are not.
 - **Many flows.** Every pair of resources that exchange data is checked against the rules for
   transfer charges. A relation from 100 machines to 100 others is 10,000 pairs.
-- **A long load profile.** A day is played in steps of a minute and a week in longer ones. Groups that scale and
-  queues that fill change at every step and cost the most.
+- **A long load profile.** A day is played in steps of a minute and a week in longer ones. Groups
+  that scale and queues that fill change at every step and cost the most.
 - **Large price snapshots, on the command line.** All of a snapshot is read and checked at
   every run. Fetch only the services and regions the stack uses:
   `stackweight prices fetch aws --service AmazonEC2 --region eu-west-1 --out aws.jsonl.gz`.
