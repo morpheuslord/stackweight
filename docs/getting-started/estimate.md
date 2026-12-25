@@ -47,6 +47,7 @@ module.logs.aws_cloudwatch_log_group.this["api"]  ingestion                     
 Total: 338.10 USD per month
 Range: 326.43 to 357.56 USD per month
 Coverage: 97% of resources (7 priced, 3 with assumptions, 26 free, 1 not priced, 0 excluded)
+Not in the total: 1 charge has no price, on resources that are priced otherwise
 Could save 8.00 USD per month: CloudFront Pro flat-rate plan for aws_cloudfront_distribution.media (15.00 instead of 23.00; not in the total)
 Not priced:
   module.logs.aws_cloudwatch_log_group.this["alb"]: unknown_input: usage figure log_bytes_ingested_per_month is not set for module.logs.aws_cloudwatch_log_group.this["alb"]

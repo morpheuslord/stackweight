@@ -134,7 +134,8 @@ cloudformation.aws_lb.LoadBalancer       load_balancer_node_addresses  hidden   
 
 Total: 161.02 USD per month
 Range: 161.02 to 161.02 USD per month
-Coverage: 100% of resources (1 priced, 3 with assumptions, 12 free, 0 not priced, 0 excluded)
+Coverage: 98% of resources (1 priced, 3 with assumptions, 12 free, 0 not priced, 0 excluded)
+Not in the total: 1 charge has no price, on resources that are priced otherwise
 Not priced:
   cloudformation.aws_lb.LoadBalancer (aws.lb_capacity_units): unknown_input: usage figure active_connections is not set ...
 Prices: aws aws-20261225T163110Z-e2af6acbf855
@@ -171,7 +172,8 @@ cloudformation.aws_lb.LoadBalancer       load_balancer_node_addresses  hidden   
 
 Total: 469.96 USD per month
 Range: 469.96 to 469.96 USD per month
-Coverage: 100% of resources (1 priced, 3 with assumptions, 13 free, 0 not priced, 0 excluded)
+Coverage: 98% of resources (1 priced, 3 with assumptions, 13 free, 0 not priced, 0 excluded)
+Not in the total: 1 charge has no price, on resources that are priced otherwise
 Not priced:
   cloudformation.aws_lb.LoadBalancer (aws.lb_capacity_units): unknown_input: usage figure active_connections is not set ...
 Prices: aws aws-20261225T163110Z-e2af6acbf855

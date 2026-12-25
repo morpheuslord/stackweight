@@ -76,7 +76,8 @@ cdk.aws_nat_gateway.ShopNetwork/Vpc/PublicSubnet1/NATGateway  hours             
 
 Total: 1255.47 USD per month
 Range: 1255.47 to 1255.47 USD per month
-Coverage: 89% of resources (5 priced, 7 with assumptions, 36 free, 6 not priced, 0 excluded)
+Coverage: 88% of resources (5 priced, 7 with assumptions, 36 free, 6 not priced, 0 excluded)
+Not in the total: 1 charge has no price, on resources that are priced otherwise
 Not priced:
   cdk.aws_cloudfront_distribution.ShopApp/Cdn: unknown_input: usage figure bytes_out_per_month is not set for cdk.aws_cloudfront_distribution.ShopApp/Cdn
   cdk.aws_cloudwatch_log_group.ShopApp/Api/Logs: unknown_input: usage figure log_bytes_ingested_per_month is not set ...
@@ -123,7 +124,8 @@ $ stackweight evaluate packages/core/tests/fixtures/stacks/cdk/aws_realistic \
 Scenario: baseline
 Total: 1478.90 USD per month
 Range: 1374.48 to 1652.94 USD per month
-Coverage: 91% of resources (6 priced, 7 with assumptions, 36 free, 5 not priced, 0 excluded)
+Coverage: 90% of resources (6 priced, 7 with assumptions, 36 free, 5 not priced, 0 excluded)
+Not in the total: 1 charge has no price, on resources that are priced otherwise
 Could save 143.20 USD per month: CloudFront Business flat-rate plan for cdk.aws_cloudfront_distribution.ShopApp/Cdn (200.00 instead of 343.20; not in the total)
 
 Bottlenecks (10 of 10, by peak use):
