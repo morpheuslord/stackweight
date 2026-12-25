@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 import pytest
@@ -11,10 +12,13 @@ from typer.testing import CliRunner
 from stackweight.cli.app import app
 from stackweight.cli.parse_cmd import parse_clusters
 
+_COLOUR = re.compile(r"\x1b\[[0-9;]*m")
+
 
 def run(*args: str) -> tuple[int, str, str]:
+    # A CI runner gets coloured messages, whatever the output is written to.
     result = CliRunner().invoke(app, [*args])
-    return result.exit_code, result.stdout, result.stderr
+    return result.exit_code, result.stdout, _COLOUR.sub("", result.stderr)
 
 
 def test_estimate_shows_nodes_and_shares(tmp_path: Path) -> None:

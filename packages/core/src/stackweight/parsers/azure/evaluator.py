@@ -664,7 +664,16 @@ class Evaluator:
             raise EvalError(f"the count of loop {node.name} is not a number")
         if count > MAX_ITEMS:
             raise LimitReached(f"loop {node.name} repeats too often")
-        return [self.eval(node.body, env.with_copy(node.name, i)) for i in range(count)]
+        name, copies = node.name.lower(), env.copies
+        # As ``with_copy``, but without folding the name again in every round.
+        outer = "" in copies
+        out: list[Value] = []
+        for index in range(count):
+            inside = {**copies, name: index}
+            if not outer:
+                inside[""] = index
+            out.append(self.eval(node.body, Env(env.scope, env.names, inside)))
+        return out
 
 
 _OPERATORS: Final = {
