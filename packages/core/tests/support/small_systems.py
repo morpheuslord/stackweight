@@ -22,9 +22,6 @@ from support.azure import arm
 __all__ = ["CLOUDS", "FORMATS", "HOURS", "SYSTEMS", "Bill", "load_text", "system", "write"]
 
 HOURS: Final = Decimal(730)
-SERVERS: Final = {"aws": "aws_instance", "azure": "azurerm_linux_virtual_machine"} | {
-    "gcp": "google_compute_instance"
-}
 
 
 @dataclass(frozen=True)

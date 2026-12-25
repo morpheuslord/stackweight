@@ -70,7 +70,8 @@ def _failed(timeline: Timeline) -> float:
 
 
 def _at(timeline: Timeline, values: list[float], minute: float) -> float:
-    return values[min(range(len(values)), key=lambda i: abs(timeline.times_s[i] - minute * 60))]
+    pairs = zip(timeline.times_s, values, strict=True)
+    return min(pairs, key=lambda pair: abs(pair[0] - minute * 60))[1]
 
 
 # -- retries and timeouts ------------------------------------------------------------------------
@@ -89,7 +90,10 @@ def test_retries_add_attempts_and_save_nothing(
     the retries, and the servers see ``(1 - p^(retries + 1)) / (1 - p)`` attempts a request.
     """
     clients = {"retries": retries, "backoff": "1s", "timeout": "5s"}
-    full_queue: Edit = lambda d: d["runtime"][0].update(queue_limit=50)  # noqa: E731
+
+    def full_queue(document: dict[str, Any]) -> None:
+        document["runtime"][0]["queue_limit"] = 50
+
     text = _text(over * FULL, full_queue, clients=clients, load_profile=_steady())
     timeline, series = _played(evaluate(system, text))
     lost = 1 - 1 / over
