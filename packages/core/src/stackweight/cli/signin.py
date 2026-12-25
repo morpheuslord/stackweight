@@ -42,6 +42,7 @@ __all__ = [
     "SignedIn",
     "config_for",
     "credentials_for",
+    "default_server",
     "forget",
     "has_keyring",
     "own_key_file",
@@ -364,6 +365,11 @@ def credentials_for(server_url: str) -> Credentials | None:
         return None
     check_key_format(stored)
     return Credentials(stored, "operating system keyring", known)
+
+
+def default_server() -> str | None:
+    """Return the server to use when nothing names one: the environment's, or the last one."""
+    return os.environ.get(ENV_URL) or servers().last
 
 
 def as_json(url: str, known: SignedIn, source: str) -> str:

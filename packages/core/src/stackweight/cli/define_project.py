@@ -10,6 +10,7 @@ import typer
 
 from stackweight.cli import define_ask
 from stackweight.cli.define_ask import Asking, Defined, define, show_result
+from stackweight.cli.project_cmd import tell_server
 from stackweight.cli.repo_common import started
 from stackweight.define.model import AnswerError
 from stackweight.history.system import BOTH, SystemSettings, suggest_copies
@@ -179,6 +180,7 @@ def define_in_project(
         for line in _decide(session, stack, decided):
             typer.echo(line)
         session.repo.save_project(session.project)
+        tell_server(session)
         stack = _read(session, given)
         if not (define_ask.interactive() or how.yes or how.given or how.show):
             return  # a script that only wanted to settle this
@@ -188,7 +190,10 @@ def define_in_project(
     done = define(stack, settings, text, how._replace(file=shown))
     if done is None:
         return
-    if _keep(session, stack, done, settings):
+    described = _keep(session, stack, done, settings)
+    if done.settings != settings:
+        tell_server(session)
+    if described:
         # The nodes are known now, so what runs on them has a size.
         done = done._replace(stack=_read(session, given))
     show_result(done, "stackweight push")

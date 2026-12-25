@@ -26,6 +26,7 @@ from stackweight.cli.signin import (
     as_json,
     config_for,
     credentials_for,
+    default_server,
     forget,
     has_keyring,
     own_key_file,
@@ -72,7 +73,7 @@ def _which(url: str | None, folder: Path) -> str:
     if url is None:
         repo = Repository.look(folder)
         own = repo.project().server if repo is not None else None
-        url = os.environ.get(ENV_URL) or own or servers().last
+        url = os.environ.get(ENV_URL) or own or default_server()
     if url is None:
         msg = "which server? Give its address: stackweight login https://sw.example.com"
         raise AgentConfigError(msg)

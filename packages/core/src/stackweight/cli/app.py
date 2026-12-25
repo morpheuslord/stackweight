@@ -79,6 +79,12 @@ def _whoami() -> Target:
     return whoami_cmd
 
 
+def _project() -> Target:
+    from stackweight.cli.project_cmd import project_app
+
+    return project_app
+
+
 def _schema() -> Target:
     from stackweight.cli.catalog_cmd import schema_app
 
@@ -142,6 +148,10 @@ COMMANDS: Final[dict[str, tuple[Callable[[], Target], str]]] = {
     "whoami": (
         _whoami,
         "Show who you are signed in as, and ask the server whether the key still works.",
+    ),
+    "project": (
+        _project,
+        "Change what the project is called, its deployments and its load versions.",
     ),
     "parse": (_parse, "Parse a stack into a ParsedStack JSON file."),
     "estimate": (_estimate, "Estimate the monthly cost of a stack from price snapshot files."),
