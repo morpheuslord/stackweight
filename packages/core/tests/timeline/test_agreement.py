@@ -263,3 +263,31 @@ def test_a_quota_refuses_the_same_share() -> None:
     report = play(system)
     # The bucket's 200 last four seconds; after that a third is refused.
     assert report.refused / report.offered == pytest.approx(1 / 3, abs=0.02)
+
+
+def test_a_database_behind_a_connection_pool_is_never_asked_twice() -> None:
+    """The queue is in front of the pool; when it clears, the database still does all the work."""
+
+    def rate(t: float) -> float:
+        return 75.0 if 300 <= t < 600 else 25.0
+
+    system = System(
+        {"a": Machines(1, 4, workers=10), "d": Machines(1, 1, shared=True)},
+        [(1.0, [Work("a", 0.001), Work("d", 0.02)])],
+        rate,
+        75,
+        1500,
+        front="a",
+        seed=5,
+    )
+    report, run = both(system, 25.0)
+    pooled = {
+        "a": {"concurrency": None, "connections": [{"to": "aws_instance.d", "per_instance": 10}]}
+    }
+    _, second = both(system, 25.0, runtime=pooled)
+    # 25 a second too many for 300 s leave 7,500 waiting, which take 300 s to clear.
+    late = [s + t for s, t in zip(report.started, report.times, strict=True) if t > 5]
+    for modelled in (run, second):
+        waits = zip(modelled.times, modelled.series.mean[0], strict=True)
+        assert max(t for t, ms in waits if ms > 5000) == pytest.approx(max(late), abs=40)
+        assert max(modelled.series.mean[0]) / 1000 == pytest.approx(max(report.times), rel=0.1)

@@ -133,6 +133,8 @@ class Reader:
             pool = self.model.pools[station.pool]
             if peak > 1 or max(lost, default=0.0) > _LOST:
                 steps = [n for n in range(self.count) if use[n] > 1.001 or lost[n] > _LOST]
+                if station.towards >= 0:
+                    steps = self._not_behind(steps, {station.towards})
                 kind: FindingKind = "overloaded"
                 severity: Severity = "slows" if pool.backlog_only else "breaks"
                 found += self._split(kind, severity, steps, use, "share of capacity", station=s)
@@ -174,6 +176,13 @@ class Reader:
             # When the CPU is what fills the workers, the CPU's own finding says so.
             cpu = self.series.use[pool.cpu] if pool.cpu is not None else None
             steps = [n for n in steps if cpu is None or cpu[n] <= 1.001]
+            here = {i for i, a in enumerate(self.model.actions) if a.handler == p}
+            behind = {
+                st.pool
+                for st in self.model.stations
+                if st.pool != p and st.kind == "queue" and not here.isdisjoint(st.work)
+            }
+            steps = self._not_behind(steps, behind)
             found += self._split(kind, severity, steps, in_use, "share of the limit", pool=p)
         if rule is not None and rule.target is not None:
             busy = self._pressure(p)
@@ -197,6 +206,15 @@ class Reader:
         if pool.group.type == "aws_lb":
             found += self._rise(p)
         return found
+
+    def _not_behind(self, steps: list[int], pools: set[int]) -> list[int]:
+        """Leave out the steps in which a full service in ``pools`` is what takes the places."""
+        full = [
+            self.series.use[s]
+            for s, station in enumerate(self.model.stations)
+            if station.pool in pools and station.kind == "queue"
+        ]
+        return [n for n in steps if all(use[n] <= 1.001 for use in full)]
 
     def _pressure(self, p: int) -> list[float] | None:
         cpu = self.model.pools[p].cpu

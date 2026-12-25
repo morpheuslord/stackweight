@@ -1,11 +1,15 @@
 """Every figure the simulation uses names where it comes from."""
 
 from datetime import date
+from pathlib import Path
 from urllib.parse import urlsplit
 
 import pytest
 
-from stackweight.timeline.facts import FACTS, Fact, fact
+from stackweight.timeline.facts import FACTS, Fact, fact, facts_table
+
+PAGE = Path(__file__).parents[4] / "docs" / "reference" / "load-model.md"
+BEGIN, END = "<!-- facts: begin -->", "<!-- facts: end -->"
 
 OFFICIAL = (
     "docs.aws.amazon.com",
@@ -38,3 +42,13 @@ def test_a_fact_has_a_source_or_says_it_is_assumed(found: Fact) -> None:
 def test_an_unknown_fact_is_an_error() -> None:
     with pytest.raises(KeyError):
         fact("nothing.here")
+
+
+def test_the_reference_page_lists_every_fact(request: pytest.FixtureRequest) -> None:
+    text = PAGE.read_text(encoding="utf-8")
+    before, rest = text.split(BEGIN)
+    _, after = rest.split(END)
+    current = f"{before}{BEGIN}\n{facts_table()}{END}{after}"
+    if request.config.getoption("--update-golden"):
+        PAGE.write_text(current, encoding="utf-8")
+    assert text == current or PAGE.read_text(encoding="utf-8") == current

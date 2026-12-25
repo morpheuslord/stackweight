@@ -264,12 +264,21 @@ def limits_at(model: LoadModel, average: Settled, peak: Settled) -> list[LimitUs
             # What lasts is the baseline; the credits only help for a while.
             ratio = station.capacity / station.burst.baseline
             use_low, use_high = use_low * ratio, use_high * ratio
+        if station.towards >= 0:
+            # How many connections are taken, not how full the service behind them is.
+            places = station.capacity * pool.instances
+            use_low, use_high = min(low.used[s] / places, 1.0), min(high.used[s] / places, 1.0)
         if use_low <= 0 and use_high <= 0:
             continue
         grown = most[station.pool] / max(pool.instances, 1e-9) if station.per_instance else 1.0
         if station.autoscale is not None:
             grown = max(1.0, station.autoscale.max / station.capacity)
         until = grown / use_low if use_low > 0 else math.inf
+        if station.towards >= 0:
+            held = sum(
+                a.rate * low.held_at_rest[i].get(s, 0.0) for i, a in enumerate(model.actions)
+            )
+            until = grown * station.capacity * pool.instances / held if held > 0 else math.inf
         count = pool.instances if station.per_instance else 1.0
         out.append(
             LimitUse(
