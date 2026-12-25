@@ -33,6 +33,13 @@ EXPECTED_TABLES = {
     "price_snapshots",
     "prices",
     "audit_events",
+    "branches",
+    "scan_parents",
+    "scan_tags",
+    "history_events",
+    "scan_changes",
+    "deployment_settings",
+    "device_sign_ins",
 }
 
 

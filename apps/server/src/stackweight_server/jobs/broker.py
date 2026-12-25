@@ -2,7 +2,8 @@
 
 Queues:
 
-- ``default``: ``parse_upload``, ``evaluate_scenario``, ``reprice_baselines``. Served by the
+- ``default``: ``parse_upload``, ``evaluate_scenario``, ``reprice_baselines``,
+  ``compare_scan``, ``compute_change``, ``refresh_project``, ``refresh_history``. Served by the
   parse and evaluation workers, which have no internet access.
 - ``pricing``: ``refresh_prices``, ``import_prices``. Served only by the pricing worker.
 
@@ -111,6 +112,22 @@ class JobQueue:
     def reprice_baselines(self, provider: str, *, delay_ms: int = REPRICE_DELAY_MS) -> str:
         """Queue the re-evaluation of baselines priced with an older ``provider`` snapshot."""
         return self._send(DEFAULT_QUEUE, "reprice_baselines", provider, delay_ms=delay_ms)
+
+    def compare_scan(self, scan_id: uuid.UUID) -> str:
+        """Queue the comparison of a scan with the one before it."""
+        return self._send(DEFAULT_QUEUE, "compare_scan", str(scan_id))
+
+    def compute_change(self, change_id: uuid.UUID) -> str:
+        """Queue a comparison somebody asked for."""
+        return self._send(DEFAULT_QUEUE, "compute_change", str(change_id))
+
+    def refresh_project(self, project_id: uuid.UUID) -> str:
+        """Queue the evaluation of a project's watched scans under what it is set to now."""
+        return self._send(DEFAULT_QUEUE, "refresh_project", str(project_id))
+
+    def refresh_history(self, *, delay_ms: int | None = None) -> str:
+        """Queue what an upgrade leaves to do: see :mod:`stackweight_server.jobs.history_job`."""
+        return self._send(DEFAULT_QUEUE, "refresh_history", delay_ms=delay_ms)
 
     def refresh_prices(self, provider: str, *, force: bool = False) -> str:
         """Queue a price refresh for one provider; return the message id."""

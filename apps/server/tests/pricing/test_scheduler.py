@@ -131,7 +131,7 @@ def test_providers_with_prices_get_their_baselines_repriced(settings: Settings) 
     broker = StubBroker()
     assert enqueue_missing_prices(settings, JobQueue(broker), catalog=catalog) == WITHOUT_KEY[1:]
     assert _queued(broker) == _refreshes(WITHOUT_KEY[1:])
-    assert _delayed(broker) == [("reprice_baselines", ("aws",))]
+    assert _delayed(broker) == [("reprice_baselines", ("aws",)), ("refresh_history", ())]
 
 
 def test_a_download_missing_a_catalog_service_is_refreshed(settings: Settings) -> None:

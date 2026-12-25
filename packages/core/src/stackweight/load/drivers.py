@@ -220,4 +220,37 @@ def action_rates(
             children=children,
         )
         out[name] = (float(result), node)
-    return out
+    return _handed_over(defs, out, trace)
+
+
+def _handed_over(
+    defs: CompiledDefinitions, rates: dict[str, tuple[float, str]], trace: TraceStore
+) -> dict[str, tuple[float, str]]:
+    """Add to each action what the actions before it hand over.
+
+    Actions are taken in the order the work moves, so a chain of any length adds up.
+    """
+    if not defs.handoffs:
+        return rates
+    for name in defs.order:
+        coming = [h for h in defs.handoffs if h.target == name]
+        if not coming or name not in rates:
+            continue
+        own, node = rates[name]
+        parts, children = [], [node] if own else []
+        for h in coming:
+            before, source = rates.get(h.source, (0.0, None))
+            parts.append(before * h.runs + h.per_s)
+            if source is not None:
+                children.append(source)
+        total = own + sum(parts)
+        text = " + ".join(
+            f"{h.source} rate * {h.runs:g}" if h.source else f"{h.per_s:g} scheduled"
+            for h in coming
+        )
+        label = f"action {name} rate, with the work it is handed"
+        rates[name] = (
+            total,
+            trace.add(label, total, "events/s", expression=text, children=children),
+        )
+    return rates

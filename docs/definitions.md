@@ -88,10 +88,11 @@ every count driver except `peak_factor`.
 
 | Field | Meaning |
 |---|---|
-| `rate` | A CEL expression giving events per second; it reads drivers as `drivers.<name>` |
+| `rate` | A CEL expression giving events per second; it reads drivers as `drivers.<name>`. Leave it out for an action that others hand work to, or that the code starts |
 | `ops` | Operation name to amount per event |
 | `latency_ms` | How long one event holds resources; needed for `memory_mb` and `db_connection` |
 | `runs_on` | For work done inside the stack (a queue consumer, a scheduled job): the resources the action runs on. Every operation of the action starts there, divided evenly |
+| `then` | Actions it sets off, such as the workers of a queue: see [Hand work on](getting-started/request-flow.md#hand-work-on-then) |
 | `description` | Free text |
 
 Names of drivers and actions are lower case letters, digits and underscores, starting with a
@@ -219,6 +220,10 @@ Selectors do not depend on how the stack names its resources, so one definition 
 version of the same stack, whether it is written for Terraform, Ansible, CloudFormation, CDK,
 ARM or Bicep, whose addresses differ.
 
+In a system of several deployments an address starts with its deployment
+(`photos:aws_lambda_function.resize`). Without that part it means the resource in the first live
+deployment that has it; see [Several deployments](getting-started/deployments.md).
+
 Splits: `even` divides each share equally; `all` gives every target the full share;
 `weighted` divides by `weights`; `by_zone` keeps each share in the source's zone and divides
 it among every target only when none is in that zone.
@@ -237,7 +242,9 @@ the source to the gateway when the two are not known to share a zone.
 When a scenario switches a target off, a split over several targets moves its share to the
 ones still on. When every target is off, the demand is reported as not served with the
 reason `target_excluded`, and the bottlenecks list it, so it does not vanish. A relation
-whose target matches nothing in the scan is reported with the reason `no_match`. Replicas
+whose target matches nothing in the scan is reported with the reason `no_match`. When `runs_on`
+matches nothing, nobody does that work, so all of it is reported that way and it puts no load on
+anything else. Replicas
 and `all` splits do not move shares: a switched-off replica's share is not served.
 
 ## Requests
@@ -297,7 +304,13 @@ and these settings:
   table when the step leaves the cloud, so this is rarely needed.
 - `on_miss: true`: the step only runs when a cache misses, so `share` is the usual miss ratio.
   A [simulation](#load-profile) with an empty cache runs it for every request.
+- `then`: actions the step sets off, such as the workers of the queue it writes to; see
+  [Hand work on](getting-started/request-flow.md#hand-work-on-then).
 - `label`: the name shown.
+
+A step that uses something in another region or cloud also takes the way there and back, unless
+you give its `wait`: a measured wait has it in it. See
+[Several clouds](getting-started/deployments.md#several-clouds).
 
 From the steps Stackweight works out:
 

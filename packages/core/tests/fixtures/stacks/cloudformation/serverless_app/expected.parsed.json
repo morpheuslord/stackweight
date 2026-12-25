@@ -1,6 +1,19 @@
 {
  "created_at": "2026-12-01T00:00:00Z",
- "deployments": [],
+ "deployments": [
+  {
+   "copy_of": null,
+   "framework": "cloudformation",
+   "kept_from": null,
+   "name": "base",
+   "platform": null,
+   "providers": [
+    "aws"
+   ],
+   "role": "live",
+   "root": "template.yaml"
+  }
+ ],
  "edges": [
   {
    "attribute": "body",
@@ -216,6 +229,8 @@
   "files_skipped": 0,
   "files_total": 2
  },
+ "links": [],
+ "outputs": [],
  "overlaps": [],
  "resources": [
   {
@@ -2625,6 +2640,7 @@
  ],
  "schema_version": "1.1",
  "stack_kind": "cloudformation",
+ "states": [],
  "tool_version": "test",
  "unknowns": [],
  "warnings": []

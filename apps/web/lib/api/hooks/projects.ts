@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { api } from "../source";
+import { api, type UploadPlace } from "../source";
 import type { ProjectSettings, ScanRevision, UploadProgress } from "../types";
 import { qk } from "./keys";
 
@@ -34,10 +34,18 @@ export function useUploadProgress(projectId: string | undefined) {
 export function useUpload(projectId: string) {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: ({ file, onProgress }: { file: File; onProgress: (p: UploadProgress) => void }) =>
-      api.upload(projectId, file, onProgress),
+    mutationFn: ({
+      file,
+      onProgress,
+      place,
+    }: {
+      file: File;
+      onProgress: (p: UploadProgress) => void;
+      place?: UploadPlace;
+    }) => api.upload(projectId, file, onProgress, place),
     onSettled: () => {
-      void client.invalidateQueries({ queryKey: qk.scans(projectId) });
+      // Prefix match: the scan list and every part of the history.
+      void client.invalidateQueries({ queryKey: ["projects", projectId] });
       void client.invalidateQueries({ queryKey: ["orgs"] });
     },
   });
@@ -94,7 +102,7 @@ export function useRenameScan(projectId: string) {
     mutationFn: ({ scanId, name }: { scanId: string; name: string | null }) =>
       api.renameScan(scanId, name),
     onSuccess: () => {
-      void client.invalidateQueries({ queryKey: qk.scans(projectId) });
+      void client.invalidateQueries({ queryKey: ["projects", projectId] });
       void client.invalidateQueries({ queryKey: ["orgs"] });
     },
   });
@@ -110,7 +118,7 @@ export function useDeleteScan(projectId: string) {
     mutationFn: (scanId: string) => api.deleteScan(scanId),
     onSuccess: (_done, scanId) => {
       client.removeQueries({ queryKey: ["scans", scanId] });
-      void client.invalidateQueries({ queryKey: qk.scans(projectId) });
+      void client.invalidateQueries({ queryKey: ["projects", projectId] });
       void client.invalidateQueries({ queryKey: ["orgs"] });
     },
   });
@@ -136,7 +144,7 @@ export function useReviseScan(projectId: string, scanId: string) {
   return useMutation({
     mutationFn: (revision: ScanRevision) => api.reviseScan(scanId, revision),
     onSuccess: () => {
-      void client.invalidateQueries({ queryKey: qk.scans(projectId) });
+      void client.invalidateQueries({ queryKey: ["projects", projectId] });
       void client.invalidateQueries({ queryKey: ["orgs"] });
     },
   });

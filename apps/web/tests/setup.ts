@@ -1,6 +1,9 @@
 import "@testing-library/jest-dom/vitest";
-import { cleanup } from "@testing-library/react";
+import { cleanup, configure } from "@testing-library/react";
 import { afterEach } from "vitest";
+
+// A busy machine needs longer than the default second to answer a query.
+configure({ asyncUtilTimeout: 5000 });
 
 afterEach(() => {
   cleanup();

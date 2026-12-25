@@ -15,7 +15,7 @@ export function GrantsTable({ projectId, grants }: { projectId: string; grants: 
   return (
     <div className="flex flex-col gap-2">
       <ErrorNote error={update.error ?? remove.error} />
-      <div className="overflow-x-auto">
+      <div className="relative overflow-x-auto">
         <table className="sw-table compact min-w-[640px]">
           <caption className="sr-only">Who can use this project</caption>
           <thead>

@@ -35,6 +35,7 @@ from typing import Final
 
 from stackweight.catalog.loader import Catalog
 from stackweight.catalog.schema import DataSourceAssumption
+from stackweight.history.system import SystemSettings, with_roots
 from stackweight.ingest.archive import ExtractionResult
 from stackweight.ingest.inventory import StackInventory, detect_stack
 from stackweight.kubernetes.choice import with_cluster_choice
@@ -175,7 +176,7 @@ class StackParser:
                 part = RootParse(
                     _rename(part.stack, _prefixer(f"{tf_root.as_posix()}:")), part.files_parsed
                 )
-            parts.append(part)
+            parts.append(_from_root(part, f"terraform:{tf_root.as_posix()}"))
         parts.extend(self._ansible_parts(base, inventory, options, warnings))
         for framework, roots in inventory.roots.items():
             if framework not in ("terraform", "ansible"):
@@ -187,6 +188,7 @@ class StackParser:
         repeats = repeated_workloads(merged.resources)
         if repeats:
             merged = merged.model_copy(update={"warnings": [*merged.warnings, *repeats]})
+        merged = with_roots(merged, inventory.roots, SystemSettings())
         return with_cluster_choice(merged, options.clusters)
 
     def _ansible_parts(
@@ -438,7 +440,31 @@ def _rename(stack: ParsedStack, rename: Callable[[str], str]) -> ParsedStack:
         u.model_copy(update={"address": rename(u.address)}) if u.address else u
         for u in stack.unknowns
     ]
-    return stack.model_copy(update={"resources": resources, "edges": edges, "unknowns": unknowns})
+    outputs = [
+        o.model_copy(update={"targets": [rename(t) for t in o.targets]}) for o in stack.outputs
+    ]
+    states = [
+        s.model_copy(update={"read_by": rename(s.read_by)}) if s.read_by else s
+        for s in stack.states
+    ]
+    return stack.model_copy(
+        update={
+            "resources": resources,
+            "edges": edges,
+            "unknowns": unknowns,
+            "outputs": outputs,
+            "states": states,
+        }
+    )
+
+
+def _from_root(part: RootParse, root: str) -> RootParse:
+    """Write down which root offers each output and keeps each state."""
+    named = {
+        "outputs": [o.model_copy(update={"deployment": root}) for o in part.stack.outputs],
+        "states": [s.model_copy(update={"deployment": root}) for s in part.stack.states],
+    }
+    return RootParse(part.stack.model_copy(update=named), part.files_parsed)
 
 
 def _renamed_resource(
@@ -535,6 +561,8 @@ def _merge(
         unknowns=sorted(
             unknowns.values(), key=lambda u: (u.address or "", u.attribute or "", u.reason)
         ),
+        outputs=[o for part in parts for o in part.stack.outputs],
+        states=[s for part in parts for s in part.stack.states],
         inventory=InventoryStats(
             files_total=total,
             files_parsed=len(files),

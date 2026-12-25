@@ -123,6 +123,43 @@
       "title": "Deployment",
       "type": "object"
     },
+    "DeploymentLink": {
+      "additionalProperties": false,
+      "description": "One deployment using something another one declares.\n\nAttributes:\n    source: The resource that uses it.\n    target: The resource it uses, in another deployment.\n    attribute: The setting that names it.\n    reason: How the two were joined, such as \"output queue_url\" or \"both name the queue\n        shop-events\".",
+      "properties": {
+        "attribute": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Attribute"
+        },
+        "reason": {
+          "title": "Reason",
+          "type": "string"
+        },
+        "source": {
+          "title": "Source",
+          "type": "string"
+        },
+        "target": {
+          "title": "Target",
+          "type": "string"
+        }
+      },
+      "required": [
+        "source",
+        "target",
+        "reason"
+      ],
+      "title": "DeploymentLink",
+      "type": "object"
+    },
     "Edge": {
       "additionalProperties": false,
       "description": "A directed edge between two resource addresses.\n\nIn JSON the endpoints are named ``from`` and ``to``; in Python they are ``source`` and\n``target`` because ``from`` is a keyword.",
@@ -457,6 +494,52 @@
       "title": "Source",
       "type": "string"
     },
+    "StackOutput": {
+      "additionalProperties": false,
+      "description": "A value one root offers to others: a Terraform output or a CloudFormation export.\n\nAttributes:\n    name: The output's name, or the export's.\n    value: Its text when it is known, or as written (``${aws_sqs_queue.events.url}``).\n    targets: The resources it is read from.\n    deployment: The deployment that offers it, when the stack has several.",
+      "properties": {
+        "deployment": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Deployment"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "targets": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Targets",
+          "type": "array"
+        },
+        "value": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Value"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "title": "StackOutput",
+      "type": "object"
+    },
     "StackWarning": {
       "additionalProperties": false,
       "description": "A problem that did not stop the parse, such as a syntax error in one file.",
@@ -486,6 +569,52 @@
         "message"
       ],
       "title": "StackWarning",
+      "type": "object"
+    },
+    "StateStore": {
+      "additionalProperties": false,
+      "description": "Where a Terraform root keeps its state, or the state of another root it reads.\n\nAttributes:\n    store: The place, such as ``s3:tf-state/infra.tfstate``; ``None`` when the code does\n        not say. Only names are kept, never credentials.\n    read_by: The data source that reads it; ``None`` for the root's own state.\n    deployment: The deployment, when the stack has several.",
+      "properties": {
+        "deployment": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Deployment"
+        },
+        "read_by": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Read By"
+        },
+        "store": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Store"
+        }
+      },
+      "required": [
+        "store"
+      ],
+      "title": "StateStore",
       "type": "object"
     },
     "UnknownRecord": {
@@ -586,6 +715,20 @@
     "inventory": {
       "$ref": "#/$defs/InventoryStats"
     },
+    "links": {
+      "items": {
+        "$ref": "#/$defs/DeploymentLink"
+      },
+      "title": "Links",
+      "type": "array"
+    },
+    "outputs": {
+      "items": {
+        "$ref": "#/$defs/StackOutput"
+      },
+      "title": "Outputs",
+      "type": "array"
+    },
     "overlaps": {
       "items": {
         "$ref": "#/$defs/Overlap"
@@ -614,6 +757,13 @@
         }
       ],
       "title": "Stack Kind"
+    },
+    "states": {
+      "items": {
+        "$ref": "#/$defs/StateStore"
+      },
+      "title": "States",
+      "type": "array"
     },
     "tool_version": {
       "title": "Tool Version",

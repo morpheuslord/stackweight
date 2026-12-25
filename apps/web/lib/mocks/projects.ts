@@ -1,5 +1,8 @@
 /** MOCK FIXTURE. Session, organisations, projects and scans for mock mode. */
 import type { AuthConfig, Me, Project, ScanSummary, UploadProgress } from "../api/types";
+import { SCANS } from "./history/data";
+import { toSummary } from "./history/engine";
+import { lone } from "./lone-scan";
 import { shopProject } from "./shop";
 
 export const mockAuthConfig: AuthConfig = {
@@ -36,6 +39,7 @@ const ALL = [
   "project.settings.update",
   "project.access.manage",
   "scan.create",
+  "history.write",
   "scan.read",
   "scan.update",
   "scan.delete",
@@ -45,122 +49,8 @@ const ALL = [
   "benchmarks.import",
 ] as const;
 
-export const mockScans: ScanSummary[] = [
-  {
-    id: "scan_15",
-    number: 15,
-    name: null,
-    label: "Scan #15",
-    parent_id: null,
-    created_by_user_id: "usr_cj",
-    source: "upload",
-    status: "parsing",
-    stack_kind: "terraform",
-    resource_count: null,
-    monthly: null,
-    unpriced: 0,
-    coverage: null,
-    first_bottleneck: null,
-    error: null,
-    created_at: "2026-12-19T10:58:00Z",
-    created_by: "CJ",
-  },
-  {
-    id: "scan_14",
-    number: 14,
-    name: null,
-    label: "Scan #14",
-    parent_id: null,
-    created_by_user_id: null,
-    source: "agent",
-    status: "done",
-    stack_kind: "terraform",
-    resource_count: 33,
-    monthly: 897,
-    unpriced: 2,
-    coverage: 0.94,
-    first_bottleneck: { label: "db primary", at: "480 users", util: 2.08 },
-    error: null,
-    created_at: "2026-12-19T09:00:00Z",
-    created_by: "ci-runner",
-  },
-  {
-    id: "scan_13",
-    number: 13,
-    name: null,
-    label: "Scan #13",
-    parent_id: null,
-    created_by_user_id: null,
-    source: "agent",
-    status: "done",
-    stack_kind: "terraform",
-    resource_count: 31,
-    monthly: 862,
-    unpriced: 2,
-    coverage: 0.94,
-    first_bottleneck: { label: "db primary", at: "480 users", util: 2.08 },
-    error: null,
-    created_at: "2026-12-18T09:00:00Z",
-    created_by: "ci-runner",
-  },
-  {
-    id: "scan_12",
-    number: 12,
-    name: "Mixed stack, before the cache",
-    label: "Mixed stack, before the cache",
-    parent_id: null,
-    created_by_user_id: "usr_asha",
-    source: "upload",
-    status: "done",
-    stack_kind: "mixed",
-    resource_count: 41,
-    monthly: 1040,
-    unpriced: 3,
-    coverage: 0.89,
-    first_bottleneck: { label: "db primary", at: "520 users", util: 1.92 },
-    error: null,
-    created_at: "2026-12-09T14:20:00Z",
-    created_by: "Asha R",
-  },
-  {
-    id: "scan_11",
-    number: 11,
-    name: null,
-    label: "Scan #11",
-    parent_id: null,
-    created_by_user_id: "usr_dev",
-    source: "upload",
-    status: "done",
-    stack_kind: "ansible",
-    resource_count: 22,
-    monthly: 412,
-    unpriced: 4,
-    coverage: 0.82,
-    first_bottleneck: { label: "api", at: "2,100 users", util: 0.48 },
-    error: null,
-    created_at: "2026-12-02T11:05:00Z",
-    created_by: "Dev K",
-  },
-  {
-    id: "scan_10",
-    number: 10,
-    name: null,
-    label: "Scan #10",
-    parent_id: null,
-    created_by_user_id: "usr_dev",
-    source: "upload",
-    status: "failed",
-    stack_kind: "terraform",
-    resource_count: null,
-    monthly: null,
-    unpriced: 0,
-    coverage: null,
-    first_bottleneck: null,
-    error: "Archive rejected: a path points outside the stack. Remove the link and upload again.",
-    created_at: "2026-12-01T16:40:00Z",
-    created_by: "Dev K",
-  },
-];
+/** Newest first. Uploads, edits and merges in mock mode are added at the top. */
+export const mockScans: ScanSummary[] = [...SCANS].sort((a, b) => b.n - a.n).map(toSummary);
 
 export const mockProjects: Project[] = [
   {
@@ -171,7 +61,7 @@ export const mockProjects: Project[] = [
     summary: "Terraform, AWS ap-south-1",
     my_role: "maintainer",
     my_permissions: [...ALL],
-    latest_scan: mockScans[1] ?? null,
+    latest_scan: mockScans.find((s) => s.number === 14) ?? null,
     baseline: {
       monthly: 897,
       range: { low: 771, high: 1184 },
@@ -228,6 +118,7 @@ export const mockProjects: Project[] = [
       retain_uploads: false,
       apply_free_allowances: true,
       month_hours: 730,
+      accept_agent_code: false,
       discounts: { aws: "8" },
       commitments: [
         {
@@ -256,17 +147,16 @@ export const mockProjects: Project[] = [
     my_permissions: [
       "project.read",
       "scan.create",
+      "history.write",
       "scan.read",
       "scenario.write",
       "definitions.write",
       "benchmarks.import",
     ],
-    latest_scan: {
+    latest_scan: lone({
       id: "scan_p9",
       number: 9,
-      name: null,
       label: "Scan #9",
-      parent_id: null,
       created_by_user_id: null,
       source: "agent",
       status: "done",
@@ -276,10 +166,9 @@ export const mockProjects: Project[] = [
       unpriced: 6,
       coverage: 0.91,
       first_bottleneck: { label: "kafka broker", at: "3.1× load", util: 0.32 },
-      error: null,
       created_at: "2026-12-17T08:30:00Z",
       created_by: "ci-runner",
-    },
+    }),
     baseline: {
       monthly: 4210,
       range: { low: 3880, high: 5120 },
@@ -322,6 +211,7 @@ export const mockProjects: Project[] = [
       retain_uploads: false,
       apply_free_allowances: true,
       month_hours: 730,
+      accept_agent_code: false,
       discounts: {},
       commitments: [],
       display_currency: "USD",
@@ -337,12 +227,10 @@ export const mockProjects: Project[] = [
     summary: "Terraform, GCP asia-south1",
     my_role: "viewer",
     my_permissions: ["project.read", "scan.read"],
-    latest_scan: {
+    latest_scan: lone({
       id: "scan_a3",
       number: 3,
-      name: null,
       label: "Scan #3",
-      parent_id: null,
       created_by_user_id: "usr_cj",
       source: "upload",
       status: "done",
@@ -352,10 +240,9 @@ export const mockProjects: Project[] = [
       unpriced: 5,
       coverage: 0.78,
       first_bottleneck: null,
-      error: null,
       created_at: "2026-11-28T13:10:00Z",
       created_by: "Priya N",
-    },
+    }),
     baseline: {
       monthly: 688,
       range: { low: 590, high: 910 },
@@ -387,6 +274,7 @@ export const mockProjects: Project[] = [
       retain_uploads: false,
       apply_free_allowances: true,
       month_hours: 730,
+      accept_agent_code: false,
       discounts: {},
       commitments: [],
       display_currency: "USD",
@@ -410,6 +298,7 @@ export const mockProjects: Project[] = [
       retain_uploads: false,
       apply_free_allowances: true,
       month_hours: 730,
+      accept_agent_code: false,
       discounts: {},
       commitments: [],
       display_currency: "USD",
@@ -420,10 +309,10 @@ export const mockProjects: Project[] = [
 ];
 
 export const mockUpload: UploadProgress = {
-  file_name: "infra-2026-12-17.zip",
+  file_name: "infra-2026-12-25.zip",
   size_bytes: 14_200_000,
   uploaded_bytes: 14_200_000,
-  scan_number: 15,
+  scan_number: 23,
   started_at: "2026-12-19T10:58:00Z",
   stages: [
     { id: "uploaded", label: "Uploaded", state: "done" },

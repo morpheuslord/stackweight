@@ -36,6 +36,12 @@ export const SCOPES: { id: AgentKeyScope; label: string; detail: string; short: 
     detail: "Rename and delete this project's scans from the command line. Nothing else.",
     short: "manages scans",
   },
+  {
+    id: "history.write",
+    label: "Change the history",
+    detail: "Start, merge and tag branches, and bring earlier scans back.",
+    short: "changes the history",
+  },
 ];
 
 /** "sends scans, reads results and manages scans", in the dialog's order. */
@@ -238,7 +244,7 @@ export function AgentKeys({ projectId, projectName }: { projectId: string; proje
         </Dialog>
       </header>
       <ErrorNote error={revoke.error} />
-      <div className="overflow-x-auto">
+      <div className="relative overflow-x-auto">
         <table className="sw-table compact min-w-[820px]">
           <caption className="sr-only">Agent keys</caption>
           <thead>
@@ -302,7 +308,9 @@ export function AgentKeys({ projectId, projectName }: { projectId: string; proje
                   </td>
                   <td>{k.created_by}</td>
                   <td className="text-right whitespace-nowrap">
-                    {k.revoked_at ? null : confirming === k.id ? (
+                    {k.revoked_at ? null : k.personal ? (
+                      <span className="text-caption text-ink-3">Ended in their account</span>
+                    ) : confirming === k.id ? (
                       <span className="inline-flex gap-1.5">
                         <Button
                           size="sm"

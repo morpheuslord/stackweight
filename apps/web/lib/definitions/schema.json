@@ -2,7 +2,7 @@
   "$defs": {
     "ActionDef": {
       "additionalProperties": false,
-      "description": "Something the business does, at a rate, causing operations.\n\n``runs_on`` names the resources the action runs on when it is work done inside the stack,\nsuch as a queue consumer: its operations then start there (divided evenly) instead of\noutside the stack or where the API requests end.\n\nWhat one event does is said by ``ops`` (amounts per event, routed by the relations), by\n``request`` (the steps of one request, each naming what it uses), or by both when they\nname different operations. With ``request``, ``latency_ms`` is worked out from the steps\nunless it is given.",
+      "description": "Something the business does, at a rate, causing operations.\n\n``runs_on`` names the resources the action runs on when it is work done inside the stack,\nsuch as a queue consumer: its operations then start there (divided evenly) instead of\noutside the stack or where the API requests end.\n\nWhat one event does is said by ``ops`` (amounts per event, routed by the relations), by\n``request`` (the steps of one request, each naming what it uses), or by both when they\nname different operations. With ``request``, ``latency_ms`` is worked out from the steps\nunless it is given.\n\n``then`` names the actions it sets off. An action that others set off, or that the code\nshows being started by a queue, a bucket or a schedule, needs no ``rate``; with one, both\nadd up.",
       "properties": {
         "description": {
           "anyOf": [
@@ -36,9 +36,17 @@
           "type": "object"
         },
         "rate": {
-          "minLength": 1,
-          "title": "Rate",
-          "type": "string"
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Rate"
         },
         "request": {
           "anyOf": [
@@ -61,11 +69,16 @@
             }
           ],
           "default": null
+        },
+        "then": {
+          "items": {
+            "$ref": "#/$defs/ThenDef"
+          },
+          "maxItems": 50,
+          "title": "Then",
+          "type": "array"
         }
       },
-      "required": [
-        "rate"
-      ],
       "title": "ActionDef",
       "type": "object"
     },
@@ -2006,7 +2019,7 @@
     },
     "StepDef": {
       "additionalProperties": false,
-      "description": "One step of a request.\n\nAttributes:\n    do: What the step does. ``compute`` is work on the CPU; ``call`` is a request to\n        another service; ``function`` runs another function; ``scan`` is a query billed\n        by the data it reads; the others are the operations of the same name.\n    to: What it uses, named as in the relations. Compute runs where the request is handled\n        when it is not given; every other step needs it.\n    time: CPU time, for ``compute``.\n    send: Bytes sent to it, per call.\n    receive: Bytes it sends back, per call.\n    scan: Bytes the query reads, for ``scan``.\n    times: How many times the step runs per request.\n    share: The part of requests that run it (0.2 for a cache that misses one in five).\n    wait: How long the request waits for one answer.\n    alongside: It runs at the same time as the step before it, not after it.\n    via: A gateway its traffic goes through. A NAT gateway is found from the subnet's\n        route table when the step leaves the cloud, so this is rarely needed.\n    on_miss: The step only runs when a cache misses, so ``share`` is the usual miss\n        ratio; while a simulated cache is cold it runs for every request.\n    label: The name shown.",
+      "description": "One step of a request.\n\nAttributes:\n    do: What the step does. ``compute`` is work on the CPU; ``call`` is a request to\n        another service; ``function`` runs another function; ``scan`` is a query billed\n        by the data it reads; the others are the operations of the same name.\n    to: What it uses, named as in the relations. Compute runs where the request is handled\n        when it is not given; every other step needs it.\n    time: CPU time, for ``compute``.\n    send: Bytes sent to it, per call.\n    receive: Bytes it sends back, per call.\n    scan: Bytes the query reads, for ``scan``.\n    times: How many times the step runs per request.\n    share: The part of requests that run it (0.2 for a cache that misses one in five).\n    wait: How long the request waits for one answer.\n    alongside: It runs at the same time as the step before it, not after it.\n    via: A gateway its traffic goes through. A NAT gateway is found from the subnet's\n        route table when the step leaves the cloud, so this is rarely needed.\n    on_miss: The step only runs when a cache misses, so ``share`` is the usual miss\n        ratio; while a simulated cache is cold it runs for every request.\n    label: The name shown.\n    then: Actions the step sets off, such as the workers of the queue it writes to.",
       "properties": {
         "alongside": {
           "default": false,
@@ -2073,6 +2086,14 @@
           "minimum": 0,
           "title": "Share",
           "type": "number"
+        },
+        "then": {
+          "items": {
+            "$ref": "#/$defs/ThenDef"
+          },
+          "maxItems": 50,
+          "title": "Then",
+          "type": "array"
         },
         "time": {
           "anyOf": [
@@ -2158,6 +2179,70 @@
           "$ref": "#/$defs/SelectorDef"
         }
       ]
+    },
+    "ThenDef": {
+      "additionalProperties": false,
+      "description": "Another action this one sets off.\n\nAttributes:\n    action: Its name. It runs as often as it is handed work, on top of its own ``rate``.\n    times: Pieces of work for each event: 3 sizes of a photo, 25 followers.\n    share: The part of events that hand any over.\n    batch: Pieces of work done in one run, such as a function that takes 10 messages.\n    through: What carries the work: a queue, a topic, a bucket whose events start it. On a\n        step it is what the step uses.\n    message: Bytes of one message.\n    wait: Whether the request waits until the work is done. It does not when this is not\n        given: the work goes on by itself.",
+      "properties": {
+        "action": {
+          "minLength": 1,
+          "title": "Action",
+          "type": "string"
+        },
+        "batch": {
+          "default": 1.0,
+          "maximum": 100000,
+          "minimum": 1,
+          "title": "Batch",
+          "type": "number"
+        },
+        "message": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Bytes"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "share": {
+          "default": 1.0,
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Share",
+          "type": "number"
+        },
+        "through": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Target"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "times": {
+          "default": 1.0,
+          "maximum": 1000000,
+          "minimum": 0,
+          "title": "Times",
+          "type": "number"
+        },
+        "wait": {
+          "default": false,
+          "title": "Wait",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "action"
+      ],
+      "title": "ThenDef",
+      "type": "object"
     },
     "UsageDef": {
       "additionalProperties": false,

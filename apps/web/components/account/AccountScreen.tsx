@@ -6,6 +6,7 @@ import { Panel } from "@/components/ui/Panel";
 import { QueryState } from "@/components/ui/QueryState";
 import { useMe, useSignOut } from "@/lib/api/hooks/auth";
 import { PasswordForm } from "./PasswordForm";
+import { Terminals } from "./Terminals";
 import { TotpSection } from "./TotpSection";
 
 /** The signed-in person's own settings: password, two-step sign-in and signing out. */
@@ -61,6 +62,14 @@ export function AccountScreen({ enrol }: { enrol: boolean }) {
             {user.mfa_enrolment_required ? null : (
               <Panel title="Password" description="Changing it signs you out everywhere else.">
                 <PasswordForm />
+              </Panel>
+            )}
+            {user.mfa_enrolment_required ? null : (
+              <Panel
+                title="Connected terminals"
+                description="Machines where somebody signed in as you with stackweight login."
+              >
+                <Terminals />
               </Panel>
             )}
           </div>

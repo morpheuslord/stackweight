@@ -31,6 +31,18 @@ export function scanOut(
     created_at: createdAt,
     created_by_user_id: "usr-1",
     created_by_agent_key_id: null,
+    short_id: "9ac41d7",
+    message: null,
+    branch: "main",
+    parents: [],
+    tags: [],
+    live: false,
+    author: null,
+    deployments: [],
+    base_framework: "terraform" as const,
+    total_usd: null,
+    holds_users: null,
+    counts: { added: null, changed: null, removed: null, resources: 3 },
   };
 }
 

@@ -17,9 +17,9 @@ import functools
 import hashlib
 import json
 import uuid
-from collections.abc import Iterable, Mapping, Sequence
-from dataclasses import dataclass
-from typing import Protocol
+from collections.abc import Callable, Iterable, Mapping, Sequence
+from dataclasses import dataclass, replace
+from typing import Protocol, runtime_checkable
 
 from pydantic import BaseModel, ConfigDict
 
@@ -29,6 +29,7 @@ from stackweight.benchmarks.source import BenchmarkSource, LayeredBenchmarks, Li
 from stackweight.catalog import Catalog
 from stackweight.estimate.adjustments import PricingAdjustments
 from stackweight.estimate.model import Estimate, ResourceState
+from stackweight.history.model import Change
 from stackweight.load.definitions import CompiledDefinitions, DefinitionError, compile_definitions
 from stackweight.load.engine import LoadResult
 from stackweight.load.sweep import Sweep
@@ -39,9 +40,11 @@ from stackweight.pricing.source import PriceSource
 from stackweight.progress import ProgressCallback
 from stackweight.scenario.evaluator import Evaluator
 from stackweight.scenario.model import ScenarioError
+from stackweight.timeline.result import Timeline
 from stackweight.version import __version__
 from stackweight_server.evaluation.progress import SweepSink
 from stackweight_server.evaluation.scenario import ScenarioSpec, to_core_scenario
+from stackweight_server.history import engine
 
 UNKNOWN_TYPE = "unknown_type"
 """Reason given to resources whose type the catalog does not know."""
@@ -71,12 +74,15 @@ class EvaluationInputs:
         benchmarks: The project's own benchmark entries, layered over the library.
         default_regions: ``(provider, region)`` pairs from the project settings: the region
             a resource of that provider is priced in when the stack does not say.
+        system: The project's decisions about its deployments, as canonical JSON; empty when
+            it made none.
     """
 
     definitions_source: str | None = None
     definition_set_version_id: uuid.UUID | None = None
     benchmarks: tuple[BenchmarkEntry, ...] = ()
     default_regions: tuple[tuple[str, str], ...] = ()
+    system: str = ""
 
 
 DEFAULT_REGION_REASON = "project default region"
@@ -109,6 +115,29 @@ def apply_default_regions(stack: ParsedStack, regions: Iterable[tuple[str, str]]
     return stack.model_copy(update={"resources": resources})
 
 
+@dataclass(frozen=True, slots=True)
+class RecordedVersion:
+    """One version of a system, with what it was worked out with, for a comparison.
+
+    Attributes:
+        stack: The stack, with the project's decisions about its deployments applied.
+        scenario: The scenario.
+        adjustments: The pricing adjustments.
+        inputs: The definitions, benchmarks and regions.
+        snapshots: The price list used per provider; empty for the active ones.
+        engine_id: The engine that computed ``output``.
+        output: The evaluation stored with it, if there is one.
+    """
+
+    stack: ParsedStack
+    scenario: ScenarioSpec
+    adjustments: PricingAdjustments
+    inputs: EvaluationInputs
+    snapshots: tuple[tuple[str, str], ...] = ()
+    engine_id: str | None = None
+    output: EvaluationOutput | None = None
+
+
 class EvaluationOutput(BaseModel):
     """What one evaluation produced.
 
@@ -117,6 +146,7 @@ class EvaluationOutput(BaseModel):
         load: The load result (utilisation, bottlenecks with saturation scales, division,
             trace), or ``None`` without definitions.
         sweep: Utilisation and cost across driver scales, when requested and possible.
+        timeline: The load over time, when the scenario or the definitions have a profile.
         access: Whether the stack's own rules allow each step the load takes, for the steps
             some rule decides.
         notes: Plain-language notes on what the evaluation could not do.
@@ -127,6 +157,7 @@ class EvaluationOutput(BaseModel):
     estimate: Estimate
     load: LoadResult | None = None
     sweep: Sweep | None = None
+    timeline: Timeline | None = None
     access: list[PathCheck] = []
     notes: list[str] = []
 
@@ -172,6 +203,17 @@ class ScenarioEvaluator(Protocol):
         target: float,
     ) -> ClassSuggestion:
         """Suggest a bigger instance class for ``address`` under ``scenario``."""
+        ...
+
+    def explain(
+        self,
+        before: RecordedVersion,
+        after: RecordedVersion,
+        *,
+        same_inputs: bool,
+        progress: Callable[[int, int], None] | None = None,
+    ) -> Change:
+        """Return why two versions cost and hold different amounts."""
         ...
 
 
@@ -271,6 +313,7 @@ class CoreScenarioEvaluator:
             estimate=mark_unknown_types(result.estimate, stack, self._catalog),
             load=result.load,
             sweep=result.sweep,
+            timeline=result.timeline,
             access=result.access,
             notes=notes,
         )
@@ -302,6 +345,81 @@ class CoreScenarioEvaluator:
         return _suggest(
             evaluator, stack, scenario, adjustments, definitions, address, dimension, target
         )
+
+    def _side(self, version: RecordedVersion) -> tuple[engine.Version, PriceSource, bool]:
+        """Return a version for the history engine, the prices it reads and if some are lost."""
+        prices = self._prices
+        lost = False
+        if version.snapshots and isinstance(prices, DatedPrices):
+            prices = prices.at(dict(version.snapshots))
+            lost = version.engine_id == self.engine_id and any(
+                prices.snapshot_id(p) != s for p, s in version.snapshots
+            )
+        library: BenchmarkSource = self._library
+        if version.inputs.benchmarks:
+            library = LayeredBenchmarks(version.inputs.benchmarks, library)
+        evaluator = self._base
+        if prices is not self._prices or library is not self._library:
+            evaluator = Evaluator(self._catalog, prices, library)
+        stack = apply_default_regions(version.stack, version.inputs.default_regions)
+        scenario, _ = to_core_scenario(stack, version.scenario, version.adjustments)
+        source, output = version.inputs.definitions_source, version.output
+        side = engine.Version(
+            stack=stack,
+            definitions=compiled_definitions(source) if source is not None else None,
+            scenario=scenario,
+            evaluator=evaluator,
+            evaluation=engine.stored(output.estimate, output.load) if output is not None else None,
+        )
+        return side, prices, lost
+
+    def explain(
+        self,
+        before: RecordedVersion,
+        after: RecordedVersion,
+        *,
+        same_inputs: bool,
+        progress: Callable[[int, int], None] | None = None,
+    ) -> Change:
+        """Compare two versions with :func:`stackweight_server.history.engine.explain`.
+
+        Raises:
+            EvaluationInputError: A version's scenario or definitions no longer fit.
+        """
+        old, new = self._side(before), self._side(after)
+        first = old[0]
+        if dict(before.snapshots) == dict(after.snapshots) and (
+            before.inputs.benchmarks == after.inputs.benchmarks
+        ):
+            # One evaluator for both says that no price differs, and shares what it has read.
+            first = replace(first, evaluator=new[0].evaluator)
+        try:
+            return engine.explain(
+                first,
+                new[0],
+                same_inputs=same_inputs,
+                lost_prices=(old[2], new[2]),
+                progress=progress,
+            )
+        except (ScenarioError, DefinitionError) as exc:
+            raise EvaluationInputError(str(exc)) from exc
+        finally:
+            for _, prices, _ in (old, new):
+                if prices is not self._prices and isinstance(prices, DatedPrices):
+                    prices.close()
+
+
+@runtime_checkable
+class DatedPrices(Protocol):
+    """A price source that can also read an earlier price list."""
+
+    def at(self, snapshots: Mapping[str, str]) -> PriceSource:
+        """Return the prices of these snapshots, while they exist."""
+        ...
+
+    def close(self) -> None:
+        """Close what the source holds open."""
+        ...
 
 
 def _suggest(
@@ -423,7 +541,8 @@ def input_hash(
     The scenario's name and version are not part of it, so two scenarios with the same
     content on the same stack share one stored evaluation. The definition set source, the
     project's benchmark entries and its default regions are, so editing any gives a new
-    evaluation. Default regions join the hash only when set, so older hashes stay the same.
+    evaluation. Default regions and the project's decisions about its deployments join the hash
+    only when set, so older hashes stay the same.
     """
     inputs = inputs or EvaluationInputs()
     payload: dict[str, object] = {
@@ -439,5 +558,7 @@ def input_hash(
     }
     if inputs.default_regions:
         payload["default_regions"] = [list(pair) for pair in sorted(inputs.default_regions)]
+    if inputs.system:
+        payload["system"] = inputs.system
     canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
     return hashlib.sha256(canonical.encode("utf-8")).hexdigest()

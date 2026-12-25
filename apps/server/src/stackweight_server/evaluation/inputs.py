@@ -12,6 +12,7 @@ column holds the entry's source reference together with its ``scope``, ``conditi
 
 from __future__ import annotations
 
+import json
 import uuid
 from decimal import Decimal
 from typing import Any, Final
@@ -21,7 +22,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from stackweight.benchmarks.model import BenchmarkEntry
 from stackweight_server.db.models import BenchmarkEntry as BenchmarkRow
-from stackweight_server.db.models import DefinitionSetVersion, Project, Scan
+from stackweight_server.db.models import (
+    DefinitionSetVersion,
+    DeploymentSettings,
+    Project,
+    Scan,
+)
 from stackweight_server.evaluation.evaluator import EvaluationInputError, EvaluationInputs
 from stackweight_server.evaluation.scenario import ScenarioSpec
 from stackweight_server.project_settings import ProjectSettings
@@ -102,6 +108,14 @@ async def definition_version(
     return None
 
 
+async def system_settings(db: AsyncSession, project_id: uuid.UUID) -> str:
+    """Return the project's decisions about its deployments as canonical JSON, if it made any."""
+    row = await db.get(DeploymentSettings, project_id)
+    if row is None or not any(row.document.values()):
+        return ""
+    return json.dumps(row.document, sort_keys=True, separators=(",", ":"))
+
+
 async def evaluation_inputs(db: AsyncSession, scan: Scan, spec: ScenarioSpec) -> EvaluationInputs:
     """Return the definitions and benchmark entries an evaluation of ``spec`` uses."""
     project = await db.get(Project, scan.project_id)
@@ -110,6 +124,7 @@ async def evaluation_inputs(db: AsyncSession, scan: Scan, spec: ScenarioSpec) ->
     version = await definition_version(db, project, spec.definition_set_version_id)
     regions = ProjectSettings.of(project.settings).default_regions
     return EvaluationInputs(
+        system=await system_settings(db, project.id),
         default_regions=tuple(sorted(regions.items())),
         definitions_source=version.source_yaml if version is not None else None,
         definition_set_version_id=version.id if version is not None else None,

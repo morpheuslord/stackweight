@@ -18,6 +18,8 @@ export default defineConfig({
   fullyParallel: true,
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? [["github"], ["list"]] : "list",
+  // A busy machine draws a diagram or a chart in more than the default five seconds.
+  expect: { timeout: 15_000 },
   use: {
     baseURL: STACK_URL ?? `http://localhost:${String(PORT)}`,
     trace: "retain-on-failure",

@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import asyncio
 import functools
+import hashlib
 import logging
 import time
 import uuid
@@ -22,6 +23,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from stackweight.estimate.adjustments import PricingAdjustments
+from stackweight.history.model import Change
 from stackweight.load.drivers import LoadInputs
 from stackweight.load.upsize import ClassSuggestion
 from stackweight.models.parsed_stack import ParsedStack
@@ -37,6 +39,7 @@ from stackweight_server.evaluation.evaluator import (
     EvaluationInputError,
     EvaluationInputs,
     EvaluationOutput,
+    RecordedVersion,
     ScenarioEvaluator,
     input_hash,
 )
@@ -46,8 +49,11 @@ from stackweight_server.evaluation.scenario import ScenarioSpec, default_adjustm
 from stackweight_server.evaluation.worker import (
     EvaluationPool,
     evaluate_in_worker,
+    explain_in_worker,
     suggest_in_worker,
 )
+from stackweight_server.history import engine
+from stackweight_server.history.views import SystemSettingsBody
 from stackweight_server.jobs.events import JobEvents
 from stackweight_server.org_settings import OrgSettings
 from stackweight_server.project_settings import ProjectSettings
@@ -146,6 +152,7 @@ def output_of(record: EvaluationRecord) -> EvaluationOutput:
             "estimate": record.estimate,
             "load": load.get("result"),
             "sweep": record.sweep,
+            "timeline": load.get("timeline"),
             "access": load.get("access", []),
             "notes": load.get("notes", []),
         }
@@ -277,6 +284,7 @@ class Evaluations:
         spec = await self.with_project_defaults(scan, spec)
         adjustments = await self.adjustments_for(scan, spec)
         inputs = await evaluation_inputs(self.db, scan, spec)
+        stack = await self.arranged(stack, inputs)
         if uses_processes(self.executor):
             call = functools.partial(
                 suggest_in_worker, stack, spec, adjustments, inputs, address, dimension, target
@@ -304,6 +312,47 @@ class Evaluations:
         if record is None:
             raise EvaluationInputError("the scan has no parsed stack")
         return record.id, ParsedStack.model_validate(record.document)
+
+    @staticmethod
+    async def arranged(stack: ParsedStack, inputs: EvaluationInputs) -> ParsedStack:
+        """Return a stack with the project's present decisions about its deployments applied.
+
+        The stored stack is never rewritten: a recorded version keeps what it was made of.
+        """
+        if not inputs.system:
+            return stack
+        settings = SystemSettingsBody.model_validate_json(inputs.system)
+        return await asyncio.to_thread(engine.arrange, stack, settings)
+
+    async def explain(
+        self,
+        before: RecordedVersion,
+        after: RecordedVersion,
+        *,
+        same_inputs: bool,
+        progress: Callable[[int, int], None] | None = None,
+    ) -> Change:
+        """Compare two versions in the executor.
+
+        ``progress`` is only called when the engine runs in a thread of this process.
+
+        Raises:
+            EvaluationInputError: A version no longer fits its scenario or definitions.
+            EngineStopped: The process running it died twice.
+        """
+        if uses_processes(self.executor):
+            return await self._call(
+                functools.partial(explain_in_worker, before, after, same_inputs)
+            )
+        return await self._call(
+            functools.partial(
+                self.evaluator.explain,
+                before,
+                after,
+                same_inputs=same_inputs,
+                progress=progress,
+            )
+        )
 
     async def with_project_defaults(self, scan: Scan, spec: ScenarioSpec) -> ScenarioSpec:
         """Return ``spec`` with the project's month and viewers where the scenario sets none.
@@ -360,6 +409,7 @@ class Evaluations:
             r.provider for r in spec.added_resources
         }
         inputs = await evaluation_inputs(self.db, scan, spec)
+        stack = await self.arranged(stack, inputs)
         snapshots = await asyncio.to_thread(self.evaluator.snapshot_ids, providers)
         digest = input_hash(
             stack_id=stack_id,
@@ -394,6 +444,43 @@ class Evaluations:
         )
         return Evaluated(output, digest, duration_ms, record, False, sweepable)
 
+    async def evaluate_copies(
+        self, scan: Scan, spec: ScenarioSpec
+    ) -> dict[str, tuple[ParsedStack, EvaluationOutput]]:
+        """Evaluate each test or staging copy of a scan as a system of its own.
+
+        Copies are not in the scan's own estimate. Their results are kept in the cache like
+        those of unsaved evaluations, never in the database.
+        """
+        stack_id, stack = await self.stack_of(scan)
+        spec = await self.with_project_defaults(scan, spec)
+        inputs = await evaluation_inputs(self.db, scan, spec)
+        stack = await self.arranged(stack, inputs)
+        names = engine.copies(stack)
+        if not names:
+            return {}
+        adjustments = await self.adjustments_for(scan, spec)
+        providers = {r.provider for r in stack.resources}
+        digest = input_hash(
+            stack_id=stack_id,
+            scenario=spec,
+            adjustments=adjustments,
+            snapshot_ids=await asyncio.to_thread(self.evaluator.snapshot_ids, providers),
+            engine_id=self.evaluator.engine_id,
+            inputs=inputs,
+        )
+        out: dict[str, tuple[ParsedStack, EvaluationOutput]] = {}
+        for name in names:
+            system = await asyncio.to_thread(engine.copy_stack, stack, name)
+            key = hashlib.sha256(f"{digest}|copy|{name}".encode()).hexdigest()
+            output = await self.cache.get(key) if self.cache is not None else None
+            if output is None:
+                output = await self._engine(system, spec, adjustments, inputs, False, None)
+                if self.cache is not None:
+                    await self.cache.put(key, output)
+            out[name] = system, output
+        return out
+
     async def _store(
         self,
         existing: EvaluationRecord | None,
@@ -407,6 +494,9 @@ class Evaluations:
         estimate: dict[str, Any] = output.estimate.model_dump(mode="json")
         load: dict[str, Any] = {
             "result": output.load.model_dump(mode="json") if output.load is not None else None,
+            "timeline": (
+                output.timeline.model_dump(mode="json") if output.timeline is not None else None
+            ),
             "access": [c.model_dump(mode="json") for c in output.access],
             "notes": output.notes,
         }
@@ -419,6 +509,7 @@ class Evaluations:
             existing.computed_at = now
             existing.duration_ms = duration_ms
             existing.snapshot_ids = dict(snapshots)
+            existing.engine_id = self.evaluator.engine_id
             await self.db.flush()
             return existing
         if scenario_id is None:  # pragma: no cover - callers store only saved scenarios
@@ -435,6 +526,7 @@ class Evaluations:
                     price_snapshot_id=_snapshot_uuid(snapshots),
                     definition_set_version_id=inputs.definition_set_version_id,
                     snapshot_ids=dict(snapshots),
+                    engine_id=self.evaluator.engine_id,
                 )
                 record.sweep = sweep
         except IntegrityError:

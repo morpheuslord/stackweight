@@ -44,3 +44,7 @@ database the `kubernetes/shop` stack uses. `test_kubernetes.py` checks the amoun
 2026-12-25. `gcp_kubernetes.rows.jsonl` holds the names and ids of real us-central1 SKUs with the
 prices of Google Cloud's pricing pages (retrieved 2026-10-26): E2 machines, persistent disks,
 GKE clusters, Autopilot pods and forwarding rules. `test_kubernetes_clouds.py` reads both.
+
+`photo_shop_aws.rows.jsonl` and `photo_shop_azure.rows.jsonl` hold made-up prices for the
+`systems/photo_shop` example: one system of four deployments on two clouds, used by the guides
+on deployments, comparing and the request flow.

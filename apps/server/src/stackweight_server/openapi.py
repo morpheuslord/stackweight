@@ -69,10 +69,17 @@ PUBLIC_OPERATIONS: Final = frozenset(
         ("/api/v1/auth/mfa/totp/verify", "post"),
         ("/api/v1/auth/oidc/login", "get"),
         ("/api/v1/auth/oidc/callback", "get"),
+        ("/api/v1/auth/device", "post"),
+        ("/api/v1/auth/device/token", "post"),
         ("/api/v1/invites/{token}/accept", "post"),
     }
 )
 """Operations that answer without credentials. Every other one documents 401 and 403."""
+_SCHEMA_NAMES: Final = {
+    "stackweight__access__model__Finding": "Finding",
+    "stackweight__timeline__result__Finding": "LoadFinding",
+}
+"""Plain names for models of two core modules that share a class name."""
 _METHODS: Final = ("get", "put", "post", "delete", "options", "head", "patch", "trace")
 
 
@@ -110,6 +117,30 @@ def add_problem_responses(document: dict[str, Any]) -> dict[str, Any]:
     return document
 
 
+def _plain_names(document: dict[str, Any]) -> dict[str, Any]:
+    """Give models that share a class name the names of :data:`_SCHEMA_NAMES`."""
+
+    def renamed(value: Any) -> Any:  # noqa: ANN401  # any JSON value
+        if isinstance(value, dict):
+            return {
+                k: _ref(v) if k == "$ref" and isinstance(v, str) else renamed(v)
+                for k, v in value.items()
+            }
+        return [renamed(v) for v in value] if isinstance(value, list) else value
+
+    def _ref(target: str) -> str:
+        prefix, _, name = target.rpartition("/")
+        return f"{prefix}/{_SCHEMA_NAMES.get(name, name)}"
+
+    out: dict[str, Any] = renamed(document)
+    schemas = out["components"]["schemas"]
+    out["components"]["schemas"] = {
+        name: schema
+        for name, schema in sorted((_SCHEMA_NAMES.get(n, n), s) for n, s in schemas.items())
+    }
+    return out
+
+
 def install_openapi(app: FastAPI) -> None:
     """Make ``app.openapi()`` return the document with problem responses added."""
 
@@ -122,7 +153,7 @@ def install_openapi(app: FastAPI) -> None:
                 description=app.description,
                 routes=app.routes,
             )
-            app.openapi_schema = add_problem_responses(document)
+            app.openapi_schema = add_problem_responses(_plain_names(document))
         return app.openapi_schema
 
     app.openapi = openapi  # type: ignore[method-assign]

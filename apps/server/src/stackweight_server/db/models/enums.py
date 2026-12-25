@@ -12,6 +12,8 @@ class ScanSource(StrEnum):
 
     UPLOAD = "upload"
     AGENT = "agent"
+    MERGE = "merge"
+    RESTORE = "restore"
 
 
 class ScanStatus(StrEnum):
@@ -62,6 +64,32 @@ class ActorType(StrEnum):
     USER = "user"
     AGENT_KEY = "agent_key"
     SYSTEM = "system"
+
+
+class BranchState(StrEnum):
+    """Where a branch is in its life."""
+
+    OPEN = "open"
+    MERGED = "merged"
+    CLOSED = "closed"
+
+
+class HistoryEventKind(StrEnum):
+    """What moved a price while no code changed."""
+
+    LOAD = "load"
+    PRICES = "prices"
+    UPDATE = "update"
+    SETTINGS = "settings"
+
+
+class ChangeStatus(StrEnum):
+    """Where a comparison is in its life."""
+
+    QUEUED = "queued"
+    RUNNING = "running"
+    DONE = "done"
+    FAILED = "failed"
 
 
 def text_enum(enum_cls: type[StrEnum], name: str) -> Enum:

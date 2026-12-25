@@ -7,7 +7,8 @@ When it starts, it also queues a refresh for each scheduled provider that has no
 so a fresh installation prices stacks without waiting for the first nightly run, and for each
 provider whose active snapshot was downloaded without a price list the catalog now reads (an
 upgrade that adds one). For providers that do have prices it queues ``reprice_baselines``, so
-baselines stored before those prices arrived are evaluated again.
+baselines stored before those prices arrived are evaluated again. Last it queues
+``refresh_history``, which does what an upgrade leaves to do.
 
 Run it with ``python -m stackweight_server.jobs.scheduler``.
 """
@@ -26,7 +27,7 @@ from apscheduler.triggers.cron import CronTrigger
 
 from stackweight.catalog import Catalog
 from stackweight.providers import PRICED_PROVIDERS
-from stackweight_server.jobs.broker import JobQueue, create_broker
+from stackweight_server.jobs.broker import REPRICE_DELAY_MS, JobQueue, create_broker
 from stackweight_server.logging import configure_logging
 from stackweight_server.pricing.catalog_services import catalog_services
 from stackweight_server.settings import Settings
@@ -137,6 +138,7 @@ def enqueue_missing_prices(
         _log.info("prices.catalog_refresh_queued", provider=provider)
     for provider in priced:
         queue.reprice_baselines(provider)
+    queue.refresh_history(delay_ms=REPRICE_DELAY_MS)
     return [*missing, *outdated]
 
 

@@ -6,9 +6,11 @@
  * the screens draw from; lib/api/adapters.ts maps the server's answers onto them.
  */
 import type { CalcProgress } from "../progress";
+import type { ScanPlace } from "./history-types";
 import type { Schema } from "./paths";
 
 export type { Schema };
+export type * from "./history-types";
 
 export type JSONValue =
   string | number | boolean | null | JSONValue[] | { [key: string]: JSONValue };
@@ -477,7 +479,14 @@ export interface LoadResult {
   /** Each action's request, step by step; empty when the definition spells out none. */
   requests: RequestPath[];
   platforms: PlatformTraffic[];
+  /** How long each action takes to answer, at average load and at peak. */
+  latency?: Schema<"ActionLatency">[];
 }
+
+/** The load played over time: what breaks, when, why, and what that time costs. */
+export type Timeline = Schema<"Timeline">;
+export type LoadFinding = Schema<"LoadFinding">;
+export type LoadFixAdvice = Schema<"Fix">;
 
 export interface Evaluation {
   id: string;
@@ -495,6 +504,8 @@ export interface Evaluation {
   load: LoadResult;
   /** Whether the stack's rules allow each step the load takes, where a rule decides. */
   access: PathCheck[];
+  /** Null or missing when neither the scenario nor the definition says how the load changes. */
+  timeline?: Timeline | null;
 }
 
 /* ---------- Class suggestion ---------- */
@@ -549,7 +560,14 @@ export interface LoadInputs {
   definition_set_version_id: string | null;
   /** 24 hourly multipliers of average load that average 1.0; null for a flat day. */
   time_profile: number[] | null;
+  /** How the load changes over time, to play it step by step; null uses the definition's own. */
+  load_profile?: LoadProfile | null;
 }
+
+/** A shape of the load over time, in multiples of its average. Times are seconds. */
+export type LoadProfile = Partial<Schema<"LoadProfileDef-Input">> & {
+  kind: Schema<"ProfileKind">;
+};
 
 export interface Scenario {
   id: string;
@@ -662,7 +680,8 @@ export type MailStatus = Schema<"MailStatusOut">;
 /** POST /admin/mail/test. */
 export type MailTestResult = Schema<"MailTestOut">;
 
-export interface ScanSummary {
+/** A scan as lists show it, with its place in the history (ScanPlace). */
+export interface ScanSummary extends ScanPlace {
   id: string;
   /** The scan's number in its project, kept when other scans are deleted. */
   number: number;
@@ -674,7 +693,7 @@ export interface ScanSummary {
   parent_id: string | null;
   /** Who uploaded it, for "the uploader may delete it"; null for agent scans. */
   created_by_user_id: string | null;
-  source: "upload" | "agent";
+  source: "upload" | "agent" | "merge" | "restore";
   status: "queued" | "parsing" | "evaluating" | "done" | "failed";
   stack_kind: StackKind;
   resource_count: number | null;
@@ -789,7 +808,7 @@ export interface Grant {
 }
 
 /** What an agent key may do on its project. */
-export type AgentKeyScope = "scan.submit" | "results.read" | "scans.manage";
+export type AgentKeyScope = "scan.submit" | "results.read" | "scans.manage" | "history.write";
 
 export interface AgentKey {
   id: string;
@@ -801,6 +820,8 @@ export interface AgentKey {
   last_used_ip: string | null;
   created_by: string;
   scopes: AgentKeyScope[];
+  /** Somebody's own terminal, signed in with `stackweight login`: only they can end it. */
+  personal?: boolean;
 }
 
 /** Returned once by POST /projects/{id}/agent-keys. The server keeps only a hash. */
@@ -824,6 +845,8 @@ export interface DefinitionVersion {
   created_at: string;
   /** Who saved it, when known by name. */
   created_by: string | null;
+  /** What it changed, in the words of who saved it. */
+  message?: string | null;
 }
 
 export interface DefinitionSet {

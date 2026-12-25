@@ -1,8 +1,9 @@
 "use client";
 
-import { ArrowRight, BookOpen, KeyRound, Upload } from "lucide-react";
+import { ArrowRight, BookOpen, KeyRound, Terminal, Upload } from "lucide-react";
 import Link from "next/link";
 import { useRef } from "react";
+import { HistoryList } from "@/components/history/HistoryList";
 import { AgentSetup } from "@/components/agent/AgentSetup";
 import { Badge } from "@/components/ui/Badge";
 import { PageHead } from "@/components/ui/PageHead";
@@ -10,17 +11,24 @@ import { QueryState } from "@/components/ui/QueryState";
 import { SheetFoot } from "@/components/ui/TitleBlock";
 import { UploadDropzone } from "@/components/upload/UploadDropzone";
 import { usePricingStatus } from "@/lib/api/hooks/admin";
+import { useBranches, useHistory, useHistoryChart } from "@/lib/api/hooks/history";
 import { useProject, useScans, useUploadProgress } from "@/lib/api/hooks/projects";
 import { ago } from "@/lib/format";
 import { useSettle } from "@/lib/motion";
 import { now } from "@/lib/now";
 import { downloadingNote } from "@/lib/prices";
 import { ProjectStats } from "./ProjectStats";
-import { ScanHistory } from "./ScanHistory";
+
+/** Scans shown here; History has the rest. */
+const RECENT = 6;
 
 export function ProjectHome({ org, slug }: { org: string; slug: string }) {
   const project = useProject(org, slug);
   const scans = useScans(project.data?.id);
+  const history = useHistory(project.data?.id, "", false);
+  const branches = useBranches(project.data?.id);
+  const load = useHistoryChart(project.data?.id, "load");
+  const recent = (history.data?.pages[0]?.rows ?? []).slice(0, RECENT);
   const upload = useUploadProgress(project.data?.id);
   const p = project.data;
   // Only asked when the baseline has unpriced items, to say whether prices are on the way.
@@ -70,20 +78,39 @@ export function ProjectHome({ org, slug }: { org: string; slug: string }) {
                 pricesNote={downloadingNote(prices.data)}
               />
             ) : null}
-            <div className="mt-5 grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
+            <div className="mt-5 grid grid-cols-[minmax(0,1fr)] items-start gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
               <QueryState
-                query={scans}
+                query={history}
                 what="scans"
                 empty={
-                  scans.data?.length === 0 ? "No scans yet. Upload a stack or run the agent." : null
+                  history.isSuccess && !recent.length
+                    ? "No scans yet. Upload a stack or run the agent."
+                    : null
                 }
               >
-                <ScanHistory
-                  base={base}
-                  scans={scans.data ?? []}
-                  baselineId={p.latest_scan?.id}
-                  project={p}
-                />
+                <section className="sheet" aria-labelledby="recent-heading" data-settle>
+                  <div className="hx-tools">
+                    <h2 id="recent-heading" className="flex-1 text-h3 font-semibold">
+                      Latest scans
+                    </h2>
+                    {recent.length > 1 ? (
+                      <Link className="btn sm no-underline" href={`${base}/compare`}>
+                        Compare
+                      </Link>
+                    ) : null}
+                    <Link className="btn sm no-underline" href={`${base}/scans`}>
+                      See the history
+                    </Link>
+                  </div>
+                  <HistoryList
+                    base={base}
+                    project={p}
+                    rows={recent}
+                    branches={branches.data ?? []}
+                    scans={scans.data ?? []}
+                    needs={load.data?.needs ?? null}
+                  />
+                </section>
               </QueryState>
               <div className="flex flex-col gap-5">
                 <section
@@ -136,6 +163,10 @@ export function ProjectHome({ org, slug }: { org: string; slug: string }) {
                     ) : null}
                     <AgentSetup project={p} canManageKeys={can("agentkey.manage")} />
                     <div className="flex flex-wrap items-center gap-3">
+                      <Link href={`${base}/agent`} className="btn sm no-underline">
+                        <Terminal aria-hidden size={13} />
+                        How it works
+                      </Link>
                       {can("project.access.manage") ? (
                         <Link href={`${base}/access`} className="btn sm no-underline">
                           <KeyRound aria-hidden size={13} />

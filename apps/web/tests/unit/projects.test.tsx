@@ -58,7 +58,7 @@ describe("upload", () => {
   it("upload shows byte progress then stage events until done", async () => {
     renderWithClient(<UploadDropzone projectId="prj_7f3a" current={null} />);
     await userEvent.upload(screen.getByLabelText("Choose a .zip file to upload"), zip(4_000_000));
-    expect(await screen.findByText("Scan 16 is ready.")).toBeInTheDocument();
+    expect(await screen.findByText("Scan 23 is ready.")).toBeInTheDocument();
     expect(screen.getByText(/4\.0 of 4\.0 MB/)).toBeInTheDocument();
     expect(screen.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "100");
     expect(screen.getByText("Evaluating").closest("li")).toHaveTextContent("done");
@@ -81,7 +81,9 @@ describe("agent setup", () => {
     const project = mockProjects[0];
     if (!project) throw new Error("fixture");
     renderWithClient(<AgentSetup project={project} canManageKeys />);
-    expect(screen.getByLabelText("Agent commands")).toHaveTextContent("stackweight agent login");
+    expect(screen.getByLabelText("Agent commands")).toHaveTextContent(
+      "stackweight clone dating-app",
+    );
     expect(screen.getByRole("button", { name: "Copy commands" })).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Create agent key" }));
     await userEvent.type(screen.getByLabelText("Key name"), "laptop-asha");

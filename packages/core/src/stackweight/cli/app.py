@@ -43,6 +43,12 @@ def _load() -> Target:
     return load_cmd
 
 
+def _compare() -> Target:
+    from stackweight.cli.compare_cmd import compare_cmd
+
+    return compare_cmd
+
+
 def _access() -> Target:
     from stackweight.cli.access_cmd import access_cmd
 
@@ -89,6 +95,10 @@ COMMANDS: Final[dict[str, tuple[Callable[[], Target], str]]] = {
     "load": (
         _load,
         "Show response times, limits and what a load over time does to a stack.",
+    ),
+    "compare": (
+        _compare,
+        "Show what changed between two versions of a system, and why its cost and load moved.",
     ),
     "access": (
         _access,

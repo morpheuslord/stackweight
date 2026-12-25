@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import uuid
 from datetime import datetime
+from decimal import Decimal
 from typing import Any
 
 from sqlalchemy import (
@@ -11,8 +12,11 @@ from sqlalchemy import (
     Boolean,
     Computed,
     DateTime,
+    Float,
     ForeignKey,
+    Index,
     Integer,
+    Numeric,
     String,
     Text,
     UniqueConstraint,
@@ -29,7 +33,12 @@ class Scan(Keyed, Base):
     """One ingestion of a project's stack, from an upload or the agent."""
 
     __tablename__ = "scans"
-    __table_args__ = (UniqueConstraint("project_id", "number"),)
+    __table_args__ = (
+        UniqueConstraint("project_id", "number"),
+        Index("ix_scans_project_id_content_id", "project_id", "content_id", unique=True),
+        Index("ix_scans_project_id_push_digest", "project_id", "push_digest", unique=True),
+        Index("ix_scans_project_id_created_at", "project_id", "created_at"),
+    )
 
     project_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("projects.id", ondelete="CASCADE"), nullable=False, index=True
@@ -57,6 +66,37 @@ class Scan(Keyed, Base):
         ForeignKey("scans.id", ondelete="SET NULL"), index=True
     )
     """The scan whose files were edited to make this one, for a revision."""
+    branch_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("branches.id", ondelete="SET NULL"), index=True
+    )
+    """The branch it was made on; ``None`` once that branch is deleted."""
+    message: Mapped[str | None] = mapped_column(String(500))
+    """What changed, in the words of who made it."""
+    content_id: Mapped[str | None] = mapped_column(String(64))
+    """Hash of what the scan holds; its first 7 digits are the short id. Set once it is read."""
+    push_digest: Mapped[str | None] = mapped_column(String(64))
+    """Hash of the push that made it, so the same push sent twice makes one scan."""
+    system: Mapped[dict[str, Any]] = mapped_column(
+        JSONB, nullable=False, default=dict, server_default=text("'{}'::jsonb")
+    )
+    """The stack's deployments, kept here so a list needs no stack document."""
+    recorded_evaluation_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("evaluations.id", ondelete="SET NULL", use_alter=True), index=True
+    )
+    """The evaluation the history shows: the first one that had prices."""
+    total_usd: Mapped[Decimal | None] = mapped_column(Numeric)
+    """The monthly total of the recorded evaluation."""
+    holds_users: Mapped[float | None] = mapped_column(Float)
+    """Users it can hold before the first limit is reached."""
+    needs_users: Mapped[float | None] = mapped_column(Float)
+    """Users the load definition asks for."""
+    comparison: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    """Headline, difference and counts against the first parent, once worked out."""
+
+    @property
+    def short_id(self) -> str | None:
+        """The first 7 digits of the content id."""
+        return self.content_id[:7] if self.content_id else None
 
     @property
     def display_name(self) -> str:
@@ -122,6 +162,8 @@ class EvaluationRecord(Keyed, Base):
     duration_ms: Mapped[int] = mapped_column(Integer, nullable=False)
     snapshot_ids: Mapped[dict[str, str] | None] = mapped_column(JSONB)
     """The price snapshot each provider's prices came from (``none`` when it had none)."""
+    engine_id: Mapped[str | None] = mapped_column(String(64))
+    """The engine and version that computed it; ``None`` for results older than 1.0.2."""
 
     # What lists show of an evaluation, copied out of its documents by the database, so a list
     # never opens a whole estimate per row. Read them with ``SummaryRepository``.

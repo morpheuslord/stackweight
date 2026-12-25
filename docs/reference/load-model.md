@@ -79,6 +79,35 @@ done at every step, a gamma distribution with the same average and variance is u
 `LoadResult.latency` holds these figures at average and at peak load. A limit over 100% has no
 steady state: the times are `null` and `limited_by` names the limit.
 
+## Work handed over
+
+An action can set off others, with [`then`](../getting-started/request-flow.md#hand-work-on-then) or
+because the code shows what starts it. Its rate is its own `rate` plus, for each action before it,
+that action's rate times `times` x `share` / `batch`. Actions are worked out in the order the work
+moves, so a chain of any length adds up; a circle is refused.
+
+What carries the work counts the messages: one for each piece of work the sender hands over, and for
+the worker one for each message it takes, or two a run on Amazon SQS, where it asks for messages and
+then deletes them. Topics and
+event buses that deliver by themselves count only what is sent to them. Without `wait: true` the
+sender's response time has none of it. With it, the time of the work is added: `times` / `batch` runs one
+after the other, for the `share` of events that hand any over.
+
+`LoadResult.handoffs` lists each one with its rate, and `written: false` for those read from the code.
+
+## The way to another region or cloud
+
+A step that uses something in another region takes the round trip on top of its wait, for each call.
+Two Azure regions take the median that
+[Microsoft publishes](https://learn.microsoft.com/en-us/azure/networking/azure-network-latency). Two
+regions of other clouds in the same two cities take that figure as an assumption. For the rest the
+figure comes from the distance between the cities: over the published pairs a round trip takes 3.4 ms
+per 100 km up to 250 km, falling to 1.6 ms per 100 km at 13,000 km. A region Stackweight does not know
+adds nothing and is said to be unknown.
+
+The round trip is added only when the step's wait is assumed. A `wait` you give is taken as measured,
+with the way in it. `StepTrace.distance_ms` holds the part that is distance.
+
 ## Load over time
 
 A [profile](../definitions.md#load-profile) is a series of multipliers of the average load, one

@@ -111,17 +111,21 @@ export function createDefinitionsSource(
       return out.diagnostics.map(toDiagnostic);
     },
 
-    saveDefinitions: async (projectId, setId, yaml) =>
+    saveDefinitions: async (projectId, setId, yaml, message) =>
       toDefinitionSet(
         await unwrap(
           setId
             ? client.PUT("/api/v1/definition-sets/{set_id}", {
                 params: { path: { set_id: setId } },
-                body: { source_yaml: yaml },
+                body: { source_yaml: yaml, ...(message ? { message } : {}) },
               })
             : client.POST("/api/v1/projects/{project_id}/definition-sets", {
                 params: { path: { project_id: projectId } },
-                body: { name: FIRST_SET_NAME, source_yaml: yaml },
+                body: {
+                  name: FIRST_SET_NAME,
+                  source_yaml: yaml,
+                  ...(message ? { message } : {}),
+                },
               }),
         ),
       ),

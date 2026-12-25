@@ -71,6 +71,10 @@ def invalid_definitions(diagnostics: list[Diagnostic]) -> UnprocessableProblem:
     )
 
 
+def _said(message: str | None) -> str | None:
+    return (message or "").strip() or None
+
+
 def _compile(source: str) -> CompiledDefinitions | list[Diagnostic]:
     try:
         return compile_definitions(source)
@@ -98,8 +102,9 @@ class DefinitionSetState:
 
     @property
     def latest(self) -> DefinitionSetVersion | None:
-        """The newest version, if any."""
-        return self.versions[-1] if self.versions else None
+        """The newest version the whole project uses, if any; not one pushed on a branch."""
+        shared = [v for v in self.versions if v.shared]
+        return shared[-1] if shared else None
 
 
 @dataclass(frozen=True, slots=True)
@@ -161,6 +166,10 @@ class DefinitionService:
             raise NotFoundProblem(SET_NOT_FOUND) from exc
         return dset
 
+    async def _refresh(self, project_id: uuid.UUID) -> None:
+        """Have the scans people watch worked out again, so the history says what it did."""
+        await asyncio.to_thread(self.ctx.services.jobs.refresh_project, project_id)
+
     async def list_for_project(self, project_id: uuid.UUID) -> list[DefinitionSetState]:
         """Return a project's definition sets by name, with their versions."""
         await self.projects.require(project_id, Permission.PROJECT_READ)
@@ -168,7 +177,9 @@ class DefinitionService:
         versions = await self.repo.versions_by_set(project_id)
         return [DefinitionSetState(s, versions.get(s.id, [])) for s in sets]
 
-    async def create(self, project_id: uuid.UUID, name: str, source: str) -> DefinitionSetState:
+    async def create(
+        self, project_id: uuid.UUID, name: str, source: str, message: str | None = None
+    ) -> DefinitionSetState:
         """Create a definition set with its first version.
 
         Raises:
@@ -183,7 +194,11 @@ class DefinitionService:
         except IntegrityError as exc:
             raise ConflictProblem(NAME_TAKEN, extra={"code": "name_taken"}) from exc
         version = await self.repo.add_version(
-            dset.id, source, compiled_json(defs), created_by=self.ctx.user_id
+            dset.id,
+            source,
+            compiled_json(defs),
+            created_by=self.ctx.user_id,
+            message=_said(message),
         )
         await self.ctx.audit(
             "definitions.created",
@@ -193,6 +208,7 @@ class DefinitionService:
             data={"name": name, "version": version.version},
         )
         await self.ctx.commit()
+        await self._refresh(project_id)
         await self.ctx.db.refresh(dset)
         return DefinitionSetState(dset, [version])
 
@@ -209,7 +225,9 @@ class DefinitionService:
                 return version
         raise NotFoundProblem("The definition set has no such version.")
 
-    async def put(self, set_id: uuid.UUID, source: str, name: str | None) -> DefinitionSetState:
+    async def put(
+        self, set_id: uuid.UUID, source: str, name: str | None, message: str | None = None
+    ) -> DefinitionSetState:
         """Store a new version of a definition set, and rename it when ``name`` is given.
 
         Raises:
@@ -225,7 +243,11 @@ class DefinitionService:
                     dset.name = name
                     await self.ctx.db.flush()
                 version = await self.repo.add_version(
-                    dset.id, source, compiled_json(defs), created_by=self.ctx.user_id
+                    dset.id,
+                    source,
+                    compiled_json(defs),
+                    created_by=self.ctx.user_id,
+                    message=_said(message),
                 )
         except IntegrityError as exc:
             raise ConflictProblem(
@@ -241,6 +263,7 @@ class DefinitionService:
             data={"version": version.version},
         )
         await self.ctx.commit()
+        await self._refresh(dset.project_id)
         await self.ctx.db.refresh(dset)
         return DefinitionSetState(dset, await self._versions(dset.id))
 

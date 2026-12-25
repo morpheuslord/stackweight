@@ -103,6 +103,13 @@ class ConflictProblem(Problem):
     title = "Conflict"
 
 
+class GoneProblem(Problem):
+    """What was asked for existed for a while and does not any more (410)."""
+
+    status = 410
+    title = "Gone"
+
+
 class PayloadTooLargeProblem(Problem):
     """The request body exceeds a size limit (413)."""
 

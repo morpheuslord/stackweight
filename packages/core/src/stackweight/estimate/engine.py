@@ -131,6 +131,8 @@ class EstimateEngine:
         on_resource: Callable[[int, int], None] | None = None,
         memo: PricingMemo | None = None,
         context: UsageContext | None = None,
+        *,
+        offers: bool = True,
     ) -> Estimate:
         """Estimate the monthly cost of ``graph``.
 
@@ -147,6 +149,7 @@ class EstimateEngine:
                 parts are priced.
             context: Settings for the usage the engine derives before pricing (see
                 :mod:`stackweight.estimate.derived`); the defaults when ``None``.
+            offers: Look for cheaper plans and settings; ``alternatives`` is empty without.
 
         Returns:
             The estimate.
@@ -167,8 +170,12 @@ class EstimateEngine:
             )
             return [pc.item for pc in (*found, *hidden)]
 
-        offered = alternatives(
-            graph, usage, line_items, self._catalog, self._prices, excluded, reprice, memo
+        offered = (
+            alternatives(
+                graph, usage, line_items, self._catalog, self._prices, excluded, reprice, memo
+            )
+            if offers
+            else []
         )
         totals = compute_totals(components)
         usd_range = cost_range(components, adjustments, bill.allowances, bill.plan_credits)

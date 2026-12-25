@@ -170,6 +170,57 @@ def read_source(archive: Path, path: str) -> str:
         return file.read_bytes().decode("utf-8")
 
 
+def read_sources(archive: Path) -> dict[str, str]:
+    """Return the text of every editable file of ``archive`` by path.
+
+    Files that are too large or not UTF-8 text are left out.
+
+    Raises:
+        ArchiveRejected: The archive breaks a safety rule.
+        OSError: The archive cannot be read.
+    """
+    with _extracted(archive) as (root, paths):
+        return {
+            rel: (root / rel).read_bytes().decode("utf-8")
+            for rel in paths
+            if _editable(root / rel, (root / rel).stat().st_size)
+        }
+
+
+def write_sources(files: Mapping[str, str], out: Path, max_bytes: int) -> None:
+    """Write files an agent sent as a zip at ``out``, like the archive of a kept upload.
+
+    Raises:
+        SourcePathError: A path is not safe, two paths are the same file or there are too many.
+        RevisionTooLarge: The archive would pass ``max_bytes``.
+    """
+    checked = {check_path(raw): text for raw, text in files.items()}
+    if len({_key(p) for p in checked}) != len(files):
+        raise SourcePathError("two paths name the same file; paths ignore case")
+    if len(checked) > MAX_REVISION_FILES:
+        raise SourcePathError(f"a push may hold at most {MAX_REVISION_FILES} files")
+    _write(out, {name: checked[name].encode("utf-8") for name in sorted(checked)}, max_bytes)
+
+
+def _write(out: Path, files: Mapping[str, bytes | Path], max_bytes: int) -> None:
+    """Write a zip at a new path; it is removed again on any failure."""
+    handle = out.open("xb")
+    try:
+        with handle, zipfile.ZipFile(handle, "w") as zf:
+            for name, content in files.items():
+                data = content.read_bytes() if isinstance(content, Path) else content
+                info = zipfile.ZipInfo(name, date_time=(2000, 1, 1, 0, 0, 0))
+                info.external_attr = 0o100644 << 16
+                zf.writestr(info, data, compress_type=_compress_type(data))
+                if handle.tell() > max_bytes:
+                    raise RevisionTooLarge(max_bytes)
+        if out.stat().st_size > max_bytes:
+            raise RevisionTooLarge(max_bytes)
+    except BaseException:
+        out.unlink(missing_ok=True)
+        raise
+
+
 def _compress_type(data: bytes) -> int:
     if len(data) < 1024:
         return zipfile.ZIP_STORED
@@ -213,22 +264,6 @@ def build_revision(
             raise SourcePathError("the revision would hold no files")
         if len(names) > MAX_REVISION_FILES:
             raise SourcePathError(f"a revision may hold at most {MAX_REVISION_FILES} files")
-        handle = out.open("xb")
-        try:
-            with handle, zipfile.ZipFile(handle, "w") as zf:
-                for name in names:
-                    if name in changes:
-                        data = changes[name].encode("utf-8")
-                    else:
-                        data = kept[name].read_bytes()
-                    info = zipfile.ZipInfo(name, date_time=(2000, 1, 1, 0, 0, 0))
-                    info.external_attr = 0o100644 << 16
-                    zf.writestr(info, data, compress_type=_compress_type(data))
-                    if handle.tell() > max_bytes:
-                        raise RevisionTooLarge(max_bytes)
-            if out.stat().st_size > max_bytes:
-                raise RevisionTooLarge(max_bytes)
-        except BaseException:
-            out.unlink(missing_ok=True)
-            raise
+        content = {n: changes[n].encode("utf-8") if n in changes else kept[n] for n in names}
+        _write(out, content, max_bytes)
         return names

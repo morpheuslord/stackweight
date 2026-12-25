@@ -1,0 +1,135 @@
+"""The photo shop: a base, a function in its own deployment, an archive on Azure, a test copy."""
+
+from __future__ import annotations
+
+from decimal import Decimal
+
+import pytest
+from support.fixture_snapshot import PHOTO_SHOP, photo_shop_snapshots
+from support.history import benchmarks, catalog
+
+from stackweight.history.capacity import evaluation_capacity
+from stackweight.history.copies import copy_names, evaluate_copies
+from stackweight.history.flow import flow
+from stackweight.history.system import SystemSettings, arrange
+from stackweight.load.definitions import CompiledDefinitions, compile_definitions
+from stackweight.load.rename import rename_targets
+from stackweight.models.parsed_stack import ParsedStack
+from stackweight.parsers.base import ParseOptions
+from stackweight.parsers.registry import parse_stack
+from stackweight.pricing.snapshot_source import SnapshotPriceSource
+from stackweight.scenario.evaluator import Evaluator
+from stackweight.scenario.model import Scenario
+
+BASELINE = Scenario(name="baseline", is_baseline=True)
+
+
+@pytest.fixture(scope="module")
+def evaluator(tmp_path_factory: pytest.TempPathFactory) -> Evaluator:
+    prices = photo_shop_snapshots(tmp_path_factory.mktemp("prices"))
+    return Evaluator(catalog(), SnapshotPriceSource.load(prices), benchmarks())
+
+
+@pytest.fixture(scope="module")
+def system() -> ParsedStack:
+    read = parse_stack(PHOTO_SHOP, ParseOptions())
+    return arrange(read, SystemSettings(roles={"staging": "copy"}))
+
+
+@pytest.fixture(scope="module")
+def load() -> CompiledDefinitions:
+    return compile_definitions((PHOTO_SHOP / "load.yaml").read_text(encoding="utf-8"))
+
+
+def test_a_copy_has_its_own_total_and_limits(
+    evaluator: Evaluator, system: ParsedStack, load: CompiledDefinitions
+) -> None:
+    live = evaluator.evaluate(system, BASELINE, load, with_sweep=False)
+    addresses = {i.address.partition(":")[0] for i in live.estimate.line_items}
+    assert addresses == {"infra", "photos", "archive", "adjustment.aws"}
+    (copy,) = evaluate_copies(evaluator, system, BASELINE, load)
+    assert (copy.name, copy.copy_of) == ("staging", None)
+    assert Decimal(0) < copy.evaluation.estimate.totals.total_usd < live.estimate.totals.total_usd
+    held = [
+        evaluation_capacity(e, load, BASELINE, s)
+        for e, s in ((live, system), (copy.evaluation, copy.stack))
+    ]
+    assert held[0] is not None
+    assert held[1] is not None
+    assert held[0].holds_users is not None
+    # One server instead of two holds half the users.
+    assert held[1].holds_users == pytest.approx(held[0].holds_users / 2)
+
+
+def test_work_nothing_in_the_copy_does_is_not_done(
+    evaluator: Evaluator, system: ParsedStack, load: CompiledDefinitions
+) -> None:
+    """The copy has no function, so no photo is fetched for it and sent anywhere."""
+    (copy,) = evaluate_copies(evaluator, system, BASELINE, load)
+    assert copy.evaluation.load is not None
+    per_s = 200000 * 2 / 86400
+    usage = copy.evaluation.load.usage["staging:aws_s3_bucket.media"]
+    assert usage["put_requests_per_month"] == pytest.approx(per_s * 730 * 3600)
+    lost = {u.target for u in copy.evaluation.load.routing.unserved}
+    assert "aws_lambda_function.resize" in lost
+    sources = {f.source for f in copy.evaluation.load.routing.flows}
+    assert not any("resize" in s for s in sources)
+
+
+def test_the_copy_of_each_resource_is_found(system: ParsedStack) -> None:
+    names = copy_names(system, "staging")
+    assert names["infra:aws_s3_bucket.media"] == "staging:aws_s3_bucket.media"
+    assert names["aws_s3_bucket.media"] == "staging:aws_s3_bucket.media"
+    assert "photos:aws_lambda_function.resize" not in names
+
+
+def test_a_photo_is_followed_to_the_other_cloud(
+    evaluator: Evaluator, system: ParsedStack, load: CompiledDefinitions
+) -> None:
+    """The definition names nothing by deployment: each name fits only one live resource."""
+    live = evaluator.evaluate(system, BASELINE, load, with_sweep=False)
+    found = flow(live, "share_photo", stack=system, definitions=load)
+    names = [(h.level, h.kind, h.label, h.deployment) for h in found.hops]
+    assert names == [
+        (0, "resource", "api", "base"),
+        (1, "resource", "media", "base"),
+        (1, "resource", "shop-primary", "base"),
+        (1, "resource", "events", "base"),
+        (2, "resource", "resize", "photos"),
+        (3, "resource", "media", "base"),
+        (3, "resource", "media", "base"),
+        (3, "crossing", "AWS ap-south-1 to Azure centralindia", None),
+        (4, "resource", "photos", "archive"),
+    ]
+    crossing = next(h for h in found.hops if h.kind == "crossing")
+    # 24.3 TB a month leave AWS for the archive; that is what the crossing costs.
+    assert crossing.usd is not None
+    out = [
+        i.monthly_usd
+        for i in live.estimate.line_items
+        if i.flow is not None and i.flow.target == "archive:azurerm_storage_account.photos"
+    ]
+    assert [float(crossing.usd)] == pytest.approx([float(x) for x in out if x is not None])
+
+
+def test_a_reply_without_a_load_balancer_is_data_to_the_internet(
+    evaluator: Evaluator, system: ParsedStack, load: CompiledDefinitions
+) -> None:
+    live = evaluator.evaluate(system, BASELINE, load, with_sweep=False)
+    assert live.load is not None
+    sent = [f for f in live.load.routing.flows if f.target == "internet"]
+    assert {f.source for f in sent} == {"infra:aws_instance.api[0]", "infra:aws_instance.api[1]"}
+    replies = 200000 * (60 * 40_000 + 2 * 1000) / 86400 * 730 * 3600
+    assert sum(f.bytes_per_month for f in sent) == pytest.approx(replies)
+    assert not [f for f in live.load.routing.flows if f.source == f.target]
+
+
+def test_a_definition_can_be_renamed_twice(load: CompiledDefinitions) -> None:
+    """A comparison gives the earlier names later ones; the evaluator then adds deployments."""
+    once = rename_targets(load, {"aws_s3_bucket.media": "aws_s3_bucket.photos"})
+    twice = rename_targets(once, {"aws_s3_bucket.photos": "infra:aws_s3_bucket.photos"})
+    text = twice.doc.model_dump_json()
+    assert "infra:aws_s3_bucket.photos" in text
+    assert "aws_s3_bucket.media" not in text
+    assert twice.source == load.source
+    assert rename_targets(twice, {"aws_vpc.main": "aws_vpc.other"}) is twice

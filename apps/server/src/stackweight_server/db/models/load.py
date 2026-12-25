@@ -6,7 +6,16 @@ import uuid
 from decimal import Decimal
 from typing import Any
 
-from sqlalchemy import ForeignKey, Integer, Numeric, String, Text, UniqueConstraint
+from sqlalchemy import (
+    Boolean,
+    ForeignKey,
+    Integer,
+    Numeric,
+    String,
+    Text,
+    UniqueConstraint,
+    text,
+)
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -41,6 +50,20 @@ class DefinitionSetVersion(Keyed, Base):
     created_by: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("users.id", ondelete="SET NULL")
     )
+    created_by_agent_key_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("agent_keys.id", ondelete="SET NULL")
+    )
+    message: Mapped[str | None] = mapped_column(String(500))
+    """What changed, in the words of who saved it."""
+    branch_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("branches.id", ondelete="SET NULL", use_alter=True), index=True
+    )
+    """The branch it was pushed on, while there is one."""
+    shared: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=True, server_default=text("true")
+    )
+    """Whether the whole project uses it. One pushed on a branch is not shared: it counts only
+    there, also after the branch is gone, and merging the branch makes a shared copy."""
 
 
 class BenchmarkEntry(Keyed, Base):

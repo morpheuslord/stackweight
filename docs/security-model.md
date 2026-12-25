@@ -86,6 +86,11 @@ Counters live in Redis in fixed windows of 15 minutes (`LOGIN_WINDOW_SECONDS`):
 | Second factor | 5 codes per challenge, 10 per user |
 | Password change | 10 per user |
 | Invitation acceptance | 20 per client address |
+| Starting a sign-in with a code | 20 in 10 minutes per client address |
+| Trying a short code | 20 in 10 minutes per user, and as many per client address |
+| Asking whether a code was approved | 20 a minute per attempt |
+| Creating projects from the agent | 30 an hour per person |
+| Pushes, new comparisons | `AGENT_SUBMISSIONS_PER_HOUR` per key, `CHANGES_PER_HOUR` per caller |
 
 Keys are hashed before they reach Redis, so emails and addresses are not stored there.
 
@@ -118,6 +123,22 @@ Keys are hashed before they reach Redis, so emails and addresses are not stored 
   the last use and address. Keys expire after 90 days by default, 365 at most, and can be
   revoked. The plaintext is shown once.
 
+### Signing in with a code
+
+- A machine without a browser gets a personal key the way RFC 8628 describes. The long code has 256
+  random bits. The short one has 8 characters from 25 that cannot be mistaken for one another
+  (about 37 bits). PostgreSQL keeps only the SHA-256 of both. They work for 10 minutes and once.
+- The page address holds no code, so a link somebody sends cannot approve anything: the person types
+  the code their own machine shows, and sees that machine's name and address before deciding.
+- Only a signed-in person can approve, with a CSRF token, never a key. Somebody with an
+  authenticator app has to give a fresh code each time, and that code works once.
+- The key is made when the machine collects it, so it is never stored, not even for a moment. It is
+  named after the machine, expires (90 days by default, 365 at most), is listed in the account and
+  can be revoked there. A person can have 50.
+- The key acts for the person within fixed scopes and never holds more than the person does at that
+  moment. A disabled account's keys stop at their next request. Changing a password does not revoke
+  them; revoke the key of a machine you lost.
+
 ### Access control
 
 - Permissions, not role names, are checked in the service layer. The role table is tested
@@ -125,11 +146,11 @@ Keys are hashed before they reach Redis, so emails and addresses are not stored 
 - A caller who cannot read an organisation or project gets 404; one who can read it but lacks
   the action gets 403. Project grants count only while the user is a member of the
   organisation; removing a member removes their team memberships and direct grants.
-- Agent keys act on their own project only: `scan.submit` by default, and `project.read` with
-  `scan.read` when created with the `results.read` scope. Superadmins hold only instance
+- A project's agent keys act on that project only: `scan.submit` by default, and more when created
+  with the scopes `results.read`, `scans.manage` or `history.write`. Superadmins hold only instance
   permissions.
 - Every change to organisations, members, invitations, teams, projects, grants, agent keys,
-  passwords and second factors writes an audit event with the actor, address and user agent.
+  branches, tags, deployment settings, passwords and second factors writes an audit event with the actor, address and user agent.
 
 ### Uploads, jobs and exports
 
@@ -137,6 +158,11 @@ Keys are hashed before they reach Redis, so emails and addresses are not stored 
   checked against the `ParsedStack` schema with unknown fields refused, and each agent key
   is limited to `AGENT_SUBMISSIONS_PER_HOUR` submissions. Every other request body is limited
   to `MAX_REQUEST_BODY_BYTES` (10 MiB by default), counted while it is read.
+- A push sends results. Code is refused unless a maintainer turned `accept_agent_code` on for the
+  project. Its paths are checked like those of an archive, it is stored like a kept upload, and only
+  people with `scan.create` can read it. An error or audit event never repeats a file's content.
+- A push is stored whole or not at all, and only when it follows the newest scan of its branch, so
+  two people cannot overwrite each other without noticing.
 - Parse jobs run in Dramatiq workers with a time limit (`PARSE_TIMEOUT_SECONDS`, 300 by
   default). A failed scan records a plain message, never a trace or file contents. Scan
   progress streams close after 30 minutes.

@@ -73,6 +73,8 @@ class ProjectSettings(BaseModel):
         viewers: Where the project's users are, as a share per edge geography adding up to
             1, for scenarios and definitions that do not say; ``None`` means near the
             stack's region.
+        accept_agent_code: Accept the code files an agent sends with a scan, and keep them like
+            kept uploads. Off by default: the agent then sends results only.
     """
 
     model_config = ConfigDict(extra="forbid")
@@ -90,6 +92,7 @@ class ProjectSettings(BaseModel):
     viewers: Annotated[
         dict[str, Annotated[float, Field(ge=0, le=1)]] | None, AfterValidator(check_viewers)
     ] = None
+    accept_agent_code: bool = False
 
     @classmethod
     def of(cls, raw: dict[str, Any] | None) -> ProjectSettings:

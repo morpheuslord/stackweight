@@ -38,7 +38,7 @@ from stackweight.load.division import (
 )
 from stackweight.load.drivers import LoadInputs, action_rates, resolve_drivers, resolve_peak_factor
 from stackweight.load.relations import validate_against_graph
-from stackweight.load.requests import RequestTrace, request_traces
+from stackweight.load.requests import HandOffTrace, RequestTrace, handoff_traces, request_traces
 from stackweight.load.routing import Router, RoutingResult
 from stackweight.load.schema import Diagnostic
 from stackweight.load.sweep import LoadBasis
@@ -91,6 +91,8 @@ class LoadResult(BaseModel):
         diagnostics: Warnings from validation against the graph and from routing.
         requests: What one request of each action does, step by step, for actions that have
             a ``request``.
+        handoffs: Work the actions hand to each other, in the order it moves.
+        places: The cloud and region of what the load uses, when it is in more than one.
         platforms: What moves between platforms in a month and what it costs, filled by the
             evaluator once the estimate is known.
         time_of_day: Hourly series, when the inputs or the definitions carry a time profile.
@@ -109,6 +111,8 @@ class LoadResult(BaseModel):
     trace: dict[str, TraceNode]
     diagnostics: list[Diagnostic]
     requests: list[RequestTrace] = []
+    handoffs: list[HandOffTrace] = []
+    places: dict[str, tuple[str, str]] = {}
     platforms: list[PlatformTraffic] = []
     time_of_day: list[TimeOfDayPoint] | None = None
     latency: list[ActionLatency] = []
@@ -319,6 +323,7 @@ class LoadEngine:
             clusters.pods(usage, 1.0),
             clusters.pods(usage, peak),
         )
+        rates = self.action_rates(defs, inputs)
         return LoadResult(
             routing=routed,
             utilisation=utils,
@@ -327,7 +332,8 @@ class LoadEngine:
             usage=usage,
             trace=trace.to_json(),
             diagnostics=diagnostics,
-            requests=request_traces(defs, self.action_rates(defs, inputs), graph),
+            requests=request_traces(defs, rates, graph),
+            handoffs=handoff_traces(defs, rates, graph),
             time_of_day=time_of_day(utils, profile) if profile is not None else None,
             latency=latency,
             limits=limits,

@@ -10,7 +10,9 @@ import dramatiq
 
 from stackweight_server.evaluation.evaluator import ScenarioEvaluator
 from stackweight_server.jobs.broker import DEFAULT_QUEUE, JobQueue
+from stackweight_server.jobs.change_job import run_change, run_compare_scan
 from stackweight_server.jobs.evaluate_job import run_evaluate
+from stackweight_server.jobs.history_job import run_refresh_history, run_refresh_project
 from stackweight_server.jobs.parse_job import run_parse
 from stackweight_server.jobs.reprice_job import run_reprice
 from stackweight_server.jobs.runtime import JobRuntime, default_evaluator
@@ -22,7 +24,7 @@ def register_actors(
     settings: Settings,
     evaluator: ScenarioEvaluator | None = None,
 ) -> dict[str, dramatiq.Actor[..., None]]:
-    """Declare the parse, evaluation and reprice actors on ``broker``.
+    """Declare the parse, evaluation, comparison and refresh actors on ``broker``.
 
     Args:
         broker: The broker the worker consumes from.
@@ -54,6 +56,32 @@ def register_actors(
     def reprice_baselines(provider: str) -> None:
         run(lambda rt: reprice(rt, provider))
 
+    async def refresh(rt: JobRuntime, project_id: uuid.UUID) -> None:
+        await run_refresh_project(rt, project_id)
+
+    async def refresh_all(rt: JobRuntime) -> None:
+        await run_refresh_history(rt)
+
+    def compare_scan(scan_id: str) -> None:
+        run(lambda rt: run_compare_scan(rt, uuid.UUID(scan_id)))
+
+    def compute_change(change_id: str) -> None:
+        run(lambda rt: run_change(rt, uuid.UUID(change_id)))
+
+    def refresh_project(project_id: str) -> None:
+        run(lambda rt: refresh(rt, uuid.UUID(project_id)))
+
+    def refresh_history() -> None:
+        run(refresh_all)
+
+    plain: dict[str, Callable[..., None]] = {
+        "evaluate_scenario": evaluate_scenario,
+        "reprice_baselines": reprice_baselines,
+        "compare_scan": compare_scan,
+        "compute_change": compute_change,
+        "refresh_project": refresh_project,
+        "refresh_history": refresh_history,
+    }
     return {
         "parse_upload": dramatiq.actor(
             actor_name="parse_upload",
@@ -61,10 +89,8 @@ def register_actors(
             broker=broker,
             time_limit=settings.parse_timeout_seconds * 1000,
         )(parse_upload),
-        "evaluate_scenario": dramatiq.actor(
-            actor_name="evaluate_scenario", queue_name=DEFAULT_QUEUE, broker=broker
-        )(evaluate_scenario),
-        "reprice_baselines": dramatiq.actor(
-            actor_name="reprice_baselines", queue_name=DEFAULT_QUEUE, broker=broker
-        )(reprice_baselines),
+        **{
+            name: dramatiq.actor(actor_name=name, queue_name=DEFAULT_QUEUE, broker=broker)(job)
+            for name, job in plain.items()
+        },
     }

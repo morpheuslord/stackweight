@@ -2,7 +2,7 @@
 
 import { FileCode2, MoreHorizontal, Pencil, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/Button";
 import { Dialog, DialogContent } from "@/components/ui/Dialog";
 import { ErrorNote } from "@/components/ui/ErrorNote";
@@ -38,6 +38,7 @@ export function ScanMenu({
   scan,
   scans,
   compact = false,
+  before,
 }: {
   /** The project's path, `/<org>/p/<slug>`. */
   base: string;
@@ -46,25 +47,29 @@ export function ScanMenu({
   /** The project's scans, for "edited from" names in the delete dialog. */
   scans?: ScanSummary[];
   compact?: boolean;
+  /** Items above Rename, Edit files and Delete. */
+  before?: ReactNode;
 }) {
   const router = useRouter();
   const me = useMe();
   const [dialog, setDialog] = useState<"rename" | "delete" | null>(null);
   const can = scanAbilities(project, scan, me.data?.id);
-  if (!can.rename && !can.edit && !can.remove) return null;
+  if (!before && !can.rename && !can.edit && !can.remove) return null;
   return (
     <>
       <Menu>
         <MenuTrigger asChild>
           <button
             type="button"
-            className={compact ? "icon-btn size-7" : "icon-btn"}
+            className={compact ? "icon-btn !size-7" : "icon-btn"}
             aria-label={`Actions for ${scan.label}`}
           >
             <MoreHorizontal aria-hidden size={16} />
           </button>
         </MenuTrigger>
         <MenuContent align="end">
+          {before}
+          {before && (can.rename || can.edit) ? <MenuSeparator /> : null}
           {can.rename ? (
             <MenuItem
               onSelect={() => {

@@ -24,6 +24,7 @@ PROJECT_PERMISSIONS: frozenset[Permission] = frozenset(
         P.SCENARIO_WRITE,
         P.DEFINITIONS_WRITE,
         P.BENCHMARKS_IMPORT,
+        P.HISTORY_WRITE,
     }
 )
 
@@ -34,6 +35,7 @@ _EDITOR = _VIEWER | {
     P.SCENARIO_WRITE,
     P.DEFINITIONS_WRITE,
     P.BENCHMARKS_IMPORT,
+    P.HISTORY_WRITE,
 }
 _MAINTAINER = PROJECT_PERMISSIONS
 
@@ -86,6 +88,7 @@ AGENT_KEY_SCOPE_PERMISSIONS: Mapping[AgentKeyScope, frozenset[Permission]] = Map
         AgentKeyScope.SCAN_SUBMIT: frozenset({P.SCAN_SUBMIT}),
         AgentKeyScope.RESULTS_READ: _VIEWER,
         AgentKeyScope.SCANS_MANAGE: frozenset({P.SCAN_UPDATE, P.SCAN_DELETE}),
+        AgentKeyScope.HISTORY_WRITE: frozenset({P.HISTORY_WRITE}),
     }
 )
 

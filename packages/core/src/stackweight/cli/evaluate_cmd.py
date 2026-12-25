@@ -13,6 +13,8 @@ error.
 
 from __future__ import annotations
 
+import json
+from collections.abc import Callable
 from pathlib import Path
 from typing import Annotated, NamedTuple
 
@@ -32,17 +34,25 @@ from stackweight.cli.parse_cmd import (
 from stackweight.cli.progress_line import ProgressLine, Quiet
 from stackweight.cli.stack_inputs import (
     EXIT_ERROR,
+    Also,
+    CopyNames,
     InputFailure,
     OutputFormat,
+    SystemFlags,
     load_catalog,
-    load_stack,
+    load_system,
     read_text,
     warn_about_gaps,
     write_output,
 )
+from stackweight.cli.system_table import system_lines, with_copies
 from stackweight.cli.tables import percent
 from stackweight.errors import StackweightError
 from stackweight.estimate.files import load_adjustments, load_usage
+from stackweight.graph.build import build_graph
+from stackweight.history.capacity import evaluation_capacity
+from stackweight.history.copies import CopyResult, evaluate_copies
+from stackweight.history.system import copies, copy_stack, live_stack
 from stackweight.load.definitions import CompiledDefinitions, compile_definitions
 from stackweight.load.drivers import MAX_MONTH
 from stackweight.load.schema import DefinitionError
@@ -58,11 +68,15 @@ from stackweight.timeline.profiles import ProfileError, parse_profile, points_fr
 from stackweight.timeline.schema import LoadProfileDef
 
 __all__ = [
+    "Evaluated",
     "EvaluationFiles",
     "ProfileCsv",
     "ProfileSpec",
     "evaluate_cmd",
+    "read_benchmarks",
+    "read_definitions",
     "read_profile",
+    "read_scenario",
     "run_evaluation",
 ]
 
@@ -102,7 +116,39 @@ class EvaluationFiles(NamedTuple):
     catalog: Path | None
 
 
-def _definitions(path: Path) -> CompiledDefinitions:
+class Evaluated(NamedTuple):
+    """The live system evaluated, and each copy."""
+
+    scenario: Scenario
+    evaluation: Evaluation
+    stack: ParsedStack
+    definitions: CompiledDefinitions
+    copies: list[CopyResult]
+
+    def lines(self) -> list[str]:
+        """Return what the tables say about deployments and copies."""
+        return system_lines(
+            self.stack,
+            self.evaluation.estimate,
+            {c.name: c.evaluation.estimate for c in self.copies},
+            holds={
+                c.name: evaluation_capacity(c.evaluation, self.definitions, self.scenario, c.stack)
+                for c in self.copies
+            },
+        )
+
+    def json(self, render: Callable[[Evaluation], str]) -> str:
+        """Return the evaluation as JSON with the copies in it, each rendered the same way."""
+        others = {c.name: json.loads(render(c.evaluation)) for c in self.copies}
+        return with_copies(render(self.evaluation), self.stack, others)
+
+
+def read_definitions(path: Path) -> CompiledDefinitions:
+    """Compile a load definition file, printing what is wrong with it.
+
+    Raises:
+        InputFailure: When it has errors.
+    """
     try:
         compiled = compile_definitions(read_text(path))
     except DefinitionError as exc:
@@ -114,7 +160,12 @@ def _definitions(path: Path) -> CompiledDefinitions:
     return compiled
 
 
-def _benchmarks(directory: Path | None) -> LibraryBenchmarks:
+def read_benchmarks(directory: Path | None) -> LibraryBenchmarks:
+    """Return the shipped benchmark library, or the one in ``directory``.
+
+    Raises:
+        InputFailure: When it has problems.
+    """
     try:
         return (
             LibraryBenchmarks.load_dir(directory)
@@ -127,7 +178,8 @@ def _benchmarks(directory: Path | None) -> LibraryBenchmarks:
         raise InputFailure(f"benchmarks {directory} have problems: {listed}{more}") from None
 
 
-def _scenario(scenario_file: Path | None, adjustments_file: Path | None) -> Scenario:
+def read_scenario(scenario_file: Path | None, adjustments_file: Path | None) -> Scenario:
+    """Return the scenario a file gives, or the baseline, with other pricing if given."""
     scenario = (
         load_scenario(read_text(scenario_file))
         if scenario_file
@@ -167,8 +219,9 @@ def run_evaluation(
     month: int | None = None,
     profile: str | None = None,
     profile_csv: Path | None = None,
-) -> tuple[Scenario, Evaluation]:
-    """Read every file and evaluate the scenario.
+    system: SystemFlags = SystemFlags(),  # noqa: B008  # an immutable tuple
+) -> Evaluated:
+    """Read every file and evaluate the scenario, on the live system and on each copy.
 
     Raises:
         InputFailure: When a file cannot be used.
@@ -176,9 +229,9 @@ def run_evaluation(
     try:
         catalog = load_catalog(files.catalog)
         prices = SnapshotPriceSource.load(files.snapshots)
-        benchmarks = _benchmarks(files.benchmarks)
-        definitions = _definitions(files.definitions)
-        scenario = _scenario(files.scenario, files.adjustments)
+        benchmarks = read_benchmarks(files.benchmarks)
+        definitions = read_definitions(files.definitions)
+        scenario = read_scenario(files.scenario, files.adjustments)
         changes: dict[str, object] = {}
         if month is not None:
             changes["month"] = month
@@ -188,11 +241,14 @@ def run_evaluation(
             inputs = scenario.load_inputs.model_copy(update=changes)
             scenario = scenario.model_copy(update={"load_inputs": inputs})
         usage = load_usage(read_text(files.usage)) if files.usage else {}
-        stack: ParsedStack = load_stack(path, options, flags_given)
-        graph, _ = apply_scenario(stack, scenario, catalog, definitions.doc.services)
-        warn_about_gaps(graph, prices, usage)
+        stack = load_system(path, options, flags_given, system)
+        services = definitions.doc.services
+        graph, _ = apply_scenario(live_stack(stack), scenario, catalog, services)
+        graphs = [graph, *(build_graph(copy_stack(stack, n), catalog) for n in copies(stack))]
+        warn_about_gaps(graphs, prices, usage)
+        evaluator = Evaluator(catalog, prices, benchmarks)
         with ProgressLine(quiet=quiet) as line:
-            evaluation = Evaluator(catalog, prices, benchmarks).evaluate(
+            evaluation = evaluator.evaluate(
                 stack,
                 scenario,
                 definitions,
@@ -200,9 +256,10 @@ def run_evaluation(
                 usage=usage,
                 progress=line if line.enabled else None,
             )
+        others = list(evaluate_copies(evaluator, stack, scenario, definitions, usage))
     except StackweightError as exc:
         raise InputFailure(str(exc)) from None
-    return scenario, evaluation
+    return Evaluated(scenario, evaluation, stack, definitions, others)
 
 
 def _summary(evaluation: Evaluation) -> str:
@@ -325,6 +382,8 @@ def evaluate_cmd(
     workspace: Workspace = "default",
     extra_var: ExtraVars = None,
     cluster: ClusterSettings = None,
+    also: Also = None,
+    copy: CopyNames = None,
     quiet: Quiet = False,
 ) -> None:
     """Evaluate cost, load and bottlenecks of a stack under one scenario."""
@@ -332,7 +391,7 @@ def evaluate_cmd(
     flags_given = bool(var_file or var or extra_var or cluster) or workspace != "default"
     files = EvaluationFiles(prices, definitions, scenario, usage, adjustments, benchmarks, catalog)
     try:
-        chosen, evaluation = run_evaluation(
+        found = run_evaluation(
             path,
             files,
             options,
@@ -342,13 +401,14 @@ def evaluate_cmd(
             month=month,
             profile=profile,
             profile_csv=profile_csv,
+            system=SystemFlags(also or (), copy or ()),
         )
     except InputFailure as exc:
         typer.echo(f"error: {exc}", err=True)
         raise typer.Exit(code=EXIT_ERROR) from None
     text = (
-        evaluation_json(evaluation)
+        found.json(evaluation_json)
         if output_format is OutputFormat.JSON
-        else render_evaluation(evaluation, chosen.name, top)
+        else render_evaluation(found.evaluation, found.scenario.name, top, found.lines())
     )
-    write_output(text, out, _summary(evaluation))
+    write_output(text, out, _summary(found.evaluation))

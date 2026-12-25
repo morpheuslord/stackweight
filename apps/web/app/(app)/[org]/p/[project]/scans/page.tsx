@@ -1,18 +1,27 @@
 import type { Metadata } from "next";
-import { ScansScreen } from "@/components/project/ScansScreen";
+import { redirect } from "next/navigation";
+import { HistoryScreen } from "@/components/history/HistoryScreen";
 
-export const metadata: Metadata = { title: "Scans" };
+export const metadata: Metadata = { title: "History" };
 
-export default async function ScansPage({
+export default async function HistoryPage({
   params,
   searchParams,
 }: {
   params: Promise<{ org: string; project: string }>;
-  searchParams: Promise<{ compare?: string | string[] }>;
+  searchParams: Promise<Partial<Record<"compare" | "new" | "branch", string | string[]>>>;
 }) {
   const { org, project } = await params;
-  const { compare } = await searchParams;
+  const { compare, new: openNew, branch } = await searchParams;
+  // Links from before the comparison had a page of its own.
+  if (typeof compare === "string")
+    redirect(`/${org}/p/${project}/compare?to=${encodeURIComponent(compare)}`);
   return (
-    <ScansScreen org={org} slug={project} compare={typeof compare === "string" ? compare : null} />
+    <HistoryScreen
+      org={org}
+      slug={project}
+      openNew={openNew === "1"}
+      onBranch={typeof branch === "string" ? branch : ""}
+    />
   );
 }

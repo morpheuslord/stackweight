@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import uuid
+from collections.abc import Collection
 from dataclasses import dataclass
 from datetime import datetime
 
@@ -10,7 +11,9 @@ from sqlalchemy import ColumnElement, delete, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from stackweight_server.db.models import AgentKey, Project, ProjectGrant, Scan, TeamMember
+from stackweight_server.db.models.history import MAIN_BRANCH
 from stackweight_server.rbac.permissions import AgentKeyScope, ProjectRole, SubjectType
+from stackweight_server.repositories.history import HistoryRepository
 
 
 @dataclass(frozen=True, slots=True)
@@ -51,16 +54,24 @@ class ProjectRepository:
     async def add(
         self, org_id: uuid.UUID, name: str, slug: str, created_by: uuid.UUID | None = None
     ) -> Project:
-        """Create a project, recording who created it."""
+        """Create a project with its branch ``main``, recording who created it."""
         project = Project(org_id=org_id, name=name, slug=slug, settings={}, created_by=created_by)
         self.session.add(project)
         await self.session.flush()
+        await HistoryRepository(self.session).add_branch(project.id, MAIN_BRANCH, protected=True)
         return project
 
     async def list_for_org(self, org_id: uuid.UUID) -> list[Project]:
         """Return every project in an organisation by name."""
         result = await self.session.execute(
             select(Project).where(Project.org_id == org_id).order_by(Project.name)
+        )
+        return list(result.scalars())
+
+    async def list_for_orgs(self, org_ids: Collection[uuid.UUID]) -> list[Project]:
+        """Return every project of several organisations by name."""
+        result = await self.session.execute(
+            select(Project).where(Project.org_id.in_(org_ids)).order_by(Project.name, Project.id)
         )
         return list(result.scalars())
 
@@ -211,18 +222,21 @@ class AgentKeyRepository:
 
     async def add(
         self,
-        project_id: uuid.UUID,
+        project_id: uuid.UUID | None,
         name: str,
         prefix: str,
         key_hash: str,
         expires_at: datetime,
         created_by: uuid.UUID | None,
         scopes: list[str] | None = None,
+        *,
+        user_id: uuid.UUID | None = None,
     ) -> AgentKey:
-        """Create an agent key record. The plaintext key is never stored."""
+        """Create an agent key record for a project or a person. The plaintext is not stored."""
         key = AgentKey(
             scopes=scopes or [AgentKeyScope.SCAN_SUBMIT.value],
             project_id=project_id,
+            user_id=user_id,
             name=name,
             prefix=prefix,
             key_hash=key_hash,
@@ -250,8 +264,23 @@ class AgentKeyRepository:
         return int(result.scalar_one())
 
     async def list_for_project(self, project_id: uuid.UUID) -> list[AgentKey]:
-        """Return a project's agent keys, oldest first."""
+        """Return a project's agent keys and the personal keys that sent it scans, oldest first."""
+        used = select(Scan.created_by_agent_key_id).where(Scan.project_id == project_id)
         result = await self.session.execute(
-            select(AgentKey).where(AgentKey.project_id == project_id).order_by(AgentKey.id)
+            select(AgentKey)
+            .where(
+                or_(
+                    AgentKey.project_id == project_id,
+                    AgentKey.user_id.is_not(None) & AgentKey.id.in_(used),
+                )
+            )
+            .order_by(AgentKey.id)
+        )
+        return list(result.scalars())
+
+    async def list_for_user(self, user_id: uuid.UUID) -> list[AgentKey]:
+        """Return a person's keys, the newest first."""
+        result = await self.session.execute(
+            select(AgentKey).where(AgentKey.user_id == user_id).order_by(AgentKey.id.desc())
         )
         return list(result.scalars())

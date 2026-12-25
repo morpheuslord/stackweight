@@ -97,11 +97,12 @@ def _not_priced(estimate: Estimate) -> list[str]:
     return ["Not priced:", *lines] if lines else []
 
 
-def render_table(estimate: Estimate) -> str:
+def render_table(estimate: Estimate, system: Sequence[str] = ()) -> str:
     """Render line items as aligned columns followed by totals, coverage and snapshots.
 
     Args:
         estimate: The estimate to show.
+        system: Lines about the deployments and the copies, shown under the totals.
 
     Returns:
         The text, ending with a newline.
@@ -109,6 +110,7 @@ def render_table(estimate: Estimate) -> str:
     lines = _grid([HEADERS, *(_row(item) for item in estimate.line_items)])
     lines.append("")
     lines.extend(summary_lines(estimate))
+    lines.extend(system)
     lines.extend(_not_priced(estimate))
     for cluster in estimate.clusters:
         lines.extend(["", *cluster_lines(cluster), ""])

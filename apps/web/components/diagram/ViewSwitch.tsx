@@ -8,6 +8,7 @@ const HINT: Record<ViewMode, string> = {
   network: "Containment: provider, region, network, zone, subnet",
   flow: "Request flow only, no frames",
   loadflow: "Traffic from where it enters, through your services, to where it ends",
+  overtime: "The load played hour by hour: what breaks, when, why and what helps",
   requests: "Each request step by step: time, data, cost and whether the rules allow it",
   flat: "A sortable list of the resources",
 };
@@ -47,7 +48,7 @@ export function ViewSwitch({
       role="radiogroup"
       aria-label="Diagram view"
       onKeyDown={onKeyDown}
-      className="seg sm bg-surface shadow-[var(--shadow-1)]"
+      className="seg sm max-w-full overflow-x-auto bg-surface shadow-[var(--shadow-1)]"
     >
       {VIEW_MODES.map((m, i) => (
         <button

@@ -16,6 +16,7 @@ import hashlib
 import json
 import time
 from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass
 from decimal import Decimal
 
 from pydantic import BaseModel, ConfigDict
@@ -30,6 +31,7 @@ from stackweight.estimate.memo import PricingMemo
 from stackweight.estimate.model import Estimate, LineItem, UsageMap
 from stackweight.estimate.platform_traffic import platform_traffic
 from stackweight.graph.build import StackGraph
+from stackweight.history.system import aliases, live_stack, short_names
 from stackweight.kubernetes.fitting import Fitter
 from stackweight.load.capacity import Utilisation
 from stackweight.load.definitions import CompiledDefinitions
@@ -41,6 +43,8 @@ from stackweight.load.division import (
 )
 from stackweight.load.drivers import resolve_peak_factor
 from stackweight.load.engine import LoadEngine, LoadResult, stored_bytes
+from stackweight.load.fitting import fitted, places
+from stackweight.load.rename import rename_targets
 from stackweight.load.requests import request_costs
 from stackweight.load.sweep import Sweep, run_sweep, sweep_scales
 from stackweight.load.trace import TraceStore
@@ -67,6 +71,7 @@ from stackweight.timeline.result import Timeline
 __all__ = [
     "Evaluation",
     "Evaluator",
+    "Measure",
     "cost_by_address",
     "evaluation_json",
     "input_hash",
@@ -220,6 +225,15 @@ def cost_by_address(items: Sequence[LineItem]) -> dict[str, Decimal]:
     return out
 
 
+@dataclass(frozen=True, slots=True)
+class Measure:
+    """What :meth:`Evaluator.measure` found: the parts of an evaluation that totals need."""
+
+    graph: StackGraph
+    estimate: Estimate
+    load: LoadResult | None
+
+
 class Evaluator:
     """Evaluates scenarios: load engine, then estimate engine.
 
@@ -289,8 +303,12 @@ class Evaluator:
         )
         if step is not None:
             step("scenario", 0, 1)
+        source = definitions.source if definitions is not None else None
+        whole = stack
+        stack, definitions = _live(stack, definitions)
         services = definitions.doc.services if definitions is not None else None
         graph, excluded = apply_scenario(stack, scenario, self._catalog, services)
+        definitions = fitted(definitions, graph) if definitions is not None else None
         if step is not None:
             step("scenario", 1, 1)
         load: LoadResult | None = None
@@ -328,8 +346,14 @@ class Evaluator:
             requests = request_costs(load.requests, division, load.routing, unpriced)
             providers = {a: r.provider for a, r in graph.resources.items()}
             platforms = platform_traffic(load.routing.flows, estimate.line_items, providers)
+            used = {address for address, _ in load.routing.op_rates}
             load = load.model_copy(
-                update={"division": division, "requests": requests, "platforms": platforms}
+                update={
+                    "division": division,
+                    "requests": requests,
+                    "platforms": platforms,
+                    "places": places(definitions, graph, used),
+                }
             )
             if scales:
                 sweep = self._sweep(
@@ -344,8 +368,7 @@ class Evaluator:
                     _stage(step, "sweep"),
                     on_partial_sweep,
                 )
-        source = definitions.source if definitions else None
-        digest = input_hash(stack, scenario, source, estimate.snapshot_ids, usage)
+        digest = input_hash(whole, scenario, source, estimate.snapshot_ids, usage)
         return Evaluation(
             estimate=estimate,
             load=load,
@@ -355,6 +378,57 @@ class Evaluator:
             input_hash=digest,
             duration_ms=round((time.perf_counter() - started) * 1000),
         )
+
+    def measure(
+        self,
+        stack: ParsedStack,
+        scenario: Scenario,
+        definitions: CompiledDefinitions | None,
+        *,
+        usage: UsageMap | None = None,
+        memo_for: Callable[[StackGraph], PricingMemo] | None = None,
+    ) -> Measure:
+        """Return the costs and the load only, for comparing many versions of one stack.
+
+        The totals, line items and limits are those :meth:`evaluate` gives; offers, the sweep,
+        saturation, the simulation and the access checks are left out.
+
+        Args:
+            stack: The parsed stack.
+            scenario: The scenario to apply.
+            definitions: The compiled load definitions, if any.
+            usage: Monthly usage figures entered by hand.
+            memo_for: Returns the priced parts of an earlier measure that still hold for the
+                graph it is given.
+
+        Raises:
+            ScenarioError: When the scenario does not fit the stack.
+        """
+        stack, definitions = _live(stack, definitions)
+        services = definitions.doc.services if definitions is not None else None
+        graph, excluded = apply_scenario(stack, scenario, self._catalog, services)
+        load: LoadResult | None = None
+        if definitions is not None:
+            definitions = fitted(definitions, graph)
+            load = self._load.evaluate(
+                graph, definitions, scenario.load_inputs, excluded, with_saturation=False
+            )
+        estimate = self._estimate.estimate(
+            graph,
+            merge_usage(load.usage_map() if load is not None else {}, usage),
+            scenario.pricing,
+            load.routing.flows if load is not None else (),
+            excluded,
+            memo=memo_for(graph) if memo_for is not None else None,
+            context=usage_context(scenario, definitions, graph, usage),
+            offers=False,
+        )
+        return Measure(graph, estimate, load)
+
+    @property
+    def catalog(self) -> Catalog:
+        """The catalog it prices with."""
+        return self._catalog
 
     def suggest_class(
         self,
@@ -376,7 +450,10 @@ class Evaluator:
             ScenarioError: When the scenario does not fit the stack or ``address`` is not in
                 its graph.
         """
+        stack, named = _live(stack, definitions)
+        definitions = named or definitions
         graph, excluded = apply_scenario(stack, scenario, self._catalog, definitions.doc.services)
+        definitions = fitted(definitions, graph)
         resource = graph.resources.get(address)
         if resource is None:
             msg = f"no resource at {address}"
@@ -538,6 +615,15 @@ class Evaluator:
             return total, peaks, unpriced
 
         return run_sweep(at, scales, on_point, on_partial)
+
+
+def _live(
+    stack: ParsedStack, definitions: CompiledDefinitions | None
+) -> tuple[ParsedStack, CompiledDefinitions | None]:
+    """Return the live system, and the definitions naming what is counted of each overlap."""
+    if definitions is not None and len(stack.deployments) > 1:
+        definitions = rename_targets(definitions, short_names(stack) | aliases(stack))
+    return live_stack(stack), definitions
 
 
 def _stage(

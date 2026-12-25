@@ -4,10 +4,9 @@ import { describe, expect, it, vi } from "vitest";
 import { ClassSuggestionCard } from "@/components/inspector/ClassSuggestionCard";
 import { Inspector } from "@/components/inspector/Inspector";
 import { HiddenCosts } from "@/components/project/ProjectStats";
-import { BottleneckCell, ScanHistory } from "@/components/project/ScanHistory";
 import { saturationText, toClassSuggestion, toScan } from "@/lib/api/adapters";
 import type { ClassSuggestion, Project, Schema } from "@/lib/api/types";
-import { mockProjects, mockScans } from "@/lib/mocks/projects";
+import { mockProjects } from "@/lib/mocks/projects";
 import { familyOf, rankOf, suggestMock } from "@/lib/mocks/suggest";
 import { baseline, evaluate, evaluation, graph } from "../fixtures";
 import { renderWithClient } from "../render";
@@ -305,6 +304,18 @@ describe("server answers", () => {
       created_at: "2026-12-19T09:00:00Z",
       created_by_user_id: null,
       created_by_agent_key_id: null,
+      short_id: "9ac41d7",
+      message: null,
+      branch: "main",
+      parents: [],
+      tags: [],
+      live: false,
+      author: null,
+      deployments: [],
+      base_framework: "terraform" as const,
+      total_usd: null,
+      holds_users: null,
+      counts: { added: null, changed: null, removed: null, resources: 3 },
     };
     const scan = toScan(
       {
@@ -398,34 +409,5 @@ describe("hidden costs on project home", () => {
       <HiddenCosts baseline={{ ...base, hidden_monthly: 0, hidden_items: [], hidden_count: 0 }} />,
     );
     expect(screen.getByText(/No charges outside the code were found/)).toBeInTheDocument();
-  });
-});
-
-describe("bottleneck swatch in scan history", () => {
-  it("draws the band swatch and prints the percentage", () => {
-    const { container } = renderWithClient(
-      <BottleneckCell bottleneck={{ label: "db primary", at: "480 users", util: 2.08 }} />,
-    );
-    expect(container.querySelector(".swatch.hatch-high")).not.toBeNull();
-    expect(screen.getByText("208%")).toHaveClass("t-high");
-    expect(screen.getByText("at 480 users")).toBeInTheDocument();
-  });
-
-  it("uses the low band pattern under 60% and none when utilisation is not known", () => {
-    const { container, rerender } = renderWithClient(
-      <BottleneckCell bottleneck={{ label: "api", at: "2,100 users", util: 0.48 }} />,
-    );
-    expect(container.querySelector(".swatch.hatch-low")).not.toBeNull();
-    rerender(<BottleneckCell bottleneck={{ label: "api", at: "cpu" }} />);
-    expect(container.querySelector(".swatch")).toBeNull();
-    expect(screen.queryByText(/%/)).toBeNull();
-  });
-
-  it("shows a swatch per finished scan in the history table", () => {
-    const { container } = renderWithClient(
-      <ScanHistory base="/atlas-team/p/dating-app" scans={mockScans} baselineId="scan_14" />,
-    );
-    expect(container.querySelectorAll(".swatch.hatch-high")).toHaveLength(3);
-    expect(container.querySelectorAll(".swatch.hatch-low")).toHaveLength(1);
   });
 });

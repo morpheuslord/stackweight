@@ -27,20 +27,26 @@ from stackweight.cli.parse_cmd import (
 from stackweight.cli.progress_line import ProgressLine, Quiet
 from stackweight.cli.stack_inputs import (
     EXIT_ERROR,
+    Also,
+    CopyNames,
     InputFailure,
     OutputFormat,
+    SystemFlags,
     load_catalog,
-    load_stack,
+    load_system,
     read_text,
     warn_about_gaps,
     write_output,
 )
+from stackweight.cli.system_table import system_lines, with_copies
 from stackweight.errors import StackweightError
 from stackweight.estimate.adjustments import PricingAdjustments
 from stackweight.estimate.engine import EstimateEngine
 from stackweight.estimate.files import load_adjustments, load_usage
 from stackweight.estimate.model import Estimate, estimate_json
 from stackweight.graph.build import build_graph
+from stackweight.history.system import copies, copy_stack, live_stack
+from stackweight.models.parsed_stack import ParsedStack
 from stackweight.parsers.base import ParseOptions
 from stackweight.pricing.snapshot_source import SnapshotPriceSource
 
@@ -56,7 +62,8 @@ def _run(
     options: ParseOptions,
     parse_flags_given: bool,
     quiet: bool,
-) -> Estimate:
+    system: SystemFlags,
+) -> tuple[Estimate, ParsedStack, dict[str, Estimate]]:
     try:
         catalog = load_catalog(catalog_dir)
         prices = SnapshotPriceSource.load(snapshots)
@@ -66,15 +73,16 @@ def _run(
             if adjustments_file
             else PricingAdjustments()
         )
-        stack = load_stack(path, options, parse_flags_given)
-        graph = build_graph(stack, catalog)
+        stack = load_system(path, options, parse_flags_given, system)
+        graph = build_graph(live_stack(stack), catalog)
+        others = {name: build_graph(copy_stack(stack, name), catalog) for name in copies(stack)}
     except StackweightError as exc:
         raise InputFailure(str(exc)) from None
-    warn_about_gaps(graph, prices, usage)
+    warn_about_gaps([graph, *others.values()], prices, usage)
+    engine = EstimateEngine(catalog, prices)
     with ProgressLine(quiet=quiet) as line:
-        return EstimateEngine(catalog, prices).estimate(
-            graph, usage, adjustments, on_resource=line.stage("pricing")
-        )
+        live = engine.estimate(graph, usage, adjustments, on_resource=line.stage("pricing"))
+    return live, stack, {n: engine.estimate(g, usage, adjustments) for n, g in others.items()}
 
 
 def estimate_cmd(
@@ -133,15 +141,28 @@ def estimate_cmd(
     workspace: Workspace = "default",
     extra_var: ExtraVars = None,
     cluster: ClusterSettings = None,
+    also: Also = None,
+    copy: CopyNames = None,
     quiet: Quiet = False,
 ) -> None:
     """Estimate the monthly cost of a stack from price snapshot files."""
     options = parse_options(var_file, var, workspace, extra_var, cluster)
     flags_given = bool(var_file or var or extra_var or cluster) or workspace != "default"
     try:
-        estimate = _run(path, prices, usage, adjustments, catalog, options, flags_given, quiet)
+        flags = SystemFlags(also or (), copy or ())
+        estimate, stack, others = _run(
+            path, prices, usage, adjustments, catalog, options, flags_given, quiet, flags
+        )
     except InputFailure as exc:
         typer.echo(f"error: {exc}", err=True)
         raise typer.Exit(code=EXIT_ERROR) from None
-    text = estimate_json(estimate) if output_format is OutputFormat.JSON else render_table(estimate)
+    text = (
+        with_copies(
+            estimate_json(estimate),
+            stack,
+            {n: e.model_dump(mode="json") for n, e in others.items()},
+        )
+        if output_format is OutputFormat.JSON
+        else render_table(estimate, system_lines(stack, estimate, others))
+    )
     write_output(text, out, f"total {money(estimate.totals.total_usd)} USD per month")

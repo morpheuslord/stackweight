@@ -14,9 +14,11 @@ from stackweight_server.api.v1.schemas import Name, StrictModel
 from stackweight_server.auth.agent_keys import DEFAULT_EXPIRY_DAYS, MAX_EXPIRY_DAYS
 from stackweight_server.auth.deps import DbSession, PrincipalDep
 from stackweight_server.db.models import AgentKey
+from stackweight_server.history.extras import person
 from stackweight_server.problems import ForbiddenProblem, UnauthorizedProblem
 from stackweight_server.rbac.permissions import AgentKeyScope
 from stackweight_server.repositories.projects import AgentKeyRepository, ProjectRepository
+from stackweight_server.repositories.users import UserRepository
 from stackweight_server.services.projects import ProjectService
 
 router = APIRouter(tags=["agent keys"])
@@ -27,12 +29,12 @@ class AgentKeyIn(StrictModel):
 
     name: Name
     expires_in_days: Annotated[int, Field(ge=1, le=MAX_EXPIRY_DAYS)] = DEFAULT_EXPIRY_DAYS
-    scopes: Annotated[list[AgentKeyScope], Field(min_length=1, max_length=4)] = Field(
-        default_factory=lambda: [AgentKeyScope.SCAN_SUBMIT]
+    scopes: Annotated[list[AgentKeyScope], Field(min_length=1, max_length=len(AgentKeyScope))] = (
+        Field(default_factory=lambda: [AgentKeyScope.SCAN_SUBMIT])
     )
     """What the key may do on its project: ``scan.submit`` sends scans, ``results.read``
     reads scans and evaluation results as a viewer can, ``scans.manage`` renames and deletes
-    scans. Sending scans only by default."""
+    scans, ``history.write`` starts, merges and tags branches. Sending scans only by default."""
 
 
 class AgentKeyOut(BaseModel):
@@ -49,6 +51,9 @@ class AgentKeyOut(BaseModel):
     created_by: uuid.UUID | None
     scopes: list[AgentKeyScope]
     """What the key may do on its project."""
+    personal: bool = False
+    """It belongs to a person, who got it by signing in with a code, and works on every
+    project they may, within its scopes."""
 
     @classmethod
     def of(cls, key: AgentKey) -> AgentKeyOut:
@@ -64,6 +69,7 @@ class AgentKeyOut(BaseModel):
             last_used_ip=key.last_used_ip,
             created_by=key.created_by,
             scopes=_scopes(key.scopes),
+            personal=key.user_id is not None,
         )
 
 
@@ -81,10 +87,13 @@ class AgentKeyCreatedOut(BaseModel):
 
 
 class WhoAmIOut(BaseModel):
-    """The project the calling agent key acts on, and what it may do there."""
+    """What the calling agent key acts on, and what it may do there."""
 
-    project_id: uuid.UUID
-    project_name: str
+    project_id: uuid.UUID | None
+    """The one project of a project key; null for a personal key."""
+    project_name: str | None
+    user: str | None = None
+    """The person a personal key acts for."""
     key_id: uuid.UUID
     key_name: str
     expires_at: datetime
@@ -121,16 +130,18 @@ async def revoke_key(project_id: uuid.UUID, key_id: uuid.UUID, ctx: Context) -> 
 
 @router.get("/agent/whoami", summary="Describe the calling agent key")
 async def whoami(principal: PrincipalDep, db: DbSession) -> WhoAmIOut:
-    """Return the project and expiry of the agent key that made the request."""
+    """Return the project or person, scopes and expiry of the key that made the request."""
     if principal.kind != "agent_key" or principal.agent_key_id is None:
         raise ForbiddenProblem("Only agent keys can call this endpoint.")
     key = await AgentKeyRepository(db).get(principal.agent_key_id)
-    project = await ProjectRepository(db).get(key.project_id) if key else None
-    if key is None or project is None:  # pragma: no cover - deleted mid-request
+    if key is None:  # pragma: no cover - deleted mid-request
         raise UnauthorizedProblem("The agent key is not valid.")
+    project = await ProjectRepository(db).get(key.project_id) if key.project_id else None
+    user = await UserRepository(db).get(key.user_id) if key.user_id else None
     return WhoAmIOut(
-        project_id=project.id,
-        project_name=project.name,
+        project_id=project.id if project else None,
+        project_name=project.name if project else None,
+        user=person(user) if user else None,
         key_id=key.id,
         key_name=key.name,
         expires_at=key.expires_at,

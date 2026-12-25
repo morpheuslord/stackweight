@@ -2,6 +2,15 @@
 
 from stackweight_server.db.models.ai import AiSettingsRecord
 from stackweight_server.db.models.audit import AuditEvent
+from stackweight_server.db.models.history import (
+    Branch,
+    ChangeRecord,
+    DeploymentSettings,
+    DeviceSignIn,
+    HistoryEvent,
+    ScanParent,
+    ScanTag,
+)
 from stackweight_server.db.models.identity import (
     Identity,
     PasswordResetToken,
@@ -24,9 +33,14 @@ __all__ = [
     "AiSettingsRecord",
     "AuditEvent",
     "BenchmarkEntry",
+    "Branch",
+    "ChangeRecord",
     "DefinitionSet",
     "DefinitionSetVersion",
+    "DeploymentSettings",
+    "DeviceSignIn",
     "EvaluationRecord",
+    "HistoryEvent",
     "Identity",
     "Invite",
     "OrgMember",
@@ -39,6 +53,8 @@ __all__ = [
     "ProjectGrant",
     "RecoveryCode",
     "Scan",
+    "ScanParent",
+    "ScanTag",
     "ScenarioRecord",
     "Team",
     "TeamMember",

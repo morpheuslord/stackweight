@@ -3,6 +3,7 @@
  * Vercel, three hosted databases, a payment API and a data lake. `shop.json` holds what the
  * real engine answers for it (`python tools/web/mock_shop.py`), and loads on first use.
  */
+import { lone } from "./lone-scan";
 import { toEvaluation, toGraph } from "../api/adapters";
 import type { Schema } from "../api/paths";
 import type { DefinitionSet, Evaluation, GraphView, Project, Scenario } from "../api/types";
@@ -80,17 +81,16 @@ export const shopProject: Project = {
   my_permissions: [
     "project.read",
     "scan.create",
+    "history.write",
     "scan.read",
     "scenario.write",
     "definitions.write",
     "benchmarks.import",
   ],
-  latest_scan: {
+  latest_scan: lone({
     id: SHOP_SCAN_ID,
     number: 4,
-    name: null,
     label: "Scan #4",
-    parent_id: null,
     created_by_user_id: null,
     source: "agent",
     status: "done",
@@ -100,10 +100,9 @@ export const shopProject: Project = {
     unpriced: 1,
     coverage: 0.98,
     first_bottleneck: null,
-    error: null,
     created_at: "2026-12-23T10:00:00Z",
     created_by: "ci-runner",
-  },
+  }),
   baseline: {
     monthly: 1543,
     range: { low: 1543, high: 1543 },
@@ -120,6 +119,7 @@ export const shopProject: Project = {
     retain_uploads: false,
     apply_free_allowances: true,
     month_hours: 730,
+    accept_agent_code: false,
     discounts: {},
     commitments: [],
     display_currency: "USD",

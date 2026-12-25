@@ -179,6 +179,7 @@ class Settings(BaseSettings):
     # Instance behaviour.
     self_service_orgs: bool = False
     agent_submissions_per_hour: int = Field(default=30, ge=1)
+    changes_per_hour: int = Field(default=120, ge=1)
     migrate_on_start: bool = True
     metrics_allowed_cidrs: list[str] = Field(default_factory=lambda: ["127.0.0.1/32"])
     log_level: str = "INFO"

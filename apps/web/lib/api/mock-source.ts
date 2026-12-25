@@ -11,6 +11,7 @@ import { mockGraph } from "../mocks/graph";
 import { suggestMock } from "../mocks/suggest";
 import { mockMe, mockProjects, mockScans, mockUpload } from "../mocks/projects";
 import { mockScenarios } from "../mocks/scenarios";
+import { latencyMock, timelineMock } from "../mocks/timeline";
 import {
   SHOP_PROJECT_ID,
   SHOP_SCAN_ID,
@@ -28,6 +29,8 @@ import {
 } from "../mocks/sources";
 import { sourcePathProblem } from "../scan-files";
 import { mockUnknowns } from "../mocks/unknowns";
+import { addLoadVersion, recordUpload } from "../mocks/history/state";
+import { lineDiff } from "../history/diff";
 import { delay, LATENCY, mockAccountSource } from "./mock-account";
 import { ApiError, ScenarioConflictError } from "./errors";
 import type { ApiSource } from "./source";
@@ -221,6 +224,7 @@ export const mockSource: ApiSource = {
         retain_uploads: false,
         apply_free_allowances: true,
         month_hours: 730,
+        accept_agent_code: false,
         discounts: {},
         commitments: [],
         display_currency: "USD" as const,
@@ -375,7 +379,7 @@ export const mockSource: ApiSource = {
     return delay(structuredClone(created), 400);
   },
   uploadProgress: (projectId) => delay(projectId === "prj_7f3a" ? mockUpload : null),
-  upload: async (_projectId, file, onProgress) => {
+  upload: async (projectId, file, onProgress, place = {}) => {
     const LIMIT = 200 * 1024 * 1024;
     if (file.size > LIMIT) {
       throw new ApiError({
@@ -389,7 +393,7 @@ export const mockSource: ApiSource = {
       file_name: file.name,
       size_bytes: file.size,
       uploaded_bytes: 0,
-      scan_number: 16,
+      scan_number: Math.max(...mockScans.map((s) => s.number)) + 1,
       started_at: new Date().toISOString(),
       stages: [
         { id: "uploaded", label: "Uploaded", state: "active" },
@@ -421,6 +425,16 @@ export const mockSource: ApiSource = {
       } else {
         await delay(null, step * 5);
       }
+    }
+    if (projectId === "prj_7f3a") {
+      const made = recordUpload(
+        place.branch ?? "main",
+        place.message ?? null,
+        place.newHistory ?? false,
+      );
+      p.scan_id = made.id;
+      p.scan_number = made.number;
+      onProgress(structuredClone(p));
     }
     return structuredClone(p);
   },
@@ -485,7 +499,12 @@ export const mockSource: ApiSource = {
   },
   evaluate: async (scanId, scenarioId, input: ScenarioInput, options = {}) => {
     if (scanId === SHOP_SCAN_ID) return delay(await shopEvaluation(scenarioId), LATENCY);
-    const full = evaluateMock(input, scenarioId, mockGraph);
+    const played = evaluateMock(input, scenarioId, mockGraph);
+    const full: Evaluation = {
+      ...played,
+      load: { ...played.load, latency: latencyMock(played.load) },
+      timeline: timelineMock(played, input.load_inputs.load_profile),
+    };
     // Like the server: a saved scenario's stored evaluation has its sweep; an edit is
     // evaluated without one unless asked, and the sweep is the slow part.
     const stored = scenarios.find((s) => s.id === scenarioId);
@@ -528,7 +547,12 @@ export const mockSource: ApiSource = {
   definitionSet: (projectId) =>
     projectId === SHOP_PROJECT_ID ? shopDefinitions() : delay(definitionSet),
   validateDefinitions: (yaml) => delay(validate(yaml)),
-  saveDefinitions: (_projectId, _setId, yaml) => {
+  saveDefinitions: (projectId, _setId, yaml, message) => {
+    if (projectId === "prj_7f3a")
+      addLoadVersion(
+        message ?? "Edited in the script editor",
+        lineDiff(definitionSet.source_yaml, yaml),
+      );
     const next = (definitionSet.versions[0]?.version ?? 0) + 1;
     definitionSet = {
       ...definitionSet,

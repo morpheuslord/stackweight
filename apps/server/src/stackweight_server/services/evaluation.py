@@ -34,9 +34,9 @@ from stackweight.scenario.model import ScenarioError
 from stackweight_server.auth.principal import Principal
 from stackweight_server.db.models import EvaluationRecord, Project, Scan, ScenarioRecord
 from stackweight_server.evaluation.cache import OutputCache
-from stackweight_server.evaluation.evaluator import compiled_definitions
+from stackweight_server.evaluation.evaluator import EvaluationInputs, compiled_definitions
 from stackweight_server.evaluation.explain import PriceStatus, UnpricedNote, explain, price_status
-from stackweight_server.evaluation.inputs import definition_version
+from stackweight_server.evaluation.inputs import definition_version, system_settings
 from stackweight_server.evaluation.progress import ProgressTarget
 from stackweight_server.evaluation.scenario import ScenarioSpec, to_core_scenario
 from stackweight_server.evaluation.store import (
@@ -458,7 +458,8 @@ class EvaluationService:
             _, stack = await self.runner.stack_of(scan)
         except EvaluationInputError as exc:
             raise ConflictProblem("The scan has no parsed stack yet.") from exc
-        return stack
+        system = await system_settings(self.ctx.db, scan.project_id)
+        return await self.runner.arranged(stack, EvaluationInputs(system=system))
 
     async def graph(self, scan_id: uuid.UUID, version_id: uuid.UUID | None = None) -> GraphView:
         """Return the diagram view, with states from the baseline's stored evaluation.
@@ -528,6 +529,7 @@ def evaluation_body(result: Evaluated, unpriced: list[UnpricedNote]) -> dict[str
         "estimate": output.estimate,
         "load": output.load,
         "sweep": output.sweep,
+        "timeline": output.timeline,
         "access": output.access,
         "notes": output.notes,
     }

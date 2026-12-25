@@ -1,8 +1,10 @@
 import { render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { LineItems } from "@/components/inspector/LineItems";
 import type { LineItem } from "@/lib/api/types";
 import { costTotal } from "@/lib/format";
+
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 
 describe("costTotal", () => {
   it("never shows $0 when nothing is priced", () => {
@@ -99,20 +101,34 @@ describe("why an item has no price", () => {
 });
 
 describe("scan history totals", () => {
-  it("reads Unknown or Partial instead of $0 for unpriced scans", async () => {
-    const { ScanHistory } = await import("@/components/project/ScanHistory");
-    const { mockScans } = await import("@/lib/mocks/projects");
+  it("reads Unknown or says what is missing instead of $0 for unpriced scans", async () => {
+    const { HistoryList } = await import("@/components/history/HistoryList");
+    const { mockProjects, mockScans } = await import("@/lib/mocks/projects");
+    const { renderWithClient } = await import("./../render");
     const done = mockScans.find((s) => s.status === "done");
-    if (!done) throw new Error("the mocks have a done scan");
-    const scans = [
-      { ...done, id: "a", number: 3, monthly: 0, unpriced: 10 },
-      { ...done, id: "b", number: 2, monthly: 883, unpriced: 7 },
-      { ...done, id: "c", number: 1, monthly: 400, unpriced: 0 },
-    ];
-    render(<ScanHistory base="/o/p/x" scans={scans} baselineId="a" />);
+    const project = mockProjects[0];
+    if (!done || !project) throw new Error("the mocks have a done scan");
+    const row = (id: string, number: number, monthly: number, unpriced: number) => ({
+      kind: "scan" as const,
+      scan: { ...done, id, number, monthly, unpriced, parents: [], live: false },
+      headline: "",
+      total_usd: monthly,
+      delta_usd: null,
+      comparison: "none" as const,
+    });
+    renderWithClient(
+      <HistoryList
+        base="/o/p/x"
+        project={project}
+        rows={[row("a", 3, 0, 10), row("b", 2, 883, 7), row("c", 1, 400, 0)]}
+        branches={[]}
+        scans={[]}
+        needs={null}
+      />,
+    );
     expect(screen.getByText("Unknown")).toBeInTheDocument();
     expect(screen.getByText("10 items not priced")).toBeInTheDocument();
-    expect(screen.getByText("Partial: 7 items not priced")).toBeInTheDocument();
+    expect(screen.getByText("7 items not priced")).toBeInTheDocument();
     expect(screen.queryByText("$0")).not.toBeInTheDocument();
   });
 });

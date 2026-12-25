@@ -123,6 +123,56 @@ came before it are summed up in its entry.
 - Objects declared through Terraform's Kubernetes provider are read the same way.
 - Addresses such as `shop-db.c9akciq32.ap-south-1.rds.amazonaws.com` in an application's
   settings link it to the database, cache or bucket in the stack that has that name.
+- The history of a project in the web app. Scans sit on branches, like commits: a line of prices
+  over all of them, what moved the price on every row, tags, a mark for what is live, and an
+  earlier scan brought back as a new one. Compare any two scans, branches or tags by price,
+  resources, diagram, code and load, start and merge branches, and look at one resource through all
+  scans. See [See what changed between scans](https://morpheuslord.github.io/stackweight/getting-started/history/).
+- Deployments in the web app: every part of a system with its framework, cloud and price, test and
+  staging copies with a total of their own, and what two of them share, counted once.
+- Request flow in the web app: one action followed through every deployment and cloud, with sliders
+  that try other numbers.
+- Load versions in the web app, with what each one did to the price, and an answer to "was it the
+  code or the load?".
+- Over time, a new view of a scan: choose a day, a week, a spike, a ramp or a launch and see what
+  breaks, when, why, what helps and what it costs.
+- A page to let a terminal in with a short code (`/activate`), and a list of the terminals that can
+  get in as you on the account page.
+- Scans are versions of a project, as in git. Each has a message, a short id, an author and the scan
+  it follows. The API has the history with what moved the price in between (a price pull, a load
+  definition, an upgrade), branches, merges with conflicts settled per deployment, tags with a `live`
+  mark, and earlier versions brought back as new ones. Scans of older releases become the line `main`.
+- Comparisons of any two versions: every cause of a price difference in steps that add up to the last
+  digit, the changed lines with what each one costs, both sides on one diagram, and the life of one
+  resource. They are worked out by the worker once and kept.
+- Deployments over the API: what each part of a system costs and uses of the others, which one owns
+  what several declare, data between clouds, and test copies with a total of their own.
+- `GET /scans/{scan_id}/flow` follows one action through every deployment and cloud.
+- Load definitions have messages, and the API shows what changed between two versions, which scans
+  used them and what they did to the price and to the users held.
+- Pushes in format 2 carry a whole system, its load definition, a message and the branch at once,
+  are refused when somebody else was faster, and can be sent again safely. Code can come along only
+  when a maintainer turned that on (`accept_agent_code`).
+- Signing in from a machine with a short code gives it a personal key that works on every project the
+  person may use, within its scopes. New key scope and permission `history.write`.
+- `CHANGES_PER_HOUR` limits new comparisons per caller.
+- Several deployments as one system. Stackweight reads the base, every other deployment beside it and
+  their test copies in one go, whatever each is written in and whichever cloud it is on. It finds
+  what one uses of another (Terraform state, data sources, names, ARNs, host names), counts what two
+  of them declare once, and shows the live total, then the total of each copy. `--with` adds a
+  deployment kept somewhere else, `--copy` marks a copy. See
+  [Several deployments](https://morpheuslord.github.io/stackweight/getting-started/deployments/).
+- `stackweight compare` shows what changed between two versions, what each cause costs and what the
+  system holds afterwards. The causes add up to the difference exactly, also across a rename or a
+  move to another framework. As a table, JSON, or a comment for a pull request. See
+  [Compare two versions](https://morpheuslord.github.io/stackweight/getting-started/compare/).
+- Follow a request through every deployment and cloud: `stackweight load --follow ACTION` lists each
+  hop with its load, cost and time, and whether the user waits for it. An action in a load definition
+  can hand work to others with `then`, and Stackweight reads from the code what a queue, a bucket, a
+  topic or a schedule starts. See
+  [Follow a request](https://morpheuslord.github.io/stackweight/getting-started/request-flow/).
+- Calls between regions and between clouds take the way there and back into account, from Microsoft's
+  published round trips or, marked as assumed, from the distance.
 
 ### Changed
 
@@ -153,6 +203,8 @@ came before it are summed up in its entry.
   [Catalog format](https://morpheuslord.github.io/stackweight/reference/catalog/).
 - An estimate in which nothing could be priced says that its total is not known, not 0.00.
 - Load definitions with hundreds of actions are routed faster on large stacks.
+- The project's Scans tab is called History, and comparing two scans has a page of its own. Old
+  links still work. On a phone every project page now fits the screen.
 
 ### Fixed
 
@@ -172,6 +224,11 @@ came before it are summed up in its entry.
 - Attributes set to `null`, numbers and flags written as text, and blocks with one unknown argument
   no longer leave a resource without a price.
 - An Azure PostgreSQL server inside a subnet is no longer shown as open to the internet.
+- Replies of a server that no load balancer stands in front of are priced as data out to the internet.
+  They were counted as staying on the server.
+- An action whose `runs_on` matches nothing puts no load on anything else. Its reads and writes were
+  counted as if they came from outside.
+- Functions are recognised in a stack with several roots, so requests to them count as invocations.
 
 ## [1.0.1] - 2026-12-24
 

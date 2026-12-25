@@ -15,7 +15,7 @@ from typing import Annotated, Final, Literal, Self
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, model_validator
 
 from stackweight.errors import StackweightError
-from stackweight.load.request_schema import RequestDef
+from stackweight.load.request_schema import RequestDef, ThenDef
 from stackweight.load.services_schema import ServiceDef
 from stackweight.load.targets_schema import SelectorDef, Target
 from stackweight.pricing.edge import check_viewers
@@ -35,6 +35,7 @@ __all__ = [
     "RelationDef",
     "SelectorDef",
     "Target",
+    "ThenDef",
     "UsageDef",
     "check_time_profile",
 ]
@@ -127,13 +128,18 @@ class ActionDef(_Model):
     ``request`` (the steps of one request, each naming what it uses), or by both when they
     name different operations. With ``request``, ``latency_ms`` is worked out from the steps
     unless it is given.
+
+    ``then`` names the actions it sets off. An action that others set off, or that the code
+    shows being started by a queue, a bucket or a schedule, needs no ``rate``; with one, both
+    add up.
     """
 
-    rate: str = Field(min_length=1)
+    rate: str | None = Field(default=None, min_length=1)
     ops: dict[str, Amount] = Field(default_factory=dict)
     request: RequestDef | None = None
     latency_ms: Amount | None = None
     runs_on: Target | None = None
+    then: list[ThenDef] = Field(default_factory=list, max_length=50)
     description: str | None = Field(default=None, max_length=500)
 
     @model_validator(mode="after")

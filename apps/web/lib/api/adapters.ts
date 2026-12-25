@@ -12,6 +12,7 @@ import type {
   ClassOption,
   ClassSuggestion,
   Comparison,
+  Deployment,
   Estimate,
   Evaluation,
   GraphEdge,
@@ -26,6 +27,7 @@ import type {
   Resource,
   ResourceCost,
   ScanFiles,
+  ScanPlace,
   ScanSummary,
   Scenario,
   ScenarioInput,
@@ -107,9 +109,55 @@ export function saturationText(top: ServerTop): string {
   return top.dimension ?? "peak load";
 }
 
+/** What stands for the branch of a scan whose branch was deleted. */
+export const GONE_BRANCH = "deleted branch";
+
+/** Where a scan sits in the history. */
+export function toPlace(s: ScanOut): ScanPlace {
+  const c = s.counts;
+  return {
+    short_id: s.short_id ?? "",
+    message: s.message ?? null,
+    branch: s.branch ?? GONE_BRANCH,
+    parents: s.parents,
+    tags: s.tags,
+    live: s.live,
+    author:
+      s.author ??
+      (s.source === "agent" ? { name: "Agent", kind: "agent" } : { name: "Upload", kind: "user" }),
+    deployments: s.deployments.map(toDeployment),
+    holds_users: s.holds_users ?? null,
+    // The counts of changes are empty until the scan is compared with the one before it.
+    counts:
+      c.added === null || c.added === undefined
+        ? null
+        : {
+            added: c.added,
+            changed: c.changed ?? 0,
+            removed: c.removed ?? 0,
+            resources: c.resources,
+          },
+    base_framework: s.base_framework ?? null,
+  };
+}
+
+export function toDeployment(d: Partial<Deployment> & { name: string }): Deployment {
+  return {
+    name: d.name,
+    root: d.root ?? "",
+    framework: d.framework ?? "terraform",
+    providers: d.providers ?? [],
+    platform: d.platform ?? null,
+    role: d.role ?? "live",
+    copy_of: d.copy_of ?? null,
+    kept_from: d.kept_from ?? null,
+  };
+}
+
 export function toScan(s: ScanOut, number: number = s.number): ScanSummary {
   const summary = s.summary ?? null;
   const top = summary?.top_bottleneck ?? null;
+  const place = toPlace(s);
   return {
     id: s.id,
     number,
@@ -128,8 +176,9 @@ export function toScan(s: ScanOut, number: number = s.number): ScanSummary {
       ? { label: top.address, at: saturationText(top), util: top.util_peak }
       : null,
     error: s.error,
+    ...place,
     created_at: s.created_at,
-    created_by: s.source === "agent" ? "Agent" : "Upload",
+    created_by: place.author.name,
   };
 }
 
@@ -299,6 +348,7 @@ function loadInputs(spec: ScenarioOut["spec"]): LoadInputs {
     scale: raw?.scale ?? 1,
     definition_set_version_id: spec.definition_set_version_id ?? null,
     time_profile: raw?.time_profile ? [...raw.time_profile] : null,
+    load_profile: raw?.load_profile ?? null,
   };
 }
 
@@ -324,14 +374,21 @@ export function toScenario(s: ScenarioOut): Scenario {
 
 /** The server's scenario spec for an edited scenario. */
 export function toSpec(input: ScenarioInput): SpecIn {
-  const { drivers, peak_factor, scale, time_profile } = input.load_inputs;
+  const { drivers, peak_factor, scale, time_profile, load_profile } = input.load_inputs;
   return {
     overrides: input.overrides,
     toggles: input.toggles,
     added_resources: input.added_resources,
     attribute_fills: input.unknown_fills.attributes,
     variable_fills: input.unknown_fills.variables,
-    load_inputs: { driver_values: drivers, peak_factor, scale, time_profile },
+    load_inputs: {
+      driver_values: drivers,
+      peak_factor,
+      scale,
+      time_profile,
+      // Only what was set is sent; the server knows the rest.
+      ...(load_profile ? { load_profile: load_profile as Schema<"LoadProfileDef-Input"> } : {}),
+    },
     pricing: (input.pricing_adjustments ?? null) as SpecIn["pricing"],
     definition_set_version_id: input.load_inputs.definition_set_version_id,
   };
@@ -485,6 +542,7 @@ export function toEvaluation(
     estimate: toEstimate(out.estimate, out.unpriced),
     load: toLoad(out.load, peakFactor, out.sweep),
     access: out.access,
+    timeline: out.timeline ?? null,
   };
 }
 

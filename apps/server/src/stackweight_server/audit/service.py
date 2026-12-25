@@ -59,6 +59,9 @@ class AuditService:
             actor_type, actor_id = ActorType.AGENT_KEY, principal.agent_key_id
         else:
             actor_type, actor_id = ActorType.USER, principal.user_id
+        details = dict(data or {})
+        if principal is not None and principal.on_behalf_of is not None:
+            details["on_behalf_of"] = str(principal.on_behalf_of)
         user_agent = request.headers.get("user-agent", "")[:512] if request else None
         await self._repo.add(
             org_id=org_id,
@@ -67,7 +70,7 @@ class AuditService:
             action=action,
             target_type=target_type,
             target_id=target_id,
-            data=dict(data or {}),
+            data=details,
             ip=client_ip(request),
             user_agent=user_agent or None,
         )

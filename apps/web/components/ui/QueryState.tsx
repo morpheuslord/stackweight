@@ -67,7 +67,7 @@ export function QueryState({ query, what, empty, rows, children }: QueryStatePro
           <p className="mt-1 max-w-[75ch] text-caption text-ink-2">
             {notWired
               ? error.message
-              : `${error?.message ?? "Unknown error"}. Try again, or reload the page.`}
+              : `${(error?.message ?? "Unknown error").replace(/\.$/, "")}. Try again, or reload the page.`}
           </p>
         </div>
         {refetch && !notWired ? (

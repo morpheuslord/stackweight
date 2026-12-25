@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
+import asyncio
 import uuid
 from collections.abc import Iterable
-from typing import Any
+from typing import Any, Final
 
 from pydantic import ValidationError
 from sqlalchemy.exc import IntegrityError
@@ -13,7 +14,12 @@ from stackweight_server.auth.agent_keys import AgentKeyService
 from stackweight_server.db.models import AgentKey, Project, ProjectGrant
 from stackweight_server.ingest.bodies import remove_quietly
 from stackweight_server.jobs.runtime import upload_path
-from stackweight_server.problems import ConflictProblem, NotFoundProblem, UnprocessableProblem
+from stackweight_server.problems import (
+    ConflictProblem,
+    ForbiddenProblem,
+    NotFoundProblem,
+    UnprocessableProblem,
+)
 from stackweight_server.project_settings import ProjectSettings
 from stackweight_server.rbac.authorizer import ProjectAccess
 from stackweight_server.rbac.permissions import (
@@ -33,6 +39,8 @@ from stackweight_server.repositories.projects import (
 from stackweight_server.repositories.summaries import BaselineSummary, SummaryRepository
 from stackweight_server.services.context import ServiceContext
 
+_NOT_PRICED: Final = frozenset({"retain_uploads", "accept_agent_code", "display_currency"})
+"""Settings that change no estimate; any other has the newest scans worked out again."""
 _SLUG_TAKEN = "A project with that slug already exists in this organisation."
 
 
@@ -102,15 +110,19 @@ class ProjectService:
 
     async def create(self, org_id: uuid.UUID, name: str, slug: str) -> Project:
         """Create a project. A member who creates one becomes its maintainer."""
-        auth, principal = self.ctx.authorizer, self.ctx.principal
-        await auth.require_org(principal, org_id, Permission.PROJECT_CREATE)
+        await self.ctx.authorizer.require_org(self.ctx.principal, org_id, Permission.PROJECT_CREATE)
+        return await self.add(org_id, name, slug, self.ctx.user_id)
+
+    async def add(self, org_id: uuid.UUID, name: str, slug: str, person: uuid.UUID) -> Project:
+        """Create a project for a person whose right to do so was checked."""
         if await self.projects.get_by_slug(org_id, slug) is not None:
             raise ConflictProblem(_SLUG_TAKEN)
-        project = await self.projects.add(org_id, name, slug, created_by=self.ctx.user_id)
+        project = await self.projects.add(org_id, name, slug, created_by=person)
         project.settings = ProjectSettings().model_dump(mode="json")
-        if await auth.org_role(principal, org_id) is OrgRole.MEMBER:
+        role = await self.ctx.authorizer.org_role(self.ctx.principal, org_id)
+        if role is OrgRole.MEMBER:
             await self.grants.replace(
-                project.id, [GrantSpec(SubjectType.USER, self.ctx.user_id, ProjectRole.MAINTAINER)]
+                project.id, [GrantSpec(SubjectType.USER, person, ProjectRole.MAINTAINER)]
             )
         await self.ctx.audit(
             "project.created", "project", project.id, org_id=org_id, data={"slug": slug}
@@ -153,6 +165,8 @@ class ProjectService:
             data={"changed": changed},
         )
         await self.ctx.commit()
+        if settings and settings.keys() - _NOT_PRICED:
+            await asyncio.to_thread(self.ctx.services.jobs.refresh_project, project.id)
         return project
 
     async def delete(self, project_id: uuid.UUID) -> None:
@@ -241,7 +255,10 @@ class ProjectService:
         await self.ctx.commit()
 
     async def list_keys(self, project_id: uuid.UUID) -> list[AgentKey]:
-        """Return a project's agent keys, without any secret."""
+        """Return the keys that send scans to a project, without any secret.
+
+        The personal keys that did so are listed too, so nothing that sends is hidden.
+        """
         await self.require(project_id, Permission.AGENTKEY_MANAGE)
         return await AgentKeyRepository(self.ctx.db).list_for_project(project_id)
 
@@ -277,10 +294,26 @@ class ProjectService:
         return token, key
 
     async def revoke_key(self, project_id: uuid.UUID, key_id: uuid.UUID) -> None:
-        """Revoke an agent key. It stops working at once."""
+        """Revoke an agent key. It stops working at once.
+
+        Raises:
+            ForbiddenProblem: It is somebody's personal key, which works on other projects too.
+        """
         project = await self.require(project_id, Permission.AGENTKEY_MANAGE)
         key = await AgentKeyRepository(self.ctx.db).get(key_id)
-        if key is None or key.project_id != project_id:
+        if key is not None and key.user_id is not None:
+            listed = await AgentKeyRepository(self.ctx.db).list_for_project(project_id)
+            if key.id not in {k.id for k in listed}:
+                raise NotFoundProblem("The agent key does not exist.")
+            if key.user_id != self.ctx.principal.person_id:
+                raise ForbiddenProblem(
+                    "This key belongs to a person. Only they can revoke it; take away their "
+                    "access to the project instead.",
+                    extra={"code": "personal_key"},
+                )
+        elif key is not None and key.project_id != project_id:
+            key = None
+        if key is None:
             raise NotFoundProblem("The agent key does not exist.")
         await AgentKeyService(self.ctx.db).revoke(key_id)
         await self.ctx.audit(

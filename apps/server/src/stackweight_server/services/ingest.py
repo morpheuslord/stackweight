@@ -2,17 +2,25 @@
 
 from __future__ import annotations
 
+import asyncio
 import uuid
+from collections.abc import Sequence
+from datetime import datetime
 from typing import TYPE_CHECKING
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from stackweight.catalog import Catalog
 from stackweight.models.parsed_stack import ParsedStack, StackWarning
-from stackweight_server.db.models import Scan, ScenarioRecord
-from stackweight_server.db.models.enums import ScanStatus
+from stackweight_server.db.models import DefinitionSetVersion, Project, Scan, ScenarioRecord
+from stackweight_server.db.models.enums import BranchState, ScanStatus
 from stackweight_server.evaluation.evaluator import UNKNOWN_TYPE
+from stackweight_server.evaluation.inputs import definition_version
+from stackweight_server.history import engine
+from stackweight_server.history.views import SystemSettingsBody
 from stackweight_server.jobs.events import ScanEvent
+from stackweight_server.repositories.history import HistoryRepository
+from stackweight_server.repositories.load import DefinitionRepository
 from stackweight_server.repositories.scans import ScanRepository, ScenarioRepository
 
 if TYPE_CHECKING:
@@ -64,17 +72,70 @@ def stack_stats(stack: ParsedStack, size_bytes: int) -> dict[str, int]:
     }
 
 
-async def accept_stack(db: AsyncSession, scan: Scan, stack: ParsedStack) -> ScenarioRecord:
-    """Store a scan's parsed stack, create its baseline scenario and mark it evaluating.
+async def accept_stack(
+    db: AsyncSession,
+    scan: Scan,
+    stack: ParsedStack,
+    *,
+    parents: Sequence[uuid.UUID] | None = None,
+    load_version: DefinitionSetVersion | None = None,
+    at: datetime | None = None,
+) -> ScenarioRecord:
+    """Store a scan's stack, put it on its branch and create its baseline scenario.
+
+    The branch is locked until the caller commits, so two scans that arrive together follow
+    one another instead of both following the same one.
 
     Args:
         db: Database session; the caller commits.
         scan: The scan the stack belongs to.
         stack: The validated stack.
+        parents: What it follows; the newest scan of its branch when not given.
+        load_version: The load version it was pushed with. When not given, the newest of its
+            branch, or else the project's.
+        at: The time that goes into its content id; when the scan was made when not given.
 
     Returns:
         The baseline scenario.
     """
+    project = await db.get(Project, scan.project_id)
+    if project is None:
+        msg = f"project {scan.project_id} does not exist"
+        raise LookupError(msg)
+    history = HistoryRepository(db)
+    branch = await history.lock(scan.branch_id) if scan.branch_id is not None else None
+    if branch is None:  # deleted while the scan was read
+        branch = await history.lock((await history.main(project.id)).id)
+    if parents is None:
+        parents = [branch.head_scan_id] if branch and branch.head_scan_id is not None else []
+    if branch is not None:
+        scan.branch_id = branch.id
+    settings = await history.deployment_settings(project.id)
+    if settings is not None:
+        body = SystemSettingsBody.model_validate(settings.document)
+        stack = await asyncio.to_thread(engine.arrange, stack, body)
+    if load_version is None and branch is not None and not branch.protected:
+        load_version = await DefinitionRepository(db).latest_on_branch(project.id, branch.id)
+    definitions = load_version or await definition_version(db, project, None)
+    before = await history.scans(parents)
+    scan.content_id = await asyncio.to_thread(
+        engine.content_id,
+        stack,
+        definitions.source_yaml if definitions is not None else None,
+        [before[p].content_id or "" for p in parents if p in before],
+        scan.message or "",
+        str(scan.created_by_user_id or scan.created_by_agent_key_id or ""),
+        at or scan.created_at,
+    )
+    scan.system = {
+        "deployments": [d.model_dump(mode="json") for d in engine.deployments(stack)],
+        "providers": sorted({r.provider for r in stack.resources}),
+    }
+    await history.set_parents(scan.id, parents)
+    if branch is not None:
+        branch.head_scan_id = scan.id
+        if branch.state is not BranchState.OPEN:
+            branch.state = BranchState.OPEN
     size = len(stack.to_canonical_json())
     await ScanRepository(db).store_parsed_stack(
         scan.id, stack.model_dump(mode="json"), size_bytes=size
@@ -86,6 +147,8 @@ async def accept_stack(db: AsyncSession, scan: Scan, stack: ParsedStack) -> Scen
     scan.status = ScanStatus.EVALUATING
     scan.error = None
     baseline = await ScenarioRepository(db).add(scan.id, BASELINE_NAME, is_baseline=True)
+    if load_version is not None and not load_version.shared:
+        baseline.definition_set_version_id = load_version.id
     await db.flush()
     return baseline
 
@@ -94,5 +157,8 @@ async def fail_scan(rt: JobRuntime, scan_id: uuid.UUID, message: str) -> None:
     """Mark a scan failed with a plain message and tell its subscribers."""
     async with rt.sessionmaker() as db:
         await ScanRepository(db).set_status(scan_id, ScanStatus.FAILED, error=message)
+        scan = await db.get(Scan, scan_id)
+        if scan is not None and scan.branch_id is not None:
+            await HistoryRepository(db).drop_unused_branch(scan.branch_id)
         await db.commit()
     await rt.events.publish(scan_id, ScanEvent(stage="failed", message=message))

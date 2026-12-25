@@ -113,11 +113,66 @@ class Overlap(BaseModel):
     decided: bool = False
 
 
+class StackOutput(BaseModel):
+    """A value one root offers to others: a Terraform output or a CloudFormation export.
+
+    Attributes:
+        name: The output's name, or the export's.
+        value: Its text when it is known, or as written (``${aws_sqs_queue.events.url}``).
+        targets: The resources it is read from.
+        deployment: The deployment that offers it, when the stack has several.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    name: str
+    value: str | None = None
+    targets: list[str] = Field(default_factory=list)
+    deployment: str | None = None
+
+
+class StateStore(BaseModel):
+    """Where a Terraform root keeps its state, or the state of another root it reads.
+
+    Attributes:
+        store: The place, such as ``s3:tf-state/infra.tfstate``; ``None`` when the code does
+            not say. Only names are kept, never credentials.
+        read_by: The data source that reads it; ``None`` for the root's own state.
+        deployment: The deployment, when the stack has several.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    store: str | None
+    read_by: str | None = None
+    deployment: str | None = None
+
+
+class DeploymentLink(BaseModel):
+    """One deployment using something another one declares.
+
+    Attributes:
+        source: The resource that uses it.
+        target: The resource it uses, in another deployment.
+        attribute: The setting that names it.
+        reason: How the two were joined, such as "output queue_url" or "both name the queue
+            shop-events".
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    source: str
+    target: str
+    attribute: str | None = None
+    reason: str
+
+
 class ParsedStack(BaseModel):
     """The canonical graph of one stack: resources, edges, unknowns and warnings.
 
     ``stack_kind`` is the framework, or ``mixed`` for more than one; ``frameworks`` names them
-    all. A document of schema version 1.0 has no ``frameworks``.
+    all. A document of schema version 1.0 has no ``frameworks``. ``links`` are the uses one
+    deployment makes of another; ``outputs`` and ``states`` are what they were found with.
     """
 
     model_config = ConfigDict(extra="forbid", serialize_by_alias=True)
@@ -128,6 +183,9 @@ class ParsedStack(BaseModel):
     frameworks: list[Framework] = Field(default_factory=list)
     deployments: list[Deployment] = Field(default_factory=list)
     overlaps: list[Overlap] = Field(default_factory=list)
+    links: list[DeploymentLink] = Field(default_factory=list)
+    outputs: list[StackOutput] = Field(default_factory=list)
+    states: list[StateStore] = Field(default_factory=list)
     created_at: datetime
     resources: list[Resource]
     edges: list[Edge]

@@ -1,6 +1,31 @@
 {
  "created_at": "2026-12-01T00:00:00Z",
- "deployments": [],
+ "deployments": [
+  {
+   "copy_of": null,
+   "framework": "cloudformation",
+   "kept_from": null,
+   "name": "base",
+   "platform": null,
+   "providers": [
+    "aws"
+   ],
+   "role": "live",
+   "root": "cluster.yml"
+  },
+  {
+   "copy_of": null,
+   "framework": "cloudformation",
+   "kept_from": null,
+   "name": "network",
+   "platform": null,
+   "providers": [
+    "aws"
+   ],
+   "role": "live",
+   "root": "network.yml"
+  }
+ ],
  "edges": [
   {
    "attribute": "file_system_id",
@@ -222,6 +247,8 @@
   "files_skipped": 0,
   "files_total": 2
  },
+ "links": [],
+ "outputs": [],
  "overlaps": [],
  "resources": [
   {
@@ -247,7 +274,7 @@
     }
    },
    "conditional": false,
-   "deployment": null,
+   "deployment": "base",
    "derived_from": null,
    "mode": "managed",
    "name": "ClusterLogs",
@@ -307,7 +334,7 @@
     }
    },
    "conditional": false,
-   "deployment": null,
+   "deployment": "base",
    "derived_from": null,
    "mode": "managed",
    "name": "Images",
@@ -383,7 +410,7 @@
     }
    },
    "conditional": false,
-   "deployment": null,
+   "deployment": "base",
    "derived_from": null,
    "mode": "managed",
    "name": "SharedFiles",
@@ -454,7 +481,7 @@
     }
    },
    "conditional": false,
-   "deployment": null,
+   "deployment": "base",
    "derived_from": null,
    "mode": "managed",
    "name": "SharedFilesTarget",
@@ -523,7 +550,7 @@
     }
    },
    "conditional": false,
-   "deployment": null,
+   "deployment": "base",
    "derived_from": null,
    "mode": "managed",
    "name": "Disks",
@@ -592,7 +619,7 @@
     }
    },
    "conditional": false,
-   "deployment": null,
+   "deployment": "base",
    "derived_from": null,
    "mode": "managed",
    "name": "Dns",
@@ -652,7 +679,7 @@
     }
    },
    "conditional": false,
-   "deployment": null,
+   "deployment": "base",
    "derived_from": null,
    "mode": "managed",
    "name": "Networking",
@@ -796,7 +823,7 @@
     }
    },
    "conditional": false,
-   "deployment": null,
+   "deployment": "base",
    "derived_from": null,
    "mode": "managed",
    "name": "Cluster",
@@ -884,7 +911,7 @@
     }
    },
    "conditional": false,
-   "deployment": null,
+   "deployment": "base",
    "derived_from": null,
    "mode": "managed",
    "name": "BatchProfile",
@@ -1006,7 +1033,7 @@
     }
    },
    "conditional": false,
-   "deployment": null,
+   "deployment": "base",
    "derived_from": null,
    "mode": "managed",
    "name": "AppNodes",
@@ -1156,7 +1183,7 @@
     }
    },
    "conditional": false,
-   "deployment": null,
+   "deployment": "base",
    "derived_from": null,
    "mode": "managed",
    "name": "SystemNodes",
@@ -1233,7 +1260,7 @@
     }
    },
    "conditional": false,
-   "deployment": null,
+   "deployment": "base",
    "derived_from": null,
    "mode": "managed",
    "name": "IdentityProvider",
@@ -1295,7 +1322,7 @@
     }
    },
    "conditional": false,
-   "deployment": null,
+   "deployment": "base",
    "derived_from": null,
    "mode": "managed",
    "name": "ClusterRole",
@@ -1359,7 +1386,7 @@
     }
    },
    "conditional": false,
-   "deployment": null,
+   "deployment": "base",
    "derived_from": null,
    "mode": "managed",
    "name": "NodeRole",
@@ -1421,7 +1448,7 @@
     }
    },
    "conditional": false,
-   "deployment": null,
+   "deployment": "base",
    "derived_from": null,
    "mode": "managed",
    "name": "PodRole",
@@ -1497,7 +1524,7 @@
     }
    },
    "conditional": false,
-   "deployment": null,
+   "deployment": "base",
    "derived_from": null,
    "mode": "managed",
    "name": "SecretsKey",
@@ -1569,7 +1596,7 @@
     }
    },
    "conditional": false,
-   "deployment": null,
+   "deployment": "base",
    "derived_from": null,
    "mode": "managed",
    "name": "AppNodeTemplate",
@@ -1620,7 +1647,7 @@
     }
    },
    "conditional": false,
-   "deployment": null,
+   "deployment": "base",
    "derived_from": null,
    "mode": "managed",
    "name": "Metrics",
@@ -1671,7 +1698,7 @@
     }
    },
    "conditional": false,
-   "deployment": null,
+   "deployment": "network",
    "derived_from": null,
    "mode": "managed",
    "name": "NatAddress",
@@ -1722,7 +1749,7 @@
     }
    },
    "conditional": false,
-   "deployment": null,
+   "deployment": "network",
    "derived_from": null,
    "mode": "managed",
    "name": "Gateway",
@@ -1785,7 +1812,7 @@
     }
    },
    "conditional": false,
-   "deployment": null,
+   "deployment": "network",
    "derived_from": null,
    "mode": "managed",
    "name": "Nat",
@@ -1863,7 +1890,7 @@
     }
    },
    "conditional": false,
-   "deployment": null,
+   "deployment": "network",
    "derived_from": null,
    "mode": "managed",
    "name": "PrivateRoute",
@@ -1914,7 +1941,7 @@
     }
    },
    "conditional": false,
-   "deployment": null,
+   "deployment": "network",
    "derived_from": null,
    "mode": "managed",
    "name": "PrivateRoutes",
@@ -1977,7 +2004,7 @@
     }
    },
    "conditional": false,
-   "deployment": null,
+   "deployment": "network",
    "derived_from": null,
    "mode": "managed",
    "name": "PrivateRoutesA",
@@ -2046,7 +2073,7 @@
     }
    },
    "conditional": false,
-   "deployment": null,
+   "deployment": "network",
    "derived_from": null,
    "mode": "managed",
    "name": "PrivateRoutesB",
@@ -2124,7 +2151,7 @@
     }
    },
    "conditional": false,
-   "deployment": null,
+   "deployment": "network",
    "derived_from": null,
    "mode": "managed",
    "name": "PrivateA",
@@ -2199,7 +2226,7 @@
     }
    },
    "conditional": false,
-   "deployment": null,
+   "deployment": "network",
    "derived_from": null,
    "mode": "managed",
    "name": "PrivateB",
@@ -2274,7 +2301,7 @@
     }
    },
    "conditional": false,
-   "deployment": null,
+   "deployment": "network",
    "derived_from": null,
    "mode": "managed",
    "name": "Public",
@@ -2340,7 +2367,7 @@
     }
    },
    "conditional": false,
-   "deployment": null,
+   "deployment": "network",
    "derived_from": null,
    "mode": "managed",
    "name": "Vpc",
@@ -2380,6 +2407,7 @@
  ],
  "schema_version": "1.1",
  "stack_kind": "cloudformation",
+ "states": [],
  "tool_version": "test",
  "unknowns": [],
  "warnings": []

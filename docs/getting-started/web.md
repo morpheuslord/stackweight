@@ -26,10 +26,10 @@ The Cost lens. Lenses switch with the buttons above the diagram, and Combine ove
 
 ![The Flow view: the same stack without frames, laid out by request flow.](../assets/screenshots/workspace-flow-light.png)
 
-Next to the search box, Network, Flow, Load flow, Requests and Flat pick how the stack is drawn:
-nested frames (provider, region, network, zone, subnet), request flow only with no frames,
-the traffic your load definition sends (below), each request step by step (below), or a sortable table of the resources with
-their load and monthly cost. The choice is remembered in the browser for each person. The
+Next to the search box, Network, Flow, Load flow, Over time, Requests and Flat pick how the stack
+is drawn: nested frames (provider, region, network, zone, subnet), request flow only with no
+frames, the traffic your load definition sends (below), the load played hour by hour (below), each
+request step by step (below), or a sortable table of the resources with their load and monthly cost. The choice is remembered in the browser for each person. The
 charts open from the status bar at the foot.
 
 Under the Load lens every resource on a traffic path shows how loaded it is. A resource with
@@ -72,6 +72,15 @@ motion off, small marks run along the traced lines.
 Rates on the lines are averages; utilisation on the nodes is at peak (the peak factor is in
 the key). With no load definition, or one that routes nothing to this stack, the view says
 so instead of drawing an empty canvas.
+
+### Over time
+
+![The load played hour by hour: what breaks, when, why and what helps.](../assets/screenshots/workspace-overtime-light.png)
+
+Over time plays a load through the scan step by step. Pick a shape (a day, a week, a spike, a
+ramp, a launch or steady), change its few numbers, and read what breaks first, when, why, what
+would help and what that time costs. Under it is how long each action takes at average load and at
+the peak. [Load over time](history.md#load-over-time) explains every part of it.
 
 ### Requests
 
@@ -198,10 +207,18 @@ docker run --rm --network host --ipc host --user "$(id -u):$(id -g)" -e HOME=/tm
   node node_modules/@playwright/test/cli.js test --project=screenshots
 ```
 
+## The history of a project
+
+A project keeps its scans on branches, like commits, and works out what each one changed.
+The **History** tab lists them, and from there you compare any two, start and merge branches, tag
+a scan or bring an earlier one back. The **Deployments** and **Load** tabs show the parts of the
+system and what one action sets off. [See what changed between scans](history.md) explains every
+one of these screens.
+
 ## Managing scans
 
 Each scan has a number in its project (`Scan #14`) that never changes and is never reused,
-even after other scans are deleted. On the project's **Scans** page every row has a menu
+even after other scans are deleted. On the project's **History** page every row has a menu
 (the `...` button at its end), and the scan workspace has the same menu beside the scan's
 name in the header:
 
@@ -212,8 +229,8 @@ name in the header:
   (**New file**, with a path the parsers read, such as `envs/staging.tfvars`) or delete one,
   then **Save as new scan**. The edited files become a new scan, for example `Scan #17`,
   edited from `Scan #12`, that is parsed and estimated like an upload. The original scan is
-  not changed, so both results stay; **Compare** on the new scan's row shows the two side
-  by side (resources, monthly cost, coverage and first bottleneck). Files larger than 1 MiB
+  not changed, so both results stay, and a click on the new scan's row shows what the edit
+  did. Files larger than 1 MiB
   or not UTF-8 text are listed and kept as they are. Reading and editing files needs
   `scan.create` (editors and maintainers), since files can hold values the results do not
   show.
@@ -267,11 +284,20 @@ from it.
 | Code step (TOTP or a recovery code), after a password or single sign-on | `/sign-in/totp` | API |
 | Create a first organisation, or open the first one you belong to | `/` | API |
 | Invitation accept, signed in or by creating an account | `/invite/{token}` | API |
-| Account: password change, TOTP enrolment and removal, sign out | `/account` | API |
+| Account: password change, TOTP enrolment and removal, connected terminals, sign out | `/account` | API |
 | Organisation switcher and account menu in the header | every signed-in page | API |
 | Organisation settings: members, invitations, teams, audit log, general settings | `/{org}/settings` | API |
 | Project list and New project | `/{org}/projects` | API. Cards show the latest baseline evaluation: monthly total and range, coverage, top bottleneck and when it was evaluated. A project with no evaluated scan shows "No estimate yet". |
-| Project home: scans, uploads with progress, agent setup and agent keys | `/{org}/p/{project}` | API |
+| Project home: latest scans, uploads with progress, agent setup and agent keys | `/{org}/p/{project}` | API |
+| History: price or users held after each scan, branches, tags, live mark, New scan | `/{org}/p/{project}/scans` | API (`GET /projects/{id}/history`, `/history/chart`), 50 rows at a time |
+| What changed between two scans, branches or tags: price, resources, diagram, code, load | `/{org}/p/{project}/compare?from=&to=` | API (`GET /projects/{id}/changes`, `/changes/code`, `/changes/diagram`). The first answer can be a 202 while the server works it out; the page asks again every second. |
+| Branches: start, compare, merge with choices, rename, close, delete | `/{org}/p/{project}/branches` | API (`/projects/{id}/branches`, `POST /projects/{id}/merges`) |
+| Deployments: order, copies, clusters and what two of them share | `/{org}/p/{project}/deployments` | API (`GET`/`PUT /projects/{id}/deployments`, with `If-Match`) |
+| Request flow: one action through every deployment and cloud | `/{org}/p/{project}/load` | API (`GET /scans/{id}/flow`) |
+| Load versions | `/{org}/p/{project}/load/versions` | API (`GET /projects/{id}/load/versions`, `/load/changes`) |
+| One resource through all scans | `/{org}/p/{project}/resource?address=` | API (`GET /projects/{id}/resources/history`) |
+| Agent: every step in the terminal, what is sent, ways to sign in, keys | `/{org}/p/{project}/agent` | API for the keys and the setting |
+| Let a terminal in with a short code | `/activate` | API (`POST /auth/device/lookup`, `/auth/device/decide`) |
 | Project settings: access grants, upload retention, discounts and commitments, agent keys and recent changes | `/{org}/p/{project}/settings` | API. Anyone who can read the project sees the settings; only maintainers can change them. |
 | Scan workspace: diagram, lenses, inspector, drivers, charts, coverage, scenarios, compare and export | `/{org}/p/{project}/scans/{scan}` | API. Load lenses and charts need a definition set; without one the evaluation prices cost only. |
 | Definitions editor | `/{org}/p/{project}/definitions` | API. Opens the project's default set, or the most recently changed one. A project without a set starts empty and the first save creates it. |

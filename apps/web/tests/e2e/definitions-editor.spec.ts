@@ -85,7 +85,11 @@ test("Escape then Tab moves focus out of the editor", async ({ page }) => {
 test("arriving by client-side navigation still ends in the code editor", async ({ page }) => {
   await page.goto("/atlas-team/p/dating-app/benchmarks");
   await page.waitForLoadState("networkidle");
-  await page.getByRole("link", { name: "Definitions" }).click();
+  await page
+    .getByRole("navigation", { name: "Project" })
+    .getByRole("link", { name: "Load" })
+    .click();
+  await page.getByRole("link", { name: "Edit the load" }).click();
   await expect(page).toHaveURL(new RegExp(`${DEFINITIONS}$`));
   await expect(editor(page)).toBeVisible({ timeout: 15_000 });
 });

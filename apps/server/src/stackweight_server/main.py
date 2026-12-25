@@ -19,10 +19,15 @@ from stackweight_server.api.v1 import (
     ai,
     auth,
     benchmarks,
+    branches,
     catalog,
     definitions,
+    deployments,
+    device,
     health,
+    history,
     invites,
+    load_versions,
     mfa,
     oidc,
     orgs,
@@ -147,7 +152,12 @@ def create_app(
     app.include_router(teams.router, prefix=API_PREFIX)
     app.include_router(projects.router, prefix=API_PREFIX)
     app.include_router(agent_keys.router, prefix=API_PREFIX)
+    app.include_router(device.router, prefix=API_PREFIX)
     app.include_router(scans.router, prefix=API_PREFIX)
+    app.include_router(history.router, prefix=API_PREFIX)
+    app.include_router(branches.router, prefix=API_PREFIX)
+    app.include_router(deployments.router, prefix=API_PREFIX)
+    app.include_router(load_versions.router, prefix=API_PREFIX)
     app.include_router(scenarios.router, prefix=API_PREFIX)
     app.include_router(definitions.router, prefix=API_PREFIX)
     app.include_router(benchmarks.router, prefix=API_PREFIX)

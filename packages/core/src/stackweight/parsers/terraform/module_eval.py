@@ -14,7 +14,7 @@ from pathlib import Path
 
 from stackweight.catalog.schema import DataSourceAssumption
 from stackweight.models.graph import Edge
-from stackweight.models.parsed_stack import StackWarning, UnknownRecord
+from stackweight.models.parsed_stack import StackWarning, StateStore, UnknownRecord
 from stackweight.models.resource import Resource
 from stackweight.models.values import Source, Unknown
 from stackweight.parsers.base import ParseOptions
@@ -36,6 +36,7 @@ from stackweight.parsers.terraform.providers import (
     provider_of,
 )
 from stackweight.parsers.terraform.references import Reference, find_references, reference_keys
+from stackweight.parsers.terraform.remote_state import REMOTE_STATE, read_store
 from stackweight.parsers.terraform.scope import Provenance, Scope
 from stackweight.parsers.terraform.variables import (
     resolve_variables,
@@ -64,6 +65,7 @@ class ParseState:
     files_parsed: set[str] = field(default_factory=set)
     modules: dict[Path, ModuleConfig] = field(default_factory=dict)
     unsupported: set[str] = field(default_factory=set)
+    states: list[StateStore] = field(default_factory=list)
 
     def load(self, path: Path) -> ModuleConfig:
         """Load a module directory once and record its files and warnings."""
@@ -260,6 +262,10 @@ class ModuleEvaluator:
                 self._add_edge(edge)
             if result.resource is not None:
                 self.state.resources[inst.address] = result.resource
+            elif block.labels[0] == REMOTE_STATE:
+                values = result.value if isinstance(result.value, dict) else {}
+                folder = _rel(self.state.root_module, self.state.root)
+                self.state.states.append(read_store(inst.address, values, folder))
             else:
                 self.state.unsupported.add(block.labels[0])
         self.instances[node] = [(inst.key, inst.address) for inst in instances]

@@ -33,7 +33,7 @@ class PreconditionRequiredProblem(Problem):
     title = "Precondition required"
 
 
-def parse_if_match(value: str | None) -> int:
+def parse_if_match(value: str | None, what: str = "scenario") -> int:
     """Return the version named by an ``If-Match`` header such as ``"3"``.
 
     Raises:
@@ -42,11 +42,11 @@ def parse_if_match(value: str | None) -> int:
     """
     if value is None:
         raise PreconditionRequiredProblem(
-            'Send If-Match with the scenario version from its ETag, for example "3".'
+            f'Send If-Match with the {what} version from its ETag, for example "3".'
         )
     text = value.strip().removeprefix("W/").strip('"')
     if not text.isdigit() or len(text) > 9:
-        raise UnprocessableProblem("If-Match must hold the scenario version from its ETag.")
+        raise UnprocessableProblem(f"If-Match must hold the {what} version from its ETag.")
     return int(text)
 
 

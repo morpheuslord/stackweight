@@ -1,6 +1,19 @@
 {
   "created_at": "2026-12-01T00:00:00Z",
-  "deployments": [],
+  "deployments": [
+    {
+      "copy_of": null,
+      "framework": "ansible",
+      "kept_from": null,
+      "name": "base",
+      "platform": null,
+      "providers": [
+        "aws"
+      ],
+      "role": "live",
+      "root": "."
+    }
+  ],
   "edges": [],
   "frameworks": [
     "ansible"
@@ -11,6 +24,8 @@
     "files_skipped": 1,
     "files_total": 3
   },
+  "links": [],
+  "outputs": [],
   "overlaps": [],
   "resources": [
     {
@@ -70,6 +85,7 @@
   ],
   "schema_version": "1.1",
   "stack_kind": "ansible",
+  "states": [],
   "tool_version": "test",
   "unknowns": [],
   "warnings": [

@@ -1,4 +1,4 @@
-import type { ScanFiles } from "../api/types";
+import type { ScanFiles, ScanSummary } from "../api/types";
 
 /** The editable-text limit the server reports (1 MiB). */
 export const MOCK_EDITABLE_LIMIT = 1_048_576;
@@ -103,7 +103,7 @@ const large = new Map<string, { path: string; size: number }[]>([
   ["scan_12", [{ path: "modules/vendor/catalog.tf.json", size: 2_400_000 }]],
 ]);
 
-export function mockFiles(scanId: string, source: "upload" | "agent"): ScanFiles {
+export function mockFiles(scanId: string, source: ScanSummary["source"]): ScanFiles {
   const files = store.get(scanId);
   if (source === "agent" || !files) {
     return {
