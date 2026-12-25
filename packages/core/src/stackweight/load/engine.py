@@ -9,7 +9,7 @@ need cost per point, so the evaluator computes them (:mod:`stackweight.scenario.
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -42,8 +42,18 @@ from stackweight.load.sweep import LoadBasis
 from stackweight.load.trace import TraceNode, TraceStore
 from stackweight.pricing.source import PriceSource
 from stackweight.progress import StepCallback
+from stackweight.timeline.build import build_model
+from stackweight.timeline.empty_cache import with_empty_cache
+from stackweight.timeline.model import LoadModel
+from stackweight.timeline.steady import (
+    ActionLatency,
+    LimitUse,
+    limits_at,
+    steady_latency,
+    steady_state,
+)
 
-__all__ = ["LoadEngine", "LoadResult", "TimeOfDayPoint", "time_of_day"]
+__all__ = ["LoadEngine", "LoadResult", "TimeOfDayPoint", "stored_bytes", "time_of_day"]
 
 
 class TimeOfDayPoint(BaseModel):
@@ -81,6 +91,9 @@ class LoadResult(BaseModel):
         platforms: What moves between platforms in a month and what it costs, filled by the
             evaluator once the estimate is known.
         time_of_day: Hourly series, when the inputs or the definitions carry a time profile.
+        latency: How long each action takes at average and at peak load, queueing included
+            (see :mod:`stackweight.timeline.steady`).
+        limits: Every limit the load meets, the one that is full first at the top.
     """
 
     model_config = ConfigDict(extra="forbid", frozen=True)
@@ -95,6 +108,8 @@ class LoadResult(BaseModel):
     requests: list[RequestTrace] = []
     platforms: list[PlatformTraffic] = []
     time_of_day: list[TimeOfDayPoint] | None = None
+    latency: list[ActionLatency] = []
+    limits: list[LimitUse] = []
 
     def usage_map(self) -> UsageMap:
         """Return ``usage`` typed as the estimate engine's usage map."""
@@ -194,6 +209,40 @@ class LoadEngine:
         routed = Router().route(defs, rates, graph, excluded, peak, trace)
         return routed, utilisation(routed, graph, self._benchmarks, self._prices, trace)
 
+    def model(
+        self,
+        graph: StackGraph,
+        defs: CompiledDefinitions,
+        inputs: LoadInputs,
+        excluded: frozenset[str],
+        *,
+        routed: RoutingResult | None = None,
+        empty_cache: bool = False,
+        stored: Mapping[str, float] | None = None,
+    ) -> LoadModel:
+        """Return the queueing model of the load (see :mod:`stackweight.timeline.model`).
+
+        Args:
+            graph: The stack graph after the scenario is applied.
+            defs: The compiled definitions.
+            inputs: Driver values, peak factor and scale.
+            excluded: Addresses switched off in the scenario.
+            routed: The routed load at these inputs, when it is already known.
+            empty_cache: Also work out what the load is while caches are empty.
+            stored: Bytes each address stores.
+        """
+        if routed is None:
+            routed, _ = self.route(graph, defs, inputs, excluded, TraceStore())
+        cold: RoutingResult | None = None
+        if empty_cache:
+            colder = with_empty_cache(defs)
+            if colder is not None:
+                cold, _ = self.route(graph, colder, inputs, excluded, TraceStore())
+        rates = self.action_rates(defs, inputs)
+        return build_model(
+            graph, defs, routed, rates, self._benchmarks, self._prices, cold=cold, stored=stored
+        )
+
     def evaluate(
         self,
         graph: StackGraph,
@@ -242,14 +291,37 @@ class LoadEngine:
         diagnostics = list(validate_against_graph(defs, graph))
         diagnostics += [d for d in routed.diagnostics if d not in diagnostics]
         profile = inputs.time_profile or defs.doc.time_profile
+        usage = with_definition_usage(usage_from_load(routed, graph, self._catalog), defs, graph)
+        latency, limits = self._waits(
+            self.model(graph, defs, inputs, excluded, routed=routed, stored=stored_bytes(usage)),
+            resolve_peak_factor(defs, inputs),
+        )
         return LoadResult(
             routing=routed,
             utilisation=utils,
             bottlenecks=ranked,
             division=division_matrix(routed),
-            usage=with_definition_usage(usage_from_load(routed, graph, self._catalog), defs, graph),
+            usage=usage,
             trace=trace.to_json(),
             diagnostics=diagnostics,
             requests=request_traces(defs, self.action_rates(defs, inputs), graph),
             time_of_day=time_of_day(utils, profile) if profile is not None else None,
+            latency=latency,
+            limits=limits,
         )
+
+    @staticmethod
+    def _waits(model: LoadModel, peak: float) -> tuple[list[ActionLatency], list[LimitUse]]:
+        """Return the response times and the limits at average and peak load."""
+        average = [a.rate for a in model.actions]
+        high = [r * peak for r in average]
+        low_state = steady_state(model, average)
+        high_state = steady_state(model, high) if peak != 1 else low_state
+        latency = steady_latency(model, average, "average", low_state)
+        latency += steady_latency(model, high, "peak", high_state)
+        return latency, limits_at(model, low_state, high_state)
+
+
+def stored_bytes(usage: Mapping[str, Mapping[str, float]]) -> dict[str, float]:
+    """Return the bytes each address stores, from its usage figures."""
+    return {a: keys["stored_bytes"] for a, keys in usage.items() if "stored_bytes" in keys}

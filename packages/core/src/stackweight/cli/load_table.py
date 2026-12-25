@@ -1,0 +1,207 @@
+"""Plain-text rendering of response times, limits and a simulated load profile."""
+
+from __future__ import annotations
+
+from typing import Final
+
+from stackweight.cli.estimate_table import money
+from stackweight.cli.tables import columns, percent, scale
+from stackweight.load.engine import LoadResult
+from stackweight.scenario.evaluator import Evaluation
+from stackweight.timeline.findings import clock, span
+from stackweight.timeline.result import CostSeries, Finding, Fix, Timeline
+
+__all__ = ["render_load", "timeline_lines"]
+
+_ROWS: Final = 13
+"""Rows of the table over time."""
+_LEVELS: Final = {"breaks": "BREAKS", "slows": "SLOWS", "costs": "COSTS", "risk": "RISK"}
+
+
+def _ms(value: float | None) -> str:
+    if value is None:
+        return "no limit"
+    return f"{value:.1f}" if value < 100 else f"{value:,.0f}"
+
+
+def _latency(load: LoadResult) -> list[str]:
+    if not load.latency:
+        return ["Response time: no action is under load"]
+    rows = [("ACTION", "LOAD", "PER S", "IDLE", "MEAN", "P50", "P95", "P99")]
+    rows.extend(
+        (
+            entry.action,
+            entry.load,
+            f"{entry.per_s:.4g}",
+            _ms(entry.idle_ms),
+            _ms(entry.mean_ms),
+            _ms(entry.p50_ms),
+            _ms(entry.p95_ms),
+            _ms(entry.p99_ms),
+        )
+        for entry in load.latency
+        if entry.idle_ms > 0.001
+    )
+    lines = ["Response time in ms, steady load:", *columns(rows, frozenset(range(2, 8)))]
+    for entry in load.latency:
+        if entry.limited_by:
+            where = ", ".join(entry.limited_by)
+            lines.append(f"no limit: at {entry.load} load {entry.action} waits for {where}")
+    return lines
+
+
+def _limits(load: LoadResult, top: int) -> list[str]:
+    if not load.limits:
+        return ["Limits: none is known for what this load uses"]
+    shown = load.limits[:top]
+    rows = [("RESOURCE", "LIMIT", "AVERAGE", "PEAK", "HOLDS UNTIL")]
+    rows.extend(
+        (u.address, u.label, percent(u.use_average), percent(u.use_peak), scale(u.holds_until))
+        for u in shown
+    )
+    return [
+        f"Limits ({len(shown)} of {len(load.limits)}, the first to be full on top):",
+        *columns(rows, frozenset({2, 3, 4})),
+        "Holds until: the multiple of the average load at which it is full, with every",
+        "instance its scaling may add.",
+    ]
+
+
+def _fix(fix: Fix) -> str:
+    text = fix.do
+    if fix.instance_class is not None:
+        text += f" ({fix.instance_class})"
+    if fix.usd_per_month is not None:
+        text += f", {money(fix.usd_per_month)} USD more per month"
+    else:
+        text += ", cost not known"
+    return text
+
+
+def _finding(finding: Finding) -> list[str]:
+    lines = [f"  {clock(finding.at_s):>5}  {_LEVELS[finding.severity]:<6}  {finding.message}"]
+    for fix in finding.fixes:
+        outcome = "holds" if fix.holds else "does not hold"
+        lines.append(f"{'':17}try: {_fix(fix)}: {outcome}")
+    return lines
+
+
+def _over_time(timeline: Timeline) -> list[str]:
+    count = len(timeline.times_s)
+    size = max(1, -(-count // _ROWS))
+    actions = [a for a in timeline.actions if any(a.offered_per_s)]
+    groups = [p for p in timeline.pools if p.scales_by is not None and len(set(p.paid)) > 1][:3]
+    late = [a for a in actions if a.external]
+    queues = [p for p in timeline.pools if max(p.oldest_s or [0.0]) > 1]
+    header = ["TIME", "PER S", "SERVED", "FAILED", "P95 MS", "FULLEST LIMIT", "USE"]
+    header += [f"{q.address} WAIT" for q in queues]
+    header += [f"{g.address} INSTANCES" for g in groups]
+    rows = [tuple(header)]
+    for start in range(0, count, size):
+        points = range(start, min(start + size, count))
+        offered = sum(a.offered_per_s[n] for a in actions for n in points) / len(points)
+        served = sum(a.served_per_s[n] for a in actions for n in points) / len(points)
+        failed = max((a.error_rate[n] for a in actions for n in points), default=0.0)
+        p95 = max((a.p95_ms[n] for a in late for n in points), default=0.0)
+        fullest = max(
+            ((max(u.use[n] for n in points), f"{u.address} {u.label}") for u in timeline.limits),
+            default=(0.0, "-"),
+        )
+        rows.append(
+            (
+                clock(timeline.times_s[start]),
+                f"{offered:.4g}",
+                f"{served:.4g}",
+                percent(failed),
+                _ms(p95),
+                fullest[1],
+                percent(fullest[0]),
+                *(span(max((q.oldest_s or [0.0])[n] for n in points)) for q in queues),
+                *(f"{max(g.paid[n] for n in points):.3g}" for g in groups),
+            )
+        )
+    return [
+        "Over time (averages of requests, the worst of the rest):",
+        *columns(rows, frozenset({1, 2, 3, 4, 6, *range(7, len(header))})),
+    ]
+
+
+def _cost(cost: CostSeries) -> list[str]:
+    lines = [f"Cost of this time: {money(cost.total_usd)} USD"]
+    if cost.usd_per_month is not None:
+        lines[0] += f", {money(cost.usd_per_month)} USD per month if it repeats"
+    if cost.extra_usd is not None:
+        lines[0] += f", {money(cost.extra_usd)} USD more than at the usual load"
+    if cost.steady_usd_per_month is not None:
+        lines.append(f"Without a profile: {money(cost.steady_usd_per_month)} USD per month")
+    for address, average in cost.average_instances.items():
+        lines.append(f"  {address}: {average:.3g} on average")
+    return lines
+
+
+def timeline_lines(timeline: Timeline, *, assumptions: bool = False) -> list[str]:
+    """Return the lines that describe a simulated profile.
+
+    Args:
+        timeline: The result.
+        assumptions: List every figure used with its source, not only the assumed ones.
+    """
+    profile, summary = timeline.profile, timeline.summary
+    lines = [
+        f"Profile: {profile.kind}, {span(profile.duration_s)} in steps of "
+        f"{span(profile.step_s)}, peak {profile.peak:.3g}x the average at "
+        f"{clock(profile.peak_at_s)}",
+        f"Requests: {summary.requests:,.0f}, {summary.failed:,.0f} failed "
+        f"({percent(summary.error_rate)})",
+        f"Breaks first: {summary.first_problem}"
+        if summary.first_problem is not None
+        else "Breaks first: nothing breaks",
+        "",
+        *_over_time(timeline),
+    ]
+    if timeline.findings:
+        lines += ["", "What happens:"]
+        for finding in timeline.findings:
+            lines += _finding(finding)
+    survival = timeline.survival
+    if survival is not None:
+        total = survival.usd_per_month
+        cost = f", {money(total)} USD more per month" if total is not None else ""
+        holds = "What holds together" if survival.holds else "The best found, which does not hold"
+        lines += ["", f"{holds}{cost}:"]
+        lines += [f"  {n}. {_fix(step)}" for n, step in enumerate(survival.steps, start=1)]
+    if timeline.cost is not None:
+        lines += ["", *_cost(timeline.cost)]
+    shown = [a for a in timeline.assumptions if assumptions or a.basis == "assumed"]
+    if shown:
+        lines += ["", "Assumed (change them in the definitions):" if not assumptions else "Used:"]
+        for a in shown:
+            source = f" ({a.basis}: {a.url or a.note or 'no source'})" if assumptions else ""
+            lines.append(f"  {a.what}: {a.value:g} {a.unit}{source}".rstrip())
+    if timeline.gaps:
+        lines += ["", "Not known, so not part of the simulation:"]
+        lines += [f"  {address} {limit}: {reason}" for address, limit, reason in timeline.gaps]
+    return lines
+
+
+def render_load(
+    evaluation: Evaluation, scenario: str, top: int, *, assumptions: bool = False
+) -> str:
+    """Render response times, limits and the simulated profile as text.
+
+    Args:
+        evaluation: The evaluation to show.
+        scenario: The scenario's name.
+        top: How many limits to list.
+        assumptions: List every figure used with its source.
+    """
+    lines = [f"Scenario: {scenario}"]
+    if evaluation.load is not None:
+        lines += ["", *_latency(evaluation.load), "", *_limits(evaluation.load, top)]
+        warnings = [d for d in evaluation.load.diagnostics if d.level == "warning"]
+        lines += [f"Load warning: {d.path}: {d.message}" for d in warnings]
+    if evaluation.timeline is not None:
+        lines += ["", *timeline_lines(evaluation.timeline, assumptions=assumptions)]
+    else:
+        lines += ["", "No load profile: give --profile, --csv or a load_profile to simulate one."]
+    return "\n".join(lines) + "\n"

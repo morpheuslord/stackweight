@@ -1,0 +1,801 @@
+"""Every number the load model takes from a provider's documentation, with its source.
+
+A :class:`Fact` is ``documented`` (the page states it), ``derived`` (worked out from figures the
+page states, as ``note`` explains) or ``assumed`` (nobody publishes it, or it depends on the
+application, so the model picks a value and says so). Results list the facts they used, and the
+load model reference page prints this table, so a reader can check or replace each one.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from datetime import date
+from typing import Final, Literal
+
+__all__ = [
+    "BURSTABLE_AWS",
+    "BURSTABLE_AZURE",
+    "EBS_BASELINE",
+    "FACTS",
+    "NETWORK_BASELINE_GBPS",
+    "Basis",
+    "BurstableSize",
+    "Fact",
+    "fact",
+    "value_of",
+]
+
+type Basis = Literal["documented", "derived", "assumed"]
+
+_AWS: Final = "https://docs.aws.amazon.com"
+_AZURE: Final = "https://learn.microsoft.com/en-us/azure"
+_GCP: Final = "https://docs.cloud.google.com"
+
+
+@dataclass(frozen=True, slots=True)
+class Fact:
+    """One figure of the load model.
+
+    Attributes:
+        id: The name results and documentation use.
+        value: The figure, in ``unit``.
+        unit: Its unit.
+        what: What it is, in plain words.
+        basis: Whether a page states it, it follows from what a page states, or it is assumed.
+        url: The page it was read on; None for an assumption with no page behind it.
+        read: The day the page was read.
+        note: How it was derived, or why this value was assumed.
+    """
+
+    id: str
+    value: float
+    unit: str
+    what: str
+    basis: Basis
+    url: str | None = None
+    read: date | None = None
+    note: str | None = None
+
+
+_READ: Final = date(2026, 12, 25)
+
+
+def _doc(id_: str, value: float, unit: str, what: str, url: str, note: str | None = None) -> Fact:
+    return Fact(id_, value, unit, what, "documented", url, _READ, note)
+
+
+def _derived(id_: str, value: float, unit: str, what: str, url: str, note: str) -> Fact:
+    return Fact(id_, value, unit, what, "derived", url, _READ, note)
+
+
+def _assumed(
+    id_: str, value: float, unit: str, what: str, note: str, url: str | None = None
+) -> Fact:
+    return Fact(id_, value, unit, what, "assumed", url, _READ if url else None, note)
+
+
+_LAMBDA: Final = f"{_AWS}/lambda/latest/dg/lambda-concurrency.html"
+_LAMBDA_ENV: Final = f"{_AWS}/lambda/latest/dg/lambda-runtime-environment.html"
+_LAMBDA_SQS: Final = f"{_AWS}/lambda/latest/dg/services-sqs-scaling.html"
+_DDB_BURST: Final = f"{_AWS}/amazondynamodb/latest/developerguide/burst-adaptive-capacity.html"
+_DDB_OD: Final = f"{_AWS}/amazondynamodb/latest/developerguide/on-demand-capacity-mode.html"
+_DDB_AS: Final = f"{_AWS}/amazondynamodb/latest/developerguide/AutoScaling.html"
+_DDB_QUOTA: Final = f"{_AWS}/amazondynamodb/latest/developerguide/ServiceQuotas.html"
+_GP2: Final = f"{_AWS}/ebs/latest/userguide/general-purpose.html"
+_HDD: Final = f"{_AWS}/ebs/latest/userguide/hdd-vols.html"
+_EBS_OPT: Final = f"{_AWS}/AWSEC2/latest/UserGuide/ebs-optimized.html"
+_NETWORK: Final = f"{_AWS}/AWSEC2/latest/UserGuide/ec2-instance-network-bandwidth.html"
+_CREDITS: Final = f"{_AWS}/AWSEC2/latest/UserGuide/burstable-credits-baseline-concepts.html"
+_ASG_COOL: Final = f"{_AWS}/autoscaling/ec2/userguide/ec2-auto-scaling-scaling-cooldowns.html"
+_ASG_TT: Final = f"{_AWS}/autoscaling/ec2/userguide/as-scaling-target-tracking.html"
+_AAS_TT: Final = (
+    f"{_AWS}/autoscaling/application/userguide/target-tracking-scaling-policy-overview.html"
+)
+_ECS_FAST: Final = (
+    "https://aws.amazon.com/about-aws/whats-new/2026/06/amazon-ecs-faster-autoscaling/"
+)
+_AURORA_FAST: Final = (
+    "https://aws.amazon.com/blogs/database/"
+    "aurora-serverless-faster-performance-enhanced-scaling-and-still-scales-down-to-zero/"
+)
+_AURORA: Final = f"{_AWS}/AmazonRDS/latest/AuroraUserGuide/aurora-serverless-v2.how-it-works.html"
+_ALB_SCALE: Final = (
+    "https://aws.amazon.com/blogs/networking-and-content-delivery/"
+    "using-load-balancer-capacity-unit-reservation-to-prepare-for-sharp-increases-in-traffic/"
+)
+_ALB: Final = f"{_AWS}/elasticloadbalancing/latest/application/application-load-balancers.html"
+_ELB_PRICE: Final = "https://aws.amazon.com/elasticloadbalancing/pricing/"
+_APIGW: Final = f"{_AWS}/apigateway/latest/developerguide/limits.html"
+_APIGW_HTTP: Final = f"{_AWS}/apigateway/latest/developerguide/http-api-quotas.html"
+_NAT: Final = f"{_AWS}/vpc/latest/userguide/nat-gateway-basics.html"
+_KMS: Final = f"{_AWS}/kms/latest/developerguide/requests-per-second.html"
+_SES: Final = f"{_AWS}/ses/latest/dg/quotas.html"
+_EFS: Final = f"{_AWS}/efs/latest/ug/performance.html"
+_SDK_RETRY: Final = f"{_AWS}/sdkref/latest/guide/feature-retry-behavior.html"
+_EKS_CAS: Final = f"{_AWS}/eks/latest/best-practices/cas.html"
+_HPA: Final = (
+    "https://v1-33.docs.kubernetes.io/docs/tasks/run-application/horizontal-pod-autoscale/"
+)
+_AKS_CAS: Final = f"{_AZURE}/aks/cluster-autoscaler"
+_AZ_SCALE: Final = f"{_AZURE}/azure-monitor/autoscale/autoscale-understanding-settings"
+_AZ_SCALE_REF: Final = f"{_AZURE}/templates/microsoft.insights/autoscalesettings"
+_AZ_SNAT: Final = f"{_AZURE}/app-service/troubleshoot-intermittent-outbound-connection-errors"
+_AZ_FUNC: Final = f"{_AZURE}/azure-functions/event-driven-scaling"
+_COSMOS: Final = f"{_AZURE}/cosmos-db/concepts-limits"
+_MIG_CPU: Final = f"{_GCP}/compute/docs/autoscaler/scaling-cpu"
+_RUN: Final = f"{_GCP}/run/docs/about-instance-autoscaling"
+_RUN_QUOTA: Final = f"{_GCP}/run/quotas"
+
+_ALL: Final[tuple[Fact, ...]] = (
+    # AWS Lambda
+    _doc(
+        "lambda.account_concurrency",
+        1000,
+        "requests at once",
+        "Function runs at once in an account and region, by default",
+        _LAMBDA,
+    ),
+    _doc(
+        "lambda.scale_per_10s",
+        1000,
+        "environments per 10 s",
+        "How fast one function can add environments",
+        _LAMBDA,
+    ),
+    _doc(
+        "lambda.rps_per_concurrency",
+        10,
+        "requests/s per unit",
+        "Requests a second allowed per unit of concurrency",
+        _LAMBDA,
+    ),
+    _doc(
+        "lambda.sqs_start",
+        5,
+        "runs at once",
+        "Runs at once when a queue starts to be read",
+        _LAMBDA_SQS,
+    ),
+    _doc(
+        "lambda.sqs_add_per_min",
+        300,
+        "runs per minute",
+        "How fast a queue's readers grow",
+        _LAMBDA_SQS,
+    ),
+    _doc("lambda.sqs_max", 1250, "runs at once", "Most runs at once for one queue", _LAMBDA_SQS),
+    _assumed(
+        "lambda.cold_start_ms",
+        500,
+        "ms",
+        "Time a new environment takes to start",
+        "the page gives a range, under 100 ms to over 1 second; set cold_start for your "
+        "runtime and package size",
+        _LAMBDA_ENV,
+    ),
+    _assumed(
+        "lambda.cold_share",
+        0.005,
+        "share",
+        "Requests that start a new environment while the load is steady",
+        "the page says cold starts are typically under 1% of invocations; half of that is assumed",
+        _LAMBDA_ENV,
+    ),
+    # EC2 Auto Scaling, ECS and Application Auto Scaling
+    _doc(
+        "asg.default_cooldown_s",
+        300,
+        "s",
+        "Warm-up of a new instance when the group sets none (its default cooldown)",
+        _ASG_COOL,
+    ),
+    _doc(
+        "asg.metric_period_s",
+        300,
+        "s",
+        "How often EC2 publishes CPU use without detailed monitoring",
+        _ASG_TT,
+    ),
+    _doc(
+        "asg.detailed_metric_period_s",
+        60,
+        "s",
+        "How often EC2 publishes CPU use with detailed monitoring",
+        _ASG_TT,
+    ),
+    _doc("ecs.cooldown_s", 300, "s", "Default cooldown of an ECS service's policies", _AAS_TT),
+    _derived(
+        "aws.alarm_points_out",
+        3,
+        "periods",
+        "Periods above the target before target tracking adds capacity",
+        _ECS_FAST,
+        "AWS measured 363 s from a load step to the scale-out at one-minute metrics and "
+        "86 s at 20-second metrics; three periods plus the time to publish them fits both",
+    ),
+    _derived(
+        "aws.metric_delay_s",
+        120,
+        "s",
+        "Time before a one-minute metric can be read",
+        _ECS_FAST,
+        "363 s less three one-minute periods and the minute in progress",
+    ),
+    _doc(
+        "aws.alarm_points_in",
+        15,
+        "periods",
+        "Periods under the target before capacity is removed",
+        _DDB_AS,
+        "stated for DynamoDB; EC2 and ECS document only that they scale in more gradually",
+    ),
+    _assumed(
+        "aws.scale_in_ratio",
+        0.9,
+        "x target",
+        "How far under the target the metric must be before capacity is removed",
+        "AWS says it waits until removing capacity would not cause swings, without a figure",
+        _ASG_TT,
+    ),
+    _derived(
+        "ecs.task_ready_s",
+        23,
+        "s",
+        "Time a new ECS task takes to run",
+        _ECS_FAST,
+        "386 s in all less 363 s to trigger, in the test AWS published; a large image or a "
+        "slow health check takes longer",
+    ),
+    _derived(
+        "ec2.instance_ready_s",
+        120,
+        "s",
+        "Time a new instance takes to serve requests",
+        _EKS_CAS,
+        "the page's own example of a node launch; set ready_after for your image",
+    ),
+    # DynamoDB
+    _doc("dynamodb.burst_s", 300, "s", "Unused provisioned capacity kept for bursts", _DDB_BURST),
+    _doc(
+        "dynamodb.on_demand_writes",
+        4000,
+        "writes/s",
+        "First throughput of an on-demand table",
+        _DDB_OD,
+    ),
+    _doc(
+        "dynamodb.on_demand_reads",
+        12000,
+        "reads/s",
+        "First throughput of an on-demand table",
+        _DDB_OD,
+    ),
+    _doc(
+        "dynamodb.on_demand_growth",
+        2,
+        "x previous peak",
+        "How far over its last peak an on-demand table can go at once",
+        _DDB_OD,
+    ),
+    _doc(
+        "dynamodb.on_demand_window_s",
+        1800,
+        "s",
+        "Time before a new peak counts as the previous one",
+        _DDB_OD,
+    ),
+    _doc(
+        "dynamodb.table_quota",
+        40000,
+        "units/s",
+        "Default quota per table, reads or writes",
+        _DDB_QUOTA,
+    ),
+    _doc(
+        "dynamodb.partition_reads", 3000, "units/s", "Most reads one partition serves", _DDB_BURST
+    ),
+    _doc(
+        "dynamodb.partition_writes", 1000, "units/s", "Most writes one partition serves", _DDB_BURST
+    ),
+    _doc(
+        "dynamodb.scale_out_periods",
+        2,
+        "minutes",
+        "Minutes above the target before provisioned capacity is raised",
+        _DDB_AS,
+    ),
+    _derived(
+        "dynamodb.scale_apply_s",
+        180,
+        "s",
+        "Time a capacity change takes to apply",
+        _DDB_AS,
+        "the page says several minutes",
+    ),
+    # Storage
+    _doc("gp2.iops_per_gib", 3, "IOPS/GiB", "Baseline of a gp2 volume (at least 100)", _GP2),
+    _doc("gp2.burst_iops", 3000, "IOPS", "What a gp2 volume under 1 TiB bursts to", _GP2),
+    _doc("gp2.credits", 5_400_000, "I/O credits", "Most credits a gp2 volume holds", _GP2),
+    _doc("gp3.iops", 3000, "IOPS", "Included with a gp3 volume; it never bursts", _GP2),
+    _doc("gp3.throughput_mib", 125, "MiB/s", "Included with a gp3 volume", _GP2),
+    _doc("st1.baseline_mib_per_tib", 40, "MiB/s per TiB", "Baseline of an st1 volume", _HDD),
+    _doc(
+        "st1.burst_mib_per_tib", 250, "MiB/s per TiB", "Burst of an st1 volume (500 at most)", _HDD
+    ),
+    _doc("sc1.baseline_mib_per_tib", 12, "MiB/s per TiB", "Baseline of an sc1 volume", _HDD),
+    _doc(
+        "sc1.burst_mib_per_tib", 80, "MiB/s per TiB", "Burst of an sc1 volume (250 at most)", _HDD
+    ),
+    _doc(
+        "efs.baseline_mib_per_tib",
+        50,
+        "MiB/s per TiB",
+        "Bursting mode's baseline (at least 1 MiB/s)",
+        _EFS,
+    ),
+    _doc(
+        "efs.burst_mib_per_tib",
+        100,
+        "MiB/s per TiB",
+        "Bursting mode's burst (at least 100 MiB/s)",
+        _EFS,
+    ),
+    _doc("efs.credits_tib", 2.1, "TiB", "Most burst credits of a file system under 1 TiB", _EFS),
+    _doc(
+        "ebs.instance_burst_s",
+        1800,
+        "s",
+        "How long a smaller instance sustains its maximum disk bandwidth, once a day",
+        _EBS_OPT,
+    ),
+    # Network
+    _derived(
+        "ec2.network_burst_s",
+        300,
+        "s",
+        "How long an instance keeps its burst bandwidth",
+        _NETWORK,
+        "the page says 5 to 60 minutes depending on the size; the shortest is used",
+    ),
+    _doc(
+        "nat.connections_per_destination",
+        55000,
+        "connections",
+        "Connections at once to one destination, per address of a NAT gateway",
+        _NAT,
+    ),
+    _doc("alb.idle_timeout_s", 60, "s", "Idle timeout of an application load balancer", _ALB),
+    _doc(
+        "alb.growth_s",
+        300,
+        "s",
+        "Time an application load balancer takes to double what it carries",
+        _ALB_SCALE,
+    ),
+    _doc("alb.lcu_connections", 25, "new connections/s", "New connections in one LCU", _ELB_PRICE),
+    # Quotas
+    _doc(
+        "apigateway.rps",
+        10000,
+        "requests/s",
+        "Account throttle, per region (2,500 in some newer regions)",
+        _APIGW,
+    ),
+    _doc("apigateway.burst", 5000, "requests", "Size of the throttle's token bucket", _APIGW),
+    _doc("apigateway.timeout_s", 30, "s", "Longest an HTTP API waits for its backend", _APIGW_HTTP),
+    _doc(
+        "kms.symmetric_rps",
+        10000,
+        "requests/s",
+        "Shared quota for symmetric operations in most regions",
+        _KMS,
+    ),
+    _doc("ses.sandbox_rps", 1, "emails/s", "Sending rate of an account in the sandbox", _SES),
+    _doc(
+        "sdk.max_attempts", 3, "attempts", "Tries an AWS SDK makes, the first included", _SDK_RETRY
+    ),
+    # Aurora Serverless
+    _doc("aurora.step_acu", 0.5, "ACU", "Smallest change of capacity", _AURORA),
+    _derived(
+        "aurora.doubling_s",
+        147,
+        "s",
+        "Time capacity takes to double under load",
+        _AURORA_FAST,
+        "AWS measured 22 minutes from 0.5 to 256 ACUs, which is nine doublings",
+    ),
+    _assumed(
+        "aurora.vcpu_per_acu",
+        0.25,
+        "vCPU",
+        "CPU that comes with one ACU (about 2 GiB of memory)",
+        "AWS says only 'corresponding CPU'; memory-optimised classes have 8 GiB per vCPU",
+        _AURORA,
+    ),
+    # Kubernetes
+    _doc("hpa.period_s", 15, "s", "How often a HorizontalPodAutoscaler looks at its metric", _HPA),
+    _doc("hpa.tolerance", 0.1, "share", "Difference from the target it ignores", _HPA),
+    _doc(
+        "hpa.scale_down_window_s",
+        300,
+        "s",
+        "It scales down to the highest count of this window",
+        _HPA,
+    ),
+    _doc("hpa.scale_up_pods", 4, "pods", "Pods it may add every 15 seconds", _HPA),
+    _doc(
+        "hpa.scale_up_percent",
+        100,
+        "%",
+        "Or the share of the running pods, whichever is more",
+        _HPA,
+    ),
+    _assumed(
+        "hpa.metric_delay_s",
+        30,
+        "s",
+        "Age of the CPU figure it reads",
+        "metrics are averaged over a short window before they are served",
+    ),
+    _assumed(
+        "pod.ready_s",
+        30,
+        "s",
+        "Time a new pod takes to be ready on a node with room",
+        "depends on the image and the readiness probe; set ready_after",
+    ),
+    _doc(
+        "cluster_autoscaler.scan_s", 10, "s", "How often it looks for pods without a node", _EKS_CAS
+    ),
+    _doc(
+        "cluster_autoscaler.unneeded_s",
+        600,
+        "s",
+        "How long a node must be unneeded before it is removed",
+        _AKS_CAS,
+    ),
+    # Azure
+    _doc(
+        "azure.autoscale_run_s",
+        60,
+        "s",
+        "How often autoscale rules run (30 to 60 seconds, by resource type)",
+        _AZ_SCALE,
+    ),
+    _doc(
+        "azure.autoscale_window_s",
+        300,
+        "s",
+        "Shortest window a rule can average over",
+        _AZ_SCALE_REF,
+    ),
+    _assumed(
+        "azure.cooldown_s",
+        300,
+        "s",
+        "Wait after a scale action when a rule gives none",
+        "the page's example uses five minutes",
+        _AZ_SCALE,
+    ),
+    _assumed(
+        "azure.vm_ready_s",
+        180,
+        "s",
+        "Time a new scale set instance takes to serve",
+        "not published; set ready_after for your image",
+    ),
+    _doc(
+        "appservice.snat_ports",
+        128,
+        "ports",
+        "Outbound ports an App Service instance starts with, per destination",
+        _AZ_SNAT,
+    ),
+    _doc(
+        "appservice.snat_reclaim_s",
+        240,
+        "s",
+        "Time before the port of a closed connection can be used again",
+        _AZ_SNAT,
+    ),
+    _doc(
+        "functions.http_instances_per_s",
+        1,
+        "instances/s",
+        "How fast Azure Functions adds instances for HTTP triggers",
+        _AZ_FUNC,
+    ),
+    _doc("cosmos.partition_rus", 10000, "RU/s", "Most one partition serves", _COSMOS),
+    # Google Cloud
+    _doc(
+        "mig.initialization_s",
+        60,
+        "s",
+        "Time a new instance is left out of the autoscaler's sums",
+        _MIG_CPU,
+    ),
+    _doc(
+        "mig.stabilization_s",
+        600,
+        "s",
+        "It keeps enough instances for the peak of this window",
+        _MIG_CPU,
+    ),
+    _assumed(
+        "mig.instance_ready_s",
+        60,
+        "s",
+        "Time a new instance takes to serve requests",
+        "the default initialization period is used; set ready_after for your image",
+        _MIG_CPU,
+    ),
+    _doc("run.target", 0.6, "share", "CPU and concurrency Cloud Run aims for per instance", _RUN),
+    _doc(
+        "run.max_instances",
+        100,
+        "instances",
+        "Default most instances per project and region",
+        _RUN_QUOTA,
+    ),
+    _doc(
+        "run.queue_s",
+        10,
+        "s",
+        "How long a request waits for an instance before it is refused (at least)",
+        _RUN,
+    ),
+    _doc("run.idle_s", 900, "s", "How long an idle instance may be kept", _RUN),
+    _assumed(
+        "run.cold_start_ms",
+        2000,
+        "ms",
+        "Time a new Cloud Run instance takes to start",
+        "not published; it depends on the image; set cold_start",
+    ),
+    # The application
+    _assumed(
+        "app.wait_cv",
+        0.5,
+        "ratio",
+        "Spread of the waits a definition gives (standard deviation over mean)",
+        "answers from a network service vary; 0 would make every percentile the average",
+    ),
+    _assumed(
+        "app.service_cv",
+        1.0,
+        "ratio",
+        "Spread of CPU time and query time around their average",
+        "exponential times are the usual starting point; measure yours and set variability",
+    ),
+    _assumed(
+        "app.arrival_cv",
+        1.0,
+        "ratio",
+        "Spread of the gaps between requests",
+        "many independent clients give random (Poisson) arrivals",
+    ),
+    _assumed(
+        "client.timeout_s",
+        60,
+        "s",
+        "How long a client waits when clients.timeout is unset",
+        "the idle timeout of an application load balancer",
+        _ALB,
+    ),
+)
+
+FACTS: Final[dict[str, Fact]] = {f.id: f for f in _ALL}
+"""Every fact by id."""
+
+
+def fact(id_: str) -> Fact:
+    """Return the fact ``id_``.
+
+    Raises:
+        KeyError: When there is none.
+    """
+    return FACTS[id_]
+
+
+def value_of(id_: str) -> float:
+    """Return the value of the fact ``id_``."""
+    return FACTS[id_].value
+
+
+@dataclass(frozen=True, slots=True)
+class BurstableSize:
+    """CPU credits of one burstable machine size.
+
+    One credit is one vCPU at 100% for one minute.
+
+    Attributes:
+        baseline: Share of its vCPUs a size sustains for ever.
+        earned_per_hour: Credits it earns each hour.
+        max_credits: Most earned credits it keeps.
+        initial: Credits it starts with.
+    """
+
+    baseline: float
+    earned_per_hour: float
+    max_credits: float
+    initial: float
+
+
+def _t(baseline: float, earned: float, launch: float = 0) -> BurstableSize:
+    return BurstableSize(baseline, earned, earned * 24, launch)
+
+
+_T3: Final = {
+    "nano": _t(0.05, 6),
+    "micro": _t(0.10, 12),
+    "small": _t(0.20, 24),
+    "medium": _t(0.20, 24),
+    "large": _t(0.30, 36),
+    "xlarge": _t(0.40, 96),
+    "2xlarge": _t(0.40, 192),
+}
+
+BURSTABLE_AWS: Final[dict[str, BurstableSize]] = {
+    "t2.nano": _t(0.05, 3, 30),
+    "t2.micro": _t(0.10, 6, 30),
+    "t2.small": _t(0.20, 12, 30),
+    "t2.medium": _t(0.20, 24, 60),
+    "t2.large": _t(0.30, 36, 60),
+    "t2.xlarge": _t(0.225, 54, 120),
+    "t2.2xlarge": _t(0.17, 81.6, 240),
+    **{f"{family}.{size}": v for family in ("t3", "t3a", "t4g") for size, v in _T3.items()},
+}
+"""CPU credits per T size: baseline, earned per hour, most kept, launch credits (T2 only).
+
+Source: "Key concepts for burstable performance instances" and "Standard mode concepts" in the
+Amazon EC2 User Guide, read 2026-12-25.
+"""
+
+
+def _b(percent: float, initial: float, banked: float, most: float) -> BurstableSize:
+    return BurstableSize(percent / 100, banked, most, initial)
+
+
+def _bv2(prefix: str) -> dict[str, BurstableSize]:
+    out: dict[str, BurstableSize] = {}
+    for vcpus in (2, 4, 8, 16, 32):
+        start, unit = vcpus * 30, vcpus * 0.6
+        if vcpus == 2:
+            out[f"Standard_B2t{prefix}_v2"] = _b(20, start, 24, 576)
+        out[f"Standard_B{vcpus}l{prefix}_v2"] = _b(30, start, unit * 30, unit * 720)
+        out[f"Standard_B{vcpus}{prefix}_v2"] = _b(40, start, unit * 40, unit * 960)
+    return out
+
+
+BURSTABLE_AZURE: Final[dict[str, BurstableSize]] = {
+    "Standard_B1ls": _b(5, 30, 3, 72),
+    "Standard_B1s": _b(10, 30, 6, 144),
+    "Standard_B1ms": _b(20, 30, 12, 288),
+    "Standard_B2s": _b(20, 60, 24, 576),
+    "Standard_B2ms": _b(30, 60, 36, 864),
+    "Standard_B4ms": _b(22.5, 120, 54, 1296),
+    "Standard_B8ms": _b(17, 240, 81, 1994),
+    "Standard_B12ms": _b(17, 360, 121, 2908),
+    "Standard_B16ms": _b(17, 480, 162, 3888),
+    "Standard_B20ms": _b(17, 600, 202, 4867),
+    **_bv2("s"),
+    "Standard_B2ats_v2": _b(20, 60, 24, 576),
+    **{k.replace("ls_v2", "als_v2"): v for k, v in _bv2("s").items() if k.endswith("ls_v2")},
+    **{f"Standard_B{n}as_v2": _b(40, n * 30, n * 24, n * 576) for n in (2, 4, 8, 16, 32)},
+}
+"""CPU credits per Azure B size, from the CPU Burst tables of the Bv1, Bsv2 and Basv2 pages.
+
+Sources: learn.microsoft.com/azure/virtual-machines/sizes/general-purpose/ ``bv1-series``,
+``bsv2-series`` and ``basv2-series``, read 2026-12-25.
+"""
+
+NETWORK_BASELINE_GBPS: Final[dict[str, float]] = {
+    "m5.large": 0.75,
+    "m5.xlarge": 1.25,
+    "m5.2xlarge": 2.5,
+    "m5.4xlarge": 5.0,
+    "m6g.large": 0.75,
+    "m6g.xlarge": 1.25,
+    "m6g.2xlarge": 2.5,
+    "m6g.4xlarge": 5.0,
+    "m6i.large": 0.781,
+    "m6i.xlarge": 1.562,
+    "m6i.2xlarge": 3.125,
+    "m6i.4xlarge": 6.25,
+    "m7a.medium": 0.39,
+    "m7a.large": 0.781,
+    "m7a.xlarge": 1.562,
+}
+"""Baseline bandwidth of sizes whose published figure is a burst ("up to").
+
+Source: "Specifications for Amazon EC2 general purpose instances", network table, read
+2026-12-25. A size that is not here keeps its published figure, and the result says that the
+figure may be a burst.
+"""
+
+
+@dataclass(frozen=True, slots=True)
+class DiskPath:
+    """What an instance can move to its volumes: baseline and maximum, bytes/s and IOPS."""
+
+    baseline_bps: float
+    maximum_bps: float
+    baseline_iops: float
+    maximum_iops: float
+
+
+def _ebs(mbps: float, max_mbps: float, iops: float, max_iops: float) -> DiskPath:
+    return DiskPath(mbps * 125_000, max_mbps * 125_000, iops, max_iops)
+
+
+def _ebs_family(
+    names: tuple[str, ...], rows: dict[str, tuple[float, float, float, float]]
+) -> dict[str, DiskPath]:
+    return {f"{n}.{size}": _ebs(*row) for n in names for size, row in rows.items()}
+
+
+EBS_BASELINE: Final[dict[str, DiskPath]] = {
+    **_ebs_family(
+        ("t3", "t4g"),
+        {
+            "nano": (43, 2085, 250, 11800),
+            "micro": (87, 2085, 500, 11800),
+            "small": (174, 2085, 1000, 11800),
+            "medium": (347, 2085, 2000, 11800),
+            "large": (695, 2780, 4000, 15700),
+            "xlarge": (695, 2780, 4000, 15700),
+            "2xlarge": (695, 2780, 4000, 15700),
+        },
+    ),
+    **_ebs_family(
+        ("m5",),
+        {
+            "large": (650, 4750, 3600, 18750),
+            "xlarge": (1150, 4750, 6000, 18750),
+            "2xlarge": (2300, 4750, 12000, 18750),
+            "4xlarge": (4750, 4750, 18750, 18750),
+        },
+    ),
+    **_ebs_family(
+        ("m6g", "c6g"),
+        {
+            "medium": (315, 4750, 2500, 20000),
+            "large": (630, 4750, 3600, 20000),
+            "xlarge": (1188, 4750, 6000, 20000),
+            "2xlarge": (2375, 4750, 12000, 20000),
+            "4xlarge": (4750, 4750, 20000, 20000),
+        },
+    ),
+    **_ebs_family(
+        ("m6i", "c6i"),
+        {
+            "large": (650, 10000, 3600, 40000),
+            "xlarge": (1250, 10000, 6000, 40000),
+            "2xlarge": (2500, 10000, 12000, 40000),
+            "4xlarge": (5000, 10000, 20000, 40000),
+        },
+    ),
+    **_ebs_family(
+        ("m7g", "c7g"),
+        {
+            "medium": (315, 10000, 2500, 40000),
+            "large": (630, 10000, 3600, 40000),
+            "xlarge": (1250, 10000, 6000, 40000),
+            "2xlarge": (2500, 10000, 12000, 40000),
+            "4xlarge": (5000, 10000, 20000, 40000),
+        },
+    ),
+    **_ebs_family(
+        ("c5",),
+        {
+            "large": (650, 4750, 4000, 20000),
+            "xlarge": (1150, 4750, 6000, 20000),
+            "2xlarge": (2300, 4750, 10000, 20000),
+            "4xlarge": (4750, 4750, 20000, 20000),
+        },
+    ),
+}
+"""Disk bandwidth and IOPS an instance size sustains, and its 30-minute maximum.
+
+Source: "Amazon EBS-optimized instance types" in the Amazon EC2 User Guide, read 2026-12-25.
+"""

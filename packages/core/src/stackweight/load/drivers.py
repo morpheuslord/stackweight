@@ -28,6 +28,7 @@ from stackweight.load.schema import (
 from stackweight.load.trace import TraceStore
 from stackweight.models.values import Unknown
 from stackweight.pricing.edge import check_viewers
+from stackweight.timeline.schema import LoadProfileDef
 from stackweight.units import Every, per_second
 
 __all__ = [
@@ -71,6 +72,8 @@ class LoadInputs(BaseModel):
         month: Which month of the stack's life to price, from 1. Stored data is the starting
             figure plus that many months of growth (see :mod:`stackweight.estimate.derived`).
             ``None`` means month 1 (a server uses the project's setting).
+        load_profile: How the load changes over time; replaces the definitions' own. With one,
+            an evaluation has a :attr:`~stackweight.scenario.evaluator.Evaluation.timeline`.
     """
 
     model_config = ConfigDict(extra="forbid", frozen=True)
@@ -81,6 +84,7 @@ class LoadInputs(BaseModel):
     time_profile: list[_NonNegative] | None = None
     viewers: dict[str, _NonNegative] | None = None
     month: Annotated[int, Field(ge=1, le=MAX_MONTH)] | None = None
+    load_profile: LoadProfileDef | None = None
 
     @model_validator(mode="after")
     def _profile(self) -> Self:

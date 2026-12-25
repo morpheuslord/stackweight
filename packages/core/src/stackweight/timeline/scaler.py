@@ -1,0 +1,228 @@
+"""Autoscaling through time: metrics that arrive late, waits, launches and removals.
+
+A :class:`Scaler` follows one :class:`~stackweight.timeline.rules.Scaling` rule. Each step it is
+given the average metric of the instances that are ready and warm; once per period it takes a
+reading, which it can only use ``delay`` seconds later, as published metrics are. Enough
+readings over the target add instances, which are paid for from their launch and serve
+``ready_after`` seconds later.
+"""
+
+from __future__ import annotations
+
+import math
+from collections import deque
+from dataclasses import dataclass, field
+from typing import Final
+
+from stackweight.timeline.facts import value_of
+from stackweight.timeline.rules import Scaling, Step
+from stackweight.timeline.schema import HostsDef
+
+__all__ = ["Change", "Hosts", "Scaler"]
+
+_SMALL: Final = 1e-9
+
+
+@dataclass(frozen=True, slots=True)
+class Change:
+    """One change of the number of instances wanted."""
+
+    at: float
+    before: float
+    after: float
+    metric: float
+
+
+@dataclass(slots=True)
+class Hosts:
+    """The machines containers run on, added when there is no room for a new one."""
+
+    per_host: float
+    count: float
+    most: float
+    ready_after: float
+    launching: deque[tuple[float, float]] = field(default_factory=deque)
+    unneeded_since: float | None = None
+    fewest: float = 0.0
+
+    @staticmethod
+    def of(given: HostsDef) -> Hosts:
+        """Build it from the definition."""
+        ready = given.ready_after
+        return Hosts(
+            given.per_host,
+            given.count,
+            given.max if given.max is not None else given.count,
+            ready if ready is not None else value_of("ec2.instance_ready_s"),
+            fewest=given.count,
+        )
+
+    def room(self, now: float) -> float:
+        """Return how many containers fit on the machines that are ready."""
+        while self.launching and self.launching[0][0] <= now:
+            self.count += self.launching.popleft()[1]
+        return self.count * self.per_host
+
+    @property
+    def paid(self) -> float:
+        """Machines paid for: ready or starting."""
+        return self.count + sum(n for _, n in self.launching)
+
+    def ask(self, now: float, wanted: float) -> None:
+        """Start or remove machines so ``wanted`` containers fit."""
+        needed = math.ceil(wanted / self.per_host - _SMALL)
+        if needed > self.paid:
+            more = min(needed, self.most) - self.paid
+            if more > 0:
+                ready = now + value_of("cluster_autoscaler.scan_s") + self.ready_after
+                self.launching.append((ready, more))
+            self.unneeded_since = None
+        elif needed < self.count and not self.launching:
+            if self.unneeded_since is None:
+                self.unneeded_since = now
+            elif now - self.unneeded_since >= value_of("cluster_autoscaler.unneeded_s"):
+                self.count = max(needed, self.fewest)
+                self.unneeded_since = None
+        else:
+            self.unneeded_since = None
+
+
+@dataclass(slots=True)
+class Scaler:
+    """One group's instances through time.
+
+    Attributes:
+        rule: How it scales.
+        ready_after: Seconds from launch to the first request.
+        ready: Instances that serve requests.
+        whole: Whether instances come in whole numbers (a table's throughput does not).
+        hosts: The machines its containers need.
+        changes: Every change of the wanted count.
+    """
+
+    rule: Scaling
+    ready_after: float
+    ready: float
+    whole: bool = True
+    hosts: Hosts | None = None
+    changes: list[Change] = field(default_factory=list)
+    _launching: deque[tuple[float, float]] = field(default_factory=deque)
+    _cold: deque[tuple[float, float]] = field(default_factory=deque)
+    _sum: float = 0.0
+    _seconds: float = 0.0
+    _pending: deque[tuple[float, float]] = field(default_factory=deque)
+    _over: int = 0
+    _under: int = 0
+    _last_out: float = -math.inf
+    _last_change: float = -math.inf
+    _wishes: deque[tuple[float, float]] = field(default_factory=deque)
+
+    @property
+    def wanted(self) -> float:
+        """Instances wanted: ready or on their way."""
+        return self.ready + sum(n for _, n in self._launching)
+
+    def warm(self, now: float) -> float:
+        """Return the ready instances whose figures count in the metric."""
+        while self._cold and self._cold[0][0] <= now:
+            self._cold.popleft()
+        return max(self.ready - sum(n for _, n in self._cold), min(self.ready, 1.0))
+
+    def arrive(self, now: float) -> None:
+        """Put the instances that finished starting into service."""
+        room = self.hosts.room(now) if self.hosts is not None else math.inf
+        waiting: deque[tuple[float, float]] = deque()
+        while self._launching and self._launching[0][0] <= now:
+            due, count = self._launching.popleft()
+            fits = max(0.0, min(count, room - self.ready))
+            if fits:
+                self.ready += fits
+                if self.rule.warm_up > self.ready_after:
+                    self._cold.append((due + self.rule.warm_up - self.ready_after, fits))
+            if fits < count:
+                waiting.append((now + self.ready_after, count - fits))
+        waiting.extend(self._launching)
+        self._launching = waiting
+
+    def observe(self, now: float, step: float, metric: float) -> None:
+        """Take the metric of the step that ends at ``now`` into account."""
+        self._sum += metric * step
+        self._seconds += step
+        if self._seconds + _SMALL >= self.rule.period:
+            readings = max(1, round(self._seconds / self.rule.period))
+            value = self._sum / self._seconds
+            for _ in range(readings):
+                self._pending.append((now + self.rule.delay, value))
+            self._sum = self._seconds = 0.0
+        while self._pending and self._pending[0][0] <= now + _SMALL:
+            self._decide(now, self._pending.popleft()[1])
+        if self.hosts is not None:
+            self.hosts.ask(now, self.wanted)
+
+    def _decide(self, now: float, value: float) -> None:
+        rule = self.rule
+        if rule.target is None:
+            high = value >= rule.steps[0].above
+            low = value < rule.under
+        else:
+            high = value > rule.target * (1 + rule.tolerance)
+            low = value < rule.target * min(rule.scale_in_ratio, 1 - rule.tolerance)
+        self._over = self._over + 1 if high else 0
+        self._under = self._under + 1 if low else 0
+        wish = self._wish(now, value)
+        if rule.window_in:
+            self._wishes.append((now, wish))
+            while self._wishes and self._wishes[0][0] < now - rule.window_in:
+                self._wishes.popleft()
+        current = self.wanted
+        if self._over >= rule.points_out and now - self._last_out >= rule.cooldown_out:
+            after = min(max(wish, current), rule.max)
+            if rule.burst_out is not None:
+                count, share = rule.burst_out
+                periods = max(1.0, 60.0 / rule.period) if rule.period > 15 else 1.0
+                after = min(after, current + max(count, current * share) * periods)
+            if after > current + _SMALL:
+                self._launch(now, after - current)
+                self._last_out = self._last_change = now
+                self.changes.append(Change(now, current, after, value))
+                self._over = 0
+            return
+        ready_to_shrink = self._under >= rule.points_in and not self._launching
+        if not ready_to_shrink or now - self._last_change < rule.cooldown_in or self._cold:
+            return
+        floor = max((w for _, w in self._wishes), default=wish) if rule.window_in else wish
+        after = max(min(floor, current), rule.min)
+        if after < current - _SMALL:
+            self.ready = after
+            self._last_change = now
+            self.changes.append(Change(now, current, after, value))
+
+    def _wish(self, now: float, value: float) -> float:
+        """Return the count this reading asks for."""
+        rule = self.rule
+        base = self.warm(now)
+        if rule.target is None:
+            chosen: Step | None = None
+            for step in rule.steps:
+                if value >= step.above:
+                    chosen = step
+            current = self.wanted
+            if chosen is not None:
+                more = chosen.add
+                if chosen.percent:
+                    share = current * chosen.percent / 100
+                    more = max(1.0, math.floor(share))
+                # Instances still starting count, so one breach does not add them twice.
+                return max(current, self.ready + more)
+            if value < rule.under:
+                return current - rule.remove
+            return current
+        wish = base * value / rule.target
+        if abs(value / rule.target - 1) <= rule.tolerance:
+            wish = base
+        return math.ceil(wish - 1e-6) if self.whole else wish
+
+    def _launch(self, now: float, count: float) -> None:
+        self._launching.append((now + self.ready_after, count))
+        if self.hosts is not None:
+            self.hosts.ask(now, self.wanted)

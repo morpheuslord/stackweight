@@ -1,0 +1,305 @@
+"""What a simulated stretch of time costs.
+
+The estimate engine prices a month. For a profile it is asked again with the averages of the
+simulation: instances, table throughput and database capacity at their average over the
+profile, usage at the average load that was served, retries included. That keeps every price,
+tier and allowance the same as in the estimate, and gives the monthly cost if the profile
+repeats all month.
+
+The same line items are then laid over the hours: what is paid per instance follows the
+instances of that hour, what is paid per use follows the load of that hour, and the rest is the
+same every hour. The hours add up to the month.
+"""
+
+from __future__ import annotations
+
+import math
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, field
+from decimal import Decimal
+from typing import Final
+
+from stackweight.estimate.model import LineItem, UsageMap
+from stackweight.graph.build import StackGraph
+from stackweight.load.targets import resolve_target
+from stackweight.models.resource import Resource
+from stackweight.models.values import AttrValue, JSONValue, Source
+from stackweight.timeline.model import LoadModel, Pool, Station
+from stackweight.timeline.result import CostSeries
+from stackweight.timeline.simulate import Run
+
+__all__ = ["HOURS_PER_MONTH", "Averages", "averages_of", "cost_series", "with_counts"]
+
+HOURS_PER_MONTH: Final = 730
+_HOUR: Final = 3600.0
+_CENT: Final = Decimal("0.0001")
+
+_COUNTS: Final[Mapping[str, tuple[str, ...]]] = {
+    "aws_autoscaling_group": ("desired_capacity",),
+    "aws_ecs_service": ("desired_count",),
+    "aws_eks_node_group": ("scaling_config", "desired_size"),
+    "azurerm_linux_virtual_machine_scale_set": ("instances",),
+    "azurerm_windows_virtual_machine_scale_set": ("instances",),
+    "azurerm_orchestrated_virtual_machine_scale_set": ("instances",),
+    "azurerm_service_plan": ("worker_count",),
+    "azurerm_kubernetes_cluster_node_pool": ("node_count",),
+    "google_compute_instance_group_manager": ("target_size",),
+    "google_compute_region_instance_group_manager": ("target_size",),
+    "google_container_node_pool": ("node_count",),
+}
+"""The attribute that says how many instances a group runs, by type."""
+
+
+@dataclass(slots=True)
+class Averages:
+    """The averages of a simulation that its cost rests on.
+
+    Attributes:
+        counts: Average instances by address, for resources whose code names their number.
+        ratios: Average instances over those at the start, by address, for the others.
+        tables: Average provisioned units by address and attribute.
+        usage: Usage figures that follow from the simulation, by address.
+        rates: Events per second by action, retries included.
+        paid: Instances paid for in each hour over their average, by address.
+        load: Load of each hour over its average.
+        starts: The start of each hour, in seconds.
+        lengths: The length of each, in seconds.
+        shown: Average instances by the label shown.
+    """
+
+    counts: dict[str, float] = field(default_factory=dict)
+    ratios: dict[str, float] = field(default_factory=dict)
+    tables: dict[str, dict[str, float]] = field(default_factory=dict)
+    usage: dict[str, dict[str, float]] = field(default_factory=dict)
+    rates: dict[str, float] = field(default_factory=dict)
+    paid: dict[str, list[float]] = field(default_factory=dict)
+    load: list[float] = field(default_factory=list)
+    starts: list[float] = field(default_factory=list)
+    lengths: list[float] = field(default_factory=list)
+    shown: dict[str, float] = field(default_factory=dict)
+
+
+def _mean(values: Sequence[float]) -> float:
+    return math.fsum(values) / len(values) if values else 0.0
+
+
+class _Reader:
+    """Averages the steps of a run, the first ``steps`` or all of them."""
+
+    def __init__(self, model: LoadModel, run: Run, graph: StackGraph, steps: int | None) -> None:
+        self.model = model
+        self.run = run
+        self.graph = graph
+        self.count = len(run.times) if steps is None else min(steps, len(run.times))
+        per = max(1, round(_HOUR / run.step_s))
+        self.hours = [range(i, min(i + per, self.count)) for i in range(0, self.count, per)]
+        self.out = Averages()
+
+    def mean(self, values: Sequence[float]) -> float:
+        return _mean(values[: self.count])
+
+    def by_hour(self, values: Sequence[float]) -> list[float]:
+        """Return each hour's average over the whole average."""
+        average = self.mean(values)
+        if average <= 0:
+            return [1.0] * len(self.hours)
+        return [_mean([values[n] for n in hour]) / average for hour in self.hours]
+
+    def read(self) -> Averages:
+        out, series = self.out, self.run.series
+        out.starts = [self.run.times[h.start] for h in self.hours]
+        out.lengths = [len(h) * self.run.step_s for h in self.hours]
+        actions = range(len(self.model.actions))
+        total = [math.fsum(series.attempts[i][n] for i in actions) for n in range(self.count)]
+        out.load = self.by_hour(total)
+        for i, action in enumerate(self.model.actions):
+            flow = series.attempts[i] if action.external else series.served[i]
+            out.rates[action.name] = self.mean(flow)
+        for p, pool in enumerate(self.model.pools):
+            self._pool(p, pool)
+        for s, station in enumerate(self.model.stations):
+            self._station(s, station)
+        return out
+
+    def _instances(
+        self, kind: str, label: str, members: Sequence[str], before: float, paid: Sequence[float]
+    ) -> None:
+        average, shape = self.mean(paid), self.by_hour(paid)
+        self.out.shown[label] = average
+        for address in members:
+            self.out.paid[address] = shape
+            if kind in _COUNTS:
+                self.out.counts[address] = average / len(members)
+            elif before > 0:
+                self.out.ratios[address] = average / before
+
+    def _pool(self, p: int, pool: Pool) -> None:
+        group, paid = pool.group, self.run.series.paid[p]
+        coded = group.instances * len(pool.members)
+        if group.elastic is None and (group.scaling is not None or pool.instances != coded):
+            self._instances(group.type, pool.label, pool.members, coded, paid)
+        elif group.elastic is not None and group.elastic.kind == "acu":
+            average, shape = self.mean(paid), self.by_hour(paid)
+            self.out.shown[pool.label] = average
+            for address in pool.members:
+                hours = average * HOURS_PER_MONTH / len(pool.members)
+                self.out.usage[address] = {"acu_hours_per_month": hours}
+                self.out.paid[address] = shape
+        hosts = self.run.series.hosts.get(p)
+        if hosts is None or group.hosts is None or group.hosts.group is None:
+            return
+        members = resolve_target(group.hosts.group, self.graph.resources)
+        if members:
+            kind = self.graph.resources[members[0]].type
+            self._instances(kind, members[0], members, group.hosts.count, hosts)
+
+    def _station(self, s: int, station: Station) -> None:
+        series, members = self.run.series, self.model.pools[station.pool].members
+        surplus = series.surplus.get(s, [])[: self.count]
+        if any(surplus):
+            vcpu_hours = math.fsum(surplus) / 1000 / _HOUR
+            monthly = vcpu_hours * HOURS_PER_MONTH * _HOUR / (self.count * self.run.step_s)
+            for address in members:
+                figures = self.out.usage.setdefault(address, {})
+                figures["cpu_credit_vcpu_hours_per_month"] = monthly / len(members)
+        units = series.capacity.get(s)
+        if units is not None and station.autoscale is not None:
+            name = "read_capacity" if station.dimension == "db_read_per_s" else "write_capacity"
+            for address in members:
+                self.out.tables.setdefault(address, {})[name] = self.mean(units)
+                self.out.paid.setdefault(address, self.by_hour(units))
+
+
+def averages_of(
+    model: LoadModel, run: Run, graph: StackGraph, steps: int | None = None
+) -> Averages:
+    """Return the averages of ``run`` that its cost rests on.
+
+    Args:
+        model: The model that was run.
+        run: The run.
+        graph: The stack, to find the machines behind containers.
+        steps: Only look at this many first steps; all of them when None.
+    """
+    return _Reader(model, run, graph, steps).read()
+
+
+def _replaced(value: JSONValue, path: Sequence[str], number: float) -> JSONValue:
+    """Return a nested attribute value with one number replaced."""
+    if not path:
+        return number
+    if isinstance(value, list):
+        return [_replaced(value[0], path, number), *value[1:]] if value else value
+    if isinstance(value, dict):
+        return {**value, path[0]: _replaced(value.get(path[0]), path[1:], number)}
+    return value
+
+
+def _set(resource: Resource, path: Sequence[str], number: float) -> Resource:
+    name, rest = path[0], path[1:]
+    old = resource.attributes.get(name)
+    number = round(number, 6)
+    value = _replaced(old.value if old is not None else None, rest, number) if rest else number
+    if rest and old is None:
+        return resource
+    attributes = {**resource.attributes, name: AttrValue(value=value, source=Source.OVERRIDE)}
+    return resource.model_copy(update={"attributes": attributes})
+
+
+def with_counts(graph: StackGraph, averages: Averages) -> StackGraph:
+    """Return ``graph`` with every group at its average size."""
+    changed: dict[str, Resource] = {}
+    for address, count in averages.counts.items():
+        resource = graph.resources[address]
+        changed[address] = _set(resource, _COUNTS[resource.type], count)
+    for address, figures in averages.tables.items():
+        resource = graph.resources[address]
+        for name, units in figures.items():
+            resource = _set(resource, (name,), units)
+        changed[address] = resource
+    if not changed:
+        return graph
+    return graph.model_copy(update={"resources": {**graph.resources, **changed}})
+
+
+def merged_usage(usage: UsageMap, averages: Averages) -> UsageMap:
+    """Return ``usage`` with the figures the simulation gives."""
+    out = {address: dict(keys) for address, keys in usage.items()}
+    for address, figures in averages.usage.items():
+        for key, value in figures.items():
+            out.setdefault(address, {}).setdefault(key, value)
+    return out
+
+
+def monthly_of(items: Sequence[LineItem], averages: Averages) -> dict[int, Decimal]:
+    """Return each priced item's monthly cost at the average size of its group, by position."""
+    out: dict[int, Decimal] = {}
+    for n, item in enumerate(items):
+        if item.monthly_usd is None:
+            continue
+        ratio = averages.ratios.get(item.address)
+        scaled = ratio is not None and item.category != "usage"
+        out[n] = item.monthly_usd * Decimal(repr(ratio)) if scaled else item.monthly_usd
+    return out
+
+
+def cost_series(
+    items: Sequence[LineItem],
+    averages: Averages,
+    *,
+    steady: Decimal | None,
+    repeats: bool,
+) -> CostSeries:
+    """Lay the monthly line items over the hours of the profile.
+
+    Args:
+        items: The line items of the estimate at the averages.
+        averages: The averages.
+        steady: The monthly total of the estimate without a profile.
+        repeats: Whether the profile repeats.
+    """
+    monthly = monthly_of(items, averages)
+    flat = Decimal(0)
+    by_load = Decimal(0)
+    by_count: dict[str, Decimal] = {}
+    for n, usd in monthly.items():
+        item = items[n]
+        if item.address in averages.paid and (
+            item.category != "usage"
+            or "acu" in item.unit.lower()
+            or item.component_id == "serverless_capacity"
+        ):
+            by_count[item.address] = by_count.get(item.address, Decimal(0)) + usd
+        elif item.category == "usage" or item.flow is not None:
+            by_load += usd
+        else:
+            flat += usd
+    hours: list[Decimal] = []
+    for n, length in enumerate(averages.lengths):
+        month = flat + by_load * Decimal(repr(averages.load[n]))
+        for address, usd in by_count.items():
+            month += usd * Decimal(repr(averages.paid[address][n]))
+        share = Decimal(repr(length / _HOUR)) / HOURS_PER_MONTH
+        hours.append((month * share).quantize(_CENT))
+    total = sum(hours, Decimal(0))
+    whole = sum(monthly.values(), Decimal(0))
+    seconds = Decimal(repr(math.fsum(averages.lengths) / _HOUR))
+    extra = None
+    if not repeats and steady is not None:
+        extra = (total - steady * seconds / HOURS_PER_MONTH).quantize(_CENT)
+    note = (
+        "The monthly figure is the estimate with the average instances and load of the profile. "
+        "Hours share it by the instances and the load they had."
+    )
+    if any(item.monthly_usd is None for item in items):
+        note += " Parts without a price are not in it."
+    return CostSeries(
+        starts_s=averages.starts,
+        usd=hours,
+        total_usd=total,
+        usd_per_month=whole.quantize(_CENT) if repeats else None,
+        steady_usd_per_month=steady,
+        extra_usd=extra,
+        average_instances={k: round(v, 3) for k, v in sorted(averages.shown.items())},
+        note=note,
+    )

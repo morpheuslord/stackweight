@@ -15,7 +15,8 @@ operations on ``<op>_per_s``, ``bytes_in`` and ``bytes_out`` on ``network_bps``,
 ``service_call`` is a request one part of the application makes to another service, inside or
 outside the stack. ``scan_bytes`` is data an engine
 billed by the terabyte reads to answer a query (Athena, BigQuery): it is not moved over the
-network, so it makes no data flow.
+network, so it makes no data flow. ``disk_io`` and ``disk_bytes`` are the reads and writes a
+machine makes to its volumes, compared with what the volume and the machine sustain.
 
 Custom operations are written ``custom:<name>``; they are counts and put demand on the
 dimension ``custom:<name>_per_s``, which is a plain string rather than a :class:`Dimension`.
@@ -69,6 +70,8 @@ class Operation(StrEnum):
     LOG_BYTES = "log_bytes"
     SERVICE_CALL = "service_call"
     SCAN_BYTES = "scan_bytes"
+    DISK_IO = "disk_io"
+    DISK_BYTES = "disk_bytes"
 
     @staticmethod
     def custom(name: str) -> str:
@@ -109,6 +112,8 @@ class Dimension(StrEnum):
     LOG_BYTES_PER_S = "log_bytes_per_s"
     SERVICE_CALL_PER_S = "service_call_per_s"
     SCAN_BYTES_PER_S = "scan_bytes_per_s"
+    DISK_IO_PER_S = "disk_io_per_s"
+    DISK_BYTES_PER_S = "disk_bytes_per_s"
     NETWORK_BPS = "network_bps"
     CPU_MS_PER_S = "cpu_ms_per_s"
     MEMORY_MB = "memory_mb"
@@ -123,6 +128,7 @@ _BYTE_OPERATIONS: Final = frozenset(
         Operation.BYTES_STORED,
         Operation.LOG_BYTES,
         Operation.SCAN_BYTES,
+        Operation.DISK_BYTES,
     }
 )
 _MS_OPERATIONS: Final = frozenset({Operation.FUNCTION_MS, Operation.CPU_MS})
@@ -162,6 +168,7 @@ DIMENSION_UNITS: Final[dict[Dimension, str]] = {
     Dimension.FUNCTION_MS_PER_S: "ms/s",
     Dimension.LOG_BYTES_PER_S: "B/s",
     Dimension.SCAN_BYTES_PER_S: "B/s",
+    Dimension.DISK_BYTES_PER_S: "B/s",
     Dimension.NETWORK_BPS: "B/s",
     Dimension.CPU_MS_PER_S: "ms/s",
     Dimension.MEMORY_MB: "MB",

@@ -92,6 +92,106 @@
         }
       ]
     },
+    "ClientsDef": {
+      "additionalProperties": false,
+      "description": "How the callers of the application behave.\n\nAttributes:\n    timeout: How long they wait for an answer.\n    retries: How many times they try again after a failure.\n    backoff: Average wait before a retry.\n    arrivals: Spread of the gaps between requests; 1 is random, 0 is a metronome.\n    waits: Spread of the waits the definitions give for other services.\n    abandoned_work: Whether the application still works on requests whose caller has\n        gone. When it does, an overload does not end by itself: see the load model page.",
+      "properties": {
+        "abandoned_work": {
+          "default": false,
+          "title": "Abandoned Work",
+          "type": "boolean"
+        },
+        "arrivals": {
+          "anyOf": [
+            {
+              "maximum": 20,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Arrivals"
+        },
+        "backoff": {
+          "$ref": "#/$defs/Seconds",
+          "default": 1.0
+        },
+        "retries": {
+          "default": 0,
+          "maximum": 20,
+          "minimum": 0,
+          "title": "Retries",
+          "type": "integer"
+        },
+        "timeout": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Seconds"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "waits": {
+          "anyOf": [
+            {
+              "maximum": 20,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Waits"
+        }
+      },
+      "title": "ClientsDef",
+      "type": "object"
+    },
+    "ColdCacheDef": {
+      "additionalProperties": false,
+      "description": "A cache that starts empty: after a deploy, a flush or a failover.\n\nWhile it is cold, relations with a ``miss_ratio`` miss every time and request steps marked\n``on_miss`` always run; both return to their usual share as the cache fills.\n\nAttributes:\n    at: When it is emptied.\n    warms_in: How long until about 95% of the usual hits are back.",
+      "properties": {
+        "at": {
+          "$ref": "#/$defs/Seconds",
+          "default": 0.0
+        },
+        "warms_in": {
+          "$ref": "#/$defs/Seconds",
+          "default": 900.0
+        }
+      },
+      "title": "ColdCacheDef",
+      "type": "object"
+    },
+    "ConnectionsDef": {
+      "additionalProperties": false,
+      "description": "The connection pool each instance keeps to a database or a cache.\n\nAttributes:\n    to: What it connects to.\n    per_instance: Most connections one instance opens.",
+      "properties": {
+        "per_instance": {
+          "maximum": 100000,
+          "minimum": 1,
+          "title": "Per Instance",
+          "type": "integer"
+        },
+        "to": {
+          "$ref": "#/$defs/Target"
+        }
+      },
+      "required": [
+        "to",
+        "per_instance"
+      ],
+      "title": "ConnectionsDef",
+      "type": "object"
+    },
     "Dimension": {
       "description": "Capacity dimensions that operations put demand on and benchmarks give capacity for.",
       "enum": [
@@ -109,6 +209,8 @@
         "log_bytes_per_s",
         "service_call_per_s",
         "scan_bytes_per_s",
+        "disk_io_per_s",
+        "disk_bytes_per_s",
         "network_bps",
         "cpu_ms_per_s",
         "memory_mb",
@@ -190,6 +292,52 @@
       "title": "DriverDef",
       "type": "object"
     },
+    "EventDef": {
+      "additionalProperties": false,
+      "description": "Something that goes wrong for a while.\n\nAttributes:\n    target: What it happens to.\n    at: When it starts.\n    lasts: How long it lasts.\n    capacity: The share of its capacity that is left (0.5 when one zone of two is gone).\n    slower: How many times longer it takes to answer.\n    label: The name shown.",
+      "properties": {
+        "at": {
+          "$ref": "#/$defs/Seconds"
+        },
+        "capacity": {
+          "$ref": "#/$defs/Share",
+          "default": 1.0
+        },
+        "label": {
+          "anyOf": [
+            {
+              "maxLength": 100,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Label"
+        },
+        "lasts": {
+          "$ref": "#/$defs/Seconds",
+          "default": 600.0
+        },
+        "slower": {
+          "default": 1.0,
+          "maximum": 100000,
+          "minimum": 0.01,
+          "title": "Slower",
+          "type": "number"
+        },
+        "target": {
+          "$ref": "#/$defs/Target"
+        }
+      },
+      "required": [
+        "target",
+        "at"
+      ],
+      "title": "EventDef",
+      "type": "object"
+    },
     "Every": {
       "enum": [
         "second",
@@ -199,6 +347,33 @@
         "month"
       ],
       "type": "string"
+    },
+    "GoalsDef": {
+      "additionalProperties": false,
+      "description": "What the application promises; a moment that breaks one is reported.\n\nAttributes:\n    p95: The response time 95% of the requests of every action stay within.\n    errors: The largest share of requests that may fail.\n    queue_age: The longest a message may wait in a queue.",
+      "properties": {
+        "errors": {
+          "$ref": "#/$defs/Share",
+          "default": 0.01
+        },
+        "p95": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Millis"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "queue_age": {
+          "$ref": "#/$defs/Seconds",
+          "default": 900.0
+        }
+      },
+      "title": "GoalsDef",
+      "type": "object"
     },
     "HopDef": {
       "additionalProperties": false,
@@ -242,6 +417,63 @@
         "to"
       ],
       "title": "HopDef",
+      "type": "object"
+    },
+    "HostsDef": {
+      "additionalProperties": false,
+      "description": "The machines that containers run on, when they can run out of room.\n\nAttributes:\n    per_host: Instances (pods, tasks) that fit on one machine.\n    count: Machines at the start.\n    max: Most machines the node group or cluster autoscaler may reach.\n    ready_after: Time a new machine takes to accept work.\n    group: The node group, whose cost then follows the number of machines.",
+      "properties": {
+        "count": {
+          "exclusiveMinimum": 0,
+          "title": "Count",
+          "type": "number"
+        },
+        "group": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Target"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "max": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Max"
+        },
+        "per_host": {
+          "exclusiveMinimum": 0,
+          "title": "Per Host",
+          "type": "number"
+        },
+        "ready_after": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Seconds"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "per_host",
+        "count"
+      ],
+      "title": "HostsDef",
       "type": "object"
     },
     "IncludedDef": {
@@ -305,6 +537,240 @@
         }
       ]
     },
+    "Level": {
+      "maximum": 10000,
+      "minimum": 0,
+      "type": "number"
+    },
+    "LoadProfileDef": {
+      "additionalProperties": false,
+      "description": "The load over time of every action, with exceptions and events.\n\nAttributes:\n    per_action: Actions with a shape of their own, such as a job that runs at night.\n    cold_cache: A cache that starts empty at some point.\n    events: Things that go wrong on the way.",
+      "properties": {
+        "at": {
+          "$ref": "#/$defs/Seconds",
+          "default": 1800.0
+        },
+        "begin": {
+          "$ref": "#/$defs/Level",
+          "default": 1.0
+        },
+        "cold_cache": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ColdCacheDef"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "days": {
+          "anyOf": [
+            {
+              "items": {
+                "$ref": "#/$defs/Level"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Days"
+        },
+        "duration": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Seconds"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "events": {
+          "items": {
+            "$ref": "#/$defs/EventDef"
+          },
+          "maxItems": 50,
+          "title": "Events",
+          "type": "array"
+        },
+        "fall": {
+          "$ref": "#/$defs/Seconds",
+          "default": 300.0
+        },
+        "half_life": {
+          "$ref": "#/$defs/Seconds",
+          "default": 7200.0
+        },
+        "hold": {
+          "$ref": "#/$defs/Seconds",
+          "default": 1800.0
+        },
+        "hours": {
+          "anyOf": [
+            {
+              "items": {
+                "$ref": "#/$defs/Level"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Hours"
+        },
+        "kind": {
+          "$ref": "#/$defs/ProfileKind",
+          "default": "steady"
+        },
+        "on_day": {
+          "default": false,
+          "title": "On Day",
+          "type": "boolean"
+        },
+        "peak": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Level"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "peak_hour": {
+          "default": 20.0,
+          "maximum": 24,
+          "minimum": 0,
+          "title": "Peak Hour",
+          "type": "number"
+        },
+        "per_action": {
+          "additionalProperties": {
+            "$ref": "#/$defs/ShapeDef"
+          },
+          "title": "Per Action",
+          "type": "object"
+        },
+        "points": {
+          "anyOf": [
+            {
+              "items": {
+                "maxItems": 2,
+                "minItems": 2,
+                "prefixItems": [
+                  {
+                    "$ref": "#/$defs/Seconds"
+                  },
+                  {
+                    "anyOf": [
+                      {
+                        "$ref": "#/$defs/Level"
+                      },
+                      {
+                        "type": "number"
+                      }
+                    ]
+                  }
+                ],
+                "type": "array"
+              },
+              "maxItems": 20000,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Points"
+        },
+        "repeats": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Repeats"
+        },
+        "rise": {
+          "$ref": "#/$defs/Seconds",
+          "default": 60.0
+        },
+        "step": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Seconds"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "to": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Level"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "trough": {
+          "$ref": "#/$defs/Level",
+          "default": 0.3
+        },
+        "unit": {
+          "$ref": "#/$defs/PointsUnit",
+          "default": "multiplier"
+        }
+      },
+      "title": "LoadProfileDef",
+      "type": "object"
+    },
+    "LockDef": {
+      "additionalProperties": false,
+      "description": "Rows or keys that many requests change, so they take turns.\n\nNothing in the stack's code shows this, so it is an assumption you make: the share of\nthe writes that meet on the busiest row, and how long each holds its lock.\n\nAttributes:\n    share: Share of ``db_write`` operations that lock the busiest row.\n    held: How long one of them holds the lock, the network round trips of its\n        transaction included.",
+      "properties": {
+        "held": {
+          "$ref": "#/$defs/Millis"
+        },
+        "share": {
+          "$ref": "#/$defs/Share"
+        }
+      },
+      "required": [
+        "share",
+        "held"
+      ],
+      "title": "LockDef",
+      "type": "object"
+    },
+    "Millis": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "string"
+        }
+      ]
+    },
     "Milliseconds": {
       "anyOf": [
         {
@@ -327,6 +793,26 @@
     },
     "NonNegative": {
       "type": "number"
+    },
+    "PointsUnit": {
+      "enum": [
+        "multiplier",
+        "requests_per_second",
+        "requests_per_minute"
+      ],
+      "type": "string"
+    },
+    "ProfileKind": {
+      "enum": [
+        "steady",
+        "day",
+        "week",
+        "spike",
+        "ramp",
+        "launch",
+        "points"
+      ],
+      "type": "string"
     },
     "RelationDef": {
       "additionalProperties": false,
@@ -550,6 +1036,459 @@
       ],
       "title": "RequestDef",
       "type": "object"
+    },
+    "RuntimeDef": {
+      "additionalProperties": false,
+      "description": "How the resources a target matches do their work.\n\nAttributes:\n    target: The resources.\n    instances: How many instances each resource stands for, when its code does not say.\n    vcpus: CPUs of one instance, when its machine type is not known; 0.5 is half of one.\n    memory: Memory of one instance.\n    concurrency: Requests one instance works on at once (worker processes times threads).\n        Unlimited when not given.\n    variability: Spread of the time one piece of work takes: the standard deviation over\n        the average. 0 is always the same, 1 is the default.\n    order: ``shared``: work in progress shares the CPU (the default for CPU time);\n        ``in_order``: first come, first served (the default for everything else).\n    ready_after: Time from the launch of an instance to its first request.\n    cold_start: Time the first request of a new environment waits, for functions and\n        services that scale from zero.\n    scaling: How the number of instances changes.\n    hosts: The machines its instances run on, for containers.\n    connections: Its connection pools.\n    queue_limit: Requests that may wait at one instance before new ones are refused (a\n        listen backlog). As many as can still be answered in time when not given.\n    lock: The busiest row of a database.\n    hot_key: Share of a table's traffic that goes to its busiest partition key.\n    reuse_connections: Whether calls to other services keep their connections open for\n        the next call. Without it each call uses a new port.\n    unlimited_credits: For burstable sizes: keep bursting for a charge when the CPU\n        credits run out, instead of slowing down to the baseline.",
+      "properties": {
+        "cold_start": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Millis"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "concurrency": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "maximum": 1000000,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Concurrency"
+        },
+        "connections": {
+          "items": {
+            "$ref": "#/$defs/ConnectionsDef"
+          },
+          "maxItems": 20,
+          "title": "Connections",
+          "type": "array"
+        },
+        "hosts": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/HostsDef"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "hot_key": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Share"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "instances": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Instances"
+        },
+        "lock": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LockDef"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "memory": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Bytes"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "order": {
+          "anyOf": [
+            {
+              "enum": [
+                "shared",
+                "in_order"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Order"
+        },
+        "queue_limit": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Queue Limit"
+        },
+        "ready_after": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Seconds"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "reuse_connections": {
+          "default": true,
+          "title": "Reuse Connections",
+          "type": "boolean"
+        },
+        "scaling": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ScalingDef"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "target": {
+          "$ref": "#/$defs/Target"
+        },
+        "unlimited_credits": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Unlimited Credits"
+        },
+        "variability": {
+          "anyOf": [
+            {
+              "maximum": 20,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Variability"
+        },
+        "vcpus": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "maximum": 10000,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Vcpus"
+        }
+      },
+      "required": [
+        "target"
+      ],
+      "title": "RuntimeDef",
+      "type": "object"
+    },
+    "ScaleInDef": {
+      "additionalProperties": false,
+      "description": "The scale-in rule of step scaling: under this figure, remove this many.",
+      "properties": {
+        "remove": {
+          "default": 1,
+          "exclusiveMinimum": 0,
+          "title": "Remove",
+          "type": "number"
+        },
+        "under": {
+          "minimum": 0,
+          "title": "Under",
+          "type": "number"
+        }
+      },
+      "required": [
+        "under"
+      ],
+      "title": "ScaleInDef",
+      "type": "object"
+    },
+    "ScaleStepDef": {
+      "additionalProperties": false,
+      "description": "One rule of step scaling: above this figure, add this much.",
+      "properties": {
+        "above": {
+          "minimum": 0,
+          "title": "Above",
+          "type": "number"
+        },
+        "add": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Add"
+        },
+        "add_percent": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Add Percent"
+        }
+      },
+      "required": [
+        "above"
+      ],
+      "title": "ScaleStepDef",
+      "type": "object"
+    },
+    "ScalingDef": {
+      "additionalProperties": false,
+      "description": "How a group changes its number of instances. Unset figures come from the stack's code.\n\nAttributes:\n    min: Fewest instances.\n    max: Most instances.\n    metric: What it follows: ``cpu`` and ``memory`` in percent, ``requests`` per second\n        per instance, ``concurrency`` (requests at once per instance), ``queue``\n        (messages waiting per instance).\n    target: The figure it keeps the metric at.\n    steps: Step rules instead of a target.\n    scale_in: When steps are given, the rule that removes instances.\n    period: How often the metric is read.\n    delay: How old the metric is when it is read.\n    points_out: Readings above the target before instances are added.\n    points_in: Readings under the target before instances are removed.\n    cooldown_out: Wait after adding before adding again.\n    cooldown_in: Wait after a change before removing.\n    warm_up: How long a new instance is left out of the metric.",
+      "properties": {
+        "cooldown_in": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Seconds"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "cooldown_out": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Seconds"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "delay": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Seconds"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "max": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Max"
+        },
+        "metric": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ScalingMetric"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "min": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Min"
+        },
+        "period": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Seconds"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "points_in": {
+          "anyOf": [
+            {
+              "maximum": 1440,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Points In"
+        },
+        "points_out": {
+          "anyOf": [
+            {
+              "maximum": 1440,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Points Out"
+        },
+        "scale_in": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ScaleInDef"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "steps": {
+          "anyOf": [
+            {
+              "items": {
+                "$ref": "#/$defs/ScaleStepDef"
+              },
+              "maxItems": 20,
+              "minItems": 1,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Steps"
+        },
+        "target": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Target"
+        },
+        "warm_up": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Seconds"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "title": "ScalingDef",
+      "type": "object"
+    },
+    "ScalingMetric": {
+      "enum": [
+        "cpu",
+        "memory",
+        "requests",
+        "concurrency",
+        "queue"
+      ],
+      "type": "string"
+    },
+    "Seconds": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "string"
+        }
+      ]
     },
     "SelectorDef": {
       "additionalProperties": false,
@@ -867,6 +1806,193 @@
       "title": "ServicePriceDef",
       "type": "object"
     },
+    "ShapeDef": {
+      "additionalProperties": false,
+      "description": "How load changes over time, as a multiple of the average load the drivers give.\n\nAttributes:\n    kind: ``steady``; ``day`` and ``week`` (they repeat); ``spike`` (up, hold, down);\n        ``ramp`` (from one level to another, then stay); ``launch`` (a jump that fades);\n        ``points`` (your own figures).\n    duration: How long to simulate. A day, a week, or the length of the event by default.\n    step: Length of a simulated step; chosen to fit when not given.\n    peak: ``day`` and ``week``: the busiest moment, as a multiple of the average. The peak\n        factor when not given, else 2.\n    trough: The quietest moment, as a multiple of the average.\n    peak_hour: The hour of the busiest moment, 0 to 24.\n    hours: 24 hourly multipliers that average 1, instead of ``peak`` and ``trough``.\n    days: ``week``: seven multipliers, Monday first, that average 1.\n    begin: ``spike``, ``ramp`` and ``launch``: the level before.\n    to: The level reached.\n    at: When it starts.\n    rise: How long it takes to get there.\n    hold: ``spike``: how long it stays.\n    fall: ``spike``: how long it takes to come back.\n    half_life: ``launch``: how long until half of the jump is gone.\n    on_day: ``spike``, ``ramp`` and ``launch``: multiply with the day's curve\n        (``hours`` or the ``time_profile``), ``at`` counting from midnight.\n    points: ``[time, figure]`` pairs in time order; straight lines join them.\n    unit: What the points' figures are. Requests are the total of the requests that\n        clients send, and replace the drivers' average.\n    repeats: Whether the profile starts again when it ends, so the state it ends in is\n        the one it starts from. Days and weeks do.",
+      "properties": {
+        "at": {
+          "$ref": "#/$defs/Seconds",
+          "default": 1800.0
+        },
+        "begin": {
+          "$ref": "#/$defs/Level",
+          "default": 1.0
+        },
+        "days": {
+          "anyOf": [
+            {
+              "items": {
+                "$ref": "#/$defs/Level"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Days"
+        },
+        "duration": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Seconds"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "fall": {
+          "$ref": "#/$defs/Seconds",
+          "default": 300.0
+        },
+        "half_life": {
+          "$ref": "#/$defs/Seconds",
+          "default": 7200.0
+        },
+        "hold": {
+          "$ref": "#/$defs/Seconds",
+          "default": 1800.0
+        },
+        "hours": {
+          "anyOf": [
+            {
+              "items": {
+                "$ref": "#/$defs/Level"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Hours"
+        },
+        "kind": {
+          "$ref": "#/$defs/ProfileKind",
+          "default": "steady"
+        },
+        "on_day": {
+          "default": false,
+          "title": "On Day",
+          "type": "boolean"
+        },
+        "peak": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Level"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "peak_hour": {
+          "default": 20.0,
+          "maximum": 24,
+          "minimum": 0,
+          "title": "Peak Hour",
+          "type": "number"
+        },
+        "points": {
+          "anyOf": [
+            {
+              "items": {
+                "maxItems": 2,
+                "minItems": 2,
+                "prefixItems": [
+                  {
+                    "$ref": "#/$defs/Seconds"
+                  },
+                  {
+                    "anyOf": [
+                      {
+                        "$ref": "#/$defs/Level"
+                      },
+                      {
+                        "type": "number"
+                      }
+                    ]
+                  }
+                ],
+                "type": "array"
+              },
+              "maxItems": 20000,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Points"
+        },
+        "repeats": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Repeats"
+        },
+        "rise": {
+          "$ref": "#/$defs/Seconds",
+          "default": 60.0
+        },
+        "step": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Seconds"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "to": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Level"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "trough": {
+          "$ref": "#/$defs/Level",
+          "default": 0.3
+        },
+        "unit": {
+          "$ref": "#/$defs/PointsUnit",
+          "default": "multiplier"
+        }
+      },
+      "title": "ShapeDef",
+      "type": "object"
+    },
+    "Share": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "string"
+        }
+      ],
+      "ge": 0,
+      "le": 1
+    },
     "Split": {
       "enum": [
         "even",
@@ -878,7 +2004,7 @@
     },
     "StepDef": {
       "additionalProperties": false,
-      "description": "One step of a request.\n\nAttributes:\n    do: What the step does. ``compute`` is work on the CPU; ``call`` is a request to\n        another service; ``function`` runs another function; ``scan`` is a query billed\n        by the data it reads; the others are the operations of the same name.\n    to: What it uses, named as in the relations. Compute runs where the request is handled\n        when it is not given; every other step needs it.\n    time: CPU time, for ``compute``.\n    send: Bytes sent to it, per call.\n    receive: Bytes it sends back, per call.\n    scan: Bytes the query reads, for ``scan``.\n    times: How many times the step runs per request.\n    share: The part of requests that run it (0.2 for a cache that misses one in five).\n    wait: How long the request waits for one answer.\n    alongside: It runs at the same time as the step before it, not after it.\n    via: A gateway its traffic goes through. A NAT gateway is found from the subnet's\n        route table when the step leaves the cloud, so this is rarely needed.\n    label: The name shown.",
+      "description": "One step of a request.\n\nAttributes:\n    do: What the step does. ``compute`` is work on the CPU; ``call`` is a request to\n        another service; ``function`` runs another function; ``scan`` is a query billed\n        by the data it reads; the others are the operations of the same name.\n    to: What it uses, named as in the relations. Compute runs where the request is handled\n        when it is not given; every other step needs it.\n    time: CPU time, for ``compute``.\n    send: Bytes sent to it, per call.\n    receive: Bytes it sends back, per call.\n    scan: Bytes the query reads, for ``scan``.\n    times: How many times the step runs per request.\n    share: The part of requests that run it (0.2 for a cache that misses one in five).\n    wait: How long the request waits for one answer.\n    alongside: It runs at the same time as the step before it, not after it.\n    via: A gateway its traffic goes through. A NAT gateway is found from the subnet's\n        route table when the step leaves the cloud, so this is rarely needed.\n    on_miss: The step only runs when a cache misses, so ``share`` is the usual miss\n        ratio; while a simulated cache is cold it runs for every request.\n    label: The name shown.",
       "properties": {
         "alongside": {
           "default": false,
@@ -900,6 +2026,11 @@
           ],
           "default": null,
           "title": "Label"
+        },
+        "on_miss": {
+          "default": false,
+          "title": "On Miss",
+          "type": "boolean"
         },
         "receive": {
           "anyOf": [
@@ -1062,6 +2193,9 @@
       "title": "Actions",
       "type": "object"
     },
+    "clients": {
+      "$ref": "#/$defs/ClientsDef"
+    },
     "drivers": {
       "additionalProperties": {
         "$ref": "#/$defs/DriverDef"
@@ -1069,11 +2203,33 @@
       "title": "Drivers",
       "type": "object"
     },
+    "goals": {
+      "$ref": "#/$defs/GoalsDef"
+    },
+    "load_profile": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/LoadProfileDef"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
     "relations": {
       "items": {
         "$ref": "#/$defs/RelationDef"
       },
       "title": "Relations",
+      "type": "array"
+    },
+    "runtime": {
+      "items": {
+        "$ref": "#/$defs/RuntimeDef"
+      },
+      "maxItems": 500,
+      "title": "Runtime",
       "type": "array"
     },
     "services": {

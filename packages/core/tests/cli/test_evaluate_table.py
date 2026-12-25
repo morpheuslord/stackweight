@@ -3,7 +3,8 @@
 from support.scenarios import scenario_catalog, scenario_prices, small_stack, uploads
 
 from stackweight.benchmarks.source import LibraryBenchmarks
-from stackweight.cli.evaluate_table import percent, render_evaluation, scale
+from stackweight.cli.evaluate_table import render_evaluation
+from stackweight.cli.tables import percent, scale
 from stackweight.load.sweep import Sweep, SweepPoint
 from stackweight.scenario.evaluator import Evaluator
 from stackweight.scenario.model import Scenario

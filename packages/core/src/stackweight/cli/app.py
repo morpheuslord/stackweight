@@ -12,6 +12,7 @@ from stackweight.cli.benchmarks_cmd import benchmarks_app
 from stackweight.cli.catalog_cmd import catalog_app, schema_app
 from stackweight.cli.estimate_cmd import estimate_cmd
 from stackweight.cli.evaluate_cmd import evaluate_cmd
+from stackweight.cli.load_cmd import load_cmd
 from stackweight.cli.parse_cmd import parse_cmd
 from stackweight.cli.prices_cmd import prices_app
 from stackweight.version import __version__
@@ -29,6 +30,7 @@ app.command("parse")(parse_cmd)
 app.add_typer(prices_app, name="prices")
 app.command("estimate")(estimate_cmd)
 app.command("evaluate")(evaluate_cmd)
+app.command("load")(load_cmd)
 app.command("access")(access_cmd)
 app.add_typer(agent_app, name="agent")
 

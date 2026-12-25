@@ -1,0 +1,55 @@
+# Load definitions for the aws_autoscaled stack: what a page and an order do, how the servers
+# work, and how the load changes over a day.
+version: 1
+
+drivers:
+  users: {kind: count, value: 60000, unit: users}
+  pages_per_user: {kind: rate, value: 80, per: users, every: day}
+  orders_per_user: {kind: rate, value: 4, per: users, every: day}
+  peak_factor: {kind: count, value: 2}
+
+services:
+  mail: {kind: api, description: The mail provider}
+
+actions:
+  view_page:
+    rate: drivers.users * drivers.pages_per_user
+    request:
+      path: [aws_lb.web]
+      at: aws_autoscaling_group.api
+      body: 1KB
+      reply: 30KB
+      steps:
+        - {do: compute, time: 18ms, label: Render the page}
+        - {do: compute, to: aws_db_instance.main, time: 4ms, label: Queries}
+  place_order:
+    rate: drivers.users * drivers.orders_per_user
+    request:
+      path: [aws_lb.web]
+      at: aws_autoscaling_group.api
+      body: 2KB
+      reply: 2KB
+      steps:
+        - {do: compute, time: 30ms, label: Check the order}
+        - {do: compute, to: aws_db_instance.main, time: 12ms, label: Write the order}
+        - {do: queue_message, to: aws_sqs_queue.orders, send: 1KB, wait: 6ms, label: Queue it}
+  send_receipt:
+    rate: drivers.users * drivers.orders_per_user
+    runs_on: "aws_instance.worker[*]"
+    request:
+      steps:
+        - {do: queue_message, to: aws_sqs_queue.orders, receive: 1KB, wait: 6ms, label: Take it}
+        - {do: compute, time: 25ms, label: Make the receipt}
+        - {do: call, to: service.mail, send: 20KB, receive: 1KB, wait: 300ms, label: Send the mail}
+
+runtime:
+  - target: aws_autoscaling_group.api
+    concurrency: 32
+    connections: [{to: aws_db_instance.main, per_instance: 16}]
+  - target: "aws_instance.worker[*]"
+    concurrency: 4
+
+clients: {timeout: 10s, retries: 1}
+goals: {p95: 500ms, errors: 1%, queue_age: 5m}
+
+load_profile: {kind: day, peak: 2, trough: 0.3, peak_hour: 20}

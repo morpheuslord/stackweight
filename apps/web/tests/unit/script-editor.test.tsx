@@ -230,8 +230,12 @@ describe("definitions schema", () => {
     expect(schema.$id).toMatch(/definitions\.schema\.json$/);
     expect(Object.keys(schema.properties).sort()).toEqual([
       "actions",
+      "clients",
       "drivers",
+      "goals",
+      "load_profile",
       "relations",
+      "runtime",
       "services",
       "time_profile",
       "usage",

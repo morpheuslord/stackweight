@@ -1,0 +1,573 @@
+"""What the stack's code says about the machines behind each address.
+
+:func:`read_group` answers, for one resource: how many instances it stands for, how large each
+is, whether its CPU is burstable, how it scales, how long a new instance takes to serve, and
+what its volumes and network sustain. Settings in the definition's ``runtime`` replace what is
+read. A size that is not known stays None, and the result then says that the resource's CPU
+cannot be assessed.
+"""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, field, replace
+from typing import Final, Literal
+
+from stackweight.estimate.engine import machine_type_name
+from stackweight.pricing.source import InstanceSpec, PriceSource
+from stackweight.timeline.facts import (
+    BURSTABLE_AWS,
+    BURSTABLE_AZURE,
+    EBS_BASELINE,
+    NETWORK_BASELINE_GBPS,
+    BurstableSize,
+    value_of,
+)
+from stackweight.timeline.links import Links, at, number, text
+from stackweight.timeline.rules import Scaling, scaling_of, with_settings
+from stackweight.timeline.schema import HostsDef, RuntimeDef
+
+__all__ = ["Burst", "Elastic", "Group", "read_group"]
+
+_MIB: Final = 1024 * 1024
+_GIB: Final = 1024 * _MIB
+_TIB: Final = 1024 * _GIB
+
+
+@dataclass(frozen=True, slots=True)
+class Burst:
+    """A rate that holds for a while on saved credits.
+
+    Attributes:
+        baseline: The rate that lasts for ever, per instance.
+        ceiling: The rate with credits, per instance.
+        credits: Most units saved beyond the baseline, per instance.
+        fact: The fact it rests on.
+    """
+
+    baseline: float
+    ceiling: float
+    credits: float
+    fact: str
+
+
+@dataclass(frozen=True, slots=True)
+class Elastic:
+    """A service that adds capacity by itself as requests arrive.
+
+    Attributes:
+        kind: ``function`` (one request per environment), ``container`` (several requests per
+            instance), ``acu`` (a database that grows), ``on_demand`` (a table).
+        low: Least units.
+        high: Most units.
+        share: The share of each instance's room it aims to use.
+        grow: Most units added per second; None when it is not limited.
+        doubling_s: Or the time its capacity takes to double.
+        hard_limit: What the ceiling is, shown when it is hit.
+        facts: Ids of the facts it rests on.
+    """
+
+    kind: Literal["function", "container", "acu", "on_demand"]
+    low: float
+    high: float
+    share: float = 1.0
+    grow: float | None = None
+    doubling_s: float | None = None
+    hard_limit: str = "maximum"
+    facts: tuple[str, ...] = ()
+
+
+@dataclass(slots=True)
+class Group:
+    """The machines behind one address.
+
+    Attributes:
+        address: The resource.
+        type: Its type.
+        provider: Its provider.
+        machine: Its machine type, when it names one.
+        instances: Instances it stands for at the start.
+        vcpus: CPUs of one instance.
+        vcpus_requested: CPUs a pod asks for, which autoscalers compare its use with.
+        memory: Bytes of memory of one instance.
+        cpu_credits: The credits of a burstable size.
+        unlimited: Whether it keeps bursting for a charge without credits.
+        bandwidth: Its published bandwidth in bytes per second.
+        network: Its baseline bandwidth and how long the published figure lasts, when lower.
+        disk_io: Its volume's I/O per second.
+        disk_bytes: Its volume's bytes per second.
+        scaling: How the number of instances changes.
+        elastic: How a serverless platform adds capacity.
+        concurrency: Requests one instance takes at once.
+        ready_after: Seconds from launch to the first request.
+        cold_start_ms: Wait of the first request of a new environment.
+        hosts: The machines its containers run on.
+        facts: Ids of the facts used.
+        notes: What a reader should know about how it was read.
+    """
+
+    address: str
+    type: str
+    provider: str
+    machine: str | None = None
+    instances: float = 1.0
+    vcpus: float | None = None
+    vcpus_requested: float | None = None
+    memory: float | None = None
+    cpu_credits: BurstableSize | None = None
+    unlimited: bool = False
+    bandwidth: float | None = None
+    network: Burst | None = None
+    disk_io: Burst | None = None
+    disk_bytes: Burst | None = None
+    scaling: Scaling | None = None
+    elastic: Elastic | None = None
+    concurrency: float | None = None
+    ready_after: float = 0.0
+    cold_start_ms: float = 0.0
+    hosts: HostsDef | None = None
+    facts: list[str] = field(default_factory=list)
+    notes: list[str] = field(default_factory=list)
+
+
+_TEMPLATES: Final[Mapping[str, tuple[str, ...]]] = {
+    "aws_autoscaling_group": ("aws_launch_template", "aws_launch_configuration"),
+    "google_compute_instance_group_manager": ("google_compute_instance_template",),
+    "google_compute_region_instance_group_manager": (
+        "google_compute_instance_template",
+        "google_compute_region_instance_template",
+    ),
+}
+_INSTANCE_COUNTS: Final[Mapping[str, tuple[tuple[str, ...], ...]]] = {
+    "aws_autoscaling_group": (("desired_capacity",), ("min_size",)),
+    "aws_ecs_service": (("desired_count",),),
+    "aws_eks_node_group": (("scaling_config", "desired_size"),),
+    "google_compute_instance_group_manager": (("target_size",),),
+    "google_compute_region_instance_group_manager": (("target_size",),),
+    "google_container_node_pool": (("node_count",), ("initial_node_count",)),
+    "azurerm_linux_virtual_machine_scale_set": (("instances",),),
+    "azurerm_windows_virtual_machine_scale_set": (("instances",),),
+    "azurerm_orchestrated_virtual_machine_scale_set": (("instances",),),
+    "azurerm_service_plan": (("worker_count",),),
+    "azurerm_kubernetes_cluster_node_pool": (("node_count",),),
+    "kubernetes_deployment": (("spec", "replicas"),),
+    "kubernetes_deployment_v1": (("spec", "replicas"),),
+    "kubernetes_stateful_set": (("spec", "replicas"),),
+    "kubernetes_stateful_set_v1": (("spec", "replicas"),),
+}
+_MACHINE_PATHS: Final[Mapping[str, tuple[tuple[str, ...], ...]]] = {
+    "aws_eks_node_group": (("instance_types",),),
+    "google_container_node_pool": (("node_config", "machine_type"),),
+}
+_SHARED_CORE: Final = {
+    "e2-micro": 0.25,
+    "e2-small": 0.5,
+    "e2-medium": 1.0,
+    "f1-micro": 0.2,
+    "g1-small": 0.5,
+}
+
+
+def _machine(address: str, links: Links) -> str | None:
+    """Return the machine type a resource, or the template it launches from, names."""
+    resource = links.graph.resources[address]
+    attrs = links.attrs(address)
+    for path in _MACHINE_PATHS.get(resource.type, ()):
+        found = at(attrs, *path)
+        if isinstance(found, list):
+            found = found[0] if found else None
+        if text(found):
+            return text(found)
+    name = machine_type_name(resource.provider, attrs)
+    if isinstance(name, str):
+        return name
+    if resource.type == "aws_autoscaling_group":
+        override = at(
+            attrs, "mixed_instances_policy", "launch_template", "override", "instance_type"
+        )
+        if text(override):
+            return text(override)
+    for template in links.used_by(address, *_TEMPLATES.get(resource.type, ("-",))):
+        name = machine_type_name(resource.provider, links.attrs(template))
+        if isinstance(name, str):
+            return name
+    return None
+
+
+def _count(address: str, links: Links) -> float:
+    attrs = links.attrs(address)
+    for path in _INSTANCE_COUNTS.get(links.graph.resources[address].type, ()):
+        found = number(at(attrs, *path))
+        if found is not None:
+            return found
+    return 1.0
+
+
+def _bare_name(machine: str) -> str:
+    """Return an EC2 size from an RDS or ElastiCache class (``db.t3.medium``)."""
+    return re.sub(r"^(db|cache)\.", "", machine)
+
+
+def _aws_size(group: Group, links: Links) -> None:
+    machine = _bare_name(group.machine or "")
+    credits = BURSTABLE_AWS.get(machine)
+    if credits is not None:
+        group.cpu_credits = credits
+        asked = text(at(links.attrs(group.address), "credit_specification", "cpu_credits"))
+        for template in links.used_by(group.address, "aws_launch_template"):
+            own = at(links.attrs(template), "credit_specification", "cpu_credits")
+            asked = asked or text(own)
+        # T3, T3a and T4g start in unlimited mode, T2 in standard mode, unless told otherwise.
+        group.unlimited = asked == "unlimited" or (asked is None and not machine.startswith("t2."))
+    baseline = NETWORK_BASELINE_GBPS.get(machine)
+    if baseline is not None:
+        seconds = value_of("ec2.network_burst_s")
+        rate = baseline * 1e9 / 8
+        group.network = Burst(rate, 0.0, seconds, "ec2.network_burst_s")
+    disk = EBS_BASELINE.get(machine)
+    if disk is not None and not group.type.startswith("aws_elasticache"):
+        seconds = value_of("ebs.instance_burst_s")
+        fact = "ebs.instance_burst_s"
+        group.disk_io = Burst(
+            disk.baseline_iops,
+            disk.maximum_iops,
+            (disk.maximum_iops - disk.baseline_iops) * seconds,
+            fact,
+        )
+        group.disk_bytes = Burst(
+            disk.baseline_bps,
+            disk.maximum_bps,
+            (disk.maximum_bps - disk.baseline_bps) * seconds,
+            fact,
+        )
+
+
+def _tighter(mine: Burst | None, other: Burst | None) -> Burst | None:
+    """Return the limit that is reached first when the load lasts."""
+    if mine is None or other is None:
+        return mine or other
+    return mine if mine.baseline <= other.baseline else other
+
+
+def _volume(
+    kind: str, size_gib: float, iops: float | None, mib_s: float | None, striped: bool
+) -> tuple[Burst | None, Burst | None]:
+    """Return a volume's I/O and byte limits."""
+    if kind == "gp2":
+        base = min(16000.0, max(100.0, size_gib * value_of("gp2.iops_per_gib")))
+        ceiling = max(base, value_of("gp2.burst_iops"))
+        most = value_of("gp2.credits") if ceiling > base else 0.0
+        # 128 MiB/s up to 170 GiB, 250 MiB/s from there.
+        rate = (128.0 if size_gib <= 170 else 250.0) * _MIB
+        return Burst(base, ceiling, most, "gp2.credits"), Burst(rate, rate, 0.0, "gp2.credits")
+    if kind == "gp3":
+        stripes = 4 if striped else 1
+        io = iops or value_of("gp3.iops") * stripes
+        rate = (mib_s or value_of("gp3.throughput_mib") * stripes) * _MIB
+        return Burst(io, io, 0.0, "gp3.iops"), Burst(rate, rate, 0.0, "gp3.throughput_mib")
+    if kind in ("io1", "io2") and iops:
+        return Burst(iops, iops, 0.0, "gp3.iops"), None
+    if kind in ("st1", "sc1"):
+        tib = size_gib / 1024
+        cap = 500.0 if kind == "st1" else 250.0
+        base = min(cap, value_of(f"{kind}.baseline_mib_per_tib") * tib) * _MIB
+        top = min(cap, value_of(f"{kind}.burst_mib_per_tib") * tib) * _MIB
+        return None, Burst(base, max(base, top), tib * _TIB, f"{kind}.burst_mib_per_tib")
+    return None, None
+
+
+def _storage(group: Group, links: Links, stored: float) -> None:
+    """Fill the disk limits from the volume the resource has."""
+    attrs = links.attrs(group.address)
+    io: Burst | None = None
+    rate: Burst | None = None
+    if group.type == "aws_db_instance":
+        size = number(attrs.get("allocated_storage"))
+        kind = text(attrs.get("storage_type")) or "gp2"
+        engine = text(attrs.get("engine")) or ""
+        if size is not None:
+            threshold = 200 if engine.startswith("oracle") else 400
+            striped = size >= threshold and not engine.startswith("sqlserver")
+            io, rate = _volume(
+                kind,
+                size,
+                number(attrs.get("iops")),
+                number(attrs.get("storage_throughput")),
+                striped,
+            )
+    elif group.type == "aws_ebs_volume":
+        size = number(attrs.get("size"))
+        if size is not None:
+            io, rate = _volume(
+                text(attrs.get("type")) or "gp2",
+                size,
+                number(attrs.get("iops")),
+                number(attrs.get("throughput")),
+                False,
+            )
+    elif group.type == "aws_instance":
+        size = number(at(attrs, "root_block_device", "volume_size"))
+        if size is not None:
+            kind = text(at(attrs, "root_block_device", "volume_type")) or "gp3"
+            io, rate = _volume(
+                kind,
+                size,
+                number(at(attrs, "root_block_device", "iops")),
+                number(at(attrs, "root_block_device", "throughput")),
+                False,
+            )
+    elif group.type == "aws_efs_file_system" and attrs.get("throughput_mode") == "bursting":
+        tib = stored / _TIB
+        base = max(1.0, value_of("efs.baseline_mib_per_tib") * tib)
+        top = max(100.0, value_of("efs.burst_mib_per_tib") * tib)
+        saved = value_of("efs.credits_tib") * max(1.0, tib) * _TIB
+        rate = Burst(base * _MIB, top * _MIB, saved, "efs.baseline_mib_per_tib")
+        if not stored:
+            group.notes.append(
+                "its throughput depends on what it stores; give stored_bytes under usage"
+            )
+    group.disk_io = _tighter(group.disk_io, io)
+    group.disk_bytes = _tighter(group.disk_bytes, rate)
+
+
+def _ecs(group: Group, links: Links) -> None:
+    for task in links.used_by(group.address, "aws_ecs_task_definition"):
+        own = links.attrs(task)
+        cpu, memory = number(own.get("cpu")), number(own.get("memory"))
+        group.vcpus = cpu / 1024 if cpu else None
+        group.memory = memory * _MIB if memory else None
+    group.ready_after = value_of("ecs.task_ready_s")
+    group.facts.append("ecs.task_ready_s")
+
+
+_QUANTITY: Final = re.compile(r"^([0-9.]+)(m|Ki|Mi|Gi|Ti|k|M|G|T)?$")
+_QUANTITIES: Final = {
+    "m": 1e-3,
+    "Ki": 1024,
+    "Mi": _MIB,
+    "Gi": _GIB,
+    "Ti": _TIB,
+    "k": 1e3,
+    "M": 1e6,
+    "G": 1e9,
+    "T": 1e12,
+}
+
+
+def quantity(value: object) -> float | None:
+    """Read a Kubernetes quantity: ``500m``, ``1.5Gi``, ``2``."""
+    plain = number(value)
+    if plain is not None:
+        return plain
+    match = _QUANTITY.match(text(value) or "")
+    if match is None:
+        return None
+    return float(match[1]) * _QUANTITIES.get(match[2] or "", 1.0)
+
+
+def _pods(group: Group, links: Links) -> None:
+    found = at(links.attrs(group.address), "spec", "template", "spec", "container")
+    totals: dict[tuple[str, str], float] = {}
+    for container in found if isinstance(found, list) else []:
+        for name in ("cpu", "memory"):
+            limit = quantity(at(container, "resources", "limits", name))
+            request = quantity(at(container, "resources", "requests", name))
+            # Each stands in for the other when it is not given: a request defaults to the
+            # limit, and without a limit the request is all a pod can count on.
+            for key, value in (("limit", limit or request), ("request", request or limit)):
+                totals[key, name] = totals.get((key, name), 0.0) + (value or 0.0)
+    group.vcpus = totals.get(("limit", "cpu")) or None
+    group.vcpus_requested = totals.get(("request", "cpu")) or None
+    group.memory = totals.get(("limit", "memory")) or None
+    group.ready_after = value_of("pod.ready_s")
+    group.facts.append("pod.ready_s")
+
+
+def _serverless(group: Group, links: Links) -> None:
+    attrs = links.attrs(group.address)
+    kind = group.type
+    if kind == "aws_lambda_function":
+        reserved = number(attrs.get("reserved_concurrent_executions"))
+        limited = reserved is not None and reserved >= 0
+        high = (
+            reserved if limited and reserved is not None else value_of("lambda.account_concurrency")
+        )
+        group.elastic = Elastic(
+            "function",
+            0.0,
+            high,
+            grow=value_of("lambda.scale_per_10s") / 10,
+            hard_limit="reserved concurrency" if limited else "account concurrency quota",
+            facts=(
+                "lambda.account_concurrency",
+                "lambda.scale_per_10s",
+                "lambda.rps_per_concurrency",
+                "lambda.cold_share",
+            ),
+        )
+        group.concurrency = 1.0
+        group.cold_start_ms = value_of("lambda.cold_start_ms")
+        group.facts.append("lambda.cold_start_ms")
+    elif kind == "google_cloud_run_v2_service":
+        template = at(attrs, "template")
+        per_instance = number(at(template, "max_instance_request_concurrency")) or 80.0
+        most = number(at(template, "scaling", "max_instance_count"))
+        low = number(at(template, "scaling", "min_instance_count")) or 0.0
+        group.concurrency = per_instance
+        group.vcpus = quantity(at(template, "containers", "resources", "limits", "cpu")) or 1.0
+        group.memory = quantity(at(template, "containers", "resources", "limits", "memory"))
+        group.elastic = Elastic(
+            "container",
+            low,
+            most or value_of("run.max_instances"),
+            value_of("run.target"),
+            hard_limit="most instances",
+            facts=("run.target", "run.max_instances", "run.queue_s", "run.idle_s"),
+        )
+        group.cold_start_ms = value_of("run.cold_start_ms")
+        group.facts.append("run.cold_start_ms")
+    elif kind.startswith(("azurerm_linux_function_app", "azurerm_windows_function_app")):
+        group.elastic = Elastic(
+            "container",
+            0.0,
+            200.0,
+            1.0,
+            grow=value_of("functions.http_instances_per_s"),
+            hard_limit="most instances",
+            facts=("functions.http_instances_per_s",),
+        )
+        group.concurrency = 100.0
+        group.cold_start_ms = value_of("run.cold_start_ms")
+    elif kind in ("aws_rds_cluster", "aws_rds_cluster_instance"):
+        _aurora(group, links)
+
+
+def _aurora(group: Group, links: Links) -> None:
+    attrs = links.attrs(group.address)
+    if group.type == "aws_rds_cluster_instance":
+        if text(attrs.get("instance_class")) != "db.serverless":
+            return
+        owners = links.used_by(group.address, "aws_rds_cluster")
+        attrs = links.attrs(owners[0]) if owners else {}
+    config = at(attrs, "serverlessv2_scaling_configuration")
+    low, high = number(at(config, "min_capacity")), number(at(config, "max_capacity"))
+    if low is None or high is None:
+        return
+    group.vcpus = value_of("aurora.vcpu_per_acu")
+    group.memory = 2 * _GIB
+    group.machine = "db.serverless"
+    group.instances = max(low, value_of("aurora.step_acu"))
+    group.elastic = Elastic(
+        "acu",
+        max(low, value_of("aurora.step_acu")),
+        high,
+        0.8,
+        doubling_s=value_of("aurora.doubling_s"),
+        hard_limit="maximum capacity",
+        facts=("aurora.doubling_s", "aurora.step_acu", "aurora.vcpu_per_acu"),
+    )
+
+
+def spec_of(
+    machine: str, provider: str, region: str | None, prices: PriceSource
+) -> InstanceSpec | None:
+    """Return the published size of ``machine``, looking an RDS class up as its EC2 size too."""
+    if region is None:
+        return None
+    found = prices.instance_spec(provider, machine, region)
+    if found is None and provider == "aws" and _bare_name(machine) != machine:
+        found = prices.instance_spec(provider, _bare_name(machine), region)
+    return found
+
+
+def _read(address: str, links: Links, prices: PriceSource, stored: float) -> Group:
+    resource = links.graph.resources[address]
+    group = Group(address, resource.type, resource.provider)
+    group.machine = _machine(address, links)
+    group.instances = max(_count(address, links), 0.0) or 1.0
+    if group.machine is not None:
+        spec = spec_of(group.machine, resource.provider, links.graph.region_of(address), prices)
+        if spec is not None:
+            group.vcpus = _SHARED_CORE.get(group.machine, float(spec.vcpu))
+            group.memory = spec.memory_gib * _GIB
+            group.bandwidth = spec.network_gbps * 1e9 / 8 if spec.network_gbps else None
+        if resource.provider == "aws":
+            _aws_size(group, links)
+        elif resource.provider == "azure":
+            group.cpu_credits = BURSTABLE_AZURE.get(group.machine)
+    if group.type == "aws_ecs_service":
+        _ecs(group, links)
+    elif group.type.startswith("kubernetes_"):
+        _pods(group, links)
+    elif resource.provider == "aws":
+        group.ready_after = value_of("ec2.instance_ready_s")
+    elif resource.provider == "azure":
+        group.ready_after = value_of("azure.vm_ready_s")
+    else:
+        group.ready_after = value_of("mig.instance_ready_s")
+    _serverless(group, links)
+    _storage(group, links, stored)
+    group.scaling = scaling_of(address, links)
+    if group.scaling is not None:
+        ready = {
+            "aws_autoscaling_group": "ec2.instance_ready_s",
+            "azurerm_linux_virtual_machine_scale_set": "azure.vm_ready_s",
+            "azurerm_windows_virtual_machine_scale_set": "azure.vm_ready_s",
+        }.get(group.type)
+        if ready is None and group.type.startswith("google_compute"):
+            ready = "mig.instance_ready_s"
+        if ready is not None:
+            group.facts.append(ready)
+    return group
+
+
+def read_group(
+    address: str,
+    links: Links,
+    prices: PriceSource,
+    settings: Sequence[RuntimeDef] = (),
+    stored: float = 0.0,
+) -> Group:
+    """Return the machines behind ``address``.
+
+    Args:
+        address: The resource.
+        links: The graph's references.
+        prices: Where published machine sizes come from.
+        settings: The ``runtime`` entries whose target matches it, in file order; a later
+            one wins.
+        stored: Bytes it stores, for a file system whose speed depends on it.
+    """
+    group = _read(address, links, prices, stored)
+    for given in settings:
+        if given.instances is not None:
+            group.instances = given.instances
+        if given.vcpus is not None:
+            group.vcpus = given.vcpus
+            group.elastic = None if group.elastic and group.elastic.kind == "acu" else group.elastic
+        if given.memory is not None:
+            group.memory = given.memory
+        if given.concurrency is not None:
+            group.concurrency = given.concurrency
+        if given.ready_after is not None:
+            group.ready_after = given.ready_after
+            group.facts = [f for f in group.facts if not f.endswith("ready_s")]
+        if given.cold_start is not None:
+            group.cold_start_ms = given.cold_start
+            group.facts = [f for f in group.facts if not f.endswith("cold_start_ms")]
+        if given.hosts is not None:
+            group.hosts = given.hosts
+        if given.unlimited_credits is not None:
+            group.unlimited = given.unlimited_credits
+        if given.scaling is None:
+            continue
+        if group.elastic is not None:
+            low = given.scaling.min if given.scaling.min is not None else group.elastic.low
+            high = given.scaling.max if given.scaling.max is not None else group.elastic.high
+            group.elastic = replace(group.elastic, low=min(low, high), high=high)
+        else:
+            group.scaling = with_settings(
+                group.scaling, given.scaling, group.provider, group.type, group.instances
+            )
+    return group

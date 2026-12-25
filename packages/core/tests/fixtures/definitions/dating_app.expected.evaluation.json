@@ -1257,6 +1257,158 @@
         ]
       ]
     },
+    "latency": [
+      {
+        "action": "send_message",
+        "complete": true,
+        "idle_ms": 40.0,
+        "limited_by": [
+          "aws_db_instance.main: query capacity"
+        ],
+        "load": "average",
+        "mean_ms": null,
+        "p50_ms": null,
+        "p95_ms": null,
+        "p99_ms": null,
+        "parts": [],
+        "per_s": 1000.0
+      },
+      {
+        "action": "upload_image",
+        "complete": false,
+        "idle_ms": 40.0,
+        "limited_by": [
+          "aws_instance.api: CPU",
+          "aws_db_instance.main: query capacity"
+        ],
+        "load": "average",
+        "mean_ms": null,
+        "p50_ms": null,
+        "p95_ms": null,
+        "p99_ms": null,
+        "parts": [],
+        "per_s": 500.0
+      },
+      {
+        "action": "view_image",
+        "complete": false,
+        "idle_ms": 1e-06,
+        "limited_by": [],
+        "load": "average",
+        "mean_ms": 0.0,
+        "p50_ms": 0.0,
+        "p95_ms": 0.0,
+        "p99_ms": 0.0,
+        "parts": [],
+        "per_s": 500.0
+      },
+      {
+        "action": "send_message",
+        "complete": true,
+        "idle_ms": 40.0,
+        "limited_by": [
+          "aws_db_instance.main: query capacity"
+        ],
+        "load": "peak",
+        "mean_ms": null,
+        "p50_ms": null,
+        "p95_ms": null,
+        "p99_ms": null,
+        "parts": [],
+        "per_s": 3000.0
+      },
+      {
+        "action": "upload_image",
+        "complete": false,
+        "idle_ms": 40.0,
+        "limited_by": [
+          "aws_instance.api: CPU",
+          "aws_db_instance.main: query capacity"
+        ],
+        "load": "peak",
+        "mean_ms": null,
+        "p50_ms": null,
+        "p95_ms": null,
+        "p99_ms": null,
+        "parts": [],
+        "per_s": 1500.0
+      },
+      {
+        "action": "view_image",
+        "complete": false,
+        "idle_ms": 1e-06,
+        "limited_by": [],
+        "load": "peak",
+        "mean_ms": 0.0,
+        "p50_ms": 0.0,
+        "p95_ms": 0.0,
+        "p99_ms": 0.0,
+        "parts": [],
+        "per_s": 1500.0
+      }
+    ],
+    "limits": [
+      {
+        "account_wide": false,
+        "address": "aws_db_instance.main",
+        "capacity": 1.0,
+        "holds_until": 0.20930232558139536,
+        "label": "query capacity",
+        "limit": "queries",
+        "source": "fixture-only.aws.db.writes.t3-medium-newer",
+        "unit": "share of capacity",
+        "use_average": 4.777777777777778,
+        "use_peak": 13.666666666666666
+      },
+      {
+        "account_wide": false,
+        "address": "aws_instance.api",
+        "capacity": 6000.0,
+        "holds_until": 0.3,
+        "label": "CPU",
+        "limit": "cpu_ms_per_s",
+        "source": "vCPUs of one instance",
+        "unit": "ms/s",
+        "use_average": 3.3333333333333335,
+        "use_peak": 10.0
+      },
+      {
+        "account_wide": false,
+        "address": "aws_db_instance.main#standby",
+        "capacity": 1.0,
+        "holds_until": 1.0000000000000002,
+        "label": "query capacity",
+        "limit": "queries",
+        "source": "fixture-only.aws.db.writes.t3-medium-newer",
+        "unit": "share of capacity",
+        "use_average": 0.9999999999999999,
+        "use_peak": 0.9999999999999999
+      },
+      {
+        "account_wide": false,
+        "address": "aws_instance.api",
+        "capacity": 1875000000.0,
+        "holds_until": 23.7799310064935,
+        "label": "bandwidth",
+        "limit": "network_bps",
+        "source": "published bandwidth",
+        "unit": "B/s",
+        "use_average": 0.04205226666666668,
+        "use_peak": 0.0442368
+      },
+      {
+        "account_wide": false,
+        "address": "aws_s3_bucket.media",
+        "capacity": 3500.0,
+        "holds_until": 111.48148148148145,
+        "label": "writes per second",
+        "limit": "object_put_per_s",
+        "source": "fixture-only.aws.s3.puts",
+        "unit": "per second",
+        "use_average": 0.008970099667774088,
+        "use_peak": 0.0031358885017421607
+      }
+    ],
     "platforms": [],
     "requests": [],
     "routing": {
@@ -3058,5 +3210,6 @@
       }
     ]
   },
-  "sweep": null
+  "sweep": null,
+  "timeline": null
 }

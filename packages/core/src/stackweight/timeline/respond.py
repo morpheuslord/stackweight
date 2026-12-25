@@ -1,0 +1,197 @@
+"""How long requests take, given how busy every station is.
+
+:class:`Busy` holds the state of one station at one moment: the chance of waiting there and the
+average wait. From it and an action's legs come the average and the variance of the response
+time (:func:`moments`, used at every step of a simulation) and its whole distribution
+(:func:`distribution`, used for the steady state).
+"""
+
+from __future__ import annotations
+
+from collections.abc import Sequence
+from dataclasses import dataclass
+
+from stackweight.timeline.distribution import Delayed, Fixed, Gamma, Mixed, Part, Sum, slowest
+from stackweight.timeline.model import ActionModel, Leg, Station
+from stackweight.timeline.queueing import sharing_variance
+
+__all__ = ["Busy", "Conditions", "distribution", "leg_time", "moments"]
+
+
+@dataclass(slots=True)
+class Busy:
+    """One station at one moment.
+
+    Attributes:
+        use: Share of its servers in use.
+        chance: The chance that an arrival waits.
+        wait_ms: The average wait of those that wait, first come, first served.
+        backlog_ms: The time a queue left over from an overload adds. It is the same for
+            everyone who arrives now, so it moves the response time without spreading it.
+        stretch: For shared stations: the average extra time, as a multiple of the
+            request's own work.
+    """
+
+    use: float = 0.0
+    chance: float = 0.0
+    wait_ms: float = 0.0
+    backlog_ms: float = 0.0
+    stretch: float = 0.0
+
+    @property
+    def mean_ms(self) -> float:
+        """The average wait of everyone."""
+        return self.chance * self.wait_ms + self.backlog_ms
+
+
+@dataclass(slots=True)
+class Conditions:
+    """Everything a response time depends on besides the action.
+
+    Attributes:
+        busy: The state of each station.
+        workers: The chance of a wait for a worker, its average, and the wait a backlog adds,
+            by pool.
+        slower: How many times longer each pool takes to answer.
+        cold: The share of requests that start a new environment and how long it takes, by
+            pool.
+    """
+
+    busy: Sequence[Busy]
+    workers: Sequence[tuple[float, float, float]]
+    slower: Sequence[float]
+    cold: Sequence[tuple[float, float]]
+
+
+def leg_time(
+    leg: Leg, stations: Sequence[Station], action: int, at: Conditions
+) -> tuple[float, float, Part]:
+    """Return a leg's average, its variance and its distribution, when a request takes it."""
+    base = leg.base_ms * (at.slower[leg.pool] if leg.pool >= 0 else 1.0)
+    own_variance = leg.spread * base * base
+    if leg.station < 0:
+        return base, own_variance, Gamma(base, own_variance)
+    station, busy = stations[leg.station], at.busy[leg.station]
+    if busy.chance <= 0:
+        return base, own_variance, Gamma(base, own_variance)
+    visits = max(leg.visits, 1e-9)
+    if station.order == "shared":
+        own = base / visits if leg.is_cpu else _own_ms(station, action)
+        extra = own * busy.stretch
+        delay = Delayed(busy.chance, extra / busy.chance)
+        mean = base + visits * delay.mean
+        variance = (own_variance + visits * delay.variance) * sharing_variance(busy.chance)
+        return mean, variance, Gamma(mean, variance)
+    wait = Delayed(busy.chance, busy.wait_ms)
+    base += visits * busy.backlog_ms
+    mean = base + visits * wait.mean
+    variance = own_variance + visits * wait.variance
+    if visits <= 1:
+        waited: Part = wait if visits == 1 else Mixed(visits, wait)
+        if visits < 1:
+            variance = own_variance + waited.variance
+        return mean, variance, Sum((Gamma(base, own_variance), waited))
+    return (
+        mean,
+        variance,
+        Sum((Gamma(base, own_variance), Gamma(visits * wait.mean, visits * wait.variance))),
+    )
+
+
+def _own_ms(station: Station, action: int) -> float:
+    """Return the time one visit keeps one server of a shared station busy."""
+    units, visits = station.work.get(action, 0.0), station.visits.get(action, 1.0)
+    if station.capacity <= 0 or visits <= 0:
+        return 0.0
+    return units / visits / station.capacity * station.servers * 1000
+
+
+def _groups(legs: Sequence[Leg]) -> list[list[int]]:
+    """Group the positions of legs that run side by side."""
+    out: list[list[int]] = []
+    where: dict[int, int] = {}
+    for position, leg in enumerate(legs):
+        if leg.beside >= 0 and leg.beside in where:
+            where[position] = where[leg.beside]
+            out[where[position]].append(position)
+        else:
+            where[position] = len(out)
+            out.append([position])
+    return out
+
+
+def moments(
+    action: ActionModel, i: int, stations: Sequence[Station], at: Conditions
+) -> tuple[float, float, float, float]:
+    """Return the average response time and its variance, in all and inside the handler.
+
+    Returns:
+        ``(average, variance, average inside, variance inside)`` in milliseconds. Inside
+        leaves out the way to the handler and the wait for a worker.
+    """
+    inside = inside_variance = path = path_variance = 0.0
+    beside = any(leg.beside >= 0 for leg in action.legs)
+    if beside:
+        for group in _groups(action.legs):
+            times = [leg_time(action.legs[p], stations, i, at) for p in group]
+            shares = [action.legs[p].share for p in group]
+            if len(group) == 1:
+                mean, variance = _shared(shares[0], times[0][0], times[0][1])
+            else:
+                part = slowest([Mixed(s, t[2]) for s, t in zip(shares, times, strict=True)])
+                mean, variance = part.mean, part.variance
+            if action.legs[group[0]].in_path:
+                path, path_variance = path + mean, path_variance + variance
+            else:
+                inside, inside_variance = inside + mean, inside_variance + variance
+    else:
+        for leg in action.legs:
+            mean, variance, _ = leg_time(leg, stations, i, at)
+            if leg.share < 1:
+                mean, variance = _shared(leg.share, mean, variance)
+            if leg.in_path:
+                path += mean
+                path_variance += variance
+            else:
+                inside += mean
+                inside_variance += variance
+    mean, variance = path + inside, path_variance + inside_variance
+    if action.handler >= 0:
+        chance, wait, backlog = at.workers[action.handler]
+        mean += backlog
+        if chance > 0:
+            delay = Delayed(chance, wait)
+            mean, variance = mean + delay.mean, variance + delay.variance
+        share, cold_ms = at.cold[action.handler]
+        if share > 0 and cold_ms > 0:
+            extra = Mixed(share, Fixed(cold_ms))
+            mean, variance = mean + extra.mean, variance + extra.variance
+    return mean, variance, inside, inside_variance
+
+
+def _shared(share: float, mean: float, variance: float) -> tuple[float, float]:
+    if share >= 1:
+        return mean, variance
+    return share * mean, share * (variance + mean * mean) - (share * mean) ** 2
+
+
+def distribution(action: ActionModel, i: int, stations: Sequence[Station], at: Conditions) -> Part:
+    """Return the distribution of an action's response time."""
+    parts: list[Part] = []
+    for group in _groups(action.legs):
+        found: list[Part] = []
+        for position in group:
+            leg = action.legs[position]
+            part = leg_time(leg, stations, i, at)[2]
+            found.append(part if leg.share >= 1 else Mixed(leg.share, part))
+        parts.append(slowest(found))
+    if action.handler >= 0:
+        chance, wait, backlog = at.workers[action.handler]
+        if backlog > 0:
+            parts.append(Fixed(backlog))
+        if chance > 0:
+            parts.append(Delayed(chance, wait))
+        share, cold_ms = at.cold[action.handler]
+        if share > 0 and cold_ms > 0:
+            parts.append(Mixed(share, Fixed(cold_ms)))
+    return Sum(tuple(parts))

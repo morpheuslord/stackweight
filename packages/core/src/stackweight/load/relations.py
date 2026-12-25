@@ -6,14 +6,20 @@ from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from typing import TYPE_CHECKING
 
 from stackweight.load.request_schema import RequestDef
-from stackweight.load.schema import Diagnostic, HopDef, RelationDef, Target
+from stackweight.load.schema import DefinitionDoc, Diagnostic, HopDef, RelationDef, Target
 from stackweight.load.targets import ResourceGraph, resolve_target, target_key
 from stackweight.models.resource import Resource
 
 if TYPE_CHECKING:
     from stackweight.load.definitions import CompiledDefinitions
 
-__all__ = ["cycle_errors", "relation_targets", "request_targets", "validate_against_graph"]
+__all__ = [
+    "cycle_errors",
+    "relation_targets",
+    "request_targets",
+    "timeline_targets",
+    "validate_against_graph",
+]
 
 
 def _hops(first: Target, then: HopDef | None, path: str) -> Iterator[tuple[Target, str]]:
@@ -138,6 +144,19 @@ def request_targets(name: str, request: RequestDef) -> Iterator[tuple[Target, st
             yield step.via, f"{base}.steps[{i}].via"
 
 
+def timeline_targets(doc: DefinitionDoc) -> Iterator[tuple[Target, str]]:
+    """Yield every target that ``runtime`` and ``load_profile`` name, with its path."""
+    for i, entry in enumerate(doc.runtime):
+        base = f"runtime[{i}]"
+        yield entry.target, f"{base}.target"
+        for j, pool in enumerate(entry.connections):
+            yield pool.to, f"{base}.connections[{j}].to"
+        if entry.hosts is not None and entry.hosts.group is not None:
+            yield entry.hosts.group, f"{base}.hosts.group"
+    for i, event in enumerate(doc.load_profile.events if doc.load_profile is not None else []):
+        yield event.target, f"load_profile.events[{i}].target"
+
+
 def _request_targets(
     defs: CompiledDefinitions, resources: Mapping[str, Resource]
 ) -> Iterator[Diagnostic]:
@@ -159,8 +178,8 @@ def validate_against_graph(defs: CompiledDefinitions, graph: ResourceGraph) -> l
 
     Returns:
         A warning for every target or weight that matches no resource (relations, an action's
-        ``runs_on`` and the ``usage`` figures), and an error for each operation whose
-        relations route around a cycle of resources.
+        ``runs_on``, the ``usage`` figures, ``runtime`` and the profile's events), and
+        an error for each operation whose relations route around a cycle of resources.
     """
     out: list[Diagnostic] = []
     resources = graph.resources
@@ -179,6 +198,10 @@ def validate_against_graph(defs: CompiledDefinitions, graph: ResourceGraph) -> l
             message = f"{target_key(entry.target)} matches no resource in this scan"
             out.append(Diagnostic(level="warning", path=f"usage[{j}].target", message=message))
     out += _request_targets(defs, resources)
+    for target, path in timeline_targets(defs.doc):
+        if not resolve_target(target, resources):
+            message = f"{target_key(target)} matches no resource in this scan"
+            out.append(Diagnostic(level="warning", path=path, message=message))
     for i, relation in enumerate(defs.doc.relations):
         base = f"relations[{i}]"
         for target, path in relation_targets(relation, i):

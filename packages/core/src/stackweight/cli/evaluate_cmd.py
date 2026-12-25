@@ -20,7 +20,7 @@ import typer
 
 from stackweight.benchmarks.source import BenchmarkLoadError, LibraryBenchmarks
 from stackweight.cli.estimate_table import money
-from stackweight.cli.evaluate_table import DEFAULT_TOP, percent, render_evaluation
+from stackweight.cli.evaluate_table import DEFAULT_TOP, render_evaluation
 from stackweight.cli.parse_cmd import ExtraVars, VarFiles, Vars, Workspace, parse_options
 from stackweight.cli.progress_line import ProgressLine, Quiet
 from stackweight.cli.stack_inputs import (
@@ -33,6 +33,7 @@ from stackweight.cli.stack_inputs import (
     warn_about_gaps,
     write_output,
 )
+from stackweight.cli.tables import percent
 from stackweight.errors import StackweightError
 from stackweight.estimate.files import load_adjustments, load_usage
 from stackweight.load.definitions import CompiledDefinitions, compile_definitions
@@ -46,11 +47,45 @@ from stackweight.scenario.apply import apply_scenario
 from stackweight.scenario.evaluator import Evaluation, Evaluator, evaluation_json
 from stackweight.scenario.files import load_scenario
 from stackweight.scenario.model import Scenario
+from stackweight.timeline.profiles import ProfileError, parse_profile, points_from_csv
+from stackweight.timeline.schema import LoadProfileDef
 
-__all__ = ["evaluate_cmd"]
+__all__ = [
+    "EvaluationFiles",
+    "ProfileCsv",
+    "ProfileSpec",
+    "evaluate_cmd",
+    "read_profile",
+    "run_evaluation",
+]
 
 
-class _Files(NamedTuple):
+ProfileSpec = Annotated[
+    str | None,
+    typer.Option(
+        "--profile",
+        help=(
+            "Simulate the load over time: steady, day, week, spike, ramp or launch, with "
+            "settings after a colon, such as spike:to=5,rise=2m,hold=30m."
+        ),
+        metavar="SPEC",
+    ),
+]
+ProfileCsv = Annotated[
+    Path | None,
+    typer.Option(
+        "--csv",
+        help="Simulate the load of a CSV file: a time and the requests per minute on each line.",
+        metavar="FILE",
+        exists=True,
+        dir_okay=False,
+    ),
+]
+
+
+class EvaluationFiles(NamedTuple):
+    """The files an evaluation reads."""
+
     snapshots: list[Path]
     definitions: Path
     scenario: Path | None
@@ -97,24 +132,53 @@ def _scenario(scenario_file: Path | None, adjustments_file: Path | None) -> Scen
     return scenario
 
 
-def _run(
+def read_profile(spec: str | None, csv_file: Path | None) -> LoadProfileDef | None:
+    """Return the profile the options give, or None.
+
+    Raises:
+        ProfileError: When it cannot be read.
+    """
+    if spec is not None and csv_file is not None:
+        msg = "give --profile or --csv, not both"
+        raise ProfileError(msg)
+    if spec is not None:
+        return parse_profile(spec)
+    if csv_file is None:
+        return None
+    points = points_from_csv(read_text(csv_file))
+    return LoadProfileDef(kind="points", points=points, unit="requests_per_minute")
+
+
+def run_evaluation(
     path: Path,
-    files: _Files,
+    files: EvaluationFiles,
     options: ParseOptions,
     flags_given: bool,
     *,
     with_sweep: bool,
     quiet: bool,
     month: int | None = None,
+    profile: str | None = None,
+    profile_csv: Path | None = None,
 ) -> tuple[Scenario, Evaluation]:
+    """Read every file and evaluate the scenario.
+
+    Raises:
+        InputFailure: When a file cannot be used.
+    """
     try:
         catalog = load_catalog(files.catalog)
         prices = SnapshotPriceSource.load(files.snapshots)
         benchmarks = _benchmarks(files.benchmarks)
         definitions = _definitions(files.definitions)
         scenario = _scenario(files.scenario, files.adjustments)
+        changes: dict[str, object] = {}
         if month is not None:
-            inputs = scenario.load_inputs.model_copy(update={"month": month})
+            changes["month"] = month
+        if (over_time := read_profile(profile, profile_csv)) is not None:
+            changes["load_profile"] = over_time
+        if changes:
+            inputs = scenario.load_inputs.model_copy(update=changes)
             scenario = scenario.model_copy(update={"load_inputs": inputs})
         usage = load_usage(read_text(files.usage)) if files.usage else {}
         stack: ParsedStack = load_stack(path, options, flags_given)
@@ -232,6 +296,8 @@ def evaluate_cmd(
             max=MAX_MONTH,
         ),
     ] = None,
+    profile: ProfileSpec = None,
+    profile_csv: ProfileCsv = None,
     output_format: Annotated[
         OutputFormat, typer.Option("--format", help="Output format.")
     ] = OutputFormat.TABLE,
@@ -256,10 +322,18 @@ def evaluate_cmd(
     """Evaluate cost, load and bottlenecks of a stack under one scenario."""
     options = parse_options(var_file, var, workspace, extra_var)
     flags_given = bool(var_file or var or extra_var) or workspace != "default"
-    files = _Files(prices, definitions, scenario, usage, adjustments, benchmarks, catalog)
+    files = EvaluationFiles(prices, definitions, scenario, usage, adjustments, benchmarks, catalog)
     try:
-        chosen, evaluation = _run(
-            path, files, options, flags_given, with_sweep=sweep, quiet=quiet, month=month
+        chosen, evaluation = run_evaluation(
+            path,
+            files,
+            options,
+            flags_given,
+            with_sweep=sweep,
+            quiet=quiet,
+            month=month,
+            profile=profile,
+            profile_csv=profile_csv,
         )
     except InputFailure as exc:
         typer.echo(f"error: {exc}", err=True)

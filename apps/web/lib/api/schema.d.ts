@@ -1949,6 +1949,58 @@ export interface components {
             via?: string | null;
         };
         /**
+         * ActionLatency
+         * @description How long an action takes at one level of load.
+         *
+         *     Attributes:
+         *         action: The action.
+         *         load: ``average`` or ``peak``.
+         *         per_s: Events per second at that load.
+         *         idle_ms: The average when nothing else is running.
+         *         mean_ms: The average; None when some limit is over 100% and the time grows without
+         *             end.
+         *         p50_ms: Half of the requests are faster.
+         *         p95_ms: 95% are faster.
+         *         p99_ms: 99% are faster.
+         *         parts: Where the average comes from, in order.
+         *         limited_by: The limits over 100%, when there is no steady state.
+         *         complete: False when the definition does not say how long the action waits for other
+         *             services, so only CPU work and queueing are counted.
+         */
+        ActionLatency: {
+            /** Action */
+            action: string;
+            /** Load */
+            load: string;
+            /** Per S */
+            per_s: number;
+            /** Idle Ms */
+            idle_ms: number;
+            /** Mean Ms */
+            mean_ms: number | null;
+            /** P50 Ms */
+            p50_ms: number | null;
+            /** P95 Ms */
+            p95_ms: number | null;
+            /** P99 Ms */
+            p99_ms: number | null;
+            /**
+             * Parts
+             * @default []
+             */
+            parts: components["schemas"]["LatencyPart"][];
+            /**
+             * Limited By
+             * @default []
+             */
+            limited_by: string[];
+            /**
+             * Complete
+             * @default true
+             */
+            complete: boolean;
+        };
+        /**
          * AgentKeyCreatedOut
          * @description A new key. ``token`` is shown only in this response; store it now.
          */
@@ -2519,6 +2571,40 @@ export interface components {
             target: number;
         };
         /**
+         * ColdCacheDef
+         * @description A cache that starts empty: after a deploy, a flush or a failover.
+         *
+         *     While it is cold, relations with a ``miss_ratio`` miss every time and request steps marked
+         *     ``on_miss`` always run; both return to their usual share as the cache fills.
+         *
+         *     Attributes:
+         *         at: When it is emptied.
+         *         warms_in: How long until about 95% of the usual hits are back.
+         */
+        "ColdCacheDef-Input": {
+            /** @default 0 */
+            at: components["schemas"]["Seconds-Input"];
+            /** @default 900 */
+            warms_in: components["schemas"]["Seconds-Input"];
+        };
+        /**
+         * ColdCacheDef
+         * @description A cache that starts empty: after a deploy, a flush or a failover.
+         *
+         *     While it is cold, relations with a ``miss_ratio`` miss every time and request steps marked
+         *     ``on_miss`` always run; both return to their usual share as the cache fills.
+         *
+         *     Attributes:
+         *         at: When it is emptied.
+         *         warms_in: How long until about 95% of the usual hits are back.
+         */
+        "ColdCacheDef-Output": {
+            /** @default 0 */
+            at: components["schemas"]["Seconds-Output"];
+            /** @default 900 */
+            warms_in: components["schemas"]["Seconds-Output"];
+        };
+        /**
          * Commitment
          * @description A savings plan or reserved capacity that covers part of a provider's compute.
          *
@@ -2839,7 +2925,7 @@ export interface components {
          * @description Capacity dimensions that operations put demand on and benchmarks give capacity for.
          * @enum {string}
          */
-        Dimension: "api_request_per_s" | "db_read_per_s" | "db_write_per_s" | "cache_read_per_s" | "cache_write_per_s" | "object_put_per_s" | "object_get_per_s" | "queue_message_per_s" | "function_invocation_per_s" | "function_ms_per_s" | "push_notification_per_s" | "log_bytes_per_s" | "service_call_per_s" | "scan_bytes_per_s" | "network_bps" | "cpu_ms_per_s" | "memory_mb" | "connections" | "storage_bytes";
+        Dimension: "api_request_per_s" | "db_read_per_s" | "db_write_per_s" | "cache_read_per_s" | "cache_write_per_s" | "object_put_per_s" | "object_get_per_s" | "queue_message_per_s" | "function_invocation_per_s" | "function_ms_per_s" | "push_notification_per_s" | "log_bytes_per_s" | "service_call_per_s" | "scan_bytes_per_s" | "disk_io_per_s" | "disk_bytes_per_s" | "network_bps" | "cpu_ms_per_s" | "memory_mb" | "connections" | "storage_bytes";
         /**
          * DiskOut
          * @description Disk used by the ``prices`` table.
@@ -3061,6 +3147,60 @@ export interface components {
              * @default []
              */
             unpriced: components["schemas"]["UnpricedNote"][];
+        };
+        /**
+         * EventDef
+         * @description Something that goes wrong for a while.
+         *
+         *     Attributes:
+         *         target: What it happens to.
+         *         at: When it starts.
+         *         lasts: How long it lasts.
+         *         capacity: The share of its capacity that is left (0.5 when one zone of two is gone).
+         *         slower: How many times longer it takes to answer.
+         *         label: The name shown.
+         */
+        "EventDef-Input": {
+            target: components["schemas"]["Target"];
+            at: components["schemas"]["Seconds-Input"];
+            /** @default 600 */
+            lasts: components["schemas"]["Seconds-Input"];
+            /** @default 1 */
+            capacity: components["schemas"]["Share-Input"];
+            /**
+             * Slower
+             * @default 1
+             */
+            slower: number;
+            /** Label */
+            label?: string | null;
+        };
+        /**
+         * EventDef
+         * @description Something that goes wrong for a while.
+         *
+         *     Attributes:
+         *         target: What it happens to.
+         *         at: When it starts.
+         *         lasts: How long it lasts.
+         *         capacity: The share of its capacity that is left (0.5 when one zone of two is gone).
+         *         slower: How many times longer it takes to answer.
+         *         label: The name shown.
+         */
+        "EventDef-Output": {
+            target: components["schemas"]["Target"];
+            at: components["schemas"]["Seconds-Output"];
+            /** @default 600 */
+            lasts: components["schemas"]["Seconds-Output"];
+            /** @default 1 */
+            capacity: components["schemas"]["Share-Output"];
+            /**
+             * Slower
+             * @default 1
+             */
+            slower: number;
+            /** Label */
+            label?: string | null;
         };
         /**
          * ExplainIn
@@ -3441,6 +3581,27 @@ export interface components {
             [key: string]: components["schemas"]["JSONValue-Output"];
         } | null;
         /**
+         * LatencyPart
+         * @description One part of an action's average response time.
+         *
+         *     Attributes:
+         *         name: What it is.
+         *         work_ms: What it takes when nothing else is running.
+         *         queue_ms: What queueing adds.
+         *         share: The part of requests that take it.
+         */
+        LatencyPart: {
+            /** Name */
+            name: string;
+            /** Work Ms */
+            work_ms: number;
+            /** Queue Ms */
+            queue_ms: number;
+            /** Share */
+            share: number;
+        };
+        Level: number;
+        /**
          * LibraryOut
          * @description Everything the Pulls section of the Prices page shows.
          */
@@ -3451,6 +3612,48 @@ export interface components {
             /** Keep Snapshots */
             keep_snapshots: number;
             disk: components["schemas"]["DiskOut"];
+        };
+        /**
+         * LimitUse
+         * @description One limit of the system and how much of it a load uses.
+         *
+         *     Attributes:
+         *         address: The resource, or the group it stands for.
+         *         limit: What is limited, such as ``cpu_ms_per_s`` or ``ports to service.mail``.
+         *         label: The same in words.
+         *         use_average: The share used at average load.
+         *         use_peak: The share used at peak load.
+         *         holds_until: The multiple of average load at which it is full, with every instance
+         *             its scaling may add. None when it is beyond 1,000 times.
+         *         capacity: What it takes, in ``unit``, with the instances there are.
+         *         unit: The unit.
+         *         source: Where the capacity comes from.
+         *         account_wide: Whether the limit belongs to the account, not to this resource alone.
+         */
+        LimitUse: {
+            /** Address */
+            address: string;
+            /** Limit */
+            limit: string;
+            /** Label */
+            label: string;
+            /** Use Average */
+            use_average: number;
+            /** Use Peak */
+            use_peak: number;
+            /** Holds Until */
+            holds_until: number | null;
+            /** Capacity */
+            capacity: number;
+            /** Unit */
+            unit: string;
+            /** Source */
+            source: string;
+            /**
+             * Account Wide
+             * @default false
+             */
+            account_wide: boolean;
         };
         /**
          * LineItem
@@ -3546,8 +3749,10 @@ export interface components {
          *         month: Which month of the stack's life to price, from 1. Stored data is the starting
          *             figure plus that many months of growth (see :mod:`stackweight.estimate.derived`).
          *             ``None`` means month 1 (a server uses the project's setting).
+         *         load_profile: How the load changes over time; replaces the definitions' own. With one,
+         *             an evaluation has a :attr:`~stackweight.scenario.evaluator.Evaluation.timeline`.
          */
-        LoadInputs: {
+        "LoadInputs-Input": {
             /** Driver Values */
             driver_values?: {
                 [key: string]: components["schemas"]["_NonNegative"];
@@ -3567,6 +3772,172 @@ export interface components {
             } | null;
             /** Month */
             month?: number | null;
+            load_profile?: components["schemas"]["LoadProfileDef-Input"] | null;
+        };
+        /**
+         * LoadInputs
+         * @description Inputs a scenario gives the load engine.
+         *
+         *     Attributes:
+         *         driver_values: Driver values that replace the definition's, in each driver's own
+         *             units (a rate driver's value is per its ``every``).
+         *         peak_factor: Peak load as a multiple of average. When None, the ``peak_factor``
+         *             driver is used if defined, else 1.0.
+         *         scale: Multiplies every count driver except ``peak_factor``; used by sweeps and
+         *             saturation search.
+         *         time_profile: 24 hourly multipliers of average load, whose mean must be 1.0.
+         *         viewers: Where the users are, as a share per geography adding up to 1 (see
+         *             :attr:`~stackweight.load.schema.DefinitionDoc.viewers`); replaces the
+         *             definitions' own.
+         *         month: Which month of the stack's life to price, from 1. Stored data is the starting
+         *             figure plus that many months of growth (see :mod:`stackweight.estimate.derived`).
+         *             ``None`` means month 1 (a server uses the project's setting).
+         *         load_profile: How the load changes over time; replaces the definitions' own. With one,
+         *             an evaluation has a :attr:`~stackweight.scenario.evaluator.Evaluation.timeline`.
+         */
+        "LoadInputs-Output": {
+            /** Driver Values */
+            driver_values?: {
+                [key: string]: components["schemas"]["_NonNegative"];
+            };
+            /** Peak Factor */
+            peak_factor?: number | null;
+            /**
+             * Scale
+             * @default 1
+             */
+            scale: number;
+            /** Time Profile */
+            time_profile?: components["schemas"]["_NonNegative"][] | null;
+            /** Viewers */
+            viewers?: {
+                [key: string]: components["schemas"]["_NonNegative"];
+            } | null;
+            /** Month */
+            month?: number | null;
+            load_profile?: components["schemas"]["LoadProfileDef-Output"] | null;
+        };
+        /**
+         * LoadProfileDef
+         * @description The load over time of every action, with exceptions and events.
+         *
+         *     Attributes:
+         *         per_action: Actions with a shape of their own, such as a job that runs at night.
+         *         cold_cache: A cache that starts empty at some point.
+         *         events: Things that go wrong on the way.
+         */
+        "LoadProfileDef-Input": {
+            /** @default steady */
+            kind: components["schemas"]["ProfileKind"];
+            duration?: components["schemas"]["Seconds-Input"] | null;
+            step?: components["schemas"]["Seconds-Input"] | null;
+            peak?: components["schemas"]["Level"] | null;
+            /** @default 0.3 */
+            trough: components["schemas"]["Level"];
+            /**
+             * Peak Hour
+             * @default 20
+             */
+            peak_hour: number;
+            /** Hours */
+            hours?: components["schemas"]["Level"][] | null;
+            /** Days */
+            days?: components["schemas"]["Level"][] | null;
+            /** @default 1 */
+            begin: components["schemas"]["Level"];
+            to?: components["schemas"]["Level"] | null;
+            /** @default 1800 */
+            at: components["schemas"]["Seconds-Input"];
+            /** @default 60 */
+            rise: components["schemas"]["Seconds-Input"];
+            /** @default 1800 */
+            hold: components["schemas"]["Seconds-Input"];
+            /** @default 300 */
+            fall: components["schemas"]["Seconds-Input"];
+            /** @default 7200 */
+            half_life: components["schemas"]["Seconds-Input"];
+            /**
+             * On Day
+             * @default false
+             */
+            on_day: boolean;
+            /** Points */
+            points?: [
+                components["schemas"]["Seconds-Input"],
+                components["schemas"]["Level"] | number
+            ][] | null;
+            /** @default multiplier */
+            unit: components["schemas"]["PointsUnit"];
+            /** Repeats */
+            repeats?: boolean | null;
+            /** Per Action */
+            per_action?: {
+                [key: string]: components["schemas"]["ShapeDef-Input"];
+            };
+            cold_cache?: components["schemas"]["ColdCacheDef-Input"] | null;
+            /** Events */
+            events?: components["schemas"]["EventDef-Input"][];
+        };
+        /**
+         * LoadProfileDef
+         * @description The load over time of every action, with exceptions and events.
+         *
+         *     Attributes:
+         *         per_action: Actions with a shape of their own, such as a job that runs at night.
+         *         cold_cache: A cache that starts empty at some point.
+         *         events: Things that go wrong on the way.
+         */
+        "LoadProfileDef-Output": {
+            /** @default steady */
+            kind: components["schemas"]["ProfileKind"];
+            duration?: components["schemas"]["Seconds-Output"] | null;
+            step?: components["schemas"]["Seconds-Output"] | null;
+            peak?: components["schemas"]["Level"] | null;
+            /** @default 0.3 */
+            trough: components["schemas"]["Level"];
+            /**
+             * Peak Hour
+             * @default 20
+             */
+            peak_hour: number;
+            /** Hours */
+            hours?: components["schemas"]["Level"][] | null;
+            /** Days */
+            days?: components["schemas"]["Level"][] | null;
+            /** @default 1 */
+            begin: components["schemas"]["Level"];
+            to?: components["schemas"]["Level"] | null;
+            /** @default 1800 */
+            at: components["schemas"]["Seconds-Output"];
+            /** @default 60 */
+            rise: components["schemas"]["Seconds-Output"];
+            /** @default 1800 */
+            hold: components["schemas"]["Seconds-Output"];
+            /** @default 300 */
+            fall: components["schemas"]["Seconds-Output"];
+            /** @default 7200 */
+            half_life: components["schemas"]["Seconds-Output"];
+            /**
+             * On Day
+             * @default false
+             */
+            on_day: boolean;
+            /** Points */
+            points?: [
+                components["schemas"]["Seconds-Output"],
+                components["schemas"]["Level"] | number
+            ][] | null;
+            /** @default multiplier */
+            unit: components["schemas"]["PointsUnit"];
+            /** Repeats */
+            repeats?: boolean | null;
+            /** Per Action */
+            per_action?: {
+                [key: string]: components["schemas"]["ShapeDef-Output"];
+            };
+            cold_cache?: components["schemas"]["ColdCacheDef-Output"] | null;
+            /** Events */
+            events?: components["schemas"]["EventDef-Output"][];
         };
         /**
          * LoadResult
@@ -3585,6 +3956,9 @@ export interface components {
          *         platforms: What moves between platforms in a month and what it costs, filled by the
          *             evaluator once the estimate is known.
          *         time_of_day: Hourly series, when the inputs or the definitions carry a time profile.
+         *         latency: How long each action takes at average and at peak load, queueing included
+         *             (see :mod:`stackweight.timeline.steady`).
+         *         limits: Every limit the load meets, the one that is full first at the top.
          */
         LoadResult: {
             routing: components["schemas"]["RoutingResult"];
@@ -3617,6 +3991,16 @@ export interface components {
             platforms: components["schemas"]["PlatformTraffic"][];
             /** Time Of Day */
             time_of_day?: components["schemas"]["TimeOfDayPoint"][] | null;
+            /**
+             * Latency
+             * @default []
+             */
+            latency: components["schemas"]["ActionLatency"][];
+            /**
+             * Limits
+             * @default []
+             */
+            limits: components["schemas"]["LimitUse"][];
         };
         /**
          * LoginIn
@@ -3996,6 +4380,8 @@ export interface components {
             /** Paths */
             paths: number;
         };
+        /** @enum {string} */
+        PointsUnit: "multiplier" | "requests_per_second" | "requests_per_minute";
         /**
          * PriceRowOut
          * @description One price row.
@@ -4165,6 +4551,8 @@ export interface components {
              */
             free_allowances: boolean;
         };
+        /** @enum {string} */
+        ProfileKind: "steady" | "day" | "week" | "spike" | "ramp" | "launch" | "points";
         /**
          * ProjectBenchmarkOut
          * @description A benchmark entry as a project sees it.
@@ -4902,7 +5290,7 @@ export interface components {
             variable_fills?: {
                 [key: string]: components["schemas"]["JSONValue-Input"];
             };
-            load_inputs?: components["schemas"]["LoadInputs"];
+            load_inputs?: components["schemas"]["LoadInputs-Input"];
             pricing?: components["schemas"]["PricingAdjustments-Input"] | null;
             /** Definition Set Version Id */
             definition_set_version_id?: string | null;
@@ -4948,7 +5336,7 @@ export interface components {
             variable_fills?: {
                 [key: string]: components["schemas"]["JSONValue-Output"];
             };
-            load_inputs?: components["schemas"]["LoadInputs"];
+            load_inputs?: components["schemas"]["LoadInputs-Output"];
             pricing?: components["schemas"]["PricingAdjustments-Output"] | null;
             /** Definition Set Version Id */
             definition_set_version_id?: string | null;
@@ -4969,6 +5357,28 @@ export interface components {
             /** Next Runs */
             next_runs: string[];
         };
+        "Seconds-Input": number | string;
+        "Seconds-Output": number;
+        /**
+         * SelectorDef
+         * @description A target chosen by resource type and tag values.
+         *
+         *     A selector matches the resources the stack declares, never the nodes Stackweight derives
+         *     from them, so the same selector fits a Terraform and an Ansible version of a stack.
+         *     ``derived`` names a kind of derived node instead (``standby`` for a Multi-AZ standby,
+         *     ``node`` for a load balancer's zone nodes): the selector then matches those nodes of the
+         *     resources it would match.
+         */
+        SelectorDef: {
+            /** Type */
+            type: string;
+            /** Tags */
+            tags?: {
+                [key: string]: string;
+            };
+            /** Derived */
+            derived?: string | null;
+        };
         /**
          * SessionOut
          * @description A started session: the user and the CSRF token to send with unsafe requests.
@@ -4985,6 +5395,160 @@ export interface components {
         };
         /** @enum {string} */
         SettingsSource: "saved" | "environment" | "default";
+        /**
+         * ShapeDef
+         * @description How load changes over time, as a multiple of the average load the drivers give.
+         *
+         *     Attributes:
+         *         kind: ``steady``; ``day`` and ``week`` (they repeat); ``spike`` (up, hold, down);
+         *             ``ramp`` (from one level to another, then stay); ``launch`` (a jump that fades);
+         *             ``points`` (your own figures).
+         *         duration: How long to simulate. A day, a week, or the length of the event by default.
+         *         step: Length of a simulated step; chosen to fit when not given.
+         *         peak: ``day`` and ``week``: the busiest moment, as a multiple of the average. The peak
+         *             factor when not given, else 2.
+         *         trough: The quietest moment, as a multiple of the average.
+         *         peak_hour: The hour of the busiest moment, 0 to 24.
+         *         hours: 24 hourly multipliers that average 1, instead of ``peak`` and ``trough``.
+         *         days: ``week``: seven multipliers, Monday first, that average 1.
+         *         begin: ``spike``, ``ramp`` and ``launch``: the level before.
+         *         to: The level reached.
+         *         at: When it starts.
+         *         rise: How long it takes to get there.
+         *         hold: ``spike``: how long it stays.
+         *         fall: ``spike``: how long it takes to come back.
+         *         half_life: ``launch``: how long until half of the jump is gone.
+         *         on_day: ``spike``, ``ramp`` and ``launch``: multiply with the day's curve
+         *             (``hours`` or the ``time_profile``), ``at`` counting from midnight.
+         *         points: ``[time, figure]`` pairs in time order; straight lines join them.
+         *         unit: What the points' figures are. Requests are the total of the requests that
+         *             clients send, and replace the drivers' average.
+         *         repeats: Whether the profile starts again when it ends, so the state it ends in is
+         *             the one it starts from. Days and weeks do.
+         */
+        "ShapeDef-Input": {
+            /** @default steady */
+            kind: components["schemas"]["ProfileKind"];
+            duration?: components["schemas"]["Seconds-Input"] | null;
+            step?: components["schemas"]["Seconds-Input"] | null;
+            peak?: components["schemas"]["Level"] | null;
+            /** @default 0.3 */
+            trough: components["schemas"]["Level"];
+            /**
+             * Peak Hour
+             * @default 20
+             */
+            peak_hour: number;
+            /** Hours */
+            hours?: components["schemas"]["Level"][] | null;
+            /** Days */
+            days?: components["schemas"]["Level"][] | null;
+            /** @default 1 */
+            begin: components["schemas"]["Level"];
+            to?: components["schemas"]["Level"] | null;
+            /** @default 1800 */
+            at: components["schemas"]["Seconds-Input"];
+            /** @default 60 */
+            rise: components["schemas"]["Seconds-Input"];
+            /** @default 1800 */
+            hold: components["schemas"]["Seconds-Input"];
+            /** @default 300 */
+            fall: components["schemas"]["Seconds-Input"];
+            /** @default 7200 */
+            half_life: components["schemas"]["Seconds-Input"];
+            /**
+             * On Day
+             * @default false
+             */
+            on_day: boolean;
+            /** Points */
+            points?: [
+                components["schemas"]["Seconds-Input"],
+                components["schemas"]["Level"] | number
+            ][] | null;
+            /** @default multiplier */
+            unit: components["schemas"]["PointsUnit"];
+            /** Repeats */
+            repeats?: boolean | null;
+        };
+        /**
+         * ShapeDef
+         * @description How load changes over time, as a multiple of the average load the drivers give.
+         *
+         *     Attributes:
+         *         kind: ``steady``; ``day`` and ``week`` (they repeat); ``spike`` (up, hold, down);
+         *             ``ramp`` (from one level to another, then stay); ``launch`` (a jump that fades);
+         *             ``points`` (your own figures).
+         *         duration: How long to simulate. A day, a week, or the length of the event by default.
+         *         step: Length of a simulated step; chosen to fit when not given.
+         *         peak: ``day`` and ``week``: the busiest moment, as a multiple of the average. The peak
+         *             factor when not given, else 2.
+         *         trough: The quietest moment, as a multiple of the average.
+         *         peak_hour: The hour of the busiest moment, 0 to 24.
+         *         hours: 24 hourly multipliers that average 1, instead of ``peak`` and ``trough``.
+         *         days: ``week``: seven multipliers, Monday first, that average 1.
+         *         begin: ``spike``, ``ramp`` and ``launch``: the level before.
+         *         to: The level reached.
+         *         at: When it starts.
+         *         rise: How long it takes to get there.
+         *         hold: ``spike``: how long it stays.
+         *         fall: ``spike``: how long it takes to come back.
+         *         half_life: ``launch``: how long until half of the jump is gone.
+         *         on_day: ``spike``, ``ramp`` and ``launch``: multiply with the day's curve
+         *             (``hours`` or the ``time_profile``), ``at`` counting from midnight.
+         *         points: ``[time, figure]`` pairs in time order; straight lines join them.
+         *         unit: What the points' figures are. Requests are the total of the requests that
+         *             clients send, and replace the drivers' average.
+         *         repeats: Whether the profile starts again when it ends, so the state it ends in is
+         *             the one it starts from. Days and weeks do.
+         */
+        "ShapeDef-Output": {
+            /** @default steady */
+            kind: components["schemas"]["ProfileKind"];
+            duration?: components["schemas"]["Seconds-Output"] | null;
+            step?: components["schemas"]["Seconds-Output"] | null;
+            peak?: components["schemas"]["Level"] | null;
+            /** @default 0.3 */
+            trough: components["schemas"]["Level"];
+            /**
+             * Peak Hour
+             * @default 20
+             */
+            peak_hour: number;
+            /** Hours */
+            hours?: components["schemas"]["Level"][] | null;
+            /** Days */
+            days?: components["schemas"]["Level"][] | null;
+            /** @default 1 */
+            begin: components["schemas"]["Level"];
+            to?: components["schemas"]["Level"] | null;
+            /** @default 1800 */
+            at: components["schemas"]["Seconds-Output"];
+            /** @default 60 */
+            rise: components["schemas"]["Seconds-Output"];
+            /** @default 1800 */
+            hold: components["schemas"]["Seconds-Output"];
+            /** @default 300 */
+            fall: components["schemas"]["Seconds-Output"];
+            /** @default 7200 */
+            half_life: components["schemas"]["Seconds-Output"];
+            /**
+             * On Day
+             * @default false
+             */
+            on_day: boolean;
+            /** Points */
+            points?: [
+                components["schemas"]["Seconds-Output"],
+                components["schemas"]["Level"] | number
+            ][] | null;
+            /** @default multiplier */
+            unit: components["schemas"]["PointsUnit"];
+            /** Repeats */
+            repeats?: boolean | null;
+        };
+        "Share-Input": number | string;
+        "Share-Output": number;
         /**
          * SnapshotDetailOut
          * @description A snapshot with what the Prices page shows about it.
@@ -5262,6 +5826,7 @@ export interface components {
         };
         /** @enum {string} */
         SweepStatus: "pending" | "ready" | "unavailable" | "not_requested";
+        Target: string | components["schemas"]["SelectorDef"];
         /**
          * TeamIn
          * @description A team's name.

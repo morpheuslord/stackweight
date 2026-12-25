@@ -19,6 +19,7 @@ from stackweight.load.request_schema import RequestDef
 from stackweight.load.services_schema import ServiceDef
 from stackweight.load.targets_schema import SelectorDef, Target
 from stackweight.pricing.edge import check_viewers
+from stackweight.timeline.schema import ClientsDef, GoalsDef, LoadProfileDef, RuntimeDef
 from stackweight.units import Every
 
 __all__ = [
@@ -308,6 +309,11 @@ class DefinitionDoc(_Model):
             VIEWER_GEOGRAPHIES`) adding up to 1. A CDN prices data out, requests and uploads
             by the edge geography that serves each viewer. When not given, every viewer is
             near the stack's region; a scenario can set its own.
+        load_profile: How the load changes over time, for a simulation; a scenario can set
+            its own.
+        runtime: How groups of resources work: requests at once, scaling, connection pools.
+        clients: How callers wait and retry.
+        goals: What counts as good enough.
     """
 
     version: Literal[1]
@@ -318,3 +324,7 @@ class DefinitionDoc(_Model):
     time_profile: Annotated[list[NonNegative] | None, AfterValidator(check_time_profile)] = None
     usage: list[UsageDef] = Field(default_factory=list)
     viewers: Annotated[dict[str, NonNegative] | None, AfterValidator(check_viewers)] = None
+    load_profile: LoadProfileDef | None = None
+    runtime: list[RuntimeDef] = Field(default_factory=list, max_length=500)
+    clients: ClientsDef = Field(default_factory=ClientsDef)
+    goals: GoalsDef = Field(default_factory=GoalsDef)

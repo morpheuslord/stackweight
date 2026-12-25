@@ -86,6 +86,7 @@ asyncio_default_fixture_loop_scope = "function"
 asyncio_default_test_loop_scope = "function"
 markers = [
     "perf: performance tests with a time budget",
+    "agreement: long comparisons of the load model with the request simulator (--agreement)",
     "integration: tests that need PostgreSQL or Redis containers",
 ]
 

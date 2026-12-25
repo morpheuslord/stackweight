@@ -34,6 +34,7 @@ from stackweight.load.relations import (
     cycle_errors,
     relation_targets,
     request_targets,
+    timeline_targets,
     validate_against_graph,
 )
 from stackweight.load.schema import (
@@ -218,6 +219,7 @@ def _check_services(doc: DefinitionDoc, out: _Collector) -> None:
     for action_name, action in doc.actions.items():
         if action.request is not None:
             named.extend(request_targets(action_name, action.request))
+    named.extend(timeline_targets(doc))
     for target, path in named:
         if not isinstance(target, str) or not target.startswith(SERVICE_PREFIX):
             continue
@@ -227,6 +229,13 @@ def _check_services(doc: DefinitionDoc, out: _Collector) -> None:
         elif doc.services[name].resource is not None:
             address = doc.services[name].resource
             out.error(path, f"{name} prices {address}; name that address instead")
+
+
+def _check_profile(doc: DefinitionDoc, out: _Collector) -> None:
+    if doc.load_profile is None:
+        return
+    for name in doc.load_profile.per_action.keys() - doc.actions.keys():
+        out.error(f"load_profile.per_action.{name}", f"no action named {name!r}")
 
 
 def _compile_rate(
@@ -438,6 +447,7 @@ def compile_definitions(yaml_text: str, limits: ExprLimits = DEFAULT_LIMITS) -> 
         raise DefinitionError(_schema_diagnostics(data, e)) from None
     _check_drivers(doc, out)
     _check_services(doc, out)
+    _check_profile(doc, out)
     rates, amounts, latency = _check_actions(doc, limits, out)
     requests = _expand_requests(doc, amounts, latency, out)
     bytes_each = _check_relations(doc, out)

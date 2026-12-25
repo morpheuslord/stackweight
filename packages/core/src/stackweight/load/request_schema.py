@@ -55,6 +55,8 @@ class StepDef(_Model):
         alongside: It runs at the same time as the step before it, not after it.
         via: A gateway its traffic goes through. A NAT gateway is found from the subnet's
             route table when the step leaves the cloud, so this is rarely needed.
+        on_miss: The step only runs when a cache misses, so ``share`` is the usual miss
+            ratio; while a simulated cache is cold it runs for every request.
         label: The name shown.
     """
 
@@ -69,6 +71,7 @@ class StepDef(_Model):
     wait: Milliseconds | None = None
     alongside: bool = False
     via: Target | None = None
+    on_miss: bool = False
     label: str | None = Field(default=None, max_length=100)
 
     @model_validator(mode="after")

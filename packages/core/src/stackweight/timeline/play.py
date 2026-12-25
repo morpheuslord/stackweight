@@ -1,0 +1,232 @@
+"""From a load profile and a model to the result: simulate, read, try fixes, price."""
+
+from __future__ import annotations
+
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass, replace
+from decimal import Decimal
+from typing import Final, Protocol
+
+from stackweight.load.targets import resolve_target, target_key
+from stackweight.models.resource import Resource
+from stackweight.timeline.findings import find_problems, survive, try_fixes
+from stackweight.timeline.model import LoadModel
+from stackweight.timeline.profiles import Curve, ProfileError, curve_of
+from stackweight.timeline.result import CostSeries, EventInfo, Finding, Timeline
+from stackweight.timeline.result import series_of as lay_out
+from stackweight.timeline.schema import LoadProfileDef
+from stackweight.timeline.simulate import Happening, Run, simulate
+
+__all__ = ["CapacityCost", "Costing", "hourly_shape", "play_profile"]
+
+_DAY_HOURS: Final = 24
+_CENT: Final = Decimal("0.01")
+_TRIAL_STEPS: Final = 800
+"""Changes are tried with steps joined to about this many."""
+
+
+@dataclass(frozen=True, slots=True)
+class CapacityCost:
+    """The monthly cost of the instances of a run, and the groups that have no price."""
+
+    usd: Decimal
+    unpriced: dict[str, float]
+
+
+class Costing(Protocol):
+    """Prices a run; the evaluator has one, because pricing needs the whole stack."""
+
+    def series(self, model: LoadModel, run: Run, curve: Curve) -> CostSeries | None:
+        """Return the cost over the profile."""
+        ...
+
+    def capacity(
+        self, model: LoadModel, run: Run, rates: Mapping[str, float], repeats: bool
+    ) -> CapacityCost:
+        """Return the monthly cost of the instances in ``run`` under the load ``rates``.
+
+        With a profile that repeats that is its average number of instances; with an event that
+        happens once, the number before it.
+        """
+        ...
+
+    def bigger_class(
+        self, address: str, limit: str, times: float
+    ) -> tuple[str, Decimal | None] | None:
+        """Return a class with ``times`` the capacity and what it adds a month."""
+        ...
+
+
+def _relative(curve: Curve, total: float, what: str) -> Curve:
+    """Turn a curve of requests a second into one of multiples of the average load."""
+    if not curve.absolute:
+        return curve
+    if total <= 0:
+        msg = f"the profile gives requests per second, but {what} no requests to share them among"
+        raise ProfileError(msg)
+    return replace(curve, values=[v / total for v in curve.values], absolute=False)
+
+
+def _curves(
+    profile: LoadProfileDef,
+    model: LoadModel,
+    hours: Sequence[float] | None,
+    peak_factor: float | None,
+) -> tuple[Curve, dict[int, Curve]]:
+    main = curve_of(profile, hours=hours, peak_factor=peak_factor)
+    total = sum(a.rate for a in model.actions if a.external)
+    main = _relative(main, total, "the definitions have")
+    own: dict[int, Curve] = {}
+    for i, action in enumerate(model.actions):
+        shape = profile.per_action.get(action.name)
+        if shape is None:
+            continue
+        curve = curve_of(
+            shape,
+            hours=hours,
+            peak_factor=peak_factor,
+            duration_s=main.duration_s,
+            step_s=main.step_s,
+        )
+        own[i] = _relative(curve, action.rate, f"{action.name} has")
+    return main, own
+
+
+def _happenings(
+    profile: LoadProfileDef, model: LoadModel, resources: Mapping[str, Resource]
+) -> tuple[list[Happening], list[EventInfo], list[tuple[str, str, str]]]:
+    """Return the events by pool, as they are shown, and those that touch nothing under load."""
+    out: list[Happening] = []
+    shown: list[EventInfo] = []
+    missed: list[tuple[str, str, str]] = []
+    for event in profile.events:
+        addresses = set(resolve_target(event.target, resources))
+        pools = tuple(
+            p for p, pool in enumerate(model.pools) if not addresses.isdisjoint(pool.members)
+        )
+        if not pools:
+            reason = "this event has no effect: nothing it matches is under load"
+            missed.append((target_key(event.target), "event", reason))
+            continue
+        end = event.at + event.lasts
+        out.append(Happening(pools, event.at, end, event.capacity, event.slower))
+        labels = [model.pools[p].label for p in pools]
+        shown.append(
+            EventInfo(
+                label=event.label or labels[0],
+                at_s=event.at,
+                lasts_s=event.lasts,
+                addresses=labels,
+                capacity=event.capacity,
+                slower=event.slower,
+            )
+        )
+    if profile.cold_cache is not None:
+        cold = profile.cold_cache
+        shown.append(EventInfo(label="Empty cache", at_s=cold.at, lasts_s=cold.warms_in))
+    return out, shown, missed
+
+
+def _coarser(curve: Curve) -> Curve:
+    """Join steps in pairs until few enough are left to try many changes quickly."""
+    while len(curve.values) > _TRIAL_STEPS and len(curve.values) % 2 == 0:
+        pairs = zip(curve.values[::2], curve.values[1::2], strict=True)
+        curve = replace(curve, step_s=curve.step_s * 2, values=[(a + b) / 2 for a, b in pairs])
+    return curve
+
+
+def play_profile(
+    profile: LoadProfileDef,
+    model: LoadModel,
+    resources: Mapping[str, Resource],
+    *,
+    hours: Sequence[float] | None = None,
+    peak_factor: float | None = None,
+    costing: Costing | None = None,
+    with_fixes: bool = True,
+) -> Timeline:
+    """Simulate ``profile`` and report what happens.
+
+    Args:
+        profile: The load over time.
+        model: The model of the stack under its average load.
+        resources: The stack's resources, to find what events happen to.
+        hours: The definitions' 24 hourly multipliers.
+        peak_factor: The peak of a day when the profile does not say.
+        costing: Prices the runs; without it the result has no cost.
+        with_fixes: Whether to try changes for what breaks.
+
+    Raises:
+        ProfileError: When the profile gives requests per second and there are none.
+    """
+    curve, own = _curves(profile, model, hours, peak_factor)
+    happenings, events, missed = _happenings(profile, model, resources)
+
+    def play(changed: LoadModel, along: Curve, each: Mapping[int, Curve]) -> Run:
+        return simulate(
+            changed, along, per_action=each, happenings=happenings, cold_cache=profile.cold_cache
+        )
+
+    run = play(model, curve, own)
+    rough, rough_own = _coarser(curve), {i: _coarser(c) for i, c in own.items()}
+
+    def again(changed: LoadModel) -> Run:
+        return play(changed, rough, rough_own)
+
+    timeline = lay_out(model, run, curve, profile.kind)
+    extra: Callable[[LoadModel, Run], Decimal | None] | None = None
+    if costing is not None:
+        usual = {a.name: a.rate * (curve.mean if curve.repeats else 1.0) for a in model.actions}
+        now = costing.capacity(model, run, usual, curve.repeats)
+
+        def added(changed: LoadModel, trial: Run) -> Decimal | None:
+            then = costing.capacity(changed, trial, usual, curve.repeats)
+            # A group without a price adds an unknown amount as soon as its size changes.
+            return (then.usd - now.usd).quantize(_CENT) if then.unpriced == now.unpriced else None
+
+        extra = added
+    bigger = costing.bigger_class if costing is not None else None
+    fixes = try_fixes(model, run, again, extra, bigger) if with_fixes else {}
+    findings = find_problems(model, run, fixes)
+    first = _first(findings)
+    summary = timeline.summary.model_copy(
+        update={
+            "first_problem": first.message if first is not None else None,
+            "holds": first is None,
+        }
+    )
+    return timeline.model_copy(
+        update={
+            "events": events,
+            "findings": findings,
+            "gaps": [*timeline.gaps, *missed],
+            "summary": summary,
+            "survival": survive(model, run, again, extra, bigger) if with_fixes else None,
+            "cost": costing.series(model, run, curve) if costing is not None else None,
+        }
+    )
+
+
+def _first(findings: Sequence[Finding]) -> Finding | None:
+    """Return the first thing that breaks: the limit itself before what it causes."""
+    broken = [f for f in findings if f.severity == "breaks"]
+    if not broken:
+        return None
+    limits = [f for f in broken if f.kind != "errors" and f.at_s <= broken[0].at_s + 600]
+    return limits[0] if limits else broken[0]
+
+
+def hourly_shape(curve: Curve) -> tuple[float, ...] | None:
+    """Return 24 multipliers that average 1 for a curve of whole days, else None."""
+    if not curve.repeats or curve.duration_s % 86_400 > 1 or curve.mean <= 0:
+        return None
+    totals, seen = [0.0] * _DAY_HOURS, [0] * _DAY_HOURS
+    for n, value in enumerate(curve.values):
+        hour = int(n * curve.step_s % 86_400 // 3600)
+        totals[hour] += value
+        seen[hour] += 1
+    if not all(seen):
+        return None
+    hours = [t / s for t, s in zip(totals, seen, strict=True)]
+    average = sum(hours) / _DAY_HOURS
+    return tuple(h / average for h in hours)

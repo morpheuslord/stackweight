@@ -30,6 +30,7 @@ from stackweight.estimate.memo import PricingMemo
 from stackweight.estimate.model import Estimate, LineItem, ResourceState, UsageMap
 from stackweight.estimate.platform_traffic import platform_traffic
 from stackweight.graph.build import StackGraph
+from stackweight.load.capacity import Utilisation
 from stackweight.load.definitions import CompiledDefinitions
 from stackweight.load.division import (
     definition_usage,
@@ -37,7 +38,8 @@ from stackweight.load.division import (
     usage_from_load,
     with_definition_usage,
 )
-from stackweight.load.engine import LoadEngine, LoadResult
+from stackweight.load.drivers import resolve_peak_factor
+from stackweight.load.engine import LoadEngine, LoadResult, stored_bytes
 from stackweight.load.requests import request_costs
 from stackweight.load.sweep import Sweep, run_sweep, sweep_scales
 from stackweight.load.trace import TraceStore
@@ -54,7 +56,11 @@ from stackweight.models.values import Unknown
 from stackweight.pricing.source import PriceSource
 from stackweight.progress import ProgressCallback, ProgressStage, StageReporter
 from stackweight.scenario.apply import apply_scenario
+from stackweight.scenario.costing import RunCosting
 from stackweight.scenario.model import Scenario, ScenarioError
+from stackweight.timeline.play import play_profile
+from stackweight.timeline.profiles import ProfileError
+from stackweight.timeline.result import Timeline
 
 __all__ = [
     "Evaluation",
@@ -62,6 +68,7 @@ __all__ = [
     "cost_by_address",
     "evaluation_json",
     "input_hash",
+    "load_json",
     "merge_usage",
     "usage_context",
 ]
@@ -75,6 +82,8 @@ class Evaluation(BaseModel):
         load: The load result; None when no definitions were given.
         sweep: Utilisation and cost across driver scales; None when not asked for or when
             there is no load.
+        timeline: The load over time, when the scenario or the definitions have a
+            ``load_profile`` (see :mod:`stackweight.timeline`).
         access: Whether the stack's rules allow each step the load takes, for the steps some
             rule decides (see :mod:`stackweight.access.load_paths`).
         input_hash: :func:`input_hash` of the inputs.
@@ -86,6 +95,7 @@ class Evaluation(BaseModel):
     estimate: Estimate
     load: LoadResult | None
     sweep: Sweep | None
+    timeline: Timeline | None = None
     access: list[PathCheck] = []
     input_hash: str
     duration_ms: int
@@ -100,12 +110,15 @@ def input_hash(
 ) -> str:
     """Return the SHA-256 (hex) of the canonical JSON of every evaluation input.
 
-    Usage entered by hand is part of the inputs only when there is some, so evaluations
-    without it keep the same hash.
+    Usage entered by hand and a load profile are part of the inputs only when there are some,
+    so evaluations without them keep the same hash.
     """
+    settings = scenario.model_dump(mode="json")
+    if scenario.load_inputs.load_profile is None:
+        settings["load_inputs"].pop("load_profile")
     payload: dict[str, object] = {
         "stack": json.loads(stack.to_canonical_json()),
-        "scenario": scenario.model_dump(mode="json"),
+        "scenario": settings,
         "definitions": definitions_source,
         "snapshots": dict(sorted(snapshot_ids.items())),
     }
@@ -122,6 +135,17 @@ def evaluation_json(evaluation: Evaluation) -> str:
     byte for byte.
     """
     data = evaluation.model_dump(mode="json", exclude={"duration_ms"})
+    return json.dumps(data, indent=2, sort_keys=True, ensure_ascii=False) + "\n"
+
+
+def load_json(evaluation: Evaluation) -> str:
+    """Return the response times, the limits and the simulated profile as JSON."""
+    load, timeline = evaluation.load, evaluation.timeline
+    data = {
+        "latency": [e.model_dump(mode="json") for e in load.latency] if load is not None else [],
+        "limits": [u.model_dump(mode="json") for u in load.limits] if load is not None else [],
+        "timeline": timeline.model_dump(mode="json") if timeline is not None else None,
+    }
     return json.dumps(data, indent=2, sort_keys=True, ensure_ascii=False) + "\n"
 
 
@@ -221,6 +245,7 @@ class Evaluator:
         usage: UsageMap | None = None,
         progress: ProgressCallback | None = None,
         on_partial_sweep: Callable[[Sweep], None] | None = None,
+        with_timeline: bool = True,
     ) -> Evaluation:
         """Evaluate ``scenario`` on ``stack``.
 
@@ -238,6 +263,7 @@ class Evaluator:
             on_partial_sweep: Called once with the sweep's first, coarse points (both ends,
                 the middle and two between) while the rest are computed, so a display can
                 draw the whole range early.
+            with_timeline: Whether to simulate the load profile, when there is one.
 
         Returns:
             The evaluation.
@@ -286,7 +312,12 @@ class Evaluator:
             context=context,
         )
         sweep: Sweep | None = None
+        timeline: Timeline | None = None
         if load is not None and definitions is not None:
+            if with_timeline:
+                timeline = self._timeline(
+                    graph, definitions, scenario, excluded, usage, context, estimate, load
+                )
             costs = cost_by_address(estimate.line_items)
             division = division_costs(load.division, costs)
             unpriced = {i.address for i in estimate.line_items if not i.priced}
@@ -313,6 +344,7 @@ class Evaluator:
             estimate=estimate,
             load=load,
             sweep=sweep,
+            timeline=timeline,
             access=load_path_checks(graph, load.routing.hops) if load is not None else [],
             input_hash=digest,
             duration_ms=round((time.perf_counter() - started) * 1000),
@@ -354,6 +386,20 @@ class Evaluator:
             merge_usage({a: dict(k) for a, k in loaded.items()}, usage),
             usage_context(scenario, definitions, graph, usage),
         ).usage
+        mine = [u for u in utils if u.address == address]
+        return self._suggest(graph, merged, address, mine, target, dimension)
+
+    def _suggest(
+        self,
+        graph: StackGraph,
+        usage: UsageMap,
+        address: str,
+        utils: Sequence[Utilisation],
+        target: float,
+        dimension: str | None = None,
+    ) -> ClassSuggestion:
+        """Compare the classes ``address`` could have under the utilisation given."""
+        resource = graph.resources[address]
         region = graph.region_of(address)
         found = class_attribute(resource)
         listed = (
@@ -363,13 +409,13 @@ class Evaluator:
         )
 
         def price_of(candidate: Resource) -> tuple[Decimal | None, str | None]:
-            _, monthly, reason = self._estimate.resource_cost(candidate, graph, merged)
+            _, monthly, reason = self._estimate.resource_cost(candidate, graph, usage)
             return monthly, reason
 
         return suggest_class(
             resource,
             region,
-            [u for u in utils if u.address == address],
+            utils,
             listed,
             self._load.benchmarks,
             self._prices,
@@ -377,6 +423,64 @@ class Evaluator:
             dimension=dimension,
             target=target,
         )
+
+    def _timeline(
+        self,
+        graph: StackGraph,
+        definitions: CompiledDefinitions,
+        scenario: Scenario,
+        excluded: frozenset[str],
+        by_hand: UsageMap | None,
+        context: UsageContext,
+        estimate: Estimate,
+        load: LoadResult,
+    ) -> Timeline | None:
+        """Simulate the load profile, when there is one.
+
+        Raises:
+            ScenarioError: When the profile cannot be applied to this load.
+        """
+        inputs, doc = scenario.load_inputs, definitions.doc
+        profile = inputs.load_profile or doc.load_profile
+        if profile is None:
+            return None
+        for name in sorted(profile.per_action.keys() - doc.actions.keys()):
+            msg = f"load_profile.per_action.{name}: no action named {name!r}"
+            raise ScenarioError(msg)
+        model = self._load.model(
+            graph,
+            definitions,
+            inputs,
+            excluded,
+            routed=load.routing,
+            empty_cache=profile.cold_cache is not None,
+            stored=stored_bytes(load.usage),
+        )
+        base = derive_usage(graph, merge_usage(load.usage_map(), by_hand), context).usage
+        costing = RunCosting(
+            self._catalog,
+            self._estimate,
+            graph,
+            definitions,
+            scenario,
+            excluded,
+            lambda usage: merge_usage(usage, by_hand),
+            context,
+            estimate,
+            load.utilisation,
+            lambda address, utils, target: self._suggest(graph, base, address, utils, target),
+        )
+        try:
+            return play_profile(
+                profile,
+                model,
+                graph.resources,
+                hours=inputs.time_profile or doc.time_profile,
+                peak_factor=resolve_peak_factor(definitions, inputs),
+                costing=costing,
+            )
+        except ProfileError as exc:
+            raise ScenarioError(str(exc)) from exc
 
     def _sweep(
         self,

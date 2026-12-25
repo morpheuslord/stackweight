@@ -1,0 +1,111 @@
+"""Reading a resource's settings and following its references, for the load model."""
+
+from __future__ import annotations
+
+from collections.abc import Iterator, Mapping
+from typing import Any, Protocol
+
+from stackweight.catalog.activation import plain_attributes
+from stackweight.models.graph import Edge, EdgeKind
+from stackweight.models.resource import Resource
+from stackweight.models.values import Unknown
+
+__all__ = ["Links", "LoadGraph", "at", "number", "text"]
+
+
+class LoadGraph(Protocol):
+    """What the load model needs from a graph. ``StackGraph`` satisfies it."""
+
+    @property
+    def resources(self) -> Mapping[str, Resource]:
+        """Resources by address."""
+        ...
+
+    @property
+    def edges(self) -> list[Edge]:
+        """Edges between them."""
+        ...
+
+    def region_of(self, address: str) -> str | None:
+        """Return the resource's known region, or None."""
+        ...
+
+
+def at(value: object, *path: str) -> Any:  # noqa: ANN401
+    """Return the value at ``path`` in nested blocks; None when missing or unknown.
+
+    A list of blocks is read at its first block, as Terraform's nested blocks are.
+    """
+    for key in path:
+        if isinstance(value, list):
+            value = value[0] if value else None
+        if not isinstance(value, Mapping):
+            return None
+        value = value.get(key)
+    return None if isinstance(value, Unknown) else value
+
+
+def number(value: object) -> float | None:
+    """Return a number, or text that is one; None for anything else."""
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, int | float):
+        return float(value)
+    if isinstance(value, str):
+        try:
+            return float(value)
+        except ValueError:
+            return None
+    return None
+
+
+def text(value: object) -> str | None:
+    """Return text, or None for anything else."""
+    return value if isinstance(value, str) and value else None
+
+
+class Links:
+    """References between resources in both directions, and their plain settings."""
+
+    def __init__(self, graph: LoadGraph) -> None:
+        """Index the graph's references."""
+        self.graph = graph
+        self._out: dict[str, list[tuple[str, str]]] = {}
+        self._into: dict[str, list[tuple[str, str]]] = {}
+        self._attrs: dict[str, dict[str, Any]] = {}
+        for edge in graph.edges:
+            if edge.kind is not EdgeKind.REFERENCE:
+                continue
+            name = edge.attribute or ""
+            self._out.setdefault(edge.source, []).append((edge.target, name))
+            self._into.setdefault(edge.target, []).append((edge.source, name))
+
+    def attrs(self, address: str) -> dict[str, Any]:
+        """Return a resource's settings as plain values, unknown ones as ``Unknown``."""
+        found = self._attrs.get(address)
+        if found is None:
+            resource = self.graph.resources.get(address)
+            found = plain_attributes(resource.attributes) if resource is not None else {}
+            self._attrs[address] = found
+        return found
+
+    def _typed(
+        self, pairs: list[tuple[str, str]], types: tuple[str, ...], attribute: str | None
+    ) -> Iterator[str]:
+        for address, name in pairs:
+            resource = self.graph.resources.get(address)
+            if resource is None or not resource.type.startswith(types):
+                continue
+            if attribute is None or name.split(".")[0].split("[")[0] == attribute:
+                yield address
+
+    def used_by(self, address: str, *types: str, attribute: str | None = None) -> list[str]:
+        """Return the resources of ``types`` that ``address`` refers to."""
+        return sorted(set(self._typed(self._out.get(address, []), types, attribute)))
+
+    def users_of(self, address: str, *types: str, attribute: str | None = None) -> list[str]:
+        """Return the resources of ``types`` that refer to ``address``.
+
+        A type is a prefix, so ``aws_autoscaling_policy`` also matches a longer name.
+        """
+        return sorted(set(self._typed(self._into.get(address, []), types, attribute)))

@@ -1,0 +1,316 @@
+"""The steady state: response times and limits at one level of load.
+
+:func:`steady_state` answers "how long do requests take at this load, and what is the most this
+system carries" without a simulation. It is worked out twice for every evaluation, at average
+and at peak load.
+"""
+
+from __future__ import annotations
+
+import math
+from collections.abc import Sequence
+from dataclasses import dataclass
+from typing import Final
+
+from pydantic import BaseModel, ConfigDict, Field
+
+from stackweight.timeline.distribution import percentiles
+from stackweight.timeline.model import LoadModel
+from stackweight.timeline.respond import distribution, leg_time
+from stackweight.timeline.system import System
+
+__all__ = [
+    "ActionLatency",
+    "LatencyPart",
+    "LimitUse",
+    "Settled",
+    "limits_at",
+    "steady_latency",
+    "steady_state",
+]
+
+_LEVELS: Final = (0.5, 0.95, 0.99)
+_PASSES: Final = 4
+MOST_SCALE: Final = 1000.0
+
+
+class _Model(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True, allow_inf_nan=False)
+
+
+class LatencyPart(_Model):
+    """One part of an action's average response time.
+
+    Attributes:
+        name: What it is.
+        work_ms: What it takes when nothing else is running.
+        queue_ms: What queueing adds.
+        share: The part of requests that take it.
+    """
+
+    name: str
+    work_ms: float
+    queue_ms: float
+    share: float
+
+
+class ActionLatency(_Model):
+    """How long an action takes at one level of load.
+
+    Attributes:
+        action: The action.
+        load: ``average`` or ``peak``.
+        per_s: Events per second at that load.
+        idle_ms: The average when nothing else is running.
+        mean_ms: The average; None when some limit is over 100% and the time grows without
+            end.
+        p50_ms: Half of the requests are faster.
+        p95_ms: 95% are faster.
+        p99_ms: 99% are faster.
+        parts: Where the average comes from, in order.
+        limited_by: The limits over 100%, when there is no steady state.
+        complete: False when the definition does not say how long the action waits for other
+            services, so only CPU work and queueing are counted.
+    """
+
+    action: str
+    load: str
+    per_s: float = Field(ge=0)
+    idle_ms: float
+    mean_ms: float | None
+    p50_ms: float | None
+    p95_ms: float | None
+    p99_ms: float | None
+    parts: list[LatencyPart] = []
+    limited_by: list[str] = []
+    complete: bool = True
+
+
+class LimitUse(_Model):
+    """One limit of the system and how much of it a load uses.
+
+    Attributes:
+        address: The resource, or the group it stands for.
+        limit: What is limited, such as ``cpu_ms_per_s`` or ``ports to service.mail``.
+        label: The same in words.
+        use_average: The share used at average load.
+        use_peak: The share used at peak load.
+        holds_until: The multiple of average load at which it is full, with every instance
+            its scaling may add. None when it is beyond 1,000 times.
+        capacity: What it takes, in ``unit``, with the instances there are.
+        unit: The unit.
+        source: Where the capacity comes from.
+        account_wide: Whether the limit belongs to the account, not to this resource alone.
+    """
+
+    address: str
+    limit: str
+    label: str
+    use_average: float
+    use_peak: float
+    holds_until: float | None
+    capacity: float
+    unit: str
+    source: str
+    account_wide: bool = False
+
+
+@dataclass(slots=True)
+class Settled:
+    """The steady state of a model at some rates.
+
+    Attributes:
+        system: The state of its stations.
+        saturated: Names of the limits over 100%.
+        mean: Average response time by action; infinite when it has no steady state.
+        blocked: The limits over 100% on each action's way.
+    """
+
+    system: System
+    saturated: list[str]
+    mean: list[float]
+    blocked: list[list[str]]
+
+
+def steady_state(
+    model: LoadModel, rates: Sequence[float], instances: Sequence[float] | None = None
+) -> Settled:
+    """Work out the steady state at ``rates`` events per second.
+
+    Args:
+        model: The model.
+        rates: Events per second by action.
+        instances: Instances by pool; those of the model when None.
+    """
+    system = System(model)
+    if instances is not None:
+        system.ready = [max(n, 1e-9) for n in instances]
+    outcome = system.step(rates, None)
+    # Waiting for a worker or a connection depends on how long the others hold theirs, which
+    # depends on the waits behind them; a few passes settle it.
+    for _ in range(_PASSES):
+        before = list(outcome.mean)
+        outcome = system.step(rates, None)
+        if all(
+            abs(a - b) <= 1e-3 * max(b, 1e-9) for a, b in zip(outcome.mean, before, strict=True)
+        ):
+            break
+    full = set(outcome.saturated)
+    names = {
+        s: f"{model.pools[model.stations[s].pool].label}: {model.stations[s].label}"
+        for s in range(len(model.stations))
+    }
+    blocked: list[list[str]] = []
+    mean: list[float] = []
+    for i, action in enumerate(model.actions):
+        on_way = {leg.station for leg in action.legs if leg.station >= 0}
+        on_way |= {s for s, st in enumerate(model.stations) if i in st.work}
+        over = sorted(s for s in on_way if s in full)
+        refused = [s for s in on_way if model.stations[s].kind != "queue" and system.use[s] > 1]
+        crowded = action.handler >= 0 and system.waiting[action.handler][1] >= 1e9
+        labels = [names[s] for s in [*over, *sorted(refused)]]
+        if crowded and not over:
+            labels.append(f"{model.pools[action.handler].label}: workers")
+        blocked.append(labels)
+        mean.append(math.inf if over or crowded else outcome.mean[i])
+    return Settled(system, [names[s] for s in sorted(full)], mean, blocked)
+
+
+def steady_latency(
+    model: LoadModel, rates: Sequence[float], load: str, settled: Settled | None = None
+) -> list[ActionLatency]:
+    """Return every action's response time at ``rates``.
+
+    Args:
+        model: The model.
+        rates: Events per second by action.
+        load: The name of this level of load.
+        settled: The steady state, when it is already known.
+    """
+    found = settled or steady_state(model, rates)
+    at = found.system.conditions()
+    out: list[ActionLatency] = []
+    for i, action in enumerate(model.actions):
+        idle = found.system.at_rest[i]
+        base = ActionLatency(
+            action=action.name,
+            load=load,
+            per_s=rates[i],
+            idle_ms=idle,
+            mean_ms=None,
+            p50_ms=None,
+            p95_ms=None,
+            p99_ms=None,
+            limited_by=found.blocked[i],
+            complete=action.timed,
+        )
+        if not math.isfinite(found.mean[i]):
+            out.append(base)
+            continue
+        whole = distribution(action, i, model.stations, at)
+        p50, p95, p99 = percentiles(whole, _LEVELS)
+        parts: list[LatencyPart] = []
+        if action.handler >= 0:
+            chance, wait, _ = at.workers[action.handler]
+            if chance * wait > 1e-6:
+                parts.append(
+                    LatencyPart(
+                        name="waiting for a worker", work_ms=0.0, queue_ms=chance * wait, share=1.0
+                    )
+                )
+        for leg in action.legs:
+            mean, _, _ = leg_time(leg, model.stations, i, at)
+            if leg.base_ms > 0 or mean > 1e-6:
+                parts.append(
+                    LatencyPart(
+                        name=leg.name,
+                        work_ms=leg.base_ms,
+                        queue_ms=max(0.0, mean - leg.base_ms),
+                        share=leg.share,
+                    )
+                )
+        figures = {"mean_ms": whole.mean, "p50_ms": p50, "p95_ms": p95, "p99_ms": p99}
+        out.append(base.model_copy(update={**figures, "parts": parts}))
+    return out
+
+
+def _most_instances(model: LoadModel) -> list[float]:
+    out: list[float] = []
+    for pool in model.pools:
+        rule, elastic = pool.group.scaling, pool.group.elastic
+        most = rule.max if rule is not None else pool.instances
+        if pool.group.hosts is not None:
+            hosts = pool.group.hosts
+            most = min(most, (hosts.max or hosts.count) * hosts.per_host)
+        out.append(elastic.high if elastic is not None and elastic.kind != "function" else most)
+    return out
+
+
+def limits_at(model: LoadModel, average: Settled, peak: Settled) -> list[LimitUse]:
+    """Return every limit with its use at average and peak load, the fullest first.
+
+    Args:
+        model: The model.
+        average: The steady state at average load.
+        peak: The steady state at peak load.
+    """
+    low, high = average.system, peak.system
+    most = _most_instances(model)
+    out: list[LimitUse] = []
+    for s, station in enumerate(model.stations):
+        pool = model.pools[station.pool]
+        use_low, use_high = low.use[s], high.use[s]
+        if station.burst is not None and station.kind == "queue" and not station.unlimited:
+            # What lasts is the baseline; the credits only help for a while.
+            ratio = station.capacity / station.burst.baseline
+            use_low, use_high = use_low * ratio, use_high * ratio
+        if use_low <= 0 and use_high <= 0:
+            continue
+        grown = most[station.pool] / max(pool.instances, 1e-9) if station.per_instance else 1.0
+        if station.autoscale is not None:
+            grown = max(1.0, station.autoscale.max / station.capacity)
+        until = grown / use_low if use_low > 0 else math.inf
+        count = pool.instances if station.per_instance else 1.0
+        out.append(
+            LimitUse(
+                address=pool.label,
+                limit=station.dimension,
+                label=station.label,
+                use_average=min(use_low, 1e9),
+                use_peak=min(use_high, 1e9),
+                holds_until=until if until <= MOST_SCALE else None,
+                capacity=station.capacity * count,
+                unit=station.unit,
+                source=station.source,
+                account_wide=station.is_account_limit,
+            )
+        )
+    for p, pool in enumerate(model.pools):
+        elastic = pool.group.elastic
+        named = pool.workers is not None or (elastic is not None and elastic.kind == "function")
+        if not named or low.worker_use[p] <= 0:
+            continue
+        function = elastic is not None and elastic.kind == "function"
+        grown = 1.0 if function else most[p] / max(pool.instances, 1e-9)
+        room = elastic.high if function and elastic else (pool.workers or 1) * pool.instances
+        # What is full first may be the CPU; this is how far the places for requests go.
+        busy = sum(
+            a.rate * low.at_rest[i] / 1000 for i, a in enumerate(model.actions) if a.handler == p
+        )
+        until = grown * room / busy if busy > 0 else math.inf
+        out.append(
+            LimitUse(
+                address=pool.label,
+                limit="concurrency",
+                label=elastic.hard_limit if function and elastic else "requests at once",
+                use_average=low.occupied[p],
+                use_peak=high.occupied[p],
+                holds_until=until if until <= MOST_SCALE else None,
+                capacity=room,
+                unit="requests at once",
+                source="lambda.account_concurrency" if function else "runtime setting",
+                account_wide=function,
+            )
+        )
+    out.sort(key=lambda u: (u.holds_until is None, u.holds_until or 0.0, u.address, u.limit))
+    return out

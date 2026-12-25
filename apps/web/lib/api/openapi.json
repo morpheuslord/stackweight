@@ -8517,6 +8517,106 @@
         "title": "AccessOrigin",
         "description": "Who a rule lets in.\n\nAttributes:\n    kind: ``internet`` (any address), ``cloudflare`` or ``cloudfront`` (only that network's\n        published addresses), ``addresses`` (named public addresses), ``network``\n        (private addresses), ``group`` (members of a security group), ``service`` (a named\n        cloud service) or ``unknown``.\n    name: The addresses, the group's address in the stack, or why it is not known.\n    ports: The ports, such as ``443``, ``8080-8090`` or ``all``.\n    via: The address of the rule or group that says so."
       },
+      "ActionLatency": {
+        "properties": {
+          "action": {
+            "type": "string",
+            "title": "Action"
+          },
+          "load": {
+            "type": "string",
+            "title": "Load"
+          },
+          "per_s": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Per S"
+          },
+          "idle_ms": {
+            "type": "number",
+            "title": "Idle Ms"
+          },
+          "mean_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mean Ms"
+          },
+          "p50_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "P50 Ms"
+          },
+          "p95_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "P95 Ms"
+          },
+          "p99_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "P99 Ms"
+          },
+          "parts": {
+            "items": {
+              "$ref": "#/components/schemas/LatencyPart"
+            },
+            "type": "array",
+            "title": "Parts",
+            "default": []
+          },
+          "limited_by": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Limited By",
+            "default": []
+          },
+          "complete": {
+            "type": "boolean",
+            "title": "Complete",
+            "default": true
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "action",
+          "load",
+          "per_s",
+          "idle_ms",
+          "mean_ms",
+          "p50_ms",
+          "p95_ms",
+          "p99_ms"
+        ],
+        "title": "ActionLatency",
+        "description": "How long an action takes at one level of load.\n\nAttributes:\n    action: The action.\n    load: ``average`` or ``peak``.\n    per_s: Events per second at that load.\n    idle_ms: The average when nothing else is running.\n    mean_ms: The average; None when some limit is over 100% and the time grows without\n        end.\n    p50_ms: Half of the requests are faster.\n    p95_ms: 95% are faster.\n    p99_ms: 99% are faster.\n    parts: Where the average comes from, in order.\n    limited_by: The limits over 100%, when there is no steady state.\n    complete: False when the definition does not say how long the action waits for other\n        services, so only CPU work and queueing are counted."
+      },
       "AgentKeyCreatedOut": {
         "properties": {
           "key": {
@@ -10076,6 +10176,38 @@
         "title": "ClassSuggestionIn",
         "description": "Which resource to resize, under which scenario, to what target."
       },
+      "ColdCacheDef-Input": {
+        "properties": {
+          "at": {
+            "$ref": "#/components/schemas/Seconds-Input",
+            "default": 0.0
+          },
+          "warms_in": {
+            "$ref": "#/components/schemas/Seconds-Input",
+            "default": 900.0
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "ColdCacheDef",
+        "description": "A cache that starts empty: after a deploy, a flush or a failover.\n\nWhile it is cold, relations with a ``miss_ratio`` miss every time and request steps marked\n``on_miss`` always run; both return to their usual share as the cache fills.\n\nAttributes:\n    at: When it is emptied.\n    warms_in: How long until about 95% of the usual hits are back."
+      },
+      "ColdCacheDef-Output": {
+        "properties": {
+          "at": {
+            "$ref": "#/components/schemas/Seconds-Output",
+            "default": 0.0
+          },
+          "warms_in": {
+            "$ref": "#/components/schemas/Seconds-Output",
+            "default": 900.0
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "ColdCacheDef",
+        "description": "A cache that starts empty: after a deploy, a flush or a failover.\n\nWhile it is cold, relations with a ``miss_ratio`` miss every time and request steps marked\n``on_miss`` always run; both return to their usual share as the cache fills.\n\nAttributes:\n    at: When it is emptied.\n    warms_in: How long until about 95% of the usual hits are back."
+      },
       "Commitment-Input": {
         "properties": {
           "provider": {
@@ -10721,6 +10853,8 @@
           "log_bytes_per_s",
           "service_call_per_s",
           "scan_bytes_per_s",
+          "disk_io_per_s",
+          "disk_bytes_per_s",
           "network_bps",
           "cpu_ms_per_s",
           "memory_mb",
@@ -11164,6 +11298,96 @@
         ],
         "title": "EvaluationOut",
         "description": "An evaluation result. ``evaluation_id`` is set when the result is stored."
+      },
+      "EventDef-Input": {
+        "properties": {
+          "target": {
+            "$ref": "#/components/schemas/Target"
+          },
+          "at": {
+            "$ref": "#/components/schemas/Seconds-Input"
+          },
+          "lasts": {
+            "$ref": "#/components/schemas/Seconds-Input",
+            "default": 600.0
+          },
+          "capacity": {
+            "$ref": "#/components/schemas/Share-Input",
+            "default": 1.0
+          },
+          "slower": {
+            "type": "number",
+            "maximum": 100000.0,
+            "minimum": 0.01,
+            "title": "Slower",
+            "default": 1.0
+          },
+          "label": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "target",
+          "at"
+        ],
+        "title": "EventDef",
+        "description": "Something that goes wrong for a while.\n\nAttributes:\n    target: What it happens to.\n    at: When it starts.\n    lasts: How long it lasts.\n    capacity: The share of its capacity that is left (0.5 when one zone of two is gone).\n    slower: How many times longer it takes to answer.\n    label: The name shown."
+      },
+      "EventDef-Output": {
+        "properties": {
+          "target": {
+            "$ref": "#/components/schemas/Target"
+          },
+          "at": {
+            "$ref": "#/components/schemas/Seconds-Output"
+          },
+          "lasts": {
+            "$ref": "#/components/schemas/Seconds-Output",
+            "default": 600.0
+          },
+          "capacity": {
+            "$ref": "#/components/schemas/Share-Output",
+            "default": 1.0
+          },
+          "slower": {
+            "type": "number",
+            "maximum": 100000.0,
+            "minimum": 0.01,
+            "title": "Slower",
+            "default": 1.0
+          },
+          "label": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "target",
+          "at"
+        ],
+        "title": "EventDef",
+        "description": "Something that goes wrong for a while.\n\nAttributes:\n    target: What it happens to.\n    at: When it starts.\n    lasts: How long it lasts.\n    capacity: The share of its capacity that is left (0.5 when one zone of two is gone).\n    slower: How many times longer it takes to answer.\n    label: The name shown."
       },
       "ExplainIn": {
         "properties": {
@@ -12018,6 +12242,41 @@
           }
         ]
       },
+      "LatencyPart": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "work_ms": {
+            "type": "number",
+            "title": "Work Ms"
+          },
+          "queue_ms": {
+            "type": "number",
+            "title": "Queue Ms"
+          },
+          "share": {
+            "type": "number",
+            "title": "Share"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "work_ms",
+          "queue_ms",
+          "share"
+        ],
+        "title": "LatencyPart",
+        "description": "One part of an action's average response time.\n\nAttributes:\n    name: What it is.\n    work_ms: What it takes when nothing else is running.\n    queue_ms: What queueing adds.\n    share: The part of requests that take it."
+      },
+      "Level": {
+        "type": "number",
+        "maximum": 10000.0,
+        "minimum": 0.0
+      },
       "LibraryOut": {
         "properties": {
           "providers": {
@@ -12047,6 +12306,73 @@
         ],
         "title": "LibraryOut",
         "description": "Everything the Pulls section of the Prices page shows."
+      },
+      "LimitUse": {
+        "properties": {
+          "address": {
+            "type": "string",
+            "title": "Address"
+          },
+          "limit": {
+            "type": "string",
+            "title": "Limit"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "use_average": {
+            "type": "number",
+            "title": "Use Average"
+          },
+          "use_peak": {
+            "type": "number",
+            "title": "Use Peak"
+          },
+          "holds_until": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Holds Until"
+          },
+          "capacity": {
+            "type": "number",
+            "title": "Capacity"
+          },
+          "unit": {
+            "type": "string",
+            "title": "Unit"
+          },
+          "source": {
+            "type": "string",
+            "title": "Source"
+          },
+          "account_wide": {
+            "type": "boolean",
+            "title": "Account Wide",
+            "default": false
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "address",
+          "limit",
+          "label",
+          "use_average",
+          "use_peak",
+          "holds_until",
+          "capacity",
+          "unit",
+          "source"
+        ],
+        "title": "LimitUse",
+        "description": "One limit of the system and how much of it a load uses.\n\nAttributes:\n    address: The resource, or the group it stands for.\n    limit: What is limited, such as ``cpu_ms_per_s`` or ``ports to service.mail``.\n    label: The same in words.\n    use_average: The share used at average load.\n    use_peak: The share used at peak load.\n    holds_until: The multiple of average load at which it is full, with every instance\n        its scaling may add. None when it is beyond 1,000 times.\n    capacity: What it takes, in ``unit``, with the instances there are.\n    unit: The unit.\n    source: Where the capacity comes from.\n    account_wide: Whether the limit belongs to the account, not to this resource alone."
       },
       "LineItem": {
         "properties": {
@@ -12212,7 +12538,7 @@
         "title": "LineItem",
         "description": "One priced (or unpriced) part of the estimate.\n\nAttributes:\n    address: The resource address, or ``adjustment.<provider>`` for adjustments that\n        belong to no one resource.\n    component_id: The cost component id; ``adjustment:<kind>`` for adjustments.\n    category: ``fixed``, ``usage`` or ``hidden``.\n    quantity: The monthly quantity in ``unit``; ``None`` when it is not known.\n    unit: The quantity's unit.\n    unit_price_usd: The price per unit; for a tiered price, the average over the\n        quantity. ``None`` when unpriced.\n    monthly_usd: The monthly cost; negative for savings; ``None`` when unpriced.\n    priced: Whether the item has a cost.\n    reason: Why it is unpriced, starting with an :class:`UnpricedReason` value.\n    price_skus: The SKUs of the price used.\n    alternatives: Other SKUs that matched and were not chosen.\n    snapshot_id: The price snapshot the price came from.\n    input_sources: Where each input the item read came from, by input name (attribute\n        name, ``usage.<key>``, ``region``, ``zone``).\n    rule_id: The hidden-cost rule that produced the item.\n    flow: The data flow a flow-scope hidden rule priced.\n    label: A plain-language name for an adjustment line, such as ``AWS free allowance:\n        CloudFront 1 TB data out``.\n    tier_pool: Set when the item's cost comes from tiers run on the summed quantity of\n        several items (see :class:`TierPool`)."
       },
-      "LoadInputs": {
+      "LoadInputs-Input": {
         "properties": {
           "driver_values": {
             "additionalProperties": {
@@ -12279,12 +12605,490 @@
               }
             ],
             "title": "Month"
+          },
+          "load_profile": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LoadProfileDef-Input"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "additionalProperties": false,
         "type": "object",
         "title": "LoadInputs",
-        "description": "Inputs a scenario gives the load engine.\n\nAttributes:\n    driver_values: Driver values that replace the definition's, in each driver's own\n        units (a rate driver's value is per its ``every``).\n    peak_factor: Peak load as a multiple of average. When None, the ``peak_factor``\n        driver is used if defined, else 1.0.\n    scale: Multiplies every count driver except ``peak_factor``; used by sweeps and\n        saturation search.\n    time_profile: 24 hourly multipliers of average load, whose mean must be 1.0.\n    viewers: Where the users are, as a share per geography adding up to 1 (see\n        :attr:`~stackweight.load.schema.DefinitionDoc.viewers`); replaces the\n        definitions' own.\n    month: Which month of the stack's life to price, from 1. Stored data is the starting\n        figure plus that many months of growth (see :mod:`stackweight.estimate.derived`).\n        ``None`` means month 1 (a server uses the project's setting)."
+        "description": "Inputs a scenario gives the load engine.\n\nAttributes:\n    driver_values: Driver values that replace the definition's, in each driver's own\n        units (a rate driver's value is per its ``every``).\n    peak_factor: Peak load as a multiple of average. When None, the ``peak_factor``\n        driver is used if defined, else 1.0.\n    scale: Multiplies every count driver except ``peak_factor``; used by sweeps and\n        saturation search.\n    time_profile: 24 hourly multipliers of average load, whose mean must be 1.0.\n    viewers: Where the users are, as a share per geography adding up to 1 (see\n        :attr:`~stackweight.load.schema.DefinitionDoc.viewers`); replaces the\n        definitions' own.\n    month: Which month of the stack's life to price, from 1. Stored data is the starting\n        figure plus that many months of growth (see :mod:`stackweight.estimate.derived`).\n        ``None`` means month 1 (a server uses the project's setting).\n    load_profile: How the load changes over time; replaces the definitions' own. With one,\n        an evaluation has a :attr:`~stackweight.scenario.evaluator.Evaluation.timeline`."
+      },
+      "LoadInputs-Output": {
+        "properties": {
+          "driver_values": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/_NonNegative"
+            },
+            "type": "object",
+            "title": "Driver Values"
+          },
+          "peak_factor": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Peak Factor"
+          },
+          "scale": {
+            "type": "number",
+            "exclusiveMinimum": 0.0,
+            "title": "Scale",
+            "default": 1.0
+          },
+          "time_profile": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/_NonNegative"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Time Profile"
+          },
+          "viewers": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "$ref": "#/components/schemas/_NonNegative"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Viewers"
+          },
+          "month": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 120.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Month"
+          },
+          "load_profile": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LoadProfileDef-Output"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "LoadInputs",
+        "description": "Inputs a scenario gives the load engine.\n\nAttributes:\n    driver_values: Driver values that replace the definition's, in each driver's own\n        units (a rate driver's value is per its ``every``).\n    peak_factor: Peak load as a multiple of average. When None, the ``peak_factor``\n        driver is used if defined, else 1.0.\n    scale: Multiplies every count driver except ``peak_factor``; used by sweeps and\n        saturation search.\n    time_profile: 24 hourly multipliers of average load, whose mean must be 1.0.\n    viewers: Where the users are, as a share per geography adding up to 1 (see\n        :attr:`~stackweight.load.schema.DefinitionDoc.viewers`); replaces the\n        definitions' own.\n    month: Which month of the stack's life to price, from 1. Stored data is the starting\n        figure plus that many months of growth (see :mod:`stackweight.estimate.derived`).\n        ``None`` means month 1 (a server uses the project's setting).\n    load_profile: How the load changes over time; replaces the definitions' own. With one,\n        an evaluation has a :attr:`~stackweight.scenario.evaluator.Evaluation.timeline`."
+      },
+      "LoadProfileDef-Input": {
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/ProfileKind",
+            "default": "steady"
+          },
+          "duration": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Seconds-Input"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "step": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Seconds-Input"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "peak": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Level"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "trough": {
+            "$ref": "#/components/schemas/Level",
+            "default": 0.3
+          },
+          "peak_hour": {
+            "type": "number",
+            "maximum": 24.0,
+            "minimum": 0.0,
+            "title": "Peak Hour",
+            "default": 20.0
+          },
+          "hours": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/Level"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hours"
+          },
+          "days": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/Level"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Days"
+          },
+          "begin": {
+            "$ref": "#/components/schemas/Level",
+            "default": 1.0
+          },
+          "to": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Level"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "at": {
+            "$ref": "#/components/schemas/Seconds-Input",
+            "default": 1800.0
+          },
+          "rise": {
+            "$ref": "#/components/schemas/Seconds-Input",
+            "default": 60.0
+          },
+          "hold": {
+            "$ref": "#/components/schemas/Seconds-Input",
+            "default": 1800.0
+          },
+          "fall": {
+            "$ref": "#/components/schemas/Seconds-Input",
+            "default": 300.0
+          },
+          "half_life": {
+            "$ref": "#/components/schemas/Seconds-Input",
+            "default": 7200.0
+          },
+          "on_day": {
+            "type": "boolean",
+            "title": "On Day",
+            "default": false
+          },
+          "points": {
+            "anyOf": [
+              {
+                "items": {
+                  "prefixItems": [
+                    {
+                      "$ref": "#/components/schemas/Seconds-Input"
+                    },
+                    {
+                      "anyOf": [
+                        {
+                          "$ref": "#/components/schemas/Level"
+                        },
+                        {
+                          "type": "number"
+                        }
+                      ]
+                    }
+                  ],
+                  "type": "array",
+                  "maxItems": 2,
+                  "minItems": 2
+                },
+                "type": "array",
+                "maxItems": 20000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Points"
+          },
+          "unit": {
+            "$ref": "#/components/schemas/PointsUnit",
+            "default": "multiplier"
+          },
+          "repeats": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Repeats"
+          },
+          "per_action": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/ShapeDef-Input"
+            },
+            "type": "object",
+            "title": "Per Action"
+          },
+          "cold_cache": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ColdCacheDef-Input"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "events": {
+            "items": {
+              "$ref": "#/components/schemas/EventDef-Input"
+            },
+            "type": "array",
+            "maxItems": 50,
+            "title": "Events"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "LoadProfileDef",
+        "description": "The load over time of every action, with exceptions and events.\n\nAttributes:\n    per_action: Actions with a shape of their own, such as a job that runs at night.\n    cold_cache: A cache that starts empty at some point.\n    events: Things that go wrong on the way."
+      },
+      "LoadProfileDef-Output": {
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/ProfileKind",
+            "default": "steady"
+          },
+          "duration": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Seconds-Output"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "step": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Seconds-Output"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "peak": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Level"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "trough": {
+            "$ref": "#/components/schemas/Level",
+            "default": 0.3
+          },
+          "peak_hour": {
+            "type": "number",
+            "maximum": 24.0,
+            "minimum": 0.0,
+            "title": "Peak Hour",
+            "default": 20.0
+          },
+          "hours": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/Level"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hours"
+          },
+          "days": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/Level"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Days"
+          },
+          "begin": {
+            "$ref": "#/components/schemas/Level",
+            "default": 1.0
+          },
+          "to": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Level"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "at": {
+            "$ref": "#/components/schemas/Seconds-Output",
+            "default": 1800.0
+          },
+          "rise": {
+            "$ref": "#/components/schemas/Seconds-Output",
+            "default": 60.0
+          },
+          "hold": {
+            "$ref": "#/components/schemas/Seconds-Output",
+            "default": 1800.0
+          },
+          "fall": {
+            "$ref": "#/components/schemas/Seconds-Output",
+            "default": 300.0
+          },
+          "half_life": {
+            "$ref": "#/components/schemas/Seconds-Output",
+            "default": 7200.0
+          },
+          "on_day": {
+            "type": "boolean",
+            "title": "On Day",
+            "default": false
+          },
+          "points": {
+            "anyOf": [
+              {
+                "items": {
+                  "prefixItems": [
+                    {
+                      "$ref": "#/components/schemas/Seconds-Output"
+                    },
+                    {
+                      "anyOf": [
+                        {
+                          "$ref": "#/components/schemas/Level"
+                        },
+                        {
+                          "type": "number"
+                        }
+                      ]
+                    }
+                  ],
+                  "type": "array",
+                  "maxItems": 2,
+                  "minItems": 2
+                },
+                "type": "array",
+                "maxItems": 20000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Points"
+          },
+          "unit": {
+            "$ref": "#/components/schemas/PointsUnit",
+            "default": "multiplier"
+          },
+          "repeats": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Repeats"
+          },
+          "per_action": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/ShapeDef-Output"
+            },
+            "type": "object",
+            "title": "Per Action"
+          },
+          "cold_cache": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ColdCacheDef-Output"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "events": {
+            "items": {
+              "$ref": "#/components/schemas/EventDef-Output"
+            },
+            "type": "array",
+            "maxItems": 50,
+            "title": "Events"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "LoadProfileDef",
+        "description": "The load over time of every action, with exceptions and events.\n\nAttributes:\n    per_action: Actions with a shape of their own, such as a job that runs at night.\n    cold_cache: A cache that starts empty at some point.\n    events: Things that go wrong on the way."
       },
       "LoadResult": {
         "properties": {
@@ -12361,6 +13165,22 @@
               }
             ],
             "title": "Time Of Day"
+          },
+          "latency": {
+            "items": {
+              "$ref": "#/components/schemas/ActionLatency"
+            },
+            "type": "array",
+            "title": "Latency",
+            "default": []
+          },
+          "limits": {
+            "items": {
+              "$ref": "#/components/schemas/LimitUse"
+            },
+            "type": "array",
+            "title": "Limits",
+            "default": []
           }
         },
         "additionalProperties": false,
@@ -12375,7 +13195,7 @@
           "diagnostics"
         ],
         "title": "LoadResult",
-        "description": "Everything the load engine produces for one scenario.\n\nAttributes:\n    routing: Demand, flows, edges and unserved demand.\n    utilisation: Demand against capacity per pair.\n    bottlenecks: Assessable pairs ranked by peak utilisation.\n    division: Operations per second per action and resource.\n    usage: Monthly usage per address for the estimate engine.\n    trace: Every trace node, by id.\n    diagnostics: Warnings from validation against the graph and from routing.\n    requests: What one request of each action does, step by step, for actions that have\n        a ``request``.\n    platforms: What moves between platforms in a month and what it costs, filled by the\n        evaluator once the estimate is known.\n    time_of_day: Hourly series, when the inputs or the definitions carry a time profile."
+        "description": "Everything the load engine produces for one scenario.\n\nAttributes:\n    routing: Demand, flows, edges and unserved demand.\n    utilisation: Demand against capacity per pair.\n    bottlenecks: Assessable pairs ranked by peak utilisation.\n    division: Operations per second per action and resource.\n    usage: Monthly usage per address for the estimate engine.\n    trace: Every trace node, by id.\n    diagnostics: Warnings from validation against the graph and from routing.\n    requests: What one request of each action does, step by step, for actions that have\n        a ``request``.\n    platforms: What moves between platforms in a month and what it costs, filled by the\n        evaluator once the estimate is known.\n    time_of_day: Hourly series, when the inputs or the definitions carry a time profile.\n    latency: How long each action takes at average and at peak load, queueing included\n        (see :mod:`stackweight.timeline.steady`).\n    limits: Every limit the load meets, the one that is full first at the top."
       },
       "LoginIn": {
         "properties": {
@@ -13205,6 +14025,14 @@
         "title": "PlatformTraffic",
         "description": "Data moving from one platform to another in an average month.\n\nAttributes:\n    source: The provider it leaves.\n    target: The provider it arrives at.\n    bytes_per_month: Bytes sent.\n    monthly_usd: What moving them costs, on both sides and through any gateway.\n    unpriced: Part of the path has no known price, so the cost leaves it out.\n    paths: How many pairs of resources it covers."
       },
+      "PointsUnit": {
+        "type": "string",
+        "enum": [
+          "multiplier",
+          "requests_per_second",
+          "requests_per_minute"
+        ]
+      },
       "PriceRowOut": {
         "properties": {
           "id": {
@@ -13530,6 +14358,18 @@
         "type": "object",
         "title": "PricingAdjustments",
         "description": "A project's pricing settings.\n\nAttributes:\n    discount_pct: Percentage off per provider (0 to 100), applied after commitments.\n    commitments: Savings plans or reserved capacity, at most one per provider and kind.\n    range_low: Usage multiplier for the low end of the range.\n    range_high: Usage multiplier for the high end of the range.\n    display: The display currency, if any.\n    free_allowances: Subtract the providers' always-free monthly allowances (CloudFront's\n        first 1 TB, the first 100 GB of internet egress and so on), each once per\n        account. Turn off for an account whose allowance is already used elsewhere."
+      },
+      "ProfileKind": {
+        "type": "string",
+        "enum": [
+          "steady",
+          "day",
+          "week",
+          "spike",
+          "ramp",
+          "launch",
+          "points"
+        ]
       },
       "ProjectBenchmarkOut": {
         "properties": {
@@ -15154,7 +15994,7 @@
             "title": "Variable Fills"
           },
           "load_inputs": {
-            "$ref": "#/components/schemas/LoadInputs"
+            "$ref": "#/components/schemas/LoadInputs-Input"
           },
           "pricing": {
             "anyOf": [
@@ -15253,7 +16093,7 @@
             "title": "Variable Fills"
           },
           "load_inputs": {
-            "$ref": "#/components/schemas/LoadInputs"
+            "$ref": "#/components/schemas/LoadInputs-Output"
           },
           "pricing": {
             "anyOf": [
@@ -15312,6 +16152,54 @@
         "title": "ScheduleOut",
         "description": "When the scheduler next downloads prices."
       },
+      "Seconds-Input": {
+        "anyOf": [
+          {
+            "type": "number"
+          },
+          {
+            "type": "string"
+          }
+        ]
+      },
+      "Seconds-Output": {
+        "type": "number"
+      },
+      "SelectorDef": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Type"
+          },
+          "tags": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Tags"
+          },
+          "derived": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9_]{0,62}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Derived"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "type"
+        ],
+        "title": "SelectorDef",
+        "description": "A target chosen by resource type and tag values.\n\nA selector matches the resources the stack declares, never the nodes Stackweight derives\nfrom them, so the same selector fits a Terraform and an Ansible version of a stack.\n``derived`` names a kind of derived node instead (``standby`` for a Multi-AZ standby,\n``node`` for a load balancer's zone nodes): the selector then matches those nodes of the\nresources it would match."
+      },
       "SessionOut": {
         "properties": {
           "user": {
@@ -15343,6 +16231,357 @@
           "environment",
           "default"
         ]
+      },
+      "ShapeDef-Input": {
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/ProfileKind",
+            "default": "steady"
+          },
+          "duration": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Seconds-Input"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "step": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Seconds-Input"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "peak": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Level"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "trough": {
+            "$ref": "#/components/schemas/Level",
+            "default": 0.3
+          },
+          "peak_hour": {
+            "type": "number",
+            "maximum": 24.0,
+            "minimum": 0.0,
+            "title": "Peak Hour",
+            "default": 20.0
+          },
+          "hours": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/Level"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hours"
+          },
+          "days": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/Level"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Days"
+          },
+          "begin": {
+            "$ref": "#/components/schemas/Level",
+            "default": 1.0
+          },
+          "to": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Level"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "at": {
+            "$ref": "#/components/schemas/Seconds-Input",
+            "default": 1800.0
+          },
+          "rise": {
+            "$ref": "#/components/schemas/Seconds-Input",
+            "default": 60.0
+          },
+          "hold": {
+            "$ref": "#/components/schemas/Seconds-Input",
+            "default": 1800.0
+          },
+          "fall": {
+            "$ref": "#/components/schemas/Seconds-Input",
+            "default": 300.0
+          },
+          "half_life": {
+            "$ref": "#/components/schemas/Seconds-Input",
+            "default": 7200.0
+          },
+          "on_day": {
+            "type": "boolean",
+            "title": "On Day",
+            "default": false
+          },
+          "points": {
+            "anyOf": [
+              {
+                "items": {
+                  "prefixItems": [
+                    {
+                      "$ref": "#/components/schemas/Seconds-Input"
+                    },
+                    {
+                      "anyOf": [
+                        {
+                          "$ref": "#/components/schemas/Level"
+                        },
+                        {
+                          "type": "number"
+                        }
+                      ]
+                    }
+                  ],
+                  "type": "array",
+                  "maxItems": 2,
+                  "minItems": 2
+                },
+                "type": "array",
+                "maxItems": 20000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Points"
+          },
+          "unit": {
+            "$ref": "#/components/schemas/PointsUnit",
+            "default": "multiplier"
+          },
+          "repeats": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Repeats"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "ShapeDef",
+        "description": "How load changes over time, as a multiple of the average load the drivers give.\n\nAttributes:\n    kind: ``steady``; ``day`` and ``week`` (they repeat); ``spike`` (up, hold, down);\n        ``ramp`` (from one level to another, then stay); ``launch`` (a jump that fades);\n        ``points`` (your own figures).\n    duration: How long to simulate. A day, a week, or the length of the event by default.\n    step: Length of a simulated step; chosen to fit when not given.\n    peak: ``day`` and ``week``: the busiest moment, as a multiple of the average. The peak\n        factor when not given, else 2.\n    trough: The quietest moment, as a multiple of the average.\n    peak_hour: The hour of the busiest moment, 0 to 24.\n    hours: 24 hourly multipliers that average 1, instead of ``peak`` and ``trough``.\n    days: ``week``: seven multipliers, Monday first, that average 1.\n    begin: ``spike``, ``ramp`` and ``launch``: the level before.\n    to: The level reached.\n    at: When it starts.\n    rise: How long it takes to get there.\n    hold: ``spike``: how long it stays.\n    fall: ``spike``: how long it takes to come back.\n    half_life: ``launch``: how long until half of the jump is gone.\n    on_day: ``spike``, ``ramp`` and ``launch``: multiply with the day's curve\n        (``hours`` or the ``time_profile``), ``at`` counting from midnight.\n    points: ``[time, figure]`` pairs in time order; straight lines join them.\n    unit: What the points' figures are. Requests are the total of the requests that\n        clients send, and replace the drivers' average.\n    repeats: Whether the profile starts again when it ends, so the state it ends in is\n        the one it starts from. Days and weeks do."
+      },
+      "ShapeDef-Output": {
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/ProfileKind",
+            "default": "steady"
+          },
+          "duration": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Seconds-Output"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "step": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Seconds-Output"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "peak": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Level"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "trough": {
+            "$ref": "#/components/schemas/Level",
+            "default": 0.3
+          },
+          "peak_hour": {
+            "type": "number",
+            "maximum": 24.0,
+            "minimum": 0.0,
+            "title": "Peak Hour",
+            "default": 20.0
+          },
+          "hours": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/Level"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hours"
+          },
+          "days": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/Level"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Days"
+          },
+          "begin": {
+            "$ref": "#/components/schemas/Level",
+            "default": 1.0
+          },
+          "to": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Level"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "at": {
+            "$ref": "#/components/schemas/Seconds-Output",
+            "default": 1800.0
+          },
+          "rise": {
+            "$ref": "#/components/schemas/Seconds-Output",
+            "default": 60.0
+          },
+          "hold": {
+            "$ref": "#/components/schemas/Seconds-Output",
+            "default": 1800.0
+          },
+          "fall": {
+            "$ref": "#/components/schemas/Seconds-Output",
+            "default": 300.0
+          },
+          "half_life": {
+            "$ref": "#/components/schemas/Seconds-Output",
+            "default": 7200.0
+          },
+          "on_day": {
+            "type": "boolean",
+            "title": "On Day",
+            "default": false
+          },
+          "points": {
+            "anyOf": [
+              {
+                "items": {
+                  "prefixItems": [
+                    {
+                      "$ref": "#/components/schemas/Seconds-Output"
+                    },
+                    {
+                      "anyOf": [
+                        {
+                          "$ref": "#/components/schemas/Level"
+                        },
+                        {
+                          "type": "number"
+                        }
+                      ]
+                    }
+                  ],
+                  "type": "array",
+                  "maxItems": 2,
+                  "minItems": 2
+                },
+                "type": "array",
+                "maxItems": 20000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Points"
+          },
+          "unit": {
+            "$ref": "#/components/schemas/PointsUnit",
+            "default": "multiplier"
+          },
+          "repeats": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Repeats"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "ShapeDef",
+        "description": "How load changes over time, as a multiple of the average load the drivers give.\n\nAttributes:\n    kind: ``steady``; ``day`` and ``week`` (they repeat); ``spike`` (up, hold, down);\n        ``ramp`` (from one level to another, then stay); ``launch`` (a jump that fades);\n        ``points`` (your own figures).\n    duration: How long to simulate. A day, a week, or the length of the event by default.\n    step: Length of a simulated step; chosen to fit when not given.\n    peak: ``day`` and ``week``: the busiest moment, as a multiple of the average. The peak\n        factor when not given, else 2.\n    trough: The quietest moment, as a multiple of the average.\n    peak_hour: The hour of the busiest moment, 0 to 24.\n    hours: 24 hourly multipliers that average 1, instead of ``peak`` and ``trough``.\n    days: ``week``: seven multipliers, Monday first, that average 1.\n    begin: ``spike``, ``ramp`` and ``launch``: the level before.\n    to: The level reached.\n    at: When it starts.\n    rise: How long it takes to get there.\n    hold: ``spike``: how long it stays.\n    fall: ``spike``: how long it takes to come back.\n    half_life: ``launch``: how long until half of the jump is gone.\n    on_day: ``spike``, ``ramp`` and ``launch``: multiply with the day's curve\n        (``hours`` or the ``time_profile``), ``at`` counting from midnight.\n    points: ``[time, figure]`` pairs in time order; straight lines join them.\n    unit: What the points' figures are. Requests are the total of the requests that\n        clients send, and replace the drivers' average.\n    repeats: Whether the profile starts again when it ends, so the state it ends in is\n        the one it starts from. Days and weeks do."
+      },
+      "Share-Input": {
+        "anyOf": [
+          {
+            "type": "number"
+          },
+          {
+            "type": "string"
+          }
+        ],
+        "ge": 0,
+        "le": 1
+      },
+      "Share-Output": {
+        "type": "number",
+        "ge": 0,
+        "le": 1
       },
       "SnapshotDetailOut": {
         "properties": {
@@ -15945,6 +17184,16 @@
           "ready",
           "unavailable",
           "not_requested"
+        ]
+      },
+      "Target": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "$ref": "#/components/schemas/SelectorDef"
+          }
         ]
       },
       "TeamIn": {
