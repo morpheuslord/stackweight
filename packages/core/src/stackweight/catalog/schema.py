@@ -28,6 +28,7 @@ import re
 from collections.abc import Mapping
 from datetime import date
 from decimal import Decimal
+from functools import cached_property
 from typing import Annotated, Final, Literal, Self
 
 from pydantic import (
@@ -41,7 +42,7 @@ from pydantic import (
 )
 
 from stackweight.models.graph import EdgeKind
-from stackweight.models.values import JSONValue
+from stackweight.models.values import AttrValue, JSONValue, Source
 from stackweight.pricing.money import NonNegativeAmount
 from stackweight.pricing.selector import PriceSelector
 from stackweight.providers import PLATFORMS, ProviderName
@@ -301,6 +302,13 @@ class DefaultRule(_Model):
             msg = "reason is required when source is assumed"
             raise ValueError(msg)
         return self
+
+    @cached_property
+    def filled(self) -> AttrValue:
+        """The attribute the rule fills in, one object for every resource that gets it."""
+        if self.source == "assumed":
+            return AttrValue(value=self.value, source=Source.ASSUMED, reason=self.reason)
+        return AttrValue(value=self.value, source=Source.DEFAULT)
 
 
 class ExpansionRule(_Model):

@@ -387,10 +387,23 @@ def _seen(activation: Mapping[str, Any], path: tuple[str, ...]) -> object:
 
 def _moved(priced: PricedComponent, address: str) -> PricedComponent:
     """Return the line item another resource gets that is alike in every input."""
-    item = priced.item
-    sources = dict(item.input_sources)
-    item = item.model_copy(update={"address": address, "input_sources": sources})
-    return replace(priced, item=item)
+    return _with_item(
+        priced,
+        {"address": address, "input_sources": dict(priced.item.input_sources)},
+    )
+
+
+def _with_item(priced: PricedComponent, update: dict[str, object]) -> PricedComponent:
+    """Return ``priced`` with fields of its line item replaced."""
+    return PricedComponent(
+        priced.item.model_copy(update=update),
+        priced.provider,
+        priced.service,
+        priced.selector,
+        priced.region,
+        priced.tiers,
+        priced.scalable,
+    )
 
 
 def _again(kept: tuple[PricedComponent, bool], request: ComponentRequest) -> PricedComponent:
@@ -399,10 +412,9 @@ def _again(kept: tuple[PricedComponent, bool], request: ComponentRequest) -> Pri
     sources = dict(request.sources)
     if region_assumed:
         sources["price_region"] = Source.ASSUMED
-    item = priced.item.model_copy(
-        update={"address": request.address, "input_sources": sources, "flow": request.flow}
+    return _with_item(
+        priced, {"address": request.address, "input_sources": sources, "flow": request.flow}
     )
-    return replace(priced, item=item)
 
 
 _NUMBER: Final = re.compile(r"[0-9]{1,15}([.][0-9]{1,15})?")

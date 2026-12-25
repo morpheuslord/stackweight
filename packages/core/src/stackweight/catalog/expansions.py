@@ -56,6 +56,7 @@ def apply_expansions(
     by_address = {r.address: r for r in resources}
     derived: list[Resource] = []
     edges: list[Edge] = []
+    copies: dict[int, AttrValue] = {}
     for parent in resources:
         if parent.mode != "managed" or parent.derived_from is not None:
             continue
@@ -67,7 +68,7 @@ def apply_expansions(
                 continue
             conditional = parent.conditional or applies is None
             for suffix, placement in _placements(rule, parent, by_address, zones_by_region):
-                node = _derived(parent, rule, suffix, placement, conditional=conditional)
+                node = _derived(parent, rule, suffix, placement, copies, conditional=conditional)
                 derived.append(node)
                 edges.append(
                     Edge(source=parent.address, target=node.address, kind=EdgeKind.DERIVED)
@@ -194,9 +195,25 @@ def _other_zone(
 
 
 def _derived(
-    parent: Resource, rule: ExpansionRule, key: str, placement: Placement, *, conditional: bool
+    parent: Resource,
+    rule: ExpansionRule,
+    key: str,
+    placement: Placement,
+    copies: dict[int, AttrValue],
+    *,
+    conditional: bool,
 ) -> Resource:
-    attributes = {name: _derived_value(value) for name, value in parent.attributes.items()}
+    """Return the derived node. ``copies`` holds the derived copy of each value by its id.
+
+    The nodes of one parent, and parents with the same provider defaults, share values. The
+    parents keep every value alive while ``copies`` is in use, so an id names one value.
+    """
+    attributes: dict[str, AttrValue] = {}
+    for name, value in parent.attributes.items():
+        copied = copies.get(id(value))
+        if copied is None:
+            copied = copies[id(value)] = _derived_value(value)
+        attributes[name] = copied
     return Resource(
         address=f"{parent.address}#{rule.name_suffix}{key}",
         provider=parent.provider,

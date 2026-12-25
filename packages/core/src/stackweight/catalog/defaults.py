@@ -26,7 +26,7 @@ from stackweight.catalog.loader import Catalog
 from stackweight.catalog.schema import DefaultRule
 from stackweight.expr import ExpressionError
 from stackweight.models.resource import Resource
-from stackweight.models.values import AttrValue, JSONValue, Source, Unknown
+from stackweight.models.values import AttrValue, JSONValue, Unknown
 
 __all__ = ["apply_defaults"]
 
@@ -139,7 +139,7 @@ def _choose(name: str, rules: list[DefaultRule], conditions: _Conditions) -> Att
         if isinstance(outcome, Unknown):
             unknown = outcome if unknown is None else unknown.merge(outcome)
         elif outcome:
-            return _value(rule)
+            return rule.filled
     if unknown is None:
         return None
     reason = f"provider default for {name} depends on: {unknown.reason_text()}"
@@ -156,9 +156,3 @@ def _condition(rule: DefaultRule, conditions: _Conditions) -> bool | Unknown:
     if isinstance(result, Unknown):
         return result
     return result is True
-
-
-def _value(rule: DefaultRule) -> AttrValue:
-    if rule.source == "assumed":
-        return AttrValue(value=rule.value, source=Source.ASSUMED, reason=rule.reason)
-    return AttrValue(value=rule.value, source=Source.DEFAULT)

@@ -15,6 +15,7 @@ from stackweight.cli.evaluate_cmd import evaluate_cmd
 from stackweight.cli.load_cmd import load_cmd
 from stackweight.cli.parse_cmd import parse_cmd
 from stackweight.cli.prices_cmd import prices_app
+from stackweight.collector import collect_rarely
 from stackweight.version import __version__
 
 app = typer.Typer(
@@ -58,4 +59,5 @@ def root(  # pylint: disable=unused-argument  # --version is handled by its call
 
 def main() -> None:
     """Run the ``stackweight`` command."""
+    collect_rarely()
     app()
