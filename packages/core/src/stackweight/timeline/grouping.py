@@ -52,6 +52,7 @@ _LABELS: Final[Mapping[str, str]] = {
     "object_get_per_s": "reads per second",
     "object_put_per_s": "writes per second",
     "db_read_per_s": "read capacity",
+    "request_units_per_s": "request units",
     "db_write_per_s": "write capacity",
     "cache_read_per_s": "reads per second",
     "cache_write_per_s": "writes per second",

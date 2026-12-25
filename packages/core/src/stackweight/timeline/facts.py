@@ -117,6 +117,7 @@ _AKS_CAS: Final = f"{_AZURE}/aks/cluster-autoscaler"
 _AZ_SCALE: Final = f"{_AZURE}/azure-monitor/autoscale/autoscale-understanding-settings"
 _AZ_SCALE_REF: Final = f"{_AZURE}/templates/microsoft.insights/autoscalesettings"
 _AZ_SNAT: Final = f"{_AZURE}/app-service/troubleshoot-intermittent-outbound-connection-errors"
+_COSMOS_COST: Final = f"{_AZURE}/cosmos-db/key-value-store-cost"
 _AZ_FUNC: Final = f"{_AZURE}/azure-functions/event-driven-scaling"
 _MIG_CPU: Final = f"{_GCP}/compute/docs/autoscaler/scaling-cpu"
 _RUN: Final = f"{_GCP}/run/docs/about-instance-autoscaling"
@@ -473,6 +474,38 @@ _ALL: Final[tuple[Fact, ...]] = (
         "s",
         "Time before the port of a closed connection can be used again",
         _AZ_SNAT,
+    ),
+    _doc(
+        "cosmos.read_ru_1kb",
+        1,
+        "RU",
+        "Request units to read an item of 1 KB",
+        _COSMOS_COST,
+        "without indexing, at session consistency or weaker",
+    ),
+    _doc(
+        "cosmos.read_ru_100kb",
+        10,
+        "RU",
+        "Request units to read an item of 100 KB",
+        _COSMOS_COST,
+        "without indexing, at session consistency or weaker",
+    ),
+    _doc(
+        "cosmos.write_ru_1kb",
+        5,
+        "RU",
+        "Request units to write an item of 1 KB",
+        _COSMOS_COST,
+        "without indexing, at session consistency or weaker",
+    ),
+    _doc(
+        "cosmos.write_ru_100kb",
+        50,
+        "RU",
+        "Request units to write an item of 100 KB",
+        _COSMOS_COST,
+        "without indexing, at session consistency or weaker",
     ),
     _doc(
         "functions.http_instances_per_s",

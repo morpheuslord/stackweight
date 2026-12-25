@@ -213,3 +213,19 @@ def test_new_outbound_connections_use_up_a_web_apps_ports() -> None:
     fresh = "runtime: [{target: azurerm_linux_web_app.a, reuse_connections: false}]"
     opened = play(items, 2, request, "steady", f"{services}\n{fresh}")
     assert max(limit(opened, "ports to service.x").use) > 1
+
+
+def test_reads_and_writes_share_a_containers_request_units() -> None:
+    box = "azurerm_cosmosdb_sql_container.c"
+    items = [resource("azurerm_linux_virtual_machine.a"), resource(box, attrs={"throughput": 1000})]
+    request = f"""request: {{at: azurerm_linux_virtual_machine.a,
+              steps: [{{do: db_read, to: {box}, receive: 1KB, times: 5}},
+                      {{do: db_write, to: {box}, send: 1KB}}]}}"""
+    timeline = play(items, 50, request, "spike:to=3")
+    # Five reads of one unit and a write of five: 500 units at 50 a second, 1,500 at the peak.
+    found = finding(timeline, "throttled")
+    assert found.address == box
+    assert found.worst == pytest.approx(1.5, rel=0.03)
+    assert "1,000 RU/s" in found.message
+    scaled = resource(box, attrs={"autoscale_settings": [{"max_throughput": 4000}]})
+    assert play([items[0], scaled], 50, request, "spike:to=3").summary.holds

@@ -14,8 +14,8 @@ came before it are summed up in its entry.
 - Load over time. `stackweight load` plays a day, a week, a spike, a ramp, a launch or your own
   figures (`--csv`) through the stack step by step: autoscaling of Auto Scaling groups, ECS,
   Kubernetes, managed instance groups, scale sets and App Service plans with their metric delays
-  and start times, Lambda, Cloud Run and Azure Functions, Aurora Serverless and DynamoDB
-  capacity, queues, burst credits, connection pools, retries, cold starts, emptied caches and
+  and start times, Lambda, Cloud Run and Azure Functions, Aurora Serverless, DynamoDB and
+  Cosmos DB capacity, queues, burst credits, connection pools, retries, cold starts, emptied caches and
   events such as a slow failover. It says what breaks first, when, why, which changes would hold
   (each one is played through again), and what the time costs. `--check` fails a pipeline.
   See [Load over time](https://morpheuslord.github.io/stackweight/getting-started/load/#load-over-time).

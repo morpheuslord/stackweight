@@ -131,13 +131,15 @@ decision at most doubles a group, however large the load is. That is why spikes 
 | Cloud Run, Azure Functions | Most and fewest instances, concurrency | Follows the requests in progress; idle instances stay for a while |
 | Aurora Serverless | Least and most ACUs | Capacity takes about 2.5 minutes to double |
 | DynamoDB | Provisioned, with or without auto scaling, or on-demand | 5 minutes of unused capacity saved; auto scaling after 2 minutes; on-demand serves twice its last peak at once |
+| Cosmos DB containers | `throughput` or the autoscale maximum | Reads and writes draw on the same request units, sized by the item; no saved capacity. A container that uses its database's throughput is a gap |
 
 When instances join a group that has a backlog, new requests are shared by all of them, but
 requests that already wait stay where they are, as behind a load balancer. Work from a queue is
 taken by whoever is free.
 
-Not modelled: scheduled actions, predictive scaling, spot interruptions, and Karpenter or
-cluster autoscaler choices between machine types.
+Not modelled: scheduled actions, predictive scaling, spot interruptions, Karpenter or cluster
+autoscaler choices between machine types, connections per target of a network load balancer,
+sending quotas of SES (they differ per account), and the time limit of an API gateway's route.
 
 ### Credits
 
@@ -269,6 +271,10 @@ result lists the ones it used under `assumptions`.
 | `client.timeout_s` | How long a client waits when clients.timeout is unset | 60 s | [assumed](https://docs.aws.amazon.com/elasticloadbalancing/latest/application/application-load-balancers.html), read 2026-12-25. the idle timeout of an application load balancer |
 | `cluster_autoscaler.scan_s` | How often it looks for pods without a node | 10 s | [documented](https://docs.aws.amazon.com/eks/latest/best-practices/cas.html), read 2026-12-25 |
 | `cluster_autoscaler.unneeded_s` | How long a node must be unneeded before it is removed | 600 s | [documented](https://learn.microsoft.com/en-us/azure/aks/cluster-autoscaler), read 2026-12-25 |
+| `cosmos.read_ru_100kb` | Request units to read an item of 100 KB | 10 RU | [documented](https://learn.microsoft.com/en-us/azure/cosmos-db/key-value-store-cost), read 2026-12-25. without indexing, at session consistency or weaker |
+| `cosmos.read_ru_1kb` | Request units to read an item of 1 KB | 1 RU | [documented](https://learn.microsoft.com/en-us/azure/cosmos-db/key-value-store-cost), read 2026-12-25. without indexing, at session consistency or weaker |
+| `cosmos.write_ru_100kb` | Request units to write an item of 100 KB | 50 RU | [documented](https://learn.microsoft.com/en-us/azure/cosmos-db/key-value-store-cost), read 2026-12-25. without indexing, at session consistency or weaker |
+| `cosmos.write_ru_1kb` | Request units to write an item of 1 KB | 5 RU | [documented](https://learn.microsoft.com/en-us/azure/cosmos-db/key-value-store-cost), read 2026-12-25. without indexing, at session consistency or weaker |
 | `dynamodb.burst_s` | Unused provisioned capacity kept for bursts | 300 s | [documented](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/burst-adaptive-capacity.html), read 2026-12-25 |
 | `dynamodb.on_demand_growth` | How far over its last peak an on-demand table can go at once | 2 x previous peak | [documented](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/on-demand-capacity-mode.html), read 2026-12-25 |
 | `dynamodb.on_demand_reads` | First throughput of an on-demand table | 12000 reads/s | [documented](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/on-demand-capacity-mode.html), read 2026-12-25 |

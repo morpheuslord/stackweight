@@ -10,7 +10,7 @@ from stackweight.load.operations import Dimension, Operation
 from stackweight.timeline.facts import value_of
 from stackweight.timeline.grouping import MACHINES, Grouping
 from stackweight.timeline.infra import Burst
-from stackweight.timeline.links import number
+from stackweight.timeline.links import at, number
 from stackweight.timeline.model import Pool, Station
 from stackweight.timeline.queueing import Order
 from stackweight.timeline.rules import table_scaling
@@ -33,6 +33,14 @@ _QUERY_DIMENSIONS: Final = (
     "cache_read_per_s",
     "cache_write_per_s",
 )
+_COSMOS: Final = (
+    "azurerm_cosmosdb_sql_container",
+    "azurerm_cosmosdb_mongo_collection",
+    "azurerm_cosmosdb_cassandra_table",
+    "azurerm_cosmosdb_gremlin_graph",
+    "azurerm_cosmosdb_table",
+)
+"""Resources whose reads and writes draw on one budget of request units."""
 
 
 class Limits(Grouping):
@@ -244,6 +252,9 @@ class Limits(Grouping):
         ):
             self._table(index, pool, dimension)
             return
+        if resource.type in _COSMOS and dimension in ("db_read_per_s", "db_write_per_s"):
+            self._request_units(index, pool, dimension)
+            return
         elastic = pool.group.elastic
         if dimension in ("cpu_ms_per_s", "function_ms_per_s", "memory_mb"):
             if elastic is None:
@@ -281,6 +292,40 @@ class Limits(Grouping):
             saved = value_of("apigateway.burst")
             station.burst = Burst(station.capacity, float("inf"), saved, "apigateway.burst")
             station.fact = "apigateway.burst"
+
+    def _request_units(self, index: int, pool: Pool, dimension: str) -> None:
+        """A Cosmos DB container: reads and writes share its provisioned request units."""
+        address = pool.members[0]
+        attrs = self.links.attrs(address)
+        most = number(at(attrs.get("autoscale_settings"), "max_throughput"))
+        given = most if most is not None else number(attrs.get("throughput"))
+        if given is None:
+            self.gap(pool, dimension, "it has no throughput of its own")
+            return
+        op, kind = Operation.DB_READ, "read"
+        if dimension == "db_write_per_s":
+            op, kind = Operation.DB_WRITE, "write"
+        small = value_of(f"cosmos.{kind}_ru_1kb")
+        large = value_of(f"cosmos.{kind}_ru_100kb")
+        calls = self.calls(pool, (op,))
+        total = sum(calls[i] * self.rates[self.names[i]] for i in calls)
+        moved = sum(self.routed.call_bytes.get((m, op), 0.0) for m in pool.members)
+        kilobytes = moved / total / 1000 if total else 0.0
+        # Between and beyond the two sizes the page gives, on a straight line through them.
+        units = max(small, small + (large - small) * (kilobytes - 1) / 99)
+        name = "request_units_per_s"
+        station = next(
+            (self.stations[s] for s in pool.stations if self.stations[s].dimension == name), None
+        )
+        added = station is None
+        if station is None:
+            station = Station(index, name, "rate", given, unit="RU/s")
+            station.per_instance, station.source = False, "provisioned throughput"
+        for action, amount in calls.items():
+            station.add(action, amount * units, amount)
+        self.facts.update((f"cosmos.{kind}_ru_1kb", f"cosmos.{kind}_ru_100kb"))
+        if added:
+            self.add_station(station)
 
     def _table(self, index: int, pool: Pool, dimension: str) -> None:
         """A DynamoDB table: provisioned or on-demand throughput, and its busiest partition."""
