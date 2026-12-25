@@ -190,6 +190,19 @@ Keys are hashed before they reach Redis, so emails and addresses are not stored 
   and vaults stay, and so does every file with a password, key or token written in it. The push names those.
 - `.stackweight/history` holds the same parsed systems and ignores itself in git. It never holds a key.
 
+### Comments on pull requests
+
+`stackweight scan --comment` runs in your build and writes to GitHub or GitLab from there. A Stackweight server has no
+token for your repository.
+
+- The token goes to the API address that the build gives, over HTTPS only. Redirects are not followed, and the token is
+  never printed.
+- A comment is changed only when its author is the one the token writes as. A copy of the hidden mark in somebody
+  else's comment does nothing.
+- Names from the code are escaped: no links, mentions, references, HTML, commands or invisible signs.
+- Code of a fork under `pull_request_target` is refused before anything is read, because such a build holds your
+  secrets.
+
 ### Access control
 
 - Permissions, not role names, are checked in the service layer. The role table is tested

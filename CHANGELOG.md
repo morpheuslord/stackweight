@@ -11,6 +11,10 @@ came before it are summed up in its entry.
 
 ### Added
 
+- `stackweight scan --comment` writes what a change costs, why, and what it holds as one comment on
+  the pull or merge request a GitHub or GitLab build is for, and updates it with every build. Only
+  the build's own token is used. See [Comment on pull
+  requests](https://morpheuslord.github.io/stackweight/getting-started/pull-requests/).
 - Response times come with a range where something is more than 85% busy (`certain`, `mean_low_ms`,
   `mean_high_ms`, `p95_low_ms`, `p95_high_ms`): eight of ten measurements of ten minutes should fall
   in it. `stackweight load` prints it and the Over time page shows it.

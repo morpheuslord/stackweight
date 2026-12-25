@@ -496,8 +496,8 @@ fit; 2 when something is missing and there is no terminal to ask on.
 ## `stackweight scan` and `push`
 
 ```text
-stackweight scan [PATHS]... [--with NAME=PATH]... [--prices FILE]... [--var-file F]... [--var KEY=VALUE]... [--workspace W] [--extra-var KEY=VALUE]... [--cluster [ROOT:]KEY=VALUE,...]... [--offline] [--ci] [--fail-if LIMIT]... [--markdown FILE] [--json] [--quiet] [-C DIR]
-stackweight push [-m MESSAGE] [--commit | --new-scan] [--branch NAME] [--keep NAME]... [--with-code] [the options of scan]
+stackweight scan [PATHS]... [--with NAME=PATH]... [--prices FILE]... [--var-file F]... [--var KEY=VALUE]... [--workspace W] [--extra-var KEY=VALUE]... [--cluster [ROOT:]KEY=VALUE,...]... [--offline] [--ci] [--fail-if LIMIT]... [--markdown FILE] [--comment] [--json] [--quiet] [-C DIR]
+stackweight push [-m MESSAGE] [--commit | --new-scan] [--branch NAME] [--keep NAME]... [--with-code] [the options of scan but --comment]
 ```
 
 `scan` reads the base and every other deployment together and shows what differs from the last recorded scan. It
@@ -533,6 +533,12 @@ only asked on a terminal, on the first branch.
 | `--ci` | Never ask, show no progress, and print JSON |
 | `--fail-if LIMIT` | End with exit code 5 when a limit is passed, as for `compare`. `push` then records nothing. Repeat for more |
 | `--markdown FILE` | Also write what changed and why to `FILE`, for a comment on a pull request |
+| `--comment` | `scan` only. In a build on GitHub or GitLab, write the same as one comment on the pull request, updated by every later build. A comment that can't be written is a note, not an error. [Comment on pull requests](../getting-started/pull-requests.md) has complete files |
+
+`--comment` finds the pull request from the variables that the host sets. It writes with `STACKWEIGHT_COMMENT_TOKEN`, or
+with `GITHUB_TOKEN` on GitHub, and sends the token only to the API of that host, over HTTPS. On GitHub it
+also adds the text to the summary of the build. For a fork's code under `pull_request_target` it
+ends with exit code 1 before anything is read.
 
 The JSON has the branch, the scan before (`since`), each deployment with what was added, changed and removed,
 what is still to be filled in, the figures `before` and `after`, and `limits_passed`, one line for each. `push`
