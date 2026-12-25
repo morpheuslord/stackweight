@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import json
 import re
+import shutil
 from collections.abc import AsyncIterator, Iterator, Mapping
 from dataclasses import dataclass
 from pathlib import Path
@@ -17,6 +18,7 @@ from click.testing import Result
 from keyring.backend import KeyringBackend
 from server_support.actors import client_for
 from server_support.history import LOAD, Repo, code, run_jobs, server
+from server_support.scans import agent_token
 from server_support.serving import serving
 from typer.testing import CliRunner
 
@@ -269,3 +271,51 @@ async def test_an_earlier_load_comes_back(laptop: Laptop) -> None:
     assert load.read_text() == LOAD
     missing = await laptop.run("project", "load", "--restore", "9", ok=False)
     assert "there is no load@9 (there are: 1 to 2)" in missing.stderr
+
+
+async def test_a_build_with_nothing_but_a_checkout_and_a_key(
+    laptop: Laptop, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setenv("CI", "true")
+    monkeypatch.setenv("STACKWEIGHT_AGENT_URL", laptop.url)
+    monkeypatch.setenv("STACKWEIGHT_AGENT_KEY", laptop.repo.token)
+    project = laptop.folder / ".stackweight" / "project"
+    project.write_text(project.read_text() + "allow_http = true\n")
+    (laptop.folder / "main.tf").write_text(code(server()))
+    (laptop.folder / ".stackweight" / "load").write_text(LOAD)
+    first = json.loads((await laptop.run("push", "--ci", "-m", "Start")).stdout)
+    assert (first["saved"]["number"], first["saved"]["sent"]) == (1, True)
+
+    # Another job: the files of the pull request, and no history.
+    shutil.rmtree(laptop.folder / ".stackweight" / "history")
+    # A size nobody has a price for costs no known amount, which is not the same as nothing.
+    (laptop.folder / "main.tf").write_text(code(server(size="m5.4xlarge")))
+    odd = await laptop.run("scan", "--ci", "--fail-if", "cost>+10%", ok=False)
+    assert "cost>+10%: the cost is not known" in odd.stderr
+    (laptop.folder / "main.tf").write_text(code(server(size="t3.medium")))
+    note = tmp_path / "change.md"
+    limits = ("--fail-if", "cost>+10%", "--markdown", str(note))
+    over = await laptop.run("scan", "--ci", *limits, ok=False)
+    assert over.exit_code == 5, over.output
+    data = json.loads(over.stdout)
+    assert (data["since"], data["priced"]) == ("#1", True)
+    assert data["limits_passed"][0].startswith("cost>+10%: $")
+    text = note.read_text()
+    assert text.startswith("### Cost and load: $")
+    assert "t3.medium" in text
+    stopped = await laptop.run("push", "--ci", *limits, ok=False)
+    assert json.loads(stopped.stdout)["saved"] is None
+    assert len(await laptop.repo.get("scans")) == 1
+
+
+async def test_a_key_that_may_only_send_does_not_pass_a_limit(
+    laptop: Laptop, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    token = await agent_token(laptop.repo.app, laptop.repo.project)
+    monkeypatch.setenv("STACKWEIGHT_AGENT_URL", laptop.url)
+    monkeypatch.setenv("STACKWEIGHT_AGENT_KEY", token)
+    project = laptop.folder / ".stackweight" / "project"
+    project.write_text(project.read_text() + "allow_http = true\n")
+    (laptop.folder / "main.tf").write_text(code(server()))
+    stopped = await laptop.run("scan", "--ci", "--fail-if", "cost>+10%", ok=False)
+    assert stopped.exit_code == 3, stopped.output

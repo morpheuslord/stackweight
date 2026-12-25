@@ -175,7 +175,7 @@ def compare_cmd(
             )
     except (InputFailure, StackweightError) as exc:
         typer.echo(f"error: {exc}", err=True)
-        raise typer.Exit(code=EXIT_ERROR) from None
+        raise typer.Exit(code=getattr(exc, "exit_code", EXIT_ERROR)) from None
     write_output(_render(change, output_format, title), out, headline(change))
     end_if_broken(gates, figures_of(change))
 

@@ -9,6 +9,8 @@ from typing import Annotated, Any
 
 import typer
 
+from stackweight.cli.ci import Build, Ci, Markdown
+from stackweight.cli.gate import FailIf
 from stackweight.cli.parse_cmd import ClusterSettings, ExtraVars, VarFiles, Vars, parse_options
 from stackweight.cli.progress_line import Quiet
 from stackweight.cli.repo_basics import (
@@ -328,6 +330,9 @@ def scan_cmd(
     extra_var: ExtraVars = None,
     cluster: ClusterSettings = None,
     offline: Offline = False,
+    ci: Ci = False,
+    fail_if: FailIf = None,
+    markdown: Markdown = None,
     as_json_: Json = False,
     quiet: Quiet = False,
     folder: Folder = Path(),
@@ -339,6 +344,8 @@ def scan_cmd(
     scan makes one here.
     """
     with answering():
+        build = Build.of(fail_if, markdown)
+        as_json_, quiet = as_json_ or ci, quiet or ci
         session, new = started(folder)
         _with(session, also or ())
         _paths(session, paths or ())
@@ -347,18 +354,26 @@ def scan_cmd(
         remote = None if offline else connect(session.project, needed=False)
         if remote is not None:
             _catch_up(session, remote, quiet)
+        build.before(session, remote)
         look = _look(session, flags, prices=prices or (), quiet=quiet, remote=remote)
         if look.reading.stack is not None:
             _clusters(session, look, cluster or ())
         _keep(session)
         tip = session.tip
         remember(look, tip.id if tip is not None and look.same else None)
+        build.write(look, snapshots_of(session), remote)
         if as_json_:
-            typer.echo(json.dumps(as_json(look), indent=2, ensure_ascii=False))
+            _print_json(look, build)
         else:
             _show_scan(look, new)
     if look.reading.failures:
         raise typer.Exit(code=EXIT_FAILED)
+    build.end(look)
+
+
+def _print_json(look: Look, build: Build, **more: object) -> None:
+    data = as_json(look) | {"limits_passed": build.passed(look)} | more
+    typer.echo(json.dumps(data, indent=2, ensure_ascii=False))
 
 
 def _show_scan(look: Look, new: bool) -> None:
@@ -549,6 +564,9 @@ def push_cmd(
     extra_var: ExtraVars = None,
     cluster: ClusterSettings = None,
     offline: Offline = False,
+    ci: Ci = False,
+    fail_if: FailIf = None,
+    markdown: Markdown = None,
     as_json_: Json = False,
     quiet: Quiet = False,
     folder: Folder = Path(),
@@ -562,6 +580,8 @@ def push_cmd(
     with answering():
         if commit and new_scan:
             raise fail("give --commit or --new-scan, not both", code=2)
+        build = Build.of(fail_if, markdown)
+        as_json_, quiet = as_json_ or ci, quiet or ci
         session, _ = started(folder)
         if branch is not None and not new_scan and branch != session.refs.head:
             _move(session, branch)
@@ -572,25 +592,34 @@ def push_cmd(
             _catch_up(session, remote, quiet)
             if not new_scan:
                 _check(session, remote)
+        build.before(session, remote)
         flags = Flags(options, session.project.paths, tuple(keep or ()))
         look = _look(session, flags, prices=prices or (), quiet=quiet, remote=remote)
         if look.reading.stack is None and not look.reading.failures:
             raise nothing_here(session.repo.root)
+        build.write(look, snapshots_of(session), remote)
         if look.reading.failures:
             if as_json_:
-                typer.echo(json.dumps(as_json(look) | {"saved": None}, indent=2))
+                _print_json(look, build, saved=None)
                 raise typer.Exit(code=EXIT_FAILED)
             raise _refuse(look)
         if cluster:
             _clusters(session, look, cluster)
         if _needs_branch(look) and not new_scan:
             if as_json_:
-                typer.echo(json.dumps(as_json(look) | {"saved": None}, indent=2))
+                _print_json(look, build, saved=None)
             else:
                 for line in _switch_lines(look):
                     say(line)
             raise typer.Exit(code=EXIT_FAILED)
         _keep(session)
+        if build.passed(look):
+            _before(look, full=False, silent=as_json_)
+            if as_json_:
+                _print_json(look, build, saved=None)
+            else:
+                say("Nothing was saved, because a limit was passed.")
+            build.end(look)
         if look.same and not new_scan:
             _nothing_new(look, remote, as_json_)
             return

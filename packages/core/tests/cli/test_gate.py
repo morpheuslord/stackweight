@@ -87,5 +87,5 @@ def test_compare_ends_a_build(tmp_path: Path) -> None:
     assert "limit passed: cost>1: it costs $" in over.stderr
     assert "limit passed: users<5: how many users it holds is not known" in over.stderr
     wrong = CliRunner().invoke(app, [*text, "--fail-if", "cost"])
-    assert wrong.exit_code == 1
+    assert wrong.exit_code == 2
     assert "is not a limit" in wrong.stderr

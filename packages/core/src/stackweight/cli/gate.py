@@ -64,6 +64,8 @@ FailIf = Annotated[
 class GateError(StackweightError):
     """A limit cannot be read."""
 
+    exit_code = 2
+
 
 @dataclass(frozen=True, slots=True)
 class Gate:
