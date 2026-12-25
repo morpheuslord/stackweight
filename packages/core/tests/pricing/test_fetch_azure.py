@@ -33,7 +33,11 @@ def test_azure_follows_next_page_link(recorded, fake_time):
     route = respx.get(URL).mock(side_effect=pages(recorded))
     with httpx.Client() as client:
         rows = list(fetcher(client, fake_time).fetch({"Virtual Machines"}, {"eastus"}))
-    assert route.call_count == 2
+    # one paged request for the region, one for the prices that belong to no region
+    assert route.call_count == 4
+    placeless = route.calls[2].request.url.params["$filter"]
+    assert "armRegionName eq ''" in placeless
+    assert "armRegionName eq 'Zone 1'" in placeless
     first_request = route.calls[0].request
     assert first_request.url.params["api-version"] == "2023-01-01-preview"
     assert first_request.url.params["$filter"] == (
@@ -56,9 +60,12 @@ def test_azure_follows_next_page_link(recorded, fake_time):
     assert vm.attributes["armSkuName"] == "Standard_X9_fictional"
     assert vm.attributes["isPrimaryMeterRegion"] == "true"
     egress = sorted((r for r in rows if r.sku.endswith("0005")), key=lambda r: r.tier_start)
-    assert [(r.tier_start, r.usd_per_unit) for r in egress] == [(0, 0), (100, Decimal("0.087"))]
+    assert sorted({(r.tier_start, r.usd_per_unit) for r in egress}) == [
+        (0, 0),
+        (100, Decimal("0.087")),
+    ]
     # paced at no more than five requests a second
-    assert fake_time.sleeps == [pytest.approx(0.2)]
+    assert fake_time.sleeps == [pytest.approx(0.2)] * 3
 
 
 @respx.mock

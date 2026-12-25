@@ -33,6 +33,10 @@ FILTERS = [
     {"usagetype": "*t3.micro*"},
     {"usagetype": "*"},
     {"usagetype_suffix": "Hours"},
+    {"usagetype_name": "NatGateway-Hours"},
+    {"usagetype_name": "BoxUsage:m5.large"},
+    {"usagetype_name": "Gateway-Hours"},
+    {"missing_name": "x"},
     {"usagetype_prefix": "Spot"},
     {"usagetype_contains": "t3"},
     {"operation_not_contains": "SV0"},
@@ -108,7 +112,10 @@ def test_sql_filters_match_like_filters_match(
     )
     sql_only = [sku for (sku,) in source._execute(*_where(filters))]
     assert sorted(p.sku for p in source.find(_query(filters))) == expected
-    assert sorted(sql_only) == expected
+    if any(key.endswith("_name") for key in filters):
+        assert set(sql_only) >= set(expected)  # the region code is checked on the rows read
+    else:
+        assert sorted(sql_only) == expected
 
 
 def _where(filters: dict[str, str]) -> tuple[object, list[object]]:
@@ -221,11 +228,12 @@ def test_instance_specs_are_cached(source: PgPriceSource) -> None:
     for _ in range(3):
         assert source.instance_spec("aws", "m5.large", "us-east-1") is not None
         assert source.instance_spec("aws", "db.m5.large", "us-east-1") is None
-    spec_reads = [p for p in calls if "AmazonEC2" in p]
-    assert len(spec_reads) == 2
+    # a database size is described by the database price list, not by EC2
+    assert len([p for p in calls if "AmazonEC2" in p]) == 1
+    assert len([p for p in calls if "AmazonRDS" in p]) == 1
     source.clear_cache()
     assert source.instance_spec("aws", "m5.large", "us-east-1") is not None
-    assert len([p for p in calls if "AmazonEC2" in p]) == 3
+    assert len([p for p in calls if "AmazonEC2" in p]) == 2
 
 
 def _many_rows(regions: int, types: int) -> Iterator[PriceRow]:

@@ -20,6 +20,62 @@ _STATUS_SUFFIX: Final = re.compile(r"\s*\[[A-Z_]+\]$")
 _ITERATION_BUDGET: Final = "Iteration budget exceeded"
 
 
+MAX_TEXT: Final = 10_000
+"""Longest text :func:`_replace` returns, so nested calls cannot grow one without end."""
+
+
+def _replace(text: str, old: str, new: str) -> str:
+    """``text`` with every ``old`` replaced by ``new``; an empty ``old`` changes nothing."""
+    if not old:
+        return text
+    if len(text) + text.count(old) * len(new) > MAX_TEXT:
+        msg = f"replace() result is longer than {MAX_TEXT} characters"
+        raise ValueError(msg)
+    return text.replace(old, new)
+
+
+def _part(text: str, separator: str, index: int) -> str:
+    """One piece of ``text`` cut at ``separator``, counted from 0, or from the end when negative."""
+    pieces = text.split(separator) if separator else [text]
+    if not -len(pieces) <= index < len(pieces):
+        msg = f"{text!r} has no part {index}"
+        raise ValueError(msg)
+    return pieces[index]
+
+
+_STRINGS: Final = cel.CelExtension(
+    "stackweight_strings",
+    [
+        cel.FunctionDecl(
+            "replace",
+            [
+                cel.Overload(
+                    "string_replace_string_string",
+                    cel.Type.STRING,
+                    [cel.Type.STRING, cel.Type.STRING, cel.Type.STRING],
+                    True,
+                    _replace,
+                )
+            ],
+        ),
+        cel.FunctionDecl(
+            "part",
+            [
+                cel.Overload(
+                    "string_part_string_int",
+                    cel.Type.STRING,
+                    [cel.Type.STRING, cel.Type.STRING, cel.Type.INT],
+                    True,
+                    _part,
+                )
+            ],
+        ),
+    ],
+)
+"""Two string functions CEL's standard library lacks, for the names price lists use."""
+_STRING_CALL: Final = re.compile(r"\.(?:replace|part)\(")
+
+
 def _clean(message: str) -> str:
     """Keep the first line of a library message, without status codes and source echoes."""
     if _ITERATION_BUDGET in message:
@@ -45,7 +101,8 @@ class CelProgram:
     def __init__(self, source: str, text: str, variables: Iterable[str]) -> None:
         """Compile ``text`` with ``variables`` declared."""
         self._source = source
-        env = cel.NewEnv(variables=dict.fromkeys(variables, cel.Type.DYN))
+        extensions = [_STRINGS] if _STRING_CALL.search(text) else []
+        env = cel.NewEnv(variables=dict.fromkeys(variables, cel.Type.DYN), extensions=extensions)
         try:
             self._program = env.compile(text)
         except RuntimeError as err:

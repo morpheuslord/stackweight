@@ -72,7 +72,10 @@ def _lookup(
     kind: str, owner: str, component: str, attrs: Mapping[str, Any], region: str
 ) -> tuple[list[str], PricePoint]:
     selector = _selector(kind, owner, component)
-    filters = render_filters(selector.filters, {"attrs": attrs, "region": region})
+    model = Catalog.load_builtin().cost_model(owner)
+    tables = model.tables if model is not None else {}
+    activation = {"attrs": attrs, "region": region, "tables": tables}
+    filters = render_filters(selector.filters, activation)
     assert isinstance(filters, dict), filters
     points = [
         p

@@ -401,3 +401,33 @@ def test_case_insensitive_suffix_filter():
     assert not filters_match(attrs, {"usagetype_isuffix": "-kafka.m5.xlarge"})
     assert not filters_match(attrs, {"usagetype_suffix": "-kafka.m5.large"})
     assert not filters_match({}, {"usagetype_isuffix": "x"})
+
+
+def test_name_filter_ignores_only_the_region_code():
+    """The end of a usage type is not enough: ``IA-ReadCapacityUnit-Hrs`` is another price."""
+    wanted = {"usagetype_name": "ReadCapacityUnit-Hrs"}
+    for usagetype in (
+        "ReadCapacityUnit-Hrs",
+        "APS3-ReadCapacityUnit-Hrs",
+        "EU-ReadCapacityUnit-Hrs",
+    ):
+        assert filters_match({"usagetype": usagetype}, wanted), usagetype
+    for usagetype in ("IA-ReadCapacityUnit-Hrs", "USE1-IA-ReadCapacityUnit-Hrs"):
+        assert not filters_match({"usagetype": usagetype}, wanted), usagetype
+    assert filters_match({"usagetype": "us-east-1-KMS-Keys"}, {"usagetype_name": "KMS-Keys"})
+    assert not filters_match({}, wanted)
+
+
+def test_row_that_is_free_in_every_tier_loses_to_one_that_charges():
+    """A price list files waived twins of a charge under the same filters."""
+    candidates = [point("waived", "0"), point("charged", "0.6")]
+    picked = select_price(candidates, PriceSelector(service="awswaf", filters={}))
+    assert picked is not None
+    assert [t.sku for t in picked.tiers] == ["charged"]
+
+
+def test_selector_takes_a_place_that_is_no_region():
+    assert PriceSelector(service="AmazonRoute53", filters={}, region="aws-other").region
+    assert PriceSelector(service="Bandwidth", filters={}, region="Zone 1").region
+    with pytest.raises(ValueError, match="region"):
+        PriceSelector(service="s", filters={}, region="")
