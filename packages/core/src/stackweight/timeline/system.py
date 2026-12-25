@@ -28,6 +28,8 @@ __all__ = ["Outcome", "System"]
 _QUIET: Final = 0.9
 """Under this utilisation a queue settles within a step, so its state needs no history."""
 _LONGEST_MS: Final = 1e9
+_CONNECTIONS: Final = "pool_connections"
+_ALL_BUSY: Final = 0.98
 _FILLS: Final = 0.85
 """A service this busy when all places before it are taken is what fills them."""
 
@@ -74,6 +76,7 @@ class System:
         left: Requests that wait at the instances there were before the last ones were added.
             New instances take new requests; those that already wait stay where they are.
         left_at: The number of those instances.
+        joined: How many of them, per instance, became part of the common queue this step.
         shed: Actions whose requests met a full queue this step.
     """
 
@@ -99,6 +102,7 @@ class System:
         self.occupied = [0.0] * len(pools)
         self.left = [0.0] * len(pools)
         self.left_at = [1.0] * len(pools)
+        self.joined = [0.0] * len(pools)
         self.warmth = 0.0
         self.shed: set[int] = set()
         self.bounded: dict[int, tuple[float, float, float]] = {}
@@ -164,8 +168,11 @@ class System:
             if pool.group.elastic is not None and pool.group.elastic.kind == "function":
                 self._functions(p, pool, flow, kept, length)
             workers = pool.workers is not None
+            pooled = [s for s in pool.stations if model.stations[s].dimension == _CONNECTIONS]
             for index in pool.stations:
                 station = model.stations[index]
+                if index in pooled:
+                    continue
                 if station.kind == "rate":
                     self._quota(index, station, flow, kept, length)
                 elif station.kind == "held":
@@ -176,6 +183,12 @@ class System:
                     saturated.append(index)
             if workers and self._workers(p, pool, flow, kept, length) and pool.stations:
                 saturated.append(pool.cpu if pool.cpu is not None else pool.stations[0])
+            # A request asks for a connection once it has a worker and a CPU, never before.
+            for index in pooled:
+                if workers:
+                    self._pool_inside(index, model.stations[index], flow)
+                elif self._queue(index, model.stations[index], pool, flow, kept, length):
+                    saturated.append(index)
         mean, variance = [0.0] * len(flow), [0.0] * len(flow)
         now = self.conditions()
         for i, action in enumerate(model.actions):
@@ -287,11 +300,19 @@ class System:
             Requests finished per second in all, and how long an average arrival waits behind
             the rest, in milliseconds.
         """
+        self.joined[p] = 0.0
         if self.left[p] <= 0 or length is None or full <= 0:
             return 0.0, 0.0
         there, before = self.left_at[p], self.left[p]
         done = min(before, max(0.0, full - finished) * length * there)
-        self.left[p] = before - done if before - done > 1e-6 else 0.0
+        rest = before - done
+        if finished > _ALL_BUSY * full:
+            # Every instance has its own backlog by now. The older requests are served first and
+            # as many new ones wait in their place, so they are part of the common queue.
+            swapped = min(rest, finished * length * there)
+            rest -= swapped
+            self.joined[p] = swapped / self.ready[p]
+        self.left[p] = rest if rest > 1e-6 else 0.0
         ahead = (before + self.left[p]) / 2 / there / full * 1000
         return done / length, ahead * min(1.0, there / self.ready[p])
 
@@ -347,7 +368,7 @@ class System:
     ) -> bool:
         """Serve work that takes turns; return whether it is over capacity for good."""
         busy = self.busy[index]
-        pooled = station.dimension == "pool_connections"
+        pooled = station.dimension == _CONNECTIONS
         if pooled:
             users = [a for a, holds in enumerate(self.held) if index in holds]
             visits, mean, spread = self._hold_work(index, flow)
@@ -410,6 +431,7 @@ class System:
             extra = 0.0
             if index == pool.cpu and self.left[station.pool] > 0:
                 extra, ahead = self._work_off(station.pool, full, finished, length)
+                self.level[index] += self.joined[station.pool]
                 self.used[index] += extra * mean
                 busy.backlog_ms += ahead
                 busy.stretch += ahead * full / 1000 / servers
@@ -539,7 +561,7 @@ class System:
         is longer than anyone's patience every answer is wasted.
         """
         rest = min((self.at_rest[a] for a in users), default=0.0) / 1000
-        in_time = max(self.patience_s - rest, 0.0) * full + servers
+        in_time = max(max(self.patience_s - rest, 0.0) * full, servers)
         limited = pool.queue_limit is not None
         most = min(in_time, (pool.queue_limit or 0.0) + servers) if limited else in_time
         if present <= most:
@@ -603,6 +625,7 @@ class System:
             cpu_ms += share * own
             waiting_ms += share * max(0.0, self._away(i, cpu))
         behind = self._behind(p, here, flow, total, cpu)
+        waiting_ms += self._narrowest(p, here, flow, total, behind)
         stations: list[Server] = []
         stretch = 1.0
         if cpu is not None and speed > 0:
@@ -631,6 +654,7 @@ class System:
         self.occupied[p] = 1.0 if over else min(within / (pool.workers or 1.0), 1.0)
         spread, in_order = self._worker_spread(cpu, flow)
         extra, ahead = self._work_off(p, full, finished, length)
+        self.crowd[p] += self.joined[p]
         self.waiting[p] = (1.0, _LONGEST_MS, 0.0)
         if not over:
             usually, held, _ = inside.at(_usual(demanded))
@@ -727,10 +751,79 @@ class System:
             others = min(others, 0.98)
             servers = max(1, round(station.servers * count))
             # A random caller would be delayed this much; one that fills the queue itself sees
-            # only the share the others leave. The truth is between the two.
+            # only the share the others leave. The truth is between the two, and it is the second
+            # once the service is full: the instances then share exactly what it can do.
             arriving = 1 + erlang_c(servers, others) / (servers * (1 - others))
-            out[s] = (own, math.sqrt(arriving / (1 - others)))
+            total_use = mine + rest / (station.capacity * count)
+            weight = 0.5 + 0.5 * min(max((total_use - _QUIET) / (1 - _QUIET), 0.0), 1.0)
+            out[s] = (own, arriving ** (1 - weight) / (1 - others) ** weight)
         return out
+
+    def _narrowest(
+        self,
+        p: int,
+        here: Sequence[int],
+        flow: Sequence[float],
+        total: float,
+        behind: dict[int, tuple[float, float]],
+    ) -> float:
+        """Let a connection pool stand for the services behind it where it is the tighter one.
+
+        With workers before it, a connection pool is one more queue inside the closed network:
+        never longer than the workers there are. Its connections are held for the whole query,
+        so either they run out first or the database does, and only that one makes a queue.
+
+        Returns:
+            Time spent in the queues of the services it stands for, in milliseconds.
+        """
+        moved = 0.0
+        if total <= 0:
+            return moved
+        for index in self.model.pools[p].stations:
+            pool = self.model.stations[index]
+            if pool.dimension != _CONNECTIONS:
+                continue
+            held = queued = 0.0
+            for i in here:
+                for leg in self.model.actions[i].legs:
+                    if leg.connections != index:
+                        continue
+                    share = flow[i] / total * leg.share
+                    held += share * leg.base_ms * (self.slower[leg.pool] if leg.pool >= 0 else 1.0)
+                    if leg.station >= 0:
+                        wait = min(self.busy[leg.station].mean_ms, self.patience_s * 1000)
+                        queued += share * leg.visits * wait
+            # The services the pool leads to; what they do per second with nothing before them.
+            led = [s for s in behind if self.model.stations[s].pool == pool.towards]
+            if held <= 0:
+                continue
+            if led:
+                busiest = max(
+                    behind[s][0] * behind[s][1] / self.model.stations[s].servers for s in led
+                )
+                if busiest >= held / pool.servers:
+                    continue
+                moved += queued
+            for s in led:
+                del behind[s]
+            behind[index] = (held + queued, 1.0)
+        return moved
+
+    def _pool_inside(self, index: int, station: Station, flow: Sequence[float]) -> None:
+        """Say how full a connection pool behind workers is; its queue is found with theirs."""
+        busy, count = self.busy[index], self.ready[station.pool]
+        visits, mean, _ = self._hold_work(index, flow)
+        self.lost[index] = busy.wait_ms = busy.backlog_ms = busy.stretch = 0.0
+        needed = visits * mean / (self.capacity[index] * count) if count else 0.0
+        used = min(needed, 1.0)
+        self.used[index] = used * self.capacity[index] * count
+        self.use[index] = used * self.pressed.get(index, 1.0)
+        busy.use, busy.chance, self.level[index] = used, 0.0, used * station.servers
+        if index in self.bounded and visits > 0:
+            wait_ms, busy.stretch, _ = self.bounded[index]
+            busy.chance = max(erlang_c(station.servers, min(used, 0.999)), 1e-12)
+            busy.wait_ms = wait_ms / busy.chance
+            self.level[index] += visits / count * wait_ms / 1000
 
     def _share_wait(
         self,
@@ -771,7 +864,8 @@ class System:
         for s, (own, _) in behind.items():
             station = self.model.stations[s]
             if all(a in here for a in station.work):
-                visits = max(sum(station.visits.values()) / len(station.visits), 1e-9)
+                each = station.visits.values()
+                visits = max(sum(each) / len(each), 1e-9) if each else 1.0
                 wait = queued * guesses[s] / total / visits
                 count = self.ready[station.pool] if station.per_instance else 1.0
                 self.bounded[s] = (wait, wait / max(own, 1e-9), customers / count)
@@ -793,7 +887,9 @@ class System:
     def _closed(self, s: int, handler: int) -> bool:
         """Whether a station's queue is counted by :meth:`_behind`."""
         station = self.model.stations[s]
-        return station.kind == "queue" and station.pool != handler and self.use[s] >= 0.05
+        if station.pool == handler:
+            return station.dimension == _CONNECTIONS
+        return station.kind == "queue" and self.use[s] >= 0.05
 
     def _functions(
         self, p: int, pool: Pool, flow: list[float], kept: list[float], length: float | None

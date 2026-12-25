@@ -41,6 +41,7 @@ class Machines:
 
     ``shared`` machines divide their CPUs among the requests present; others serve in order.
     ``workers`` limits the requests a machine takes at once, over all their steps.
+    ``connections`` names another group and how many requests of one machine may be there.
     """
 
     count: int
@@ -48,6 +49,7 @@ class Machines:
     shared: bool = False
     workers: int | None = None
     most_waiting: float = math.inf
+    connections: tuple[str, int] | None = None
 
 
 @dataclass
@@ -144,6 +146,8 @@ class _Machine:
         self.spent = 0.0
         self.on = True
         self.running = 0
+        self.connected = 0
+        self.asking: deque[Callable[[], None]] = deque()
 
     def pace(self) -> float:
         n = len(self.jobs)
@@ -157,6 +161,7 @@ class _Request:
     steps: list[Work | Pause]
     at: int = 0
     machine: _Machine | None = None
+    connected: bool = False
     tries: int = 0
     measured: bool = False
 
@@ -269,6 +274,12 @@ class _Player:
     # Steps
 
     def go_on(self, request: _Request) -> None:
+        if request.connected and request.machine is not None:
+            request.connected = False
+            if request.machine.asking:
+                request.machine.asking.popleft()()
+            else:
+                request.machine.connected -= 1
         if request.at >= len(request.steps):
             self.leave(request)
             return
@@ -281,6 +292,16 @@ class _Player:
             machine = request.machine
         else:
             machine = self.random.choice([m for m in self.machines[step.group] if m.on])
+            pool = request.machine.kind.connections if request.machine is not None else None
+            if pool is not None and pool[0] == step.group and request.machine is not None:
+                request.connected = True
+                if request.machine.connected >= pool[1]:
+                    request.machine.asking.append(lambda: self.work(machine, request, step))
+                    return
+                request.machine.connected += 1
+        self.work(machine, request, step)
+
+    def work(self, machine: _Machine, request: _Request, step: Work) -> None:
         size = self.draw(step.mean, step.cv)
         if machine.kind.shared:
             self.touch(machine)

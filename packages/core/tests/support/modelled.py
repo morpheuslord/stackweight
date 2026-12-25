@@ -57,6 +57,9 @@ def definitions_of(
         }
         if group.workers is not None:
             entry["concurrency"] = group.workers
+        if group.connections is not None:
+            towards, most = group.connections
+            entry["connections"] = [{"to": f"aws_instance.{towards}", "per_instance": most}]
         entries.append({**entry, **(runtime or {}).get(name, {})})
     waits = {s.cv for _, steps in system.route for s in steps if isinstance(s, Pause)}
     document = {

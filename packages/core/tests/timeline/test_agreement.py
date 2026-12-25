@@ -291,3 +291,57 @@ def test_a_database_behind_a_connection_pool_is_never_asked_twice() -> None:
         waits = zip(modelled.times, modelled.series.mean[0], strict=True)
         assert max(t for t, ms in waits if ms > 5000) == pytest.approx(max(late), abs=40)
         assert max(modelled.series.mean[0]) / 1000 == pytest.approx(max(report.times), rel=0.1)
+
+
+@pytest.mark.parametrize("use", [0.7, 1.6])
+@pytest.mark.parametrize(
+    ("cpu_ms", "query_ms", "database", "connections", "most"),
+    [
+        pytest.param(10.0, 2.0, 2, 4, 400.0, id="the servers' CPU is full"),
+        pytest.param(4.0, 8.0, 2, 4, 250.0, id="the database is full"),
+        pytest.param(4.0, 20.0, 32, 3, 300.0, id="every connection is taken"),
+    ],
+)
+def test_workers_with_a_connection_pool(
+    use: float, cpu_ms: float, query_ms: float, database: int, connections: int, most: float
+) -> None:
+    """Whatever is narrowest sets the pace, and nothing behind it gets more than passes it."""
+    api = Machines(2, 2, shared=True, workers=8, most_waiting=60, connections=("d", connections))
+    rate = most * use
+    system = System(
+        {"a": api, "d": Machines(1, database, shared=True)},
+        [(1.0, [Work("a", cpu_ms / 1000), Work("d", query_ms / 1000)])],
+        lambda _: rate,
+        rate,
+        400,
+        skip=100,
+        front="a",
+        seed=11,
+    )
+    report, run = both(system, rate, runtime={"a": {"queue_limit": 60}})
+    assert run.series.served[0][-1] == pytest.approx(report.throughput, rel=0.05)
+    assert run.series.mean[0][-1] / 1000 == pytest.approx(report.mean, rel=0.15)
+    assert run.series.errors[0][-1] == pytest.approx(report.failed / report.offered, abs=0.03)
+    assert run.series.served[0][-1] == pytest.approx(run.series.served[0][-2], rel=1e-3), "steady"
+
+
+def test_a_group_that_stays_too_small_after_it_has_grown() -> None:
+    """The backlog the first machines had when others joined does not slow new requests twice."""
+    scaler = Autoscaler("a", 2, 4, 0.6, 60.0, 60.0, 3, 99, 60.0)
+    system = System(
+        {"a": Machines(2, 1, shared=True, workers=20, most_waiting=200)},
+        [(1.0, [Work("a", 0.02)])],
+        lambda t: 40.0 if t < 600 else 250.0,
+        250,
+        2400,
+        front="a",
+        autoscaler=scaler,
+        seed=4,
+    )
+    rule = {"min": 2, "max": 4, "target": 60, "period": 60, "delay": 60}
+    rule |= {"points_out": 3, "points_in": 99, "warm_up": 0, "cooldown_out": 0}
+    settings = {"ready_after": 60, "scaling": rule, "queue_limit": 200}
+    report, run = both(system, 40.0, runtime={"a": settings})
+    assert total(run.series.served[0], run.step_s) == pytest.approx(len(report.times), rel=0.02)
+    late = [t for s, t in zip(report.started, report.times, strict=True) if s > 1500]
+    assert run.series.mean[0][-1] / 1000 == pytest.approx(statistics.mean(late), rel=0.1)
