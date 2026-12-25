@@ -32,15 +32,22 @@ export function previewTrace(
   evaluation: Evaluation,
   knownTargets: Set<string>,
 ): PreviewLine[] {
-  const rate = evaluation.load.actions[action.name] ?? 0;
+  // Null for an action that isn't saved yet: how often it happens is not known, and not zero.
+  const rate = evaluation.load.actions[action.name] ?? null;
   const lines: PreviewLine[] = [
-    { depth: 0, text: `${action.name} ${count(rate)}/s = ${action.rate}` },
+    {
+      depth: 0,
+      text: `${action.name}${rate === null ? "" : ` ${count(rate)}/s`} = ${action.rate}`,
+    },
   ];
   for (const [op, amount] of Object.entries(action.ops)) {
     const n = typeof amount === "number" ? amount : Number.parseFloat(amount);
-    const perSecond = Number.isFinite(n)
-      ? `${count(rate * n)}/s`
-      : `${String(amount)} × ${count(rate)}/s`;
+    const perSecond =
+      rate === null
+        ? `${String(amount)} each time`
+        : Number.isFinite(n)
+          ? `${count(rate * n)}/s`
+          : `${String(amount)} × ${count(rate)}/s`;
     const rels = relationsFor(action.name, op, relations);
     if (!rels.length) {
       lines.push({
@@ -68,6 +75,10 @@ export function previewTrace(
       text: `${stepName(s)} ${pace(s.per_second)}, ${duration(s.time_ms)}${s.kind === "compute" ? "" : ` at ${s.target}`}${nowhere ? ": matches no resource in the scan" : ""}`,
       ...(nowhere ? { warning: true } : {}),
     });
+  }
+  if (rate === null) {
+    lines.push({ depth: 0, text: "save it to see how often this happens" });
+    return lines;
   }
   if (action.latency_ms !== null) {
     lines.push({

@@ -6,17 +6,26 @@ import { relationDetails, type RelationDef } from "@/lib/definitions/yamlDoc";
 interface RelationFormProps {
   relations: RelationDef[];
   targets: string[];
-  scanLabel: string;
+  /** Null in a project without a scan. */
+  scanLabel: string | null;
   onTarget: (index: number, target: string) => void;
 }
 
 /** Which resource handles each operation. The picker lists resources from the latest scan. */
 export function RelationForm({ relations, targets, scanLabel, onTarget }: RelationFormProps) {
   return (
-    <Panel ruled title="Relations" description={`Targets come from ${scanLabel}.`}>
+    <Panel
+      ruled
+      title="Relations"
+      description={
+        scanLabel === null
+          ? "Targets are checked against the first scan, once there is one."
+          : `Targets come from ${scanLabel}.`
+      }
+    >
       <ul className="flex flex-col">
         {relations.map((r) => {
-          const missing = r.target !== null && !targets.includes(r.target);
+          const missing = scanLabel !== null && r.target !== null && !targets.includes(r.target);
           const extra = relationDetails(r.extra).join("; ");
           return (
             <li
@@ -37,7 +46,9 @@ export function RelationForm({ relations, targets, scanLabel, onTarget }: Relati
                   }}
                   className="h-8 max-w-[260px] rounded-control border border-line-strong bg-surface px-2 font-mono text-micro aria-[invalid=true]:border-band-mid aria-[invalid=true]:bg-band-mid-weak"
                 >
-                  {missing ? <option value={r.target}>{r.target}</option> : null}
+                  {!targets.includes(r.target) ? (
+                    <option value={r.target}>{r.target}</option>
+                  ) : null}
                   {targets.map((t) => (
                     <option key={t} value={t}>
                       {t}

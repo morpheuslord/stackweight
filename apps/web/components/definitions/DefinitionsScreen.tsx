@@ -14,13 +14,13 @@ export function DefinitionsScreen({ org, slug }: { org: string; slug: string }) 
   return (
     <main id="main" className="page max-w-[1480px]">
       <QueryState query={set} what="the definition set">
-        {set.data && project.data && scan ? (
+        {set.data && project.data ? (
           <DefinitionsEditor
             key={set.data.id}
             projectId={project.data.id}
             set={set.data}
-            scanId={scan.id}
-            scanLabel={`Scan ${String(scan.number)}`}
+            scanId={scan?.id ?? ""}
+            scanLabel={scan ? `Scan ${String(scan.number)}` : null}
             baseline={scenarios.data?.find((s) => s.is_baseline)}
             canWrite={project.data.my_permissions.includes("definitions.write")}
           />

@@ -37,8 +37,9 @@ import { ScriptEditor } from "./ScriptEditor";
 interface EditorProps {
   projectId: string;
   set: DefinitionSet;
+  /** The scan it is tried against; empty in a project without one. */
   scanId: string;
-  scanLabel: string;
+  scanLabel: string | null;
   baseline: Scenario | undefined;
   canWrite: boolean;
 }
@@ -69,7 +70,7 @@ export function DefinitionsEditor({
   const doc = useMemo(() => parse(text), [text]);
   const parsedOk = doc.errors.length === 0;
   const debounced = useDebouncedValue(text, 400);
-  const diagnostics = useDefinitionDiagnostics(debounced, scanId);
+  const diagnostics = useDefinitionDiagnostics(debounced, scanId || undefined);
   const graph = useGraph(scanId);
   const save = useSaveDefinitions(projectId, set.id);
 
@@ -184,7 +185,12 @@ export function DefinitionsEditor({
               />
             </div>
           </section>
-          {current && evaluation.data ? (
+          {scanLabel === null ? (
+            <p className="note">
+              Nothing has been scanned yet, so there are no resources to send this to. The numbers
+              can be set and saved already; the first scan uses them.
+            </p>
+          ) : current && evaluation.data ? (
             <PreviewTrace
               actions={actions.map((a) => a.name)}
               action={current.name}

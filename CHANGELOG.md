@@ -323,6 +323,8 @@ came before it are summed up in its entry.
 - A scan that writes a deployment in another framework no longer lands on `main`: the server
   refuses it and says to start a branch, as the command already did. Merges and steps back made
   without a server still arrive.
+- The Definitions page opens in a project without scans, and its preview no longer shows 0 a
+  second for an action that isn't saved yet.
 
 ### Security
 
