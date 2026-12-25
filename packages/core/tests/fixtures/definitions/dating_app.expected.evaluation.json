@@ -1260,6 +1260,7 @@
         ]
       ]
     },
+    "handoffs": [],
     "latency": [
       {
         "action": "send_message",
@@ -1412,6 +1413,7 @@
         "use_peak": 0.0031358885017421607
       }
     ],
+    "places": {},
     "platforms": [],
     "requests": [],
     "routing": {

@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
+import asyncio
 import uuid
 from collections.abc import Iterable
-from typing import Any
+from typing import Any, Final
 
 from pydantic import ValidationError
 from sqlalchemy.exc import IntegrityError
@@ -38,6 +39,8 @@ from stackweight_server.repositories.projects import (
 from stackweight_server.repositories.summaries import BaselineSummary, SummaryRepository
 from stackweight_server.services.context import ServiceContext
 
+_NOT_PRICED: Final = frozenset({"retain_uploads", "accept_agent_code", "display_currency"})
+"""Settings that change no estimate; any other has the newest scans worked out again."""
 _SLUG_TAKEN = "A project with that slug already exists in this organisation."
 
 
@@ -162,6 +165,8 @@ class ProjectService:
             data={"changed": changed},
         )
         await self.ctx.commit()
+        if settings and settings.keys() - _NOT_PRICED:
+            await asyncio.to_thread(self.ctx.services.jobs.refresh_project, project.id)
         return project
 
     async def delete(self, project_id: uuid.UUID) -> None:

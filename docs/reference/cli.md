@@ -235,7 +235,7 @@ header (the others are still described), 2 when a file does not exist.
 ## `stackweight estimate`
 
 ```text
-stackweight estimate PATH --prices FILE... [--usage FILE] [--adjustments FILE] [--format table|json] [--out FILE] [--catalog DIRECTORY] [--var-file F]... [--var KEY=VALUE]... [--workspace W] [--extra-var KEY=VALUE]... [--quiet]
+stackweight estimate PATH --prices FILE... [--usage FILE] [--adjustments FILE] [--format table|json] [--out FILE] [--catalog DIRECTORY] [--var-file F]... [--var KEY=VALUE]... [--workspace W] [--extra-var KEY=VALUE]... [--with [NAME=]PATH]... [--copy NAME]... [--quiet]
 ```
 
 Estimates the monthly cost of a stack. A directory or zip is parsed first, as
@@ -255,6 +255,8 @@ cost](../getting-started/estimate.md) for a walk-through.
 | `--catalog DIRECTORY` | no | Use this catalog directory instead of the shipped one. It must pass `catalog validate` |
 | `--var-file`, `--var`, `--workspace`, `--extra-var` | no | As for `stackweight parse`. Ignored, with a warning, when `PATH` is a `ParsedStack` file |
 | `--quiet`, `-q` | no | Do not show the progress line (see [Progress line](#progress-line)) |
+| `--with [NAME=]PATH` | no | Another deployment of the same system, kept somewhere else. Repeat for more. See [Several deployments](../getting-started/deployments.md) |
+| `--copy NAME` | no | A deployment that is a test or staging copy: it is left out of the total and gets its own. Repeat for more |
 
 The table lists each line item (resource, component, category, quantity with its unit,
 monthly cost), then the total, the low and high range, the total in the display currency
@@ -273,7 +275,7 @@ not priced), and a usage entry whose address is not in the stack.
 ## `stackweight evaluate`
 
 ```text
-stackweight evaluate PATH --prices FILE... --definitions FILE [--scenario FILE] [--usage FILE] [--adjustments FILE] [--benchmarks DIR] [--profile SPEC | --csv FILE] [--sweep] [--top N] [--format table|json] [--out FILE] [--catalog DIRECTORY] [--var-file F]... [--var KEY=VALUE]... [--workspace W] [--extra-var KEY=VALUE]... [--quiet]
+stackweight evaluate PATH --prices FILE... --definitions FILE [--scenario FILE] [--usage FILE] [--adjustments FILE] [--benchmarks DIR] [--profile SPEC | --csv FILE] [--sweep] [--top N] [--format table|json] [--out FILE] [--catalog DIRECTORY] [--var-file F]... [--var KEY=VALUE]... [--workspace W] [--extra-var KEY=VALUE]... [--with [NAME=]PATH]... [--copy NAME]... [--quiet]
 ```
 
 Evaluates cost, load and bottlenecks of a stack under one scenario. The stack is read as
@@ -299,6 +301,8 @@ library's capacities, then the stack is priced with the usage the load produced.
 | `--catalog DIRECTORY` | no | As for `estimate` |
 | `--var-file`, `--var`, `--workspace`, `--extra-var` | no | As for `stackweight parse`. Ignored, with a warning, when `PATH` is a `ParsedStack` file |
 | `--quiet`, `-q` | no | Do not show the progress line (see [Progress line](#progress-line)) |
+| `--with [NAME=]PATH` | no | Another deployment of the same system, kept somewhere else. Repeat for more. See [Several deployments](../getting-started/deployments.md) |
+| `--copy NAME` | no | A deployment that is a test or staging copy: it is left out of the total and gets its own. Repeat for more |
 
 The table shows the scenario name, the total, range, display currency and coverage as
 `estimate` prints them, then the bottlenecks (rank, resource, dimension, peak use, and the
@@ -318,7 +322,7 @@ provider with no snapshot, and a usage entry whose address is not in the stack.
 ## `stackweight load`
 
 ```text
-stackweight load PATH --definitions FILE [--prices FILE]... [--profile SPEC | --csv FILE] [--scenario FILE] [--benchmarks DIR] [--top N] [--assumptions] [--check] [--format table|json] [--out FILE] [--catalog DIRECTORY] [--var-file F]... [--var KEY=VALUE]... [--workspace W] [--extra-var KEY=VALUE]... [--quiet]
+stackweight load PATH --definitions FILE [--prices FILE]... [--profile SPEC | --csv FILE] [--scenario FILE] [--benchmarks DIR] [--top N] [--assumptions] [--check] [--format table|json] [--out FILE] [--catalog DIRECTORY] [--var-file F]... [--var KEY=VALUE]... [--workspace W] [--extra-var KEY=VALUE]... [--with [NAME=]PATH]... [--copy NAME]... [--quiet]
 ```
 
 Shows the response time of each action, how far each limit goes, and, with a load profile, what
@@ -340,6 +344,10 @@ walk-through and [the load model](load-model.md) for how it works.
 | `--check` | no | Exit with code 3 when the profile breaks something, for a pipeline |
 | `--format` | no | `table` (default) or `json` with `latency`, `limits` and `timeline` ([the result](load-model.md#the-result)) |
 | `--out`, `--catalog`, `--var-file`, `--var`, `--workspace`, `--extra-var`, `--quiet` | no | As for `evaluate` |
+| `--with [NAME=]PATH` | no | Another deployment of the same system, kept somewhere else. Repeat for more. See [Several deployments](../getting-started/deployments.md) |
+| `--copy NAME` | no | A deployment that is a test or staging copy: it is left out of the total and gets its own. Repeat for more |
+| `--follow ACTION` | no | Follow one action through every deployment and cloud, hop by hop, instead of the other tables; see [Follow a request](../getting-started/request-flow.md). JSON gets a `flow` entry |
+| `--times N` | no | With `--follow`: how many times today's rate the action has (default 1) |
 
 | Exit code | When |
 |---|---|
@@ -364,6 +372,35 @@ does not make it jump, and is shown only once it is 2 seconds or more. The line 
 when standard error is a terminal (never into a pipe, a file or a CI log, and not when `TERM`
 is `dumb`) and is cleared before the result is printed, so standard output stays clean.
 `--quiet` turns it off.
+
+## `stackweight compare`
+
+```text
+stackweight compare BEFORE AFTER --prices FILE... [--prices-after FILE]... [--load FILE] [--load-after FILE] [--scenario FILE] [--benchmarks DIR] [--copy NAME]... [--format table|json|markdown] [--title TEXT] [--out FILE] [--catalog DIRECTORY] [--var-file F]... [--var KEY=VALUE]... [--workspace W] [--extra-var KEY=VALUE]... [--quiet]
+```
+
+Shows what changed between two versions of a system and why its cost and load moved. See
+[Compare two versions](../getting-started/compare.md) for a walk-through.
+
+| Argument or option | Required | Meaning |
+|---|---|---|
+| `BEFORE`, `AFTER` | yes | The two versions, each a directory, a `.zip` archive or a `ParsedStack` JSON file |
+| `--prices FILE` | yes | Price snapshot file, one per provider |
+| `--prices-after FILE` | no | Price snapshot files of the later version, to see what price changes did. Give all its providers |
+| `--load FILE` | no | Load definition file. Without one, usage is not known and no load is shown |
+| `--load-after FILE` | no | Load definition file of the later version, when it is another one |
+| `--scenario FILE` | no | Scenario to look at both versions under. What it says about resources a version does not have is left out |
+| `--benchmarks DIR` | no | As for `evaluate` |
+| `--copy NAME` | no | A deployment that is a copy, left out on both sides. Repeat for more |
+| `--format` | no | `table` (default), `json` ([the fields](comparison.md)) or `markdown`, a comment for a pull request |
+| `--title TEXT` | no | Heading of the Markdown (default `Cost and load`) |
+| `--out`, `--catalog`, `--var-file`, `--var`, `--workspace`, `--extra-var`, `--quiet` | no | As for `evaluate`; the variables are used for both versions |
+
+| Exit code | When |
+|---|---|
+| 0 | The comparison was written, whatever it says |
+| 1 | A version, a price file, a definition or the scenario cannot be used, or the output cannot be written |
+| 2 | Usage error |
 
 ## `stackweight benchmarks validate`
 

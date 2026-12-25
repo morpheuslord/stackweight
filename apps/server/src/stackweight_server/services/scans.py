@@ -42,7 +42,6 @@ from stackweight_server.problems import (
     ConflictProblem,
     ForbiddenProblem,
     NotFoundProblem,
-    TooManyRequestsProblem,
     UnprocessableProblem,
 )
 from stackweight_server.project_settings import ProjectSettings
@@ -55,6 +54,7 @@ from stackweight_server.services.context import ServiceContext
 from stackweight_server.services.ingest import accept_stack, flag_unknown_types
 from stackweight_server.services.pushes import (
     PushTarget,
+    limit_submissions,
     place,
     pushed_load,
     start_evaluation,
@@ -85,7 +85,6 @@ class ScanSources:
     unavailable: SourcesUnavailable | None
 
 
-_HOUR = 3600
 _STATUS_MESSAGES: dict[ScanStatus, tuple[Stage, str]] = {
     ScanStatus.QUEUED: ("queued", "Waiting for a worker"),
     ScanStatus.PARSING: ("parsing", "Parsing"),
@@ -215,17 +214,11 @@ class ScanService:
             PayloadTooLargeProblem: A size limit was passed.
             UnprocessableProblem: The payload is not valid.
         """
-        principal = self.ctx.principal
-        await self.ctx.authorizer.require_project(principal, project_id, Permission.SCAN_SUBMIT)
+        await self.ctx.authorizer.require_project(
+            self.ctx.principal, project_id, Permission.SCAN_SUBMIT
+        )
         settings = self.ctx.services.settings
-        limiter = self.ctx.services.rate_limiter
-        rate_key = f"agent-submit:{principal.agent_key_id}"
-        if not await limiter.hit(rate_key, settings.agent_submissions_per_hour, _HOUR):
-            retry = await limiter.retry_after(rate_key)
-            raise TooManyRequestsProblem(
-                "This agent key has sent too many scans. Try again later.",
-                headers={"Retry-After": str(retry)},
-            )
+        await limit_submissions(self.ctx)
         check_declared_length(content_length, settings.max_agent_payload_bytes, "payload")
         raw = await read_gzip_body(
             stream,

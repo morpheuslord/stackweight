@@ -2,16 +2,20 @@
 
 from __future__ import annotations
 
-from typing import Any
+import re
+from collections.abc import Sequence
+from typing import Any, Final
 
 from stackweight.history.model import AttributeChange
-from stackweight.history.words import shown
+from stackweight.history.words import join, shown
+from stackweight.models.values import JSONValue
 from stackweight.scenario.model import Scenario
 
 __all__ = [
     "changed_units",
     "only_unit",
     "said",
+    "said_load",
     "scenario_changes",
     "take_unit",
     "unit_title",
@@ -22,10 +26,63 @@ type Unit = tuple[str, str | None]
 """A section of a definition, and the name of one entry in it when it has named entries."""
 
 
+_OF_ACTION: Final = re.compile(r"^actions\.([^.\[]+)\.(?:request\.)?(?=.)")
+_MANY: Final = 10_000
+
+
 def said(change: AttributeChange) -> str:
     """Return a changed setting as text: its name, what it was and what it is."""
-    name = change.name.removeprefix("placement.")
-    return f"{name}: {shown(change.before)} to {shown(change.after)}"
+    name = _OF_ACTION.sub(r"\1 ", change.name.removeprefix("placement."))
+    before, after = change.before, change.after
+    if isinstance(before, list) and isinstance(after, list):
+        gone = [_entry(x) for x in before if x not in after]
+        new = [_entry(x) for x in after if x not in before]
+        if gone or new:
+            parts = [f"without {join(gone[:3])}"] if gone else []
+            parts += [f"with {join(new[:3])}"] if new else []
+            return f"{name}: {', now '.join(parts) if len(parts) > 1 else parts[0]}"
+    return f"{name}: {shown(before)} to {shown(after)}"
+
+
+def said_load(changes: Sequence[AttributeChange]) -> str:
+    """Return the first changes of a load definition as text, large numbers with separators."""
+    out = []
+    for change in changes[:3]:
+        before, after = change.before, change.after
+        if _is_number(before) and _is_number(after):
+            out.append(f"{said_name(change)}: {_figure(before)} to {_figure(after)}")
+        else:
+            out.append(said(change))
+    return "; ".join(out)
+
+
+def said_name(change: AttributeChange) -> str:
+    """Return the name of a changed setting of a load definition."""
+    return _OF_ACTION.sub(r"\1 ", change.name)
+
+
+def _is_number(value: JSONValue) -> bool:
+    return isinstance(value, int | float) and not isinstance(value, bool)
+
+
+def _figure(value: JSONValue) -> str:
+    large = isinstance(value, int | float) and abs(value) >= _MANY and value == int(value)
+    return f"{value:,.0f}" if large else shown(value)
+
+
+def _entry(value: JSONValue) -> str:
+    """Return an entry of a list in a few words: a step's name, or what it uses."""
+    if not isinstance(value, dict):
+        return shown(value)
+    label = value.get("label")
+    if isinstance(label, str):
+        return shown(label)
+    used = value.get("to") or value.get("target") or value.get("action")
+    kind = value.get("do") or value.get("op")
+    words = [str(kind).replace("_", " ")] if kind else []
+    if isinstance(used, str):
+        words.append(f"on {used}" if kind else used)
+    return shown(" ".join(words)) if words else shown(value)
 
 
 def scenario_changes(a: Scenario, b: Scenario) -> list[AttributeChange]:
@@ -97,7 +154,11 @@ def take_unit(a: dict[str, Any], b: dict[str, Any], unit: Unit) -> None:
         inner.pop(key, None)
 
 
-def unit_title(unit: Unit) -> str:
-    """Return the name of a part as a heading."""
+def unit_title(unit: Unit, changes: Sequence[AttributeChange] = ()) -> str:
+    """Return the name of a part as a heading: "More users" for a driver that grew."""
     section, key = unit
+    if section == "drivers" and key and len(changes) == 1:
+        before, after = changes[0].before, changes[0].after
+        if isinstance(before, int | float) and isinstance(after, int | float):
+            return f"{'More' if after > before else 'Fewer'} {key.replace('_', ' ')}"
     return key.replace("_", " ").capitalize() if key else section.replace("_", " ").capitalize()

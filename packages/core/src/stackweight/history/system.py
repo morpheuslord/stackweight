@@ -24,6 +24,7 @@ from typing import Final, Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 from stackweight.history.links import find_links
+from stackweight.history.matching import local_address
 from stackweight.history.overlaps import BOTH, find_overlaps
 from stackweight.models.graph import Edge
 from stackweight.models.parsed_stack import (
@@ -54,6 +55,7 @@ __all__ = [
     "joined_stack",
     "live_stack",
     "renamed_stack",
+    "short_names",
     "suggest_copies",
     "unprefixed",
     "with_roots",
@@ -656,6 +658,24 @@ def copies(stack: ParsedStack) -> list[str]:
 def aliases(stack: ParsedStack) -> dict[str, str]:
     """Return, for each address that is counted elsewhere, the address it is counted at."""
     return {other: o.address for o in stack.overlaps for other in o.others}
+
+
+def short_names(stack: ParsedStack) -> dict[str, str]:
+    """Return the full address for each one written without its deployment in front.
+
+    A name that several live deployments have means the one in the first of them, so a load
+    definition written for one deployment still fits when others are added beside it.
+    """
+    order = {d.name: i for i, d in enumerate(stack.deployments) if d.role != "copy"}
+    full = {r.address for r in stack.resources}
+    moved = aliases(stack)
+    out: dict[str, str] = {}
+    listed = [r for r in stack.resources if r.mode == "managed" and r.deployment in order]
+    for resource in sorted(listed, key=lambda r: order[str(r.deployment)]):
+        short = local_address(resource.address)
+        if short not in full:
+            out.setdefault(short, moved.get(resource.address, resource.address))
+    return out
 
 
 def live_stack(stack: ParsedStack) -> ParsedStack:

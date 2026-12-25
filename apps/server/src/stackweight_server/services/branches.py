@@ -43,6 +43,7 @@ from stackweight_server.services.pushes import (
     PushTarget,
     bad_name,
     branch_taken,
+    limit_submissions,
     load_on,
     place,
     pushed_load,
@@ -373,6 +374,7 @@ class BranchService:
         load_yaml: str | None,
         message: str,
     ) -> tuple[Scan, ScenarioRecord]:
+        await limit_submissions(self.ctx)
         said = message.strip() or f"Merge {theirs.branch.name}"
         load = None
         if load_yaml is not None and load_yaml != ours.load_yaml:
@@ -490,6 +492,7 @@ class BranchService:
                 f"Scan #{old.number} is the newest on {branch} already.",
                 extra={"code": "already_newest"},
             )
+        await limit_submissions(self.ctx)
         said = message.strip() or f"Bring back #{old.number}"
         scan = await self._new_scan(project_id, ScanSource.RESTORE, line, said)
         baseline = await accept_stack(self.ctx.db, scan, await self._stack(old))

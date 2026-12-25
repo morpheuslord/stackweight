@@ -1,0 +1,48 @@
+# What the users of the photo shop do. The API answers at once; the function does the rest.
+version: 1
+
+drivers:
+  users: {kind: count, value: 200000, unit: users}
+  photos_per_user: {kind: rate, value: 2, per: users, every: day}
+  views_per_user: {kind: rate, value: 60, per: users, every: day}
+  peak_factor: {kind: count, value: 3}
+
+actions:
+  view_photo:
+    rate: "drivers.views_per_user * drivers.users"
+    request:
+      at: "aws_instance.api[*]"
+      reply: 40KB
+      steps:
+        - {do: compute, time: 4ms}
+        - {do: db_read, to: aws_db_instance.primary, receive: 2KB, wait: 3ms}
+        - {do: object_get, to: aws_s3_bucket.media, receive: 40KB}
+
+  share_photo:
+    rate: "drivers.photos_per_user * drivers.users"
+    request:
+      at: "aws_instance.api[*]"
+      body: 2MB
+      reply: 1KB
+      steps:
+        - {do: compute, time: 25ms}
+        - {do: object_put, to: aws_s3_bucket.media, send: 2MB}
+        - {do: db_write, to: aws_db_instance.primary, send: 1KB, wait: 5ms}
+        - do: queue_message
+          to: aws_sqs_queue.events
+          send: 1KB
+          then:
+            - {action: resize_photo}
+
+  resize_photo:
+    runs_on: aws_lambda_function.resize
+    request:
+      steps:
+        - {do: object_get, to: aws_s3_bucket.media, receive: 2MB}
+        - {do: compute, time: 600ms}
+        - {do: object_put, to: aws_s3_bucket.media, send: 80KB, times: 3, label: small sizes}
+        - {do: object_put, to: azurerm_storage_account.photos, send: 2MB, label: archive}
+
+usage:
+  - {target: aws_s3_bucket.media, figures: {stored_bytes: 4TB}}
+  - {target: azurerm_storage_account.photos, figures: {stored_bytes: 3TB}}

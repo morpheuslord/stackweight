@@ -26,6 +26,7 @@ from stackweight_server.problems import (
     ConflictProblem,
     NotFoundProblem,
     PayloadTooLargeProblem,
+    TooManyRequestsProblem,
     UnprocessableProblem,
 )
 from stackweight_server.project_settings import ProjectSettings
@@ -33,6 +34,7 @@ from stackweight_server.repositories.history import HistoryRepository
 from stackweight_server.repositories.load import DefinitionRepository
 from stackweight_server.services.context import ServiceContext
 
+_HOUR: Final = 3600
 DEFAULT_SET_NAME = "Load"
 """The definition set made for a project's first pushed load definition."""
 
@@ -160,6 +162,23 @@ def branch_taken(name: str) -> ConflictProblem:
     return ConflictProblem(
         f"There is a branch {name} already.", extra={"code": "branch_exists", "name": name}
     )
+
+
+async def limit_submissions(ctx: ServiceContext) -> None:
+    """Count one new scan against an agent key's hour; a person's own are not counted.
+
+    Raises:
+        TooManyRequestsProblem: The key made more than ``AGENT_SUBMISSIONS_PER_HOUR``.
+    """
+    if ctx.principal.agent_key_id is None:
+        return
+    limiter = ctx.services.rate_limiter
+    key = f"agent-submit:{ctx.principal.agent_key_id}"
+    if not await limiter.hit(key, ctx.services.settings.agent_submissions_per_hour, _HOUR):
+        raise TooManyRequestsProblem(
+            "This agent key has sent too many scans. Try again later.",
+            headers={"Retry-After": str(await limiter.retry_after(key))},
+        )
 
 
 async def load_on(

@@ -4,6 +4,7 @@ A deployment reaches another one's resources in a few ways, each of which leaves
 
 - it reads the other's outputs: ``terraform_remote_state``, a CloudFormation import;
 - it looks the resource up: a data source with its name, id or tags;
+- it reads a parameter in which the other one keeps a name or an ARN;
 - it names it: an ARN, a queue address, a bucket's host name, a DNS name of the other's zone,
   or a setting such as ``QUEUE_NAME`` that holds exactly its name.
 
@@ -201,6 +202,7 @@ class _Finder:
             (o.deployment or "", o.name): o for o in stack.outputs
         }
         self.uses: dict[str, list[Edge]] = defaultdict(list)
+        self.kept: dict[str, list[str]] | None = None
         for edge in stack.edges:
             self.uses[edge.target].append(edge)
         order = {d.name: i for i, d in enumerate(stack.deployments)}
@@ -315,6 +317,21 @@ class _Finder:
             user = self.by_address.get(edge.source)
             if user is not None:
                 self.link(user, target, edge.attribute, why)
+                for held in self._held_by(target):
+                    said = f"reads it from the parameter {text_of(target.attributes.get('name'))}"
+                    self.link(user, held, edge.attribute, said)
+
+    def _held_by(self, parameter: Resource) -> list[Resource]:
+        """Return the resources whose name, address or ARN a parameter keeps for others."""
+        if parameter.type != "aws_ssm_parameter":
+            return []
+        if self.kept is None:
+            self.kept = defaultdict(list)
+            for edge in self.stack.edges:
+                if edge.attribute == "value":
+                    self.kept[edge.source].append(edge.target)
+        found = (self.by_address.get(a) for a in self.kept.get(parameter.address, ()))
+        return [r for r in found if r is not None and r.mode == "managed"]
 
     def _looked_up(self, data: Resource) -> tuple[Resource | None, str]:
         kind = canonical_type(data.type)

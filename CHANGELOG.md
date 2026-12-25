@@ -29,6 +29,23 @@ came before it are summed up in its entry.
 - Signing in from a machine with a short code gives it a personal key that works on every project the
   person may use, within its scopes. New key scope and permission `history.write`.
 - `CHANGES_PER_HOUR` limits new comparisons per caller.
+- Several deployments as one system. Stackweight reads the base, every other deployment beside it and
+  their test copies in one go, whatever each is written in and whichever cloud it is on. It finds
+  what one uses of another (Terraform state, data sources, names, ARNs, host names), counts what two
+  of them declare once, and shows the live total, then the total of each copy. `--with` adds a
+  deployment kept somewhere else, `--copy` marks a copy. See
+  [Several deployments](https://morpheuslord.github.io/stackweight/getting-started/deployments/).
+- `stackweight compare` shows what changed between two versions, what each cause costs and what the
+  system holds afterwards. The causes add up to the difference exactly, also across a rename or a
+  move to another framework. As a table, JSON, or a comment for a pull request. See
+  [Compare two versions](https://morpheuslord.github.io/stackweight/getting-started/compare/).
+- Follow a request through every deployment and cloud: `stackweight load --follow ACTION` lists each
+  hop with its load, cost and time, and whether the user waits for it. An action in a load definition
+  can hand work to others with `then`, and Stackweight reads from the code what a queue, a bucket, a
+  topic or a schedule starts. See
+  [Follow a request](https://morpheuslord.github.io/stackweight/getting-started/request-flow/).
+- Calls between regions and between clouds take the way there and back into account, from Microsoft's
+  published round trips or, marked as assumed, from the distance.
 - Load over time. `stackweight load` plays a day, a week, a spike, a ramp, a launch or your own
   figures (`--csv`) through the stack step by step: autoscaling of Auto Scaling groups, ECS,
   Kubernetes, managed instance groups, scale sets and App Service plans with their metric delays
@@ -92,6 +109,11 @@ came before it are summed up in its entry.
 
 ### Fixed
 
+- Replies of a server that no load balancer stands in front of are priced as data out to the internet.
+  They were counted as staying on the server.
+- An action whose `runs_on` matches nothing puts no load on anything else. Its reads and writes were
+  counted as if they came from outside.
+- Functions are recognised in a stack with several roots, so requests to them count as invocations.
 - Azure managed disks were priced as one disk operation (a P10 at 0.91 dollars a month instead of
   19.71), Azure SQL Database general purpose about six times too high, and load balancers, NAT
   gateways, Front Door, DNS, Application Gateway, Cosmos DB, Synapse and PostgreSQL storage with the

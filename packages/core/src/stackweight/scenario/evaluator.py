@@ -31,7 +31,7 @@ from stackweight.estimate.memo import PricingMemo
 from stackweight.estimate.model import Estimate, LineItem, ResourceState, UsageMap
 from stackweight.estimate.platform_traffic import platform_traffic
 from stackweight.graph.build import StackGraph
-from stackweight.history.system import aliases, live_stack
+from stackweight.history.system import aliases, live_stack, short_names
 from stackweight.load.capacity import Utilisation
 from stackweight.load.definitions import CompiledDefinitions
 from stackweight.load.division import (
@@ -609,8 +609,8 @@ def _live(
     stack: ParsedStack, definitions: CompiledDefinitions | None
 ) -> tuple[ParsedStack, CompiledDefinitions | None]:
     """Return the live system, and the definitions naming what is counted of each overlap."""
-    if definitions is not None and stack.overlaps:
-        definitions = rename_targets(definitions, aliases(stack))
+    if definitions is not None and len(stack.deployments) > 1:
+        definitions = rename_targets(definitions, short_names(stack) | aliases(stack))
     return live_stack(stack), definitions
 
 

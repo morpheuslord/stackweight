@@ -17,6 +17,7 @@ from stackweight.scenario.evaluator import Evaluation
 
 __all__ = ["MOST_HOPS", "Node", "Walker", "ops_by_action"]
 
+_ROUNDING: Final = Decimal("0.000001")
 MOST_HOPS: Final = 300
 """Hops shown at most. Chains that split and meet again can have more ways than people read."""
 
@@ -234,7 +235,10 @@ class Walker:
               waits: bool) -> None:  # fmt: skip
         """Add what the action uses on the way without a step naming it, such as a gateway."""
         rate = self.rates.get(action, 0.0)
-        for address in [a for a, usd in left.items() if usd]:
+        for address in list(left):
+            if abs(left[address]) < _ROUNDING:  # what dividing among the steps left over
+                take(left, (address,), parent.costs)
+                continue
             ops = self.ops.get(action, {}).get(address, 0.0)
             each = calls * ops / rate if rate else 0.0
             node = self._add(parent, action, [address], each, "is on the way", waits)

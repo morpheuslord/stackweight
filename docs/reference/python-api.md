@@ -256,3 +256,53 @@ The fields of `timeline` are listed under [the result](load-model.md#the-result)
 
 `compare(base, other)` returns the total cost delta, per-resource cost and peak utilisation
 deltas, and the line items that changed, appeared or went away.
+## Several deployments, and what changed
+
+```python
+from pathlib import Path
+
+from stackweight.benchmarks.source import LibraryBenchmarks
+from stackweight.catalog import Catalog
+from stackweight.history.copies import evaluate_copies
+from stackweight.history.explain import Version, explain
+from stackweight.history.flow import flow
+from stackweight.history.markdown import change_markdown
+from stackweight.history.system import SystemSettings, arrange
+from stackweight.load.definitions import compile_definitions
+from stackweight.parsers.base import ParseOptions
+from stackweight.parsers.registry import parse_stack
+from stackweight.pricing.snapshot_source import SnapshotPriceSource
+from stackweight.scenario.evaluator import Evaluator
+from stackweight.scenario.model import Scenario
+
+prices = SnapshotPriceSource.load([Path("aws.jsonl.gz"), Path("azure.jsonl.gz")])
+evaluator = Evaluator(Catalog.load_builtin(), prices, LibraryBenchmarks.load_builtin())
+settings = SystemSettings(roles={"staging": "copy"})
+load = compile_definitions(Path("shop/load.yaml").read_text())
+now = Scenario(name="now")
+
+before, after = (
+    arrange(parse_stack(Path(folder), ParseOptions()), settings) for folder in ("shop", "after")
+)
+change = explain(Version(before, load, now, evaluator), Version(after, load, now, evaluator))
+print(change.delta_usd, change.summary)
+print(change_markdown(change))
+
+evaluation = evaluator.evaluate(after, now, load, with_sweep=False)
+for copy in evaluate_copies(evaluator, after, now, load):
+    print(copy.name, copy.evaluation.estimate.totals.total_usd)
+for hop in flow(evaluation, "share_photo", stack=after, definitions=load).hops:
+    print("  " * hop.level, hop.label, hop.per_s, hop.usd)
+```
+
+A folder with several roots is read as one system. `stack.deployments`, `stack.links` and
+`stack.overlaps` say what was found; `arrange(stack, settings)` applies roles, an order, owners and
+clusters without reading the files again, and `assemble(parts, settings, clock)` puts deployments
+together that were read one by one. Give the evaluator the whole stack: it counts the live system
+only, and what two deployments declare once.
+
+`explain(before, after, same_inputs=False)` returns a [`Change`](comparison.md). The steps add up to
+the difference exactly. They can have more digits than Python's default decimal context keeps, so add
+them under `decimal.localcontext(prec=400)`. `flow(evaluation, action, scale=1.0)` returns a
+[`Flow`](comparison.md#request-flow) and raises `ValueError` when there is no load or no such action.
+
