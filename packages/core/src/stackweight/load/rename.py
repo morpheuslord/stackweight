@@ -7,6 +7,7 @@ gives the definition that says the same thing about the new names.
 
 from __future__ import annotations
 
+import functools
 import json
 import re
 from collections.abc import Callable, Mapping
@@ -86,11 +87,21 @@ def rename_targets(
     Only whole values that are an address change, so a description that mentions one is left
     alone. The same object comes back when nothing in it is renamed.
     """
-    changed = {old: new for old, new in names.items() if old != new}
+    changed = tuple(sorted((old, new) for old, new in names.items() if old != new))
     if not changed:
         return definitions
-    data = definition_data(definitions)
-    renamed = _walk(data, address_renamer(changed))
-    if renamed == data:
-        return definitions
-    return compile_data(renamed, definitions.source)
+    # What it says now, not its source: it may have been renamed before.
+    text = definitions.doc.model_dump_json(exclude_unset=True, by_alias=True)
+    renamed = _renamed(text, changed)
+    return definitions if renamed is None else replace(renamed, source=definitions.source)
+
+
+@functools.lru_cache(maxsize=16)
+def _renamed(text: str, names: tuple[tuple[str, str], ...]) -> CompiledDefinitions | None:
+    """Return the definition under other names, or None when it has none of them.
+
+    A comparison evaluates many versions of one system with the same definition.
+    """
+    data = json.loads(text)
+    renamed = _walk(data, address_renamer(dict(names)))
+    return None if renamed == data else compile_data(renamed)

@@ -3422,6 +3422,74 @@ export interface components {
             members: string[];
         };
         /**
+         * HandOffTrace
+         * @description Work one action hands to another.
+         *
+         *     Attributes:
+         *         source: The action that hands it over; empty for a schedule.
+         *         target: The action that does it.
+         *         times: Pieces of work per event that hands any over.
+         *         share: The part of events that do.
+         *         batch: Pieces of work done in one run.
+         *         runs: Runs of the target for each event of the source.
+         *         per_s_avg: Runs a second at average load.
+         *         through: The addresses that carry the work.
+         *         way: For what the code shows, every address the work passes, first to last.
+         *         message_bytes: Bytes of one message.
+         *         message_assumed: Whether that size is assumed.
+         *         waits: Whether the source waits until it is done.
+         *         distance_ms: Network time between the two when they are in different regions.
+         *         distance_reason: Where that figure comes from.
+         *         written: Whether the definition says it; otherwise the code shows it.
+         *         reason: What in the code shows it.
+         */
+        HandOffTrace: {
+            /** Source */
+            source: string;
+            /** Target */
+            target: string;
+            /** Times */
+            times: number;
+            /** Share */
+            share: number;
+            /** Batch */
+            batch: number;
+            /** Runs */
+            runs: number;
+            /** Per S Avg */
+            per_s_avg: number;
+            /** Through */
+            through?: string[];
+            /** Way */
+            way?: string[];
+            /** Message Bytes */
+            message_bytes: number;
+            /** Message Assumed */
+            message_assumed: boolean;
+            /** Waits */
+            waits: boolean;
+            /**
+             * Distance Ms
+             * @default 0
+             */
+            distance_ms: number;
+            /**
+             * Distance Reason
+             * @default
+             */
+            distance_reason: string;
+            /**
+             * Written
+             * @default true
+             */
+            written: boolean;
+            /**
+             * Reason
+             * @default
+             */
+            reason: string;
+        };
+        /**
          * HiddenCostOut
          * @description One hidden-cost rule that fired in an estimate, summed over its line items.
          */
@@ -3960,6 +4028,8 @@ export interface components {
          *         diagnostics: Warnings from validation against the graph and from routing.
          *         requests: What one request of each action does, step by step, for actions that have
          *             a ``request``.
+         *         handoffs: Work the actions hand to each other, in the order it moves.
+         *         places: The cloud and region of what the load uses, when it is in more than one.
          *         platforms: What moves between platforms in a month and what it costs, filled by the
          *             evaluator once the estimate is known.
          *         time_of_day: Hourly series, when the inputs or the definitions carry a time profile.
@@ -3991,6 +4061,21 @@ export interface components {
              * @default []
              */
             requests: components["schemas"]["RequestTrace"][];
+            /**
+             * Handoffs
+             * @default []
+             */
+            handoffs: components["schemas"]["HandOffTrace"][];
+            /**
+             * Places
+             * @default {}
+             */
+            places: {
+                [key: string]: [
+                    string,
+                    string
+                ];
+            };
             /**
              * Platforms
              * @default []
@@ -5775,6 +5860,7 @@ export interface components {
          *         receive_bytes: Bytes one call brings back.
          *         scan_bytes: Bytes one query reads where the data is kept.
          *         assumed: The figures the definition left out (``wait``, ``size``).
+         *         distance_ms: The part of ``time_ms`` that is network between two regions or clouds.
          *         usd_per_month: The step's part of the monthly cost of what it uses; None without
          *             prices, or when nothing it uses has a known price.
          */
@@ -5807,6 +5893,11 @@ export interface components {
             scan_bytes: number;
             /** Assumed */
             assumed: string[];
+            /**
+             * Distance Ms
+             * @default 0
+             */
+            distance_ms: number;
             /** Usd Per Month */
             usd_per_month?: string | null;
         };

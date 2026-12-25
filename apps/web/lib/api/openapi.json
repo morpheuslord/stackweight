@@ -11863,6 +11863,100 @@
         "title": "GroupNode",
         "description": "One containment group.\n\nAttributes:\n    id: Path of the group from its provider, unique in the tree.\n    kind: The level.\n    label: Text shown on the diagram.\n    children: Nested groups, sorted by id.\n    members: Addresses of the resources placed directly in this group, sorted."
       },
+      "HandOffTrace": {
+        "properties": {
+          "source": {
+            "type": "string",
+            "title": "Source"
+          },
+          "target": {
+            "type": "string",
+            "title": "Target"
+          },
+          "times": {
+            "type": "number",
+            "title": "Times"
+          },
+          "share": {
+            "type": "number",
+            "title": "Share"
+          },
+          "batch": {
+            "type": "number",
+            "title": "Batch"
+          },
+          "runs": {
+            "type": "number",
+            "title": "Runs"
+          },
+          "per_s_avg": {
+            "type": "number",
+            "title": "Per S Avg"
+          },
+          "through": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Through"
+          },
+          "way": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Way"
+          },
+          "message_bytes": {
+            "type": "number",
+            "title": "Message Bytes"
+          },
+          "message_assumed": {
+            "type": "boolean",
+            "title": "Message Assumed"
+          },
+          "waits": {
+            "type": "boolean",
+            "title": "Waits"
+          },
+          "distance_ms": {
+            "type": "number",
+            "title": "Distance Ms",
+            "default": 0.0
+          },
+          "distance_reason": {
+            "type": "string",
+            "title": "Distance Reason",
+            "default": ""
+          },
+          "written": {
+            "type": "boolean",
+            "title": "Written",
+            "default": true
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason",
+            "default": ""
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "source",
+          "target",
+          "times",
+          "share",
+          "batch",
+          "runs",
+          "per_s_avg",
+          "message_bytes",
+          "message_assumed",
+          "waits"
+        ],
+        "title": "HandOffTrace",
+        "description": "Work one action hands to another.\n\nAttributes:\n    source: The action that hands it over; empty for a schedule.\n    target: The action that does it.\n    times: Pieces of work per event that hands any over.\n    share: The part of events that do.\n    batch: Pieces of work done in one run.\n    runs: Runs of the target for each event of the source.\n    per_s_avg: Runs a second at average load.\n    through: The addresses that carry the work.\n    way: For what the code shows, every address the work passes, first to last.\n    message_bytes: Bytes of one message.\n    message_assumed: Whether that size is assumed.\n    waits: Whether the source waits until it is done.\n    distance_ms: Network time between the two when they are in different regions.\n    distance_reason: Where that figure comes from.\n    written: Whether the definition says it; otherwise the code shows it.\n    reason: What in the code shows it."
+      },
       "HiddenCostOut": {
         "properties": {
           "rule_id": {
@@ -13158,6 +13252,32 @@
             "title": "Requests",
             "default": []
           },
+          "handoffs": {
+            "items": {
+              "$ref": "#/components/schemas/HandOffTrace"
+            },
+            "type": "array",
+            "title": "Handoffs",
+            "default": []
+          },
+          "places": {
+            "additionalProperties": {
+              "prefixItems": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "type": "array",
+              "maxItems": 2,
+              "minItems": 2
+            },
+            "type": "object",
+            "title": "Places",
+            "default": {}
+          },
           "platforms": {
             "items": {
               "$ref": "#/components/schemas/PlatformTraffic"
@@ -13209,7 +13329,7 @@
           "diagnostics"
         ],
         "title": "LoadResult",
-        "description": "Everything the load engine produces for one scenario.\n\nAttributes:\n    routing: Demand, flows, edges and unserved demand.\n    utilisation: Demand against capacity per pair.\n    bottlenecks: Assessable pairs ranked by peak utilisation.\n    division: Operations per second per action and resource.\n    usage: Monthly usage per address for the estimate engine.\n    trace: Every trace node, by id.\n    diagnostics: Warnings from validation against the graph and from routing.\n    requests: What one request of each action does, step by step, for actions that have\n        a ``request``.\n    platforms: What moves between platforms in a month and what it costs, filled by the\n        evaluator once the estimate is known.\n    time_of_day: Hourly series, when the inputs or the definitions carry a time profile.\n    latency: How long each action takes at average and at peak load, queueing included\n        (see :mod:`stackweight.timeline.steady`).\n    limits: Every limit the load meets, the one that is full first at the top."
+        "description": "Everything the load engine produces for one scenario.\n\nAttributes:\n    routing: Demand, flows, edges and unserved demand.\n    utilisation: Demand against capacity per pair.\n    bottlenecks: Assessable pairs ranked by peak utilisation.\n    division: Operations per second per action and resource.\n    usage: Monthly usage per address for the estimate engine.\n    trace: Every trace node, by id.\n    diagnostics: Warnings from validation against the graph and from routing.\n    requests: What one request of each action does, step by step, for actions that have\n        a ``request``.\n    handoffs: Work the actions hand to each other, in the order it moves.\n    places: The cloud and region of what the load uses, when it is in more than one.\n    platforms: What moves between platforms in a month and what it costs, filled by the\n        evaluator once the estimate is known.\n    time_of_day: Hourly series, when the inputs or the definitions carry a time profile.\n    latency: How long each action takes at average and at peak load, queueing included\n        (see :mod:`stackweight.timeline.steady`).\n    limits: Every limit the load meets, the one that is full first at the top."
       },
       "LoginIn": {
         "properties": {
@@ -17091,6 +17211,11 @@
             "type": "array",
             "title": "Assumed"
           },
+          "distance_ms": {
+            "type": "number",
+            "title": "Distance Ms",
+            "default": 0.0
+          },
           "usd_per_month": {
             "anyOf": [
               {
@@ -17122,7 +17247,7 @@
           "assumed"
         ],
         "title": "StepTrace",
-        "description": "One step of a request.\n\nAttributes:\n    do: What the step does.\n    label: The name given in the definition, or None.\n    operation: The operation it puts on its targets.\n    target: The target as the definition writes it.\n    targets: The addresses it matches.\n    share: The part of requests that run it.\n    times: Calls per request that runs it.\n    per_s_avg: Times a second the step runs, at average load, all its calls counted.\n    starts_ms: When it starts after the request arrives.\n    time_ms: How long it takes when it runs: CPU time, or waiting for the answers.\n    send_bytes: Bytes one call sends.\n    receive_bytes: Bytes one call brings back.\n    scan_bytes: Bytes one query reads where the data is kept.\n    assumed: The figures the definition left out (``wait``, ``size``).\n    usd_per_month: The step's part of the monthly cost of what it uses; None without\n        prices, or when nothing it uses has a known price."
+        "description": "One step of a request.\n\nAttributes:\n    do: What the step does.\n    label: The name given in the definition, or None.\n    operation: The operation it puts on its targets.\n    target: The target as the definition writes it.\n    targets: The addresses it matches.\n    share: The part of requests that run it.\n    times: Calls per request that runs it.\n    per_s_avg: Times a second the step runs, at average load, all its calls counted.\n    starts_ms: When it starts after the request arrives.\n    time_ms: How long it takes when it runs: CPU time, or waiting for the answers.\n    send_bytes: Bytes one call sends.\n    receive_bytes: Bytes one call brings back.\n    scan_bytes: Bytes one query reads where the data is kept.\n    assumed: The figures the definition left out (``wait``, ``size``).\n    distance_ms: The part of ``time_ms`` that is network between two regions or clouds.\n    usd_per_month: The step's part of the monthly cost of what it uses; None without\n        prices, or when nothing it uses has a known price."
       },
       "StoredEvaluationOut": {
         "properties": {

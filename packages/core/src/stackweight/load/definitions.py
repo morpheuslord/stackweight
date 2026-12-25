@@ -16,7 +16,7 @@ from __future__ import annotations
 import math
 from collections.abc import Sequence
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, Final
 
 from pydantic import ValidationError
 
@@ -403,6 +403,26 @@ def _expand_requests(
     return found
 
 
+_MOST_REACH: Final = 1e12
+"""Runs one event may set off, over a whole chain; more is a mistake in the fan-outs."""
+
+
+def _check_reach(handoffs: Sequence[HandOff], order: Sequence[str], out: _Collector) -> None:
+    """Refuse a chain whose fan-outs multiply to more work than anything could do."""
+    reach = dict.fromkeys(order, 1.0)
+    into: dict[str, list[HandOff]] = {}
+    for h in handoffs:
+        into.setdefault(h.target, []).append(h)
+    for name in order:
+        coming = into.get(name, [])
+        reach[name] = max(1.0, sum(reach.get(h.source, 0.0) * h.runs for h in coming))
+        if reach[name] > _MOST_REACH:
+            path = coming[0].path or f"actions.{name}"
+            message = f"one event sets off {name} more than {_MOST_REACH:,.0f} times"
+            out.error(path, message)
+            return
+
+
 def _hand_over(doc: DefinitionDoc, fit: Fit, out: _Collector) -> tuple[list[HandOff], list[str]]:
     """Check what actions hand to each other and put the actions in order."""
     declared = declared_handoffs(doc)
@@ -420,6 +440,8 @@ def _hand_over(doc: DefinitionDoc, fit: Fit, out: _Collector) -> tuple[list[Hand
         path = ways.get((circle[-2], circle[-1]), "") or f"actions.{circle[0]}.then"
         message = f"actions hand work around in a circle: {' -> '.join(circle)}"
         out.error(path, message)
+    else:
+        _check_reach(handoffs, order, out)
     fed = {h.target for h in handoffs}
     for name, action in doc.actions.items():
         if action.rate is None and name not in fed:

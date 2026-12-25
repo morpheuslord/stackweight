@@ -165,6 +165,17 @@ def test_a_circle_is_refused_with_its_way_round() -> None:
     assert "again -> resize -> again" in message or "resize -> again -> resize" in message
 
 
+def test_fan_outs_that_multiply_without_end_are_refused() -> None:
+    text = LOAD
+    for name, onward in (("resize", "b"), ("b", "c"), ("c", "d")):
+        text += f"    then: [{{action: {onward}, times: 1000000}}]\n" if name == "resize" else ""
+        text += f"  {onward}:\n    runs_on: x\n    ops: {{cpu_ms: 1}}\n"
+        if onward != "d":
+            text += f"    then: [{{action: {chr(ord(onward) + 1)}, times: 1000000}}]\n"
+    with pytest.raises(DefinitionError, match="one event sets off c more than 1,000,000,000,000"):
+        compile_definitions(text)
+
+
 @pytest.mark.parametrize(
     ("then", "message"),
     [
