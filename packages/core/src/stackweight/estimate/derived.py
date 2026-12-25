@@ -225,6 +225,7 @@ class UsageTargets:
         self.balancers: list[tuple[str, Resource, tuple[tuple[str, float], ...]]] = []
         self.gateways: list[str] = []
         self.machines = 0.0
+        self.servers: list[str] = []
         self.burstable: list[tuple[str, BurstableSize, float]] = []
         self.edges: list[tuple[str, str]] = []
         for address, resource in graph.resources.items():
@@ -246,6 +247,7 @@ class UsageTargets:
         elif kind == "google_compute_router_nat":
             self.gateways.append(address)
         elif kind in ("aws_instance", "aws_autoscaling_group"):
+            self.servers.append(address)
             size = str(_attr(resource, "instance_type"))
             if size.startswith(_BURSTABLE) and size in BURSTABLE_AWS:
                 self.burstable.append((address, BURSTABLE_AWS[size], _machines(resource)))
@@ -471,6 +473,11 @@ def _surplus_credits(
         lasting = machines * size.earned_per_hour / 60
         most = lasting / size.baseline
         figures[CREDITS_KEY] = max(0.0, min(used / 1000, most) - lasting) * context.month_hours
+    # No price reads the CPU time itself. Left in, it would have a server priced again at every
+    # point of a sweep, though its charges stay the same.
+    for address in targets.servers:
+        if address in usage:
+            usage[address].pop(CPU_KEY, None)
 
 
 def _private_machines(resource: Resource) -> float:
