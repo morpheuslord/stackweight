@@ -24,6 +24,7 @@ manual_usage_keys.yaml        usage figures entered by hand
     usage_map.yaml            load dimensions turned into usage figures
     assumptions.yaml          assumed values for data sources (optional)
     free_allowances.yaml      always-free monthly allowances (optional)
+arm/*.yaml                    Azure resource types mapped to catalog types
 ```
 
 Types use Terraform resource type names for all three providers (`aws_instance`,
@@ -362,3 +363,42 @@ header comment. Values that belong to the caller's account, such as `aws_caller_
 
 The built-in catalog lists `aws_availability_zones` (us-east-2), `aws_region` and
 `google_compute_zones` (africa-south1).
+
+## Azure resource type mappings
+
+`arm/*.yaml` turns the resources of ARM templates and Bicep files into catalog types. Each file
+covers one area and can hold any number of types:
+
+```yaml
+format: arm
+provider: azure
+docs: https://learn.microsoft.com/en-us/azure/templates/
+common:                                  # what every type of the file gets unless it sets its own
+  name_from: [_.name]
+  attributes: {name: _.name, location: location, tags: tags}
+types:
+  Microsoft.Compute/disks:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.compute/disks
+    type: azurerm_managed_disk
+    attributes:
+      storage_account_type: sku.name
+      disk_size_gb: properties.diskSizeGB
+      create_option: properties.creationData.createOption
+    placement: {zone: [zones.0]}
+free:                                    # types with no charge and no catalog type
+  - Microsoft.Network/networkManagers/networkGroups
+```
+
+| Key | Meaning |
+|---|---|
+| `type` | The Terraform type the resource becomes |
+| `type_choice` | Other types for some values of a property, such as Windows and Linux machines |
+| `attributes` | Catalog attribute to the path of the Azure property. A list of paths takes the first that is set |
+| `{from: PATH, values: {...}, default: VALUE}` | A value translated through a table, with the default the service documents |
+| `{each: PATH, object: {...}}` | A list of blocks; paths inside are relative to each item, and `^` goes back to the resource |
+| `references` | Properties that name another resource |
+| `placement` | Paths of the zone, network and subnet |
+| `children` | More resources made from one, such as the link between a subnet and its route table |
+
+Property and type names are compared without case. A path that starts with `_` is a fact worked
+out in `parsers/azure/facts.py`, such as whether a machine runs Linux.

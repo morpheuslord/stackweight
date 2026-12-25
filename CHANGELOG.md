@@ -9,10 +9,28 @@ came before it are summed up in its entry.
 
 ## [Unreleased]
 
+### Added
+
+- Azure ARM templates and Bicep files: `stackweight parse`, `estimate`, `evaluate` and `access`,
+  uploads and the agent read them without the Azure or Bicep tools. Parameters, variables,
+  functions, loops, conditions, nested and linked templates, local modules, `existing` resources
+  and all deployment scopes are evaluated; about 290 Azure resource types become the `azurerm`
+  types the catalog prices. Values that only Azure can work out stay unknown with a reason.
+- `--var-file` takes `.bicepparam` and parameter `.json` files, and `--var` sets ARM and Bicep
+  parameters. `location` says where the resource group is.
+- An application setting that holds the address of an Azure server, storage account, cache or
+  vault of the same template links to it.
+- Azure types without a charge of their own, such as web apps on a plan, Front Door routes and
+  Service Bus queues, are shown as free instead of not priced.
+
 ### Changed
 
 - The parsed stack format is 1.1: it names every format found in a stack in `frameworks`, and
   `stack_kind` can be any format Stackweight reads. Documents in format 1.0 are still accepted.
+
+### Fixed
+
+- An Azure PostgreSQL server inside a subnet is no longer shown as open to the internet.
 
 ## [1.0.1] - 2026-12-24
 

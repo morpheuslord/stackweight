@@ -50,6 +50,8 @@ nav:
       - Install and try it: getting-started/install.md
       - Parse a Terraform stack: getting-started/terraform.md
       - Parse an Ansible stack: getting-started/ansible.md
+      - Parse an Azure ARM template: getting-started/azure-arm.md
+      - Parse a Bicep file: getting-started/bicep.md
       - Estimate monthly cost: getting-started/estimate.md
       - Evaluate load and bottlenecks: getting-started/load.md
       - "A realistic example: a shop": getting-started/realistic-example.md

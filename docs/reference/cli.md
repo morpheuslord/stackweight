@@ -89,22 +89,22 @@ Exit code 0 on success, 1 when a schema file cannot be read, 2 for a malformed o
 stackweight parse PATH --out FILE [--var-file F]... [--var KEY=VALUE]... [--workspace W] [--extra-var KEY=VALUE]...
 ```
 
-Parses a Terraform stack, an Ansible project, or a stack holding both, and writes the
-result as [`ParsedStack`](parsed-stack.md) JSON. Nothing in the stack is run: Terraform is
-evaluated by Stackweight's own HCL evaluator and Ansible templates by a sandboxed Jinja
+Parses a Terraform stack, an Ansible project, [ARM templates](../getting-started/azure-arm.md),
+[Bicep files](../getting-started/bicep.md), or a stack holding several of them, and writes the
+result as [`ParsedStack`](parsed-stack.md) JSON. Nothing in the stack is run: Terraform, ARM and
+Bicep are evaluated by Stackweight's own evaluators and Ansible templates by a sandboxed Jinja
 environment with no lookups.
 
 | Argument or option | Required | Meaning |
 |---|---|---|
 | `PATH` | yes | A stack directory or a `.zip` archive. A zip is checked and extracted into a temporary directory that is removed afterwards |
 | `--out FILE` | yes | File to write the JSON to. Its directory must exist; an existing file is replaced |
-| `--var-file F` | no | Terraform variable file. A path that exists from the current directory is used as given; otherwise it is looked up from each Terraform root inside the stack and must stay inside it. Repeat for several files, applied in order |
-| `--var KEY=VALUE` | no | Terraform variable that wins over every file. A value starting with `[` or `{` is read as JSON; anything else is a string |
+| `--var-file F` | no | File with values: `.tfvars` for Terraform, `.bicepparam` or a parameter `.json` file for ARM and Bicep. A path that exists from the current directory is used as given; otherwise it is looked up from each root inside the stack and must stay inside it. Repeat for several files, applied in order |
+| `--var KEY=VALUE` | no | Terraform variable, or ARM or Bicep parameter, that wins over every file. For ARM and Bicep, `location` also sets where the resource group is. A value starting with `[` or `{` is read as JSON; anything else is a string |
 | `--workspace W` | no | Value of `terraform.workspace`; default `default` |
 | `--extra-var KEY=VALUE` | no | Ansible extra var that wins over every other Ansible variable. Values are read the same way as `--var` |
 
-Every Terraform root and every Ansible root in the stack is parsed and merged into one
-graph. `stack_kind` is the format that was read (`terraform`, `ansible` and so on), or `mixed` for
+Every root in the stack is parsed and merged into one graph. `stack_kind` is the format that was read (`terraform`, `ansible` and so on), or `mixed` for
 more than one, and `frameworks` lists them all. Addresses never collide:
 
 - a stack with one Terraform root keeps Terraform's addresses (`aws_instance.api[0]`);
@@ -113,7 +113,11 @@ more than one, and `frameworks` lists them all. Addresses never collide:
 - Ansible addresses start with `ansible.` and follow
   `ansible.<playbook>.<task>.<type>[<index>]`, for example
   `ansible.site.create_subnets.aws_subnet[2]`; with several Ansible roots the root's path
-  and a colon follow the prefix (`ansible.deploy/aws:site.create_vpc.aws_vpc`).
+  and a colon follow the prefix (`ansible.deploy/aws:site.create_vpc.aws_vpc`);
+- ARM and Bicep addresses start with `arm.` and `bicep.`, then name the modules, the type and
+  the resource: `arm.azurerm_linux_virtual_machine.vm-web-0`,
+  `bicep.module.web[0].azurerm_public_ip.address`. With several templates the file's path and a
+  colon follow the prefix (`bicep.envs/prod/main.bicep:azurerm_virtual_network.vnet`).
 
 Problems inside the stack do not stop the parse. Syntax errors, unreadable or
 vault-encrypted files, unmapped cloud modules and skipped archive entries become
@@ -126,7 +130,7 @@ Output: the JSON file, and a line such as
 | Exit code | When |
 |---|---|
 | 0 | The file was written |
-| 1 | No Terraform or Ansible files were found, the zip was rejected (the reason is printed, for example `archive rejected: path_traversal`), `PATH` is a file that is not a zip, or the output could not be written |
+| 1 | No infrastructure code was found, the zip was rejected (the reason is printed, for example `archive rejected: path_traversal`), `PATH` is a file that is not a zip, or the output could not be written |
 | 2 | Usage error: `PATH` does not exist, `--out` is missing, an assignment has no `=` or holds invalid JSON, or an absolute `--var-file` does not exist |
 
 ## `stackweight access`
@@ -267,7 +271,7 @@ not priced), and a usage entry whose address is not in the stack.
 | Exit code | When |
 |---|---|
 | 0 | The estimate was written |
-| 1 | The stack cannot be read (no Terraform or Ansible files, a rejected zip, a file that is neither a zip nor a `ParsedStack`), a snapshot is damaged or two snapshots are for one provider, the usage or adjustments file is not valid, the catalog has problems, or the output cannot be written |
+| 1 | The stack cannot be read (no infrastructure code, a rejected zip, a file that is neither a zip nor a `ParsedStack`), a snapshot is damaged or two snapshots are for one provider, the usage or adjustments file is not valid, the catalog has problems, or the output cannot be written |
 | 2 | Usage error: `PATH` or a `--prices` file does not exist, `--prices` is missing, or `--format` is not `table` or `json` |
 
 ## `stackweight evaluate`

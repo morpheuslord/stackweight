@@ -53,7 +53,7 @@ link, when there is one.
 
 | Field | Meaning |
 |---|---|
-| `address`, `attribute` | What is unknown; `attribute` is `count` for an unknown instance count |
+| `address`, `attribute` | What is unknown; `attribute` is `count` for an unknown instance count, and `placement.region` with no address when one value sets the region of every resource that has none |
 | `reason` | Why, for example `variable has no value: api_count` |
 | `fillable` | True when a user-supplied value can resolve it |
 | `variable` | Set when the expression was exactly `var.<name>` |

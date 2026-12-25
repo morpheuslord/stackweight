@@ -33,7 +33,11 @@ checklist for a change.
    CDN sends to the origin) lists it in `usage_keys` with `skip_without_usage: true`, so it
    is left out rather than unpriced; a figure read with `has()` goes in
    `optional_usage_keys`.
-5. Run the checks below.
+5. For an Azure type, map the resource type of ARM templates to it in `data/arm/`
+   ([format](../reference/catalog.md#azure-resource-type-mappings)) with the address of its
+   page. A test compares every property name with the published schemas; a new path also needs
+   its names in `packages/core/tests/parsers/azure/schema_names.jsonl`.
+6. Run the checks below.
 
 Catalog files hold price selectors, never prices. The one exception is `plans.yaml`: flat-rate
 plans are in no price list, so each plan keeps its published monthly price, its limits per
@@ -44,7 +48,7 @@ as an alternative next to the total.
 
 ```bash
 uv run stackweight catalog validate
-uv run pytest packages/core/tests/catalog
+uv run pytest packages/core/tests/catalog packages/core/tests/parsers/azure/test_mappings.py
 uv run stackweight catalog coverage --out docs/catalog/coverage.md
 ```
 

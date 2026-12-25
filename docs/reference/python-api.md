@@ -14,8 +14,8 @@ from stackweight.parsers.terraform.parser import TerraformParser
 
 | Field | Type | Default | Meaning |
 |---|---|---|---|
-| `var_files` | `list[Path]` | `[]` | Extra `.tfvars` or `.tfvars.json` files, applied in order after the auto files |
-| `var_overrides` | `dict[str, JSONValue]` | `{}` | Variable values that win over every file |
+| `var_files` | `list[Path]` | `[]` | Extra `.tfvars` or `.tfvars.json` files, applied in order after the auto files. ARM and Bicep take parameter `.json` and `.bicepparam` files |
+| `var_overrides` | `dict[str, JSONValue]` | `{}` | Variable or parameter values that win over every file |
 | `workspace` | `str` | `"default"` | Value of `terraform.workspace` |
 | `extra_vars` | `dict[str, JSONValue]` | `{}` | Ansible extra vars; they win over every other Ansible variable |
 
@@ -29,6 +29,38 @@ Unknown fields are rejected.
 - **Errors:** the parser does not raise for problems inside the stack. Syntax errors,
   unreadable files, module cycles and reference cycles become `warnings`; values it cannot
   evaluate become `unknowns`.
+
+## Parsing any stack
+
+```python
+from stackweight.parsers.registry import parse_stack
+```
+
+`parse_stack(root, options)` finds every root of every format under the directory `root`, parses
+each one and merges them into one `ParsedStack`, as `stackweight parse` does. It raises
+`StackNotFound` when there is no infrastructure code. Variable files outside `root` are refused
+unless `allow_external_var_files=True`.
+
+## Parsing Azure templates
+
+```python
+from stackweight.parsers.azure.parser import ArmParser, BicepParser
+```
+
+### `ArmParser().parse(root, options)`, `BicepParser().parse(root, options) -> ParsedStack`
+
+- **Input:** `root` is one template file (`azuredeploy.json`, `main.bicep`). Modules, linked
+  templates and loaded files are read from its directory and below.
+- **Options:** `var_files` and `var_overrides` give parameter values; `location` in
+  `var_overrides` also sets where the resource group is. `workspace` and `extra_vars` have no
+  meaning here.
+- **Output:** a [`ParsedStack`](parsed-stack.md). Addresses have no `arm.` or `bicep.` in front;
+  `parse_stack` adds it.
+- **Errors:** the parser does not raise for problems inside a template. Broken files and missing
+  modules become `warnings`; values it cannot work out become `unknowns`.
+
+`ArmParser(clock=...)` and `BicepParser(clock=...)` take a function that returns the time
+`utcNow()` gives.
 
 ## Safe ingestion
 

@@ -6,7 +6,10 @@ treats every input as hostile. This page describes the controls on `main` today.
 ## In place today
 
 - **No execution.** The Terraform parser evaluates HCL itself and never runs `terraform`.
-  The Ansible parser reads playbooks and never runs `ansible` or any module. User regular
+  The Ansible parser reads playbooks and never runs `ansible` or any module. The ARM and Bicep
+  parsers evaluate templates themselves: they never run the Bicep or Azure tools, never download
+  a module or linked template, read files only inside the stack and never read environment
+  variables. The work, text, nesting and copies of one template are capped. User regular
   expressions in stacks run with a time limit. Instance counts, loop lengths, string widths
   and set products are capped.
 - **Sandboxed Ansible templates.** Jinja templates render in Jinja's immutable sandbox.
@@ -26,7 +29,7 @@ treats every input as hostile. This page describes the controls on `main` today.
 - **Sandboxed expressions.** CEL expressions have limits on source length, nesting and
   evaluation cost, and only an allow-listed set of functions with no I/O.
 - **Fuzzing.** Atheris fuzz targets exercise the extractor, YAML loader, expression engine,
-  Terraform parser and Ansible parser on every core change and weekly.
+  Terraform parser, Ansible parser and the ARM and Bicep parsers on every core change and weekly.
 - **Supply chain.** CI pins every action by commit SHA and runs Gitleaks, Semgrep,
   pip-audit, `pnpm audit`, CodeQL and OpenSSF Scorecard. New dependency versions wait 7 days before they
   are used. Commits are signed.
