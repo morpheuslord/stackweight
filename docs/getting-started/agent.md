@@ -7,37 +7,60 @@ Kubernetes are found by themselves. One command reads all of them together, also
 It works on your machine alone. With a server, your team sees the same history in the web app. Only results are
 sent, never your code. [What is sent](#what-is-sent) has the details.
 
-This page shows one shop from the first scan to a build that stops a costly change. The output is real. Prices are
-those of the day it was made.
+This page follows one shop from the first scan to a build that stops a costly change. The shop is in the
+repository, with made-up prices, so you can type along and get the same figures. Only dates and ids differ.
 
 ## Your first push in five minutes
 
-[Get the command](#get-the-command), sign in, and go to the folder with your code:
+This gets the command from a clone, because the shop is in it, and makes a folder to try things in. There are
+[other ways to get the command](#get-the-command). The shop runs on AWS, with an archive on Azure:
+
+```sh
+git clone https://github.com/morpheuslord/stackweight
+cd stackweight
+uv sync
+. .venv/bin/activate
+FIXTURES=$PWD/packages/core/tests/fixtures
+
+mkdir ../try-stackweight
+cd ../try-stackweight
+cp -r $FIXTURES/systems/photo_shop shop
+rm -r shop/staging shop/load.yaml
+for cloud in aws azure; do
+  stackweight prices import $FIXTURES/pricing/snapshots/photo_shop_$cloud.rows.jsonl \
+    --out $cloud.jsonl.gz --source "made-up prices"
+done
+stackweight prices import $FIXTURES/pricing/snapshots/gcp_kubernetes.rows.jsonl \
+  --out gcp.jsonl.gz --source "sample prices"
+cd shop
+```
+
+For your own code, go to its folder and start here. Make the folder a project:
+
+```console
+$ stackweight init
+New project shop, kept in /home/ana/try-stackweight/shop/.stackweight
+Next: stackweight scan
+```
+
+**With a server** you would sign in and connect the folder instead. A project is made when there is none of that name. The
+server then has the prices, so leave out `--prices` in what follows, and a push says `Sent as` in place of `Saved as`:
 
 ```console
 $ stackweight login https://sw.example.com
 The page https://sw.example.com/activate is open.
 Type this code there:   BRWT-X27B
 Signed in as ana.
-$ cd shop
-```
-
-**No server?** Leave out `login` and `remote`. Everything else works the same, and the scans stay on your
-machine. Give price files instead: [Without a server](#without-a-server).
-
-Connect the folder to the server. A project is made when there is none of that name:
-
-```console
 $ stackweight remote https://sw.example.com
-New project shop, kept in /home/ana/shop/.stackweight
+New project shop, kept in /home/ana/try-stackweight/shop/.stackweight
 Made the project acme/shop on the server.
 Connected to Acme/shop.
 ```
 
-Look at what is there. A scan records nothing:
+Look at what is there. A scan records nothing. The price files are remembered, so you give them once:
 
 ```console
-$ stackweight scan
+$ stackweight scan --prices ../aws.jsonl.gz --prices ../azure.jsonl.gz --prices ../gcp.jsonl.gz
 shop, 3 deployments read together
   base      Terraform   AWS     ./infra       5   new
   archive   Terraform   Azure   ./archive     2   new
@@ -63,7 +86,7 @@ How does work reach api?
   1  From people who use it
   2  On a schedule
   3  It has no work
-[1]
+[1] 1
 How many requests does each person send to api in a day? [50]
   20
 What does api use? One or more:
@@ -76,7 +99,7 @@ How does work reach resize?
   2  From people who use it
   3  On a schedule
   4  It has no work
-[1]
+[1] 1
 How many times does resize run for each request to api? [0.1]
 
 What does resize use? One or more:
@@ -114,7 +137,7 @@ $ stackweight push -m "The shop as it is"
   Price   $1,373 a month
   Holds   576,000 users
 
-Sent as #1 on main.
+Saved as #1 on main.
 ```
 
 `ok` is checked and right. `?` is something to know about, and nothing to stop for. A part without a price is
@@ -129,7 +152,8 @@ git commit -m "Add Stackweight"
 
 ## Every day
 
-Change your code as always. `status` says at once what is different, without reading or pricing anything:
+Change your code as always. Here the shop gets a third API server: write `count = 3` in `infra/main.tf`. `status` says at
+once what is different, without reading or pricing anything:
 
 ```console
 $ stackweight status
@@ -190,7 +214,7 @@ Save all 3 as
   1  the next commit on main, after #1
   2  a new scan, with a history of its own
 [1] 1
-Sent as #2 on main.
+Saved as #2 on main.
 Skip the question with --commit or --new-scan.
 ```
 
@@ -201,15 +225,14 @@ this one.
 
 ```console
 $ stackweight log
-  #2   A third API server (HEAD -> main)   Ana   2026-12-25 17:33   $1,449   +$76   864,000 users
-  #1   The shop as it is                   Ana   2026-12-25 17:33   $1,373          576,000 users
+  #2   A third API server (HEAD -> main)   Ana   2026-12-25 20:24   $1,449   +$76   864,000 users
+  #1   The shop as it is                   Ana   2026-12-25 20:23   $1,373          576,000 users
 ```
 
 ```console
 $ stackweight show
 #2  A third API server
-Ana, 2026-12-25 17:33, after #1
-https://sw.example.com/acme/p/shop/scans/01a2ae36-025c-72e6-adf2-18de32ca857f
+Ana, 2026-12-25 20:24, after #1
 
   base      Terraform   infra       6
   archive   Terraform   archive     2
@@ -224,14 +247,17 @@ base: changed. archive, photos: same
   Holds   576,000 to 864,000 users
 ```
 
+With a server, `show` also has the address of the scan's page.
+
 ### When one can't be read
 
-A push is all or nothing, so the history never holds half a system:
+A push is all or nothing, so the history never holds half a system. Write `count = 4` for a sale, and put a line with
+one `}` too many at the end of `photos/main.tf`:
 
 ```console
 $ stackweight push -m "Room for the sale"
   ok   base, archive
-  no   photos   photos/main.tf, line 26: unexpected input
+  no   photos   photos/main.tf, line 25: unexpected input
 
 Nothing was saved, because one of the 3 couldn't be read.
 Fix it and push again, or keep the last good version of photos:
@@ -243,8 +269,10 @@ $ stackweight push --keep photos -m "Room for the sale"
   ?    api-1, api-2, api-3 and 4 more have a part with no price, which the total leaves out
   Price   $1,449 to $1,525    +$76
   Holds   864,000 to 1,152,000 users
-Sent as #3 on main. photos is still from #2, and says so everywhere.
+Saved as #3 on main. photos is still from #2, and says so everywhere.
 ```
+
+Take the extra `}` out again.
 
 ### Look back
 
@@ -257,20 +285,23 @@ Sent as #3 on main. photos is still from #2, and says so everywhere.
 | Who last changed a resource | `stackweight blame api-1` |
 
 ```console
-$ stackweight diff load@3 load@4
-  ~ api_requests_per_user   20 to 15
-  Price   $1,786 to $1,600    −$186
-  Holds   576,000 to 768,000 users
-```
-
-```console
 $ stackweight blame api-1
 infra:aws_instance.api[0] in base, infra/main.tf line 6
 
-  tags                {"Name": "shop-api-1"}                        #1   Ana   2026-12-25 17:33   $138 a month
-  root_block_device   [{"volume_size": 30, "volume_type": "gp3"}]   #1   Ana   2026-12-25 17:33   $138 a month
-  instance_type       m6i.large                                     #1   Ana   2026-12-25 17:33   $138 a month
-  ami                 ami-0f5ee92e2d63afc18                         #1   Ana   2026-12-25 17:33   $138 a month
+  tags                {"Name": "shop-api-1"}                        #1   Ana   2026-12-25 20:23   $138 a month
+  root_block_device   [{"volume_size": 30, "volume_type": "gp3"}]   #1   Ana   2026-12-25 20:23   $138 a month
+  instance_type       m6i.large                                     #1   Ana   2026-12-25 20:23   $138 a month
+  ami                 ami-0f5ee92e2d63afc18                         #1   Ana   2026-12-25 20:23   $138 a month
+```
+
+A load definition has versions of its own. This is from later in the same history, after `api_requests_per_user` in
+`.stackweight/load` went from 20 to 15:
+
+```console
+$ stackweight diff load@3 load@4
+  ~ api_requests_per_user   20 to 15
+  Price   $1,724 to $1,547    −$177
+  Holds   576,000 to 768,000 users
 ```
 
 You can name a scan as in git: `2` or `#2`, a branch, a tag, `HEAD`, `HEAD~1`, a short id, or
@@ -279,13 +310,12 @@ You can name a scan as in git: `2` or `#2`, a branch, a tag, `HEAD`, `HEAD~1`, a
 ### Go back
 
 `undo` makes the scan before the newest one again. `undo 3` or `restore 3` goes back to `#3`. It is a new
-scan with the old content, so nothing is lost:
+scan with the old content, so nothing is lost. This one is from later as well, after `#9`:
 
 ```console
 $ stackweight undo
-Back to #4, Add the feed on Google Cloud. It is #8 on main.
+Back to #7, Merge bicep. It is #10 on main.
 No scan is deleted, and neither your code nor what is running was touched.
-The load file is updated too.
 ```
 
 It changes what Stackweight has recorded, and the load file when you didn't edit it. For your code, use git.
@@ -297,6 +327,30 @@ server only a maintainer may say what is live, in the web app, under **Mark as l
 
 Every folder that is deployed on its own is a deployment. The first one is the base. To add a stage, put its folder
 into the repository and scan. Here is a service on Kubernetes beside a shop on AWS and Azure:
+
+```yaml title="k8s/feed/feed.yaml"
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: feed
+  namespace: shop
+spec:
+  replicas: 2
+  selector:
+    matchLabels: {app: feed}
+  template:
+    metadata:
+      labels: {app: feed}
+    spec:
+      containers:
+        - name: feed
+          image: example/feed:1
+          env:
+            - {name: QUEUE_URL, value: "https://sqs.ap-south-1.amazonaws.com/123456789012/shop-events"}
+          resources:
+            requests: {cpu: 250m, memory: 256Mi}
+            limits: {cpu: "1", memory: 512Mi}
+```
 
 ```console
 $ stackweight scan
@@ -358,7 +412,7 @@ $ stackweight push -m "Add the feed on Google Cloud" --commit
   ?    api-1, api-2, api-3 and 5 more have a part with no price, which the total leaves out
   Price   $1,525 to $1,724    +$199
   Holds   1,152,000 to 576,000 users
-Sent as #4 on main.
+Saved as #4 on main.
 ```
 
 Fewer users fit now, because the feed is full before the API is. `define --edit` changes the numbers it was given, and
@@ -393,7 +447,18 @@ this one are separate. `switch main` goes back; your files stay as they are.
 ### Change a framework
 
 A new deployment may go on `main`. A deployment that changes its framework needs a branch, so that both can be
-compared first. Here the archive was Terraform, and is Bicep now:
+compared first. Go back with `stackweight switch main`, delete `archive/main.tf` and write the same storage in Bicep:
+
+```bicep title="archive/main.bicep"
+resource photos 'Microsoft.Storage/storageAccounts@2023-05-01' = {
+  name: 'shopphotoarchive'
+  location: 'centralindia'
+  sku: {
+    name: 'Standard_LRS'
+  }
+  kind: 'StorageV2'
+}
+```
 
 ```console
 $ stackweight scan
@@ -413,17 +478,18 @@ $ stackweight push -m "Move the archive to Bicep"
   ?    .stackweight/load names archive:azurerm_storage_account.photos, which is bicep.azurerm_storage_account.photos now
   ?    no load reaches archive
   Price   $1,724 to $1,350    −$374
-Sent as scan #5 on bicep.
+Saved as #5 on bicep.
 ```
 
 The load file still names the old address, so nothing uses the archive any more. The price fell for that reason
-only. Put the new name into `.stackweight/load` and push again:
+only. In `.stackweight/load`, put `bicep.azurerm_storage_account.photos` in place of
+`archive:azurerm_storage_account.photos`, and push again:
 
 ```console
 $ stackweight push -m "Point the load at the new archive"
   ?    api-1, api-2, api-3 and 5 more have a part with no price, which the total leaves out
   Price   $1,350 to $1,724    +$374
-Sent as scan #6 on bicep.
+Saved as #6 on bicep.
 ```
 
 ```console
@@ -439,25 +505,30 @@ archive: Terraform to Bicep. base, photos, feed: same
 The same storage costs the same, whatever it is written in. Merge it:
 
 ```console
+$ stackweight switch main
+On branch main, at #4. Your code is left as it is.
+```
+
+```console
 $ stackweight merge bicep
 main takes archive and the load from bicep. Its Terraform history stays.
 ```
 
 ```console
 $ stackweight log --graph
-  *     #7   Merge bicep (HEAD -> main)                  Ana   2026-12-25 17:34   $1,724     +$0   576,000 users
-  | *   #6   Point the load at the new archive (bicep)   Ana   2026-12-25 17:34   $1,724   +$374   576,000 users
-  | *   #5   Move the archive to Bicep                   Ana   2026-12-25 17:34   $1,350   −$374   576,000 users
-  *     #4   Add the feed on Google Cloud                Ana   2026-12-25 17:34   $1,724   +$199   576,000 users
-  *     #3   Room for the sale                           Ana   2026-12-25 17:33   $1,525    +$76   1,152,000 users
-  *     #2   A third API server                          Ana   2026-12-25 17:33   $1,449    +$76   864,000 users
-  *     #1   The shop as it is                           Ana   2026-12-25 17:33   $1,373           576,000 users
+  *     #7   Merge bicep (HEAD -> main)                  Ana   2026-12-25 20:24   $1,724     +$0   576,000 users
+  | *   #6   Point the load at the new archive (bicep)   Ana   2026-12-25 20:24   $1,724   +$374   576,000 users
+  | *   #5   Move the archive to Bicep                   Ana   2026-12-25 20:24   $1,350   −$374   576,000 users
+  *     #4   Add the feed on Google Cloud                Ana   2026-12-25 20:24   $1,724   +$199   576,000 users
+  *     #3   Room for the sale                           Ana   2026-12-25 20:24   $1,525    +$76   1,152,000 users
+  *     #2   A third API server                          Ana   2026-12-25 20:24   $1,449    +$76   864,000 users
+  *     #1   The shop as it is                           Ana   2026-12-25 20:23   $1,373           576,000 users
 ```
 
 ### When both sides changed the same
 
 A merge goes deployment by deployment. What only one side changed is taken. When both changed one, nothing is saved until
-you choose:
+you choose. Here a branch `big` gave the function 2,048 MB (`#8`), and `main` gave it 1,536 (`#9`):
 
 ```console
 $ stackweight merge big
@@ -469,7 +540,17 @@ Say which side counts for each, then it goes on:
 Or stop with stackweight merge --abort.
 ```
 
-`stackweight merge --abort` forgets it.
+`stackweight merge --abort` forgets it. To follow the rest of this page, do that and run `stackweight undo`, which makes
+`#7` again as `#10`. Give the function its 1,024 MB back, write 15 in place of 20 for `api_requests_per_user` in
+`.stackweight/load`, and push:
+
+```console
+$ stackweight push -m "Fewer requests per person" --commit
+  ?    api-1, api-2, api-3 and 5 more have a part with no price, which the total leaves out
+  Price   $1,724 to $1,547    −$177
+  Holds   576,000 to 768,000 users
+Saved as #11 on main.
+```
 
 ## With your team
 
@@ -478,7 +559,7 @@ enough:
 
 ```console
 $ stackweight clone shop
-This folder is shop now, on main at #9.
+This folder is shop now, on main at #11.
 Next: stackweight scan
 ```
 
@@ -486,13 +567,13 @@ When two people push, the second one hears of it, and nothing is overwritten:
 
 ```console
 $ stackweight push -m "Room for the database" --commit
-error: main has a newer scan, #10 by ben. Nothing was saved
+error: main has a newer scan, #12 by ben. Nothing was saved
 Get it first with stackweight pull, then push again.
 ```
 
 ```console
 $ stackweight pull
-main is at #10 now: More memory for the resizer, by ben
+main is at #12 now: More memory for the resizer, by ben
 ```
 
 Get their code with git as well, then push again. `fetch` only looks at what is new. Scans that you
@@ -511,28 +592,28 @@ $ stackweight push -m "Even more memory" --offline
   Holds   not known: the size of api-1, api-2, api-3 and api-4 comes with a price, which is missing
 
 Save all 4 as
-  1  the next commit on main, after #12
+  1  the next commit on main, after #13
   2  a new scan, with a history of its own
 [1]
-Saved as 0a78da3 on main. It goes to the server with the next push.
+Saved as f331536 on main. It goes to the server with the next push.
 Skip the question with --commit or --new-scan.
 ```
 
 ```console
 $ stackweight status
-shop, on main, at 0a78da3 Even more memory
+shop, on main, at f331536 Even more memory
 1 scan to push.
-No file changed since 0a78da3.
+No file changed since f331536.
 ```
 
 ```console
 $ stackweight push
-Sent as #13 on main.
-Nothing changed since #13.
+Sent as #14 on main.
+Nothing changed since #14.
 ```
 
 Prices come from the server, so there are none until then. The size of a server comes with its price. That is why
-nothing is said about how many users it holds. The number `0a78da3` is the scan's own id; it gets its `#` on the server.
+nothing is said about how many users it holds. The number `f331536` is the scan's own id; it gets its `#` on the server.
 
 ### Without a server
 
@@ -545,12 +626,12 @@ stackweight scan --prices aws.jsonl.gz
 ```
 
 [Estimate monthly cost](estimate.md) says more about price files. Later, `stackweight remote https://sw.example.com`
-connects the folder, and the next push sends every scan you made, in order.
+connects the folder, and the next push sends every scan you made, in order and on its branch.
 
 ## In a build
 
 On a pull request, `scan` compares its files with the newest scan and stops the build when a limit is passed. After the
-merge, `push` records it.
+merge, `push` records it. Here somebody asks for two more API servers, `count = 6`:
 
 ```console
 $ stackweight scan --fail-if "cost>+3%" --markdown comment.md
@@ -567,11 +648,11 @@ shop, 4 deployments read together
   Clouds   base to feed crosses from AWS to Google Cloud, +205 ms, $2.87 a month
   Clouds   feed to base crosses from Google Cloud to AWS, +205 ms, not priced
 
-  Price   $1,627 to $1,778    +$151
+  Price   $1,547 to $1,699    +$152
 
 Nothing is saved yet.   Next: stackweight push
 note: the cost leaves out what has no price: api-1, api-2, api-3, api-4, api-5 ...
-limit passed: cost>+3%: $1,627 to $1,778, +9.3%
+limit passed: cost>+3%: $1,547 to $1,699, +9.8%
 ```
 
 The exit code is 5. `comment.md` has the reasons, ready for a comment or a job summary. `--ci` prints JSON instead of the
@@ -719,15 +800,15 @@ There is never a key in it. Everything can be edited by hand. `stackweight confi
 
 ```console
 $ stackweight config
-  name        shop   What the project is called
-  author      -      Who scans made here are by
-  load        -      Where the load definition is, instead of .stackweight/load
-  workspace   -      The Terraform workspace
-  prices      -      Price snapshot files, separated by commas
-  var_files   -      Files with values, separated by commas
-  ignore      -      Folders that are no part of the system, separated by commas
-  paths       -      The only folders to read, separated by commas
-  elsewhere   -      Deployments whose code is in another folder, separated by commas
+  name        shop                                                  What the project is called
+  author      -                                                     Who scans made here are by
+  load        -                                                     Where the load definition is, instead of .stackweight/load
+  workspace   -                                                     The Terraform workspace
+  prices      ../aws.jsonl.gz, ../azure.jsonl.gz, ../gcp.jsonl.gz   Price snapshot files, separated by commas
+  var_files   -                                                     Files with values, separated by commas
+  ignore      -                                                     Folders that are no part of the system, separated by commas
+  paths       -                                                     The only folders to read, separated by commas
+  elsewhere   -                                                     Deployments whose code is in another folder, separated by commas
 ```
 
 Two commands at the same time wait for each other. Every file is replaced in one go, so a crash or a full disk
