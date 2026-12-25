@@ -350,6 +350,8 @@ came before it are summed up in its entry.
   resource's line.
 - The agent page shows the sessions of the agent guide word for word, and names the files and
   variables the agent really uses. Its columns line up.
+- An organisation's display currency shows below the monthly total of the workspace, with its rate
+  and day. It was saved and never shown.
 
 ### Security
 

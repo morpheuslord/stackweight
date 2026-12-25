@@ -12,6 +12,7 @@ import {
   toSpec,
   toUnknowns,
 } from "@/lib/api/adapters";
+import { inCurrency } from "@/lib/format";
 import type { LoadProfile, Schema } from "@/lib/api/types";
 import { evaluationOut, GRAPH, scanOut, scenarioOut, UNKNOWNS } from "./server-fixtures";
 
@@ -79,6 +80,24 @@ describe("unknowns", () => {
     });
     expect(items[1]).toMatchObject({ title: "aws_instance.api[0].ami", fill: null });
     expect(items[2]).toMatchObject({ group: "not_priced", rescan_hint: "x.tf:9" });
+  });
+
+  it.each([
+    ["cluster_node_count", "count"],
+    ["cluster_node_cpu", "number"],
+    ["cluster_node_memory_gib", "number"],
+    ["cluster_region", "text"],
+    ["instance_type", "text"],
+  ])("asks for %s as a %s, as the engine takes no text for a number", (attribute, kind) => {
+    const one = {
+      address: "kubernetes_cluster.main",
+      attribute,
+      variable: null,
+      reason: "Not given",
+      fillable: true,
+    };
+    const { items } = toUnknowns("scan-1", { ...UNKNOWNS, unknowns: [one], warnings: [] });
+    expect(items[0]?.fill).toMatchObject({ kind });
   });
 });
 
@@ -156,6 +175,27 @@ describe("evaluation", () => {
       reason: null,
     });
     expect(evaluation.estimate.line_items[1]).toMatchObject({ state: "unpriced", monthly: null });
+  });
+
+  it("keeps the total in the organisation's own currency, and the rate behind it", () => {
+    expect(evaluation.estimate.display).toBeNull();
+    const out = evaluationOut("120.50", "73");
+    const note = "converted at 90 on 2026-12-01";
+    out.estimate.display = {
+      code: "INR",
+      total: "10845",
+      range: ["9760.5", "13014"],
+      usd_rate: "90",
+      rate_date: "2026-12-01",
+      note,
+    };
+    expect(toEvaluation(out, "scn-base", 2, "now").estimate.display).toEqual({
+      code: "INR",
+      total: 10845,
+      note,
+    });
+    expect(inCurrency(10845, "INR")).toBe("₹10,845");
+    expect(inCurrency(10845.4, "no")).toBe("no 10,845");
   });
 
   it("puts the server's plain reason on each unpriced line item", () => {

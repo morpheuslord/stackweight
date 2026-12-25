@@ -449,6 +449,7 @@ function estimateMock(
   ];
   return {
     currency: "USD",
+    display: null,
     total_monthly: fixed + usage,
     range: { low: fixed + usage * 0.7, high: fixed + usage * 1.5 },
     totals_by_provider: { aws: fixed + usage },

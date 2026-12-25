@@ -545,8 +545,9 @@ open.
 
 The rules in **Settings**: whether every member needs two-step sign-in, whether members can create
 projects, whether people who sign in with single sign-on join as members, and whether members can ask
-[AI to explain results](ai-explanations.md). A **Display currency** with its rate can be saved here, but
-the screens still show US dollars.
+[AI to explain results](ai-explanations.md). Set a **Display currency**, its rate and the day of the rate,
+and the workspace shows the monthly total in it as well, below the US dollars. Every other amount stays in
+US dollars.
 
 A new member sees no projects until somebody [gives them access](#access-and-agent-keys). The roles
 are explained in [Access control](../rbac.md).

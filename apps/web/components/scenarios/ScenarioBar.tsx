@@ -19,7 +19,7 @@ import { RangeRule } from "@/components/ui/RangeRule";
 import { Ring } from "@/components/ui/Ring";
 import type { Bottleneck, Evaluation, GraphView, Scenario } from "@/lib/api/types";
 import { cn } from "@/lib/cn";
-import { costTotal, count, percent } from "@/lib/format";
+import { costTotal, count, inCurrency, percent } from "@/lib/format";
 import { bandOf } from "@/lib/lenses/bands";
 import { percentDone, type CalcProgress } from "@/lib/progress";
 
@@ -115,6 +115,11 @@ export function ScenarioBar(p: ScenarioBarProps) {
             {total ? total.text : "…"}
             {total && total.text !== "Unknown" ? <small>/mo</small> : null}
           </span>
+          {est?.display && total?.text !== "Unknown" ? (
+            <span className="block text-caption text-ink-2" data-testid="monthly-display">
+              {inCurrency(est.display.total, est.display.code)}, {est.display.note}
+            </span>
+          ) : null}
           {total?.note ? (
             <span className="badge warn dashed mt-0.5" data-testid="monthly-note">
               {total.note}

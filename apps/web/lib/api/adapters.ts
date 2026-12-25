@@ -508,6 +508,9 @@ export function toEstimate(e: ServerEstimate, notes: UnpricedNote[] = []): Estim
     currency: "USD",
     total_monthly: total,
     range: { low: range[0] ?? total, high: range[1] ?? total },
+    display: e.display
+      ? { code: e.display.code, total: num(e.display.total) ?? 0, note: e.display.note }
+      : null,
     totals_by_provider: Object.fromEntries(
       Object.entries(e.totals.by_provider).map(([k, v]) => [k, num(v) ?? 0]),
     ),
