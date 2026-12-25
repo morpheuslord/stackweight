@@ -1,6 +1,6 @@
 # Releasing Stackweight
 
-Releases are cut by the maintainer by pushing a signed tag. The release workflow
+Releases are cut by the maintainer by pushing a tag. The release workflow
 (`.github/workflows/release.yml`) does everything else. No API tokens are stored anywhere:
 PyPI uploads use Trusted Publishing.
 
@@ -43,8 +43,15 @@ script's list and to the notices.
 
 1. Set the version in `packages/core/src/stackweight/version.py`, rename the
    `## [Unreleased]` heading in `CHANGELOG.md` to `## [X.Y.Z] - YYYY-MM-DD` (list any fixed
-   vulnerabilities with their advisory or CVE id under `### Security`), add a fresh
-   `## [Unreleased]` heading above it, and commit both to `main`.
+   vulnerabilities with their advisory or CVE id under `### Security`) and add a fresh
+   `## [Unreleased]` heading above it. Three more places hold the version:
+
+   - the image tag in `deploy/komodo/compose.yaml` (twice) and `deploy/komodo/.env.example`;
+   - the OpenAPI document. Write it again, or the `contracts` job stops the release:
+     `uv run stackweight-server openapi export --out apps/web/lib/api/openapi.json`;
+   - the commands in `docs/verifying-releases.md` and `docs/index.md`.
+
+   Commit everything to `main`.
 2. Wait for CI on that commit to pass.
 3. Create and push a signed tag that matches the version. The tag and the version are
    compared as PEP 440 versions, so `v1.0.0-dev-1` and `v1.0.0.dev1` both match
@@ -53,17 +60,22 @@ script's list and to the notices.
    and do not move the `latest` image tag.
 
    ```sh
-   git tag -s v1.0.1 -m "v1.0.1"
-   git push origin v1.0.1
+   git tag -s vX.Y.Z -m "vX.Y.Z"
+   git push origin vX.Y.Z
    ```
 
+   Creating the release in the GitHub UI works too, but the tag it makes has no signature of its own.
+   The commit under it is signed either way, and that is what users check.
+
 4. Approve the `pypi` environment deployment when the workflow asks.
-5. Check the result: `pip install stackweight==1.0.1 && stackweight --version`.
+5. Check the result: `pip install stackweight==X.Y.Z && stackweight --version`. The images are there when
+   `docker buildx imagetools inspect ghcr.io/morpheuslord/stackweight-server:X.Y.Z` lists `linux/amd64`
+   and `linux/arm64`; do the same for `stackweight-web`.
 
 The workflow runs these jobs, and each one waits for the jobs it depends on:
 
 | Job | What it does |
-|---|---|
+| --- | --- |
 | `verify` | Checks the tag against the package version and the changelog section, then checks that the CI workflow already passed on the tagged commit from a push to `main` (it waits up to 45 minutes if that run is still going). The tests are not run a second time, so tag a commit on `main` that CI has checked |
 | `build-python` | Builds the wheel and sdist and checks them with `twine check --strict` |
 | `build-agents` | Builds the agent executables with PyInstaller on Linux (x86_64 and arm64) and Windows runners. No macOS executable is built for now |
@@ -92,7 +104,7 @@ To include GCP prices, add a repository secret `GCP_PRICING_API_KEY` holding an 
 can read the Cloud Billing Catalog API. Without it the `prices` job writes a warning and the
 release has no GCP snapshot. The AWS snapshot is built from the full offer files for every
 region, so the `prices` job can take a few hours; it has a five-hour limit. How users verify
-each asset is in `docs/verifying-releases.md`.
+each asset is in [Verifying releases](verifying-releases.md).
 
 The workflow stops at the first failing job. A tag that does not match the package version
 fails the `verify` job before anything is built.

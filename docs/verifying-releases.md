@@ -1,19 +1,21 @@
 # Verifying releases
 
-Every release is built by the release workflow in GitHub Actions from a signed tag. Nothing
+Every release is built by the release workflow in GitHub Actions from a tag on a signed commit. Nothing
 is built on a developer machine. Each artifact can be verified before you use it.
+
+The commands use version 1.0.1. For another release, put its number in every place.
 
 ## What a release publishes
 
 | Artifact | Where | How to verify |
-|---|---|---|
+| --- | --- | --- |
 | Wheel and sdist | PyPI (`stackweight`) | PEP 740 attestations from Trusted Publishing |
 | Wheel, sdist, agent executables and `SHA256SUMS` | GitHub release assets | Sigstore signature bundles (`*.sigstore.json`) and build provenance attestations, then checksums |
 | CycloneDX SBOMs for the core package, the server and the web app (`*.cdx.json`) | GitHub release assets | The same: Sigstore bundles, provenance attestations and `SHA256SUMS` |
 | OpenAPI document and `ParsedStack` JSON Schema | GitHub release assets | The same |
 | Price snapshots (`stackweight-prices-<provider>-X.Y.Z.jsonl.gz`) | GitHub release assets | The same, then `stackweight prices verify`, which checks the rows against the hash in the file's header |
 | Server and web images | GHCR (`ghcr.io/morpheuslord/stackweight-server`, `stackweight-web`) | cosign keyless signature, SBOM and provenance attestations |
-| Source | Signed git tag `vX.Y.Z` | `git tag -v` |
+| Source | The signed commit under the git tag `vX.Y.Z` | `git verify-commit` |
 
 Checksums alone are never treated as proof: `SHA256SUMS` is only trusted after the files it
 lists have been verified against their signed provenance.
@@ -24,8 +26,8 @@ You need the [GitHub CLI](https://cli.github.com/).
 
 ```sh
 gh release download v1.0.1 --repo morpheuslord/stackweight
-gh attestation verify stackweight-1.0.0-py3-none-any.whl --repo morpheuslord/stackweight
-gh attestation verify stackweight-1.0.0.tar.gz --repo morpheuslord/stackweight
+gh attestation verify stackweight-1.0.1-py3-none-any.whl --repo morpheuslord/stackweight
+gh attestation verify stackweight-1.0.1.tar.gz --repo morpheuslord/stackweight
 sha256sum --check SHA256SUMS
 ```
 
@@ -36,7 +38,7 @@ Each asset also has a `.sigstore.json` bundle next to it. To verify one without 
 
 ```sh
 python -m pip install sigstore
-python -m sigstore verify github stackweight-1.0.0-py3-none-any.whl \
+python -m sigstore verify github stackweight-1.0.1-py3-none-any.whl \
   --cert-identity "https://github.com/morpheuslord/stackweight/.github/workflows/release.yml@refs/tags/v1.0.1" \
   --repository morpheuslord/stackweight
 ```
@@ -97,14 +99,14 @@ snapshots. All of them are verified the same way as the other assets:
 gh release download v1.0.1 --repo morpheuslord/stackweight \
   --pattern '*.cdx.json' --pattern 'stackweight-openapi-*' \
   --pattern 'stackweight-parsed-stack-*' --pattern SHA256SUMS
-gh attestation verify stackweight-server-1.0.0.cdx.json --repo morpheuslord/stackweight
+gh attestation verify stackweight-server-1.0.1.cdx.json --repo morpheuslord/stackweight
 sha256sum --check --ignore-missing SHA256SUMS
 ```
 
 Without the GitHub CLI, check a Sigstore bundle:
 
 ```sh
-python -m sigstore verify github stackweight-web-1.0.0.cdx.json \
+python -m sigstore verify github stackweight-web-1.0.1.cdx.json \
   --cert-identity "https://github.com/morpheuslord/stackweight/.github/workflows/release.yml@refs/tags/v1.0.1" \
   --repository morpheuslord/stackweight
 ```
@@ -113,8 +115,8 @@ An SBOM can then go to any tool that reads CycloneDX. For example, to list the c
 check them for known vulnerabilities:
 
 ```sh
-jq -r '.components[] | "\(.name) \(.version)"' stackweight-server-1.0.0.cdx.json
-trivy sbom stackweight-server-1.0.0.cdx.json
+jq -r '.components[] | "\(.name) \(.version)"' stackweight-server-1.0.1.cdx.json
+trivy sbom stackweight-server-1.0.1.cdx.json
 ```
 
 A price snapshot is checked twice: the signature and checksum show where the file came from,
@@ -124,13 +126,16 @@ file's header before you import it:
 ```sh
 gh release download v1.0.1 --repo morpheuslord/stackweight \
   --pattern 'stackweight-prices-*' --pattern SHA256SUMS
-gh attestation verify stackweight-prices-aws-1.0.0.jsonl.gz --repo morpheuslord/stackweight
+gh attestation verify stackweight-prices-aws-1.0.1.jsonl.gz --repo morpheuslord/stackweight
 sha256sum --check --ignore-missing SHA256SUMS
-stackweight prices verify stackweight-prices-aws-1.0.0.jsonl.gz
-stackweight-server pricing import stackweight-prices-aws-1.0.0.jsonl.gz
+stackweight prices verify stackweight-prices-aws-1.0.1.jsonl.gz
+stackweight-server pricing import stackweight-prices-aws-1.0.1.jsonl.gz
 ```
 
-The release has a GCP snapshot only when the release workflow had a GCP pricing API key.
+The last command runs where the server's settings are;
+[Without internet access](deploy/homelab.md#without-internet-access) shows it for Docker Compose. The
+release has a GCP snapshot only when the release workflow had a GCP pricing API key, and none of the
+smaller platforms, such as Cloudflare or Vercel.
 
 ## Verify the PyPI package
 
@@ -138,7 +143,7 @@ The release has a GCP snapshot only when the release workflow had a GCP pricing 
 python -m pip download --no-deps stackweight==1.0.1 -d dl
 python -m pip install pypi-attestations
 python -m pypi_attestations verify pypi --repository https://github.com/morpheuslord/stackweight \
-  pypi:stackweight-1.0.0-py3-none-any.whl
+  pypi:stackweight-1.0.1-py3-none-any.whl
 ```
 
 `pip` downloads from PyPI over HTTPS and checks the file hash PyPI publishes. The attestation
@@ -160,12 +165,20 @@ a fix. The SBOM and the build
 provenance are attached to each image; `docker buildx imagetools inspect` with
 `--format '{{ json .SBOM }}'` or `'{{ json .Provenance }}'` prints them.
 
-## Verify the tag
+## Verify the source
+
+The commit of each release is signed with the maintainer's SSH signing key, which is listed on the
+morpheuslord GitHub account. Get the key from there, then check the commit under the tag in your clone:
 
 ```sh
+curl -fsSL https://api.github.com/users/morpheuslord/ssh_signing_keys \
+  | jq -r '.[] | "* " + .key' > allowed_signers
 git fetch --tags
-git tag -v v1.0.1
+git -c gpg.ssh.allowedSignersFile=allowed_signers verify-commit v1.0.1
 ```
 
-The tag is signed with the maintainer's SSH signing key, which is listed as a signing key on
-the morpheuslord GitHub account.
+```text
+Good "git" signature for * with ED25519 key SHA256:UO70dc5JBveaVemAYmHo1cS1i9KJAgDGbiNmlJu8mgs
+```
+
+GitHub shows the same as **Verified** beside the commit.

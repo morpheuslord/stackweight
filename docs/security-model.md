@@ -1,9 +1,11 @@
 # Security model
 
 Stackweight reads infrastructure code that may come from anyone who can upload to it, so it
-treats every input as hostile. This page describes the controls on `main` today.
+treats every input as hostile. This page describes the controls that are in place: first those of the
+engine, which the command line and the server share, then those of the server. To report a vulnerability,
+see the [security policy](project/security.md).
 
-## In place today
+## In the engine
 
 - **No execution.** The Terraform parser evaluates HCL itself and never runs `terraform`.
   The Ansible parser reads playbooks and never runs `ansible` or any module. The
@@ -37,10 +39,11 @@ treats every input as hostile. This page describes the controls on `main` today.
   Terraform parser, Ansible parser, CloudFormation, SAM and CDK parsers, ARM and Bicep
   parsers, and the readers of manifests, overlays and charts on every core change and weekly.
 - **Supply chain.** CI pins every action by commit SHA and runs Gitleaks, Semgrep,
-  pip-audit, `pnpm audit`, CodeQL and OpenSSF Scorecard. New dependency versions wait 7 days before they
+  pip-audit, `pnpm audit`, CodeQL and OpenSSF Scorecard. Release images are scanned with Trivy, and
+  every release can be [verified](verifying-releases.md). New dependency versions wait 7 days before they
   are used. Commits are signed.
 
-## In the server (on main, not released yet)
+## In the server
 
 ### Secrets and configuration
 
@@ -67,6 +70,8 @@ treats every input as hostile. This page describes the controls on `main` today.
   ends after 12 hours without use or 7 days after sign-in (`SESSION_IDLE_HOURS`,
   `SESSION_ABSOLUTE_DAYS`), at sign-out, and when the password changes (every session of the
   user ends).
+- Somebody who chooses "Keep me signed in" gets a session of 30 days (`SESSION_REMEMBER_DAYS`) without
+  the idle limit. It ends in the same cases.
 - A disabled user's sessions stop working at their next request.
 
 ### CSRF
@@ -78,19 +83,23 @@ treats every input as hostile. This page describes the controls on `main` today.
 
 ### Rate limits
 
-Counters live in Redis in fixed windows of 15 minutes (`LOGIN_WINDOW_SECONDS`):
+Counters live in Redis in fixed windows of 15 minutes (`LOGIN_WINDOW_SECONDS`), unless the table says
+otherwise:
 
 | What | Limit |
-|---|---|
+| --- | --- |
 | Sign-in | 10 attempts per email and client address (`LOGIN_ATTEMPTS_PER_WINDOW`) |
 | Second factor | 5 codes per challenge, 10 per user |
 | Password change | 10 per user |
+| Password reset | 10 requests per client address and 5 per email; 20 uses of a link per client address |
 | Invitation acceptance | 20 per client address |
 | Starting a sign-in with a code | 20 in 10 minutes per client address |
 | Trying a short code | 20 in 10 minutes per user, and as many per client address |
 | Asking whether a code was approved | 20 a minute per attempt |
 | Creating projects from the agent | 30 an hour per person |
 | Pushes, new comparisons | `AGENT_SUBMISSIONS_PER_HOUR` per key, `CHANGES_PER_HOUR` per caller |
+| AI explanations | `AI_REQUESTS_PER_HOUR` per person; 10 test prompts and 30 model lists per administrator |
+| Test mails | 10 per administrator |
 
 Keys are hashed before they reach Redis, so emails and addresses are not stored there.
 
@@ -114,7 +123,13 @@ Keys are hashed before they reach Redis, so emails and addresses are not stored 
   provider must mark the email as verified.
 - Accounts are matched by provider identity, then by verified email. A new account is made
   only when an organisation turns on `allow_sso_signup`, and it joins those organisations as
-  a member.
+  a member. [Single sign-on](deploy/homelab.md#single-sign-on) has the setup.
+
+### Password resets
+
+- A link works once, for 30 minutes, and a newer request replaces older links. The database keeps only the
+  SHA-256 of its token. The answer to a request is the same whether or not the address has an account.
+- A reset ends every session of the account. A second factor stays on.
 
 ### Agent keys
 
@@ -172,14 +187,29 @@ Keys are hashed before they reach Redis, so emails and addresses are not stored 
 
 ### Docker Compose deployment
 
-- The API, worker and web containers run as a non-root user with a read-only root
-  filesystem, all capabilities dropped and `no-new-privileges`. The worker has a memory
-  limit (`WORKER_MEM_LIMIT`).
+- The API, the workers, the scheduler and the web app run as a non-root user with a read-only root
+  filesystem, all capabilities dropped and `no-new-privileges`. The workers and the scheduler have a
+  memory limit (`WORKER_MEM_LIMIT` and its siblings).
 - The worker, PostgreSQL and Redis sit on an internal network with no route to the
-  internet, so a parse job cannot reach out.
+  internet, so a parse job cannot reach out. The scheduler is on that network only, too.
+- Passwords and keys reach the containers as files, not as variables that `docker inspect` shows.
+- The [Komodo stack](deploy/komodo.md) trades some of this for simplicity: one network for all, secrets
+  in the environment and no extra hardening.
 - The optional `tls` profile puts Caddy in front to terminate TLS, and it sets
   `X-Content-Type-Options`, `Referrer-Policy` and `X-Frame-Options`. The server sets
   `Secure` cookies, so it must be reached over HTTPS (or on `localhost`).
+
+### What the server sends out
+
+Nothing leaves the server on its own except requests for public price lists. There is no telemetry and no
+update check. Everything else is off until you set it up:
+
+| Who | To | When |
+| --- | --- | --- |
+| Pricing worker | The providers' price lists; the [hosts](deploy/homelab.md#prices) | Every night, and when somebody pulls prices |
+| API | Your identity provider | Single sign-on is set up |
+| API | Your mail server or Resend | Mail is set up |
+| API | The AI provider: computed results only, never files | An administrator and the organisation turned it on. See [what is sent](deploy/ai-explanations.md#what-is-sent) |
 
 ### Web app
 
@@ -191,5 +221,3 @@ Keys are hashed before they reach Redis, so emails and addresses are not stored 
   [the web app guide](getting-started/web.md#security-headers).
 - The app sends a browser without a session cookie to sign-in before a signed-in screen
   renders; the API checks the session on every request.
-
-To report a vulnerability, see the [security policy](project/security.md).

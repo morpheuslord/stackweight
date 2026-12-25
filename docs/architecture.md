@@ -3,12 +3,12 @@
 Stackweight is one repository with three parts that share one version number, and the
 files that build and deploy them.
 
-| Part | Path | What it does | Status |
-|---|---|---|---|
-| Core engine | `packages/core` | Ingestion, parsers, resource graph, expressions, catalog, estimate and load engines, CLI and scan agent. Published to PyPI as `stackweight`. | Built: ingestion, Terraform, Ansible, CloudFormation (with SAM), CDK, ARM, Bicep and Kubernetes parsers, models, expressions, catalog, price fetchers and snapshots, estimate engine, load engine and benchmark library, scenarios, and the scan agent with standalone executables. |
-| Server | `apps/server` | FastAPI API, authentication, RBAC, PostgreSQL, Redis, background jobs | Built: sign-in with TOTP and OpenID Connect, organisations, teams, projects, RBAC, agent keys, audit log, scan ingestion with Dramatiq workers, scenarios and evaluations with load results and sweeps, definitions, benchmarks, catalog options, price storage and scheduled refreshes. |
-| Web app | `apps/web` | Next.js workspace with the infrastructure diagram and charts | Sign-in, account, organisation and project screens, uploads, the scan workspace and scenarios use the server; see the web guide for screens that still run on mock data. |
-| Deployment | `docker`, `deploy/compose` | Container images and a Docker Compose stack for one machine | Built; images are published with every release. |
+| Part | Path | What it does | What is in it |
+| --- | --- | --- | --- |
+| Core engine | `packages/core` | Ingestion, parsers, resource graph, expressions, catalog, estimate and load engines, CLI and scan agent. Published to PyPI as `stackweight`. | Parsers for Terraform, Ansible, CloudFormation (with SAM), CDK, ARM, Bicep and Kubernetes, models, expressions, catalog, price fetchers and snapshots, estimate engine, load engine with load over time and a benchmark library, scenarios, comparisons, and the scan agent with standalone executables. |
+| Server | `apps/server` | FastAPI API, authentication, RBAC, PostgreSQL, Redis, background jobs | Sign-in with TOTP and OpenID Connect, organisations, teams, projects, RBAC, agent keys, audit log, scans read by Dramatiq workers, their history with branches and comparisons, deployments, scenarios and evaluations, load definitions, benchmarks, price storage with scheduled refreshes, mail, and optional AI explanations. |
+| Web app | `apps/web` | Next.js workspace with the infrastructure diagram and charts | Account, organisation and project screens, uploads, the scan workspace, scenarios, history and instance administration, all on the server's API. A mock mode runs without a server; see [Use the web app](getting-started/web.md). |
+| Deployment | `docker`, `deploy` | Container images, published with every release | A [Docker Compose stack](deploy/homelab.md) for one machine, and one for [Komodo](deploy/komodo.md). |
 
 ## Data flow
 
@@ -27,9 +27,18 @@ files that build and deploy them.
 5. The web app shows the result on a diagram, and every change to a resource or input is
    re-evaluated as a scenario.
 
-On `main` today, steps 1 to 4 run in the server for zip uploads and agent submissions, with
-the estimate engine only; the load engine runs through the Python API. The web app shows
-step 5 on sample data.
+The command line runs steps 2 to 4 on your machine and prints the result. In the server they run in these
+processes:
+
+| Process | What it does |
+| --- | --- |
+| API | Answers the web app and the agent, takes uploads, and works out unsaved scenarios in a pool of evaluation processes |
+| Worker | Parses uploads, evaluates each scan and saved scenario, and compares versions. No internet access |
+| Pricing worker | Downloads price lists and imports snapshots. Reads no uploaded code |
+| Scheduler | Queues the price refreshes, and at its start what an upgrade leaves to do |
+
+They share PostgreSQL, which holds everything that lasts, Redis, which holds sessions, rate limits, the
+job queue and progress events, and a folder where uploads wait for the worker.
 
 ## History
 

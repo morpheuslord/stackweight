@@ -10,10 +10,80 @@ response schema, is the OpenAPI document:
   match the server code; regenerate it with
   `uv run stackweight-server openapi export --out apps/web/lib/api/openapi.json`.
 
+Paths on this page leave out `/api/v1`.
+
+## Try it with curl
+
+Most scripts should use an agent key, which a maintainer makes in the project's settings under **Agent
+keys**. With the scopes `scan.submit` and `results.read` it can send a stack and read what came of it:
+
+```sh
+API=https://stackweight.example.com/api/v1
+KEY=swk_...
+PROJECT=$(curl -sS -H "Authorization: Bearer $KEY" $API/agent/whoami | jq -r .project_id)
+
+stackweight parse ./infra --out stack.json
+jq -n --slurpfile s stack.json '{format: 2, message: "From the pipeline", stack: $s[0]}' \
+  | gzip > push.json.gz
+curl -sS -H "Authorization: Bearer $KEY" -H 'Content-Type: application/gzip' \
+  --data-binary @push.json.gz $API/projects/$PROJECT/scans/agent
+```
+
+The answer is the new scan, as it stands before it is worked out:
+
+```json
+{
+  "id": "01a2ae0e-f124-7e10-aedd-0d84fca624d6",
+  "number": 6,
+  "display_name": "Scan #6",
+  "source": "agent",
+  "status": "evaluating",
+  "short_id": "e720588",
+  "message": "From the pipeline",
+  "branch": "main",
+  "web_url": "https://stackweight.example.com/home-lab/p/photo-shop/scans/01a2ae0e-f124-7e10-aedd-0d84fca624d6",
+  "total_usd": null,
+  "holds_users": null,
+  ...
+}
+```
+
+Ask for it again until `status` is `done` or `failed` (then `error` says why):
+
+```sh
+curl -sS -H "Authorization: Bearer $KEY" $API/scans/01a2ae0e-f124-7e10-aedd-0d84fca624d6 \
+  | jq '{status, total_usd, holds_users}'
+```
+
+```json
+{
+  "status": "done",
+  "total_usd": "10126.61793309800121843510000",
+  "holds_users": 595862.0689655172
+}
+```
+
+`holds_users` is how many users the system can carry before its first limit is full. Money is decimal
+text, so that nothing is lost on the way; round it when you show it. The examples on this page use the
+photo shop of [Several deployments, one system](../getting-started/deployments.md) with its made-up
+prices. The [agent](../getting-started/agent.md) does all this with one command.
+
+What an agent key may not do, such as saving load definitions, needs a person's session. It is kept in a
+cookie file, and every request that changes something repeats the CSRF token:
+
+```sh
+curl -sS -c cookies.txt -H 'Content-Type: application/json' \
+  -d '{"email": "you@example.com", "password": "..."}' $API/auth/login
+CSRF=$(awk '$6 == "sw_csrf" {print $7}' cookies.txt)
+
+curl -sS -b cookies.txt -H "X-CSRF-Token: $CSRF" -H 'Content-Type: application/json' \
+  -d '{"name": "Home lab", "slug": "home-lab"}' $API/orgs
+```
+
 ## Authentication
 
 | Caller | How | Notes |
-|---|---|---|
+| --- | --- | --- |
 | A person | The `sw_session` cookie set by `POST /api/v1/auth/login` (or single sign-on) | Requests other than `GET`, `HEAD` and `OPTIONS` must send the `X-CSRF-Token` header with the value of the `sw_csrf` cookie. |
 | The scan agent | `Authorization: Bearer swk_...` | An agent key works on its own project only: `GET /api/v1/agent/whoami`, submitting scans, and what its scopes allow (`results.read` reads scans and results, `scans.manage` renames and deletes scans, `history.write` starts, merges and tags branches). |
 | A person's machine | `Authorization: Bearer swk_...` | A personal key, handed out by [signing in with a code](#signing-in-with-a-code). It works on every project its person may use, and does what both its scopes and the person's role allow. |
@@ -28,12 +98,13 @@ Every error is an RFC 9457 problem document with media type `application/problem
   "title": "Not found",
   "status": 404,
   "detail": "The scan does not exist or you cannot see it.",
+  "instance": "/api/v1/scans/01a2ae0e-f124-7e10-aedd-0d84fca624d6",
   "code": "optional_machine_readable_code"
 }
 ```
 
 | Status | Meaning |
-|---|---|
+| --- | --- |
 | 400 | The body could not be read (bad multipart or gzip data). |
 | 401 | Not signed in, or the credentials are not valid. |
 | 403 | You can see the object but your role does not allow the action. |
@@ -45,18 +116,19 @@ Every error is an RFC 9457 problem document with media type `application/problem
 | 422 | The request is not valid; `errors` lists each problem with its location. |
 | 428 | `If-Match` is missing. |
 | 429 | Rate limited; `Retry-After` says when to try again. |
+| 502 | An outside service the request needs, the AI provider, refused or could not be reached. |
+| 503 | A part of the server is not ready. Try again. |
 
 Responses never contain stack traces or file contents.
 
 ## Endpoints
 
-Permissions are those of the design's permission table: organisation roles (owner, admin,
-member) and project roles (maintainer, editor, viewer) granted to users or teams.
+[Access control](../rbac.md) says which role has which permission.
 
 ### Sign-in
 
 | Method and path | Who | Purpose |
-|---|---|---|
+| --- | --- | --- |
 | `POST /auth/login`, `POST /auth/logout`, `GET /auth/me` | anyone / session | Sign in, sign out, the signed-in user. Login takes `{"email", "password", "remember"}`; `remember: true` ("Keep me signed in") sets persistent cookies for `SESSION_REMEMBER_DAYS`, otherwise the cookies end with the browser |
 | `POST /auth/password` | session | Change the password; ends other sessions |
 | `GET /auth/config` | anyone | What the sign-in page may offer: `{"oidc": {"enabled"}, "password_reset", "remember_days"}`. `password_reset` is true when a mail provider is configured; `remember_days` is how long "Keep me signed in" lasts |
@@ -111,7 +183,7 @@ person may try 20 short codes in ten minutes; then the answer is 429.
 ### Organisations, teams and projects
 
 | Method and path | Permission | Purpose |
-|---|---|---|
+| --- | --- | --- |
 | `GET,POST /orgs` | session | List and create organisations |
 | `GET,PATCH,DELETE /orgs/{org_id}` | `org.read` / `org.settings.update` / `org.delete` | One organisation; `GET` includes `my_permissions` |
 | `GET,POST /orgs/{org_id}/members`, `PATCH,DELETE /orgs/{org_id}/members/{user_id}` | `org.read` / `org.members.manage` | Members and roles |
@@ -139,7 +211,10 @@ the code it was read from, off by default), `apply_free_allowances` (take the
 providers' always-free monthly allowances off estimates, on by default), `discounts`
 (percent per provider, for example `{"aws": "8"}`; the map is replaced whole, so `{}`
 clears it), `credits` (dollars a month per provider, for example `{"aws": "100"}`, replaced
-whole too), `month_hours` (1 to 744, 730 by default) and `commitments`
+whole too), `month_hours` (1 to 744, 730 by default), `estimate_month` (1 to 120: which month of the
+stack's life is priced, so how far stored data has grown), `viewers` (where the users are, as shares
+per edge geography that add up to 1), `default_regions` (per provider, the region of resources whose
+code names none), `default_definition_set_id` (the load definition in use) and `commitments`
 (up to 20 of `{provider, kind, coverage_percent, term_years, payment, discount_percent}`, with
 `kind` `savings_plan` or `reserved`, `term_years` 1 or 3 and `payment` `no_upfront`,
 `partial_upfront` or `all_upfront`; `discount_percent` is optional and says what the
@@ -161,7 +236,7 @@ that fired. The list reads these figures for every project in one query.
 ### Scans
 
 | Method and path | Permission | Purpose |
-|---|---|---|
+| --- | --- | --- |
 | `POST /projects/{project_id}/scans/upload` | `scan.create` | Upload a zip archive; answers 202 with the queued scan. `branch`, `message`, `parent` and `new_history` say where it goes |
 | `POST /projects/{project_id}/scans/agent` | agent key with `scan.submit` | Push a version, as a gzip bundle or a gzip `ParsedStack`; answers 202 with the scan and its `web_url` |
 | `GET /projects/{project_id}/scans` | `scan.read` | The project's scans, newest first; each carries `summary` from its latest baseline evaluation (`evaluated_at`, `monthly_usd`, `coverage_score`, `top_bottleneck`), or `null` before one exists |
@@ -183,6 +258,12 @@ and deletes the archive afterwards unless the project keeps uploads.
 An upload becomes the next scan of `main`. Query parameters or form fields change that: `branch`
 (a branch that exists), `message` (up to 500 characters), `parent` (the scan it follows, see
 `not_latest` below) and `new_history=true` (start `branch` anew, with nothing before it).
+
+```sh
+curl -sS -b cookies.txt -H "X-CSRF-Token: $CSRF" \
+  -F file=@shop.zip -F branch=third-server -F 'message=A third API server' \
+  $API/projects/$PROJECT/scans/upload
+```
 
 **What every scan has.** Besides its number a scan has `short_id` (the first 7 characters of a hash
 of its content, `null` until it is read), `message`, `branch`, `parents` (scan ids: none for a first
@@ -267,7 +348,7 @@ A project's scans are versions of one system. `ref` below is any name for a vers
 its number (`14`), its short id, a tag, or a branch, which means its newest scan.
 
 | Method and path | Permission | Purpose |
-|---|---|---|
+| --- | --- | --- |
 | `GET /projects/{project_id}/history` | `scan.read` | Versions and what happened between them, newest first. Takes `branch`, `events` (true by default), `limit` (1 to 200) and `cursor` (the `next` of the page before) |
 | `GET /projects/{project_id}/history/chart?metric=price\|load` | `scan.read` | One point per version and event, oldest first, with `parents` to draw the branches; `needs` is the users the load definition asks for |
 | `GET /projects/{project_id}/changes?from=REF&to=REF` | `scan.read` | What differs and why the price moved. `same_inputs=true` prices both sides with today's prices and load, so only edits are left |
@@ -296,6 +377,29 @@ scan before, and `comparison`: `none` for a first scan, `working`, `ready` or `f
 }
 ```
 
+The answer of `GET /projects/{project_id}/history` is `{branches, rows, next}`. `branches` are as in
+`GET /projects/{project_id}/branches`, `scan` in a row is the whole scan, and `next` is `null` on the last
+page. The chart has less, for drawing:
+
+```json
+{
+  "metric": "load",
+  "points": [
+    {
+      "ref": "01a2ae0c-59b5-753d-a600-f8495833c689",
+      "number": 1,
+      "kind": "scan",
+      "at": "2026-12-25T16:32:54.696058Z",
+      "branch": "main",
+      "parents": [],
+      "value": 397241.3793103448
+    },
+    ...
+  ],
+  "needs": 200000.0
+}
+```
+
 A version keeps the price of its time. After a price pull, an upgrade, or a change to the load
 definition or the settings, the newest scan of each open branch and the live scan are evaluated
 again. When the total of one moved, that is an event.
@@ -303,8 +407,31 @@ again. When the total of one moved, that is an event.
 **Comparisons.** The newest scan is compared with the one before as soon as both are evaluated. Any
 other pair is worked out by a worker when first asked for: the answer is 202 with
 `{"job", "progress"}`, and the same request answers 200 once it is done. A finished comparison is
-kept for good and has an `ETag`. `steps` are the causes, and their `usd` add up to `delta_usd`
-exactly:
+kept for good and has an `ETag`. A client can follow the `job` with
+`GET /projects/{project_id}/changes/{job}/events`, which ends with `done`, or ask again after a second:
+
+```sh
+curl -sS -H "Authorization: Bearer $KEY" \
+  "$API/projects/$PROJECT/changes?from=main&to=third-server"
+```
+
+```json
+{
+  "before": {"total_usd": "4633.151698898794051294200000", "coverage": 0.9166666666666666, ...},
+  "after": {"total_usd": "4708.881698898793881294200000", "coverage": 0.9285714285714286, ...},
+  "delta_usd": "75.729999999999830000000000",
+  "same_inputs": false,
+  "steps": [...],
+  "resources": [...],
+  "deployments": [...],
+  "scenes": [...],
+  "summary": "The largest rise is api-3 (+$493). The system now holds up to 595,862 users, up from 397,241.",
+  ...
+}
+```
+
+[Comparison format](comparison.md) describes every field. `steps` are the causes, and their `usd` add up
+to `delta_usd` exactly:
 
 ```json
 {
@@ -339,14 +466,83 @@ deployment, and so is the load definition. What both changed differently is a co
 `dry_run` nothing is saved: the answer has the `conflicts`, and without any the `change` the merge
 would make. Without it conflicts give 409 `merge_conflict`. A merge is a scan with two parents.
 
+From a branch to a merge, with a key that has `history.write`:
+
+```sh
+post() {
+  curl -sS -H "Authorization: Bearer $KEY" -H 'Content-Type: application/json' \
+    -d "$2" "$API/projects/$PROJECT/$1"
+}
+
+post branches '{"name": "third-server", "from": "main"}'
+# send a scan to the branch, then see what merging it would do:
+post merges '{"from": "third-server", "dry_run": true}' | jq '.conflicts, .change.summary'
+post merges '{"from": "third-server", "message": "Take the third server"}' | jq '.scan.number'
+```
+
+```text
+[]
+"The largest rise is api-3 (+$493). The system now holds up to 595,862 users, up from 397,241."
+4
+```
+
+**Tags and earlier versions.** `PUT /projects/{project_id}/tags/launch` with `{"scan": "1"}` names a
+version, and `POST /projects/{project_id}/restores` with `{"scan": "launch"}` makes a new scan of it:
+
+```json
+{"name": "launch", "scan_id": "01a2ae0c-59b5-753d-a600-f8495833c689", "number": 1, "created_at": "2026-12-25T16:34:53.084547Z"}
+```
+
 ### Deployments and request flow
 
 | Method and path | Permission | Purpose |
-|---|---|---|
+| --- | --- | --- |
 | `GET /projects/{project_id}/deployments` | `scan.read` | The deployments of a branch's newest scan (`main` by default): framework, clouds, what Kubernetes runs on, role, cost and what each uses of the others; `overlaps`, `crossings` between clouds and the `settings` |
 | `PUT /projects/{project_id}/deployments` | `project.settings.update` | Replace the settings; needs `If-Match` with the version from `ETag` |
 | `GET /scans/{scan_id}/copies` | `scan.read` | Total, coverage and load of each test or staging copy |
 | `GET /scans/{scan_id}/flow` | `scan.read` | One action of the load definition followed through every deployment and cloud |
+
+```json
+{
+  "scan_id": "01a2ae0c-59b5-753d-a600-f8495833c689",
+  "number": 1,
+  "version": 0,
+  "settings": {"roles": {}, "copy_of": {}, "order": [], "owners": {}, "clusters": {}, "names": {}},
+  "deployments": [
+    {
+      "name": "photos",
+      "root": "photos",
+      "framework": "terraform",
+      "providers": ["aws"],
+      "role": "live",
+      "resources": 2,
+      "uses": [
+        {
+          "deployment": "base",
+          "address": "infra:aws_sqs_queue.events",
+          "label": "events queue in base"
+        }
+      ],
+      ...
+    },
+    ...
+  ],
+  "overlaps": [],
+  "crossings": [
+    {"source": "aws", "target": "azure", "gb_per_month": 24333.333333333332, "adds_ms": 4.1, "usd": null}
+  ],
+  ...
+}
+```
+
+To mark the deployment `staging` as a copy, send the version you read in `If-Match` (0 before the first
+change), and all settings that should stay:
+
+```sh
+curl -sS -X PUT -b cookies.txt -H "X-CSRF-Token: $CSRF" -H 'If-Match: "0"' \
+  -H 'Content-Type: application/json' -d '{"roles": {"staging": "copy"}}' \
+  $API/projects/$PROJECT/deployments
+```
 
 **Settings.** `{roles, copy_of, order, owners, clusters, names}`, all by deployment name and all
 optional. A deployment is part of the live system unless `roles` says `copy`; a copy has a total of
@@ -364,12 +560,48 @@ happens. `set=name=value`, which can be repeated, works everything out with anot
 load definition; `inputs` lists the ones the action depends on. `hops` are in order, each with its
 `parent` and `level`, `per_s` at the peak, `used` (share of its fullest limit, 1 is full), `usd`,
 `adds_ms` and `waits` (whether the user waits for it). A project without a load definition gives 409
-`no_load`.
+`no_load`, and a `set` that names no number of it 422 `bad_value`.
+
+```sh
+curl -sS -H "Authorization: Bearer $KEY" \
+  "$API/scans/$SCAN/flow?action=share_photo&scale=2&set=users=400000"
+```
+
+```json
+{
+  "action": "share_photo",
+  "title": "Share photo",
+  "scale": 2.0,
+  "inputs": [
+    {"name": "users", "title": "Users", "value": 400000.0, "default": 200000.0, "unit": "users"},
+    ...
+  ],
+  "hops": [
+    {
+      "id": "h2",
+      "parent": "h1",
+      "level": 1,
+      "label": "media bucket in base",
+      "deployment": "base",
+      "detail": "stores a file of 2 MB",
+      "adds_ms": 50.0,
+      "waits": true,
+      ...
+    },
+    ...
+  ],
+  "waited_ms": 90.0,
+  ...
+}
+```
+
+Beside `hops` it has `total_usd` a month, `waited_ms`, `over` (the hops past a limit), `unpriced` and
+`notes`. [Follow a request](../getting-started/request-flow.md) shows how to read it.
 
 ### Scenarios and evaluation
 
 | Method and path | Permission | Purpose |
-|---|---|---|
+| --- | --- | --- |
 | `GET,POST /scans/{scan_id}/scenarios` | `scan.read` / `scenario.write` | List scenarios (baseline first) and create one, empty, with content or copied from another |
 | `GET,PATCH,DELETE /scenarios/{scenario_id}` | `scan.read` / `scenario.write` | One scenario |
 | `POST /scenarios/{scenario_id}/evaluate` | `scan.read` | Evaluate a saved scenario and store the result |
@@ -405,12 +637,61 @@ stack with the usage the load produced. The response holds:
 - `sweep`: utilisation and monthly cost at a series of driver scales. Interactive
   evaluations leave it out unless asked with `?sweep=true`; after a saved scenario is
   evaluated, a background job computes it and `GET /evaluations/{evaluation_id}` returns it.
+- `access`: whether the stack's own rules allow each step the load takes, where a rule decides.
+- `unpriced`: why each part without a price has none.
 - `timeline`: the load over time, when `load_inputs.load_profile` of the scenario or `load_profile`
   of the definition set gives one; `null` otherwise. See
   [Load over time](load-model.md). A profile runs up to 31 days in at most 20,000 steps, with
   up to 20,000 points and 50 events; more gives 422.
 - `notes`: what the evaluation could not do, such as changes for addresses the scan does not
   hold (ignored) or a project without definitions (no load, usage-based costs unpriced).
+
+**Load over time.** To play a spike through a scan without saving anything, send it a scenario with a
+[load profile](../definitions.md#load-profile). Here the shop has half a million users:
+
+```sh
+curl -sS -H "Authorization: Bearer $KEY" -H 'Content-Type: application/json' \
+  -d '{"load_inputs": {"load_profile": {"kind": "spike", "to": 5, "rise": "2m", "hold": "40m"}}}' \
+  $API/scans/$SCAN/evaluate | jq '.timeline | {profile, summary, findings}'
+```
+
+```json
+{
+  "profile": {"kind": "spike", "duration_s": 6420.0, "step_s": 4.458333333333333, "repeats": false, ...},
+  "summary": {
+    "requests": 6049300.0,
+    "failed": 2361400.0,
+    "error_rate": 0.39036,
+    "worst_p95_ms": 60000.0,
+    "worst_action": "share_photo",
+    "first_problem": "infra:aws_instance.api: CPU is over capacity from 00:31 for 45 min, needing 210% at the worst. Nothing adds instances.",
+    "holds": false
+  },
+  "findings": [
+    {
+      "kind": "overloaded",
+      "severity": "breaks",
+      "at_s": 1841.2916666666665,
+      "lasts_s": 2675.0,
+      "address": "infra:aws_instance.api",
+      "limit": "cpu_ms_per_s",
+      "label": "CPU",
+      "fixes": [{"do": "infra:aws_instance.api: run 6 instances instead of 2", "holds": true, ...}],
+      ...
+    },
+    ...
+  ]
+}
+```
+
+`timeline` also has the series to draw, `survival` (what holds together) and the cost of that time.
+[How load is worked out](load-model.md) lists every field.
+
+**What a scenario holds.** All of it is optional: `overrides` (`{address: {attribute: value}}`), `toggles`
+(`{address: false}` switches a resource off), `added_resources`, `attribute_fills` and `variable_fills`
+(values for what the parser could not know), `load_inputs` (`driver_values`, `peak_factor`,
+`load_profile` and others), `pricing` and `definition_set_version_id`. To try a bigger machine for one request:
+`{"overrides": {"aws_instance.api": {"instance_type": "m6i.xlarge"}}}`.
 
 **Progress of an inline evaluation.** A sweep takes seconds on a large stack. To show how far
 it has got, pick a token of 16 to 64 letters, digits, `-` or `_` (a random one, such as 18
@@ -458,16 +739,66 @@ for one.
 `monthly_usd,state,reason,sku`. Text cells that a spreadsheet would read as a formula are
 prefixed with `'`.
 
+### AI explanations
+
+Optional and off by default; [AI explanations](../deploy/ai-explanations.md) says how to turn them on.
+Only a person can ask, not an agent key (403 `agent_key_not_allowed`).
+
+| Method and path | Permission | Purpose |
+| --- | --- | --- |
+| `GET /scans/{scan_id}/ai-status` | `scan.read` | Whether explanations can be asked for here: `available`, else `reason` (`instance_off`, `not_configured`, `org_off` or `agent_key`) with a `message`; the provider, the model and the host they are sent to |
+| `POST /scans/{scan_id}/explain/preview` | `scan.read` | The exact text that would be sent (`system` and `prompt`), without sending it |
+| `POST /scans/{scan_id}/explain` | `scan.read` | Ask. Answers with `text`, `provider`, `model`, `input_tokens`, `output_tokens`, `duration_ms` and `truncated` |
+| `GET,PUT /admin/ai` | `instance.settings.update` | The instance's settings: `enabled`, `provider`, `model`, `base_url`, `api_key`. A key is written, never read: the answer has `api_key_set` and `api_key_last4`. Fields left out keep their value; changing the provider drops the model and the key |
+| `POST /admin/ai/models` | `instance.settings.update` | The model ids a provider offers, for `{provider, base_url?, api_key?}` |
+| `POST /admin/ai/test` | `instance.settings.update` | Send a short fixed prompt with the saved settings. A provider failure is `ok: false` with an `error`, not an HTTP error |
+
+Both `explain` requests take the same body: `topic` (`overview`, `load`, `cost`, `bottlenecks`,
+`division`, `access`, `resource` or `question`), and optionally `scenario`, `address` (the resource for
+`resource`) and `question` (up to 500 characters, for `question`):
+
+```sh
+curl -sS -b cookies.txt -H "X-CSRF-Token: $CSRF" -H 'Content-Type: application/json' \
+  -d '{"topic": "question", "question": "Why is the API the first to fill up?"}' \
+  $API/scans/$SCAN/explain
+```
+
+While they are off the answer is 409 with the code `ai_instance_off`, `ai_not_configured` or `ai_org_off`.
+A provider that refuses, fails or takes too long gives 502 `provider_error`, and more than
+`AI_REQUESTS_PER_HOUR` questions an hour 429.
+
 ### Definitions
 
 | Method and path | Permission | Purpose |
-|---|---|---|
+| --- | --- | --- |
 | `GET,POST /projects/{project_id}/definition-sets` | `project.read` / `definitions.write` | List the project's definition sets, and create one with its first version (`{name, source_yaml, message?}`) |
 | `GET,PUT /definition-sets/{set_id}` | `project.read` / `definitions.write` | One set with its newest version in full and a list of every version; `PUT {source_yaml, name?, message?}` stores the next version |
 | `GET /definition-sets/{set_id}/versions/{version}` | `project.read` | One saved version with its YAML |
 | `POST /definition-sets/validate` | session; `scan.read` on `scan_id` | Check `{source_yaml, scan_id?}` without saving |
 | `GET /projects/{project_id}/load/versions` | `scan.read` | The newest 200 versions of the load definition the project uses, each with `message`, `author`, changed lines (`diff`), the scans that used it (`used_by`), and what it did to the newest scan (`delta_usd`, `holds_before`, `holds_after`) |
 | `GET /projects/{project_id}/load/changes?from=&to=` | `scan.read` | Two versions, by number or id: changed lines, changed settings (`keys`), and the newest scan of `main` worked out with both. Counts towards `CHANGES_PER_HOUR` |
+
+```sh
+jq -n --rawfile y load.yaml '{name: "Photo shop", source_yaml: $y, message: "First version"}' \
+  | curl -sS -b cookies.txt -H "X-CSRF-Token: $CSRF" -H 'Content-Type: application/json' \
+      -d @- $API/projects/$PROJECT/definition-sets
+```
+
+A later version goes to `PUT /definition-sets/{set_id}`. What it did is then in
+`GET /projects/{project_id}/load/changes?from=1&to=2`:
+
+```json
+{
+  "before": 1,
+  "after": 2,
+  "keys": [{"key": "users", "before": "200000", "after": "500000"}],
+  "before_usd": "4633.151698898794051294200000",
+  "after_usd": "10050.88793309800146443510000",
+  "delta_usd": "5417.736234199207413140900000",
+  "holds_before": 397241.3793103448,
+  ...
+}
+```
 
 Every save compiles the YAML first and stores a new version only when it has no errors;
 earlier versions are kept, so scenarios that name one still evaluate the same way. A set
@@ -483,7 +814,7 @@ and relations that route around a cycle of the scan's resources are errors.
 ### Benchmarks
 
 | Method and path | Permission | Purpose |
-|---|---|---|
+| --- | --- | --- |
 | `GET /benchmarks?type=&dimension=` | session | The shipped library, each entry with its source |
 | `GET /projects/{project_id}/benchmarks?type=&dimension=` | `project.read` | The project's imported results, then the library under them |
 | `POST /projects/{project_id}/benchmarks/import` | `benchmarks.import` | Import a tool's output as the project's results |
@@ -512,7 +843,7 @@ cannot be read gets 422 with the reason.
 ### Catalog
 
 | Method and path | Permission | Purpose |
-|---|---|---|
+| --- | --- | --- |
 | `GET /catalog/options?provider=&type=&attribute=&region=` | session | Allowed values for an attribute, such as the instance types offered in a region |
 
 Values come from the active price snapshot: the type's cost model names the price attribute
@@ -525,7 +856,7 @@ attribute, and holds at most 1,000 values (`truncated` says when there were more
 ### Pricing
 
 | Method and path | Permission | Purpose |
-|---|---|---|
+| --- | --- | --- |
 | `GET /pricing/status` | session | Active and latest snapshot per provider |
 | `POST /pricing/refresh` | `instance.pricing.refresh` | Queue a download for the listed providers (`{"providers": ["aws", "vercel"], "force": false}`); every provider when the list is left out |
 | `POST /pricing/import?force=false` | `instance.pricing.refresh` | Upload a snapshot file (gzip) and queue its import |
@@ -539,7 +870,7 @@ attribute, and holds at most 1,000 values (`truncated` says when there were more
 Superadmins only; everyone else gets 403.
 
 | Method and path | Permission | Purpose |
-|---|---|---|
+| --- | --- | --- |
 | `GET /admin/users` | `instance.users.manage` | Every user, by email, with `disabled`, `is_superadmin`, `totp_enabled` and their organisation slugs |
 | `PATCH /admin/users/{user_id}` | `instance.users.manage` | `{"disabled": true}` disables an account and ends its sessions; `{"is_superadmin": false}` revokes instance administration |
 | `GET /admin/orgs` | `instance.settings.update` | Every organisation with `member_count` and `project_count` |
@@ -556,7 +887,9 @@ organisation.
 ### Health
 
 | Method and path | Who | Purpose |
-|---|---|---|
+| --- | --- | --- |
 | `GET /healthz` | anyone | The process is running |
 | `GET /readyz` | anyone | PostgreSQL and Redis answer (503 otherwise); `evaluation` reads `restarted` after stopped evaluation processes were replaced |
-| `GET /metrics` | `METRICS_ALLOWED_CIDRS` | Prometheus metrics |
+| `GET /metrics` | `METRICS_ALLOWED_CIDRS` | [Prometheus metrics](../deploy/homelab.md#metrics) |
+
+These three are at the root of the API, not under `/api/v1`, and a reverse proxy should not route them.
