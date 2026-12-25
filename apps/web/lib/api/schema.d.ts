@@ -820,6 +820,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{project_id}/scans/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Work out a push without saving it
+         * @description Return what a system would cost and hold under the project's prices and settings.
+         *
+         *     Nothing is saved. An agent key needs the ``results.read`` scope.
+         */
+        post: operations["preview_api_v1_projects__project_id__scans_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/scans/{scan_id}/content": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get what a scan holds
+         * @description Return a scan's parsed stack and load definition, for ``stackweight pull``.
+         *
+         *     There is no code in it. An agent key needs the ``results.read`` scope.
+         */
+        get: operations["content_api_v1_scans__scan_id__content_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/device": {
         parameters: {
             query?: never;
@@ -3816,6 +3860,23 @@ export interface components {
             estimated_bytes: number | null;
         };
         /**
+         * Crossing
+         * @description Data one deployment sends another on a different cloud.
+         */
+        Crossing: {
+            /** Source */
+            source: string;
+            /** Target */
+            target: string;
+            source_cloud: components["schemas"]["ProviderName"];
+            target_cloud: components["schemas"]["ProviderName"];
+            /** Gb Per Month */
+            gb_per_month: number;
+            /** Adds Ms */
+            adds_ms: number | null;
+            usd: components["schemas"]["Money"] | null;
+        };
+        /**
          * DefinitionSetCreateIn
          * @description A new definition set and the YAML of its first version.
          */
@@ -4048,6 +4109,55 @@ export interface components {
             framework_after?: components["schemas"]["Framework"] | null;
             before_usd?: components["schemas"]["Money"] | null;
             after_usd?: components["schemas"]["Money"] | null;
+        };
+        /**
+         * DeploymentFigures
+         * @description One deployment of the live system.
+         *
+         *     Attributes:
+         *         name: The deployment.
+         *         usd: What it costs a month; ``None`` when nothing in it has a price.
+         *         unpriced: How many of its resources have a part without a price.
+         *         loaded: Whether the load definition reaches it.
+         *         used: Share of its fullest limit at the peak.
+         */
+        DeploymentFigures: {
+            /** Name */
+            name: string;
+            usd: components["schemas"]["Money"] | null;
+            /**
+             * Unpriced
+             * @default 0
+             */
+            unpriced: number;
+            /**
+             * Loaded
+             * @default false
+             */
+            loaded: boolean;
+            /** Used */
+            used?: number | null;
+        };
+        /**
+         * DeploymentLink
+         * @description One deployment using something another one declares.
+         *
+         *     Attributes:
+         *         source: The resource that uses it.
+         *         target: The resource it uses, in another deployment.
+         *         attribute: The setting that names it.
+         *         reason: How the two were joined, such as "output queue_url" or "both name the queue
+         *             shop-events".
+         */
+        DeploymentLink: {
+            /** Source */
+            source: string;
+            /** Target */
+            target: string;
+            /** Attribute */
+            attribute?: string | null;
+            /** Reason */
+            reason: string;
         };
         DeploymentName: string;
         /**
@@ -4720,6 +4830,54 @@ export interface components {
             retrieved?: string | null;
         };
         /**
+         * Figures
+         * @description The total, what it holds, and what is missing from both.
+         *
+         *     Attributes:
+         *         total_usd: The monthly total of the live system.
+         *         holds_users: Users it holds before its first limit is reached.
+         *         needs_users: Users the load definition asks for.
+         *         first: The limit that is reached first.
+         *         unpriced: Short names of what has a part without a price.
+         *         without_prices: Clouds in the system with no price list at all.
+         *         with_prices: Clouds in the system with one.
+         *         deployments: Each live deployment, in order.
+         *         crossings: What goes from one cloud to another, the most first.
+         */
+        Figures: {
+            total_usd: components["schemas"]["Money"];
+            /** Holds Users */
+            holds_users?: number | null;
+            /** Needs Users */
+            needs_users?: number | null;
+            first?: components["schemas"]["Limit"] | null;
+            /**
+             * Unpriced
+             * @default []
+             */
+            unpriced: string[];
+            /**
+             * Without Prices
+             * @default []
+             */
+            without_prices: components["schemas"]["ProviderName"][];
+            /**
+             * With Prices
+             * @default []
+             */
+            with_prices: components["schemas"]["ProviderName"][];
+            /**
+             * Deployments
+             * @default []
+             */
+            deployments: components["schemas"]["DeploymentFigures"][];
+            /**
+             * Crossings
+             * @default []
+             */
+            crossings: components["schemas"]["Crossing"][];
+        };
+        /**
          * Finding
          * @description Something in the rules worth a look, in plain words.
          */
@@ -5274,6 +5432,23 @@ export interface components {
             disabled?: boolean | null;
             /** Is Superadmin */
             is_superadmin?: boolean | null;
+        };
+        /**
+         * InventoryStats
+         * @description File counts for the scanned stack.
+         */
+        InventoryStats: {
+            /** Files Total */
+            files_total: number;
+            /** Files Parsed */
+            files_parsed: number;
+            /** Files Skipped */
+            files_skipped: number;
+            /**
+             * Config Tasks
+             * @default 0
+             */
+            config_tasks: number;
         };
         /**
          * InviteCreatedOut
@@ -6334,6 +6509,29 @@ export interface components {
         /** @enum {string} */
         OriginKind: "internet" | "cloudflare" | "cloudfront" | "addresses" | "network" | "group" | "service" | "unknown";
         /**
+         * Overlap
+         * @description The same real thing declared by two deployments. It is counted once, for its owner.
+         *
+         *     Attributes:
+         *         address: The resource that counts.
+         *         others: The same thing, as other deployments declare it.
+         *         reason: How it was recognised, such as "both are the bucket shop-media".
+         *         decided: Whether a person chose the owner; otherwise the first deployment has it.
+         */
+        Overlap: {
+            /** Address */
+            address: string;
+            /** Others */
+            others: string[];
+            /** Reason */
+            reason: string;
+            /**
+             * Decided
+             * @default false
+             */
+            decided: boolean;
+        };
+        /**
          * OverlapChoice
          * @description One deployment that could own an overlap.
          */
@@ -6373,6 +6571,47 @@ export interface components {
         };
         PairDict_float_: {
             [key: string]: number;
+        };
+        /**
+         * ParsedStack
+         * @description The canonical graph of one stack: resources, edges, unknowns and warnings.
+         *
+         *     ``stack_kind`` is the framework, or ``mixed`` for more than one; ``frameworks`` names them
+         *     all. A document of schema version 1.0 has no ``frameworks``. ``links`` are the uses one
+         *     deployment makes of another; ``outputs`` and ``states`` are what they were found with.
+         */
+        ParsedStack: {
+            schema_version: components["schemas"]["SchemaVersion"];
+            /** Tool Version */
+            tool_version: string;
+            /** Stack Kind */
+            stack_kind: components["schemas"]["Framework"] | "mixed";
+            /** Frameworks */
+            frameworks?: components["schemas"]["Framework"][];
+            /** Deployments */
+            deployments?: components["schemas"]["Deployment"][];
+            /** Overlaps */
+            overlaps?: components["schemas"]["Overlap"][];
+            /** Links */
+            links?: components["schemas"]["DeploymentLink"][];
+            /** Outputs */
+            outputs?: components["schemas"]["StackOutput"][];
+            /** States */
+            states?: components["schemas"]["StateStore"][];
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Resources */
+            resources: components["schemas"]["Resource-Output"][];
+            /** Edges */
+            edges: components["schemas"]["Edge"][];
+            /** Unknowns */
+            unknowns: components["schemas"]["UnknownRecord"][];
+            inventory: components["schemas"]["InventoryStats"];
+            /** Warnings */
+            warnings: components["schemas"]["StackWarning"][];
         };
         /**
          * PasswordChangeIn
@@ -6598,6 +6837,14 @@ export interface components {
                 number,
                 number
             ][];
+        };
+        /**
+         * PreviewOut
+         * @description The figures of a push that is not saved, beside those of the scan it would follow.
+         */
+        PreviewOut: {
+            before: components["schemas"]["Figures"] | null;
+            after: components["schemas"]["Figures"];
         };
         /**
          * PriceRowOut
@@ -7478,6 +7725,15 @@ export interface components {
         /** @enum {string} */
         SaturationMethod: "linear" | "bisection";
         /**
+         * ScanContentOut
+         * @description What a scan holds, as the agent that pushed it sent it.
+         */
+        ScanContentOut: {
+            stack: components["schemas"]["ParsedStack"];
+            /** Load Yaml */
+            load_yaml: string | null;
+        };
+        /**
          * ScanCounts
          * @description Resources against the scan before; the first three are null until compared.
          */
@@ -7813,6 +8069,8 @@ export interface components {
             /** Next Runs */
             next_runs: string[];
         };
+        /** @enum {string} */
+        SchemaVersion: "1.0" | "1.1";
         "Seconds-Input": number | string;
         "Seconds-Output": number;
         /**
@@ -8139,6 +8397,26 @@ export interface components {
             retrieved: string;
         };
         /**
+         * StackOutput
+         * @description A value one root offers to others: a Terraform output or a CloudFormation export.
+         *
+         *     Attributes:
+         *         name: The output's name, or the export's.
+         *         value: Its text when it is known, or as written (``${aws_sqs_queue.events.url}``).
+         *         targets: The resources it is read from.
+         *         deployment: The deployment that offers it, when the stack has several.
+         */
+        StackOutput: {
+            /** Name */
+            name: string;
+            /** Value */
+            value?: string | null;
+            /** Targets */
+            targets?: string[];
+            /** Deployment */
+            deployment?: string | null;
+        };
+        /**
          * StackWarning
          * @description A problem that did not stop the parse, such as a syntax error in one file.
          */
@@ -8148,6 +8426,24 @@ export interface components {
             /** Message */
             message: string;
             origin?: components["schemas"]["Origin"] | null;
+        };
+        /**
+         * StateStore
+         * @description Where a Terraform root keeps its state, or the state of another root it reads.
+         *
+         *     Attributes:
+         *         store: The place, such as ``s3:tf-state/infra.tfstate``; ``None`` when the code does
+         *             not say. Only names are kept, never credentials.
+         *         read_by: The data source that reads it; ``None`` for the root's own state.
+         *         deployment: The deployment, when the stack has several.
+         */
+        StateStore: {
+            /** Store */
+            store: string | null;
+            /** Read By */
+            read_by?: string | null;
+            /** Deployment */
+            deployment?: string | null;
         };
         /**
          * Step
@@ -11589,6 +11885,145 @@ export interface operations {
             };
             /** @description Signed in, but not allowed to do this */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    preview_api_v1_projects__project_id__scans_preview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        /** @description Gzip-compressed JSON, as a push in bundle format 2. Of its fields, `stack`, `load_yaml`, `branch` and `parent` are used. */
+        requestBody: {
+            content: {
+                "application/gzip": string;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PreviewOut"];
+                };
+            };
+            /** @description Not signed in, or the credentials are not valid */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Signed in, but not allowed to do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The object does not exist or you cannot see it */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The payload is too large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many comparisons this hour */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    content_api_v1_scans__scan_id__content_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scan_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScanContentOut"];
+                };
+            };
+            /** @description Not signed in, or the credentials are not valid */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Signed in, but not allowed to do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The object does not exist or you cannot see it */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };

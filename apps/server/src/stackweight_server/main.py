@@ -16,6 +16,7 @@ from stackweight_server import __version__
 from stackweight_server.api.v1 import (
     admin,
     agent_keys,
+    agent_scans,
     ai,
     auth,
     benchmarks,
@@ -152,6 +153,7 @@ def create_app(
     app.include_router(teams.router, prefix=API_PREFIX)
     app.include_router(projects.router, prefix=API_PREFIX)
     app.include_router(agent_keys.router, prefix=API_PREFIX)
+    app.include_router(agent_scans.router, prefix=API_PREFIX)
     app.include_router(device.router, prefix=API_PREFIX)
     app.include_router(scans.router, prefix=API_PREFIX)
     app.include_router(history.router, prefix=API_PREFIX)
