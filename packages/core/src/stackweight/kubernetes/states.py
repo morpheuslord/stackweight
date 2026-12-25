@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from typing import Final
 
-from stackweight.kubernetes.describe import CUSTOM, WORKLOAD_TYPES
+from stackweight.kubernetes.describe import CHART_TYPES, CUSTOM, WORKLOAD_TYPES
 from stackweight.models.resource import Resource
 from stackweight.models.values import AttrValue, Source
 
@@ -29,15 +29,19 @@ CLUSTER: Final = "cluster"
 """The address of the cluster a workload runs on."""
 CHOICE_TYPE: Final = "kubernetes_cluster"
 """The cluster that a stack's objects need and its code does not declare."""
-PLACED_TYPES: Final = WORKLOAD_TYPES | {
-    CHOICE_TYPE,
-    CUSTOM,
-    "kubernetes_gateway",
-    "kubernetes_ingress",
-    "kubernetes_persistent_volume",
-    "kubernetes_persistent_volume_claim",
-    "kubernetes_service",
-}
+PLACED_TYPES: Final = (
+    WORKLOAD_TYPES
+    | CHART_TYPES
+    | {
+        CHOICE_TYPE,
+        CUSTOM,
+        "kubernetes_gateway",
+        "kubernetes_ingress",
+        "kubernetes_persistent_volume",
+        "kubernetes_persistent_volume_claim",
+        "kubernetes_service",
+    }
+)
 """Types whose cost is somewhere else in the graph; the catalog has no model for them."""
 
 

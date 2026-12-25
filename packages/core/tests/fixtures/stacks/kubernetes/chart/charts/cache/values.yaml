@@ -1,0 +1,6 @@
+enabled: true
+size: 8Gi
+storageClass: ""
+resources:
+  requests: {cpu: 250m, memory: 1Gi}
+  limits: {memory: 1Gi}

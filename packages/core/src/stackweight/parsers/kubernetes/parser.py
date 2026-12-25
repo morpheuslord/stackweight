@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+from collections import Counter
 from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Final
 
 from stackweight.ingest.finders import Tree
 from stackweight.ingest.inventory import walk_files
@@ -17,11 +19,14 @@ from stackweight.models.parsed_stack import (
 )
 from stackweight.parsers.base import ParseOptions, RootParse
 from stackweight.parsers.kubernetes.build import build
+from stackweight.parsers.kubernetes.helm import ChartValues, render_chart
 from stackweight.parsers.kubernetes.kustomize import build_overlay
 from stackweight.parsers.kubernetes.objects import MAX_OBJECTS, ObjectSet, objects_in
 from stackweight.version import __version__
 
 __all__ = ["KubernetesParser"]
+
+_MAX_WARNINGS: Final = 50
 
 
 def _utc_now() -> datetime:
@@ -59,6 +64,8 @@ class KubernetesParser:
         root = root_dir.resolve().relative_to(base)
         tree, found = self._discovery(base)
         objects = ObjectSet()
+        if root in found.helm:
+            objects.merge(render_chart(tree, root, chart_values(options)))
         if root in found.kustomize:
             objects.merge(build_overlay(tree, root))
         if root in found.plain:
@@ -86,7 +93,7 @@ class KubernetesParser:
             )
             del objects.objects[MAX_OBJECTS:]
         built = build(objects)
-        warnings: list[StackWarning] = [*objects.warnings, *built.warnings]
+        warnings = _shortened([*objects.warnings, *built.warnings])
         parsed = len(objects.files)
         stack = ParsedStack(
             schema_version=SCHEMA_VERSION,
@@ -101,6 +108,29 @@ class KubernetesParser:
             warnings=warnings,
         )
         return RootParse(stack, frozenset(objects.files))
+
+
+def _shortened(warnings: list[StackWarning]) -> list[StackWarning]:
+    """Keep the first warnings of each sort; a folder of broken files would hide the rest."""
+    counts: Counter[str] = Counter()
+    kept: list[StackWarning] = []
+    for warning in warnings:
+        counts[warning.code] += 1
+        if counts[warning.code] <= _MAX_WARNINGS:
+            kept.append(warning)
+    for code, count in counts.items():
+        if count > _MAX_WARNINGS:
+            message = f"{count - _MAX_WARNINGS} more warnings like the last one of this kind"
+            kept.append(StackWarning(code=code, message=message))
+    return kept
+
+
+def chart_values(options: ParseOptions) -> ChartValues:
+    """Return the values files and settings among a parse's options."""
+    return ChartValues(
+        files=[f for f in options.var_files if f.name.lower().endswith((".yaml", ".yml"))],
+        settings=dict(options.var_overrides),
+    )
 
 
 def _manifests(tree: Tree, files: list[Path]) -> ObjectSet:

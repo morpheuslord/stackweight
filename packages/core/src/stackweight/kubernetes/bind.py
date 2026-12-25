@@ -32,7 +32,7 @@ from stackweight.kubernetes.cloud import (
     front_for,
     service_front,
 )
-from stackweight.kubernetes.describe import CUSTOM, WORKLOAD_TYPES
+from stackweight.kubernetes.describe import CHART_TYPES, CUSTOM, WORKLOAD_TYPES
 from stackweight.kubernetes.links import KIND_TYPES, Item, link
 from stackweight.kubernetes.pods import mappings
 from stackweight.kubernetes.pools import CLUSTER_TYPES, Cluster, find_clusters, known_list
@@ -485,7 +485,7 @@ class _Binder:
         for address in scope.members:
             resource = self.out.resources[address]
             update: dict[str, object] = {"placement": place}
-            if resource.type in WORKLOAD_TYPES or resource.type == CUSTOM:
+            if resource.type in WORKLOAD_TYPES | CHART_TYPES | {CUSTOM}:
                 added = dict(resource.attributes)
                 if cluster is not None:
                     added[CLUSTER] = _derived(cluster.address)
@@ -528,6 +528,10 @@ class _Binder:
         return placed
 
     def _workload_state(self, resource: Resource, scope: _Scope) -> AttrValue:
+        if resource.type in CHART_TYPES:
+            chart = _value(resource, "chart")
+            what = f"chart {chart}" if isinstance(chart, str) else "chart"
+            return not_known(f"the {what} is not in the stack, so what it runs is not known")
         if resource.type == CUSTOM:
             kind = _value(resource, "kind")
             return not_known(f"the operator behind {kind} decides what runs for it")

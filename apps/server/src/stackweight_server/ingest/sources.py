@@ -20,7 +20,12 @@ from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 from typing import Final
 
-from stackweight.ingest.archive import ALLOWED_SUFFIXES, EXTENSIONLESS_DIRS, extract_archive
+from stackweight.ingest.archive import (
+    ALLOWED_SUFFIXES,
+    EXTENSIONLESS_DIRS,
+    EXTENSIONLESS_NAMES,
+    extract_archive,
+)
 
 EDITABLE_FILE_BYTES: Final = 1_048_576
 """Largest file shown and edited as text (1 MiB); larger files are kept as they are."""
@@ -71,6 +76,8 @@ def is_parser_file(path: PurePosixPath) -> bool:
     """Whether the parsers read a file at ``path`` (the extractor keeps only these)."""
     lower = path.name.lower()
     if lower.endswith(tuple(ALLOWED_SUFFIXES)):
+        return True
+    if path.name in EXTENSIONLESS_NAMES:
         return True
     return "." not in path.name and any(part in EXTENSIONLESS_DIRS for part in path.parts[:-1])
 

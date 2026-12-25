@@ -1,0 +1,36 @@
+global:
+  registry: registry.example.com/store
+image:
+  tag: ""
+  pullPolicy: IfNotPresent
+settings: {LOG_LEVEL: info, CURRENCY: INR}
+defaults:
+  replicas: 2
+  resources: {cpu: 100, memory: 128}
+services:
+  frontend:
+    replicas: 3
+    port: 8080
+    cpu: 250
+    memory: 256
+    calls: [catalog, cart, checkout, currency, recommendation, ads]
+    autoscaling: {min: 3, max: 30, cpu: 60}
+  catalog: {port: 3550, cpu: 200, memory: 256}
+  cart: {port: 7070, cpu: 200, memory: 192, env: {REDIS_ADDR: '{{ include "names.full" . }}-cache:6379'}}
+  checkout: {port: 5050, cpu: 300, memory: 256, calls: [catalog, cart, currency, payment, shipping, mail]}
+  currency: {port: 7000}
+  payment: {port: 50051}
+  shipping: {port: 50052}
+  mail: {port: 8081, replicas: 1}
+  recommendation: {port: 8082, cpu: 250, memory: 512, calls: [catalog]}
+  ads: {port: 9555, cpu: 200, memory: 300}
+cache:
+  enabled: true
+  size: 32Gi
+ingress:
+  enabled: false
+  className: ""
+  annotations: {}
+  host: store.example.com
+nodeSelector: {}
+tolerations: []

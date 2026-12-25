@@ -29,6 +29,7 @@ class Tree:
         self._files: list[Path] = []
         self._known: set[Path] = set()
         self._claimed: set[Path] = set()
+        self._packed: list[Path] | None = None
         self._texts: dict[Path, str | None] = {}
 
     def add(self, directory: Path, files: Iterable[Path]) -> None:
@@ -42,6 +43,16 @@ class Tree:
         for path in self._files:
             if path not in self._claimed and (not suffixes or path.name.endswith(suffixes)):
                 yield path
+
+    def every(self) -> list[Path]:
+        """Return every file, claimed or not, relative to the base."""
+        return list(self._files)
+
+    def packed(self, directory: Path) -> list[Path]:
+        """Return the packed charts directly in ``directory``."""
+        if self._packed is None:
+            self._packed = [f for f in self._files if f.name.endswith(".tgz")]
+        return sorted(f for f in self._packed if f.parent == directory)
 
     def claim(self, paths: Iterable[Path]) -> None:
         """Keep later finders away from ``paths``."""

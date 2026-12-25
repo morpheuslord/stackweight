@@ -19,9 +19,10 @@ from pathlib import Path
 from typing import Any, Final
 
 from stackweight.ingest.finders import Tree
-from stackweight.ingest.kubernetes import KUSTOMIZATION_NAMES
+from stackweight.ingest.kubernetes import KUSTOMIZATION_NAMES, charts_of
 from stackweight.models.values import Origin
 from stackweight.parsers.kubernetes.documents import read_documents
+from stackweight.parsers.kubernetes.helm import ChartValues, render_chart
 from stackweight.parsers.kubernetes.kustomize.data import PatchError, child
 from stackweight.parsers.kubernetes.kustomize.entries import Entry, Selector
 from stackweight.parsers.kubernetes.kustomize.jsonpatch import apply_json_patch
@@ -142,6 +143,7 @@ class _Overlay:
                 self.warn(f"more than {MAX_OBJECTS} objects; the rest is left out", file, line)
                 del entries[MAX_OBJECTS:]
                 break
+        entries += self._charts(data, directory, file, line)
         self._generate(entries, data, directory, file, line)
         for name in _listed(data.get("components")):
             path = self._local(name, directory, file, line, "component")
@@ -196,6 +198,43 @@ class _Overlay:
             return self.build(path, chain, [])
         self.warn(f"{name} is not a manifest or a kustomization; left out", file, line)
         return []
+
+    def _charts(self, data: dict[str, Any], directory: Path, file: Path, line: int) -> list[Entry]:
+        """Render the charts a kustomization asks for, when they are in the stack."""
+        out: list[Entry] = []
+        for place, item in charts_of(data):
+            path = self._path(directory, place)
+            if path is None or self.tree.text(path / "Chart.yaml") is None:
+                source = f" from {item['repo']}" if item.get("repo") else ""
+                self.warn(
+                    f"the chart {item['name']}{source} is not in {place}, so what it runs is not "
+                    "counted; pull it there to include it",
+                    file,
+                    line,
+                )
+                continue
+            named = [item.get("valuesFile"), *_listed(item.get("additionalValuesFiles"))]
+            files = [self._path(directory, n) for n in named if isinstance(n, str)]
+            inline = item.get("valuesInline")
+            release, space = item.get("releaseName"), item.get("namespace")
+            made = render_chart(
+                self.tree,
+                path,
+                ChartValues(
+                    files=[
+                        self.tree.base / f
+                        for f in files
+                        if f is not None and self.text(f) is not None
+                    ],
+                    inline=inline if isinstance(inline, dict) else {},
+                    release=release if isinstance(release, str) else None,
+                    namespace=space if isinstance(space, str) else None,
+                ),
+            )
+            self.out.warnings += made.warnings
+            self.out.files |= made.files
+            out += [Entry.of(o) for o in made.objects]
+        return out
 
     # Generators
 

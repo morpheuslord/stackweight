@@ -30,6 +30,7 @@ from stackweight.parsers.kubernetes.documents import read_documents
 __all__ = [
     "KUSTOMIZATION_NAMES",
     "Discovery",
+    "charts_of",
     "discover",
     "find_kubernetes",
     "local_paths",
@@ -144,16 +145,34 @@ def _charts(tree: Tree, files: list[Path]) -> tuple[list[Path], set[Path]]:
     return roots, dirs
 
 
-def _kustomizations(tree: Tree, files: list[Path]) -> tuple[list[Path], set[Path], set[Path]]:
-    """Return the overlay roots, the files kustomizations use, and every kustomization's dir."""
+def charts_of(data: object) -> list[tuple[str, dict[str, Any]]]:
+    """Return the charts a kustomization renders: the directory each is in, and its entry."""
+    if not isinstance(data, dict):
+        return []
+    settings = data.get("helmGlobals")
+    home = settings.get("chartHome") if isinstance(settings, dict) else None
+    home = home if isinstance(home, str) and home else "charts"
+    out = []
+    for item in data.get("helmCharts") or []:
+        if isinstance(item, dict) and isinstance(item.get("name"), str):
+            out.append((f"{home}/{item['name']}", item))
+    return out
+
+
+def _kustomizations(
+    tree: Tree, files: list[Path]
+) -> tuple[list[Path], set[Path], set[Path], set[Path]]:
+    """Return the overlay roots, the files and charts they use, and every kustomization's dir."""
     found = {f.parent: f for f in files if f.name in KUSTOMIZATION_NAMES}
     used: dict[Path, set[Path]] = {}
     owned: set[Path] = set()
     components: set[Path] = set()
+    charts: set[Path] = set()
     for directory, file in found.items():
         data = _first_document(tree.text(file))
         if isinstance(data, dict) and data.get("kind") == "Component":
             components.add(directory)
+        charts |= {p for n, _ in charts_of(data) if (p := _inside(directory, n)) is not None}
         names = local_paths(data, "resources", "bases", "components")
         targets = {p for n in names if (p := _inside(directory, n)) is not None}
         used[directory] = {t for t in targets if t in found and t != directory}
@@ -173,7 +192,7 @@ def _kustomizations(tree: Tree, files: list[Path]) -> tuple[list[Path], set[Path
             pending.append(target)
     # Overlays reached from no root only use each other in a cycle; keep them visible.
     lost = found.keys() - reached - components
-    return sorted(roots | lost, key=Path.as_posix), owned, set(found)
+    return sorted(roots | lost, key=Path.as_posix), owned, charts, set(found)
 
 
 def _identities(text: str) -> Iterator[tuple[str, str, str]]:
@@ -239,8 +258,8 @@ def discover(tree: Tree) -> Discovery:
     files = [*tree.files(*_SUFFIXES, "Kustomization")]
     charts, chart_dirs = _charts(tree, files)
     files = [f for f in files if not _under(f.parent, chart_dirs)] if chart_dirs else files
-    overlays, owned, kustomize_dirs = _kustomizations(tree, files)
-    found = Discovery(helm=charts, kustomize=overlays)
+    overlays, owned, used, kustomize_dirs = _kustomizations(tree, files)
+    found = Discovery(helm=[c for c in charts if c not in used], kustomize=overlays)
     plain: list[Path] = []
     names: dict[Path, set[tuple[str, str, str]]] = {}
     for file in files:

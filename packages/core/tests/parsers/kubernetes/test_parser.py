@@ -16,6 +16,7 @@ from stackweight.models.graph import EdgeKind
 from stackweight.models.parsed_stack import ParsedStack
 from stackweight.parsers.base import ParseOptions
 from stackweight.parsers.kubernetes.parser import KubernetesParser
+from stackweight.parsers.registry import parse_stack
 
 FIX = Path(__file__).parents[2] / "fixtures" / "stacks" / "kubernetes"
 SHOP = FIX / "shop" / "manifests"
@@ -145,3 +146,33 @@ def test_five_thousand_objects_in_a_few_seconds(tmp_path: Path) -> None:
     assert time.perf_counter() - start < 8
     assert len(stack.resources) == 5000
     assert len(stack.edges) == 5000
+
+
+def test_copies_of_one_application_are_pointed_out(tmp_path: Path) -> None:
+    one = (
+        "apiVersion: apps/v1\nkind: Deployment\nmetadata: {name: web}\n"
+        "spec: {template: {spec: {containers: [{name: a, image: b}]}}}\n"
+    )
+    for place in ("release/all.yaml", "chart/templates/web.yaml"):
+        (tmp_path / place).parent.mkdir(parents=True)
+        (tmp_path / place).write_text(one)
+    (tmp_path / "chart" / "Chart.yaml").write_text("apiVersion: v2\nname: w\nversion: 1.0.0\n")
+    stack = parse_stack(tmp_path, ParseOptions())
+    (warning,) = [w for w in stack.warnings if w.code == "kubernetes_same_workloads"]
+    assert warning.message.startswith("chart, release declare the same workloads")
+
+
+def test_values_files_outside_an_upload_are_refused(tmp_path: Path) -> None:
+    (tmp_path / "secret.yaml").write_text("name: outside\n")
+    chart = tmp_path / "stack"
+    (chart / "templates").mkdir(parents=True)
+    (chart / "Chart.yaml").write_text("apiVersion: v2\nname: w\nversion: 1.0.0\n")
+    (chart / "templates" / "p.yaml").write_text(
+        "apiVersion: v1\nkind: ConfigMap\nmetadata: {name: '{{ .Values.name | default `no` }}'}\n"
+    )
+    options = ParseOptions(var_files=[tmp_path / "secret.yaml"])
+    stack = parse_stack(chart, options)
+    assert "var_file_outside_stack" in {w.code for w in stack.warnings}
+    assert [r.name for r in stack.resources] == ["no"]
+    named = parse_stack(chart, options, allow_external_var_files=True)
+    assert [r.name for r in named.resources] == ["outside"]

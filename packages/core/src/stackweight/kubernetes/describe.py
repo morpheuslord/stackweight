@@ -25,6 +25,7 @@ from stackweight.kubernetes.quantities import cores, gibibytes, parse_quantity
 from stackweight.models.values import JSONValue, Unknown
 
 __all__ = [
+    "CHART_TYPES",
     "CUSTOM",
     "WORKLOAD_TYPES",
     "describe_object",
@@ -34,6 +35,8 @@ __all__ = [
 ]
 
 CUSTOM: Final = "kubernetes_custom_resource"
+CHART_TYPES: Final = frozenset({"helm_chart", "helm_release"})
+"""Charts whose templates are not in the stack."""
 """The type of an object whose meaning only its operator knows."""
 
 _TYPES: Final[Mapping[tuple[str, str], str]] = {
@@ -75,6 +78,7 @@ _TYPES: Final[Mapping[tuple[str, str], str]] = {
     ("gateway.networking.k8s.io", "GRPCRoute"): "kubernetes_http_route",
     ("gateway.networking.k8s.io", "TCPRoute"): "kubernetes_http_route",
     ("gateway.networking.k8s.io", "TLSRoute"): "kubernetes_http_route",
+    ("helm.sh", "Chart"): "helm_chart",
     ("keda.sh", "ScaledObject"): "kubernetes_scaled_object",
     ("karpenter.sh", "NodePool"): "kubernetes_node_pool",
     ("eks.amazonaws.com", "NodeClass"): "kubernetes_node_class",
@@ -655,6 +659,11 @@ def _budget(data: Mapping[str, Any]) -> Facts:
     return out
 
 
+def _chart(data: Mapping[str, Any]) -> Facts:
+    named = ((k, data.get(k)) for k in ("chart", "version", "repository"))
+    return {k: str(v) for k, v in named if v is not None}
+
+
 def _class(key: str) -> Callable[[Mapping[str, Any]], Facts]:
     def describe(data: Mapping[str, Any]) -> Facts:
         name = _at(data, "spec").get(key)
@@ -664,6 +673,7 @@ def _class(key: str) -> Callable[[Mapping[str, Any]], Facts]:
 
 
 _DESCRIBE: Final[Mapping[str, Callable[[Mapping[str, Any]], Facts]]] = {
+    "helm_chart": _chart,
     "kubernetes_service": _service,
     "kubernetes_ingress": _ingress,
     "kubernetes_ingress_class": _class("controller"),

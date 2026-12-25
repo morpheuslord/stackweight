@@ -40,7 +40,7 @@ from stackweight.yamlsafe import (
     MarkedDict,
 )
 
-__all__ = ["MAX_DOCUMENTS", "Document", "read_documents"]
+__all__ = ["MAX_DOCUMENTS", "Document", "plain_scalar", "read_documents"]
 
 MAX_DOCUMENTS: Final = 50_000
 """Most documents one stream may hold."""
@@ -79,7 +79,7 @@ class _Refused(Exception):
 
 
 @lru_cache(maxsize=65_536)
-def _plain(text: str) -> object:
+def plain_scalar(text: str) -> object:
     """Return what an unquoted scalar stands for."""
     if text in _NULLS:
         return None
@@ -205,12 +205,12 @@ class _Reader:
 
     def scalar(self, event: ScalarEvent) -> object:
         if event.tag is None or event.tag == "!":
-            return _plain(event.value) if event.implicit[0] else event.value
+            return plain_scalar(event.value) if event.implicit[0] else event.value
         kind = event.tag.removeprefix(_TAG)
         if kind in ("str", "binary"):
             return event.value
         if kind in ("int", "float", "bool", "null"):
-            return _plain(event.value)
+            return plain_scalar(event.value)
         raise _Refused(f"tag not allowed at line {self.line(event)}")
 
 

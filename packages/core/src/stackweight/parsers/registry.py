@@ -34,6 +34,7 @@ from stackweight.catalog.schema import DataSourceAssumption
 from stackweight.ingest.archive import ExtractionResult
 from stackweight.ingest.inventory import StackInventory, detect_stack
 from stackweight.kubernetes.choice import with_cluster_choice
+from stackweight.kubernetes.repeats import repeated_workloads
 from stackweight.models.graph import Edge
 from stackweight.models.parsed_stack import (
     SCHEMA_VERSION,
@@ -160,8 +161,14 @@ class StackParser:
         parts.extend(self._ansible_parts(base, inventory, options, warnings))
         for framework, roots in inventory.roots.items():
             if framework not in ("terraform", "ansible"):
-                parts.extend(self._framework_parts(framework, base, roots, options))
+                given = options
+                if framework == "kubernetes":
+                    given = _values_options(base, options, allow_external_var_files, warnings)
+                parts.extend(self._framework_parts(framework, base, roots, given))
         merged = _merge(inventory, parts, warnings, created_at)
+        repeats = repeated_workloads(merged.resources)
+        if repeats:
+            merged = merged.model_copy(update={"warnings": [*merged.warnings, *repeats]})
         return with_cluster_choice(merged, options.clusters)
 
     def _ansible_parts(
@@ -255,9 +262,35 @@ def _terraform_options(
     allow_external: bool,
     warnings: list[StackWarning],
 ) -> ParseOptions:
+    given = [f for f in options.var_files if not _is_values_file(f)]
+    kept = _usable_files(base, module_dir, given, allow_external, warnings)
+    return options.model_copy(update={"var_files": kept})
+
+
+def _is_values_file(path: Path) -> bool:
+    """Whether a variable file is for Helm: YAML, which Terraform does not read."""
+    return path.name.lower().endswith((".yaml", ".yml"))
+
+
+def _values_options(
+    base: Path, options: ParseOptions, allow_external: bool, warnings: list[StackWarning]
+) -> ParseOptions:
+    """Return the options for charts: values files by their path from the stack."""
+    given = [f for f in options.var_files if _is_values_file(f)]
+    kept = _usable_files(base, base, given, allow_external, warnings)
+    return options.model_copy(update={"var_files": kept})
+
+
+def _usable_files(
+    base: Path,
+    directory: Path,
+    files: Iterable[Path],
+    allow_external: bool,
+    warnings: list[StackWarning],
+) -> list[Path]:
     kept: list[Path] = []
-    for given in options.var_files:
-        candidate = given if given.is_absolute() else module_dir / given
+    for given in files:
+        candidate = given if given.is_absolute() else directory / given
         resolved = candidate.resolve()
         inside = resolved.is_relative_to(base)
         if not inside and not (given.is_absolute() and allow_external):
@@ -276,7 +309,7 @@ def _terraform_options(
             )
         else:
             kept.append(resolved)
-    return options.model_copy(update={"var_files": kept})
+    return kept
 
 
 def _prefixer(prefix: str) -> Callable[[str], str]:

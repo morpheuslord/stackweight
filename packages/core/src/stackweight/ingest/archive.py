@@ -55,6 +55,8 @@ ALLOWED_SUFFIXES: frozenset[str] = frozenset(
 
 EXTENSIONLESS_DIRS: frozenset[str] = frozenset({"inventory", "group_vars", "host_vars"})
 """Directories under which files without an extension are kept (Ansible inventories and vars)."""
+EXTENSIONLESS_NAMES: frozenset[str] = frozenset({"Kustomization"})
+"""Files without an extension that are kept anywhere."""
 
 _ARCHIVE_SUFFIXES = (
     ".zip", ".tar", ".tgz", ".tbz", ".tbz2", ".txz", ".tzst", ".gz", ".bz2", ".xz", ".zst",
@@ -397,6 +399,8 @@ def _relative_path(normalised: str, *, allow_empty: bool) -> PurePosixPath:
 def _is_allowed(rel: PurePosixPath) -> bool:
     lower = rel.name.lower()
     if lower.endswith(tuple(ALLOWED_SUFFIXES)):
+        return True
+    if rel.name in EXTENSIONLESS_NAMES:
         return True
     return "." not in rel.name and any(part in EXTENSIONLESS_DIRS for part in rel.parts[:-1])
 
