@@ -1,0 +1,806 @@
+# Google Cloud: the worked examples and prices of its pricing pages, read through a web reader on
+# the day given, in us-central1.
+- id: cloud-nat-14-machines
+  source: https://cloud.google.com/nat/pricing
+  read: '2026-12-24'
+  says: '14 machines behind one gateway with one address and 100 GiB for 720 hours: $14.11, $4.50 and
+    $3.60, total $22.21'
+  stack:
+    google_compute_router_nat.n: {}
+  usage:
+    google_compute_router_nat.n: {vm_count: 14, bytes_processed_per_month: 107374182400}
+  adjustments: {month_hours: 720}
+  expect: {total: '22.21'}
+
+- id: cloud-nat-36-machines
+  source: https://cloud.google.com/nat/pricing
+  read: '2026-12-24'
+  says: '36 machines, counted as 32, two addresses and 200 GiB for 720 hours: $31.68, $9.00 and $7.20,
+    total $47.88'
+  stack:
+    google_compute_router_nat.n:
+      nat_ips: [address-0, address-1]
+    google_compute_address.a0: {address_type: EXTERNAL}
+    google_compute_address.a1: {address_type: EXTERNAL}
+  usage:
+    google_compute_router_nat.n: {vm_count: 36, bytes_processed_per_month: 214748364800}
+  adjustments: {month_hours: 720}
+  expect: {total: '47.88'}
+
+- id: load-balancer-ten-rules
+  source: https://cloud.google.com/load-balancing/pricing
+  read: '2026-12-24'
+  says: '10 forwarding rules and 2,048 GiB in: $0.075 an hour for the rules and $16.38 of data, total
+    $71.13 for 730 hours'
+  stack:
+    google_compute_global_forwarding_rule.r0: {load_balancing_scheme: EXTERNAL_MANAGED}
+    google_compute_global_forwarding_rule.r1: {load_balancing_scheme: EXTERNAL_MANAGED}
+    google_compute_global_forwarding_rule.r2: {load_balancing_scheme: EXTERNAL_MANAGED}
+    google_compute_global_forwarding_rule.r3: {load_balancing_scheme: EXTERNAL_MANAGED}
+    google_compute_global_forwarding_rule.r4: {load_balancing_scheme: EXTERNAL_MANAGED}
+    google_compute_global_forwarding_rule.r5: {load_balancing_scheme: EXTERNAL_MANAGED}
+    google_compute_global_forwarding_rule.r6: {load_balancing_scheme: EXTERNAL_MANAGED}
+    google_compute_global_forwarding_rule.r7: {load_balancing_scheme: EXTERNAL_MANAGED}
+    google_compute_global_forwarding_rule.r8: {load_balancing_scheme: EXTERNAL_MANAGED}
+    google_compute_global_forwarding_rule.r9: {load_balancing_scheme: EXTERNAL_MANAGED}
+  usage:
+    google_compute_global_forwarding_rule.r0: {bytes_processed_per_month: 219902325555.2}
+    google_compute_global_forwarding_rule.r1: {bytes_processed_per_month: 219902325555.2}
+    google_compute_global_forwarding_rule.r2: {bytes_processed_per_month: 219902325555.2}
+    google_compute_global_forwarding_rule.r3: {bytes_processed_per_month: 219902325555.2}
+    google_compute_global_forwarding_rule.r4: {bytes_processed_per_month: 219902325555.2}
+    google_compute_global_forwarding_rule.r5: {bytes_processed_per_month: 219902325555.2}
+    google_compute_global_forwarding_rule.r6: {bytes_processed_per_month: 219902325555.2}
+    google_compute_global_forwarding_rule.r7: {bytes_processed_per_month: 219902325555.2}
+    google_compute_global_forwarding_rule.r8: {bytes_processed_per_month: 219902325555.2}
+    google_compute_global_forwarding_rule.r9: {bytes_processed_per_month: 219902325555.2}
+  expect: {total: '71.13'}
+
+- id: load-balancer-1-rules-an-hour
+  source: https://cloud.google.com/load-balancing/pricing
+  read: '2026-12-24'
+  says: '1 forwarding rule: $0.025 an hour'
+  stack:
+    google_compute_global_forwarding_rule.r0: {load_balancing_scheme: EXTERNAL_MANAGED}
+  usage:
+    google_compute_global_forwarding_rule.r0: {bytes_processed_per_month: 0.0}
+  adjustments: {month_hours: 1}
+  expect: {total: '0.025'}
+
+- id: load-balancer-3-rules-an-hour
+  source: https://cloud.google.com/load-balancing/pricing
+  read: '2026-12-24'
+  says: '3 forwarding rules: $0.025 an hour'
+  stack:
+    google_compute_global_forwarding_rule.r0: {load_balancing_scheme: EXTERNAL_MANAGED}
+    google_compute_global_forwarding_rule.r1: {load_balancing_scheme: EXTERNAL_MANAGED}
+    google_compute_global_forwarding_rule.r2: {load_balancing_scheme: EXTERNAL_MANAGED}
+  usage:
+    google_compute_global_forwarding_rule.r0: {bytes_processed_per_month: 0.0}
+    google_compute_global_forwarding_rule.r1: {bytes_processed_per_month: 0.0}
+    google_compute_global_forwarding_rule.r2: {bytes_processed_per_month: 0.0}
+  adjustments: {month_hours: 1}
+  expect: {total: '0.025'}
+
+- id: load-balancer-10-rules-an-hour
+  source: https://cloud.google.com/load-balancing/pricing
+  read: '2026-12-24'
+  says: '10 forwarding rules: $0.075 an hour'
+  stack:
+    google_compute_global_forwarding_rule.r0: {load_balancing_scheme: EXTERNAL_MANAGED}
+    google_compute_global_forwarding_rule.r1: {load_balancing_scheme: EXTERNAL_MANAGED}
+    google_compute_global_forwarding_rule.r2: {load_balancing_scheme: EXTERNAL_MANAGED}
+    google_compute_global_forwarding_rule.r3: {load_balancing_scheme: EXTERNAL_MANAGED}
+    google_compute_global_forwarding_rule.r4: {load_balancing_scheme: EXTERNAL_MANAGED}
+    google_compute_global_forwarding_rule.r5: {load_balancing_scheme: EXTERNAL_MANAGED}
+    google_compute_global_forwarding_rule.r6: {load_balancing_scheme: EXTERNAL_MANAGED}
+    google_compute_global_forwarding_rule.r7: {load_balancing_scheme: EXTERNAL_MANAGED}
+    google_compute_global_forwarding_rule.r8: {load_balancing_scheme: EXTERNAL_MANAGED}
+    google_compute_global_forwarding_rule.r9: {load_balancing_scheme: EXTERNAL_MANAGED}
+  usage:
+    google_compute_global_forwarding_rule.r0: {bytes_processed_per_month: 0.0}
+    google_compute_global_forwarding_rule.r1: {bytes_processed_per_month: 0.0}
+    google_compute_global_forwarding_rule.r2: {bytes_processed_per_month: 0.0}
+    google_compute_global_forwarding_rule.r3: {bytes_processed_per_month: 0.0}
+    google_compute_global_forwarding_rule.r4: {bytes_processed_per_month: 0.0}
+    google_compute_global_forwarding_rule.r5: {bytes_processed_per_month: 0.0}
+    google_compute_global_forwarding_rule.r6: {bytes_processed_per_month: 0.0}
+    google_compute_global_forwarding_rule.r7: {bytes_processed_per_month: 0.0}
+    google_compute_global_forwarding_rule.r8: {bytes_processed_per_month: 0.0}
+    google_compute_global_forwarding_rule.r9: {bytes_processed_per_month: 0.0}
+  adjustments: {month_hours: 1}
+  expect: {total: '0.075'}
+
+- id: kms-software-keys
+  source: https://cloud.google.com/kms/pricing
+  read: '2026-12-24'
+  says: '500 active software key versions and 160,000 operations: $30.00 and $0.48, total $30.48'
+  stack:
+    google_kms_crypto_key.k: {}
+  usage:
+    google_kms_crypto_key.k: {active_key_versions: 500, operations_per_month: 160000}
+  expect: {total: '30.48'}
+
+- id: cloud-dns-small
+  source: https://cloud.google.com/dns/pricing
+  read: '2026-12-24'
+  says: '5 zones and 10 million queries: $1.00 and $4.00, total $5.00'
+  stack:
+    google_dns_managed_zone.z0: {}
+    google_dns_managed_zone.z1: {}
+    google_dns_managed_zone.z2: {}
+    google_dns_managed_zone.z3: {}
+    google_dns_managed_zone.z4: {}
+  usage:
+    google_dns_managed_zone.z0: {queries_per_month: 2000000.0}
+    google_dns_managed_zone.z1: {queries_per_month: 2000000.0}
+    google_dns_managed_zone.z2: {queries_per_month: 2000000.0}
+    google_dns_managed_zone.z3: {queries_per_month: 2000000.0}
+    google_dns_managed_zone.z4: {queries_per_month: 2000000.0}
+  expect: {total: '5.00'}
+
+- id: cloud-dns-medium
+  source: https://cloud.google.com/dns/pricing
+  read: '2026-12-24'
+  says: '200 zones and 50 million queries: 25 at $0.20 and 175 at $0.10, $22.50, and $20.00, total $42.50'
+  stack:
+    google_dns_managed_zone.z0: {}
+    google_dns_managed_zone.z1: {}
+    google_dns_managed_zone.z2: {}
+    google_dns_managed_zone.z3: {}
+    google_dns_managed_zone.z4: {}
+    google_dns_managed_zone.z5: {}
+    google_dns_managed_zone.z6: {}
+    google_dns_managed_zone.z7: {}
+    google_dns_managed_zone.z8: {}
+    google_dns_managed_zone.z9: {}
+    google_dns_managed_zone.z10: {}
+    google_dns_managed_zone.z11: {}
+    google_dns_managed_zone.z12: {}
+    google_dns_managed_zone.z13: {}
+    google_dns_managed_zone.z14: {}
+    google_dns_managed_zone.z15: {}
+    google_dns_managed_zone.z16: {}
+    google_dns_managed_zone.z17: {}
+    google_dns_managed_zone.z18: {}
+    google_dns_managed_zone.z19: {}
+    google_dns_managed_zone.z20: {}
+    google_dns_managed_zone.z21: {}
+    google_dns_managed_zone.z22: {}
+    google_dns_managed_zone.z23: {}
+    google_dns_managed_zone.z24: {}
+    google_dns_managed_zone.z25: {}
+    google_dns_managed_zone.z26: {}
+    google_dns_managed_zone.z27: {}
+    google_dns_managed_zone.z28: {}
+    google_dns_managed_zone.z29: {}
+    google_dns_managed_zone.z30: {}
+    google_dns_managed_zone.z31: {}
+    google_dns_managed_zone.z32: {}
+    google_dns_managed_zone.z33: {}
+    google_dns_managed_zone.z34: {}
+    google_dns_managed_zone.z35: {}
+    google_dns_managed_zone.z36: {}
+    google_dns_managed_zone.z37: {}
+    google_dns_managed_zone.z38: {}
+    google_dns_managed_zone.z39: {}
+    google_dns_managed_zone.z40: {}
+    google_dns_managed_zone.z41: {}
+    google_dns_managed_zone.z42: {}
+    google_dns_managed_zone.z43: {}
+    google_dns_managed_zone.z44: {}
+    google_dns_managed_zone.z45: {}
+    google_dns_managed_zone.z46: {}
+    google_dns_managed_zone.z47: {}
+    google_dns_managed_zone.z48: {}
+    google_dns_managed_zone.z49: {}
+    google_dns_managed_zone.z50: {}
+    google_dns_managed_zone.z51: {}
+    google_dns_managed_zone.z52: {}
+    google_dns_managed_zone.z53: {}
+    google_dns_managed_zone.z54: {}
+    google_dns_managed_zone.z55: {}
+    google_dns_managed_zone.z56: {}
+    google_dns_managed_zone.z57: {}
+    google_dns_managed_zone.z58: {}
+    google_dns_managed_zone.z59: {}
+    google_dns_managed_zone.z60: {}
+    google_dns_managed_zone.z61: {}
+    google_dns_managed_zone.z62: {}
+    google_dns_managed_zone.z63: {}
+    google_dns_managed_zone.z64: {}
+    google_dns_managed_zone.z65: {}
+    google_dns_managed_zone.z66: {}
+    google_dns_managed_zone.z67: {}
+    google_dns_managed_zone.z68: {}
+    google_dns_managed_zone.z69: {}
+    google_dns_managed_zone.z70: {}
+    google_dns_managed_zone.z71: {}
+    google_dns_managed_zone.z72: {}
+    google_dns_managed_zone.z73: {}
+    google_dns_managed_zone.z74: {}
+    google_dns_managed_zone.z75: {}
+    google_dns_managed_zone.z76: {}
+    google_dns_managed_zone.z77: {}
+    google_dns_managed_zone.z78: {}
+    google_dns_managed_zone.z79: {}
+    google_dns_managed_zone.z80: {}
+    google_dns_managed_zone.z81: {}
+    google_dns_managed_zone.z82: {}
+    google_dns_managed_zone.z83: {}
+    google_dns_managed_zone.z84: {}
+    google_dns_managed_zone.z85: {}
+    google_dns_managed_zone.z86: {}
+    google_dns_managed_zone.z87: {}
+    google_dns_managed_zone.z88: {}
+    google_dns_managed_zone.z89: {}
+    google_dns_managed_zone.z90: {}
+    google_dns_managed_zone.z91: {}
+    google_dns_managed_zone.z92: {}
+    google_dns_managed_zone.z93: {}
+    google_dns_managed_zone.z94: {}
+    google_dns_managed_zone.z95: {}
+    google_dns_managed_zone.z96: {}
+    google_dns_managed_zone.z97: {}
+    google_dns_managed_zone.z98: {}
+    google_dns_managed_zone.z99: {}
+    google_dns_managed_zone.z100: {}
+    google_dns_managed_zone.z101: {}
+    google_dns_managed_zone.z102: {}
+    google_dns_managed_zone.z103: {}
+    google_dns_managed_zone.z104: {}
+    google_dns_managed_zone.z105: {}
+    google_dns_managed_zone.z106: {}
+    google_dns_managed_zone.z107: {}
+    google_dns_managed_zone.z108: {}
+    google_dns_managed_zone.z109: {}
+    google_dns_managed_zone.z110: {}
+    google_dns_managed_zone.z111: {}
+    google_dns_managed_zone.z112: {}
+    google_dns_managed_zone.z113: {}
+    google_dns_managed_zone.z114: {}
+    google_dns_managed_zone.z115: {}
+    google_dns_managed_zone.z116: {}
+    google_dns_managed_zone.z117: {}
+    google_dns_managed_zone.z118: {}
+    google_dns_managed_zone.z119: {}
+    google_dns_managed_zone.z120: {}
+    google_dns_managed_zone.z121: {}
+    google_dns_managed_zone.z122: {}
+    google_dns_managed_zone.z123: {}
+    google_dns_managed_zone.z124: {}
+    google_dns_managed_zone.z125: {}
+    google_dns_managed_zone.z126: {}
+    google_dns_managed_zone.z127: {}
+    google_dns_managed_zone.z128: {}
+    google_dns_managed_zone.z129: {}
+    google_dns_managed_zone.z130: {}
+    google_dns_managed_zone.z131: {}
+    google_dns_managed_zone.z132: {}
+    google_dns_managed_zone.z133: {}
+    google_dns_managed_zone.z134: {}
+    google_dns_managed_zone.z135: {}
+    google_dns_managed_zone.z136: {}
+    google_dns_managed_zone.z137: {}
+    google_dns_managed_zone.z138: {}
+    google_dns_managed_zone.z139: {}
+    google_dns_managed_zone.z140: {}
+    google_dns_managed_zone.z141: {}
+    google_dns_managed_zone.z142: {}
+    google_dns_managed_zone.z143: {}
+    google_dns_managed_zone.z144: {}
+    google_dns_managed_zone.z145: {}
+    google_dns_managed_zone.z146: {}
+    google_dns_managed_zone.z147: {}
+    google_dns_managed_zone.z148: {}
+    google_dns_managed_zone.z149: {}
+    google_dns_managed_zone.z150: {}
+    google_dns_managed_zone.z151: {}
+    google_dns_managed_zone.z152: {}
+    google_dns_managed_zone.z153: {}
+    google_dns_managed_zone.z154: {}
+    google_dns_managed_zone.z155: {}
+    google_dns_managed_zone.z156: {}
+    google_dns_managed_zone.z157: {}
+    google_dns_managed_zone.z158: {}
+    google_dns_managed_zone.z159: {}
+    google_dns_managed_zone.z160: {}
+    google_dns_managed_zone.z161: {}
+    google_dns_managed_zone.z162: {}
+    google_dns_managed_zone.z163: {}
+    google_dns_managed_zone.z164: {}
+    google_dns_managed_zone.z165: {}
+    google_dns_managed_zone.z166: {}
+    google_dns_managed_zone.z167: {}
+    google_dns_managed_zone.z168: {}
+    google_dns_managed_zone.z169: {}
+    google_dns_managed_zone.z170: {}
+    google_dns_managed_zone.z171: {}
+    google_dns_managed_zone.z172: {}
+    google_dns_managed_zone.z173: {}
+    google_dns_managed_zone.z174: {}
+    google_dns_managed_zone.z175: {}
+    google_dns_managed_zone.z176: {}
+    google_dns_managed_zone.z177: {}
+    google_dns_managed_zone.z178: {}
+    google_dns_managed_zone.z179: {}
+    google_dns_managed_zone.z180: {}
+    google_dns_managed_zone.z181: {}
+    google_dns_managed_zone.z182: {}
+    google_dns_managed_zone.z183: {}
+    google_dns_managed_zone.z184: {}
+    google_dns_managed_zone.z185: {}
+    google_dns_managed_zone.z186: {}
+    google_dns_managed_zone.z187: {}
+    google_dns_managed_zone.z188: {}
+    google_dns_managed_zone.z189: {}
+    google_dns_managed_zone.z190: {}
+    google_dns_managed_zone.z191: {}
+    google_dns_managed_zone.z192: {}
+    google_dns_managed_zone.z193: {}
+    google_dns_managed_zone.z194: {}
+    google_dns_managed_zone.z195: {}
+    google_dns_managed_zone.z196: {}
+    google_dns_managed_zone.z197: {}
+    google_dns_managed_zone.z198: {}
+    google_dns_managed_zone.z199: {}
+  usage:
+    google_dns_managed_zone.z0: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z1: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z2: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z3: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z4: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z5: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z6: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z7: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z8: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z9: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z10: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z11: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z12: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z13: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z14: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z15: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z16: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z17: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z18: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z19: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z20: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z21: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z22: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z23: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z24: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z25: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z26: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z27: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z28: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z29: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z30: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z31: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z32: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z33: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z34: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z35: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z36: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z37: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z38: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z39: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z40: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z41: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z42: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z43: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z44: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z45: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z46: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z47: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z48: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z49: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z50: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z51: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z52: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z53: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z54: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z55: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z56: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z57: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z58: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z59: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z60: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z61: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z62: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z63: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z64: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z65: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z66: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z67: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z68: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z69: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z70: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z71: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z72: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z73: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z74: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z75: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z76: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z77: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z78: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z79: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z80: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z81: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z82: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z83: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z84: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z85: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z86: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z87: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z88: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z89: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z90: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z91: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z92: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z93: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z94: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z95: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z96: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z97: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z98: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z99: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z100: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z101: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z102: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z103: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z104: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z105: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z106: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z107: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z108: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z109: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z110: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z111: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z112: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z113: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z114: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z115: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z116: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z117: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z118: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z119: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z120: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z121: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z122: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z123: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z124: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z125: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z126: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z127: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z128: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z129: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z130: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z131: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z132: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z133: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z134: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z135: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z136: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z137: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z138: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z139: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z140: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z141: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z142: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z143: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z144: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z145: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z146: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z147: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z148: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z149: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z150: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z151: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z152: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z153: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z154: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z155: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z156: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z157: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z158: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z159: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z160: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z161: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z162: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z163: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z164: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z165: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z166: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z167: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z168: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z169: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z170: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z171: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z172: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z173: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z174: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z175: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z176: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z177: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z178: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z179: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z180: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z181: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z182: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z183: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z184: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z185: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z186: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z187: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z188: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z189: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z190: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z191: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z192: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z193: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z194: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z195: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z196: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z197: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z198: {queries_per_month: 250000.0}
+    google_dns_managed_zone.z199: {queries_per_month: 250000.0}
+  expect: {total: '42.50'}
+
+- id: cloud-run-free-tier
+  source: https://cloud.google.com/run/pricing
+  read: '2026-12-24'
+  says: '10 million requests of 200 ms at 0.167 vCPU and 256 MiB: 154,000 vCPU-seconds, 140,000 GiB-seconds
+    and 8 million requests are billed after the free tier, $7.25'
+  stack:
+    google_cloud_run_v2_service.s:
+      template:
+      - containers:
+        - resources:
+          - cpu_idle: true
+            limits: {cpu: 167m, memory: 256Mi}
+  usage:
+    google_cloud_run_v2_service.s: {requests_per_month: 10000000.0, instance_seconds_per_month: 2000000.0,
+      log_bytes_ingested_per_month: 0}
+  expect: {total: '7.25'}
+
+- id: filestore-basic-hdd
+  source: https://cloud.google.com/filestore/pricing
+  read: '2026-12-24'
+  says: '2 TiB of Basic HDD at $0.16 a GiB: $327.68'
+  stack:
+    google_filestore_instance.f:
+      tier: BASIC_HDD
+      file_shares:
+      - {capacity_gb: 2048, name: s}
+  expect: {total: '327.68'}
+
+- id: spanner-regional-node
+  source: https://cloud.google.com/spanner/pricing
+  read: '2026-12-24'
+  says: 'one Enterprise node in a region is three replicas at $0.41: $1.23 an hour, and 1,000 GiB at
+    $0.30 is $300'
+  stack:
+    google_spanner_instance.s: {config: regional-us-central1, edition: ENTERPRISE, num_nodes: 1}
+  usage:
+    google_spanner_instance.s: {stored_bytes: 1073741824000}
+  adjustments: {month_hours: 1}
+  expect: {total: '301.23'}
+
+- id: machine-c4-standard-2
+  source: https://cloud.google.com/compute/vm-instance-pricing
+  read: '2026-12-24'
+  says: one c4-standard-2 costs $70.7122 a month on the page, 730 hours, before any discount
+  stack:
+    google_compute_instance.m:
+      machine_type: c4-standard-2
+      boot_disk:
+      - initialize_params:
+        - {size: 10, type: hyperdisk-balanced}
+  expect:
+    total: '70.7122'
+    only: [vcpu_hours, memory_hours, gpu_hours, instance_hours, shared_core_hours, local_ssd]
+
+- id: machine-c4-standard-8
+  source: https://cloud.google.com/compute/vm-instance-pricing
+  read: '2026-12-24'
+  says: one c4-standard-8 costs $288.5982 a month on the page, 730 hours, before any discount
+  stack:
+    google_compute_instance.m:
+      machine_type: c4-standard-8
+      boot_disk:
+      - initialize_params:
+        - {size: 10, type: hyperdisk-balanced}
+  expect:
+    total: '288.5982'
+    only: [vcpu_hours, memory_hours, gpu_hours, instance_hours, shared_core_hours, local_ssd]
+
+- id: machine-c4-highmem-8
+  source: https://cloud.google.com/compute/vm-instance-pricing
+  read: '2026-12-24'
+  says: one c4-highmem-8 costs $380.58988 a month on the page, 730 hours, before any discount
+  stack:
+    google_compute_instance.m:
+      machine_type: c4-highmem-8
+      boot_disk:
+      - initialize_params:
+        - {size: 10, type: hyperdisk-balanced}
+  expect:
+    total: '380.58988'
+    only: [vcpu_hours, memory_hours, gpu_hours, instance_hours, shared_core_hours, local_ssd]
+
+- id: machine-c4-highcpu-8
+  source: https://cloud.google.com/compute/vm-instance-pricing
+  read: '2026-12-24'
+  says: one c4-highcpu-8 costs $248.35184 a month on the page, 730 hours, before any discount
+  stack:
+    google_compute_instance.m:
+      machine_type: c4-highcpu-8
+      boot_disk:
+      - initialize_params:
+        - {size: 10, type: hyperdisk-balanced}
+  expect:
+    total: '248.35184'
+    only: [vcpu_hours, memory_hours, gpu_hours, instance_hours, shared_core_hours, local_ssd]
+
+- id: machine-c4a-standard-4
+  source: https://cloud.google.com/compute/vm-instance-pricing
+  read: '2026-12-24'
+  says: one c4a-standard-4 costs $131.108 a month on the page, 730 hours, before any discount
+  stack:
+    google_compute_instance.m:
+      machine_type: c4a-standard-4
+      boot_disk:
+      - initialize_params:
+        - {size: 10, type: hyperdisk-balanced}
+  expect:
+    total: '131.108'
+    only: [vcpu_hours, memory_hours, gpu_hours, instance_hours, shared_core_hours, local_ssd]
+
+- id: machine-c4a-highmem-4
+  source: https://cloud.google.com/compute/vm-instance-pricing
+  read: '2026-12-24'
+  says: one c4a-highmem-4 costs $172.1048 a month on the page, 730 hours, before any discount
+  stack:
+    google_compute_instance.m:
+      machine_type: c4a-highmem-4
+      boot_disk:
+      - initialize_params:
+        - {size: 10, type: hyperdisk-balanced}
+  expect:
+    total: '172.1048'
+    only: [vcpu_hours, memory_hours, gpu_hours, instance_hours, shared_core_hours, local_ssd]
+
+- id: machine-h4d-standard-192
+  source: https://cloud.google.com/compute/vm-instance-pricing
+  read: '2026-12-24'
+  says: one h4d-standard-192 costs $5733.2448 a month on the page, 730 hours, before any discount
+  stack:
+    google_compute_instance.m:
+      machine_type: h4d-standard-192
+      boot_disk:
+      - initialize_params:
+        - {size: 10, type: hyperdisk-balanced}
+  expect:
+    total: '5733.2448'
+    only: [vcpu_hours, memory_hours, gpu_hours, instance_hours, shared_core_hours, local_ssd]
+
+- id: machine-m3-ultramem-32
+  source: https://cloud.google.com/compute/vm-instance-pricing
+  read: '2026-12-24'
+  says: one m3-ultramem-32 costs $4446.576 a month on the page, 730 hours, before any discount
+  stack:
+    google_compute_instance.m:
+      machine_type: m3-ultramem-32
+      boot_disk:
+      - initialize_params:
+        - {size: 10, type: pd-balanced}
+  expect:
+    total: '4446.576'
+    only: [vcpu_hours, memory_hours, gpu_hours, instance_hours, shared_core_hours, local_ssd]
+
+- id: machine-c2d-standard-8
+  source: https://cloud.google.com/compute/vm-instance-pricing
+  read: '2026-12-24'
+  says: one c2d-standard-8 costs $265.13016 a month on the page, 730 hours, before the sustained use
+    discount
+  stack:
+    google_compute_instance.m:
+      machine_type: c2d-standard-8
+      boot_disk:
+      - initialize_params:
+        - {size: 10, type: pd-balanced}
+  expect:
+    total: '265.13016'
+    only: [vcpu_hours, memory_hours]
+
+- id: machine-c2d-highmem-8
+  source: https://cloud.google.com/compute/vm-instance-pricing
+  read: '2026-12-24'
+  says: one c2d-highmem-8 costs $357.6124 a month on the page, 730 hours, before the sustained use discount
+  stack:
+    google_compute_instance.m:
+      machine_type: c2d-highmem-8
+      boot_disk:
+      - initialize_params:
+        - {size: 10, type: pd-balanced}
+  expect:
+    total: '357.6124'
+    only: [vcpu_hours, memory_hours]
+
+- id: machine-e2-medium
+  source: https://cloud.google.com/compute/vm-instance-pricing
+  read: '2026-12-24'
+  says: an e2-medium is $0.03350571 an hour
+  stack:
+    google_compute_instance.m:
+      machine_type: e2-medium
+      boot_disk:
+      - initialize_params:
+        - {size: 10, type: pd-balanced}
+  adjustments: {month_hours: 1}
+  expect:
+    total: '0.03350571'
+    only: [vcpu_hours, memory_hours, shared_core_hours]
+
+- id: sustained-use-n1-full-month
+  source: https://cloud.google.com/compute/docs/sustained-use-discounts
+  read: '2026-12-24'
+  says: 'an n1-standard-1 at $0.0475 an hour that runs the whole month is billed $0.03325, 30% less:
+    $24.27 for 730 hours'
+  stack:
+    google_compute_instance.m:
+      machine_type: n1-standard-1
+      boot_disk:
+      - initialize_params:
+        - {size: 10, type: pd-balanced}
+  expect:
+    total: '24.2725'
+    only: [vcpu_hours, memory_hours, 'adjustment:automatic_discount']
+
+- id: cloud-sql-two-vcpus
+  source: https://cloud.google.com/sql/pricing
+  read: '2026-12-24'
+  says: '2 vCPUs at $0.0413 and 7.5 GB at $0.007 for 730 hours: $60.30 and $38.33, total $98.62 before
+    storage'
+  stack:
+    google_sql_database_instance.d:
+      database_version: POSTGRES_16
+      settings:
+      - {edition: ENTERPRISE, tier: db-custom-2-7680, disk_size: 100, disk_type: PD_SSD}
+  expect:
+    total: '98.62'
+    only: [vcpu_hours, memory_hours]
+
+- id: cloud-sql-high-availability
+  source: https://cloud.google.com/sql/pricing
+  read: '2026-12-24'
+  says: 'high availability doubles both: $197.25 before storage'
+  stack:
+    google_sql_database_instance.d:
+      database_version: POSTGRES_16
+      settings:
+      - {edition: ENTERPRISE, tier: db-custom-2-7680, disk_size: 100, disk_type: PD_SSD, availability_type: REGIONAL}
+  expect:
+    total: '197.246'
+    only: [vcpu_hours, memory_hours]
+
+- id: bigtable-node
+  source: https://cloud.google.com/bigtable/pricing
+  read: '2026-12-24'
+  says: 'one node at $0.65 an hour: $474.50 a month'
+  stack:
+    google_bigtable_instance.b:
+      cluster:
+      - {cluster_id: c, num_nodes: 1, storage_type: SSD}
+  usage:
+    google_bigtable_instance.b: {stored_bytes: 0}
+  expect: {total: '474.50'}
+
+- id: redis-basic-m1
+  source: https://cloud.google.com/memorystore/docs/redis/pricing
+  read: '2026-12-24'
+  says: 'a 1 GiB Basic instance at $0.049 a GiB-hour: $35.77 a month'
+  stack:
+    google_redis_instance.r: {tier: BASIC, memory_size_gb: 1}
+  expect: {total: '35.77'}

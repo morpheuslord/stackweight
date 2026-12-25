@@ -110,7 +110,7 @@
         "flow": null,
         "input_sources": {},
         "label": "AWS free allowance: CloudFront 10 million requests",
-        "monthly_usd": "-12.00000000",
+        "monthly_usd": "-12.0000000",
         "price_skus": [
           "FIXTURE-CF-HTTPS-EU"
         ],
@@ -121,7 +121,7 @@
         "snapshot_id": "aws-20261201T000000Z-f31ed8416e6f",
         "tier_pool": null,
         "unit": "request",
-        "unit_price_usd": "-0.00000120"
+        "unit_price_usd": "-0.0000012"
       },
       {
         "address": "aws_cloudfront_distribution.media",
@@ -158,12 +158,12 @@
           "usage.requests_per_month": "usage"
         },
         "label": null,
-        "monthly_usd": "1576.80000000",
+        "monthly_usd": "1576.8000000",
         "price_skus": [
           "FIXTURE-CF-HTTPS-EU"
         ],
         "priced": true,
-        "quantity": "1314000000.0",
+        "quantity": "1314000000",
         "reason": null,
         "rule_id": null,
         "snapshot_id": "aws-20261201T000000Z-f31ed8416e6f",
@@ -209,12 +209,12 @@
           "storage_type": "code"
         },
         "label": null,
-        "monthly_usd": "26.00000",
+        "monthly_usd": "26.0000",
         "price_skus": [
           "FIXTURE-RDS-GP3-PG-MAZ"
         ],
         "priced": true,
-        "quantity": "100.0",
+        "quantity": "100",
         "reason": null,
         "rule_id": null,
         "snapshot_id": "aws-20261201T000000Z-f31ed8416e6f",
@@ -375,12 +375,12 @@
           "root_block_device": "code"
         },
         "label": null,
-        "monthly_usd": "2.64000",
+        "monthly_usd": "2.6400",
         "price_skus": [
           "FIXTURE-EBS-GP3"
         ],
         "priced": true,
-        "quantity": "30.0",
+        "quantity": "30",
         "reason": null,
         "rule_id": "aws.ebs_root_volumes",
         "snapshot_id": "aws-20261201T000000Z-f31ed8416e6f",
@@ -555,12 +555,12 @@
           "root_block_device": "code"
         },
         "label": null,
-        "monthly_usd": "2.64000",
+        "monthly_usd": "2.6400",
         "price_skus": [
           "FIXTURE-EBS-GP3"
         ],
         "priced": true,
-        "quantity": "30.0",
+        "quantity": "30",
         "reason": null,
         "rule_id": "aws.ebs_root_volumes",
         "snapshot_id": "aws-20261201T000000Z-f31ed8416e6f",
@@ -708,12 +708,12 @@
           "root_block_device": "code"
         },
         "label": null,
-        "monthly_usd": "2.64000",
+        "monthly_usd": "2.6400",
         "price_skus": [
           "FIXTURE-EBS-GP3"
         ],
         "priced": true,
-        "quantity": "30.0",
+        "quantity": "30",
         "reason": null,
         "rule_id": "aws.ebs_root_volumes",
         "snapshot_id": "aws-20261201T000000Z-f31ed8416e6f",
@@ -817,7 +817,7 @@
         "price_skus": [],
         "priced": false,
         "quantity": null,
-        "reason": "unknown_input: usage figure active_connections is not set for aws_lb.api; usage figure rule_evaluations_per_s is not set for aws_lb.api",
+        "reason": "unknown_input: usage figure active_connections is not set for aws_lb.api",
         "rule_id": "aws.lb_capacity_units",
         "snapshot_id": null,
         "tier_pool": null,
@@ -836,12 +836,12 @@
           "subnet_count": "derived"
         },
         "label": null,
-        "monthly_usd": "7.30000",
+        "monthly_usd": "7.3000",
         "price_skus": [
           "FIXTURE-VPC-PUBLIC-IPV4"
         ],
         "priced": true,
-        "quantity": "1460.0",
+        "quantity": "1460",
         "reason": null,
         "rule_id": "aws.public_ipv4",
         "snapshot_id": "aws-20261201T000000Z-f31ed8416e6f",
@@ -880,12 +880,12 @@
           "usage.get_requests_per_month": "usage"
         },
         "label": null,
-        "monthly_usd": "26.28000000",
+        "monthly_usd": "26.2800000",
         "price_skus": [
           "FIXTURE-S3-TIER2"
         ],
         "priced": true,
-        "quantity": "65700000.0",
+        "quantity": "65700000",
         "reason": null,
         "rule_id": null,
         "snapshot_id": "aws-20261201T000000Z-f31ed8416e6f",
@@ -903,12 +903,12 @@
           "usage.put_requests_per_month": "usage"
         },
         "label": null,
-        "monthly_usd": "6570.0000000",
+        "monthly_usd": "6570.000000",
         "price_skus": [
           "FIXTURE-S3-TIER1"
         ],
         "priced": true,
-        "quantity": "1314000000.0",
+        "quantity": "1314000000",
         "reason": null,
         "rule_id": null,
         "snapshot_id": "aws-20261201T000000Z-f31ed8416e6f",
@@ -1105,8 +1105,8 @@
     },
     "totals": {
       "by_category": {
-        "fixed": "286.61000",
-        "hidden": "15.22000",
+        "fixed": "286.6100",
+        "hidden": "15.2200",
         "usage": "46905.667331542965750"
       },
       "by_provider": {
@@ -1114,16 +1114,16 @@
       },
       "by_service": {
         "AmazonCloudFront": "40172.40155273437200",
-        "AmazonEC2": "159.76000",
+        "AmazonEC2": "159.7600",
         "AmazonRDS": "268.105778808593750",
-        "AmazonS3": "6596.28000000",
-        "AmazonVPC": "10.95000"
+        "AmazonS3": "6596.2800000",
+        "AmazonVPC": "10.9500"
       },
       "total_usd": "47207.497331542965750"
     },
     "viewers": null
   },
-  "input_hash": "1963757d5313e8dfe85766a68992c55649d9a049c8684c3eb48572e8dafbe598",
+  "input_hash": "968cad036a0b5fd49ef24b0631ac8924a0cf8654c452b37eaf91b4e34b0a0367",
   "load": {
     "bottlenecks": [
       {
@@ -1229,30 +1229,30 @@
           "0E-15",
           "214.4846230468750000",
           "0",
-          "23.659999999999997634000",
-          "23.659999999999997634000",
-          "23.659999999999997634000",
-          "17.033333333333331630000",
-          "0E-9"
+          "23.65999999999999763400",
+          "23.65999999999999763400",
+          "23.65999999999999763400",
+          "17.03333333333333163000",
+          "0E-8"
         ],
         [
           "0E-15",
           "53.6211557617187500",
           "0",
-          "11.829999999999998817000",
-          "11.829999999999998817000",
-          "11.829999999999998817000",
-          "8.516666666666665815000",
-          "6282.171428571428037444000000"
+          "11.82999999999999881700",
+          "11.82999999999999881700",
+          "11.82999999999999881700",
+          "8.51666666666666581500",
+          "6282.17142857142803744400000"
         ],
         [
           "40245.841552734372000",
           "0E-16",
           "0",
-          "0.000000",
-          "0.000000",
-          "0.000000",
-          "0.000000",
+          "0.00000",
+          "0.00000",
+          "0.00000",
+          "0.00000",
           "314.1085714285714084684800000"
         ]
       ]

@@ -1,0 +1,500 @@
+# Azure: the worked examples of its documentation, read through a web reader on the day given,
+# at the retail prices of East US or, where a page works with sample prices, at those.
+- id: app-gateway-manual-scaling
+  source: https://learn.microsoft.com/en-us/azure/application-gateway/understanding-pricing
+  read: '2026-12-24'
+  says: '8 instances of Standard_v2 without the firewall: $179.58 fixed and 80 capacity units, $467.20,
+    total $646.78'
+  stack:
+    azurerm_application_gateway.g:
+      sku:
+      - {name: Standard_v2, tier: Standard_v2, capacity: 8}
+  page_prices:
+  - service: Application Gateway
+    filters: {productName: Application Gateway Standard v2, meterName: Standard Fixed Cost}
+    usd: '0.246'
+  - service: Application Gateway
+    filters: {productName: Application Gateway Standard v2, meterName: Standard Capacity Units}
+    usd: '0.008'
+  - service: Application Gateway
+    filters: {productName: Application Gateway WAF v2, meterName: Standard Fixed Cost}
+    usd: '0.443'
+  - service: Application Gateway
+    filters: {productName: Application Gateway WAF v2, meterName: Standard Capacity Units}
+    usd: '0.0144'
+  expect: {total: '646.78'}
+
+- id: app-gateway-waf-autoscaling
+  source: https://learn.microsoft.com/en-us/azure/application-gateway/understanding-pricing
+  read: '2026-12-24'
+  says: 'WAF_v2 that averages 65 capacity units: $323.39 and $683.28, total $1,006.67'
+  stack:
+    azurerm_application_gateway.g:
+      sku:
+      - {name: WAF_v2, tier: WAF_v2}
+      autoscale_configuration:
+      - {min_capacity: 0}
+  usage:
+    azurerm_application_gateway.g: {capacity_units: 65}
+  page_prices:
+  - service: Application Gateway
+    filters: {productName: Application Gateway Standard v2, meterName: Standard Fixed Cost}
+    usd: '0.246'
+  - service: Application Gateway
+    filters: {productName: Application Gateway Standard v2, meterName: Standard Capacity Units}
+    usd: '0.008'
+  - service: Application Gateway
+    filters: {productName: Application Gateway WAF v2, meterName: Standard Fixed Cost}
+    usd: '0.443'
+  - service: Application Gateway
+    filters: {productName: Application Gateway WAF v2, meterName: Standard Capacity Units}
+    usd: '0.0144'
+  expect: {total: '1006.67'}
+
+- id: app-gateway-no-traffic
+  source: https://learn.microsoft.com/en-us/azure/application-gateway/understanding-pricing
+  read: '2026-12-24'
+  says: 'WAF_v2 with a minimum of 0 and no traffic: the fixed $323.39'
+  stack:
+    azurerm_application_gateway.g:
+      sku:
+      - {name: WAF_v2, tier: WAF_v2}
+      autoscale_configuration:
+      - {min_capacity: 0}
+  usage:
+    azurerm_application_gateway.g: {capacity_units: 0}
+  page_prices:
+  - service: Application Gateway
+    filters: {productName: Application Gateway Standard v2, meterName: Standard Fixed Cost}
+    usd: '0.246'
+  - service: Application Gateway
+    filters: {productName: Application Gateway Standard v2, meterName: Standard Capacity Units}
+    usd: '0.008'
+  - service: Application Gateway
+    filters: {productName: Application Gateway WAF v2, meterName: Standard Fixed Cost}
+    usd: '0.443'
+  - service: Application Gateway
+    filters: {productName: Application Gateway WAF v2, meterName: Standard Capacity Units}
+    usd: '0.0144'
+  expect: {total: '323.39'}
+
+- id: app-gateway-one-capacity-unit
+  source: https://learn.microsoft.com/en-us/azure/application-gateway/understanding-pricing
+  read: '2026-12-24'
+  says: 'WAF_v2 with a minimum of 0 and 1 capacity unit: $323.39 and $10.51, total $333.90'
+  stack:
+    azurerm_application_gateway.g:
+      sku:
+      - {name: WAF_v2, tier: WAF_v2}
+      autoscale_configuration:
+      - {min_capacity: 0}
+  usage:
+    azurerm_application_gateway.g: {capacity_units: 1}
+  page_prices:
+  - service: Application Gateway
+    filters: {productName: Application Gateway Standard v2, meterName: Standard Fixed Cost}
+    usd: '0.246'
+  - service: Application Gateway
+    filters: {productName: Application Gateway Standard v2, meterName: Standard Capacity Units}
+    usd: '0.008'
+  - service: Application Gateway
+    filters: {productName: Application Gateway WAF v2, meterName: Standard Fixed Cost}
+    usd: '0.443'
+  - service: Application Gateway
+    filters: {productName: Application Gateway WAF v2, meterName: Standard Capacity Units}
+    usd: '0.0144'
+  expect: {total: '333.90'}
+
+- id: app-gateway-one-manual-instance
+  source: https://learn.microsoft.com/en-us/azure/application-gateway/understanding-pricing
+  read: '2026-12-24'
+  says: 'one manual WAF_v2 instance reserves 10 capacity units, whatever it uses: $428.51'
+  stack:
+    azurerm_application_gateway.g:
+      sku:
+      - {name: WAF_v2, tier: WAF_v2, capacity: 1}
+  usage:
+    azurerm_application_gateway.g: {capacity_units: 1}
+  page_prices:
+  - service: Application Gateway
+    filters: {productName: Application Gateway Standard v2, meterName: Standard Fixed Cost}
+    usd: '0.246'
+  - service: Application Gateway
+    filters: {productName: Application Gateway Standard v2, meterName: Standard Capacity Units}
+    usd: '0.008'
+  - service: Application Gateway
+    filters: {productName: Application Gateway WAF v2, meterName: Standard Fixed Cost}
+    usd: '0.443'
+  - service: Application Gateway
+    filters: {productName: Application Gateway WAF v2, meterName: Standard Capacity Units}
+    usd: '0.0144'
+  expect: {total: '428.51'}
+
+- id: app-gateway-four-capacity-units
+  source: https://learn.microsoft.com/en-us/azure/application-gateway/understanding-pricing
+  read: '2026-12-24'
+  says: 'WAF_v2 with a minimum of 0 and 4 capacity units: $323.39 and $42.05, total $365.44'
+  stack:
+    azurerm_application_gateway.g:
+      sku:
+      - {name: WAF_v2, tier: WAF_v2}
+      autoscale_configuration:
+      - {min_capacity: 0}
+  usage:
+    azurerm_application_gateway.g: {capacity_units: 4}
+  page_prices:
+  - service: Application Gateway
+    filters: {productName: Application Gateway Standard v2, meterName: Standard Fixed Cost}
+    usd: '0.246'
+  - service: Application Gateway
+    filters: {productName: Application Gateway Standard v2, meterName: Standard Capacity Units}
+    usd: '0.008'
+  - service: Application Gateway
+    filters: {productName: Application Gateway WAF v2, meterName: Standard Fixed Cost}
+    usd: '0.443'
+  - service: Application Gateway
+    filters: {productName: Application Gateway WAF v2, meterName: Standard Capacity Units}
+    usd: '0.0144'
+  expect: {total: '365.44'}
+
+- id: functions-consumption
+  source: https://azure.microsoft.com/en-us/pricing/details/functions/
+  read: '2026-12-24'
+  says: '3 million executions of 1 s at 512 MB: 1.1 million billed GB-seconds, $17.60, and 2 million
+    billed executions, $0.40, total $18.00'
+  stack:
+    azurerm_linux_function_app.f: {}
+  usage:
+    azurerm_linux_function_app.f: {executions_per_month: 3000000.0, avg_duration_ms: 1000, memory_gib: 0.5}
+  expect:
+    total: '18.00'
+    only: [executions, execution_time, 'adjustment:free_allowance']
+
+- id: blob-upload
+  source: https://learn.microsoft.com/en-us/azure/storage/blobs/blob-storage-estimate-costs
+  read: '2026-12-24'
+  says: '1,000 blobs of 5 GiB in 8 MiB blocks: 641,000 writes to the hot tier at the sample price, $3.5255'
+  stack:
+    azurerm_storage_account.s: {account_tier: Standard, account_replication_type: LRS, access_tier: Hot,
+      account_kind: StorageV2}
+  usage:
+    azurerm_storage_account.s: {stored_bytes: 0, read_operations_per_month: 0, write_operations_per_month: 641000}
+  page_prices:
+  - service: Storage
+    filters: {productName: General Block Blob v2, skuName: Hot LRS, meterName_suffix: Write Operations}
+    usd: '0.055'
+  - service: Storage
+    filters: {productName: General Block Blob v2, skuName: Hot LRS, meterName_suffix: Read Operations}
+    usd: '0.0044'
+  expect: {total: '3.5255'}
+
+- id: blob-download-from-cool
+  source: https://learn.microsoft.com/en-us/azure/storage/blobs/blob-storage-estimate-costs
+  read: '2026-12-24'
+  says: '1,000 blobs of 5 GiB read from the cool tier: $0.001 for reads and $50.00 for retrieval at
+    the sample prices'
+  stack:
+    azurerm_storage_account.s: {account_tier: Standard, account_replication_type: LRS, access_tier: Cool,
+      account_kind: StorageV2}
+  usage:
+    azurerm_storage_account.s: {stored_bytes: 0, read_operations_per_month: 1000, write_operations_per_month: 0,
+      retrieved_bytes_per_month: 5368709120000}
+  page_prices:
+  - service: Storage
+    filters: {productName: General Block Blob v2, skuName: Cool LRS, meterName_suffix: Write Operations}
+    usd: '0.10'
+  - service: Storage
+    filters: {productName: General Block Blob v2, skuName: Cool LRS, meterName_suffix: Read Operations}
+    usd: '0.01'
+  - service: Storage
+    filters: {productName: General Block Blob v2, skuName: Cool LRS, meterName_contains: Data Retrieval}
+    usd: '0.01'
+  expect: {total: '50.001'}
+
+- id: blob-copy
+  source: https://learn.microsoft.com/en-us/azure/storage/blobs/blob-storage-estimate-costs
+  read: '2026-12-24'
+  says: 'copying 1,000 blobs within the hot tier: $0.0055 to write and $0.00044 to read'
+  stack:
+    azurerm_storage_account.s: {account_tier: Standard, account_replication_type: LRS, access_tier: Hot,
+      account_kind: StorageV2}
+  usage:
+    azurerm_storage_account.s: {stored_bytes: 0, read_operations_per_month: 1000, write_operations_per_month: 1000}
+  page_prices:
+  - service: Storage
+    filters: {productName: General Block Blob v2, skuName: Hot LRS, meterName_suffix: Write Operations}
+    usd: '0.055'
+  - service: Storage
+    filters: {productName: General Block Blob v2, skuName: Hot LRS, meterName_suffix: Read Operations}
+    usd: '0.0044'
+  expect: {total: '0.0059'}
+
+- id: cosmos-provisioned-month
+  source: https://learn.microsoft.com/en-us/azure/cosmos-db/understand-your-bill
+  read: '2026-12-24'
+  says: 'a container with 1,000 RU/s for 720 hours at $0.008 for 100 RU/s: $57.60'
+  stack:
+    azurerm_cosmosdb_account.a:
+      offer_type: Standard
+      geo_location:
+      - {location: West US}
+    azurerm_cosmosdb_sql_container.c0:
+      account_name: {ref: azurerm_cosmosdb_account.a}
+      throughput: 1000
+  usage:
+    azurerm_cosmosdb_account.a: {stored_bytes: 0}
+  adjustments: {month_hours: 720}
+  expect: {total: '57.60'}
+
+- id: cosmos-provisioned-day
+  source: https://learn.microsoft.com/en-us/azure/cosmos-db/understand-your-bill
+  read: '2026-12-24'
+  says: '2,500 RU/s for 24 hours: $4.80'
+  stack:
+    azurerm_cosmosdb_account.a:
+      offer_type: Standard
+      geo_location:
+      - {location: West US}
+    azurerm_cosmosdb_sql_container.c0:
+      account_name: {ref: azurerm_cosmosdb_account.a}
+      throughput: 2500
+  usage:
+    azurerm_cosmosdb_account.a: {stored_bytes: 0}
+  adjustments: {month_hours: 24}
+  expect: {total: '4.80'}
+
+- id: cosmos-serverless
+  source: https://learn.microsoft.com/en-us/azure/cosmos-db/understand-your-bill
+  read: '2026-12-24'
+  says: '500,000 request units at $0.25 a million: $0.125'
+  stack:
+    azurerm_cosmosdb_account.a:
+      offer_type: Standard
+      capabilities:
+      - {name: EnableServerless}
+      geo_location:
+      - {location: East US}
+  usage:
+    azurerm_cosmosdb_account.a: {stored_bytes: 0, request_units_per_month: 500000.0}
+  expect: {total: '0.125'}
+
+- id: cosmos-two-containers
+  source: https://learn.microsoft.com/en-us/azure/cosmos-db/understand-your-bill
+  read: '2026-12-24'
+  says: 'containers of 500 and 700 RU/s: $0.096 an hour, $48.00 for the first 500 hours'
+  stack:
+    azurerm_cosmosdb_account.a:
+      offer_type: Standard
+      geo_location:
+      - {location: West US}
+    azurerm_cosmosdb_sql_container.c0:
+      account_name: {ref: azurerm_cosmosdb_account.a}
+      throughput: 500
+    azurerm_cosmosdb_sql_container.c1:
+      account_name: {ref: azurerm_cosmosdb_account.a}
+      throughput: 700
+  usage:
+    azurerm_cosmosdb_account.a: {stored_bytes: 0}
+  adjustments: {month_hours: 500}
+  expect: {total: '48.00'}
+
+- id: cosmos-regions-single-write
+  source: https://learn.microsoft.com/en-us/azure/cosmos-db/understand-your-bill
+  read: '2026-12-24'
+  says: '10,000 RU/s and 250 GB in each of four regions, one of them writable: $2,304 and $250, total
+    $2,554'
+  stack:
+    azurerm_cosmosdb_account.a:
+      offer_type: Standard
+      geo_location:
+      - {location: West US}
+      - {location: East US}
+      - {location: North Europe}
+      - {location: East Asia}
+    azurerm_cosmosdb_sql_container.c0:
+      account_name: {ref: azurerm_cosmosdb_account.a}
+      throughput: 10000
+  usage:
+    azurerm_cosmosdb_account.a: {stored_bytes: 268435456000}
+  adjustments: {month_hours: 720}
+  expect: {total: '2554'}
+
+- id: cosmos-regions-multi-write
+  source: https://learn.microsoft.com/en-us/azure/cosmos-db/understand-your-bill
+  read: '2026-12-24'
+  says: 'the same with every region writable at $0.016: the page''s lines $1,152, $3,456, $62.50 and
+    $187.50 add up to $4,858 (its printed total, $6,010, does not follow from them)'
+  stack:
+    azurerm_cosmosdb_account.a:
+      offer_type: Standard
+      geo_location:
+      - {location: West US}
+      - {location: East US}
+      - {location: North Europe}
+      - {location: East Asia}
+      multiple_write_locations_enabled: true
+    azurerm_cosmosdb_sql_container.c0:
+      account_name: {ref: azurerm_cosmosdb_account.a}
+      throughput: 10000
+  usage:
+    azurerm_cosmosdb_account.a: {stored_bytes: 268435456000}
+  adjustments: {month_hours: 720}
+  expect: {total: '4858'}
+
+- id: cosmos-free-tier-regions
+  source: https://learn.microsoft.com/en-us/azure/cosmos-db/understand-your-bill
+  read: '2026-12-24'
+  says: 'a free tier account with 1,200 RU/s and 10 GB in three regions: 2,600 RU/s and 5 GB are billed
+    for 744 hours, $154.75 and $1.25, total $156.00'
+  stack:
+    azurerm_cosmosdb_account.a:
+      offer_type: Standard
+      geo_location:
+      - {location: West US}
+      - {location: East US}
+      - {location: North Europe}
+      free_tier_enabled: true
+    azurerm_cosmosdb_sql_container.c0:
+      account_name: {ref: azurerm_cosmosdb_account.a}
+      throughput: 1200
+  usage:
+    azurerm_cosmosdb_account.a: {stored_bytes: 10737418240}
+  adjustments: {month_hours: 744}
+  expect: {total: '156.00'}
+
+- id: cosmos-free-tier-multi-write
+  source: https://learn.microsoft.com/en-us/azure/cosmos-db/understand-your-bill
+  read: '2026-12-24'
+  says: 'the same with every region writable: $309.50 and $1.25, total $310.75'
+  stack:
+    azurerm_cosmosdb_account.a:
+      offer_type: Standard
+      geo_location:
+      - {location: West US}
+      - {location: East US}
+      - {location: North Europe}
+      multiple_write_locations_enabled: true
+      free_tier_enabled: true
+    azurerm_cosmosdb_sql_container.c0:
+      account_name: {ref: azurerm_cosmosdb_account.a}
+      throughput: 1200
+  usage:
+    azurerm_cosmosdb_account.a: {stored_bytes: 10737418240}
+  adjustments: {month_hours: 744}
+  expect: {total: '310.75'}
+
+- id: cosmos-free-tier-within
+  source: https://learn.microsoft.com/en-us/azure/cosmos-db/understand-your-bill
+  read: '2026-12-24'
+  says: '1,000 RU/s and 25 GB in a free tier account: nothing'
+  stack:
+    azurerm_cosmosdb_account.a:
+      offer_type: Standard
+      geo_location:
+      - {location: West US}
+      free_tier_enabled: true
+    azurerm_cosmosdb_sql_container.c0:
+      account_name: {ref: azurerm_cosmosdb_account.a}
+      throughput: 1000
+  usage:
+    azurerm_cosmosdb_account.a: {stored_bytes: 26843545600}
+  adjustments: {month_hours: 744}
+  expect: {total: '0'}
+
+- id: cosmos-proactive-estimate
+  source: https://learn.microsoft.com/en-us/azure/cosmos-db/understand-your-bill
+  read: '2026-12-24'
+  says: '100 GB of records and 900 RU/s for 31 days: $25.00 and $53.57, total $78.57'
+  stack:
+    azurerm_cosmosdb_account.a:
+      offer_type: Standard
+      geo_location:
+      - {location: West US}
+    azurerm_cosmosdb_sql_container.c0:
+      account_name: {ref: azurerm_cosmosdb_account.a}
+      throughput: 900
+  usage:
+    azurerm_cosmosdb_account.a: {stored_bytes: 107374182400}
+  adjustments: {month_hours: 744}
+  expect: {total: '78.57'}
+
+- id: sql-serverless-day
+  source: https://learn.microsoft.com/en-us/azure/azure-sql/database/serverless-tier-billing
+  read: '2026-12-24'
+  says: '50,400 vCore-seconds in a day at the sample price of $0.000145: $7.31'
+  stack:
+    azurerm_mssql_database.d: {sku_name: GP_S_Gen5_4, max_size_gb: 32}
+  usage:
+    azurerm_mssql_database.d: {vcore_hours_per_month: 14}
+  page_prices:
+  - service: SQL Database
+    filters: {productName: SQL Database General Purpose - Serverless - Compute Gen5, skuName: 1 vCore}
+    usd: '0.522'
+  expect:
+    lines: {serverless_vcores: '7.308'}
+
+- id: front-door-standard-website
+  source: https://learn.microsoft.com/en-us/azure/frontdoor/understanding-pricing
+  read: '2026-12-24'
+  says: '20 TB out, 200 million requests and 100 GB to the origin: $35, $1,490, $180 and $2; the lines
+    add up to $1,707 (the page prints $1,727)'
+  stack:
+    azurerm_cdn_frontdoor_profile.p: {sku_name: Standard_AzureFrontDoor}
+  usage:
+    azurerm_cdn_frontdoor_profile.p: {requests_per_month: 200000000.0, bytes_out_per_month: 21474836480000,
+      bytes_to_origin_per_month: 107374182400}
+  expect: {total: '1707'}
+
+- id: front-door-premium-website
+  source: https://learn.microsoft.com/en-us/azure/frontdoor/understanding-pricing
+  read: '2026-12-24'
+  says: 'the Premium tier in North America with the same traffic: $330, $1,490, $300 and $2, total $2,122'
+  stack:
+    azurerm_cdn_frontdoor_profile.p: {sku_name: Premium_AzureFrontDoor}
+  usage:
+    azurerm_cdn_frontdoor_profile.p: {requests_per_month: 200000000.0, bytes_out_per_month: 21474836480000,
+      bytes_to_origin_per_month: 107374182400}
+  expect: {total: '2122'}
+
+- id: disk-premium-v2
+  source: https://learn.microsoft.com/en-us/azure/virtual-machines/disks-understand-billing
+  read: '2026-12-24'
+  says: '512 GiB, 40,000 IOPS and 200 MB/s: 37,000 IOPS and 75 MB/s are billed beyond the free 3,000
+    and 125'
+  stack:
+    azurerm_managed_disk.d: {storage_account_type: PremiumV2_LRS, disk_size_gb: 512, disk_iops_read_write: 40000,
+      disk_mbps_read_write: 200}
+  expect:
+    quantities: {v2_capacity: '373760', v2_iops: '27010000', v2_throughput: '54750'}
+
+- id: disk-premium-p20
+  source: https://learn.microsoft.com/en-us/azure/virtual-machines/disks-understand-billing
+  read: '2026-12-24'
+  says: a 512 GiB Premium SSD is billed as a P20, $73.22 a month
+  stack:
+    azurerm_managed_disk.d: {storage_account_type: Premium_LRS, disk_size_gb: 512}
+  expect: {total: '73.22'}
+
+- id: disk-premium-rounds-up
+  source: https://learn.microsoft.com/en-us/azure/virtual-machines/disks-understand-billing
+  read: '2026-12-24'
+  says: a 130 GiB Premium SSD is billed as the next size, a P15 of 256 GiB, $38.02
+  stack:
+    azurerm_managed_disk.d: {storage_account_type: Premium_LRS, disk_size_gb: 130}
+  expect: {total: '38.02'}
+
+- id: disk-standard-ssd-e30
+  source: https://learn.microsoft.com/en-us/azure/virtual-machines/disks-understand-billing
+  read: '2026-12-24'
+  says: a 1 TiB Standard SSD is billed as an E30, $76.80 before operations
+  stack:
+    azurerm_managed_disk.d: {storage_account_type: StandardSSD_LRS, disk_size_gb: 1024}
+  expect: {total: '76.80'}
+
+- id: disk-standard-hdd-s20
+  source: https://learn.microsoft.com/en-us/azure/virtual-machines/disks-understand-billing
+  read: '2026-12-24'
+  says: a 512 GiB Standard HDD is billed as an S20, $21.76 before operations
+  stack:
+    azurerm_managed_disk.d: {storage_account_type: Standard_LRS, disk_size_gb: 512}
+  expect: {total: '21.76'}
