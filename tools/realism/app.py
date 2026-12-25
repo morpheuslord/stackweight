@@ -21,6 +21,7 @@ import contextlib
 import itertools
 import os
 import random
+import secrets
 import time
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
@@ -131,7 +132,7 @@ async def cached(request: Request) -> PlainTextResponse:
 async def job(request: Request) -> PlainTextResponse:
     """Hand work to a worker and wait for it."""
     state = request.app.state
-    name = f"{time.time_ns()}-{random.getrandbits(32)}".encode()
+    name = f"{time.time_ns()}-{secrets.token_hex(4)}".encode()
     state.jobs[name] = waiting = asyncio.get_running_loop().create_future()
     await state.cache.rpush("jobs", name)
     await waiting

@@ -227,7 +227,7 @@ def in_ci() -> bool:
     return bool(os.environ.get("CI"))
 
 
-class Remote(AgentClient):
+class Remote(AgentClient):  # pylint: disable=too-many-public-methods  # one per endpoint
     """The history endpoints of one project.
 
     A server that could not be reached is not asked again by the same command, so a laptop on a

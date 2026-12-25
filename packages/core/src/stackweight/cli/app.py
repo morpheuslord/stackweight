@@ -236,9 +236,9 @@ def _config() -> Target:
 
 
 def _completion() -> Target:
-    from stackweight.cli.completion_cmd import completion_cmd
+    from stackweight.cli.completion_cmd import completion_for
 
-    return completion_cmd
+    return completion_for(COMMANDS, load_command)
 
 
 COMMANDS: Final[dict[str, tuple[Callable[[], Target], str]]] = {

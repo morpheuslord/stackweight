@@ -21,3 +21,5 @@ a73d62119074029248d2bed064064ca709910adb:packages/core/tests/fixtures/stacks/cdk
 942c6a5f20499626948517d75733d67537e27d2a:packages/core/tests/parsers/azure/schema_names.jsonl:linkedin-client-id:278
 # The fingerprint of the public key that signs the commits, in the output git prints.
 26d0b893bee5877a4d4df05b0d88c96ab76647b8:docs/verifying-releases.md:generic-api-key:181
+# The name of a price ("duration_x86") in the hand-worked months.
+30d6b7b74b4b61307500ad1bcf900e10b6d7e46b:packages/core/tests/realism/test_changing_months.py:generic-api-key:191

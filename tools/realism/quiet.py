@@ -26,7 +26,7 @@ _ROUNDS: Final = 60_000
 
 def _ticks() -> tuple[float, float]:
     """Return the CPU time used by everybody and the time stolen, in ticks."""
-    fields = [int(x) for x in _STAT.read_text().split("\n", 1)[0].split()[1:]]
+    fields = [int(x) for x in _STAT.read_text(encoding="ascii").split("\n", 1)[0].split()[1:]]
     user, nice, system, _idle, _wait, irq, soft, steal = fields[:8]
     return user + nice + system + irq + soft, steal
 

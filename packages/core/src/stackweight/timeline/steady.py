@@ -178,10 +178,10 @@ def steady_state(
     blocked: list[list[str]] = []
     mean: list[float] = []
     for i, action in enumerate(model.actions):
-        on_way = {leg.station for leg in action.legs if leg.station >= 0}
-        on_way |= {s for s, st in enumerate(model.stations) if i in st.work}
-        over = sorted(s for s in on_way if s in full)
-        refused = [s for s in on_way if model.stations[s].kind != "queue" and system.use[s] > 1]
+        passed = {leg.station for leg in action.legs if leg.station >= 0}
+        passed |= {s for s, st in enumerate(model.stations) if i in st.work}
+        over = sorted(s for s in passed if s in full)
+        refused = [s for s in passed if model.stations[s].kind != "queue" and system.use[s] > 1]
         crowded = action.handler >= 0 and system.waiting[action.handler][1] >= 1e9
         labels = [names[s] for s in [*over, *sorted(refused)]]
         if crowded and not over:

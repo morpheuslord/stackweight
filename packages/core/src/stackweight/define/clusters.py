@@ -160,7 +160,9 @@ def cluster_questions(stack: ParsedStack, answers: Mapping[str, str]) -> list[Qu
             )
         if "node_type" in unknown:
             also = _PER_POD.get(cloud)
-            why = _NODES_WHY.format(also=also.capitalize()) if also else _NODES_WHY.split(" {")[0]
+            why = (
+                _NODES_WHY.format(also=also.capitalize()) if also else _NODES_WHY.partition(" {")[0]
+            )
             out.append(
                 Question(
                     f"{key}.node_type",

@@ -686,7 +686,7 @@ class System:
             # Every instance has requests at the service. They are there whatever this one does,
             # but there are never more of them than the other instances let in.
             many = [(max(1, round(n * count)), t) for n, t in stations[:first]] + stations[first:]
-            before = -1
+            before, there = -1, 0.0
             for position in shared:
                 if before < 0 or stations[position] != stations[before]:
                     there = crowd_behind(
