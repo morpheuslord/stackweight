@@ -9,6 +9,19 @@ came before it are summed up in its entry.
 
 ## [Unreleased]
 
+### Added
+
+- CloudFormation templates in YAML and JSON are read like a Terraform stack: parameters,
+  parameter files, conditions, mappings, every function, nested stacks, stack sets, exports and
+  imports. More than 300 AWS types are mapped, and a type that is not is shown as not priced.
+- AWS SAM templates are expanded without running anything: functions, APIs, events, policies,
+  aliases, tables, state machines and nested applications.
+- CDK apps are read from the `cdk.out` that `cdk synth` writes, with every stage and nested
+  stack, and addresses that follow the constructs in the app's code.
+- `--var` and `--var-file` take template parameters, and a region that a template leaves open is
+  one unknown that is filled in for the whole stack.
+- Guides for CloudFormation and SAM and for the CDK in the documentation, with worked examples.
+
 ### Changed
 
 - The parsed stack format is 1.1: it names every format found in a stack in `frameworks`, and

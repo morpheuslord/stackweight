@@ -3,6 +3,23 @@
 The stable entry points in the current version. Everything else under `stackweight` may
 change between alpha releases.
 
+## Parsing a stack
+
+```python
+from pathlib import Path
+
+from stackweight.parsers.base import ParseOptions
+from stackweight.parsers.registry import parse_stack
+
+stack = parse_stack(Path("shop"), ParseOptions(var_overrides={"AWS::Region": "eu-west-1"}))
+print(stack.stack_kind, len(stack.resources), len(stack.unknowns))
+```
+
+`parse_stack(root, options)` finds every format under the directory `root` and returns one
+[`ParsedStack`](parsed-stack.md), as `stackweight parse` does. It raises `StackNotFound`
+(`stackweight.parsers.errors`) when there is no infrastructure code. The parsers below read one
+format each.
+
 ## Parsing a Terraform stack
 
 ```python
@@ -14,8 +31,8 @@ from stackweight.parsers.terraform.parser import TerraformParser
 
 | Field | Type | Default | Meaning |
 |---|---|---|---|
-| `var_files` | `list[Path]` | `[]` | Extra `.tfvars` or `.tfvars.json` files, applied in order after the auto files |
-| `var_overrides` | `dict[str, JSONValue]` | `{}` | Variable values that win over every file |
+| `var_files` | `list[Path]` | `[]` | Extra `.tfvars` or `.tfvars.json` files, or parameter files for templates, applied in order after the files found by name |
+| `var_overrides` | `dict[str, JSONValue]` | `{}` | Variable and template parameter values that win over every file. `AWS::Region` and `AWS::AccountId` may be among them |
 | `workspace` | `str` | `"default"` | Value of `terraform.workspace` |
 | `extra_vars` | `dict[str, JSONValue]` | `{}` | Ansible extra vars; they win over every other Ansible variable |
 
@@ -30,6 +47,32 @@ Unknown fields are rejected.
   unreadable files, module cycles and reference cycles become `warnings`; values it cannot
   evaluate become `unknowns`.
 
+## Parsing CloudFormation, SAM and CDK
+
+```python
+from pathlib import Path
+
+from stackweight.parsers.base import ParseOptions
+from stackweight.parsers.cloudformation.cdk import CdkParser
+from stackweight.parsers.cloudformation.parser import CloudFormationParser
+
+stack = CloudFormationParser().parse(
+    Path("shop/web.yaml"), ParseOptions(var_overrides={"AWS::Region": "eu-west-1"})
+)
+app = CdkParser().parse(Path("my-cdk-app"), ParseOptions())
+```
+
+- `CloudFormationParser().parse(root, options)` takes one template file, with the templates it
+  nests found from there. SAM templates are expanded. For a directory of templates, use
+  `parse_stack`.
+- `CdkParser().parse(root, options)` takes the app's folder or its `cdk.out`. It never runs the
+  app.
+- Both return a [`ParsedStack`](parsed-stack.md), never read a file outside that folder,
+  and do not raise for problems inside the stack. A broken file is a warning with its name and
+  line, and a value they cannot know is an unknown.
+- `parse_stack` adds `cloudformation.` or `cdk.` to every address, so that formats in one stack
+  never collide. Addresses from these two parsers have no such prefix.
+
 ## Safe ingestion
 
 ```python
@@ -42,8 +85,9 @@ from stackweight.ingest.inventory import detect_stack
   It raises `ArchiveRejected` with `.reason` in `path_traversal`, `too_many_entries`,
   `too_large`, `ratio`, `encrypted` or `not_a_zip`, and leaves nothing behind.
 - `ArchiveLimits` defaults: 20,000 entries, 1 GiB extracted, compression ratio 200.
-- `detect_stack(root)` returns a `StackInventory` with `kind` (`terraform`, `ansible`,
-  `mixed` or `empty`), `terraform_roots`, `ansible_roots` and `files_total`.
+- `detect_stack(root)` returns a `StackInventory` with `kind` (the one format found, such as
+  `terraform` or `cloudformation`, or `mixed` or `empty`), `roots` (the roots of each format),
+  `terraform_roots`, `ansible_roots` and `files_total`.
 
 ## YAML
 

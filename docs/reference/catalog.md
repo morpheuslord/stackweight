@@ -24,6 +24,7 @@ manual_usage_keys.yaml        usage figures entered by hand
     usage_map.yaml            load dimensions turned into usage figures
     assumptions.yaml          assumed values for data sources (optional)
     free_allowances.yaml      always-free monthly allowances (optional)
+cloudformation/*.yaml         CloudFormation types and properties, see Mapping files
 ```
 
 Types use Terraform resource type names for all three providers (`aws_instance`,
@@ -362,3 +363,82 @@ header comment. Values that belong to the caller's account, such as `aws_caller_
 
 The built-in catalog lists `aws_availability_zones` (us-east-2), `aws_region` and
 `google_compute_zones` (africa-south1).
+
+## Mapping files
+
+A format that names its types differently from Terraform has mapping files. They turn a source
+type into a canonical type, so the cost models, defaults and benchmarks above serve every format.
+CloudFormation, SAM and CDK stacks share the files in `cloudformation/`, one for each group of
+services. A file is read only when a stack of that format is parsed.
+
+```yaml
+format: cloudformation
+provider: aws
+docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/AWS_EC2.html
+types:
+  AWS::EC2::Volume:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-ec2-volume.html
+    type: aws_ebs_volume
+    attributes:
+      availability_zone: AvailabilityZone
+      size: {from: Size, as: number}
+      type: VolumeType
+      iops: {from: Iops, as: number}
+      tags: {tags: Tags}
+    placement: {zone: [AvailabilityZone]}
+free:
+  - AWS::EC2::VPCCidrBlock
+```
+
+Each entry under `types` has these fields:
+
+| Field | Meaning |
+|---|---|
+| `docs` | The provider's page for the type. Required |
+| `type` | The canonical type, a Terraform resource type name. Required |
+| `type_choice` | Another canonical type for some `values` of a property, or whenever it is set (`{path: DBClusterIdentifier, present: aws_rds_cluster_instance}`) |
+| `mode` | `managed` (default), or `data` for something that is only looked up |
+| `name_from` | Properties holding a display name, tried in order |
+| `attributes` | Canonical attribute names and where each value comes from, see below |
+| `references` | Properties whose text names another resource of the stack by its cloud name: `{path: SubnetId, type: aws_subnet, attribute: subnet_id}`. A `Ref` or `Fn::GetAtt` needs no entry |
+| `placement` | Properties holding the `region`, `zone`, `network` and `subnet` |
+| `children` | Extra resources made from a property, one for each item of `each`, linked back through `link`. Terraform writes these as resources of their own, such as target group attachments |
+| `count` | A property that repeats the resource |
+| `rest` | Keep every other property too, its name in snake case, for types without a cost model. Properties that may hold a secret are left out. It can be set for the whole file |
+
+`free` lists types that cost nothing and are not worth showing.
+
+A property path is written `A.B.0.C`. `*` takes every item of a list, `.` is the item itself, and
+a path starting with `^` is read from the resource instead of the item. An attribute takes one of
+these forms:
+
+| Form | Value |
+|---|---|
+| `InstanceType` | The property |
+| `[ImageId, LaunchTemplate.ImageId]` | The first of these that is set |
+| `{value: default}` | A constant. It is shown as a default |
+| `{from: Size, as: number}` | The property read as `number`, `bool`, `text`, `list` or `json`. Templates often write numbers as text. `default` is the provider's documented value when the property is not set and Terraform's default is another |
+| `{from: Class, values: {STANDARD: standard}, otherwise: as_is}` | The property looked up in a table. `otherwise` says what an unlisted value becomes: itself (`as_is`), nothing (`drop`) or an unknown (`unknown`) |
+| `{tags: Tags}` | A list of `Key` and `Value` pairs as a map |
+| `{object: {volume_size: Ebs.VolumeSize}}` | A nested block |
+| `{each: BlockDeviceMappings, object: {...}}` | One nested block for each item of a list |
+| `{hook: root_volume, reads: [BlockDeviceMappings]}` | A Python function in `parsers/cloudformation/hooks.py`, for a shape that no other form can express. `reads` lists every property it uses |
+
+A value that is not known stays unknown through every form, with its reason.
+
+### Check a mapping
+
+Every type name, property path and kind of value is compared with the resource schemas AWS
+publishes, so a typing error fails a test. The names are cut out of the schemas into
+`packages/core/tests/fixtures/cloudformation/schema_names.json`. After you add a type, make that
+file again:
+
+```sh
+curl -O https://schema.cloudformation.us-east-1.amazonaws.com/CloudformationSchema.zip
+unzip -q CloudformationSchema.zip -d /tmp/schemas
+uv run python tools/cloudformation_names.py /tmp/schemas
+uv run pytest packages/core/tests/parsers/cloudformation/test_mappings.py
+```
+
+The canonical type needs a cost model or an entry in `free.yaml`. A type that has neither is listed
+in `types_without_price.txt` next to the extract. It is shown in the diagram as not priced.

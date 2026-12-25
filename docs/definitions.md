@@ -29,8 +29,8 @@ usage-based cost components stay unpriced.
 
 This set describes a small dating app on AWS. It runs against the `aws_dating_app` test
 stack in `packages/core/tests/fixtures`. For a full traffic route (CDN, load balancer, API,
-cache, database replica, queue workers and NAT egress) that fits a Terraform and an Ansible
-version of the same stack, see [the realistic example](getting-started/realistic-example.md).
+cache, database replica, queue workers and NAT egress) that fits the Terraform, Ansible,
+CloudFormation and CDK versions of the same stack, see [the realistic example](getting-started/realistic-example.md).
 
 ```yaml
 version: 1
@@ -204,8 +204,8 @@ Targets can be written as:
   Stackweight derives (a Multi-AZ standby, a load balancer's zone nodes); add `derived` to
   match those instead: `{type: aws_db_instance, tags: {role: primary}, derived: standby}`.
 
-Selectors do not depend on how the stack names its resources, so one definition file fits a
-Terraform and an Ansible version of the same stack, whose addresses differ.
+Selectors do not depend on how the stack names its resources, so one definition file fits the
+Terraform, Ansible, CloudFormation and CDK versions of the same stack, whose addresses differ.
 
 Splits: `even` divides each share equally; `all` gives every target the full share;
 `weighted` divides by `weights`; `by_zone` keeps each share in the source's zone and divides
