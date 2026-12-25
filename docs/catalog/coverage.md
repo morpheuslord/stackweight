@@ -7,7 +7,7 @@ Do not edit it by hand.
 
 | Provider | Cost models | Free types | Hidden-cost rules | Expansions |
 |---|---|---|---|---|
-| AWS | 49 | 83 | 15 | 3 |
+| AWS | 230 | 1238 | 15 | 3 |
 | Azure | 27 | 38 | 5 | 6 |
 | Google Cloud | 22 | 26 | 4 | 2 |
 | Cloudflare | 13 | 90 | 0 | 0 |
@@ -26,141 +26,1477 @@ Do not edit it by hand.
 
 | Type | Priced parts | Based on Infracost |
 |---|---|---|
+| `aws_acmpca_certificate_authority` | `authority` (fixed), `certificates` (usage) | no |
+| `aws_amplify_app` | `build_minutes` (usage), `storage` (usage), `data_served` (usage), `ssr_requests` (usage), `ssr_duration` (usage) | no |
 | `aws_api_gateway_rest_api` | `requests` (usage) | yes |
+| `aws_api_gateway_stage` | `cache_hours` (fixed) | no |
 | `aws_apigatewayv2_api` | `http_requests` (usage), `websocket_messages` (usage), `websocket_connection_minutes` (usage) | yes |
+| `aws_appflow_flow` | `runs` (usage), `data_processed` (usage) | no |
+| `aws_apprunner_service` | `provisioned_memory` (fixed), `active_vcpu` (usage), `automatic_deployments` (fixed) | no |
+| `aws_appsync_api_cache` | `cache_hours` (fixed) | no |
+| `aws_appsync_graphql_api` | `operations` (usage), `realtime_updates` (usage), `connection_minutes` (usage) | no |
 | `aws_athena_capacity_reservation` | `reserved_capacity` (fixed) | no |
 | `aws_athena_workgroup` | `data_scanned` (usage) | no |
-| `aws_autoscaling_group` | `instance_hours` (fixed) | yes |
+| `aws_autoscaling_group` | `instance_hours` (fixed), `root_volumes` (fixed) | yes |
+| `aws_backup_vault` | `warm_storage` (usage) | no |
+| `aws_batch_compute_environment` | `fargate_vcpu` (usage), `fargate_memory` (usage), `instance_hours` (usage) | no |
+| `aws_bedrockagent_agent` |  | no |
+| `aws_bedrockagentcore_agent_runtime` | `vcpu_hours` (usage), `memory_hours` (usage) | no |
 | `aws_cloudfront_distribution` | `data_out` (usage), `https_requests` (usage), `data_to_origin` (usage), `data_out_united_states` (usage), `https_requests_united_states` (usage), `data_to_origin_united_states` (usage), `data_out_canada` (usage), `https_requests_canada` (usage), `data_to_origin_canada` (usage), `data_out_europe` (usage), `https_requests_europe` (usage), `data_to_origin_europe` (usage), `data_out_india` (usage), `https_requests_india` (usage), `data_to_origin_india` (usage), `data_out_japan` (usage), `https_requests_japan` (usage), `data_to_origin_japan` (usage), `data_out_australia` (usage), `https_requests_australia` (usage), `data_to_origin_australia` (usage), `data_out_asia_pacific` (usage), `https_requests_asia_pacific` (usage), `data_to_origin_asia_pacific` (usage), `data_out_middle_east` (usage), `https_requests_middle_east` (usage), `data_to_origin_middle_east` (usage), `data_out_south_africa` (usage), `https_requests_south_africa` (usage), `data_to_origin_south_africa` (usage), `data_out_south_america` (usage), `https_requests_south_america` (usage), `data_to_origin_south_america` (usage) | yes |
+| `aws_cloudfront_function` | `invocations` (usage) | no |
+| `aws_cloudfront_monitoring_subscription` | `metrics` (fixed) | no |
+| `aws_cloudhsm_v2_hsm` | `hsm_hours` (fixed) | no |
+| `aws_cloudtrail` | `data_events` (usage), `insights` (usage), `extra_management_events` (usage) | no |
+| `aws_cloudtrail_event_data_store` | `ingestion` (usage), `queries` (usage) | no |
 | `aws_cloudwatch_composite_alarm` | `composite_alarm` (fixed) | no |
+| `aws_cloudwatch_contributor_insight_rule` | `rule` (fixed), `matched_events` (usage) | no |
+| `aws_cloudwatch_dashboard` | `dashboard` (fixed) | no |
+| `aws_cloudwatch_event_api_destination` | `invocations` (usage) | no |
+| `aws_cloudwatch_event_archive` | `archived` (usage), `storage` (usage) | no |
+| `aws_cloudwatch_event_bus` | `events` (usage) | no |
+| `aws_cloudwatch_log_data_protection_policy` | `scanned` (usage) | no |
+| `aws_cloudwatch_log_delivery` | `delivered` (usage) | no |
 | `aws_cloudwatch_log_group` | `ingestion` (usage), `ingestion_infrequent_access` (usage), `storage` (usage) | yes |
+| `aws_cloudwatch_log_metric_filter` | `custom_metric` (fixed) | no |
 | `aws_cloudwatch_metric_alarm` | `standard_alarm` (fixed), `high_resolution_alarm` (fixed) | no |
-| `aws_db_instance` | `instance_hours` (fixed), `storage` (fixed), `provisioned_iops` (fixed), `backup_storage` (usage) | yes |
-| `aws_dynamodb_table` | `read_capacity` (fixed), `write_capacity` (fixed), `read_requests` (usage), `write_requests` (usage), `storage` (usage) | yes |
-| `aws_ebs_volume` | `storage` (fixed), `provisioned_iops` (fixed), `gp3_extra_iops` (fixed), `gp3_extra_throughput` (fixed) | yes |
+| `aws_cloudwatch_metric_stream` | `metric_updates` (usage) | no |
+| `aws_codeartifact_repository` | `storage` (usage), `requests` (usage) | no |
+| `aws_codebuild_project` | `build_minutes` (usage), `lambda_build_seconds` (usage) | no |
+| `aws_codecommit_repository` | `active_users` (usage) | no |
+| `aws_codepipeline` | `active_pipeline` (fixed), `action_minutes` (usage) | no |
+| `aws_cognito_user_pool` | `active_users` (usage), `federated_users` (usage), `machine_tokens` (usage) | no |
+| `aws_config_config_rule` | `evaluations` (usage) | no |
+| `aws_config_configuration_recorder` | `configuration_items` (usage) | no |
+| `aws_config_conformance_pack` | `evaluations` (usage) | no |
+| `aws_config_organization_conformance_pack` | `evaluations` (usage) | no |
+| `aws_config_organization_managed_rule` | `evaluations` (usage) | no |
+| `aws_datasync_task` | `data_copied` (usage) | no |
+| `aws_dax_cluster` | `node_hours` (fixed) | no |
+| `aws_db_cluster_snapshot` | `storage` (usage) | no |
+| `aws_db_instance` | `instance_hours` (fixed), `licensed_instance_hours` (fixed), `storage` (fixed), `provisioned_iops` (fixed), `gp3_extra_iops` (fixed), `gp3_extra_throughput` (fixed), `database_insights` (fixed), `backup_storage` (usage) | yes |
+| `aws_db_instance_automated_backups_replication` | `storage` (usage) | no |
+| `aws_db_proxy` | `proxy_vcpu_hours` (fixed) | no |
+| `aws_db_proxy_endpoint` | `endpoint_hours` (fixed) | no |
+| `aws_db_snapshot` | `storage` (usage) | no |
+| `aws_db_snapshot_copy` | `storage` (usage) | no |
+| `aws_detective_graph` | `data_ingested` (usage) | no |
+| `aws_directory_service_directory` | `directory_hours` (fixed) | no |
+| `aws_dms_replication_config` | `capacity_hours` (usage) | no |
+| `aws_dms_replication_instance` | `instance_hours` (fixed), `extra_storage` (fixed) | no |
+| `aws_docdb_cluster` | `storage` (usage), `io_requests` (usage), `backup_storage` (usage) | no |
+| `aws_docdb_cluster_instance` | `instance_hours` (fixed), `serverless_capacity` (usage) | no |
+| `aws_docdbelastic_cluster` | `shard_vcpu` (fixed), `storage` (usage) | no |
+| `aws_dsql_cluster` | `processing_units` (usage), `storage` (usage) | no |
+| `aws_dx_connection` | `port_hours` (fixed) | no |
+| `aws_dynamodb_contributor_insights` |  | no |
+| `aws_dynamodb_table` | `read_capacity` (fixed), `write_capacity` (fixed), `index_1_read_capacity` (fixed), `index_2_read_capacity` (fixed), `index_3_read_capacity` (fixed), `index_4_read_capacity` (fixed), `index_5_read_capacity` (fixed), `index_1_write_capacity` (fixed), `index_2_write_capacity` (fixed), `index_3_write_capacity` (fixed), `index_4_write_capacity` (fixed), `index_5_write_capacity` (fixed), `read_requests` (usage), `write_requests` (usage), `replica_writes` (usage), `storage` (usage), `point_in_time_recovery` (usage), `stream_reads` (usage) | yes |
+| `aws_dynamodb_table_replica` | `storage` (usage), `replicated_writes` (usage) | no |
+| `aws_ebs_fast_snapshot_restore` | `dsu_hours` (fixed) | no |
+| `aws_ebs_snapshot` | `storage` (usage) | no |
+| `aws_ebs_snapshot_copy` | `storage` (usage) | no |
+| `aws_ebs_volume` | `storage` (fixed), `provisioned_iops` (fixed), `provisioned_iops_tier2` (fixed), `provisioned_iops_tier3` (fixed), `gp3_extra_iops` (fixed), `gp3_extra_throughput` (fixed), `magnetic_io` (usage) | yes |
+| `aws_ec2_capacity_reservation` | `reserved_hours` (fixed) | no |
+| `aws_ec2_client_vpn_endpoint` | `connection_hours` (usage) | no |
+| `aws_ec2_client_vpn_network_association` | `association_hours` (fixed) | no |
+| `aws_ec2_fleet` |  | no |
+| `aws_ec2_network_insights_analysis` | `analysis` (fixed) | no |
+| `aws_ec2_network_insights_path` | `analyses` (usage) | no |
+| `aws_ec2_traffic_mirror_session` | `mirror_hours` (fixed) | no |
+| `aws_ec2_transit_gateway_connect` | `attachment_hours` (fixed), `data_processed` (usage) | no |
+| `aws_ec2_transit_gateway_peering_attachment` | `attachment_hours` (fixed) | no |
 | `aws_ec2_transit_gateway_vpc_attachment` | `attachment_hours` (fixed), `data_processed` (usage) | yes |
 | `aws_ecr_repository` | `storage` (usage) | yes |
-| `aws_ecs_service` | `fargate_vcpu` (usage), `fargate_memory` (usage) | yes |
-| `aws_efs_file_system` | `standard_storage` (usage), `provisioned_throughput` (fixed), `elastic_reads` (usage), `elastic_writes` (usage) | yes |
+| `aws_ecrpublic_repository` | `storage` (usage) | no |
+| `aws_ecs_service` | `fargate_vcpu` (fixed), `fargate_memory` (fixed), `fargate_vcpu_given` (usage), `fargate_memory_given` (usage), `windows_licence` (fixed), `extra_ephemeral_storage` (fixed) | yes |
+| `aws_ecs_task_set` |  | no |
+| `aws_efs_file_system` | `standard_storage` (usage), `infrequent_access_storage` (usage), `archive_storage` (usage), `provisioned_throughput` (fixed), `elastic_reads` (usage), `elastic_writes` (usage), `infrequent_access_reads` (usage) | yes |
+| `aws_efs_replication_configuration` | `replica_storage` (usage) | no |
 | `aws_eip` | `address_hours` (fixed) | yes |
+| `aws_eks_capability` | `capability_hours` (fixed) | no |
 | `aws_eks_cluster` | `cluster_hours` (fixed) | yes |
+| `aws_eks_fargate_profile` | `pod_vcpu` (usage), `pod_memory` (usage) | no |
 | `aws_eks_node_group` | `instance_hours` (fixed), `node_volumes` (fixed) | yes |
+| `aws_elastic_beanstalk_environment` | `instance_hours` (fixed) | no |
 | `aws_elasticache_cluster` | `node_hours` (fixed), `snapshot_storage` (usage) | yes |
 | `aws_elasticache_replication_group` | `node_hours` (fixed), `snapshot_storage` (usage) | yes |
+| `aws_elasticache_serverless_cache` | `cached_data` (usage), `processing_units` (usage), `snapshot_storage` (usage) | no |
+| `aws_elasticsearch_domain` | `data_node_hours` (fixed), `master_node_hours` (fixed), `warm_node_hours` (fixed), `managed_storage` (usage), `storage` (fixed), `gp3_extra_iops` (fixed), `provisioned_iops` (fixed) | no |
+| `aws_elb` | `hours` (fixed), `data_processed` (usage) | no |
+| `aws_emr_cluster` | `master_ec2` (fixed), `master_emr` (fixed), `core_ec2` (fixed), `core_emr` (fixed) | no |
+| `aws_emr_instance_group` | `ec2_hours` (fixed), `emr_hours` (fixed) | no |
 | `aws_emrserverless_application` | `vcpu_hours` (usage), `memory_hours` (usage) | no |
+| `aws_fms_policy` | `policy` (fixed) | no |
+| `aws_fsx_backup` | `storage` (usage) | no |
+| `aws_fsx_lustre_file_system` | `storage` (fixed), `backups` (usage) | no |
+| `aws_fsx_ontap_file_system` | `storage` (fixed), `throughput` (fixed), `extra_iops` (fixed), `capacity_pool` (usage), `backups` (usage) | no |
+| `aws_fsx_openzfs_file_system` | `storage` (fixed), `throughput` (fixed), `extra_iops` (fixed), `backups` (usage) | no |
+| `aws_fsx_windows_file_system` | `storage` (fixed), `throughput` (fixed), `backups` (usage) | no |
+| `aws_glacier_vault` | `storage` (usage) | no |
+| `aws_globalaccelerator_accelerator` | `accelerator_hours` (fixed), `transfer_premium` (usage) | no |
+| `aws_globalaccelerator_custom_routing_accelerator` | `accelerator_hours` (fixed) | no |
 | `aws_glue_crawler` | `crawler_runs` (usage) | no |
 | `aws_glue_job` | `job_runs` (usage) | no |
+| `aws_grafana_workspace` | `editors` (usage), `viewers` (usage) | no |
+| `aws_guardduty_detector` | `management_events` (usage), `flow_and_dns_logs` (usage), `s3_events` (usage), `eks_audit_logs` (usage), `runtime_monitoring` (usage) | no |
+| `aws_guardduty_detector_feature` |  | no |
+| `aws_inspector2_enabler` | `ec2_instances` (usage), `container_images` (usage), `container_rescans` (usage), `functions` (usage) | no |
 | `aws_instance` | `instance_hours` (fixed), `detailed_monitoring` (fixed), `cpu_credits` (usage) | yes |
+| `aws_iot_topic_rule` | `rules_triggered` (usage), `actions` (usage), `messages` (usage), `connection_minutes` (usage) | no |
+| `aws_kendra_index` | `index_hours` (fixed) | no |
+| `aws_keyspaces_table` | `read_requests` (usage), `write_requests` (usage), `read_capacity` (fixed), `write_capacity` (fixed), `storage` (usage), `point_in_time_recovery` (usage) | no |
 | `aws_kinesis_firehose_delivery_stream` | `data_ingested` (usage), `format_conversion` (usage), `dynamic_partitioning` (usage) | no |
 | `aws_kinesis_stream` | `shard_hours` (fixed), `payload_units` (usage), `stream_hours` (fixed), `data_in` (usage), `data_out` (usage) | no |
+| `aws_kinesis_stream_consumer` | `consumer_shard_hours` (usage), `data_read` (usage) | no |
+| `aws_kinesis_video_stream` | `data_in` (usage), `data_out` (usage), `storage` (usage) | no |
+| `aws_kinesisanalyticsv2_application` | `processing_units` (fixed), `running_storage` (fixed), `processing_units_given` (usage) | no |
+| `aws_kms_external_key` | `key_months` (fixed), `requests` (usage) | no |
 | `aws_kms_key` | `key_months` (fixed) | yes |
-| `aws_lambda_function` | `requests` (usage), `duration_x86` (usage), `duration_arm` (usage) | yes |
+| `aws_kms_replica_external_key` | `key_months` (fixed), `requests` (usage) | no |
+| `aws_kms_replica_key` | `key_months` (fixed), `requests` (usage) | no |
+| `aws_lambda_capacity_provider` |  | no |
+| `aws_lambda_function` | `requests` (usage), `duration_x86` (usage), `duration_arm` (usage), `ephemeral_storage` (usage) | yes |
+| `aws_lambda_provisioned_concurrency_config` | `provisioned_concurrency` (fixed) | no |
+| `aws_launch_configuration` | `instance_hours` (usage) | no |
 | `aws_launch_template` | `instance_hours` (usage) | yes |
 | `aws_lb` | `application_hours` (fixed), `network_hours` (fixed), `gateway_hours` (fixed) | yes |
+| `aws_lightsail_container_service` | `node_hours` (fixed) | no |
+| `aws_lightsail_disk` | `storage` (fixed) | no |
+| `aws_lightsail_instance` | `bundle_hours` (fixed) | no |
+| `aws_lightsail_lb` | `hours` (fixed) | no |
+| `aws_macie2_account` | `bucket_inventory` (usage), `data_inspected` (usage) | no |
+| `aws_memorydb_cluster` | `node_hours` (fixed), `data_written` (usage), `snapshot_storage` (usage) | no |
+| `aws_mq_broker` | `broker_hours` (fixed), `storage` (usage) | no |
 | `aws_msk_cluster` | `broker_hours` (fixed), `broker_storage` (fixed) | yes |
+| `aws_msk_serverless_cluster` | `cluster_hours` (fixed), `partition_hours` (usage), `data_in` (usage), `data_out` (usage), `storage` (usage) | no |
+| `aws_msk_vpc_connection` |  | no |
+| `aws_mskconnect_connector` | `unit_hours` (fixed) | no |
+| `aws_mwaa_environment` | `environment_hours` (fixed), `extra_worker_hours` (fixed), `database_storage` (usage) | no |
 | `aws_nat_gateway` | `hours` (fixed) | yes |
-| `aws_opensearch_domain` | `data_node_hours` (fixed), `master_node_hours` (fixed), `storage` (fixed) | yes |
-| `aws_rds_cluster` | `storage` (usage), `io_requests` (usage), `storage_io_optimized` (usage), `backup_storage` (usage) | yes |
-| `aws_rds_cluster_instance` | `instance_hours` (fixed), `serverless_capacity` (usage) | yes |
+| `aws_neptune_cluster` | `storage` (usage), `io_requests` (usage), `backup_storage` (usage) | no |
+| `aws_neptune_cluster_instance` | `instance_hours` (fixed), `serverless_capacity` (usage) | no |
+| `aws_networkfirewall_firewall` | `endpoint_hours` (fixed), `data_processed` (usage) | no |
+| `aws_networkmanager_core_network` | `edge_hours` (usage) | no |
+| `aws_networkmanager_vpc_attachment` | `attachment_hours` (fixed), `data_processed` (usage) | no |
+| `aws_opensearch_domain` | `data_node_hours` (fixed), `master_node_hours` (fixed), `warm_node_hours` (fixed), `managed_storage` (usage), `storage` (fixed), `gp3_extra_iops` (fixed), `provisioned_iops` (fixed) | yes |
+| `aws_opensearchserverless_collection` | `indexing_units` (usage), `search_units` (usage), `storage` (usage) | no |
+| `aws_opensearchserverless_vpc_endpoint` | `endpoint_hours` (fixed) | no |
+| `aws_osis_pipeline` | `ingestion_units` (usage) | no |
+| `aws_pipes_pipe` | `requests` (usage) | no |
+| `aws_prometheus_scraper` | `collector_hours` (fixed), `samples_collected` (usage) | no |
+| `aws_prometheus_workspace` | `samples_ingested` (usage), `storage` (usage), `query_samples` (usage) | no |
+| `aws_rds_cluster` | `storage` (usage), `io_requests` (usage), `storage_io_optimized` (usage), `backtrack` (usage), `multi_az_cluster_instances` (fixed), `multi_az_cluster_storage` (fixed), `multi_az_cluster_iops` (fixed), `backup_storage` (usage) | yes |
+| `aws_rds_cluster_instance` | `instance_hours` (fixed), `serverless_capacity` (usage), `database_insights` (fixed) | yes |
+| `aws_rds_export_task` | `exported` (usage) | no |
+| `aws_rds_global_cluster` | `replicated_writes` (usage) | no |
 | `aws_redshift_cluster` | `node_hours` (fixed), `managed_storage` (usage) | no |
 | `aws_redshiftserverless_namespace` | `managed_storage` (usage) | no |
 | `aws_redshiftserverless_workgroup` | `rpu_hours` (usage) | no |
+| `aws_route53_health_check` | `health_check` (fixed), `health_check_options` (fixed), `calculated_check` (fixed) | no |
 | `aws_route53_record` | `standard_queries` (usage) | yes |
+| `aws_route53_resolver_endpoint` | `interface_hours` (fixed), `queries` (usage) | no |
+| `aws_route53_resolver_firewall_domain_list` | `domains` (fixed) | no |
+| `aws_route53_resolver_firewall_rule_group_association` | `queries` (usage) | no |
+| `aws_route53_traffic_policy_instance` | `policy_record` (fixed) | no |
 | `aws_route53_zone` | `hosted_zone` (fixed) | yes |
-| `aws_s3_bucket` | `standard_storage` (usage), `put_requests` (usage), `get_requests` (usage) | yes |
+| `aws_rum_app_monitor` | `events` (usage) | no |
+| `aws_s3_bucket` | `standard_storage` (usage), `put_requests` (usage), `get_requests` (usage), `infrequent_access_storage` (usage), `one_zone_storage` (usage), `glacier_instant_storage` (usage), `glacier_flexible_storage` (usage), `deep_archive_storage` (usage), `intelligent_tiering_storage` (usage), `intelligent_tiering_monitoring` (usage), `infrequent_access_retrieval` (usage), `lifecycle_transitions` (usage) | yes |
+| `aws_s3_bucket_accelerate_configuration` |  | no |
+| `aws_s3_bucket_analytics_configuration` | `objects_analyzed` (usage) | no |
+| `aws_s3_bucket_intelligent_tiering_configuration` | `monitored_objects` (usage) | no |
+| `aws_s3_bucket_inventory` | `objects_listed` (usage) | no |
+| `aws_s3_bucket_metadata_configuration` | `updates` (usage), `objects` (usage) | no |
+| `aws_s3_bucket_metric` | `custom_metrics` (fixed) | no |
+| `aws_s3_bucket_replication_configuration` | `replicated_put_requests` (usage), `replication_time_control` (usage) | no |
+| `aws_s3_directory_bucket` | `storage` (usage), `put_requests` (usage), `get_requests` (usage), `data_uploaded` (usage), `data_retrieved` (usage) | no |
+| `aws_s3tables_table_bucket` | `storage` (usage), `put_requests` (usage), `get_requests` (usage), `monitored_objects` (usage) | no |
+| `aws_s3vectors_vector_bucket` | `storage` (usage), `puts` (usage), `queries` (usage) | no |
+| `aws_sagemaker_app` | `instance_hours` (usage) | no |
+| `aws_sagemaker_endpoint_configuration` | `instance_hours` (fixed), `serverless_duration` (usage) | no |
+| `aws_sagemaker_mlflow_tracking_server` | `server_hours` (fixed), `storage` (usage) | no |
+| `aws_sagemaker_notebook_instance` | `instance_hours` (usage), `volume` (fixed) | no |
+| `aws_scheduler_schedule` | `runs` (usage) | no |
+| `aws_schemas_discoverer` | `events` (usage) | no |
 | `aws_secretsmanager_secret` | `secret_months` (fixed) | yes |
+| `aws_securityhub_account` | `security_checks` (usage), `findings` (usage) | no |
+| `aws_securitylake_data_lake` | `ingestion` (usage), `normalization` (usage) | no |
+| `aws_service_discovery_private_dns_namespace` | `hosted_zone` (fixed) | no |
+| `aws_service_discovery_public_dns_namespace` | `hosted_zone` (fixed) | no |
+| `aws_service_discovery_service` | `registered_instances` (usage), `lookups` (usage) | no |
+| `aws_ses_domain_identity` | `email_sent` (usage), `attachments` (usage) | no |
+| `aws_sesv2_dedicated_ip_pool` | `dedicated_addresses` (usage), `managed_subscription` (fixed) | no |
+| `aws_sesv2_email_identity` | `email_sent` (usage), `attachments` (usage) | no |
+| `aws_sfn_state_machine` | `state_transitions` (usage), `express_requests` (usage), `express_duration` (usage) | no |
+| `aws_shield_protection` | `protected_transfer` (usage) | no |
+| `aws_shield_subscription` |  | no |
 | `aws_sns_topic` | `publish_requests` (usage) | yes |
+| `aws_spot_fleet_request` |  | no |
+| `aws_spot_instance_request` |  | no |
 | `aws_sqs_queue` | `requests` (usage) | yes |
 | `aws_ssm_parameter` | `advanced_parameter` (fixed) | yes |
-| `aws_vpc_endpoint` | `endpoint_hours` (fixed), `data_processed` (usage) | yes |
+| `aws_ssmincidents_response_plan` | `plan` (fixed) | no |
+| `aws_storagegateway_gateway` | `data_written` (usage), `volume_storage` (usage) | no |
+| `aws_synthetics_canary` | `runs` (usage) | no |
+| `aws_timestreaminfluxdb_db_instance` | `instance_hours` (fixed), `storage` (fixed) | no |
+| `aws_timestreamwrite_table` | `writes` (usage), `memory_store` (usage), `magnetic_store` (usage) | no |
+| `aws_transfer_server` | `protocol_hours` (fixed), `uploads` (usage), `downloads` (usage) | no |
+| `aws_verifiedaccess_endpoint` | `application_hours` (fixed), `data_processed` (usage) | no |
+| `aws_verifiedpermissions_policy_store` | `authorization_requests` (usage) | no |
+| `aws_vpc_endpoint` | `endpoint_hours` (fixed), `data_processed` (usage), `gateway_load_balancer_hours` (fixed), `gateway_load_balancer_data` (usage), `resource_endpoint_hours` (fixed) | yes |
+| `aws_vpc_ipam` | `active_addresses` (usage) | no |
+| `aws_vpc_ipam_pool` | `active_addresses` (usage) | no |
+| `aws_vpc_route_server_endpoint` | `endpoint_hours` (fixed) | no |
+| `aws_vpclattice_service` | `service_hours` (fixed), `data_processed` (usage) | no |
 | `aws_vpn_connection` | `connection_hours` (fixed) | yes |
-| `aws_wafv2_web_acl` | `web_acl` (fixed), `rules` (fixed), `requests` (usage) | yes |
+| `aws_waf_web_acl` | `web_acl` (fixed), `rules` (fixed), `requests` (usage) | no |
+| `aws_wafregional_web_acl` | `web_acl` (fixed), `rules` (fixed), `requests` (usage) | no |
+| `aws_wafv2_rule_group` | `rules` (fixed) | no |
+| `aws_wafv2_web_acl` | `web_acl` (fixed), `rules` (fixed), `requests` (usage), `bot_control` (fixed), `bot_control_requests` (usage), `account_takeover_prevention` (fixed) | yes |
+| `aws_wafv2_web_acl_rule` | `rule` (fixed) | no |
+| `aws_wafv2_web_acl_rule_group_association` | `rule` (fixed) | no |
+| `aws_workspaces_workspace` |  | no |
+| `aws_xray_group` | `traces` (usage) | no |
+| `aws_xray_sampling_rule` | `traces` (usage) | no |
 
 Free types (no charge of their own):
 
+- `aws_accessanalyzer_archive_rule`
+- `aws_account_alternate_contact`
+- `aws_account_primary_contact`
+- `aws_account_region`
 - `aws_acm_certificate`
 - `aws_acm_certificate_validation`
+- `aws_acmpca_certificate_authority_certificate`
+- `aws_acmpca_permission`
+- `aws_acmpca_policy`
+- `aws_ami`
+- `aws_ami_launch_permission`
+- `aws_amplify_backend_environment`
+- `aws_amplify_branch`
+- `aws_amplify_domain_association`
+- `aws_amplify_webhook`
+- `aws_api_gateway_account`
+- `aws_api_gateway_api_key`
+- `aws_api_gateway_authorizer`
+- `aws_api_gateway_base_path_mapping`
+- `aws_api_gateway_client_certificate`
 - `aws_api_gateway_deployment`
+- `aws_api_gateway_documentation_part`
+- `aws_api_gateway_documentation_version`
+- `aws_api_gateway_domain_name`
+- `aws_api_gateway_domain_name_access_association`
+- `aws_api_gateway_gateway_response`
 - `aws_api_gateway_integration`
+- `aws_api_gateway_integration_response`
 - `aws_api_gateway_method`
+- `aws_api_gateway_method_response`
+- `aws_api_gateway_method_settings`
+- `aws_api_gateway_model`
+- `aws_api_gateway_request_validator`
 - `aws_api_gateway_resource`
+- `aws_api_gateway_rest_api_policy`
+- `aws_api_gateway_rest_api_put`
+- `aws_api_gateway_usage_plan`
+- `aws_api_gateway_usage_plan_key`
+- `aws_api_gateway_vpc_link`
+- `aws_apigatewayv2_api_mapping`
+- `aws_apigatewayv2_authorizer`
+- `aws_apigatewayv2_deployment`
+- `aws_apigatewayv2_domain_name`
 - `aws_apigatewayv2_integration`
+- `aws_apigatewayv2_integration_response`
+- `aws_apigatewayv2_model`
 - `aws_apigatewayv2_route`
+- `aws_apigatewayv2_route_response`
+- `aws_apigatewayv2_routing_rule`
 - `aws_apigatewayv2_stage`
+- `aws_apigatewayv2_vpc_link`
+- `aws_app_cookie_stickiness_policy`
+- `aws_appautoscaling_policy`
+- `aws_appautoscaling_scheduled_action`
+- `aws_appautoscaling_target`
+- `aws_appconfig_configuration_profile`
+- `aws_appconfig_deployment_strategy`
+- `aws_appconfig_environment`
+- `aws_appconfig_extension`
+- `aws_appconfig_extension_association`
+- `aws_appconfig_hosted_configuration_version`
+- `aws_appflow_connector_profile`
+- `aws_appintegrations_data_integration`
+- `aws_appintegrations_event_integration`
+- `aws_applicationinsights_application`
+- `aws_appmesh_gateway_route`
+- `aws_appmesh_mesh`
+- `aws_appmesh_route`
+- `aws_appmesh_virtual_gateway`
+- `aws_appmesh_virtual_node`
+- `aws_appmesh_virtual_router`
+- `aws_appmesh_virtual_service`
+- `aws_apprunner_auto_scaling_configuration_version`
+- `aws_apprunner_connection`
+- `aws_apprunner_custom_domain_association`
+- `aws_apprunner_default_auto_scaling_configuration_version`
+- `aws_apprunner_deployment`
+- `aws_apprunner_observability_configuration`
+- `aws_apprunner_vpc_connector`
+- `aws_apprunner_vpc_ingress_connection`
+- `aws_appstream_directory_config`
+- `aws_appstream_fleet_stack_association`
+- `aws_appstream_stack`
+- `aws_appstream_user`
+- `aws_appstream_user_stack_association`
+- `aws_appsync_api_key`
+- `aws_appsync_channel_namespace`
+- `aws_appsync_datasource`
+- `aws_appsync_domain_name`
+- `aws_appsync_domain_name_api_association`
+- `aws_appsync_function`
+- `aws_appsync_resolver`
+- `aws_appsync_source_api_association`
+- `aws_appsync_type`
+- `aws_arczonalshift_autoshift_observer_notification_status`
+- `aws_arczonalshift_zonal_autoshift_configuration`
 - `aws_athena_database`
 - `aws_athena_named_query`
 - `aws_athena_prepared_statement`
+- `aws_auditmanager_account_registration`
+- `aws_auditmanager_assessment_delegation`
+- `aws_auditmanager_assessment_report`
+- `aws_auditmanager_control`
+- `aws_auditmanager_framework`
+- `aws_auditmanager_framework_share`
+- `aws_auditmanager_organization_admin_account_registration`
+- `aws_autoscaling_attachment`
+- `aws_autoscaling_group_tag`
+- `aws_autoscaling_lifecycle_hook`
+- `aws_autoscaling_notification`
 - `aws_autoscaling_policy`
+- `aws_autoscaling_schedule`
+- `aws_autoscaling_traffic_source_attachment`
+- `aws_autoscalingplans_scaling_plan`
+- `aws_backup_framework`
+- `aws_backup_global_settings`
+- `aws_backup_plan`
+- `aws_backup_region_settings`
+- `aws_backup_report_plan`
+- `aws_backup_restore_testing_plan`
+- `aws_backup_restore_testing_selection`
+- `aws_backup_selection`
+- `aws_backup_vault_lock_configuration`
+- `aws_backup_vault_notifications`
+- `aws_backup_vault_policy`
+- `aws_batch_job_definition`
+- `aws_batch_job_queue`
+- `aws_batch_scheduling_policy`
+- `aws_bedrock_enforced_guardrail_configuration`
+- `aws_bedrock_foundation_model_agreement`
+- `aws_bedrock_guardrail_resource_policy`
+- `aws_bedrock_guardrail_version`
+- `aws_bedrock_model_invocation_logging_configuration`
+- `aws_bedrock_use_case_for_model_access`
+- `aws_bedrockagent_agent_action_group`
+- `aws_bedrockagent_agent_alias`
+- `aws_bedrockagent_agent_collaborator`
+- `aws_bedrockagent_agent_knowledge_base_association`
+- `aws_bedrockagent_data_source`
+- `aws_bedrockagent_prompt`
+- `aws_bedrockagentcore_agent_runtime_endpoint`
+- `aws_bedrockagentcore_api_key_credential_provider`
+- `aws_bedrockagentcore_browser_profile`
+- `aws_bedrockagentcore_gateway_rule`
+- `aws_bedrockagentcore_gateway_target`
+- `aws_bedrockagentcore_oauth2_credential_provider`
+- `aws_bedrockagentcore_resource_policy`
+- `aws_bedrockagentcore_token_vault_cmk`
+- `aws_bedrockagentcore_workload_identity`
+- `aws_bedrockdataautomation_blueprint`
+- `aws_bedrockdataautomation_library`
+- `aws_billing_view`
+- `aws_budgets_budget`
+- `aws_ce_anomaly_monitor`
+- `aws_ce_anomaly_subscription`
+- `aws_ce_cost_allocation_tag`
+- `aws_ce_cost_category`
+- `aws_chatbot_slack_channel_configuration`
+- `aws_chatbot_teams_channel_configuration`
+- `aws_chime_voice_connector_group`
+- `aws_chime_voice_connector_logging`
+- `aws_chime_voice_connector_origination`
+- `aws_chime_voice_connector_streaming`
+- `aws_chime_voice_connector_termination`
+- `aws_chime_voice_connector_termination_credentials`
+- `aws_chimesdkvoice_global_settings`
+- `aws_chimesdkvoice_sip_rule`
+- `aws_cleanrooms_collaboration`
+- `aws_cleanrooms_configured_table`
+- `aws_cloud9_environment_membership`
+- `aws_cloudcontrolapi_resource`
+- `aws_cloudformation_stack`
+- `aws_cloudformation_stack_instances`
+- `aws_cloudformation_stack_set`
+- `aws_cloudformation_stack_set_instance`
+- `aws_cloudfront_cache_policy`
+- `aws_cloudfront_connection_group`
+- `aws_cloudfront_continuous_deployment_policy`
+- `aws_cloudfront_field_level_encryption_config`
+- `aws_cloudfront_field_level_encryption_profile`
+- `aws_cloudfront_key_group`
 - `aws_cloudfront_origin_access_control`
 - `aws_cloudfront_origin_access_identity`
+- `aws_cloudfront_origin_request_policy`
+- `aws_cloudfront_public_key`
+- `aws_cloudfront_realtime_log_config`
+- `aws_cloudfront_response_headers_policy`
+- `aws_cloudfront_trust_store`
+- `aws_cloudfront_vpc_origin`
+- `aws_cloudfrontkeyvaluestore_key`
+- `aws_cloudfrontkeyvaluestore_keys_exclusive`
+- `aws_cloudhsm_v2_cluster`
+- `aws_cloudsearch_domain_service_access_policy`
+- `aws_cloudtrail_organization_delegated_admin_account`
+- `aws_cloudwatch_alarm_mute_rule`
+- `aws_cloudwatch_event_bus_policy`
+- `aws_cloudwatch_event_connection`
+- `aws_cloudwatch_event_permission`
+- `aws_cloudwatch_event_rule`
+- `aws_cloudwatch_event_target`
+- `aws_cloudwatch_log_account_policy`
+- `aws_cloudwatch_log_anomaly_detector`
+- `aws_cloudwatch_log_delivery_destination`
+- `aws_cloudwatch_log_delivery_destination_policy`
+- `aws_cloudwatch_log_delivery_source`
+- `aws_cloudwatch_log_destination`
+- `aws_cloudwatch_log_destination_policy`
+- `aws_cloudwatch_log_index_policy`
+- `aws_cloudwatch_log_resource_policy`
+- `aws_cloudwatch_log_s3_table_integration_source`
+- `aws_cloudwatch_log_storage_tier_policy`
+- `aws_cloudwatch_log_stream`
+- `aws_cloudwatch_log_subscription_filter`
+- `aws_cloudwatch_log_transformer`
+- `aws_cloudwatch_query_definition`
+- `aws_cloudwatch_resource_metrics_configuration`
+- `aws_codeartifact_domain`
+- `aws_codeartifact_domain_permissions_policy`
+- `aws_codeartifact_repository_permissions_policy`
+- `aws_codebuild_report_group`
+- `aws_codebuild_resource_policy`
+- `aws_codebuild_source_credential`
+- `aws_codebuild_webhook`
+- `aws_codecatalyst_source_repository`
+- `aws_codecommit_approval_rule_template`
+- `aws_codecommit_approval_rule_template_association`
+- `aws_codecommit_trigger`
+- `aws_codeconnections_connection`
+- `aws_codeconnections_host`
+- `aws_codedeploy_app`
+- `aws_codedeploy_deployment_config`
+- `aws_codedeploy_deployment_group`
+- `aws_codepipeline_custom_action_type`
+- `aws_codepipeline_webhook`
+- `aws_codestarconnections_connection`
+- `aws_codestarconnections_host`
+- `aws_codestarnotifications_notification_rule`
+- `aws_cognito_identity_pool`
+- `aws_cognito_identity_pool_provider_principal_tag`
+- `aws_cognito_identity_pool_roles_attachment`
+- `aws_cognito_identity_provider`
+- `aws_cognito_log_delivery_configuration`
+- `aws_cognito_managed_login_branding`
+- `aws_cognito_managed_user_pool_client`
+- `aws_cognito_resource_server`
+- `aws_cognito_risk_configuration`
+- `aws_cognito_user`
+- `aws_cognito_user_group`
+- `aws_cognito_user_in_group`
+- `aws_cognito_user_pool_client`
+- `aws_cognito_user_pool_domain`
+- `aws_cognito_user_pool_ui_customization`
+- `aws_computeoptimizer_enrollment_status`
+- `aws_computeoptimizer_recommendation_preferences`
+- `aws_config_aggregate_authorization`
+- `aws_config_configuration_aggregator`
+- `aws_config_configuration_recorder_status`
+- `aws_config_connector`
+- `aws_config_delivery_channel`
+- `aws_config_remediation_configuration`
+- `aws_config_retention_configuration`
+- `aws_connect_bot_association`
+- `aws_connect_contact_flow`
+- `aws_connect_contact_flow_module`
+- `aws_connect_hours_of_operation`
+- `aws_connect_instance_storage_config`
+- `aws_connect_lambda_function_association`
+- `aws_connect_phone_number_contact_flow_association`
+- `aws_connect_queue`
+- `aws_connect_quick_connect`
+- `aws_connect_routing_profile`
+- `aws_connect_security_profile`
+- `aws_connect_user`
+- `aws_connect_user_hierarchy_group`
+- `aws_connect_user_hierarchy_structure`
+- `aws_connect_vocabulary`
+- `aws_controltower_baseline`
+- `aws_controltower_control`
+- `aws_controltower_landing_zone`
+- `aws_costoptimizationhub_enrollment_status`
+- `aws_costoptimizationhub_preferences`
+- `aws_cur_report_definition`
+- `aws_customer_gateway`
+- `aws_customerprofiles_profile`
+- `aws_dataexchange_event_action`
+- `aws_dataexchange_revision`
+- `aws_dataexchange_revision_assets`
+- `aws_datapipeline_pipeline_definition`
+- `aws_datasync_agent`
+- `aws_datasync_location_azure_blob`
+- `aws_datasync_location_efs`
+- `aws_datasync_location_fsx_lustre_file_system`
+- `aws_datasync_location_fsx_ontap_file_system`
+- `aws_datasync_location_fsx_openzfs_file_system`
+- `aws_datasync_location_fsx_windows_file_system`
+- `aws_datasync_location_hdfs`
+- `aws_datasync_location_nfs`
+- `aws_datasync_location_object_storage`
+- `aws_datasync_location_s3`
+- `aws_datasync_location_smb`
+- `aws_datazone_asset_type`
+- `aws_datazone_environment_blueprint_configuration`
+- `aws_datazone_environment_profile`
+- `aws_datazone_form_type`
+- `aws_datazone_glossary`
+- `aws_datazone_glossary_term`
+- `aws_datazone_policy_grant`
+- `aws_datazone_project`
+- `aws_datazone_user_profile`
+- `aws_dax_parameter_group`
+- `aws_dax_subnet_group`
+- `aws_db_event_subscription`
+- `aws_db_instance_role_association`
 - `aws_db_option_group`
 - `aws_db_parameter_group`
+- `aws_db_proxy_default_target_group`
+- `aws_db_proxy_target`
 - `aws_db_subnet_group`
 - `aws_default_network_acl`
 - `aws_default_route_table`
 - `aws_default_security_group`
+- `aws_default_subnet`
+- `aws_default_vpc`
+- `aws_default_vpc_dhcp_options`
+- `aws_detective_invitation_accepter`
+- `aws_detective_member`
+- `aws_detective_organization_admin_account`
+- `aws_detective_organization_configuration`
+- `aws_devicefarm_device_pool`
+- `aws_devicefarm_network_profile`
+- `aws_devicefarm_upload`
+- `aws_devopsguru_event_sources_config`
+- `aws_devopsguru_notification_channel`
+- `aws_devopsguru_service_integration`
+- `aws_directory_service_conditional_forwarder`
+- `aws_directory_service_directory_setting`
+- `aws_directory_service_ip_route`
+- `aws_directory_service_ip_routes_exclusive`
+- `aws_directory_service_log_subscription`
+- `aws_directory_service_radius_settings`
+- `aws_directory_service_shared_directory_accepter`
+- `aws_directory_service_trust`
+- `aws_directoryservicedata_group`
+- `aws_directoryservicedata_user`
+- `aws_dlm_lifecycle_policy`
+- `aws_dms_certificate`
+- `aws_dms_data_provider`
+- `aws_dms_endpoint`
+- `aws_dms_event_subscription`
+- `aws_dms_instance_profile`
+- `aws_dms_migration_project`
+- `aws_dms_replication_subnet_group`
+- `aws_dms_replication_task`
+- `aws_dms_s3_endpoint`
+- `aws_docdb_cluster_parameter_group`
+- `aws_docdb_event_subscription`
+- `aws_docdb_global_cluster`
+- `aws_docdb_subnet_group`
+- `aws_dsql_cluster_peering`
+- `aws_dsql_cluster_policy`
+- `aws_dx_bgp_peer`
+- `aws_dx_connection_association`
+- `aws_dx_connection_confirmation`
+- `aws_dx_gateway`
+- `aws_dx_gateway_association`
+- `aws_dx_gateway_association_proposal`
+- `aws_dx_hosted_private_virtual_interface`
+- `aws_dx_hosted_private_virtual_interface_accepter`
+- `aws_dx_hosted_public_virtual_interface`
+- `aws_dx_hosted_public_virtual_interface_accepter`
+- `aws_dx_hosted_transit_virtual_interface`
+- `aws_dx_hosted_transit_virtual_interface_accepter`
+- `aws_dx_macsec_key_association`
+- `aws_dx_private_virtual_interface`
+- `aws_dx_public_virtual_interface`
+- `aws_dx_transit_virtual_interface`
+- `aws_dynamodb_resource_policy`
+- `aws_dynamodb_table_item`
+- `aws_dynamodb_tag`
+- `aws_ebs_default_kms_key`
+- `aws_ebs_encryption_by_default`
+- `aws_ebs_snapshot_block_public_access`
+- `aws_ec2_allowed_images_settings`
+- `aws_ec2_availability_zone_group`
+- `aws_ec2_capacity_manager`
+- `aws_ec2_carrier_gateway`
+- `aws_ec2_client_vpn_authorization_rule`
+- `aws_ec2_client_vpn_route`
+- `aws_ec2_default_credit_specification`
+- `aws_ec2_image_block_public_access`
+- `aws_ec2_instance_connect_endpoint`
+- `aws_ec2_instance_metadata_defaults`
+- `aws_ec2_instance_state`
+- `aws_ec2_local_gateway_route`
+- `aws_ec2_local_gateway_route_table`
+- `aws_ec2_local_gateway_route_table_virtual_interface_group_association`
+- `aws_ec2_local_gateway_route_table_vpc_association`
+- `aws_ec2_managed_prefix_list`
+- `aws_ec2_managed_prefix_list_entry`
+- `aws_ec2_network_insights_access_scope`
+- `aws_ec2_secondary_subnet`
+- `aws_ec2_serial_console_access`
+- `aws_ec2_subnet_cidr_reservation`
+- `aws_ec2_tag`
+- `aws_ec2_traffic_mirror_filter`
+- `aws_ec2_traffic_mirror_filter_rule`
+- `aws_ec2_traffic_mirror_target`
 - `aws_ec2_transit_gateway`
+- `aws_ec2_transit_gateway_connect_peer`
+- `aws_ec2_transit_gateway_default_route_table_association`
+- `aws_ec2_transit_gateway_default_route_table_propagation`
+- `aws_ec2_transit_gateway_metering_policy_entry`
+- `aws_ec2_transit_gateway_multicast_domain_association`
+- `aws_ec2_transit_gateway_multicast_group_member`
+- `aws_ec2_transit_gateway_multicast_group_source`
+- `aws_ec2_transit_gateway_peering_attachment_accepter`
+- `aws_ec2_transit_gateway_policy_table`
+- `aws_ec2_transit_gateway_policy_table_association`
+- `aws_ec2_transit_gateway_policy_table_entry`
+- `aws_ec2_transit_gateway_prefix_list_reference`
+- `aws_ec2_transit_gateway_route`
+- `aws_ec2_transit_gateway_route_table`
+- `aws_ec2_transit_gateway_route_table_association`
+- `aws_ec2_transit_gateway_route_table_propagation`
+- `aws_ec2_transit_gateway_vpc_attachment_accepter`
+- `aws_ecr_account_setting`
+- `aws_ecr_lifecycle_policy`
+- `aws_ecr_pull_through_cache_rule`
+- `aws_ecr_pull_time_update_exclusion`
+- `aws_ecr_registry_policy`
+- `aws_ecr_registry_scanning_configuration`
+- `aws_ecr_replication_configuration`
+- `aws_ecr_repository_creation_template`
+- `aws_ecr_repository_policy`
+- `aws_ecrpublic_repository_policy`
+- `aws_ecs_account_setting_default`
+- `aws_ecs_capacity_provider`
 - `aws_ecs_cluster`
+- `aws_ecs_cluster_capacity_providers`
+- `aws_ecs_daemon_task_definition`
+- `aws_ecs_tag`
 - `aws_ecs_task_definition`
+- `aws_efs_access_point`
+- `aws_efs_backup_policy`
+- `aws_efs_file_system_policy`
+- `aws_efs_mount_target`
 - `aws_egress_only_internet_gateway`
+- `aws_eip_association`
+- `aws_eip_domain_name`
+- `aws_eks_access_entry`
+- `aws_eks_access_policy_association`
 - `aws_eks_addon`
+- `aws_eks_identity_provider_config`
+- `aws_eks_pod_identity_association`
+- `aws_elastic_beanstalk_application`
+- `aws_elastic_beanstalk_application_version`
+- `aws_elastic_beanstalk_configuration_template`
+- `aws_elasticache_global_replication_group`
 - `aws_elasticache_parameter_group`
 - `aws_elasticache_subnet_group`
+- `aws_elasticache_user`
+- `aws_elasticache_user_group`
+- `aws_elasticache_user_group_association`
+- `aws_elasticsearch_domain_policy`
+- `aws_elasticsearch_domain_saml_options`
+- `aws_elastictranscoder_preset`
+- `aws_elb_attachment`
+- `aws_emr_block_public_access_configuration`
+- `aws_emr_managed_scaling_policy`
+- `aws_emr_security_configuration`
+- `aws_emr_studio`
+- `aws_emr_studio_session_mapping`
+- `aws_emrcontainers_job_template`
+- `aws_emrcontainers_virtual_cluster`
+- `aws_evidently_feature`
+- `aws_evidently_segment`
+- `aws_fis_safety_lever_state`
+- `aws_fis_target_account_configuration`
+- `aws_fms_admin_account`
+- `aws_fms_resource_set`
+- `aws_fsx_data_repository_association`
+- `aws_fsx_ontap_storage_virtual_machine`
+- `aws_fsx_ontap_volume`
+- `aws_fsx_openzfs_snapshot`
+- `aws_fsx_openzfs_volume`
+- `aws_fsx_s3_access_point_attachment`
+- `aws_gamelift_alias`
+- `aws_gamelift_build`
+- `aws_gamelift_game_session_queue`
+- `aws_gamelift_script`
+- `aws_glacier_vault_lock`
+- `aws_globalaccelerator_cross_account_attachment`
+- `aws_globalaccelerator_custom_routing_endpoint_group`
+- `aws_globalaccelerator_custom_routing_listener`
+- `aws_globalaccelerator_endpoint_group`
+- `aws_globalaccelerator_listener`
+- `aws_glue_catalog`
 - `aws_glue_catalog_database`
 - `aws_glue_catalog_table`
+- `aws_glue_classifier`
 - `aws_glue_connection`
+- `aws_glue_data_catalog_encryption_settings`
+- `aws_glue_data_quality_ruleset`
+- `aws_glue_partition`
+- `aws_glue_partition_index`
+- `aws_glue_registry`
+- `aws_glue_resource_policy`
+- `aws_glue_schema`
 - `aws_glue_security_configuration`
 - `aws_glue_trigger`
+- `aws_glue_user_defined_function`
 - `aws_glue_workflow`
+- `aws_grafana_license_association`
+- `aws_grafana_role_association`
+- `aws_grafana_workspace_api_key`
+- `aws_grafana_workspace_saml_configuration`
+- `aws_grafana_workspace_service_account`
+- `aws_grafana_workspace_service_account_token`
+- `aws_guardduty_filter`
+- `aws_guardduty_invite_accepter`
+- `aws_guardduty_ipset`
+- `aws_guardduty_member`
+- `aws_guardduty_member_detector_feature`
+- `aws_guardduty_organization_admin_account`
+- `aws_guardduty_organization_configuration`
+- `aws_guardduty_organization_configuration_feature`
+- `aws_guardduty_publishing_destination`
+- `aws_guardduty_threatintelset`
+- `aws_iam_access_key`
+- `aws_iam_account_alias`
+- `aws_iam_account_password_policy`
 - `aws_iam_group`
+- `aws_iam_group_membership`
+- `aws_iam_group_policies_exclusive`
+- `aws_iam_group_policy`
+- `aws_iam_group_policy_attachment`
+- `aws_iam_group_policy_attachments_exclusive`
 - `aws_iam_instance_profile`
 - `aws_iam_openid_connect_provider`
+- `aws_iam_organizations_features`
+- `aws_iam_outbound_web_identity_federation`
 - `aws_iam_policy`
 - `aws_iam_policy_attachment`
 - `aws_iam_role`
+- `aws_iam_role_policies_exclusive`
 - `aws_iam_role_policy`
 - `aws_iam_role_policy_attachment`
+- `aws_iam_role_policy_attachments_exclusive`
+- `aws_iam_saml_provider`
+- `aws_iam_security_token_service_preferences`
+- `aws_iam_server_certificate`
+- `aws_iam_service_linked_role`
+- `aws_iam_service_specific_credential`
+- `aws_iam_signing_certificate`
 - `aws_iam_user`
+- `aws_iam_user_group_membership`
+- `aws_iam_user_login_profile`
+- `aws_iam_user_policies_exclusive`
+- `aws_iam_user_policy`
+- `aws_iam_user_policy_attachment`
+- `aws_iam_user_policy_attachments_exclusive`
+- `aws_iam_user_ssh_key`
+- `aws_iam_virtual_mfa_device`
+- `aws_identitystore_group`
+- `aws_identitystore_group_membership`
+- `aws_identitystore_user`
+- `aws_imagebuilder_component`
+- `aws_imagebuilder_container_recipe`
+- `aws_imagebuilder_distribution_configuration`
+- `aws_imagebuilder_image_pipeline`
+- `aws_imagebuilder_image_recipe`
+- `aws_imagebuilder_infrastructure_configuration`
+- `aws_imagebuilder_lifecycle_policy`
+- `aws_imagebuilder_workflow`
+- `aws_inspector2_delegated_admin_account`
+- `aws_inspector2_filter`
+- `aws_inspector2_member_association`
+- `aws_inspector2_organization_configuration`
+- `aws_inspector_assessment_target`
+- `aws_inspector_resource_group`
 - `aws_internet_gateway`
+- `aws_internet_gateway_attachment`
+- `aws_invoicing_invoice_unit`
+- `aws_iot_authorizer`
+- `aws_iot_billing_group`
+- `aws_iot_ca_certificate`
+- `aws_iot_certificate`
+- `aws_iot_domain_configuration`
+- `aws_iot_event_configurations`
+- `aws_iot_indexing_configuration`
+- `aws_iot_logging_options`
+- `aws_iot_policy`
+- `aws_iot_policy_attachment`
+- `aws_iot_provisioning_template`
+- `aws_iot_role_alias`
+- `aws_iot_thing`
+- `aws_iot_thing_group`
+- `aws_iot_thing_group_membership`
+- `aws_iot_thing_principal_attachment`
+- `aws_iot_thing_type`
+- `aws_iot_topic_rule_destination`
+- `aws_ivs_playback_key_pair`
+- `aws_ivs_recording_configuration`
+- `aws_ivschat_logging_configuration`
+- `aws_kendra_experience`
+- `aws_kendra_faq`
+- `aws_kendra_query_suggestions_block_list`
+- `aws_kendra_thesaurus`
 - `aws_key_pair`
+- `aws_keyspaces_keyspace`
+- `aws_kinesis_account_settings`
+- `aws_kinesis_resource_policy`
 - `aws_kms_alias`
+- `aws_kms_ciphertext`
+- `aws_kms_custom_key_store`
+- `aws_kms_grant`
+- `aws_kms_key_policy`
+- `aws_lakeformation_data_cells_filter`
+- `aws_lakeformation_data_lake_settings`
+- `aws_lakeformation_identity_center_configuration`
+- `aws_lakeformation_lf_tag`
+- `aws_lakeformation_lf_tag_expression`
+- `aws_lakeformation_opt_in`
 - `aws_lakeformation_permissions`
 - `aws_lakeformation_resource`
+- `aws_lakeformation_resource_lf_tag`
+- `aws_lakeformation_resource_lf_tags`
+- `aws_lambda_alias`
+- `aws_lambda_code_signing_config`
 - `aws_lambda_event_source_mapping`
+- `aws_lambda_function_event_invoke_config`
+- `aws_lambda_function_recursion_config`
+- `aws_lambda_function_scaling_config`
+- `aws_lambda_function_url`
+- `aws_lambda_invocation`
+- `aws_lambda_layer_version`
+- `aws_lambda_layer_version_permission`
 - `aws_lambda_permission`
+- `aws_lambda_resource_policy`
+- `aws_lambda_runtime_management_config`
+- `aws_lb_cookie_stickiness_policy`
 - `aws_lb_listener`
+- `aws_lb_listener_certificate`
 - `aws_lb_listener_rule`
+- `aws_lb_ssl_negotiation_policy`
 - `aws_lb_target_group`
 - `aws_lb_target_group_attachment`
+- `aws_lb_trust_store`
+- `aws_lb_trust_store_revocation`
+- `aws_lex_bot_alias`
+- `aws_lex_intent`
+- `aws_lex_slot_type`
+- `aws_lexv2models_bot_locale`
+- `aws_lexv2models_bot_version`
+- `aws_lexv2models_intent`
+- `aws_lexv2models_slot`
+- `aws_lexv2models_slot_type`
+- `aws_licensemanager_association`
+- `aws_licensemanager_grant`
+- `aws_licensemanager_grant_accepter`
+- `aws_licensemanager_license_configuration`
+- `aws_lightsail_bucket_access_key`
+- `aws_lightsail_bucket_resource_access`
+- `aws_lightsail_certificate`
+- `aws_lightsail_container_service_deployment_version`
+- `aws_lightsail_disk_attachment`
+- `aws_lightsail_domain`
+- `aws_lightsail_domain_entry`
+- `aws_lightsail_instance_public_ports`
+- `aws_lightsail_key_pair`
+- `aws_lightsail_lb_attachment`
+- `aws_lightsail_lb_certificate`
+- `aws_lightsail_lb_certificate_attachment`
+- `aws_lightsail_lb_https_redirection_policy`
+- `aws_lightsail_lb_stickiness_policy`
+- `aws_lightsail_static_ip`
+- `aws_lightsail_static_ip_attachment`
+- `aws_load_balancer_backend_server_policy`
+- `aws_load_balancer_listener_policy`
+- `aws_load_balancer_policy`
+- `aws_m2_application`
+- `aws_m2_deployment`
+- `aws_macie2_classification_export_configuration`
+- `aws_macie2_custom_data_identifier`
+- `aws_macie2_findings_filter`
+- `aws_macie2_invitation_accepter`
+- `aws_macie2_member`
+- `aws_macie2_organization_admin_account`
+- `aws_macie2_organization_configuration`
 - `aws_main_route_table_association`
+- `aws_media_store_container_policy`
+- `aws_medialive_input_security_group`
+- `aws_memorydb_acl`
+- `aws_memorydb_parameter_group`
+- `aws_memorydb_subnet_group`
+- `aws_memorydb_user`
+- `aws_mq_configuration`
+- `aws_msk_cluster_policy`
+- `aws_msk_configuration`
+- `aws_msk_scram_secret_association`
+- `aws_msk_single_scram_secret_association`
+- `aws_msk_topic`
+- `aws_mskconnect_custom_plugin`
+- `aws_mskconnect_worker_configuration`
+- `aws_nat_gateway_eip_association`
+- `aws_neptune_cluster_endpoint`
+- `aws_neptune_cluster_parameter_group`
+- `aws_neptune_event_subscription`
+- `aws_neptune_parameter_group`
+- `aws_neptune_subnet_group`
+- `aws_neptunegraph_private_graph_endpoint`
 - `aws_network_acl`
+- `aws_network_acl_association`
 - `aws_network_acl_rule`
 - `aws_network_interface`
+- `aws_network_interface_attachment`
+- `aws_network_interface_permission`
+- `aws_network_interface_sg_attachment`
+- `aws_networkfirewall_firewall_policy`
+- `aws_networkfirewall_firewall_transit_gateway_attachment_accepter`
+- `aws_networkfirewall_logging_configuration`
+- `aws_networkfirewall_resource_policy`
+- `aws_networkfirewall_rule_group`
+- `aws_networkflowmonitor_scope`
+- `aws_networkmanager_attachment_accepter`
+- `aws_networkmanager_attachment_routing_policy_label`
+- `aws_networkmanager_connect_peer`
+- `aws_networkmanager_connection`
+- `aws_networkmanager_core_network_policy_attachment`
+- `aws_networkmanager_customer_gateway_association`
+- `aws_networkmanager_device`
+- `aws_networkmanager_global_network`
+- `aws_networkmanager_link`
+- `aws_networkmanager_link_association`
+- `aws_networkmanager_prefix_list_association`
+- `aws_networkmanager_site`
+- `aws_networkmanager_transit_gateway_connect_peer_association`
+- `aws_networkmanager_transit_gateway_registration`
+- `aws_networkmanager_transit_gateway_route_table_attachment`
+- `aws_notifications_channel_association`
+- `aws_notifications_event_rule`
+- `aws_notifications_managed_notification_account_contact_association`
+- `aws_notifications_managed_notification_additional_channel_association`
+- `aws_notifications_notification_configuration`
+- `aws_notifications_notification_hub`
+- `aws_notifications_organizational_unit_association`
+- `aws_notifications_organizations_access`
+- `aws_notificationscontacts_email_contact`
+- `aws_oam_link`
+- `aws_oam_sink`
+- `aws_oam_sink_policy`
+- `aws_observabilityadmin_centralization_rule_for_organization`
+- `aws_observabilityadmin_dataset_integration`
+- `aws_observabilityadmin_s3_table_integration`
+- `aws_observabilityadmin_telemetry_enrichment`
+- `aws_observabilityadmin_telemetry_evaluation`
+- `aws_observabilityadmin_telemetry_evaluation_for_organization`
+- `aws_observabilityadmin_telemetry_rule`
+- `aws_observabilityadmin_telemetry_rule_for_organization`
+- `aws_opensearch_application`
+- `aws_opensearch_authorize_vpc_endpoint_access`
+- `aws_opensearch_domain_policy`
+- `aws_opensearch_domain_saml_options`
+- `aws_opensearch_inbound_connection_accepter`
+- `aws_opensearch_outbound_connection`
+- `aws_opensearch_package`
+- `aws_opensearch_package_association`
+- `aws_opensearchserverless_access_policy`
+- `aws_opensearchserverless_collection_group`
+- `aws_opensearchserverless_lifecycle_policy`
+- `aws_opensearchserverless_security_config`
+- `aws_opensearchserverless_security_policy`
+- `aws_organizations_account`
+- `aws_organizations_aws_service_access`
+- `aws_organizations_delegated_administrator`
+- `aws_organizations_organization`
+- `aws_organizations_organizational_unit`
+- `aws_organizations_policy`
+- `aws_organizations_policy_attachment`
+- `aws_organizations_resource_policy`
+- `aws_organizations_tag`
+- `aws_osis_pipeline_endpoint`
+- `aws_osis_resource_policy`
+- `aws_paymentcryptography_key_alias`
+- `aws_pinpoint_adm_channel`
+- `aws_pinpoint_apns_channel`
+- `aws_pinpoint_apns_sandbox_channel`
+- `aws_pinpoint_apns_voip_channel`
+- `aws_pinpoint_apns_voip_sandbox_channel`
+- `aws_pinpoint_baidu_channel`
+- `aws_pinpoint_email_channel`
+- `aws_pinpoint_email_template`
+- `aws_pinpoint_event_stream`
+- `aws_pinpoint_gcm_channel`
+- `aws_pinpoint_sms_channel`
+- `aws_pinpointsmsvoicev2_account_default_protect_configuration`
+- `aws_pinpointsmsvoicev2_configuration_set`
+- `aws_pinpointsmsvoicev2_event_destination`
+- `aws_pinpointsmsvoicev2_keyword`
+- `aws_pinpointsmsvoicev2_opt_out_list`
+- `aws_pinpointsmsvoicev2_pool`
+- `aws_pinpointsmsvoicev2_protect_configuration`
+- `aws_pinpointsmsvoicev2_protect_configuration_association`
+- `aws_pinpointsmsvoicev2_resource_policy`
 - `aws_placement_group`
+- `aws_prometheus_alert_manager_definition`
+- `aws_prometheus_query_logging_configuration`
+- `aws_prometheus_resource_policy`
+- `aws_prometheus_rule_group_namespace`
+- `aws_prometheus_scraper_logging_configuration`
+- `aws_prometheus_workspace_configuration`
+- `aws_proxy_protocol_policy`
+- `aws_quicksight_account_custom_permission`
+- `aws_quicksight_account_settings`
+- `aws_quicksight_analysis`
+- `aws_quicksight_custom_permissions`
+- `aws_quicksight_dashboard`
+- `aws_quicksight_data_set`
+- `aws_quicksight_data_source`
+- `aws_quicksight_folder`
+- `aws_quicksight_folder_membership`
+- `aws_quicksight_group`
+- `aws_quicksight_group_membership`
+- `aws_quicksight_iam_policy_assignment`
+- `aws_quicksight_ingestion`
+- `aws_quicksight_ip_restriction`
+- `aws_quicksight_key_registration`
+- `aws_quicksight_namespace`
+- `aws_quicksight_refresh_schedule`
+- `aws_quicksight_role_custom_permission`
+- `aws_quicksight_role_membership`
+- `aws_quicksight_template`
+- `aws_quicksight_template_alias`
+- `aws_quicksight_theme`
+- `aws_quicksight_user_custom_permission`
+- `aws_quicksight_vpc_connection`
+- `aws_ram_permission`
+- `aws_ram_principal_association`
+- `aws_ram_resource_association`
+- `aws_ram_resource_share`
+- `aws_ram_resource_share_accepter`
+- `aws_ram_resource_share_associations_exclusive`
+- `aws_ram_sharing_with_organization`
+- `aws_rbin_rule`
+- `aws_rds_certificate`
+- `aws_rds_cluster_endpoint`
 - `aws_rds_cluster_parameter_group`
+- `aws_rds_cluster_role_association`
+- `aws_rds_custom_db_engine_version`
+- `aws_rds_instance_state`
+- `aws_rds_tenant_database`
+- `aws_redshift_authentication_profile`
+- `aws_redshift_cluster_iam_roles`
+- `aws_redshift_data_share_authorization`
+- `aws_redshift_data_share_consumer_association`
+- `aws_redshift_endpoint_authorization`
+- `aws_redshift_event_subscription`
+- `aws_redshift_hsm_client_certificate`
+- `aws_redshift_hsm_configuration`
+- `aws_redshift_idc_application`
+- `aws_redshift_integration`
+- `aws_redshift_logging`
+- `aws_redshift_namespace_registration`
 - `aws_redshift_parameter_group`
+- `aws_redshift_partner`
+- `aws_redshift_resource_policy`
+- `aws_redshift_scheduled_action`
+- `aws_redshift_snapshot_copy_grant`
+- `aws_redshift_snapshot_schedule`
+- `aws_redshift_snapshot_schedule_association`
 - `aws_redshift_subnet_group`
+- `aws_redshift_usage_limit`
+- `aws_redshiftdata_statement`
+- `aws_redshiftserverless_custom_domain_association`
+- `aws_redshiftserverless_endpoint_access`
+- `aws_redshiftserverless_resource_policy`
+- `aws_redshiftserverless_usage_limit`
+- `aws_resiliencehub_resiliency_policy`
+- `aws_resourceexplorer2_index`
+- `aws_resourceexplorer2_view`
+- `aws_resourcegroups_group`
+- `aws_resourcegroups_resource`
+- `aws_rolesanywhere_profile`
+- `aws_rolesanywhere_trust_anchor`
 - `aws_route`
+- `aws_route53_cidr_collection`
+- `aws_route53_cidr_location`
+- `aws_route53_delegation_set`
+- `aws_route53_hosted_zone_dnssec`
+- `aws_route53_key_signing_key`
+- `aws_route53_query_log`
+- `aws_route53_records_exclusive`
+- `aws_route53_resolver_config`
+- `aws_route53_resolver_dnssec_config`
+- `aws_route53_resolver_firewall_config`
+- `aws_route53_resolver_firewall_rule`
+- `aws_route53_resolver_firewall_rule_group`
+- `aws_route53_resolver_query_log_config_association`
+- `aws_route53_resolver_rule`
+- `aws_route53_resolver_rule_association`
+- `aws_route53_traffic_policy`
+- `aws_route53_vpc_association_authorization`
+- `aws_route53_zone_association`
+- `aws_route53domains_delegation_signer_record`
+- `aws_route53profiles_resource_association`
+- `aws_route53recoverycontrolconfig_control_panel`
+- `aws_route53recoverycontrolconfig_routing_control`
+- `aws_route53recoverycontrolconfig_safety_rule`
+- `aws_route53recoveryreadiness_cell`
+- `aws_route53recoveryreadiness_resource_set`
 - `aws_route_table`
 - `aws_route_table_association`
+- `aws_rum_metrics_destination`
+- `aws_s3_access_point`
+- `aws_s3_account_public_access_block`
+- `aws_s3_bucket_abac`
+- `aws_s3_bucket_acl`
 - `aws_s3_bucket_cors_configuration`
 - `aws_s3_bucket_lifecycle_configuration`
+- `aws_s3_bucket_logging`
+- `aws_s3_bucket_notification`
+- `aws_s3_bucket_object`
+- `aws_s3_bucket_object_lock_configuration`
 - `aws_s3_bucket_ownership_controls`
 - `aws_s3_bucket_policy`
 - `aws_s3_bucket_public_access_block`
+- `aws_s3_bucket_request_payment_configuration`
 - `aws_s3_bucket_server_side_encryption_configuration`
 - `aws_s3_bucket_versioning`
+- `aws_s3_bucket_website_configuration`
+- `aws_s3_object`
+- `aws_s3_object_copy`
+- `aws_s3control_access_grant`
+- `aws_s3control_access_grants_instance_resource_policy`
+- `aws_s3control_access_grants_location`
+- `aws_s3control_access_point_policy`
+- `aws_s3control_bucket_lifecycle_configuration`
+- `aws_s3control_bucket_policy`
+- `aws_s3control_directory_bucket_access_point_scope`
+- `aws_s3control_multi_region_access_point_policy`
+- `aws_s3control_multi_region_access_point_routes`
+- `aws_s3control_object_lambda_access_point_policy`
+- `aws_s3files_file_system_policy`
+- `aws_s3files_synchronization_configuration`
+- `aws_s3tables_namespace`
+- `aws_s3tables_table`
+- `aws_s3tables_table_bucket_policy`
+- `aws_s3tables_table_policy`
+- `aws_s3vectors_index`
+- `aws_s3vectors_vector_bucket_policy`
+- `aws_sagemaker_algorithm`
+- `aws_sagemaker_app_image_config`
+- `aws_sagemaker_code_repository`
+- `aws_sagemaker_device`
+- `aws_sagemaker_device_fleet`
+- `aws_sagemaker_domain`
+- `aws_sagemaker_endpoint`
+- `aws_sagemaker_flow_definition`
+- `aws_sagemaker_hub`
+- `aws_sagemaker_hub_content_reference`
+- `aws_sagemaker_human_task_ui`
+- `aws_sagemaker_image`
+- `aws_sagemaker_image_version`
+- `aws_sagemaker_inference_component`
+- `aws_sagemaker_model`
+- `aws_sagemaker_model_card`
+- `aws_sagemaker_model_package_group`
+- `aws_sagemaker_model_package_group_policy`
+- `aws_sagemaker_notebook_instance_lifecycle_configuration`
+- `aws_sagemaker_project`
+- `aws_sagemaker_servicecatalog_portfolio_status`
+- `aws_sagemaker_space`
+- `aws_sagemaker_studio_lifecycle_config`
+- `aws_sagemaker_user_profile`
+- `aws_sagemaker_workforce`
+- `aws_sagemaker_workteam`
+- `aws_scheduler_schedule_group`
+- `aws_schemas_registry`
+- `aws_schemas_registry_policy`
+- `aws_schemas_schema`
+- `aws_secretsmanager_secret_policy`
+- `aws_secretsmanager_secret_rotation`
 - `aws_secretsmanager_secret_version`
+- `aws_secretsmanager_tag`
 - `aws_security_group`
 - `aws_security_group_rule`
+- `aws_securityhub_account_v2`
+- `aws_securityhub_action_target`
+- `aws_securityhub_aggregator_v2`
+- `aws_securityhub_automation_rule`
+- `aws_securityhub_automation_rule_v2`
+- `aws_securityhub_configuration_policy`
+- `aws_securityhub_configuration_policy_association`
+- `aws_securityhub_connector_v2`
+- `aws_securityhub_feature_v2`
+- `aws_securityhub_finding_aggregator`
+- `aws_securityhub_insight`
+- `aws_securityhub_invite_accepter`
+- `aws_securityhub_member`
+- `aws_securityhub_organization_admin_account`
+- `aws_securityhub_organization_configuration`
+- `aws_securityhub_product_subscription`
+- `aws_securityhub_standards_control`
+- `aws_securityhub_standards_control_association`
+- `aws_securityhub_standards_subscription`
+- `aws_securitylake_subscriber`
+- `aws_securitylake_subscriber_notification`
+- `aws_serverlessapplicationrepository_cloudformation_stack`
+- `aws_service_discovery_http_namespace`
+- `aws_servicecatalog_budget_resource_association`
+- `aws_servicecatalog_constraint`
+- `aws_servicecatalog_organizations_access`
+- `aws_servicecatalog_portfolio`
+- `aws_servicecatalog_portfolio_share`
+- `aws_servicecatalog_principal_portfolio_association`
+- `aws_servicecatalog_product`
+- `aws_servicecatalog_product_portfolio_association`
+- `aws_servicecatalog_provisioning_artifact`
+- `aws_servicecatalog_service_action`
+- `aws_servicecatalog_tag_option`
+- `aws_servicecatalog_tag_option_resource_association`
+- `aws_servicecatalogappregistry_application`
+- `aws_servicecatalogappregistry_attribute_group`
+- `aws_servicecatalogappregistry_attribute_group_association`
+- `aws_servicequotas_auto_management`
+- `aws_servicequotas_service_quota`
+- `aws_servicequotas_template`
+- `aws_servicequotas_template_association`
+- `aws_ses_active_receipt_rule_set`
+- `aws_ses_configuration_set`
+- `aws_ses_domain_dkim`
+- `aws_ses_domain_identity_verification`
+- `aws_ses_domain_mail_from`
+- `aws_ses_email_identity`
+- `aws_ses_event_destination`
+- `aws_ses_identity_notification_topic`
+- `aws_ses_identity_policy`
+- `aws_ses_receipt_filter`
+- `aws_ses_receipt_rule_set`
+- `aws_ses_template`
+- `aws_sesv2_account_suppression_attributes`
+- `aws_sesv2_configuration_set`
+- `aws_sesv2_configuration_set_event_destination`
+- `aws_sesv2_contact_list`
+- `aws_sesv2_dedicated_ip_assignment`
+- `aws_sesv2_email_identity_feedback_attributes`
+- `aws_sesv2_email_identity_mail_from_attributes`
+- `aws_sesv2_email_identity_policy`
+- `aws_sesv2_tenant_resource_association`
+- `aws_sfn_activity`
+- `aws_sfn_alias`
+- `aws_shield_application_layer_automatic_response`
+- `aws_shield_drt_access_log_bucket_association`
+- `aws_shield_drt_access_role_arn_association`
+- `aws_shield_proactive_engagement`
+- `aws_shield_protection_group`
+- `aws_shield_protection_health_check_association`
+- `aws_signer_signing_job`
+- `aws_signer_signing_profile`
+- `aws_signer_signing_profile_permission`
+- `aws_snapshot_create_volume_permission`
+- `aws_sns_topic_data_protection_policy`
+- `aws_sns_topic_policy`
 - `aws_sns_topic_subscription`
+- `aws_spot_datafeed_subscription`
 - `aws_sqs_queue_policy`
+- `aws_sqs_queue_redrive_allow_policy`
+- `aws_sqs_queue_redrive_policy`
+- `aws_ssm_activation`
+- `aws_ssm_association`
+- `aws_ssm_default_patch_baseline`
+- `aws_ssm_document`
+- `aws_ssm_maintenance_window_target`
+- `aws_ssm_maintenance_window_task`
+- `aws_ssm_patch_baseline`
+- `aws_ssm_patch_group`
+- `aws_ssm_resource_data_sync`
+- `aws_ssm_service_setting`
+- `aws_ssmcontacts_contact`
+- `aws_ssmcontacts_contact_channel`
+- `aws_ssmcontacts_rotation`
+- `aws_ssmquicksetup_configuration_manager`
+- `aws_ssoadmin_account_assignment`
+- `aws_ssoadmin_application`
+- `aws_ssoadmin_application_access_scope`
+- `aws_ssoadmin_application_assignment`
+- `aws_ssoadmin_application_assignment_configuration`
+- `aws_ssoadmin_customer_managed_policy_attachment`
+- `aws_ssoadmin_customer_managed_policy_attachments_exclusive`
+- `aws_ssoadmin_instance_access_control_attributes`
+- `aws_ssoadmin_managed_policy_attachment`
+- `aws_ssoadmin_managed_policy_attachments_exclusive`
+- `aws_ssoadmin_permission_set`
+- `aws_ssoadmin_permission_set_inline_policy`
+- `aws_ssoadmin_permissions_boundary_attachment`
+- `aws_ssoadmin_region`
+- `aws_ssoadmin_trusted_token_issuer`
+- `aws_storagegateway_cache`
+- `aws_storagegateway_cached_iscsi_volume`
+- `aws_storagegateway_file_system_association`
+- `aws_storagegateway_nfs_file_share`
+- `aws_storagegateway_smb_file_share`
+- `aws_storagegateway_stored_iscsi_volume`
+- `aws_storagegateway_tape_pool`
+- `aws_storagegateway_upload_buffer`
+- `aws_storagegateway_working_storage`
 - `aws_subnet`
+- `aws_synthetics_group`
+- `aws_synthetics_group_association`
+- `aws_timestreamwrite_database`
+- `aws_transcribe_medical_vocabulary`
+- `aws_transcribe_vocabulary`
+- `aws_transcribe_vocabulary_filter`
+- `aws_transfer_access`
+- `aws_transfer_certificate`
+- `aws_transfer_host_key`
+- `aws_transfer_profile`
+- `aws_transfer_ssh_key`
+- `aws_transfer_tag`
+- `aws_transfer_user`
+- `aws_transfer_web_app_customization`
+- `aws_transfer_workflow`
+- `aws_uxc_account_customizations`
+- `aws_verifiedaccess_group`
+- `aws_verifiedaccess_instance_logging_configuration`
+- `aws_verifiedaccess_instance_trust_provider_attachment`
+- `aws_verifiedaccess_trust_provider`
+- `aws_verifiedpermissions_identity_source`
+- `aws_verifiedpermissions_policy`
+- `aws_verifiedpermissions_policy_template`
+- `aws_verifiedpermissions_schema`
+- `aws_volume_attachment`
 - `aws_vpc`
+- `aws_vpc_block_public_access_exclusion`
+- `aws_vpc_block_public_access_options`
 - `aws_vpc_dhcp_options`
 - `aws_vpc_dhcp_options_association`
+- `aws_vpc_endpoint_connection_accepter`
+- `aws_vpc_endpoint_connection_notification`
+- `aws_vpc_endpoint_policy`
+- `aws_vpc_endpoint_private_dns`
+- `aws_vpc_endpoint_route_table_association`
+- `aws_vpc_endpoint_security_group_association`
+- `aws_vpc_endpoint_service`
+- `aws_vpc_endpoint_service_allowed_principal`
+- `aws_vpc_endpoint_service_private_dns_verification`
+- `aws_vpc_endpoint_subnet_association`
+- `aws_vpc_ipam_organization_admin_account`
+- `aws_vpc_ipam_pool_cidr`
+- `aws_vpc_ipam_pool_cidr_allocation`
+- `aws_vpc_ipam_preview_next_cidr`
+- `aws_vpc_ipam_resource_discovery`
+- `aws_vpc_ipam_resource_discovery_association`
+- `aws_vpc_ipam_scope`
+- `aws_vpc_ipv4_cidr_block_association`
+- `aws_vpc_ipv6_cidr_block_association`
+- `aws_vpc_peering_connection`
+- `aws_vpc_peering_connection_accepter`
+- `aws_vpc_peering_connection_options`
+- `aws_vpc_route_server`
+- `aws_vpc_route_server_peer`
+- `aws_vpc_route_server_propagation`
+- `aws_vpc_route_server_vpc_association`
 - `aws_vpc_security_group_egress_rule`
 - `aws_vpc_security_group_ingress_rule`
+- `aws_vpc_security_group_rules_exclusive`
+- `aws_vpc_security_group_vpc_association`
+- `aws_vpclattice_access_log_subscription`
+- `aws_vpclattice_auth_policy`
+- `aws_vpclattice_domain_verification`
+- `aws_vpclattice_listener`
+- `aws_vpclattice_listener_rule`
+- `aws_vpclattice_resource_gateway`
+- `aws_vpclattice_resource_policy`
+- `aws_vpclattice_service_network`
+- `aws_vpclattice_service_network_resource_association`
+- `aws_vpclattice_service_network_service_association`
+- `aws_vpclattice_service_network_vpc_association`
+- `aws_vpclattice_target_group`
+- `aws_vpclattice_target_group_attachment`
+- `aws_vpn_connection_route`
+- `aws_vpn_gateway`
+- `aws_vpn_gateway_attachment`
+- `aws_vpn_gateway_route_propagation`
+- `aws_waf_byte_match_set`
+- `aws_waf_geo_match_set`
+- `aws_waf_ipset`
+- `aws_waf_rate_based_rule`
+- `aws_waf_regex_match_set`
+- `aws_waf_regex_pattern_set`
+- `aws_waf_rule`
+- `aws_waf_rule_group`
+- `aws_waf_size_constraint_set`
+- `aws_waf_sql_injection_match_set`
+- `aws_waf_xss_match_set`
+- `aws_wafregional_byte_match_set`
+- `aws_wafregional_geo_match_set`
+- `aws_wafregional_ipset`
+- `aws_wafregional_rate_based_rule`
+- `aws_wafregional_regex_match_set`
+- `aws_wafregional_regex_pattern_set`
+- `aws_wafregional_rule`
+- `aws_wafregional_rule_group`
+- `aws_wafregional_size_constraint_set`
+- `aws_wafregional_sql_injection_match_set`
+- `aws_wafregional_web_acl_association`
+- `aws_wafregional_xss_match_set`
+- `aws_wafv2_api_key`
+- `aws_wafv2_ip_set`
+- `aws_wafv2_regex_pattern_set`
+- `aws_wafv2_web_acl_association`
+- `aws_wafv2_web_acl_logging_configuration`
+- `aws_workmail_default_domain`
+- `aws_workmail_domain`
+- `aws_workmail_group`
+- `aws_workspaces_connection_alias`
+- `aws_workspaces_ip_group`
+- `aws_workspacesweb_browser_settings`
+- `aws_workspacesweb_browser_settings_association`
+- `aws_workspacesweb_data_protection_settings`
+- `aws_workspacesweb_data_protection_settings_association`
+- `aws_workspacesweb_identity_provider`
+- `aws_workspacesweb_ip_access_settings`
+- `aws_workspacesweb_ip_access_settings_association`
+- `aws_workspacesweb_network_settings`
+- `aws_workspacesweb_network_settings_association`
+- `aws_workspacesweb_session_logger`
+- `aws_workspacesweb_session_logger_association`
+- `aws_workspacesweb_trust_store`
+- `aws_workspacesweb_trust_store_association`
+- `aws_workspacesweb_user_access_logging_settings`
+- `aws_workspacesweb_user_access_logging_settings_association`
+- `aws_workspacesweb_user_settings`
+- `aws_workspacesweb_user_settings_association`
+- `aws_xray_encryption_config`
+- `aws_xray_indexing_rule`
+- `aws_xray_resource_policy`
+- `aws_xray_trace_segment_destination`
 
 ## Azure
 
@@ -710,11 +2046,9 @@ component unpriced with reason `price_not_found`; it never produces a wrong pric
 
 | Where | Component | Service | Filters |
 |---|---|---|---|
-| `aws_api_gateway_rest_api` | `requests` | AmazonApiGateway | productFamily = API Calls; usagetype_suffix = ApiGatewayRequest |
 | `aws_apigatewayv2_api` | `http_requests` | AmazonApiGateway | productFamily = API Calls; usagetype_suffix = ApiGatewayHttpRequest |
 | `aws_apigatewayv2_api` | `websocket_messages` | AmazonApiGateway | productFamily = WebSocket; usagetype_suffix = ApiGatewayMessage |
 | `aws_apigatewayv2_api` | `websocket_connection_minutes` | AmazonApiGateway | productFamily = WebSocket; usagetype_suffix = ApiGatewayMinute |
-| `aws_autoscaling_group` | `instance_hours` | AmazonEC2 | capacitystatus = Used; instanceType = ${attrs.instance_type}; licenseModel = No License required; operatingSystem = ${attrs.operating_system}; preInstalledSw = NA; productFamily = Compute Instance; tenancy = Shared |
 | `aws_cloudfront_distribution` | `data_out` | AmazonCloudFront | productFamily = Data Transfer; transferType = CloudFront Outbound; usagetype_prefix = ${(region.startsWith('ap-northeast-1') \|\| region.startsWith('ap-northeast-3') ? 'JP' : (region.startsWith('ap-southeast-2') \|\| region.startsWith('ap-southeast-4') \|\| region.startsWith('ap-southeast-6') ? 'AU' : (region.startsWith('ap-south-') ? 'IN' : (region.startsWith('ap-') ? 'AP' : (region.startsWith('us-gov-') ? 'none' : (region.startsWith('us-') ? 'US' : (region.startsWith('ca-') ? 'CA' : (region.startsWith('eu-') ? 'EU' : (region.startsWith('me-') \|\| region.startsWith('il-') ? 'ME' : (region.startsWith('af-') ? 'ZA' : (region.startsWith('sa-') ? 'SA' : 'none')))))))))))}- |
 | `aws_cloudfront_distribution` | `https_requests` | AmazonCloudFront | productFamily = Request; requestType = CloudFront-Request-Tier2; usagetype_prefix = ${(region.startsWith('ap-northeast-1') \|\| region.startsWith('ap-northeast-3') ? 'JP' : (region.startsWith('ap-southeast-2') \|\| region.startsWith('ap-southeast-4') \|\| region.startsWith('ap-southeast-6') ? 'AU' : (region.startsWith('ap-south-') ? 'IN' : (region.startsWith('ap-') ? 'AP' : (region.startsWith('us-gov-') ? 'none' : (region.startsWith('us-') ? 'US' : (region.startsWith('ca-') ? 'CA' : (region.startsWith('eu-') ? 'EU' : (region.startsWith('me-') \|\| region.startsWith('il-') ? 'ME' : (region.startsWith('af-') ? 'ZA' : (region.startsWith('sa-') ? 'SA' : 'none')))))))))))}- |
 | `aws_cloudfront_distribution` | `data_to_origin` | AmazonCloudFront | productFamily = Data Transfer; transferType = CloudFront to Origin; usagetype_prefix = ${(region.startsWith('ap-northeast-1') \|\| region.startsWith('ap-northeast-3') ? 'JP' : (region.startsWith('ap-southeast-2') \|\| region.startsWith('ap-southeast-4') \|\| region.startsWith('ap-southeast-6') ? 'AU' : (region.startsWith('ap-south-') ? 'IN' : (region.startsWith('ap-') ? 'AP' : (region.startsWith('us-gov-') ? 'none' : (region.startsWith('us-') ? 'US' : (region.startsWith('ca-') ? 'CA' : (region.startsWith('eu-') ? 'EU' : (region.startsWith('me-') \|\| region.startsWith('il-') ? 'ME' : (region.startsWith('af-') ? 'ZA' : (region.startsWith('sa-') ? 'SA' : 'none')))))))))))}- |
@@ -754,74 +2088,19 @@ component unpriced with reason `price_not_found`; it never produces a wrong pric
 | `aws_cloudwatch_log_group` | `storage` | AmazonCloudWatch | productFamily = Storage Snapshot; usagetype_suffix = TimedStorage-ByteHrs |
 | `aws_cloudwatch_metric_alarm` | `standard_alarm` | AmazonCloudWatch | productFamily = Alarm; usagetype_suffix = CW:AlarmMonitorUsage |
 | `aws_cloudwatch_metric_alarm` | `high_resolution_alarm` | AmazonCloudWatch | productFamily = Alarm; usagetype_suffix = CW:HighResAlarmMonitorUsage |
-| `aws_db_instance` | `instance_hours` | AmazonRDS | databaseEngine = ${attrs.engine == 'postgres' ? 'PostgreSQL' : (attrs.engine == 'mysql' ? 'MySQL' : (attrs.engine == 'mariadb' ? 'MariaDB' : attrs.engine))}; deploymentOption = ${attrs.multi_az ? 'Multi-AZ' : 'Single-AZ'}; instanceType = ${attrs.instance_class}; productFamily = Database Instance |
-| `aws_db_instance` | `storage` | AmazonRDS | databaseEngine = ${attrs.engine == 'postgres' ? 'PostgreSQL' : (attrs.engine == 'mysql' ? 'MySQL' : (attrs.engine == 'mariadb' ? 'MariaDB' : attrs.engine))}; deploymentOption = ${attrs.multi_az ? 'Multi-AZ' : 'Single-AZ'}; productFamily = Database Storage; volumeType = ${attrs.storage_type == 'gp3' ? 'General Purpose-GP3' : (attrs.storage_type == 'io1' ? 'Provisioned IOPS' : (attrs.storage_type == 'io2' ? 'Provisioned IOPS-IO2' : (attrs.storage_type == 'standard' ? 'Magnetic' : 'General Purpose')))} |
-| `aws_db_instance` | `provisioned_iops` | AmazonRDS | databaseEngine = ${attrs.engine == 'postgres' ? 'PostgreSQL' : (attrs.engine == 'mysql' ? 'MySQL' : (attrs.engine == 'mariadb' ? 'MariaDB' : attrs.engine))}; deploymentOption = ${attrs.multi_az ? 'Multi-AZ' : 'Single-AZ'}; productFamily = Provisioned IOPS |
-| `aws_db_instance` | `backup_storage` | AmazonRDS | databaseEngine = ${attrs.engine == 'postgres' ? 'PostgreSQL' : (attrs.engine == 'mysql' ? 'MySQL' : (attrs.engine == 'mariadb' ? 'MariaDB' : 'Any'))}; productFamily = Storage Snapshot; usagetype_suffix = RDS:ChargedBackupUsage |
-| `aws_dynamodb_table` | `read_capacity` | AmazonDynamoDB | group = DDB-ReadUnits; productFamily = Provisioned IOPS |
-| `aws_dynamodb_table` | `write_capacity` | AmazonDynamoDB | group = DDB-WriteUnits; productFamily = Provisioned IOPS |
-| `aws_dynamodb_table` | `read_requests` | AmazonDynamoDB | group = DDB-ReadUnits; productFamily = Amazon DynamoDB PayPerRequest Throughput |
-| `aws_dynamodb_table` | `write_requests` | AmazonDynamoDB | group = DDB-WriteUnits; productFamily = Amazon DynamoDB PayPerRequest Throughput |
-| `aws_dynamodb_table` | `storage` | AmazonDynamoDB | productFamily = Database Storage; usagetype_suffix = TimedStorage-ByteHrs |
-| `aws_ebs_volume` | `storage` | AmazonEC2 | productFamily = Storage; volumeApiName = ${attrs.type} |
-| `aws_ebs_volume` | `provisioned_iops` | AmazonEC2 | group = EBS IOPS; productFamily = System Operation; volumeApiName = ${attrs.type} |
-| `aws_ebs_volume` | `gp3_extra_iops` | AmazonEC2 | group = EBS IOPS; productFamily = System Operation; volumeApiName = gp3 |
-| `aws_ebs_volume` | `gp3_extra_throughput` | AmazonEC2 | productFamily = Provisioned Throughput; volumeApiName = gp3 |
-| `aws_ec2_transit_gateway_vpc_attachment` | `attachment_hours` | AmazonVPC | usagetype_suffix = TransitGateway-Hours |
-| `aws_ec2_transit_gateway_vpc_attachment` | `data_processed` | AmazonVPC | usagetype_suffix = TransitGateway-Bytes |
 | `aws_ecr_repository` | `storage` | AmazonECR | usagetype_suffix = TimedStorage-ByteHrs |
-| `aws_ecs_service` | `fargate_vcpu` | AmazonECS | usagetype_suffix = Fargate-vCPU-Hours:perCPU |
-| `aws_ecs_service` | `fargate_memory` | AmazonECS | usagetype_suffix = Fargate-GB-Hours |
-| `aws_efs_file_system` | `standard_storage` | AmazonEFS | productFamily = Storage; storageClass = General Purpose |
-| `aws_efs_file_system` | `provisioned_throughput` | AmazonEFS | productFamily = Provisioned Throughput |
-| `aws_efs_file_system` | `elastic_reads` | AmazonEFS | usagetype_suffix = ElasticThroughput-Read-Bytes |
-| `aws_efs_file_system` | `elastic_writes` | AmazonEFS | usagetype_suffix = ElasticThroughput-Write-Bytes |
 | `aws_eip` | `address_hours` | AmazonVPC | usagetype_suffix = PublicIPv4:InUseAddress |
 | `aws_eks_cluster` | `cluster_hours` | AmazonEKS | usagetype_suffix = AmazonEKS-Hours:perCluster |
-| `aws_eks_node_group` | `instance_hours` | AmazonEC2 | capacitystatus = Used; instanceType = ${attrs.instance_types[0]}; licenseModel = No License required; operatingSystem = Linux; preInstalledSw = NA; productFamily = Compute Instance; tenancy = Shared |
-| `aws_eks_node_group` | `node_volumes` | AmazonEC2 | productFamily = Storage; volumeApiName = ${attrs.disk_volume_type} |
-| `aws_elasticache_cluster` | `node_hours` | AmazonElastiCache | cacheEngine = ${attrs.engine == 'memcached' ? 'Memcached' : (attrs.engine == 'valkey' ? 'Valkey' : 'Redis')}; instanceType = ${attrs.node_type}; productFamily = Cache Instance; usagetype_contains = NodeUsage:; usagetype_not_contains = ExtendedSupport |
-| `aws_elasticache_cluster` | `snapshot_storage` | AmazonElastiCache | cacheEngine = ${attrs.engine == 'memcached' ? 'Memcached' : (attrs.engine == 'valkey' ? 'Valkey' : 'Redis')}; productFamily = Storage Snapshot; usagetype_contains = ElastiCache:BackupUsage |
-| `aws_elasticache_replication_group` | `node_hours` | AmazonElastiCache | cacheEngine = ${attrs.engine == 'memcached' ? 'Memcached' : (attrs.engine == 'valkey' ? 'Valkey' : 'Redis')}; instanceType = ${attrs.node_type}; productFamily = Cache Instance; usagetype_contains = NodeUsage:; usagetype_not_contains = ExtendedSupport |
-| `aws_elasticache_replication_group` | `snapshot_storage` | AmazonElastiCache | cacheEngine = ${attrs.engine == 'memcached' ? 'Memcached' : (attrs.engine == 'valkey' ? 'Valkey' : 'Redis')}; productFamily = Storage Snapshot; usagetype_contains = ElastiCache:BackupUsage |
 | `aws_instance` | `instance_hours` | AmazonEC2 | capacitystatus = Used; instanceType = ${attrs.instance_type}; licenseModel = No License required; operatingSystem = ${attrs.operating_system}; preInstalledSw = NA; productFamily = Compute Instance; tenancy = ${attrs.tenancy == 'dedicated' ? 'Dedicated' : 'Shared'} |
 | `aws_instance` | `detailed_monitoring` | AmazonCloudWatch | productFamily = Metric; usagetype_suffix = CW:MetricMonitorUsage |
 | `aws_instance` | `cpu_credits` | AmazonEC2 | operatingSystem = ${attrs.operating_system}; productFamily = CPU Credits; usagetype_suffix = CPUCredits:${attrs.instance_type.startsWith('t3a') ? 't3a' : (attrs.instance_type.startsWith('t4g') ? 't4g' : 't3')} |
 | `aws_kms_key` | `key_months` | awskms | productFamily = Encryption Key; usagetype_suffix = KMS-Keys |
-| `aws_lambda_function` | `requests` | AWSLambda | group = AWS-Lambda-Requests |
-| `aws_lambda_function` | `duration_x86` | AWSLambda | group = AWS-Lambda-Duration |
-| `aws_lambda_function` | `duration_arm` | AWSLambda | group = AWS-Lambda-Duration-ARM |
-| `aws_launch_template` | `instance_hours` | AmazonEC2 | capacitystatus = Used; instanceType = ${attrs.instance_type}; licenseModel = No License required; operatingSystem = ${attrs.operating_system}; preInstalledSw = NA; productFamily = Compute Instance; tenancy = Shared |
-| `aws_lb` | `application_hours` | AmazonEC2 | productFamily = Load Balancer-Application; usagetype_suffix = LoadBalancerUsage |
-| `aws_lb` | `network_hours` | AmazonEC2 | productFamily = Load Balancer-Network; usagetype_suffix = LoadBalancerUsage |
-| `aws_lb` | `gateway_hours` | AmazonEC2 | productFamily = Load Balancer-Gateway; usagetype_suffix = LoadBalancerUsage |
 | `aws_msk_cluster` | `broker_hours` | AmazonMSK | group = Broker; operation = RunBroker; usagetype_isuffix = -${attrs.broker_node_group_info[0].instance_type} |
 | `aws_msk_cluster` | `broker_storage` | AmazonMSK | group = Storage; operation = RunVolume; usagetype_suffix = Kafka.Storage.GP2 |
 | `aws_nat_gateway` | `hours` | AmazonEC2 | operation = NatGateway; productFamily = NAT Gateway; usagetype_suffix = NatGateway-Hours |
-| `aws_opensearch_domain` | `data_node_hours` | AmazonES | instanceType = ${attrs.cluster_config[0].instance_type}; productFamily = Amazon OpenSearch Service Instance |
-| `aws_opensearch_domain` | `master_node_hours` | AmazonES | instanceType = ${attrs.cluster_config[0].dedicated_master_type}; productFamily = Amazon OpenSearch Service Instance |
-| `aws_opensearch_domain` | `storage` | AmazonES | productFamily = Amazon OpenSearch Service Volume; storageMedia = ${attrs.ebs_options[0].volume_type == 'gp2' ? 'GP2' : 'GP3'} |
-| `aws_rds_cluster` | `storage` | AmazonRDS | databaseEngine = ${attrs.engine == 'aurora-postgresql' ? 'Aurora PostgreSQL' : 'Aurora MySQL'}; usagetype_suffix = Aurora:StorageUsage |
-| `aws_rds_cluster` | `io_requests` | AmazonRDS | databaseEngine = ${attrs.engine == 'aurora-postgresql' ? 'Aurora PostgreSQL' : 'Aurora MySQL'}; usagetype_suffix = Aurora:StorageIOUsage |
-| `aws_rds_cluster` | `storage_io_optimized` | AmazonRDS | databaseEngine = ${attrs.engine == 'aurora-postgresql' ? 'Aurora PostgreSQL' : 'Aurora MySQL'}; usagetype_suffix = Aurora:IO-OptimizedStorageUsage |
-| `aws_rds_cluster` | `backup_storage` | AmazonRDS | databaseEngine = ${attrs.engine == 'aurora-postgresql' ? 'Aurora PostgreSQL' : 'Aurora MySQL'}; usagetype_suffix = Aurora:BackupUsage |
-| `aws_rds_cluster_instance` | `instance_hours` | AmazonRDS | databaseEngine = ${attrs.engine == 'aurora-postgresql' ? 'Aurora PostgreSQL' : 'Aurora MySQL'}; instanceType = ${attrs.instance_class}; productFamily = Database Instance |
-| `aws_rds_cluster_instance` | `serverless_capacity` | AmazonRDS | databaseEngine = ${attrs.engine == 'aurora-postgresql' ? 'Aurora PostgreSQL' : 'Aurora MySQL'}; usagetype_contains = ServerlessV2Usage |
-| `aws_route53_record` | `standard_queries` | AmazonRoute53 | productFamily = DNS Query; usagetype_suffix = DNS-Queries |
-| `aws_route53_zone` | `hosted_zone` | AmazonRoute53 | productFamily = DNS Zone |
-| `aws_s3_bucket` | `standard_storage` | AmazonS3 | productFamily = Storage; volumeType = Standard |
-| `aws_s3_bucket` | `put_requests` | AmazonS3 | group = S3-API-Tier1; productFamily = API Request; usagetype_suffix = Requests-Tier1 |
-| `aws_s3_bucket` | `get_requests` | AmazonS3 | group = S3-API-Tier2; productFamily = API Request; usagetype_suffix = Requests-Tier2 |
-| `aws_secretsmanager_secret` | `secret_months` | AWSSecretsManager | productFamily = Secret; usagetype_suffix = AWSSecretsManager-Secrets |
 | `aws_sns_topic` | `publish_requests` | AmazonSNS | productFamily = API Request; usagetype_suffix = Requests-Tier1 |
 | `aws_sqs_queue` | `requests` | AWSQueueService | productFamily = API Request; queueType = ${attrs.fifo_queue ? 'FIFO (first-in, first-out)' : 'Standard'} |
 | `aws_ssm_parameter` | `advanced_parameter` | AWSSystemsManager | usagetype_suffix = PS-Advanced-Param-Tier1 |
-| `aws_vpc_endpoint` | `endpoint_hours` | AmazonVPC | productFamily = VpcEndpoint; usagetype_suffix = VpcEndpoint-Hours |
-| `aws_vpc_endpoint` | `data_processed` | AmazonVPC | productFamily = VpcEndpoint; usagetype_suffix = VpcEndpoint-Bytes |
-| `aws_vpn_connection` | `connection_hours` | AmazonVPC | usagetype_suffix = VPN-Usage-Hours:ipsec.1 |
-| `aws_wafv2_web_acl` | `web_acl` | awswaf | usagetype_suffix = WebACLV2 |
-| `aws_wafv2_web_acl` | `rules` | awswaf | usagetype_suffix = RuleV2 |
-| `aws_wafv2_web_acl` | `requests` | awswaf | usagetype_suffix = RequestV2-Tier1 |
 | `azurerm_application_gateway` | `fixed_hours` | Application Gateway | meterName_contains = Fixed Cost; productName = Application Gateway ${attrs.sku[0].tier == 'WAF_v2' ? 'WAF v2' : 'Standard v2'} |
 | `azurerm_application_gateway` | `capacity_units` | Application Gateway | meterName_contains = Capacity Units; productName = Application Gateway ${attrs.sku[0].tier == 'WAF_v2' ? 'WAF v2' : 'Standard v2'} |
 | `azurerm_cdn_frontdoor_profile` | `base_fee` | Azure Front Door Service | meterName = ${attrs.sku_name == 'Premium_AzureFrontDoor' ? 'Premium' : 'Standard'} Base Fees |
@@ -905,51 +2184,51 @@ component unpriced with reason `price_not_found`; it never produces a wrong pric
 | `databricks_cluster` | `dbu` | Databricks | price = not_published |
 | `databricks_job` | `dbu` | Databricks | price = not_published |
 | `databricks_sql_endpoint` | `dbu` | Databricks | price = not_published |
-| `google_bigquery_dataset` | `queries` | BigQuery | description_prefix = Analysis (; usage_type = OnDemand |
-| `google_bigquery_dataset` | `active_storage` | BigQuery | description_prefix = Active Logical Storage; usage_type = OnDemand |
-| `google_bigquery_reservation` | `baseline_slots` | BigQuery Reservation API | description_prefix = ${has(attrs.edition) && attrs.edition == 'STANDARD' ? 'BigQuery Standard Edition for' : has(attrs.edition) && attrs.edition == 'ENTERPRISE_PLUS' ? 'BigQuery Enterprise Plus Edition for' : 'BigQuery Enterprise Edition for'}; usage_type = OnDemand |
-| `google_bigtable_instance` | `node_hours` | Cloud Bigtable | description_prefix = Server Node in; usage_type = OnDemand |
-| `google_bigtable_instance` | `storage` | Cloud Bigtable | description_prefix = ${has(attrs.cluster) && size(attrs.cluster) > 0 && has(attrs.cluster[0].storage_type) && attrs.cluster[0].storage_type == 'HDD' ? 'HDD storage in' : 'SSD storage in'}; usage_type = OnDemand |
-| `google_cloud_run_v2_service` | `requests` | Cloud Run | description_contains = Requests; usage_type = OnDemand |
-| `google_cloud_run_v2_service` | `vcpu_seconds` | Cloud Run | description_contains = CPU Allocation Time; usage_type = OnDemand |
-| `google_cloud_run_v2_service` | `memory_seconds` | Cloud Run | description_contains = Memory Allocation Time; usage_type = OnDemand |
-| `google_cloudfunctions2_function` | `invocations` | Cloud Run Functions | description_contains = Invocations; usage_type = OnDemand |
-| `google_cloudfunctions2_function` | `vcpu_seconds` | Cloud Run Functions | description_contains = CPU Allocation Time; usage_type = OnDemand |
-| `google_cloudfunctions2_function` | `memory_seconds` | Cloud Run Functions | description_contains = Memory Allocation Time; usage_type = OnDemand |
-| `google_compute_address` | `address_hours` | Compute Engine | description_prefix = External IP Charge on a Standard VM; usage_type = OnDemand |
-| `google_compute_disk` | `capacity` | Compute Engine | description_prefix = ${attrs.type == 'pd-ssd' ? 'SSD backed PD Capacity' : (attrs.type == 'pd-balanced' ? 'Balanced PD Capacity' : (attrs.type == 'pd-extreme' ? 'Extreme PD Capacity' : 'Storage PD Capacity'))}; usage_type = OnDemand |
-| `google_compute_forwarding_rule` | `rule_hours` | Compute Engine | description_contains = Forwarding Rule Minimum Service Charge; usage_type = OnDemand |
-| `google_compute_forwarding_rule` | `data_processed` | Compute Engine | description_contains = Load Balancing Data Processing; usage_type = OnDemand |
-| `google_compute_global_address` | `address_hours` | Compute Engine | description_prefix = External IP Charge on a Standard VM; usage_type = OnDemand |
-| `google_compute_instance` | `vcpu_hours` | Compute Engine | description_prefix = ${has(attrs.scheduling) && size(attrs.scheduling) > 0 && ((has(attrs.scheduling[0].preemptible) && attrs.scheduling[0].preemptible == true) \|\| (has(attrs.scheduling[0].provisioning_model) && attrs.scheduling[0].provisioning_model == 'SPOT')) ? 'Spot Preemptible ' : ''}${attrs.machine_type.startsWith('n2d-') ? 'N2D' : (attrs.machine_type.startsWith('n2-') ? 'N2' : (attrs.machine_type.startsWith('n4-') ? 'N4' : (attrs.machine_type.startsWith('e2-') ? 'E2' : (attrs.machine_type.startsWith('c2d-') ? 'C2D' : (attrs.machine_type.startsWith('c3-') ? 'C3' : (attrs.machine_type.startsWith('t2d-') ? 'T2D' : (attrs.machine_type.startsWith('n1-') ? 'N1 Predefined' : 'unsupported machine family')))))))} Instance Core running in; usage_type = OnDemand |
-| `google_compute_instance` | `memory_hours` | Compute Engine | description_prefix = ${has(attrs.scheduling) && size(attrs.scheduling) > 0 && ((has(attrs.scheduling[0].preemptible) && attrs.scheduling[0].preemptible == true) \|\| (has(attrs.scheduling[0].provisioning_model) && attrs.scheduling[0].provisioning_model == 'SPOT')) ? 'Spot Preemptible ' : ''}${attrs.machine_type.startsWith('n2d-') ? 'N2D' : (attrs.machine_type.startsWith('n2-') ? 'N2' : (attrs.machine_type.startsWith('n4-') ? 'N4' : (attrs.machine_type.startsWith('e2-') ? 'E2' : (attrs.machine_type.startsWith('c2d-') ? 'C2D' : (attrs.machine_type.startsWith('c3-') ? 'C3' : (attrs.machine_type.startsWith('t2d-') ? 'T2D' : (attrs.machine_type.startsWith('n1-') ? 'N1 Predefined' : 'unsupported machine family')))))))} Instance Ram running in; usage_type = OnDemand |
-| `google_compute_instance_group_manager` | `vcpu_hours` | Compute Engine | description_prefix = ${attrs.machine_type.startsWith('n2d-') ? 'N2D' : (attrs.machine_type.startsWith('n2-') ? 'N2' : (attrs.machine_type.startsWith('n4-') ? 'N4' : (attrs.machine_type.startsWith('e2-') ? 'E2' : (attrs.machine_type.startsWith('c2d-') ? 'C2D' : (attrs.machine_type.startsWith('c3-') ? 'C3' : (attrs.machine_type.startsWith('t2d-') ? 'T2D' : (attrs.machine_type.startsWith('n1-') ? 'N1 Predefined' : 'unsupported machine family')))))))} Instance Core running in; usage_type = OnDemand |
-| `google_compute_instance_group_manager` | `memory_hours` | Compute Engine | description_prefix = ${attrs.machine_type.startsWith('n2d-') ? 'N2D' : (attrs.machine_type.startsWith('n2-') ? 'N2' : (attrs.machine_type.startsWith('n4-') ? 'N4' : (attrs.machine_type.startsWith('e2-') ? 'E2' : (attrs.machine_type.startsWith('c2d-') ? 'C2D' : (attrs.machine_type.startsWith('c3-') ? 'C3' : (attrs.machine_type.startsWith('t2d-') ? 'T2D' : (attrs.machine_type.startsWith('n1-') ? 'N1 Predefined' : 'unsupported machine family')))))))} Instance Ram running in; usage_type = OnDemand |
-| `google_compute_instance_template` | `vcpu_hours` | Compute Engine | description_prefix = ${attrs.machine_type.startsWith('n2d-') ? 'N2D' : (attrs.machine_type.startsWith('n2-') ? 'N2' : (attrs.machine_type.startsWith('n4-') ? 'N4' : (attrs.machine_type.startsWith('e2-') ? 'E2' : (attrs.machine_type.startsWith('c2d-') ? 'C2D' : (attrs.machine_type.startsWith('c3-') ? 'C3' : (attrs.machine_type.startsWith('t2d-') ? 'T2D' : (attrs.machine_type.startsWith('n1-') ? 'N1 Predefined' : 'unsupported machine family')))))))} Instance Core running in; usage_type = OnDemand |
-| `google_compute_instance_template` | `memory_hours` | Compute Engine | description_prefix = ${attrs.machine_type.startsWith('n2d-') ? 'N2D' : (attrs.machine_type.startsWith('n2-') ? 'N2' : (attrs.machine_type.startsWith('n4-') ? 'N4' : (attrs.machine_type.startsWith('e2-') ? 'E2' : (attrs.machine_type.startsWith('c2d-') ? 'C2D' : (attrs.machine_type.startsWith('c3-') ? 'C3' : (attrs.machine_type.startsWith('t2d-') ? 'T2D' : (attrs.machine_type.startsWith('n1-') ? 'N1 Predefined' : 'unsupported machine family')))))))} Instance Ram running in; usage_type = OnDemand |
-| `google_compute_router_nat` | `gateway_uptime` | Networking | description_contains = NAT Gateway Uptime; usage_type = OnDemand |
-| `google_compute_router_nat` | `data_processed` | Networking | description_contains = NAT Gateway Data Processing; usage_type = OnDemand |
-| `google_container_cluster` | `management_fee` | Kubernetes Engine | description_prefix = ${attrs.enable_autopilot ? 'Autopilot' : (attrs.location.matches('^[a-z]+-[a-z]+[0-9]+$') ? 'Regional' : 'Zonal')} Kubernetes Clusters; usage_type = OnDemand |
-| `google_container_cluster` | `default_pool_vcpu_hours` | Compute Engine | description_prefix = ${attrs.node_config[0].machine_type.startsWith('n2d-') ? 'N2D' : (attrs.node_config[0].machine_type.startsWith('n2-') ? 'N2' : (attrs.node_config[0].machine_type.startsWith('n4-') ? 'N4' : (attrs.node_config[0].machine_type.startsWith('e2-') ? 'E2' : (attrs.node_config[0].machine_type.startsWith('c2d-') ? 'C2D' : (attrs.node_config[0].machine_type.startsWith('c3-') ? 'C3' : (attrs.node_config[0].machine_type.startsWith('t2d-') ? 'T2D' : (attrs.node_config[0].machine_type.startsWith('n1-') ? 'N1 Predefined' : 'unsupported machine family')))))))} Instance Core running in; usage_type = OnDemand |
-| `google_container_cluster` | `default_pool_memory_hours` | Compute Engine | description_prefix = ${attrs.node_config[0].machine_type.startsWith('n2d-') ? 'N2D' : (attrs.node_config[0].machine_type.startsWith('n2-') ? 'N2' : (attrs.node_config[0].machine_type.startsWith('n4-') ? 'N4' : (attrs.node_config[0].machine_type.startsWith('e2-') ? 'E2' : (attrs.node_config[0].machine_type.startsWith('c2d-') ? 'C2D' : (attrs.node_config[0].machine_type.startsWith('c3-') ? 'C3' : (attrs.node_config[0].machine_type.startsWith('t2d-') ? 'T2D' : (attrs.node_config[0].machine_type.startsWith('n1-') ? 'N1 Predefined' : 'unsupported machine family')))))))} Instance Ram running in; usage_type = OnDemand |
-| `google_container_cluster` | `default_pool_boot_disks` | Compute Engine | description_prefix = ${attrs.node_config[0].disk_type == 'pd-ssd' ? 'SSD backed PD Capacity' : (attrs.node_config[0].disk_type == 'pd-standard' ? 'Storage PD Capacity' : 'Balanced PD Capacity')}; usage_type = OnDemand |
-| `google_container_node_pool` | `vcpu_hours` | Compute Engine | description_prefix = ${attrs.node_config[0].machine_type.startsWith('n2d-') ? 'N2D' : (attrs.node_config[0].machine_type.startsWith('n2-') ? 'N2' : (attrs.node_config[0].machine_type.startsWith('n4-') ? 'N4' : (attrs.node_config[0].machine_type.startsWith('e2-') ? 'E2' : (attrs.node_config[0].machine_type.startsWith('c2d-') ? 'C2D' : (attrs.node_config[0].machine_type.startsWith('c3-') ? 'C3' : (attrs.node_config[0].machine_type.startsWith('t2d-') ? 'T2D' : (attrs.node_config[0].machine_type.startsWith('n1-') ? 'N1 Predefined' : 'unsupported machine family')))))))} Instance Core running in; usage_type = OnDemand |
-| `google_container_node_pool` | `memory_hours` | Compute Engine | description_prefix = ${attrs.node_config[0].machine_type.startsWith('n2d-') ? 'N2D' : (attrs.node_config[0].machine_type.startsWith('n2-') ? 'N2' : (attrs.node_config[0].machine_type.startsWith('n4-') ? 'N4' : (attrs.node_config[0].machine_type.startsWith('e2-') ? 'E2' : (attrs.node_config[0].machine_type.startsWith('c2d-') ? 'C2D' : (attrs.node_config[0].machine_type.startsWith('c3-') ? 'C3' : (attrs.node_config[0].machine_type.startsWith('t2d-') ? 'T2D' : (attrs.node_config[0].machine_type.startsWith('n1-') ? 'N1 Predefined' : 'unsupported machine family')))))))} Instance Ram running in; usage_type = OnDemand |
-| `google_container_node_pool` | `boot_disks` | Compute Engine | description_prefix = ${attrs.node_config[0].disk_type == 'pd-ssd' ? 'SSD backed PD Capacity' : (attrs.node_config[0].disk_type == 'pd-standard' ? 'Storage PD Capacity' : 'Balanced PD Capacity')}; usage_type = OnDemand |
-| `google_kms_crypto_key` | `active_key_versions` | Cloud Key Management Service (KMS) | description_prefix = Active ${has(attrs.version_template) && size(attrs.version_template) > 0 && attrs.version_template[0].protection_level == 'HSM' ? 'HSM' : 'software'} symmetric key versions; usage_type = OnDemand |
-| `google_kms_crypto_key` | `operations` | Cloud Key Management Service (KMS) | description_prefix = Cryptographic operations with a ${has(attrs.version_template) && size(attrs.version_template) > 0 && attrs.version_template[0].protection_level == 'HSM' ? 'HSM' : 'software'} symmetric key; usage_type = OnDemand |
-| `google_pubsub_topic` | `publish_throughput` | Cloud Pub/Sub | description_contains = Message Delivery Basic; usage_type = OnDemand |
-| `google_redis_instance` | `capacity` | Cloud Memorystore for Redis | description_prefix = Redis Capacity ${attrs.tier == 'STANDARD_HA' ? 'Standard' : 'Basic'} M${attrs.memory_size_gb <= 4 ? '1' : (attrs.memory_size_gb <= 10 ? '2' : (attrs.memory_size_gb <= 35 ? '3' : (attrs.memory_size_gb <= 100 ? '4' : '5')))}; usage_type = OnDemand |
-| `google_secret_manager_secret` | `active_versions` | Secret Manager | description_contains = Secret version replica storage; usage_type = OnDemand |
-| `google_secret_manager_secret` | `access_operations` | Secret Manager | description_contains = Access operations; usage_type = OnDemand |
-| `google_spanner_instance` | `compute` | Cloud Spanner | description_prefix = ${has(attrs.edition) && attrs.edition == 'ENTERPRISE_PLUS' ? 'Read-Write Replica for Enterprise Plus Edition' : has(attrs.edition) && attrs.edition == 'ENTERPRISE' ? 'Read-Write Replica for Enterprise Edition' : 'Read-Write Replica for Standard Edition'}; usage_type = OnDemand |
-| `google_spanner_instance` | `storage` | Cloud Spanner | description_prefix = SSD Storage for Replica; usage_type = OnDemand |
-| `google_sql_database_instance` | `vcpu_hours` | Cloud SQL | description_prefix = Cloud SQL for ${attrs.database_version.startsWith('POSTGRES') ? 'PostgreSQL' : (attrs.database_version.startsWith('MYSQL') ? 'MySQL' : 'SQL Server')}: ${attrs.settings[0].availability_type == 'REGIONAL' ? 'Regional' : 'Zonal'} - vCPU; usage_type = OnDemand |
-| `google_sql_database_instance` | `memory_hours` | Cloud SQL | description_prefix = Cloud SQL for ${attrs.database_version.startsWith('POSTGRES') ? 'PostgreSQL' : (attrs.database_version.startsWith('MYSQL') ? 'MySQL' : 'SQL Server')}: ${attrs.settings[0].availability_type == 'REGIONAL' ? 'Regional' : 'Zonal'} - RAM; usage_type = OnDemand |
-| `google_sql_database_instance` | `storage` | Cloud SQL | description_prefix = Cloud SQL for ${attrs.database_version.startsWith('POSTGRES') ? 'PostgreSQL' : (attrs.database_version.startsWith('MYSQL') ? 'MySQL' : 'SQL Server')}: ${attrs.settings[0].availability_type == 'REGIONAL' ? 'Regional' : 'Zonal'} - ${attrs.settings[0].disk_type == 'PD_HDD' ? 'Low cost storage' : 'Standard storage'}; usage_type = OnDemand |
-| `google_storage_bucket` | `storage` | Cloud Storage | resource_family = Storage; resource_group = ${attrs.storage_class == 'NEARLINE' ? 'NearlineStorage' : (attrs.storage_class == 'COLDLINE' ? 'ColdlineStorage' : (attrs.storage_class == 'ARCHIVE' ? 'ArchiveStorage' : (attrs.location in ['US', 'EU', 'ASIA'] ? 'MultiRegionalStorage' : 'RegionalStorage')))}; usage_type = OnDemand |
-| `google_storage_bucket` | `class_a_operations` | Cloud Storage | description_contains = Class A Operations; description_prefix = ${attrs.storage_class == 'NEARLINE' ? 'Nearline' : (attrs.storage_class == 'COLDLINE' ? 'Coldline' : (attrs.storage_class == 'ARCHIVE' ? 'Archive' : 'Standard'))}; usage_type = OnDemand |
-| `google_storage_bucket` | `class_b_operations` | Cloud Storage | description_contains = Class B Operations; description_prefix = ${attrs.storage_class == 'NEARLINE' ? 'Nearline' : (attrs.storage_class == 'COLDLINE' ? 'Coldline' : (attrs.storage_class == 'ARCHIVE' ? 'Archive' : 'Standard'))}; usage_type = OnDemand |
+| `google_bigquery_dataset` | `queries` | BigQuery | description_prefix = Analysis (; usageType = OnDemand |
+| `google_bigquery_dataset` | `active_storage` | BigQuery | description_prefix = Active Logical Storage; usageType = OnDemand |
+| `google_bigquery_reservation` | `baseline_slots` | BigQuery Reservation API | description_prefix = ${has(attrs.edition) && attrs.edition == 'STANDARD' ? 'BigQuery Standard Edition for' : has(attrs.edition) && attrs.edition == 'ENTERPRISE_PLUS' ? 'BigQuery Enterprise Plus Edition for' : 'BigQuery Enterprise Edition for'}; usageType = OnDemand |
+| `google_bigtable_instance` | `node_hours` | Cloud Bigtable | description_prefix = Server Node in; usageType = OnDemand |
+| `google_bigtable_instance` | `storage` | Cloud Bigtable | description_prefix = ${has(attrs.cluster) && size(attrs.cluster) > 0 && has(attrs.cluster[0].storage_type) && attrs.cluster[0].storage_type == 'HDD' ? 'HDD storage in' : 'SSD storage in'}; usageType = OnDemand |
+| `google_cloud_run_v2_service` | `requests` | Cloud Run | description_contains = Requests; usageType = OnDemand |
+| `google_cloud_run_v2_service` | `vcpu_seconds` | Cloud Run | description_contains = CPU Allocation Time; usageType = OnDemand |
+| `google_cloud_run_v2_service` | `memory_seconds` | Cloud Run | description_contains = Memory Allocation Time; usageType = OnDemand |
+| `google_cloudfunctions2_function` | `invocations` | Cloud Run Functions | description_contains = Invocations; usageType = OnDemand |
+| `google_cloudfunctions2_function` | `vcpu_seconds` | Cloud Run Functions | description_contains = CPU Allocation Time; usageType = OnDemand |
+| `google_cloudfunctions2_function` | `memory_seconds` | Cloud Run Functions | description_contains = Memory Allocation Time; usageType = OnDemand |
+| `google_compute_address` | `address_hours` | Compute Engine | description_prefix = External IP Charge on a Standard VM; usageType = OnDemand |
+| `google_compute_disk` | `capacity` | Compute Engine | description_prefix = ${attrs.type == 'pd-ssd' ? 'SSD backed PD Capacity' : (attrs.type == 'pd-balanced' ? 'Balanced PD Capacity' : (attrs.type == 'pd-extreme' ? 'Extreme PD Capacity' : 'Storage PD Capacity'))}; usageType = OnDemand |
+| `google_compute_forwarding_rule` | `rule_hours` | Compute Engine | description_contains = Forwarding Rule Minimum Service Charge; usageType = OnDemand |
+| `google_compute_forwarding_rule` | `data_processed` | Compute Engine | description_contains = Load Balancing Data Processing; usageType = OnDemand |
+| `google_compute_global_address` | `address_hours` | Compute Engine | description_prefix = External IP Charge on a Standard VM; usageType = OnDemand |
+| `google_compute_instance` | `vcpu_hours` | Compute Engine | description_prefix = ${has(attrs.scheduling) && size(attrs.scheduling) > 0 && ((has(attrs.scheduling[0].preemptible) && attrs.scheduling[0].preemptible == true) \|\| (has(attrs.scheduling[0].provisioning_model) && attrs.scheduling[0].provisioning_model == 'SPOT')) ? 'Spot Preemptible ' : ''}${attrs.machine_type.startsWith('n2d-') ? 'N2D' : (attrs.machine_type.startsWith('n2-') ? 'N2' : (attrs.machine_type.startsWith('n4-') ? 'N4' : (attrs.machine_type.startsWith('e2-') ? 'E2' : (attrs.machine_type.startsWith('c2d-') ? 'C2D' : (attrs.machine_type.startsWith('c3-') ? 'C3' : (attrs.machine_type.startsWith('t2d-') ? 'T2D' : (attrs.machine_type.startsWith('n1-') ? 'N1 Predefined' : 'unsupported machine family')))))))} Instance Core running in; usageType = OnDemand |
+| `google_compute_instance` | `memory_hours` | Compute Engine | description_prefix = ${has(attrs.scheduling) && size(attrs.scheduling) > 0 && ((has(attrs.scheduling[0].preemptible) && attrs.scheduling[0].preemptible == true) \|\| (has(attrs.scheduling[0].provisioning_model) && attrs.scheduling[0].provisioning_model == 'SPOT')) ? 'Spot Preemptible ' : ''}${attrs.machine_type.startsWith('n2d-') ? 'N2D' : (attrs.machine_type.startsWith('n2-') ? 'N2' : (attrs.machine_type.startsWith('n4-') ? 'N4' : (attrs.machine_type.startsWith('e2-') ? 'E2' : (attrs.machine_type.startsWith('c2d-') ? 'C2D' : (attrs.machine_type.startsWith('c3-') ? 'C3' : (attrs.machine_type.startsWith('t2d-') ? 'T2D' : (attrs.machine_type.startsWith('n1-') ? 'N1 Predefined' : 'unsupported machine family')))))))} Instance Ram running in; usageType = OnDemand |
+| `google_compute_instance_group_manager` | `vcpu_hours` | Compute Engine | description_prefix = ${attrs.machine_type.startsWith('n2d-') ? 'N2D' : (attrs.machine_type.startsWith('n2-') ? 'N2' : (attrs.machine_type.startsWith('n4-') ? 'N4' : (attrs.machine_type.startsWith('e2-') ? 'E2' : (attrs.machine_type.startsWith('c2d-') ? 'C2D' : (attrs.machine_type.startsWith('c3-') ? 'C3' : (attrs.machine_type.startsWith('t2d-') ? 'T2D' : (attrs.machine_type.startsWith('n1-') ? 'N1 Predefined' : 'unsupported machine family')))))))} Instance Core running in; usageType = OnDemand |
+| `google_compute_instance_group_manager` | `memory_hours` | Compute Engine | description_prefix = ${attrs.machine_type.startsWith('n2d-') ? 'N2D' : (attrs.machine_type.startsWith('n2-') ? 'N2' : (attrs.machine_type.startsWith('n4-') ? 'N4' : (attrs.machine_type.startsWith('e2-') ? 'E2' : (attrs.machine_type.startsWith('c2d-') ? 'C2D' : (attrs.machine_type.startsWith('c3-') ? 'C3' : (attrs.machine_type.startsWith('t2d-') ? 'T2D' : (attrs.machine_type.startsWith('n1-') ? 'N1 Predefined' : 'unsupported machine family')))))))} Instance Ram running in; usageType = OnDemand |
+| `google_compute_instance_template` | `vcpu_hours` | Compute Engine | description_prefix = ${attrs.machine_type.startsWith('n2d-') ? 'N2D' : (attrs.machine_type.startsWith('n2-') ? 'N2' : (attrs.machine_type.startsWith('n4-') ? 'N4' : (attrs.machine_type.startsWith('e2-') ? 'E2' : (attrs.machine_type.startsWith('c2d-') ? 'C2D' : (attrs.machine_type.startsWith('c3-') ? 'C3' : (attrs.machine_type.startsWith('t2d-') ? 'T2D' : (attrs.machine_type.startsWith('n1-') ? 'N1 Predefined' : 'unsupported machine family')))))))} Instance Core running in; usageType = OnDemand |
+| `google_compute_instance_template` | `memory_hours` | Compute Engine | description_prefix = ${attrs.machine_type.startsWith('n2d-') ? 'N2D' : (attrs.machine_type.startsWith('n2-') ? 'N2' : (attrs.machine_type.startsWith('n4-') ? 'N4' : (attrs.machine_type.startsWith('e2-') ? 'E2' : (attrs.machine_type.startsWith('c2d-') ? 'C2D' : (attrs.machine_type.startsWith('c3-') ? 'C3' : (attrs.machine_type.startsWith('t2d-') ? 'T2D' : (attrs.machine_type.startsWith('n1-') ? 'N1 Predefined' : 'unsupported machine family')))))))} Instance Ram running in; usageType = OnDemand |
+| `google_compute_router_nat` | `gateway_uptime` | Networking | description_contains = NAT Gateway Uptime; usageType = OnDemand |
+| `google_compute_router_nat` | `data_processed` | Networking | description_contains = NAT Gateway Data Processing; usageType = OnDemand |
+| `google_container_cluster` | `management_fee` | Kubernetes Engine | description_prefix = ${attrs.enable_autopilot ? 'Autopilot' : (attrs.location.matches('^[a-z]+-[a-z]+[0-9]+$') ? 'Regional' : 'Zonal')} Kubernetes Clusters; usageType = OnDemand |
+| `google_container_cluster` | `default_pool_vcpu_hours` | Compute Engine | description_prefix = ${attrs.node_config[0].machine_type.startsWith('n2d-') ? 'N2D' : (attrs.node_config[0].machine_type.startsWith('n2-') ? 'N2' : (attrs.node_config[0].machine_type.startsWith('n4-') ? 'N4' : (attrs.node_config[0].machine_type.startsWith('e2-') ? 'E2' : (attrs.node_config[0].machine_type.startsWith('c2d-') ? 'C2D' : (attrs.node_config[0].machine_type.startsWith('c3-') ? 'C3' : (attrs.node_config[0].machine_type.startsWith('t2d-') ? 'T2D' : (attrs.node_config[0].machine_type.startsWith('n1-') ? 'N1 Predefined' : 'unsupported machine family')))))))} Instance Core running in; usageType = OnDemand |
+| `google_container_cluster` | `default_pool_memory_hours` | Compute Engine | description_prefix = ${attrs.node_config[0].machine_type.startsWith('n2d-') ? 'N2D' : (attrs.node_config[0].machine_type.startsWith('n2-') ? 'N2' : (attrs.node_config[0].machine_type.startsWith('n4-') ? 'N4' : (attrs.node_config[0].machine_type.startsWith('e2-') ? 'E2' : (attrs.node_config[0].machine_type.startsWith('c2d-') ? 'C2D' : (attrs.node_config[0].machine_type.startsWith('c3-') ? 'C3' : (attrs.node_config[0].machine_type.startsWith('t2d-') ? 'T2D' : (attrs.node_config[0].machine_type.startsWith('n1-') ? 'N1 Predefined' : 'unsupported machine family')))))))} Instance Ram running in; usageType = OnDemand |
+| `google_container_cluster` | `default_pool_boot_disks` | Compute Engine | description_prefix = ${attrs.node_config[0].disk_type == 'pd-ssd' ? 'SSD backed PD Capacity' : (attrs.node_config[0].disk_type == 'pd-standard' ? 'Storage PD Capacity' : 'Balanced PD Capacity')}; usageType = OnDemand |
+| `google_container_node_pool` | `vcpu_hours` | Compute Engine | description_prefix = ${attrs.node_config[0].machine_type.startsWith('n2d-') ? 'N2D' : (attrs.node_config[0].machine_type.startsWith('n2-') ? 'N2' : (attrs.node_config[0].machine_type.startsWith('n4-') ? 'N4' : (attrs.node_config[0].machine_type.startsWith('e2-') ? 'E2' : (attrs.node_config[0].machine_type.startsWith('c2d-') ? 'C2D' : (attrs.node_config[0].machine_type.startsWith('c3-') ? 'C3' : (attrs.node_config[0].machine_type.startsWith('t2d-') ? 'T2D' : (attrs.node_config[0].machine_type.startsWith('n1-') ? 'N1 Predefined' : 'unsupported machine family')))))))} Instance Core running in; usageType = OnDemand |
+| `google_container_node_pool` | `memory_hours` | Compute Engine | description_prefix = ${attrs.node_config[0].machine_type.startsWith('n2d-') ? 'N2D' : (attrs.node_config[0].machine_type.startsWith('n2-') ? 'N2' : (attrs.node_config[0].machine_type.startsWith('n4-') ? 'N4' : (attrs.node_config[0].machine_type.startsWith('e2-') ? 'E2' : (attrs.node_config[0].machine_type.startsWith('c2d-') ? 'C2D' : (attrs.node_config[0].machine_type.startsWith('c3-') ? 'C3' : (attrs.node_config[0].machine_type.startsWith('t2d-') ? 'T2D' : (attrs.node_config[0].machine_type.startsWith('n1-') ? 'N1 Predefined' : 'unsupported machine family')))))))} Instance Ram running in; usageType = OnDemand |
+| `google_container_node_pool` | `boot_disks` | Compute Engine | description_prefix = ${attrs.node_config[0].disk_type == 'pd-ssd' ? 'SSD backed PD Capacity' : (attrs.node_config[0].disk_type == 'pd-standard' ? 'Storage PD Capacity' : 'Balanced PD Capacity')}; usageType = OnDemand |
+| `google_kms_crypto_key` | `active_key_versions` | Cloud Key Management Service (KMS) | description_prefix = Active ${has(attrs.version_template) && size(attrs.version_template) > 0 && attrs.version_template[0].protection_level == 'HSM' ? 'HSM' : 'software'} symmetric key versions; usageType = OnDemand |
+| `google_kms_crypto_key` | `operations` | Cloud Key Management Service (KMS) | description_prefix = Cryptographic operations with a ${has(attrs.version_template) && size(attrs.version_template) > 0 && attrs.version_template[0].protection_level == 'HSM' ? 'HSM' : 'software'} symmetric key; usageType = OnDemand |
+| `google_pubsub_topic` | `publish_throughput` | Cloud Pub/Sub | description_contains = Message Delivery Basic; usageType = OnDemand |
+| `google_redis_instance` | `capacity` | Cloud Memorystore for Redis | description_prefix = Redis Capacity ${attrs.tier == 'STANDARD_HA' ? 'Standard' : 'Basic'} M${attrs.memory_size_gb <= 4 ? '1' : (attrs.memory_size_gb <= 10 ? '2' : (attrs.memory_size_gb <= 35 ? '3' : (attrs.memory_size_gb <= 100 ? '4' : '5')))}; usageType = OnDemand |
+| `google_secret_manager_secret` | `active_versions` | Secret Manager | description_contains = Secret version replica storage; usageType = OnDemand |
+| `google_secret_manager_secret` | `access_operations` | Secret Manager | description_contains = Access operations; usageType = OnDemand |
+| `google_spanner_instance` | `compute` | Cloud Spanner | description_prefix = ${has(attrs.edition) && attrs.edition == 'ENTERPRISE_PLUS' ? 'Read-Write Replica for Enterprise Plus Edition' : has(attrs.edition) && attrs.edition == 'ENTERPRISE' ? 'Read-Write Replica for Enterprise Edition' : 'Read-Write Replica for Standard Edition'}; usageType = OnDemand |
+| `google_spanner_instance` | `storage` | Cloud Spanner | description_prefix = SSD Storage for Replica; usageType = OnDemand |
+| `google_sql_database_instance` | `vcpu_hours` | Cloud SQL | description_prefix = Cloud SQL for ${attrs.database_version.startsWith('POSTGRES') ? 'PostgreSQL' : (attrs.database_version.startsWith('MYSQL') ? 'MySQL' : 'SQL Server')}: ${attrs.settings[0].availability_type == 'REGIONAL' ? 'Regional' : 'Zonal'} - vCPU; usageType = OnDemand |
+| `google_sql_database_instance` | `memory_hours` | Cloud SQL | description_prefix = Cloud SQL for ${attrs.database_version.startsWith('POSTGRES') ? 'PostgreSQL' : (attrs.database_version.startsWith('MYSQL') ? 'MySQL' : 'SQL Server')}: ${attrs.settings[0].availability_type == 'REGIONAL' ? 'Regional' : 'Zonal'} - RAM; usageType = OnDemand |
+| `google_sql_database_instance` | `storage` | Cloud SQL | description_prefix = Cloud SQL for ${attrs.database_version.startsWith('POSTGRES') ? 'PostgreSQL' : (attrs.database_version.startsWith('MYSQL') ? 'MySQL' : 'SQL Server')}: ${attrs.settings[0].availability_type == 'REGIONAL' ? 'Regional' : 'Zonal'} - ${attrs.settings[0].disk_type == 'PD_HDD' ? 'Low cost storage' : 'Standard storage'}; usageType = OnDemand |
+| `google_storage_bucket` | `storage` | Cloud Storage | resourceFamily = Storage; resourceGroup = ${attrs.storage_class == 'NEARLINE' ? 'NearlineStorage' : (attrs.storage_class == 'COLDLINE' ? 'ColdlineStorage' : (attrs.storage_class == 'ARCHIVE' ? 'ArchiveStorage' : (attrs.location in ['US', 'EU', 'ASIA'] ? 'MultiRegionalStorage' : 'RegionalStorage')))}; usageType = OnDemand |
+| `google_storage_bucket` | `class_a_operations` | Cloud Storage | description_contains = Class A Operations; description_prefix = ${attrs.storage_class == 'NEARLINE' ? 'Nearline' : (attrs.storage_class == 'COLDLINE' ? 'Coldline' : (attrs.storage_class == 'ARCHIVE' ? 'Archive' : 'Standard'))}; usageType = OnDemand |
+| `google_storage_bucket` | `class_b_operations` | Cloud Storage | description_contains = Class B Operations; description_prefix = ${attrs.storage_class == 'NEARLINE' ? 'Nearline' : (attrs.storage_class == 'COLDLINE' ? 'Coldline' : (attrs.storage_class == 'ARCHIVE' ? 'Archive' : 'Standard'))}; usageType = OnDemand |
 | `mongodbatlas_advanced_cluster` | `nodes_aws` | Atlas on AWS | price = dedicated; tier = ${attrs.instance_size} |
 | `mongodbatlas_advanced_cluster` | `nodes_azure` | Atlas on Azure | price = dedicated; tier = ${attrs.instance_size} |
 | `mongodbatlas_advanced_cluster` | `nodes_gcp` | Atlas on Google Cloud | price = dedicated; tier = ${attrs.instance_size} |
@@ -1049,13 +2328,13 @@ component unpriced with reason `price_not_found`; it never produces a wrong pric
 | rule `azure.managed_disk_os` | `os_disk_months` | Storage | productName = ${resource.attrs.os_disk[0].storage_account_type.startsWith('Premium') ? 'Premium SSD Managed Disks' : (resource.attrs.os_disk[0].storage_account_type.startsWith('StandardSSD') ? 'Standard SSD Managed Disks' : 'Standard HDD Managed Disks')}; skuName = ${(resource.attrs.os_disk[0].storage_account_type.startsWith('Premium') ? 'P' : (resource.attrs.os_disk[0].storage_account_type.startsWith('StandardSSD') ? 'E' : 'S')) + (resource.attrs.os_disk[0].disk_size_gb <= 4 && !resource.attrs.os_disk[0].storage_account_type.startsWith('Standard_') ? '1' : resource.attrs.os_disk[0].disk_size_gb <= 8 && !resource.attrs.os_disk[0].storage_account_type.startsWith('Standard_') ? '2' : resource.attrs.os_disk[0].disk_size_gb <= 16 && !resource.attrs.os_disk[0].storage_account_type.startsWith('Standard_') ? '3' : resource.attrs.os_disk[0].disk_size_gb <= 32 ? '4' : resource.attrs.os_disk[0].disk_size_gb <= 64 ? '6' : resource.attrs.os_disk[0].disk_size_gb <= 128 ? '10' : resource.attrs.os_disk[0].disk_size_gb <= 256 ? '15' : resource.attrs.os_disk[0].disk_size_gb <= 512 ? '20' : resource.attrs.os_disk[0].disk_size_gb <= 1024 ? '30' : resource.attrs.os_disk[0].disk_size_gb <= 2048 ? '40' : resource.attrs.os_disk[0].disk_size_gb <= 4096 ? '50' : resource.attrs.os_disk[0].disk_size_gb <= 8192 ? '60' : resource.attrs.os_disk[0].disk_size_gb <= 16384 ? '70' : '80') + ' ' + (resource.attrs.os_disk[0].storage_account_type.endsWith('ZRS') ? 'ZRS' : 'LRS')} |
 | rule `azure.public_ip` | `aks_outbound_address` | Virtual Network | meterName = Standard IPv4 Static Public IP; productName = IP Addresses |
 | rule `azure.public_ip` | `scale_set_instance_addresses` | Virtual Network | meterName = Standard IPv4 Static Public IP; productName = IP Addresses |
-| rule `gcp.boot_disks` | `boot_disk_capacity` | Compute Engine | description_prefix = ${resource.attrs.boot_disk[0].initialize_params[0].type == 'pd-ssd' ? 'SSD backed PD Capacity' : (resource.attrs.boot_disk[0].initialize_params[0].type == 'pd-balanced' ? 'Balanced PD Capacity' : (resource.attrs.boot_disk[0].initialize_params[0].type == 'pd-extreme' ? 'Extreme PD Capacity' : 'Storage PD Capacity'))}; usage_type = OnDemand |
-| rule `gcp.cloud_logging_ingestion` | `log_ingestion` | Cloud Logging | description_contains = Log Volume; usage_type = OnDemand |
-| rule `gcp.egress` | `internet_egress` | Compute Engine | description_prefix = Network Internet Data Transfer Out from; usage_type = OnDemand |
-| rule `gcp.egress` | `regional_egress` | Compute Engine | description_prefix = Network Inter Zone Data Transfer Out; usage_type = OnDemand |
-| rule `gcp.egress` | `inter_zone_egress` | Compute Engine | description_prefix = Network Inter Zone Data Transfer Out; usage_type = OnDemand |
-| rule `gcp.egress` | `inter_region_egress` | Compute Engine | description_prefix = Network Inter Region Data Transfer Out from; usage_type = OnDemand |
-| rule `gcp.external_ip` | `ephemeral_addresses` | Compute Engine | description_prefix = External IP Charge on a Standard VM; usage_type = OnDemand |
+| rule `gcp.boot_disks` | `boot_disk_capacity` | Compute Engine | description_prefix = ${resource.attrs.boot_disk[0].initialize_params[0].type == 'pd-ssd' ? 'SSD backed PD Capacity' : (resource.attrs.boot_disk[0].initialize_params[0].type == 'pd-balanced' ? 'Balanced PD Capacity' : (resource.attrs.boot_disk[0].initialize_params[0].type == 'pd-extreme' ? 'Extreme PD Capacity' : 'Storage PD Capacity'))}; usageType = OnDemand |
+| rule `gcp.cloud_logging_ingestion` | `log_ingestion` | Cloud Logging | description_contains = Log Volume; usageType = OnDemand |
+| rule `gcp.egress` | `internet_egress` | Compute Engine | description_prefix = Network Internet Data Transfer Out from; usageType = OnDemand |
+| rule `gcp.egress` | `regional_egress` | Compute Engine | description_prefix = Network Inter Zone Data Transfer Out; usageType = OnDemand |
+| rule `gcp.egress` | `inter_zone_egress` | Compute Engine | description_prefix = Network Inter Zone Data Transfer Out; usageType = OnDemand |
+| rule `gcp.egress` | `inter_region_egress` | Compute Engine | description_prefix = Network Inter Region Data Transfer Out from; usageType = OnDemand |
+| rule `gcp.external_ip` | `ephemeral_addresses` | Compute Engine | description_prefix = External IP Charge on a Standard VM; usageType = OnDemand |
 | rule `mongodbatlas.data_transfer` | `aws_same_region` | Atlas data transfer | price = aws_same_region |
 | rule `mongodbatlas.data_transfer` | `aws_other_region` | Atlas data transfer | price = aws_other_region |
 | rule `mongodbatlas.data_transfer` | `aws_internet` | Atlas data transfer | price = aws_internet |
