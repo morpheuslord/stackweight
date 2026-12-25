@@ -20,7 +20,7 @@ from stackweight.cli.app import app
 from stackweight.repo.project import Repository
 
 BICEP = """\
-resource store 'Microsoft.Storage/storageAccounts@2023-05-01' = {
+resource photos 'Microsoft.Storage/storageAccounts@2023-05-01' = {
   name: 'shopphotos'
   location: 'centralindia'
   sku: {
@@ -218,11 +218,16 @@ def test_another_framework_needs_a_branch(shop: Shop) -> None:
     out = shop.run("push", "-m", "Move the archive to Bicep")
     assert "Saved as #2 on bicep." in out
     # The load still names the Terraform address, so the storage costs nothing for a while.
-    assert ".stackweight/load names azurerm_storage_account.photos, which is not in the code" in out
+    new = "bicep.azurerm_storage_account.photos"
+    assert f".stackweight/load names azurerm_storage_account.photos, which is {new} now" in out
     change = json.loads(shop.run("diff", "main", "bicep", "--json"))
     assert Decimal(change["before"]["total_usd"]) == total(shop, "main")
     assert Decimal(change["after"]["total_usd"]) == total(shop, "bicep")
     assert "archive: Terraform to Bicep. base, photos: same\n" in shop.run("diff", "main", "bicep")
+    lost = "names azurerm_storage_account.photos, which is not in the code"
+    assert lost in shop.run("scan")
+    shop.edit(".stackweight/load", "azurerm_storage_account.photos", new)
+    assert "names" not in shop.run("scan")
     # On the branch itself, it goes back to where the branch came from.
     merged = shop.run("merge", "bicep")
     assert merged == "main takes archive from bicep. Its Terraform history stays.\n"
@@ -257,6 +262,18 @@ def test_a_stage_on_another_cloud(shop: Shop) -> None:
     crossing = next(line for line in out.splitlines() if "base to feed" in line)
     assert "base to feed crosses from AWS to Google Cloud, +" in crossing
     assert " ms, $" in crossing
+    pushed(shop, "Add the feed")
+    # The pods have no price of their own: their nodes do, and nothing else is said of them.
+    step = next(line for line in shop.run("diff", "1", "2").splitlines() if "+ feed" in line)
+    assert step.split() == ["+", "feed", "+$0", "Deployment"]
+    # Somebody else's folder has no such setting. What was said is in the scan.
+    project = shop.folder / ".stackweight" / "project"
+    text = project.read_text(encoding="utf-8")
+    assert f'runs_on = "{on}"\n' in text
+    project.write_text(text.replace(f'runs_on = "{on}"\n', ""), encoding="utf-8")
+    assert "Nothing changed since #2." in shop.run("scan")
+    out = shop.run("scan", "--cluster", "service=eks,region=ap-south-1,node_type=m7i.large")
+    assert "feed      Kubernetes   AWS     ./feed" in out
 
 
 def test_a_folder_outside_the_project(shop: Shop, tmp_path: Path) -> None:

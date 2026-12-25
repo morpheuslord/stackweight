@@ -30,6 +30,8 @@ from stackweight.catalog import Catalog
 from stackweight.estimate.adjustments import PricingAdjustments
 from stackweight.estimate.model import Estimate, ResourceState
 from stackweight.history.model import Change
+from stackweight.kubernetes.describe import OBJECT_TYPES
+from stackweight.kubernetes.states import CHOICE_TYPE
 from stackweight.load.definitions import CompiledDefinitions, DefinitionError, compile_definitions
 from stackweight.load.engine import LoadResult
 from stackweight.load.sweep import Sweep
@@ -501,6 +503,15 @@ class EstimateOnlyEvaluator(CoreScenarioEvaluator):
         )
 
 
+def known_types(catalog: Catalog) -> frozenset[str]:
+    """Return every type whose price this server can tell, or knows to be somewhere else.
+
+    A Kubernetes object has no cost model of its own. The engine prices it with the nodes or
+    pods of its cluster, so it is no unknown type.
+    """
+    return catalog.known_types() | OBJECT_TYPES | {CHOICE_TYPE}
+
+
 def mark_unknown_types(estimate: Estimate, stack: ParsedStack, catalog: Catalog) -> Estimate:
     """Mark resources of types the catalog does not know as unpriced with ``unknown_type``.
 
@@ -510,7 +521,7 @@ def mark_unknown_types(estimate: Estimate, stack: ParsedStack, catalog: Catalog)
     """
     if not any(w.code == UNKNOWN_TYPE for w in stack.warnings):
         return estimate
-    known = catalog.known_types()
+    known = known_types(catalog)
     states = dict(estimate.resource_states)
     reasons = dict(estimate.resource_reasons)
     changed = False

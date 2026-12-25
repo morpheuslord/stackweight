@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Annotated, Any
 
@@ -446,8 +446,13 @@ def _checks(look: Look) -> tuple[list[str], list[str]]:
     return good, odd
 
 
-def _lost_words(look: Look, names: Sequence[str]) -> str:
+def _lost_words(look: Look, names: Mapping[str, str | None]) -> str:
     where = look.session.repo.shown(look.session.repo.load_path(look.session.project))
+    moved = [(old, new) for old, new in names.items() if new is not None and new != old]
+    if moved:
+        old, new = moved[0]
+        more = f", and {len(names) - 1} more like it" if len(names) > 1 else ""
+        return f"{where} names {old}, which is {new} now{more}"
     verb = "is" if len(names) == 1 else "are"
     return f"{where} names {_shortened(list(names))}, which {verb} not in the code"
 

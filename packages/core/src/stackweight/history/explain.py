@@ -459,7 +459,8 @@ class _Explainer:
 
     def _describe(self, first: State, last: State) -> Change:
         users = self._users()
-        writer = Writer(self.labels, users, grouped=self.grouped)
+        bare = frozenset(first.unpriced) | frozenset(last.unpriced)
+        writer = Writer(self.labels, users, grouped=self.grouped, bare=bare)
         for leg in self.legs:
             writer.leg(leg)
         delta = minus(last.total, first.total)
@@ -645,8 +646,8 @@ def _sum_of(state: State, deployment: str, *, alone: bool) -> Decimal:
     out = []
     for address, usd in state.costs.items():
         resource = state.resources.get(address)
-        if resource is None and "#" in address:
-            resource = state.resources.get(address.partition("#")[0])
+        if "#" in address and (resource is None or resource.deployment is None):
+            resource = state.resources.get(address.partition("#")[0])  # a part, such as its nodes
         if resource is not None and resource.deployment == deployment:
             out.append(usd)
     return total(out)

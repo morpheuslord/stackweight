@@ -10,7 +10,7 @@ from typing import Any, Final
 from stackweight.define import gaps
 from stackweight.graph.build import build_graph
 from stackweight.history.figures import Figures
-from stackweight.history.matching import local_address
+from stackweight.history.matching import local_address, match_stacks
 from stackweight.history.system import aliases, live_stack, short_names
 from stackweight.load.relations import validate_against_graph
 from stackweight.load.rename import rename_targets
@@ -193,22 +193,28 @@ def missing(out: Look) -> list[str]:
     return out.gaps
 
 
-def lost_names(out: Look) -> list[str]:
-    """Return the resources the load definition names and the code doesn't have.
+def lost_names(out: Look) -> dict[str, str | None]:
+    """Return the resources the load names and the code doesn't have, with their new names.
 
     A resource that was renamed, or written in another framework, leaves its load behind. The
     price then drops without anything being cheaper, so a person has to hear of it.
     """
     definitions = compiled(out.load_yaml)
     if definitions is None:
-        return []
+        return {}
     stack = out.stack
     if len(stack.deployments) > 1:
         definitions = rename_targets(definitions, short_names(stack) | aliases(stack))
     graph = build_graph(live_stack(stack), catalog())
     found = (d.message for d in validate_against_graph(definitions, graph) if d.level == "warning")
     names = [m.removesuffix(_NOT_THERE) for m in found if m.endswith(_NOT_THERE)]
-    return list(dict.fromkeys(names))
+    tip = out.session.tip
+    if not names or tip is None:
+        return dict.fromkeys(names)
+    old = out.session.stack(tip)
+    pairs = match_stacks(old, stack).pairs
+    now = {short: pairs.get(full) for short, full in short_names(old).items()} | pairs
+    return {name: now.get(name) for name in names}
 
 
 def as_json(out: Look) -> dict[str, Any]:

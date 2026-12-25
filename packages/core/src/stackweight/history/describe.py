@@ -50,14 +50,17 @@ class Writer:
         users: tuple[float | None, float | None],
         *,
         grouped: bool,
+        bare: frozenset[str] = frozenset(),
     ) -> None:
         """Write with ``labels``, for systems asked to hold ``users`` before and after.
 
-        ``grouped`` says that a step may stand for many edits.
+        ``grouped`` says that a step may stand for many edits. ``bare`` are the addresses
+        without a price in the first or the last system.
         """
         self.labels = labels
         self.users_before, self.users_after = users
         self.grouped = grouped
+        self.bare = bare
         self.steps: list[Step] = []
         self.fixes: list[LoadFix] = []
         self.on: dict[str, list[str]] = {}
@@ -228,7 +231,9 @@ class Writer:
         edit = leg.edits[0]
         own = own_addresses(edit.addresses, leg.before) | own_addresses(edit.addresses, leg.after)
         mine = total(moves.pop(a) for a in sorted(own & moves.keys()))
-        unpriced = [a for a in own if a in leg.after.unpriced or a in leg.before.unpriced]
+        unpriced = [
+            a for a in own & self.bare if a in leg.after.unpriced or a in leg.before.unpriced
+        ]
         usd = None if unpriced and not mine else mine
         title, why = self._edit_words(edit, leg, mine)
         place = self._place(edit.addresses[0], leg)
@@ -252,7 +257,9 @@ class Writer:
         if edit.kind != "change":
             done = "added" if edit.kind == "add" else "removed"
             state = leg.after if edit.kind == "add" else leg.before
-            reason = next((state.unpriced[a] for a in edit.addresses if a in state.unpriced), None)
+            # Half way, a pod may have no node yet. Only what stays without a price is said.
+            bare = [a for a in edit.addresses if a in state.unpriced and a in self.bare]
+            reason = state.unpriced[bare[0]] if bare else None
             why = size_of(edit.resource)
             if reason is not None and not usd:
                 why = f"{why}. No price for it: {reason.partition(': ')[2] or reason}"

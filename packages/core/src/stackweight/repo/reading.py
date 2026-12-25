@@ -29,7 +29,7 @@ from stackweight.history.system import (
 from stackweight.ingest.inventory import StackInventory, detect_stack
 from stackweight.kubernetes.choice import ClusterChoice
 from stackweight.models.parsed_stack import Deployment, Framework, ParsedStack, StackWarning
-from stackweight.models.values import Origin
+from stackweight.models.values import Origin, Source
 from stackweight.parsers.base import ParseOptions
 from stackweight.parsers.registry import parse_stack
 from stackweight.repo.errors import BadProject, RepoError
@@ -330,13 +330,53 @@ _LABELS: Final[Mapping[Framework, str]] = {
 # -- reading -----------------------------------------------------------------------------------
 
 
-def _clusters(project: Project, given: ParseOptions) -> ParseOptions:
-    known = {
-        e.root: _choice(e)
-        for e in project.deployments
-        if e.runs_on and e.root not in given.clusters
-    }
-    return given.model_copy(update={"clusters": {**known, **given.clusters}})
+def _said_before(before: ParsedStack | None) -> dict[str, ClusterChoice]:
+    """Return what the version before says each set of Kubernetes objects runs on, by folder.
+
+    One person answered that, and it is recorded with the scan. On another machine, without
+    that person's project file, it still holds.
+    """
+    out: dict[str, ClusterChoice] = {}
+    roots = {d.name: d.root for d in before.deployments} if before is not None else {}
+    for resource in before.resources if before is not None else ():
+        root = roots.get(resource.deployment or "")
+        if resource.type != "kubernetes_cluster" or root is None:
+            continue
+        said = {
+            name: value.value
+            for name, value in resource.attributes.items()
+            if value.source is Source.OVERRIDE and name in ClusterChoice.model_fields
+        }
+        try:
+            choice = ClusterChoice.model_validate(said)
+        except ValidationError:
+            continue  # written by a version that knew other settings
+        if said:
+            out[root] = choice
+    return out
+
+
+def _clusters(project: Project, given: ParseOptions, before: ParsedStack | None) -> ParseOptions:
+    if "" in given.clusters:  # said for all of them
+        return given
+    known = {e.root: _choice(e) for e in project.deployments if e.runs_on}
+    named = {e.root for e in project.deployments if e.cluster}
+    said = {root: c for root, c in _said_before(before).items() if root not in named}
+    return given.model_copy(update={"clusters": {**said, **known, **given.clusters}})
+
+
+def _services(
+    project: Project, options: ParseOptions, before: ParsedStack | None
+) -> dict[str, str]:
+    """Return the service each deployment was said to run on, by name, however it was said."""
+    roots = {d.name: d.root for d in before.deployments} if before is not None else {}
+    roots |= {e.name: e.root for e in project.deployments}
+    out = {}
+    for name, root in roots.items():
+        choice = options.clusters.get(root) or options.clusters.get("")
+        if choice is not None and choice.service is not None:
+            out[name] = choice.service.replace("-", "_")
+    return out
 
 
 def _outside(
@@ -431,7 +471,10 @@ def read_system(
     """
     owners = repo.owners()
     settings = _names_before(settings_for(project, owners), before, project.elsewhere)
-    options = _clusters(project, flags.options)
+    options = _clusters(project, flags.options, before)
+    settings = settings.model_copy(
+        update={"clusters": settings.clusters | _services(project, options, before)}
+    )
     try:
         stack = _inside(repo, project, flags, options, settings)
     except StackweightError as exc:
