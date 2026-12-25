@@ -1,14 +1,19 @@
 # Estimate a stack's monthly cost
 
-`stackweight estimate` prices a stack with the catalog's cost models and a price snapshot
-file per provider. It works offline: prices come only from the snapshot files you give it,
-and a price is never taken from another region.
+`stackweight estimate` says what a stack costs in a month, resource by resource, and which parts it
+could not price. It uses the catalog's cost models and a price snapshot file per provider. It works
+offline: prices come only from the snapshot files you give it, and a price is never taken from
+another region.
 
 The steps are:
 
 1. Get a price snapshot for each provider the stack uses (`stackweight prices`).
-2. Optionally write a usage file with monthly figures (stored bytes, requests, data out).
-3. Run `stackweight estimate` on the stack directory, a zip, or a `ParsedStack` file.
+2. Run `stackweight estimate` on the stack directory, a zip, or a `ParsedStack` file.
+3. Add monthly figures that the code cannot say (stored bytes, requests, data out) in a usage file.
+
+If you have a [load definition](../definitions.md), use `stackweight evaluate` instead. It works out
+most of the figures of step 3 from what your users do. See [Evaluate load and
+bottlenecks](load.md).
 
 ## Try it with the fixture prices
 
@@ -51,8 +56,39 @@ Prices: aws aws-20261225T100949Z-f31ed8416e6f
 
 The `alb` log group has no usage figure in the fixture on purpose, so it shows how a
 missing figure is reported. The secret has no price because the made-up price file does not
-hold one. "Could save" lists [cheaper settings and plans](#cheaper-ways-to-run-the-same-thing). Add `--format json` for the full estimate with the price SKU,
-snapshot id and input sources of every line item.
+hold one. "Could save" lists [cheaper settings and plans](#cheaper-ways-to-run-the-same-thing).
+[Reading the result](#reading-the-result) explains the rest.
+
+## Estimate your own stack
+
+This is a stack in `./infra` that runs in AWS, in Ireland. Without a clone of the repository, leave
+out `uv run`.
+
+1. Check that the code can be read, and give the variables that have no value. The guide of each
+   format says how, for example [Terraform](terraform.md#give-variables-their-values).
+
+    ```sh
+    uv run stackweight parse ./infra --out infra.json
+    ```
+
+2. Fetch the prices of your region. The table under [Which services to
+   name](#which-services-to-name) says what to fetch for what. These five cover servers, disks, load
+   balancers, databases, buckets, addresses and data transfer. They took half a minute and 23 MB.
+
+    ```sh
+    uv run stackweight prices fetch aws --region eu-west-1 --service AmazonEC2 --service AmazonRDS \
+      --service AmazonS3 --service AmazonVPC --service AWSDataTransfer --out aws.jsonl.gz
+    ```
+
+3. Price the stack, with the same variables as in step 1:
+
+    ```sh
+    uv run stackweight estimate ./infra --prices aws.jsonl.gz
+    ```
+
+4. Read the list under "Not priced". `price_not_found` names a service to fetch, and `unknown_input`
+   names a [usage figure](#usage-figures) or a value to give. [What the reasons
+   mean](#what-the-reasons-mean) has them all.
 
 ## Price snapshots
 
@@ -67,17 +103,127 @@ uv run stackweight prices fetch aws --service AmazonEC2 --service AmazonS3 \
   --region eu-west-1 --out aws.jsonl.gz
 ```
 
-`fetch` reads the provider's public price list over HTTPS: the AWS Price List Bulk API,
-the Azure Retail Prices API or the GCP Cloud Billing Catalog API. GCP needs an API key in
-the `GCP_PRICING_API_KEY` environment variable. Name every service the stack's cost models
-use, as the provider names it (`AmazonEC2`, `Virtual Machines`, `Compute Engine`); the
-[catalog coverage page](../catalog/coverage.md) lists the cost models. Leave out
-`--region` to keep every region. AWS publishes one file per service and region, so a
-large service such as `AmazonEC2` takes a while to download.
+```text
+wrote aws.jsonl.gz: 371523 aws price rows
+```
 
-The snapshot is written to a temporary file and moved into place only when it is
-complete. When nothing matches the services and regions given, no file is written and the
-command exits with code 1.
+`fetch` reads the provider's public prices over HTTPS and needs no account with the provider:
+
+| Provider | Read from | Needs |
+| --- | --- | --- |
+| `aws` | AWS Price List Bulk API | `--service` |
+| `azure` | Azure Retail Prices API | `--service` |
+| `gcp` | Cloud Billing Catalog API | `--service`, and an API key in the `GCP_PRICING_API_KEY` environment variable. The key is free: [how to create one](../deploy/komodo.md#google-cloud-prices) |
+| `cloudflare`, `vercel`, `netlify`, `supabase`, `neon`, `mongodbatlas`, `upstash` | Their published pricing pages | Nothing more. Every service is read when you name none |
+
+- **Region.** Name it as the provider does: `eu-west-1`, `westeurope`, `europe-west1`. Repeat
+  `--region` for several. Prices that belong to no region, such as a DNS zone, always come along.
+  Leave it out to keep every region. For every service the catalog prices, that is about five
+  minutes for Azure and half an hour for AWS.
+- **One file per provider.** A new fetch replaces the file, so name all the services each time. The
+  file is written under a temporary name and moved into place when it is complete.
+- **Age.** A snapshot does not change by itself. Fetch again when you want today's prices.
+  `stackweight prices verify` says when a file was made.
+
+### Which services to name
+
+Name the services as the price list does. Most stacks need only a few of these.
+
+| AWS | `--service` |
+| --- | --- |
+| EC2 instances, Auto Scaling groups, EKS nodes, EBS volumes, application, network and classic load balancers, NAT gateways | `AmazonEC2` |
+| Public IPv4 addresses, VPC endpoints, transit gateways, VPN | `AmazonVPC` |
+| Data out to the internet, between zones and between regions | `AWSDataTransfer` |
+| RDS and Aurora | `AmazonRDS`, and `AWSSecretsManager` when RDS manages the password |
+| ElastiCache, DynamoDB, OpenSearch | `AmazonElastiCache`, `AmazonDynamoDB`, `AmazonES` |
+| S3, CloudFront | `AmazonS3`, `AmazonCloudFront` |
+| CloudWatch logs, alarms and metrics | `AmazonCloudWatch` |
+| Lambda, API Gateway, Step Functions | `AWSLambda`, `AmazonApiGateway`, `AmazonStates` |
+| SQS, SNS, EventBridge | `AWSQueueService`, `AmazonSNS`, `AWSEvents` |
+| ECS on Fargate, ECR | `AmazonECS`, `AmazonECR` |
+| EKS clusters, and pods on Fargate | `AmazonEKS` |
+| Route 53, WAF, KMS, Secrets Manager | `AmazonRoute53`, `awswaf`, `awskms`, `AWSSecretsManager` |
+
+| Azure | `--service` |
+| --- | --- |
+| Virtual machines, scale sets, AKS nodes | `"Virtual Machines"` |
+| Managed disks, storage accounts | `Storage` |
+| Public IP addresses, private endpoints, peering | `"Virtual Network"` |
+| Load Balancer, NAT Gateway, Application Gateway | `"Load Balancer"`, `"NAT Gateway"`, `"Application Gateway"` |
+| Data out to the internet and between regions | `Bandwidth` |
+| AKS clusters, Container Apps, Container Registry | `"Azure Kubernetes Service"`, `"Azure Container Apps"`, `"Container Registry"` |
+| App Service, Functions | `"Azure App Service"`, `Functions` |
+| Databases | `"SQL Database"`, `"Azure Database for PostgreSQL"`, `"Azure Database for MySQL"`, `"Azure Cosmos DB"`, `"Redis Cache"` |
+| Service Bus, Event Hubs, Event Grid | `"Service Bus"`, `"Event Hubs"`, `"Event Grid"` |
+| Front Door, DNS, Key Vault, Log Analytics | `"Azure Front Door Service"`, `"Azure DNS"`, `"Key Vault"`, `"Log Analytics"` |
+
+| Google Cloud | `--service` |
+| --- | --- |
+| Machines, disks, external addresses, data out | `"Compute Engine"` |
+| Load balancers, Cloud NAT, Cloud Armor, VPN | `Networking` |
+| GKE clusters | `"Kubernetes Engine"` |
+| Cloud SQL, Memorystore for Redis | `"Cloud SQL"`, `"Cloud Memorystore for Redis"` |
+| Cloud Storage, BigQuery | `"Cloud Storage"`, `BigQuery` |
+| Cloud Run, Cloud Run functions | `"Cloud Run"`, `"Cloud Run Functions"` |
+| Pub/Sub, Cloud Logging | `"Cloud Pub/Sub"`, `"Cloud Logging"` |
+
+An estimate names what is missing, so you need not know this in advance. This is the shop of the
+[Terraform guide](terraform.md) with a file that holds only S3 prices:
+
+```text
+Not priced:
+  aws_db_instance.main: price_not_found: AmazonRDS {databaseEngine=PostgreSQL, ...} in eu-west-1
+  aws_instance.api[0]: price_not_found: AmazonEC2 {capacitystatus=Used, instanceType=t4g.small, ...} in eu-west-1
+```
+
+The word after `price_not_found` is the service to add. This prints each one once, with
+[jq](https://jqlang.org/):
+
+```sh
+uv run stackweight estimate ./infra --prices aws.jsonl.gz --format json | jq -r '
+  [.line_items[].reason | strings | select(startswith("price_not_found"))
+   | split(": ")[1] | split(" {")[0]] | unique[]'
+```
+
+```text
+AmazonEC2
+AmazonRDS
+```
+
+When the service is in the file and the price is still not found, the region or the machine type is
+not in the provider's list. `prices verify` shows the services and regions of a file.
+
+To have everything the catalog can price, let the script the releases use write the list. For AWS in
+one region this is about 90 services, and took under a minute and 24 MB:
+
+```bash
+services=()
+while read -r name; do
+  services+=(--service "$name")
+done < <(uv run python -I tools/ci/release_price_services.py aws)
+uv run stackweight prices fetch aws --region eu-west-1 "${services[@]}" --out aws.jsonl.gz
+```
+
+It is in the repository, and takes `aws`, `azure` or `gcp`. Each
+[release](https://github.com/morpheuslord/stackweight/releases/latest) also has AWS and Azure price
+files of every region attached, from the day of the release. The AWS file is about 490 MB and slow to read, so for
+AWS a file of your own region is the better choice.
+
+### When a fetch fails
+
+No file is left behind, and the exit code is 1. When the platform's prices come from pages, a price
+that could not be read is left out with a warning, and the rest is written.
+
+| Message | What to do |
+| --- | --- |
+| `.../AmazonEc3/current/region_index.json answered HTTP 404` | AWS has no service of that name. Names are case-sensitive |
+| `no prices found for the services and regions given; nothing written` | Check the region, and for Azure the service name too |
+| `the GCP price fetcher needs an API key (GCP_PRICING_API_KEY)` | Set the variable |
+| `GCP services not found in the billing catalog: ...` | Check the name |
+| `request to ... failed` | The host cannot be reached from here. Run the fetch on another machine and copy the file |
+
+One wrong Azure name among several gives no message, because the others have prices. Run
+`prices verify` on the file and check its list of services.
 
 ### Import price rows
 
@@ -93,25 +239,70 @@ The fixture file above is an example.
 uv run stackweight prices verify aws.jsonl.gz
 ```
 
-prints the provider, row count, source, creation time, snapshot id, services and regions,
-or the reason the file cannot be used.
+```text
+aws.jsonl.gz: provider aws, 371523 rows, source 'aws-bulk-api', created 2026-12-25T16:37:19.633603+00:00, id aws-20261225T163719Z-8ecff9bc3a06
+  services: AmazonEC2, AmazonS3
+  regions: aws-other, eu-west-1
+```
+
+A file that cannot be used gives the reason, such as `error: aws.jsonl.gz is damaged: EOFError`, and
+exit code 1.
+
+### Several providers
+
+Give one file for each:
+
+```sh
+uv run stackweight estimate ./infra --prices aws.jsonl.gz --prices cloudflare.jsonl.gz
+```
+
+A provider in the stack without a file gets a warning, `no price snapshot for cloudflare; its
+resources are not priced`. The rest is priced. [Map everything outside the
+stack](outside-services.md) is an example with six platforms.
 
 ## Usage figures
 
-Usage-based components (storage, requests, data out) need monthly figures. Put them in a
-YAML or JSON file keyed by resource address and usage key:
+Some costs depend on how much is used: storage, requests, data out. The code does not say it, so you
+do. Run the estimate without figures first. The "Not priced" list names each resource and the key it
+needs:
+
+```text
+  aws_s3_bucket.media: unknown_input: usage figure stored_bytes is not set for aws_s3_bucket.media
+  aws_lb.api (aws.lb_capacity_units): unknown_input: usage figure active_connections is not set for aws_lb.api; ...
+```
+
+Put the figures in a YAML or JSON file, by the resource's address and the key, and give it with
+`--usage usage.yaml`:
 
 ```yaml
 aws_s3_bucket.media:
   stored_bytes: 500 GiB          # keys about bytes also take size literals
   get_requests_per_month: 2000000
+  put_requests_per_month: 200000
 aws_lb.api:
+  active_connections: 500
   new_connections_per_s: 20
+  bytes_processed_per_month: 100 GiB
+  rule_evaluations_per_s: 0
 ```
 
-The usage keys a type reads are listed in its cost model in the catalog. When a figure is
-missing, the component is not priced and the "Not priced" list names the key to add. A
-figure for an address that is not in the stack prints a warning.
+A key that ends in `_per_month` is the sum of the month and one that ends in `_per_s` is an average
+per second. `stored_bytes` is the average over the month. Where to read them for a system that
+already runs: the provider's console shows the size of a bucket, the connections of a load balancer
+and the data out of a distribution.
+
+- A size is a number of bytes, or a number with a unit: `500 GiB`, `200GB`, `1 TB`.
+- An address with quotes or brackets is written as it is:
+  `module.logs.aws_cloudwatch_log_group.this["api"]:`.
+- A figure for an address that is not in the stack prints a warning. A key that the type does not
+  read changes nothing, so look for it again under "Not priced" after a change.
+- `0` is a figure too. Use it for what you know is not used.
+- All the keys of a type are in its cost model,
+  `packages/core/src/stackweight/catalog/data/<provider>/costmodels/<type>.yaml`, and
+  `manual_usage_keys.yaml` next to the providers says what most of them mean.
+
+With a load definition, `stackweight evaluate` works out requests and data by itself, and `--usage`
+fills in or replaces figures. See [Usage figures and the load](load.md#usage-figures-and-the-load).
 
 ## Adjustments
 
@@ -130,7 +321,16 @@ display: {code: EUR, usd_rate: 0.9, rate_date: 2026-12-01}
 free_allowances: true
 ```
 
-With the stack above (`--adjustments adjustments.yaml`), the lines and totals become:
+Save it as `adjustments.yaml` and add it to the command with the fixture prices:
+
+```sh
+uv run stackweight estimate packages/core/tests/fixtures/stacks/terraform/aws_dating_app \
+  --prices aws-fixture.jsonl.gz \
+  --usage packages/core/tests/fixtures/usage/aws_dating_app.yaml \
+  --adjustments adjustments.yaml
+```
+
+The lines and totals become:
 
 ```text
 adjustment.aws                                    AWS credit                                          fixed             100 USD      -100.00
@@ -167,7 +367,7 @@ two ways to say what it saves:
   `partial_upfront` or `all_upfront`). This works for AWS Reserved Instances (EC2, RDS,
   ElastiCache and others), Azure reservations, and Google Cloud's resource-based
   commitments, when the snapshot holds those rows. When it does not, the line says
-  `commitment_price_not_found`; nothing is guessed.
+  `commitment_price_not_found` and nothing is guessed. Give `discount_pct` then.
 - **From you.** Give `discount_pct`, the percentage the commitment takes off. Use this for an
   AWS Savings Plan, whose rate files are too large to keep in a snapshot (more than 300 MB
   for each region), and for Google Cloud's flexible commitments. The
@@ -239,21 +439,93 @@ snapshot. None of them changes the total.
 
 ## Reading the result
 
+Each line of the table is one cost component of one resource, with its category:
+
+| Category | Meaning |
+| --- | --- |
+| `fixed` | Billed for existing: machine hours, a load balancer, disk size |
+| `usage` | Billed for what is used. These are the lines that need [usage figures](#usage-figures) |
+| `hidden` | Costs that no resource in the code stands for: public IPv4 addresses, load balancer capacity units, root volumes, a managed password |
+
+Lines on `adjustment.<provider>` take something off: free allowances, discounts and credits. A dash
+means that the line has no price, and it is not in the total.
+
+"Range" is the total with the usage-based lines at 0.7 and 1.5 times their quantity. When it equals
+the total, no usage is priced.
+
 Every resource ends up in one state:
 
 | State | Meaning |
-|---|---|
+| --- | --- |
 | `priced` | Every cost component has a price |
 | `priced_with_assumptions` | Priced, but at least one input is an assumed value, not code |
 | `free` | The catalog lists the type as free, or its cost is carried by its parent (a database standby, a root volume) |
 | `unpriced` | A component could not be priced; the reason says why |
 | `excluded` | Left out of the estimate |
 
-Hidden-cost rules (public IPv4 addresses, load balancer capacity units, root volumes) add
-line items in the `hidden` category without changing the resource's state. Coverage is
-`(priced + priced_with_assumptions + free) / (total - excluded)`.
+A `hidden` line without a price does not change the resource's state. Coverage is
+`(priced + priced_with_assumptions + free) / (total - excluded)`. So a coverage of 100% can still
+have entries under "Not priced".
+
+### What the reasons mean
+
+| Reason | What to do |
+| --- | --- |
+| `unknown_input: usage figure K is not set for A` | Add the key to the [usage file](#usage-figures) |
+| `unknown_input: variable has no value: X` | Give the variable, as the guide of the format says |
+| `region_unknown` | Give the region: a variable, or in the provider's settings |
+| `price_not_found: S {...} in R` | Fetch service S for region R. See [Which services to name](#which-services-to-name) |
+| `commitment_price_not_found` | Give the commitment's `discount_pct` |
+| `not_published` | The provider publishes no such price. The message says what you can do |
+| `no_cost_model` | This version cannot price the type. [Catalog coverage](../catalog/coverage.md) lists what it can, and [Contributing to the catalog](../catalog/CONTRIBUTING-CATALOG.md) says how to add one |
+| `invalid_quantity`, `expression_failed`, `price_tiers` | Something is wrong with the input or the catalog. Please report it with the message |
+
+`stackweight evaluate` shows only how many resources are not priced. Run `estimate` with the same
+prices for the reasons, or read `estimate.line_items` in its JSON.
+
+### In JSON
+
+`--format json` holds the whole estimate, and `--out FILE` writes it to a file. Totals come by
+category, provider and service:
+
+```console
+$ uv run stackweight estimate ./infra --prices aws.jsonl.gz --format json --out estimate.json
+$ jq '.totals' estimate.json
+```
+
+For the shop of the Terraform guide that is:
+
+```json
+{
+  "by_category": {
+    "fixed": "89.9340000000",
+    "hidden": "5.2800000000",
+    "usage": "0"
+  },
+  "by_provider": {
+    "aws": "95.2140000000"
+  },
+  "by_service": {
+    "AmazonEC2": "32.1440000000",
+    "AmazonRDS": "63.0700000000"
+  },
+  "total_usd": "95.2140000000"
+}
+```
+
+Every entry of `line_items` has its `quantity`, `unit_price_usd` and `monthly_usd`, the `price_skus`
+and the `snapshot_id` the price came from, and `input_sources`, which says for each input whether it
+came from the code, a default, an assumption or a usage figure. `coverage.unpriced_reasons` counts the reasons.
 
 The same stack, usage and snapshots always give the same JSON, byte for byte.
 
 See the [command-line reference](../reference/cli.md#stackweight-estimate) for every option
 and exit code.
+
+## Next
+
+- [Evaluate load and bottlenecks](load.md): let the load give the usage figures, and see what is full
+  first.
+- [Compare two versions](compare.md): what a change costs, before it is merged.
+- [How cloud prices are built](../reference/pricing-model.md): every charge the estimate knows, with its
+  source.
