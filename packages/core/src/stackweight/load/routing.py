@@ -291,6 +291,13 @@ class _Routing:
         else:
             self.demand(address, op, action, node, value, op_value)
 
+    def lose(self, op: str, index: int, action: str, reason: Reason, target: str,
+             units: float) -> None:  # fmt: skip
+        """Count units of an operation that nothing serves, of all the action's units of it."""
+        key = (op, index, action, reason, target)
+        units *= self.defs.factors.get(index, 1.0)
+        self.unserved[key] = self.unserved.get(key, 0.0) + units
+
     def flow(self, source: str, target: str, via: str | None, bytes_per_s: float,
              assumed: bool = False) -> None:  # fmt: skip
         if bytes_per_s <= 0:
@@ -362,9 +369,22 @@ class _Starts:
         if op == Operation.API_REQUEST or not makes_requests:
             return {EXTERNAL: 1.0}
         home, route = self._home(action)
+        if op in _NETWORK_OPS and set(first) & route:
+            return {EXTERNAL: 1.0}  # the client's bytes, also when no load balancer is in front
         if not home or (set(first) & route and not set(first) <= home.keys()):
             return {EXTERNAL: 1.0}
         return home
+
+    def missing(self, action: str) -> str | None:
+        """Return what the action runs on when the stack has no such thing, else None.
+
+        Nobody does that work then, so it puts no load and no traffic on anything.
+        """
+        doc = self.defs.doc.actions
+        target = doc[action].runs_on if action in doc else None
+        if target is None or self.resolver.resolve(target):
+            return None
+        return target_key(target)
 
     def _home(self, action: str) -> tuple[dict[str, float], set[str]]:
         relations = [(i, r) for i, r in self.api_relations if r.applies_to(action, self.api_named)]
@@ -452,6 +472,10 @@ class Router:
                 for action, value, node in units[op]:
                     if not relation.applies_to(action, named[op]):
                         continue
+                    nowhere = starts.missing(action)
+                    if nowhere is not None:
+                        state.lose(op, index, action, "no_match", nowhere, value)
+                        continue
                     start = starts.of(action, op, first, action in api_actions)
                     key = tuple(sorted(start.items()))
                     if key not in walks:
@@ -536,8 +560,7 @@ class Router:
                 timed = value * fraction * per_call_ms
                 state.call_ms[slot] = state.call_ms.get(slot, 0.0) + timed
         for lost in walk.lost:
-            key = (op, index, action, lost.reason, lost.target)
-            state.unserved[key] = state.unserved.get(key, 0.0) + value * lost.fraction
+            state.lose(op, index, action, lost.reason, lost.target, full * lost.fraction)
         if relation.vias() and not carries and each is None and op != Operation.BYTES_STORED:
             message = f"{op} names a via but carries no bytes; set bytes_each"
             diagnostic = Diagnostic(

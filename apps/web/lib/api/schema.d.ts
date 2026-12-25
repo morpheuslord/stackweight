@@ -978,7 +978,7 @@ export interface paths {
          * @description Store the archive and queue its parse. Follow progress on ``/scans/{id}/events``.
          *
          *     Once read, it is the next scan on its branch. ``branch``, ``message``, ``parent`` and
-         *     ``new_history`` can also be fields of the form, sent before the file.
+         *     ``new_history`` can also be fields of the form.
          */
         post: operations["upload_api_v1_projects__project_id__scans_upload_post"];
         delete?: never;
@@ -1423,8 +1423,9 @@ export interface paths {
          * Follow one action through the system
          * @description Return everything one action sets off, hop by hop, in every deployment and cloud.
          *
-         *     Without ``action`` the first one of the load definition is followed. ``scale`` multiplies
-         *     how often it happens. A project without load definitions answers 409.
+         *     Without ``action`` the busiest one is followed. ``scale`` multiplies how often it happens,
+         *     at today's price per unit; ``set`` works everything out again with other numbers. A project
+         *     without load definitions answers 409.
          */
         get: operations["flow_api_v1_scans__scan_id__flow_get"];
         put?: never;
@@ -1588,7 +1589,7 @@ export interface paths {
         };
         /**
          * List load versions
-         * @description Return every version of the load definition the project uses, the newest first.
+         * @description Return the versions of the load definition the project uses, the newest first.
          *
          *     Each has its message, its changed lines, the scans that used it and what it did to the
          *     price and to the users held.
@@ -3476,10 +3477,8 @@ export interface components {
          * @description Data that goes from one cloud to another.
          */
         CloudCrossing: {
-            /** Source */
-            source: string;
-            /** Target */
-            target: string;
+            source: components["schemas"]["ProviderName"];
+            target: components["schemas"]["ProviderName"];
             /** Gb Per Month */
             gb_per_month: number;
             /** Adds Ms */
@@ -3668,7 +3667,7 @@ export interface components {
             /** Copy Of */
             copy_of: string | null;
             /** Total Usd */
-            total_usd: string;
+            total_usd: string | null;
             /** Coverage */
             coverage: number;
             /** Resources */
@@ -4773,8 +4772,12 @@ export interface components {
              * @enum {string}
              */
             kind: "resource" | "crossing";
+            /** Action */
+            action: string;
             /** Address */
             address: string | null;
+            /** Addresses */
+            addresses: string[];
             /** Label */
             label: string;
             /** Deployment */
@@ -4788,6 +4791,8 @@ export interface components {
             detail: string;
             /** Used */
             used: number | null;
+            /** Own Used */
+            own_used: number | null;
             limit: components["schemas"]["Limit"] | null;
             /** Adds Ms */
             adds_ms: number | null;
@@ -4840,8 +4845,12 @@ export interface components {
             total_usd: string;
             /** Calls Per S */
             calls_per_s: number;
+            /** Waited Ms */
+            waited_ms: number | null;
             /** Over */
             over: string[];
+            /** Unpriced */
+            unpriced: string[];
             /**
              * Notes
              * @default []
@@ -4926,6 +4935,74 @@ export interface components {
              * @default []
              */
             members: string[];
+        };
+        /**
+         * HandOffTrace
+         * @description Work one action hands to another.
+         *
+         *     Attributes:
+         *         source: The action that hands it over; empty for a schedule.
+         *         target: The action that does it.
+         *         times: Pieces of work per event that hands any over.
+         *         share: The part of events that do.
+         *         batch: Pieces of work done in one run.
+         *         runs: Runs of the target for each event of the source.
+         *         per_s_avg: Runs a second at average load.
+         *         through: The addresses that carry the work.
+         *         way: For what the code shows, every address the work passes, first to last.
+         *         message_bytes: Bytes of one message.
+         *         message_assumed: Whether that size is assumed.
+         *         waits: Whether the source waits until it is done.
+         *         distance_ms: Network time between the two when they are in different regions.
+         *         distance_reason: Where that figure comes from.
+         *         written: Whether the definition says it; otherwise the code shows it.
+         *         reason: What in the code shows it.
+         */
+        HandOffTrace: {
+            /** Source */
+            source: string;
+            /** Target */
+            target: string;
+            /** Times */
+            times: number;
+            /** Share */
+            share: number;
+            /** Batch */
+            batch: number;
+            /** Runs */
+            runs: number;
+            /** Per S Avg */
+            per_s_avg: number;
+            /** Through */
+            through?: string[];
+            /** Way */
+            way?: string[];
+            /** Message Bytes */
+            message_bytes: number;
+            /** Message Assumed */
+            message_assumed: boolean;
+            /** Waits */
+            waits: boolean;
+            /**
+             * Distance Ms
+             * @default 0
+             */
+            distance_ms: number;
+            /**
+             * Distance Reason
+             * @default 
+             */
+            distance_reason: string;
+            /**
+             * Written
+             * @default true
+             */
+            written: boolean;
+            /**
+             * Reason
+             * @default 
+             */
+            reason: string;
         };
         /**
          * HiddenCostOut
@@ -5760,6 +5837,8 @@ export interface components {
          *         diagnostics: Warnings from validation against the graph and from routing.
          *         requests: What one request of each action does, step by step, for actions that have
          *             a ``request``.
+         *         handoffs: Work the actions hand to each other, in the order it moves.
+         *         places: The cloud and region of what the load uses, when it is in more than one.
          *         platforms: What moves between platforms in a month and what it costs, filled by the
          *             evaluator once the estimate is known.
          *         time_of_day: Hourly series, when the inputs or the definitions carry a time profile.
@@ -5791,6 +5870,21 @@ export interface components {
              * @default []
              */
             requests: components["schemas"]["RequestTrace"][];
+            /**
+             * Handoffs
+             * @default []
+             */
+            handoffs: components["schemas"]["HandOffTrace"][];
+            /**
+             * Places
+             * @default {}
+             */
+            places: {
+                [key: string]: [
+                    string,
+                    string
+                ];
+            };
             /**
              * Platforms
              * @default []
@@ -8023,6 +8117,7 @@ export interface components {
          *         receive_bytes: Bytes one call brings back.
          *         scan_bytes: Bytes one query reads where the data is kept.
          *         assumed: The figures the definition left out (``wait``, ``size``).
+         *         distance_ms: The part of ``time_ms`` that is network between two regions or clouds.
          *         usd_per_month: The step's part of the monthly cost of what it uses; None without
          *             prices, or when nothing it uses has a known price.
          */
@@ -8055,6 +8150,11 @@ export interface components {
             scan_bytes: number;
             /** Assumed */
             assumed: string[];
+            /**
+             * Distance Ms
+             * @default 0
+             */
+            distance_ms: number;
             /** Usd Per Month */
             usd_per_month?: string | null;
         };

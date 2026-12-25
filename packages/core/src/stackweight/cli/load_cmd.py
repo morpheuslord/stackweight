@@ -11,21 +11,33 @@ Exit codes: 0 on success, 1 when an input cannot be used, 2 for a usage error, a
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 from typing import Annotated, Final
 
 import typer
 
 from stackweight.cli.evaluate_cmd import (
+    Evaluated,
     EvaluationFiles,
     ProfileCsv,
     ProfileSpec,
     run_evaluation,
 )
+from stackweight.cli.flow_table import render_flow
 from stackweight.cli.load_table import render_load
 from stackweight.cli.parse_cmd import ExtraVars, VarFiles, Vars, Workspace, parse_options
 from stackweight.cli.progress_line import Quiet
-from stackweight.cli.stack_inputs import EXIT_ERROR, InputFailure, OutputFormat, write_output
+from stackweight.cli.stack_inputs import (
+    EXIT_ERROR,
+    Also,
+    CopyNames,
+    InputFailure,
+    OutputFormat,
+    SystemFlags,
+    write_output,
+)
+from stackweight.history.flow import Flow, flow
 from stackweight.scenario.evaluator import Evaluation, load_json
 
 __all__ = ["EXIT_BREAKS", "load_cmd"]
@@ -39,6 +51,24 @@ def _summary(evaluation: Evaluation) -> str:
         return "no load profile"
     found = evaluation.timeline.summary.first_problem
     return f"breaks first: {found}" if found is not None else "nothing breaks"
+
+
+def _follow(found: Evaluated, action: str, times: float) -> Flow:
+    """Follow one action; end the command when there is no such action."""
+    inputs = found.scenario.load_inputs
+    try:
+        return flow(
+            found.evaluation,
+            action,
+            times,
+            stack=found.stack,
+            definitions=found.definitions,
+            inputs=inputs,
+        )
+    except ValueError as exc:
+        known = ", ".join(found.definitions.doc.actions) or "none"
+        typer.echo(f"error: {exc} (there are: {known})", err=True)
+        raise typer.Exit(code=EXIT_ERROR) from None
 
 
 def load_cmd(
@@ -99,6 +129,20 @@ def load_cmd(
         bool,
         typer.Option("--check", help="Exit with code 3 when the profile breaks something."),
     ] = False,
+    follow: Annotated[
+        str | None,
+        typer.Option(
+            "--follow",
+            help="Follow this action through every deployment and cloud it sets work off in.",
+            metavar="ACTION",
+        ),
+    ] = None,
+    times: Annotated[
+        float,
+        typer.Option(
+            "--times", help="With --follow: how many times today's rate the action has.", min=0.001
+        ),
+    ] = 1.0,
     output_format: Annotated[
         OutputFormat, typer.Option("--format", help="Output format.")
     ] = OutputFormat.TABLE,
@@ -118,6 +162,8 @@ def load_cmd(
     var: Vars = None,
     workspace: Workspace = "default",
     extra_var: ExtraVars = None,
+    also: Also = None,
+    copy: CopyNames = None,
     quiet: Quiet = False,
 ) -> None:
     """Show response times, limits and what a load over time does to a stack."""
@@ -125,7 +171,7 @@ def load_cmd(
     flags_given = bool(var_file or var or extra_var) or workspace != "default"
     files = EvaluationFiles(prices or [], definitions, scenario, None, None, benchmarks, catalog)
     try:
-        chosen, evaluation = run_evaluation(
+        found = run_evaluation(
             path,
             files,
             options,
@@ -134,15 +180,24 @@ def load_cmd(
             quiet=quiet,
             profile=profile,
             profile_csv=profile_csv,
+            system=SystemFlags(also or (), copy or ()),
         )
     except InputFailure as exc:
         typer.echo(f"error: {exc}", err=True)
         raise typer.Exit(code=EXIT_ERROR) from None
-    text = (
-        load_json(evaluation)
-        if output_format is OutputFormat.JSON
-        else render_load(evaluation, chosen.name, top, assumptions=assumptions)
-    )
+    evaluation = found.evaluation
+    followed = _follow(found, follow, times) if follow is not None else None
+    if output_format is OutputFormat.JSON:
+        text = found.json(load_json)
+        if followed is not None:
+            data = json.loads(text) | {"flow": followed.model_dump(mode="json")}
+            text = json.dumps(data, indent=2, sort_keys=True, ensure_ascii=False) + "\n"
+    elif followed is not None:
+        text = "\n".join(render_flow(followed)) + "\n"
+    else:
+        text = render_load(
+            evaluation, found.scenario.name, top, assumptions=assumptions, system=found.lines()
+        )
     write_output(text, out, _summary(evaluation))
     if check and evaluation.timeline is not None and not evaluation.timeline.summary.holds:
         raise typer.Exit(code=EXIT_BREAKS)

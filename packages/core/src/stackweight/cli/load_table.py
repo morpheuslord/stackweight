@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from typing import Final
 
 from stackweight.cli.estimate_table import money
@@ -185,7 +186,12 @@ def timeline_lines(timeline: Timeline, *, assumptions: bool = False) -> list[str
 
 
 def render_load(
-    evaluation: Evaluation, scenario: str, top: int, *, assumptions: bool = False
+    evaluation: Evaluation,
+    scenario: str,
+    top: int,
+    *,
+    assumptions: bool = False,
+    system: Sequence[str] = (),
 ) -> str:
     """Render response times, limits and the simulated profile as text.
 
@@ -194,8 +200,9 @@ def render_load(
         scenario: The scenario's name.
         top: How many limits to list.
         assumptions: List every figure used with its source.
+        system: Lines about the deployments and the copies, shown first.
     """
-    lines = [f"Scenario: {scenario}"]
+    lines = [f"Scenario: {scenario}", *system]
     if evaluation.load is not None:
         lines += ["", *_latency(evaluation.load), "", *_limits(evaluation.load, top)]
         warnings = [d for d in evaluation.load.diagnostics if d.level == "warning"]

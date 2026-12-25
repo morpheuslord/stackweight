@@ -20,6 +20,7 @@ from stackweight_server.history import engine
 from stackweight_server.history.views import SystemSettingsBody
 from stackweight_server.jobs.events import ScanEvent
 from stackweight_server.repositories.history import HistoryRepository
+from stackweight_server.repositories.load import DefinitionRepository
 from stackweight_server.repositories.scans import ScanRepository, ScenarioRepository
 
 if TYPE_CHECKING:
@@ -90,7 +91,8 @@ async def accept_stack(
         scan: The scan the stack belongs to.
         stack: The validated stack.
         parents: What it follows; the newest scan of its branch when not given.
-        load_version: The load version it was pushed with, when that is not the project's.
+        load_version: The load version it was pushed with. When not given, the newest of its
+            branch, or else the project's.
         at: The time that goes into its content id; when the scan was made when not given.
 
     Returns:
@@ -112,6 +114,8 @@ async def accept_stack(
     if settings is not None:
         body = SystemSettingsBody.model_validate(settings.document)
         stack = await asyncio.to_thread(engine.arrange, stack, body)
+    if load_version is None and branch is not None and not branch.protected:
+        load_version = await DefinitionRepository(db).latest_on_branch(project.id, branch.id)
     definitions = load_version or await definition_version(db, project, None)
     before = await history.scans(parents)
     scan.content_id = await asyncio.to_thread(
@@ -123,7 +127,10 @@ async def accept_stack(
         str(scan.created_by_user_id or scan.created_by_agent_key_id or ""),
         at or scan.created_at,
     )
-    scan.system = {"deployments": [d.model_dump(mode="json") for d in engine.deployments(stack)]}
+    scan.system = {
+        "deployments": [d.model_dump(mode="json") for d in engine.deployments(stack)],
+        "providers": sorted({r.provider for r in stack.resources}),
+    }
     await history.set_parents(scan.id, parents)
     if branch is not None:
         branch.head_scan_id = scan.id
@@ -140,7 +147,7 @@ async def accept_stack(
     scan.status = ScanStatus.EVALUATING
     scan.error = None
     baseline = await ScenarioRepository(db).add(scan.id, BASELINE_NAME, is_baseline=True)
-    if load_version is not None and load_version.branch_id is not None:
+    if load_version is not None and not load_version.shared:
         baseline.definition_set_version_id = load_version.id
     await db.flush()
     return baseline

@@ -1,6 +1,7 @@
 """Agent keys: generation, authentication and revocation.
 
-A key looks like ``swk_<project short id>_<base32 of 32 random bytes>``. The server stores its
+A key looks like ``swk_<short id>_<base32 of 32 random bytes>``, with the short id of the
+project, or of the person for a personal key. The server stores its
 visible prefix (``swk_<short id>_`` plus the first eight secret characters) and a SHA-256 of the
 whole key, never the key itself.
 """
@@ -25,6 +26,13 @@ from stackweight_server.repositories.projects import AgentKeyRepository
 
 DEFAULT_EXPIRY_DAYS = 90
 MAX_EXPIRY_DAYS = 365
+PERSONAL_SCOPES = (
+    AgentKeyScope.SCAN_SUBMIT,
+    AgentKeyScope.RESULTS_READ,
+    AgentKeyScope.HISTORY_WRITE,
+)
+"""What a personal key may do, where its person may: send, read and arrange versions. Not
+delete scans, and nothing a scope does not name."""
 _SECRET_BYTES = 32
 _PREFIX_SECRET_CHARS = 8
 _SHORT_ID_CHARS = 8
@@ -77,6 +85,45 @@ class AgentKeyService:
             UnprocessableProblem: ``expires_in_days`` is below 1 or above 365, or no scope
                 is given.
         """
+        return await self._issue(
+            project_short_id(project.id),
+            name,
+            project_id=project.id,
+            user_id=None,
+            created_by=created_by,
+            expires_in_days=expires_in_days,
+            scopes=scopes,
+        )
+
+    async def generate_personal(
+        self, user_id: uuid.UUID, name: str, *, expires_in_days: int = DEFAULT_EXPIRY_DAYS
+    ) -> tuple[str, AgentKey]:
+        """Create a key that acts for a person on the projects they may use.
+
+        Returns:
+            The plaintext key, which is handed out once and never stored, and the record.
+        """
+        return await self._issue(
+            project_short_id(user_id),
+            name,
+            project_id=None,
+            user_id=user_id,
+            created_by=user_id,
+            expires_in_days=expires_in_days,
+            scopes=PERSONAL_SCOPES,
+        )
+
+    async def _issue(
+        self,
+        short: str,
+        name: str,
+        *,
+        project_id: uuid.UUID | None,
+        user_id: uuid.UUID | None,
+        created_by: uuid.UUID | None,
+        expires_in_days: int,
+        scopes: Iterable[AgentKeyScope],
+    ) -> tuple[str, AgentKey]:
         if not 1 <= expires_in_days <= MAX_EXPIRY_DAYS:
             raise UnprocessableProblem(
                 f"Agent keys expire after 1 to {MAX_EXPIRY_DAYS} days.",
@@ -88,7 +135,6 @@ class AgentKeyService:
                 "An agent key needs at least one scope.",
                 extra={"code": "agent_key_scope_required"},
             )
-        short = project_short_id(project.id)
         while True:
             secret = base64.b32encode(secrets.token_bytes(_SECRET_BYTES)).decode().rstrip("=")
             token = f"swk_{short}_{secret}"
@@ -96,20 +142,22 @@ class AgentKeyService:
             if await self._keys.get_by_prefix(prefix) is None:
                 break
         key = await self._keys.add(
-            project.id,
+            project_id,
             name,
             prefix,
             hash_token(token),
             datetime.now(UTC) + timedelta(days=expires_in_days),
             created_by,
             names,
+            user_id=user_id,
         )
         return token, key
 
     async def authenticate(self, token: str, ip: str | None = None) -> AgentKey | None:
         """Return the live key matching ``token`` and record its use.
 
-        Unknown, malformed, revoked and expired keys all return ``None``.
+        Unknown, malformed, revoked and expired keys all return ``None``. The caller checks the
+        person behind a personal key.
         """
         prefix = key_prefix(token)
         if prefix is None:

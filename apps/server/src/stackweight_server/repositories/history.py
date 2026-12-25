@@ -69,11 +69,12 @@ class HistoryRepository:
         return rows
 
     async def branch(self, project_id: uuid.UUID, name: str) -> Branch | None:
-        """Return a branch by name."""
+        """Return a branch by name. ``main`` finds the first branch, whatever it is called now."""
         found = await self.session.execute(
             select(Branch).where(Branch.project_id == project_id, Branch.name == name)
         )
-        return found.scalar_one_or_none()
+        branch = found.scalar_one_or_none()
+        return await self.main(project_id) if branch is None and name == MAIN_BRANCH else branch
 
     async def main(self, project_id: uuid.UUID) -> Branch:
         """Return the project's first branch, whatever it is called now.
@@ -88,6 +89,15 @@ class HistoryRepository:
         )
         branch = found.scalar_one_or_none()
         return branch or await self.add_branch(project_id, MAIN_BRANCH, protected=True)
+
+    async def newest(self, project_ids: Collection[uuid.UUID]) -> dict[uuid.UUID, str]:
+        """Return the short id of the newest scan on each project's first branch."""
+        found = await self.session.execute(
+            select(Branch.project_id, Scan.content_id)
+            .join(Scan, Scan.id == Branch.head_scan_id)
+            .where(Branch.project_id.in_(project_ids), Branch.protected.is_(True))
+        )
+        return {project_id: str(content)[:7] for project_id, content in found.all() if content}
 
     async def lock(self, branch_id: uuid.UUID) -> Branch | None:
         """Return a branch and keep others from moving it until this transaction ends."""
@@ -132,18 +142,19 @@ class HistoryRepository:
         )
         await self.session.flush()
 
-    async def bridge(self, scan: Scan) -> None:
-        """Take a scan out of the line before it is deleted.
+    async def bridge(self, scan: Scan) -> list[uuid.UUID]:
+        """Take a scan out of the line before it is deleted; return what followed it.
 
-        What followed it follows its parents instead, and branches that ended or started at it
-        end or start at its first parent.
+        That follows its parents instead, and branches that ended or started at it end or start
+        at its first parent.
         """
         parents = await self.parents(scan.id)
         first = parents[0] if parents else None
         children = await self.session.execute(
             select(ScanParent.scan_id).where(ScanParent.parent_id == scan.id)
         )
-        for child in list(children.scalars()):
+        found = list(children.scalars())
+        for child in found:
             kept: list[uuid.UUID] = []
             for parent in await self.parents(child):
                 kept.extend(parents if parent == scan.id else [parent])
@@ -153,6 +164,7 @@ class HistoryRepository:
             await self.session.execute(
                 update(Branch).where(column == scan.id).values({column: first})
             )
+        return found
 
     # -- tags ----------------------------------------------------------------------------------
 

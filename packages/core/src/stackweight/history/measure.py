@@ -202,21 +202,41 @@ class Meter:
     def _memo_for(self, graph: StackGraph) -> PricingMemo:
         """Drop what the new graph changed and return the rest."""
         old, self._graph = self._graph, graph
-        memo = PricingMemo()
-        if old is not None:
-            changed = {
-                a
-                for a in old.resources.keys() | graph.resources.keys()
-                if old.resources.get(a) != graph.resources.get(a)
+        kept, self._memo = self._memo, PricingMemo()
+        if old is None:
+            return self._memo
+        changed = {
+            a
+            for a in old.resources.keys() | graph.resources.keys()
+            if old.resources.get(a) != graph.resources.get(a)
+        }
+        # A derived node's cost may be carried by its parent, so it goes with the parent.
+        stale = changed | {
+            a
+            for g in (old, graph)
+            for a, r in g.resources.items()
+            if r.derived_from is not None and r.derived_from in changed
+        }
+        memo = self._memo
+        memo.resources = {k: v for k, v in kept.resources.items() if k[0] not in stale}
+        memo.hidden = {k: v for k, v in kept.hidden.items() if k[1][0] not in stale}
+        if _places(old) == _places(graph):
+            # Where a flow crosses zones depends on its ends and on the zones in use.
+            memo.region_zones = kept.region_zones
+            memo.flow_decisions = {
+                k: v for k, v in kept.flow_decisions.items() if stale.isdisjoint(k[1:4])
             }
-            # A derived node's cost may be carried by its parent, so it goes with the parent.
-            stale = changed | {
-                a for g in (old, graph) for a, r in g.resources.items() if r.derived_from in changed
-            }
-            memo.resources = {k: v for k, v in self._memo.resources.items() if k[0] not in stale}
-            memo.hidden = {k: v for k, v in self._memo.hidden.items() if k[1][0] not in stale}
-        self._memo = memo
+            memo.flow_sources = {a: v for a, v in kept.flow_sources.items() if a not in stale}
         return memo
+
+
+def _places(graph: StackGraph) -> set[tuple[str, str]]:
+    """Return every region and zone in use."""
+    return {
+        (repr(r.placement.region.value), repr(r.placement.zone.value))
+        for r in graph.resources.values()
+        if r.mode != "data"
+    }
 
 
 def moves_between(before: State, after: State) -> dict[str, Decimal]:

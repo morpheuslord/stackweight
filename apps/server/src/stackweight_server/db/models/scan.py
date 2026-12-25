@@ -35,6 +35,7 @@ class Scan(Keyed, Base):
     __table_args__ = (
         UniqueConstraint("project_id", "number"),
         Index("ix_scans_project_id_content_id", "project_id", "content_id", unique=True),
+        Index("ix_scans_project_id_push_digest", "project_id", "push_digest", unique=True),
         Index("ix_scans_project_id_created_at", "project_id", "created_at"),
     )
 
@@ -72,6 +73,8 @@ class Scan(Keyed, Base):
     """What changed, in the words of who made it."""
     content_id: Mapped[str | None] = mapped_column(String(64))
     """Hash of what the scan holds; its first 7 digits are the short id. Set once it is read."""
+    push_digest: Mapped[str | None] = mapped_column(String(64))
+    """Hash of the push that made it, so the same push sent twice makes one scan."""
     system: Mapped[dict[str, Any]] = mapped_column(
         JSONB, nullable=False, default=dict, server_default=text("'{}'::jsonb")
     )

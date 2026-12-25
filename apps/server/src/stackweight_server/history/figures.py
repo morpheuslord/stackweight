@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 from decimal import Decimal
 
@@ -54,7 +55,7 @@ def figures_of(
             compiled = compiled_definitions(definitions_source)
         except EvaluationInputError:
             compiled = None
-        holds, needs = engine.users_held(output.load, compiled, spec.load_inputs)
+        holds, needs = engine.users_held(output.estimate, output.load, compiled, spec.load_inputs)
     return Figures(total_of(output.estimate), holds, needs)
 
 
@@ -71,19 +72,6 @@ def difference(after: Decimal | None, before: Decimal | None) -> Decimal | None:
     return after - before if after is not None and before is not None else None
 
 
-def short_label(address: str) -> str:
-    """Return the last part of an address, such as ``db`` for ``module.data.aws_db.db[0]``."""
-    text = address.rpartition(".")[2] or address
-    return text.replace("_", "-").replace("[", "-").replace("]", "").replace('"', "")
-
-
-def money(usd: Decimal) -> str:
-    """Return a signed amount as people write it: ``+$107``, ``-$0.42``."""
-    size = abs(usd)
-    text = f"{size:,.0f}" if size >= 10 else f"{size:,.2f}"
-    return f"{'-' if usd < 0 else '+'}${text}"
-
-
 def by_address(estimate: Estimate) -> dict[str, Decimal]:
     """Return the monthly cost per address."""
     out: dict[str, Decimal] = {}
@@ -93,9 +81,13 @@ def by_address(estimate: Estimate) -> dict[str, Decimal]:
     return out
 
 
-def largest_moves(before: Estimate, after: Estimate, most: int = 3) -> str:
+def largest_moves(
+    before: Estimate, after: Estimate, labels: Mapping[str, str], most: int = 3
+) -> str:
     """Return what moved the most between two estimates of one stack, in one line."""
     a, b = by_address(before), by_address(after)
     moves = {k: b.get(k, Decimal(0)) - a.get(k, Decimal(0)) for k in a.keys() | b.keys()}
     ranked = sorted((-abs(v), k) for k, v in moves.items() if v)
-    return ", ".join(f"{short_label(k)} {money(moves[k])}" for _, k in ranked[:most])
+    return ", ".join(
+        f"{labels.get(k, k)} {engine.money(moves[k], signed=True)}" for _, k in ranked[:most]
+    )

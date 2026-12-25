@@ -15,10 +15,11 @@ assumed (:data:`ASSUMED_WAIT_MS`), and so are the sizes of calls (:data:`ASSUMED
 from __future__ import annotations
 
 import re
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Final, Protocol
 
+from stackweight.load.handoff import Call
 from stackweight.load.operations import Operation
 from stackweight.load.request_schema import RequestDef, StepDef, StepKind
 from stackweight.load.schema import ActionDef, HopDef, RelationDef
@@ -28,9 +29,11 @@ from stackweight.load.targets_schema import SelectorDef, Target
 __all__ = [
     "ASSUMED_BYTES",
     "ASSUMED_WAIT_MS",
+    "Awaited",
     "Expansion",
     "RequestPlan",
     "StepPlan",
+    "expand_calls",
     "expand_request",
     "is_function",
 ]
@@ -79,7 +82,7 @@ ASSUMED_BYTES: Final[Mapping[StepKind, tuple[float, float]]] = {
 """Bytes a call sends and receives when the definition says neither."""
 
 _FUNCTION_TYPES: Final = re.compile(
-    r"(?:^|[.\s])(?:aws_lambda_function|azurerm_(?:linux|windows)_function_app"
+    r"(?:^|[.:\s])(?:aws_lambda_function|azurerm_(?:linux|windows)_function_app"
     r"|google_cloudfunctions2?_function|cloudflare_workers?_script|cloudflare_pages_project"
     r"|vercel_project|netlify_site|supabase_edge_function|supabase_project)(?:$|[.\[\s])"
 )
@@ -105,6 +108,7 @@ class StepPlan:
         times: Calls per request that runs it.
         label: The name shown, when given.
         assumed: The names of the figures the definition left out.
+        distance_ms: The part of ``time_ms`` that is network between two regions.
         relation: The index of its relation among the expansion's.
     """
 
@@ -122,6 +126,16 @@ class StepPlan:
     label: str | None
     assumed: tuple[str, ...]
     relation: int
+    distance_ms: float = 0.0
+
+
+@dataclass(frozen=True, slots=True)
+class Awaited:
+    """Work of another action that the request waits for."""
+
+    action: str
+    ms: float
+    share: float
 
 
 @dataclass(frozen=True, slots=True)
@@ -137,6 +151,7 @@ class RequestPlan:
         handler_ms: Average time from arrival to reply at the handler.
         compute_ms: CPU time of it, at the handler.
         steps: The steps in order.
+        awaits: The actions it sets off and waits for, after its steps.
     """
 
     at: Target
@@ -147,6 +162,7 @@ class RequestPlan:
     handler_ms: float
     compute_ms: float
     steps: tuple[StepPlan, ...]
+    awaits: tuple[Awaited, ...] = ()
 
 
 @dataclass(slots=True)
@@ -208,13 +224,25 @@ def _sizes(step: StepDef) -> tuple[float, float, bool]:
     return step.send or 0.0, step.receive or 0.0, False
 
 
-def expand_request(name: str, action: ActionDef, services: Mapping[str, ServiceDef]) -> Expansion:
+def expand_request(
+    name: str,
+    action: ActionDef,
+    services: Mapping[str, ServiceDef],
+    *,
+    calls: Sequence[Call] = (),
+    awaits: Sequence[Awaited] = (),
+    delays: Mapping[tuple[str, int], float] | None = None,
+) -> Expansion:
     """Expand ``action``'s request; the action must have one.
 
     Args:
         name: The action's name.
         action: The action.
         services: The definition's services, for their latency and type.
+        calls: Messages it sends or takes beside its steps.
+        awaits: Actions it sets off and waits for.
+        delays: Milliseconds a call spends between regions, by action and step. They are
+            added to a wait that is assumed; one that was measured has them in it.
     """
     request = action.request
     if request is None:
@@ -226,7 +254,7 @@ def expand_request(name: str, action: ActionDef, services: Mapping[str, ServiceD
         raise ValueError(msg)
     out = Expansion()
     base = f"actions.{name}.request"
-    pieces: list[tuple[str, float, RelationDef, str]] = []
+    pieces: list[_Piece] = []
 
     def relate(op: str, amount: float, to: Target, path: str, then: HopDef | None = None,
                via: Target | None = None) -> int:  # fmt: skip
@@ -249,15 +277,11 @@ def expand_request(name: str, action: ActionDef, services: Mapping[str, ServiceD
         relate(Operation.FUNCTION_INVOCATION, 1.0, at, f"{base}.at")
     if request.memory:
         relate(Operation.MEMORY_MB, request.memory / _MIB, at, f"{base}.memory")
-    steps, handler_ms, compute_ms = _steps(request, at, services, base, relate, out)
-    totals: dict[str, float] = {}
-    for op, amount, _, _ in pieces:
-        totals[op] = totals.get(op, 0.0) + amount
-    out.amounts = totals
-    for op, amount, relation, path in pieces:
-        out.relations.append(relation)
-        out.paths.append(path)
-        out.factors.append(amount / totals[op] if totals[op] > 0 else 0.0)
+    far = {i: ms for (action_name, i), ms in (delays or {}).items() if action_name == name}
+    steps, handler_ms, compute_ms = _steps(request, at, services, base, relate, out, far)
+    handler_ms += sum(a.ms * a.share for a in awaits)
+    _add_calls(pieces, calls, name, out)
+    _collect(pieces, out)
     out.plan = RequestPlan(
         at=at,
         path=tuple(request.path),
@@ -267,7 +291,37 @@ def expand_request(name: str, action: ActionDef, services: Mapping[str, ServiceD
         handler_ms=handler_ms,
         compute_ms=compute_ms,
         steps=tuple(steps),
+        awaits=tuple(awaits),
     )
+    return out
+
+
+type _Piece = tuple[str, float, RelationDef, str]
+
+
+def _add_calls(pieces: list[_Piece], calls: Sequence[Call], name: str, out: Expansion) -> None:
+    for call in calls:
+        op = call.operation
+        out.sizes[len(pieces)] = (call.send, call.receive, call.assumed)
+        pieces.append((op, call.amount, RelationDef(op=op, to=call.to, actions=[name]), call.path))
+
+
+def _collect(pieces: Sequence[_Piece], out: Expansion) -> None:
+    totals: dict[str, float] = {}
+    for op, amount, _, _ in pieces:
+        totals[op] = totals.get(op, 0.0) + amount
+    out.amounts = totals
+    for op, amount, relation, path in pieces:
+        out.relations.append(relation)
+        out.paths.append(path)
+        out.factors.append(amount / totals[op] if totals[op] > 0 else 0.0)
+
+
+def expand_calls(name: str, calls: Sequence[Call]) -> Expansion:
+    """Expand the messages of an action that is given as a list of operations."""
+    out, pieces = Expansion(), list[_Piece]()
+    _add_calls(pieces, calls, name, out)
+    _collect(pieces, out)
     return out
 
 
@@ -285,8 +339,15 @@ class _Relate(Protocol):
     ) -> int: ...
 
 
-def _steps(request: RequestDef, at: Target, services: Mapping[str, ServiceDef], base: str,
-           relate: _Relate, out: Expansion) -> tuple[list[StepPlan], float, float]:  # fmt: skip
+def _steps(
+    request: RequestDef,
+    at: Target,
+    services: Mapping[str, ServiceDef],
+    base: str,
+    relate: _Relate,
+    out: Expansion,
+    far: Mapping[int, float],
+) -> tuple[list[StepPlan], float, float]:
     steps: list[StepPlan] = []
     clock = group_start = compute_ms = 0.0
     for i, step in enumerate(request.steps):
@@ -294,6 +355,7 @@ def _steps(request: RequestDef, at: Target, services: Mapping[str, ServiceDef], 
         op = _OPERATIONS[step.do]
         per_run = step.times
         assumed: list[str] = []
+        distance = 0.0
         if step.do == "compute":
             busy = (step.time or 0.0) * step.times
             per_run = busy
@@ -301,7 +363,9 @@ def _steps(request: RequestDef, at: Target, services: Mapping[str, ServiceDef], 
                 compute_ms += busy * step.share
         else:
             wait, guessed = _wait(step, services)
-            busy = wait * step.times
+            if guessed:
+                distance = far.get(i, 0.0) * step.times
+            busy = wait * step.times + distance
             if guessed:
                 assumed.append("wait")
             if step.scan:
@@ -335,6 +399,7 @@ def _steps(request: RequestDef, at: Target, services: Mapping[str, ServiceDef], 
                 label=step.label,
                 assumed=tuple(assumed),
                 relation=index,
+                distance_ms=distance,
             )
         )
     return steps, clock, compute_ms

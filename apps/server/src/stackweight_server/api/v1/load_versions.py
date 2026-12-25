@@ -19,7 +19,7 @@ router = APIRouter(tags=["definitions"])
 
 @router.get("/projects/{project_id}/load/versions", summary="List load versions")
 async def list_load_versions(project_id: uuid.UUID, ctx: Context) -> list[LoadVersionOut]:
-    """Return every version of the load definition the project uses, the newest first.
+    """Return the versions of the load definition the project uses, the newest first.
 
     Each has its message, its changed lines, the scans that used it and what it did to the
     price and to the users held.

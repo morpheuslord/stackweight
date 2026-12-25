@@ -19,8 +19,8 @@ Project roles, granted to a user or to a team:
 
 | Role | What it allows |
 |---|---|
-| `maintainer` | Everything in the project: settings, access grants, agent keys, definitions, benchmarks and deleting scans. |
-| `editor` | Uploads scans, creates and edits scenarios, edits definitions and imports benchmark results. |
+| `maintainer` | Everything in the project: settings, how deployments fit together, the live mark, renaming a protected branch, access grants, agent keys, whether pushes may carry code, definitions, benchmarks and deleting scans. |
+| `editor` | Uploads scans, starts, merges and tags branches, brings earlier versions back, creates and edits scenarios, edits definitions and imports benchmark results. |
 | `viewer` | Reads everything in the project. Can try changes in the workspace without saving them. |
 
 Organisation owners and admins hold `maintainer` on every project in their organisation.
@@ -65,18 +65,27 @@ Superadmins hold only instance permissions: `instance.pricing.refresh`,
 who should work inside an organisation is added to it like anyone else. Create the first
 superadmin with `stackweight-server create-superadmin`.
 
-Agent keys work on exactly one project and hold what their scopes give there:
+A project's agent keys work on exactly one project and hold what their scopes give there:
 
 | Scope | Permissions |
 | --- | --- |
 | `scan.submit` (the default) | `scan.submit` |
 | `results.read` | `project.read`, `scan.read` (what a viewer reads) |
 | `scans.manage` | `scan.update`, `scan.delete` (rename and delete the project's scans) |
+| `history.write` | `history.write` (start, merge, rename and close branches, tag scans, bring earlier ones back) |
 
-A key chooses one or both scopes when it is created; keys made before scopes existed hold
+A key gets its scopes when it is created; keys made before scopes existed hold
 `scan.submit` only. A key that calls an endpoint of its own project that its scopes do not
 allow gets 403 with the code `agent_key_scope_missing`; any other project or organisation
 answers 404. See the [agent guide](getting-started/agent.md).
+
+A personal key belongs to a person, who gets it by
+[signing in with a code](reference/api.md#signing-in-with-a-code). It has the scopes `scan.submit`,
+`results.read` and `history.write`, and on each project it does only what both the scopes and the
+person's role allow. So a viewer's key cannot push, and a maintainer's key cannot change settings,
+move the live mark or delete a scan. What the person loses, the key loses at once: a grant, their
+membership, or access while an organisation waits for their second factor. It holds no organisation
+permission; it can create a project where its person holds `project.create`.
 
 ## How refusals look
 
@@ -91,10 +100,14 @@ answers 404. See the [agent guide](getting-started/agent.md).
 - Renaming a scan needs `scan.update`. Deleting one needs `scan.delete`, or being the user
   who uploaded it while still holding `scan.create`. Reading and editing a scan's source
   files needs `scan.create`, since the files can hold values the results do not show.
+- The tag `live`, the name of a protected branch, the deployment settings and `accept_agent_code`
+  need `project.settings.update`. No scope of a key gives it.
+- The lines of code between two versions come from the files only for callers with `scan.create`;
+  others see lines rebuilt from the settings that were read.
 - Viewers can evaluate an unsaved scenario (`POST /scans/{scan_id}/evaluate` needs only
   `scan.read`); saving one needs `scenario.write`.
 
 Every change to members, roles, invitations, teams, projects, grants, agent keys,
-definitions, settings, passwords, second factors and pricing writes an audit event.
+branches, merges, tags, restored versions, deployment settings, device sign-ins, definitions, settings, passwords, second factors and pricing writes an audit event.
 Owners and admins read the audit log in the organisation settings, filtered by actor and
 action.

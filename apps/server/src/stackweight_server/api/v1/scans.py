@@ -19,12 +19,13 @@ from stackweight_server.api.v1.projects import TopBottleneckOut
 from stackweight_server.api.v1.schemas import StrictModel
 from stackweight_server.db.models import Scan
 from stackweight_server.db.models.enums import ScanSource, ScanStatus
-from stackweight_server.history.extras import ScanExtras
+from stackweight_server.history.extras import ScanExtras, scan_extras
 from stackweight_server.history.views import AuthorOut, ScanCounts
 from stackweight_server.ingest.sources import EDITABLE_FILE_BYTES, MAX_PATH_CHARS
 from stackweight_server.jobs.events import ScanEvent
 from stackweight_server.repositories.summaries import ScanFigures
 from stackweight_server.services.evaluation import EvaluationService, GraphView, UnknownsView
+from stackweight_server.services.pushes import PushTarget
 from stackweight_server.services.scans import ScanService
 
 router = APIRouter(tags=["scans"])
@@ -261,6 +262,12 @@ class ScanRevisionIn(StrictModel):
     """A display name for the new scan; ``Scan #<number>`` without one."""
 
 
+async def _shown(service: ScanService, scan: Scan) -> ScanOut:
+    """Return one scan with its web address and what other rows say about it."""
+    extras = await scan_extras(service.ctx.db, [scan])
+    return ScanOut.of(scan, web_url=await service.web_url(scan), extras=extras[scan.id])
+
+
 @router.post(
     "/projects/{project_id}/scans/upload",
     status_code=202,
@@ -293,7 +300,7 @@ async def upload(
     """Store the archive and queue its parse. Follow progress on ``/scans/{id}/events``.
 
     Once read, it is the next scan on its branch. ``branch``, ``message``, ``parent`` and
-    ``new_history`` can also be fields of the form, sent before the file.
+    ``new_history`` can also be fields of the form.
     """
     service = ScanService(ctx)
     scan = await service.upload(
@@ -301,8 +308,9 @@ async def upload(
         request.stream(),
         request.headers.get("content-type", ""),
         request.headers.get("content-length"),
+        PushTarget(branch, message, parent, new_history),
     )
-    return ScanOut.of(scan, web_url=await service.web_url(scan))
+    return await _shown(service, scan)
 
 
 @router.post(
@@ -329,7 +337,7 @@ async def submit(project_id: uuid.UUID, request: Request, ctx: Context) -> ScanO
     """
     service = ScanService(ctx)
     scan = await service.submit(project_id, request.stream(), request.headers.get("content-length"))
-    return ScanOut.of(scan, web_url=await service.web_url(scan))
+    return await _shown(service, scan)
 
 
 @router.get("/projects/{project_id}/scans", summary="List scans")
@@ -339,7 +347,8 @@ async def list_scans(project_id: uuid.UUID, ctx: Context) -> list[ScanOut]:
     The whole list takes a fixed number of queries, however many scans it holds.
     """
     rows = await ScanService(ctx).list_with_figures(project_id)
-    return [ScanOut.of(s, f) for s, f in rows]
+    extras = await scan_extras(ctx.db, [s for s, _ in rows])
+    return [ScanOut.of(s, f, extras=extras[s.id]) for s, f in rows]
 
 
 @router.get("/scans/{scan_id}", summary="Get a scan")
@@ -347,7 +356,7 @@ async def get_scan(scan_id: uuid.UUID, ctx: Context) -> ScanOut:
     """Return one scan with its status and counts."""
     service = ScanService(ctx)
     scan = await service.get(scan_id)
-    return ScanOut.of(scan, web_url=await service.web_url(scan))
+    return await _shown(service, scan)
 
 
 @router.patch("/scans/{scan_id}", summary="Rename a scan")
@@ -355,7 +364,7 @@ async def rename_scan(scan_id: uuid.UUID, body: ScanUpdateIn, ctx: Context) -> S
     """Set the scan's display name (``scan.update``). The change is audited."""
     service = ScanService(ctx)
     scan = await service.rename(scan_id, body.name)
-    return ScanOut.of(scan, web_url=await service.web_url(scan))
+    return await _shown(service, scan)
 
 
 @router.delete("/scans/{scan_id}", status_code=204, summary="Delete a scan")
@@ -424,7 +433,7 @@ async def revise(scan_id: uuid.UUID, body: ScanRevisionIn, ctx: Context) -> Scan
     scan = await service.revise(
         scan_id, {c.path: c.content for c in body.changes}, body.deleted, body.name
     )
-    return ScanOut.of(scan, web_url=await service.web_url(scan))
+    return await _shown(service, scan)
 
 
 def sse_body(source: AsyncIterator[ScanEvent]) -> AsyncIterator[bytes]:

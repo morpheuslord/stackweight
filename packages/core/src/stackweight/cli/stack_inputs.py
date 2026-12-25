@@ -8,9 +8,10 @@ A problem with any of them ends the command with :data:`EXIT_ERROR`.
 from __future__ import annotations
 
 import zipfile
+from collections.abc import Sequence
 from enum import StrEnum
 from pathlib import Path
-from typing import Final
+from typing import Annotated, Final, NamedTuple
 
 import typer
 from pydantic import ValidationError
@@ -20,16 +21,27 @@ from stackweight.cli.parse_cmd import parse_path
 from stackweight.errors import StackweightError
 from stackweight.estimate.model import UsageMap
 from stackweight.graph.build import StackGraph
+from stackweight.history.system import (
+    Part,
+    SystemSettings,
+    arrange,
+    assemble,
+    suggest_copies,
+)
 from stackweight.models.parsed_stack import ParsedStack
 from stackweight.parsers.base import ParseOptions
 from stackweight.pricing.snapshot_source import SnapshotPriceSource
 
 __all__ = [
     "EXIT_ERROR",
+    "Also",
+    "CopyNames",
     "InputFailure",
     "OutputFormat",
+    "SystemFlags",
     "load_catalog",
     "load_stack",
+    "load_system",
     "read_text",
     "warn_about_gaps",
     "write_output",
@@ -82,6 +94,96 @@ def load_stack(path: Path, options: ParseOptions, parse_flags_given: bool) -> Pa
         raise InputFailure(f"cannot read {path}: {exc.strerror}") from None
 
 
+Also = Annotated[
+    list[str] | None,
+    typer.Option(
+        "--with",
+        help=(
+            "Another deployment of the same system, kept somewhere else: a directory, .zip "
+            "archive or ParsedStack JSON file, with a name in front if you like (photos=PATH). "
+            "Repeat for more. Deployments inside one directory are found by themselves."
+        ),
+        metavar="[NAME=]PATH",
+    ),
+]
+CopyNames = Annotated[
+    list[str] | None,
+    typer.Option(
+        "--copy",
+        help=(
+            "Deployment that is a test or staging copy. It is left out of the total and gets "
+            "its own. Repeat for more."
+        ),
+        metavar="NAME",
+    ),
+]
+
+
+class SystemFlags(NamedTuple):
+    """What the options say about the deployments of a system."""
+
+    also: Sequence[str] = ()
+    copies: Sequence[str] = ()
+
+
+def _also(text: str) -> tuple[str | None, Path]:
+    """Split ``name=path``; a path that exists as written has no name."""
+    name, mark, rest = text.partition("=")
+    if mark and name and not Path(text).exists():
+        return name, Path(rest)
+    return None, Path(text)
+
+
+def load_system(
+    path: Path,
+    options: ParseOptions,
+    parse_flags_given: bool,
+    flags: SystemFlags,
+    *,
+    missing_ok: bool = False,
+) -> ParsedStack:
+    """Read every deployment of a system and put them together.
+
+    Args:
+        path: The first deployment, or a directory with several.
+        options: Parse options, for each of them.
+        parse_flags_given: Whether the user gave parse options.
+        flags: The other deployments, and which ones are copies.
+        missing_ok: A copy that is not there is no error: another version may have it.
+
+    Raises:
+        InputFailure: When one cannot be read, or a copy names no deployment.
+    """
+    stack = load_stack(path, options, parse_flags_given)
+    settings = SystemSettings(roles=dict.fromkeys(flags.copies, "copy"))
+    if flags.also:
+        at = stack.created_at
+        parts = [Part(None, ".", stack)]
+        for text in flags.also:
+            name, where = _also(text)
+            if not where.exists():
+                raise InputFailure(f"--with {text}: there is no {where}")
+            read = load_stack(where, options, parse_flags_given)
+            parts.append(Part(name, where.resolve().name, read))
+        stack = assemble(parts, settings, lambda: at)
+    elif flags.copies:
+        stack = arrange(stack, settings)
+    names = [d.name for d in stack.deployments]
+    for name in flags.copies:
+        if name not in names and not missing_ok:
+            known = ", ".join(names) or "none"
+            raise InputFailure(f"--copy {name}: no deployment has that name (there are: {known})")
+    if names and all(d.role == "copy" for d in stack.deployments):
+        raise InputFailure("every deployment is a copy, so there is no live system to price")
+    for found in suggest_copies(stack, settings):
+        typer.echo(
+            f"note: {found.name} counts as part of the live system. {found.reason}. If it is a "
+            f"test copy, add --copy {found.name}",
+            err=True,
+        )
+    return stack
+
+
 def read_text(path: Path) -> str:
     """Return a UTF-8 file's text.
 
@@ -111,15 +213,17 @@ def load_catalog(directory: Path | None) -> Catalog:
     return catalog
 
 
-def warn_about_gaps(graph: StackGraph, prices: SnapshotPriceSource, usage: UsageMap) -> None:
+def warn_about_gaps(
+    graphs: Sequence[StackGraph], prices: SnapshotPriceSource, usage: UsageMap
+) -> None:
     """Warn about providers without a price snapshot and usage that matches no resource."""
-    providers = {r.provider for r in graph.resources.values() if r.mode != "data"}
+    providers = {r.provider for g in graphs for r in g.resources.values() if r.mode != "data"}
     for provider in sorted(providers - set(prices.providers)):
         typer.echo(
             f"warning: no price snapshot for {provider}; its resources are not priced",
             err=True,
         )
-    for address in sorted(set(usage) - set(graph.resources)):
+    for address in sorted(set(usage).difference(*(g.resources for g in graphs))):
         typer.echo(f"warning: usage for {address} matches no resource", err=True)
 
 

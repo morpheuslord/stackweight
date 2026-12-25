@@ -157,7 +157,8 @@ class SystemSettingsBody(BaseModel):
     order: list[DeploymentName] = Field(default_factory=list, max_length=MAX_DEPLOYMENTS)
     """The order they are deployed in, the base first."""
     owners: dict[Address, DeploymentName] = Field(default_factory=dict, max_length=2000)
-    """Which deployment owns a resource that several declare, by its address."""
+    """Which deployment owns a resource that several declare, by its address, or ``both`` when
+    they are two things after all."""
     clusters: dict[DeploymentName, Address] = Field(
         default_factory=dict, max_length=MAX_DEPLOYMENTS
     )
@@ -222,10 +223,11 @@ class OverlapOut(BaseModel):
 class CloudCrossing(BaseModel):
     """Data that goes from one cloud to another."""
 
-    source: str
-    target: str
+    source: ProviderName
+    target: ProviderName
     gb_per_month: float
     adds_ms: float | None
+    """The round trip between them; null when a region is not known."""
     usd: Decimal | None
     """What it costs a month; null when a price is missing."""
 
@@ -253,7 +255,8 @@ class CopyOut(BaseModel):
     name: str
     framework: Framework
     copy_of: str | None
-    total_usd: Decimal
+    total_usd: Decimal | None
+    """Null when no part of it has a price."""
     coverage: float
     resources: int
     capacity: Capacity | None
@@ -279,8 +282,12 @@ class FlowHop(BaseModel):
     level: int
     """How deep it is, from 0."""
     kind: Literal["resource", "crossing"]
+    action: str
+    """The action it belongs to: the one asked for, or one that this sets off."""
     address: str | None
-    """The resource, or null for a crossing."""
+    """The resource, the first of several like ones, or null for a crossing."""
+    addresses: list[str]
+    """All of the like ones."""
     label: str
     deployment: str | None
     provider: ProviderName | None
@@ -291,14 +298,16 @@ class FlowHop(BaseModel):
     detail: str
     """What is sent or done, in a few words."""
     used: float | None
-    """Share of its fullest limit in use at the peak; 1 is full."""
+    """Share of its fullest limit in use at the peak, by everything; 1 is full."""
+    own_used: float | None
+    """The part of ``used`` that this hop brings."""
     limit: Limit | None
     adds_ms: float | None
     """Time it adds to the answer, for a crossing or a waited step."""
     waits: bool
     """Whether the user waits for it."""
     usd: Decimal | None
-    """The action's share of what it costs a month."""
+    """The action's share of what it costs a month; null when that is not known."""
     fixed: bool = False
     """It costs the same however busy it is."""
 
@@ -318,8 +327,12 @@ class FlowOut(BaseModel):
     total_usd: Decimal
     calls_per_s: float
     """Everything it sets off together, a second."""
+    waited_ms: float | None
+    """How long whoever started it waits when nothing queues; null when it is not said."""
     over: list[str]
     """Ids of the hops over their limit, the fullest first."""
+    unpriced: list[str]
+    """Names of what has a part without a known price."""
     notes: list[str] = []
 
 

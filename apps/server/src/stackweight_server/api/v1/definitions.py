@@ -150,7 +150,9 @@ async def create_definition_set(
     project_id: uuid.UUID, body: DefinitionSetCreateIn, ctx: Context
 ) -> DefinitionSetOut:
     """Compile the YAML and store it as version 1 of a new set."""
-    state = await DefinitionService(ctx).create(project_id, body.name, body.source_yaml)
+    state = await DefinitionService(ctx).create(
+        project_id, body.name, body.source_yaml, body.message
+    )
     return DefinitionSetOut.of(state)
 
 
@@ -183,7 +185,7 @@ async def put_definition_set(
     set_id: uuid.UUID, body: DefinitionSetPutIn, ctx: Context
 ) -> DefinitionSetOut:
     """Compile the YAML and store it as the next version; earlier versions are kept."""
-    state = await DefinitionService(ctx).put(set_id, body.source_yaml, body.name)
+    state = await DefinitionService(ctx).put(set_id, body.source_yaml, body.name, body.message)
     return DefinitionSetOut.of(state)
 
 

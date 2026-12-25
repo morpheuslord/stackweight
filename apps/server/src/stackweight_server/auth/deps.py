@@ -68,6 +68,12 @@ async def _authenticate(
             raise UnauthorizedProblem(
                 "The agent key is not valid.", headers={"WWW-Authenticate": "Bearer"}
             )
+        if key.user_id is not None:
+            person = await UserRepository(db).get(key.user_id)
+            if person is None or person.disabled_at is not None:
+                raise UnauthorizedProblem(
+                    "The agent key is not valid.", headers={"WWW-Authenticate": "Bearer"}
+                )
         await db.commit()
         return Authentication(
             Principal.for_agent_key(key.id, key.project_id, key.scopes, on_behalf_of=key.user_id)

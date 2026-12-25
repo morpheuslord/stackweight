@@ -99,6 +99,7 @@ def upgrade() -> None:
     sa.Column('decided_at', sa.DateTime(timezone=True), nullable=True),
     sa.Column('approved', sa.Boolean(), nullable=True),
     sa.Column('user_id', sa.Uuid(), nullable=True),
+    sa.Column('key_days', sa.Integer(), nullable=True),
     sa.Column('used_at', sa.DateTime(timezone=True), nullable=True),
     sa.Column('id', sa.Uuid(), nullable=False),
     sa.Column('created_at', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=False),
@@ -226,6 +227,7 @@ def upgrade() -> None:
     op.add_column('definition_set_versions', sa.Column('created_by_agent_key_id', sa.Uuid(), nullable=True))
     op.add_column('definition_set_versions', sa.Column('message', sa.String(length=500), nullable=True))
     op.add_column('definition_set_versions', sa.Column('branch_id', sa.Uuid(), nullable=True))
+    op.add_column('definition_set_versions', sa.Column('shared', sa.Boolean(), server_default=sa.text('true'), nullable=False))
     op.create_index(op.f('ix_definition_set_versions_branch_id'), 'definition_set_versions', ['branch_id'], unique=False)
     op.create_foreign_key(op.f('fk_definition_set_versions_created_by_agent_key_id_agent_keys'), 'definition_set_versions', 'agent_keys', ['created_by_agent_key_id'], ['id'], ondelete='SET NULL')
     op.create_foreign_key(op.f('fk_definition_set_versions_branch_id_branches'), 'definition_set_versions', 'branches', ['branch_id'], ['id'], ondelete='SET NULL')
@@ -233,6 +235,7 @@ def upgrade() -> None:
     op.add_column('scans', sa.Column('branch_id', sa.Uuid(), nullable=True))
     op.add_column('scans', sa.Column('message', sa.String(length=500), nullable=True))
     op.add_column('scans', sa.Column('content_id', sa.String(length=64), nullable=True))
+    op.add_column('scans', sa.Column('push_digest', sa.String(length=64), nullable=True))
     op.add_column('scans', sa.Column('system', postgresql.JSONB(astext_type=sa.Text()), server_default=sa.text("'{}'::jsonb"), nullable=False))
     op.add_column('scans', sa.Column('recorded_evaluation_id', sa.Uuid(), nullable=True))
     op.add_column('scans', sa.Column('total_usd', sa.Numeric(), nullable=True))
@@ -241,6 +244,7 @@ def upgrade() -> None:
     op.add_column('scans', sa.Column('comparison', postgresql.JSONB(astext_type=sa.Text()), nullable=True))
     op.create_index(op.f('ix_scans_branch_id'), 'scans', ['branch_id'], unique=False)
     op.create_index('ix_scans_project_id_content_id', 'scans', ['project_id', 'content_id'], unique=True)
+    op.create_index('ix_scans_project_id_push_digest', 'scans', ['project_id', 'push_digest'], unique=True)
     op.create_index('ix_scans_project_id_created_at', 'scans', ['project_id', 'created_at'], unique=False)
     op.create_index(op.f('ix_scans_recorded_evaluation_id'), 'scans', ['recorded_evaluation_id'], unique=False)
     op.create_foreign_key(op.f('fk_scans_recorded_evaluation_id_evaluations'), 'scans', 'evaluations', ['recorded_evaluation_id'], ['id'], ondelete='SET NULL')
@@ -255,8 +259,12 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
-    """Revert this revision. Merges, restored versions and personal keys go with it."""
-    op.execute("DELETE FROM scans WHERE source IN ('merge', 'restore')")
+    """Revert this revision.
+
+    Merged and restored versions stay as scans that came without files, which the older release
+    calls agent scans. Personal keys belong to no project, so they go.
+    """
+    op.execute("UPDATE scans SET source = 'agent' WHERE source IN ('merge', 'restore')")
     op.execute("DELETE FROM agent_keys WHERE project_id IS NULL")
     op.drop_constraint(op.f("ck_scans_scan_source"), "scans", type_="check")
     op.create_check_constraint(op.f("ck_scans_scan_source"), "scans", _OLD_SOURCES)
@@ -264,6 +272,7 @@ def downgrade() -> None:
     op.drop_constraint(op.f('fk_scans_branch_id_branches'), 'scans', type_='foreignkey')
     op.drop_constraint(op.f('fk_scans_recorded_evaluation_id_evaluations'), 'scans', type_='foreignkey')
     op.drop_index(op.f('ix_scans_recorded_evaluation_id'), table_name='scans')
+    op.drop_index('ix_scans_project_id_push_digest', table_name='scans')
     op.drop_index('ix_scans_project_id_created_at', table_name='scans')
     op.drop_index('ix_scans_project_id_content_id', table_name='scans')
     op.drop_index(op.f('ix_scans_branch_id'), table_name='scans')
@@ -273,6 +282,7 @@ def downgrade() -> None:
     op.drop_column('scans', 'total_usd')
     op.drop_column('scans', 'recorded_evaluation_id')
     op.drop_column('scans', 'system')
+    op.drop_column('scans', 'push_digest')
     op.drop_column('scans', 'content_id')
     op.drop_column('scans', 'message')
     op.drop_column('scans', 'branch_id')
@@ -280,6 +290,7 @@ def downgrade() -> None:
     op.drop_constraint(op.f('fk_definition_set_versions_branch_id_branches'), 'definition_set_versions', type_='foreignkey')
     op.drop_constraint(op.f('fk_definition_set_versions_created_by_agent_key_id_agent_keys'), 'definition_set_versions', type_='foreignkey')
     op.drop_index(op.f('ix_definition_set_versions_branch_id'), table_name='definition_set_versions')
+    op.drop_column('definition_set_versions', 'shared')
     op.drop_column('definition_set_versions', 'branch_id')
     op.drop_column('definition_set_versions', 'message')
     op.drop_column('definition_set_versions', 'created_by_agent_key_id')

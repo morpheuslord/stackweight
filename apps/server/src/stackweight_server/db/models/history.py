@@ -204,5 +204,7 @@ class DeviceSignIn(Keyed, Base):
     """``None`` until the person decides."""
     user_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
     """Who decided."""
+    key_days: Mapped[int | None] = mapped_column(Integer)
+    """How many days the key lasts, as the person chose."""
     used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     """When the key was handed out; it is handed out once."""

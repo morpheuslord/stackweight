@@ -25,4 +25,4 @@ def with_empty_cache(defs: CompiledDefinitions) -> CompiledDefinitions | None:
             if step.get("on_miss"):
                 step["share"] = 1.0
                 changed = True
-    return compile_definitions(json.dumps(data)) if changed else None
+    return compile_definitions(json.dumps(data), fit=defs.fit) if changed else None

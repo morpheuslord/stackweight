@@ -15,7 +15,8 @@ response schema, is the OpenAPI document:
 | Caller | How | Notes |
 |---|---|---|
 | A person | The `sw_session` cookie set by `POST /api/v1/auth/login` (or single sign-on) | Requests other than `GET`, `HEAD` and `OPTIONS` must send the `X-CSRF-Token` header with the value of the `sw_csrf` cookie. |
-| The scan agent | `Authorization: Bearer swk_...` | An agent key works on its own project only: `GET /api/v1/agent/whoami`, submitting scans, and what its scopes allow (`results.read` reads scans and results, `scans.manage` renames and deletes scans). |
+| The scan agent | `Authorization: Bearer swk_...` | An agent key works on its own project only: `GET /api/v1/agent/whoami`, submitting scans, and what its scopes allow (`results.read` reads scans and results, `scans.manage` renames and deletes scans, `history.write` starts, merges and tags branches). |
+| A person's machine | `Authorization: Bearer swk_...` | A personal key, handed out by [signing in with a code](#signing-in-with-a-code). It works on every project its person may use, and does what both its scopes and the person's role allow. |
 
 ## Errors
 
@@ -37,7 +38,8 @@ Every error is an RFC 9457 problem document with media type `application/problem
 | 401 | Not signed in, or the credentials are not valid. |
 | 403 | You can see the object but your role does not allow the action. |
 | 404 | The object does not exist, or you cannot see it. The API never says which. |
-| 409 | Conflict, such as a stale scenario version (the body has `current`). |
+| 409 | Conflict, such as a stale scenario version (the body has `current`) or a push that does not follow the newest scan (`code` is `not_latest`). |
+| 410 | A sign-in code is too old or was used. |
 | 413 | The body passed a size limit. Uploads, agent submissions and snapshot imports have their own limits; every other body is limited by `MAX_REQUEST_BODY_BYTES`. |
 | 415 | The body is not in a format the endpoint reads. |
 | 422 | The request is not valid; `errors` lists each problem with its location. |
@@ -64,12 +66,47 @@ member) and project roles (maintainer, editor, viewer) granted to users or teams
 | `POST /auth/mfa/totp/setup`, `POST /auth/mfa/totp/confirm`, `DELETE /auth/mfa/totp` | session | Set up or turn off the authenticator app |
 | `POST /auth/mfa/totp/verify` | sign-in challenge | Second sign-in step. Keeps the `remember` choice of the password step unless the body sets `remember` |
 | `GET /auth/oidc/login`, `GET /auth/oidc/callback` | anyone | Single sign-on; `GET /auth/oidc/login?remember=true` keeps the session signed in |
+| `POST /auth/device`, `POST /auth/device/token` | anyone | A machine starts signing in with a code, and asks whether it was approved |
+| `POST /auth/device/lookup`, `POST /auth/device/decide` | session | See what a code asks for, and approve or refuse it |
+| `GET /auth/agent-keys`, `DELETE /auth/agent-keys/{key_id}` | session / the key itself | Your personal keys. A personal key may revoke itself, which is how a machine signs out |
 
 Reset requests are limited to 10 per client address and 5 per email address in each
 `LOGIN_WINDOW_SECONDS` window, and link checks and uses to 20 per client address; past that
 the answer is 429 with `Retry-After`. The audit log records `password_reset.requested` for
 accounts that got a link and `password_reset.completed` for each reset, with no
 organisation. Without mail, an administrator runs `stackweight-server reset-password`.
+
+#### Signing in with a code
+
+A machine without a browser gets a personal key in three steps. It has the shape of
+[RFC 8628](https://www.rfc-editor.org/rfc/rfc8628).
+
+1. The machine sends `{"client_name": "laptop"}` to `POST /auth/device` and gets two codes:
+
+    ```json
+    {
+     "device_code": "-eIjqqf_jseZJqeaD7Wtlg4NK2YM5W9j10huQX6TuWg",
+     "user_code": "HFML-DBLW",
+     "verify_url": "https://sw.test/activate",
+     "interval": 5,
+     "expires_in": 600
+    }
+    ```
+
+    It shows `user_code` and `verify_url` to the person and keeps `device_code` to itself.
+2. The person opens `verify_url`, where they are signed in, and types the short code. The page
+   asks `POST /auth/device/lookup` with `{"user_code"}` for the machine's name, its address and
+   `needs_totp`, and sends the answer to `POST /auth/device/decide`:
+   `{"user_code", "approve", "totp_code"?, "expires_in_days"?}`. Somebody with an authenticator app
+   has to give its current code to approve (403 `totp_required` or `totp_invalid`).
+3. Meanwhile the machine sends `{"device_code"}` to `POST /auth/device/token` every `interval`
+   seconds. While nobody has decided it gets 202 with `{"status": "pending", "interval": 5}`. After a
+   yes it gets 200 with `key`, `key_id`, `expires_at`, `scopes`, `user` and `projects`, once. After a
+   no it gets 403 `device_refused`, and 410 `device_code_ended` when the codes are older than ten
+   minutes or were used.
+
+An address may start 20 sign-ins in ten minutes, a code may be asked about 20 times a minute, and a
+person may try 20 short codes in ten minutes; then the answer is 429.
 
 ### Organisations, teams and projects
 
@@ -86,8 +123,9 @@ organisation. Without mail, an administrator runs `stackweight-server reset-pass
 | `GET,POST /orgs/{org_id}/projects` | `org.read` / `project.create` | Projects the caller can read, each in the same shape as `GET /projects/{project_id}`: `settings`, `my_role`, `my_permissions` and `baseline` (the latest baseline evaluation summary or `null`) |
 | `GET,PATCH,DELETE /projects/{project_id}` | `project.read` / `project.settings.update` / `project.delete` | One project; includes `my_role`, `my_permissions`, `baseline`, `created_by` and `mine`; `PATCH` takes `name` and `settings` (including `default_regions` and `display_currency`, `USD` only); `DELETE` removes the scans, scenarios, definitions, grants, agent keys and kept uploads |
 | `GET,PUT /projects/{project_id}/grants`, `DELETE /projects/{project_id}/grants/{grant_id}` | `project.read` / `project.access.manage` | Access grants; `PUT` replaces the whole list |
-| `GET,POST /projects/{project_id}/agent-keys`, `DELETE .../agent-keys/{key_id}` | `agentkey.manage` | Agent keys with their `scopes` (`scan.submit`, `results.read`); the secret is returned once, on creation |
-| `GET /agent/whoami` | agent key | The key's project and expiry |
+| `GET,POST /projects/{project_id}/agent-keys`, `DELETE .../agent-keys/{key_id}` | `agentkey.manage` | Agent keys with their `scopes` (`scan.submit`, `results.read`, `scans.manage`, `history.write`); the secret is returned once, on creation. The list also has the personal keys that sent scans to the project (`personal: true`), which only their person can revoke |
+| `GET /agent/whoami` | agent key | The key's project (or, for a personal key, its `user`), scopes and expiry |
+| `GET,POST /agent/projects` | any key or session / a personal key or session | The projects the caller may work on, each with `org`, `role`, `can_push` and `head` (the short id of the newest scan on `main`). `POST {name, slug?, org_id?}` creates one where the person may: 403 `project_create_not_allowed`, or 422 `org_required` with `orgs` to choose from |
 
 `my_role` is the caller's effective project role: `maintainer` for organisation owners and
 admins, otherwise the highest role a direct or team grant gives them, or `null` when no role
@@ -96,7 +134,8 @@ reaches them. Grants count only while the user is a member of the organisation.
 all projects with a fixed number of queries, so a client needs no request per project.
 
 `PATCH /projects/{project_id}` with `{"settings": {...}}` changes only the keys it lists:
-`retain_uploads` (keep uploaded archives after parsing), `apply_free_allowances` (take the
+`retain_uploads` (keep uploaded archives after parsing), `accept_agent_code` (let a push carry
+the code it was read from, off by default), `apply_free_allowances` (take the
 providers' always-free monthly allowances off estimates, on by default), `discounts`
 (percent per provider, for example `{"aws": "8"}`; the map is replaced whole, so `{}`
 clears it), `credits` (dollars a month per provider, for example `{"aws": "100"}`, replaced
@@ -123,8 +162,8 @@ that fired. The list reads these figures for every project in one query.
 
 | Method and path | Permission | Purpose |
 |---|---|---|
-| `POST /projects/{project_id}/scans/upload` | `scan.create` | Upload a zip archive; answers 202 with the queued scan |
-| `POST /projects/{project_id}/scans/agent` | agent key of the project | Submit a gzip `ParsedStack`; answers 202 with the scan and its `web_url` |
+| `POST /projects/{project_id}/scans/upload` | `scan.create` | Upload a zip archive; answers 202 with the queued scan. `branch`, `message`, `parent` and `new_history` say where it goes |
+| `POST /projects/{project_id}/scans/agent` | agent key with `scan.submit` | Push a version, as a gzip bundle or a gzip `ParsedStack`; answers 202 with the scan and its `web_url` |
 | `GET /projects/{project_id}/scans` | `scan.read` | The project's scans, newest first; each carries `summary` from its latest baseline evaluation (`evaluated_at`, `monthly_usd`, `coverage_score`, `top_bottleneck`), or `null` before one exists |
 | `GET,PATCH,DELETE /scans/{scan_id}` | `scan.read` / `scan.update` / `scan.delete` | One scan. Each scan has `number` (its number in the project, never reused), `name`, `display_name` (the name or `Scan #N`) and `parent_scan_id` (the scan it was edited from). `GET` also returns `web_url`, the scan's page in the web app. `PATCH` takes `{name}` (`null` or blank removes it). `DELETE` also removes the kept upload; the user who uploaded a scan may delete it while holding `scan.create`. Renames and deletes are audited |
 | `GET /scans/{scan_id}/files` | `scan.create` | The files of an uploaded scan that the parser reads, from its kept archive: `available`, `unavailable_reason` (`agent` or `not_kept`), `keeps_uploads`, `editable_limit_bytes` and `files` (`path`, `size`, `editable`) |
@@ -141,12 +180,63 @@ field `file` of a `multipart/form-data` body. The size is counted while the body
 otherwise). The archive is parsed by a worker, which extracts only files the parsers read
 and deletes the archive afterwards unless the project keeps uploads.
 
-**Agent submissions.** The body is a `ParsedStack` document compressed with gzip. Both the
-compressed size and the decompressed size are limited while reading. The document must
-match the published schema exactly (unknown fields give 422) and have `schema_version`
-`1.0` or `1.1`. Resource types the catalog does not know are kept for the diagram, listed as
-`unknown_type` warnings and never priced. Each key may submit
-`AGENT_SUBMISSIONS_PER_HOUR` scans per hour.
+An upload becomes the next scan of `main`. Query parameters or form fields change that: `branch`
+(a branch that exists), `message` (up to 500 characters), `parent` (the scan it follows, see
+`not_latest` below) and `new_history=true` (start `branch` anew, with nothing before it).
+
+**What every scan has.** Besides its number a scan has `short_id` (the first 7 characters of a hash
+of its content, `null` until it is read), `message`, `branch`, `parents` (scan ids: none for a first
+scan, two for a merge), `tags`, `live`, `author` (`{name, kind}`, where `kind` is `user` or
+`agent`), `deployments`, `total_usd` and `holds_users` as they were worked out for that version, and
+`counts` (`added`, `changed` and `removed` against the scan before, `null` until compared, and
+`resources`). `source` is `upload`, `agent`, `merge` or `restore`.
+
+**Agent submissions.** A push is one JSON document compressed with gzip:
+
+```json
+{
+  "format": 2,
+  "branch": "main",
+  "parent": "ca098dc",
+  "new_history": false,
+  "message": "Bigger API server",
+  "load_yaml": null,
+  "stack": {"schema_version": "1.1"},
+  "files": null
+}
+```
+
+`stack` is the whole [`ParsedStack`](parsed-stack.md), with every deployment of the system in it.
+Everything else may be left out. A push is stored whole or not at all.
+
+- `parent` is the newest scan the sender knows. When the branch has a newer one the answer is 409:
+
+    ```json
+    {
+     "title": "Conflict",
+     "status": 409,
+     "detail": "main has a newer scan, #2. Get it first, then push again.",
+     "code": "not_latest",
+     "head": "18dde75",
+     "head_number": 2
+    }
+    ```
+
+- The same bytes sent twice make one scan, so a push whose answer got lost can be sent again.
+- `load_yaml` is the load definition kept next to the code. When it differs from the one in use it
+  becomes a new version, for the project when pushed on `main`, else for the branch until that is
+  merged. One that does not compile refuses the push with 422 `invalid_definitions`. A personal key
+  needs a person with `definitions.write` for this.
+- `files` is the code, as `{path: text}`. It is refused with 403 `code_not_accepted` unless a
+  maintainer turned `accept_agent_code` on for the project. The files are stored like a kept upload:
+  the web app can show and edit them, and comparisons show the lines people wrote. Unsafe paths
+  give 422 and more than `MAX_UPLOAD_BYTES` gives 413.
+
+A plain `ParsedStack` as the body still works: it is a push to `main` with only a stack. Both the
+compressed size and the decompressed size are limited while reading. The document must match the
+published schema exactly (unknown fields give 422) and have `schema_version` `1.0` or `1.1`. Resource
+types the catalog does not know are kept for the diagram, listed as `unknown_type` warnings and
+never priced. Each key may submit `AGENT_SUBMISSIONS_PER_HOUR` scans per hour.
 
 **Progress events.** `GET /scans/{scan_id}/events` answers `text/event-stream`. The first
 event is the last one stored for the scan, so a client that connects late still sees where
@@ -170,6 +260,111 @@ seconds left once they can be estimated:
 
 `step` is `scenario`, `load`, `saturation`, `pricing` or `sweep`; `done` and `total` are
 `null` for steps that have one part. `eta_seconds` is `null` until there is enough to go on.
+
+### History, branches and comparisons
+
+A project's scans are versions of one system. `ref` below is any name for a version: a scan's id,
+its number (`14`), its short id, a tag, or a branch, which means its newest scan.
+
+| Method and path | Permission | Purpose |
+|---|---|---|
+| `GET /projects/{project_id}/history` | `scan.read` | Versions and what happened between them, newest first. Takes `branch`, `events` (true by default), `limit` (1 to 200) and `cursor` (the `next` of the page before) |
+| `GET /projects/{project_id}/history/chart?metric=price\|load` | `scan.read` | One point per version and event, oldest first, with `parents` to draw the branches; `needs` is the users the load definition asks for |
+| `GET /projects/{project_id}/changes?from=REF&to=REF` | `scan.read` | What differs and why the price moved. `same_inputs=true` prices both sides with today's prices and load, so only edits are left |
+| `GET /projects/{project_id}/changes/{job}/events` | `scan.read` | Progress of a comparison as server-sent events |
+| `GET /projects/{project_id}/changes/code?from=REF&to=REF` | `scan.read` | The changed lines, with what each edit costs |
+| `GET /projects/{project_id}/changes/diagram?from=REF&to=REF` | `scan.read` | Both versions on one diagram, each resource and edge with its `status` |
+| `GET /projects/{project_id}/resources/history?address=` | `scan.read` | What each version on `branch` did to one resource, oldest first |
+| `GET,POST /projects/{project_id}/branches` | `scan.read` / `history.write` | Branches with `ahead`, `behind` and `delta_usd` against `main`; `POST {name, from: REF}` starts one |
+| `PATCH,DELETE /branches/{branch_id}` | `history.write` | Rename, close or open (`{name?, state?}`); delete |
+| `POST /projects/{project_id}/merges` | `history.write` | `{from, into?, message?, choices?, dry_run?}` |
+| `GET /projects/{project_id}/tags`, `PUT,DELETE .../tags/{name}` | `scan.read` / `history.write` | Names for versions; `PUT {scan: REF}` sets or moves one. The tag `live` needs `project.settings.update` |
+| `POST /projects/{project_id}/restores` | `history.write` | `{scan: REF, branch?, message?}`: a new scan with the content of an earlier one. Nothing is deleted |
+
+**History rows.** `kind` is `scan` for a version. Other rows are events in which no code changed: a
+`load` definition was saved, a `prices` pull or a Stackweight `update` moved the total of the newest
+scan, or the `settings` of the deployments did. A scan's row has `headline`, `delta_usd` against the
+scan before, and `comparison`: `none` for a first scan, `working`, `ready` or `failed`.
+
+```json
+{
+ "kind": "scan",
+ "delta_usd": "7.3000000000000000",
+ "headline": "api +$7.30",
+ "total_usd": "14.6000000000000000",
+ "comparison": "ready"
+}
+```
+
+A version keeps the price of its time. After a price pull, an upgrade, or a change to the load
+definition or the settings, the newest scan of each open branch and the live scan are evaluated
+again. When the total of one moved, that is an event.
+
+**Comparisons.** The newest scan is compared with the one before as soon as both are evaluated. Any
+other pair is worked out by a worker when first asked for: the answer is 202 with
+`{"job", "progress"}`, and the same request answers 200 once it is done. A finished comparison is
+kept for good and has an `ETag`. `steps` are the causes, and their `usd` add up to `delta_usd`
+exactly:
+
+```json
+{
+ "id": "s1",
+ "kind": "change",
+ "address": "aws_instance.api",
+ "title": "api made bigger",
+ "why": "instance_type: t3.micro to t3.small",
+ "usd": "7.3000000000000000",
+ "file": "main.tf",
+ "line": 4
+}
+```
+
+`kind` is `add`, `remove` or `change` for an edit, `follow` for what moved because of one (named by
+`caused_by`), `load`, `price` (a provider changed it) or `priced` (Stackweight prices it for the
+first time). A version without an estimate gives 409 `not_estimated`. Each caller may start
+`CHANGES_PER_HOUR` new comparisons an hour.
+
+**Code.** `source` is `files` when both versions kept their files and the caller holds
+`scan.create`, since files can hold values the results do not show. Otherwise it is `settings`: lines
+rebuilt from the settings that were read.
+
+**Branches.** Every project starts with the branch `main`. It is protected: only a maintainer can
+rename it (`main` keeps finding it), and nobody can close or delete it. Names have letters, digits,
+`.`, `_`, `-` and `/`, and cannot look like a scan's number or short id. Deleting a branch keeps its
+scans; when no other branch has them the answer is 409 `not_merged` unless `force=true`.
+
+**Merging.** What only one side changed since the branches parted is taken, deployment by
+deployment, and so is the load definition. What both changed differently is a conflict with a `key`
+(the deployment's name, or `load`); `choices` settles it, such as `{"photos": "theirs"}`. With
+`dry_run` nothing is saved: the answer has the `conflicts`, and without any the `change` the merge
+would make. Without it conflicts give 409 `merge_conflict`. A merge is a scan with two parents.
+
+### Deployments and request flow
+
+| Method and path | Permission | Purpose |
+|---|---|---|
+| `GET /projects/{project_id}/deployments` | `scan.read` | The deployments of a branch's newest scan (`main` by default): framework, clouds, what Kubernetes runs on, role, cost and what each uses of the others; `overlaps`, `crossings` between clouds and the `settings` |
+| `PUT /projects/{project_id}/deployments` | `project.settings.update` | Replace the settings; needs `If-Match` with the version from `ETag` |
+| `GET /scans/{scan_id}/copies` | `scan.read` | Total, coverage and load of each test or staging copy |
+| `GET /scans/{scan_id}/flow` | `scan.read` | One action of the load definition followed through every deployment and cloud |
+
+**Settings.** `{roles, copy_of, order, owners, clusters, names}`, all by deployment name and all
+optional. A deployment is part of the live system unless `roles` says `copy`; a copy has a total of
+its own that is never added to the live one. `owners` says which deployment has a resource that
+several declare, by its address, or `both` when they are two things. `clusters` puts a Kubernetes
+deployment on a cluster's address, or on `eks`, `aks`, `gke` or `self_managed`. The settings apply to
+every scan from then on. Stale settings give 409 `version_conflict`, a missing `If-Match` 428, and
+marking every deployment as a copy 422 `nothing_live`.
+
+**Crossings.** `source` and `target` are clouds. `usd` is `null` when a part of the transfer has no
+known price, and `adds_ms`, the round trip, is `null` when a region is not known.
+
+**Flow.** `?action=` picks the action (the busiest without it) and `scale=` multiplies how often it
+happens. `set=name=value`, which can be repeated, works everything out with another number of the
+load definition; `inputs` lists the ones the action depends on. `hops` are in order, each with its
+`parent` and `level`, `per_s` at the peak, `used` (share of its fullest limit, 1 is full), `usd`,
+`adds_ms` and `waits` (whether the user waits for it). A project without a load definition gives 409
+`no_load`.
 
 ### Scenarios and evaluation
 
@@ -210,6 +405,10 @@ stack with the usage the load produced. The response holds:
 - `sweep`: utilisation and monthly cost at a series of driver scales. Interactive
   evaluations leave it out unless asked with `?sweep=true`; after a saved scenario is
   evaluated, a background job computes it and `GET /evaluations/{evaluation_id}` returns it.
+- `timeline`: the load over time, when `load_inputs.load_profile` of the scenario or `load_profile`
+  of the definition set gives one; `null` otherwise. See
+  [Load over time](load-model.md). A profile runs up to 31 days in at most 20,000 steps, with
+  up to 20,000 points and 50 events; more gives 422.
 - `notes`: what the evaluation could not do, such as changes for addresses the scan does not
   hold (ignored) or a project without definitions (no load, usage-based costs unpriced).
 
@@ -263,10 +462,12 @@ prefixed with `'`.
 
 | Method and path | Permission | Purpose |
 |---|---|---|
-| `GET,POST /projects/{project_id}/definition-sets` | `project.read` / `definitions.write` | List the project's definition sets, and create one with its first version (`{name, source_yaml}`) |
-| `GET,PUT /definition-sets/{set_id}` | `project.read` / `definitions.write` | One set with its newest version in full and a list of every version; `PUT {source_yaml, name?}` stores the next version |
+| `GET,POST /projects/{project_id}/definition-sets` | `project.read` / `definitions.write` | List the project's definition sets, and create one with its first version (`{name, source_yaml, message?}`) |
+| `GET,PUT /definition-sets/{set_id}` | `project.read` / `definitions.write` | One set with its newest version in full and a list of every version; `PUT {source_yaml, name?, message?}` stores the next version |
 | `GET /definition-sets/{set_id}/versions/{version}` | `project.read` | One saved version with its YAML |
 | `POST /definition-sets/validate` | session; `scan.read` on `scan_id` | Check `{source_yaml, scan_id?}` without saving |
+| `GET /projects/{project_id}/load/versions` | `scan.read` | The newest 200 versions of the load definition the project uses, each with `message`, `author`, changed lines (`diff`), the scans that used it (`used_by`), and what it did to the newest scan (`delta_usd`, `holds_before`, `holds_after`) |
+| `GET /projects/{project_id}/load/changes?from=&to=` | `scan.read` | Two versions, by number or id: changed lines, changed settings (`keys`), and the newest scan of `main` worked out with both. Counts towards `CHANGES_PER_HOUR` |
 
 Every save compiles the YAML first and stores a new version only when it has no errors;
 earlier versions are kept, so scenarios that name one still evaluate the same way. A set

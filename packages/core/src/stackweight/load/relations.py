@@ -6,7 +6,14 @@ from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from typing import TYPE_CHECKING
 
 from stackweight.load.request_schema import RequestDef
-from stackweight.load.schema import DefinitionDoc, Diagnostic, HopDef, RelationDef, Target
+from stackweight.load.schema import (
+    ActionDef,
+    DefinitionDoc,
+    Diagnostic,
+    HopDef,
+    RelationDef,
+    Target,
+)
 from stackweight.load.targets import ResourceGraph, resolve_target, target_key
 from stackweight.models.resource import Resource
 
@@ -15,6 +22,7 @@ if TYPE_CHECKING:
 
 __all__ = [
     "cycle_errors",
+    "handoff_targets",
     "relation_targets",
     "request_targets",
     "timeline_targets",
@@ -142,6 +150,16 @@ def request_targets(name: str, request: RequestDef) -> Iterator[tuple[Target, st
             yield step.to, f"{base}.steps[{i}].to"
         if step.via is not None:
             yield step.via, f"{base}.steps[{i}].via"
+        for j, then in enumerate(step.then):
+            if then.through is not None:
+                yield then.through, f"{base}.steps[{i}].then[{j}].through"
+
+
+def handoff_targets(name: str, action: ActionDef) -> Iterator[tuple[Target, str]]:
+    """Yield what carries the work an action hands to others, with its path."""
+    for i, then in enumerate(action.then):
+        if then.through is not None:
+            yield then.through, f"actions.{name}.then[{i}].through"
 
 
 def timeline_targets(doc: DefinitionDoc) -> Iterator[tuple[Target, str]]:
@@ -198,7 +216,8 @@ def validate_against_graph(defs: CompiledDefinitions, graph: ResourceGraph) -> l
             message = f"{target_key(entry.target)} matches no resource in this scan"
             out.append(Diagnostic(level="warning", path=f"usage[{j}].target", message=message))
     out += _request_targets(defs, resources)
-    for target, path in timeline_targets(defs.doc):
+    carriers = [t for n, a in defs.doc.actions.items() for t in handoff_targets(n, a)]
+    for target, path in (*carriers, *timeline_targets(defs.doc)):
         if not resolve_target(target, resources):
             message = f"{target_key(target)} matches no resource in this scan"
             out.append(Diagnostic(level="warning", path=path, message=message))

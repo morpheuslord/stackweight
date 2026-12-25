@@ -80,19 +80,22 @@ def _sweep(sweep: Sweep) -> list[str]:
     return ["Sweep:", *columns(rows, frozenset({0, 1, 2}))]
 
 
-def render_evaluation(evaluation: Evaluation, scenario: str, top: int = DEFAULT_TOP) -> str:
+def render_evaluation(
+    evaluation: Evaluation, scenario: str, top: int = DEFAULT_TOP, system: Sequence[str] = ()
+) -> str:
     """Render cost, bottlenecks, unserved demand, blocked steps, gaps and the sweep as text.
 
     Args:
         evaluation: The evaluation to show.
         scenario: The scenario's name.
         top: How many bottlenecks to list.
+        system: Lines about the deployments and the copies, shown under the totals.
 
     Returns:
         The text, ending with a newline.
     """
     estimate = evaluation.estimate
-    lines = [f"Scenario: {scenario}", *summary_lines(estimate)]
+    lines = [f"Scenario: {scenario}", *summary_lines(estimate), *system]
     if (load := evaluation.load) is not None:
         lines.append("")
         lines.extend(_bottlenecks(load.bottlenecks, top))
