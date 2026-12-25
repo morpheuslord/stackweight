@@ -51,9 +51,10 @@ export type FlowEdge = Edge<FlowEdgeData>;
 
 /**
  * How the diagram is drawn: containment frames, request-flow layers only, the traffic the
- * load definition sends from entry to output, one request step by step, or a table.
+ * load definition sends from entry to output, that load played over time, one request step by
+ * step, or a table.
  */
-export type ViewMode = "network" | "flow" | "loadflow" | "requests" | "flat";
+export type ViewMode = "network" | "flow" | "loadflow" | "overtime" | "requests" | "flat";
 
 /** The views laid out from the stack graph (frames or flow layers). */
 export type GraphMode = "network" | "flow";

@@ -10,7 +10,8 @@ import {
   type EdgeTypes,
 } from "@xyflow/react";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import type { Evaluation, GraphView } from "@/lib/api/types";
+import { OverTimeView } from "@/components/overtime/OverTimeView";
+import type { Evaluation, GraphView, LoadProfile } from "@/lib/api/types";
 import { cn } from "@/lib/cn";
 import { absoluteRects } from "@/lib/diagram/elk";
 import type { Rect } from "@/lib/diagram/hull";
@@ -74,6 +75,9 @@ export interface DiagramProps {
   footer?: ReactNode;
   /** Whose view choice to remember. */
   userId?: string | null;
+  /** The scenario's own shape of the load over time, and how to change it. */
+  profile?: LoadProfile | null;
+  onProfile?: (p: LoadProfile | null) => void;
 }
 
 /** The viewport that shows the whole box, or its top left at a readable zoom. */
@@ -162,7 +166,7 @@ interface Laid {
 }
 
 /** Views that list instead of drawing on the canvas: no fit, fold or canvas keys. */
-const LISTS: ReadonlySet<ViewMode> = new Set<ViewMode>(["requests", "flat"]);
+const LISTS: ReadonlySet<ViewMode> = new Set<ViewMode>(["overtime", "requests", "flat"]);
 
 function DiagramInner({
   view,
@@ -175,6 +179,8 @@ function DiagramInner({
   toolbar,
   footer,
   userId,
+  profile = null,
+  onProfile,
 }: DiagramProps) {
   const flowApi = useReactFlow();
   const wrapper = useRef<HTMLDivElement>(null);
@@ -386,13 +392,15 @@ function DiagramInner({
           onKeyDownCapture={LISTS.has(mode) || mode === "loadflow" ? undefined : onKeyDown}
           className={cn("canvas-grid relative min-h-0 flex-1", LISTS.has(mode) && "flex flex-col")}
           aria-label={
-            mode === "requests"
-              ? "Requests, step by step"
-              : mode === "flat"
-                ? "Resource list"
-                : mode === "loadflow"
-                  ? "Load flow diagram. Arrow keys move between entries and resources, Enter on an entry traces its path, Enter on a resource opens the inspector, Escape clears both."
-                  : "Infrastructure diagram. Arrow keys move between resources, Enter opens the inspector, Escape clears the selection."
+            mode === "overtime"
+              ? "Load over time"
+              : mode === "requests"
+                ? "Requests, step by step"
+                : mode === "flat"
+                  ? "Resource list"
+                  : mode === "loadflow"
+                    ? "Load flow diagram. Arrow keys move between entries and resources, Enter on an entry traces its path, Enter on a resource opens the inspector, Escape clears both."
+                    : "Infrastructure diagram. Arrow keys move between resources, Enter opens the inspector, Escape clears the selection."
           }
           role="region"
           data-view={mode}
@@ -405,7 +413,7 @@ function DiagramInner({
               LISTS.has(mode) ? "relative mx-3 mt-3 mb-2" : "absolute inset-x-3 top-3",
             )}
           >
-            <div className="pointer-events-auto flex flex-[1_1_0%] flex-wrap items-center gap-2">
+            <div className="pointer-events-auto flex min-w-0 flex-[1_1_0%] flex-wrap items-center gap-2">
               <DiagramSearch resources={view.resources} onFound={jumpTo} />
               <ViewSwitch value={mode} onChange={setMode} />
               {toolbar}
@@ -428,7 +436,7 @@ function DiagramInner({
               </div>
             )}
           </div>
-          {footer && mode !== "loadflow" && mode !== "requests" ? (
+          {footer && mode !== "loadflow" && mode !== "requests" && mode !== "overtime" ? (
             <div className="pointer-events-none absolute inset-x-3 bottom-3 z-10 flex items-end gap-3">
               <div className="pointer-events-auto rounded-control border border-line bg-surface px-3 py-1.5 shadow-[var(--shadow-1)]">
                 {footer}
@@ -449,6 +457,13 @@ function DiagramInner({
               selected={selected}
               onSelect={onSelect}
               onOpen={onOpen}
+            />
+          ) : mode === "overtime" ? (
+            <OverTimeView
+              evaluation={evaluation}
+              profile={profile}
+              onProfile={(p) => onProfile?.(p)}
+              onSelect={onSelect}
             />
           ) : mode === "requests" ? (
             <RequestsView view={view} evaluation={evaluation} onSelect={onSelect} />

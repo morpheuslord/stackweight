@@ -106,7 +106,7 @@ export function ScenarioBar(p: ScenarioBarProps) {
           {p.lenses}
         </div>
       ) : null}
-      <span className="flex-1" />
+      <span className="flex-1 max-sm:hidden" />
       <div className="flex items-end gap-3">
         <div>
           <span className="readout-k">Monthly, expected</span>
@@ -129,7 +129,7 @@ export function ScenarioBar(p: ScenarioBarProps) {
           />
         ) : null}
       </div>
-      <span aria-hidden className="h-10 w-px bg-line" />
+      <span aria-hidden className="h-10 w-px bg-line max-sm:hidden" />
       <button
         type="button"
         onClick={p.onOpenCoverage}
@@ -153,7 +153,7 @@ export function ScenarioBar(p: ScenarioBarProps) {
           </span>
         </span>
       </button>
-      <span aria-hidden className="h-10 w-px bg-line" />
+      <span aria-hidden className="h-10 w-px bg-line max-sm:hidden" />
       <div className="max-w-[230px] min-w-[150px]">
         <span className="block text-caption text-ink-3">First bottleneck</span>
         {first && firstLabel && band ? (
@@ -173,7 +173,7 @@ export function ScenarioBar(p: ScenarioBarProps) {
           <span className="block text-caption text-ink-2">None assessable</span>
         )}
       </div>
-      <div className="flex items-center gap-1.5">
+      <div className="flex flex-wrap items-center gap-1.5">
         <Menu>
           <MenuTrigger asChild>
             <Button disabled={!others.length} aria-pressed={p.compareWith !== null}>

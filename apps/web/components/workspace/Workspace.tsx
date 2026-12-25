@@ -51,16 +51,22 @@ function StatusBar({
   charts?: ReactNode;
 }) {
   return (
-    <footer className="flex h-[30px] shrink-0 items-center gap-4 border-t border-line bg-surface px-4 text-caption text-ink-3">
+    <footer className="flex h-[30px] shrink-0 items-center gap-4 overflow-hidden border-t border-line bg-surface px-4 text-caption whitespace-nowrap text-ink-3 max-sm:gap-2">
       <span>{count(resources)} resources</span>
-      <span aria-hidden>·</span>
-      <span>{count(free)} free</span>
+      <span aria-hidden className="max-sm:hidden">
+        ·
+      </span>
+      <span className="max-sm:hidden">{count(free)} free</span>
       <span aria-hidden>·</span>
       <span className={unpriced ? "text-warn" : undefined}>{count(unpriced)} unpriced</span>
-      <span aria-hidden>·</span>
-      <span>{count(assumed)} assumed</span>
+      <span aria-hidden className="max-sm:hidden">
+        ·
+      </span>
+      <span className="max-sm:hidden">{count(assumed)} assumed</span>
       <span className="flex-1" />
-      {definitions ? <span className="font-mono text-[11px]">{definitions}</span> : null}
+      {definitions ? (
+        <span className="font-mono text-[11px] max-sm:hidden">{definitions}</span>
+      ) : null}
       <span className="flex items-center gap-1.5">
         <span
           aria-hidden
@@ -186,7 +192,10 @@ export function Workspace({ org, slug, scanId }: { org: string; slug: string; sc
   }, [w.comparing, w.comparison]);
 
   return (
-    <main id="main" className="flex h-[calc(100dvh-53px)] min-h-[640px] flex-col">
+    <main
+      id="main"
+      className="flex min-h-[calc(100dvh-53px)] flex-col lg:h-[calc(100dvh-53px)] lg:min-h-[640px]"
+    >
       <h1 className="sr-only">Scan workspace</h1>
       <ScenarioBar
         scenarios={w.scenarios}
@@ -284,7 +293,10 @@ export function Workspace({ org, slug, scanId }: { org: string; slug: string; sc
                 scenarioName={w.scenario?.name ?? "this scenario"}
               />
             </aside>
-            <section aria-label="Diagram" className="relative flex min-h-[420px] flex-col">
+            <section
+              aria-label="Diagram"
+              className="relative flex min-h-[420px] flex-col max-lg:order-first max-lg:h-[76dvh] max-lg:border-b max-lg:border-line max-lg:has-[[data-view=overtime]]:h-auto"
+            >
               {divisionOnly ? (
                 <div className="canvas-grid relative flex min-h-0 flex-1 flex-col px-5 pt-4 pb-3">
                   <div
@@ -320,6 +332,10 @@ export function Workspace({ org, slug, scanId }: { org: string; slug: string; sc
                   onOpen={() => inspectorHeading.current?.focus()}
                   deltas={deltas}
                   userId={me.data?.id ?? null}
+                  profile={editor.input.load_inputs.load_profile ?? null}
+                  onProfile={(p) => {
+                    editor.setLoad({ load_profile: p });
+                  }}
                   toolbar={
                     <div className="flex h-8 items-center rounded-control border border-line-2 bg-surface px-2.5 text-[12px] shadow-[var(--shadow-1)]">
                       <CombineSwitch

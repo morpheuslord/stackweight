@@ -28,6 +28,7 @@ describe("ViewSwitch", () => {
       "Network",
       "Flow",
       "Load flow",
+      "Over time",
       "Requests",
       "Flat",
     ]);
