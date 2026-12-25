@@ -14,11 +14,12 @@ files that build and deploy them.
 
 1. A stack arrives as a zip upload or from the scan agent, which parses locally and sends
    only the parsed result.
-2. The safe extractor writes only files the parsers use. The stack detector finds Terraform
-   and Ansible roots.
+2. The safe extractor writes only files the parsers use. The stack detector finds the roots of
+   each format: Terraform modules, playbooks, Kustomize overlays, charts and manifests.
 3. The parsers produce a `ParsedStack`: resources, edges, unknowns and warnings, with the
    source of every attribute.
-4. The catalog adds provider defaults and derived resources. The estimate engine prices each
+4. The catalog adds provider defaults and derived resources. Kubernetes objects are joined to
+   their cluster, and their pods decide how many nodes it has. The estimate engine prices each
    resource from dated price snapshots. The load engine turns business inputs into demand,
    utilisation and bottlenecks.
 5. The web app shows the result on a diagram, and every change to a resource or input is

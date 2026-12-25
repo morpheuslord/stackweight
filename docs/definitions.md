@@ -110,6 +110,9 @@ nesting and evaluation cost.
 | `bytes_stored` | size | `storage_bytes`, as growth per month |
 | `custom:<name>` | count | `custom:<name>_per_s` |
 
+Kubernetes clusters add two dimensions that no operation names, `pods` and `nodes`: what the load
+makes an autoscaler start, against the most it may start.
+
 Sizes are written as `2KiB`, `500KB` or a plain number of bytes; `KB`, `MB` and `GB` are
 powers of 1000 and `KiB`, `MiB` and `GiB` powers of 1024. Durations are written as `40ms`,
 `2s` or a plain number of milliseconds. A size on a count operation is an error.
@@ -203,6 +206,10 @@ Targets can be written as:
   the stack declares whose tags hold each listed value. Selectors never match the nodes
   Stackweight derives (a Multi-AZ standby, a load balancer's zone nodes); add `derived` to
   match those instead: `{type: aws_db_instance, tags: {role: primary}, derived: standby}`.
+
+A Kubernetes Ingress, Gateway or Service can be named too. It stands for what answers for it: the
+load balancer the cloud makes for it, or else the workloads the Service selects. See
+[Load on pods](getting-started/kubernetes.md#load-on-pods).
 
 Selectors do not depend on how the stack names its resources, so one definition file fits a
 Terraform and an Ansible version of the same stack, whose addresses differ.

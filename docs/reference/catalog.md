@@ -172,6 +172,10 @@ engine figure for the resource, at average load:
   (bytes per second for byte operations);
 - `storage_bytes`, which is already growth per month (use `factor: 1`).
 
+The figures of Kubernetes workloads (`cpu_ms_per_s`, `memory_mb`, `requests_per_s` and
+`messages_per_s`) are per second, not per month, and no cost component reads them: they decide how
+many pods the autoscaler starts, and so how many nodes are priced.
+
 A mapping whose dimension the load engine does not produce, such as `queries_per_s`, leaves
 the usage key to manual input. A resource that data passes through as a `via` (a NAT
 gateway) also gets `bytes_processed_per_month` from those flows, unless a mapping already

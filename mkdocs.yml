@@ -50,6 +50,7 @@ nav:
       - Install and try it: getting-started/install.md
       - Parse a Terraform stack: getting-started/terraform.md
       - Parse an Ansible stack: getting-started/ansible.md
+      - Estimate Kubernetes: getting-started/kubernetes.md
       - Estimate monthly cost: getting-started/estimate.md
       - Evaluate load and bottlenecks: getting-started/load.md
       - "A realistic example: a shop": getting-started/realistic-example.md

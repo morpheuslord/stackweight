@@ -13,7 +13,7 @@
 [![Python 3.12+](https://img.shields.io/badge/python-3.12%2B-blue)](https://www.python.org/)
 [![Conventional Commits](https://img.shields.io/badge/commits-conventional-informational)](https://www.conventionalcommits.org/)
 
-Stackweight estimates what a Terraform or Ansible stack will cost per month on AWS, Azure,
+Stackweight estimates what a Terraform, Ansible or Kubernetes stack will cost per month on AWS, Azure,
 Google Cloud, Cloudflare, Vercel and the hosted databases and services it uses, how much load each component carries for a given amount of business activity, and
 which component saturates first. It reads infrastructure code without running it, and it
 runs on your own hardware.
@@ -30,6 +30,9 @@ runs on your own hardware.
   `dynamic` blocks and local or vendored modules without running Terraform, and an Ansible
   parser that reads playbooks, roles and inventories with Ansible's variable precedence
   and sandboxed templates. Values neither can know become explicit unknowns with a reason.
+- Kubernetes manifests, Kustomize overlays and Helm charts, read without running any tool. Pods
+  are packed onto the nodes of EKS, AKS or GKE, and each workload gets its share of what they
+  cost: [Estimate Kubernetes](getting-started/kubernetes.md).
 - A `ParsedStack` resource graph with a published JSON Schema.
 - A catalog of cost models, defaults, derived resources and hidden-cost rules for AWS, Azure
   and Google Cloud, price snapshots fetched from the providers' public price lists, and

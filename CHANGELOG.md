@@ -43,6 +43,8 @@ came before it are summed up in its entry.
   (`nodes`) or the cores of the nodes that run. The sweep shows the same limits and the cost.
 - A load definition can send requests to an Ingress, a Gateway or a Service by its own name.
   The load goes to its load balancer, or to the workloads the Service selects.
+- The workspace's charts have a "Nodes and pods" tab: how full each node pool is, each
+  workload's pods and its share of the cost, and pods that find no node.
 - Objects declared through Terraform's Kubernetes provider are read the same way.
 - Addresses such as `shop-db.c9akciq32.ap-south-1.rds.amazonaws.com` in an application's
   settings link it to the database, cache or bucket in the stack that has that name.
@@ -51,6 +53,7 @@ came before it are summed up in its entry.
 
 - The parsed stack format is 1.1: it names every format found in a stack in `frameworks`, and
   `stack_kind` can be any format Stackweight reads. Documents in format 1.0 are still accepted.
+- An estimate in which nothing could be priced says that its total is not known, not 0.00.
 - Load definitions with hundreds of actions are routed faster on large stacks.
 
 ## [1.0.1] - 2026-12-24

@@ -162,6 +162,10 @@ to draw says why in a sentence instead of drawing an empty frame.
   resources that have no capacity figure, so they cannot be assessed.
 - **Cost sunburst** splits the monthly cost by provider, service, resource and component,
   darkest at the centre; items without a price are counted under it.
+- **Nodes and pods** is there for stacks with Kubernetes workloads. It lists each node pool
+  with its machine type, its nodes and how much of their CPU and memory the pods ask for, then
+  each workload's pods and its share of the nodes' cost, the room nobody asks for, and pods
+  that find no node.
 - **Load sweep** and **Heatmap** show utilisation, and the monthly cost, from 0.1 to 5 times
   today's load. The busiest eight lines and twelve rows are drawn and the table lists all.
   A scale where nothing is priced leaves a gap in the cost line rather than reading $0.
