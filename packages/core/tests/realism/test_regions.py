@@ -1,9 +1,10 @@
-"""The same stack in fourteen AWS regions: every charge has a price, and it is the right one.
+"""The same stack in fourteen AWS and ten Azure regions: every charge has the right price.
 
-The bill of each region is in ``cases/aws_regions.csv``. It was worked out from AWS's own price
-files by the exact name of each usage type and the quantities below, by a script that shares no
-code with the engine. Three regions stand for the traps: AWS spells a usage type its own way in
-Singapore and Ireland, and files load balancers in another price list in the newer regions.
+The bill of each region is in ``cases/aws_regions.csv`` and ``cases/azure_regions.csv``. It was
+worked out from the provider's own price list by the exact name of each usage type or meter and
+the quantities below, by a script that shares no code with the engine. Some regions stand for
+traps: AWS spells a usage type its own way in Singapore and Ireland, and files load balancers in
+another price list in its newer regions.
 """
 
 from __future__ import annotations
@@ -138,15 +139,71 @@ USAGE: Final[dict[str, dict[str, float]]] = {
     "aws_wafv2_web_acl.w": {"requests_per_month": 10 * MILLION},
     "aws_ec2_transit_gateway_vpc_attachment.t": {"bytes_processed_per_month": 100 * GIB},
 }
-EGRESS: Final = Flow(source="aws_instance.web", target="internet", bytes_per_month=500 * GIB)
+AZURE_STACK: Final[dict[str, dict[str, Any]]] = {
+    "azurerm_linux_virtual_machine.web": {
+        "size": "Standard_D2s_v5",
+        "os_disk": [
+            {"storage_account_type": "Premium_LRS", "disk_size_gb": 128, "caching": "ReadWrite"}
+        ],
+    },
+    "azurerm_windows_virtual_machine.win": {
+        "size": "Standard_D2s_v5",
+        "os_disk": [
+            {"storage_account_type": "StandardSSD_LRS", "disk_size_gb": 128, "caching": "None"}
+        ],
+    },
+    "azurerm_public_ip.a": {"sku": "Standard", "allocation_method": "Static"},
+    "azurerm_nat_gateway.n": {"sku_name": "Standard"},
+    "azurerm_storage_account.s": {
+        "account_tier": "Standard",
+        "account_replication_type": "LRS",
+        "account_kind": "StorageV2",
+        "access_tier": "Hot",
+    },
+    "azurerm_mssql_database.d": {"sku_name": "GP_Gen5_2", "max_size_gb": 32},
+    "azurerm_mssql_database.s0": {"sku_name": "S0", "max_size_gb": 250},
+    "azurerm_postgresql_flexible_server.p": {
+        "sku_name": "GP_Standard_D2ds_v5",
+        "storage_mb": 131072,
+        "version": "16",
+    },
+    "azurerm_service_plan.f": {"os_type": "Linux", "sku_name": "P1v3", "worker_count": 1},
+    "azurerm_redis_cache.r": {"sku_name": "Standard", "family": "C", "capacity": 1},
+    "azurerm_eventhub_namespace.e": {"sku": "Standard", "capacity": 1},
+    "azurerm_key_vault.k": {"sku_name": "standard"},
+    "azurerm_cosmosdb_sql_database.c": {"throughput": 400, "account_name": "a"},
+    "azurerm_dns_zone.z": {},
+    "azurerm_application_gateway.g": {
+        "sku": [{"name": "Standard_v2", "tier": "Standard_v2", "capacity": 2}]
+    },
+    "azurerm_kubernetes_cluster.k": {
+        "sku_tier": "Standard",
+        "default_node_pool": [
+            {"vm_size": "Standard_D2s_v5", "node_count": 2, "os_disk_size_gb": 128}
+        ],
+    },
+    "azurerm_lb.b": {"sku": "Standard"},
+}
+AZURE_USAGE: Final[dict[str, dict[str, float]]] = {
+    "azurerm_nat_gateway.n": {"bytes_processed_per_month": 100 * GIB},
+    "azurerm_storage_account.s": {
+        "stored_bytes": 1000 * GIB,
+        "read_operations_per_month": MILLION,
+        "write_operations_per_month": MILLION,
+    },
+    "azurerm_eventhub_namespace.e": {"messages_per_month": 100 * MILLION},
+    "azurerm_key_vault.k": {"operations_per_month": MILLION},
+    "azurerm_dns_zone.z": {"queries_per_month": 10 * MILLION},
+    "azurerm_lb.b": {"bytes_processed_per_month": 100 * GIB},
+}
 
 
 @cache
-def _bills() -> dict[str, dict[str, Decimal]]:
+def _bills(provider: str) -> dict[str, dict[str, Decimal]]:
     """Read the bill of each region: dollars by resource and component."""
-    text = (REALISM / "cases" / "aws_regions.csv").read_text(encoding="utf-8").splitlines()
+    text = (REALISM / "cases" / f"{provider}_regions.csv").read_text(encoding="utf-8")
     out: dict[str, dict[str, Decimal]] = {}
-    for row in csv.DictReader(text):
+    for row in csv.DictReader(text.splitlines()):
         line = row.pop("line")
         for region, dollars in row.items():
             out.setdefault(region, {})[line] = Decimal(dollars)
@@ -154,44 +211,52 @@ def _bills() -> dict[str, dict[str, Decimal]]:
 
 
 @cache
-def _prices() -> SnapshotPriceSource:
-    text = (REALISM / "prices" / "aws_regions.jsonl").read_text(encoding="utf-8").splitlines()
+def _prices(provider: str) -> SnapshotPriceSource:
+    path = REALISM / "prices" / f"{provider}_regions.jsonl"
+    text = path.read_text(encoding="utf-8").splitlines()
     day = date.fromisoformat(json.loads(text[0])["read"])
-    same = {"provider": "aws", "term": "on_demand", "effective_from": day}
+    same = {"provider": provider, "term": "on_demand", "effective_from": day}
     rows = [PriceRow.model_validate({**same, **json.loads(line)}) for line in text[1:]]
     header = SnapshotHeader(
-        provider="aws",
+        provider=provider,
         source="realism",
         created_at=datetime(2026, 12, 25, tzinfo=UTC),
         row_count=len(rows),
         sha256_of_rows="0" * 64,
     )
-    return SnapshotPriceSource({"aws": header}, rows)
+    return SnapshotPriceSource({provider: header}, rows)
 
 
-def _estimate(region: str) -> Estimate:
-    return estimate(STACK, USAGE, region=region, flows=[EGRESS], source=_prices())
+def _estimate(provider: str, region: str) -> Estimate:
+    aws = provider == "aws"
+    server = "aws_instance.web" if aws else "azurerm_linux_virtual_machine.web"
+    out = Flow(source=server, target="internet", bytes_per_month=500 * GIB)
+    stack, usage = (STACK, USAGE) if aws else (AZURE_STACK, AZURE_USAGE)
+    return estimate(stack, usage, region=region, flows=[out], source=_prices(provider))
 
 
 def test_the_regions_cover_every_continent() -> None:
-    assert len(_bills()) == 14
-    places = {region.split("-")[0] for region in _bills()}
+    assert (len(_bills("aws")), len(_bills("azure"))) == (14, 10)
+    places = {region.split("-")[0] for region in _bills("aws")}
     assert places == {"us", "ca", "mx", "sa", "eu", "ap", "me", "af"}
 
 
-@pytest.mark.parametrize("region", sorted(_bills()))
-def test_every_charge_costs_what_the_regions_price_list_says(region: str) -> None:
-    items = _estimate(region).line_items
+@pytest.mark.parametrize(
+    ("provider", "region"),
+    [(provider, region) for provider in ("aws", "azure") for region in _bills(provider)],
+)
+def test_every_charge_costs_what_the_regions_price_list_says(provider: str, region: str) -> None:
+    items = _estimate(provider, region).line_items
     assert [f"{i.address} {i.component_id}: {i.reason}" for i in items if not i.priced] == []
     got = {
         f"{i.address} {i.component_id}": i.monthly_usd
         for i in items
         if i.monthly_usd and i.component_id != FREE_ALLOWANCE_ID
     }
-    assert got.keys() == _bills()[region].keys()
+    assert got.keys() == _bills(provider)[region].keys()
     wrong = {
         line: (got[line], wanted)
-        for line, wanted in _bills()[region].items()
+        for line, wanted in _bills(provider)[region].items()
         if abs((got[line] or 0) - wanted) > Decimal("0.000001")
     }
     assert wrong == {}
@@ -199,7 +264,7 @@ def test_every_charge_costs_what_the_regions_price_list_says(region: str) -> Non
 
 def test_govcloud_has_fewer_free_allowances() -> None:
     def free(region: str) -> set[str | None]:
-        items = _estimate(region).line_items
+        items = _estimate("aws", region).line_items
         return {i.rule_id for i in items if i.component_id == FREE_ALLOWANCE_ID}
 
     assert free("us-east-1") - free("us-gov-west-1") == {

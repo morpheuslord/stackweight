@@ -1653,7 +1653,7 @@ Free types (no charge of their own):
 | `azurerm_public_ip_prefix` | `address_hours` (fixed) | no |
 | `azurerm_purview_account` |  | no |
 | `azurerm_recovery_services_vault` | `storage` (usage) | yes |
-| `azurerm_redis_cache` | `cache_hours` (fixed) | yes |
+| `azurerm_redis_cache` | `cache_hours` (fixed), `extra_replica_hours` (fixed) | yes |
 | `azurerm_relay_namespace` |  | no |
 | `azurerm_route_server` |  | no |
 | `azurerm_search_service` | `search_unit_hours` (fixed) | yes |

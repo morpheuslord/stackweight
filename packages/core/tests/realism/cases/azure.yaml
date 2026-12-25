@@ -498,3 +498,29 @@
   stack:
     azurerm_managed_disk.d: {storage_account_type: Standard_LRS, disk_size_gb: 512}
   expect: {total: '21.76'}
+- id: redis-standard-is-priced-with-both-nodes
+  source: https://azure.microsoft.com/en-us/pricing/details/cache/
+  read: 2026-12-25
+  says: '"Price (two-node)": a Standard C1 costs 0.138 dollars an hour, 100.74 a month of 730 hours. By hand from the price list.'
+  stack:
+    azurerm_redis_cache.r: {sku_name: Standard, family: C, capacity: 1}
+  expect:
+    total: 100.74
+- id: redis-basic
+  source: https://azure.microsoft.com/en-us/pricing/details/cache/
+  read: 2026-12-25
+  says: 'A single node: a Basic C0 costs 0.022 dollars an hour, 16.06 a month. By hand from the price list.'
+  stack:
+    azurerm_redis_cache.r: {sku_name: Basic, family: C, capacity: 0}
+  expect:
+    total: 16.06
+- id: redis-premium-shards-and-replicas
+  source: https://azure.microsoft.com/en-us/pricing/details/cache/
+  read: 2026-12-25
+  says: >-
+    "Per Shard, Two Node", and a price per additional node: two shards of a P1 with two replicas
+    each are 2 x 0.555 + 2 x 0.277 dollars an hour, 1,214.72 a month. By hand from the price list.
+  stack:
+    azurerm_redis_cache.r: {sku_name: Premium, family: P, capacity: 1, shard_count: 2, replicas_per_primary: 2}
+  expect:
+    total: 1214.72
