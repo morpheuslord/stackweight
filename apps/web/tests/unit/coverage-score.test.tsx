@@ -24,7 +24,9 @@ describe("CoverageScore", () => {
   });
 
   it("says nothing of them when there are none", () => {
-    render(<CoverageScore coverage={{ ...COVERAGE, partly_priced: 0, charges_without_price: 0 }} />);
+    render(
+      <CoverageScore coverage={{ ...COVERAGE, partly_priced: 0, charges_without_price: 0 }} />,
+    );
     expect(screen.queryByText(/not in the total/)).toBeNull();
   });
 });
