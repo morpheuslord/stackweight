@@ -7,10 +7,13 @@ order given, then per-scan overrides.
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from pathlib import Path
 
 from lark.exceptions import LarkError
 
+from stackweight.hiding.names import is_secret_name
+from stackweight.hiding.values import Hider
 from stackweight.models.parsed_stack import UnknownRecord
 from stackweight.models.values import AttrValue, Origin, Source, Unknown
 from stackweight.parsers.base import ParseOptions
@@ -30,10 +33,16 @@ from stackweight.parsers.terraform.syntax import GetAttr, Name
 from stackweight.parsers.terraform.vartypes import TypeConverter
 
 NO_VALUE = "variable has no value: "
+NOT_SHOWN = "its value does not fit its type, or is not known"
+"""What is said about a secret in place of the error, which may quote it."""
 
 
 def resolve_variables(
-    module: ModuleConfig, root: Path, options: ParseOptions, evaluator: TerraformEvaluator
+    module: ModuleConfig,
+    root: Path,
+    options: ParseOptions,
+    evaluator: TerraformEvaluator,
+    hider: Hider | None = None,
 ) -> dict[str, AttrValue]:
     """Return the value of every variable declared in ``module``, the root module.
 
@@ -42,6 +51,7 @@ def resolve_variables(
         root: the stack root, used to make origins relative.
         options: var files and overrides chosen by the user.
         evaluator: evaluates tfvars expressions and ``optional()`` defaults.
+        hider: hides the values of secret variables and remembers them.
 
     A variable with no value anywhere becomes ``AttrValue.unknown("variable has no value: x")``.
     A value that does not match the declared type becomes unknown with the reason.
@@ -68,8 +78,23 @@ def resolve_variables(
             out[name] = AttrValue.unknown(NO_VALUE + name, origin=block.origin)
             continue
         value, source, origin = values[name]
-        out[name] = _typed(name, value, source, origin, block.body.get("type"), converter)
+        typed = _typed(name, value, source, origin, block.body.get("type"), converter)
+        out[name] = _hidden(name, typed, hider or Hider(), secret=is_sensitive(block.body))
     return out
+
+
+def is_sensitive(body: Mapping[str, object]) -> bool:
+    """Whether a variable is declared ``sensitive`` (or ``ephemeral``, which is never kept)."""
+    return any(str(body.get(k, "false")).lower() == "true" for k in ("sensitive", "ephemeral"))
+
+
+def _hidden(name: str, value: AttrValue, hider: Hider, *, secret: bool) -> AttrValue:
+    if value.is_unknown:
+        if (secret or is_secret_name(name)) and not (value.reason or "").startswith(NO_VALUE):
+            return AttrValue.unknown(f"variable {name}: {NOT_SHOWN}", origin=value.origin)
+        return value
+    kept = (hider.secret if secret else hider.named)(value.value, name)
+    return value if kept == value.value else value.model_copy(update={"value": kept})
 
 
 def _typed(

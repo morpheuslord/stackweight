@@ -26,6 +26,8 @@ class Sandbox:
     def __init__(self, root: Path) -> None:
         """Confine reads to ``root``."""
         self.root = root.resolve()
+        self.texts: set[str] = set()
+        """The text of every file read, which may hold a secret."""
 
     def resolve(self, path: str, base: Path) -> Path | Unknown:
         """Resolve ``path`` against ``base`` and check it stays inside the root.
@@ -47,9 +49,11 @@ class Sandbox:
         if target.stat().st_size > MAX_FILE_BYTES:
             return Unknown.of(f"file too large to read: {path}")
         try:
-            return target.read_text(encoding="utf-8")
+            text = target.read_text(encoding="utf-8")
         except UnicodeDecodeError:
             return Unknown.of(f"file is not UTF-8 text: {path}")
+        self.texts.add(text)
+        return text
 
     def exists(self, path: str, base: Path) -> bool | Unknown:
         """Whether the file exists inside the root."""

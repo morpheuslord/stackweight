@@ -15,8 +15,9 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from fnmatch import fnmatchcase
 from pathlib import Path
-from typing import Any, Final
+from typing import Any, Final, cast
 
+from stackweight.hiding.values import hide_named
 from stackweight.ingest.tree import Tree
 from stackweight.models.parsed_stack import StackWarning
 from stackweight.models.values import JSONValue, Origin
@@ -250,7 +251,7 @@ class _Render:
         given = _merged(self.given.inline, given)
         for key, value in self.given.settings.items():
             _put(given, key, value)
-        return _merged(given, chart.values)
+        return cast("dict[str, Any]", hide_named(_merged(given, chart.values)))
 
     def _file(self, path: Path) -> str | None:
         try:
@@ -338,7 +339,7 @@ class _Render:
         for name, part, _ in named if depth < _MAX_DEPTH else ():
             mine = values.get(name)
             given = dict(mine) if isinstance(mine, dict) else {}
-            inner = _merged(given, part.values)
+            inner = cast("dict[str, Any]", hide_named(_merged(given, part.values)))
             if isinstance(shared, dict):
                 own = inner.get("global")
                 inner["global"] = _merged(shared, own if isinstance(own, dict) else {})

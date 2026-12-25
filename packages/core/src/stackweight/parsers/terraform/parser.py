@@ -7,6 +7,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from stackweight.catalog.schema import DataSourceAssumption
+from stackweight.hiding.files import secrets_of_files
 from stackweight.models.parsed_stack import (
     SCHEMA_VERSION,
     InventoryStats,
@@ -90,7 +91,8 @@ class TerraformParser:
         module_dir = root_dir
         scan_time = self.clock()
         stack_root, module_dir = stack_root.resolve(), module_dir.resolve()
-        evaluator = TerraformEvaluator(default_registry(stack_root, scan_time))
+        functions = default_registry(stack_root, scan_time)
+        evaluator = TerraformEvaluator(functions)
         state = ParseState(
             root=stack_root,
             root_module=module_dir,
@@ -110,7 +112,10 @@ class TerraformParser:
         found = ModuleEvaluator(state, call).run()
         stack = self._assemble(state, scan_time)
         extra = {"outputs": _outputs(config, found), "states": _states(state, config, module_dir)}
-        return RootParse(stack.model_copy(update=extra), frozenset(state.files_parsed))
+        texts = functions.sandbox.texts if functions.sandbox is not None else ()
+        files = frozenset(state.files_parsed)
+        secrets = secrets_of_files(texts) | state.hider.found
+        return RootParse(stack.model_copy(update=extra), files, secrets)
 
     def _assemble(self, state: ParseState, scan_time: datetime) -> ParsedStack:
         resources = sorted(state.resources.values(), key=lambda r: r.address)

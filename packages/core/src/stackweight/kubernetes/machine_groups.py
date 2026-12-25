@@ -12,14 +12,11 @@ which of them is a control plane and which only runs pods:
 - RKE2: ``rke2-server`` and ``rke2-agent`` (https://docs.rke2.io/install/quickstart);
 - MicroK8s: every machine runs pods (https://microk8s.io/docs/clustering).
 
-The script is only read, never run.
+The scripts are read by :mod:`stackweight.kubernetes.start_scripts`.
 """
 
 from __future__ import annotations
 
-import base64
-import binascii
-import re
 from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import dataclass
 from typing import Final
@@ -35,6 +32,7 @@ from stackweight.kubernetes.pools import (
     known_list,
     own_pool,
 )
+from stackweight.kubernetes.start_scripts import Role, role_of
 from stackweight.models.graph import Edge
 from stackweight.models.resource import Resource
 from stackweight.models.values import AttrValue, JSONValue, Unknown
@@ -74,48 +72,6 @@ _TEMPLATES: Final = frozenset(
     }
 )
 _SCRIPTS: Final = ("user_data", "user_data_base64", "custom_data", "metadata_startup_script")
-_MAX_SCRIPT: Final = 262_144
-_BASE64: Final = re.compile(r"[A-Za-z0-9+/\s]{24,}={0,2}\s*")
-
-_KUBEADM: Final = re.compile(r"\bkubeadm\s+(init|join)\b([^\n]*(?:\\\n[^\n]*)*)")
-_K3S: Final = re.compile(r"get\.k3s\.io|\bk3s\s+(?:server|agent)\b|\bINSTALL_K3S_")
-_K3S_AGENT: Final = re.compile(r"\bK3S_URL=|\bk3s\s+agent\b|INSTALL_K3S_EXEC=[\"']?agent\b")
-_RKE2: Final = re.compile(r"get\.rke2\.io|\brke2-(?:server|agent)\b|\bINSTALL_RKE2_")
-_RKE2_AGENT: Final = re.compile(r"\brke2-agent\b|INSTALL_RKE2_TYPE=[\"']?agent\b")
-_MICROK8S: Final = re.compile(
-    r"\bsnap\s+install\s+microk8s\b|\bmicrok8s\s+(?:join|status|enable)\b"
-)
-
-
-@dataclass(frozen=True, slots=True)
-class _Role:
-    """What a start script installs."""
-
-    distribution: str
-    control_plane: bool
-
-
-def _decoded(text: str) -> str:
-    """Return a script; clouds take them as base64."""
-    if not _BASE64.fullmatch(text):
-        return text
-    try:
-        return base64.b64decode("".join(text.split()), validate=True).decode("utf-8")
-    except (binascii.Error, UnicodeDecodeError, ValueError):
-        return text
-
-
-def _role(script: str) -> _Role | None:
-    text = _decoded(script[:_MAX_SCRIPT])
-    kubeadm = _KUBEADM.findall(text)
-    if kubeadm:
-        leads = any(word == "init" or "--control-plane" in rest for word, rest in kubeadm)
-        return _Role("kubeadm", leads)
-    if _RKE2.search(text):
-        return _Role("rke2", _RKE2_AGENT.search(text) is None)
-    if _K3S.search(text):
-        return _Role("k3s", _K3S_AGENT.search(text) is None)
-    return _Role("microk8s", True) if _MICROK8S.search(text) else None
 
 
 def _scripts(resource: Resource) -> Iterator[str]:
@@ -216,12 +172,12 @@ def self_managed_clusters(
     if not machines:
         return described
     templates = _templates(resources, edges)
-    groups: dict[tuple[str, str], list[tuple[Resource, _Role]]] = {}
+    groups: dict[tuple[str, str], list[tuple[Resource, Role]]] = {}
     for resource in sorted(machines, key=lambda r: r.address):
         if resource.derived_from is not None:
             continue
         sources = [resource, *(resources[t] for t in templates.get(resource.address, ()))]
-        roles = (_role(script) for source in sources for script in _scripts(source))
+        roles = (role_of(script) for source in sources for script in _scripts(source))
         role = next((r for r in roles if r is not None), None)
         if role is not None:
             key = (MACHINE_TYPES[resource.type].cloud, str(_region(resource.placement.region)))

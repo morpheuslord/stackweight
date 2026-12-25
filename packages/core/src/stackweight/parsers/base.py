@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Protocol, runtime_checkable
 
@@ -53,10 +53,13 @@ class RootParse:
         stack: The parsed root, with addresses as the parser writes them.
         files_parsed: Files the parser read, relative to the stack root, so the registry can
             count a file shared by two roots once.
+        secrets: Texts that must not stay in the stack, such as those of files the code reads.
+            The registry replaces them.
     """
 
     stack: ParsedStack
     files_parsed: frozenset[str]
+    secrets: frozenset[str] = field(default=frozenset(), repr=False)
 
 
 class RootParser(Protocol):

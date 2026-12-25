@@ -193,6 +193,7 @@ class TaskFlattener:
             vars=_mapping(item.get("vars")),
             block_vars=dict(ctx.block_vars),
             register_as=str(item["register"]) if item.get("register") else None,
+            no_log=str(item.get("no_log", "no")).lower() not in ("no", "false", "none"),
             module_defaults=defaults,
             role=ctx.role,
             section=ctx.section,

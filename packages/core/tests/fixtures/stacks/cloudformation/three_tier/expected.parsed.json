@@ -2001,7 +2001,7 @@
      },
      "reason": "known after apply: cloudformation.aws_elasticache_replication_group.Cache; known after apply: cloudformation.aws_rds_cluster.Database; known after apply: cloudformation.aws_s3_bucket.MediaBucket; known after apply: the stack name",
      "source": "unknown",
-     "value": "#!/bin/bash\ndnf install -y amazon-cloudwatch-agent\ncat > /etc/app.env <<EOF\nDATABASE=${cloudformation.aws_rds_cluster.Database.endpoint_address}\nCACHE=${cloudformation.aws_elasticache_replication_group.Cache.primary_end_point_address}\nBUCKET=${cloudformation.aws_s3_bucket.MediaBucket.id}\nEOF\nsystemctl enable --now app\n/opt/aws/bin/cfn-signal -e $? --stack ${aws.stack_name} --resource ServerFleet --region eu-west-1\n"
+     "value": "(script hidden: 9 lines)\n${cloudformation.aws_rds_cluster.Database.endpoint_address}\n${cloudformation.aws_elasticache_replication_group.Cache.primary_end_point_address}\n${cloudformation.aws_s3_bucket.MediaBucket.id}\n${aws.stack_name}"
     },
     "vpc_security_group_ids": {
      "origin": {

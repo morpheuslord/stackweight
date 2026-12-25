@@ -14,6 +14,7 @@ from collections.abc import Iterator, Mapping
 from dataclasses import dataclass
 from typing import Final, Literal
 
+from stackweight.hiding.values import HIDDEN
 from stackweight.models.resource import Resource
 from stackweight.models.values import AttrValue, Source
 from stackweight.providers import canonical_type
@@ -140,7 +141,7 @@ def text_of(value: AttrValue | None) -> str | None:
     if value is None or value.is_unknown or not isinstance(value.value, str):
         return None
     text = value.value.strip()
-    return text if text and "${" not in text else None
+    return text if text and "${" not in text and HIDDEN not in text else None
 
 
 def _place(resource: Resource, scope: Scope) -> str:

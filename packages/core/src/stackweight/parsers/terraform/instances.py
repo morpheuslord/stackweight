@@ -4,9 +4,10 @@ from __future__ import annotations
 
 import functools
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 from stackweight.catalog.schema import DataSourceAssumption
+from stackweight.hiding.values import Hider
 from stackweight.models.graph import Edge, EdgeKind
 from stackweight.models.parsed_stack import UnknownRecord
 from stackweight.models.resource import Resource
@@ -65,6 +66,7 @@ class InstanceBuilder:
     resources: Mapping[str, Resource]
     catalog_assumptions: Mapping[str, DataSourceAssumption]
     is_root: bool
+    hider: Hider
 
     def build(
         self, block: RawBlock, inst: ExpandedInstance, providers: ProviderConfigs
@@ -79,6 +81,7 @@ class InstanceBuilder:
             if key in META_ARGUMENTS:
                 continue
             detail = self.evaluator.evaluate_detailed(expr, inst.scope)
+            detail = replace(detail, value=self.hider.named(detail.value, key))
             attrs[key] = attr_value(detail, block.origin)
             values[key] = detail.value
             provenance[key] = detail.provenance

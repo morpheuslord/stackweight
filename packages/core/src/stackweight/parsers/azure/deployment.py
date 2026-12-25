@@ -6,6 +6,7 @@ import re
 from collections.abc import Callable, Mapping
 from typing import Any, Final
 
+from stackweight.hiding.values import hide_named
 from stackweight.parsers.azure.blanks import Blank, EvalError
 from stackweight.parsers.azure.context import CONTEXT, FILE_FUNCTIONS, list_function
 from stackweight.parsers.azure.convert import as_type
@@ -183,7 +184,7 @@ class Deployment(FileScope):
             return _masked(value, _secret(self.path, key))
         if value is MISSING:
             return self._no_value(key)
-        value = as_type(value, declared.type, key)
+        value = hide_named(as_type(value, declared.type, key), key)
         if declared.allowed is not None and isinstance(value, str | int):
             self._check_allowed(key, value)
         return value

@@ -34,6 +34,7 @@ from stackweight.parsers.ansible.loader import load_project, load_vars_file
 from stackweight.parsers.ansible.models import AnsibleProject, Play, Role, RoleRef, Task
 from stackweight.parsers.ansible.modules_map import UNDEFINED, ModuleMapper, PendingReference
 from stackweight.parsers.ansible.runner import TaskRunner
+from stackweight.parsers.ansible.secrets import hidden_variables, hide_project, hide_settings
 from stackweight.parsers.ansible.templating import Rendered, is_template
 from stackweight.parsers.ansible.variables import resolve_host, task_variables
 from stackweight.parsers.base import ParseOptions, RootParse
@@ -101,6 +102,7 @@ class AnsibleParser:
         project = load_project(
             root_dir, stack_root=stack_root, known_modules=self.mapper.known_modules
         )
+        hide_project(project)
         run = _Run(self, project, stack_root.resolve(), options)
         run.all_playbooks()
         stack = run.assemble(created_at, root_dir)
@@ -120,7 +122,7 @@ class _Run:
         self.templar = parser.runner.templar
         self.project = project
         self.stack_root = stack_root
-        self.extra_vars = dict(options.extra_vars)
+        self.extra_vars = hidden_variables(options.extra_vars)
         self.resources: dict[str, Resource] = {}
         self.unknowns: list[UnknownRecord] = []
         self.names: dict[str, str] = {}
@@ -185,7 +187,7 @@ class _Run:
                     "ansible_vars_file_missing", f"vars file {entry} was not read", play.origin
                 )
                 continue
-            loaded.append(data)
+            loaded.append(hidden_variables(data))
         self.warnings.extend(w for w in self.project.warnings if w not in self.warnings)
         return loaded
 
@@ -232,7 +234,7 @@ class _Run:
         prefix = f"{ADDRESS_PREFIX}{ctx.stem}.{name}"
         outcome = self.runner.run(task, variables, address_prefix=prefix, name=name)
         for resource in outcome.resources:
-            self.resources[resource.address] = resource
+            self.resources[resource.address] = hide_settings(resource) if task.no_log else resource
             spec = self.parser.mapper.mapping(task.module)
             if spec is not None and spec.placement.region_via:
                 self.region_via[resource.address] = spec.placement.region_via
@@ -250,7 +252,7 @@ class _Run:
             )
         if short == "include_vars":
             self._include_vars(ctx, task, outcome.args)
-        ctx.facts.update(outcome.facts)
+        ctx.facts.update(hidden_variables(outcome.facts))
         if task.register_as and outcome.registered is not None:
             ctx.facts[task.register_as] = outcome.registered
 
@@ -292,7 +294,7 @@ class _Run:
         for candidate in (base / name, base.parent / "vars" / name, base / "vars" / name):
             data = load_vars_file(self.project, self.stack_root, candidate.as_posix())
             if data is not None:
-                ctx.facts.update(data)
+                ctx.facts.update(hidden_variables(data))
                 return
         self._warn(
             "ansible_vars_file_missing", f"include_vars file {name} was not read", task.origin

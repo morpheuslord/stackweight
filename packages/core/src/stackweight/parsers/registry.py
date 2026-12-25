@@ -35,6 +35,7 @@ from typing import Final
 
 from stackweight.catalog.loader import Catalog
 from stackweight.catalog.schema import DataSourceAssumption
+from stackweight.hiding.stack import without_secrets
 from stackweight.history.system import SystemSettings, with_roots
 from stackweight.ingest.archive import ExtractionResult
 from stackweight.ingest.inventory import StackInventory, detect_stack
@@ -174,7 +175,9 @@ class StackParser:
             part = self.terraform.parse_root_with_files(base / tf_root, base, tf_options)
             if many_tf:
                 part = RootParse(
-                    _rename(part.stack, _prefixer(f"{tf_root.as_posix()}:")), part.files_parsed
+                    _rename(part.stack, _prefixer(f"{tf_root.as_posix()}:")),
+                    part.files_parsed,
+                    part.secrets,
                 )
             parts.append(_from_root(part, f"terraform:{tf_root.as_posix()}"))
         parts.extend(self._ansible_parts(base, inventory, options, warnings))
@@ -185,6 +188,7 @@ class StackParser:
                 parts.extend(self._framework_parts(framework, base, roots, own))
         parts = _really_unused(parts, several_formats=len(inventory.roots) > 1)
         merged = _merge(inventory, parts, warnings, created_at)
+        merged = without_secrets(merged, [s for part in parts for s in part.secrets])
         repeats = repeated_workloads(merged.resources)
         if repeats:
             merged = merged.model_copy(update={"warnings": [*merged.warnings, *repeats]})
@@ -212,7 +216,9 @@ class StackParser:
             part = self.ansible.parse_root_with_files(base / an_root, base, options)
             if many:
                 infix = f"{ANSIBLE_PREFIX}{an_root.as_posix()}:"
-                part = RootParse(_rename(part.stack, _infixer(infix)), part.files_parsed)
+                part = RootParse(
+                    _rename(part.stack, _infixer(infix)), part.files_parsed, part.secrets
+                )
             yield part
 
     def _framework_parts(
@@ -233,7 +239,7 @@ class StackParser:
             return
         for root, prefix in zip(roots, prefixes, strict=True):
             part = parser.parse_root_with_files(base / root, base, options)
-            yield RootParse(_rename(part.stack, _prefixer(prefix)), part.files_parsed)
+            yield RootParse(_rename(part.stack, _prefixer(prefix)), part.files_parsed, part.secrets)
 
 
 def _known_frameworks() -> str:
@@ -369,7 +375,7 @@ def _really_unused(parts: list[RootParse], *, several_formats: bool) -> list[Roo
                 if w.code != "unknown_parameter" or w.message in everywhere
             ]
             stack = part.stack.model_copy(update={"warnings": kept})
-            part = RootParse(stack, part.files_parsed)
+            part = RootParse(stack, part.files_parsed, part.secrets)
         out.append(part)
     return out
 
@@ -464,7 +470,7 @@ def _from_root(part: RootParse, root: str) -> RootParse:
         "outputs": [o.model_copy(update={"deployment": root}) for o in part.stack.outputs],
         "states": [s.model_copy(update={"deployment": root}) for s in part.stack.states],
     }
-    return RootParse(part.stack.model_copy(update=named), part.files_parsed)
+    return RootParse(part.stack.model_copy(update=named), part.files_parsed, part.secrets)
 
 
 def _renamed_resource(

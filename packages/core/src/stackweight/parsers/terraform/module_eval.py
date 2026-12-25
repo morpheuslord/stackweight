@@ -13,6 +13,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from stackweight.catalog.schema import DataSourceAssumption
+from stackweight.hiding.values import Hider
 from stackweight.models.graph import Edge
 from stackweight.models.parsed_stack import StackWarning, StateStore, UnknownRecord
 from stackweight.models.resource import Resource
@@ -39,6 +40,7 @@ from stackweight.parsers.terraform.references import Reference, find_references,
 from stackweight.parsers.terraform.remote_state import REMOTE_STATE, read_store
 from stackweight.parsers.terraform.scope import Provenance, Scope
 from stackweight.parsers.terraform.variables import (
+    is_sensitive,
     resolve_variables,
     value_files,
     variable_unknown_records,
@@ -66,6 +68,7 @@ class ParseState:
     modules: dict[Path, ModuleConfig] = field(default_factory=dict)
     unsupported: set[str] = field(default_factory=set)
     states: list[StateStore] = field(default_factory=list)
+    hider: Hider = field(default_factory=Hider)
 
     def load(self, path: Path) -> ModuleConfig:
         """Load a module directory once and record its files and warnings."""
@@ -131,7 +134,12 @@ class ModuleEvaluator:
             provenance=self.provenance,
         )
         self.builder = InstanceBuilder(
-            self.ev, self._targets, state.resources, state.catalog_assumptions, call.inputs is None
+            self.ev,
+            self._targets,
+            state.resources,
+            state.catalog_assumptions,
+            call.inputs is None,
+            state.hider,
         )
 
     def run(self) -> ModuleResult:
@@ -161,7 +169,7 @@ class ModuleEvaluator:
     def _variables(self) -> None:
         config, state = self.call.config, self.state
         if self.call.inputs is None:
-            values = resolve_variables(config, state.root, state.options, self.ev)
+            values = resolve_variables(config, state.root, state.options, self.ev, state.hider)
             state.files_parsed.update(
                 _rel(p, state.root)
                 for p in value_files(config.path, state.options)
@@ -195,7 +203,9 @@ class ModuleEvaluator:
                 value = converter.convert(given.value, block.body.get("type"))
             except EvalError as exc:
                 value = Unknown.of(f"variable {name}: {exc}")
-            self.var[name] = value
+            secret = is_sensitive(block.body)
+            hide = state.hider.secret if secret else state.hider.named
+            self.var[name] = hide(value, name)
             self.provenance[f"var.{name}"] = given.provenance
 
     def _graph(self) -> tuple[dict[str, RawBlock], dict[str, set[str]]]:
@@ -241,7 +251,7 @@ class ModuleEvaluator:
             detail = self.ev.evaluate_detailed(block.body[name], self.scope)
             self.local_targets[name] = self._collect(block.body[name], self.scope)
             if not poisoned:
-                self.local[name] = detail.value
+                self.local[name] = self.state.hider.named(detail.value, name)
                 self.provenance[node] = detail.provenance
         elif node.startswith("provider:"):
             own = ProviderConfigs.from_blocks([block], self.scope, self.ev)

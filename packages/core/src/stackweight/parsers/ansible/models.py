@@ -33,6 +33,7 @@ class Task(BaseModel):
         when: Every condition that applies, outer blocks first.
         vars: The task's own ``vars``.
         block_vars: Variables of the enclosing blocks and includes, inner ones winning.
+        no_log: Whether the task hides what it does (``no_log``).
         register_as: Variable the task's result is registered as (``register``).
         module_defaults: ``module_defaults`` of the play, blocks and task, merged.
         role: The role the task belongs to, if any.
@@ -53,6 +54,7 @@ class Task(BaseModel):
     vars: dict[str, Any] = Field(default_factory=dict)
     block_vars: dict[str, Any] = Field(default_factory=dict)
     register_as: str | None = None
+    no_log: bool = False
     module_defaults: dict[str, Any] = Field(default_factory=dict)
     role: str | None = None
     section: Section = "tasks"
