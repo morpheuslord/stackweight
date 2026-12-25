@@ -105,6 +105,12 @@
   description: Average bytes kept in the archive storage class over the month.
 - key: infrequent_access_read_bytes_per_month
   description: Bytes read from infrequent access or archive storage each month.
+- key: glacier_instant_read_bytes_per_month
+  description: Bytes read from Glacier Instant Retrieval storage each month.
+- key: infrequent_access_early_deleted_byte_months
+  description: Bytes deleted, overwritten or moved from infrequent access storage before 30 days, times the months that were left (half a month for objects deleted after 15 days).
+- key: glacier_instant_early_deleted_byte_months
+  description: Bytes deleted, overwritten or moved from Glacier Instant Retrieval before 90 days, times the months that were left.
 - key: io_requests_per_month
   description: Disk read and write requests each month.
 - key: one_zone_stored_bytes

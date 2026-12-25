@@ -8,6 +8,23 @@ derived_from_infracost: true
 references:
   - https://cloud.google.com/sql/pricing
   - https://cloud.google.com/sql/docs/mysql/extended-support
+  - https://docs.cloud.google.com/sql/docs/postgres/db-versions
+  - https://docs.cloud.google.com/sql/docs/mysql/db-versions
+tables:
+  # The day each version starts to pay for extended support.
+  extended_support:
+    MYSQL_5_6: "2025-05-01"
+    MYSQL_5_7: "2025-05-01"
+    MYSQL_8_0: "2027-01-01"
+    POSTGRES_9_6: "2025-05-01"
+    POSTGRES_10: "2025-05-01"
+    POSTGRES_11: "2025-05-01"
+    POSTGRES_12: "2025-05-01"
+    POSTGRES_13: "2026-02-01"
+    POSTGRES_14: "2027-02-01"
+    POSTGRES_15: "2028-02-01"
+    POSTGRES_16: "2029-02-01"
+    POSTGRES_17: "2030-02-01"
 components:
   - id: vcpu_hours
     unit: vCPU-hour
@@ -53,11 +70,19 @@ components:
   - id: extended_support
     unit: vCPU-hour
     quantity: "month_hours * spec.vcpu"
-    when: "!(has(attrs.settings[0].activation_policy) && attrs.settings[0].activation_policy == 'NEVER') && attrs.database_version in ['MYSQL_5_6', 'MYSQL_5_7', 'POSTGRES_9_6', 'POSTGRES_10', 'POSTGRES_11', 'POSTGRES_12'] && !(attrs.settings[0].tier in ['db-f1-micro', 'db-g1-small'])"
+    when: "!(has(attrs.settings[0].activation_policy) && attrs.settings[0].activation_policy == 'NEVER') && attrs.database_version in tables.extended_support && tables.extended_support[attrs.database_version] <= priced_on && !(attrs.settings[0].tier in ['db-f1-micro', 'db-g1-small'])"
     price:
       service: Cloud SQL
       filters:
         description_prefix: "Cloud SQL for ${attrs.database_version.startsWith('POSTGRES') ? 'PostgreSQL' : (attrs.database_version.startsWith('MYSQL') ? 'MySQL' : 'SQL Server')}: ${attrs.settings[0].availability_type == 'REGIONAL' ? 'Regional' : 'Zonal'} - ${(attrs.settings[0].tier.startsWith('db-perf-optimized') || attrs.settings[0].tier.startsWith('db-c4a')) ? 'Enterprise Plus ' : ''}Extended support vCPU v${attrs.database_version.capture('([0-9]+_?[0-9]*)$').replace('_', '')} in"
+  - id: extended_support_shared_core
+    unit: hour
+    quantity: "month_hours"
+    when: "!(has(attrs.settings[0].activation_policy) && attrs.settings[0].activation_policy == 'NEVER') && attrs.database_version in tables.extended_support && tables.extended_support[attrs.database_version] <= priced_on && attrs.settings[0].tier in ['db-f1-micro', 'db-g1-small']"
+    price:
+      service: Cloud SQL
+      filters:
+        description_prefix: "Cloud SQL for ${attrs.database_version.startsWith('POSTGRES') ? 'PostgreSQL' : 'MySQL'}: ${attrs.settings[0].availability_type == 'REGIONAL' ? 'Regional' : 'Zonal'} - Extended support ${attrs.settings[0].tier.replace('db-', '')} v${attrs.database_version.capture('([0-9]+_?[0-9]*)$').replace('_', '')} in"
 gaps:
   - id: sql_server_licence
     when: "attrs.database_version.startsWith('SQLSERVER') && !attrs.database_version.contains('EXPRESS')"

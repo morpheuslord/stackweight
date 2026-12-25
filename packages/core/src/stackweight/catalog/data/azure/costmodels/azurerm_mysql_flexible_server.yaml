@@ -44,3 +44,11 @@ components:
       filters:
         productName: Azure Database for MySQL Flexible Server Backup Storage
         meterName: Backup Storage LRS Data Stored
+gaps:
+  - id: extended_support
+    when: "has(attrs.version) && ((string(attrs.version).startsWith('5.7') && '2026-10-01' <= priced_on) || (string(attrs.version).startsWith('8.0') && '2027-02-01' <= priced_on))"
+    reason: >-
+      this MySQL version is past the end of Azure's standard support and pays for every vCore
+      hour on top (https://learn.microsoft.com/azure/mysql/concepts-version-policy); the price
+      snapshot has no meter for it yet, so add it under services in the load definitions with
+      the price from the Azure Database for MySQL page

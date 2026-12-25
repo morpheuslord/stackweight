@@ -20,6 +20,7 @@ from stackweight.catalog.schema import (
     LinkRule,
     ManualUsageKey,
     SharedTables,
+    SwapRule,
     UsageMapping,
 )
 from stackweight.pricing.pages import PricePage
@@ -64,6 +65,7 @@ class CatalogContent:
     allowances: list[Located[FreeAllowance]] = field(default_factory=list)
     manual_keys: list[Located[ManualUsageKey]] = field(default_factory=list)
     plans: list[Located[FlatRatePlan]] = field(default_factory=list)
+    swaps: list[Located[SwapRule]] = field(default_factory=list)
     account_charges: list[Located[AccountCharge]] = field(default_factory=list)
     automatic: list[Located[AutomaticDiscount]] = field(default_factory=list)
     commitment_names: list[Located[CommitmentName]] = field(default_factory=list)

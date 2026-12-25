@@ -1,0 +1,181 @@
+# Days on which a version leaves standard support and extended support is charged, from the release
+# calendars of each service, and the names the price list gives those versions. The expressions
+# compare them with `priced_on`, the day of the price snapshot. A version that is not listed has
+# no date so far. Read again when a service adds a version: the last look was on 2026-12-25.
+references:
+  - https://docs.aws.amazon.com/eks/latest/userguide/kubernetes-versions.html
+  - https://docs.aws.amazon.com/AmazonRDS/latest/PostgreSQLReleaseNotes/postgresql-release-calendar.html
+  - https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/MySQL.Concepts.VersionMgmt.html
+  - https://docs.aws.amazon.com/AmazonRDS/latest/AuroraPostgreSQLReleaseNotes/aurorapostgresql-release-calendar.html
+  - https://docs.aws.amazon.com/AmazonRDS/latest/AuroraMySQLReleaseNotes/AuroraMySQL.release-calendars.html
+  - https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/extended-support-versions.html
+  - https://docs.aws.amazon.com/opensearch-service/latest/developerguide/what-is.html
+tables:
+  eks_extended_support:
+    "1.23": "2023-10-11"
+    "1.24": "2024-01-31"
+    "1.25": "2024-05-01"
+    "1.26": "2024-06-11"
+    "1.27": "2024-07-24"
+    "1.28": "2024-11-26"
+    "1.29": "2025-03-23"
+    "1.30": "2025-07-23"
+    "1.31": "2025-11-26"
+    "1.32": "2026-03-23"
+    "1.33": "2026-07-29"
+    "1.34": "2026-12-02"
+    "1.35": "2027-03-27"
+    "1.36": "2027-08-02"
+    "1.37": "2027-12-01"
+  # "<engine>:<major version>" of a database; the rate doubles for most engines in year three.
+  rds_extended_support:
+    "postgres:11": "2024-04-01"
+    "aurora-postgresql:11": "2024-04-01"
+    "postgres:12": "2025-03-01"
+    "aurora-postgresql:12": "2025-03-01"
+    "postgres:13": "2026-03-01"
+    "aurora-postgresql:13": "2026-03-01"
+    "postgres:14": "2027-03-01"
+    "aurora-postgresql:14": "2027-03-01"
+    "postgres:15": "2028-03-01"
+    "aurora-postgresql:15": "2028-03-01"
+    "postgres:16": "2029-03-01"
+    "aurora-postgresql:16": "2029-03-01"
+    "postgres:17": "2030-03-01"
+    "aurora-postgresql:17": "2030-03-01"
+    "postgres:18": "2031-03-01"
+    "aurora-postgresql:18": "2031-03-01"
+    "mysql:5.7": "2024-03-01"
+    "mysql:8.0": "2026-08-01"
+    "mysql:8.4": "2029-08-01"
+    "aurora-mysql:5.7": "2024-12-01"
+    "aurora-mysql:8.0": "2028-05-01"
+  rds_extended_year_three:
+    "postgres:11": "2026-04-01"
+    "aurora-postgresql:11": "2026-04-01"
+    "postgres:12": "2027-03-01"
+    "aurora-postgresql:12": "2027-03-01"
+    "postgres:13": "2028-03-01"
+    "aurora-postgresql:13": "2028-03-01"
+    "postgres:14": "2029-03-01"
+    "aurora-postgresql:14": "2029-03-01"
+    "postgres:15": "2030-03-01"
+    "aurora-postgresql:15": "2030-03-01"
+    "postgres:16": "2031-03-01"
+    "aurora-postgresql:16": "2031-03-01"
+    "postgres:17": "2032-03-01"
+    "aurora-postgresql:17": "2032-03-01"
+    "postgres:18": "2033-03-01"
+    "aurora-postgresql:18": "2033-03-01"
+    "mysql:5.7": "2026-03-01"
+    "mysql:8.0": "2028-08-01"
+    "mysql:8.4": "2031-08-01"
+    "aurora-mysql:5.7": "2026-12-01"
+    "aurora-mysql:8.0": "9999-12-31"
+  rds_extended_name:
+    "postgres:11": "PostgreSQL11"
+    "aurora-postgresql:11": "AuroraPostgreSQL11"
+    "postgres:12": "PostgreSQL12"
+    "aurora-postgresql:12": "AuroraPostgreSQL12"
+    "postgres:13": "PostgreSQL13"
+    "aurora-postgresql:13": "AuroraPostgreSQL13"
+    "postgres:14": "PostgreSQL14"
+    "aurora-postgresql:14": "AuroraPostgreSQL14"
+    "postgres:15": "PostgreSQL15"
+    "aurora-postgresql:15": "AuroraPostgreSQL15"
+    "postgres:16": "PostgreSQL16"
+    "aurora-postgresql:16": "AuroraPostgreSQL16"
+    "postgres:17": "PostgreSQL17"
+    "aurora-postgresql:17": "AuroraPostgreSQL17"
+    "postgres:18": "PostgreSQL18"
+    "aurora-postgresql:18": "AuroraPostgreSQL18"
+    "mysql:5.7": "MySQL5.7"
+    "mysql:8.0": "MySQL8.0"
+    "mysql:8.4": "MySQL8.4"
+    "aurora-mysql:5.7": "AuroraMySQL2"
+    "aurora-mysql:8.0": "AuroraMySQL3"
+  cache_extended_support:
+    "4": "2026-02-01"
+    "5": "2026-02-01"
+    "6": "2027-02-01"
+  cache_extended_year_three:
+    "4": "2028-02-01"
+    "5": "2028-02-01"
+    "6": "2029-02-01"
+  # Charged by normalized instance hour from the first day and, for some versions, as much as the
+  # instances themselves from the second.
+  search_extended_support:
+    "Elasticsearch_1.5": "2025-11-07"
+    "Elasticsearch_2.3": "2025-11-07"
+    "Elasticsearch_5.1": "2025-11-07"
+    "Elasticsearch_5.3": "2025-11-07"
+    "Elasticsearch_5.5": "2025-11-07"
+    "Elasticsearch_6.0": "2025-11-07"
+    "Elasticsearch_6.2": "2025-11-07"
+    "Elasticsearch_6.3": "2025-11-07"
+    "Elasticsearch_6.4": "2025-11-07"
+    "Elasticsearch_6.5": "2025-11-07"
+    "Elasticsearch_6.7": "2025-11-07"
+    "Elasticsearch_7.1": "2025-11-07"
+    "Elasticsearch_7.4": "2025-11-07"
+    "Elasticsearch_7.7": "2025-11-07"
+    "Elasticsearch_7.8": "2025-11-07"
+    "OpenSearch_1.0": "2025-11-07"
+    "OpenSearch_1.1": "2025-11-07"
+    "OpenSearch_1.2": "2025-11-07"
+    "OpenSearch_2.3": "2025-11-07"
+    "OpenSearch_2.5": "2025-11-07"
+    "OpenSearch_2.7": "2025-11-07"
+    "OpenSearch_2.9": "2025-11-07"
+    "Elasticsearch_5.6": "2025-11-07"
+    "Elasticsearch_6.8": "2027-11-07"
+    "Elasticsearch_7.9": "2027-11-07"
+    "Elasticsearch_7.10": "2027-11-07"
+    "OpenSearch_1.3": "2027-11-07"
+    "OpenSearch_2.11": "2027-11-07"
+    "OpenSearch_2.13": "2027-11-07"
+    "OpenSearch_2.15": "2027-11-07"
+    "OpenSearch_2.17": "2027-11-07"
+    "OpenSearch_2.19": "2027-11-07"
+  search_extended_full_price:
+    "Elasticsearch_1.5": "2026-11-07"
+    "Elasticsearch_2.3": "2026-11-07"
+    "Elasticsearch_5.1": "2026-11-07"
+    "Elasticsearch_5.3": "2026-11-07"
+    "Elasticsearch_5.5": "2026-11-07"
+    "Elasticsearch_6.0": "2026-11-07"
+    "Elasticsearch_6.2": "2026-11-07"
+    "Elasticsearch_6.3": "2026-11-07"
+    "Elasticsearch_6.4": "2026-11-07"
+    "Elasticsearch_6.5": "2026-11-07"
+    "Elasticsearch_6.7": "2026-11-07"
+    "Elasticsearch_7.1": "2026-11-07"
+    "Elasticsearch_7.4": "2026-11-07"
+    "Elasticsearch_7.7": "2026-11-07"
+    "Elasticsearch_7.8": "2026-11-07"
+    "OpenSearch_1.0": "2026-11-07"
+    "OpenSearch_1.1": "2026-11-07"
+    "OpenSearch_1.2": "2026-11-07"
+    "OpenSearch_2.3": "2026-11-07"
+    "OpenSearch_2.5": "2026-11-07"
+    "OpenSearch_2.7": "2026-11-07"
+    "OpenSearch_2.9": "2026-11-07"
+  normalized_units:
+    "nano": 0.25
+    "micro": 0.5
+    "small": 1
+    "medium": 2
+    "large": 4
+    "xlarge": 8
+    "2xlarge": 16
+    "3xlarge": 24
+    "4xlarge": 32
+    "6xlarge": 48
+    "8xlarge": 64
+    "9xlarge": 72
+    "10xlarge": 80
+    "12xlarge": 96
+    "16xlarge": 128
+    "18xlarge": 144
+    "24xlarge": 192
+    "32xlarge": 256

@@ -170,3 +170,13 @@
   via: [replicate_source_db]
   target: aws_db_instance
   value: "attrs.storage_throughput"
+- type: aws_rds_cluster_instance
+  attribute: engine_version
+  via: [cluster_identifier]
+  target: aws_rds_cluster
+  value: "attrs.engine_version"
+- type: aws_docdb_cluster_instance
+  attribute: engine_version
+  via: [cluster_identifier]
+  target: aws_docdb_cluster
+  value: "attrs.engine_version"

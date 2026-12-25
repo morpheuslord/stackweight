@@ -16,6 +16,7 @@ Layout of a catalog directory::
         assumptions.yaml            list of DataSourceAssumption
         free_allowances.yaml        list of FreeAllowance
         plans.yaml                  list of FlatRatePlan
+        swaps.yaml                  list of SwapRule
         accounts.yaml               list of AccountCharge: plan fees and credits
         automatic_discounts.yaml    list of AutomaticDiscount
         commitments.yaml            list of CommitmentName
@@ -51,6 +52,7 @@ from stackweight.catalog.schema import (
     LinkRule,
     ManualUsageKey,
     SharedTables,
+    SwapRule,
     UsageMapping,
 )
 from stackweight.catalog.validate import validate_content
@@ -72,6 +74,7 @@ _LIST_FILES: Final[dict[str, type[BaseModel]]] = {
     "assumptions.yaml": DataSourceAssumption,
     "free_allowances.yaml": FreeAllowance,
     "plans.yaml": FlatRatePlan,
+    "swaps.yaml": SwapRule,
     "accounts.yaml": AccountCharge,
     "automatic_discounts.yaml": AutomaticDiscount,
     "commitments.yaml": CommitmentName,
@@ -84,6 +87,7 @@ _LIST_FILE_ATTRS: Final[dict[str, str]] = {
     "assumptions.yaml": "assumptions",
     "free_allowances.yaml": "allowances",
     "plans.yaml": "plans",
+    "swaps.yaml": "swaps",
     "accounts.yaml": "account_charges",
     "automatic_discounts.yaml": "automatic",
     "commitments.yaml": "commitment_names",
@@ -176,6 +180,19 @@ class Catalog:
     def usage_mappings(self, type: str) -> list[UsageMapping]:
         """Return the usage mappings declared for ``type``."""
         return list(self._usage_maps.get(type, ()))
+
+    def swaps(self, type: str) -> list[SwapRule]:
+        """Return the cheaper settings to offer for ``type``, in file order."""
+        return [s.item for s in self._content.swaps if type in s.item.applies_to]
+
+    def tables(self, provider: str) -> dict[str, dict[str, str | float]]:
+        """Return the provider's shared lookup tables."""
+        return {
+            name: table
+            for located in self._content.tables
+            if located.provider == provider
+            for name, table in located.item.tables.items()
+        }
 
     def plans(self, type: str) -> list[FlatRatePlan]:
         """Return the flat-rate plans for ``type``, in file order."""

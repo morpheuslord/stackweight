@@ -9,6 +9,8 @@ references:
   - https://azure.microsoft.com/en-us/pricing/details/postgresql/flexible-server/
   - https://learn.microsoft.com/en-us/azure/postgresql/flexible-server/concepts-compute
 tables:
+  # The day each version starts to pay for extended support.
+  extended_support: {"11": "2026-09-01", "12": "2026-09-01", "13": "2026-09-01", "14": "2027-02-01"}
   series:
     "Dsv3": "Flexible Server General Purpose Dsv3 Series Compute"
     "Ddsv4": "Flexible Server General Purpose Ddsv4 Series Compute"
@@ -90,7 +92,7 @@ components:
   - id: extended_support
     unit: hour
     quantity: "month_hours * double(attrs.sku_name.capture('Standard_[DE]([0-9]+)')) * (has(attrs.high_availability) && size(attrs.high_availability) > 0 ? 2.0 : 1.0)"
-    when: "has(attrs.version) && attrs.version in ['11', '12', '13'] && !attrs.sku_name.startsWith('B_')"
+    when: "has(attrs.version) && string(attrs.version) in tables.extended_support && tables.extended_support[string(attrs.version)] <= priced_on && !attrs.sku_name.startsWith('B_')"
     filters_checked: 2026-12-25
     price:
       service: Azure Database for PostgreSQL

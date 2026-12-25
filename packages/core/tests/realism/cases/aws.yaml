@@ -639,3 +639,87 @@
     aws_cloudwatch_composite_alarm.all: {}
   adjustments: {free_allowances: false}
   expect: {total: '0.90'}
+
+- id: elasticache-serverless-start
+  source: https://aws.amazon.com/elasticache/pricing/
+  read: '2026-12-24'
+  says: '10 GB and 180 million ECPUs in an hour on Valkey: $0.84 and $0.414, total $1.254'
+  stack:
+    aws_elasticache_serverless_cache.c: {engine: valkey}
+  usage:
+    aws_elasticache_serverless_cache.c: {stored_bytes: 10737418240, processing_units_per_month: 180000000.0}
+  adjustments: {month_hours: 1}
+  expect: {total: '1.254'}
+
+- id: elasticache-serverless-spiky
+  source: https://aws.amazon.com/elasticache/pricing/
+  read: '2026-12-24'
+  says: '10 GB with 100 GB for two hours a day, 17.5 GB on average, and 630 million ECPUs an hour: $1.47
+    and $1.449, total $2.919'
+  stack:
+    aws_elasticache_serverless_cache.c: {engine: valkey}
+  usage:
+    aws_elasticache_serverless_cache.c: {stored_bytes: 18790481920, processing_units_per_month: 630000000.0}
+  adjustments: {month_hours: 1}
+  expect: {total: '2.919'}
+
+- id: elasticache-serverless-leaderboard
+  source: https://aws.amazon.com/elasticache/pricing/
+  read: '2026-12-24'
+  says: '100 GB and 5,400 million ECPUs in an hour on Valkey: $8.40 and $12.42, total $20.82'
+  stack:
+    aws_elasticache_serverless_cache.c: {engine: valkey}
+  usage:
+    aws_elasticache_serverless_cache.c: {stored_bytes: 107374182400, processing_units_per_month: 5400000000.0}
+  adjustments: {month_hours: 1}
+  expect: {total: '20.82'}
+
+- id: elasticache-serverless-memcached
+  source: https://aws.amazon.com/elasticache/pricing/
+  read: '2026-12-24'
+  says: '30.83 GB on average and 480 million ECPUs in an hour on Memcached: $3.85 and $1.63, total $5.48'
+  stack:
+    aws_elasticache_serverless_cache.c: {engine: memcached}
+  usage:
+    aws_elasticache_serverless_cache.c: {stored_bytes: 33103460434, processing_units_per_month: 480000000.0}
+  adjustments: {month_hours: 1}
+  expect: {total: '5.48'}
+
+- id: elasticache-valkey-nodes
+  source: https://aws.amazon.com/elasticache/pricing/
+  read: '2026-12-24'
+  says: '12 cache.r7g.xlarge nodes of Valkey at $0.3496 an hour: $4.1952 before data transfer'
+  stack:
+    aws_elasticache_replication_group.r: {engine: valkey, node_type: cache.r7g.xlarge, num_node_groups: 6,
+      replicas_per_node_group: 1, snapshot_retention_limit: 0}
+  adjustments: {month_hours: 1}
+  expect: {total: '4.1952'}
+
+- id: elasticache-memcached-nodes
+  source: https://aws.amazon.com/elasticache/pricing/
+  read: '2026-12-24'
+  says: 'two clusters of 7 cache.r7g.xlarge nodes of Memcached at $0.437 an hour: $6.12 before data
+    transfer'
+  stack:
+    aws_elasticache_cluster.a: {engine: memcached, node_type: cache.r7g.xlarge, num_cache_nodes: 7}
+    aws_elasticache_cluster.b: {engine: memcached, node_type: cache.r7g.xlarge, num_cache_nodes: 7}
+  adjustments: {month_hours: 1}
+  expect: {total: '6.12'}
+
+- id: elasticache-extended-support
+  source: https://aws.amazon.com/elasticache/pricing/
+  read: '2026-12-24'
+  says: 'a cache.m5.large on Redis OSS 5 in Ohio: $0.1560 an hour and 80% more, $0.2808'
+  stack:
+    aws_elasticache_cluster.c: {engine: redis, engine_version: 5.0.6, node_type: cache.m5.large, num_cache_nodes: 1}
+  adjustments: {month_hours: 1}
+  expect: {total: '0.2808'}
+
+- id: eks-extended-support
+  source: https://aws.amazon.com/eks/pricing/
+  read: '2026-12-24'
+  says: 'a cluster on a version in extended support: $0.60 an hour, $432 for 30 days'
+  stack:
+    aws_eks_cluster.c: {version: '1.33'}
+  adjustments: {month_hours: 720}
+  expect: {total: '432'}

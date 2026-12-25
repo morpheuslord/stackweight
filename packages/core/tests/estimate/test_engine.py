@@ -334,7 +334,7 @@ def test_gcp_cloud_sql_tier_missing_or_unknown(attrs, reason):
 
 
 def test_machine_type_attribute_wins_over_tier():
-    from stackweight.estimate.engine import machine_type_name
+    from stackweight.estimate.machine import machine_type_name
 
     attrs = {"machine_type": "n2-standard-2", "settings": [{"tier": "db-custom-2-7680"}]}
     assert machine_type_name("gcp", attrs) == "n2-standard-2"

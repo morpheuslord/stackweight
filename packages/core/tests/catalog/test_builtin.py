@@ -213,6 +213,7 @@ def _component_activation(
         "usage": dict.fromkeys(component.usage_keys, 1000.0),
         "unit_bytes": float(component.unit_bytes or 1),
         "month_hours": 730,
+        "priced_on": "2026-12-25",
         "region": plain_value(resource.placement.region),
         "zone": plain_value(resource.placement.zone),
         "subnet_count": subnet_count(resource),
@@ -251,7 +252,10 @@ def test_fixture_components_evaluate(fixture: Path, catalog: Catalog) -> None:
                         "region": base["region"],
                         "subnet_count": base["subnet_count"],
                     },
-                    **{k: base[k] for k in ("usage", "unit_bytes", "month_hours", "spec")},
+                    **{
+                        k: base[k]
+                        for k in ("usage", "unit_bytes", "month_hours", "priced_on", "spec")
+                    },
                     "tables": rule.tables,
                 }
                 if cached_expression(rule.when).evaluate(activation) is True:

@@ -4,6 +4,7 @@
   plan whose limits its usage fits (every limit's usage figure known and at or under the
   limit) is offered when it costs less than the pay-as-you-go lines it replaces. Those lines
   must all be priced.
+- **Cheaper settings** (catalog ``swaps.yaml``, see :mod:`stackweight.estimate.swaps`).
 - **S3 gateway endpoint** (AWS). Traffic from private subnets to S3 through a NAT gateway
   pays NAT processing; a gateway endpoint for S3 is free and takes that traffic off the
   gateway. Offered on each NAT gateway that processes S3 traffic when the stack declares no
@@ -23,7 +24,9 @@ from stackweight.catalog.schema import FlatRatePlan
 from stackweight.estimate.account_charges import global_price
 from stackweight.estimate.inputs import EstimateGraph
 from stackweight.estimate.model import ZERO, Alternative, LineItem, UsageMap
+from stackweight.estimate.swaps import Reprice, swaps
 from stackweight.models.values import Unknown
+from stackweight.pricing.day import pricing_day
 from stackweight.pricing.source import PriceSource
 
 __all__ = ["alternatives"]
@@ -43,8 +46,12 @@ def alternatives(
     catalog: Catalog,
     prices: PriceSource,
     excluded: frozenset[str] = frozenset(),
+    reprice: Reprice | None = None,
 ) -> list[Alternative]:
-    """Return the alternatives for an estimate's line items (see the module docstring)."""
+    """Return the alternatives for an estimate's line items (see the module docstring).
+
+    Without ``reprice`` no cheaper settings are looked for.
+    """
     by_address: dict[str, list[LineItem]] = {}
     for item in items:
         by_address.setdefault(item.address, []).append(item)
@@ -58,6 +65,9 @@ def alternatives(
             found = _plan(address, plans, usage.get(address, {}), by_address.get(address, []))
             if found is not None:
                 out.append(found)
+        if reprice is not None and catalog.swaps(resource.type):
+            day = pricing_day(prices, resource.provider)
+            out.extend(swaps(resource, catalog, day, reprice))
     out.extend(_s3_endpoint(graph, items, excluded))
     return out
 

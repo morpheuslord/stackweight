@@ -15,21 +15,23 @@ from stackweight.pricing.selector import PriceSelector
 
 COMPONENT_ROOTS: Final = frozenset(
     {
-        *("attrs", "usage", "tables", "unit_bytes", "month_hours"),
+        *("attrs", "usage", "tables", "unit_bytes", "month_hours", "priced_on"),
         *("region", "zone", "spec", "subnet_count"),
     }
 )
 """Names a cost model component's CEL may read."""
-GAP_ROOTS: Final = frozenset({"attrs", "region"})
+GAP_ROOTS: Final = frozenset({"attrs", "region", "tables", "priced_on"})
 """Names a gap's ``when`` may read."""
 HIDDEN_RESOURCE_ROOTS: Final = frozenset(
-    {"resource", "usage", "tables", "unit_bytes", "month_hours", "spec"}
+    {"resource", "usage", "tables", "unit_bytes", "month_hours", "priced_on", "spec"}
 )
 """Names a resource-scope hidden rule's CEL may read."""
 HIDDEN_FLOW_ROOTS: Final = frozenset({"flow", "unit_bytes"})
 """Names a flow-scope hidden rule's CEL may read."""
 DEFAULT_ROOTS: Final = frozenset({"attrs", "region"})
 """Names a default rule's ``when`` may read."""
+SWAP_ROOTS: Final = frozenset({"attrs", "tables", "priced_on"})
+"""Names a swap's ``when`` may read."""
 LINK_ROOTS: Final = frozenset({"attrs"})
 """Names a link rule's ``value`` may read."""
 EXPANSION_ROOTS: Final = frozenset({"attrs", "region", "zone"})
@@ -329,6 +331,11 @@ def _check_rules(content: CatalogContent) -> list[CatalogIssue]:
     for plan in content.plans:
         issues += _type_issue(plan, plan.item.type)
         once(plan.path, ("plan", plan.item.id), f"plan {plan.item.id}")
+    for swap in content.swaps:
+        for type_name in swap.item.applies_to:
+            issues += _type_issue(swap, type_name)
+        issues += _cel(swap.path, f"swap {swap.item.id}", swap.item.when, SWAP_ROOTS)
+        once(swap.path, ("swap", swap.item.id), f"swap {swap.item.id}")
     for assumption in content.assumptions:
         a = assumption.item
         issues += _type_issue(assumption, a.type)

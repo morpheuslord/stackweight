@@ -7,7 +7,7 @@ Do not edit it by hand.
 
 | Provider | Cost models | Free types | Hidden-cost rules | Expansions |
 |---|---|---|---|---|
-| AWS | 231 | 1238 | 15 | 3 |
+| AWS | 231 | 1238 | 18 | 3 |
 | Azure | 154 | 833 | 6 | 6 |
 | Google Cloud | 87 | 937 | 5 | 2 |
 | Cloudflare | 13 | 90 | 0 | 0 |
@@ -113,7 +113,7 @@ Do not edit it by hand.
 | `aws_efs_replication_configuration` | `replica_storage` (usage) | no |
 | `aws_eip` | `address_hours` (fixed) | yes |
 | `aws_eks_capability` | `capability_hours` (fixed) | no |
-| `aws_eks_cluster` | `cluster_hours` (fixed) | yes |
+| `aws_eks_cluster` | `cluster_hours` (fixed), `provisioned_control_plane` (fixed) | yes |
 | `aws_eks_fargate_profile` | `pod_vcpu` (usage), `pod_memory` (usage) | no |
 | `aws_eks_node_group` | `instance_hours` (fixed), `node_volumes` (fixed) | yes |
 | `aws_elastic_beanstalk_environment` | `instance_hours` (fixed) | no |
@@ -200,7 +200,7 @@ Do not edit it by hand.
 | `aws_route53_traffic_policy_instance` | `policy_record` (fixed) | no |
 | `aws_route53_zone` | `hosted_zone` (fixed) | yes |
 | `aws_rum_app_monitor` | `events` (usage) | no |
-| `aws_s3_bucket` | `standard_storage` (usage), `put_requests` (usage), `get_requests` (usage), `infrequent_access_storage` (usage), `one_zone_storage` (usage), `glacier_instant_storage` (usage), `glacier_flexible_storage` (usage), `deep_archive_storage` (usage), `intelligent_tiering_storage` (usage), `intelligent_tiering_monitoring` (usage), `infrequent_access_retrieval` (usage), `lifecycle_transitions` (usage) | yes |
+| `aws_s3_bucket` | `standard_storage` (usage), `put_requests` (usage), `get_requests` (usage), `infrequent_access_storage` (usage), `one_zone_storage` (usage), `glacier_instant_storage` (usage), `glacier_flexible_storage` (usage), `deep_archive_storage` (usage), `intelligent_tiering_storage` (usage), `intelligent_tiering_monitoring` (usage), `infrequent_access_retrieval` (usage), `glacier_instant_retrieval` (usage), `infrequent_access_early_deletion` (usage), `glacier_instant_early_deletion` (usage), `lifecycle_transitions` (usage) | yes |
 | `aws_s3_bucket_accelerate_configuration` |  | no |
 | `aws_s3_bucket_analytics_configuration` | `objects_analyzed` (usage) | no |
 | `aws_s3_bucket_intelligent_tiering_configuration` | `monitored_objects` (usage) | no |
@@ -2578,7 +2578,7 @@ Free types (no charge of their own):
 | `google_secret_manager_secret` | `active_versions` (usage), `access_operations` (usage) | yes |
 | `google_sourcerepo_repository` | `users` (usage) | no |
 | `google_spanner_instance` | `compute` (fixed), `storage` (usage) | no |
-| `google_sql_database_instance` | `vcpu_hours` (fixed), `memory_hours` (fixed), `instance_hours` (fixed), `storage` (fixed), `backups` (usage), `extended_support` (fixed) | yes |
+| `google_sql_database_instance` | `vcpu_hours` (fixed), `memory_hours` (fixed), `instance_hours` (fixed), `storage` (fixed), `backups` (usage), `extended_support` (fixed), `extended_support_shared_core` (fixed) | yes |
 | `google_storage_bucket` | `storage` (usage), `class_a_operations` (usage), `class_b_operations` (usage), `retrieval` (usage) | yes |
 | `google_vertex_ai_endpoint` |  | no |
 | `google_vertex_ai_index_endpoint_deployed_index` | `serving_hours` (fixed) | no |
@@ -3893,16 +3893,19 @@ Free types (no charge of their own):
 |---|---|---|---|
 | `aws.cloudwatch_logs` | resource | `aws_lambda_function`, `aws_ecs_task_definition`, `aws_api_gateway_stage`, `aws_flow_log` | CloudWatch Logs charges per GB ingested. Lambda functions, ECS tasks using the awslogs driver, API Gateway access logs and VPC flow logs all send logs there by default. |
 | `aws.cross_az_transfer` | flow | `*` | Data between availability zones in the same region is charged per GB in each direction: once leaving the source zone and once entering the target zone. Traffic to and from regional services and load balancers is not charged this way. When AWS picks the zone (a database or cache in a multi-zone subnet group), the estimate charges the expected share that crosses zones. |
+| `aws.documentdb_extended_support` | resource | `aws_docdb_cluster_instance` | DocumentDB 3.6 left standard support on 30 March 2026. Every vCPU hour of its instances is charged on top, twice as much from the third year. |
 | `aws.ebs_root_volumes` | resource | `aws_instance` | Every instance has an EBS root volume that is charged like any other volume, even when the code never declares it. |
 | `aws.ebs_snapshots` | resource | `aws_backup_plan`, `aws_dlm_lifecycle_policy` | Backup plans and lifecycle policies keep EBS snapshots, which are charged per GB-month of changed blocks stored. |
-| `aws.eks_extended_support` | resource | `aws_eks_cluster` | An EKS cluster on a Kubernetes version past standard support pays the extended support rate for its control plane, several times the standard rate. |
+| `aws.eks_extended_support` | resource | `aws_eks_cluster` | An EKS cluster on a Kubernetes version past standard support pays the extended support rate on top of the hourly one, six times as much in all. With the upgrade policy STANDARD, AWS upgrades the cluster at that point instead and nothing is added. |
+| `aws.elasticache_extended_support` | resource | `aws_elasticache_cluster`, `aws_elasticache_replication_group` | Redis OSS versions past the end of standard support add 80% to the price of every node, and 160% from the third year. Valkey and later versions do not. |
 | `aws.inter_region_transfer` | flow | `*` | Data sent to another AWS region, to a resource of this stack or to a hosted service that runs there, is charged per GB by the pair of regions. Data coming in is free. |
 | `aws.internet_egress` | flow | `*` | Data sent from AWS to the internet is charged per GB in tiers. CloudFront's data out is priced by its own cost model. |
 | `aws.kms_keys` | resource | `aws_kms_key` | Each customer managed key also charges for requests, including the encrypt and decrypt calls that other services such as S3 and EBS make on your behalf. Signing and encrypting with an elliptic curve, ML-DSA or larger RSA key costs five times as much, and those requests have no free 20,000. |
 | `aws.lb_capacity_units` | resource | `aws_lb` | Load balancers charge per capacity unit hour on top of their hourly charge. Each hour is billed on the largest of new connections, active connections, data processed and (for application load balancers) rule evaluations, divided by what one unit covers. The estimate works out each hour of the day's load profile and adds them up, so a sharp evening peak costs more than the monthly average would show. |
 | `aws.nat_data_processing` | flow | `*` | A NAT gateway charges for every GB it processes, in addition to its hourly charge. The amount comes from the data flows that pass through it. |
+| `aws.opensearch_extended_support` | resource | `aws_opensearch_domain`, `aws_elasticsearch_domain` | Search engine versions past the end of standard support pay a rate for each normalized instance hour, and the oldest of them, since 7 November 2026, as much again as the instances themselves cost. |
 | `aws.public_ipv4` | resource | `aws_instance`, `aws_lb` | AWS charges by the hour for every public IPv4 address. An instance launched with a public address and each zone node of an internet-facing load balancer hold one. Elastic IPs are priced by their own cost model, so a NAT gateway's address is counted there. |
-| `aws.rds_extended_support` | resource | `aws_db_instance`, `aws_rds_cluster_instance` | RDS and Aurora charge per vCPU hour for an engine major version past the end of standard support. The rate shown is the one for the first two years; it rises in the third. |
+| `aws.rds_extended_support` | resource | `aws_db_instance`, `aws_rds_cluster_instance` | RDS and Aurora charge for every vCPU hour (or capacity unit hour) of an engine major version past the end of standard support. For most engines the rate doubles in the third year. |
 | `aws.rds_managed_secret` | resource | `aws_db_instance`, `aws_rds_cluster` | With manage_master_user_password, RDS keeps the master password in a Secrets Manager secret that it creates and rotates. The secret is charged by the month like any other. |
 | `aws.regional_public_transfer` | flow | `*` | The service at the other end runs in AWS in the same region, so data over public addresses is charged at the regional rate in each direction instead of as internet egress. A private endpoint or peering, where the service offers one, changes this charge. |
 | `aws.secrets_manager` | resource | `aws_secretsmanager_secret` | Secrets Manager charges for API calls in addition to the monthly fee per secret. Applications that read a secret on every request can make this the larger charge. |
@@ -4392,6 +4395,7 @@ component unpriced with reason `price_not_found`; it never produces a wrong pric
 | `google_sql_database_instance` | `storage` | Cloud SQL | description_prefix = Cloud SQL for ${attrs.database_version.startsWith('POSTGRES') ? 'PostgreSQL' : (attrs.database_version.startsWith('MYSQL') ? 'MySQL' : 'SQL Server')}: ${attrs.settings[0].availability_type == 'REGIONAL' ? 'Regional' : 'Zonal'} - ${(attrs.settings[0].tier.startsWith('db-perf-optimized') \|\| attrs.settings[0].tier.startsWith('db-c4a')) ? 'Enterprise Plus Standard Storage in' : (attrs.settings[0].disk_type == 'PD_HDD' ? 'Low cost storage in' : 'Standard storage in')} |
 | `google_sql_database_instance` | `backups` | Cloud SQL | description_prefix = Cloud SQL: Backups in |
 | `google_sql_database_instance` | `extended_support` | Cloud SQL | description_prefix = Cloud SQL for ${attrs.database_version.startsWith('POSTGRES') ? 'PostgreSQL' : (attrs.database_version.startsWith('MYSQL') ? 'MySQL' : 'SQL Server')}: ${attrs.settings[0].availability_type == 'REGIONAL' ? 'Regional' : 'Zonal'} - ${(attrs.settings[0].tier.startsWith('db-perf-optimized') \|\| attrs.settings[0].tier.startsWith('db-c4a')) ? 'Enterprise Plus ' : ''}Extended support vCPU v${attrs.database_version.capture('([0-9]+_?[0-9]*)$').replace('_', '')} in |
+| `google_sql_database_instance` | `extended_support_shared_core` | Cloud SQL | description_prefix = Cloud SQL for ${attrs.database_version.startsWith('POSTGRES') ? 'PostgreSQL' : 'MySQL'}: ${attrs.settings[0].availability_type == 'REGIONAL' ? 'Regional' : 'Zonal'} - Extended support ${attrs.settings[0].tier.replace('db-', '')} v${attrs.database_version.capture('([0-9]+_?[0-9]*)$').replace('_', '')} in |
 | `google_storage_bucket` | `storage` | Cloud Storage | description_contains = ${attrs.location in ['US', 'EU', 'ASIA', 'us', 'eu', 'asia'] ? 'Multi-region' : ((attrs.location in ['NAM4', 'EUR4', 'ASIA1', 'EUR5', 'EUR7', 'EUR8', 'nam4', 'eur4', 'asia1'] \|\| (has(attrs.custom_placement_config) && size(attrs.custom_placement_config) > 0)) ? 'Dual-region' : 'Storage')}; description_not_contains = ${attrs.location in ['US', 'EU', 'ASIA', 'us', 'eu', 'asia'] \|\| (attrs.location in ['NAM4', 'EUR4', 'ASIA1', 'EUR5', 'EUR7', 'EUR8', 'nam4', 'eur4', 'asia1'] \|\| (has(attrs.custom_placement_config) && size(attrs.custom_placement_config) > 0)) ? 'Early Delete' : 'ual-region'}; description_prefix = ${tables.class[attrs.storage_class]} Storage |
 | `google_storage_bucket` | `class_a_operations` | Cloud Storage | description = ${attrs.location in ['US', 'EU', 'ASIA', 'us', 'eu', 'asia'] ? 'Multi-Region' : ((attrs.location in ['NAM4', 'EUR4', 'ASIA1', 'EUR5', 'EUR7', 'EUR8', 'nam4', 'eur4', 'asia1'] \|\| (has(attrs.custom_placement_config) && size(attrs.custom_placement_config) > 0)) ? 'Dual-Region' : 'Regional')} ${tables.class[attrs.storage_class]} Class A Operations |
 | `google_storage_bucket` | `class_b_operations` | Cloud Storage | description = ${attrs.location in ['US', 'EU', 'ASIA', 'us', 'eu', 'asia'] ? 'Multi-Region' : ((attrs.location in ['NAM4', 'EUR4', 'ASIA1', 'EUR5', 'EUR7', 'EUR8', 'nam4', 'eur4', 'asia1'] \|\| (has(attrs.custom_placement_config) && size(attrs.custom_placement_config) > 0)) ? 'Dual-Region' : 'Regional')} ${tables.class[attrs.storage_class]} Class B Operations |
@@ -4490,9 +4494,11 @@ component unpriced with reason `price_not_found`; it never produces a wrong pric
 | rule `aws.cloudwatch_logs` | `access_log_ingestion` | AmazonCloudWatch | productFamily = Data Payload; usagetype_suffix = DataProcessing-Bytes |
 | rule `aws.cloudwatch_logs` | `flow_log_ingestion` | AmazonCloudWatch | productFamily = Data Payload; usagetype_suffix = DataProcessing-Bytes |
 | rule `aws.cross_az_transfer` | `inter_zone_transfer` | AWSDataTransfer | productFamily = Data Transfer; transferType = IntraRegion; usagetype_not_contains = Global; usagetype_suffix = DataTransfer-Regional-Bytes |
+| rule `aws.documentdb_extended_support` | `extended_support_vcpu_hours` | AmazonDocDB | usagetype_name = ExtendedSupport:${'2028-03-31' <= priced_on ? 'Yr3' : 'Yr1-Yr2'}:DocumentDB3.6:${resource.attrs.instance_class.part('.', 1)} |
 | rule `aws.ebs_root_volumes` | `root_volume_storage` | AmazonEC2 | productFamily = Storage; volumeApiName = ${resource.attrs.root_block_device[0].volume_type} |
 | rule `aws.ebs_snapshots` | `snapshot_storage` | AmazonEC2 | productFamily = Storage Snapshot; usagetype_suffix = EBS:SnapshotUsage |
 | rule `aws.eks_extended_support` | `extended_support_hours` | AmazonEKS | usagetype_suffix = AmazonEKS-Hours:extendedSupport |
+| rule `aws.elasticache_extended_support` | `extended_support_node_hours` | AmazonElastiCache | usagetype_name = ExtendedSupport${tables.cache_extended_year_three[string(resource.attrs.engine_version).capture('^([0-9]+)')] <= priced_on ? 'Yr3' : 'Yr1_Yr2'}-NodeUsage:${resource.attrs.node_type} |
 | rule `aws.inter_region_transfer` | `inter_region_transfer` | AWSDataTransfer | productFamily = Data Transfer; toRegionCode = ${flow.target_region}; transferType = InterRegion Outbound |
 | rule `aws.internet_egress` | `data_out` | AWSDataTransfer | productFamily = Data Transfer; transferType = AWS Outbound; usagetype_not_contains = Global; usagetype_suffix = DataTransfer-Out-Bytes |
 | rule `aws.kms_keys` | `requests` | awskms | usagetype_name = ${!has(resource.attrs.customer_master_key_spec) \|\| resource.attrs.customer_master_key_spec in ['SYMMETRIC_DEFAULT', 'HMAC_224', 'HMAC_256', 'HMAC_384', 'HMAC_512'] ? 'KMS-Requests' : resource.attrs.customer_master_key_spec == 'RSA_2048' ? 'KMS-Requests-Asymmetric-RSA_2048' : 'KMS-Requests-Asymmetric'} |
@@ -4500,9 +4506,13 @@ component unpriced with reason `price_not_found`; it never produces a wrong pric
 | rule `aws.lb_capacity_units` | `network_lcu` | AmazonEC2 | productFamily = Load Balancer-Network; usagetype_suffix = LCUUsage |
 | rule `aws.lb_capacity_units` | `gateway_lcu` | AWSELB | productFamily = Load Balancer-Gateway; usagetype_name = LCUUsage |
 | rule `aws.nat_data_processing` | `data_processed` | AmazonEC2 | operation = NatGateway; productFamily = NAT Gateway; usagetype_suffix = NatGateway-Bytes |
+| rule `aws.opensearch_extended_support` | `extended_support_data_nodes` | AmazonES | usagetype_name = EnhancedOSExtendedSupport:${resource.attrs.cluster_config[0].instance_type.replace('.search', '').replace('.elasticsearch', '')} |
+| rule `aws.opensearch_extended_support` | `extended_support_master_nodes` | AmazonES | usagetype_name = EnhancedOSExtendedSupport:${resource.attrs.cluster_config[0].dedicated_master_type.replace('.search', '').replace('.elasticsearch', '')} |
+| rule `aws.opensearch_extended_support` | `extended_support_normalized_hours` | AmazonES | usagetype_name = OpenSearchExtendedSupport |
 | rule `aws.public_ipv4` | `instance_address` | AmazonVPC | usagetype_suffix = PublicIPv4:InUseAddress |
 | rule `aws.public_ipv4` | `load_balancer_node_addresses` | AmazonVPC | usagetype_suffix = PublicIPv4:InUseAddress |
-| rule `aws.rds_extended_support` | `extended_support_vcpu_hours` | AmazonRDS | usagetype_contains = ExtendedSupport:Yr1-Yr2 |
+| rule `aws.rds_extended_support` | `extended_support_vcpu_hours` | AmazonRDS | usagetype_name = ExtendedSupport:${tables.rds_extended_year_three[resource.attrs.engine + ':' + (resource.attrs.engine.contains('postgres') ? resource.attrs.engine_version.capture('^([0-9]+)') : resource.attrs.engine_version.capture('^([0-9]+[.][0-9]+)'))] <= priced_on ? 'Yr3' : 'Yr1-Yr2'}:${tables.rds_extended_name[resource.attrs.engine + ':' + (resource.attrs.engine.contains('postgres') ? resource.attrs.engine_version.capture('^([0-9]+)') : resource.attrs.engine_version.capture('^([0-9]+[.][0-9]+)'))]} |
+| rule `aws.rds_extended_support` | `extended_support_acu_hours` | AmazonRDS | usagetype_name = ExtendedSupport:${tables.rds_extended_year_three[resource.attrs.engine + ':' + (resource.attrs.engine.contains('postgres') ? resource.attrs.engine_version.capture('^([0-9]+)') : resource.attrs.engine_version.capture('^([0-9]+[.][0-9]+)'))] <= priced_on ? 'Yr3' : 'Yr1-Yr2'}:ASv2:${tables.rds_extended_name[resource.attrs.engine + ':' + (resource.attrs.engine.contains('postgres') ? resource.attrs.engine_version.capture('^([0-9]+)') : resource.attrs.engine_version.capture('^([0-9]+[.][0-9]+)'))]} |
 | rule `aws.rds_managed_secret` | `secret_months` | AWSSecretsManager | productFamily = Secret; usagetype_suffix = AWSSecretsManager-Secrets |
 | rule `aws.regional_public_transfer` | `regional_transfer` | AWSDataTransfer | productFamily = Data Transfer; transferType = IntraRegion; usagetype_not_contains = Global; usagetype_suffix = DataTransfer-Regional-Bytes |
 | rule `aws.secrets_manager` | `api_calls` | AWSSecretsManager | usagetype_name = AWSSecretsManagerAPIRequest |

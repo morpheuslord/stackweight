@@ -40,7 +40,7 @@ from stackweight.catalog import Catalog
 from stackweight.catalog.activation import plain_attributes, plain_value, subnet_count
 from stackweight.catalog.expansions import cost_carrier
 from stackweight.catalog.filters import cached_expression
-from stackweight.catalog.schema import HiddenRule
+from stackweight.catalog.schema import CostComponent, HiddenRule
 from stackweight.estimate.components import (
     ComponentRequest,
     PricedComponent,
@@ -55,16 +55,18 @@ from stackweight.estimate.inputs import (
     mark_assumed,
     usage_activation,
 )
+from stackweight.estimate.machine import machine_spec
 from stackweight.estimate.memo import FlowDecisionKey, PricingMemo, usage_key
 from stackweight.estimate.model import Flow, LineItem, UnpricedReason, UsageMap
 from stackweight.expr import ExpressionError
 from stackweight.graph.hosting import Hosting, hosting_of
 from stackweight.models.resource import Resource
 from stackweight.models.values import Source, Unknown
+from stackweight.pricing.day import pricing_day
 from stackweight.pricing.source import PriceSource
 from stackweight.units import HOURS_PER_MONTH
 
-__all__ = ["hidden_components", "hidden_line_items"]
+__all__ = ["hidden_components", "hidden_line_items", "resource_hidden_components"]
 
 
 def hidden_line_items(
@@ -142,6 +144,25 @@ def hidden_components(
     return out
 
 
+def resource_hidden_components(
+    resource: Resource,
+    graph: EstimateGraph,
+    usage: UsageMap,
+    catalog: Catalog,
+    prices: PriceSource,
+    month_hours: int = HOURS_PER_MONTH,
+) -> list[PricedComponent]:
+    """Return the hidden charges of one resource, which may differ from the graph's copy."""
+    return [
+        component
+        for rule in catalog.hidden_rules(resource.provider)
+        if rule.scope == "resource" and _applies(rule, resource.type)
+        for component in _resource_rule(
+            rule, resource, graph, usage, prices, month_hours=month_hours
+        )
+    ]
+
+
 def _region_zones(graph: EstimateGraph) -> dict[str, frozenset[str]]:
     """Return the zones the stack's resources use, per region."""
     found: dict[str, set[str]] = {}
@@ -216,11 +237,12 @@ def _resource_rule(
     month_hours: int = HOURS_PER_MONTH,
 ) -> list[PricedComponent]:
     region = _region(graph, resource)
+    attrs = plain_attributes(resource.attributes)
     keys = sorted({k for c in rule.components for k in c.usage_keys})
     activation: dict[str, Any] = {
         "resource": {
             "type": resource.type,
-            "attrs": plain_attributes(resource.attributes),
+            "attrs": attrs,
             "zone": _zone(graph, resource),
             "region": region,
             "subnet_count": subnet_count(resource),
@@ -228,7 +250,10 @@ def _resource_rule(
         "usage": usage_activation(usage.get(resource.address, {}), keys, resource.address),
         "tables": rule.tables,
         "month_hours": month_hours,
+        "priced_on": pricing_day(prices, resource.provider),
     }
+    if any(_reads_spec(component) for component in rule.components):
+        activation["spec"] = machine_spec(prices, resource, attrs, region)
     figures = usage.get(resource.address, {})
     return _run_rule(
         rule,
@@ -241,6 +266,14 @@ def _resource_rule(
         skip=frozenset(c.id for c in rule.components if c.missing_usage(figures)),
         assumed=assumed,
     )
+
+
+def _reads_spec(component: CostComponent) -> bool:
+    try:
+        refs = component_references(component)
+    except ExpressionError:  # reported as an unpriced item when the component is priced
+        return False
+    return any(r == "spec" or r.startswith("spec.") for r in refs)
 
 
 def _flow_rules(

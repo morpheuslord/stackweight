@@ -259,7 +259,7 @@ def container_platform() -> Stack:
     return Stack(
         name="aws-container-platform",
         resources={
-            "aws_eks_cluster.main": {"version": "1.34"},
+            "aws_eks_cluster.main": {"version": "1.36"},
             "aws_eks_node_group.main": {
                 "instance_types": ["m6i.xlarge"],
                 "scaling_config": [{"desired_size": 3, "min_size": 3, "max_size": 6}],

@@ -550,6 +550,33 @@ class FlatRatePlan(_Model):
         return self
 
 
+class SwapRule(_Model):
+    """A setting that costs less for the same work, offered next to the estimate.
+
+    The resource is priced again with the setting changed; the difference is the saving (see
+    :mod:`stackweight.estimate.swaps`). Only for a change that keeps what the resource does: the
+    same nodes with another engine, the same volume of a newer kind.
+
+    Attributes:
+        id: Unique rule id, such as ``aws.valkey``.
+        applies_to: The resource types.
+        when: CEL over ``attrs``, ``tables`` and ``priced_on``: whether the change is possible.
+        set: Attribute (or dotted path into the first nested block) to its new value; ``null``
+            takes the attribute out.
+        title: A short name, such as ``Valkey instead of Redis OSS``.
+        explanation: Plain words on what changes and what to check first.
+        reference: The provider page it follows.
+    """
+
+    id: RuleId
+    applies_to: list[str] = Field(min_length=1)
+    when: str
+    set: dict[str, JSONValue] = Field(min_length=1)
+    title: str = Field(min_length=1, max_length=80)
+    explanation: str = Field(min_length=1)
+    reference: HttpUrl
+
+
 class FreeTypes(_Model):
     """Resource types that cost nothing by themselves.
 
