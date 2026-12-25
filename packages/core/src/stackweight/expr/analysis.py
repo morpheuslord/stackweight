@@ -147,6 +147,26 @@ def references(root: Node) -> frozenset[str]:
     return frozenset(found)
 
 
+def presence_only(root: Node) -> frozenset[str]:
+    """Return the paths ``root`` only asks for with ``has()``, never reading their value."""
+    asked: set[str] = set()
+    read: set[str] = set()
+
+    def visit(node: Node, bound: frozenset[str]) -> None:
+        path = path_of(node.arg if isinstance(node, Has) else node, bound)
+        if path is not None:
+            (asked if isinstance(node, Has) else read).add(path)
+            return
+        inner = bound | {node.var} if isinstance(node, Comprehension) else bound
+        for child in node.children():
+            visit(child, inner)
+
+    visit(root, frozenset())
+    return frozenset(
+        a for a in asked if not any(r == a or r.startswith(f"{a}.") for r in read | asked - {a})
+    )
+
+
 def promote_numbers(source: str, root: Node) -> str:
     """Rewrite ``source`` so integers meeting doubles are converted with ``double()``.
 

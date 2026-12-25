@@ -13,6 +13,8 @@ Evaluation rules:
 - Before evaluating, every referenced path is read from the activation. If any value read
   there, or an item of a list inside it, is :class:`~stackweight.models.values.Unknown`, the
   merge of those unknowns is returned without evaluating.
+- ``has()`` of a value known only after apply is true when nothing else reads the value: the
+  id of a new resource is set, whatever it will be.
 - A field further inside a value can be unknown (a block whose ARN is known only after apply).
   When the expression names the field, the unknown is returned. Otherwise it is evaluated
   with the field left out and with a stand-in for it, and the result is used when the two
@@ -27,7 +29,13 @@ import re
 from collections.abc import Mapping
 from typing import Any, Final, Protocol
 
-from stackweight.expr.analysis import CostModel, check_functions, promote_numbers, references
+from stackweight.expr.analysis import (
+    CostModel,
+    check_functions,
+    presence_only,
+    promote_numbers,
+    references,
+)
 from stackweight.expr.backend import CelProgram
 from stackweight.expr.errors import ExpressionError
 from stackweight.expr.limits import DEFAULT_LIMITS, ExprLimits
@@ -105,7 +113,7 @@ class CelExpression:
         self._references = references(root)
         cost = CostModel(root)
         self._cost = cost if cost.iterates else None
-        self._activation = ActivationBuilder(source, self._references)
+        self._activation = ActivationBuilder(source, self._references, presence_only(root))
         roots = {path.split(".", 1)[0] for path in self._references}
         self._program = CelProgram(source, promote_numbers(source, root), roots)
 

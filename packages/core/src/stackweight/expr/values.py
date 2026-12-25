@@ -13,6 +13,10 @@ from stackweight.models.values import JSONValue, Unknown
 # Deepest nesting of lists and maps accepted in an activation or a result.
 MAX_VALUE_DEPTH: Final = 64
 
+_AFTER_APPLY: Final = "known after apply: "
+_SET: Final = "\x00set"
+"""What a value that is only asked for with ``has()`` reads as."""
+
 
 @dataclass(slots=True)
 class Prepared:
@@ -45,13 +49,18 @@ class ActivationBuilder:
     Args:
         source: The expression source, for error messages.
         paths: The dotted paths the expression reads.
+        asked: Those it only asks for with ``has()``. A value known after apply is set, so
+            the answer does not wait for it.
     """
 
-    __slots__ = ("_paths", "_source")
+    __slots__ = ("_asked", "_paths", "_source")
 
-    def __init__(self, source: str, paths: frozenset[str]) -> None:
+    def __init__(
+        self, source: str, paths: frozenset[str], asked: frozenset[str] = frozenset()
+    ) -> None:
         """Keep the shortest paths: ``attrs`` covers ``attrs.size_gb``."""
         self._source = source
+        self._asked = frozenset(tuple(path.split(".")) for path in asked)
         kept: list[tuple[str, ...]] = []
         for path in sorted(paths, key=lambda p: (p.count("."), p)):
             parts = tuple(path.split("."))
@@ -78,6 +87,7 @@ class ActivationBuilder:
                 continue
             dest: dict[str, Any] = out.data
             key, current = root, activation[root]
+            depth = 1
             for segment in parts[1:]:
                 if isinstance(current, Unknown) or not isinstance(current, Mapping):
                     break
@@ -86,7 +96,10 @@ class ActivationBuilder:
                     key = ""
                     break
                 key, current = segment, current[segment]
-            if key:
+                depth += 1
+            if key and depth == len(parts) and parts in self._asked and _after_apply(current):
+                dest[key] = _SET
+            elif key:
                 dest[key] = self._convert(current, out, 0, inner_text)
         return out
 
@@ -128,6 +141,11 @@ class ActivationBuilder:
         raise ExpressionError(
             self._source, f"input of type {type(value).__name__} is not a JSON value"
         )
+
+
+def _after_apply(value: object) -> bool:
+    """Whether a value is set to something the cloud gives, such as a new resource's id."""
+    return isinstance(value, Unknown) and all(r.startswith(_AFTER_APPLY) for r in value.reasons)
 
 
 def size_at(activation: Mapping[str, Any], path: str) -> int | None:
