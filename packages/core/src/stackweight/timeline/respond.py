@@ -15,7 +15,7 @@ from stackweight.timeline.distribution import Delayed, Fixed, Gamma, Mixed, Part
 from stackweight.timeline.model import ActionModel, Leg, Station
 from stackweight.timeline.queueing import sharing_variance
 
-__all__ = ["Busy", "Conditions", "distribution", "leg_time", "moments"]
+__all__ = ["Busy", "Conditions", "distribution", "leg_moments", "leg_time", "moments"]
 
 
 @dataclass(slots=True)
@@ -98,6 +98,40 @@ def leg_time(
     )
 
 
+def leg_moments(
+    leg: Leg, stations: Sequence[Station], action: int, at: Conditions
+) -> tuple[float, float]:
+    """Return the average and the variance :func:`leg_time` gives, without the distribution.
+
+    A simulation asks for them for every leg at every step.
+    """
+    base = leg.base_ms * (at.slower[leg.pool] if leg.pool >= 0 else 1.0)
+    own_variance = leg.spread * base * base
+    if leg.station < 0:
+        return base, own_variance
+    station, busy = stations[leg.station], at.busy[leg.station]
+    chance = busy.chance
+    if chance <= 0:
+        return base, own_variance
+    visits = max(leg.visits, 1e-9)
+    shared = station.order == "shared"
+    if shared:
+        own = base / visits if leg.is_cpu else _own_ms(station, action)
+        if_waiting = own * busy.stretch / chance
+    else:
+        if_waiting = busy.wait_ms
+    wait = chance * if_waiting
+    wait_variance = 2 * chance * if_waiting * if_waiting - wait**2
+    if shared:
+        variance = (own_variance + visits * wait_variance) * sharing_variance(chance)
+        return base + visits * wait, variance
+    mean = base + visits * busy.backlog_ms + visits * wait
+    if visits < 1:
+        wait_variance = visits * (wait_variance + wait * wait) - (visits * wait) ** 2
+        return mean, own_variance + wait_variance
+    return mean, own_variance + visits * wait_variance
+
+
 def _own_ms(station: Station, action: int) -> float:
     """Return the time one visit keeps one server of a shared station busy."""
     units, visits = station.work.get(action, 0.0), station.visits.get(action, 1.0)
@@ -146,7 +180,7 @@ def moments(
                 inside, inside_variance = inside + mean, inside_variance + variance
     else:
         for leg in action.legs:
-            mean, variance, _ = leg_time(leg, stations, i, at)
+            mean, variance = leg_moments(leg, stations, i, at)
             if leg.share < 1:
                 mean, variance = _shared(leg.share, mean, variance)
             if leg.in_path:

@@ -16,7 +16,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from stackweight.timeline.distribution import percentiles
 from stackweight.timeline.model import LoadModel
-from stackweight.timeline.respond import distribution, leg_time
+from stackweight.timeline.respond import distribution, leg_moments
 from stackweight.timeline.system import System
 
 __all__ = [
@@ -219,7 +219,7 @@ def steady_latency(
                     )
                 )
         for leg in action.legs:
-            mean, _, _ = leg_time(leg, model.stations, i, at)
+            mean, _ = leg_moments(leg, model.stations, i, at)
             if leg.base_ms > 0 or mean > 1e-6:
                 parts.append(
                     LatencyPart(

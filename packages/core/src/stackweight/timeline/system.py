@@ -21,7 +21,7 @@ from typing import Final
 from stackweight.timeline.facts import value_of
 from stackweight.timeline.model import LoadModel, Pool, Station
 from stackweight.timeline.queueing import Server, Workers, erlang_c, in_system, settle
-from stackweight.timeline.respond import Busy, Conditions, leg_time, moments
+from stackweight.timeline.respond import Busy, Conditions, leg_moments, moments
 
 __all__ = ["Outcome", "System"]
 
@@ -134,7 +134,7 @@ class System:
         for leg in action.legs:
             if leg.connections < 0:
                 continue
-            mean, variance, _ = leg_time(leg, self.model.stations, i, now)
+            mean, variance = leg_moments(leg, self.model.stations, i, now)
             share = leg.share
             before = out.get(leg.connections, (0.0, 0.0))
             spread = share * (variance + mean * mean) - (share * mean) ** 2
