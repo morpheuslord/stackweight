@@ -8,7 +8,7 @@ from pathlib import Path
 
 from stackweight.hiding.files import holds_secret
 from stackweight.repo.errors import BadProject, RepoError
-from stackweight.repo.graph import check_name
+from stackweight.repo.graph import check_name, line
 from stackweight.repo.look import Look
 from stackweight.repo.pricing import LocalPricer, Side, compiled
 from stackweight.repo.project import DeploymentEntry
@@ -25,6 +25,7 @@ __all__ = [
     "add",
     "check_code",
     "check_latest",
+    "everything",
     "first_branch",
     "price_saved",
     "remember",
@@ -299,6 +300,29 @@ def _write_deployments(look: Look) -> None:
 def first_branch(refs: Refs) -> str:
     """Return the name of the branch a history starts with."""
     return MAIN if MAIN in refs.branches else next(iter(refs.branches), MAIN)
+
+
+def everything(store: Store, refs: Refs) -> list[Sending]:
+    """Return every version here, as it goes to a server that has none: in the order made.
+
+    Each goes on the branch it was made on. The first branch comes first, then those that others
+    started from, so a branch gets only what is its own. A merge goes as the version it made.
+    """
+    first = first_branch(refs)
+    lines = {name: list(line(store, tip)) for name, tip in refs.branches.items() if tip is not None}
+    found: dict[str, tuple[Commit, Sending]] = {}
+    for name in sorted(lines, key=lambda n: (n != first, len(lines[n]), n)):
+        for commit in lines[name]:
+            alone = not commit.parents and name != MAIN
+            goes = Sending(commit.id, name, new_history=alone)
+            found.setdefault(commit.id, (commit, goes))
+
+    def when(entry: tuple[Commit, Sending]) -> tuple[bool, int, str]:
+        note = refs.notes.get(entry[0].id)
+        number = note.number if note is not None else None
+        return number is None, number or 0, entry[0].at
+
+    return [sending for _, sending in sorted(found.values(), key=when)]
 
 
 def waiting_on(store: Store, refs: Refs) -> list[Commit]:

@@ -412,6 +412,57 @@ async def test_a_history_made_alone_goes_to_a_new_project(world: World) -> None:
     assert [s["message"] for s in scans] == ["Two", "One"]
 
 
+async def test_branches_made_alone_go_to_a_new_project(world: World) -> None:
+    """Every scan arrives on the branch it was made on, with the number it had."""
+    ana = world.machine("ana", await _personal(world, "admin"))
+    (ana.folder / ".stackweight/project").unlink()
+    ana.write("infra/main.tf", code(server()))
+    ana.write("photos/main.tf", code(server("worker")))
+    ana.write(".stackweight/load", LOAD)
+    url = ana.env.pop("STACKWEIGHT_AGENT_URL")
+    await world.do(ana.run_in, "init")
+
+    async def push(message: str, *more: str) -> None:
+        await world.do(ana.run, "push", "-m", message, *more)
+
+    await push("One")
+    ana.write("infra/main.tf", code(server(size="t3.small")))
+    await push("Two")
+    await world.do(ana.run, "branch", "bigger")  # comes before main in the alphabet
+    ana.write("photos/main.tf", code(server("worker", "t3.small")))
+    await push("Three, on bigger")
+    await world.do(ana.run, "branch", "adventure")  # from the branch before, and before it too
+    ana.write("photos/main.tf", code(server("worker", "t3.medium")))
+    await push("Four, on adventure")
+    await world.do(ana.run, "switch", "main")
+    await world.do(ana.run, "merge", "bigger", "-m", "Five, a merge")
+    await push("Six, apart", "--new-scan", "--branch", "apart")
+
+    ana.env["STACKWEIGHT_AGENT_URL"] = url
+    await world.do(ana.run, "remote", url, "--project", "shop-two", "--allow-http")
+    sent = await world.do(ana.run, "push")
+    assert "Sent as #1 on main." in sent.output
+    found = json.loads((await world.do(ana.run, "remote", "--json")).output)
+    async with bearer(world.repo.app, ana.env["STACKWEIGHT_AGENT_KEY"]) as http:
+        base = f"/api/v1/projects/{found['project_id']}"
+        scans = (await http.get(f"{base}/scans")).json()
+        branches = (await http.get(f"{base}/branches")).json()
+    assert [(s["number"], s["message"]) for s in reversed(scans)] == [
+        (1, "One"),
+        (2, "Two"),
+        (3, "Three, on bigger"),
+        (4, "Four, on adventure"),
+        (5, "Five, a merge"),
+        (6, "Six, apart"),
+    ]
+    assert {b["name"]: b["head"]["number"] for b in branches} == {
+        "main": 5,
+        "bigger": 3,
+        "adventure": 4,
+        "apart": 6,
+    }
+
+
 async def test_a_deployment_kept_in_another_repository(world: World) -> None:
     """Cloned into a repository with only the feed in it, a push adds that and keeps the rest."""
     ana, ben = world.machine("ana"), world.machine("feed-repo", await _personal(world))

@@ -16,10 +16,10 @@ from stackweight.cli.signin import credentials_for, default_server
 from stackweight.history.plain import count_word, join
 from stackweight.repo.errors import EXIT_USAGE, BadProject, RefNotFound, RepoError
 from stackweight.repo.files_index import code_files
-from stackweight.repo.graph import line, title
+from stackweight.repo.graph import title
 from stackweight.repo.project import FOLDER, Project, Repository, slug
 from stackweight.repo.remote import Remote, RemoteProject
-from stackweight.repo.store import Sending
+from stackweight.repo.saving import everything
 from stackweight.repo.sync import DEPTH, Fetched, Pulled, fetch, pull, take_settings
 from stackweight.repo.work import Session
 
@@ -398,13 +398,7 @@ def _connect(session: Session, project: Project, found: RemoteProject) -> None:
     session.repo.save_project(project)
     if here:
         with session.store.changing() as refs:
-            refs.server, refs.sending = {}, []
-            for name, tip in refs.branches.items():
-                if tip is None:
-                    continue
-                known = {s.id for s in refs.sending}
-                waiting = [c for c in line(session.store, tip) if c.id not in known]
-                refs.sending += [Sending(c.id, name) for c in reversed(waiting)]
+            refs.server, refs.sending = {}, everything(session.store, refs)
             for note in refs.notes.values():
                 note.number = note.scan_id = note.short_id = None
         count = count_word(len(refs.sending), "scan")
