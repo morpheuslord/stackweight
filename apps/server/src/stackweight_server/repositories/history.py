@@ -132,18 +132,19 @@ class HistoryRepository:
         )
         await self.session.flush()
 
-    async def bridge(self, scan: Scan) -> None:
-        """Take a scan out of the line before it is deleted.
+    async def bridge(self, scan: Scan) -> list[uuid.UUID]:
+        """Take a scan out of the line before it is deleted; return what followed it.
 
-        What followed it follows its parents instead, and branches that ended or started at it
-        end or start at its first parent.
+        That follows its parents instead, and branches that ended or started at it end or start
+        at its first parent.
         """
         parents = await self.parents(scan.id)
         first = parents[0] if parents else None
         children = await self.session.execute(
             select(ScanParent.scan_id).where(ScanParent.parent_id == scan.id)
         )
-        for child in list(children.scalars()):
+        found = list(children.scalars())
+        for child in found:
             kept: list[uuid.UUID] = []
             for parent in await self.parents(child):
                 kept.extend(parents if parent == scan.id else [parent])
@@ -153,6 +154,7 @@ class HistoryRepository:
             await self.session.execute(
                 update(Branch).where(column == scan.id).values({column: first})
             )
+        return found
 
     # -- tags ----------------------------------------------------------------------------------
 

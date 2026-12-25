@@ -157,7 +157,8 @@ class SystemSettingsBody(BaseModel):
     order: list[DeploymentName] = Field(default_factory=list, max_length=MAX_DEPLOYMENTS)
     """The order they are deployed in, the base first."""
     owners: dict[Address, DeploymentName] = Field(default_factory=dict, max_length=2000)
-    """Which deployment owns a resource that several declare, by its address."""
+    """Which deployment owns a resource that several declare, by its address, or ``both`` when
+    they are two things after all."""
     clusters: dict[DeploymentName, Address] = Field(
         default_factory=dict, max_length=MAX_DEPLOYMENTS
     )

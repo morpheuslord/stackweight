@@ -62,6 +62,11 @@ class Principal(BaseModel):
         )
 
     @property
+    def person_id(self) -> uuid.UUID | None:
+        """The person behind the caller: the user, or whom a personal key acts for."""
+        return self.user_id or self.on_behalf_of
+
+    @property
     def actor_id(self) -> uuid.UUID | None:
         """The id recorded as the actor in audit events."""
         return self.user_id if self.kind == "user" else self.agent_key_id

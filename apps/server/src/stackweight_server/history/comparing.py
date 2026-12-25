@@ -20,36 +20,52 @@ from dataclasses import dataclass, replace
 from decimal import Decimal
 from typing import Any, Final
 
-from sqlalchemy import select
+from sqlalchemy import select, text
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import defer
 
+from stackweight.estimate.adjustments import PricingAdjustments
 from stackweight.history.model import Change, Step
 from stackweight_server.db.base import new_id
 from stackweight_server.db.models import (
     ChangeRecord,
     EvaluationRecord,
+    ParsedStackRecord,
     Scan,
 )
 from stackweight_server.db.models.enums import ChangeStatus
 from stackweight_server.evaluation.evaluator import (
     EvaluationInputError,
+    EvaluationInputs,
     RecordedVersion,
     input_hash,
 )
-from stackweight_server.evaluation.inputs import evaluation_inputs
+from stackweight_server.evaluation.inputs import evaluation_inputs, system_settings
 from stackweight_server.evaluation.scenario import ScenarioSpec
 from stackweight_server.evaluation.store import Evaluations, output_of, spec_of
-from stackweight_server.history.figures import money
+from stackweight_server.history import engine
 from stackweight_server.jobs.events import JobEvents, ScanEvent
 from stackweight_server.repositories.scans import ScenarioRepository
 
+_FORMAT: Final = "change/1"
+"""Raise it when stored comparisons must not be used any more."""
 CHANGE_RETENTION_SECONDS: Final = 3600
 """How long the last event of a comparison is kept for replay."""
 MOST_IN_HEADLINE: Final = 3
 FIRST_SCAN: Final = "The starting point"
 READY: Final = "The comparison is ready."
 FAILED: Final = "The two versions could not be compared."
+
+_COSTS: Final = text(
+    """
+    SELECT item.value ->> 'address', sum((item.value ->> 'monthly_usd')::numeric)
+    FROM evaluations
+    CROSS JOIN LATERAL jsonb_array_elements(evaluations.estimate -> 'line_items') AS item
+    WHERE evaluations.id = :id AND item.value ->> 'monthly_usd' IS NOT NULL
+    GROUP BY 1
+    """
+)
 
 type Tick = Callable[[int, int], None]
 
@@ -61,11 +77,19 @@ def change_stream(key: str) -> str:
 
 @dataclass(frozen=True, slots=True)
 class Pair:
-    """Two versions, ready to be compared, and the key of the result."""
+    """Two versions, ready to be compared."""
 
-    key: str
     before: RecordedVersion
     after: RecordedVersion
+
+
+@dataclass(frozen=True, slots=True)
+class _Setup:
+    """What a scan is looked at with, without its stack."""
+
+    scenario: ScenarioSpec
+    adjustments: PricingAdjustments
+    inputs: EvaluationInputs
 
 
 def headline(change: Change) -> str:
@@ -82,7 +106,11 @@ def headline(change: Change) -> str:
             sums[name] = (usd + step.usd, first)
     ranked = sorted(sums.values(), key=lambda s: -abs(s[0]))
     words = {"add": " added", "remove": " removed"}
-    out = [f"{s.label}{words.get(s.kind, '')} {money(usd)}" for usd, s in ranked if usd]
+    out = [
+        f"{s.label}{words.get(s.kind, '')} {engine.money(usd, signed=True)}"
+        for usd, s in ranked
+        if usd
+    ]
     if not out:
         out = [f"{s.title}, not priced" for s in change.steps if s.usd is None]
     if not out:
@@ -112,86 +140,120 @@ class Comparisons:
         self.db = db
         self.runner = runner
 
-    async def _baseline(self, scan: Scan) -> ScenarioSpec:
+    async def _setup(
+        self, scan: Scan, load_version: uuid.UUID | None, *, no_load: bool = False
+    ) -> _Setup:
         record = await ScenarioRepository(self.db).baseline_for_scan(scan.id)
-        return spec_of(record) if record is not None else ScenarioSpec()
-
-    async def recorded(self, scan: Scan) -> tuple[RecordedVersion, str]:
-        """Return a scan as it was worked out for the history, and a hash of it.
-
-        Raises:
-            EvaluationInputError: The scan has no stack or was never evaluated.
-        """
-        found = scan.recorded_evaluation_id
-        record = await self.db.get(EvaluationRecord, found) if found is not None else None
-        if record is None:
-            raise EvaluationInputError("it has no estimate yet")
-        spec = await self._baseline(scan)
-        if record.definition_set_version_id is not None:
-            # The load version it was worked out with, not the one the project has now.
-            spec = spec.model_copy(
-                update={"definition_set_version_id": record.definition_set_version_id}
-            )
-        version, _, _ = await self._version(scan, spec)
-        if record.definition_set_version_id is None:
-            version = _without_load(version)
-        output = await asyncio.to_thread(output_of, record)
-        snapshots = tuple(sorted((record.snapshot_ids or {}).items()))
-        version = replace(version, snapshots=snapshots, engine_id=record.engine_id, output=output)
-        return version, f"{record.input_hash}:{version.inputs.system}"
-
-    async def _version(
-        self, scan: Scan, spec: ScenarioSpec
-    ) -> tuple[RecordedVersion, uuid.UUID, dict[str, str]]:
-        stack_id, stack = await self.runner.stack_of(scan)
+        spec = spec_of(record) if record is not None else ScenarioSpec()
+        if load_version is not None:
+            spec = spec.model_copy(update={"definition_set_version_id": load_version})
         spec = await self.runner.with_project_defaults(scan, spec)
         adjustments = await self.runner.adjustments_for(scan, spec)
         inputs = await evaluation_inputs(self.db, scan, spec)
-        stack = await self.runner.arranged(stack, inputs)
-        providers = {r.provider for r in stack.resources}
-        snapshots = await asyncio.to_thread(self.runner.evaluator.snapshot_ids, providers)
-        return RecordedVersion(stack, spec, adjustments, inputs), stack_id, snapshots
+        if no_load:
+            inputs = replace(inputs, definitions_source=None, definition_set_version_id=None)
+        return _Setup(spec, adjustments, inputs)
 
-    async def today(self, scan: Scan, like: Scan | None = None) -> tuple[RecordedVersion, str]:
-        """Return a scan under the present prices, load and settings, and a hash of it.
+    async def _record(self, scan: Scan) -> EvaluationRecord:
+        """Return the evaluation the history shows, without its documents.
 
-        With ``like``, the load version pushed with that scan is used, so two scans of
-        different branches are looked at under one load.
+        Raises:
+            EvaluationInputError: The scan was never evaluated.
         """
-        spec = await self._baseline(scan)
-        if like is not None:
-            spec = spec.model_copy(
-                update={
-                    "definition_set_version_id": (
-                        await self._baseline(like)
-                    ).definition_set_version_id
-                }
+        found = await self.db.execute(
+            select(EvaluationRecord)
+            .where(EvaluationRecord.id == scan.recorded_evaluation_id)
+            .options(
+                defer(EvaluationRecord.estimate),
+                defer(EvaluationRecord.load),
+                defer(EvaluationRecord.sweep),
             )
-        version, stack_id, snapshots = await self._version(scan, spec)
-        digest = input_hash(
+        )
+        record = found.scalar_one_or_none()
+        if record is None:
+            raise EvaluationInputError(f"scan #{scan.number} has no estimate yet")
+        return record
+
+    async def _pushed_with(self, scan: Scan) -> uuid.UUID | None:
+        """Return the load version a scan is tied to, when it was pushed on a branch."""
+        record = await ScenarioRepository(self.db).baseline_for_scan(scan.id)
+        return record.definition_set_version_id if record is not None else None
+
+    async def _today(self, scan: Scan, load_version: uuid.UUID | None) -> str:
+        """Return a hash of a scan under the present prices, load and settings."""
+        setup = await self._setup(scan, load_version)
+        stack_id = await self.db.scalar(
+            select(ParsedStackRecord.id).where(ParsedStackRecord.scan_id == scan.id)
+        )
+        if stack_id is None:
+            raise EvaluationInputError(f"scan #{scan.number} was not read")
+        providers = (scan.system or {}).get("providers")
+        if providers is None:  # a scan of an older release
+            _, stack = await self.runner.stack_of(scan)
+            providers = sorted({r.provider for r in stack.resources})
+        snapshots = await asyncio.to_thread(self.runner.evaluator.snapshot_ids, providers)
+        return input_hash(
             stack_id=stack_id,
-            scenario=version.scenario,
-            adjustments=version.adjustments,
+            scenario=setup.scenario,
+            adjustments=setup.adjustments,
             snapshot_ids=snapshots,
             engine_id=self.runner.evaluator.engine_id,
-            inputs=version.inputs,
+            inputs=setup.inputs,
         )
-        return version, digest
+
+    async def key(self, before: Scan, after: Scan, *, same_inputs: bool) -> str:
+        """Return the key of a comparison without reading a stack or an estimate.
+
+        Raises:
+            EvaluationInputError: One of the scans has no estimate yet.
+        """
+        if same_inputs:
+            load = await self._pushed_with(after)
+            sides = [await self._today(s, load) for s in (before, after)]
+        else:
+            sides = [(await self._record(s)).input_hash for s in (before, after)]
+        system = await system_settings(self.db, after.project_id)
+        payload = json.dumps(
+            [_FORMAT, self.runner.evaluator.engine_id, *sides, same_inputs, system]
+        )
+        return hashlib.sha256(payload.encode()).hexdigest()
+
+    async def _loaded(self, scan: Scan, setup: _Setup) -> RecordedVersion:
+        _, stack = await self.runner.stack_of(scan)
+        stack = await self.runner.arranged(stack, setup.inputs)
+        return RecordedVersion(stack, setup.scenario, setup.adjustments, setup.inputs)
+
+    async def _recorded(self, scan: Scan) -> RecordedVersion:
+        """Return a scan as it was worked out for the history."""
+        record = await self._record(scan)
+        load = record.definition_set_version_id
+        # The load version it was worked out with, not the one the project has now.
+        setup = await self._setup(scan, load, no_load=load is None)
+        version = await self._loaded(scan, setup)
+        await self.db.refresh(record, ["estimate", "load", "sweep"])
+        return replace(
+            version,
+            snapshots=tuple(sorted((record.snapshot_ids or {}).items())),
+            engine_id=record.engine_id,
+            output=await asyncio.to_thread(output_of, record),
+        )
 
     async def pair(self, before: Scan, after: Scan, *, same_inputs: bool) -> Pair:
         """Return two scans ready to be compared.
 
+        With ``same_inputs`` both are looked at with today's prices and the load version of the
+        later one, so two scans of different branches differ only in their code.
+
         Raises:
             EvaluationInputError: One of them has no estimate yet.
         """
-        if same_inputs:
-            old, new = await self.today(before, like=after), await self.today(after)
-        else:
-            old, new = await self.recorded(before), await self.recorded(after)
-        payload = json.dumps(
-            [self.runner.evaluator.engine_id, old[1], new[1], same_inputs, "change/1"]
+        if not same_inputs:
+            return Pair(await self._recorded(before), await self._recorded(after))
+        load = await self._pushed_with(after)
+        return Pair(
+            await self._loaded(before, await self._setup(before, load)),
+            await self._loaded(after, await self._setup(after, load)),
         )
-        return Pair(hashlib.sha256(payload.encode()).hexdigest(), old[0], new[0])
 
     async def find(self, key: str) -> ChangeRecord | None:
         """Return the stored comparison with this key."""
@@ -220,6 +282,11 @@ class Comparisons:
             raise LookupError(key)
         return found
 
+    async def costs(self, scan: Scan) -> dict[str, Decimal]:
+        """Return the monthly cost per address, as it was worked out for the history."""
+        rows = await self.db.execute(_COSTS, {"id": scan.recorded_evaluation_id})
+        return {str(address): Decimal(usd) for address, usd in rows.all()}
+
     async def compute(self, pair: Pair, *, same_inputs: bool, progress: Tick | None) -> Change:
         """Compare two versions in the executor."""
         return await self.runner.explain(
@@ -232,12 +299,6 @@ class Comparisons:
         record.result = change.model_dump(mode="json")
         record.duration_ms = round(seconds * 1000)
         await self.db.flush()
-
-
-def _without_load(version: RecordedVersion) -> RecordedVersion:
-    """Return a version that was worked out before the project had a load definition."""
-    inputs = replace(version.inputs, definitions_source=None, definition_set_version_id=None)
-    return replace(version, inputs=inputs)
 
 
 def reporter(

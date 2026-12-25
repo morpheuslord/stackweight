@@ -346,11 +346,15 @@ class CoreScenarioEvaluator:
             evaluator, stack, scenario, adjustments, definitions, address, dimension, target
         )
 
-    def _side(self, version: RecordedVersion) -> tuple[engine.Side, PriceSource]:
-        """Return a version as the history engine takes it, and the prices it reads."""
+    def _side(self, version: RecordedVersion) -> tuple[engine.Version, PriceSource, bool]:
+        """Return a version for the history engine, the prices it reads and if some are lost."""
         prices = self._prices
+        lost = False
         if version.snapshots and isinstance(prices, DatedPrices):
             prices = prices.at(dict(version.snapshots))
+            lost = version.engine_id == self.engine_id and any(
+                prices.snapshot_id(p) != s for p, s in version.snapshots
+            )
         library: BenchmarkSource = self._library
         if version.inputs.benchmarks:
             library = LayeredBenchmarks(version.inputs.benchmarks, library)
@@ -359,15 +363,15 @@ class CoreScenarioEvaluator:
             evaluator = Evaluator(self._catalog, prices, library)
         stack = apply_default_regions(version.stack, version.inputs.default_regions)
         scenario, _ = to_core_scenario(stack, version.scenario, version.adjustments)
-        source = version.inputs.definitions_source
-        return engine.Side(
+        source, output = version.inputs.definitions_source, version.output
+        side = engine.Version(
             stack=stack,
             definitions=compiled_definitions(source) if source is not None else None,
             scenario=scenario,
             evaluator=evaluator,
-            estimate=version.output.estimate if version.output is not None else None,
-            load=version.output.load if version.output is not None else None,
-        ), prices
+            evaluation=engine.stored(output.estimate, output.load) if output is not None else None,
+        )
+        return side, prices, lost
 
     def explain(
         self,
@@ -390,11 +394,17 @@ class CoreScenarioEvaluator:
             # One evaluator for both says that no price differs, and shares what it has read.
             first = replace(first, evaluator=new[0].evaluator)
         try:
-            return engine.explain(first, new[0], same_inputs=same_inputs, progress=progress)
+            return engine.explain(
+                first,
+                new[0],
+                same_inputs=same_inputs,
+                lost_prices=(old[2], new[2]),
+                progress=progress,
+            )
         except (ScenarioError, DefinitionError) as exc:
             raise EvaluationInputError(str(exc)) from exc
         finally:
-            for _, prices in (old, new):
+            for _, prices, _ in (old, new):
                 if prices is not self._prices and isinstance(prices, DatedPrices):
                     prices.close()
 

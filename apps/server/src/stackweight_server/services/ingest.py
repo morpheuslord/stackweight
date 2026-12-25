@@ -123,7 +123,10 @@ async def accept_stack(
         str(scan.created_by_user_id or scan.created_by_agent_key_id or ""),
         at or scan.created_at,
     )
-    scan.system = {"deployments": [d.model_dump(mode="json") for d in engine.deployments(stack)]}
+    scan.system = {
+        "deployments": [d.model_dump(mode="json") for d in engine.deployments(stack)],
+        "providers": sorted({r.provider for r in stack.resources}),
+    }
     await history.set_parents(scan.id, parents)
     if branch is not None:
         branch.head_scan_id = scan.id

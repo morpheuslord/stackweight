@@ -12,7 +12,12 @@ from stackweight_server.auth.principal import Principal
 from stackweight_server.db.models import Project, User
 from stackweight_server.org_settings import OrgSettings
 from stackweight_server.problems import ForbiddenProblem, NotFoundProblem
-from stackweight_server.rbac.permissions import OrgRole, Permission, ProjectRole
+from stackweight_server.rbac.permissions import (
+    AgentKeyScope,
+    OrgRole,
+    Permission,
+    ProjectRole,
+)
 from stackweight_server.rbac.policy import (
     ORG_ROLE_PERMISSIONS,
     PROJECT_PERMISSIONS,
@@ -72,6 +77,25 @@ def is_own_agent_project(principal: Principal, project_id: uuid.UUID) -> bool:
     return principal.kind == "agent_key" and principal.agent_project_id == project_id
 
 
+def _within_scopes(access: ProjectAccess, scopes: Iterable[str]) -> ProjectAccess:
+    """Return what a personal key may do: what its scopes and its person's role both allow.
+
+    Sending a scan is for keys only, so no role has it; a person who may add scans may send
+    them from their machine.
+    """
+    allowed = access.permissions
+    if Permission.SCAN_CREATE in allowed:
+        allowed = allowed | {Permission.SCAN_SUBMIT}
+    return ProjectAccess(allowed & agent_key_permissions(scopes), access.role)
+
+
+def _scope_missing() -> ForbiddenProblem:
+    return ForbiddenProblem(
+        "This agent key's scopes do not allow this action.",
+        extra={"code": "agent_key_scope_missing"},
+    )
+
+
 class Authorizer:
     """Computes a caller's effective permissions and enforces them.
 
@@ -108,8 +132,26 @@ class Authorizer:
     async def org_permissions(
         self, principal: Principal, org_id: uuid.UUID
     ) -> frozenset[Permission]:
-        """Return the caller's permissions in an organisation (empty for non-members)."""
+        """Return the caller's permissions in an organisation (empty for non-members).
+
+        A key holds none: no scope is about an organisation.
+        """
+        if principal.kind != "user":
+            return _NONE
         return (await self._org_access(principal, org_id)).permissions
+
+    async def may_create_projects(self, principal: Principal, org_id: uuid.UUID) -> bool:
+        """Whether the caller may create a project in an organisation.
+
+        A personal key may where its person may and it may send scans, so a new project can be
+        set up from the machine it is scanned on.
+        """
+        if principal.kind == "agent_key" and AgentKeyScope.SCAN_SUBMIT not in (
+            principal.agent_scopes
+        ):
+            return False
+        access = await self._org_access(principal, org_id)
+        return Permission.PROJECT_CREATE in access.permissions and not access.mfa_blocked
 
     async def org_role(self, principal: Principal, org_id: uuid.UUID) -> OrgRole | None:
         """Return the caller's role in an organisation, or ``None`` when not a member."""
@@ -122,8 +164,9 @@ class Authorizer:
 
         The union of the project permissions of the caller's organisation role and of every
         grant that reaches them, directly or through a team. Grants count only while the user
-        is a member of the project's organisation. An agent key holds ``scan.submit`` on its
-        own project and nothing else.
+        is a member of the project's organisation. A project's agent key holds what its scopes
+        give on that project and nothing else; a personal key holds what both its scopes and
+        its person's role give.
         """
         return (await self.project_access(principal, project_id)).permissions
 
@@ -152,17 +195,20 @@ class Authorizer:
             cached = self._project_cache.get((principal, project.id))
             if cached is not None:
                 found[project.id] = cached
-            elif principal.kind == "agent_key" or principal.user_id is None:
+            elif principal.person_id is None:
                 found[project.id] = self._agent_access(principal, project.id)
             else:
                 pending.setdefault(project.org_id, []).append(project)
         for org_id, rows in pending.items():
             org = await self._org_access(principal, org_id)
             roles: dict[uuid.UUID, set[ProjectRole]] = {}
-            if org.role is not None and principal.user_id is not None:
-                roles = await self._grants.roles_for_user_by_project(org_id, principal.user_id)
+            if org.role is not None and principal.person_id is not None:
+                roles = await self._grants.roles_for_user_by_project(org_id, principal.person_id)
             for project in rows:
-                found[project.id] = _combine(org, roles.get(project.id, ()))
+                access = _combine(org, roles.get(project.id, ()))
+                if principal.kind == "agent_key":
+                    access = _within_scopes(access, principal.agent_scopes)
+                found[project.id] = access
         for project_id, access in found.items():
             self._project_cache[(principal, project_id)] = access
         return found
@@ -178,7 +224,8 @@ class Authorizer:
                 organisation requires a second factor the user has not set up.
         """
         access = await self._org_access(principal, org_id)
-        self._decide(access.permissions, permission, Permission.ORG_READ, "organisation")
+        perms = await self.org_permissions(principal, org_id)
+        self._decide(perms, permission, Permission.ORG_READ, "organisation")
         self._check_mfa(access)
 
     async def require_project(
@@ -194,14 +241,32 @@ class Authorizer:
         """
         perms = await self.project_permissions(principal, project_id)
         if is_own_agent_project(principal, project_id) and permission not in perms:
-            raise ForbiddenProblem(
-                "This agent key's scopes do not allow this action.",
-                extra={"code": "agent_key_scope_missing"},
-            )
+            raise _scope_missing()
+        if permission not in perms and principal.on_behalf_of is not None:
+            person = await self.project_access(self._person(principal), project_id)
+            sending = permission is Permission.SCAN_SUBMIT
+            if (Permission.SCAN_CREATE if sending else permission) in person.permissions:
+                raise _scope_missing()
+            perms = person.permissions
         self._decide(perms, permission, Permission.PROJECT_READ, "project")
         org_id = self._project_orgs.get(project_id)
-        if principal.kind == "user" and org_id is not None:
+        if principal.person_id is not None and org_id is not None:
             self._check_mfa(await self._org_access(principal, org_id))
+
+    async def require_person(
+        self, principal: Principal, project_id: uuid.UUID, permission: Permission
+    ) -> None:
+        """Refuse unless the person a personal key acts for holds ``permission`` themselves.
+
+        For the parts of a push that no scope names, such as a new load definition.
+        """
+        await self.require_project(self._person(principal), project_id, permission)
+
+    @staticmethod
+    def _person(principal: Principal) -> Principal:
+        if principal.on_behalf_of is None:
+            return principal
+        return Principal.for_user(principal.on_behalf_of, is_superadmin=False)
 
     @staticmethod
     def _decide(
@@ -223,13 +288,18 @@ class Authorizer:
             )
 
     async def _org_access(self, principal: Principal, org_id: uuid.UUID) -> _OrgAccess:
-        if principal.kind != "user" or principal.user_id is None:
+        """Return the organisation role behind a caller.
+
+        A personal key only borrows it to work out project access: see :meth:`org_permissions`.
+        """
+        person = principal.person_id
+        if person is None:
             return _OrgAccess(_NONE, None, mfa_blocked=False)
-        key = (principal.user_id, org_id)
+        key = (person, org_id)
         cached = self._org_cache.get(key)
         if cached is not None:
             return cached
-        access = await self._compute_org(principal.user_id, org_id)
+        access = await self._compute_org(person, org_id)
         self._org_cache[key] = access
         return access
 
@@ -255,7 +325,8 @@ class Authorizer:
         return _NO_ACCESS
 
     async def _compute_project(self, principal: Principal, project_id: uuid.UUID) -> ProjectAccess:
-        if principal.kind == "agent_key" or principal.user_id is None:
+        person = principal.person_id
+        if person is None:
             return self._agent_access(principal, project_id)
         project = await self._project(project_id)
         if project is None:
@@ -263,7 +334,10 @@ class Authorizer:
         access = await self._org_access(principal, project.org_id)
         if access.role is None:
             return _NO_ACCESS
-        return _combine(access, await self._grants.roles_for_user(project_id, principal.user_id))
+        found = _combine(access, await self._grants.roles_for_user(project_id, person))
+        if principal.kind == "agent_key":
+            return _within_scopes(found, principal.agent_scopes)
+        return found
 
     async def _project(self, project_id: uuid.UUID) -> Project | None:
         project = await self._projects.get(project_id)

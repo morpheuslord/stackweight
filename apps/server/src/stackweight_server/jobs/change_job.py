@@ -54,18 +54,19 @@ async def _work_out(
         if before is None or after is None:
             return None
         try:
-            pair = await work.pair(before, after, same_inputs=same_inputs)
+            key = await work.key(before, after, same_inputs=same_inputs)
         except EvaluationInputError:
             return None
-        record = await work.reserve(pair.key, before, after, same_inputs=same_inputs)
+        record = await work.reserve(key, before, after, same_inputs=same_inputs)
         if record.status is ChangeStatus.DONE and record.result is not None:
-            return pair.key, Change.model_validate(record.result)
+            return key, Change.model_validate(record.result)
         record.status = ChangeStatus.RUNNING
         await db.commit()
         started = time.perf_counter()
         outcome = "failed"
         try:
-            tick = reporter(rt.events, pair.key, asyncio.get_running_loop())
+            pair = await work.pair(before, after, same_inputs=same_inputs)
+            tick = reporter(rt.events, key, asyncio.get_running_loop())
             change = await work.compute(pair, same_inputs=same_inputs, progress=tick)
             await work.finish(record, change, time.perf_counter() - started)
             await db.commit()
@@ -75,20 +76,20 @@ async def _work_out(
             if is_transient(exc):
                 outcome = "retry"
                 raise
-            _log.warning("change_failed", key=pair.key, error_type=type(exc).__name__)
-            failed = await work.find(pair.key)
+            _log.warning("change_failed", key=key, error_type=type(exc).__name__)
+            failed = await work.find(key)
             if failed is not None:
                 failed.status = ChangeStatus.FAILED
                 await db.commit()
-            await _tell(rt, pair.key, ScanEvent(stage="failed", message=FAILED))
+            await _tell(rt, key, ScanEvent(stage="failed", message=FAILED))
             return None
         finally:
             if rt.metrics is not None:
                 rt.metrics.job_seconds.labels("compute_change", outcome).observe(
                     time.perf_counter() - started
                 )
-    await _tell(rt, pair.key, ScanEvent(stage="done", message=READY, progress=1.0))
-    return pair.key, change
+    await _tell(rt, key, ScanEvent(stage="done", message=READY, progress=1.0))
+    return key, change
 
 
 async def run_change(rt: JobRuntime, change_id: uuid.UUID) -> None:

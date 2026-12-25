@@ -30,6 +30,8 @@ _RAW_TYPES: Final = frozenset(
     {"application/zip", "application/x-zip-compressed", "application/octet-stream"}
 )
 _FILE_FIELD: Final = b"file"
+MAX_FORM_FIELDS: Final = 16
+MAX_FORM_FIELD_BYTES: Final = 4096
 
 
 class UnsupportedMediaTypeProblem(Problem):
@@ -82,12 +84,14 @@ class _FileSink:
 
 
 class _MultipartFile:
-    """Feeds a multipart body to the parser and keeps only the ``file`` field."""
+    """Feeds a multipart body to the parser: writes the ``file`` field, keeps short text ones."""
 
     def __init__(self, boundary: bytes, sink: _FileSink) -> None:
         self.sink = sink
         self.found = False
+        self.fields: dict[str, bytes] = {}
         self._in_file = False
+        self._text: str | None = None
         self._field = b""
         self._value = b""
         self._disposition = b""
@@ -122,21 +126,31 @@ class _MultipartFile:
 
     def _headers_done(self) -> None:
         _, params = parse_options_header(self._disposition)
-        if params.get(b"name") == _FILE_FIELD and not self.found:
+        name = params.get(b"name")
+        self._text = None
+        if name == _FILE_FIELD and not self.found:
             self._in_file = True
             self.found = True
+        elif name and b"filename" not in params and len(self.fields) < MAX_FORM_FIELDS:
+            self._text = name.decode("utf-8", "replace")
+            self.fields[self._text] = b""
 
     def _data(self, data: bytes, start: int, end: int) -> None:
         if self._in_file:
             self.sink.write(data[start:end])
+        elif self._text is not None:
+            self.fields[self._text] += data[start:end]
+            if len(self.fields[self._text]) > MAX_FORM_FIELD_BYTES:
+                raise too_large(MAX_FORM_FIELD_BYTES, "form field")
 
     def _end(self) -> None:
         self._in_file = False
+        self._text = None
 
 
 async def save_zip_upload(
     stream: AsyncIterator[bytes], content_type: str, directory: Path, limit: int
-) -> tuple[Path, int]:
+) -> tuple[Path, int, dict[str, str]]:
     """Stream an uploaded zip to a new file in ``directory``.
 
     The body is either the zip itself (``application/zip`` or ``application/octet-stream``)
@@ -149,7 +163,7 @@ async def save_zip_upload(
         limit: Most bytes the zip may have.
 
     Returns:
-        The written file and its size.
+        The written file, its size and the form's other text fields.
 
     Raises:
         PayloadTooLargeProblem: The zip passed ``limit``; nothing is kept.
@@ -166,6 +180,7 @@ async def save_zip_upload(
     directory.mkdir(parents=True, exist_ok=True)
     path = directory / f".upload-{uuid.uuid4().hex}.part"
     sink = _FileSink(path, limit)
+    fields: dict[str, str] = {}
     try:
         if media_type == "multipart/form-data":
             boundary = params.get(b"boundary")
@@ -181,6 +196,7 @@ async def save_zip_upload(
             parts.parser.finalize()
             if not parts.found:
                 raise BadRequestProblem("The form has no field named 'file'.")
+            fields = {k: v.decode("utf-8", "replace") for k, v in parts.fields.items()}
         else:
             async for chunk in stream:
                 sink.write(chunk)
@@ -197,7 +213,7 @@ async def save_zip_upload(
         sink.close()
         path.unlink(missing_ok=True)
         raise
-    return path, sink.size
+    return path, sink.size, fields
 
 
 def _finished(inflater: zlib._Decompress) -> bool:

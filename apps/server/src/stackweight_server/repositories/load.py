@@ -109,6 +109,22 @@ class DefinitionRepository:
         )
         return result.scalar_one_or_none()
 
+    async def latest_on_branch(
+        self, project_id: uuid.UUID, branch_id: uuid.UUID
+    ) -> DefinitionSetVersion | None:
+        """Return the newest version pushed on a branch."""
+        result = await self.session.execute(
+            select(DefinitionSetVersion)
+            .join(DefinitionSet, DefinitionSet.id == DefinitionSetVersion.set_id)
+            .where(
+                DefinitionSet.project_id == project_id,
+                DefinitionSetVersion.branch_id == branch_id,
+            )
+            .order_by(DefinitionSetVersion.id.desc())
+            .limit(1)
+        )
+        return result.scalar_one_or_none()
+
 
 class BenchmarkRepository:
     """Reads and writes benchmark entries."""

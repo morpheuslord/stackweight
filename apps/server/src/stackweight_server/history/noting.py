@@ -16,6 +16,7 @@ from typing import Final
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from stackweight.models.parsed_stack import ParsedStack
 from stackweight_server.db.models import (
     Branch,
     DefinitionSetVersion,
@@ -28,6 +29,7 @@ from stackweight_server.db.models import (
 from stackweight_server.db.models.enums import HistoryEventKind
 from stackweight_server.evaluation.evaluator import EvaluationOutput
 from stackweight_server.evaluation.store import output_of, spec_of
+from stackweight_server.history import engine
 from stackweight_server.history.figures import (
     NO_PRICES,
     Figures,
@@ -36,6 +38,7 @@ from stackweight_server.history.figures import (
     record_on,
 )
 from stackweight_server.repositories.history import HistoryRepository
+from stackweight_server.repositories.scans import ScanRepository
 
 _PROVIDERS: Final[Mapping[str, str]] = {"aws": "AWS", "azure": "Azure", "gcp": "Google Cloud"}
 
@@ -113,7 +116,7 @@ async def _event(
     on_main = branch is not None and branch.protected
     if not moved and not (kind is HistoryEventKind.LOAD and on_main):
         return
-    title, detail, user_id = await _words(db, kind, before, record, output)
+    title, detail, user_id = await _words(db, scan, kind, before, record, output)
     db.add(
         HistoryEvent(
             project_id=scan.project_id,
@@ -173,6 +176,7 @@ def _pulled(before: EvaluationRecord | None, after: EvaluationRecord) -> Sequenc
 
 async def _words(
     db: AsyncSession,
+    scan: Scan,
     kind: HistoryEventKind,
     before: EvaluationRecord | None,
     record: EvaluationRecord,
@@ -180,7 +184,10 @@ async def _words(
 ) -> tuple[str, str, uuid.UUID | None]:
     moves = ""
     if before is not None:
-        moves = largest_moves(output_of(before).estimate, output.estimate)
+        stored = await ScanRepository(db).get_parsed_stack(scan.id)
+        stack = ParsedStack.model_validate(stored.document) if stored is not None else None
+        labels = engine.labels_of(stack.resources) if stack is not None else {}
+        moves = largest_moves(output_of(before).estimate, output.estimate, labels)
     if kind is HistoryEventKind.LOAD:
         version = (
             await db.get(DefinitionSetVersion, record.definition_set_version_id)
