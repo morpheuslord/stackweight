@@ -44,7 +44,7 @@ ARCHIVE_MESSAGES: Final[dict[str, str]] = {
     "encrypted": "The archive has encrypted entries, which cannot be read.",
     "not_a_zip": "The file is not a readable zip archive.",
 }
-NO_STACK = "No Terraform or Ansible files were found in the archive."
+NO_STACK = "No infrastructure code was found in the archive."
 PARSE_FAILED = "The stack could not be parsed. Check the files and upload them again."
 TIMED_OUT = "Parsing took longer than the server allows."
 _RUNNABLE: Final = frozenset({ScanStatus.QUEUED, ScanStatus.PARSING})
