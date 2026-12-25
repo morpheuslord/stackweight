@@ -9,12 +9,13 @@ from __future__ import annotations
 
 import re
 import uuid
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping
 from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, Field
 
 from stackweight.estimate.adjustments import Commitment, DisplayCurrency, PricingAdjustments
+from stackweight.kubernetes.states import CHOICE_TYPE
 from stackweight.load.drivers import LoadInputs
 from stackweight.models.parsed_stack import ParsedStack
 from stackweight.models.resource import Placement, Resource
@@ -112,8 +113,16 @@ def _known(addresses: frozenset[str], address: str) -> bool:
 
 
 def _core_changes(
-    changes: Mapping[str, Mapping[str, JSONValue]], addresses: frozenset[str], ignored: set[str]
+    changes: Mapping[str, Mapping[str, JSONValue]],
+    addresses: frozenset[str],
+    settings: Mapping[str, Collection[str]],
+    ignored: set[str],
 ) -> dict[str, dict[str, JSONValue]]:
+    """Return changes as the core takes them, without those that fit nothing.
+
+    ``settings`` are the names of placement fields that a resource has as settings of its own,
+    by address, such as the ``region`` of the cluster that Kubernetes objects run on.
+    """
     out: dict[str, dict[str, JSONValue]] = {}
     for address, values in changes.items():
         if not _known(addresses, address):
@@ -124,7 +133,8 @@ def _core_changes(
             if name == "count" and not _valid_count(value):
                 ignored.add(f"{address} (count {value!r})")
                 continue
-            kept["placement." + name if name in _PLACEMENT_FIELDS else name] = value
+            place = name in _PLACEMENT_FIELDS and name not in settings.get(address, ())
+            kept["placement." + name if place else name] = value
         if kept:
             out[address] = kept
     return out
@@ -159,6 +169,11 @@ def to_core_scenario(
         The core scenario and the keys that were dropped, sorted.
     """
     addresses = frozenset(r.address for r in stack.resources)
+    settings = {
+        r.address: own
+        for r in stack.resources
+        if r.type == CHOICE_TYPE and (own := _PLACEMENT_FIELDS & r.attributes.keys())
+    }
     ignored: set[str] = set()
     toggles: dict[str, bool] = {}
     for address, on in spec.toggles.items():
@@ -168,10 +183,10 @@ def to_core_scenario(
             ignored.add(address)
     core = Scenario(
         name=name,
-        overrides=_core_changes(spec.overrides, addresses, ignored),
+        overrides=_core_changes(spec.overrides, addresses, settings, ignored),
         toggles=toggles,
         added_resources=spec.added_resources,
-        attribute_fills=_core_changes(spec.attribute_fills, addresses, ignored),
+        attribute_fills=_core_changes(spec.attribute_fills, addresses, settings, ignored),
         variable_fills=spec.variable_fills,
         load_inputs=spec.load_inputs,
         pricing=adjustments,
