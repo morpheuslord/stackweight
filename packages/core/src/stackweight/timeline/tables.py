@@ -13,7 +13,8 @@ from dataclasses import dataclass, field
 from typing import Final
 
 from stackweight.timeline.facts import value_of
-from stackweight.timeline.scaler import Change, Scaler
+from stackweight.timeline.scaler import Scaler
+from stackweight.timeline.stands import Change
 from stackweight.timeline.tracker import Tracker
 
 __all__ = ["Decreases", "TableScaler"]
@@ -86,8 +87,9 @@ class TableScaler(Scaler):
             self.ready += self._launching.pop(0)[2]
 
     def _set(
-        self, now: float, count: float, metric: float, why: str, *, chance: bool = False
-    ) -> None:
+        self, now: float, count: float, metric: float, why: str, label: str = "", *,
+        chance: bool = False,
+    ) -> None:  # fmt: skip
         count, current = math.ceil(count - 1e-6), self.wanted
         if abs(count - current) <= _SMALL:
             return
@@ -103,7 +105,7 @@ class TableScaler(Scaler):
             self._launching.append((now + self.ready_after, now, count - self.ready))
         elif count < self.ready:
             self._falls = (now + self.ready_after, count)
-        self.changes.append(Change(now, current, count, metric, why, chance))
+        self.changes.append(Change(now, current, count, metric, why, chance, label))
 
     def _decide(self, now: float, reading: Sequence[Tracker]) -> None:
         busy = self._falls[0] if self._falls is not None else None
