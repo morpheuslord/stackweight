@@ -163,10 +163,12 @@ types:
         object:
           name: Name
           priority: {from: Priority, as: number}
-          managed_rule_group:
+          statement:
             object:
-              vendor_name: Statement.ManagedRuleGroupStatement.VendorName
-              name: Statement.ManagedRuleGroupStatement.Name
+              managed_rule_group_statement:
+                object:
+                  vendor_name: Statement.ManagedRuleGroupStatement.VendorName
+                  name: Statement.ManagedRuleGroupStatement.Name
       tags: {tags: Tags}
   AWS::WAFv2::WebACLAssociation:
     docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-wafv2-webaclassociation.html

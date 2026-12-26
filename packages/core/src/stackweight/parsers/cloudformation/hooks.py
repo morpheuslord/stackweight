@@ -188,22 +188,22 @@ def batch_container(properties: Properties) -> Any:  # noqa: ANN401
 
 
 def apprunner_source(properties: Properties) -> Any:  # noqa: ANN401
-    """An App Runner service's image and its settings, by name."""
+    """An App Runner service's image with its settings by name, and whether it deploys itself."""
+    found: dict[str, Any] = {}
+    deploys = cast_value(_get(properties, "SourceConfiguration.AutoDeploymentsEnabled"), "bool")
+    if deploys is not None:
+        found["auto_deployments_enabled"] = deploys
     image = _get(properties, "SourceConfiguration.ImageRepository")
-    if not isinstance(image, Mapping):
-        return None
-    settings = _get(image, "ImageConfiguration.RuntimeEnvironmentVariables")
-    variables = {str(s.get("Name")): s.get("Value") for s in _items(settings)}
-    return [
-        {
-            "image_repository": [
-                {
-                    "image_identifier": image.get("ImageIdentifier"),
-                    "image_configuration": [{"runtime_environment_variables": variables}],
-                }
-            ]
-        }
-    ]
+    if isinstance(image, Mapping):
+        settings = _get(image, "ImageConfiguration.RuntimeEnvironmentVariables")
+        variables = {str(s.get("Name")): s.get("Value") for s in _items(settings)}
+        found["image_repository"] = [
+            {
+                "image_identifier": image.get("ImageIdentifier"),
+                "image_configuration": [{"runtime_environment_variables": variables}],
+            }
+        ]
+    return [found] if found else None
 
 
 # Databases

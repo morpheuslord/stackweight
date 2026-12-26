@@ -117,7 +117,19 @@ types:
     docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-kafkaconnect-connector.html
     type: aws_mskconnect_connector
     name_from: [ConnectorName]
-    attributes: {name: ConnectorName}
+    attributes:
+      name: ConnectorName
+      capacity:
+        object:
+          autoscaling:
+            object:
+              mcu_count: {from: Capacity.AutoScaling.McuCount, as: number}
+              min_worker_count: {from: Capacity.AutoScaling.MinWorkerCount, as: number}
+              max_worker_count: {from: Capacity.AutoScaling.MaxWorkerCount, as: number}
+          provisioned_capacity:
+            object:
+              mcu_count: {from: Capacity.ProvisionedCapacity.McuCount, as: number}
+              worker_count: {from: Capacity.ProvisionedCapacity.WorkerCount, as: number}
   AWS::AmazonMQ::Broker:
     docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-amazonmq-broker.html
     type: aws_mq_broker

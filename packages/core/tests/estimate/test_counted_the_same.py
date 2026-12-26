@@ -234,3 +234,44 @@ def test_an_engine_is_the_same_in_capitals(tmp_path: Path, written: str, engine:
     text = f"Resources:\n  D: {{Type: AWS::RDS::DBInstance, Properties: {own}}}\n"
     (database,) = parse(tmp_path, {"template.yaml": text}).resources
     assert database.attributes["engine"].value == engine
+
+
+@pytest.mark.parametrize(
+    ("type_", "properties", "charge", "quantity"),
+    [
+        (
+            "AWS::WAFv2::WebACL",
+            "Rules: [{Name: b, Priority: 1, Statement: {ManagedRuleGroupStatement: "
+            "{VendorName: AWS, Name: AWSManagedRulesBotControlRuleSet}}}]",
+            "bot_control",
+            1,
+        ),
+        (
+            "AWS::AppRunner::Service",
+            "SourceConfiguration: {AutoDeploymentsEnabled: true, CodeRepository: {}}",
+            "automatic_deployments",
+            1,
+        ),
+        (
+            "AWS::KafkaConnect::Connector",
+            "Capacity: {AutoScaling: {McuCount: 2, MinWorkerCount: 3, MaxWorkerCount: 5}}",
+            "unit_hours",
+            730 * 6,
+        ),
+    ],
+)
+def test_charges_that_hang_on_an_inner_setting(
+    tmp_path: Path, type_: str, properties: str, charge: str, quantity: int
+) -> None:
+    text = f"Resources:\n  X: {{Type: {type_}, Properties: {{{properties}}}}}\n"
+    graph = build_graph(parse(tmp_path, {"template.yaml": text}), CATALOG)
+    (resource,) = graph.resources.values()
+    model = CATALOG.cost_model(resource.type)
+    assert model is not None
+    (component,) = (c for c in model.components if c.id == charge)
+    prices = MemoryPrices()
+    name = component.price.filters.get("usagetype_name", "")
+    prices.add("one", "1", service=component.price.service, region=REGION, usagetype=f"APS3-{name}")
+    found = EstimateEngine(CATALOG, prices).estimate(graph, {}, PricingAdjustments())
+    lines = {i.component_id: i for i in found.line_items}
+    assert lines[charge].quantity == quantity
