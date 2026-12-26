@@ -375,13 +375,17 @@ class Fleet:
         self.requests += 1
         self.served.came_at.append(born)
         chosen = self.balancer.pick(world, self.known, self.zones)
+        if chosen is not None and not chosen.dead:
+            # RequestCountPerTarget is "the average number of requests received by each target", and
+            # a target that answers it is too busy has received the request
+            # (docs.aws.amazon.com/elasticloadbalancing, CloudWatch metrics of a balancer).
+            chosen.taken += 1
         if chosen is None or chosen.dead or len(chosen.cpu.jobs) >= self.waiting + max(
             1, round(self.cores)
         ):  # fmt: skip
             self._fails(counted, born)
             return
         chosen.open += 1
-        chosen.taken += 1
         chosen.held += self.memory
         if self.in_order:
             line = self.lines.setdefault(id(chosen), Places(world, 1))
