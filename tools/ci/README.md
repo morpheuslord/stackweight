@@ -33,3 +33,26 @@ Dependabot proposes updates to these files after the 7-day cooldown.
 `pypi_readme.py` writes `packages/core/README.md`, the project page on PyPI, from the README at
 the repository root with absolute links. Run it after changing the root README; a test fails
 when the two differ.
+
+## Core and server tests in parts
+
+`shard_tests.py` divides the test files of a suite over several jobs and processes, so that `ci.yml`
+answers sooner. Every file is in exactly one part; `tests/repo/test_shard_tests.py` proves it. Each
+part writes a coverage file, and the coverage floor fails when one is missing.
+
+```sh
+uv run python tools/ci/shard_tests.py list core 1/3
+uv run python tools/ci/shard_tests.py run core 1/3 --processes 3 --coverage /tmp/parts -- -m "not perf"
+```
+
+`test_times.json` holds rough seconds per file, which make the parts take about as long. A new file
+needs no entry: it counts as a usual one. Measure again when one part takes much longer than the
+others:
+
+```sh
+uv run python tools/ci/shard_tests.py run core 1/1 --processes 3 --coverage /tmp/parts --record -- -m "not perf"
+uv run python tools/ci/shard_tests.py run server 1/1 --processes 3 --coverage /tmp/parts --record
+```
+
+To change the number of shards, change `CORE_SHARDS`, the `shard` list and the job's name in
+`ci.yml` together; a test fails when they differ.

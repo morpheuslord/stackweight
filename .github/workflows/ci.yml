@@ -9,12 +9,18 @@ on:
 permissions:
   contents: read
 
+# A new push to a pull request stops the run before it. Every commit on main gets a run of its own
+# that nothing stops: release.yml asks for one that passed on the tagged commit.
 concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   UV_FROZEN: "1"
+  # tools/ci/shard_tests.py divides the core tests over this many jobs per Python version (the
+  # shards of test-core), and each job over this many processes.
+  CORE_SHARDS: "3"
+  CORE_PROCESSES: "3"
 
 jobs:
   lint:
@@ -35,8 +41,79 @@ jobs:
       - run: uv run mypy packages/core/src apps/server/src
 
   test-core:
-    name: Core tests (Python ${{ matrix.python }})
+    name: Core tests ${{ matrix.shard }} of 3 (Python ${{ matrix.python }})
     runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.12", "3.13"]
+        shard: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: ${{ matrix.python }}
+      - run: uv sync
+      - name: Core tests of this shard
+        env:
+          SHARD: ${{ matrix.shard }}
+        run: >
+          uv run python tools/ci/shard_tests.py run core "$SHARD/$CORE_SHARDS"
+          --processes "$CORE_PROCESSES" --coverage coverage-data -- -m "not perf"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coverage-core-${{ matrix.python }}-${{ matrix.shard }}
+          path: coverage-data/
+          if-no-files-found: error
+          retention-days: 7
+
+  # Fails when a shard failed, was stopped or left no coverage behind, so this one job says whether
+  # the core tests passed.
+  test-core-coverage:
+    name: Core coverage floor (Python ${{ matrix.python }})
+    needs: test-core
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.12", "3.13"]
+    steps:
+      - name: Every shard passed
+        env:
+          RESULT: ${{ needs.test-core.result }}
+        run: |
+          if [ "$RESULT" != success ]; then
+            echo "::error::The core test shards ended with '$RESULT', so their coverage says nothing"
+            exit 1
+          fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: ${{ matrix.python }}
+      - run: uv sync
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: coverage-core-${{ matrix.python }}-*
+          merge-multiple: true
+          path: coverage-data
+      - name: Combine the coverage of every shard and hold the floor
+        run: >
+          uv run python tools/ci/shard_tests.py coverage core "$CORE_SHARDS"
+          --processes "$CORE_PROCESSES" --coverage coverage-data
+
+  # The live-editing budget (500 resources under 300 ms) and other time budgets. They have a runner
+  # to themselves, since timings mean nothing under coverage or beside other tests.
+  test-core-perf:
+    name: Core performance tests (Python ${{ matrix.python }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
@@ -49,18 +126,12 @@ jobs:
         with:
           python-version: ${{ matrix.python }}
       - run: uv sync
-      - name: Core tests with coverage floor
-        run: >
-          uv run pytest packages/core/tests tests
-          --cov=stackweight --cov-report=term --cov-report=xml:coverage-core.xml
-          --cov-fail-under=90 -m "not perf"
-      # The live-editing budget (500 resources under 300 ms); timings mean nothing under coverage.
-      - name: Core performance tests
-        run: uv run pytest packages/core/tests -q -m perf
+      - run: uv run pytest packages/core/tests -q -m perf
 
   test-server:
     name: Server tests
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -72,13 +143,14 @@ jobs:
       # PostgreSQL 19 and Redis 8 start through testcontainers on the runner's Docker daemon.
       - name: Pull database images
         run: docker pull postgres:19-alpine && docker pull redis:8-alpine
-      - name: Server tests with coverage floor
+      - name: Server tests, in three processes with containers of their own
         env:
           TESTCONTAINERS_RYUK_DISABLED: "true"
+        run: uv run python tools/ci/shard_tests.py run server 1/1 --processes 3 --coverage coverage-data
+      - name: Server coverage floor
         run: >
-          uv run pytest apps/server/tests
-          --cov=stackweight_server --cov-report=term --cov-report=xml:coverage-server.xml
-          --cov-fail-under=85
+          uv run python tools/ci/shard_tests.py coverage server 1 --processes 3
+          --coverage coverage-data
 
   schema-check:
     name: ParsedStack schema is current

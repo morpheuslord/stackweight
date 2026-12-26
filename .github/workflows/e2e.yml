@@ -19,19 +19,24 @@ on:
 permissions:
   contents: read
 
+# A new push to a pull request stops the run before it; runs on main are never stopped.
 concurrency:
-  group: e2e-${{ github.event_name }}-${{ github.ref }}
-  cancel-in-progress: true
+  group: e2e-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   NEXT_TELEMETRY_DISABLED: "1"
 
 jobs:
   mock:
-    name: Playwright in mock mode
+    name: Playwright in mock mode ${{ matrix.shard }} of 2
     if: github.event_name != 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
     defaults:
       run:
         working-directory: apps/web
@@ -49,11 +54,14 @@ jobs:
           cache-dependency-path: apps/web/pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec playwright install --with-deps chromium
-      - run: pnpm exec playwright test --project=chromium
+      - name: One half of the specs
+        env:
+          SHARD: ${{ matrix.shard }}
+        run: pnpm exec playwright test --project=chromium --shard="$SHARD/2"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with:
-          name: playwright-mock
+          name: playwright-mock-${{ matrix.shard }}
           path: apps/web/test-results/
           retention-days: 7
 
