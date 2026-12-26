@@ -96,3 +96,17 @@
   why: the cluster-proportional autoscaler sets them from its ConfigMap; here that workload keeps the pods of the code
   source: https://github.com/kubernetes-sigs/cluster-proportional-autoscaler
   read: 2026-12-26
+- type: google_container_cluster
+  what: the nodes under Autopilot's pods
+  state: named
+  when: [enable_autopilot]
+  why: Google adds them, and a pod that finds no room there waits for one; here a new pod starts at once, in the time it takes itself
+  source: https://registry.terraform.io/providers/hashicorp/google/latest/docs/resources/container_cluster
+  read: 2026-12-26
+- type: aws_eks_fargate_profile
+  what: a machine for each pod
+  state: named
+  when: [selector]
+  why: on Fargate every pod gets a virtual machine of its own, and AWS publishes no time for its start; set ready_after for these pods
+  source: https://github.com/awsdocs/amazon-eks-user-guide/blob/mainline/latest/ug/nodes/fargate.adoc
+  read: 2026-12-26

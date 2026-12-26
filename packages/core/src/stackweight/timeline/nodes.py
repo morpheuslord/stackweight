@@ -347,15 +347,37 @@ class ClusterNodes:
         if now < may:
             return there
         fitter, number = self.model.fitter, self.model.number
-        if habit.threshold and fitter.filled(number, self.pods, self.ready)[i] >= habit.threshold:
-            return there
         pace = max(habit.pace, 1.0)
-        rounds = math.floor((now - max(may, self.gone[i] + pace)) / pace) + 1
+        late = min(now - max(may, self.gone[i] + pace), there * pace)  # may be long ago
+        rounds = math.floor(late / pace) + 1
         left = max(wanted, self.fewest[i], there - rounds * habit.at_once(there))
+        if habit.threshold:
+            left = self._emptier(i, left, there)
         if habit.only_empty:
             placed = fitter.packed(number, self.pods, self.ready).placed
             left = max(left, min(there, sum(n for (_, p), n in placed.items() if p == i)))
         return min(left, there)
+
+    def _emptier(self, i: int, low: int, there: int) -> int:
+        """Return how many nodes are left when each goes only if they are less full than that.
+
+        With every node that goes the others get fuller, so somewhere between ``low`` and those
+        that are ``there`` it stops.
+        """
+        fitter, number, limit = self.model.fitter, self.model.number, self.habits[i].threshold
+
+        def stays(count: int) -> bool:
+            nodes = [*self.ready[:i], count, *self.ready[i + 1 :]]
+            return fitter.filled(number, self.pods, nodes)[i] >= limit
+
+        if low >= there or stays(there):
+            return there
+        # The fewest nodes, more than ``low``, that are too empty: one of them still goes.
+        low, high = low + 1, there
+        while low < high:
+            middle = (low + high) // 2
+            low, high = (middle + 1, high) if stays(middle) else (low, middle)
+        return low - 1
 
     def pressure(self, i: int) -> float:
         """Return the nodes pool ``i`` needs over the most it may have."""

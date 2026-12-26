@@ -514,7 +514,8 @@ The same workload scales the same on EKS, AKS, GKE and a cluster of your own; on
 | Cluster autoscaler | A node goes when it is less than half full for 10 minutes, one at a look, and none for 10 minutes after nodes were added. The `auto_scaler_profile` of AKS and the command line of an autoscaler in the stack change these figures |
 | Karpenter's NodePool | A look about every second for pods, every 15 s for nodes to take away. `consolidateAfter` (0 s when it isn't set), `WhenEmpty` and budgets without a schedule (10% at once when there are none) count |
 
-A cluster autoscaler looks at each node; here a pool goes by how full its nodes are on average. A
+A cluster autoscaler looks at each node. Here a pool goes by how full its nodes are on average, so in truth
+one more may go where pods lie unevenly. A
 PodDisruptionBudget doesn't limit an autoscaler of pods. One that lets no pod be moved, or a pod marked as
 `safe-to-evict: "false"`, keeps nodes that would go; the gaps name it. They also name what a VerticalPodAutoscaler
 changes, node pools that AKS or GKE make themselves, a MachineAutoscaler of OpenShift, and GKE's profile

@@ -116,6 +116,8 @@ def test_nodes_that_are_half_full_stay(tmp_path: Path) -> None:
     assert asked / 5 + each > 1.93 / 2 > asked / 6 + each
     nodes = nodes_of(tmp_path, deployment(count=6), count=9)
     assert after(nodes, 6, 1500)[-1] == 5
+    # The same when an hour passes at once, because every node that goes leaves the others fuller.
+    assert after(nodes_of(tmp_path / "b", deployment(count=6), count=9), 6, 7200, 3600)[-1] == 5
 
 
 def test_nodes_that_were_just_added_keep_the_others(tmp_path: Path) -> None:

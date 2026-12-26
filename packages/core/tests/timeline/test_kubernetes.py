@@ -14,7 +14,6 @@ request, between 3 and 30 pods. A visit takes 80 ms of CPU, so one pod is worth 
 from __future__ import annotations
 
 import shutil
-from decimal import Decimal
 from pathlib import Path
 
 import pytest
@@ -108,12 +107,14 @@ def test_nodes_grow_and_shrink_with_the_pods(tmp_path: Path, cloud: str) -> None
     pods, nodes = pool(timeline, FRONTEND), pool(timeline, NODES[cloud][1])
     assert (min(pods.serving), max(pods.serving)) == (4, 30)
     assert nodes.scales_by == "cluster autoscaler"
-    # Three would hold the pods of the night. Four stay, because the pods ask for more than half of
-    # what these have, and the autoscaler only takes nodes that are less than half full.
-    assert min(nodes.serving) == 4
+    # Three would hold the pods of the night. More stay, because the autoscaler only takes nodes
+    # that are less than half full: they ask for 52% of five nodes on EKS, and on GKE, whose nodes
+    # keep less for themselves, for 49% of five and 60% of four.
+    fewest = 4 if cloud == "gke" else 5
+    assert min(nodes.serving) == fewest
     assert max(nodes.serving) == 7
     # The day starts with what the evening left: the nodes go once they are half empty.
-    night = nodes.serving.index(4)
+    night = nodes.serving.index(fewest)
     busiest = nodes.serving.index(7, night)
     assert pods.serving[busiest] >= 25
     assert pods.serving[night] < 12, "nodes nobody needs are given back"
@@ -141,7 +142,8 @@ def test_the_cost_follows_the_nodes_of_the_day(tmp_path: Path) -> None:
     others = float(steady.totals.total_usd)
     others -= sum(float(p.monthly_usd or 0) for c in steady.clusters for p in c.pools)
     assert float(cost.usd_per_month or 0) == pytest.approx(others + average * node, abs=0.5)
-    assert max(cost.usd) > min(cost.usd) * Decimal("1.4")
+    night, day = ((others + n * node) / 730 for n in (5, 7))
+    assert [float(min(cost.usd)), float(max(cost.usd))] == pytest.approx([night, day], rel=0.01)
 
 
 def test_a_pool_that_cannot_grow_leaves_pods_waiting(tmp_path: Path) -> None:
