@@ -124,13 +124,26 @@ def _aws(members: Sequence[str], links: Links, count: float) -> Dispatch | None:
         ):  # fmt: skip
             groups += links.used_by(link, "aws_lb_target_group", "aws_alb_target_group")
         if groups:
-            return _target_group(groups[0], members, links, count)
+            return _with_sizes(_target_group(groups[0], members, links, count), member, links)
         classic = links.used_by(member, "aws_elb") + links.users_of(member, "aws_elb")
         for link in links.users_of(member, "aws_elb_attachment", "aws_autoscaling_attachment"):
             classic += [b for b in links.used_by(link, "aws_elb") if b not in classic]
         if classic:
             return _classic(classic[0], members, links, count)
     return None
+
+
+def _with_sizes(found: Dispatch, group: str, links: Links) -> Dispatch:
+    """Name a group whose instances are not all as large, as they fill at different loads."""
+    template = at(links.attrs(group), "mixed_instances_policy", "launch_template")
+    named = at(template, "override")
+    types = {text(at(o, "instance_type")) for o in named} if isinstance(named, list) else set()
+    sizes = {t.rsplit(".", 1)[-1] for t in types if t is not None}
+    if len(sizes) < 2:
+        return found
+    what = f"instances of {len(sizes)} sizes ({', '.join(sorted(sizes))})"
+    why = "which of them run isn't known, so all are taken to be the first, and get the same share"
+    return replace(found, unread=(*found.unread, Unread(what, why, group)))
 
 
 def _balancer_of(group: str, links: Links) -> str | None:
@@ -169,15 +182,13 @@ def _aws_health(attrs: Mapping[str, Any], *, new_after: int | None, joins: float
     )
 
 
-def _target_group(
-    group: str, members: Sequence[str], links: Links, count: float
-) -> Dispatch | None:
+def _target_group(group: str, members: Sequence[str], links: Links, count: float) -> Dispatch:
     attrs = links.attrs(group)
     balancer = _balancer_of(group, links)
     own = links.attrs(balancer) if balancer is not None else {}
     kind = text(own.get("load_balancer_type"))
     if kind is None:
-        layer4 = text(attrs.get("protocol")) in ("TCP", "UDP", "TLS", "TCP_UDP")
+        layer4 = (text(attrs.get("protocol")) or "").upper() in ("TCP", "UDP", "TLS", "TCP_UDP")
         kind = "network" if layer4 else "application"
     stick = attrs.get("stickiness")
     sticky = _yes(_set(attrs, at(stick, "enabled"), "stickiness.enabled"))

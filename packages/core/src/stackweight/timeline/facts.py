@@ -703,7 +703,11 @@ _ALL: Final[tuple[Fact, ...]] = (
         _AZ_LB_PROBE,
     ),
     _balancer(
-        "azure.gateway_round_robin", 1, "turn each", "Application Gateway: servers get their turn", _AZ_GW
+        "azure.gateway_round_robin",
+        1,
+        "turn each",
+        "Application Gateway: servers get their turn",
+        _AZ_GW,
     ),
     _balancer(
         "azure.gateway_check_s", 30, "s", "Time between two probes, and for each", _AZ_GW_PROBE
@@ -719,7 +723,11 @@ _ALL: Final[tuple[Fact, ...]] = (
         _AZ_GW_SET,
     ),
     _balancer(
-        "kube_proxy.random", 1, "pod", "A Service picks a pod at random for each connection", _K8S_VIP
+        "kube_proxy.random",
+        1,
+        "pod",
+        "A Service picks a pod at random for each connection",
+        _K8S_VIP,
     ),
     _assumed(
         "kube_proxy.affinity_s",
@@ -732,7 +740,11 @@ _ALL: Final[tuple[Fact, ...]] = (
     _balancer("pod.probe_s", 10, "s", "Time between two readiness probes", _K8S_PROBES),
     _balancer("pod.grace_s", 30, "s", "Time a pod gets to end its requests", _K8S_END),
     _balancer(
-        "ingress_nginx.round_robin", 1, "turn each", "ingress-nginx: round robin unless set to ewma", _NGINX
+        "ingress_nginx.round_robin",
+        1,
+        "turn each",
+        "ingress-nginx: round robin unless set to ewma",
+        _NGINX,
     ),
     _assumed(
         "ingress.replicas",

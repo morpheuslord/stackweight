@@ -121,6 +121,17 @@ def test_an_unknown_algorithm_is_named() -> None:
     assert found.unread[0].what == "the algorithm fastest"
 
 
+def test_instances_of_several_sizes_are_named() -> None:
+    chosen = [{"instance_type": "m6i.large"}, {"instance_type": "m6i.2xlarge"}]
+    policy = [{"launch_template": [{"override": chosen}]}]
+    links = links_of(
+        resource(WEB, attrs={"min_size": 2, "mixed_instances_policy": policy}),
+        resource(GROUP, attrs={"protocol": "HTTP"}),
+        uses=[(WEB, GROUP)],
+    )
+    assert read(WEB, links).unread[0].what == "instances of 2 sizes (2xlarge, large)"
+
+
 def test_a_network_load_balancer_keeps_to_its_zone() -> None:
     links = behind_a_balancer({"protocol": "TCP"}, {"load_balancer_type": "network"}, "abc")
     found = read(WEB, links, 4)

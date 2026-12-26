@@ -144,7 +144,6 @@ types:
       ip_version: properties.publicIPAddressVersion
       domain_name_label: properties.dnsSettings.domainNameLabel
       idle_timeout_in_minutes: properties.idleTimeoutInMinutes
-      load_distribution: properties.loadDistribution
       public_ip_prefix_id: properties.publicIPPrefix.id
     placement: {zone: [zones]}
   Microsoft.Network/publicIPPrefixes:
@@ -233,6 +232,7 @@ types:
       backend_address_pool_ids: [properties.backendAddressPools.*.id, _.pools]
       probe_id: properties.probe.id
       idle_timeout_in_minutes: properties.idleTimeoutInMinutes
+      load_distribution: properties.loadDistribution
   Microsoft.Network/loadBalancers/inboundNatRules:
     docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.network/loadbalancers/inboundnatrules
     type: azurerm_lb_nat_rule
