@@ -258,3 +258,13 @@ def test_a_minute_with_more_instances_in_it_removes_no_others() -> None:
     tracker.take(60.0, 48.0, 65.0, 0.0, 7)
     tracker.read(Standing(counted=7, ready=7, wanted=7))
     assert tracker.wish == 7
+
+
+def test_a_long_step_does_not_end_a_warm_up_early() -> None:
+    """Two that serve from 110 s and are warm at 155 s don't count at 120 s, within a step."""
+    rule = Scaling(name="asg", min=2, max=40, target=50, period=60, warm_up=45, in_service=True)
+    scaler = Scaler(rule, ready_after=50.0, ready=2)
+    for begins, ends in ((0.0, 60.0), (60.0, 115.0), (115.0, 215.0)):
+        scaler.arrive(begins, ends - begins)
+        scaler.observe(ends, ends - begins, 100.0)
+    assert [(c.at, c.after) for c in scaler.changes] == [(60.0, 4), (180.0, 8)]

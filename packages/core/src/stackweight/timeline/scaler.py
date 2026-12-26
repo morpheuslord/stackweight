@@ -387,14 +387,13 @@ class Scaler:
             while self._leaving and self._leaving[0][0] <= now:
                 self._leaving.popleft()
 
-    def warm(self, rule: Scaling | None = None) -> float:
+    def warm(self, rule: Scaling | None = None, at: float | None = None) -> float:
         """Return the ready instances whose figures count in the metric of a rule."""
         rule = self.rule if rule is None else rule
+        at = self._now if at is None else at + _SMALL
         if not self._cold:
             return self.ready
-        cold = sum(
-            n for due, begun, n in self._cold if self._counts_from(rule, due, begun) > self._now
-        )
+        cold = sum(n for due, begun, n in self._cold if self._counts_from(rule, due, begun) > at)
         return max(self.ready - cold, min(self.ready, 1.0))
 
     @property
@@ -608,7 +607,6 @@ class Scaler:
         # The metrics are those of the instances that counted while the step went by.
         counts = [self.warm(t.rule) for t in trackers]
         self._now = now
-        self._cold = [c for c in self._cold if self._is_cold(c)]
         metrics = metric if isinstance(metric, Sequence) else (metric,) * len(trackers)
         chance = uneven if isinstance(uneven, Sequence) else (uneven,) * len(trackers)
         for n, (tracker, value) in enumerate(zip(trackers, metrics, strict=True)):
@@ -631,6 +629,7 @@ class Scaler:
                 tracker.read(self._standing(tracker.rule, due))
             if not self.asleep:
                 self._decide(due, reading)
+        self._cold = [c for c in self._cold if self._is_cold(c)]
         self._foresee(now)
         if self.hosts is not None:
             self.hosts.ask(now, self.wanted)
@@ -680,7 +679,7 @@ class Scaler:
         # Before the first instance serves, what waits is counted as if one had it.
         counted = min(self.wanted, 1.0)
         if self.ready > 0:
-            counted = self.warm(rule) + sum(
+            counted = self.warm(rule, now) + sum(
                 n for due, begun, n in joined if self._counts_from(rule, due, begun) <= now + _SMALL
             )
         asked = rule.target is not None and rule.cooldown_out > 0 and not rule.warm_up
