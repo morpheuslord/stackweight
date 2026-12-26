@@ -150,6 +150,53 @@ resource "aws_autoscaling_group" "g" {
             ("aws_autoscaling_group.g", "volume_throughput_gp3"): "12.00",
         },
     ),
+    # 2 vCores at 0.152217 and the licence at 0.099966; 100 GB and 30 for the log at 0.115
+    "azure_sql_bills_the_log": Case(
+        AZURE
+        + """
+resource "azurerm_mssql_server" "s" {
+  name                = "s"
+  location            = azurerm_resource_group.g.location
+  resource_group_name = azurerm_resource_group.g.name
+  version             = "12.0"
+}
+resource "azurerm_mssql_database" "d" {
+  name        = "d"
+  server_id   = azurerm_mssql_server.s.id
+  sku_name    = "GP_Gen5_2"
+  max_size_gb = 100
+}
+resource "azurerm_mssql_database" "h" {
+  name      = "h"
+  server_id = azurerm_mssql_server.s.id
+  sku_name  = "HS_Gen5_2"
+}
+resource "azurerm_mssql_elasticpool" "p" {
+  name                = "p"
+  location            = azurerm_resource_group.g.location
+  resource_group_name = azurerm_resource_group.g.name
+  server_name         = azurerm_mssql_server.s.name
+  max_size_gb         = 100
+  sku {
+    name     = "BC_Gen5"
+    tier     = "BusinessCritical"
+    family   = "Gen5"
+    capacity = 4
+  }
+}
+""",
+        {
+            ("azurerm_mssql_database.d", "general_purpose_vcores"): "222.24",
+            ("azurerm_mssql_database.d", "general_purpose_licence"): "145.95",
+            ("azurerm_mssql_database.d", "general_purpose_storage"): "14.95",
+            ("azurerm_mssql_database.h", "hyperscale_vcores"): "266.68",
+            ("azurerm_mssql_database.h", "hyperscale_storage"): "2.50",  # 10 GB at least
+            ("azurerm_mssql_elasticpool.p", "business_critical_vcores"): "888.95",
+            ("azurerm_mssql_elasticpool.p", "business_critical_licence"): "1095.00",
+            ("azurerm_mssql_elasticpool.p", "business_critical_storage"): "32.50",
+        },
+        {"azurerm_mssql_database.h": {"stored_bytes": 2 * GIB}},
+    ),
 }
 
 
