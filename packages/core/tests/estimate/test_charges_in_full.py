@@ -554,6 +554,53 @@ resource "aws_instance" "d" {
             ("aws_instance.d", "root_volume_storage"): "4.00",
         },
     ),
+    # 0.188 an hour with Windows, 0.096 without
+    "windows_images_by_the_name_they_are_looked_up_by": Case(
+        AWS
+        + """
+data "aws_ami" "w" {
+  most_recent = true
+  owners      = ["amazon"]
+  filter {
+    name   = "name"
+    values = ["Windows_Server-2022-English-Full-Base-*"]
+  }
+}
+data "aws_ami" "u" {
+  most_recent = true
+  filter {
+    name   = "name"
+    values = ["ubuntu/images/hvm-ssd-gp3/ubuntu-noble-24.04-amd64-server-*"]
+  }
+}
+data "aws_ssm_parameter" "w" {
+  name = "/aws/service/ami-windows-latest/Windows_Server-2022-English-Full-Base"
+}
+resource "aws_instance" "ami" {
+  ami           = data.aws_ami.w.id
+  instance_type = "m6i.large"
+  root_block_device { volume_size = 30 }
+}
+resource "aws_instance" "ssm" {
+  ami           = data.aws_ssm_parameter.w.value
+  instance_type = "m6i.large"
+  root_block_device { volume_size = 30 }
+}
+resource "aws_instance" "linux" {
+  ami           = data.aws_ami.u.id
+  instance_type = "m6i.large"
+  root_block_device { volume_size = 30 }
+}
+""",
+        {
+            ("aws_instance.ami", "instance_hours"): "137.24",
+            ("aws_instance.ami", "root_volume_storage"): "2.40",
+            ("aws_instance.ssm", "instance_hours"): "137.24",
+            ("aws_instance.ssm", "root_volume_storage"): "2.40",
+            ("aws_instance.linux", "instance_hours"): "70.08",
+            ("aws_instance.linux", "root_volume_storage"): "2.40",
+        },
+    ),
 }
 
 

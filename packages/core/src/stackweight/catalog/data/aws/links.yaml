@@ -275,3 +275,43 @@
   via: [cluster_identifier]
   target: aws_rds_cluster
   value: "attrs.engine_lifecycle_support"
+# The name an image is looked up by says which system it holds, when it is not a free Linux.
+- type: aws_instance
+  attribute: operating_system
+  via: [ami]
+  target: aws_ami
+  value: >-
+    ['Windows_Server', 'RHEL-', 'suse-sles-'].filter(p, attrs.filter.exists(f, f.name == 'name'
+    && f.values.exists(v, v.startsWith(p))))[0].replace('Windows_Server', 'Windows')
+    .replace('RHEL-', 'RHEL').replace('suse-sles-', 'SUSE')
+- type: aws_instance
+  attribute: operating_system
+  via: [ami]
+  target: aws_ssm_parameter
+  value: "['/ami-windows-latest/'].filter(p, attrs.name.contains(p))[0].replace('/ami-windows-latest/', 'Windows')"
+- type: aws_launch_template
+  attribute: operating_system
+  via: [image_id]
+  target: aws_ami
+  value: >-
+    ['Windows_Server', 'RHEL-', 'suse-sles-'].filter(p, attrs.filter.exists(f, f.name == 'name'
+    && f.values.exists(v, v.startsWith(p))))[0].replace('Windows_Server', 'Windows')
+    .replace('RHEL-', 'RHEL').replace('suse-sles-', 'SUSE')
+- type: aws_launch_template
+  attribute: operating_system
+  via: [image_id]
+  target: aws_ssm_parameter
+  value: "['/ami-windows-latest/'].filter(p, attrs.name.contains(p))[0].replace('/ami-windows-latest/', 'Windows')"
+- type: aws_launch_configuration
+  attribute: operating_system
+  via: [image_id]
+  target: aws_ami
+  value: >-
+    ['Windows_Server', 'RHEL-', 'suse-sles-'].filter(p, attrs.filter.exists(f, f.name == 'name'
+    && f.values.exists(v, v.startsWith(p))))[0].replace('Windows_Server', 'Windows')
+    .replace('RHEL-', 'RHEL').replace('suse-sles-', 'SUSE')
+- type: aws_launch_configuration
+  attribute: operating_system
+  via: [image_id]
+  target: aws_ssm_parameter
+  value: "['/ami-windows-latest/'].filter(p, attrs.name.contains(p))[0].replace('/ami-windows-latest/', 'Windows')"

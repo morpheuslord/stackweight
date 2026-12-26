@@ -34,6 +34,10 @@ _MAX_CHAIN: Final = 4
 """Longest chain followed, such as a node group's template or a replica of a replica."""
 
 
+_LOOKED_UP: Final = frozenset({"aws_ami", "aws_ssm_parameter"})
+"""Types whose data source says something by the name it is looked up by."""
+
+
 def apply_links(
     resources: Mapping[str, Resource], edges: Iterable[Edge], catalog: Catalog
 ) -> dict[str, Resource]:
@@ -89,7 +93,9 @@ class _Walk:
                 continue
             for name in _targets(address, rule, self.users if rule.reverse else self.references):
                 target = self.resources.get(name)
-                if target is None or target.type != rule.target or target.mode != "managed":
+                if target is None or target.type != rule.target:
+                    continue
+                if target.mode != "managed" and target.type not in _LOOKED_UP:
                     continue
                 self.fill(name, depth + 1)
                 value = _value(rule, apply_defaults(self.resources[name], self.catalog))

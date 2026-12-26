@@ -107,6 +107,7 @@ Terraform code is read closer to what Terraform itself makes of it:
   pays for its tasks on demand. Public addresses of tasks are billed.
 - RDS databases with **extended support** switched off no longer pay for it.
 - **Dedicated instances** name the 2 dollars an hour that AWS adds once for the region. It is not in the total.
+- An AWS image that is looked up by a **Windows, RHEL or SUSE** name brings its licence.
 
 ## [1.0.2] - 2026-12-26
 
