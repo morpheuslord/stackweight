@@ -160,6 +160,8 @@ def with_settings(
     changes: dict[str, Any] = {"min": low, "max": high}
     if given.metric is not None and given.metric != base.metric:
         changes["metric"] = given.metric
+    if given.min or given.metric in ("cpu", "memory"):
+        changes["idle"] = None  # some always stay, or nothing could start the first one again
     if given.target is not None:
         changes.update(target=given.target, steps=())
     if given.steps is not None:

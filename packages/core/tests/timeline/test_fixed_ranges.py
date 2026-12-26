@@ -66,3 +66,22 @@ def test_a_definition_can_fix_the_count(tmp_path: Path) -> None:
     for name, scaling, count in (("both", {"min": 5, "max": 5}, 5), ("most", {"max": 1}, 1)):
         played = play(tmp_path / name, {"main.tf": code.group()}, _definition(ASG, scaling=scaling))
         assert set(pool_of(played, "web").paid) == {count}
+
+
+@pytest.mark.parametrize(
+    ("scaling", "fewest"), [({"min": 2, "max": 6}, 2), ({"metric": "cpu", "target": 60}, 1)]
+)
+def test_a_group_with_a_fewest_never_goes_to_zero(
+    tmp_path: Path, scaling: dict[str, Any], fewest: int
+) -> None:
+    """The code lets KEDA take the last pod away; the CPU could not start the first one again."""
+    trigger = "- {type: aws-sqs-queue, metadata: {queueURL: https://sqs/jobs, queueLength: '5'}}"
+    files = {
+        "main.tf": 'resource "aws_sqs_queue" "jobs" { name = "jobs" }\n',
+        "app.yaml": code.deployment() + "---" + code.scaled_object(trigger, least=0),
+    }
+    text = yaml.safe_load(_definition(WEB, scaling=scaling))
+    points = [[0, 1], [1200, 1], [1201, 0], [5400, 0]]
+    text["load_profile"] = {"kind": "points", "points": points}
+    timeline = play(tmp_path, files, yaml.safe_dump(text))
+    assert min(pool_of(timeline, "web").serving) == fewest
