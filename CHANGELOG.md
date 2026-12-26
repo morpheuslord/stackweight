@@ -11,6 +11,13 @@ came before it are summed up in its entry.
 
 ### Fixed
 
+- A scan stayed at "Parsing" or "Evaluating" for ever when Redis was away in the moment it was handed to a
+  worker, or lost its last second. Every minute, scans that no job speaks of get a new one. The jobs of a
+  worker that was killed are taken over within a minute, not after twenty. A scan that stops its worker
+  three times, or takes longer than the limit, is marked as failed with the reason.
+- When somebody removed a team, an alert or a project in the moment another person changed it, the second
+  got "Internal server error". They are told that it changed meanwhile. While PostgreSQL or Redis is away,
+  every answer says so and that it can be tried again, and no longer reads like a fault of the server.
 - Two scans could not be compared on the server when a provider in them had no price list, such as Google
   Cloud without an API key. They are compared now, with that provider's parts named as not priced.
 - What a free allowance or a plan's credit takes off is counted with the kind of cost it covers. A stack

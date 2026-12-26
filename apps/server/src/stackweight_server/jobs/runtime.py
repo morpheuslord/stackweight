@@ -64,6 +64,7 @@ class JobRuntime:
         events: Scan progress events.
         queue: Sends follow-up jobs.
         evaluator: The evaluation engine.
+        redis: Redis client.
         metrics: Where job durations are recorded, when the process exposes metrics.
     """
 
@@ -72,6 +73,7 @@ class JobRuntime:
     events: JobEvents
     queue: JobQueue
     evaluator: ScenarioEvaluator
+    redis: Redis
     metrics: Metrics | None = None
 
     @classmethod
@@ -83,6 +85,7 @@ class JobRuntime:
             events=services.events,
             queue=services.jobs,
             evaluator=services.evaluator,
+            redis=services.redis,
             metrics=services.metrics,
         )
 
@@ -106,6 +109,7 @@ class JobRuntime:
                 events=JobEvents(redis, settings.events_retention_hours * 3600),
                 queue=queue,
                 evaluator=evaluator,
+                redis=redis,
             )
         finally:
             await redis.aclose()
