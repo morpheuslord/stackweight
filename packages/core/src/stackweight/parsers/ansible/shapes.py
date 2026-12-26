@@ -1,0 +1,169 @@
+"""Nested module arguments whose blocks have other names than Terraform's.
+
+A mapping names one of these for an argument that a path can't copy::
+
+    step_adjustment: {shape: scaling_steps, arg: step_adjustments}
+
+Parts that are not known stay so on their own; everything around them is kept.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable, Mapping
+from typing import Any, Final
+
+from stackweight.models.values import Unknown
+
+__all__ = ["SHAPES"]
+
+type Block = Mapping[str, Any]
+
+
+def _blocks(value: object) -> list[Block]:
+    if isinstance(value, Mapping):
+        return [value]
+    return [v for v in value if isinstance(v, Mapping)] if isinstance(value, list) else []
+
+
+def _renamed(block: Block, names: Mapping[str, str]) -> dict[str, Any]:
+    """Return the arguments of ``block`` that are set, by their new names."""
+    return {new: block[old] for old, new in names.items() if block.get(old) is not None}
+
+
+def as_block(value: object) -> object:
+    """A mapping as a nested block of the same names."""
+    return _blocks(value) or None
+
+
+def mixed_instances(value: object) -> object:
+    """The mix of machine types, on-demand and spot capacity of an Auto Scaling group."""
+    policy = next(iter(_blocks(value)), {})
+    kinds = policy.get("instance_types")
+    listed = kinds if isinstance(kinds, list) else []
+    return [
+        {
+            "instances_distribution": _blocks(policy.get("instances_distribution")),
+            "launch_template": [{"override": [{"instance_type": k} for k in listed]}],
+        }
+    ]
+
+
+def scaling_steps(value: object) -> object:
+    """The steps of a scaling policy."""
+    names = {
+        "lower_bound": "metric_interval_lower_bound",
+        "upper_bound": "metric_interval_upper_bound",
+        "scaling_adjustment": "scaling_adjustment",
+    }
+    return [_renamed(step, names) for step in _blocks(value)] or None
+
+
+def target_tracking(value: object) -> object:
+    """The configuration of target tracking."""
+    names = {
+        "target_value": "target_value",
+        "disable_scale_in": "disable_scale_in",
+        "predefined_metric_spec": "predefined_metric_specification",
+        "customized_metric_spec": "customized_metric_specification",
+    }
+    found = [_renamed(config, names) for config in _blocks(value)]
+    for config in found:
+        for name in ("predefined_metric_specification", "customized_metric_specification"):
+            if name in config:
+                config[name] = _blocks(config[name])
+    return found or None
+
+
+def _minutes(value: object) -> object:
+    """Return minutes as an ISO 8601 duration; text that is one already stays."""
+    text = str(value)
+    known = not isinstance(value, Unknown) and text.replace(".", "", 1).isdigit()
+    return f"PT{text}M" if known else value
+
+
+def autoscale_profiles(value: object) -> object:
+    """The profiles of an autoscale setting: a flat schedule, and windows in minutes."""
+    out: list[dict[str, Any]] = []
+    for profile in _blocks(value):
+        found: dict[str, Any] = {
+            **_renamed(profile, {"name": "name"}),
+            "capacity": [
+                _renamed(
+                    profile, {"count": "default", "min_count": "minimum", "max_count": "maximum"}
+                )
+            ],
+            "rule": [_autoscale_rule(rule) for rule in _blocks(profile.get("rules"))],
+        }
+        if profile.get("recurrence_frequency") not in (None, "None"):
+            names = {f"recurrence_{k}": k for k in ("timezone", "days", "hours")}
+            found["recurrence"] = [_renamed(profile, {**names, "recurrence_mins": "minutes"})]
+        if profile.get("fixed_date_start") is not None:
+            names = {f"fixed_date_{k}": k for k in ("timezone", "start", "end")}
+            found["fixed_date"] = [_renamed(profile, names)]
+        out.append(found)
+    return out or None
+
+
+def _autoscale_rule(rule: Block) -> dict[str, Any]:
+    trigger = _renamed(
+        rule,
+        {
+            "metric_name": "metric_name",
+            "metric_resource_uri": "metric_resource_id",
+            "operator": "operator",
+            "threshold": "threshold",
+            "statistic": "statistic",
+            "time_aggregation": "time_aggregation",
+            "time_grain": "time_grain",
+            "time_window": "time_window",
+        },
+    )
+    action = _renamed(rule, {k: k for k in ("direction", "type", "value", "cooldown")})
+    for part, names in ((trigger, ("time_grain", "time_window")), (action, ("cooldown",))):
+        part.update({n: _minutes(part[n]) for n in names if n in part})
+    return {"metric_trigger": [trigger], "scale_action": [action]}
+
+
+def autoscaling_policy(value: object) -> object:
+    """The policy of a Google Cloud autoscaler, which has the names of the API."""
+    out: list[dict[str, Any]] = []
+    aim = {"utilization_target": "target"}
+    for policy in _blocks(value):
+        names = {
+            "min_num_replicas": "min_replicas",
+            "max_num_replicas": "max_replicas",
+            "cool_down_period_sec": "cooldown_period",
+            "mode": "mode",
+        }
+        found = _renamed(policy, names)
+        for name in ("cpu_utilization", "load_balancing_utilization"):
+            if policy.get(name) is not None:
+                found[name] = [_renamed(b, aim) for b in _blocks(policy[name])]
+        metrics = _blocks(policy.get("custom_metric_utilizations"))
+        if metrics:
+            named = {"metric": "name", "utilization_target_type": "type", **aim}
+            found["metric"] = [_renamed(m, named) for m in metrics]
+        out.append(found)
+    return out or None
+
+
+def template_disks(value: object) -> object:
+    """The disks of a Google Cloud instance template."""
+    out: list[dict[str, Any]] = []
+    for disk in _blocks(value):
+        sizes = next(iter(_blocks(disk.get("initialize_params"))), {})
+        names = {"disk_size_gb": "disk_size_gb", "disk_type": "disk_type"}
+        out.append({**_renamed(disk, {"boot": "boot"}), **_renamed(sizes, names)})
+    return out or None
+
+
+SHAPES: Final[Mapping[str, Callable[[object], object]]] = {
+    "autoscale_profiles": autoscale_profiles,
+    "autoscaling_policy": autoscaling_policy,
+    "block": as_block,
+    "mixed_instances": mixed_instances,
+    "scaling_steps": scaling_steps,
+    "target_tracking": target_tracking,
+    "template_disks": template_disks,
+}
+"""Every shape a mapping file names."""

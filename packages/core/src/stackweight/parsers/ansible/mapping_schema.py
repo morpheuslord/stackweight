@@ -44,8 +44,17 @@ class Constant(BaseModel):
     value: JSONValue
 
 
-type AttrSpec = str | list[str] | Constant
-"""An argument path, a template, a list of paths tried in order, or a constant."""
+class Shape(BaseModel):
+    """A nested argument rewritten by a function of :mod:`.shapes`."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    shape: str
+    arg: str
+
+
+type AttrSpec = str | list[str] | Constant | Shape
+"""An argument path, a template, a list of paths tried in order, a constant or a shape."""
 
 
 class Reference(BaseModel):

@@ -5,7 +5,7 @@ docs: https://docs.ansible.com/ansible/latest/collections/community/aws/index.ht
 module_defaults_groups: [aws]
 free: # no price of their own, and nothing in the graph to show for them
   [
-    acm_certificate, autoscaling_policy, ec2_launch_template, ec2_placement_group, ec2_vpc_nacl,
+    acm_certificate, ec2_placement_group, ec2_vpc_nacl,
     ecs_attribute, ecs_taskdefinition, elasticache_parameter_group, iam_saml_federation,
     iam_server_certificate, s3_cors, s3_logging, s3_sync, s3_website, ses_identity,
     ses_identity_policy, ses_rule_set,
@@ -158,3 +158,59 @@ modules:
       subnet: [subnets]
     references:
       - {arg: cluster_name, type: aws_eks_cluster}
+  community.aws.ec2_launch_template:
+    docs: https://docs.ansible.com/ansible/latest/collections/community/aws/ec2_launch_template_module.html
+    type: aws_launch_template
+    name_from: [template_name]
+    attributes:
+      name: template_name
+      instance_type: instance_type
+      image_id: image_id
+      monitoring: {shape: block, arg: monitoring}
+      block_device_mappings: block_device_mappings
+      credit_specification: {shape: block, arg: credit_specification}
+      instance_market_options: {shape: block, arg: instance_market_options}
+      user_data: user_data
+      tags: tags
+    skip_when: {state: [absent]}
+    placement:
+      region: [region, aws_region, ec2_region]
+  community.aws.autoscaling_policy:
+    docs: https://docs.ansible.com/ansible/latest/collections/community/aws/autoscaling_policy_module.html
+    type: aws_autoscaling_policy
+    name_from: [name]
+    attributes:
+      name: name
+      autoscaling_group_name: asg_name
+      policy_type: "{{ args.policy_type | default('SimpleScaling') }}"
+      adjustment_type: adjustment_type
+      scaling_adjustment: scaling_adjustment
+      min_adjustment_magnitude: min_adjustment_step
+      cooldown: cooldown
+      estimated_instance_warmup: estimated_instance_warmup
+      # The module calls the bounds of a step lower_bound and upper_bound.
+      step_adjustment: {shape: scaling_steps, arg: step_adjustments}
+      target_tracking_configuration: {shape: target_tracking, arg: target_tracking_config}
+    skip_when: {state: [absent]}
+    placement:
+      region: [region, aws_region, ec2_region]
+    references:
+      - {arg: asg_name, type: aws_autoscaling_group, attribute: autoscaling_group_name}
+  community.aws.autoscaling_scheduled_action:
+    docs: https://docs.ansible.com/ansible/latest/collections/community/aws/autoscaling_scheduled_action_module.html
+    type: aws_autoscaling_schedule
+    name_from: [scheduled_action_name]
+    attributes:
+      scheduled_action_name: scheduled_action_name
+      autoscaling_group_name: autoscaling_group_name
+      recurrence: recurrence
+      start_time: start_time
+      time_zone: time_zone
+      min_size: min_size
+      max_size: max_size
+      desired_capacity: desired_capacity
+    skip_when: {state: [absent]}
+    placement:
+      region: [region, aws_region, ec2_region]
+    references:
+      - {arg: autoscaling_group_name, type: aws_autoscaling_group, attribute: autoscaling_group_name}

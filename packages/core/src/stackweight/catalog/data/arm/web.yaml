@@ -22,6 +22,7 @@ types:
       worker_count: _.workers
       app_service_environment_id: properties.hostingEnvironmentProfile.id
       maximum_elastic_worker_count: properties.maximumElasticWorkerCount
+      premium_plan_auto_scale_enabled: properties.elasticScaleEnabled
       per_site_scaling_enabled: properties.perSiteScaling
       zone_balancing_enabled: properties.zoneRedundant
   Microsoft.Web/sites:

@@ -157,6 +157,17 @@ types:
         object:
           min_replicas: properties.template.scale.minReplicas
           max_replicas: properties.template.scale.maxReplicas
+          cooldown_period_in_seconds: properties.template.scale.cooldownPeriod
+          polling_interval_in_seconds: properties.template.scale.pollingInterval
+          scale_rule:
+            each: properties.template.scale.rules
+            object:
+              name: name
+              http: {object: {concurrent_requests: http.metadata.concurrentRequests}}
+              tcp: {object: {concurrent_requests: tcp.metadata.concurrentConnections}}
+              azure_queue: {object: {queue_name: azureQueue.queueName, queue_length: azureQueue.queueLength}}
+              custom_rule_type: custom.type
+              metadata: custom.metadata
           container:
             each: properties.template.containers
             object:

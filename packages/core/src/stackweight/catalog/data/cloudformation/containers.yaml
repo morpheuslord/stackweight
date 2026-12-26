@@ -38,7 +38,12 @@ types:
     attributes:
       name: Name
       auto_scaling_group_provider:
-        object: {auto_scaling_group_arn: AutoScalingGroupProvider.AutoScalingGroupArn}
+        object:
+          auto_scaling_group_arn: AutoScalingGroupProvider.AutoScalingGroupArn
+          managed_scaling:
+            object:
+              status: AutoScalingGroupProvider.ManagedScaling.Status
+              target_capacity: {from: AutoScalingGroupProvider.ManagedScaling.TargetCapacity, as: number}
       tags: {tags: Tags}
   AWS::ECS::Service:
     docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-ecs-service.html

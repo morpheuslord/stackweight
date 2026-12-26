@@ -280,7 +280,7 @@ def test_non_cloud_module_counts_as_config_task(runner: TaskRunner) -> None:
     assert out.kind == "control"
     out = runner.run(task("amazon.aws.ec2_key", {"name": "k"}), {})
     assert out.kind == "config" and not out.unmapped
-    out = runner.run(task("amazon.aws.autoscaling_group", {"name": "k"}), {})
+    out = runner.run(task("amazon.aws.rds_cluster", {"name": "k"}), {})
     assert out.kind == "config" and out.unmapped == 1
     out = runner.run(task("amazon.aws.ec2_vpc_net_info", {}), {})
     assert not out.unmapped

@@ -76,6 +76,41 @@ types:
         object:
           name: name
           capacity: {object: {default: capacity.default, minimum: capacity.minimum, maximum: capacity.maximum}}
+          fixed_date: {object: {timezone: fixedDate.timeZone, start: fixedDate.start, end: fixedDate.end}}
+          recurrence:
+            object:
+              timezone: recurrence.schedule.timeZone
+              days: recurrence.schedule.days
+              hours: recurrence.schedule.hours
+              minutes: recurrence.schedule.minutes
+          rule:
+            each: rules
+            object:
+              metric_trigger:
+                object:
+                  metric_name: metricTrigger.metricName
+                  metric_namespace: metricTrigger.metricNamespace
+                  metric_resource_id: metricTrigger.metricResourceUri
+                  operator: metricTrigger.operator
+                  threshold: metricTrigger.threshold
+                  statistic: metricTrigger.statistic
+                  time_aggregation: metricTrigger.timeAggregation
+                  time_grain: metricTrigger.timeGrain
+                  time_window: metricTrigger.timeWindow
+                  divide_by_instance_count: metricTrigger.dividePerInstance
+                  dimensions:
+                    each: metricTrigger.dimensions
+                    object: {name: DimensionName, operator: Operator, values: Values}
+              scale_action:
+                object:
+                  direction: scaleAction.direction
+                  type: scaleAction.type
+                  value: scaleAction.value
+                  cooldown: scaleAction.cooldown
+      predictive:
+        object:
+          scale_mode: properties.predictiveAutoscalePolicy.scaleMode
+          look_ahead_time: properties.predictiveAutoscalePolicy.scaleLookAheadTime
   Microsoft.Insights/metricAlerts:
     docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.insights/metricalerts
     type: azurerm_monitor_metric_alert

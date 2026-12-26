@@ -193,6 +193,12 @@ covered collection that has no mapping is reported with the warning
 | `amazon.aws.lambda` | `aws_lambda_function` |
 | `amazon.aws.cloudwatchlogs_log_group` | `aws_cloudwatch_log_group` |
 | `amazon.aws.ec2_ami_info` | `aws_ami` (data source) |
+| `amazon.aws.ec2_launch_template` | `aws_launch_template` |
+| `amazon.aws.autoscaling_group` | `aws_autoscaling_group` |
+| `amazon.aws.cloudwatch_metric_alarm` | `aws_cloudwatch_metric_alarm` |
+| `community.aws.ec2_launch_template` | `aws_launch_template` |
+| `community.aws.autoscaling_policy` | `aws_autoscaling_policy` |
+| `community.aws.autoscaling_scheduled_action` | `aws_autoscaling_schedule` |
 | `community.aws.elb_target_group` | `aws_lb_target_group`, plus one `aws_lb_target_group_attachment` per entry of `targets` |
 | `community.aws.elb_target` | `aws_lb_target_group_attachment` |
 | `community.aws.elasticache` | `aws_elasticache_cluster` (the module's defaults apply: `memcached`, `cache.t2.small`, one node) |
@@ -211,10 +217,15 @@ covered collection that has no mapping is reported with the warning
 | `azure.azcollection.azure_rm_storageaccount` | `azurerm_storage_account` |
 | `azure.azcollection.azure_rm_postgresqlflexibleserver` | `azurerm_postgresql_flexible_server` |
 | `azure.azcollection.azure_rm_loadbalancer` | `azurerm_lb` |
+| `azure.azcollection.azure_rm_virtualmachinescaleset` | `azurerm_linux_virtual_machine_scale_set`, or `azurerm_windows_virtual_machine_scale_set` when `os_type` is `Windows` |
+| `azure.azcollection.azure_rm_autoscale` | `azurerm_monitor_autoscale_setting` |
 | `google.cloud.gcp_compute_network` | `google_compute_network` |
 | `google.cloud.gcp_compute_subnetwork` | `google_compute_subnetwork` |
 | `google.cloud.gcp_compute_address` | `google_compute_address` |
 | `google.cloud.gcp_compute_instance` | `google_compute_instance` |
+| `google.cloud.gcp_compute_instance_template` | `google_compute_instance_template` |
+| `google.cloud.gcp_compute_instance_group_manager` | `google_compute_instance_group_manager` |
+| `google.cloud.gcp_compute_autoscaler` | `google_compute_autoscaler` |
 | `google.cloud.gcp_sql_instance` | `google_sql_database_instance` |
 | `google.cloud.gcp_storage_bucket` | `google_storage_bucket` |
 | `google.cloud.gcp_container_cluster` | `google_container_cluster` |
