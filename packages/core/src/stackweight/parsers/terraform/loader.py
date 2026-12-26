@@ -31,13 +31,13 @@ from stackweight.characters import load_json
 from stackweight.models.parsed_stack import StackWarning
 from stackweight.models.values import Origin
 from stackweight.parsers.terraform.overrides import LABELS, apply_overrides, is_override_file
-from stackweight.parsers.terraform.textscan import quote_template
+from stackweight.parsers.terraform.textscan import quote_template, quoted_heredocs
 from stackweight.parsers.terraform.transforming import bind_rules
 
 BLOCK_MARKER = "__is_block__"
 LABELS_KEY = LABELS
 _META_KEYS = frozenset({"__is_block__", "__start_line__", "__end_line__", "__comments__"})
-_HCL_OPTIONS = SerializationOptions(with_meta=True, with_comments=False, preserve_heredocs=False)
+_HCL_OPTIONS = SerializationOptions(with_meta=True, with_comments=False, preserve_heredocs=True)
 
 # In .tf.json a nested object can be a block or a map attribute; without provider schemas we
 # treat objects as blocks except for these attributes, which are maps on every provider.
@@ -239,7 +239,7 @@ def _normalise_body(body: dict[str, Any]) -> dict[str, Any]:
 
 def _normalise(value: Any) -> Any:  # noqa: ANN401  # python-hcl2 output is untyped
     if isinstance(value, str):
-        return unwrap_expression(value)
+        return unwrap_expression(quoted_heredocs(value))
     if isinstance(value, list):
         if value and all(_is_block_entry(v) for v in value):
             return [_normalise_block(v) for v in value]

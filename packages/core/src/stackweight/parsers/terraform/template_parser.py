@@ -77,6 +77,9 @@ class TemplateParser:
             else:
                 text.append(raw[i])
                 i += 1
+                if raw[i - 1] == "\n":  # ``~`` strips within a line of a heredoc or a file
+                    self._literal("".join(text))
+                    text = []
         self._literal("".join(text))
 
     def _escape(self, i: int) -> tuple[str, int]:

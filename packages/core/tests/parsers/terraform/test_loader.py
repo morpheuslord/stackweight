@@ -56,7 +56,7 @@ def test_expressions_are_unwrapped(tmp_path):
     assert body["a"] == "var.x + 1"
     assert body["b"] == '"lit"'
     assert body["c"] == {"${(var.k)}": 1, "x-y": 2, "z": 3}
-    assert body["d"] == '"hi ${var.x}\\n"'
+    assert body["d"] == '"hi ${var.x}\n"'
 
 
 def test_nested_blocks_marked(tmp_path):
