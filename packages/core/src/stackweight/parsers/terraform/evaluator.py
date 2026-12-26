@@ -181,6 +181,10 @@ class TerraformEvaluator:
                 return value
             case Name(name=name):
                 return self._name(name, scope)
+            case GetAttr(obj=GetAttr(obj=Name(name="resource"), name=type_), name=attr) if (
+                "resource" not in scope.names
+            ):
+                return self._root_attr(type_, attr, scope, ctx)
             case GetAttr(obj=Name(name=root), name=attr) if root not in scope.names:
                 return ctx.assume(self._root_attr(root, attr, scope, ctx))
             case GetAttr(obj=obj, name=attr):

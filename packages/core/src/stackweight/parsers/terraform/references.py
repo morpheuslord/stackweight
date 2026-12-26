@@ -126,6 +126,11 @@ def _walk(
             _walk(node.then if flag else node.other, bound, out, node, prune)
             return
     match node:
+        case GetAttr(obj=GetAttr(obj=Name(name="resource"), name=type_), name=name) if (
+            "resource" not in bound
+        ):
+            out.append(_with_index(f"{type_}.{name}", parent, node))
+            return
         case GetAttr(obj=Name(name=root), name=attr) if root not in bound:
             ref = _root_reference(root, attr, node, parent)
             if ref is not None:
