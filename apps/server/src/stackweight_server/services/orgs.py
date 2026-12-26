@@ -80,6 +80,8 @@ class OrgService:
         """
         await self._require(org_id, Permission.ORG_SETTINGS_UPDATE)
         org = await self._org(org_id)
+        # Two people can change two settings at once: the second waits and adds to the first.
+        await self.ctx.db.refresh(org, with_for_update=True)
         changed: list[str] = []
         if name is not None and name != org.name:
             org.name = name

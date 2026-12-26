@@ -11,6 +11,8 @@ came before it are summed up in its entry.
 
 ### Fixed
 
+- Two people who changed two different settings of a project or an organisation in the same moment: the
+  later save took the other one back, two-factor sign-in for everybody included.
 - A scan stayed at "Parsing" or "Evaluating" for ever when Redis was away in the moment it was handed to a
   worker, or lost its last second. Every minute, scans that no job speaks of get a new one. The jobs of a
   worker that was killed are taken over within a minute, not after twenty. A scan that stops its worker

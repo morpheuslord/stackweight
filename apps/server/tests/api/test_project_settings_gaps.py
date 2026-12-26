@@ -1,5 +1,6 @@
 """Project default regions and display currency, project deletion, and "mine"."""
 
+import asyncio
 from pathlib import Path
 
 from fastapi import FastAPI
@@ -182,3 +183,26 @@ async def test_estimate_month_and_viewers_settings(app: FastAPI, tmp_path: Path)
             assert (await http.patch(url, json={"settings": bad})).status_code == 422, bad
     assert before != after
     assert own.json()["input_hash"] not in (before, after)
+
+
+async def test_settings_changed_at_the_same_moment_are_all_kept(app: FastAPI) -> None:
+    world = await build_project_world(app)
+    project = f"/api/v1/projects/{world.project.id}"  # type: ignore[union-attr]
+    wanted = {
+        project: {
+            "retain_uploads": True,
+            "estimate_month": 7,
+            "month_hours": 200,
+            "accept_agent_code": True,
+            "apply_free_allowances": False,
+        },
+        f"/api/v1/orgs/{world.org.id}": {"ai_explanations": True, "allow_sso_signup": True},
+    }
+    async with client_for(app, world.owner) as http:
+        for url, settings in wanted.items():
+            answers = await asyncio.gather(
+                *(http.patch(url, json={"settings": {k: v}}) for k, v in settings.items())
+            )
+            assert [a.status_code for a in answers] == [200] * len(settings), answers[0].text
+            kept = (await http.get(url)).json()["settings"]
+            assert {k: kept[k] for k in settings} == settings
