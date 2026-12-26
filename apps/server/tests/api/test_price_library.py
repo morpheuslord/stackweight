@@ -160,7 +160,8 @@ async def test_search_time_limit(app: FastAPI, monkeypatch: pytest.MonkeyPatch) 
     admin = await make_actor(app, "root@example.com", is_superadmin=True)
     snapshot_id = await _seed(app)
     async with services(app).sessionmaker() as db:
-        # Enough rows that a text search cannot finish in a millisecond.
+        # Enough rows that a text search cannot finish in 50 milliseconds. A limit of one can end
+        # while the driver still prepares the query, which it takes for a lost connection.
         await db.execute(
             text(
                 "INSERT INTO prices (id, snapshot_id, provider, service, sku, region, unit, "
@@ -168,12 +169,12 @@ async def test_search_time_limit(app: FastAPI, monkeypatch: pytest.MonkeyPatch) 
                 "SELECT gen_random_uuid(), CAST(:s AS uuid), 'aws', 'AmazonEC2', 'BULK' || g, "
                 "'ap-south-1', 'Hrs', 0.1, 'on_demand', "
                 "jsonb_build_object('usagetype', 'BoxUsage:x' || g, 'n', repeat('x', 200)), "
-                "now(), now() FROM generate_series(1, 60000) g"
+                "now(), now() FROM generate_series(1, 200000) g"
             ),
             {"s": snapshot_id},
         )
         await db.commit()
-    monkeypatch.setattr(price_library, "SEARCH_TIMEOUT_MS", 1)
+    monkeypatch.setattr(price_library, "SEARCH_TIMEOUT_MS", 50)
     async with client_for(app, admin) as http:
         response = await http.get(
             "/api/v1/pricing/search?provider=aws&service=AmazonEC2&q=nothing-matches"
