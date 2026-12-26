@@ -100,7 +100,7 @@ def expand_resource(
     body = {k: v for k, v in block.body.items() if k not in _EXPANSION_KEYS}
     attribute = next((k for k in _EXPANSION_KEYS if k in block.body), None)
     if attribute is None:
-        return [_instance(address, None, scope, body, evaluator)]
+        return _single(address, scope, body, evaluator)
     expr = block.body[attribute]
     detail = evaluator.evaluate_detailed(expr, scope)
     keys = _keys(attribute, detail.value)
@@ -127,6 +127,21 @@ def expand_resource(
             info["each_source"] = expr.get(key)
         out.append(inst.model_copy(update=info))
     return out
+
+
+def _single(
+    address: str, scope: Scope, body: dict[str, Any], evaluator: TerraformEvaluator
+) -> list[ExpandedInstance]:
+    """Return the one instance, or none where OpenTofu's ``lifecycle.enabled`` is false."""
+    lifecycle = body.get("lifecycle")
+    switch = lifecycle[0].get("enabled") if isinstance(lifecycle, list) and lifecycle else None
+    if switch is None:
+        return [_instance(address, None, scope, body, evaluator)]
+    on = evaluator.evaluate(switch, scope)
+    if isinstance(on, Unknown):
+        inst = _instance(f"{address}[*]", None, scope, body, evaluator)
+        return [inst.model_copy(update=_count_info("lifecycle.enabled", switch, on))]
+    return [] if on in (False, "false") else [_instance(address, None, scope, body, evaluator)]
 
 
 def _count_info(attribute: str, expr: object, unknown: Unknown | None) -> dict[str, Any]:
