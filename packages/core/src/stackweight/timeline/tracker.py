@@ -276,6 +276,11 @@ class Tracker:
         return self.value / max(rule.target or rule.steps[0].above, _SMALL)
 
     @property
+    def reads_a_moment(self) -> bool:
+        """Whether its metric is the length of a queue, which one long step can carry far away."""
+        return self.rule.metric in _AT_THE_MOMENT
+
+    @property
     def pressing(self) -> bool:
         """Whether it asks for more, be it that it has to wait for its cooldown."""
         return self.rule.out_select != "off" and (

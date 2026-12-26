@@ -4,14 +4,17 @@ from __future__ import annotations
 
 import math
 from dataclasses import replace
+from pathlib import Path
 from typing import Any
 
 import pytest
 from hypothesis import given
 from hypothesis import strategies as st
+from support import scaling_code as code
 from support.dispatch_simulator import Fleet
 from support.dispatched import model_for
 from support.large import quickest
+from support.played import play, pool_of
 
 import stackweight.timeline.simulate as simulation
 from stackweight.timeline.finer import rows_of
@@ -70,6 +73,40 @@ def test_a_rise_within_a_step_is_followed_as_in_short_ones(group: str, step: flo
     assert changes[0] == changes[1]
     assert len(long.times) == 8 * HOUR / step
     assert all(len(row) == len(long.times) for row in long.series.ready)
+
+
+@pytest.mark.parametrize("step", [120, 600])
+def test_a_queue_is_looked_at_closely_after_every_change(tmp_path: Path, step: int) -> None:
+    """Two workers do seven messages a second. With eight a second they are three for a while."""
+    worker = "kubernetes.kubernetes_deployment.shop/worker"
+    trigger = "- {type: aws-sqs-queue, metadata: {queueURL: https://sqs/jobs, queueLength: '10'}}"
+    files = {
+        "main.tf": 'resource "aws_sqs_queue" "jobs" { name = "jobs" }\n',
+        "app.yaml": code.deployment("worker", cpu='"1"', limit='"2"')
+        + "---" + code.scaled_object(trigger, name="worker", least=2, most=40),
+    }  # fmt: skip
+    average = []
+    for length in (10, step):
+        text = f"""
+version: 1
+drivers: {{rate: {{kind: rate, value: 8, every: second}}}}
+actions:
+  go:
+    rate: drivers.rate
+    runs_on: {worker}
+    request: {{steps: [{{do: queue_message, to: aws_sqs_queue.jobs, times: 0, wait: 0ms}},
+                      {{do: compute, time: 285ms}}]}}
+runtime: [{{target: {worker}, concurrency: 1, ready_after: 0}}]
+load_profile:
+  {{kind: points, step: {length}, points: [[0, 0.5], [3600, 0.5], [7200, 1], [28800, 1]]}}
+"""
+        changes = pool_of(play(tmp_path / f"{length}", files, text), "worker").changes
+        ends = [at for at, *_ in changes[1:]] + [8 * HOUR]
+        lasted = (end - at for (at, *_), end in zip(changes, ends, strict=True))
+        whole = [n * s for (_, _, n, _), s in zip(changes, lasted, strict=True)]
+        average.append((2 * changes[0][0] + math.fsum(whole)) / (8 * HOUR))
+    # Message by message, KEDA's own loop runs 3.42 pods on average.
+    assert average == pytest.approx([3.42, 3.42], rel=0.05)
 
 
 def test_a_group_that_stays_plays_whole_steps() -> None:

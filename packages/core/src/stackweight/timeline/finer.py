@@ -23,12 +23,24 @@ if TYPE_CHECKING:
     from stackweight.timeline.simulate import Series
     from stackweight.timeline.stands import Stand
 
-__all__ = ["CALM_S", "MOVING_S", "STILL_S", "Rows", "alike", "join_parts", "rows_of", "spread_out"]
+__all__ = [
+    "CALM_S",
+    "MOVING_S",
+    "QUICK_S",
+    "STILL_S",
+    "Rows",
+    "alike",
+    "join_parts",
+    "rows_of",
+    "spread_out",
+]
 
 CALM_S: Final = 120.0
 """The longest part while nothing changes: that of a week without a step of its own."""
 MOVING_S: Final = 20.0
 """The longest one while the load or the count of a group moves."""
+QUICK_S: Final = 10.0
+"""The longest one just after a change of a group that follows the length of a queue."""
 STILL_S: Final = 300.0
 """The longest that steps make together where no group scales either."""
 _ALIKE: Final = 0.02

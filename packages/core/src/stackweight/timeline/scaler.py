@@ -30,6 +30,8 @@ __all__ = ["Hosts", "Room", "Scaler", "Watch"]
 
 _SMALL: Final = 1e-9
 _HOUR: Final = 3600.0
+_AFTER_S: Final = 300.0
+"""How long after a change the length of a queue is looked at closely."""
 
 
 class Watch(NamedTuple):
@@ -640,7 +642,15 @@ class Scaler:
         """Whether instances start, or a rule is about to add some."""
         if self._launching or abs(self.wanted - self.ready) > _SMALL:
             return True
+        if self.is_quick:
+            return True
         return self.wanted < self.bounds[1] and any(t.over > 0 for t in self._followed)
+
+    @property
+    def is_quick(self) -> bool:
+        """Whether the next moments decide a lot: a queue is soon long or gone after a change."""
+        changed = self._now - self._last_change < _AFTER_S
+        return changed and any(t.reads_a_moment for t in self._followed)
 
     def _is_cold(self, joined: tuple[float, float, float]) -> bool:
         due, begun, _ = joined

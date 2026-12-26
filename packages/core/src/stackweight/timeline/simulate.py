@@ -33,6 +33,7 @@ from stackweight.timeline.facts import value_of
 from stackweight.timeline.finer import (
     CALM_S,
     MOVING_S,
+    QUICK_S,
     STILL_S,
     Rows,
     alike,
@@ -542,8 +543,12 @@ class _Simulation:
                 part = part[:quick]
             count = len(part)
             row = part[0] if count == 1 else [math.fsum(c) / count for c in zip(*part, strict=True)]
-            self.advance(now + at * each, count * each, row, series)
-            lengths.append(count * each)
+            closer = any(s.is_quick for s in self.scalers.values())
+            pieces = math.ceil(count * each / QUICK_S - 1e-6) if closer else 1
+            length = count * each / pieces
+            for n in range(pieces):
+                self.advance(now + at * each + n * length, length, row, series)
+            lengths += [length] * pieces
             at += count
             self.before = part[-1]
         if series is not None and len(lengths) > 1:
