@@ -70,6 +70,7 @@ from stackweight.timeline.nodes import with_nodes
 from stackweight.timeline.play import busiest, play_profile
 from stackweight.timeline.profiles import ProfileError
 from stackweight.timeline.result import Timeline
+from stackweight.timeline.unused_values import with_unused_values
 
 __all__ = [
     "Evaluation",
@@ -343,6 +344,8 @@ class Evaluator:
                 timeline = self._timeline(
                     graph, definitions, scenario, excluded, usage, context, estimate, load, memo
                 )
+                if timeline is not None:
+                    timeline = with_unused_values(timeline, stack.environments)
             costs: dict[str, list[tuple[Decimal, Mapping[str, float]]]] = {}
             for item in estimate.line_items:
                 if item.monthly_usd is not None:

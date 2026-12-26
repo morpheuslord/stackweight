@@ -11,11 +11,13 @@ import typer
 from stackweight.cli.parse_cmd import (
     EXIT_STACK_ERROR,
     ClusterSettings,
+    EnvironmentName,
     ExtraVars,
     VarFiles,
     Vars,
     Workspace,
     parse_options,
+    parse_other,
     parse_path,
 )
 from stackweight.cli.stack_inputs import (
@@ -45,14 +47,15 @@ def parse_cmd(
     workspace: Workspace = "default",
     extra_var: ExtraVars = None,
     cluster: ClusterSettings = None,
+    env: EnvironmentName = None,
     region: Regions = None,
     also: Also = None,
 ) -> None:
     """Parse a stack into a ParsedStack JSON file."""
-    options = parse_options(var_file, var, workspace, extra_var, cluster)
+    options = parse_options(var_file, var, workspace, extra_var, cluster, env)
     try:
         stack = parse_path(path, options)
-        stack = with_others(stack, also or (), SystemSettings(), lambda p: parse_path(p, options))
+        stack = with_others(stack, also or (), SystemSettings(), lambda p: parse_other(p, options))
         stack = with_regions(stack, region or ())
     except (InputFailure, StackweightError, NotADirectoryError) as exc:
         typer.echo(f"error: {exc}", err=True)

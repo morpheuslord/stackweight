@@ -21,6 +21,7 @@ from stackweight.cli.evaluate_cmd import read_benchmarks, read_definitions, read
 from stackweight.cli.gate import FailIf, end_if_broken, figures_of, parse_gates
 from stackweight.cli.parse_cmd import (
     ClusterSettings,
+    EnvironmentName,
     ExtraVars,
     VarFiles,
     Vars,
@@ -49,6 +50,20 @@ from stackweight.pricing.snapshot_source import SnapshotPriceSource
 from stackweight.scenario.evaluator import Evaluator
 
 __all__ = ["compare_cmd"]
+
+EnvironmentBefore = Annotated[
+    str | None,
+    typer.Option(
+        "--env-a",
+        help="The environment to read the earlier version for, such as prod. With --env-b and one "
+        "path, two environments of the same code are compared.",
+        metavar="NAME",
+    ),
+]
+EnvironmentAfter = Annotated[
+    str | None,
+    typer.Option("--env-b", help="The environment to read the later version for.", metavar="NAME"),
+]
 
 AlsoAfter = Annotated[
     list[str] | None,
@@ -86,9 +101,14 @@ def compare_cmd(
         ),
     ],
     after: Annotated[
-        Path,
-        typer.Argument(help="The version to compare to, in any of the same forms.", exists=True),
-    ],
+        Path | None,
+        typer.Argument(
+            help="The version to compare to, in any of the same forms. Leave it out to compare two "
+            "environments of the first one with --env-a and --env-b.",
+            exists=True,
+        ),
+    ] = None,
+    *,
     prices: Annotated[
         list[Path],
         typer.Option(
@@ -172,6 +192,9 @@ def compare_cmd(
     workspace: Workspace = "default",
     extra_var: ExtraVars = None,
     cluster: ClusterSettings = None,
+    env: EnvironmentName = None,
+    env_before: EnvironmentBefore = None,
+    env_after: EnvironmentAfter = None,
     region: Regions = None,
     also: Also = None,
     also_after: AlsoAfter = None,
@@ -180,8 +203,13 @@ def compare_cmd(
     quiet: Quiet = False,
 ) -> None:
     """Show what changed between two versions of a system, and why its cost and load moved."""
-    options = parse_options(var_file, var, workspace, extra_var, cluster)
+    if after is None and not (env_before or env_after):
+        msg = "give a second path, or --env-a and --env-b to compare two environments of one"
+        raise typer.BadParameter(msg)
+    options = parse_options(var_file, var, workspace, extra_var, cluster, env)
+    environments = (env_before or env, env_after or env)
     flags_given = bool(var_file or var or extra_var or cluster) or workspace != "default"
+    flags_given = flags_given or any(environments)
     try:
         gates = parse_gates(fail_if)
         shipped = load_catalog(catalog)
@@ -194,14 +222,21 @@ def compare_cmd(
         stacks = [
             load_system(
                 p,
-                options,
+                options.model_copy(update={"environment": name}),
                 flags_given,
                 SystemFlags(parts, copy or (), region or ()),
                 unused=unused,
                 missing_ok=True,
+                # An earlier version may be from before the environment was there.
+                environment_ok=name is not None and name == env,
             )
-            for p, parts in ((before, kept), (after, _replaced(kept, also_after or [])))
+            for p, parts, name in (
+                (before, kept, environments[0]),
+                (after or before, _replaced(kept, also_after or []), environments[1]),
+            )
         ]
+        if env and not any(d.environment for s in stacks for d in s.deployments):
+            raise InputFailure(f"neither version has an environment called {env}")
         unused.tell()
         evaluator = Evaluator(shipped, SnapshotPriceSource.load(prices), library)
         later = (

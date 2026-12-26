@@ -54,6 +54,7 @@ class DeploymentEntry:
             ``eks``, ``aks``, ``gke`` or ``self_managed``.
         runs_on: What its pods run on when the code has no cluster, as ``--cluster`` takes it:
             ``service=gke,region=europe-west1,node_type=e2-standard-4``.
+        environment: The environment its code is read for, when it is not the project's.
     """
 
     name: str
@@ -63,6 +64,7 @@ class DeploymentEntry:
     copy_of: str | None = None
     cluster: str | None = None
     runs_on: str | None = None
+    environment: str | None = None
 
 
 @dataclass(slots=True)
@@ -80,6 +82,7 @@ class Project:
         prices: Price snapshot files to work out costs with here.
         var_files: Files with values, as ``--var-file`` takes them.
         workspace: The Terraform workspace.
+        environment: The environment every deployment is read for, such as ``prod``.
         ignore: Folders that are not a part of the system, such as ``examples``; ``*`` works.
         paths: Only these folders are read, when any are given.
         elsewhere: Deployments whose code is in another repository. A push from here leaves them
@@ -98,6 +101,7 @@ class Project:
     prices: list[str] = field(default_factory=list)
     var_files: list[str] = field(default_factory=list)
     workspace: str | None = None
+    environment: str | None = None
     ignore: list[str] = field(default_factory=list)
     paths: list[str] = field(default_factory=list)
     elsewhere: list[str] = field(default_factory=list)
