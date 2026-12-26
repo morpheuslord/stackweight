@@ -20,6 +20,7 @@ __all__ = [
     "Scaling",
     "Select",
     "Step",
+    "StepIn",
     "Unread",
     "WarmPool",
 ]
@@ -32,11 +33,25 @@ type Select = Literal["most", "least", "off"]
 
 @dataclass(frozen=True, slots=True)
 class Step:
-    """One step rule: at or above ``above``, add ``add`` instances or ``percent`` of them."""
+    """One step rule: at or above ``above``, add ``add`` instances or ``percent`` of them.
+
+    With ``to`` it sets the count itself (AWS ``ExactCapacity``, Azure ``ExactCount``).
+    """
 
     above: float
     add: float = 0.0
     percent: float = 0.0
+    to: float | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class StepIn:
+    """The same for removing: under ``under``, remove instances, a share, or down to ``to``."""
+
+    under: float
+    remove: float = 0.0
+    percent: float = 0.0
+    to: float | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -143,7 +158,8 @@ class Scaling:
         name: The platform's name for it, shown in results.
         min: Fewest instances.
         max: Most instances.
-        metric: What it follows; percent for ``cpu`` and ``memory``, else per instance.
+        metric: What it follows; the units are those of
+            :class:`~stackweight.timeline.schema.ScalingDef`.
         target: The figure it keeps the metric at; None with step rules.
         steps: Step rules, lowest first.
         under: Scale in when the metric is under this, with step rules.
@@ -178,6 +194,17 @@ class Scaling:
         forecast: Capacity started ahead of the load it expects.
         spot: The share of its instances that the provider may take away.
         unread: Parts of its scaling that could not be used, each with the reason.
+        in_steps: Step rules for removing, instead of ``under`` and ``remove``.
+        whole_group: The target and the steps are for the group's total and not per instance
+            (the length of a queue in an alarm, the HPA's ``Value`` of an external metric).
+        alone: Its removals don't wait for the other rules to agree. An AWS step or simple policy
+            acts when its own alarm goes off; target tracking, Azure and the HPA wait.
+        settles: Seconds after a new instance starts to serve until its figures count (the HPA
+            leaves a pod's CPU out until one whole metrics window lies after it became ready).
+        rated: For ``balancer_use``: the requests a second an instance may get from the balancer.
+            0 when the balancer goes by the use of the CPU; ``target`` is then a share of
+            ``rated_cpu``.
+        rated_cpu: For ``balancer_use`` by CPU: the CPU use the balancer calls full, in percent.
     """
 
     name: str
@@ -216,6 +243,12 @@ class Scaling:
     forecast: Forecast | None = None
     spot: float = 0.0
     unread: tuple[Unread, ...] = ()
+    in_steps: tuple[StepIn, ...] = ()
+    whole_group: bool = False
+    alone: bool = False
+    settles: float = 0.0
+    rated: float = 0.0
+    rated_cpu: float = 100.0
 
     @property
     def rules(self) -> tuple[Scaling, ...]:

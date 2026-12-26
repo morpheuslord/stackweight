@@ -269,7 +269,27 @@ class ScaleInDef(_Model):
     remove: float = Field(default=1, gt=0)
 
 
-type ScalingMetric = Literal["cpu", "memory", "requests", "concurrency", "queue"]
+type ScalingMetric = Literal[
+    "cpu",
+    "memory",
+    "requests",
+    "concurrency",
+    "queue",
+    "backlog",
+    "queue_age",
+    "waiting",
+    "places",
+    "connections",
+    "response_time",
+    "response_time_p95",
+    "response_time_p99",
+    "network_in",
+    "network_out",
+    "disk_io",
+    "disk_bytes",
+    "balancer_use",
+]
+"""What a group can scale on; see :class:`ScalingDef` for the unit of each."""
 
 
 class ScalingDef(_Model):
@@ -278,9 +298,15 @@ class ScalingDef(_Model):
     Attributes:
         min: Fewest instances.
         max: Most instances.
-        metric: What it follows: ``cpu`` and ``memory`` in percent, ``requests`` per second
-            per instance, ``concurrency`` (requests at once per instance), ``queue``
-            (messages waiting per instance).
+        metric: What it follows. In percent: ``cpu``, ``memory``, ``places`` (the requests an
+            instance can take at once that are taken) and ``balancer_use`` (of what the balancer
+            may send to an instance). Per instance: ``requests`` a second, ``concurrency``
+            (requests at once), ``waiting`` (requests that wait for a place), ``queue``
+            (messages waiting), ``backlog`` (those and the ones being worked on),
+            ``connections`` (open to its database), ``network_in``, ``network_out`` and
+            ``disk_bytes`` (bytes a second) and ``disk_io`` (reads and writes a second). Of the
+            group: ``response_time``, ``response_time_p95`` and ``response_time_p99`` in
+            milliseconds, and ``queue_age``, the seconds the oldest message has waited.
         target: The figure it keeps the metric at.
         steps: Step rules instead of a target.
         scale_in: When steps are given, the rule that removes instances.
