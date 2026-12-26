@@ -634,6 +634,11 @@ class Scaler:
     def _standing(self, rule: Scaling) -> Standing:
         # Before the first instance serves, what waits is counted as if one had it.
         counted = self.warm(rule) if self.ready > 0 else min(self.wanted, 1.0)
+        asked = rule.target is not None and rule.cooldown_out > 0 and not rule.warm_up
+        if asked and not rule.looks_again:
+            # Application Auto Scaling goes by the count that is asked for. What it added last is
+            # left out for as long as the cooldown lasts, and nothing more is added before that.
+            counted = max(counted, self.wanted)
         return Standing(counted, self.ready, self.wanted)
 
     def _decide(self, now: float, reading: Sequence[Tracker]) -> None:
@@ -659,7 +664,7 @@ class Scaler:
                 self._events.append((now, after - current))
                 self._last_out = self._last_change = now
                 for tracker in trackers:
-                    tracker.acted(added=True)
+                    tracker.acted()
             return
         if any(t.pressing for t in trackers):
             return
@@ -673,11 +678,11 @@ class Scaler:
             self._events.append((now, after - current))
             self._last_change = now
             for tracker in trackers:
-                tracker.acted(added=False)
+                tracker.acted()
 
     def _has_waited(self, now: float, rule: Scaling) -> bool:
         last = self._last_change if rule.cooldown_all else self._last_out
-        return now - last >= rule.cooldown_out
+        return now - last >= rule.cooldown_out - _SMALL
 
     def _fewest(self, now: float, reading: Sequence[Tracker]) -> float:
         """Return the count that every rule with a say in it could do with; no limit yet."""
@@ -694,7 +699,7 @@ class Scaler:
             starting = self.wanted > self.ready and not rule.looks_again
             warming = any(self._warm_at(rule, due, begun) > max(due, self._now)
                           for due, begun, _ in self._cold)  # fmt: skip
-            if starting or warming or now - self._last_change < rule.cooldown_in:
+            if starting or warming or now - self._last_change < rule.cooldown_in - _SMALL:
                 return math.inf
         return self._unmoved(max(t.fewest(self._standing(t.rule)) for t in acting))
 

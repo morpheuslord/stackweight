@@ -77,6 +77,7 @@ class Tracker:
     _recent: deque[float] = field(default_factory=deque)
     _wobble: float = 0.0
     _before: float | None = None
+    _seen: float = 0.0
     _sum: float = 0.0
     _seconds: float = 0.0
     _counted: float = 0.0
@@ -119,9 +120,11 @@ class Tracker:
         if self._before is None:
             self._seconds = self.phase * rule.period
             self._sum = metric * self._seconds
+            self._seen = metric
         left, before = step, metric if self._before is None else self._before
         self._before = metric
-        passes = before <= self._limit < metric and self.over == 0
+        seen, self._seen = self._seen, self._shows(metric, step)
+        passes = seen <= self._limit < self._seen and self.over == 0
         if passes and self.phase > 0 and step < rule.period and not rule.looks_again:
             # Nobody knows where in a period the metric passes its limit. On average half of the
             # period is over then, wherever the last one began.
@@ -148,6 +151,19 @@ class Tracker:
             wobble = math.sqrt(uneven / rule.period)
             self._pending.append((now - left + rule.delay, value, wobble, count))
             self._sum = self._seconds = self._counted = 0.0
+
+    def _shows(self, metric: float, step: float) -> float:
+        """Return what a reading would say at the end of a step, over its window if it has one."""
+        period, window = self.rule.period, round(self.rule.average_out / self.rule.period)
+        if window < 2:
+            return metric
+        kept = [*self._recent, *(value for _, value, _, _ in self._pending)]
+        if len(kept) < window:
+            return metric
+        since = min(self._seconds + step, period)
+        now = self._sum + metric * (since - self._seconds)
+        oldest = kept[-window] * (period - since)
+        return (math.fsum(kept[1 - window :]) * period + now + oldest) / (window * period)
 
     def read(self, group: Standing) -> None:
         """Use the next reading."""
@@ -252,11 +268,13 @@ class Tracker:
             floor = max(floor, math.ceil(most - 1e-6) if self.whole else most)
         return floor
 
-    def acted(self, *, added: bool) -> None:
-        """Start to count again after the group has changed."""
+    def acted(self) -> None:
+        """Count the chance of a high reading anew after the group has changed.
+
+        The readings themselves go on. An alarm that stays on acts once a minute, and whether that
+        adds anything is up to the cooldown and the warm-up.
+        """
         self._calm = 0.0
-        if added:
-            self.over = 0
 
     def wakes(self, ready: float, above: float) -> bool:
         """Whether there is work for a first instance."""
@@ -283,7 +301,7 @@ class Tracker:
         if wobble <= 0 or (rule.target is None and not rule.steps):
             return False
         limit = self._limit
-        if not 0 < value < limit:
+        if not 0 < value <= limit:
             return False
         # Sums of work of any size lean to the high side, so more of them are far above the average.
         over = _tail(wobble, limit / value)

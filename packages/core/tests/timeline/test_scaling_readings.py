@@ -184,3 +184,16 @@ def test_a_limit_is_passed_in_the_middle_of_a_period() -> None:
             tracker.read(Standing(counted=2, ready=2, wanted=2))
         assert now - quiet == 30
         assert tracker.value == pytest.approx(60)
+
+
+def test_an_alarm_that_stays_on_acts_each_minute_after_its_cooldown() -> None:
+    """Three high minutes are needed once, not again for every step (an ECS service)."""
+    rule = Scaling(
+        "ecs", 2, 20, target=60.0, period=60, points_out=3, cooldown_out=60, cooldown_in=300,
+        points_in=15,
+    )  # fmt: skip
+    scaler = Scaler(rule, ready_after=600.0, ready=2)
+    for n in range(8):
+        scaler.arrive(n * 60.0, 60.0)
+        scaler.observe((n + 1) * 60.0, 60.0, 100.0)
+    assert [c.at for c in scaler.changes][:3] == [180.0, 240.0, 300.0]
