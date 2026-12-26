@@ -240,6 +240,7 @@ Loads over time and the distribution of requests, found by playing thousands of 
   in full (`group/amazon.aws.aws`).
 - Ansible: sizes and switches written as text, as `multi_az=yes` and `allocated_storage=100` are, count as the
   module reads them. A database in two zones was priced as one.
+- Ansible: the inventory and the roles are also found next to a folder of playbooks, without an `ansible.cfg`.
 
 ## [1.0.2] - 2026-12-26
 

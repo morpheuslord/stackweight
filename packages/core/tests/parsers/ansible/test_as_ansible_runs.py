@@ -338,3 +338,21 @@ def test_the_results_of_a_loop_keep_their_items(tmp_path: Path) -> None:
     assert server.placement.zone.value == "eu-west-1c"
     balancer = next(r for r in stack.resources if r.type == "aws_lb")
     assert balancer.placement.zone.value == ["eu-west-1b", "eu-west-1c"]
+
+
+def test_the_inventory_and_roles_next_to_the_folder_of_the_playbooks(tmp_path: Path) -> None:
+    files = {
+        "playbooks/site.yml": "- hosts: web\n  roles: [named]\n",
+        "inventory/hosts": "[web]\nweb1\n",
+        "inventory/group_vars/web.yml": "v: found\n",
+        "roles/named/tasks/main.yml": MAKES,
+        "roles/named/defaults/main.yml": "v: default\n",
+    }
+    parse(tmp_path, files)
+    options = ParseOptions()
+    stack = AnsibleParser().parse_root_with_files(tmp_path / "playbooks", tmp_path, options).stack
+    assert buckets(stack) == ["found"] and stack.warnings == []
+    files["playbooks/hosts"] = "[web]\nweb2\n"
+    parse(tmp_path, files)
+    stack = AnsibleParser().parse_root_with_files(tmp_path / "playbooks", tmp_path, options).stack
+    assert buckets(stack) == ["default"]

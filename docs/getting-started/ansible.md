@@ -125,7 +125,7 @@ Values are found where Ansible looks for them, so most stacks need no option:
 
 - `group_vars` and `host_vars`, next to the playbook and next to the inventory;
 - the inventory that `ansible.cfg` names, or else a file or folder called `inventory`, `inventories` or
-  `hosts`;
+  `hosts`, next to the playbook or in a folder above it;
 - the `vars` and `vars_files` of the play, role defaults, and the rest of the list below.
 
 `--extra-var key=value` wins over all of them, like `-e` of `ansible-playbook`. Repeat it for several.

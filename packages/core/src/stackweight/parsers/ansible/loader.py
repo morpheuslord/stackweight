@@ -96,7 +96,7 @@ class _ProjectLoader:
         self.flattener = TaskFlattener(known, self._include)
         self.reached: set[Path] = set()
         self.config = read_config(root / "ansible.cfg", reader)
-        self.role_dirs: list[Path] = [root / "roles"]
+        self.role_dirs: list[Path] = [folder / "roles" for folder in self._around()]
         roles_path = self.config.get("roles_path")
         if roles_path:
             self.role_dirs[:0] = [root / p for p in roles_path.split(os.pathsep) if p]
@@ -133,7 +133,8 @@ class _ProjectLoader:
         elif configured:
             sources = [self.root / p.strip() for p in configured.split(",") if p.strip()]
         else:
-            sources = [self.root / n for n in _INVENTORY_NAMES if (self.root / n).exists()]
+            here = [[f / n for n in _INVENTORY_NAMES if (f / n).exists()] for f in self._around()]
+            sources = next((found for found in here if found), [])
         for source in sources:
             resolved = self.reader.inside(source)
             if resolved is None:
@@ -148,6 +149,15 @@ class _ProjectLoader:
                 self._vars_dirs(resolved.parent, self.project.inventory_vars)
         self.project.inventory = builder.finish()
         self.project.warnings.extend(builder.warnings)
+
+    def _around(self) -> list[Path]:
+        """Return the root and the folders above it in the stack, nearest first.
+
+        Playbooks may have a folder of their own, next to the inventory and the roles, which a run
+        is then given by ``-i`` and ``ANSIBLE_ROLES_PATH``.
+        """
+        top = self.reader.stack_root
+        return [f for f in (self.root, *self.root.parents) if f.is_relative_to(top)]
 
     def _inventory_file(self, path: Path, builder: InventoryBuilder) -> None:
         if path.suffix in _YAML:
