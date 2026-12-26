@@ -206,7 +206,9 @@ def test_a_node_takes_as_long_as_the_definition_says(tmp_path: Path) -> None:
         step = found.timeline.times_s[1]
         asked = next(n for n, paid in enumerate(nodes.paid) if paid > nodes.paid[0])
         there = next(n for n, ready in enumerate(nodes.serving) if ready > nodes.serving[0])
-        starting.append(((there - asked) * step, step))
+        # A point has the most nodes paid for and the fewest that serve: the first may be up to a
+        # point early and the second up to a point late.
+        starting.append(((there - asked - 1) * step, step))
     (usual, step), (slow, _) = starting
-    assert usual == pytest.approx(130, abs=1.5 * step)
-    assert slow == pytest.approx(310, abs=1.5 * step)
+    assert usual == pytest.approx(130, abs=step)
+    assert slow == pytest.approx(310, abs=step)

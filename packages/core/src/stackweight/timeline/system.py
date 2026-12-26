@@ -538,7 +538,9 @@ class System:
         before, pool = self.ready[p], self.model.pools[p]
         if ready == before:
             return
-        if ready > before and pool.cpu is not None and not pool.backlog_only:
+        elastic = pool.group.elastic
+        grows = elastic is not None and elastic.kind == "acu"  # one server that gets larger
+        if ready > before and pool.cpu is not None and not pool.backlog_only and not grows:
             self._leave_behind(p, before)
         elif self.older[p]:  # the requests of an instance that stops go to the others
             self._even_out(p)
@@ -619,7 +621,7 @@ class System:
             average = sum(n * there for n, there in let_in) / arrivals
             longer = (average - newest.present) / newest.full * 1000
         apart = max(_ALIKE * max(there for _, there in still), 1.0)
-        self.older[p] = [x for x in still if abs(x[1] - newest.present) > apart]
+        self.older[p] = _alike([x for x in still if abs(x[1] - newest.present) > apart], apart)
         return extra, longer
 
     # Queues ----------------------------------------------------------------------------------
@@ -1740,6 +1742,26 @@ def _moved(
 ) -> Moved:
     """Move the queue of one older instance over a step."""
     return settle(level, present, arriving, full, length, room)
+
+
+def _alike(queues: Sequence[tuple[float, float]], apart: float) -> list[tuple[float, float]]:
+    """Take instances whose queues have about the same length as one, so few are followed.
+
+    Args:
+        queues: How many instances, and the length of the queue of each.
+        apart: Queues that differ by no more are the same.
+    """
+    out: list[tuple[float, float]] = []
+    first = 0.0
+    for count, present in sorted(queues, key=lambda x: x[1]):
+        if out and present - first <= apart:
+            others, theirs = out[-1]
+            both = others + count
+            out[-1] = (both, (others * theirs + count * present) / both)
+        else:
+            out.append((count, present))
+            first = present
+    return out
 
 
 def _let_through(

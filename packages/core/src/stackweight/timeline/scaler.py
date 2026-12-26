@@ -156,21 +156,22 @@ class Scaler:
     def arrive(self, now: float, step: float = 0.0) -> None:
         """Put the instances that finish starting in the first half of a step into service.
 
-        Those of the second half serve from the next step on, so on average they come on time.
+        Those of the second half serve from the next step on, so on average they come on time. The
+        same goes for the machines that others wait for.
         """
-        self._place(now)
+        self._place(now, step / 2 + _SMALL)
         while self._launching and self._launching[0][0] <= now + step / 2 + _SMALL:
             due, count = self._launching.popleft()
             self.ready += count
             if self.rule.warm_up > self.ready_after:
                 self._cold.append((due + self.rule.warm_up - self.ready_after, count))
 
-    def _place(self, now: float) -> None:
-        """Start the instances that waited for a machine with room."""
+    def _place(self, now: float, ahead: float = 0.0) -> None:
+        """Start the instances that waited for a machine with room, now or ``ahead`` seconds on."""
         if self._placeless <= 0 or self.hosts is None:
             return
         running = self.ready + sum(n for _, n in self._launching)
-        fits = max(0.0, min(self._placeless, self.hosts.room(now, running) - running))
+        fits = max(0.0, min(self._placeless, self.hosts.room(now + ahead, running) - running))
         if fits > 0:
             self._placeless -= fits
             self._launching.append((now + self.ready_after, fits))

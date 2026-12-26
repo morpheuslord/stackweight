@@ -443,9 +443,9 @@ stackweight load packages/core/tests/fixtures/stacks/kubernetes/shop --prices aw
 
 ```text
 ...
-Breaks first: kubernetes.kubernetes_deployment.shop/catalogue: CPU is over capacity from 00:01 for 44 min, needing 136% at the worst. Nothing adds instances.
+Breaks first: kubernetes.kubernetes_deployment.shop/catalogue: CPU is over capacity from 00:00 for 44 min, needing 137% at the worst. Nothing adds instances.
 ...
-  00:00  BREAKS  kubernetes.kubernetes_deployment.shop/web: memory: the limit of 512 MB is reached at 00:00 for 39 min; 1324% of it is needed and the rest is refused.
+  00:01  BREAKS  kubernetes.kubernetes_deployment.shop/web: memory: the limit of 512 MB is reached at 00:01 for 38 min; 1304% of it is needed and the rest is refused.
                  because of kubernetes.kubernetes_deployment.shop/catalogue: CPU
 ...
 What holds together, at the same cost per month:

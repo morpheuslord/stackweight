@@ -324,7 +324,7 @@ class _Simulation:
         for p, scaler in self.scalers.items():
             self.fleet[p] = scaler.ready
         for p, (nodes, i) in self.node_pools.items():
-            nodes.arrive(now)
+            nodes.arrive(now + step / 2)
             system.ready[p] = float(nodes.ready[i])
             system.worker_use[p] = nodes.pressure(i)
         for s, scaler in self.tables.items():
