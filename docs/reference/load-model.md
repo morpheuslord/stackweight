@@ -837,9 +837,9 @@ result lists the ones it used under `assumptions`.
 | `alloydb.memory_gib_per_vcpu` | Memory of AlloyDB for each vCPU | 8 GiB | [assumed](https://cloud.google.com/alloydb/pricing), read 2026-12-25. as its price list counts it |
 | `apigateway.burst` | Size of the throttle's token bucket | 5000 requests | [documented](https://docs.aws.amazon.com/apigateway/latest/developerguide/limits.html), read 2026-12-25 |
 | `apim.scale_s` | Time a new unit of API Management takes (15 minutes or longer) | 900 s | [documented](https://github.com/MicrosoftDocs/azure-docs/blob/main/articles/api-management/api-management-howto-autoscale.md), read 2026-12-26 |
-| `app.arrival_cv` | Spread of the gaps between requests | 1 ratio | assumed. many independent clients give random (Poisson) arrivals |
-| `app.service_cv` | Spread of CPU time and query time around their average | 1 ratio | assumed. exponential times are the usual starting point; measure yours and set variability |
-| `app.wait_cv` | Spread of the waits a definition gives (standard deviation over mean) | 0.5 ratio | assumed. answers from a network service vary; 0 would make every percentile the average |
+| `app.arrival_cv` | Spread of the gaps between requests | 1  | assumed. many independent clients give random (Poisson) arrivals |
+| `app.service_cv` | Spread of CPU time and query time around their average | 1  | assumed. exponential times are the usual starting point; measure yours and set variability |
+| `app.wait_cv` | Spread of the waits a definition gives (standard deviation over mean) | 0.5  | assumed. answers from a network service vary; 0 would make every percentile the average |
 | `appengine.aim` | CPU and concurrency App Engine standard aims for when the code sets none | 0.6 share | assumed. that of Cloud Run; not checked on Google's page |
 | `appengine.at_once` | Requests an App Engine standard instance takes at once when the code sets none | 10 requests | [assumed](https://github.com/hashicorp/terraform-provider-google/blob/main/website/docs/r/app_engine_standard_app_version.html.markdown), read 2026-12-26. the provider's page says that it depends on the runtime; set max_concurrent_requests |
 | `appengine.flex_cooldown_s` | Time a new App Engine flexible instance is left out of the sums | 120 s | [documented](https://github.com/hashicorp/terraform-provider-google/blob/main/website/docs/r/app_engine_flexible_app_version.html.markdown), read 2026-12-26 |

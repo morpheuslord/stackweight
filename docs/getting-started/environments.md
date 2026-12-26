@@ -83,7 +83,7 @@ Total: 100.66 USD per month
 `stackweight load` says it where it matters. This is a spike to eight times the load without a name:
 
 ```text
-Breaks first: aws_autoscaling_group.web: CPU is over capacity from 00:30 for 36 min, needing 500% at the worst. Nothing adds instances. prod.tfvars, which is not in use, sets max_size of aws_autoscaling_group.web to 12 (it is 1 now).
+Breaks first: aws_autoscaling_group.web: CPU is over capacity from 00:30 for 36 min, needing 500% at the worst. It already has its maximum of 1 instance. prod.tfvars, which is not in use, sets max_size of aws_autoscaling_group.web to 12 (it is 1 now).
 ```
 
 ## Compare two environments

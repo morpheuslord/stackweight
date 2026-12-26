@@ -11,6 +11,9 @@ came before it are summed up in its entry.
 
 ### Fixed
 
+- When a zone is lost and a group starts new instances in the others, the tables, the maps and "What scales, and
+  when" say so at that moment. They showed the instances as gone until the zone worked again.
+- "1 instances" and "1 ratio" are gone from the text of `stackweight load`.
 - `stackweight load` took all memory when pods that go down to none, as KEDA's with `minReplicaCount: 0`, had a
   number of requests at once in the load definition. Such a group has one pod for work that never stops, and the
   table says "none there" where it starts with nothing.

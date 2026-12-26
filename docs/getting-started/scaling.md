@@ -252,7 +252,7 @@ TIME   RESOURCE                   COUNT             WHY                  USD PER
 00:45  aws_autoscaling_group.web  4 to 6 instances  CPU 100% over 50%           +0.22
 00:50  aws_autoscaling_group.web  6 to 7 instances  CPU 85% over 50%            +0.11
 01:20  aws_autoscaling_group.web  7 to 6 instances  CPU 37% under 50%           -0.11
-01:25  aws_autoscaling_group.web  6 to 2 instances  CPU 11.9% under 50%         -0.43
+01:25  aws_autoscaling_group.web  6 to 2 instances  CPU 12.9% under 50%         -0.43
 
 What happens:
   00:33  BREAKS  aws_autoscaling_group.web: CPU is over capacity from 00:33 for 10 min, needing 156% at the worst. It was at its minimum of 2 when the load rose. Scaling reacts 3 min later and a new instance needs another 2 min to serve.
@@ -536,7 +536,7 @@ TIME   RESOURCE                                      COUNT                    WH
 00:31  kubernetes.kubernetes_deployment.shop/mailer  12 to 24 pods            messages waiting or in work 212 each over 3 each
 00:31  kubernetes.kubernetes_cluster.cluster#nodes   4 to 5 nodes             pods had no place                                          +0.11
 00:31  kubernetes.kubernetes_deployment.shop/mailer  24 to 30 pods, the most  messages waiting or in work 52 each over 3 each
-00:36  kubernetes.kubernetes_deployment.shop/mailer  30 to 7 pods             messages waiting or in work 0.67 each under 3 each
+00:36  kubernetes.kubernetes_deployment.shop/mailer  30 to 9 pods             messages waiting or in work 0.67 each under 3 each
 ...
 What happens:
   00:30  SLOWS   kubernetes.kubernetes_deployment.shop/mailer: every worker is taken from 00:30 for 13 s; the work needs 144% of them.
@@ -757,17 +757,17 @@ stackweight load infra --env prod --var servers_min=4 --prices aws.jsonl.gz \
 ```text
 ...
 Profile: steady, 60 min in steps of 2 s, peak 1x the average at 00:00
-Requests: 500,000, 3,472 failed (0.7%)
+Requests: 500,000, 3,589 failed (0.7%)
 Breaks first: aws_autoscaling_group.web: the health check takes about 50 s to notice at 00:20 that instances are gone; until then up to 50% of its requests fail.
 ...
 What scales, and when:
-TIME   RESOURCE                   COUNT             WHY                      USD PER HOUR
+TIME   RESOURCE                   COUNT             WHY                               USD PER HOUR
 00:20  aws_autoscaling_group.web  4 to 2 instances  zone eu-west-1a failed
-00:35  aws_autoscaling_group.web  2 to 4 instances  what failed works again
+00:23  aws_autoscaling_group.web  2 to 4 instances  new instances in the other zones
 
 What happens:
+  00:20  BREAKS  view_page: up to 50% of requests fail from 00:20 for 55 s.
   00:20  BREAKS  aws_autoscaling_group.web: the health check takes about 50 s to notice at 00:20 that instances are gone; until then up to 50% of its requests fail.
-  00:20  BREAKS  view_page: up to 50% of requests fail from 00:20 for 50 s.
 ...
 ```
 

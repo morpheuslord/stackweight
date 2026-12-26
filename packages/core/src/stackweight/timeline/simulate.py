@@ -331,6 +331,7 @@ class Run:
         node_changes: Changes of the nodes of a pool, by pool.
         interrupted: Spot instances that the provider took away, by pool.
         happenings: What goes wrong on the way.
+        healed: When a group had other instances for those an event took, by pool and event.
         machine_changes: Changes of the machines under containers, by the address of their group.
     """
 
@@ -343,6 +344,7 @@ class Run:
     interrupted: dict[int, list[Change]] = field(default_factory=dict)
     happenings: Sequence[Happening] = ()
     machine_changes: dict[str, list[Change]] = field(default_factory=dict)
+    healed: dict[tuple[int, Happening], float] = field(default_factory=dict)
 
 
 @dataclass(slots=True)
@@ -506,6 +508,7 @@ class _Simulation:
         self.serving: dict[int, tuple[float, float]] = {}
         self.kept_warm: dict[int, deque[tuple[float, float]]] = {}
         self.quiet: dict[int, float] = {}
+        self.healed: dict[tuple[int, Happening], float] = {}
         self.failing = [0.0] * len(model.actions)
         self.retries = model.clients.retries
         self.trying = Retries(len(model.actions), self.retries, model.clients.backoff)
@@ -1046,7 +1049,10 @@ class _Simulation:
         for event in self.happenings:
             for p in event.pools:
                 given = self.model.pools[p].group.dispatch
-                late = -math.inf if self._healed(p, event, now) else self._admitted_late(p, event)
+                late = self._admitted_late(p, event)
+                if self._healed(p, event, now):
+                    late = -math.inf
+                    self.healed.setdefault((p, event), now)
                 if event.start <= now < event.end + late:
                     system.factor[p] *= event.capacity
                     if self.fleet[p] * event.capacity >= 1:
@@ -1445,6 +1451,7 @@ def simulate(
         {p: s.interrupted for p, s in run.scalers.items() if s.interrupted},
         tuple(happenings),
         {name: machines.changes for name, machines in run.machines.items()},
+        run.healed,
     )
 
 

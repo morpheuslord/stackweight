@@ -9,6 +9,7 @@ from typing import Any
 
 import pytest
 from support.realism import catalog, official_prices
+from timeline.test_dispatch_formats import TERRAFORM
 from timeline.test_scaling_over_time import GROUP, HOUR, played
 
 from stackweight.benchmarks.source import LibraryBenchmarks
@@ -155,6 +156,46 @@ def test_what_takes_instances_away_is_told(
     now = phase(group, 2 * HOUR)
     assert now["ready"] == after
     assert (now["failed"], now["starting"]) == ((2, 0) if reasons[0] == "failure" else (0, 1))
+
+
+ZONE = """
+version: 1
+drivers: {visits: {kind: rate, value: 20, every: second}}
+actions:
+  visit:
+    rate: drivers.visits
+    request:
+      path: [aws_lb.front]
+      at: aws_autoscaling_group.web
+      steps: [{do: compute, time: 5ms}]
+runtime:
+  - target: aws_autoscaling_group.web
+    vcpus: 2
+    scaling: {min: 4, max: 6, metric: cpu, target: 60}
+load_profile:
+  kind: steady
+  duration: 1h
+  events: [{zone: a, at: 20m, lasts: 15m}]
+"""
+
+
+def test_a_lost_zone_is_over_when_others_have_taken_its_place(tmp_path: Path) -> None:
+    (tmp_path / "main.tf").write_text(TERRAFORM)
+    evaluator = Evaluator(catalog(), official_prices(), LibraryBenchmarks.load_builtin())
+    stack = parse_stack(tmp_path, ParseOptions())
+    timeline = evaluator.evaluate(
+        stack, Scenario(name="zone"), compile_definitions(ZONE), with_sweep=False
+    ).timeline
+    group = track(timeline, "aws_autoscaling_group.web")
+    lost, back = (e for e in group.events if e.reason in ("failure", "back"))
+    assert (lost.before, lost.after, back.before, back.after) == (4, 2, 2, 4)
+    assert back.text == "new instances in the other zones"
+    assert 20 * 60 < back.at_s < 35 * 60, "before the zone works again"
+    assert phase(group, back.at_s - 60)["failed"] == 2
+    assert (phase(group, back.at_s)["ready"], phase(group, back.at_s)["failed"]) == (4, 0)
+    assert timeline is not None
+    serving = dict(zip(timeline.times_s, timeline.pools[0].serving, strict=True))
+    assert min(n for at, n in serving.items() if at >= back.at_s + timeline.profile.step_s) == 4
 
 
 def test_small_ripples_are_no_change() -> None:

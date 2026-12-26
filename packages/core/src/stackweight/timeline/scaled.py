@@ -75,12 +75,14 @@ class _Track:
     outages: list[Happening] = field(default_factory=list)
     called: str = ""
     """What its metric is called, where that is not its usual name."""
+    healed: dict[Happening, float] = field(default_factory=dict)
+    """When others had taken the place of those an outage took, before its end."""
 
     def failed(self, n: int) -> float:
         """Return the share of the instances that don't work at a step."""
         now, left = self.run.times[n], 1.0
         for event in self.outages:
-            if event.start <= now < event.end:
+            if event.start <= now < min(event.end, self.healed.get(event, math.inf)):
                 left *= event.capacity
         return 1 - left
 
@@ -185,7 +187,10 @@ class _Track:
         last = len(self.stands) - 1
         for event in self.outages:
             there = self.stands[min(int(event.start / self.run.step_s), last)].ready
-            back = self.stands[min(int(event.end / self.run.step_s), last)].ready
+            healed = self.healed.get(event, math.inf)
+            anew = healed < event.end
+            end = min(event.end, healed)
+            back = self.stands[min(int(end / self.run.step_s), last)].ready
             what = f"zone {event.zone} failed" if event.zone else "some of them failed"
             if event.capacity <= 0:
                 what = "all of them failed"
@@ -196,12 +201,14 @@ class _Track:
                     done_s=_round(event.start),
                 )
             )  # fmt: skip
-            if event.end <= self.run.times[-1]:
+            if end <= self.run.times[-1]:
                 out.append(
                     ScaleEvent(
-                        at_s=_round(event.end), before=_round(back * event.capacity),
-                        after=_round(back), reason="back", text="what failed works again",
-                        done_s=_round(event.end),
+                        at_s=_round(end), before=_round(back * event.capacity),
+                        after=_round(back), reason="back",
+                        text=f"new {self.unit} in the other zones" if anew
+                        else "what failed works again",
+                        done_s=_round(end),
                     )
                 )  # fmt: skip
         return out
@@ -328,7 +335,8 @@ def _group_track(run: Run, pool: Pool, p: int, rule: Scaling) -> ScaleTrack:
     if rule.jobs is not None:
         return _jobs_track(run, pool, rule, stands)
     outages = [h for h in run.happenings if p in h.pools and h.capacity < 1]
-    read = _Track(run, unit_of(pool.group), stands, rule, outages)
+    healed = {event: at for (group, event), at in run.healed.items() if group == p}
+    read = _Track(run, unit_of(pool.group), stands, rule, outages, healed=healed)
     nodes = pool.group.type == NODE_POOL
     changes = run.node_changes.get(p, []) if nodes else run.changes.get(p, [])
     events = [read.event(c) for c in (*changes, *run.interrupted.get(p, ()))] + read.broken()

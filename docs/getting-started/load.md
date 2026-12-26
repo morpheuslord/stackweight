@@ -404,9 +404,9 @@ Profile: day, 24.0 h in steps of 60 s, peak 2x the average at 19:59
 Requests: 5,040,000, 0 failed (0.0%)
 Breaks first: nothing breaks
 ...
-Cost of this time: 36.93 USD, 1123.18 USD per month if it repeats
+Cost of this time: 36.92 USD, 1122.92 USD per month if it repeats
 Without a profile: 1111.66 USD per month
-  aws_autoscaling_group.api: 2.16 on average
+  aws_autoscaling_group.api: 2.15 on average
 ...
 ```
 

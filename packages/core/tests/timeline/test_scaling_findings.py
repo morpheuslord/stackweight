@@ -11,7 +11,7 @@ from support.modelled import model_from
 from timeline.conftest import Evaluate
 from timeline.test_scaling_over_time import GROUP, SITE, played
 
-from stackweight.timeline.findings import find_problems
+from stackweight.timeline.findings import find_problems, instances
 from stackweight.timeline.fixes import try_fixes
 from stackweight.timeline.model import LoadModel
 from stackweight.timeline.profiles import Curve
@@ -116,3 +116,9 @@ def test_a_higher_maximum_also_counts_in_the_plans(evaluate: Evaluate) -> None:
     grown = next(f for f in fixes if f.setting == "max instances")
     assert grown.holds or grown.then is not None
     assert not grown.then or "maximum of 4" not in grown.then
+
+
+def test_one_instance_is_no_instances() -> None:
+    assert [instances(n) for n in (1, 2, 2.5, 1000)] == [
+        "1 instance", "2 instances", "2.5 instances", "1,000 instances",
+    ]  # fmt: skip

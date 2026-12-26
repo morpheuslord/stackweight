@@ -14,7 +14,7 @@ from decimal import Decimal
 from functools import partial
 from typing import Final
 
-from stackweight.timeline.findings import Problem, Reader, amount, causes
+from stackweight.timeline.findings import Problem, Reader, amount, causes, instances
 from stackweight.timeline.infra import NODE_POOL
 from stackweight.timeline.model import LoadModel, Pool
 from stackweight.timeline.result import Fix, Survival
@@ -158,7 +158,7 @@ def _more_instances(model: LoadModel, run: Run, p: int, problem: Problem) -> lis
                     most,
                     "max instances",
                     most,
-                    f"let it grow to {amount(most)} instances",
+                    f"let it grow to {instances(most)}",
                 )
             )
         first = problem.steps[0]
@@ -172,8 +172,7 @@ def _more_instances(model: LoadModel, run: Run, p: int, problem: Problem) -> lis
                 max(rule.max, least),
                 "min instances",
                 least,
-                f"keep at least {amount(least)} instances ready before the rise "
-                "(a scheduled action)",
+                f"keep at least {instances(least)} ready before the rise (a scheduled action)",
             )
         )
         return options
@@ -188,7 +187,7 @@ def _more_instances(model: LoadModel, run: Run, p: int, problem: Problem) -> lis
 
     options.append(
         Tried(
-            f"{pool.label}: run {amount(count)} instances instead of {amount(pool.instances)}",
+            f"{pool.label}: run {instances(count)} instead of {amount(pool.instances)}",
             "instances",
             count,
             apply,

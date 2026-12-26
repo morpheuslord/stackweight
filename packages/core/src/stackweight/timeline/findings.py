@@ -27,6 +27,7 @@ __all__ = [
     "causes",
     "clock",
     "find_problems",
+    "instances",
     "span",
 ]
 
@@ -105,6 +106,11 @@ def amount(value: float) -> str:
     if value >= 100:
         return f"{value:,.0f}"
     return f"{value:.3g}"
+
+
+def instances(count: float) -> str:
+    """Write a number of instances: ``1 instance``, ``2.5 instances``."""
+    return f"{amount(count)} instance{'' if count == 1 else 's'}"
 
 
 class Reader:
@@ -456,7 +462,7 @@ class Reader:
                     f"{label}: {can} {amount(most)} nodes, and from {when} for {long} the pods "
                     f"need up to {amount(math.ceil(f.worst * most - 1e-6))}, so some wait."
                 )
-            text = f"{label}: at its maximum of {amount(most)} instances from {when} for {long}, "
+            text = f"{label}: at its maximum of {instances(most)} from {when} for {long}, "
             if f.unit == "share of the maximum":
                 return f"{text}while its scaling asks for up to {amount(f.worst * most)}."
             return f"{text}still above its scaling target."
@@ -575,7 +581,7 @@ class Reader:
         watched = self.series.watched.get(p)
         most = watched[f.steps[0]].high if watched is not None else rule.max
         if self.series.paid[p][f.steps[0]] >= most - 1e-6:
-            return f" It already has its maximum of {amount(most)} instances."
+            return f" It already has its maximum of {instances(most)}."
         if not later:
             return " Its scaling rule does not react."
         wait = later[0].at - start
