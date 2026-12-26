@@ -76,7 +76,7 @@ Other fixes:
   were missing without a word.
 - Files that look like infrastructure code and can't be read are named, and count as left out: a template or
   manifest saved as UTF-16 without a mark or in another encoding, one over 5 MiB, a symbolic link, and a
-  CloudFormation template on one line with an error in it. Before, everything in them was missing without a word.
+  template, manifest or playbook with an error in the very line that says what it is. Before, everything in them was missing without a word.
   When nothing else is there, the error says why instead of only `no infrastructure code found`. Manifests that
   PowerShell saved as UTF-16 are read.
 - Two resources with the same name in Terraform or CloudFormation are told, and so is a CloudFormation resource

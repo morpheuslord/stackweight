@@ -98,3 +98,30 @@ def test_files_that_are_not_code_are_not_named(tmp_path: Path) -> None:
 def test_a_broken_template_on_one_line_is_still_a_template(tmp_path: Path, text: str) -> None:
     stack = parse(tmp_path, {"main.tf": QUEUE, "disk.json": text})
     assert "disk.json" in {m.file for m in left_out(stack.warnings)}
+
+
+@pytest.mark.parametrize(
+    ("name", "text", "looks_like"),
+    [
+        ("web.yaml", MANIFEST.replace("kind:", "kind"), "Kubernetes objects"),
+        ("web.yaml", MANIFEST.replace("apiVersion:", "apiVersion"), "Kubernetes objects"),
+        ("site.yml", "- hosts localhost\n  tasks: []\n", "an Ansible playbook"),
+        (
+            "disk.yaml",
+            "Resources\n  A:\n    Type: AWS::EC2::Volume\n    Properties: {Size: 9}\n",
+            "a CloudFormation template",
+        ),
+    ],
+)
+def test_code_too_broken_to_be_recognised_is_named(
+    tmp_path: Path, name: str, text: str, looks_like: str
+) -> None:
+    (missing,) = left_out(parse(tmp_path, {"main.tf": QUEUE, name: text}).warnings)
+    assert missing.file == name
+    assert f"it looks like {looks_like} and has an error" in missing.reason
+
+
+def test_a_template_of_another_tool_is_not_broken(tmp_path: Path) -> None:
+    templated = MANIFEST.replace("kind:", "kind") + "{% if a %}\n{{ b }}: {\n"
+    files = {"main.tf": QUEUE, "web.yaml": templated, "note.yaml": "a: [\n"}
+    assert parse(tmp_path, files).warnings == []

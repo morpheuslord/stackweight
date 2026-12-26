@@ -27,7 +27,7 @@ from __future__ import annotations
 import functools
 import importlib
 import re
-from collections.abc import Callable, Iterable, Mapping, Sequence, Set
+from collections.abc import Callable, Iterable, Mapping
 from datetime import UTC, datetime
 from pathlib import Path
 from types import MappingProxyType
@@ -42,7 +42,7 @@ from stackweight.history.system import SystemSettings, with_roots
 from stackweight.ingest.archive import ExtractionResult
 from stackweight.ingest.environments import Environments, find_environments
 from stackweight.ingest.inventory import StackInventory, detect_stack
-from stackweight.ingest.unread import unread_files
+from stackweight.ingest.unread import Unread
 from stackweight.kubernetes.choice import (
     ClusterChoice,
     folder_of,
@@ -217,12 +217,12 @@ class StackParser:
         created_at = self.clock()
         base = root.resolve()
         inventory = inventory or detect_stack(base)
-        unread = unread_files(base)
+        unread = Unread(base)
         if inventory.kind == "empty":
             msg = f"no infrastructure code found in {root}: looked for {_known_frameworks()}"
-            if unread:
-                more = f" (and {len(unread) - 1} more)" if len(unread) > 1 else ""
-                msg = f"{msg}. {unread[0].message}{more}"
+            if broken := unread.warnings(frozenset()):
+                more = f" (and {len(broken) - 1} more)" if len(broken) > 1 else ""
+                msg = f"{msg}. {broken[0].message}{more}"
             raise StackNotFound(msg)
         found = find_environments(base, inventory)
         options = options.model_copy(update={"picked": picks(found, options)})
@@ -256,7 +256,7 @@ class StackParser:
         inventory: StackInventory,
         settings: SystemSettings | None,
         created_at: datetime,
-        unread: Sequence[StackWarning],
+        unread: Unread,
     ) -> ParsedStack:
         """Parse the roots in ``inventory`` for the environments picked in ``options``."""
         warnings = not_found(found, options)
@@ -293,7 +293,7 @@ class StackParser:
         merged = _merge(inventory, parts, warnings, created_at)
         merged = without_secrets(merged, [s for part in parts for s in part.secrets])
         late = [
-            *_still_unread(unread, everything, merged.warnings),
+            *unread.warnings(everything | _told(merged.warnings)),
             *repeated_workloads(merged.resources),
             *_clusters_nowhere(merged, inventory, options),
             *_unused_extra_vars(base, inventory, options),
@@ -355,14 +355,9 @@ class StackParser:
             yield RootParse(_rename(part.stack, _prefixer(prefix)), part.files_parsed, part.secrets)
 
 
-def _still_unread(
-    unread: Sequence[StackWarning], read: Set[str], told: Iterable[StackWarning]
-) -> list[StackWarning]:
-    """Return the warnings about files that no parser read and that none has spoken of."""
-    if not unread:
-        return []
-    named = {w.origin.file for w in told if w.origin is not None and leaves_out(w)}
-    return [w for w in unread if w.origin is None or w.origin.file not in read | named]
+def _told(warnings: Iterable[StackWarning]) -> set[str]:
+    """Return the files that a warning already says are missing."""
+    return {w.origin.file for w in warnings if w.origin is not None and leaves_out(w)}
 
 
 def _for_environment(options: ParseOptions, picked: Picked | None) -> ParseOptions:
