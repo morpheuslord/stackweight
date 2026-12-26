@@ -17,7 +17,7 @@ from support.large import quickest
 from support.played import play, pool_of
 
 import stackweight.timeline.simulate as simulation
-from stackweight.timeline.finer import rows_of
+from stackweight.timeline.finer import rows_of, spread_out
 from stackweight.timeline.model import LoadModel
 from stackweight.timeline.profiles import Curve, curve_of
 from stackweight.timeline.rules import hpa_defaults
@@ -199,6 +199,24 @@ def test_a_group_that_shrinks_too_far_is_not_played_together(
         assert tries >= came * (1 - 1e-6)
         assert served + came * failed == pytest.approx(came, rel=1e-4)
     assert math.fsum(quick.errors[0]) == pytest.approx(math.fsum(each.errors[0]), rel=0.02)
+
+
+def test_a_line_through_long_steps_keeps_percentiles_in_order() -> None:
+    """The slowest requests begin to wait in the second play, and no figure falls before that."""
+    fleet = fleet_of("in turn")
+    series = simulate(model_for(fleet, fleet.capacity * 0.3), Curve(60, [1.0] * 3, False)).series
+    series.errors[0][:] = [0.0, 0.0008, 0.0008]
+    series.attempts[0][1:] = [1.02 * came for came in series.offered[0][1:]]
+    for column, figures in ((series.p50, [10.0, 10.0, 10.0]), (series.p95, [10.0, 11.0, 12.0]),
+                            (series.p99, [10.0, 10.5, 12.0])):  # fmt: skip
+        column[0][:] = figures
+    spread_out(series, [4, 1, 1])
+    assert series.p50[0] == [10.0] * 6
+    assert series.p95[0][:2] == [10.0, 10.0]
+    assert min(series.errors[0]) == 0
+    assert series.attempts[0][:2] == series.offered[0][:2]
+    for half, most, nearly_all in zip(series.p50[0], series.p95[0], series.p99[0], strict=True):
+        assert half <= most <= nearly_all
 
 
 @pytest.mark.perf

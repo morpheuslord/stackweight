@@ -130,9 +130,14 @@ def spread_out(series: Series, counts: Sequence[int], breaks: Collection[int] = 
                 between.append((k, other, (n - middles[k]) / (middles[other] - middles[k])))
     for column in _smooth(series):
         column[:] = [
-            column[a] if share == 0 else column[a] + share * (column[b] - column[a])
+            column[a] if share == 0 else max(column[a] + share * (column[b] - column[a]), 0.0)
             for a, b, share in between
         ]
+    for came, tries, _, _, _, half, most, nearly_all in series.by_action:
+        tries[:] = map(max, came, tries)
+        # Where a queue begins one of them bends and the others don't yet.
+        most[:] = map(max, half, most)
+        nearly_all[:] = map(max, most, nearly_all)
     for used in series.surplus.values():
         used[:] = [x / count for x, count in zip(used, counts, strict=True)]
     held: list[list[Any]] = [
