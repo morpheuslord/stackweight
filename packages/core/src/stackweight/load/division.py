@@ -44,6 +44,7 @@ from stackweight.units import SECONDS_PER_MONTH
 __all__ = [
     "BYTES_PROCESSED_KEY",
     "CHANGED_KEY",
+    "EVERY",
     "GROWTH_KEY",
     "DivisionMatrix",
     "UsageGraph",
@@ -67,6 +68,8 @@ RECEIVED_DIMENSION: Final = "received_bytes_per_s"
 """Load figure: bytes a resource receives along every data flow that ends at it."""
 CALLS_DIMENSION: Final = "calls_per_s"
 """Load figure: every counted operation a resource handles, added up."""
+EVERY: Final = ""
+"""In place of an operation: every request of a resource."""
 FUNCTION_BYTES_DIMENSION: Final = "function_bytes_per_s"
 """Load figure: bytes that pass between a hosting platform's network and its functions."""
 
@@ -250,8 +253,37 @@ def _function_bytes(routing: RoutingResult) -> dict[str, float]:
     return out
 
 
+def _without_refused(
+    figures: dict[str, dict[str, float]], taken: Mapping[tuple[str, str], float]
+) -> None:
+    """Take what services refused out of their figures.
+
+    The bytes that flows bring are not told apart by operation: they fall as its requests do.
+    """
+    for (address, op), share in taken.items():
+        found = figures.get(address)
+        if found is None:
+            continue
+        asked = found.get(CALLS_DIMENSION, 0.0)
+        if op == EVERY:
+            figures[address] = {
+                d: n if d == Dimension.STORAGE_BYTES else n * share for d, n in found.items()
+            }
+            continue
+        gone = found.get(f"{op}_per_s", 0.0) * (1 - share)
+        for name in (f"{op}{part}_per_s" for part in ("", "_units", "_bytes", "_ms")):
+            if name in found:
+                found[name] *= share
+        for name in (CALLS_DIMENSION, SENT_DIMENSION, RECEIVED_DIMENSION):
+            if name in found and asked > 0:
+                found[name] *= max(1 - gone / asked, 0.0)
+
+
 def usage_from_load(
-    routing: RoutingResult, graph: UsageGraph, catalog: Catalog
+    routing: RoutingResult,
+    graph: UsageGraph,
+    catalog: Catalog,
+    taken: Mapping[tuple[str, str], float] | None = None,
 ) -> dict[str, dict[str, float]]:
     """Turn load figures into monthly usage per resource address.
 
@@ -259,11 +291,14 @@ def usage_from_load(
         routing: The routing result.
         graph: The stack graph, for resource types.
         catalog: Supplies the usage mappings.
+        taken: The share of its requests that a service didn't refuse, by address and operation
+            (:data:`EVERY` for all of them); what it refuses is not paid for.
 
     Returns:
         Usage key to monthly quantity, per address; a :data:`~stackweight.estimate.model.UsageMap`.
     """
     figures = load_figures(routing)
+    _without_refused(figures, taken or {})
     usage: dict[str, dict[str, float]] = {}
     for address in sorted(figures):
         resource = graph.resources.get(address)

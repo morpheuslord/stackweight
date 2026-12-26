@@ -26,6 +26,7 @@ from stackweight.estimate.model import LineItem, UsageMap
 from stackweight.graph.build import StackGraph
 from stackweight.kubernetes.fitting import CLUSTER_FEES
 from stackweight.kubernetes.states import AVERAGE_NODES, AVERAGE_PODS
+from stackweight.load.division import EVERY
 from stackweight.load.targets import resolve_target
 from stackweight.models.resource import Resource
 from stackweight.models.values import AttrValue, JSONValue, Source
@@ -106,6 +107,8 @@ class Averages:
         nodes: Average nodes by the address of their pool.
         pods: Average pods by workload.
         groups: The average count and the resources of each group, by the address it goes by.
+        taken: The share of the requests that a service didn't refuse, by address and operation
+            (:data:`~stackweight.load.division.EVERY` for all of them). Nobody pays for the rest.
     """
 
     counts: dict[str, float] = field(default_factory=dict)
@@ -122,6 +125,7 @@ class Averages:
     nodes: dict[str, float] = field(default_factory=dict)
     pods: dict[str, float] = field(default_factory=dict)
     groups: dict[str, tuple[float, tuple[str, ...]]] = field(default_factory=dict)
+    taken: dict[tuple[str, str], float] = field(default_factory=dict)
 
 
 def _mean(values: Sequence[float]) -> float:
@@ -163,9 +167,28 @@ class _Reader:
             out.rates[action.name] = self.mean(flow)
         for p, pool in enumerate(self.model.pools):
             self._pool(p, pool)
+            if p in series.refused:
+                here = {i: 1.0 for i, a in enumerate(self.model.actions) if a.handler == p}
+                self._taken(pool, EVERY, here, series.refused[p])
         for s, station in enumerate(self.model.stations):
             self._station(s, station)
+            if station.kind == "rate" and station.dimension.endswith("_per_s"):
+                name = station.dimension.removesuffix("_per_s")
+                self._taken(self.model.pools[station.pool], name, station.work, series.lost[s])
         return out
+
+    def _taken(
+        self, pool: Pool, op: str, work: Mapping[int, float], refused: Sequence[float]
+    ) -> None:
+        """Keep the share of the requests of one kind that a service answers."""
+        if not any(refused[: self.count]):
+            return
+        attempts = self.run.series.attempts
+        came = [math.fsum(attempts[i][n] * w for i, w in work.items()) for n in range(self.count)]
+        lost = math.fsum(c * r for c, r in zip(came, refused, strict=False))
+        share = 1 - lost / (math.fsum(came) or 1.0)
+        for address in pool.members:
+            self.out.taken[address, op] = min(share, self.out.taken.get((address, op), 1.0))
 
     def _instances(
         self, kind: str, label: str, members: Sequence[str], before: float,
@@ -281,8 +304,10 @@ class _Reader:
         flows = [self.run.series.attempts[i] for i, a in enumerate(self.model.actions)
                  if a.handler == p]  # fmt: skip
         each = [math.fsum(flow[n] for flow in flows) for n in range(self.count)]
-        total = math.fsum(each)
-        share = math.fsum(f * (1 - b) for f, b in zip(each, beyond, strict=False)) / (total or 1.0)
+        refused = self.run.series.refused.get(p) or [0.0] * self.count
+        ran = math.fsum(f * (1 - r) for f, r in zip(each, refused, strict=False))
+        ready = math.fsum(f * (1 - b) for f, b in zip(each, beyond, strict=False))
+        share = min(ready / ran, 1.0) if ran > 0 else 0.0
         for address in pool.members:
             self.out.usage.setdefault(address, {})["provisioned_duration_share"] = share
         if kept.paid_by:

@@ -135,6 +135,7 @@ class Series:
         cold: Share of requests that start a new environment, by pool.
         kept: Environments that are prepared ahead and paid for, by pool of a function.
         beyond_kept: Share of its requests that they don't take, by the same pools.
+        refused: Share of the requests refused for want of a run, by pool of a function.
         wobble: How much of the queue at each station is chance.
         door_wobble: The same of the queue for a place, by pool.
         watched: What the scaling of a group made of each step, by pool that has one.
@@ -191,6 +192,7 @@ class Series:
     units: dict[int, list[Stand]] = field(default_factory=dict)
     machines: dict[str, list[Stand]] = field(default_factory=dict)
     prepared: dict[int, list[Stand]] = field(default_factory=dict)
+    refused: dict[int, list[float]] = field(default_factory=dict)
 
     @property
     def by_action(self) -> list[tuple[list[float], ...]]:
@@ -254,11 +256,18 @@ class Series:
             hosts_billed={p: [] for p in pools if _has_hosts(model.pools[p])},
             kept={p: [] for p in _keepers(model)},
             beyond_kept={p: [] for p in _keepers(model)},
+            refused={p: [] for p in pools if _refuses(model.pools[p])},
         )
 
 
 def _has_hosts(pool: Pool) -> bool:
     return pool.group.hosts is not None or pool.group.managed is not None
+
+
+def _refuses(pool: Pool) -> bool:
+    """Whether it refuses requests that find no free run; work from a queue waits."""
+    elastic = pool.group.elastic
+    return elastic is not None and elastic.kind == "function" and not pool.backlog_only
 
 
 def _keepers(model: LoadModel) -> dict[int, Kept]:
@@ -1163,6 +1172,8 @@ class _Simulation:
                 series.occupied[p].append(system.occupied[p])
             if p in series.cold:
                 series.cold[p].append(system.cold[p][0])
+            if p in series.refused:
+                series.refused[p].append(system.crowd[p])
             if p in series.kept:
                 keeper = self.keepers.get(p)
                 series.kept[p].append(keeper.paid if keeper is not None else system.kept[p])

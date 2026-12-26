@@ -94,7 +94,7 @@ def _smooth(series: Series) -> Iterator[list[float]]:
         yield from rows
     for table in (
         series.waiting, series.age, series.worker_use, series.occupied, series.cold,
-        series.uneven, series.blind, series.beyond_kept,
+        series.uneven, series.blind, series.beyond_kept, series.refused,
     ):  # fmt: skip
         yield from table.values()
 
@@ -197,6 +197,7 @@ def join_parts(series: Series, lengths: Sequence[float], jobs: Collection[int] =
     for table in (
         series.waiting, series.age, series.worker_use, series.occupied, series.cold,
         series.uneven, series.blind, series.hosts_billed, series.kept, series.beyond_kept,
+        series.refused,
     ):  # fmt: skip
         for column in table.values():
             average(column)

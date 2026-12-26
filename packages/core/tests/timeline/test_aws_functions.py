@@ -252,6 +252,19 @@ def test_a_function_that_keeps_environments_ready_has_no_free_tier(
     assert covered == expected[kept]
 
 
+@pytest.mark.parametrize("kept", [0, 10])
+def test_what_is_refused_costs_nothing(tmp_path: Path, kept: int) -> None:
+    """Twenty runs at once for a function that may have ten: Erlang refuses 53.8% of them."""
+    code = FUNCTION.replace("publish", "reserved_concurrent_executions = 10\n  publish", 1)
+    timeline = play(tmp_path, code + (KEPT % kept if kept else ""), 20, "steady")
+    ran = 20 * (1 - erlang_b(10, 20.0)) * 730 * 3600
+    each, free = (0.0000097222, 0) if kept else (0.0000166667, 400_000)
+    paid = (ran - 1e6) * 0.0000002 + (ran - free) * each
+    paid += kept * 730 * 3600 * 0.0000041667
+    assert timeline.cost is not None
+    assert float(timeline.cost.usd_per_month or 0) == pytest.approx(paid, rel=0.005)
+
+
 def test_its_scaling_waits_for_the_alarm_and_the_preparation(tmp_path: Path) -> None:
     code = FUNCTION + KEPT % 10 + SCALED + TRACKED
     timeline = play(tmp_path, code, 7, "ramp:to=10,rise=1s,at=60,hold=1h")

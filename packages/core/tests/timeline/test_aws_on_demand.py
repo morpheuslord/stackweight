@@ -90,6 +90,42 @@ def test_a_stream_on_demand_takes_twice_its_highest_load(tmp_path: Path) -> None
     assert capacity[-1] == pytest.approx(200, rel=0.25)
 
 
+@pytest.mark.parametrize(
+    ("send", "times", "lost"),
+    # A record is paid for as so many whole KB; what the stream refuses isn't paid for.
+    [("100B", 1.0, 0.0), ("1500B", 1.0, 0.0), ("2048B", 6.0, None)],
+)
+def test_a_stream_on_demand_costs_what_it_takes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, send: str, times: float, lost: float | None
+) -> None:
+    usual = MemoryPrices
+
+    def priced() -> MemoryPrices:
+        found = usual()
+        for name, usd, unit in (
+            ("StreamHour", "0", "StreamHr"),
+            ("BilledIncomingBytes", "8", "GB"),
+        ):
+            found.add(name, usd, service="AmazonKinesis", unit=unit,
+                      productFamily="Kinesis Streams", usagetype=f"OnDemand-{name}")  # fmt: skip
+        return found
+
+    monkeypatch.setattr(f"{__name__}.MemoryPrices", priced)
+    request = SEND.replace("wait: 5ms", f"wait: 5ms, send: {send}")
+    profile = f"ramp:to={times},rise=1s,at=0,duration=10m"
+    timeline = play(tmp_path, STREAM, 3000, request, profile)
+    found = limit(timeline, "queue_message_per_s").lost
+    share = sum(found) / len(found)
+    assert (share > 0.2) == (lost is None)
+    records = sum(timeline.actions[0].attempts_per_s) / len(found) * 600 * (1 - share)
+    size = 1024 if send == "100B" else 2048
+    assert timeline.cost is not None
+    machine = 0.1 / 6
+    assert float(timeline.cost.total_usd) - machine == pytest.approx(
+        records * size / 2**30 * 8, rel=0.02
+    )
+
+
 def test_small_records_use_a_stream_up_by_their_number(tmp_path: Path) -> None:
     request = SEND.replace("wait: 5ms", "wait: 5ms, send: 100B")
     timeline = play(tmp_path, STREAM, 1000, request, "steady")

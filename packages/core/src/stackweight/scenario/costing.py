@@ -100,7 +100,7 @@ class RunCosting:
         graph = with_counts(self._graph, averages)
         routed = Router().route(self._defs, rates, graph, self._excluded, 1.0, trace)
         usage = with_definition_usage(
-            usage_from_load(routed, graph, self._catalog), self._defs, graph
+            usage_from_load(routed, graph, self._catalog, averages.taken), self._defs, graph
         )
         figures: UsageMap = {a: dict(k) for a, k in usage.items()}
         # Resources with the same attributes and figures are priced once over all runs.
