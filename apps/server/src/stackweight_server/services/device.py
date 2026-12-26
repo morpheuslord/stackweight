@@ -129,9 +129,8 @@ def _machine_name(client_name: str) -> str:
 
 async def _limit(services: AppServices, key: str, limit: tuple[int, int]) -> None:
     if not await services.rate_limiter.hit(key, *limit):
-        raise TooManyRequestsProblem(
-            "Too many attempts. Try again later.",
-            headers={"Retry-After": str(await services.rate_limiter.retry_after(key))},
+        raise TooManyRequestsProblem.after(
+            "Too many attempts.", await services.rate_limiter.retry_after(key)
         )
 
 

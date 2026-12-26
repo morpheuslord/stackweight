@@ -50,7 +50,7 @@ def overlay_with_bases(directory: Path) -> tuple[Path, StackInventory] | None:
         seen.add(current)
         files_total += sum(1 for f in current.iterdir() if f.is_file())
         try:
-            data = first_document(file.read_text(encoding="utf-8")[:MAX_YAML_BYTES])
+            data = first_document(file.read_text(encoding="utf-8-sig")[:MAX_YAML_BYTES])
         except (OSError, UnicodeDecodeError):
             continue
         for name in local_paths(data, "resources", "bases", "components"):

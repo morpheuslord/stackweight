@@ -125,9 +125,8 @@ async def verify(
     limit_key = f"mfa:{user.id}"
     window = services.settings.login_window_seconds
     if not await services.rate_limiter.hit(limit_key, _USER_ATTEMPTS, window):
-        raise TooManyRequestsProblem(
-            "Too many attempts. Wait and try again.",
-            headers={"Retry-After": str(await services.rate_limiter.retry_after(limit_key))},
+        raise TooManyRequestsProblem.after(
+            "Too many attempts.", await services.rate_limiter.retry_after(limit_key)
         )
     if not await _totp(services, db).verify(user, body.code):
         await db.commit()

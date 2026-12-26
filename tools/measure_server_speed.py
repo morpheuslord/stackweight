@@ -234,7 +234,7 @@ def main() -> None:
     parser.add_argument("snapshots", nargs="*", type=Path, help="price snapshots, one per provider")
     given = parser.parse_args()
     with (
-        PostgresContainer("postgres:16-alpine", driver=None) as postgres,
+        PostgresContainer("postgres:19-alpine", driver=None) as postgres,
         RedisContainer("redis:8-alpine") as redis,
         tempfile.TemporaryDirectory() as folder,
     ):

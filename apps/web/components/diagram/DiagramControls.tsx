@@ -1,6 +1,6 @@
 "use client";
 
-import { useReactFlow, useStore } from "@xyflow/react";
+import { useReactFlow, useViewportStore } from "@xyflow/react";
 import { Layers, Maximize, Minus, Plus } from "lucide-react";
 import { Tooltip } from "@/components/ui/Tooltip";
 
@@ -24,7 +24,7 @@ export function DiagramControls({
   onFit,
 }: DiagramControlsProps) {
   const flow = useReactFlow();
-  const zoom = useStore((s) => s.transform[2]);
+  const zoom = useViewportStore((s) => s.transform[2]);
   return (
     <div className="flex items-center gap-2">
       <div className={GROUP}>

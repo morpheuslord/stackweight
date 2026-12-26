@@ -19,6 +19,8 @@ jobs:
     timeout-minutes: 45
     env:
       STACKWEIGHT_MATRIX: "1"
+      # The oldest PostgreSQL that the server supports; every other run uses the newest.
+      STACKWEIGHT_TEST_POSTGRES: postgres:16-alpine
       TESTCONTAINERS_RYUK_DISABLED: "true"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

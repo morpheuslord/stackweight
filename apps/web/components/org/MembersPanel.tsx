@@ -105,7 +105,7 @@ export function MembersPanel({ orgId, canManage, canManageOwners }: MembersPanel
       ) : null}
       <ErrorNote error={add.error ?? change.error ?? remove.error} />
       <QueryState query={members} what="members">
-        <div className="sheet overflow-x-auto">
+        <div className="sheet relative overflow-x-auto">
           <table className="sw-table compact min-w-[640px]">
             <caption className="sr-only">Members of the organisation</caption>
             <thead>

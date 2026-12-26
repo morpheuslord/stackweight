@@ -21,7 +21,7 @@ export function bottleneckBand(util: number | null | undefined) {
 export function ProjectTable({ org, projects }: { org: string; projects: Project[] }) {
   const router = useRouter();
   return (
-    <div className="overflow-x-auto">
+    <div className="relative overflow-x-auto">
       <table className="sw-table min-w-[1100px]">
         <caption className="sr-only">Projects in {org}</caption>
         <thead>

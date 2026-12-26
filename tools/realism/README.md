@@ -11,7 +11,7 @@ hours and a machine that does nothing else.
   a queue.
 - `worker.py`: takes jobs from the queue, one at a time. In one system more of these containers are
   started while jobs pile up, as an autoscaler would do.
-- PostgreSQL (`postgres:16-alpine`) and Redis (`redis:8-alpine`), the images the tests use. The API
+- PostgreSQL (`postgres:19-alpine`) and Redis (`redis:8-alpine`), the images the tests use. The API
   runs in `python:3.13-slim` with this repository's own environment mounted read-only, so the
   package versions are those of `uv.lock`.
 - `loadgen.py`: an open-loop load generator. Requests start at random moments at the given rate,

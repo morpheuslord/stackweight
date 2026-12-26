@@ -302,6 +302,12 @@ simulation of every request gives, and brings the result to pull requests and al
 
 ### Changed
 
+- **Needs action when you upgrade:** both deployments run PostgreSQL 19 in place of 16, which cannot open
+  the old files. The new version stops with a message until you start it once with the profile
+  `postgres-upgrade` (`COMPOSE_PROFILES=postgres-upgrade` in Komodo). That makes a backup, loads it into
+  a new database next to the old one and checks that every row arrived. The old data is only read, so you
+  can go back to 1.0.1. The steps are in
+  [Backups and upgrades](https://morpheuslord.github.io/stackweight/deploy/backups-and-upgrades/#from-postgresql-16-to-19).
 - The README and the first page of the documentation start with what a stack does under load, with a
   quick start that works offline and pictures of the new screens.
 - Every guide was followed again, command by command and screen by screen. New in the guides: a first
@@ -360,6 +366,23 @@ simulation of every request gives, and brings the result to pull requests and al
 - An Auto Scaling group with a mix of on-demand and spot instances was priced as if all of it ran on demand.
   Only its on-demand share has a price now, and the spot share is named as a part without one.
 - An upload keeps inventories without an ending under `inventories/` and `environments/`, which it left out.
+- A load definition or scenario that names a driver the saved load definition does not have, as the
+  Definitions page sends right after "Add driver", stopped the evaluations of everybody for a moment
+  and answered that the engine had stopped. Such drivers are now left out and named in the notes, and
+  an error in one evaluation never reaches the others.
+- When an organisation starts to require two-step sign-in, people who are signed in without it are led
+  to the page where they set it up. They saw "Could not load" on every page before.
+- Files that start with a byte order mark, as some Windows editors save them, are read. Terraform files
+  with one were skipped, and some Kubernetes and Ansible files as well.
+- `stackweight remote` and `clone` reach a server the way it was reached when signing in, with the same
+  `--ca-bundle`. `stackweight pull` says to get the newest code with git before the next push, which would
+  take somebody's change back otherwise.
+- On a phone, the project list, the members, the benchmarks and the price library no longer scroll
+  sideways.
+- The same alert can't be added twice, which sent every message twice.
+- After too many tries, the message says in how many minutes to try again.
+- When a value can't be evaluated in the workspace, or the server is away for a moment, the last result and
+  the sliders stay, so that the value can be put right. The whole page went before.
 - A YAML file with a date that does not exist, such as `2026-13-45`, a number or `true` that is none, or
   an escape for no character stopped the scan with an error. The file is now named with the line and
   the rest is read; a load definition gets the same message. Such escapes in Terraform, Azure and JSON
@@ -628,6 +651,7 @@ simulation of every request gives, and brings the result to pull requests and al
   include the database password, the Redis password or the single sign-on client secret, to its log. It
   now names the setting only. If a server of 1.0.1 or earlier failed to start that way, look through its log.
 - A failed database statement no longer puts its values into the error.
+- The web app runs on Next.js 16.5.3, which has the fixes of the Next.js security release of December 2026.
 
 ## [1.0.1] - 2026-12-24
 

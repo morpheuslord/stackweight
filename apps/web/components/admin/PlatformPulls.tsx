@@ -110,7 +110,7 @@ export function PlatformPulls({
           known value and is listed here.
         </p>
       </div>
-      <div className="overflow-x-auto rounded-panel border border-line bg-surface">
+      <div className="relative overflow-x-auto rounded-panel border border-line bg-surface">
         <table className="w-full min-w-[820px] text-left text-caption">
           <caption className="sr-only">Prices of edge, hosting and data platforms</caption>
           <thead>

@@ -168,7 +168,7 @@ def _check(gate: Gate, figures: Figures) -> str | None:
     else:
         now = None if figures.users is None else Decimal(repr(figures.users))
         before = None if figures.users_before is None else Decimal(repr(figures.users_before))
-        missing = "how many users it holds is not known: the load reaches no limit"
+        missing = "how many users it holds is not known: there is no load, or it reaches no limit"
     if now is None:
         return f"{gate.text}: {missing}"
     if not gate.change:

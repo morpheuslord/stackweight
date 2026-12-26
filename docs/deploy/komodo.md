@@ -35,7 +35,7 @@ Compared with the [Docker Compose guide](homelab.md) it is deliberately simple:
     | `SECRET_KEY_ENCRYPTION` | `python3 -c "import base64,os; print(base64.urlsafe_b64encode(os.urandom(32)).decode())"`. Keep a copy with your backups: stored credentials can't be read without it |
     | `LAN_HOST` | The host's LAN IP or LAN name, such as `192.168.1.20` |
     | `HTTP_PORT`, `HTTPS_PORT` | Host ports, `8080` and `8443` by default |
-    | `POSTGRES_DIR`, `REDIS_DIR`, `UPLOADS_DIR`, `CADDY_DIR` | Host folders for data, `./data/...` next to the compose file by default |
+    | `POSTGRES_DIR`, `REDIS_DIR`, `UPLOADS_DIR`, `CADDY_DIR` | Host folders for data, `./data/...` next to the compose file by default. PostgreSQL 19 uses the name in `POSTGRES_DIR` with `-19` added; the folder without it held the data of 1.0.1 and earlier, and stays empty on a new installation |
     | `STACKWEIGHT_VERSION` | Image tag. The file names the release it belongs to |
     | `PRICING_REGIONS` | Optional. Leave it out (or `null`) for every region, the default; a JSON list such as `["ap-south-1"]` narrows the download. See [Prices](#prices) |
     | `GCP_PRICING_API_KEY` | Optional. A free Cloud Billing API key for Google Cloud prices. See [Prices](#prices) |
@@ -106,7 +106,7 @@ for the load):
 
 So the first AWS download takes about half an hour on a fast connection, longer on a slow
 one. A refresh writes the new prices next to the active ones and swaps them at the end, so
-it needs room for two copies: plan about 40 GB for `POSTGRES_DIR`.
+it needs room for two copies: plan about 40 GB for the PostgreSQL folder.
 `PRICING_KEEP_SNAPSHOTS` (1 in this stack) keeps older downloads to fall back on, each about
 the same size again. Narrowing to one region cuts all of this to a few percent: one AWS
 region is about 300,000 rows, half a GB, and a minute or two.
@@ -189,7 +189,7 @@ Docker creates missing folders as root. The containers then take ownership of th
 
 | Folder | Owner inside the container |
 | --- | --- |
-| `POSTGRES_DIR` | `70` (postgres), set by the PostgreSQL image on first start |
+| `POSTGRES_DIR` with `-19` added | `70` (postgres), set by the PostgreSQL image on first start |
 | `REDIS_DIR` | `999` (redis), set by the Redis image |
 | `UPLOADS_DIR` | `10001` (the Stackweight user). The `server` container starts as root, gives this folder to `10001`, then runs the API as `10001` |
 | `CADDY_DIR` | root (Caddy runs as root) |
@@ -206,6 +206,9 @@ commands.
 Read the [changelog](../project/changelog.md), take a backup, change `STACKWEIGHT_VERSION` and
 redeploy. The API runs database migrations when it starts. When the changelog names changes of the
 compose file, paste the new one too, with your own edits.
+
+**From 1.0.1 or earlier**, the database moves to PostgreSQL 19, and the stack stops with a message until
+you ask for that. Follow [From PostgreSQL 16 to 19](backups-and-upgrades.md#from-postgresql-16-to-19).
 
 After an upgrade the scheduler downloads the prices of what the new version knows more of when it
 starts; scans of stacks that use them are priced again once it is done. An upgrade to 1.0.2 also puts

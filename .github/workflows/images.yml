@@ -103,3 +103,7 @@ jobs:
           format: table
       - name: Compose smoke test
         run: tools/ci/compose-smoke.sh stackweight-server:smoke stackweight-web:smoke
+      - name: Upgrade a 1.0.1 server and its PostgreSQL 16 data, and go back
+        run: |
+          git fetch --quiet --depth 1 origin tag v1.0.1
+          tools/ci/postgres-upgrade.sh stackweight-server:smoke

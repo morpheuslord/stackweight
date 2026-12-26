@@ -7097,6 +7097,30 @@ export interface components {
             error: string | null;
         };
         /**
+         * MeOut
+         * @description The signed-in user, and whether a second factor has to be set up first.
+         *
+         *     An organisation can start to require one while people are signed in, so this is worked out
+         *     on every call, not only at sign-in.
+         */
+        MeOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Email */
+            email: string;
+            /** Display Name */
+            display_name: string | null;
+            /** Is Superadmin */
+            is_superadmin: boolean;
+            /** Totp Enabled */
+            totp_enabled: boolean;
+            /** Mfa Enrolment Required */
+            mfa_enrolment_required: boolean;
+        };
+        /**
          * MemberIn
          * @description An existing user to add, and their role.
          */
@@ -10744,7 +10768,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["UserOut"];
+                    "application/json": components["schemas"]["MeOut"];
                 };
             };
             /** @description Not signed in, or the credentials are not valid */
@@ -16252,7 +16276,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The project has as many as it can have */
+            /** @description The project has this alert already, or as many as it can have */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -16372,6 +16396,15 @@ export interface operations {
             };
             /** @description The object does not exist or you cannot see it */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The project has this alert already, or as many as it can have */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -146,7 +146,7 @@ class _ProjectLoader:
         if path.suffix not in ("", ".ini", ".cfg") or path.stat().st_size > MAX_YAML_BYTES:
             return
         try:
-            text = path.read_text(encoding="utf-8")
+            text = path.read_text(encoding="utf-8-sig")
         except UnicodeDecodeError:
             return
         self.project.files_parsed.add(self.reader.rel(path))

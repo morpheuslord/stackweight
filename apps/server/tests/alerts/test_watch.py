@@ -63,6 +63,23 @@ async def test_a_rise_is_told_once_with_its_reason(repo: Repo) -> None:
     assert last["ending"] == "The price is $15 a month now. It was $15 before the rise."
 
 
+async def test_the_same_alert_twice_is_refused(repo: Repo) -> None:
+    """It would send every message twice."""
+    await repo.commit(SMALL)
+    maintainer = repo.world.maintainer
+    await rule(repo, "budget", "100")
+    other = await rule(repo, "budget", "200")
+    await rule(repo, "scan_failed")
+    for body in ({"kind": "budget", "amount": "100.0"}, {"kind": "scan_failed"}):
+        again = await repo.send("POST", "alerts/rules", body, maintainer)
+        assert (again.status_code, again.json()["code"]) == (409, "alert_exists")
+    async with client_for(repo.app, maintainer) as http:
+        url = f"/api/v1/alert-rules/{other['id']}"
+        taken = await http.patch(url, json={"amount": "100"})
+        assert (taken.status_code, taken.json()["code"]) == (409, "alert_exists")
+        assert (await http.patch(url, json={"amount": "200"})).status_code == 200
+
+
 async def test_a_rise_in_percent_leaves_small_ones_alone(repo: Repo) -> None:
     await repo.commit(MEDIUM)
     await rule(repo, "cost_rise", "150", percent=True)

@@ -19,6 +19,7 @@ from stackweight.load.operations import Dimension
 from stackweight_server.db.models import Project, Scan, ScenarioRecord
 from stackweight_server.db.models.enums import BenchmarkScope
 from stackweight_server.evaluation.inputs import core_entry, entry_columns
+from stackweight_server.evaluation.worker import EvaluationPool
 from stackweight_server.jobs.evaluate_job import run_evaluate
 from stackweight_server.jobs.runtime import JobRuntime
 from stackweight_server.repositories.load import BenchmarkRepository, DefinitionRepository
@@ -95,6 +96,32 @@ async def test_cost_only_without_definitions(
     assert body["load"] is None and body["sweep_status"] == "unavailable"
     assert any("no load definitions" in note for note in body["notes"])
     assert queued(app) == []
+
+
+async def test_a_driver_that_the_definition_lacks_is_left_out_and_named(
+    app: FastAPI, world: ProjectWorld, scan: tuple[Scan, ScenarioRecord]
+) -> None:
+    project = world.project
+    assert project is not None
+    await _definitions(app, project)
+    pool = services(app).eval_executor
+    async with client_for(app, world.viewer) as http:
+        answers = [
+            await http.post(
+                f"/api/v1/scans/{scan[0].id}/evaluate",
+                json={"load_inputs": {"driver_values": values}},
+            )
+            for values in ({"users": 200}, {"users": 200, "driver_3": 0, "customers": 5})
+        ]
+    known, stray = (answer.json() for answer in answers)
+    assert [answer.status_code for answer in answers] == [200, 200], stray
+    assert stray["load"]["routing"] == known["load"]["routing"]
+    assert stray["notes"] == [
+        *known["notes"],
+        "Values for drivers the load definition does not have were ignored: customers, driver_3.",
+    ]
+    assert isinstance(pool, EvaluationPool)
+    assert pool.restarts == 0
 
 
 async def test_load_results_stored_with_project_benchmark(

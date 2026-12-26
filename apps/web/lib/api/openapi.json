@@ -370,7 +370,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/UserOut"
+                  "$ref": "#/components/schemas/MeOut"
                 }
               }
             }
@@ -8088,7 +8088,7 @@
             }
           },
           "409": {
-            "description": "The project has as many as it can have",
+            "description": "The project has this alert already, or as many as it can have",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -8177,6 +8177,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/AlertRuleOut"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The project has this alert already, or as many as it can have",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
                 }
               }
             }
@@ -22465,6 +22475,53 @@
         ],
         "title": "MailTestOut",
         "description": "The outcome of a test message."
+      },
+      "MeOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "email": {
+            "type": "string",
+            "title": "Email"
+          },
+          "display_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Display Name"
+          },
+          "is_superadmin": {
+            "type": "boolean",
+            "title": "Is Superadmin"
+          },
+          "totp_enabled": {
+            "type": "boolean",
+            "title": "Totp Enabled"
+          },
+          "mfa_enrolment_required": {
+            "type": "boolean",
+            "title": "Mfa Enrolment Required"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "email",
+          "display_name",
+          "is_superadmin",
+          "totp_enabled",
+          "mfa_enrolment_required"
+        ],
+        "title": "MeOut",
+        "description": "The signed-in user, and whether a second factor has to be set up first.\n\nAn organisation can start to require one while people are signed in, so this is worked out\non every call, not only at sign-in."
       },
       "MemberIn": {
         "properties": {

@@ -63,6 +63,16 @@ class LoginIn(StrictModel):
     idle."""
 
 
+class MeOut(UserOut):
+    """The signed-in user, and whether a second factor has to be set up first.
+
+    An organisation can start to require one while people are signed in, so this is worked out
+    on every call, not only at sign-in.
+    """
+
+    mfa_enrolment_required: bool
+
+
 class SessionOut(StrictModel):
     """A started session: the user and the CSRF token to send with unsafe requests."""
 
@@ -133,10 +143,7 @@ async def _rate_limit(services: AppServices, key: str, limit: int) -> None:
     window = services.settings.login_window_seconds
     if not await services.rate_limiter.hit(key, limit, window):
         retry = await services.rate_limiter.retry_after(key)
-        raise TooManyRequestsProblem(
-            "Too many attempts. Wait and try again.",
-            headers={"Retry-After": str(retry)},
-        )
+        raise TooManyRequestsProblem.after("Too many attempts.", retry)
 
 
 async def start_session(
@@ -325,9 +332,11 @@ async def logout(auth: EnrollingAuth, services: Services, response: Response) ->
 
 
 @router.get("/me", summary="The signed-in user")
-async def me(auth: EnrollingAuth) -> UserOut:
+async def me(auth: EnrollingAuth, db: DbSession) -> MeOut:
     """Return the signed-in user."""
-    return UserOut.of(require_user(auth))
+    user = require_user(auth)
+    required = not user.totp_enabled and await OrgRepository(db).any_requires_mfa(user.id)
+    return MeOut(**UserOut.of(user).model_dump(), mfa_enrolment_required=required)
 
 
 @router.post(

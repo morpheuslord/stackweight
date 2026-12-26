@@ -51,25 +51,59 @@ x-server-secrets: &server-secrets
   # - gcp_pricing_api_key
   # - ai_api_key
 
+x-postgres: &postgres
+  image: postgres:19-alpine@sha256:6b82e2d3451fb17269ec8993e3aaad8e02f8d729c8c207a0a3cb83a3e938b6b8
+  environment:
+    POSTGRES_USER: stackweight
+    POSTGRES_DB: stackweight
+    POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
+  secrets: [postgres_password]
+  volumes:
+    - ./postgres.sh:/stackweight/postgres.sh:ro
+    - postgres-19-data:/var/lib/postgresql
+    # The data of Stackweight 1.0.1 and earlier, which ran on PostgreSQL 16. Never written to.
+    - postgres-data:/postgres-16:ro
+  security_opt: ["no-new-privileges:true"]
+
 services:
   postgres:
-    image: postgres:16-alpine@sha256:e7642ac3e515e24afb33f63eb6a21f3326e4c0ae6110129f5ef206ee48502c93
+    <<: *postgres
+    entrypoint: ["sh", "/stackweight/postgres.sh", "start"]
     restart: unless-stopped
-    environment:
-      POSTGRES_USER: stackweight
-      POSTGRES_DB: stackweight
-      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
-    secrets: [postgres_password]
-    volumes:
-      - postgres-data:/var/lib/postgresql/data
     networks: [backend]
-    security_opt: ["no-new-privileges:true"]
+    depends_on:
+      postgres-restore:
+        condition: service_completed_successfully
+        required: false
     healthcheck:
       test: ["CMD", "pg_isready", "--username=stackweight", "--dbname=stackweight"]
       interval: 10s
       timeout: 5s
       retries: 10
       start_period: 30s
+
+  # Bring the data of PostgreSQL 16 to 19, once, with --profile postgres-upgrade. See
+  # docs/deploy/backups-and-upgrades.md, "From PostgreSQL 16 to 19".
+  postgres-backup:
+    <<: *postgres
+    profiles: [postgres-upgrade]
+    image: postgres:16-alpine@sha256:e7642ac3e515e24afb33f63eb6a21f3326e4c0ae6110129f5ef206ee48502c93
+    entrypoint: ["sh", "/stackweight/postgres.sh", "backup"]
+    volumes:
+      - ./postgres.sh:/stackweight/postgres.sh:ro
+      - postgres-19-data:/postgres-19
+      - postgres-data:/postgres-16:ro
+    tmpfs: [/var/lib/postgresql/data]
+    network_mode: none
+
+  postgres-restore:
+    <<: *postgres
+    profiles: [postgres-upgrade]
+    entrypoint: ["sh", "/stackweight/postgres.sh", "restore"]
+    network_mode: none
+    depends_on:
+      postgres-backup:
+        condition: service_completed_successfully
 
   redis:
     image: redis:8-alpine@sha256:7c001f908c1ff6b7cb87fabf75dce17abea4de0f4a4a1e26d94a43a7c2a4ddb2
@@ -244,6 +278,8 @@ networks:
   egress: {}
 
 volumes:
+  postgres-19-data:
+  # PostgreSQL 16, from Stackweight 1.0.1 and earlier. New installations leave it empty.
   postgres-data:
   redis-data:
   uploads:
