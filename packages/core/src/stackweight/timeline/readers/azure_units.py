@@ -147,9 +147,11 @@ def _api_management(address: str, links: Links) -> Units | None:
     if name in ("", "Consumption", "Developer") or not count:
         return None
     ready = value_of("apim.scale_s")
-    return Units(
-        count, _by_setting(address, links, count, math.inf), ready, facts=("apim.scale_s",)
-    )
+    scaling = _by_setting(address, links, count, math.inf)
+    if scaling is not None:  # it is locked until the unit that comes is there
+        also = tuple(replace(rule, one_at_a_time=True) for rule in scaling.also)
+        scaling = replace(scaling, one_at_a_time=True, also=also)
+    return Units(count, scaling, ready, facts=("apim.scale_s",))
 
 
 def _real_time(address: str, links: Links) -> Units | None:

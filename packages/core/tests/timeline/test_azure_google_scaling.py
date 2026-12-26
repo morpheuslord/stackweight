@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass
+from itertools import pairwise
 from typing import Any
 
 import pytest
@@ -204,6 +205,23 @@ def test_units_of_api_management_follow_its_capacity() -> None:
     )  # fmt: skip
     # Three units run at 67%, two at 100%.
     assert found.ends(address)[:2] == (1, 3)
+
+
+def test_api_management_adds_no_unit_while_one_is_coming() -> None:
+    """A unit takes 15 minutes, in which the service is locked, however short the cooldown is."""
+    address = "azurerm_api_management.api"
+    items = [
+        resource(address, attrs={"sku_name": "Standard_1"}),
+        setting(address, "Capacity", 70, 30, cooldown="PT5M"),
+    ]
+    found = play(
+        [APP, *items], calls("call", address), 1200,
+        uses={SETTING: (address, "target_resource_id")},
+        **limits(address, api_request_per_s=1000, service_call_per_s=1000),
+    )  # fmt: skip
+    changes = [c.at for c in found.run.changes[found.pool(address)] if c.after > c.before]
+    assert len(changes) > 1
+    assert min(b - a for a, b in pairwise(changes)) >= 900
 
 
 @pytest.mark.follows("azurerm_application_gateway: instances and capacity units")
