@@ -1,3 +1,6 @@
+/* React Flow's own styles sit between the page's basics and ours. */
+@layer theme, base, xyflow, components, utilities;
+
 @import "tailwindcss";
 @import "@fontsource-variable/instrument-sans/wdth.css";
 @import "@fontsource/ibm-plex-mono/400.css";
@@ -169,6 +172,11 @@
   }
 }
 
+/* The drafting table shows through the maps, and text on them keeps the colour around it. */
+.react-flow {
+  --xy-background-color: transparent;
+  --xy-node-color: currentColor;
+}
 /* React Flow's credit sits on the drafting table like a drawing's title note. */
 .react-flow .react-flow__attribution {
   background: transparent;
