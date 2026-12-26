@@ -721,6 +721,8 @@ export interface ScanSummary extends ScanPlace {
    */
   first_bottleneck: { label: string; at: string; util?: number | null } | null;
   error: string | null;
+  /** The environment its code was read for; null when nobody picked one. */
+  environment?: string | null;
   created_at: string;
   created_by: string;
 }
@@ -749,7 +751,14 @@ export interface ScanRevision {
   changes: { path: string; content: string }[];
   deleted: string[];
   name: string | null;
+  /** Read the files for another environment; "" for none, left out for the scan's own. */
+  environment?: string;
 }
+
+/** An environment the code has values for, and what they would change about its size. */
+export type Environment = Schema<"Environment">;
+export type FoundEnvironment = Schema<"FoundEnvironmentOut">;
+export type ScanEnvironments = Schema<"ScanEnvironmentsOut">;
 
 /** Upload retention, discounts and commitments (``projects.settings`` on the server). */
 export type ProjectSettings = Schema<"ProjectSettings">;

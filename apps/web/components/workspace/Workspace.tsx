@@ -11,6 +11,7 @@ import { ExplainPanel } from "@/components/ai/ExplainPanel";
 import { DriversPanel } from "@/components/drivers/DriversPanel";
 import { Inspector } from "@/components/inspector/Inspector";
 import { RenameScenarioDialog } from "@/components/scenarios/RenameScenarioDialog";
+import { ScanEnvironment } from "@/components/environments/ScanEnvironment";
 import { ScenarioBar } from "@/components/scenarios/ScenarioBar";
 import { CalcProgressView } from "@/components/ui/CalcProgress";
 import { BandSwatch } from "@/components/ui/BandSwatch";
@@ -290,6 +291,13 @@ export function Workspace({ org, slug, scanId }: { org: string; slug: string; sc
               className="min-h-0 overflow-y-auto border-r border-line bg-surface"
             >
               <DriversPanel
+                environment={
+                  <ScanEnvironment
+                    base={`/${org}/p/${slug}`}
+                    project={w.project.data}
+                    scanId={scanId}
+                  />
+                }
                 drivers={w.drivers}
                 inputs={editor.input.load_inputs}
                 load={evaluation.load}

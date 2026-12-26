@@ -3,12 +3,23 @@
 import { Upload } from "lucide-react";
 import { useRef, useState, type DragEvent } from "react";
 import { Button } from "@/components/ui/Button";
+import { EnvironmentSelect } from "@/components/environments/EnvironmentSelect";
+import { api } from "@/lib/api/source";
 import { useUpload } from "@/lib/api/hooks/projects";
-import type { UploadProgress as Progress } from "@/lib/api/types";
+import type { FoundEnvironment, UploadProgress as Progress } from "@/lib/api/types";
 import { cn } from "@/lib/cn";
+import { namesOf } from "@/lib/environments";
 import { UploadProgress } from "./UploadProgress";
 
-/** Drop zone for a .zip of the stack, then byte progress and the scan's stage events. */
+interface Asked {
+  file: File;
+  found: FoundEnvironment[];
+}
+
+/**
+ * Drop zone for a .zip of the stack, then byte progress and the scan's stage events. When the code
+ * has values for several environments, it asks which one before the scan starts.
+ */
 export function UploadDropzone({
   projectId,
   current,
@@ -22,10 +33,27 @@ export function UploadDropzone({
   const [over, setOver] = useState(false);
   const shown = progress ?? current;
 
+  const [asked, setAsked] = useState<Asked | null>(null);
+  const [environment, setEnvironment] = useState("");
+
+  const send = (file: File, picked = "") => {
+    setAsked(null);
+    upload.mutate({ file, onProgress: setProgress, place: { environment: picked } });
+  };
   const start = (file: File | undefined) => {
     if (!file) return;
     setProgress(null);
-    upload.mutate({ file, onProgress: setProgress });
+    setEnvironment("");
+    // Without an answer the scan goes on as it is; it names what it did not use.
+    api.uploadEnvironments(projectId, file).then(
+      (found) => {
+        if (found.length) setAsked({ file, found });
+        else send(file);
+      },
+      () => {
+        send(file);
+      },
+    );
   };
   const onDrop = (e: DragEvent) => {
     e.preventDefault();
@@ -69,6 +97,24 @@ export function UploadDropzone({
           }}
         />
       </div>
+      {asked ? (
+        <form
+          className="flex flex-col gap-3 rounded-control border border-line bg-surface px-4 py-3"
+          onSubmit={(e) => {
+            e.preventDefault();
+            send(asked.file, environment);
+          }}
+        >
+          <p className="text-control" role="status">
+            <code className="text-ink">{asked.file.name}</code> has values for{" "}
+            {namesOf(asked.found.map((e) => e.name))}. Which environment is this scan for?
+          </p>
+          <EnvironmentSelect found={asked.found} value={environment} onChange={setEnvironment} />
+          <Button type="submit" variant="primary" size="sm" className="self-start">
+            Scan
+          </Button>
+        </form>
+      ) : null}
       {upload.isError ? (
         <p role="alert" className="note err">
           {upload.error.message}

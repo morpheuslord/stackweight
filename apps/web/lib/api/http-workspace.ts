@@ -180,6 +180,7 @@ export function placeQuery(place: UploadPlace): string {
   if (place.branch) q.set("branch", place.branch);
   if (place.message) q.set("message", place.message);
   if (place.newHistory) q.set("new_history", "true");
+  if (place.environment) q.set("environment", place.environment);
   const text = q.toString();
   return text ? `?${text}` : "";
 }
@@ -195,6 +196,8 @@ export function createWorkspaceSource(
   | "scanFiles"
   | "scanFile"
   | "reviseScan"
+  | "scanEnvironments"
+  | "uploadEnvironments"
   | "uploadProgress"
   | "upload"
   | "graph"
@@ -230,6 +233,36 @@ export function createWorkspaceSource(
         }),
       ),
     );
+
+  /** Posts an archive to one of the project's scan endpoints and returns the answer. */
+  const sendZip = async <T>(
+    projectId: string,
+    path: string,
+    file: File,
+    onBytes: (sent: number) => void,
+  ): Promise<T> => {
+    const headers: Record<string, string> = {
+      "Content-Type": "application/zip",
+      Accept: "application/json",
+    };
+    const token = readCookie(cookies(), CSRF_COOKIE);
+    if (token) headers[CSRF_HEADER] = token;
+    let answer: { status: number; body: unknown };
+    try {
+      const url = `${base}/api/v1/projects/${encodeURIComponent(projectId)}/scans/${path}`;
+      answer = await send(url, file, headers, onBytes);
+    } catch (cause) {
+      throw new ApiError({
+        type: "about:blank",
+        title: "Network error",
+        status: 0,
+        detail: `The upload did not reach the server (${cause instanceof Error ? cause.message : "network error"}). Check your connection and try again.`,
+      });
+    }
+    if (answer.status < 200 || answer.status >= 300)
+      throw new ApiError(toProblem(answer.status, answer.body));
+    return answer.body as T;
+  };
 
   const evaluateInline = async (
     scanId: string,
@@ -307,10 +340,21 @@ export function createWorkspaceSource(
               changes: revision.changes,
               deleted: revision.deleted,
               name: revision.name?.trim() ? revision.name.trim() : null,
+              ...(revision.environment === undefined ? {} : { environment: revision.environment }),
             },
           }),
         ),
       ),
+
+    scanEnvironments: (scanId) =>
+      read<Schema<"ScanEnvironmentsOut">>(
+        client.GET("/api/v1/scans/{scan_id}/environments", {
+          params: { path: { scan_id: scanId } },
+        }),
+      ),
+
+    uploadEnvironments: (projectId, file) =>
+      sendZip<Schema<"FoundEnvironmentOut">[]>(projectId, "environments", file, () => undefined),
 
     uploadProgress: () => Promise.resolve(null),
 
@@ -318,35 +362,15 @@ export function createWorkspaceSource(
       const scanNumber = Math.max(0, ...(await listScans(projectId)).map((s) => s.number)) + 1;
       let progress = freshProgress(file, scanNumber);
       onProgress(progress);
-      const headers: Record<string, string> = {
-        "Content-Type": "application/zip",
-        Accept: "application/json",
-      };
-      const token = readCookie(cookies(), CSRF_COOKIE);
-      if (token) headers[CSRF_HEADER] = token;
-      let answer: { status: number; body: unknown };
-      try {
-        answer = await send(
-          `${base}/api/v1/projects/${encodeURIComponent(projectId)}/scans/upload${placeQuery(place)}`,
-          file,
-          headers,
-          (sent) => {
-            progress = { ...progress, uploaded_bytes: Math.min(sent, file.size) };
-            onProgress(progress);
-          },
-        );
-      } catch (cause) {
-        throw new ApiError({
-          type: "about:blank",
-          title: "Network error",
-          status: 0,
-          detail: `The upload did not reach the server (${cause instanceof Error ? cause.message : "network error"}). Check your connection and try again.`,
-        });
-      }
-      if (answer.status < 200 || answer.status >= 300) {
-        throw new ApiError(toProblem(answer.status, answer.body));
-      }
-      const scan = answer.body as Schema<"ScanOut">;
+      const scan = await sendZip<Schema<"ScanOut">>(
+        projectId,
+        `upload${placeQuery(place)}`,
+        file,
+        (sent) => {
+          progress = { ...progress, uploaded_bytes: Math.min(sent, file.size) };
+          onProgress(progress);
+        },
+      );
       progress = {
         ...progress,
         uploaded_bytes: file.size,

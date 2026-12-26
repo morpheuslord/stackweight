@@ -124,6 +124,32 @@ export function useDeleteScan(projectId: string) {
   });
 }
 
+/** The environments a scan's code has values for; they never change. */
+export function useScanEnvironments(scanId: string) {
+  return useQuery({
+    queryKey: qk.scanEnvironments(scanId),
+    queryFn: () => api.scanEnvironments(scanId),
+    staleTime: Infinity,
+  });
+}
+
+/** The environments a chosen zip can be read for. The scan can go on without the answer. */
+export function useUploadEnvironments(projectId: string, file: File | null) {
+  return useQuery({
+    queryKey: [
+      "upload-environments",
+      projectId,
+      file?.name ?? "",
+      file?.size ?? 0,
+      file?.lastModified ?? 0,
+    ],
+    queryFn: () => (file ? api.uploadEnvironments(projectId, file) : []),
+    enabled: file !== null,
+    retry: false,
+    staleTime: Infinity,
+  });
+}
+
 export function useScanFiles(scanId: string) {
   return useQuery({ queryKey: qk.scanFiles(scanId), queryFn: () => api.scanFiles(scanId) });
 }

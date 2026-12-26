@@ -2,7 +2,7 @@
 
 import { FileCode2, Info, RotateCcw } from "lucide-react";
 import Link from "next/link";
-import { useId } from "react";
+import { useId, type ReactNode } from "react";
 import { Button } from "@/components/ui/Button";
 import { Select } from "@/components/ui/Field";
 import { NumberField } from "@/components/ui/NumberField";
@@ -19,6 +19,8 @@ import {
 import { DriverInput } from "./DriverInput";
 
 interface DriversPanelProps {
+  /** Which environment the code was read for, above the drivers. */
+  environment?: ReactNode;
   drivers: DriverDef[];
   inputs: LoadInputs;
   load: LoadResult | undefined;
@@ -40,6 +42,7 @@ function hourly(values: readonly number[] | null): number[] {
 
 /** Business inputs for the scenario, from the definition set. */
 export function DriversPanel({
+  environment,
   drivers,
   inputs,
   load,
@@ -70,6 +73,7 @@ export function DriversPanel({
   const peakHour = hours.indexOf(top);
   return (
     <div className="flex flex-col">
+      {environment}
       <section
         aria-labelledby="drivers-heading"
         className="flex flex-col gap-5 border-b border-line p-[18px]"

@@ -6,6 +6,7 @@ import { parseDocument } from "yaml";
 import { mockAgentKeys, mockAudit, mockDirectory, mockGrants } from "../mocks/access";
 import { mockDefinitionSet } from "../mocks/definitions";
 import { compareMock, evaluateMock } from "../mocks/engine";
+import { environmentsInZip, mockEnvironmentsOf } from "../mocks/environments";
 import { playProgress } from "../mocks/progress";
 import { mockGraph } from "../mocks/graph";
 import { suggestMock } from "../mocks/suggest";
@@ -343,7 +344,9 @@ export const mockSource: ApiSource = {
             : "This scan's files are not kept, so it cannot be edited.",
       });
     }
-    if (!revision.changes.length && !revision.deleted.length)
+    const other =
+      revision.environment !== undefined && revision.environment !== (parent.environment ?? "");
+    if (!revision.changes.length && !revision.deleted.length && !other)
       throw unprocessable("Nothing was changed.");
     for (const c of revision.changes) {
       const problem = sourcePathProblem(c.path);
@@ -362,6 +365,7 @@ export const mockSource: ApiSource = {
       name,
       label: name ?? `Scan #${String(number)}`,
       parent_id: parent.id,
+      environment: other ? (revision.environment ?? null) : (parent.environment ?? null),
       created_by_user_id: mockMe.id,
       source: "upload",
       status: "queued",
@@ -378,6 +382,8 @@ export const mockSource: ApiSource = {
     mockScans.unshift(created);
     return delay(structuredClone(created), 400);
   },
+  scanEnvironments: (scanId) => delay(mockEnvironmentsOf(scanId)),
+  uploadEnvironments: async (_projectId, file) => delay(await environmentsInZip(file)),
   uploadProgress: (projectId) => delay(projectId === "prj_7f3a" ? mockUpload : null),
   upload: async (projectId, file, onProgress, place = {}) => {
     const LIMIT = 200 * 1024 * 1024;

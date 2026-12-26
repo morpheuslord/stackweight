@@ -11,9 +11,10 @@ import { Dialog, DialogContent } from "@/components/ui/Dialog";
 import { ErrorNote } from "@/components/ui/ErrorNote";
 import { Field, Input, Select } from "@/components/ui/Field";
 import { Tabs } from "@/components/ui/Tabs";
+import { EnvironmentSelect } from "@/components/environments/EnvironmentSelect";
 import { UploadProgress as ProgressView } from "@/components/upload/UploadProgress";
 import { useChange } from "@/lib/api/hooks/history";
-import { useDeleteScan, useUpload } from "@/lib/api/hooks/projects";
+import { useDeleteScan, useUpload, useUploadEnvironments } from "@/lib/api/hooks/projects";
 import type { Branch, Project, UploadProgress } from "@/lib/api/types";
 import { cn } from "@/lib/cn";
 import { toast } from "@/lib/toast";
@@ -51,6 +52,8 @@ export function NewScanDialog({
   const [fresh, setFresh] = useState(false);
   const [progress, setProgress] = useState<UploadProgress | null>(null);
   const upload = useUpload(project.id);
+  const environments = useUploadEnvironments(project.id, file);
+  const [picked, setPicked] = useState<string | null>(null);
   const remove = useDeleteScan(project.id);
   const head = open.find((b) => b.name === branch)?.head ?? null;
   // The scan it follows, as it was before this one was recorded.
@@ -63,6 +66,10 @@ export function NewScanDialog({
     false,
   );
   const busy = upload.isPending;
+  // The one the branch's last scan was read for, when this code still has it.
+  const before = project.latest_scan?.environment ?? "";
+  const found = environments.data ?? [];
+  const environment = picked ?? (found.some((e) => e.name === before) ? before : "");
 
   const start = () => {
     if (!file) return;
@@ -70,7 +77,7 @@ export function NewScanDialog({
     upload.mutate({
       file,
       onProgress: setProgress,
-      place: { branch, message: message.trim(), newHistory: fresh },
+      place: { branch, message: message.trim(), newHistory: fresh, environment },
     });
   };
 
@@ -125,7 +132,12 @@ export function NewScanDialog({
           ) : way === "upload" ? (
             <>
               <Button onClick={onClose}>Cancel</Button>
-              <Button variant="primary" disabled={!file || busy} pending={busy} onClick={start}>
+              <Button
+                variant="primary"
+                disabled={!file || busy || environments.isLoading}
+                pending={busy}
+                onClick={start}
+              >
                 Scan and save
               </Button>
             </>
@@ -192,7 +204,27 @@ export function NewScanDialog({
                 aria-labelledby="new-scan-tab-upload"
                 className="flex flex-col gap-4"
               >
-                <DropFile file={file} onFile={setFile} disabled={busy} />
+                <DropFile
+                  file={file}
+                  onFile={(f) => {
+                    setPicked(null);
+                    setFile(f);
+                  }}
+                  disabled={busy}
+                />
+                {environments.isLoading ? (
+                  <p role="status" className="text-caption text-ink-3">
+                    Looking for environments in the zip
+                  </p>
+                ) : null}
+                {found.length ? (
+                  <EnvironmentSelect
+                    found={found}
+                    value={environment}
+                    disabled={busy}
+                    onChange={setPicked}
+                  />
+                ) : null}
                 <Field label="What did you change?">
                   {({ id }) => (
                     <Input
