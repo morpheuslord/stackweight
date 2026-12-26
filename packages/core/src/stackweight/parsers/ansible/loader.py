@@ -47,6 +47,19 @@ _INVENTORY_NAMES = (
 _IMPORT_PLAYBOOK = frozenset({"import_playbook", "ansible.builtin.import_playbook"})
 _ROLE_MODULES = frozenset({"ansible.builtin.include_role", "ansible.builtin.import_role"})
 _ROLE_KEYWORDS = frozenset({"role", "name", "when", "tags", "vars", "become", "become_user"})
+_PLAY_KEYWORDS = frozenset(
+    {
+        "any_errors_fatal", "become", "become_exe", "become_flags", "become_method",
+        "become_user", "check_mode", "collections", "connection", "debugger", "diff",
+        "environment", "fact_path", "force_handlers", "gather_facts", "gather_subset",
+        "gather_timeout", "handlers", "hosts", "ignore_errors", "ignore_unreachable",
+        "max_fail_percentage", "module_defaults", "name", "no_log", "order", "port",
+        "post_tasks", "pre_tasks", "remote_user", "roles", "run_once", "serial", "strategy",
+        "tags", "tasks", "throttle", "timeout", "user", "validate_argspec", "vars",
+        "vars_files", "vars_prompt",
+    }
+)  # fmt: skip
+"""https://docs.ansible.com/ansible/latest/reference_appendices/playbooks_keywords.html#play"""
 MAX_PLAYBOOK_DEPTH = 20
 """Deepest chain of ``import_playbook`` followed."""
 MAX_ROLES_BY_TEMPLATE = 200
@@ -262,6 +275,9 @@ class _ProjectLoader:
 
     def _play(self, path: Path, rel: str, item: dict[str, Any]) -> Play:
         line = getattr(item, "line", None)
+        for key in sorted(str(k) for k in item if k not in _PLAY_KEYWORDS):
+            message = f"a play has {key}, which Ansible does not know, so what it holds is not read"
+            self.reader.warn("ansible_play_key", message, rel, f"{key} of a play")
         hosts = item.get("hosts", "localhost")
         if isinstance(hosts, list):
             hosts = ",".join(str(h) for h in hosts)

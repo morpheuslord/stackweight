@@ -438,3 +438,10 @@ def test_a_cloud_module_in_a_handler_is_told(tmp_path: Path) -> None:
     stack = parse(tmp_path, files)
     assert stack.resources == []
     assert [w.what for w in stack.warnings] == ["amazon.aws.ec2_instance", "amazon.aws.s3_bucket"]
+
+
+def test_a_play_with_a_misspelled_keyword_is_told(tmp_path: Path) -> None:
+    stack = parse(tmp_path, {"site.yml": PLAY.replace("tasks:", "task:")}, v="b")
+    assert buckets(stack) == []
+    (warning,) = stack.warnings
+    assert (warning.code, warning.what) == ("ansible_play_key", "task of a play")

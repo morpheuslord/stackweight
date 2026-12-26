@@ -72,6 +72,8 @@ Terraform code is read closer to what Terraform itself makes of it:
 
 Other fixes:
 
+- Ansible: a play with a keyword that Ansible does not know, such as `task` for `tasks`, is told. Before, its tasks
+  were missing without a word.
 - Files that look like infrastructure code and can't be read are named, and count as left out: a template or
   manifest saved as UTF-16 without a mark or in another encoding, one over 5 MiB, a symbolic link, and a
   CloudFormation template on one line with an error in it. Before, everything in them was missing without a word.

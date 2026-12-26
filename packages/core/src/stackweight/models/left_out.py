@@ -38,6 +38,7 @@ _NOT_COUNTED: Final = frozenset(
         "ansible_import_skipped",
         "ansible_module_not_mapped",
         "ansible_not_parsed",
+        "ansible_play_key",
         "ansible_role_missing",
         "ansible_role_skipped",
         "ansible_tasks_missing",
