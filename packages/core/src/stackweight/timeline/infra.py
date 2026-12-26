@@ -28,8 +28,9 @@ from stackweight.timeline.facts import (
     value_of,
 )
 from stackweight.timeline.links import Links, at, number, text
-from stackweight.timeline.rules import Scaling, scaling_of, with_settings
+from stackweight.timeline.rules import Scaling, scaling_of
 from stackweight.timeline.schema import HostsDef, RuntimeDef
+from stackweight.timeline.settings import with_settings
 
 __all__ = ["NODE_POOL", "Burst", "Elastic", "Group", "read_group"]
 

@@ -314,6 +314,24 @@ launch and are paid for from the launch. For target tracking the wanted count is
 `instances * metric / target`, rounded up. A CPU cannot be more than 100% busy, so with a target of 50% one
 decision at most doubles a group, however large the load is. That is why spikes outrun it.
 
+A group may have several rules, each with its own metric, period and delay. It grows to the largest count that
+any of them asks for, and shrinks only when all that can remove instances agree
+([AWS](https://docs.aws.amazon.com/autoscaling/ec2/userguide/as-scaling-target-tracking.html),
+[Azure](https://learn.microsoft.com/en-us/azure/azure-monitor/autoscale/autoscale-understanding-settings),
+[Kubernetes](https://kubernetes.io/docs/concepts/workloads/autoscaling/horizontal-pod-autoscale/)). A step policy
+of AWS acts on its own alarm and asks nobody. A rule whose metric has no figure adds nothing and stops the others from
+removing; `gaps` names it.
+
+| Beside the rules | How it is played |
+|---|---|
+| Limits per time (`behavior` of an HPA, scale-in control) | As the Kubernetes controller does it: each policy counts from the number at the start of its period, `selectPolicy` picks one, and the stabilization windows go first |
+| Plans by the clock | A scheduled action sets bounds and count, and they stay. A profile with an end takes the place of the bounds, one with a date before one that recurs. A cron trigger or a Google schedule only raises the minimum. Times are those of the plan's zone, with the days on which clocks change |
+| Predictive scaling | The load of each hour in the period before, over the target. The instances are started `SchedulingBufferTime` before the hour. It never removes any, and passes the maximum only where the policy says so. A profile that doesn't repeat is one that nobody foresaw |
+| Warm pool | Its instances start in their own time, cost their share while they wait, and are replaced |
+| Zero instances | The last one goes after the cooldown without work, the first comes at the next look. Messages wait in their queue meanwhile; requests fail, unless something in front holds them (KEDA HTTP add-on, Knative) |
+| Spot instances | An event with `interrupt` takes a share of them. The group starts as many others at once |
+| Leaving instances | They finish their requests for the drain time and are paid for until then |
+
 | Platform | Read from the code | Behaviour |
 |---|---|---|
 | Auto Scaling group | Target tracking, step and simple policies with their alarms, warm-up, detailed monitoring | 5 minute metrics unless detailed monitoring is on; instances warming up are left out of the average |
@@ -341,7 +359,7 @@ highest reading of the last five minutes decides when pods go, it stays. So an i
 reading over the target is more likely than not in the time the rule looks back, and one is only taken
 away when the highest reading to expect in that time allows it.
 
-Not modelled: scheduled actions, predictive scaling, spot interruptions, Karpenter or cluster
+Not modelled: Karpenter or cluster
 autoscaler choices between machine types, connections per target of a network load balancer,
 sending quotas of SES (they differ per account), and the time limit of an API gateway's route.
 
@@ -408,7 +426,8 @@ higher maximum, more instances before the rise, a bigger size, and a higher quot
 
 ## Cost over the same time
 
-The estimate is made again with the averages of the simulation: average instances and table
+The estimate is made again with the averages of the simulation: average instances paid for (those starting,
+finishing their requests, or waiting in a warm pool at their share included) and table
 capacity, ACU hours, credits bought, and usage at the load that was served, retries included. So
 the prices, tiers and allowances are those of the [estimate](pricing-model.md). For a profile
 that repeats, `usd_per_month` is that figure. Hours share it: what is paid per instance follows
@@ -470,7 +489,9 @@ averaged and everything else keeps its worst step.
 | `gaps[]` | `[address, limit, reason]` for what could not be assessed |
 
 The kinds of finding are `overloaded`, `throttled`, `full`, `credits_gone`, `surplus_credits`,
-`at_most_instances`, `slow`, `errors`, `queue_age`, `too_many_connections` and `sharp_rise`.
+`at_most_instances`, `slow`, `errors`, `queue_age`, `too_many_connections`, `sharp_rise`, and for scaling
+`no_instances` (requests come while the group is at zero), `unseen_load` (it is over capacity and the metric of
+its rules doesn't show it) and `flapping` (it keeps adding and removing though the load hardly changes).
 
 Amounts of money are strings, as in the estimate. `stackweight load --format json` writes
 `latency`, `limits` and `timeline`; `stackweight evaluate --format json` writes everything.
@@ -559,6 +580,7 @@ result lists the ones it used under `assumptions`.
 | `mig.stabilization_s` | It keeps enough instances for the peak of this window | 600 s | [documented](https://docs.cloud.google.com/compute/docs/autoscaler/scaling-cpu), read 2026-12-25 |
 | `nat.connections_per_destination` | Connections at once to one destination, per address of a NAT gateway | 55000 connections | [documented](https://docs.aws.amazon.com/vpc/latest/userguide/nat-gateway-basics.html), read 2026-12-25 |
 | `pod.ready_s` | Time a new pod takes to be ready on a node with room | 30 s | assumed. depends on the image and the readiness probe; set ready_after |
+| `profile.timezone` | The time zone of a load profile that names none | 0 hours from UTC | assumed. Some of the scaling goes by the clock of a time zone. Set timezone in load_profile when the load follows people elsewhere. |
 | `run.cold_start_ms` | Time a new Cloud Run instance takes to start | 2000 ms | assumed. not published; it depends on the image; set cold_start |
 | `run.idle_s` | How long an idle instance may be kept | 900 s | [documented](https://docs.cloud.google.com/run/docs/about-instance-autoscaling), read 2026-12-25 |
 | `run.max_instances` | Default most instances per project and region | 100 instances | [documented](https://docs.cloud.google.com/run/quotas), read 2026-12-25 |

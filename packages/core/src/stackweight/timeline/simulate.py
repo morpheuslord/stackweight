@@ -17,6 +17,7 @@ from itertools import accumulate
 from typing import Final
 
 from stackweight.timeline.ahead import look_ahead
+from stackweight.timeline.calendar import MONDAY, Agenda, Clock, agenda_of
 from stackweight.timeline.distribution import gamma_share, percentiles, time_quantiles
 from stackweight.timeline.facts import value_of
 from stackweight.timeline.hits import halves_of
@@ -26,8 +27,10 @@ from stackweight.timeline.profiles import Curve
 from stackweight.timeline.refill import Refill
 from stackweight.timeline.respond import distribution
 from stackweight.timeline.retrying import Retries
-from stackweight.timeline.scaler import Change, Hosts, Room, Scaler
+from stackweight.timeline.scaler import Change, Hosts, Room, Scaler, Watch
+from stackweight.timeline.scaling import Scaling
 from stackweight.timeline.schema import ColdCacheDef
+from stackweight.timeline.signals import Signals
 from stackweight.timeline.system import Outcome, System
 
 __all__ = ["Happening", "Run", "Series", "simulate"]
@@ -35,6 +38,9 @@ __all__ = ["Happening", "Run", "Series", "simulate"]
 _LEVELS: Final = (0.5, 0.95, 0.99)
 _SETTLE_S: Final = 3 * 3600.0
 _SETTLE_STEPS: Final = 600
+_LEARNS: Final = 3
+"""Times a profile is played before the one that counts when a group forecasts its load. A day in
+which the group was too small teaches less than there was to do, the next one more."""
 _FINER: Final = 0.1
 """While a cache fills, a step is at most this part of how far it has filled."""
 _FINEST: Final = 40
@@ -50,6 +56,8 @@ class Happening:
     end: float
     capacity: float
     slower: float
+    interrupt: float = 0.0
+    """The share of their spot instances that the provider takes away when it starts."""
 
 
 @dataclass(slots=True)
@@ -80,6 +88,7 @@ class Series:
         cold: Share of requests that start a new environment, by pool.
         wobble: How much of the queue at each station is chance.
         door_wobble: The same of the queue for a place, by pool.
+        watched: What the scaling of a group made of each step, by pool that has one.
         beside: By action, for each of its parts that shares a CPU: the share of the answered
             requests that had it, and how long it took them in milliseconds.
     """
@@ -107,6 +116,7 @@ class Series:
     cold: dict[int, list[float]]
     wobble: list[list[float]]
     door_wobble: list[list[float]]
+    watched: dict[int, list[Watch]]
     beside: dict[int, list[list[tuple[float, float]]]]
 
     @property
@@ -155,6 +165,7 @@ class Series:
             cold={p: [] for p in elastic},
             wobble=per(stations),
             door_wobble=per(pools),
+            watched={},
             beside={i: [[] for _ in legs] for i, legs in _side_by_side(model).items()},
         )
 
@@ -245,6 +256,22 @@ def _joined(parts: Sequence[tuple[float, Outcome]]) -> Outcome:
     )
 
 
+@dataclass(frozen=True, slots=True)
+class _Timing:
+    """When the simulation takes place: its clock, its first and last second, and its period."""
+
+    clock: Clock
+    begin: float
+    end: float
+    repeats: float
+
+    def agenda(self, rule: Scaling) -> Agenda:
+        """Lay a group's plans over it."""
+        if not rule.plans:
+            return Agenda()
+        return agenda_of(rule.plans, self.clock, self.begin, self.end)
+
+
 class _Simulation:
     def __init__(
         self,
@@ -252,6 +279,7 @@ class _Simulation:
         curves: Sequence[Curve],
         happenings: Sequence[Happening],
         cold_cache: ColdCacheDef | None,
+        timing: _Timing,
     ) -> None:
         self.model = model
         self.curves = curves
@@ -259,6 +287,7 @@ class _Simulation:
         self.cold_cache = cold_cache
         self.refill: Refill | None = None
         self.system = System(model)
+        self.signals = Signals(model, self.system)
         self.scalers: dict[int, Scaler] = {}
         self.nodes = [ClusterNodes.of(n, model.pools) for n in model.nodes]
         self.node_pools = {
@@ -267,10 +296,20 @@ class _Simulation:
         for p, pool in enumerate(model.pools):
             rule = pool.group.scaling
             hosts: Room | None = self._room(p, pool)
-            if rule is not None and p not in self.node_pools:
+            if rule is not None and rule.moves and p not in self.node_pools:
                 start = min(max(pool.instances, rule.min), rule.max)
-                self.scalers[p] = Scaler(rule, pool.group.ready_after, start, hosts=hosts)
-                self.system.ready[p] = start
+                dispatch = pool.group.dispatch
+                scaler = Scaler(
+                    rule, pool.group.ready_after, start, hosts=hosts,
+                    drain=dispatch.drain if dispatch is not None else 0.0,
+                    agenda=timing.agenda(rule), repeats=timing.repeats,
+                )  # fmt: skip
+                self.scalers[p] = scaler
+                self.system.ready[p] = scaler.ready
+        self.holding = {
+            p for p, s in self.scalers.items() if s.rule.idle is not None and s.rule.idle.holds
+        }
+        self.failed: set[int] = set()
         self.fleet = list(self.system.ready)
         self.tables: dict[int, Scaler] = {}
         self.on_demand: dict[int, _OnDemand] = {}
@@ -279,15 +318,15 @@ class _Simulation:
                 rule = station.autoscale
                 start = min(max(station.capacity, rule.min), rule.max)
                 apply = value_of("dynamodb.scale_apply_s")
-                self.tables[s] = Scaler(rule, apply, start, whole=False)
-                self.system.capacity[s] = start
+                table = Scaler(rule, apply, start, whole=False, agenda=timing.agenda(rule))
+                self.tables[s] = table
+                self.system.capacity[s] = table.ready
             elif station.source == "on_demand":
                 quota = value_of("dynamodb.table_quota")
                 self.on_demand[s] = _OnDemand(station.capacity, quota)
         self.elastic_paid = [p.instances for p in model.pools]
         self.kept_warm: dict[int, deque[tuple[float, float]]] = {}
         self.failing = [0.0] * len(model.actions)
-        self.owed = [0.0] * len(model.actions)
         self.retries = model.clients.retries
         self.trying = Retries(len(model.actions), self.retries, model.clients.backoff)
         self.last: tuple[list[float], Outcome] | None = None
@@ -321,6 +360,11 @@ class _Simulation:
         self._starved(attempts)
         for scaler in self.scalers.values():
             scaler.arrive(now, step)
+        for event in self.happenings:
+            if event.interrupt > 0 and now <= event.start < now + step:
+                for p in event.pools:
+                    if p in self.scalers:
+                        self.scalers[p].interrupt(event.start, event.interrupt)
         for p, scaler in self.scalers.items():
             self.fleet[p] = scaler.ready
         for p, (nodes, i) in self.node_pools.items():
@@ -331,7 +375,8 @@ class _Simulation:
             scaler.arrive(now, step)
             system.capacity[s] = scaler.ready
         self._prepare(now, attempts, step)
-        offered = [a + o / step for a, o in zip(attempts, self.owed, strict=True)]
+        asked = [a + o / step for a, o in zip(attempts, self.signals.owed, strict=True)]
+        offered = self._at_the_door(asked, step)
         end = now + step
         if self.refill is not None and self.cold_cache is not None:
             outcome = self._step_cold(
@@ -339,10 +384,13 @@ class _Simulation:
             )
         else:
             outcome = self._step(offered, step)
+        for i in self.failed:
+            outcome.kept[i] = outcome.served[i] = 0.0
         self._owe(offered, step)
         for p, scaler in self.scalers.items():
-            metric = self._metric(p, scaler, outcome, offered)
-            scaler.observe(end, step, metric, self._uneven(p, scaler, offered))
+            rules = scaler.rules
+            metrics = [self.signals.of(p, r, scaler.warm(r), outcome, asked) for r in rules]
+            scaler.observe(end, step, metrics, [self.signals.uneven(p, r, offered) for r in rules])
         for s, scaler in self.tables.items():
             used = system.used[s] / system.capacity[s] * 100 if system.capacity[s] else 0.0
             wanted = system.use[s] * 100
@@ -355,7 +403,37 @@ class _Simulation:
                 self.failing[i] = 1 - outcome.kept[i]
                 self.trying.failed(i, self.failing[i], step)
         if series is not None:
-            self._record(series, base, offered, outcome)
+            self._record(series, base, asked, outcome)
+
+    def _at_the_door(self, offered: list[float], step: float) -> list[float]:
+        """Return what gets to the groups: nothing to one without a single instance.
+
+        Messages stay in their queue then. Requests wait where something in front of the group
+        holds them, and fail elsewhere. What waited comes in with the first instance.
+        """
+        out = list(offered)
+        self.failed.clear()
+        for p, pool in enumerate(self.model.pools):
+            here = self.signals.here[p]
+            if not here or pool.group.elastic is not None:
+                continue
+            door = self.signals.doors.setdefault(p, {})
+            if self.fleet[p] > 0 and self.system.factor[p] > 0:
+                for i, waiting in door.items():
+                    out[i] += waiting / step
+                door.clear()
+                continue
+            for i in here:
+                out[i] = 0.0
+                if pool.backlog_only:
+                    door[i] = door.get(i, 0.0) + offered[i] * step
+                elif p in self.holding and self.fleet[p] <= 0:
+                    # Whoever has waited longer than the callers' patience is gone.
+                    most = offered[i] * max(self.system.patience_s, step)
+                    door[i] = min(door.get(i, 0.0) + offered[i] * step, most)
+                else:
+                    self.failed.add(i)
+        return out
 
     def _step_cold(
         self, refill: Refill, since: float, offered: list[float], attempts: list[float], step: float
@@ -429,7 +507,7 @@ class _Simulation:
                 continue
             for i, action in enumerate(self.model.actions):
                 if action.handler == p:
-                    self.owed[i] = offered[i] * step * system.crowd[p]
+                    self.signals.owed[i] = offered[i] * step * system.crowd[p]
 
     def _resize(self, p: int, ready: float) -> None:
         """Change a pool's instances; new ones start with their own credits."""
@@ -488,6 +566,10 @@ class _Simulation:
 
     def _lose(self, p: int) -> None:
         """Take away the instances an event takes; the last one works slower instead."""
+        if self.fleet[p] <= 0:  # it went to zero: what comes waits, or fails, where one would be
+            self.system.speed[p] = self.system.factor[p] = 0.0
+            self._resize(p, 1.0)
+            return
         there = self.fleet[p] * self.system.factor[p]
         serving = min(max(there, 1.0), self.fleet[p])
         self.system.speed[p] = there / serving
@@ -541,69 +623,6 @@ class _Simulation:
             system.ready[p] * min(busiest, 1.0) / elastic.high
         )
 
-    def _metric(self, p: int, scaler: Scaler, outcome: Outcome, offered: Sequence[float]) -> float:
-        """Return the metric a pool scales on, per instance that counts."""
-        system, pool = self.system, self.model.pools[p]
-        ready, warm = system.ready[p], scaler.warm(0.0)
-        name = scaler.rule.metric
-        here = [i for i, a in enumerate(self.model.actions) if a.handler == p]
-        if name == "cpu":
-            if pool.cpu is None:
-                return 0.0
-            # A CPU cannot be more than fully used, which is why one reading adds only so many.
-            used = system.used[pool.cpu] / (system.capacity[pool.cpu] * ready)
-            asked = pool.group.vcpus_requested
-            whole = asked * 1000 / system.capacity[pool.cpu] if asked else 1.0
-            return min(used, 1.0) / whole * 100
-        if name == "memory":
-            uses = [
-                system.use[s]
-                for s in pool.stations
-                if self.model.stations[s].dimension == "memory_mb"
-            ]
-            asked, limit = pool.group.memory_requested, pool.group.memory
-            whole = asked / limit if asked and limit else 1.0
-            return min(max(uses, default=0.0), 1.0) / whole * 100
-        if name == "requests":
-            arriving = sum(offered[i] for i in here)
-            if not here:
-                arriving = max(
-                    (
-                        sum(offered[a] * v for a, v in self.model.stations[s].visits.items())
-                        for s in pool.stations
-                    ),
-                    default=0.0,
-                )
-            return arriving / max(warm, 1e-9)
-        if name == "concurrency":
-            return sum(outcome.served[i] * system.inside[i] / 1000 for i in here) / max(ready, 1e-9)
-        waiting = self._waiting(p)
-        if pool.workers is not None:  # a queue doesn't count the messages that are worked on
-            waiting -= system.occupied[p] * pool.workers * ready
-        return max(waiting, 0.0) / max(ready, 1e-9)
-
-    def _uneven(self, p: int, scaler: Scaler, offered: Sequence[float]) -> float:
-        """Return the relative variance by chance of a second of the CPU's use.
-
-        The work that comes in a time is a sum over random requests, so its variance is their
-        number times the average square of their work.
-        """
-        cpu = self.model.pools[p].cpu
-        if cpu is None or scaler.rule.metric != "cpu" or self.system.use[cpu] >= 1:
-            return 0.0
-        visits, _, spread = self.model.stations[cpu].mixed(list(offered))
-        return (1 + spread) / visits if visits > 0 else 0.0
-
-    def _waiting(self, p: int) -> float:
-        """Return the events waiting for a pool."""
-        system, pool = self.system, self.model.pools[p]
-        elastic = pool.group.elastic
-        if elastic is not None and elastic.kind == "function":
-            return sum(self.owed[i] for i, a in enumerate(self.model.actions) if a.handler == p)
-        if pool.workers is not None:
-            return system.crowd[p] * system.ready[p]
-        return max((system.level[s] for s in pool.stations), default=0.0) * system.ready[p]
-
     def _timeouts(self, outcome: Outcome) -> None:
         """Count requests that outlast their caller's patience as failed."""
         limit = self.system.patience_s * 1000
@@ -638,11 +657,12 @@ class _Simulation:
                 leg.append(each)
         for p, pool in enumerate(self.model.pools):
             scaler = self.scalers.get(p)
-            series.ready[p].append(system.ready[p])
+            series.ready[p].append(system.ready[p] if self.fleet[p] > 0 else 0.0)
             series.door_wobble[p].append(system.door_wobble[p])
             elastic = pool.group.elastic
             if scaler is not None:
-                series.paid[p].append(scaler.wanted)
+                series.paid[p].append(scaler.paid)
+                series.watched.setdefault(p, []).append(scaler.watch)
                 if isinstance(scaler.hosts, Hosts):
                     series.hosts[p].append(scaler.hosts.paid)
             elif p in self.node_pools:
@@ -661,7 +681,7 @@ class _Simulation:
             if p in series.cold:
                 series.cold[p].append(system.cold[p][0])
             if p in series.age:
-                waiting = self._waiting(p)
+                waiting = self.signals.waiting(p)
                 here = [i for i, a in enumerate(self.model.actions) if a.handler == p]
                 rate = sum(outcome.served[i] for i in here)
                 series.waiting[p].append(waiting)
@@ -729,6 +749,7 @@ def simulate(
     per_action: Mapping[int, Curve] | None = None,
     happenings: Sequence[Happening] = (),
     cold_cache: ColdCacheDef | None = None,
+    clock: Clock = MONDAY,
 ) -> Run:
     """Run ``model`` through ``curve``.
 
@@ -738,19 +759,25 @@ def simulate(
         per_action: Curves of actions that have their own, by position, with the same steps.
         happenings: Things that go wrong on the way.
         cold_cache: When a cache starts empty.
+        clock: The date and time of its first second, which plans go by.
     """
     curves = [(per_action or {}).get(i, curve) for i in range(len(model.actions))]
-    run = _Simulation(model, curves, happenings, cold_cache)
     step, count = curve.step_s, len(curve.values)
+    turns = curve.repeats and (len(set(curve.values)) > 1 or _is_planned(model))
+    before = (_LEARNS if _foresees(model) else 1) if turns else 0
+    begin = -before * count * step if turns else -_SETTLE_S
+    repeats = curve.duration_s if turns and curve.duration_s % 3600 < 1 else 0.0
+    timing = _Timing(clock, begin, curve.duration_s, repeats)
+    run = _Simulation(model, curves, happenings, cold_cache, timing)
     table = [list(row) for row in zip(*(c.values for c in curves), strict=True)] if curves else []
     if not table:
         table = [[] for _ in range(count)]
     _credits_at_rest(run, table if curve.repeats else table[:1])
     events, cold = run.happenings, run.cold_cache
     run.happenings, run.cold_cache = (), None
-    if curve.repeats and len(set(curve.values)) > 1:
-        for n in range(count):
-            run.advance((n - count) * step, step, table[n], None)
+    if turns:
+        for n in range(-before * count, 0):
+            run.advance(n * step, step, table[n % count], None)
     else:
         quiet = max(step, _SETTLE_S / _SETTLE_STEPS)
         steps = round(_SETTLE_S / quiet)
@@ -763,6 +790,8 @@ def simulate(
     times = [n * step for n in range(count)]
     for n in range(count):
         run.advance(times[n], step, table[n], series)
+    for p in run.holding:
+        _wait_for_the_first(series, p, run.signals.here[p], step)
     look_ahead(model, series, step)
     return Run(
         step,
@@ -771,6 +800,34 @@ def simulate(
         {p: s.changes for p, s in run.scalers.items()},
         {s: t.changes for s, t in run.tables.items()},
     )
+
+
+def _wait_for_the_first(series: Series, p: int, here: Sequence[int], step: float) -> None:
+    """Add the time until the first instance serves to the answers of requests that wait for it."""
+    ready = series.ready[p]
+    opens = len(ready)
+    for n in range(len(ready) - 1, -1, -1):
+        if ready[n] > 0:
+            opens = n
+            continue
+        wait = (opens - n - 0.5) * step * 1000
+        for i in here:
+            for figures in (series.mean, series.p50, series.p95, series.p99):
+                figures[i][n] = wait + (figures[i][opens] if opens < len(ready) else 0.0)
+
+
+def _rules_of(model: LoadModel) -> list[Scaling]:
+    groups = (p.group.scaling for p in model.pools)
+    return [r for r in (*groups, *(s.autoscale for s in model.stations)) if r is not None]
+
+
+def _is_planned(model: LoadModel) -> bool:
+    """Whether anything in the model goes by the clock."""
+    return any(r.plans for r in _rules_of(model))
+
+
+def _foresees(model: LoadModel) -> bool:
+    return any(r.forecast is not None for r in _rules_of(model))
 
 
 def _credits_at_rest(run: _Simulation, table: Sequence[Sequence[float]]) -> None:

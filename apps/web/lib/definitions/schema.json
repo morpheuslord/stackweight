@@ -121,6 +121,36 @@
       "title": "BatchDef",
       "type": "object"
     },
+    "BehaviorDef": {
+      "additionalProperties": false,
+      "description": "How fast a group may grow and shrink.",
+      "properties": {
+        "in": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PaceDef"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "out": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PaceDef"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "title": "BehaviorDef",
+      "type": "object"
+    },
     "Bytes": {
       "anyOf": [
         {
@@ -349,7 +379,7 @@
     },
     "EventDef": {
       "additionalProperties": false,
-      "description": "Something that goes wrong for a while.\n\nAttributes:\n    target: What it happens to.\n    at: When it starts.\n    lasts: How long it lasts.\n    capacity: The share of its capacity that is left (0.5 when one zone of two is gone). A\n        group loses instances; a single instance works slower. At 0 nothing answers.\n    slower: How many times longer it takes to answer.\n    label: The name shown.",
+      "description": "Something that goes wrong for a while.\n\nAttributes:\n    target: What it happens to.\n    at: When it starts.\n    lasts: How long it lasts.\n    capacity: The share of its capacity that is left (0.5 when one zone of two is gone). A\n        group loses instances; a single instance works slower. At 0 nothing answers.\n    slower: How many times longer it takes to answer.\n    interrupt: The share of its spot instances that the provider takes away at that moment.\n        The group starts others in their place.\n    label: The name shown.",
       "properties": {
         "at": {
           "$ref": "#/$defs/Seconds"
@@ -357,6 +387,10 @@
         "capacity": {
           "$ref": "#/$defs/Share",
           "default": 1.0
+        },
+        "interrupt": {
+          "$ref": "#/$defs/Share",
+          "default": 0.0
         },
         "label": {
           "anyOf": [
@@ -599,7 +633,7 @@
     },
     "LoadProfileDef": {
       "additionalProperties": false,
-      "description": "The load over time of every action, with exceptions and events.\n\nAttributes:\n    per_action: Actions with a shape of their own, such as a job that runs at night.\n    cold_cache: A cache that starts empty at some point.\n    events: Things that go wrong on the way.",
+      "description": "The load over time of every action, with exceptions and events.\n\nAttributes:\n    starts: The date or the day and time at which it starts: ``2026-11-27T06:00``,\n        ``friday``, ``friday 06:00`` or ``06:00``. Days, weeks and scaling by the clock\n        follow it. Monday at 00:00 when not given.\n    timezone: The time zone of the profile's own times, such as ``Europe/Berlin``. UTC when\n        not given.\n    per_action: Actions with a shape of their own, such as a job that runs at night.\n    cold_cache: A cache that starts empty at some point.\n    events: Things that go wrong on the way.",
       "properties": {
         "at": {
           "$ref": "#/$defs/Seconds",
@@ -764,6 +798,17 @@
           "$ref": "#/$defs/Seconds",
           "default": 60.0
         },
+        "starts": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Start"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
         "step": {
           "anyOf": [
             {
@@ -774,6 +819,19 @@
             }
           ],
           "default": null
+        },
+        "timezone": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Timezone"
         },
         "to": {
           "anyOf": [
@@ -848,6 +906,177 @@
     },
     "NonNegative": {
       "type": "number"
+    },
+    "PaceDef": {
+      "additionalProperties": false,
+      "description": "How fast a group may change in one direction, as in the ``behavior`` of an HPA.\n\nAttributes:\n    instances: Most instances per ``every``.\n    percent: The most in percent of those there per ``every``.\n    every: The time both are for.\n    choose: Which counts when both are given: the larger change (``most``), the smaller one\n        (``least``), or none at all, never (``off``).\n    window: Only the calmest count wanted in this time is followed.\n    tolerance: Difference from the target that is ignored: ``5%``.",
+      "properties": {
+        "choose": {
+          "default": "most",
+          "enum": [
+            "most",
+            "least",
+            "off"
+          ],
+          "title": "Choose",
+          "type": "string"
+        },
+        "every": {
+          "$ref": "#/$defs/Seconds",
+          "default": 60.0
+        },
+        "instances": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Instances"
+        },
+        "percent": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Percent"
+        },
+        "tolerance": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Share"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "window": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Seconds"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "title": "PaceDef",
+      "type": "object"
+    },
+    "PlanDef": {
+      "additionalProperties": false,
+      "description": "Bounds or a count that change by the clock.\n\nAttributes:\n    cron: When it starts: minute, hour, day of the month, month, day of the week.\n    at: When it starts, for one that happens once: ``2026-11-27T06:00``.\n    timezone: The zone its times are in, such as ``Europe/Berlin``; UTC when not given.\n    min: Fewest instances from then on.\n    max: Most instances from then on.\n    count: The count it sets at that moment.\n    until: The same as ``cron`` for its end. Without an end it holds until the next one.\n    lasts: How long it holds, instead of ``until``.",
+      "properties": {
+        "at": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Start"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "count": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Count"
+        },
+        "cron": {
+          "anyOf": [
+            {
+              "maxLength": 200,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Cron"
+        },
+        "lasts": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Seconds"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "max": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Max"
+        },
+        "min": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Min"
+        },
+        "timezone": {
+          "default": "UTC",
+          "maxLength": 64,
+          "title": "Timezone",
+          "type": "string"
+        },
+        "until": {
+          "anyOf": [
+            {
+              "maxLength": 200,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Until"
+        }
+      },
+      "title": "PlanDef",
+      "type": "object"
     },
     "PointsUnit": {
       "enum": [
@@ -1090,6 +1319,111 @@
         "steps"
       ],
       "title": "RequestDef",
+      "type": "object"
+    },
+    "RuleDef": {
+      "additionalProperties": false,
+      "description": "One more rule of a group. What it doesn't say is as in the group's first rule.\n\nAttributes:\n    metric: What it follows, as in ``scaling``.\n    target: The figure it keeps the metric at.\n    steps: Step rules instead of a target.\n    scale_in: When steps are given, the rule that removes instances.\n    period: How often the metric is read.\n    delay: How old the metric is when it is read.\n    points_out: Readings above the target before instances are added.\n    points_in: Readings under the target before instances are removed.",
+      "properties": {
+        "delay": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Seconds"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "metric": {
+          "$ref": "#/$defs/ScalingMetric"
+        },
+        "period": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Seconds"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "points_in": {
+          "anyOf": [
+            {
+              "maximum": 1440,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Points In"
+        },
+        "points_out": {
+          "anyOf": [
+            {
+              "maximum": 1440,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Points Out"
+        },
+        "scale_in": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ScaleInDef"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "steps": {
+          "anyOf": [
+            {
+              "items": {
+                "$ref": "#/$defs/ScaleStepDef"
+              },
+              "maxItems": 20,
+              "minItems": 1,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Steps"
+        },
+        "target": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Target"
+        }
+      },
+      "required": [
+        "metric"
+      ],
+      "title": "RuleDef",
       "type": "object"
     },
     "RuntimeDef": {
@@ -1369,8 +1703,19 @@
     },
     "ScalingDef": {
       "additionalProperties": false,
-      "description": "How a group changes its number of instances. Unset figures come from the stack's code.\n\nAttributes:\n    min: Fewest instances.\n    max: Most instances.\n    metric: What it follows: ``cpu`` and ``memory`` in percent, ``requests`` per second\n        per instance, ``concurrency`` (requests at once per instance), ``queue``\n        (messages waiting per instance).\n    target: The figure it keeps the metric at.\n    steps: Step rules instead of a target.\n    scale_in: When steps are given, the rule that removes instances.\n    period: How often the metric is read.\n    delay: How old the metric is when it is read.\n    points_out: Readings above the target before instances are added.\n    points_in: Readings under the target before instances are removed.\n    cooldown_out: Wait after adding before adding again.\n    cooldown_in: Wait after a change before removing.\n    warm_up: How long a new instance is left out of the metric.",
+      "description": "How a group changes its number of instances. Unset figures come from the stack's code.\n\nAttributes:\n    min: Fewest instances.\n    max: Most instances.\n    metric: What it follows. In percent: ``cpu``, ``memory``, ``places`` (the requests an\n        instance can take at once that are taken) and ``balancer_use`` (of what the balancer\n        may send to an instance). Per instance: ``requests`` a second, ``concurrency``\n        (requests at once), ``waiting`` (requests that wait for a place), ``queue``\n        (messages waiting), ``backlog`` (those and the ones being worked on),\n        ``connections`` (open to its database), ``network_in``, ``network_out`` and\n        ``disk_bytes`` (bytes a second) and ``disk_io`` (reads and writes a second). Of the\n        group: ``response_time``, ``response_time_p95`` and ``response_time_p99`` in\n        milliseconds, and ``queue_age``, the seconds the oldest message has waited.\n    target: The figure it keeps the metric at.\n    steps: Step rules instead of a target.\n    scale_in: When steps are given, the rule that removes instances.\n    period: How often the metric is read.\n    delay: How old the metric is when it is read.\n    points_out: Readings above the target before instances are added.\n    points_in: Readings under the target before instances are removed.\n    cooldown_out: Wait after adding before adding again.\n    cooldown_in: Wait after a change before removing.\n    warm_up: How long a new instance is left out of the metric.\n    rules: More rules of the same group, in place of those in the code. The group follows the\n        one that asks for most and removes instances only when none needs them.\n    schedule: Bounds or counts that change by the clock, in place of those in the code.\n    warm_pool: Instances kept ready beside the group.\n    behavior: How fast it may grow (``out``) and shrink (``in``).\n    spot: The share of its instances that the provider may take away.",
       "properties": {
+        "behavior": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/BehaviorDef"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
         "cooldown_in": {
           "anyOf": [
             {
@@ -1480,10 +1825,53 @@
           "default": null,
           "title": "Points Out"
         },
+        "rules": {
+          "anyOf": [
+            {
+              "items": {
+                "$ref": "#/$defs/RuleDef"
+              },
+              "maxItems": 20,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Rules"
+        },
         "scale_in": {
           "anyOf": [
             {
               "$ref": "#/$defs/ScaleInDef"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "schedule": {
+          "anyOf": [
+            {
+              "items": {
+                "$ref": "#/$defs/PlanDef"
+              },
+              "maxItems": 200,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Schedule"
+        },
+        "spot": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Share"
             },
             {
               "type": "null"
@@ -1521,6 +1909,17 @@
           "default": null,
           "title": "Target"
         },
+        "warm_pool": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/WarmPoolDef"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
         "warm_up": {
           "anyOf": [
             {
@@ -1542,7 +1941,20 @@
         "memory",
         "requests",
         "concurrency",
-        "queue"
+        "queue",
+        "backlog",
+        "queue_age",
+        "waiting",
+        "places",
+        "connections",
+        "response_time",
+        "response_time_p95",
+        "response_time_p99",
+        "network_in",
+        "network_out",
+        "disk_io",
+        "disk_bytes",
+        "balancer_use"
       ],
       "type": "string"
     },
@@ -2068,6 +2480,9 @@
       ],
       "type": "string"
     },
+    "Start": {
+      "type": "string"
+    },
     "StepDef": {
       "additionalProperties": false,
       "description": "One step of a request.\n\nAttributes:\n    do: What the step does. ``compute`` is work on the CPU; ``call`` is a request to\n        another service; ``function`` runs another function; ``scan`` is a query billed\n        by the data it reads; the others are the operations of the same name.\n    to: What it uses, named as in the relations. Compute runs where the request is handled\n        when it is not given; every other step needs it.\n    time: CPU time, for ``compute``.\n    send: Bytes sent to it, per call.\n    receive: Bytes it sends back, per call.\n    scan: Bytes the query reads, for ``scan``.\n    times: How many times the step runs per request.\n    share: The part of requests that run it (0.2 for a cache that misses one in five).\n    wait: How long the request waits for one answer.\n    alongside: It runs at the same time as the step before it, not after it.\n    via: A gateway its traffic goes through. A NAT gateway is found from the subnet's\n        route table when the step leaves the cloud, so this is rarely needed.\n    on_miss: The step only runs when a cache misses, so ``share`` is the usual miss\n        ratio; while a simulated cache is cold it runs for every request.\n    label: The name shown.\n    then: Actions the step sets off, such as the workers of the queue it writes to.",
@@ -2316,6 +2731,36 @@
         "figures"
       ],
       "title": "UsageDef",
+      "type": "object"
+    },
+    "WarmPoolDef": {
+      "additionalProperties": false,
+      "description": "Instances kept ready beside the group, which join sooner than new ones.\n\nAttributes:\n    size: How many.\n    ready_after: Time until one of them serves.\n    paid: The share of an instance's price that one costs while it waits: 1 when it runs,\n        0 when it is stopped.\n    reuse: Whether instances go back there when the group shrinks.",
+      "properties": {
+        "paid": {
+          "$ref": "#/$defs/Share",
+          "default": 0.0
+        },
+        "ready_after": {
+          "$ref": "#/$defs/Seconds"
+        },
+        "reuse": {
+          "default": false,
+          "title": "Reuse",
+          "type": "boolean"
+        },
+        "size": {
+          "maximum": 100000,
+          "minimum": 0,
+          "title": "Size",
+          "type": "number"
+        }
+      },
+      "required": [
+        "size",
+        "ready_after"
+      ],
+      "title": "WarmPoolDef",
       "type": "object"
     }
   },
