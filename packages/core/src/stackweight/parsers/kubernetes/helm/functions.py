@@ -17,6 +17,7 @@ import posixpath
 import re
 import zlib
 from collections.abc import Callable
+from decimal import ROUND_HALF_UP, Context, Decimal
 from functools import cmp_to_key
 from typing import Any, Final
 from urllib.parse import quote, urlsplit
@@ -228,6 +229,33 @@ def _regex_split(pattern: object, text: object, count: object) -> list[Any]:
 
 
 # Numbers
+
+
+_EXACT: Final = Context(prec=800, rounding=ROUND_HALF_UP)
+_PLACES: Final = Decimal(1).scaleb(-16)
+
+
+def _decimal(value: object) -> Decimal:
+    number = _float(value)
+    if not math.isfinite(number):
+        message = f"{shown(value)[:40]!r} is not a number to calculate with"
+        raise _fail(message)
+    return Decimal(repr(number))
+
+
+def _exactly(step: Callable[[Decimal, Decimal], Decimal], *numbers: object) -> float:
+    """Calculate with decimals from left to right, as Sprig does: 0.29 times 100 is 29."""
+    first, *rest = map(_decimal, numbers)
+    for number in rest:
+        first = step(first, number)
+    return float(first)
+
+
+def _quotient(left: Decimal, right: Decimal) -> Decimal:
+    if not right:
+        message = "a number is divided by zero"
+        raise _fail(message)
+    return _EXACT.quantize(_EXACT.divide(left, right), _PLACES)  # what Sprig's library keeps
 
 
 def _round(value: object, places: object, half: object = 0.5) -> float:
@@ -671,13 +699,13 @@ FUNCTIONS: Final[dict[str, Callable[..., object]]] = {
     # Numbers
     "add": lambda *a: sum(map(_int, a)),
     "add1": lambda a: _int(a) + 1,
-    "add1f": lambda a: _float(a) + 1,
-    "addf": lambda *a: sum(map(_float, a)),
+    "add1f": lambda a: _exactly(_EXACT.add, a, 1),
+    "addf": lambda *a: _exactly(_EXACT.add, 0, *a),
     "atoi": _int,
     "biggest": lambda *a: max(map(_int, a)),
     "ceil": lambda a: float(math.ceil(_float(a))),
     "div": _divide,
-    "divf": lambda a, b: _float(a) / _float(b) if _float(b) else 0.0,
+    "divf": lambda a, *b: _exactly(_quotient, a, *b),
     "float64": _float,
     "floor": lambda a: float(math.floor(_float(a))),
     "int": _int,
@@ -688,11 +716,11 @@ FUNCTIONS: Final[dict[str, Callable[..., object]]] = {
     "minf": lambda *a: min(map(_float, a)),
     "mod": _modulo,
     "mul": _multiply,
-    "mulf": lambda *a: math.prod(map(_float, a)),
+    "mulf": lambda a, *b: _exactly(_EXACT.multiply, a, *b),
     "round": _round,
     "seq": _seq,
     "sub": lambda a, b: _int(a) - _int(b),
-    "subf": lambda a, b: _float(a) - _float(b),
+    "subf": lambda a, *b: _exactly(_EXACT.subtract, a, *b),
     "toDecimal": lambda text: int(shown(text), 8) if shown(text).isdigit() else 0,
     "until": _until,
     "untilStep": _until_step,
