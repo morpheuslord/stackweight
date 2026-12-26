@@ -279,7 +279,7 @@ class System:
 
         Both are those of the average load, with the caches as they usually are.
         """
-        asked = missed = 0.0
+        asking = missed = 0.0
         for i, action in enumerate(self.model.actions):
             shares = [leg.share for leg in action.legs if leg.on_miss]
             shares += [
@@ -288,9 +288,9 @@ class System:
                 if a == i and cold > 0 and not shares
             ]
             if shares:
-                asked += action.rate
+                asking += action.rate
                 missed += action.rate * max(shares)
-        return (asked, min(missed / asked, 0.999)) if asked > 0 else (0.0, 0.0)
+        return (asking, min(missed / asking, 0.999)) if asking > 0 else (0.0, 0.0)
 
     def _meets(self, index: int, action: int) -> float:
         """Return the chance that a request comes to a station at all, 1 at most."""
@@ -617,13 +617,13 @@ class System:
         for a, meets in users.items():
             kept[a] *= max(1 - meets * refused / max(1 - newest.failed, 1e-9), 0.0)
         arrivals = sum(n for n, _ in let_in)
-        longer = 0.0
+        later_ms = 0.0
         if arrivals > 0:
             average = sum(n * there for n, there in let_in) / arrivals
-            longer = (average - newest.present) / newest.full * 1000
+            later_ms = (average - newest.present) / newest.full * 1000
         apart = max(_ALIKE * max(there for _, there in still), 1.0)
         self.older[p] = _alike([x for x in still if abs(x[1] - newest.present) > apart], apart)
-        return extra, longer
+        return extra, later_ms
 
     # Queues ----------------------------------------------------------------------------------
 
@@ -803,7 +803,7 @@ class System:
             wobble = 1.0  # what came together is no backlog
         self.wobble[index] = 1.0 if wobble is None else wobble
         finished = share_used * full
-        dropped = 0.0
+        dropped = failed = 0.0
         if length is not None and not pool.backlog_only:
             queue = (arriving, full, servers, length, pool)
             hold = partial(self._held_back, *queue, min(self.at_rest[a] for a in users))
@@ -1250,13 +1250,16 @@ class System:
             _room(pool, places),
             self.door_wobble[p],
         )
-        dropped = 0.0
+        dropped = failed = 0.0
         finished = used * full
-        if length is not None and not pool.backlog_only and total > 0:
+        met = dict.fromkeys(here, 1.0)
+        hold = None
+        if length is not None and not pool.backlog_only and here:
+            # The older instances work their queues off also when nothing comes any more.
             queue = (arriving, full, places, length, pool)
             hold = partial(self._held_back, *queue, min(self.at_rest[a] for a in here))
-            met = dict.fromkeys(here, 1.0)
-            present, dropped, failed = self._give_up(met, kept, hold, present, refused)
+            if total > 0:
+                present, dropped, failed = self._give_up(met, kept, hold, present, refused)
         self._press(behind, full * count, demanded)
         self.crowd[p] = present / together
         _, within, taken = inside.at(used)

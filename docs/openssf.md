@@ -75,7 +75,7 @@ releases and fuzzing on 2026-12-25. Every passing criterion is met.
 
 | Criterion | Status | Evidence |
 | --- | --- | --- |
-| `static_analysis`, `static_analysis_common_vulnerabilities` | Met | CodeQL (`codeql.yml`), Semgrep with `p/python` and `p/owasp-top-ten`, ruff security rules (`S`), mypy `--strict`, and Codacy (Bandit, Pylint, ESLint, Lizard, markdownlint) in `codacy.yml` |
+| `static_analysis`, `static_analysis_common_vulnerabilities` | Met | CodeQL (`codeql.yml`), Semgrep with `p/python` and `p/owasp-top-ten`, ruff security rules (`S`), mypy `--strict`, Pylint, and Codacy (Bandit, Pylint, ESLint, Lizard, markdownlint) in `codacy.yml`, where any finding fails the pull request |
 | `static_analysis_fixed` | Met | Findings are fixed on `main` (for example the CodeQL regular expression alert) |
 | `static_analysis_often` | Met | On every push to `main`, every pull request, and weekly |
 | `dynamic_analysis` | Met | Coverage-guided Atheris fuzzing of the archive extractor, the YAML loader, the expression engine and every parser (`fuzz/`, `.github/workflows/fuzz.yml`: every change to the core and weekly), plus Hypothesis property-based tests |

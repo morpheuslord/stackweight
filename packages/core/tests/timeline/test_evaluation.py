@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from decimal import Decimal
 
 import pytest
@@ -158,6 +159,28 @@ def test_a_cold_cache_sends_every_read_to_the_database(evaluate: Evaluate) -> No
     # From 0.1 x 4 ms and orders' 12 ms to 4 ms for every page.
     assert after / before > 2.5
     assert cpu.use[-1] == pytest.approx(before, rel=0.05)
+
+
+@pytest.mark.parametrize(
+    "clients",
+    [
+        pytest.param("timeout: 10s, retries: 1", id="callers try again"),
+        pytest.param("timeout: 10m, retries: 0", id="older instances still have a queue"),
+    ],
+)
+def test_the_load_can_stop_after_an_overload(evaluate: Evaluate, clients: str) -> None:
+    text = DEFINITIONS.read_text(encoding="utf-8")
+    assert "timeout: 10s, retries: 1" in text
+    points = [(0, 1), (120, 1), (180, 15), (480, 15), (481, 0), (2400, 0)]
+    profile = LoadProfileDef(kind="points", duration="40m", repeats=False, points=points)
+    timeline = timeline_of(evaluate(profile, text.replace("timeout: 10s, retries: 1", clients)))
+    pages = next(a for a in timeline.actions if a.action == "view_page")
+    assert max(pages.offered_per_s) > 0
+    assert pages.offered_per_s[-1] == 0
+    assert all(math.isfinite(ms) for ms in pages.p95_ms)
+    cpu = next(u for u in timeline.limits if u.address == "aws_autoscaling_group.api")
+    assert max(cpu.use) > 1
+    assert cpu.use[-1] == 0
 
 
 def test_an_action_can_have_its_own_shape(evaluate: Evaluate) -> None:

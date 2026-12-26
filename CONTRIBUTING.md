@@ -23,7 +23,7 @@ git clone https://github.com/morpheuslord/stackweight
 cd stackweight
 uv sync
 git config core.hooksPath .githooks      # enables the commit message check
-uv run pre-commit install                # ruff, mypy, gitleaks and file checks
+uv run pre-commit install                # ruff, pylint, mypy, gitleaks, file checks
 ```
 
 Run the checks:
@@ -32,8 +32,13 @@ Run the checks:
 uv run pytest
 uv run ruff check .
 uv run ruff format --check .
+git ls-files -z '*.py' | xargs -0 uv run --isolated --only-group pylint pylint --score=n
 uv run mypy packages/core/src apps/server/src
 ```
+
+A pull request also fails when one of Codacy's tools (Bandit, Pylint, ESLint, Lizard, markdownlint)
+reports anything. The log of its `analyse` job lists the findings. Fix them; turn a rule off only
+where it is wrong, and write down why.
 
 Web app (from `apps/web`): `pnpm install`, `pnpm lint`, `pnpm typecheck`, `pnpm test`, and
 `pnpm e2e` for the Playwright and accessibility checks in mock mode. Playwright needs

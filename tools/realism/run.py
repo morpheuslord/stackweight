@@ -188,10 +188,10 @@ class Runner:
 
     def steady(self, rate: float, seconds: float, seed: int) -> dict[str, float]:
         """Send a steady load and return its figures, and how disturbed the run was."""
-        waited = self.stack.waited_ms()
+        before = self.stack.waited_ms()
         sample, spent = self.spent(lambda: self.play(rate, seconds, seed))
         whole = seconds + self.warm
-        return figures(sample, (self.stack.waited_ms() - waited) / 1000 / whole) | spent
+        return figures(sample, (self.stack.waited_ms() - before) / 1000 / whole) | spent
 
     def spent(self, play: Callable[[], Sample]) -> tuple[Sample, dict[str, float]]:
         """Play a load and return with it what one of its requests cost.
@@ -582,7 +582,7 @@ def full_at(evaluation: Evaluation, rate: float) -> tuple[str, float]:
     return label, rate * (first.holds_until or float("inf"))
 
 
-def figures(sample: Sample, waited: float) -> dict[str, float]:
+def figures(sample: Sample, disturbed: float) -> dict[str, float]:
     """Return the figures that are compared, and how disturbed the run was."""
     return {
         "mean": sample.mean,
@@ -591,7 +591,7 @@ def figures(sample: Sample, waited: float) -> dict[str, float]:
         "per_s": sample.per_s,
         "missed_per_s": sample.missed_within / sample.seconds,
         "offered": sample.offered,
-        "waited": waited,
+        "waited": disturbed,
         "generator_late": sample.late_ms,
     }
 

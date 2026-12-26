@@ -114,7 +114,7 @@ def split(work: Iterable[tuple[float, float, float]]) -> Mix | None:
     whole = sum(k[0] * k[1] for k in kinds)
     # The two groups whose averages explain most of the difference between all sizes.
     best, cut = 0.0, 0
-    few = small = 0.0
+    few = small = quick = heavy = share = 0.0
     for n, (rate, mean, _, _) in enumerate(kinds[:-1], start=1):
         few, small = few + rate, small + rate * mean
         apart = (whole - small) / (count - few) - small / few
@@ -239,8 +239,8 @@ def _at(servers: int, mix: Mix, step: int) -> _Figures:
     # The square and the cube, with the memoryless part (2 and 6 times the average) left as it is.
     above = max(second / (first * first) - 2, 0.0) * mix.third / mix.second**2
     squares = (2 + above) * waits * waits
-    longer = squares / second * first / waits
-    cubes = third * waits / first * longer * longer
+    wider = squares / second * first / waits
+    cubes = third * waits / first * wider * wider
     each = waits / chance
     return _Figures(
         chance / erlang,

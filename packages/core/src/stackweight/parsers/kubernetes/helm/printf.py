@@ -62,14 +62,13 @@ def sprintf(text: str, values: tuple[object, ...]) -> str:
         used += 1
         return next(left, None)
 
+    def size(given: str | None) -> int | None:
+        return _whole(take()) if given == "*" else int(given) if given else None
+
     def write(match: re.Match[str]) -> str:
         if match["verb"] == "%":
             return "%"
-        sizes: list[int | None] = []
-        for name in ("width", "precision"):
-            given = match[name]
-            sizes.append(_whole(take()) if given == "*" else int(given) if given else None)
-        width, precision = sizes
+        width, precision = size(match["width"]), size(match["precision"])
         if (width or 0) > _MAX_WIDTH:
             message = "a text grows too long"
             raise TemplateError(message)
