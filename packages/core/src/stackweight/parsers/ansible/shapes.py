@@ -202,6 +202,14 @@ def data_volumes(value: object) -> object:
     return [{**_renamed(v, {"device_name": "device_name"}), **v["ebs"]} for v in others] or None
 
 
+def block_devices(value: object) -> object:
+    """The volumes of a launch template, whose ``ebs`` is a block in Terraform."""
+    return [
+        {**v, "ebs": _blocks(v["ebs"])} if isinstance(v.get("ebs"), Mapping) else dict(v)
+        for v in _blocks(value)
+    ] or None
+
+
 def as_list(value: object) -> object:
     """A value as a list of one; a list stays."""
     return value if isinstance(value, list | Unknown) else [value]
@@ -426,6 +434,7 @@ SHAPES: Final[Mapping[str, Callable[[object], object]]] = {
     "default_node_pool": default_node_pool,
     "more_node_pools": more_node_pools,
     "nested_blocks": nested_blocks,
+    "block_devices": block_devices,
     "data_volumes": data_volumes,
     "frontends": frontends,
     "list": as_list,

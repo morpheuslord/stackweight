@@ -237,3 +237,42 @@ def test_google_instance_with_disks_gpu_and_public_address(tmp_path: Path) -> No
         "us-central1-a",
         "us-central1",
     )
+
+
+def test_the_root_volume_of_a_launch_template_reaches_its_group(tmp_path: Path) -> None:
+    tasks = """\
+    - amazon.aws.ec2_launch_template:
+        name: web
+        instance_type: m6i.large
+        block_device_mappings:
+          - {device_name: /dev/xvda, ebs: {volume_size: 90, volume_type: gp3}}
+"""
+    got = values(one(parse(tmp_path, tasks), "aws_launch_template"))
+    assert got["block_device_mappings"] == [
+        {"device_name": "/dev/xvda", "ebs": [{"volume_size": 90, "volume_type": "gp3"}]}
+    ]
+
+
+def test_a_size_written_as_text_is_a_number(tmp_path: Path) -> None:
+    tasks = """\
+    - azure.azcollection.azure_rm_postgresqlflexibleserver:
+        {name: pg, sku: {name: Standard_B1ms}, storage: {storage_size_gb: '64'}}
+"""
+    got = values(one(parse(tmp_path, tasks), "azurerm_postgresql_flexible_server"))
+    assert got["storage_mb"] == 65536
+
+
+def test_module_defaults_for_a_group_in_full(tmp_path: Path) -> None:
+    site = """\
+- hosts: localhost
+  module_defaults:
+    group/amazon.aws.aws: {region: eu-west-1}
+    group/community.aws.aws: {region: eu-west-2}
+  tasks:
+    - amazon.aws.s3_bucket: {name: a}
+    - community.aws.sqs_queue: {name: b}
+"""
+    (tmp_path / "site.yml").write_text(site, encoding="utf-8")
+    stack = AnsibleParser().parse(tmp_path, ParseOptions())
+    assert one(stack, "aws_s3_bucket").placement.region.value == "eu-west-1"
+    assert one(stack, "aws_sqs_queue").placement.region.value == "eu-west-2"

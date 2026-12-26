@@ -350,7 +350,7 @@ modules:
       instance_type: instance_type
       image_id: image_id
       monitoring: {shape: block, arg: monitoring}
-      block_device_mappings: block_device_mappings
+      block_device_mappings: {shape: block_devices, arg: block_device_mappings}
       credit_specification: {shape: block, arg: credit_specification}
       instance_market_options: {shape: block, arg: instance_market_options}
       user_data: user_data

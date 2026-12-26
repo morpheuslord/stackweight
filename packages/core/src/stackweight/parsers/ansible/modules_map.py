@@ -109,7 +109,8 @@ class ModuleMapper:
         names = [f"group/{module.rsplit('.', 1)[0]}"]
         for collection in self.collections:
             if module.startswith(collection.collection + "."):
-                names.extend(f"group/{g}" for g in collection.module_defaults_groups)
+                for group in collection.module_defaults_groups:
+                    names += [f"group/{group}", f"group/{collection.collection}.{group}"]
         return names
 
     def may_cost(self, module: str) -> bool:

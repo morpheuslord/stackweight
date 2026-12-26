@@ -235,6 +235,9 @@ Loads over time and the distribution of requests, found by playing thousands of 
 - Ansible: `subnets.results | map(attribute='subnet.id')` gave the first subnet only, so a load balancer over
   several zones was charged for one. The results of a loop keep their items, so `selectattr('item', ...)`,
   `is skipped` and maps made from them have the right part.
+- Ansible: the root volume of an `ec2_launch_template` was read as 8 GB of gp3 whatever it said, and a size
+  written as text (`storage_size_gb: "64"`) was repeated, not multiplied. `module_defaults` may name a group
+  in full (`group/amazon.aws.aws`).
 
 ## [1.0.2] - 2026-12-26
 
