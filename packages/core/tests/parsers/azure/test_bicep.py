@@ -189,6 +189,38 @@ output g object = loadDirectoryFileInfo('data')[0]
             "g": {"relativePath": "data/a.txt", "baseName": "a.txt", "extension": ".txt"},
         }
 
+    def test_yaml_is_read_as_version_1_2(self, tmp_path: Path) -> None:
+        """``on`` and ``no`` are true and false only in YAML 1.1, which Bicep does not read."""
+        text = """output a object = loadYamlContent('c.yaml')
+output b array = filter(loadYamlContent('c.yaml').rows, row => row.on)
+"""
+        data = """on: true
+country: no
+time: 12:30:00
+day: 2024-01-31
+port: 010
+mode: 0o17
+empty:
+rows:
+  - {name: a, on: true}
+  - {name: b, on: false}
+"""
+        directory = write(tmp_path, {"main.bicep": text, "c.yaml": data})
+        found = outputs(directory, "main.bicep")
+        rows = found["a"].pop("rows")
+        assert found == {
+            "a": {
+                "on": True,
+                "country": "no",
+                "time": "12:30:00",
+                "day": "2024-01-31",
+                "port": 10,
+                "mode": 15,
+                "empty": None,
+            },
+            "b": [rows[0]],
+        }
+
     def test_files_outside_the_stack_are_not_read(self, tmp_path: Path) -> None:
         (tmp_path / "secret.txt").write_text("top secret")
         text = f"""

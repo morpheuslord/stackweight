@@ -393,7 +393,8 @@ def _load_json(dep: FileScope, name: str, args: list[Any]) -> Any:  # noqa: ANN4
 def _load_yaml(dep: FileScope, name: str, args: list[Any]) -> Any:  # noqa: ANN401
     path = _file(dep, name, args)
     try:
-        value = load_yaml(dep.engine.files.text(path), timestamps_as_text=True)
+        # Bicep reads YAML 1.2, where ``on`` and ``yes`` are text.
+        value = load_yaml(dep.engine.files.text(path), core_schema=True)
     except YamlLoadError as exc:
         raise EvalError(f"{path} is not valid YAML: {exc}") from None
     return _part(value, args)

@@ -10,10 +10,11 @@ Every YAML file in an uploaded stack is hostile until proven otherwise. The load
   result;
 - refuses recursive aliases, documents over a byte limit and documents nested too deeply.
 
-Two options change what a load returns. ``timestamps_as_text`` keeps dates and times as the
+Three options change what a load returns. ``timestamps_as_text`` keeps dates and times as the
 text written, as Terraform's ``yamldecode`` and JSON output need. ``track_lines`` loads every
 mapping as a :class:`MarkedDict` that records the line it starts on, so parsers can point at
-the source of each item.
+the source of each item. ``core_schema`` reads plain values as YAML 1.2 does, where ``on``, ``yes``
+and ``12:30`` are text, for the tools that follow that version.
 """
 
 from __future__ import annotations
@@ -21,7 +22,7 @@ from __future__ import annotations
 import re
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
-from typing import Any, Protocol, cast
+from typing import Any, Final, Protocol, cast
 
 import yaml
 from yaml.composer import Composer
@@ -376,6 +377,40 @@ _LOADERS: dict[tuple[bool, bool], type[_LimitedLoader]] = {
 }
 
 
+_CORE_SCHEMA: Final = (
+    ("null", r"^(?:~|null|Null|NULL|)$", ["~", "n", "N", ""]),
+    ("bool", r"^(?:true|True|TRUE|false|False|FALSE)$", list("tTfF")),
+    ("int", r"^(?:[-+]?[0-9]+|0o[0-7]+|0x[0-9a-fA-F]+)$", list("-+0123456789")),
+    (
+        "float",
+        r"^(?:[-+]?(?:\.[0-9]+|[0-9]+(?:\.[0-9]*)?)(?:[eE][-+]?[0-9]+)?"
+        r"|[-+]?\.(?:inf|Inf|INF)|\.(?:nan|NaN|NAN))$",
+        list("-+0123456789."),
+    ),
+    ("merge", r"^(?:<<)$", ["<"]),
+)
+"""How YAML 1.2 tells plain values apart: https://yaml.org/spec/1.2.2/#103-core-schema"""
+
+
+def _construct_core_int(loader: yaml.SafeLoader, node: Node) -> int:
+    text = str(loader.construct_scalar(node))  # type: ignore[arg-type]
+    return int(text, 8 if text[:2] == "0o" else 16 if text[:2] == "0x" else 10)
+
+
+class _CoreLoader(_LimitedLoader):
+    """Loader that reads plain values as YAML 1.2 does."""
+
+
+_CoreLoader.yaml_implicit_resolvers = {}
+for _name, _pattern, _first in _CORE_SCHEMA:
+    _CoreLoader.add_implicit_resolver(
+        f"tag:yaml.org,2002:{_name}", re.compile(_pattern), list(_first)
+    )
+_CoreLoader.add_constructor(
+    "tag:yaml.org,2002:int", _checked("a valid whole number", _construct_core_int)
+)
+
+
 class _FastLoader(
     _LimitedComposer,
     _Events,  # type: ignore[misc]
@@ -402,7 +437,7 @@ def _fast(loader_class: type[_LimitedLoader]) -> type[_FastLoader]:
 
 
 _FAST_LOADERS: dict[type[_LimitedLoader], type[_FastLoader]] = (
-    {loader: _fast(loader) for loader in (*_LOADERS.values(), _TerraformLoader)}
+    {loader: _fast(loader) for loader in (*_LOADERS.values(), _TerraformLoader, _CoreLoader)}
     if yaml.__with_libyaml__
     else {}
 )
@@ -520,6 +555,7 @@ def load_yaml(
     timestamps_as_text: bool = False,
     track_lines: bool = False,
     terraform_values: bool = False,
+    core_schema: bool = False,
 ) -> Any:  # noqa: ANN401
     """Load one YAML document as plain data.
 
@@ -533,6 +569,7 @@ def load_yaml(
         track_lines: Load mappings as :class:`MarkedDict` with their line.
         terraform_values: Read unquoted values as Terraform does instead; the two options above
             do not count then.
+        core_schema: Read plain values as YAML 1.2 does; the same goes for the two options.
 
     Returns:
         The loaded value; ``None`` for an empty document.
@@ -548,6 +585,8 @@ def load_yaml(
     loader_class = _LOADERS[timestamps_as_text, track_lines]
     if terraform_values:
         loader_class = _TerraformLoader
+    elif core_schema:
+        loader_class = _CoreLoader
     return _load(text, limits, every=False, loader_class=loader_class)
 
 
