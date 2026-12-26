@@ -404,7 +404,8 @@ def _azure_balancer(pool: str, members: Sequence[str], links: Links, count: floa
     probes = links.used_by(rules[0], "azurerm_lb_probe") if rules else []
     asked = links.attrs(probes[0]) if probes else {}
     every = number(asked.get("interval_in_seconds")) or value_of("azure.lb_check_s")
-    times = number(asked.get("number_of_probes")) or value_of("azure.lb_check_fails")
+    times = (number(asked.get("probe_threshold")) or number(asked.get("number_of_probes"))
+             or value_of("azure.lb_check_fails"))  # fmt: skip
     return Dispatch(
         name="Azure Load Balancer",
         algorithm="hash" if by_client else "random",

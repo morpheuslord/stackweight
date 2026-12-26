@@ -187,12 +187,13 @@ def test_a_google_backend_service(settings: dict[str, Any], algorithm: str) -> N
 SET = "azurerm_linux_virtual_machine_scale_set.web"
 
 
-def test_an_azure_load_balancer() -> None:
+@pytest.mark.parametrize("name", ["number_of_probes", "probe_threshold"])
+def test_an_azure_load_balancer(name: str) -> None:
     links = links_of(
         resource(SET, attrs={"instances": 2}),
         resource("azurerm_lb_backend_address_pool.web", attrs={"name": "web"}),
         resource("azurerm_lb_rule.http", attrs={"load_distribution": "SourceIP"}),
-        resource("azurerm_lb_probe.http", attrs={"interval_in_seconds": 5, "number_of_probes": 3}),
+        resource("azurerm_lb_probe.http", attrs={"interval_in_seconds": 5, name: 3}),
         uses=[
             (SET, "azurerm_lb_backend_address_pool.web"),
             ("azurerm_lb_rule.http", "azurerm_lb_backend_address_pool.web"),
