@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { createApiClient } from "@/lib/api/client";
 import { createHttpSource, directoryId } from "@/lib/api/http-source";
 import { needsSecondFactor } from "@/lib/api/types";
-import { fakeServer, ORG, SESSION, USER } from "./fake-server";
+import { fakeServer, ME, ORG, SESSION } from "./fake-server";
 
 type Routes = Parameters<typeof fakeServer>[0];
 
@@ -64,7 +64,7 @@ describe("session and account", () => {
 
   it("me joins the user and their organisations", async () => {
     const { api } = source({
-      "GET /api/v1/auth/me": { body: USER },
+      "GET /api/v1/auth/me": { body: ME },
       "GET /api/v1/orgs": { body: [ORG] },
     });
     const me = await api.me();
@@ -72,9 +72,17 @@ describe("session and account", () => {
     expect(me.mfa_enrolment_required).toBe(false);
   });
 
+  it("me asks for a second factor once an organisation starts to require one", async () => {
+    const { api } = source({
+      "GET /api/v1/auth/me": { body: { ...ME, mfa_enrolment_required: true } },
+      "GET /api/v1/orgs": { body: [ORG] },
+    });
+    expect(await api.me()).toMatchObject({ orgs: [ORG], mfa_enrolment_required: true });
+  });
+
   it("me marks a session that may only enrol a second factor", async () => {
     const { api } = source({
-      "GET /api/v1/auth/me": { body: { ...USER, display_name: null } },
+      "GET /api/v1/auth/me": { body: { ...ME, display_name: null } },
       "GET /api/v1/orgs": {
         status: 403,
         body: { title: "Forbidden", status: 403, code: "mfa_enrolment_required" },

@@ -1,11 +1,11 @@
 "use client";
 
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider } from "@tanstack/react-query";
 import { setNonce } from "get-nonce";
 import { useState, type ReactNode } from "react";
 import { Toaster } from "@/components/ui/Toaster";
 import { TooltipProvider } from "@/components/ui/Tooltip";
-import { askAgain } from "@/lib/api/errors";
+import { createQueryClient } from "@/lib/api/query-client";
 
 /**
  * Radix dialogs and menus lock page scroll with a small <style> element. The policy only
@@ -18,12 +18,7 @@ if (typeof document !== "undefined") {
 }
 
 export function Providers({ children }: { children: ReactNode }) {
-  const [client] = useState(
-    () =>
-      new QueryClient({
-        defaultOptions: { queries: { retry: askAgain, refetchOnWindowFocus: false } },
-      }),
-  );
+  const [client] = useState(createQueryClient);
   return (
     <QueryClientProvider client={client}>
       <TooltipProvider delayDuration={350}>
