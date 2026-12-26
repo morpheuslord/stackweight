@@ -31,6 +31,9 @@ Terraform code is read closer to what Terraform itself makes of it:
 - `yamldecode` reads `010` as ten and `22:30` as text, as Terraform does.
 - An index after `.*`, a splat inside a splat, a negative index for `element` and references that start with
   `resource.` are read.
+
+Other fixes:
+
 - Ansible: a value under `[group:vars]` of an INI inventory is read as Ansible reads it. `region="eu-west-1"`
   kept its quotes, and `count=2` was text.
 - CloudFormation: a nested stack's template was also counted as a stack of its own, so everything in it was
@@ -72,16 +75,6 @@ Terraform code is read closer to what Terraform itself makes of it:
 - ARM: a linked template is found when a SAS token in a plain string parameter ends its address.
 - Azure: the data disks of a scale set (`data_disk`, `dataDisks`) are priced, one for each instance. They were
   left out of the total without a word, in every format.
-### Security
-
-- More secrets are hidden in what a scan holds: ARM and Bicep variables and entries of CloudFormation maps whose
-  name says what they are, a password in an address that starts with an encoded sign such as `%24`, and the
-  whole of a password with `&` or `,` in a connection string.
-- A Terraform file of a few lines, whose locals hold each other many times over, no longer takes hours to look
-  through for secrets.
-
-### Fixed
-
 - A comparison no longer calls a server changed when only the order of its disk blocks, or of the keys in a JSON
   text such as a policy, is another one.
 - When the first Terraform deployment of a system moves to another framework, a comparison no longer takes the
@@ -108,6 +101,14 @@ Terraform code is read closer to what Terraform itself makes of it:
 - RDS databases with **extended support** switched off no longer pay for it.
 - **Dedicated instances** name the 2 dollars an hour that AWS adds once for the region. It is not in the total.
 - An AWS image that is looked up by a **Windows, RHEL or SUSE** name brings its licence.
+
+### Security
+
+- More secrets are hidden in what a scan holds: ARM and Bicep variables and entries of CloudFormation maps whose
+  name says what they are, a password in an address that starts with an encoded sign such as `%24`, and the
+  whole of a password with `&` or `,` in a connection string.
+- A Terraform file of a few lines, whose locals hold each other many times over, no longer takes hours to look
+  through for secrets.
 
 ## [1.0.2] - 2026-12-26
 
