@@ -22,6 +22,13 @@ import {
   shopScenarios,
 } from "../mocks/shop";
 import {
+  exampleDefinitions,
+  exampleEvaluation,
+  exampleGraph,
+  scalingExample,
+  scalingExampleOf,
+} from "../mocks/scaling";
+import {
   hasMockFile,
   MOCK_EDITABLE_LIMIT,
   mockFiles,
@@ -444,14 +451,21 @@ export const mockSource: ApiSource = {
     }
     return structuredClone(p);
   },
-  graph: (scanId) =>
-    scanId === SHOP_SCAN_ID
+  graph: (scanId) => {
+    const example = scalingExample(scanId);
+    if (example) return exampleGraph(example);
+    return scanId === SHOP_SCAN_ID
       ? shopGraph()
       : scanId === mockGraph.scan_id
         ? delay(mockGraph)
-        : Promise.reject(notFound("The scan")),
+        : Promise.reject(notFound("The scan"));
+  },
   scenarios: (scanId) =>
-    delay(structuredClone(scanId === SHOP_SCAN_ID ? shopScenarios : scenarios)),
+    delay(
+      structuredClone(
+        scalingExample(scanId)?.scenarios ?? (scanId === SHOP_SCAN_ID ? shopScenarios : scenarios),
+      ),
+    ),
   createScenario: (scanId, name, input) => {
     const created: Scenario = {
       ...structuredClone(input),
@@ -505,6 +519,8 @@ export const mockSource: ApiSource = {
   },
   evaluate: async (scanId, scenarioId, input: ScenarioInput, options = {}) => {
     if (scanId === SHOP_SCAN_ID) return delay(await shopEvaluation(scenarioId), LATENCY);
+    const example = scalingExample(scanId);
+    if (example) return delay(await exampleEvaluation(example, scenarioId), LATENCY);
     const played = evaluateMock(input, scenarioId, mockGraph);
     const full: Evaluation = {
       ...played,
@@ -550,8 +566,11 @@ export const mockSource: ApiSource = {
     delay(suggestMock(input, "draft", mockGraph, address), LATENCY * 2),
   unknowns: () => delay(mockUnknowns),
   catalogOptions: (type, attribute) => delay(CATALOG_OPTIONS[`${type}.${attribute}`] ?? []),
-  definitionSet: (projectId) =>
-    projectId === SHOP_PROJECT_ID ? shopDefinitions() : delay(definitionSet),
+  definitionSet: (projectId) => {
+    const example = scalingExampleOf(projectId);
+    if (example) return exampleDefinitions(example);
+    return projectId === SHOP_PROJECT_ID ? shopDefinitions() : delay(definitionSet);
+  },
   validateDefinitions: (yaml) => delay(validate(yaml)),
   saveDefinitions: (projectId, _setId, yaml, message) => {
     if (projectId === "prj_7f3a")

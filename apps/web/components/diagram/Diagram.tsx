@@ -19,9 +19,14 @@ import { placeLabels } from "@/lib/diagram/labels";
 import { presentNodes } from "@/lib/diagram/present";
 import { layout } from "@/lib/diagram/layout";
 import { toFlow } from "@/lib/diagram/toFlow";
-import { buildLoadFlow } from "@/lib/diagram/loadflow";
+import { buildLoadFlow, flowAt } from "@/lib/diagram/loadflow";
 import type { EdgeRoutes, FlowEdge, FlowNode, GraphMode, ViewMode } from "@/lib/diagram/types";
 import { useViewMode } from "@/lib/diagram/viewMode";
+import { PlayADay, TimeBar } from "@/components/scaling/TimeBar";
+import type { Play } from "@/components/scaling/usePlay";
+import { newProfile } from "@/lib/overtime";
+import { loadAt, partsOf } from "@/lib/scaling";
+import { reducedMotion } from "@/lib/motion";
 import { styleFor } from "@/lib/lenses";
 import { widest, type LensId, type LensStyles } from "@/lib/lenses/types";
 import { ChipNodeView } from "./ChipNode";
@@ -78,6 +83,8 @@ export interface DiagramProps {
   /** The scenario's own shape of the load over time, and how to change it. */
   profile?: LoadProfile | null;
   onProfile?: (p: LoadProfile | null) => void;
+  /** The moment of the played load that every view shows. */
+  play?: Play | null;
 }
 
 /** The viewport that shows the whole box, or its top left at a readable zoom. */
@@ -181,6 +188,7 @@ function DiagramInner({
   userId,
   profile = null,
   onProfile,
+  play = null,
 }: DiagramProps) {
   const flowApi = useReactFlow();
   const wrapper = useRef<HTMLDivElement>(null);
@@ -193,12 +201,32 @@ function DiagramInner({
     () => Object.fromEntries(Object.entries(costs).map(([k, v]) => [k, v.monthly])),
     [costs],
   );
+  const parts = useMemo(
+    () => partsOf(evaluation.scaling, evaluation.timeline),
+    [evaluation.scaling, evaluation.timeline],
+  );
+  // Which parts scale follows from the code, so an edit to the load leaves the layout alone.
+  const scalingKey = [...parts.keys()].sort().join("|");
+  const scaling = useMemo(() => new Set(scalingKey ? scalingKey.split("|") : []), [scalingKey]);
+  // Something scales and has load, and no load over time says when.
+  const canPlay =
+    !evaluation.timeline && onProfile && scaling.size > 0 && evaluation.load.hops.length > 0;
+  const at = play?.at ?? null;
+  const timeline = play?.timeline ?? null;
+  /** The evaluation as it is at the chosen moment. */
+  const shown = useMemo(
+    () =>
+      at === null || !timeline
+        ? evaluation
+        : { ...evaluation, load: loadAt(evaluation.load, timeline, at) },
+    [evaluation, timeline, at],
+  );
   const graphMode: GraphMode = mode === "flow" ? "flow" : "network";
   // The layout depends on the stack's shape only, never on the estimate: an edit to a driver
   // keeps every node where it is and the viewport where the person left it.
   const flow = useMemo(
-    () => toFlow(view, collapsed, { expandedFree, containment: graphMode === "network" }),
-    [view, collapsed, expandedFree, graphMode],
+    () => toFlow(view, collapsed, { expandedFree, scaling, containment: graphMode === "network" }),
+    [view, collapsed, expandedFree, scaling, graphMode],
   );
 
   useEffect(() => {
@@ -219,9 +247,16 @@ function DiagramInner({
   const laidNodes = useMemo(() => laid?.nodes ?? [], [laid]);
   const routes = useMemo(() => laid?.routes ?? {}, [laid]);
   const graphRects = useMemo(() => absoluteRects(laidNodes), [laidNodes]);
+  const restFlow = useMemo(
+    () => (mode === "loadflow" ? buildLoadFlow(view, evaluation.load, scaling) : null),
+    [mode, view, evaluation.load, scaling],
+  );
   const loadFlow = useMemo(
-    () => (mode === "loadflow" ? buildLoadFlow(view, evaluation.load) : null),
-    [mode, view, evaluation.load],
+    () =>
+      restFlow && timeline && at !== null
+        ? flowAt(restFlow, buildLoadFlow(view, shown.load, scaling), timeline.profile.peak)
+        : restFlow,
+    [restFlow, timeline, at, view, shown.load, scaling],
   );
   const flowRects = useMemo(() => {
     const out = new Map<string, Rect>();
@@ -277,7 +312,7 @@ function DiagramInner({
     });
   }, [mode, flowRects, view.scan_id, fitTo]);
 
-  const styles = useMemo(() => styleFor(lenses, evaluation, view), [lenses, evaluation, view]);
+  const styles = useMemo(() => styleFor(lenses, shown, view), [lenses, shown, view]);
 
   const shownLabels = useMemo(() => edgeLabels(flow.edges, styles), [flow.edges, styles]);
   const labelAt = useMemo(() => {
@@ -289,7 +324,7 @@ function DiagramInner({
     return placeLabels(labels, routes, obstacles);
   }, [shownLabels, laidNodes, rects, routes]);
 
-  const loadRes = evaluation.load.resources;
+  const loadRes = shown.load.resources;
   const nodes = useMemo(
     () =>
       presentNodes(laidNodes, {
@@ -320,6 +355,8 @@ function DiagramInner({
       routes,
       labelAt,
       labels: shownLabels,
+      parts,
+      play,
       securityGroupLabels: Object.fromEntries(
         view.security_groups.map((g) => [g.address, g.label]),
       ),
@@ -335,7 +372,19 @@ function DiagramInner({
         setExpandedFree((s) => new Set(s).add(id));
       },
     }),
-    [styles, lenses, costs, deltas, collapsed, routes, labelAt, shownLabels, view.security_groups],
+    [
+      styles,
+      lenses,
+      costs,
+      deltas,
+      collapsed,
+      routes,
+      labelAt,
+      shownLabels,
+      parts,
+      play,
+      view.security_groups,
+    ],
   );
 
   const { focusNode, onKeyDown } = useDiagramKeys({
@@ -383,6 +432,40 @@ function DiagramInner({
     if (SELECTABLE.has(node.type)) onSelect(node.id);
   };
 
+  const nameOf = useCallback(
+    (address: string) =>
+      view.resources.find((r) => r.address === address)?.label ?? address.replace(/^.*[./]/, ""),
+    [view.resources],
+  );
+
+  // A change that happens outside the window would not be seen, so the map moves to it.
+  const lookedAt = useRef<number | null>(null);
+  useEffect(() => {
+    if (!play || at === null || lookedAt.current === at || LISTS.has(mode)) return;
+    lookedAt.current = at;
+    const el = wrapper.current;
+    const told = play.stops.find((s) => s.at === at)?.told ?? [];
+    const places = told.flatMap((t) => {
+      const r = rects.get(t.track.members[0] ?? t.track.address);
+      return r ? [r] : [];
+    });
+    if (!el || !places.length) return;
+    const { x, y, zoom } = flowApi.getViewport();
+    const seen = places.some(
+      (r) =>
+        r.x * zoom + x >= 0 &&
+        r.y * zoom + y >= INSET.top &&
+        (r.x + r.width) * zoom + x <= el.clientWidth &&
+        (r.y + r.height) * zoom + y <= el.clientHeight - INSET.bottom,
+    );
+    const to = places[0];
+    if (seen || !to) return;
+    void flowApi.setCenter(to.x + to.width / 2, to.y + to.height / 2, {
+      zoom,
+      duration: reducedMotion() ? 0 : 320,
+    });
+  }, [play, at, mode, rects, flowApi]);
+
   const ready = laid?.mode === graphMode;
   return (
     <DiagramContext.Provider value={ctx}>
@@ -416,7 +499,7 @@ function DiagramInner({
             <div className="pointer-events-auto flex min-w-0 flex-[1_1_0%] flex-wrap items-center gap-2">
               <DiagramSearch resources={view.resources} onFound={jumpTo} />
               <ViewSwitch value={mode} onChange={setMode} />
-              {toolbar}
+              {mode === "loadflow" || mode === "overtime" || mode === "requests" ? null : toolbar}
             </div>
             {LISTS.has(mode) ? null : (
               <div className="pointer-events-auto">
@@ -453,7 +536,9 @@ function DiagramInner({
             <LoadFlowCanvas
               model={loadFlow}
               view={view}
-              peakFactor={evaluation.load.peak_factor}
+              peakFactor={shown.load.peak_factor}
+              parts={parts}
+              play={play}
               selected={selected}
               onSelect={onSelect}
               onOpen={onOpen}
@@ -464,15 +549,20 @@ function DiagramInner({
               profile={profile}
               onProfile={(p) => onProfile?.(p)}
               onSelect={onSelect}
+              play={play}
+              parts={parts}
+              name={nameOf}
             />
           ) : mode === "requests" ? (
             <RequestsView view={view} evaluation={evaluation} onSelect={onSelect} />
           ) : mode === "flat" ? (
             <FlatTable
               view={view}
-              evaluation={evaluation}
+              evaluation={shown}
               lenses={lenses}
               styles={styles}
+              parts={parts}
+              play={play}
               selected={selected}
               onSelect={onSelect}
             />
@@ -510,6 +600,17 @@ function DiagramInner({
             </>
           )}
         </div>
+        {play && mode !== "overtime" && mode !== "requests" ? (
+          <TimeBar play={play} name={nameOf} />
+        ) : null}
+        {canPlay && !LISTS.has(mode) ? (
+          <PlayADay
+            parts={evaluation.scaling?.length ?? 0}
+            onPlay={() => {
+              onProfile(newProfile("day"));
+            }}
+          />
+        ) : null}
       </div>
     </DiagramContext.Provider>
   );

@@ -518,12 +518,23 @@ export interface LoadResult {
   latency?: Schema<"ActionLatency">[];
   /** Shares that a relation's hop takes from a balancer's rule. */
   hop_shares?: Schema<"HopShare">[];
+  /** How the requests of each group behind a balancer reach its instances. */
+  balancing?: Schema<"HandedOut">[];
 }
 
 /** The load played over time: what breaks, when, why, and what that time costs. */
 export type Timeline = Schema<"Timeline">;
 export type LoadFinding = Schema<"LoadFinding">;
 export type LoadFixAdvice = Schema<"Fix">;
+/** How one part scales, before any load is played. */
+export type Scales = Schema<"Scales">;
+/** One part that scales, through a played load. */
+export type ScaleTrack = Schema<"ScaleTrack">;
+export type ScaleEvent = Schema<"ScaleEvent">;
+/** How the requests of one group reach its instances. */
+export type HandedOut = Schema<"HandedOut">;
+/** How one part scales in two versions, where that differs. */
+export type ScalingChange = Schema<"ScalingChange">;
 
 export interface Evaluation {
   id: string;
@@ -543,6 +554,8 @@ export interface Evaluation {
   access: PathCheck[];
   /** Null or missing when neither the scenario nor the definition says how the load changes. */
   timeline?: Timeline | null;
+  /** Every part that can scale; missing in results from before 1.0.2. */
+  scaling?: Scales[];
 }
 
 /* ---------- Class suggestion ---------- */

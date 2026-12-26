@@ -26,6 +26,13 @@ simulation of every request gives, and brings the result to pull requests and al
   `behavior` and `spot` under `scaling`. See [Scaling](https://morpheuslord.github.io/stackweight/definitions/#scaling).
 - More metrics to scale on: response time (average, 95% or 99%), places taken, requests waiting, messages
   with those being worked on, the age of the oldest message, connections, network and disk.
+- Scaling can be seen. Every map shows what can scale with its count, its bounds and what changes it. Played over
+  time, instances that are wanted, starting, ready and leaving look different, and so does a group at its most.
+  Each change has its moment, its reason and what it does to the cost. The same signs are in the resource
+  map, the load flow, the table, deployments, branches, environments and comparisons.
+- `stackweight load` lists what scales, and when it grew and shrank, why and at what cost. JSON has the same under
+  `scaling` and `timeline.scaling`. A comparison, and so the comment on a pull request, says when a change
+  alters how something scales and what that can add at the peak.
 - `starts` and `timezone` in `load_profile`: the day, date and time zone a load begins at.
 - Findings about scaling: requests that come while a group is at zero, a metric that doesn't show that the
   group is full, and rules that keep adding and removing instances. A maximum that is too low is found for

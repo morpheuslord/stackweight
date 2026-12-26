@@ -6,7 +6,8 @@ import { Meter } from "@/components/ui/Meter";
 import { ReachMark } from "@/components/ui/ReachMark";
 import { cn } from "@/lib/cn";
 import { serviceTag } from "@/lib/diagram/tag";
-import { RESOURCE_SIZE, type ResourceNode as RNode } from "@/lib/diagram/types";
+import { RackRow, RackTag } from "@/components/scaling/RackRow";
+import { RACK_ROW, RESOURCE_SIZE, type ResourceNode as RNode } from "@/lib/diagram/types";
 import { money, percent, signedMoney } from "@/lib/format";
 import type { NodeStyle } from "@/lib/lenses/types";
 import { useDiagram } from "./context";
@@ -72,7 +73,8 @@ function ReachBody({ reach }: { reach: NonNullable<NodeStyle["reach"]> }) {
  * reach it.
  */
 export function ResourceNodeView({ id, data, selected, type }: NodeProps<RNode>) {
-  const { styles, costs, deltas, lenses } = useDiagram();
+  const { styles, costs, deltas, lenses, parts, play } = useDiagram();
+  const scaling = data.rack ? parts.get(id) : undefined;
   const r = data.resource;
   const style = styles.nodes[id] ?? {};
   const cost = costs[r.derived?.parent ?? id];
@@ -154,7 +156,7 @@ export function ResourceNodeView({ id, data, selected, type }: NodeProps<RNode>)
         selected &&
           "border-[1.5px] border-ink shadow-[0_0_0_4px_color-mix(in_srgb,var(--ink)_9%,transparent),var(--shadow-2)]",
       )}
-      style={{ width: size.width, height: size.height }}
+      style={{ width: size.width, height: size.height + (data.rack ? RACK_ROW : 0) }}
     >
       <Handle type="target" position={Position.Top} className={HANDLE} isConnectable={false} />
       <div className={cn("flex min-w-0 items-center gap-1.5", compact && "flex-1")}>
@@ -211,6 +213,8 @@ export function ResourceNodeView({ id, data, selected, type }: NodeProps<RNode>)
           <span className="text-[10.5px] text-ink-3">no cap.</span>
         </div>
       )}
+      {scaling ? <RackRow parts={scaling} play={play} label={r.label} /> : null}
+      {scaling ? <RackTag parts={scaling} play={play} /> : null}
       {style.rank ? (
         <span
           className="absolute -top-2.5 -right-2.5 z-[3] grid size-[22px] place-items-center rounded-full bg-ink text-[11.5px] font-semibold text-paper shadow-[0_0_0_2px_var(--canvas)]"

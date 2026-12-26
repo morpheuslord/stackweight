@@ -18,6 +18,8 @@ export type NodeSize = "standard" | "large" | "compact";
 export interface ResourceData extends Record<string, unknown> {
   resource: GraphResource;
   size: NodeSize;
+  /** It scales, so it has a row for its rack. */
+  rack?: boolean;
 }
 
 export interface ExternalData extends Record<string, unknown> {
@@ -65,6 +67,9 @@ export const RESOURCE_SIZE: Record<NodeSize, { width: number; height: number }> 
   compact: { width: 144, height: 30 },
 };
 
+/** The row of a part that scales. */
+export const RACK_ROW = 21;
+
 export const NODE_SIZE = {
   resource: RESOURCE_SIZE.standard,
   derived: RESOURCE_SIZE.standard,
@@ -83,8 +88,10 @@ export function nodeSize(n: FlowNode): { width: number; height: number } {
     case "group":
       return { width: n.width ?? 0, height: n.height ?? 0 };
     case "resource":
-    case "derived":
-      return RESOURCE_SIZE[n.data.size];
+    case "derived": {
+      const size = RESOURCE_SIZE[n.data.size];
+      return n.data.rack ? { ...size, height: size.height + RACK_ROW } : size;
+    }
     case "external":
       return { width: externalWidth(n.data.external.label), height: NODE_SIZE.external.height };
     default:

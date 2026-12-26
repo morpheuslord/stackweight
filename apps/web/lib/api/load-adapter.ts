@@ -420,6 +420,7 @@ export function toLoad(
     requests: requestsOf(load),
     latency: load.latency,
     hop_shares: load.hop_shares,
+    balancing: load.balancing,
     platforms: load.platforms.map((p) => ({
       source: p.source,
       target: p.target,

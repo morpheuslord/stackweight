@@ -564,6 +564,7 @@ export function toEvaluation(
     load: toLoad(out.load, peakFactor, out.sweep),
     access: out.access,
     timeline: out.timeline ?? null,
+    scaling: out.scaling,
   };
 }
 

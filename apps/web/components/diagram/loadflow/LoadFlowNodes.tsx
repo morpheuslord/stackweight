@@ -3,6 +3,7 @@
 import { Handle, Position, type Node, type NodeProps } from "@xyflow/react";
 import { ArrowRightToLine, Globe } from "lucide-react";
 import { useState } from "react";
+import { RackInline, RackRow, RackTag } from "@/components/scaling/RackRow";
 import { Meter } from "@/components/ui/Meter";
 import { cn } from "@/lib/cn";
 import { count, percent } from "@/lib/format";
@@ -145,7 +146,9 @@ function RankBadge({ rank }: { rank: number }) {
 
 /** A resource on the path: its utilisation at peak (or its share bar) and its share of traffic. */
 export function TrafficNodeView({ id, data, selected }: NodeProps<LfFlowNode>) {
-  const { maxShare, peakFactor } = useLoadFlow();
+  const { maxShare, peakFactor, parts, play } = useLoadFlow();
+  const scaling = parts.get(id);
+  const now = play?.at != null;
   const n = data.node;
   const dim = useDim(id);
   const tag = serviceTag(n.type ?? "");
@@ -188,7 +191,7 @@ export function TrafficNodeView({ id, data, selected }: NodeProps<LfFlowNode>) {
           value={n.utilisation}
           band={n.band}
           label={percent(n.utilisation)}
-          name={`${n.label}: ${percent(n.utilisation)} at peak`}
+          name={`${n.label}: ${percent(n.utilisation)} ${now ? "now" : "at peak"}`}
           thickness={6}
           labelClassName={cn("min-w-[34px] text-[12px] font-semibold", dim && "!text-ink-3")}
         />
@@ -214,10 +217,18 @@ export function TrafficNodeView({ id, data, selected }: NodeProps<LfFlowNode>) {
       )}
       <div
         className={cn("mt-1 truncate text-[11px]", dim ? "text-ink-3" : "text-ink-2")}
-        title={`${traffic}, at average load. Utilisation is at peak (×${count(peakFactor)}).`}
+        title={
+          now
+            ? traffic
+            : `${traffic}, at average load. Utilisation is at peak (×${count(peakFactor)}).`
+        }
       >
         {traffic}
       </div>
+      {scaling ? (
+        <RackRow parts={scaling} play={play} label={n.label} feed={now} size="md" />
+      ) : null}
+      {scaling ? <RackTag parts={scaling} play={play} /> : null}
       {n.rank ? <RankBadge rank={n.rank} /> : null}
     </div>
   );
@@ -267,9 +278,13 @@ const PREVIEW = 8;
 
 /** Resources the load definition sends no traffic to, set apart under the flow. */
 export function OffPathNodeView({ data }: NodeProps<OffPathFlowNode>) {
-  const { selectResource } = useLoadFlow();
+  const { selectResource, parts, play } = useLoadFlow();
   const [open, setOpen] = useState(false);
-  const entries = open ? data.entries : data.entries.slice(0, PREVIEW);
+  // Machines under the pods get no requests themselves, but they grow and shrink too.
+  const all = data.entries.toSorted(
+    (a, b) => Number(parts.has(b.address)) - Number(parts.has(a.address)),
+  );
+  const entries = open ? all : all.slice(0, PREVIEW);
   const managed = data.entries.filter((e) => !e.free).length;
   const free = data.entries.length - managed;
   return (
@@ -299,6 +314,7 @@ export function OffPathNodeView({ data }: NodeProps<OffPathFlowNode>) {
               <span className="font-mono text-[9px] text-ink-3">{serviceTag(e.type)}</span>
               {e.label}
               {e.free ? <span className="text-[10px] text-ink-3">free</span> : null}
+              <RackInline parts={parts.get(e.address)} play={play} label={e.label} />
             </button>
           </li>
         ))}

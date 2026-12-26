@@ -14,6 +14,9 @@ import { bandOf } from "@/lib/lenses/bands";
 import type { LensId } from "@/lib/lenses/types";
 import { useDebouncedValue } from "@/lib/scenario/debounce";
 import { EDIT_DEBOUNCE_MS } from "@/lib/scenario/useScenarioEditor";
+import { PartScaling } from "@/components/scaling/ScalingView";
+import type { Play } from "@/components/scaling/usePlay";
+import { partsOf } from "@/lib/scaling";
 import { resourceSummary } from "@/lib/summary";
 import { AccessPanel } from "./AccessPanel";
 import { AttributeRow } from "./AttributeRow";
@@ -42,6 +45,8 @@ interface InspectorProps {
   lenses?: LensId[];
   /** Selects a resource named in the whole-stack summary. */
   onSelect?: (address: string) => void;
+  /** The moment of the played load that the map shows. */
+  play?: Play | null;
 }
 
 /** Peak utilisation above which the inspector suggests a bigger class. */
@@ -178,6 +183,7 @@ const ResourceInspector = forwardRef<HTMLHeadingElement, InspectorProps>(functio
     input,
     settled = true,
     onSelect,
+    play = null,
   },
   headingRef,
 ) {
@@ -197,6 +203,11 @@ const ResourceInspector = forwardRef<HTMLHeadingElement, InspectorProps>(functio
       </div>
     );
   }
+  const scaling = partsOf(evaluation.scaling, evaluation.timeline).get(r.address) ?? [];
+  const handed =
+    evaluation.load.balancing?.find(
+      (h) => h.address === r.address || h.members.includes(r.address),
+    ) ?? null;
   const owner = r.derived?.parent ?? r.address;
   const load = evaluation.load.resources[r.address];
   const cost = evaluation.estimate.resources[owner];
@@ -298,6 +309,7 @@ const ResourceInspector = forwardRef<HTMLHeadingElement, InspectorProps>(functio
         className="mt-4"
       />
       <div role="tabpanel" id={panelId("inspector", tab)} aria-labelledby={tabId("inspector", tab)}>
+        {tab === "load" ? <PartScaling parts={scaling} play={play} handed={handed} /> : null}
         {tab === "load" ? (
           dims.length ? (
             <>

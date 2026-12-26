@@ -102,6 +102,27 @@ toasts are Radix primitives in the shadcn/ui manner, styled with these tokens; t
 palette (Ctrl+K) uses cmdk. Radix's scroll lock adds a <style> element; the providers hand it
 the page's CSP nonce so the policy still allows it.
 
+The rack: what scales
+---------------------
+
+A part whose count can change is drawn as a rack, with a slot for each instance it may have. The same
+rack is in the resource map, the load flow, the table, the inspector, deployments, environments and
+comparisons (components/scaling, lib/scaling.ts, styles/scaling.css). There is no colour in it, but
+red for what doesn't work.
+
+- A slot is solid when its instance is ready, fills from the bottom while it starts, is hatched
+  and empties while it leaves, dashed when it is wanted and has no machine to run on, crossed when
+  it doesn't work, and an empty outline when there is room for it.
+- A heavy line under the slots marks the fewest, a thin one with an end tick the most. Two bars close
+  the rack when nothing more can come. Three dots leave it open when nothing limits it.
+- Up to twelve slots stand for one instance each. After that a slot stands for 2, 5, 10, 20 and so on,
+  and the text beside it says so. Two racks that are compared use the same size of slot.
+- A solid tag with a triangle up says how many are added, an open one with a triangle down how many go.
+- On a large rack the requests come in through a pipe with a tap over each ready slot, as wide as its share.
+- The bar under a map is the time of the load: a solid mark up for each rise, an open one down for each fall.
+  The arrow keys go from change to change, and all views show the same moment.
+- Without motion a starting slot is half full and a leaving one hatched, so nothing is lost.
+
 Motion
 ------
 
@@ -112,7 +133,8 @@ Motion
   320 ms for sheets. Ease-out (power3.out, cubic-bezier(0.2, 0.7, 0.2, 1)).
 - One orchestrated moment: the slabs of the sign-in drawing settle in sequence. In the
   workspace, motion only answers actions: meters move to new values after an edit, and the
-  previous result dims while a new evaluation computes, so the change is visible.
+  previous result dims while a new evaluation computes, so the change is visible. Only slots that
+  start or leave keep moving, because what they show is still going on.
 - Diagram edges fade with stroke-opacity, never CSS opacity on SVG, which left trails when
   nodes were dragged in Chrome.
 - prefers-reduced-motion turns GSAP off and cuts every CSS animation and transition to 1 ms.

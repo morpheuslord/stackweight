@@ -55,6 +55,8 @@ export interface ToFlowOptions {
   containment?: boolean;
   /** Free-type chips to show expanded, by chip id ("free:<groupId>"). */
   expandedFree?: Set<string>;
+  /** Addresses of the parts that scale: they get a row for their rack. */
+  scaling?: ReadonlySet<string>;
   /** Monthly cost per address, summed into collapsed chips. */
   costs?: Record<string, number>;
 }
@@ -186,7 +188,9 @@ export function toFlow(
       type: r.derived ? "derived" : "resource",
       position: { x: 0, y: 0 },
       ...(groupId ? { parentId: groupId } : {}),
-      data: { resource: r, size: sizeOf(r) },
+      data: opts.scaling?.has(r.address)
+        ? { resource: r, size: sizeOf(r) === "large" ? "large" : "standard", rack: true }
+        : { resource: r, size: sizeOf(r) },
     });
   }
   nodes.push(...chips.values());

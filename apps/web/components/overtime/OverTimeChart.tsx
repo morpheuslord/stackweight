@@ -4,7 +4,9 @@ import { useId, useMemo, useState } from "react";
 import { between } from "@/components/load/Between";
 import { useWidth } from "@/components/history/useWidth";
 import { ticksFor } from "@/components/compare/DayChart";
+import type { Namer } from "@/components/scaling/TimeBar";
 import type { Timeline } from "@/lib/api/types";
+import { nameOf } from "@/lib/scaling";
 import { rateText } from "@/lib/history/flow";
 import { moment, numbered, offered } from "@/lib/overtime";
 import { duration as ms } from "@/lib/format";
@@ -18,7 +20,7 @@ const H = 344;
 const fullest = (use: number[]) => Math.max(0, ...use) * 100;
 
 /** Requests over the time on top, and how full one limit is underneath, on the same clock. */
-export function OverTimeChart({ t }: { t: Timeline }) {
+export function OverTimeChart({ t, name = nameOf }: { t: Timeline; name?: Namer }) {
   const [box, w] = useWidth(860);
   const id = useId();
   const [picked, setPicked] = useState<string | null>(null);
@@ -26,6 +28,11 @@ export function OverTimeChart({ t }: { t: Timeline }) {
   const keys = t.limits.map((l) => `${l.address}|${l.limit}`);
   const chosen = Math.max(0, picked === null ? 0 : keys.indexOf(picked));
   const limit = t.limits[chosen];
+  /** "CPU", with the part in front where several have a limit of that name. */
+  const labelOf = (l: Timeline["limits"][number]) =>
+    t.limits.filter((x) => x.label === l.label).length > 1
+      ? `${name(l.members[0] ?? l.address)} ${l.label}`
+      : l.label;
   const { asked, served } = useMemo(() => offered(t), [t]);
   const marks = useMemo(() => numbered(t).slice(0, 9), [t]);
   const n = t.times_s.length;
@@ -65,7 +72,7 @@ export function OverTimeChart({ t }: { t: Timeline }) {
           (asked[shown] ?? 0) - (served[shown] ?? 0) > 0.05
             ? `${rateText((asked[shown] ?? 0) - (served[shown] ?? 0))} fail`
             : "",
-          limit ? `${String(Math.round(pct[shown] ?? 0))}% of ${limit.label}` : "",
+          limit ? `${String(Math.round(pct[shown] ?? 0))}% of ${labelOf(limit)}` : "",
           `slowest answers ${slowest(shown)}`,
         ].filter(Boolean);
   return (
@@ -82,7 +89,7 @@ export function OverTimeChart({ t }: { t: Timeline }) {
                 setPicked(keys[i] ?? null);
               }}
             >
-              {l.label}
+              {labelOf(l)}
             </button>
           ))}
         </div>
@@ -97,7 +104,7 @@ export function OverTimeChart({ t }: { t: Timeline }) {
             height={H}
             viewBox={`0 0 ${String(w)} ${String(H)}`}
             role="img"
-            aria-label={`Requests a second, up to ${rateText(Math.max(...asked))}${limit ? `, and ${limit.label}, up to ${String(Math.round(fullest(limit.use)))}%` : ""}`}
+            aria-label={`Requests a second, up to ${rateText(Math.max(...asked))}${limit ? `, and ${labelOf(limit)}, up to ${String(Math.round(fullest(limit.use)))}%` : ""}`}
             onPointerMove={(e) => {
               move(e.clientX - e.currentTarget.getBoundingClientRect().left);
             }}

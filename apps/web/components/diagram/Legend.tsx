@@ -1,3 +1,4 @@
+import { RackLegend } from "@/components/scaling/RackLegend";
 import { BandSwatch } from "@/components/ui/BandSwatch";
 import { ReachMark } from "@/components/ui/ReachMark";
 import { REACH_WORD } from "@/lib/access";
@@ -16,12 +17,15 @@ export function Legend({
   actions,
   total,
   peakFactor,
+  scaling = null,
 }: {
   active: LensId[];
   actions: string[];
   /** The monthly total the cost share bars are a share of. */
   total?: number;
   peakFactor?: number;
+  /** Something on the canvas scales; `now` while one moment of a played load is shown. */
+  scaling?: { now: boolean } | null;
 }) {
   return (
     <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1 text-[11.5px] text-ink-2">
@@ -35,7 +39,8 @@ export function Legend({
         : null}
       {active.includes("load") ? (
         <span className="text-ink-3">
-          · at peak{peakFactor && peakFactor !== 1 ? `, ×${count(peakFactor)}` : ""}
+          · {scaling?.now ? "at this moment" : "at peak"}
+          {!scaling?.now && peakFactor && peakFactor !== 1 ? `, ×${count(peakFactor)}` : ""}
         </span>
       ) : null}
       {active.includes("cost") ? (
@@ -101,6 +106,7 @@ export function Legend({
             </span>
           ))
         : null}
+      {scaling ? <RackLegend moving={scaling.now} /> : null}
     </div>
   );
 }

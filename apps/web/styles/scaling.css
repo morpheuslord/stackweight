@@ -1,0 +1,265 @@
+/* What a part that scales looks like. Shape and motion say it; there is no colour in it but for
+   what doesn't work. Without motion a starting slot is half full and a leaving one is hatched. */
+@layer components {
+  .rk-ready,
+  .rk-room {
+    animation: rk-in 180ms var(--ease-out);
+  }
+  .rk-rise {
+    transform: scaleY(0.5);
+    transform-box: fill-box;
+    transform-origin: 50% 100%;
+    animation: rk-rise 1.5s var(--ease-in-out) infinite;
+  }
+  .rk-fall {
+    transform-box: fill-box;
+    transform-origin: 50% 100%;
+    animation: rk-fall 1.8s var(--ease-in-out) infinite;
+  }
+  .rk-wait {
+    animation: rk-wait 1.2s linear infinite;
+  }
+  .rk-shut {
+    animation: rk-shut 260ms var(--ease-out);
+  }
+  @keyframes rk-in {
+    from {
+      fill-opacity: 0;
+    }
+  }
+  @keyframes rk-rise {
+    from {
+      transform: scaleY(0.08);
+    }
+    80%,
+    to {
+      transform: scaleY(0.86);
+    }
+  }
+  @keyframes rk-fall {
+    from {
+      transform: scaleY(1);
+    }
+    85%,
+    to {
+      transform: scaleY(0.12);
+    }
+  }
+  @keyframes rk-wait {
+    to {
+      stroke-dashoffset: -11;
+    }
+  }
+  @keyframes rk-shut {
+    from {
+      transform: translateX(5px);
+    }
+  }
+
+  /* The count that changes, at the corner of a part: solid when it grows, open when it shrinks. */
+  .rk-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    height: 18px;
+    padding: 0 6px 0 5px;
+    border: 1.25px solid var(--ink);
+    border-radius: 9px;
+    font: 650 11px/1 var(--font-sans);
+    font-stretch: 78%;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .rk-tag.up {
+    background: var(--ink);
+    color: var(--paper);
+    animation: rk-up 260ms var(--ease-out);
+  }
+  .rk-tag.down {
+    background: var(--surface);
+    color: var(--ink);
+    animation: rk-down 260ms var(--ease-out);
+  }
+  @keyframes rk-up {
+    from {
+      transform: translateY(6px);
+    }
+  }
+  @keyframes rk-down {
+    from {
+      transform: translateY(-6px);
+    }
+  }
+
+  /* What scales differently between two versions, and what scales in a deployment. */
+  .rk-changes li {
+    display: grid;
+    grid-template-columns: minmax(0, 1.5fr) auto minmax(0, 1fr);
+    align-items: center;
+    gap: 8px 24px;
+    padding: 11px 18px;
+    border-top: 1px solid var(--line);
+    font-size: 13px;
+  }
+  .sheet > .rk-changes li:first-child {
+    border-top: 0;
+  }
+  .hx-preview .rk-changes li {
+    grid-template-columns: minmax(0, 1fr) auto;
+    padding: 9px 14px;
+  }
+  .hx-preview .rk-changes li > :last-child {
+    grid-column: 1 / -1;
+    text-align: left;
+  }
+  .rk-changes li > :last-child:empty {
+    display: none;
+  }
+  .rk-list {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 7px 18px;
+    margin-top: 9px;
+    font-size: 12px;
+    line-height: 16px;
+    color: var(--ink-2);
+  }
+  .rk-list li {
+    display: flex;
+    align-items: flex-end;
+    gap: 8px;
+    min-width: 0;
+  }
+  .hx-node.racked {
+    height: 83px;
+    color: var(--ink);
+  }
+  .hx-node .r {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    margin-top: 6px;
+    font: 600 11.5px/1 var(--font-sans);
+    font-stretch: 84%;
+    font-variant-numeric: tabular-nums;
+  }
+  .hx-node .r s {
+    font-weight: 400;
+    margin-right: 4px;
+  }
+  @media (max-width: 640px) {
+    .rk-changes li {
+      grid-template-columns: minmax(0, 1fr);
+      padding-inline: 16px;
+    }
+  }
+
+  /* The time of a played load, under a map. */
+  .tb {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: 2px 14px;
+    padding: 9px 14px 8px;
+    border-top: 1px solid var(--line);
+    background: var(--surface);
+  }
+  .tb-ask {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px 14px;
+    padding: 8px 14px;
+    border-top: 1px solid var(--line);
+    background: var(--surface);
+    font-size: 12.5px;
+    color: var(--ink-2);
+  }
+  .tb-keys {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    grid-row: span 2;
+  }
+  .tb-say {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    min-width: 0;
+    min-height: 19px;
+    font-size: 12.5px;
+    color: var(--ink-2);
+  }
+  .tb-say b {
+    min-width: 44px;
+    color: var(--ink);
+    font: 650 15px/1.2 var(--font-sans);
+    font-stretch: 78%;
+    font-variant-numeric: tabular-nums;
+  }
+  .tb-say > span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .tb-strip {
+    position: relative;
+    height: 40px;
+    border-radius: 4px;
+    cursor: pointer;
+    touch-action: none;
+    outline: none;
+  }
+  .tb-strip:focus-visible {
+    box-shadow: var(--ring);
+  }
+  .tb-strip svg {
+    display: block;
+    width: 100%;
+    overflow: visible;
+  }
+  @media (max-width: 640px) {
+    .tb {
+      grid-template-columns: minmax(0, 1fr);
+      padding: 8px 10px;
+    }
+    .tb-keys {
+      grid-row: auto;
+    }
+    .tb-say > span {
+      white-space: normal;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+    }
+    .tb-say {
+      min-height: 38px;
+    }
+  }
+
+  /* One group through the time. */
+  .sg {
+    display: grid;
+    grid-template-columns: minmax(190px, 250px) minmax(0, 1fr);
+    gap: 6px 22px;
+    padding: 16px 20px 14px;
+    border-top: 1px solid var(--line);
+  }
+  .sg:first-of-type {
+    border-top: 0;
+  }
+  .sg-face {
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+    min-width: 0;
+  }
+  @media (max-width: 820px) {
+    .sg {
+      grid-template-columns: minmax(0, 1fr);
+      padding: 14px 14px 12px;
+    }
+  }
+}

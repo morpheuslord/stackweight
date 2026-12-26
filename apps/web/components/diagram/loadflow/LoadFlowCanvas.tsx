@@ -12,6 +12,9 @@ import {
   traceOf,
   type LoadFlowModel,
 } from "@/lib/diagram/loadflow";
+import type { Play } from "@/components/scaling/usePlay";
+import { shownRack } from "@/components/scaling/RackRow";
+import { rackWords, type Part } from "@/lib/scaling";
 import { count, percent } from "@/lib/format";
 import { reducedMotion, useGsap } from "@/lib/motion";
 import { LoadFlowContext, type LoadFlowContextValue } from "./context";
@@ -48,20 +51,30 @@ export function offPathBox(model: LoadFlowModel): { x: number; y: number; width:
   return { x: 0, y: model.height + OFF_PATH_GAP, width: Math.max(560, model.width) };
 }
 
-function ariaLabel(n: LoadFlowModel["nodes"][number]): string {
+function ariaLabel(
+  n: LoadFlowModel["nodes"][number],
+  parts: Map<string, Part[]>,
+  play: Play | null,
+): string {
   if (n.kind === "driver")
     return `Entry ${n.label}, ${count(n.driver?.per_second ?? 0)} per second. Enter traces its path.`;
   if (n.kind === "outside") return `${n.label}, ${count(n.inbound)} per second leave the stack`;
   const util =
-    n.utilisation !== null ? `, ${percent(n.utilisation)} at peak` : ", no capacity figure";
+    n.utilisation !== null
+      ? `, ${percent(n.utilisation)} ${play?.at == null ? "at peak" : "now"}`
+      : ", no capacity figure";
   const rank = n.rank === 1 ? ", most load" : n.rank ? `, bottleneck rank ${String(n.rank)}` : "";
-  return `${n.label}, ${percent(n.share)} of traffic, ${count(n.inbound)} per second${util}${rank}`;
+  const rack = shownRack(parts.get(n.id) ?? [], play);
+  const scales = rack ? `. ${rackWords(rack)}` : "";
+  return `${n.label}, ${percent(n.share)} of traffic, ${count(n.inbound)} per second${util}${rank}${scales}`;
 }
 
 export interface LoadFlowCanvasProps {
   model: LoadFlowModel;
   view: GraphView;
   peakFactor: number;
+  parts: Map<string, Part[]>;
+  play: Play | null;
   selected: string | null;
   onSelect: (address: string | null) => void;
   onOpen: () => void;
@@ -77,6 +90,8 @@ export function LoadFlowCanvas({
   model,
   view,
   peakFactor,
+  parts,
+  play,
   selected,
   onSelect,
   onOpen,
@@ -122,7 +137,7 @@ export function LoadFlowCanvas({
         selectable: n.kind === "resource",
         focusable: true,
         draggable: false,
-        ariaLabel: ariaLabel(n),
+        ariaLabel: ariaLabel(n, parts, play),
       })),
     );
     if (model.offPath.length)
@@ -147,7 +162,7 @@ export function LoadFlowCanvas({
         draggable: false,
       });
     return out;
-  }, [model, selected, resources, box.x, box.y, box.width]);
+  }, [model, selected, resources, box.x, box.y, box.width, parts, play]);
 
   const edges = useMemo<TrafficFlowEdge[]>(
     () =>
@@ -186,6 +201,8 @@ export function LoadFlowCanvas({
       labelled,
       maxShare: Math.max(0, ...model.nodes.map((n) => n.share)),
       peakFactor,
+      parts,
+      play,
       animate,
       hoverDriver: setHovered,
       toggleDriver,
@@ -193,7 +210,19 @@ export function LoadFlowCanvas({
         onSelect(address);
       },
     }),
-    [byId, traced, onTrace, labelled, model.nodes, peakFactor, animate, toggleDriver, onSelect],
+    [
+      byId,
+      traced,
+      onTrace,
+      labelled,
+      model.nodes,
+      peakFactor,
+      parts,
+      play,
+      animate,
+      toggleDriver,
+      onSelect,
+    ],
   );
 
   const focusNode = (id: string) => {
@@ -289,8 +318,8 @@ export function LoadFlowCanvas({
             aria-label="Load flow"
           />
         )}
-        <div className="pointer-events-none absolute top-14 left-3 z-10">
-          <div className="pointer-events-auto">
+        <div className="pointer-events-none absolute top-14 left-3 z-10 max-sm:top-[100px] max-sm:right-3">
+          <div className="pointer-events-auto max-sm:overflow-x-auto max-sm:pb-1">
             <TraceSwitch
               drivers={model.drivers}
               traced={pin}
@@ -303,7 +332,11 @@ export function LoadFlowCanvas({
         </div>
         <div className="pointer-events-none absolute inset-x-3 bottom-3 z-10 flex items-end">
           <div className="pointer-events-auto max-w-[min(680px,100%)] rounded-control border border-line bg-surface px-3 py-1.5 shadow-[var(--shadow-1)]">
-            <LoadFlowLegend peakFactor={peakFactor} />
+            <LoadFlowLegend
+              peakFactor={peakFactor}
+              scales={parts.size > 0}
+              now={play?.at != null}
+            />
           </div>
         </div>
       </div>

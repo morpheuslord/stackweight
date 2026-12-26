@@ -27,7 +27,14 @@ import {
   type SimpleKind,
 } from "@/lib/overtime";
 import { humanise } from "@/lib/summary/names";
+import { ScalingView } from "@/components/scaling/ScalingView";
+import type { Namer } from "@/components/scaling/TimeBar";
+import type { Play } from "@/components/scaling/usePlay";
+import type { Part } from "@/lib/scaling";
 import { OverTimeChart } from "./OverTimeChart";
+
+const NO_PARTS: Map<string, Part[]> = new Map();
+const plainName: Namer = (address) => address;
 
 const isSimple = (k: string): k is SimpleKind => PROFILE_KINDS.some((x) => x === k);
 
@@ -37,12 +44,18 @@ export function OverTimeView({
   profile,
   onProfile,
   onSelect,
+  play = null,
+  parts = NO_PARTS,
+  name = plainName,
 }: {
   evaluation: Evaluation;
   /** The scenario's own; null plays the definition's, when it has one. */
   profile: LoadProfile | null;
   onProfile: (p: LoadProfile | null) => void;
   onSelect: (address: string) => void;
+  play?: Play | null;
+  parts?: Map<string, Part[]>;
+  name?: Namer;
 }) {
   const t = evaluation.timeline ?? null;
   return (
@@ -52,7 +65,16 @@ export function OverTimeView({
         {t ? (
           <>
             <Outcome t={t} />
-            <OverTimeChart t={t} />
+            <OverTimeChart t={t} name={name} />
+            {play ? (
+              <ScalingView
+                play={play}
+                parts={parts}
+                balancing={evaluation.load.balancing ?? []}
+                name={name}
+                onSelect={onSelect}
+              />
+            ) : null}
             {t.findings.length ? <Findings t={t} onSelect={onSelect} /> : null}
             <Cost t={t} />
             <Basis t={t} />
@@ -231,6 +253,26 @@ const SEVERITY: Record<LoadFinding["severity"], string> = {
   risk: "close to breaking",
 };
 
+/** What each kind of finding is about, above its sentence. */
+export const KIND_WORDS: Record<LoadFinding["kind"], string> = {
+  overloaded: "More work than it can do",
+  throttled: "Held back by a limit",
+  full: "Full",
+  credits_gone: "Out of CPU credits",
+  surplus_credits: "Pays for extra CPU credits",
+  at_most_instances: "Can't grow any further",
+  slow: "Slower than its goal",
+  errors: "Requests fail",
+  queue_age: "Messages wait too long",
+  too_many_connections: "Too many connections",
+  sharp_rise: "The load rises faster than it grows",
+  no_instances: "Nothing runs yet",
+  flapping: "Grows and shrinks again and again",
+  unseen_load: "Full, and its scaling rule doesn't see it",
+  uneven: "Some instances get much more than others",
+  unnoticed: "Requests go to instances that are gone",
+};
+
 function Findings({ t, onSelect }: { t: Timeline; onSelect: (address: string) => void }) {
   const [all, setAll] = useState(false);
   const list = numbered(t);
@@ -263,6 +305,7 @@ function Findings({ t, onSelect }: { t: Timeline; onSelect: (address: string) =>
                   ? `, because of ${String(numberOf.get(x.caused_by) ?? "")}`
                   : ""}
               </p>
+              <p className="mt-0.5 font-semibold">{KIND_WORDS[x.kind]}</p>
               <p className="mt-0.5">{x.message}</p>
               {x.address ? (
                 <button

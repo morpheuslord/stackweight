@@ -207,6 +207,7 @@ export function timelineMock(e: Evaluation, p: LoadProfile | null | undefined): 
       steady_usd_per_month: String(round(hourly * 730, 2)),
       extra_usd: repeats ? null : String(round(Math.max(0, total - hourly * n), 2)),
       average_instances: {},
+      per_instance_hour: {},
       note: "Requests, data and logs follow the load; servers cost the same all the time.",
     },
     assumptions: [
@@ -221,6 +222,7 @@ export function timelineMock(e: Evaluation, p: LoadProfile | null | undefined): 
         read: null,
       },
     ],
+    scaling: [],
     gaps: [["aws_instance.search", "CPU", "the definition does not say what a search costs"]],
   };
 }

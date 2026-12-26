@@ -3,6 +3,7 @@ import type { AuthConfig, Me, Project, ScanSummary, UploadProgress } from "../ap
 import { SCANS } from "./history/data";
 import { toSummary } from "./history/engine";
 import { lone } from "./lone-scan";
+import { scalingProjects } from "./scaling";
 import { shopProject } from "./shop";
 
 export const mockAuthConfig: AuthConfig = {
@@ -284,6 +285,7 @@ export const mockProjects: Project[] = [
     mine: false,
   },
   shopProject,
+  ...scalingProjects,
   {
     id: "prj_ops1",
     org_id: "org_atlas",
