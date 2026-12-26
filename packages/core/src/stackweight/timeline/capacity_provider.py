@@ -16,6 +16,7 @@ from typing import Final
 
 from stackweight.timeline.billed import Bill
 from stackweight.timeline.facts import value_of
+from stackweight.timeline.stands import Change, Stand
 
 __all__ = ["ManagedHosts", "ManagedScaling", "TaskShare"]
 
@@ -50,6 +51,11 @@ class ManagedScaling:
     most_step: float = 10_000.0
     warm_up: float = 300.0
 
+    @property
+    def moves(self) -> bool:
+        """Whether its number can change."""
+        return self.most > self.fewest
+
 
 @dataclass(slots=True)
 class ManagedHosts:
@@ -58,6 +64,7 @@ class ManagedHosts:
     rule: ManagedScaling
     count: float = 0.0
     wanted: dict[int, float] = field(default_factory=dict)
+    changes: list[Change] = field(default_factory=list)
     _launching: deque[tuple[float, float]] = field(default_factory=deque)
     _warm_at: float = -math.inf
     _looks: float = -math.inf
@@ -72,6 +79,11 @@ class ManagedHosts:
     def paid(self) -> float:
         """Instances paid for: ready or starting."""
         return self.count + sum(n for _, n in self._launching)
+
+    @property
+    def stand(self) -> Stand:
+        """How many of its instances are where."""
+        return Stand(self.rule.fewest, self.rule.most, self.count, self.paid - self.count)
 
     def bill(self, now: float) -> tuple[float, float]:
         """Return what is paid for since the last call: the most at a moment, and the sum."""
@@ -110,6 +122,7 @@ class ManagedHosts:
             more = min(more, rule.most - there)
             if more > 0:
                 self._launching.append((now + rule.ready_after, more))
+                self.changes.append(Change(now, there, there + more, 0.0, "tasks"))
                 self._warm_at = now + rule.warm_up
             return
         if aim >= there - _SMALL:
@@ -120,7 +133,10 @@ class ManagedHosts:
         if now - self._fewer_since >= value_of("ecs.managed_in_s") - _SMALL:
             # Only empty instances go, no more than half of all in a minute.
             left = max(aim, math.ceil(there / 2))
-            self.count = max(self.count - (there - left), 0.0)
+            before, self.count = self.count, max(self.count - (there - left), 0.0)
+            if self.count < before:
+                gone = before - self.count
+                self.changes.append(Change(now, there, there - gone, 0.0, "idle"))
 
 
 @dataclass(slots=True)

@@ -3,6 +3,7 @@
 import { ArrowLeftRight } from "lucide-react";
 import { useMemo, useRef } from "react";
 import { Delta } from "@/components/history/parts";
+import { ScalingChanges } from "@/components/scaling/ScalingChanges";
 import { Button } from "@/components/ui/Button";
 import { Select } from "@/components/ui/Field";
 import { Note } from "@/components/ui/Note";
@@ -343,6 +344,11 @@ function Difference({
             to={to}
           />
         )}
+        {(tab === "price" || tab === "load") && change.scaling?.length ? (
+          <div className="mt-[18px]">
+            <ScalingChanges changes={change.scaling} />
+          </div>
+        ) : null}
       </div>
     </>
   );

@@ -207,6 +207,8 @@ function dimensionLoad(
     demand_peak: u.demand.per_s_peak,
     capacity: u.capacity?.value ?? null,
     utilisation: assessable ? u.util_peak : null,
+    instances: u.instances ?? null,
+    at_start: u.util_at_start ?? null,
     benchmark: benchmarkOf(u),
     reason: u.reason ?? null,
     trace: traceTree(trace, u.trace_id ?? u.demand.trace_id, sources),
@@ -420,6 +422,7 @@ export function toLoad(
     requests: requestsOf(load),
     latency: load.latency,
     hop_shares: load.hop_shares,
+    balancing: load.balancing,
     platforms: load.platforms.map((p) => ({
       source: p.source,
       target: p.target,

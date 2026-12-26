@@ -3,6 +3,8 @@
 import { createContext, useContext } from "react";
 import type { ResourceCost } from "@/lib/api/types";
 import type { EdgeRoutes, Point } from "@/lib/diagram/types";
+import type { Play } from "@/components/scaling/usePlay";
+import type { Part } from "@/lib/scaling";
 import type { LensId, LensStyles } from "@/lib/lenses/types";
 
 export interface DiagramContextValue {
@@ -19,6 +21,9 @@ export interface DiagramContextValue {
   routes: EdgeRoutes;
   /** Where each edge label sits, clear of the nodes, by flow edge id. */
   labelAt: Record<string, Point>;
+  /** What scales, by address, and the moment of the load that is shown. */
+  parts: Map<string, Part[]>;
+  play: Play | null;
   /** The label text printed per flow edge (equal runs merged, busiest few only). */
   labels: Map<string, string>;
 }

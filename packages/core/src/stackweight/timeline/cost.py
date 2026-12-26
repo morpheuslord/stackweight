@@ -35,9 +35,19 @@ from stackweight.timeline.links import at
 from stackweight.timeline.links import number as as_number
 from stackweight.timeline.model import LoadModel, Pool, Station
 from stackweight.timeline.result import CostSeries
+from stackweight.timeline.scales import kept_key
 from stackweight.timeline.simulate import Run
 
-__all__ = ["HOURS_PER_MONTH", "Averages", "averages_of", "cost_series", "monthly_of", "with_counts"]
+__all__ = [
+    "HOURS_PER_MONTH",
+    "Averages",
+    "averages_of",
+    "cost_series",
+    "has_count",
+    "monthly_of",
+    "per_instance",
+    "with_counts",
+]
 
 HOURS_PER_MONTH: Final = 730
 _HOUR: Final = 3600.0
@@ -95,6 +105,7 @@ class Averages:
             (see :func:`~stackweight.estimate.automatic.running_shares`).
         nodes: Average nodes by the address of their pool.
         pods: Average pods by workload.
+        groups: The average count and the resources of each group, by the address it goes by.
     """
 
     counts: dict[str, float] = field(default_factory=dict)
@@ -110,6 +121,7 @@ class Averages:
     running: dict[str, list[float]] = field(default_factory=dict)
     nodes: dict[str, float] = field(default_factory=dict)
     pods: dict[str, float] = field(default_factory=dict)
+    groups: dict[str, tuple[float, tuple[str, ...]]] = field(default_factory=dict)
 
 
 def _mean(values: Sequence[float]) -> float:
@@ -156,10 +168,22 @@ class _Reader:
         return out
 
     def _instances(
-        self, kind: str, label: str, members: Sequence[str], before: float, paid: Sequence[float]
-    ) -> None:
+        self, kind: str, label: str, members: Sequence[str], before: float,
+        paid: Sequence[float], of: str = "",
+    ) -> None:  # fmt: skip
+        """Read the instances of a group whose price is that of ``members``.
+
+        Args:
+            kind: The type of these.
+            label: What the group is called in the result.
+            members: The resources that its instances are billed under.
+            before: The instances that the estimate counts.
+            paid: Those paid for, a step at a time.
+            of: The address the group goes by, where that is another than the first of these.
+        """
         average, shape = self.mean(paid), self.by_hour(paid)
         self.out.shown[label] = average
+        self.out.groups[of or members[0]] = average, tuple(members)
         self._runs(members, paid)
         for address in members:
             self.out.paid[address] = shape
@@ -180,6 +204,7 @@ class _Reader:
         paid = self.run.series.billed[p]
         average, shape = self.mean(paid), self.by_hour(paid)
         self.out.shown[pool.label] = average
+        self.out.groups[pool.address] = average, pool.members
         if pool.group.type == NODE_POOL:
             self._runs(pool.members, paid)
         kept = self.out.nodes if pool.group.type == NODE_POOL else self.out.pods
@@ -203,10 +228,11 @@ class _Reader:
         elif group.elastic is None and (group.scaling is not None or pool.instances != coded):
             members = [a for a in group.paid_by if a in self.graph.resources] or pool.members
             kind = self.graph.resources[members[0]].type
-            self._instances(kind, pool.label, members, coded, paid)
+            self._instances(kind, pool.label, members, coded, paid, pool.address)
         elif group.elastic is not None and group.elastic.kind == "acu":
             average, shape = self.mean(paid), self.by_hour(paid)
             self.out.shown[pool.label] = average
+            self.out.groups[pool.address] = average, pool.members
             own = group.type.startswith("aws_rds_")
             key = "acu_hours_per_month" if own else "capacity_unit_hours_per_month"
             if group.provider == "azure":
@@ -241,7 +267,7 @@ class _Reader:
             for use, whole in zip(self.run.series.occupied[p], paid, strict=True)
         ]
         billed = self.run.series.billed[p]
-        self._instances(pool.group.type, pool.label, pool.members, 1.0, billed)
+        self._instances(pool.group.type, pool.label, pool.members, 1.0, billed, pool.address)
         for address in pool.members:
             hours = self.mean(active) * HOURS_PER_MONTH / len(pool.members)
             self.out.usage[address] = {"active_instance_hours_per_month": hours}
@@ -261,7 +287,8 @@ class _Reader:
             self.out.usage.setdefault(address, {})["provisioned_duration_share"] = share
         if kept.paid_by:
             kind = self.graph.resources[kept.paid_by[0]].type
-            self._instances(kind, kept.paid_by[0], kept.paid_by, kept.count, count)
+            of = kept_key(pool.address)
+            self._instances(kind, kept.paid_by[0], kept.paid_by, kept.count, count, of)
 
     def _peaks(self, paid: Sequence[float]) -> list[float]:
         """Return what is paid when an hour costs the most units that ran in it."""
@@ -308,7 +335,7 @@ class _Reader:
         average = self.mean(paid)
         if average >= self.out.counts.get(payer, 0.0):
             kind = self.graph.resources[payer].type
-            self._instances(kind, pool.label, (payer,), coded, paid)
+            self._instances(kind, pool.label, (payer,), coded, paid, pool.address)
 
     def _station(self, s: int, station: Station) -> None:
         series, members = self.run.series, self.model.pools[station.pool].members
@@ -406,7 +433,12 @@ def merged_usage(usage: UsageMap, averages: Averages) -> UsageMap:
     return out
 
 
-def _per_instance(item: LineItem) -> bool:
+def has_count(type_: str) -> bool:
+    """Whether the estimate multiplies the price of this type by a count in its code."""
+    return type_ in _COUNTS
+
+
+def per_instance(item: LineItem) -> bool:
     """Whether every instance pays ``item`` again: its hours and disks, not the traffic.
 
     Data sent, logs and other figures of the whole load stay the same when more instances
@@ -425,9 +457,19 @@ def monthly_of(items: Sequence[LineItem], averages: Averages) -> dict[int, Decim
         if item.monthly_usd is None:
             continue
         ratio = averages.ratios.get(item.address)
-        scaled = ratio is not None and _per_instance(item)
+        scaled = ratio is not None and per_instance(item)
         out[n] = item.monthly_usd * Decimal(repr(ratio)) if scaled else item.monthly_usd
     return out
+
+
+def _each(averages: Averages, by_count: Mapping[str, Decimal]) -> dict[str, Decimal]:
+    """Return what one more of each group's instances adds to an hour, by its address."""
+    out: dict[str, Decimal] = {}
+    for address, (average, members) in averages.groups.items():
+        usd = sum((by_count.get(m, Decimal(0)) for m in members), Decimal(0))
+        if usd > 0 and average > 0:
+            out[address] = usd / Decimal(repr(average)) / HOURS_PER_MONTH
+    return {k: Decimal(f"{v:.6g}") for k, v in sorted(out.items())}
 
 
 def cost_series(
@@ -452,12 +494,12 @@ def cost_series(
     for n, usd in monthly.items():
         item = items[n]
         if (item.address in averages.paid and item.component_id not in _FEES) and (
-            _per_instance(item)
+            per_instance(item)
             or item.unit.lower().startswith(_FOLLOWS_COUNT)
             or item.component_id == "serverless_capacity"
         ):
             by_count[item.address] = by_count.get(item.address, Decimal(0)) + usd
-        elif not _per_instance(item):
+        elif not per_instance(item):
             by_load += usd
         else:
             flat += usd
@@ -487,6 +529,7 @@ def cost_series(
         usd_per_month=whole.quantize(_CENT) if repeats else None,
         steady_usd_per_month=steady,
         extra_usd=extra,
+        per_instance_hour=_each(averages, by_count),
         average_instances={k: round(v, 3) for k, v in sorted(averages.shown.items())},
         note=note,
     )

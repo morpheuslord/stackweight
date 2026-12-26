@@ -512,7 +512,7 @@ version, and `POST /projects/{project_id}/restores` with `{"scan": "launch"}` ma
 
 | Method and path | Permission | Purpose |
 | --- | --- | --- |
-| `GET /projects/{project_id}/deployments` | `scan.read` | The deployments of a branch's newest scan (`main` by default): framework, clouds, what Kubernetes runs on, role, cost and what each uses of the others; `overlaps`, `crossings` between clouds and the `settings`. The live deployments, the `crossings` and `shared_usd` (free allowances and charges for the whole account) add up to `total_usd` |
+| `GET /projects/{project_id}/deployments` | `scan.read` | The deployments of a branch's newest scan (`main` by default): framework, clouds, what Kubernetes runs on, role, cost, what scales in it (`scaling`, as in [the result](load-model.md#the-result)) and what each uses of the others; `overlaps`, `crossings` between clouds and the `settings`. The live deployments, the `crossings` and `shared_usd` (free allowances and charges for the whole account) add up to `total_usd` |
 | `PUT /projects/{project_id}/deployments` | `project.settings.update` | Replace the settings; needs `If-Match` with the version from `ETag` |
 | `GET /scans/{scan_id}/copies` | `scan.read` | Total, coverage and load of each test or staging copy |
 | `GET /scans/{scan_id}/flow` | `scan.read` | One action of the load definition followed through every deployment and cloud |
@@ -675,8 +675,9 @@ stack with the usage the load produced. The response holds:
 
 - `estimate`: line items, totals, resource states and coverage.
 - `load`: demand and flows (`routing`), demand against capacity per resource and dimension
-  (`utilisation`, with the benchmark entry each capacity came from), `bottlenecks` ranked by
-  peak utilisation with the driver scale at which each saturates (`saturation_scale`), the
+  (`utilisation`, with the benchmark entry each capacity came from, and at the peak with the
+  instances that scaling has by then), `bottlenecks`, the first to be full on top, with the
+  driver scale at which each saturates (`saturation_scale`), the
   `division` of operations and monthly cost per action and resource, monthly `usage` per
   address, the derivation `trace` and `diagnostics`. `null` without definitions.
 - `sweep`: utilisation and monthly cost at a series of driver scales. Interactive

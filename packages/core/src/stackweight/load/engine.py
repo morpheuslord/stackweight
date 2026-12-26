@@ -54,17 +54,18 @@ from stackweight.load.unread import unread_usage
 from stackweight.pricing.source import PriceSource
 from stackweight.progress import StepCallback
 from stackweight.timeline.build import build_model
+from stackweight.timeline.carried import settled_with_scaling
 from stackweight.timeline.empty_cache import with_empty_cache
 from stackweight.timeline.model import LoadModel, Pool
-from stackweight.timeline.sizes import Sizes, sizes_of
+from stackweight.timeline.sizes import Sizes, at_start, sizes_of
 from stackweight.timeline.steady import (
     ActionLatency,
     HandedOut,
     LimitUse,
+    Settled,
     handed_out,
     limits_at,
     steady_latency,
-    steady_state,
 )
 
 __all__ = ["LoadEngine", "LoadResult", "TimeOfDayPoint", "stored_bytes", "time_of_day"]
@@ -201,6 +202,7 @@ class LoadEngine:
         trace = TraceStore()
         peak = resolve_peak_factor(defs, inputs)
         sizes = self.sizes(graph, defs, inputs, excluded)
+        first = at_start(sizes)
         unit = trace.add("one event per second", 1.0, "events/s")
         routings = {
             action: Router().route(defs, {action: (1.0, unit)}, graph, excluded, peak, trace)
@@ -210,11 +212,12 @@ class LoadEngine:
             {
                 action: (
                     routed,
-                    utilisation(routed, graph, self._benchmarks, self._prices, trace, sizes),
+                    utilisation(routed, graph, self._benchmarks, self._prices, trace, first),
                     usage_from_load(routed, graph, self._catalog),
                 )
                 for action, routed in routings.items()
-            }
+            },
+            sizes,
         )
 
     def route(
@@ -271,12 +274,11 @@ class LoadEngine:
     ) -> Sizes:
         """Return the capacities the load model gives the machines and groups that have work.
 
-        They don't depend on how much work it is.
+        They depend on the load only by the instances that scaling adds for it.
         """
-        if routed is None:
-            routed = self._routed(graph, defs, inputs, excluded)
-        rates = self.action_rates(defs, inputs)
-        return sizes_of(build_model(graph, defs, routed, rates, self._benchmarks, self._prices))
+        model = self.model(graph, defs, inputs, excluded, routed=routed)
+        peak = resolve_peak_factor(defs, inputs)
+        return sizes_of(model, *self._settled(model, peak, {}, {}))
 
     def _routed(
         self,
@@ -362,11 +364,13 @@ class LoadEngine:
         routed = self._routed(graph, defs, inputs, excluded, trace)
         usage = self._usage(graph, defs, routed)
         model = self.model(graph, defs, inputs, excluded, routed=routed, stored=stored_bytes(usage))
-        sizes = sizes_of(model)
+        settled = self._settled(model, peak, clusters.pods(usage, 1.0), clusters.pods(usage, peak))
+        sizes = sizes_of(model, *settled)
         utils = self._utils(graph, routed, trace, sizes, clusters, usage, peak)
         if on_step is not None:
             on_step("load", 1, 1)
-        ranked = rank_bottlenecks(utils)
+        left = {pair: size.most / size.peak for pair, size in sizes.items()}
+        ranked = rank_bottlenecks(utils, left)
         if with_saturation:
 
             def at_scale(scale: float) -> list[Utilisation]:
@@ -381,7 +385,7 @@ class LoadEngine:
                 at_scale, utils, on_pair=on_pair if on_step is not None else None
             )
             grown = {
-                pair: (scale * sizes[pair].grown if pair in sizes else scale, method)
+                pair: (scale * left.get(pair, 1.0), method)
                 for pair, (scale, method) in scales.items()
             }
             ranked = fill_saturation(ranked, grown)
@@ -391,12 +395,7 @@ class LoadEngine:
         ]
         diagnostics += [d for d in routed.diagnostics if d not in diagnostics]
         profile = inputs.time_profile or defs.doc.time_profile
-        latency, limits = self._waits(
-            model,
-            peak,
-            clusters.pods(usage, 1.0),
-            clusters.pods(usage, peak),
-        )
+        latency, limits = self._waits(model, peak, *settled)
         rates = self.action_rates(defs, inputs)
         return LoadResult(
             routing=routed,
@@ -416,27 +415,37 @@ class LoadEngine:
         )
 
     @staticmethod
-    def _waits(
+    def _settled(
         model: LoadModel,
         peak: float,
         usual_pods: Mapping[str, float],
         most_pods: Mapping[str, float],
-    ) -> tuple[list[ActionLatency], list[LimitUse]]:
-        """Return the response times and the limits at average and peak load.
+    ) -> tuple[Settled, Settled]:
+        """Return the steady state at average and at peak load, each with the instances it has then.
 
-        A pod autoscaler sets the number of pods whatever the manifest says, so each load has
-        its own: ``usual_pods`` and ``most_pods``, by workload.
+        A pod autoscaler sets the number of pods whatever the manifest says: ``usual_pods`` and
+        ``most_pods`` have it by workload, as the cluster's nodes were counted for them. Every other
+        group gets what its own scaling adds.
         """
         for pool in model.pools:
             pool.instances = _running(pool, usual_pods)
         at_peak = [_running(pool, most_pods) for pool in model.pools]
+        known = {p for p, pool in enumerate(model.pools) if most_pods.keys() >= set(pool.members)}
         average = [a.rate for a in model.actions]
-        high = [r * peak for r in average]
-        low_state = steady_state(model, average)
-        high_state = steady_state(model, high, at_peak) if peak != 1 else low_state
-        latency = steady_latency(model, average, "average", low_state)
-        latency += steady_latency(model, high, "peak", high_state)
-        return latency, limits_at(model, low_state, high_state)
+        low = settled_with_scaling(model, average, fixed=known)
+        if peak == 1:
+            return low, low
+        return low, settled_with_scaling(model, [r * peak for r in average], at_peak, known)
+
+    @staticmethod
+    def _waits(
+        model: LoadModel, peak: float, low: Settled, high: Settled
+    ) -> tuple[list[ActionLatency], list[LimitUse]]:
+        """Return the response times and the limits at average and peak load."""
+        average = [a.rate for a in model.actions]
+        latency = steady_latency(model, average, "average", low)
+        latency += steady_latency(model, [r * peak for r in average], "peak", high)
+        return latency, limits_at(model, low, high)
 
 
 def _running(pool: Pool, pods: Mapping[str, float]) -> float:

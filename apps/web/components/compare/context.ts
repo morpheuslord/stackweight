@@ -1,7 +1,7 @@
 import { createContext, useContext } from "react";
 import type { MarkKind } from "@/components/history/parts";
 import type { EdgeRoutes, Point } from "@/lib/diagram/types";
-import type { Limit } from "@/lib/api/types";
+import type { Limit, ScalingChange } from "@/lib/api/types";
 
 /** What one resource shows on the canvas. */
 export interface NodeFace {
@@ -19,6 +19,8 @@ export interface NodeFace {
   was: Limit | null;
   /** Numbers of the corrections that went in here. */
   fixes: number[];
+  /** How it scales on both sides, where that differs. */
+  scaling?: ScalingChange | null;
 }
 
 export interface EdgeFace {

@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import type { Change } from "@/lib/api/types";
 import { dollars, plural } from "@/lib/history/format";
+import { ScalingChanges } from "@/components/scaling/ScalingChanges";
 import { Delta, Mark } from "./parts";
 
 /** A change in a few lines: both totals and the steps that weigh most. */
@@ -46,6 +47,7 @@ export function ChangePreview({
           and {plural(rest, "smaller change")}
         </p>
       ) : null}
+      <ScalingChanges changes={change.scaling?.slice(0, max)} bare />
       {children}
     </section>
   );

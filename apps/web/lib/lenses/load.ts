@@ -1,5 +1,6 @@
 import { count, percent } from "../format";
 import { trafficByResource } from "../diagram/loadflow";
+import { partsOf, peakWords } from "../scaling";
 import { bandOf } from "./bands";
 import type { Lens, LensStyles } from "./types";
 
@@ -15,13 +16,16 @@ export const MAX_EDGE = 2.6;
  */
 export const loadLens: Lens = (evaluation, view) => {
   const out: LensStyles = { nodes: {}, edges: {} };
+  const parts = partsOf(evaluation.scaling, null, evaluation.load);
   for (const [address, r] of Object.entries(evaluation.load.resources)) {
     if (r.peak_utilisation === null) continue;
+    const scaled = peakWords(parts.get(address));
     out.nodes[address] = {
       bar: {
         value: r.peak_utilisation,
         band: bandOf(r.peak_utilisation),
         label: percent(r.peak_utilisation),
+        ...(scaled ? { title: `${percent(r.peak_utilisation)} at peak, ${scaled}` } : {}),
       },
     };
   }

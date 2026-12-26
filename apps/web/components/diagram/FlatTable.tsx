@@ -3,6 +3,10 @@
 import { ArrowDown, ArrowUp } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Meter } from "@/components/ui/Meter";
+import { ChangeTag, Rack, RackCount } from "@/components/scaling/Rack";
+import { shownRack } from "@/components/scaling/RackRow";
+import type { Play } from "@/components/scaling/usePlay";
+import { peakWords, type Part } from "@/lib/scaling";
 import type { Evaluation, GraphView } from "@/lib/api/types";
 import { cn } from "@/lib/cn";
 import { serviceTag } from "@/lib/diagram/tag";
@@ -58,6 +62,8 @@ export function FlatTable({
   styles,
   selected,
   onSelect,
+  parts,
+  play = null,
 }: {
   view: GraphView;
   evaluation: Evaluation;
@@ -65,10 +71,16 @@ export function FlatTable({
   styles: LensStyles;
   selected: string | null;
   onSelect: (address: string) => void;
+  parts?: Map<string, Part[]>;
+  play?: Play | null;
 }) {
   const [sort, setSort] = useState<{ key: SortKey; desc: boolean }>(() =>
     lenses.includes("cost") ? { key: "cost", desc: true } : { key: "load", desc: true },
   );
+  const scaled = (address: string) => {
+    const words = play?.at == null ? peakWords(parts?.get(address)) : "";
+    return words ? `, ${words}` : "";
+  };
   const [showFree, setShowFree] = useState(false);
   const rows = useMemo<Row[]>(
     () =>
@@ -133,7 +145,7 @@ export function FlatTable({
                       on && "text-ink",
                     )}
                   >
-                    {h.label}
+                    {h.key === "load" && play?.at != null ? "Load now" : h.label}
                     {on ? (
                       sort.desc ? (
                         <ArrowDown aria-hidden size={12} />
@@ -145,6 +157,7 @@ export function FlatTable({
                 </th>
               );
             })}
+            {parts?.size ? <th scope="col">Scales</th> : null}
           </tr>
         </thead>
         <tbody>
@@ -190,7 +203,10 @@ export function FlatTable({
                   <span className="tag">{r.tag}</span>
                 </td>
                 <td className="font-mono text-[12px] text-ink-2">{r.zone}</td>
-                <td className="w-[200px]">
+                <td
+                  className={parts?.size ? "w-[120px]" : "w-[200px]"}
+                  title={scaled(r.address).replace(/^, /, "") || undefined}
+                >
                   {r.load === null ? (
                     <span className="block text-right text-caption text-ink-3">no capacity</span>
                   ) : (
@@ -198,13 +214,13 @@ export function FlatTable({
                       value={r.load}
                       band={band}
                       label={percent(r.load)}
-                      name={`${r.label} utilisation at peak`}
+                      name={`${r.label} utilisation ${play?.at != null ? "now" : "at peak"}${scaled(r.address)}`}
                       thickness={6}
                       labelClassName="text-[12px] font-semibold"
                     />
                   )}
                 </td>
-                <td className="w-[170px] text-right">
+                <td className={cn("text-right", parts?.size ? "w-[110px]" : "w-[170px]")}>
                   {r.free ? (
                     <span className="text-caption text-ink-3">free</span>
                   ) : r.derived && !evaluation.estimate.resources[r.address] ? (
@@ -215,7 +231,10 @@ export function FlatTable({
                     <div className="flex items-center justify-end gap-2">
                       <span
                         aria-hidden
-                        className="h-[3px] w-14 overflow-hidden rounded-[2px] bg-surface-3"
+                        className={cn(
+                          "h-[3px] overflow-hidden rounded-[2px] bg-surface-3",
+                          parts?.size ? "w-6" : "w-14",
+                        )}
                       >
                         <i
                           className="block h-full bg-ink"
@@ -228,6 +247,11 @@ export function FlatTable({
                     </div>
                   )}
                 </td>
+                {parts?.size ? (
+                  <td className="w-[150px]">
+                    <FlatRack parts={parts.get(r.address)} play={play} label={r.label} />
+                  </td>
+                ) : null}
               </tr>
             );
           })}
@@ -252,5 +276,25 @@ export function FlatTable({
         </div>
       ) : null}
     </div>
+  );
+}
+
+function FlatRack({
+  parts,
+  play,
+  label,
+}: {
+  parts: Part[] | undefined;
+  play: Play | null;
+  label: string;
+}) {
+  const rack = parts ? shownRack(parts, play) : null;
+  if (!rack) return null;
+  return (
+    <span className="flex items-center gap-2 whitespace-nowrap">
+      <Rack rack={rack} label={label} />
+      <RackCount rack={rack} className="text-[12px]" />
+      <ChangeTag rack={rack} />
+    </span>
   );
 }

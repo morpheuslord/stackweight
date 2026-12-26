@@ -23,34 +23,13 @@ from stackweight.timeline.calendar import Agenda, Turn
 from stackweight.timeline.facts import value_of
 from stackweight.timeline.scaling import Scaling, WarmPool
 from stackweight.timeline.schema import HostsDef
+from stackweight.timeline.stands import Change, Stand
 from stackweight.timeline.tracker import Standing, Tracker
 
-__all__ = ["Change", "Hosts", "Room", "Scaler", "Watch"]
+__all__ = ["Hosts", "Room", "Scaler", "Watch"]
 
 _SMALL: Final = 1e-9
 _HOUR: Final = 3600.0
-
-
-@dataclass(frozen=True, slots=True)
-class Change:
-    """One change of the number of instances wanted.
-
-    Attributes:
-        at: When.
-        before: The count before.
-        after: The count after.
-        metric: The reading that led to it; 0 when it was something else.
-        why: The metric's name, or ``plan``, ``forecast``, ``work`` (the first instance for new
-            work) or ``idle``.
-        chance: A reading that is over its target by chance led to it, or its end.
-    """
-
-    at: float
-    before: float
-    after: float
-    metric: float
-    why: str = ""
-    chance: bool = False
 
 
 class Watch(NamedTuple):
@@ -99,6 +78,7 @@ class Hosts:
     launching: deque[tuple[float, float]] = field(default_factory=deque)
     unneeded_since: float | None = None
     fewest: float = 0.0
+    changes: list[Change] = field(default_factory=list)
     _bill: Bill = field(default_factory=Bill)
 
     @staticmethod
@@ -124,6 +104,11 @@ class Hosts:
         """Machines paid for: ready or starting."""
         return self.count + sum(n for _, n in self.launching)
 
+    @property
+    def stand(self) -> Stand:
+        """How many of them are where."""
+        return Stand(self.fewest, self.most, self.count, self.paid - self.count)
+
     def bill(self, now: float) -> tuple[float, float]:
         """Return what is paid for since the last call, as :meth:`Scaler.bill`."""
         self._bill.pay(now, self.paid)
@@ -137,13 +122,17 @@ class Hosts:
             more = min(needed, self.most) - self.paid
             if more > 0:
                 ready = now + value_of("cluster_autoscaler.scan_s") + self.ready_after
+                self.changes.append(Change(now, self.paid, self.paid + more, 0.0, "tasks"))
                 self.launching.append((ready, more))
             self.unneeded_since = None
         elif needed < self.count and not self.launching:
             if self.unneeded_since is None:
                 self.unneeded_since = now
             elif now - self.unneeded_since >= value_of("cluster_autoscaler.unneeded_s"):
-                self.count = max(needed, self.fewest)
+                left = max(needed, self.fewest)
+                if left < self.count:
+                    self.changes.append(Change(now, self.count, left, 0.0, "idle"))
+                self.count = left
                 self.unneeded_since = None
         else:
             self.unneeded_since = None
@@ -223,6 +212,7 @@ class Scaler:
         whole: Whether instances come in whole numbers (a table's throughput does not).
         hosts: The machines its containers need.
         changes: Every change of the wanted count.
+        interrupted: The instances a provider took away, and at once started again.
         drain: Seconds an instance that leaves finishes its requests and is still paid for.
         agenda: Its plans, laid over the simulation.
         repeats: Seconds after which the load repeats, for a forecast; 0 when it doesn't.
@@ -237,6 +227,7 @@ class Scaler:
     whole: bool = True
     hosts: Room | None = None
     changes: list[Change] = field(default_factory=list)
+    interrupted: list[Change] = field(default_factory=list)
     drain: float = 0.0
     agenda: Agenda = field(default_factory=Agenda)
     repeats: float = 0.0
@@ -407,6 +398,15 @@ class Scaler:
         name = f"{name} ({called})" if called and called != name else name
         return Watch(low, high, max(asks, self.wanted), name, nearest.seen)
 
+    @property
+    def stand(self) -> Stand:
+        """How many of its instances are where."""
+        low, high = self.bounds
+        starting = sum(n for _, _, n in self._launching)
+        draining = sum(n for _, n in self._leaving)
+        warm = self._pool.there if self._pool is not None else 0.0
+        return Stand(low, high, self.ready, starting, draining, self._placeless, warm)
+
     # Instances that come and go -----------------------------------------------------------------
 
     def arrive(self, now: float, step: float = 0.0) -> None:
@@ -434,6 +434,7 @@ class Scaler:
         gone = min(float(round(gone)) if self.whole else gone, self.ready)
         if gone > 0:
             self._pay(now)
+            self.interrupted.append(Change(now, self.ready, self.ready - gone, 0.0, "interrupt"))
             self.ready -= gone
             self._launch(now, gone)
         return gone
@@ -497,8 +498,9 @@ class Scaler:
             self._leaving.append((now + self.drain, count))
 
     def _set(
-        self, now: float, count: float, metric: float, why: str, *, chance: bool = False
-    ) -> None:
+        self, now: float, count: float, metric: float, why: str, label: str = "", *,
+        chance: bool = False,
+    ) -> None:  # fmt: skip
         """Change the wanted count at once."""
         current = self.wanted
         if abs(count - current) <= _SMALL:
@@ -509,7 +511,7 @@ class Scaler:
             self._added.append((now, count - current))
         else:
             self._remove(now, current - count)
-        self.changes.append(Change(now, current, count, metric, why, chance))
+        self.changes.append(Change(now, current, count, metric, why, chance, label))
 
     # The clock ----------------------------------------------------------------------------------
 
@@ -532,7 +534,7 @@ class Scaler:
         count = self.wanted
         if turn.starts and plan.count is not None:
             count = plan.count
-        self._set(turn.at, min(max(count, low), high), 0.0, "plan")
+        self._set(turn.at, min(max(count, low), high), 0.0, "plan", plan.label)
 
     def _foresee(self, now: float) -> None:
         """Have the instances that the forecast asks for, some time before its hour."""

@@ -1,0 +1,17 @@
+apiVersion: keda.sh/v1alpha1
+kind: ScaledJob
+metadata: {name: reports, namespace: shop}
+spec:
+  pollingInterval: 30
+  maxReplicaCount: 20
+  jobTargetRef:
+    template:
+      spec:
+        restartPolicy: Never
+        containers:
+          - name: reports
+            image: registry.example.com/reports:1
+            resources: {requests: {cpu: 500m, memory: 256Mi}}
+  triggers:
+    - type: aws-sqs-queue
+      metadata: {queueURL: "https://sqs.us-east-1.amazonaws.com/123456789012/reports", queueLength: "1"}

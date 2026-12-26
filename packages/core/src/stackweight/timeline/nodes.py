@@ -30,6 +30,7 @@ from stackweight.timeline.infra import NODE_POOL, Group
 from stackweight.timeline.links import at
 from stackweight.timeline.model import LoadModel, NodeModel, Pool
 from stackweight.timeline.rules import Scaling
+from stackweight.timeline.stands import Change, Stand
 
 __all__ = ["ClusterNodes", "Share", "with_nodes"]
 
@@ -219,6 +220,7 @@ class ClusterNodes:
         added: When nodes were last added, by pool.
         gone: When nodes last went, by pool.
         first: The priority of workloads that have one. Their pods take the place of others.
+        changes: Every change of the nodes, by pool.
     """
 
     model: NodeModel
@@ -234,12 +236,14 @@ class ClusterNodes:
     added: list[float] = field(default_factory=list)
     gone: list[float] = field(default_factory=list)
     first: dict[str, float] = field(default_factory=dict)
+    changes: list[list[Change]] = field(default_factory=list)
     _running: dict[str, int] = field(default_factory=dict)
     _rooms: dict[str, int] = field(default_factory=dict)
     _bills: list[Bill] = field(default_factory=list)
 
     def __post_init__(self) -> None:
-        """Start a bill for every pool."""
+        """Start a bill for every pool, and a list of its changes."""
+        self.changes = self.changes or [[] for _ in self.ready]
         self._bills = [Bill() for _ in self.ready]
 
     @staticmethod
@@ -343,12 +347,14 @@ class ClusterNodes:
                 due = now + self.habits[i][0] + self.ready_after[i]
                 self.launching[i].append((due, wanted - paid))
                 self.added[i] = now
+                self.changes[i].append(Change(now, paid, wanted, 0.0, "room"))
                 self.unneeded[i] = None
             elif wanted < self.ready[i] and not self.launching[i]:
                 since = self.unneeded[i]
                 if since is None:
                     self.unneeded[i] = now
                 elif (left := self._after_removal(i, wanted, since, now)) < self.ready[i]:
+                    self.changes[i].append(Change(now, self.ready[i], left, 0.0, "idle"))
                     self.ready[i], self.gone[i] = left, now
                     if left <= wanted:
                         self.unneeded[i] = None
@@ -394,6 +400,12 @@ class ClusterNodes:
             middle = (low + high) // 2
             low, high = (middle + 1, high) if stays(middle) else (low, middle)
         return low - 1
+
+    def stand(self, i: int) -> Stand:
+        """Return where the nodes of pool ``i`` are."""
+        starting = sum(n for _, n in self.launching[i])
+        most = self.limits[i] if self.limits[i] < MANY_NODES else math.inf
+        return Stand(self.fewest[i], most, self.ready[i], starting)
 
     def pressure(self, i: int) -> float:
         """Return the nodes pool ``i`` needs over the most it may have."""

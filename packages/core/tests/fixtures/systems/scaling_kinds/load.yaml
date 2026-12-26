@@ -1,0 +1,62 @@
+# What visitors do, and a day with a busy evening. Test data, not a measured app.
+version: 1
+
+drivers:
+  users: {kind: count, value: 40000, unit: users}
+  pages_per_user: {kind: rate, value: 60, per: users, every: day}
+  prices_per_user: {kind: rate, value: 60, per: users, every: day}
+  clicks_per_user: {kind: rate, value: 2000, per: users, every: day}
+  reports_per_user: {kind: rate, value: 0.2, per: users, every: day}
+  peak_factor: {kind: count, value: 2.4}
+
+services:
+  stock: {resource: google_spanner_instance.stock, limits: {db_read_per_s: 60}}
+
+actions:
+  view_page:
+    rate: drivers.users * drivers.pages_per_user
+    request:
+      at: aws_ecs_service.web
+      body: 1KB
+      reply: 30KB
+      steps:
+        - {do: compute, time: 80ms, label: Render the page}
+        - {do: db_read, to: google_spanner_instance.stock, receive: 1KB, wait: 8ms, label: Look up the stock}
+  look_at_price:
+    rate: drivers.users * drivers.prices_per_user
+    request:
+      at: aws_lambda_function.prices
+      body: 1KB
+      reply: 2KB
+      steps:
+        - {do: compute, time: 400ms, label: Work out the price}
+  open_cart:
+    rate: drivers.users * drivers.pages_per_user
+    request:
+      at: azurerm_linux_web_app.site
+      body: 1KB
+      reply: 10KB
+      steps:
+        - {do: compute, time: 60ms, label: Show the cart}
+        - {do: db_read, to: azurerm_cosmosdb_sql_container.carts, times: 8, receive: 1KB, wait: 5ms, label: Read the cart}
+  click:
+    rate: drivers.users * drivers.clicks_per_user
+    request:
+      at: azurerm_linux_web_app.site
+      body: 1KB
+      reply: 1KB
+      steps:
+        - {do: queue_message, to: azurerm_eventhub_namespace.clicks, send: 1KB, wait: 2ms, label: Note the click}
+  make_report:
+    rate: drivers.users * drivers.reports_per_user
+    runs_on: kubernetes.kubernetes_scaled_job.shop/reports
+    request:
+      steps:
+        - {do: queue_message, to: aws_sqs_queue.reports, receive: 1KB, wait: 6ms, label: Take it}
+        - {do: compute, time: 40s, label: Make the report}
+
+runtime:
+  - {target: kubernetes.kubernetes_scaled_job.shop/reports, ready_after: 20s}
+  - {target: azurerm_linux_web_app.site, vcpus: 2}
+
+load_profile: {kind: day, peak: 2.4, trough: 0.25, peak_hour: 19, step: 1m}

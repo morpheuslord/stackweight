@@ -148,7 +148,7 @@ How to read the tables:
   some pages are heavier than others.
 - A response time is `no limit` when a limit is over 100%. Then there is no steady state, only a
   growing queue.
-- `HOLDS UNTIL` counts the instances that autoscaling may add, but not the time this takes. That is what
+- `PEAK` and `HOLDS UNTIL` count the instances that autoscaling adds, but not the time this takes. That is what
   [a profile](#load-over-time) shows.
 - Servers that the code declares one by one, are alike and share one action's work are one row, such as
   `aws_instance.a and 2 like it`.
@@ -198,7 +198,7 @@ Not priced:
   aws_lb.web (aws.lb_capacity_units): unknown_input: usage figure active_connections is not set for aws_lb.web
   aws_lb.web (aws.public_ipv4): unknown_input: the code does not say its subnets
 
-Bottlenecks (5 of 5, by peak use):
+Bottlenecks (5 of 5, the first to be full on top):
 RANK  RESOURCE              DIMENSION     PEAK USE  SATURATION SCALE
    1  aws_instance.api[0]   cpu_ms_per_s     18.8%             5.33x
    2  aws_instance.api[1]   cpu_ms_per_s     18.8%             5.33x
@@ -376,19 +376,21 @@ ACTION        LOAD     PER S  IDLE  MEAN   P50   P95   P99
 place_order   average  2.778  48.0  50.4  41.4   119   174
 send_receipt  average  2.778   331   333   309   619   792
 view_page     average  55.56  22.0  23.4  17.5  63.5  96.5
-place_order   peak     5.556  48.0  60.9  46.8   157   241
-send_receipt  peak     5.556   331   345   320   644   828
-view_page     peak     111.1  22.0  29.5  20.3  87.0   141
+place_order   peak     5.556  48.0  52.9  43.1   127   186
+send_receipt  peak     5.556   331   345   320   644   826
+view_page     peak     111.1  22.0  24.7  18.3  67.9   104
 
 Limits (7 of 7, the first to be full on top):
-RESOURCE                   LIMIT                                    AVERAGE   PEAK  HOLDS UNTIL
-aws_instance.worker[0]     requests at once                           23.1%  46.2%        4.33x
-aws_db_instance.main       CPU                                        12.8%  25.6%        7.83x
-aws_autoscaling_group.api  CPU                                        27.1%  54.2%        11.1x
-aws_instance.worker[0]     CPU                                         3.5%   6.9%        28.8x
-aws_autoscaling_group.api  requests at once                            2.2%   5.6%         142x
-aws_autoscaling_group.api  bandwidth                                   0.9%   1.8%         338x
-aws_autoscaling_group.api  connection pool to aws_db_instance.main     0.8%   1.7%         376x
+RESOURCE                   LIMIT                                    AVERAGE   PEAK  SCALED TO    AT START  HOLDS UNTIL
+aws_instance.worker[0]     requests at once                           23.1%  46.2%                               4.33x
+aws_db_instance.main       CPU                                        12.8%  25.6%                               7.83x
+aws_autoscaling_group.api  CPU                                        27.1%  36.1%  3 instances     54.2%        11.1x
+aws_instance.worker[0]     CPU                                         3.5%   6.9%                               28.8x
+aws_autoscaling_group.api  requests at once                            2.2%   3.2%  3 instances      4.8%         142x
+aws_autoscaling_group.api  bandwidth                                   0.9%   1.2%  3 instances      1.8%         338x
+aws_autoscaling_group.api  connection pool to aws_db_instance.main     0.8%   1.1%  3 instances      1.7%         376x
+Peak: with the instances that scaling has by then. At start: the same load with those
+it starts with.
 Holds until: the multiple of the average load at which it is full, with every
 instance its scaling may add.
 
@@ -402,16 +404,22 @@ Without a profile: 1111.66 USD per month
 ...
 ```
 
+At the peak the servers would be 54% busy, over the 50% at which their policy adds one. So `PEAK` and the
+response times are those of the three servers there are by then (`SCALED TO`). `AT START` is what the two that
+the code starts with would have. The two columns are there when scaling adds something. A group that is still
+full at its most instances shows more than 100% under `PEAK`.
+
 ### When one figure is not enough
 
 Close to a limit a response time depends on chance: two measurements of the same system can differ
 by half. Where something is more than 85% busy, the table therefore gets one more column. With
-100,000 users in `evening.yaml` instead of 60,000, the servers are 90% busy at peak:
+100,000 users in `evening.yaml` instead of 60,000, and a group that may not grow, the servers are 90% busy at
+peak:
 
 ```yaml
 name: a good evening
 overrides:
-  aws_autoscaling_group.api: {instance_type: m6i.large}
+  aws_autoscaling_group.api: {instance_type: m6i.large, max_size: 2}
 load_inputs:
   driver_values: {users: 100000}
 ```
@@ -423,7 +431,7 @@ place_order   average   4.63  48.0  55.9  44.4   138    207
 send_receipt  average   4.63   331   339   314   630    807
 view_page     average  92.59  22.0  26.6  19.1  75.6    119
 place_order   peak     9.259  48.0   174  94.2   599  1,128  535 to 663
-send_receipt  peak     9.259   331   453   400   930  1,286
+send_receipt  peak     9.259   331   451   399   923  1,273
 view_page     peak     185.2  22.0  98.5  48.2   359    685  321 to 398
 Range: over 85% busy, chance decides. 8 of 10 measurements of ten minutes
 should be in it.
@@ -804,7 +812,7 @@ Could save 8.00 USD per month: CloudFront Pro flat-rate plan for aws_cloudfront_
 Not priced:
   ...
 
-Bottlenecks (10 of 11, by peak use):
+Bottlenecks (10 of 11, the first to be full on top):
 RANK  RESOURCE                           DIMENSION         PEAK USE  SATURATION SCALE
    1  aws_instance.api[0]                cpu_ms_per_s       1000.0%              0.1x
    2  aws_instance.api[1]                cpu_ms_per_s       1000.0%              0.1x
@@ -833,7 +841,8 @@ Steps the stack's own rules do not allow:
 ...
 ```
 
-- **Bottlenecks** are the resource dimensions that have a capacity, ranked by peak use.
+- **Bottlenecks** are the resource dimensions that have a capacity. The one that is full first when the load
+  grows is on top, counting the instances its scaling may still add.
   Peak use above 100% means the resource cannot carry the peak load. `unbounded` means
   the demand is too large to hold as a number. `--top N` sets how many rows the table
   lists; the JSON has all of them. `load` knows more limits than this table, such as requests at once

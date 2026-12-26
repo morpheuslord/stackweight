@@ -157,7 +157,7 @@ Total: 1542.57 USD per month
 Range: 1272.99 to 1992.37 USD per month
 Coverage: 98% of resources (14 priced, 4 with assumptions, 30 free, 1 not priced, 0 excluded)
 ...
-Bottlenecks (7 of 7, by peak use):
+Bottlenecks (7 of 7, the first to be full on top):
 RANK  RESOURCE              DIMENSION           PEAK USE  SATURATION SCALE
    1  aws_instance.api[0]   cpu_ms_per_s            1.4%             71.4x
    2  aws_instance.api[1]   cpu_ms_per_s            1.4%             71.4x

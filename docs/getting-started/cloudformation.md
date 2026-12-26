@@ -224,7 +224,7 @@ Total: 596.48 USD per month
 Range: 555.82 to 664.24 USD per month
 Coverage: 100% of resources (1 priced, 3 with assumptions, 13 free, 0 not priced, 0 excluded)
 
-Bottlenecks (5 of 5, by peak use):
+Bottlenecks (5 of 5, the first to be full on top):
 RANK  RESOURCE                                 DIMENSION     PEAK USE  SATURATION SCALE
    1  cloudformation.aws_instance.ServerA      cpu_ms_per_s     17.4%             5.76x
    2  cloudformation.aws_instance.ServerB      cpu_ms_per_s     17.4%             5.76x
