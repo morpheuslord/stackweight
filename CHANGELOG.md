@@ -106,6 +106,7 @@ Terraform code is read closer to what Terraform itself makes of it:
 - An ECS service on **Fargate Spot** was shown as priced, at nothing. It is named as not priced now, and a mix
   pays for its tasks on demand. Public addresses of tasks are billed.
 - RDS databases with **extended support** switched off no longer pay for it.
+- **Dedicated instances** name the 2 dollars an hour that AWS adds once for the region. It is not in the total.
 
 ## [1.0.2] - 2026-12-26
 

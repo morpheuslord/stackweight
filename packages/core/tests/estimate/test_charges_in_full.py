@@ -534,6 +534,26 @@ resource "aws_db_instance" "out" {
             ("aws_db_instance.out", "storage"): "11.50",
         },
     ),
+    # 730 h at 0.407. The 2 dollars an hour for the region are said, not added.
+    "dedicated_instances_name_the_region_fee": Case(
+        AWS
+        + """
+resource "aws_instance" "d" {
+  ami           = "ami-1"
+  instance_type = "m5.2xlarge"
+  tenancy       = "dedicated"
+  root_block_device {
+    volume_type = "gp3"
+    volume_size = 50
+  }
+}
+""",
+        {
+            ("aws_instance.d", "instance_hours"): "297.11",
+            ("aws_instance.d", "dedicated_region_fee"): None,
+            ("aws_instance.d", "root_volume_storage"): "4.00",
+        },
+    ),
 }
 
 
