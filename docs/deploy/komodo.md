@@ -207,8 +207,9 @@ Read the [changelog](../project/changelog.md), take a backup, change `STACKWEIGH
 redeploy. The API runs database migrations when it starts. When the changelog names changes of the
 compose file, paste the new one too, with your own edits.
 
-After an upgrade to 1.0.1 the scheduler downloads the prices of the new platforms when it
-starts; scans of stacks that use them are priced again once it is done.
+After an upgrade the scheduler downloads the prices of what the new version knows more of when it
+starts; scans of stacks that use them are priced again once it is done. An upgrade to 1.0.2 also puts
+the scans of each project on its branch `main` and compares them with one another in the background.
 
 ## Troubleshooting
 

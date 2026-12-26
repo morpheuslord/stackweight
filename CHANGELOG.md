@@ -9,6 +9,12 @@ came before it are summed up in its entry.
 
 ## [Unreleased]
 
+## [1.0.2] - 2026-12-26
+
+Reads CloudFormation, CDK, Azure Resource Manager, Bicep and Kubernetes. Keeps every scan like a commit,
+with branches, comparisons and an agent that works like git. Plays loads over time close to what a
+simulation of every request gives, and brings the result to pull requests and alerts.
+
 ### Added
 
 - `runtime.batch`: workers that take several messages from a queue at once and work on them one after

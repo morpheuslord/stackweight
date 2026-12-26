@@ -1,0 +1,7 @@
+# What Stackweight knows about this system. The commands write it; you can edit it too.
+# No password or key belongs here: stackweight login keeps yours in the system's keyring.
+name = "stackweight"
+
+[[deployment]]
+name = "main"
+root = "../../../tmp/f3240/mod/main"
