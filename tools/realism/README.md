@@ -31,7 +31,7 @@ uv run python run.py --json results.json
 
 | Option | Meaning |
 | --- | --- |
-| `--seconds 30` | Length of one run at half load, without its warm-up. Fuller systems are played for longer, up to five minutes, because their queues change more slowly |
+| `--seconds 30` | Length of one run at half load, without its warm-up. Fuller systems are played for longer, up to five minutes, because their queues change more slowly, and so are those that query their database rarely |
 | `--warm 5` | Seconds at the start of each run that do not count |
 | `--repeats 5` | Runs per figure; the median counts, and how far they are apart is shown with it |
 | `--retries 3` | Disturbed runs that are thrown away and played again, for each figure |
@@ -60,6 +60,11 @@ does not count and is played again.
 Virtual machines also change their speed from one minute to the next, by a third and more. So the
 CPU time that a request costs is measured in every run, from outside the containers, and each run
 is compared with a prediction for its own costs.
+
+It changes within a run too, and a database that is 85% full on average is over its limit while the
+machine is slow. The CPU time is therefore read every second, and the prediction is for a machine
+that is now faster and now slower, as it was in that run. The results also have the prediction for
+one steady speed (`steady_`).
 
 ## How it compares
 
