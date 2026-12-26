@@ -64,7 +64,7 @@ class FileReader:
             self.warn("ansible_file_unreadable", f"{rel}: file larger than the YAML limit", rel)
             return None
         try:
-            text = resolved.read_text(encoding="utf-8")
+            text = resolved.read_text(encoding="utf-8-sig")
         except UnicodeDecodeError:
             self.warn("ansible_file_unreadable", f"{rel}: not UTF-8 text", rel)
             return None
@@ -101,7 +101,7 @@ def read_config(path: Path, reader: FileReader) -> dict[str, str]:
         return {}
     parser = configparser.ConfigParser(interpolation=None, strict=False)
     try:
-        parser.read_string(resolved.read_text(encoding="utf-8"))
+        parser.read_string(resolved.read_text(encoding="utf-8-sig"))
     except (configparser.Error, UnicodeDecodeError):
         reader.warn(
             "ansible_config_unreadable", "ansible.cfg could not be read", reader.rel(resolved)

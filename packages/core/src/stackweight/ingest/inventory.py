@@ -155,7 +155,7 @@ def _terraform_roots(base: Path, dirs: dict[Path, list[Path]]) -> list[Path]:
 def _local_module_calls(base: Path, directory: Path, files: list[Path]) -> set[Path]:
     targets: set[Path] = set()
     for path in files:
-        text = path.read_text(encoding="utf-8", errors="replace")
+        text = path.read_text(encoding="utf-8-sig", errors="replace")
         for match in _LOCAL_SOURCE.finditer(text):
             source = match.group(1).replace("\\", "/")
             target = Path(os.path.normpath(base / directory / source))
@@ -169,7 +169,7 @@ def _is_playbook(path: Path) -> bool:
     if path.stat().st_size > MAX_YAML_BYTES:
         return False
     try:
-        text = path.read_text(encoding="utf-8")
+        text = path.read_text(encoding="utf-8-sig")
     except UnicodeDecodeError:
         return False
     if text.lstrip().startswith(_VAULT_HEADER) or not _may_be_playbook(text):

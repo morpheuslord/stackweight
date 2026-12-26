@@ -301,6 +301,14 @@ simulation of every request gives, and brings the result to pull requests and al
 
 ### Fixed
 
+- A load definition or scenario that names a driver the saved load definition does not have, as the
+  Definitions page sends right after "Add driver", stopped the evaluations of everybody for a moment
+  and answered that the engine had stopped. Such drivers are now left out and named in the notes, and
+  an error in one evaluation never reaches the others.
+- When an organisation starts to require two-step sign-in, people who are signed in without it are led
+  to the page where they set it up. They saw "Could not load" on every page before.
+- Files that start with a byte order mark, as some Windows editors save them, are read. Terraform files
+  with one were skipped, and some Kubernetes and Ansible files as well.
 - A YAML file with a date that does not exist, such as `2026-13-45`, a number or `true` that is none, or
   an escape for no character stopped the scan with an error. The file is now named with the line and
   the rest is read; a load definition gets the same message. Such escapes in Terraform, Azure and JSON

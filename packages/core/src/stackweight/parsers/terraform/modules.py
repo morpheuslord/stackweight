@@ -46,7 +46,7 @@ class ModuleResolver:
     def _read_manifest(self) -> dict[str, str]:
         path = self.module_root / MANIFEST
         try:
-            data = json.loads(path.read_text(encoding="utf-8"))
+            data = json.loads(path.read_text(encoding="utf-8-sig"))
         except (OSError, ValueError):
             return {}
         entries = data.get("Modules", []) if isinstance(data, dict) else []
