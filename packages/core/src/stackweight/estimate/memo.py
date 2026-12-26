@@ -49,7 +49,7 @@ class FlowRule:
     Attributes:
         rule: The rule.
         end: The end of the flow whose provider charges.
-        region: That end's region.
+        region: That end's region; for the charge of a gateway in between, the gateway's.
         decision: Whether it fires, and why that cannot be told; ``None`` when it depends on
             the flow's bytes and is decided at every point.
     """

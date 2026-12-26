@@ -336,7 +336,9 @@ def _flow_facts(flow: Flow, graph: EstimateGraph, catalog: Catalog, memo: Pricin
             if decision is None and _bytes_blind(rule):
                 decision = _decide(rule, {"flow": values})
             if decision != (False, None):
-                rules.append(FlowRule(rule, end, _region(graph, end), decision))
+                # A gateway charges at the price of its own region, wherever the data comes from.
+                place = via if via is not None and "via_type" in _reads(rule) else end
+                rules.append(FlowRule(rule, end, _region(graph, place), decision))
     return FlowFacts(values, share_assumed, rules)
 
 

@@ -810,6 +810,38 @@ def test_builtin_cross_az_skips_every_service_of_a_whole_region(service):
     assert [i for i in out if i.rule_id == "aws.cross_az_transfer"] == []
 
 
+def test_a_gateway_charges_at_the_price_of_its_own_region():
+    """Data from Ireland through a gateway in Virginia is processed at Virginia's price."""
+    from stackweight.catalog.loader import Catalog
+
+    prices = MemoryPrices()
+    for region, usd in (("us-east-1", "0.045"), ("eu-west-1", "0.048")):
+        prices.add(
+            f"NAT-{region}",
+            usd,
+            service="AmazonEC2",
+            region=region,
+            unit="GB",
+            productFamily="NAT Gateway",
+            operation="NatGateway",
+            usagetype="NatGateway-Bytes",
+        )
+    items = [
+        resource("aws_instance.far", region="eu-west-1"),
+        res("aws_instance.near", zone="us-east-1a"),
+        res("aws_nat_gateway.n", zone="us-east-1a"),
+    ]
+    flow = Flow(
+        source="aws_instance.far",
+        target="aws_instance.near",
+        via="aws_nat_gateway.n",
+        bytes_per_month=GIB,
+    )
+    out = hidden_line_items(SimpleGraph(items), {}, [flow], Catalog.load_builtin(), prices)
+    (line,) = [i for i in out if i.rule_id == "aws.nat_data_processing"]
+    assert str(line.monthly_usd) == "0.045"
+
+
 def test_cross_az_transfer_charges_the_expected_share_when_the_provider_picks_the_zone():
     items = [
         res("aws_instance.a", zone="us-east-1a"),

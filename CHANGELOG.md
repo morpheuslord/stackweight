@@ -212,6 +212,8 @@ Loads over time and the distribution of requests, found by playing thousands of 
   its own CPU does, so response times came out up to a third too short.
 - AWS: data between servers in several zones and a service without zones (Kinesis, Firehose, Step Functions,
   API Gateway, ECR, Secrets Manager and others) was charged as traffic between zones.
+- Data that a NAT gateway takes in from another region was processed at the price of that region instead of
+  the gateway's own.
 
 ### Security
 
