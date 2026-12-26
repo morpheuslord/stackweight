@@ -18,7 +18,7 @@ from stackweight.timeline.finer import rows_of
 from stackweight.timeline.model import LoadModel
 from stackweight.timeline.profiles import Curve, curve_of
 from stackweight.timeline.rules import hpa_defaults
-from stackweight.timeline.scaling import Scaling
+from stackweight.timeline.scaling import Scaling, Step, StepIn
 from stackweight.timeline.schema import ShapeDef
 from stackweight.timeline.simulate import Happening, Run, simulate
 
@@ -141,6 +141,27 @@ def test_what_happens_at_once_is_not_played_together() -> None:
     use = run.series.use[cpu]
     assert [round(u, 3) for u in use[28:33]] == [0.3, 0.3, 0.6, 0.3, 0.3]
     assert [round(u, 3) for u in use[98:105]] == [0.3, 0.3, 0.45, 0.45, 0.45, 0.3, 0.3]
+
+
+def test_a_group_that_shrinks_too_far_is_not_played_together(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Every second look at 60 to 80% leaves one instance with a third too much work."""
+    rule = Scaling("steps", 1, 8, steps=(Step(85, add=2),), in_steps=(StepIn(80, remove=2),),
+                   under=80, period=60, points_in=3, cooldown_out=600)  # fmt: skip
+    model = scaling(rule, 0.0)
+    load = Curve(5, [1.6] * 1440, repeats=False)
+    quick = simulate(model, load).series
+    monkeypatch.setattr(simulation, "_AT_EASE", 0.0)
+    each = simulate(model, load).series
+    assert max(each.errors[0]) > 0.2
+    for came, tries, served, failed in zip(
+        quick.offered[0], quick.attempts[0], quick.served[0], quick.errors[0], strict=True
+    ):
+        assert 0 <= failed <= 1
+        assert tries >= came * (1 - 1e-6)
+        assert served + came * failed == pytest.approx(came, rel=1e-4)
+    assert math.fsum(quick.errors[0]) == pytest.approx(math.fsum(each.errors[0]), rel=0.02)
 
 
 @pytest.mark.perf

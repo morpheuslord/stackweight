@@ -38,6 +38,8 @@ _BENDS: Final = 0.15
 the average over such steps is within 0.2% of what the average load gives."""
 _FAR: Final = 0.05
 """Steps whose load is further apart than this are not joined by a line."""
+_FAILS: Final = 0.001
+"""Nor are those whose shares of failed requests are: past the end of a line none would be left."""
 
 type Rows = tuple[tuple[float, ...], ...]
 """The multipliers of one step: for each of its parts, one figure per action."""
@@ -99,6 +101,7 @@ def spread_out(series: Series, counts: Sequence[int], breaks: Collection[int] = 
         ends[k] not in breaks
         and all(abs(c[k] - c[k + 1]) <= _FAR * max(c[k], c[k + 1]) for c in series.offered)
         and all(c[k] == c[k + 1] for c in series.ready)
+        and all(abs(e[k] - e[k + 1]) <= _FAILS for _, _, _, e, *_ in series.by_action)
         for k in range(len(counts) - 1)
     ]
     # Which two plays a step lies between, and how far it is from the first to the second.

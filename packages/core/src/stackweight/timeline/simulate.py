@@ -568,6 +568,9 @@ class _Simulation:
             return 1
         if _turns(self.before, rows) or any(s.ready <= 0 for s in self.scalers.values()):
             return 1
+        fewer = max((self.fleet[p] / s.ready for p, s in self.scalers.items()), default=1.0)
+        if fewer > 1 and self.fullest * fewer >= _AT_EASE:
+            return 1  # the instances that are left may have too much to do
         most = min([most, *(int((at - now) / step + 1e-6) for at in self.starts)])
         eased = (
             most >= 2
