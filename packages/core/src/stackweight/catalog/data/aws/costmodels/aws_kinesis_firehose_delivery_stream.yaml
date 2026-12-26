@@ -1,6 +1,5 @@
 # aws_kinesis_firehose_delivery_stream: data taken in, tiered by volume. Records sent straight
-# to it are rounded up to 5 KB each, so small records cost more than their size; the larger of
-# the two is billed. Dynamic partitioning and format conversion are extra.
+# to it are rounded up to the next 5 KB each, so small records cost more than their size. Dynamic partitioning and format conversion are extra.
 type: aws_kinesis_firehose_delivery_stream
 provider: aws
 references:
@@ -9,7 +8,7 @@ components:
   - id: data_ingested
     unit: GB
     unit_bytes: 1073741824
-    quantity: "(has(attrs.kinesis_source_configuration) ? usage.received_bytes_per_month : (usage.messages_per_month * 5120.0 > usage.received_bytes_per_month ? usage.messages_per_month * 5120.0 : usage.received_bytes_per_month)) / unit_bytes"
+    quantity: "(has(attrs.kinesis_source_configuration) ? usage.received_bytes_per_month : (usage.messages_per_month <= 0.0 ? 0.0 : usage.messages_per_month * 5120.0 * double(int((usage.received_bytes_per_month / usage.messages_per_month + 5119.0) / 5120.0)))) / unit_bytes"
     usage_keys: [messages_per_month, received_bytes_per_month]
     filters_checked: 2026-12-24
     price:

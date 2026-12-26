@@ -293,6 +293,61 @@ resource "aws_sns_topic" "f" {
         },
         {"aws_sns_topic.f": {"publishes_per_month": 1e8, "received_bytes_per_month": 1e8 * 2048}},
     ),
+    # The example of the pricing page: records of 35 KB are two units of 25 KB each. Keeping the
+    # data past a day is 0.02 for each shard hour, and past a week 0.023 a GB more.
+    "kinesis_units_and_retention": Case(
+        AWS
+        + """
+resource "aws_kinesis_stream" "s" {
+  name             = "s"
+  shard_count      = 4
+  retention_period = 200
+}
+resource "aws_kinesis_stream" "d" {
+  name             = "d"
+  retention_period = 48
+  stream_mode_details { stream_mode = "ON_DEMAND" }
+}
+""",
+        {
+            ("aws_kinesis_stream.s", "shard_hours"): "43.80",
+            ("aws_kinesis_stream.s", "payload_units"): "7.50",
+            ("aws_kinesis_stream.s", "extended_retention"): "58.40",
+            ("aws_kinesis_stream.s", "long_term_retention"): "2.30",
+            ("aws_kinesis_stream.d", "stream_hours"): "29.20",
+            ("aws_kinesis_stream.d", "data_in"): "8.00",
+            ("aws_kinesis_stream.d", "on_demand_retention"): "1.00",
+        },
+        {
+            "aws_kinesis_stream.s": {
+                "messages_per_month": 267.84e6,
+                "received_bytes_per_month": 267.84e6 * 35 * 1024,
+                "retained_bytes": 100 * GIB,
+            },
+            "aws_kinesis_stream.d": {
+                "messages_per_month": 1e6,
+                "received_bytes_per_month": 100 * GIB,
+                "retained_bytes": 10 * GIB,
+            },
+        },
+    ),
+    # Records of 12 KB are billed as 15 KB: 1430.51 GB at 0.029
+    "firehose_rounds_each_record": Case(
+        AWS
+        + """
+resource "aws_kinesis_firehose_delivery_stream" "f" {
+  name        = "f"
+  destination = "extended_s3"
+}
+""",
+        {("aws_kinesis_firehose_delivery_stream.f", "data_ingested"): "41.48"},
+        {
+            "aws_kinesis_firehose_delivery_stream.f": {
+                "messages_per_month": 1e8,
+                "received_bytes_per_month": 1e8 * 12 * 1024,
+            }
+        },
+    ),
 }
 
 

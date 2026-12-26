@@ -155,7 +155,7 @@ Do not edit it by hand.
 | `aws_kendra_index` | `index_hours` (fixed) |
 | `aws_keyspaces_table` | `read_requests` (usage), `write_requests` (usage), `read_capacity` (fixed), `write_capacity` (fixed), `storage` (usage), `point_in_time_recovery` (usage) |
 | `aws_kinesis_firehose_delivery_stream` | `data_ingested` (usage), `format_conversion` (usage), `dynamic_partitioning` (usage) |
-| `aws_kinesis_stream` | `shard_hours` (fixed), `payload_units` (usage), `stream_hours` (fixed), `data_in` (usage), `data_out` (usage) |
+| `aws_kinesis_stream` | `shard_hours` (fixed), `extended_retention` (fixed), `long_term_retention` (usage), `on_demand_retention` (usage), `payload_units` (usage), `stream_hours` (fixed), `data_in` (usage), `data_out` (usage) |
 | `aws_kinesis_stream_consumer` | `consumer_shard_hours` (usage), `data_read` (usage) |
 | `aws_kinesis_video_stream` | `data_in` (usage), `data_out` (usage), `storage` (usage) |
 | `aws_kinesisanalyticsv2_application` | `processing_units` (fixed), `running_storage` (fixed), `processing_units_given` (usage) |
