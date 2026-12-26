@@ -9,6 +9,7 @@ import { usePreviewImport, useSaveImport } from "@/lib/api/hooks/benchmarks";
 import { capacityText } from "@/lib/benchmarks/format";
 import { TOOLS, type BenchmarkImportInput, type BenchmarkTool } from "@/lib/benchmarks/types";
 import { cn } from "@/lib/cn";
+import { dimensionName } from "@/lib/dimensions";
 import { PROVIDER_NAMES, providerLabel } from "@/lib/providers";
 import { now } from "@/lib/now";
 
@@ -257,7 +258,7 @@ export function ImportForm({ projectId }: { projectId: string }) {
                 key={e.id}
                 className="flex items-baseline justify-between gap-3 border-t border-line pt-1.5 first:border-t-0 first:pt-0"
               >
-                <code className="text-caption text-ink-2">{e.dimension}</code>
+                <span className="text-caption text-ink-2">{dimensionName(e.dimension)}</span>
                 <span className="type-figure text-body text-ink">{capacityText(e)}</span>
               </li>
             ))}

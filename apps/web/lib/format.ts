@@ -108,3 +108,7 @@ export function pace(perSecond: number): string {
   if (perSecond * 3600 >= 1) return `${count(perSecond * 3600)}/h`;
   return `${count(perSecond * 86400)}/day`;
 }
+
+/** "an editor", "a viewer": a word with its article. */
+export const withArticle = (word: string): string =>
+  `${/^[aeiou]/i.test(word) ? "an" : "a"} ${word}`;

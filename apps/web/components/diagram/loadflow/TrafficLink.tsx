@@ -2,6 +2,7 @@
 
 import { EdgeLabelRenderer, type Edge, type EdgeProps } from "@xyflow/react";
 import { cn } from "@/lib/cn";
+import { operationName } from "@/lib/dimensions";
 import { percent } from "@/lib/format";
 import {
   labelPoint,
@@ -67,7 +68,7 @@ export function TrafficLink({ id, data }: EdgeProps<TrafficFlowEdge>) {
         }}
       >
         <title>
-          {`${linkLabel(link)} ${link.operations.join(", ")}`}
+          {`${linkLabel(link)} ${link.operations.map(operationName).join(", ")}`}
           {traced && on ? `, ${linkLabel(link, value)} from ${traced}` : ""}
           {link.rules.length ? `. ${link.rules.join("; ")}` : ""}
         </title>

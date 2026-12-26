@@ -1,3 +1,5 @@
+import { count, dataSize } from "./format";
+
 /** The engine's limits in the short words of tables, charts and meters. */
 const DIMENSION_WORDS: Record<string, string> = {
   api_request_per_s: "requests/s",
@@ -36,4 +38,50 @@ export function dimensionName(dimension: string): string {
       .replaceAll("_", " ")
       .trim()
   );
+}
+
+/** What a link carries, by the engine's name for it. */
+const OPERATION_WORDS: Record<string, string> = {
+  api_request: "requests",
+  db_read: "DB reads",
+  db_write: "DB writes",
+  db_connection: "DB connections",
+  cache_read: "cache reads",
+  cache_write: "cache writes",
+  object_put: "object writes",
+  object_get: "object reads",
+  bytes_in: "in",
+  bytes_out: "out",
+  bytes_stored: "stored",
+  queue_message: "messages",
+  function_invocation: "function calls",
+  function_ms: "function time",
+  cpu_ms: "CPU time",
+  memory_mb: "memory",
+  push_notification: "push messages",
+  log_bytes: "of logs",
+  service_call: "service calls",
+  scan_bytes: "queried",
+  disk_io: "disk operations",
+  disk_bytes: "disk traffic",
+};
+
+/** Plain words for an operation: "queue_message" reads "messages". */
+export function operationName(operation: string): string {
+  return (
+    OPERATION_WORDS[operation] ??
+    operation
+      .replace(/^custom:/, "")
+      .replaceAll("_", " ")
+      .trim()
+  );
+}
+
+/** What moves along a link each second: "62.5 DB reads/s", "1.9 MB/s out", "388 ms/s CPU time". */
+export function flowText(perSecond: number, operation: string): string {
+  const name = operationName(operation);
+  if (/bytes/.test(operation)) return `${dataSize(perSecond)}/s ${name}`;
+  if (/_ms$/.test(operation)) return `${count(perSecond)} ms/s ${name}`;
+  if (operation === "memory_mb") return `${count(perSecond)} MB/s ${name}`;
+  return `${count(perSecond)} ${name}/s`;
 }

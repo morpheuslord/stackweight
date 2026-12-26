@@ -31,7 +31,7 @@ describe("benchmarks screen", () => {
     await userEvent.click(screen.getByRole("button", { name: "Read output" }));
 
     const preview = await screen.findByRole("region", { name: /1 entry read, not saved yet/ });
-    expect(within(preview).getByText("db_read_per_s")).toBeInTheDocument();
+    expect(within(preview).getByText("DB reads/s")).toBeInTheDocument();
     expect(within(preview).getByText("9,120.5 ops/s")).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole("tab", { name: /This project/ }));

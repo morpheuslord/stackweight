@@ -8,7 +8,7 @@
  * adds for them ("driver <name>: ..." and "action <name> rate"). The division matrix does not
  * say which driver caused an action, so division links carry no driver.
  */
-import { count } from "../format";
+import { flowText } from "../dimensions";
 import type {
   Benchmark,
   Bottleneck,
@@ -263,7 +263,7 @@ function edgeLoads(load: ServerLoad): Record<string, EdgeLoad> {
       ops_per_second: ops,
       by_action: byAction,
       monthly_cost: null,
-      label: `${count(ops)} ${operation}/s`,
+      label: flowText(ops, operation),
     };
   }
   // Traffic from clients has no graph edge: it enters from outside the stack.
@@ -283,7 +283,7 @@ function edgeLoads(load: ServerLoad): Record<string, EdgeLoad> {
       ops_per_second: ops,
       by_action: byAction,
       monthly_cost: null,
-      label: `${count(ops)} ${seenBefore ? "requests" : h.operation}/s`,
+      label: flowText(ops, seenBefore ? "requests" : h.operation),
     };
   }
   return out;

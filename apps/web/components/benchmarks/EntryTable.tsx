@@ -5,6 +5,7 @@ import { Fragment, useState, type ReactNode } from "react";
 import { capacityText, dateText, hostOf, scopeText } from "@/lib/benchmarks/format";
 import { splitMatch, type BenchmarkEntry } from "@/lib/benchmarks/types";
 import { cn } from "@/lib/cn";
+import { dimensionName } from "@/lib/dimensions";
 import { MethodMark } from "./MethodMark";
 
 interface EntryTableProps {
@@ -55,7 +56,7 @@ export function EntryTable({ entries, caption, trailing, note }: EntryTableProps
               Configuration
             </th>
             <th scope="col" className="px-3 py-2.5 font-medium">
-              Dimension
+              Limit
             </th>
             <th scope="col" className="px-3 py-2.5 text-right font-medium">
               Capacity
@@ -96,7 +97,7 @@ export function EntryTable({ entries, caption, trailing, note }: EntryTableProps
                         onClick={() => {
                           setOpen(expanded ? null : e.id);
                         }}
-                        className="mt-0.5 rounded-control p-0.5 text-ink-3 hover:bg-surface-3 hover:text-ink"
+                        className="-mt-px rounded-control p-[5px] text-ink-3 hover:bg-surface-3 hover:text-ink"
                       >
                         <ChevronRight
                           aria-hidden
@@ -114,7 +115,7 @@ export function EntryTable({ entries, caption, trailing, note }: EntryTableProps
                     </div>
                   </td>
                   <td className="px-3 py-3">
-                    <code className="text-caption text-ink-2">{e.dimension}</code>
+                    <span className="text-caption text-ink-2">{dimensionName(e.dimension)}</span>
                   </td>
                   <td className="px-3 py-3 text-right">
                     <span className="type-figure block text-lead text-ink">{capacityText(e)}</span>

@@ -5,6 +5,8 @@ import { LoadTable } from "@/components/inspector/LoadTable";
 import { ScenarioBar } from "@/components/scenarios/ScenarioBar";
 import { toBaseline } from "@/lib/api/http-source";
 import type { Bottleneck, DimensionLoad } from "@/lib/api/types";
+import { capacityText } from "@/lib/benchmarks/format";
+import { flowText } from "@/lib/dimensions";
 import { baseline, evaluation, graph } from "../fixtures";
 
 /** Names of the engine that a reader of the page has no use for. */
@@ -97,5 +99,20 @@ describe("limits in plain words", () => {
       hidden_items: [],
     } as unknown as Parameters<typeof toBaseline>[0]);
     expect(card?.first_bottleneck?.detail).toBe("DB writes/s at 200% at peak");
+  });
+});
+
+describe("what a link carries", () => {
+  it("names the operation, and writes bytes as a size", () => {
+    expect(flowText(62.5, "db_read")).toBe("62.5 DB reads/s");
+    expect(flowText(8.33, "queue_message")).toBe("8.33 messages/s");
+    expect(flowText(1_883_333, "bytes_out")).toBe("1.9 MB/s out");
+    expect(flowText(388, "cpu_ms")).toBe("388 ms/s CPU time");
+    expect(flowText(3, "custom:thumb_made")).toBe("3 thumb made/s");
+  });
+
+  it("writes a capacity in bytes as a size", () => {
+    expect(capacityText({ capacity: 18.75e9, unit: "B/s" })).toBe("18.8 GB/s");
+    expect(capacityText({ capacity: 3000, unit: "ops/s" })).toBe("3,000 ops/s");
   });
 });

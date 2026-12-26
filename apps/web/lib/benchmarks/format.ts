@@ -1,11 +1,13 @@
+import { dataSize } from "../format";
 import type { BenchmarkEntry } from "./types";
 
 const figure = new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 });
 const compact = new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 });
 
-/** "3,000 ops/s", "1.2B B/s", or "formula" for a derived entry. */
+/** "3,000 ops/s", "12.5 GB/s", or "formula" for a derived entry. */
 export function capacityText(e: Pick<BenchmarkEntry, "capacity" | "unit">): string {
   if (e.capacity === null) return "From formula";
+  if (e.unit === "B/s") return `${dataSize(e.capacity)}/s`;
   const n = e.capacity >= 1_000_000 ? compact.format(e.capacity) : figure.format(e.capacity);
   return `${n} ${e.unit}`;
 }

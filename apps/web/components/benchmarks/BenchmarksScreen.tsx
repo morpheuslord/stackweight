@@ -22,6 +22,8 @@ import {
   type BenchmarkEntry,
   type BenchmarkMethod,
 } from "@/lib/benchmarks/types";
+import { dimensionName } from "@/lib/dimensions";
+import { withArticle } from "@/lib/format";
 import { EntryTable } from "./EntryTable";
 import { ImportForm } from "./ImportForm";
 import { MethodMark } from "./MethodMark";
@@ -46,7 +48,14 @@ export function filterEntries(entries: BenchmarkEntry[], f: Filters): BenchmarkE
     if (f.dimension && e.dimension !== f.dimension) return false;
     if (f.method && e.method !== f.method) return false;
     if (!q) return true;
-    return [e.id, type ?? "", e.dimension, e.source.title, ...Object.values(e.match).map(String)]
+    return [
+      e.id,
+      type ?? "",
+      e.dimension,
+      dimensionName(e.dimension),
+      e.source.title,
+      ...Object.values(e.match).map(String),
+    ]
       .join(" ")
       .toLowerCase()
       .includes(q);
@@ -86,7 +95,7 @@ function FilterBar({
           id="bench-search"
           type="search"
           value={value.text}
-          placeholder="Search type, dimension or source"
+          placeholder="Search type, limit or source"
           className="pl-8"
           onChange={(e) => {
             onChange({ ...value, text: e.target.value });
@@ -111,7 +120,7 @@ function FilterBar({
         ))}
       </Select>
       <label htmlFor="bench-dimension" className="sr-only">
-        Filter by dimension
+        Filter by limit
       </label>
       <Select
         id="bench-dimension"
@@ -120,10 +129,10 @@ function FilterBar({
           onChange({ ...value, dimension: e.target.value });
         }}
       >
-        <option value="">All dimensions</option>
+        <option value="">All limits</option>
         {dimensions.map((d) => (
           <option key={d} value={d}>
-            {d}
+            {dimensionName(d)}
           </option>
         ))}
       </Select>
@@ -361,7 +370,7 @@ export function BenchmarksScreen({ org, slug }: { org: string; slug: string }) {
                     <ImportForm projectId={p.id} />
                   ) : (
                     <p className="text-caption text-ink-2">
-                      You are a {p.my_role}. Importing results needs editor access; ask a
+                      You are {withArticle(p.my_role)}. Importing results needs editor access; ask a
                       maintainer.
                     </p>
                   )}
