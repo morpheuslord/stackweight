@@ -50,7 +50,7 @@ BASELINES = {
     "azure_aks_platform": Decimal("2247.26"),
     "azure_events": Decimal("53.66"),
     "azure_hub_spoke": Decimal("2056.01"),
-    "azure_scale_set": Decimal("1098.67"),
+    "azure_scale_set": Decimal("1208.92"),  # with 3 data disks of 256 GB at 36.75
     "azure_web": Decimal("283.08"),
     "azure_web_sql": Decimal("2660.20"),
 }

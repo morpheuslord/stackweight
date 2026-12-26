@@ -61,6 +61,12 @@ Terraform code is read closer to what Terraform itself makes of it:
 - Bicep: `loadYamlContent` reads YAML 1.2, as Bicep does. A key or value `on`, `off`, `yes` or `no` was
   taken for true or false, so a condition on it could not be decided and its resource was billed.
 - ARM and Bicep: an `existing` resource no longer lists the size or kind it was made with elsewhere as unknown.
+- ARM and Bicep: an AKS pool with `osDiskSizeGB: 0`, as the published templates have it, gets the default disk
+  of its machine size. It was priced as a disk of 4 GB.
+- ARM and Bicep: the system disk of a machine or scale set that is kept on the host (`diffDiskSettings`) costs
+  nothing. It was priced as a managed disk.
+- Azure: the data disks of a scale set (`data_disk`, `dataDisks`) are priced, one for each instance. They were
+  left out of the total without a word, in every format.
 
 ## [1.0.2] - 2026-12-26
 

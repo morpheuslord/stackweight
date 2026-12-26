@@ -171,6 +171,7 @@ resource "azurerm_linux_virtual_machine_scale_set" "api" {
   }
 
   data_disk {
+    create_option        = "Empty"
     lun                  = 0
     caching              = "ReadOnly"
     storage_account_type = "Premium_LRS"

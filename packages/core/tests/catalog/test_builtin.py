@@ -39,6 +39,7 @@ SPEC_HIDDEN_RULE_IDS = {
     "azure.bandwidth_egress",
     "azure.log_analytics_ingestion",
     "azure.managed_disk_os",
+    "azure.managed_disk_data",
     "gcp.external_ip",
     "gcp.egress",
     "gcp.cloud_logging_ingestion",
