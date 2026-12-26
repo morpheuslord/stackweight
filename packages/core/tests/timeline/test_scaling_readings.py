@@ -197,3 +197,13 @@ def test_an_alarm_that_stays_on_acts_each_minute_after_its_cooldown() -> None:
         scaler.arrive(n * 60.0, 60.0)
         scaler.observe((n + 1) * 60.0, 60.0, 100.0)
     assert [c.at for c in scaler.changes][:3] == [180.0, 240.0, 300.0]
+
+
+def test_an_alarm_counts_who_joined_within_a_step() -> None:
+    """Two that join 20 s into a long step serve when its next reading is used, not one step on."""
+    rule = Scaling("alarm", 2, 20, target=50.0, period=60, points_out=1, points_in=99)
+    scaler = Scaler(rule, ready_after=20.0, ready=2)
+    scaler.observe(60.0, 60.0, 100.0)
+    scaler.arrive(60.0, 60.0)
+    scaler.observe(120.0, 60.0, 100.0)
+    assert [(c.at, c.after) for c in scaler.changes] == [(60.0, 4), (120.0, 8)]

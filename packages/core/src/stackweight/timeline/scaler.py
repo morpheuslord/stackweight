@@ -601,7 +601,7 @@ class Scaler:
             self._foresee(due)
             reading = [t for t in self._followed if t.due <= due + _SMALL]
             for tracker in reading:
-                tracker.read(self._standing(tracker.rule))
+                tracker.read(self._standing(tracker.rule, due))
             if not self.asleep:
                 self._decide(due, reading)
         self._foresee(now)
@@ -631,15 +631,25 @@ class Scaler:
         due, begun, _ = joined
         return any(self._counts_from(r, due, begun) > self._now for r in (self.rule, *self.rules))
 
-    def _standing(self, rule: Scaling) -> Standing:
+    def _standing(self, rule: Scaling, now: float) -> Standing:
+        """Return the group at a moment of the step, with who has joined between its start and then.
+
+        Who joins at that very moment does not count yet, as nobody has seen it.
+        """
+        joined = [x for x in self._launching if x[0] < now - _SMALL]
+        ready = self.ready + sum(n for _, _, n in joined)
         # Before the first instance serves, what waits is counted as if one had it.
-        counted = self.warm(rule) if self.ready > 0 else min(self.wanted, 1.0)
+        counted = min(self.wanted, 1.0)
+        if self.ready > 0:
+            counted = self.warm(rule) + sum(
+                n for due, begun, n in joined if self._counts_from(rule, due, begun) <= now + _SMALL
+            )
         asked = rule.target is not None and rule.cooldown_out > 0 and not rule.warm_up
         if asked and not rule.looks_again:
             # Application Auto Scaling goes by the count that is asked for. What it added last is
             # left out for as long as the cooldown lasts, and nothing more is added before that.
             counted = max(counted, self.wanted)
-        return Standing(counted, self.ready, self.wanted)
+        return Standing(counted, ready, self.wanted)
 
     def _decide(self, now: float, reading: Sequence[Tracker]) -> None:
         """Follow the rules: whoever asks for most, and fewer only when nobody objects."""
@@ -701,7 +711,7 @@ class Scaler:
                           for due, begun, _ in self._cold)  # fmt: skip
             if starting or warming or now - self._last_change < rule.cooldown_in - _SMALL:
                 return math.inf
-        return self._unmoved(max(t.fewest(self._standing(t.rule)) for t in acting))
+        return self._unmoved(max(t.fewest(self._standing(t.rule, now)) for t in acting))
 
     def _unmoved(self, count: float) -> float:
         """Raise a lower count until no rule would add to it again, where they look at that."""
