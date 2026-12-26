@@ -6,6 +6,7 @@ import copy
 import math
 from collections.abc import Callable
 from dataclasses import replace
+from decimal import Decimal
 from itertools import product
 from pathlib import Path
 from typing import Any
@@ -223,3 +224,17 @@ def test_an_empty_cache_keeps_the_stack_in_one_piece(evaluate: Evaluate, caught:
     profile = "{kind: day, peak: 5, trough: 0.3, step: 10m, cold_cache: {at: 12h, warms_in: 20m}}"
     evaluate(*shop("scaling_shop", profile))
     assert len(caught.trials[0].places) == 1
+
+
+def test_a_change_costs_what_it_changes_wherever_it_is_told(
+    evaluate: Evaluate, tmp_path: Path
+) -> None:
+    """The groups it is not in cost the same with and without it, to the cent."""
+    timeline = evaluate(tmp_path, platform(tmp_path, 9, DAY.replace("step: 10m", "step: 1m")))
+    alone = {fix.do: fix.usd_per_month for f in timeline.findings for fix in f.fixes or []}
+    assert timeline.survival is not None
+    both = [step for step in timeline.survival.steps if step.do in alone]
+    assert len(both) > 1
+    for step in both:
+        assert step.usd_per_month is not None
+        assert alone[step.do] == pytest.approx(step.usd_per_month, abs=Decimal("0.02"))

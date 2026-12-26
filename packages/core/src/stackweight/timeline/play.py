@@ -247,9 +247,13 @@ def play_profile(
     extra: Callable[[LoadModel, Run], Decimal | None] | None = None
     if costing is not None:
         usual = {a.name: a.rate * (curve.mean if curve.repeats else 1.0) for a in model.actions}
-        now = costing.capacity(model, run, usual, curve.repeats)
+        before: list[CapacityCost] = []
 
         def added(changed: LoadModel, trial: Run) -> Decimal | None:
+            # The stack as it is, played as the trials are: what doesn't change costs the same.
+            if not before:
+                before.append(costing.capacity(model, trials.usual, usual, curve.repeats))
+            now = before[0]
             then = costing.capacity(changed, trial, usual, curve.repeats)
             # A group without a price adds an unknown amount as soon as its size changes.
             return (then.usd - now.usd).quantize(_CENT) if then.unpriced == now.unpriced else None
