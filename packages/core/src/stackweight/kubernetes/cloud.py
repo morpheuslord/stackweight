@@ -9,6 +9,7 @@ assumed with the reason.
 
 from __future__ import annotations
 
+import math
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Any, Final
@@ -391,6 +392,14 @@ def _google_disk(
     return "google_compute_disk", {"size": size, "type": _set(kind)}
 
 
+def _whole(size: AttrValue) -> AttrValue:
+    """Return a claim's size as the disk that is made for it: clouds sell whole GiB only."""
+    asked = size.value
+    if isinstance(asked, bool) or not isinstance(asked, int | float):
+        return size
+    return size.model_copy(update={"value": math.ceil(asked - 1e-6)})
+
+
 def disk_for(
     owner: Resource, suffix: str, size: AttrValue, name: str | None,
     storage: Mapping[str, Any], facts: CloudFacts,
@@ -400,7 +409,7 @@ def disk_for(
     Args:
         owner: The claim, or the workload whose template makes it.
         suffix: The derived address's suffix.
-        size: The size asked for, in GiB.
+        size: The size asked for, in GiB; the drivers round it up to a whole number.
         name: The storage class the claim names.
         storage: That class's attributes (``provisioner`` and ``parameters``), empty when the
             stack does not declare it.
@@ -420,6 +429,7 @@ def disk_for(
             return carried("kept on the node's own disk, by the storage class of k3s")
         what = f"storage class {name}" if name else "a default storage class"
         return not_known(f"a self-managed cluster brings no disks; {what} is not in the stack")
+    size = _whole(size)
     if facts.cloud == "aws":
         found = _aws_disk(size, name, storage)
     elif facts.cloud == "azure":
