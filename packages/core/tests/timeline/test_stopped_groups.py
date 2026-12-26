@@ -101,3 +101,16 @@ def test_requests_fail_while_an_overloaded_group_is_stopped(tmp_path: Path, at: 
     errors = timeline.actions[0].error_rate
     assert set(errors[int(1210 / size) : int(1790 / size)]) == {1.0}
     assert errors[-1] == 0
+
+
+@pytest.mark.parametrize("step", [15, 17.6875])
+def test_nothing_fails_when_the_requests_end(tmp_path: Path, step: float) -> None:
+    """Two instances at a quarter of their CPU, and then nobody comes any more."""
+    request = {"at": ASG, "steps": [{"do": "compute", "time": "290ms"}]}
+    text = yaml.safe_load(_definition(ASG, 3.72, request))
+    points = [[0, 1], [1200, 1], [1260, 0], [2700, 0], [2820, 2], [3600, 2]]
+    text["load_profile"] = {"kind": "points", "points": points, "step": step}
+    text["runtime"] = [{"target": ASG, "queue_limit": 20}]
+    timeline = _play(tmp_path, {"main.tf": GROUP}, yaml.safe_dump(text))
+    assert max(timeline.actions[0].error_rate) < 0.001
+    assert [f for f in timeline.findings if f.kind == "errors"] == []

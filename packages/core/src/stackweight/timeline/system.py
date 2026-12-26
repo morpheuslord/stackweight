@@ -1164,6 +1164,10 @@ class System:
         servers = station.servers
         busy.use = used
         busy.backlog_ms = 0.0
+        if finished <= 0 and demanded <= 0 and not over:  # nobody comes, so nobody waits
+            busy.chance, busy.wait_ms = 1e-12, 0.0
+            busy.stretch = busy.certain = slowed - 1
+            return
         if over or finished <= 0:
             busy.chance, busy.wait_ms = 1.0, _LONGEST_MS
             busy.stretch, busy.certain = _LONGEST_MS, 0.0

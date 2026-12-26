@@ -121,6 +121,7 @@ Other fixes:
 - RDS databases with **extended support** switched off no longer pay for it.
 - **Dedicated instances** name the 2 dollars an hour that AWS adds once for the region. It is not in the total.
 - An AWS image that is looked up by a **Windows, RHEL or SUSE** name brings its licence.
+- A load that goes down to nothing no longer ends with a moment in which all requests are said to fail.
 
 ### Security
 
