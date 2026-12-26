@@ -35,13 +35,14 @@ The images are the signed ones published for each release
 | `pricing-worker` | `stackweight-server` | Downloads provider price lists and imports uploaded price snapshots. |
 | `scheduler` | `stackweight-server` | Queues the price refreshes on the `PRICING_REFRESH_CRON` schedule, and a look at the alerts every hour. Talks only to Redis and PostgreSQL. |
 | `web` | `stackweight-web` | The web app on port 3000 (Next.js). |
-| `postgres` | `postgres:16-alpine` | Database. |
+| `postgres` | `postgres:19-alpine` | Database. |
 | `redis` | `redis:8-alpine` | Sessions, rate limits and the job queue. |
 | `caddy` | `caddy:2-alpine` | Optional HTTPS front door, in the `tls` profile. |
 
-Data is kept in named volumes: `postgres-data`, `redis-data`, `uploads`, and for Caddy
+Data is kept in named volumes: `postgres-19-data`, `redis-data`, `uploads`, and for Caddy
 `caddy-data` and `caddy-config`. With the default project name they appear as
-`stackweight_postgres-data` and so on in `docker volume ls`.
+`stackweight_postgres-19-data` and so on in `docker volume ls`. `postgres-data` belongs to version 1.0.1
+and earlier, and stays empty on a new installation.
 
 The API, the workers, the scheduler and the web app run as user 10001 with a read-only root
 file system, no Linux capabilities and `no-new-privileges`. PostgreSQL and Redis sit on an

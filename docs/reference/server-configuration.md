@@ -213,6 +213,7 @@ And these are read by Docker Compose from `.env`, to fill in the compose files:
 | `WORKER_MEM_LIMIT`, `PRICING_WORKER_MEM_LIMIT`, `SCHEDULER_MEM_LIMIT` | `2g`, `1g`, `256m` | Compose | Memory limits. |
 | `LAN_HOST` | `localhost` | Komodo | The host's LAN address or name, for the certificate. |
 | `POSTGRES_DIR`, `REDIS_DIR`, `UPLOADS_DIR`, `CADDY_DIR` | `./data/...` | Komodo | Host folders for the data. |
+| `POSTGRES_19_DIR` | `POSTGRES_DIR` with `-19` added | Komodo | Host folder of PostgreSQL 19, to put it on another disk. |
 | `CLOUDFLARE_TUNNEL_TOKEN`, `CLOUDFLARED_VERSION`, `CLOUDFLARED_METRICS_PORT` | none, a pinned version, `20299` | Komodo | The Cloudflare Tunnel. |
 
 ## Administration commands
