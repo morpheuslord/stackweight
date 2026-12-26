@@ -444,7 +444,12 @@ class PaceDef(_Model):
 
 
 class BehaviorDef(_Model):
-    """How fast a group may grow and shrink."""
+    """How fast a group may grow and shrink.
+
+    Attributes:
+        out: How fast it adds instances.
+        in_: How fast it removes them.
+    """
 
     out: PaceDef | None = None
     in_: PaceDef | None = Field(default=None, alias="in")

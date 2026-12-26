@@ -12,6 +12,7 @@ import { DriversPanel } from "@/components/drivers/DriversPanel";
 import { Inspector } from "@/components/inspector/Inspector";
 import { RenameScenarioDialog } from "@/components/scenarios/RenameScenarioDialog";
 import { ScanEnvironment } from "@/components/environments/ScanEnvironment";
+import { usePlay } from "@/components/scaling/usePlay";
 import { ScenarioBar } from "@/components/scenarios/ScenarioBar";
 import { CalcProgressView } from "@/components/ui/CalcProgress";
 import { BandSwatch } from "@/components/ui/BandSwatch";
@@ -104,6 +105,8 @@ export function Workspace({ org, slug, scanId }: { org: string; slug: string; sc
   const load = evaluation?.load;
   const drawn = w.graph.data;
   const view = useMemo(() => (drawn && load ? withTraffic(drawn, load) : drawn), [drawn, load]);
+
+  const play = usePlay(evaluation?.timeline);
 
   const loadRes = load?.resources;
   const bands = useMemo(() => (load ? resourceBands(load) : {}), [load]);
@@ -296,6 +299,7 @@ export function Workspace({ org, slug, scanId }: { org: string; slug: string; sc
                     base={`/${org}/p/${slug}`}
                     project={w.project.data}
                     scanId={scanId}
+                    scaling={evaluation.scaling}
                   />
                 }
                 drivers={w.drivers}
@@ -358,6 +362,7 @@ export function Workspace({ org, slug, scanId }: { org: string; slug: string; sc
                   onProfile={(p) => {
                     editor.setLoad({ load_profile: p });
                   }}
+                  play={play}
                   toolbar={
                     <div className="flex h-8 items-center rounded-control border border-line-2 bg-surface px-2.5 text-[12px] shadow-[var(--shadow-1)]">
                       <CombineSwitch
@@ -374,6 +379,7 @@ export function Workspace({ org, slug, scanId }: { org: string; slug: string; sc
                       actions={evaluation.load.division.actions}
                       total={evaluation.estimate.total_monthly}
                       peakFactor={evaluation.load.peak_factor}
+                      scaling={evaluation.scaling?.length ? { now: play?.at != null } : null}
                     />
                   }
                 />
@@ -408,6 +414,7 @@ export function Workspace({ org, slug, scanId }: { org: string; slug: string; sc
                 onToggle={editor.toggle}
                 scanId={scanId}
                 input={editor.input}
+                play={play}
                 settled={!editor.pending}
                 lenses={lenses}
                 onSelect={setSelected}

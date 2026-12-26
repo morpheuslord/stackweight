@@ -271,6 +271,7 @@ export function evaluationOut(totalUsd: string, dbUsd: string): Schema<"Evaluati
     load: null,
     sweep: null,
     access: [],
+    scaling: [],
     notes: ["The load engine is not connected."],
     sweep_status: "unavailable" as const,
     unpriced: [

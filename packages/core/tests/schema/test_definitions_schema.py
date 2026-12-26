@@ -28,6 +28,18 @@ def test_schema_refuses_unknown_fields_and_lists_sections() -> None:
     assert driver["properties"]["kind"]["enum"] == ["count", "rate"]
 
 
+def test_every_key_about_scaling_says_what_it_means() -> None:
+    models = generate_definitions_schema()["$defs"]
+    for name in ("ScalingDef", "RuleDef", "PlanDef", "WarmPoolDef", "BehaviorDef", "PaceDef",
+                 "BalancingDef", "LoadProfileDef", "EventDef"):  # fmt: skip
+        model = models[name]
+        assert "Attributes:" not in model["description"], name
+        silent = [k for k, p in model["properties"].items() if not p.get("description")]
+        assert silent == [], name
+    pool = models["ScalingDef"]["properties"]["warm_pool"]
+    assert pool["description"] == "Instances kept ready beside the group."
+
+
 def test_cli_exports_definitions_schema(tmp_path) -> None:
     out = tmp_path / "nested" / "schema.json"
     r = CliRunner().invoke(app, ["schema", "export-definitions", str(out)])

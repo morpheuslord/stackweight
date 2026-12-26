@@ -50,7 +50,7 @@ from stackweight.timeline.readers.aws_functions import Kept
 from stackweight.timeline.refill import Refill
 from stackweight.timeline.respond import distribution, moments
 from stackweight.timeline.retrying import Retries
-from stackweight.timeline.scaler import Change, Hosts, Room, Scaler, Watch
+from stackweight.timeline.scaler import Change, Hosts, Room, Scaler, Stand, Watch
 from stackweight.timeline.scaling import Scaling
 from stackweight.timeline.schema import ColdCacheDef
 from stackweight.timeline.signals import Signals
@@ -140,6 +140,8 @@ class Series:
         why: Why they do at the worst moment: ``zone``, ``new``, ``weights`` or ``clients``.
         blind: Share of the requests that go to instances which are gone, by pool where a balancer
             has to notice that.
+        stands: Where the instances of a group are, by pool that scales by rules or is of nodes.
+        units: The same for the throughput of tables, by station.
         beside: By action, for each of its parts that shares a CPU: the share of the answered
             requests that had it, and how long it took them in milliseconds.
     """
@@ -178,6 +180,8 @@ class Series:
     hosts_billed: dict[int, list[float]] = field(default_factory=dict)
     kept: dict[int, list[float]] = field(default_factory=dict)
     beyond_kept: dict[int, list[float]] = field(default_factory=dict)
+    stands: dict[int, list[Stand]] = field(default_factory=dict)
+    units: dict[int, list[Stand]] = field(default_factory=dict)
 
     @property
     def by_action(self) -> list[tuple[list[float], ...]]:
@@ -289,7 +293,9 @@ class Run:
         series: Figures per step.
         changes: Changes of the instance count, by pool.
         table_changes: Changes of a table's provisioned capacity, by station.
-        first: Instances at the first recorded step, by pool.
+        node_changes: Changes of the nodes of a pool, by pool.
+        interrupted: Spot instances that the provider took away, by pool.
+        happenings: What goes wrong on the way.
     """
 
     step_s: float
@@ -297,6 +303,9 @@ class Run:
     series: Series
     changes: dict[int, list[Change]]
     table_changes: dict[int, list[Change]]
+    node_changes: dict[int, list[Change]] = field(default_factory=dict)
+    interrupted: dict[int, list[Change]] = field(default_factory=dict)
+    happenings: Sequence[Happening] = ()
 
 
 @dataclass(slots=True)
@@ -1091,6 +1100,10 @@ class _Simulation:
             series.door_wobble[p].append(system.door_wobble[p])
             if scaler is not None:
                 series.watched.setdefault(p, []).append(scaler.watch)
+                series.stands.setdefault(p, []).append(scaler.stand)
+            elif p in self.node_pools:
+                nodes, n = self.node_pools[p]
+                series.stands.setdefault(p, []).append(nodes.stand(n))
             if p in series.worker_use:
                 series.worker_use[p].append(system.worker_use[p])
             if p in series.occupied:
@@ -1107,6 +1120,8 @@ class _Simulation:
                 rate = sum(outcome.served[i] for i in here)
                 series.waiting[p].append(waiting)
                 series.age[p].append(waiting / rate if rate > 0 else 0.0)
+        for s, table in self.tables.items():
+            series.units.setdefault(s, []).append(table.stand)
         for s, station in enumerate(self.model.stations):
             series.use[s].append(min(system.use[s], 1e6))
             series.lost[s].append(system.lost[s])
@@ -1256,6 +1271,9 @@ def simulate(
     series = Series.of(model)
     for scaler in [*run.scalers.values(), *run.keepers.values(), *run.tables.values()]:
         scaler.changes.clear()
+        scaler.interrupted.clear()
+    for nodes, i in run.node_pools.values():
+        nodes.changes[i].clear()
     times = [n * step for n in range(count)]
     played: list[int] = []
     n = 0
@@ -1276,6 +1294,9 @@ def simulate(
         series,
         {p: s.changes for p, s in (*run.scalers.items(), *run.keepers.items())},
         {s: t.changes for s, t in run.tables.items()},
+        {p: nodes.changes[i] for p, (nodes, i) in run.node_pools.items()},
+        {p: s.interrupted for p, s in run.scalers.items() if s.interrupted},
+        tuple(happenings),
     )
 
 

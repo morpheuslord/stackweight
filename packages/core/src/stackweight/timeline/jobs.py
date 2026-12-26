@@ -17,7 +17,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 
 from stackweight.timeline.queueing import erlang_b
-from stackweight.timeline.scaler import Change, Scaler, Watch
+from stackweight.timeline.scaler import Change, Scaler, Stand, Watch
 from stackweight.timeline.scaling import Jobs
 
 __all__ = ["JobStarter", "batches"]
@@ -91,6 +91,13 @@ class JobStarter(Scaler):
         rule = self.rule
         seen = self._messages / (rule.target or 1.0)
         return Watch(rule.min, rule.max, max(self._asks, self.wanted), "messages", seen)
+
+    @property
+    def stand(self) -> Stand:
+        """The Jobs that work, and those whose container still starts, on average."""
+        rule, placeless = self.rule, self._placeless
+        starting = max(self._paid - self.serving - placeless, 0.0)
+        return Stand(rule.min, rule.max, self.serving, starting, waiting=placeless)
 
     @property
     def paid(self) -> float:

@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, type KeyboardEvent } from "react";
+import { RackLegend } from "@/components/scaling/RackLegend";
 import { BandSwatch } from "@/components/ui/BandSwatch";
 import { count } from "@/lib/format";
 import type { Band } from "@/lib/lenses/types";
@@ -11,10 +12,20 @@ export const LOAD_FLOW_EXPLAINER =
   "Traffic enters on the left, moves through the services your load definition names, and ends at storage or outside. Thicker lines carry more requests.";
 
 /** What the load flow's marks mean, in the canvas's foot. */
-export function LoadFlowLegend({ peakFactor }: { peakFactor: number }) {
+export function LoadFlowLegend({
+  peakFactor,
+  scales = false,
+  now = false,
+}: {
+  peakFactor: number;
+  /** Something on the canvas scales. */
+  scales?: boolean;
+  /** The canvas shows one moment of it. */
+  now?: boolean;
+}) {
   return (
     <div className="flex flex-col gap-1 text-[11.5px] text-ink-2">
-      <p className="text-ink">{LOAD_FLOW_EXPLAINER}</p>
+      {now ? null : <p className="text-ink">{LOAD_FLOW_EXPLAINER}</p>}
       <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1">
         <span className="inline-flex items-center gap-1.5">
           <svg width="34" height="14" aria-hidden>
@@ -36,7 +47,9 @@ export function LoadFlowLegend({ peakFactor }: { peakFactor: number }) {
           </span>
         ))}
         <span className="text-ink-3">
-          utilisation at peak{peakFactor !== 1 ? ` (×${count(peakFactor)})` : ""}, rates average
+          {now
+            ? "utilisation and rates of this moment"
+            : `utilisation at peak${peakFactor !== 1 ? ` (×${count(peakFactor)})` : ""}, rates average`}
         </span>
         <span className="inline-flex items-center gap-1.5">
           <span
@@ -47,6 +60,7 @@ export function LoadFlowLegend({ peakFactor }: { peakFactor: number }) {
           </span>
           top bottlenecks
         </span>
+        {scales ? <RackLegend moving={now} /> : null}
       </div>
     </div>
   );

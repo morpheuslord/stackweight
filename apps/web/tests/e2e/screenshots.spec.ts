@@ -9,6 +9,7 @@ const WORKSPACE = "/atlas-team/p/dating-app/scans/scan_14";
 
 const PROJECT = "/atlas-team/p/dating-app";
 const SHOP = "/atlas-team/p/storefront/scans/scan_s4";
+const SCALING = "/atlas-team/p/scaling-shop/scans/scan_scaling-shop";
 
 const shots: { name: string; path: string; ready: (page: Page) => Promise<void> }[] = [
   {
@@ -98,6 +99,19 @@ const shots: { name: string; path: string; ready: (page: Page) => Promise<void> 
   { name: "outside-requests", path: SHOP, ready: view("Requests") },
   { name: "workspace-access", path: WORKSPACE, ready: lens("Access") },
   { name: "workspace-requests", path: WORKSPACE, ready: view("Requests") },
+  { name: "scaling-map", path: SCALING, ready: atHour("Network", 15.63) },
+  { name: "scaling-load-flow", path: SCALING, ready: atHour("Load flow", 18.6) },
+  { name: "scaling-over-time", path: SCALING, ready: atHour("Over time", 15.63) },
+  {
+    name: "scaling-compare",
+    path: `${PROJECT}/compare?from=21&to=22`,
+    ready: async (p) => {
+      const changed = p.getByRole("region", { name: "What scales differently" });
+      await expect(changed).toBeVisible();
+      await changed.scrollIntoViewIfNeeded();
+      await p.waitForTimeout(600);
+    },
+  },
   {
     name: "inspector",
     path: WORKSPACE,
@@ -201,6 +215,21 @@ function view(name: string) {
     );
     await page.mouse.move(0, 0);
     await page.waitForTimeout(800);
+  };
+}
+
+/** Shows one view of the stack that scales, at an hour of the day that was played. */
+function atHour(name: string, hour: number) {
+  return async (page: Page) => {
+    const strip = page.getByRole("slider", { name: "Moment of the load" }).first();
+    await expect(page.locator("[data-rack]").first()).toBeVisible();
+    const box = await strip.boundingBox();
+    await strip.click({ position: { x: ((box?.width ?? 0) * hour) / 24, y: 20 } });
+    await page.getByRole("radio", { name, exact: true }).click();
+    if (name === "Over time")
+      await page.getByRole("region", { name: "What scales, and when" }).scrollIntoViewIfNeeded();
+    await page.mouse.move(0, 0);
+    await page.waitForTimeout(900);
   };
 }
 

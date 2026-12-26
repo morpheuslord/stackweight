@@ -6,7 +6,15 @@
  * decimal text, and lib/api/history-source.ts reads it. A missing price stays null, never 0.
  */
 import type { Schema } from "./paths";
-import type { Framework, GraphView, JSONValue, Provider, ScanSummary } from "./types";
+import type {
+  Framework,
+  GraphView,
+  JSONValue,
+  Provider,
+  Scales,
+  ScalingChange,
+  ScanSummary,
+} from "./types";
 
 /** Why a step moved the price; `packages/core/src/stackweight/history/model.py` explains each. */
 export type StepKind = "add" | "remove" | "change" | "follow" | "load" | "price" | "priced";
@@ -267,6 +275,8 @@ export interface Change {
   steps: Step[];
   resources: ResourceChange[];
   deployments: DeploymentChange[];
+  /** Parts that scale differently, those that can cost most first. */
+  scaling?: ScalingChange[];
   scenes: LoadScene[];
   match: { matched: number; renamed: number; only_before: number; only_after: number };
   summary: string;
@@ -376,6 +386,8 @@ export interface DeploymentView extends Deployment {
   cluster: string | null;
   /** What it takes from other deployments. */
   uses: { deployment: string; address: string; label: string }[];
+  /** What scales in it. */
+  scaling?: Scales[];
 }
 
 /** The same real thing, declared by several deployments. */

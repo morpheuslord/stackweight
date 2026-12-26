@@ -36,6 +36,7 @@ import {
   toSummary,
   totalOf,
 } from "./engine";
+import { scales, scalingOf } from "./scaling";
 
 interface MockBranch {
   id: string;
@@ -303,6 +304,7 @@ export function systemView(): SystemView {
     resources: { base: 34, photos: 9, reports: 3, feed: 6 }[d.name] ?? 0,
     cluster: settings.clusters[d.name] ?? null,
     uses: USES[d.name] ?? [],
+    scaling: scalingOf(head, d.name),
   }));
   const staging = {
     name: "staging",
@@ -317,6 +319,16 @@ export function systemView(): SystemView {
     resources: 28,
     cluster: null,
     uses: [],
+    scaling: [
+      scales("aws_autoscaling_group.api", {
+        unit: "instances",
+        by: "target tracking",
+        now: 1,
+        low: 1,
+        high: 2,
+        triggers: [{ kind: "rule" as const, text: "CPU over 60%" }],
+      }),
+    ],
   };
   const rank = (name: string) => {
     const i = settings.order.indexOf(name);
