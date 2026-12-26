@@ -30,6 +30,8 @@ jobs:
       - run: uv sync
       - run: uv run ruff check .
       - run: uv run ruff format --check .
+      # The rules of Codacy's scan; what it skips is in .pylintrc.
+      - run: git ls-files -z '*.py' | xargs -0 uv run --isolated --only-group pylint pylint --score=n
       - run: uv run mypy packages/core/src apps/server/src
 
   test-core:

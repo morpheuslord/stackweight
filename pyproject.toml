@@ -36,6 +36,12 @@ dev = [
     "pytest-asyncio>=1.5,<2",
     "respx>=0.23.1",
 ]
+# Finds what the Pylint of Codacy's scan finds, before it does; compare the two when this moves.
+# Codacy runs it without the project's dependencies, so it has a group of its own:
+# uv run --isolated --only-group pylint pylint
+pylint = [
+    "pylint==4.2.0",
+]
 docs = [
     "mkdocs>=1.6.1,<2",
     "mkdocs-material>=9.6,<10",

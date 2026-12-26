@@ -5,6 +5,9 @@ name: Codacy
 # something here are run: Trivy (no patterns without a token), the deprecated Pylint 1.9, PMD
 # (Java/Apex) and remark-lint (same checks as markdownlint) are left out. Paths are in .codacy.yml.
 #
+# Nothing is open on the code scanning page, so any finding is a new one and fails its job. It is
+# uploaded first. The lint job in ci.yml and pre-commit run the same Pylint rules sooner.
+#
 # CODACY_PROJECT_TOKEN (repository secret) is optional: without it the CLI runs its tools with
 # their default configuration; with it, the repository's Codacy settings are used.
 
@@ -47,7 +50,7 @@ jobs:
           output: results.sarif
           format: sarif
           gh-code-scanning-compat: true
-          # Report everything; the build is not failed on findings.
+          # Report everything here; the last step fails the job on findings.
           max-allowed-issues: 2147483647
           upload: false
       # An outage of a minute fails a second try that comes at once, so each one waits first. The last
@@ -67,7 +70,7 @@ jobs:
           output: results.sarif
           format: sarif
           gh-code-scanning-compat: true
-          # Report everything; the build is not failed on findings.
+          # Report everything here; the last step fails the job on findings.
           max-allowed-issues: 2147483647
           upload: false
       - name: Wait three minutes if that failed too
@@ -83,7 +86,7 @@ jobs:
           output: results.sarif
           format: sarif
           gh-code-scanning-compat: true
-          # Report everything; the build is not failed on findings.
+          # Report everything here; the last step fails the job on findings.
           max-allowed-issues: 2147483647
           upload: false
       # The CLI can write several runs even for one tool, and code scanning takes one run per
@@ -98,6 +101,7 @@ jobs:
                   | .results = [$all[].results[]? | del(.ruleIndex)]]' results.sarif > merged.sarif
             mv merged.sarif results.sarif
             echo "runs=$(jq '.runs | length' results.sarif) results=$(jq '.runs[0].results | length' results.sarif)"
+            echo "results=$(jq '.runs[0].results | length' results.sarif)" >> "$GITHUB_OUTPUT"
             echo "upload=true" >> "$GITHUB_OUTPUT"
           fi
       - name: List ${{ matrix.tool }} findings
@@ -116,3 +120,15 @@ jobs:
         with:
           sarif_file: results.sarif
           category: codacy-${{ matrix.tool }}
+      - name: Stop on ${{ matrix.tool }} findings
+        env:
+          RESULTS: ${{ steps.found.outputs.results }}
+        run: |
+          if [ -z "$RESULTS" ]; then
+            echo "::error::${{ matrix.tool }} wrote no report, so nothing was checked"
+            exit 1
+          elif [ "$RESULTS" != 0 ]; then
+            tools/ci/sarif-summary.sh results.sarif
+            echo "::error::${{ matrix.tool }} findings to fix before the merge, listed above: $RESULTS"
+            exit 1
+          fi

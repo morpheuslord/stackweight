@@ -9,7 +9,7 @@
 ## Checklist
 
 - [ ] Tests added or updated, and `uv run pytest` passes
-- [ ] `uv run ruff check .`, `uv run ruff format --check .` and `uv run mypy packages/core/src apps/server/src` pass
+- [ ] `uv run ruff check .`, `uv run ruff format --check .`, Pylint and `uv run mypy packages/core/src apps/server/src` pass
 - [ ] For web changes: `pnpm lint`, `pnpm typecheck`, `pnpm test` and `pnpm build` pass in `apps/web`
 - [ ] Docs, `CHANGELOG.md` and `.env.example` updated where the change affects them
 - [ ] No secrets, real keys or real customer stacks in the change
