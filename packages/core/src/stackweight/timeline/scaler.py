@@ -650,7 +650,7 @@ class Scaler:
     def is_quick(self) -> bool:
         """Whether the next moments decide a lot: a queue is soon long or gone after a change."""
         changed = self._now - self._last_change < _AFTER_S
-        return changed and any(t.reads_a_moment for t in self._followed)
+        return changed and any(t.runs_away for t in self._followed)
 
     def _is_cold(self, joined: tuple[float, float, float]) -> bool:
         due, begun, _ = joined

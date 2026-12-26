@@ -27,6 +27,10 @@ OF_THE_GROUP: Final[frozenset[ScalingMetric]] = frozenset(
 """Metrics that are one figure for the group and no average over its instances."""
 _AT_THE_MOMENT: Final[frozenset[ScalingMetric]] = frozenset({"queue", "backlog", "queue_age"})
 """Metrics that are read off at one moment; the others are averages of the period."""
+_LIKE_A_QUEUE: Final[frozenset[ScalingMetric]] = frozenset(
+    {*_AT_THE_MOMENT, "waiting", "response_time", "response_time_p95", "response_time_p99"}
+)
+"""Metrics that grow with a queue and not with the load."""
 _NOT_WAKING: Final[frozenset[ScalingMetric]] = frozenset({"cpu", "memory"})
 """What cannot start the first instance, because without one there is nothing to measure."""
 _SMALL: Final = 1e-9
@@ -276,9 +280,9 @@ class Tracker:
         return self.value / max(rule.target or rule.steps[0].above, _SMALL)
 
     @property
-    def reads_a_moment(self) -> bool:
-        """Whether its metric is the length of a queue, which one long step can carry far away."""
-        return self.rule.metric in _AT_THE_MOMENT
+    def runs_away(self) -> bool:
+        """Whether its metric is as long as a queue, which one long step can carry far away."""
+        return self.rule.metric in _LIKE_A_QUEUE
 
     @property
     def pressing(self) -> bool:

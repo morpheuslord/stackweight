@@ -413,8 +413,8 @@ per step. Each step:
 
 A step may be long, such as half an hour of a week, and an autoscaler acts within seconds. So where a
 group scales, a step is played in parts of two minutes at the most, and of 20 seconds while the load
-turns or instances are on their way. For five minutes after a change of workers that follow the length of
-a queue it is 10 seconds, since their queue is soon long or gone. The figures of the step are those of its parts: averages for rates,
+turns or instances are on their way. For five minutes after a change of a group that follows the length of
+a queue or its response time it is 10 seconds, since both are soon long or gone. The figures of the step are those of its parts: averages for rates,
 times and use, the most for what is paid at one moment. A reading is used and an instance is billed at
 its own time, whatever the steps. The other way round, a few steps with nearly the same load are played as
 one while nothing is close to a limit, and what lies between is on the line that joins them.

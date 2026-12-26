@@ -21,7 +21,7 @@ from stackweight.timeline.finer import rows_of, spread_out
 from stackweight.timeline.model import LoadModel
 from stackweight.timeline.profiles import Curve, curve_of
 from stackweight.timeline.rules import hpa_defaults
-from stackweight.timeline.scaling import Scaling, Step, StepIn
+from stackweight.timeline.scaling import Limit, Scaling, Step, StepIn
 from stackweight.timeline.schema import ShapeDef
 from stackweight.timeline.simulate import Happening, Run, simulate
 
@@ -119,6 +119,20 @@ def test_a_short_queue_goes_up_and_down_by_chance(tmp_path: Path) -> None:
     """
     load = "kind: points, points: [[0, 1], [28800, 1]]"
     assert pods_of_keda(tmp_path, 5, "1s", 1, load) == pytest.approx(10.6, rel=0.12)
+
+
+@pytest.mark.parametrize("step", [120, 600])
+def test_response_times_are_looked_at_closely_after_every_change(step: float) -> None:
+    """One instance too few and they rise tenfold within a minute."""
+    rule = Scaling("group", 1, 20, metric="response_time_p95", target=800, period=10, points_in=5,
+                   scale_in_ratio=0.9, window_in=300, out_limits=(Limit(15, count=1),),
+                   in_limits=(Limit(60, share=0.1),))  # fmt: skip
+    model = scaling(rule, 0.0)
+    load = [(0.0, 1.0), (4.0, 4.0), (8.0, 1.0)]
+    count, time, _ = figures(simulate(model, shape(step, load)))
+    exact = figures(simulate(model, shape(10, load)))
+    assert count == pytest.approx(exact[0], rel=0.08)
+    assert time == pytest.approx(exact[1], rel=0.15)
 
 
 def test_a_group_that_stays_plays_whole_steps() -> None:
