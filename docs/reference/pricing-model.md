@@ -102,7 +102,7 @@ not per resource: Stackweight sums the line items on one price before it runs th
 | --- | --- | --- |
 | CloudFront | GB out to viewers, in tiers by edge geography; HTTP and HTTPS requests per 10,000; GB sent to the origin (POST, PUT, uploads) | Origin fetches from AWS origins (S3, EC2, ELB) are free. Data sent to the origin is not: $0.160 per GB from India. |
 | Internet egress | GB out, in tiers | 100 GB per month free, pooled across services and regions. |
-| Cross-zone transfer | $0.01 per GB in each direction | EC2 to RDS, ElastiCache or EC2 in another zone, and EC2 to a NAT gateway in another zone. Free: Multi-AZ replication, ALB to targets, regional services (S3, SQS, CloudWatch Logs). |
+| Cross-zone transfer | $0.01 per GB in each direction | EC2 to RDS, ElastiCache or EC2 in another zone, EC2 to a NAT gateway in another zone, a Lambda function in a VPC to its database or cache, and a network load balancer with cross-zone load balancing. Free: Multi-AZ replication, ALB to targets, VPC endpoints, services without zones (S3, SQS, DynamoDB, Kinesis, CloudWatch Logs and others). |
 | NAT gateway | GB processed, both directions | Includes traffic to S3 and CloudWatch Logs when there is no VPC endpoint. A gateway endpoint for S3 is free. |
 | ALB capacity units | LCU-hours: max of new connections / 25 per s, active connections / 3,000, GB processed per hour / 1 (EC2 targets), rule evaluations / 1,000 per s | Each hour is billed on its own maximum. Rule evaluations count rules beyond the first 10. |
 | S3 requests | PUT, COPY, POST, LIST and GET per 1,000 | Transfer to CloudFront is free. |
@@ -177,7 +177,7 @@ Sources: [EC2 on-demand pricing](https://aws.amazon.com/ec2/pricing/on-demand/),
 | Cosmos DB | provisioned or autoscale RU/s hours in every region, 400 RU/s when nothing is set; one free tier account gets 1,000 RU/s and 25 GB | GB-month | serverless request units |
 | Functions (Consumption, Flex) | Flex always-ready instances | | executions and GB-seconds; 1 million executions and 400,000 GB-seconds free |
 | Log Analytics | commitment tiers | retention beyond the included period | GB ingested; 5 GB per billing account per month free |
-| Bandwidth | | | internet egress in tiers, first 100 GB per month free; inter-region transfer |
+| Bandwidth | | | internet egress in tiers, first 100 GB per month free; inter-region transfer, at a higher price from North America and Europe to other continents |
 
 Transfer between availability zones in one Azure region is not charged at the time of
 writing; check the bandwidth page before relying on that. Reservations, savings plans and

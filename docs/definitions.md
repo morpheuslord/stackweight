@@ -1124,7 +1124,8 @@ providers bill storage on its average over the month. Two stores are worked out 
   ever when 0), on average over the priced month, compressed to an assumed 15% of the ingested size.
 - **RDS and Aurora backups** keep a full copy plus each day's written data for
   `backup_retention_period` days. AWS gives free backup storage up to the database storage
-  provisioned in the region; only what the region's backups need beyond that is charged.
+  provisioned in the region, a disk that grew by itself with its new size; only what the region's backups
+  need beyond that is charged.
 
 ## Usage figures
 
