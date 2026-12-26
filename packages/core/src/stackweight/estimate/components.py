@@ -92,6 +92,7 @@ class PricedComponent:
         tiers: The price's tiers; empty when unpriced.
         scalable: Whether the quantity follows usage (it reads usage figures or prices a
             data flow), so the cost range scales it.
+        no_allowance: Whether no free allowance covers it, whatever its price.
         order: Where the line item goes in the estimate.
         pool: The account-wide price it shares tiers with (see
             :mod:`stackweight.estimate.account`), or ``None`` when it has no tiers to share.
@@ -104,6 +105,7 @@ class PricedComponent:
     region: str | None = None
     tiers: list[PricePoint] = field(default_factory=list)
     scalable: bool = False
+    no_allowance: bool = False
     order: tuple[str, bool, int, str, str, str] = field(init=False, compare=False, repr=False)
     pool: PoolKey | None = field(init=False, compare=False, repr=False)
 
@@ -134,9 +136,7 @@ def component_references(component: CostComponent) -> frozenset[str]:
     Raises:
         ExpressionError: When an expression does not compile.
     """
-    sources = [component.quantity]
-    if component.when:
-        sources.append(component.when)
+    sources = [component.quantity, *component.conditions.values()]
     for value in component.price.filters.values():
         sources.extend(template_sources(value))
     refs: set[str] = set()
@@ -405,6 +405,7 @@ def _with_item(priced: PricedComponent, update: dict[str, object]) -> PricedComp
         priced.region,
         priced.tiers,
         priced.scalable,
+        priced.no_allowance,
     )
 
 
@@ -479,6 +480,10 @@ def price_component(
         if quantity is None:
             return unpriced(UnpricedReason.INVALID_QUANTITY, f"quantity is {raw!r}")
         filters = render_filters(component.price.filters, request.activation)
+        never_free = component.without_allowance
+        paid = never_free is not None and (
+            cached_expression(never_free).evaluate(request.activation) is True
+        )
     except ExpressionError as exc:
         missing = _missing_key(exc)
         if missing is not None:
@@ -547,6 +552,7 @@ def price_component(
         region=region,
         tiers=selection.tiers,
         scalable=scalable,
+        no_allowance=paid,
     )
 
 

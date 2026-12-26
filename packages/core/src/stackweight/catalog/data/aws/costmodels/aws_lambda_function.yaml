@@ -2,6 +2,8 @@
 # above the 512 MB every function gets free. Log ingestion is priced by the hidden-cost rule
 # aws.cloudwatch_logs. Run time on provisioned concurrency has a lower price of its own; a load
 # played over time says how much of it runs there.
+# AWS gives no free tier to a function with provisioned concurrency, neither for its requests nor
+# for run time on demand; the graph marks such a function (stackweight.graph.ready_functions).
 # Follows Infracost's cost model for this type (Apache-2.0; see THIRD_PARTY_NOTICES.md).
 type: aws_lambda_function
 provider: aws
@@ -13,6 +15,7 @@ components:
     unit: request
     quantity: "usage.invocations_per_month"
     usage_keys: [invocations_per_month]
+    without_allowance: "has(attrs.provisioned_concurrency) && attrs.provisioned_concurrency"
     filters_checked: 2026-12-25
     price:
       service: AWSLambda
@@ -24,6 +27,7 @@ components:
     usage_keys: [invocations_per_month, avg_duration_ms]
     optional_usage_keys: [provisioned_duration_share]
     when: "!has(attrs.architectures) || attrs.architectures[0] != 'arm64'"
+    without_allowance: "has(attrs.provisioned_concurrency) && attrs.provisioned_concurrency"
     filters_checked: 2026-12-25
     price:
       service: AWSLambda
@@ -35,6 +39,7 @@ components:
     usage_keys: [invocations_per_month, avg_duration_ms]
     optional_usage_keys: [provisioned_duration_share]
     when: "has(attrs.architectures) && attrs.architectures[0] == 'arm64'"
+    without_allowance: "has(attrs.provisioned_concurrency) && attrs.provisioned_concurrency"
     filters_checked: 2026-12-25
     price:
       service: AWSLambda

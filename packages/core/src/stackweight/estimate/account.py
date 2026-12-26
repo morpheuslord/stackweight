@@ -24,7 +24,8 @@ to each resource on its own. After every component is priced, this step:
    pool's paid tiers count from where they end, as the Azure and Google Cloud price lists
    write it. Each allowance's saving is one negative line item on ``adjustment.<provider>``
    with component ``adjustment:free_allowance``, rule id ``<provider>.free.<id>`` and a
-   plain label; it is left out when it saves nothing.
+   plain label; it is left out when it saves nothing. A line item whose component says that no
+   allowance covers it (``without_allowance`` in the catalog) counts for none.
 
 5. **Rounds up** a pool whose price says the provider bills whole steps (the price attribute
    ``billing_step``: Cloudflare R2 charges by the million requests), after the allowance.
@@ -375,13 +376,15 @@ class AccountPricing:
     def _bucket_quantities(
         self, pool: _Pool, allowance: FreeAllowance, quantities: Mapping[int, Decimal]
     ) -> Iterable[tuple[tuple[str, ...], Decimal]]:
+        members = [i for i in pool.members if not self._components[i].no_allowance]
+        whole = sum((quantities[i] for i in members), _ZERO)
         if allowance.scope == "account":
-            yield (), _sum(quantities, pool)
+            yield (), whole
         elif allowance.scope == "region":
-            yield (pool.key[1],), _sum(quantities, pool)
+            yield (pool.key[1],), whole
         else:
             per_address: dict[str, Decimal] = {}
-            for index in pool.members:
+            for index in members:
                 address = self._components[index].item.address
                 per_address[address] = per_address.get(address, _ZERO) + quantities[index]
             for address in sorted(per_address):

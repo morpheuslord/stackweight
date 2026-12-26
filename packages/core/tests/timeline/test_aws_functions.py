@@ -10,6 +10,9 @@ from support.scaling_cases import links_of
 
 from stackweight.benchmarks.source import LibraryBenchmarks
 from stackweight.catalog import Catalog
+from stackweight.estimate.adjustments import PricingAdjustments
+from stackweight.estimate.engine import EstimateEngine
+from stackweight.graph.build import build_graph
 from stackweight.load.definitions import compile_definitions
 from stackweight.load.drivers import LoadInputs
 from stackweight.parsers.base import ParseOptions
@@ -211,16 +214,42 @@ def test_requests_beyond_it_go_on_demand_and_cost_more(tmp_path: Path) -> None:
     pool = function(timeline)
     assert max(pool.cold_share or [0]) == pytest.approx(0.005 * beyond, rel=0.02)
     seconds = 730 * 3600.0
-    # Ten a second for a second each, with 1 GB. What is free covers requests and time on demand.
+    # Ten a second for a second each, with 1 GB. AWS gives none free with it.
     ran = 10 * seconds
     paid = (
-        (ran - 1e6) * 0.0000002
+        ran * 0.0000002
         + ran * (1 - beyond) * 0.0000097222
-        + (ran * beyond - 400_000) * 0.0000166667
+        + ran * beyond * 0.0000166667
         + 10 * seconds * 0.0000041667
     )
     assert timeline.cost is not None
     assert float(timeline.cost.usd_per_month or 0) == pytest.approx(paid, rel=0.002)
+
+
+@pytest.mark.parametrize("kept", ["none", "terraform", "sam"])
+def test_a_function_that_keeps_environments_ready_has_no_free_tier(
+    tmp_path: Path, kept: str
+) -> None:
+    """The page on prices: the free tier doesn't apply to functions enabling it."""
+    other = (FUNCTION.split("}\n")[0] + "}\n").replace('"api"', '"other"')
+    if kept == "sam":
+        (tmp_path / "template.yaml").write_text(SAM, encoding="utf-8")
+    else:
+        code = FUNCTION + other + (KEPT % 10 if kept == "terraform" else "")
+        (tmp_path / "main.tf").write_text(PROVIDER + code, encoding="utf-8")
+    graph = build_graph(parse_stack(tmp_path, ParseOptions()), Catalog.load_builtin())
+    names = [a for a, r in graph.resources.items() if r.type == "aws_lambda_function"]
+    usage = {a: {"invocations_per_month": 600_000.0, "avg_duration_ms": 1000.0} for a in names}
+    found = EstimateEngine(Catalog.load_builtin(), prices()).estimate(
+        graph, usage, PricingAdjustments()
+    )
+    free = {i.rule_id: float(i.quantity or 0) for i in found.line_items
+            if i.component_id == "adjustment:free_allowance"}  # fmt: skip
+    # 600,000 runs of a second at 1 GB each: two functions use up what is free, and one of them
+    # all but the million requests.
+    expected = {"none": (1_000_000, 400_000), "terraform": (600_000, 400_000), "sam": (0, 0)}
+    covered = tuple(free.get(f"aws.free.lambda_{k}", 0) for k in ("requests", "duration"))
+    assert covered == expected[kept]
 
 
 def test_its_scaling_waits_for_the_alarm_and_the_preparation(tmp_path: Path) -> None:

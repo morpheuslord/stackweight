@@ -151,6 +151,8 @@ class CostComponent(_Model):
         price: How to find the unit price in a price snapshot.
         bundle: Set when the price covers several units of an account; see :class:`Bundle`.
         when: CEL condition; the component is skipped when it is false.
+        without_allowance: CEL condition; where it is true, no free allowance covers the
+            component, though its price is one that an allowance is for.
         filters_checked: The day the price filters were last checked against a live price
             list. Components without it are listed for checking in the coverage report.
     """
@@ -165,6 +167,7 @@ class CostComponent(_Model):
     price: PriceSelector
     bundle: Bundle | None = None
     when: str | None = None
+    without_allowance: str | None = None
     filters_checked: date | None = None
 
     @field_validator("usage_keys", "optional_usage_keys")
@@ -188,6 +191,12 @@ class CostComponent(_Model):
     def missing_usage(self, figures: Mapping[str, object]) -> bool:
         """Whether the component is left out because a figure it needs is not set."""
         return self.skip_without_usage and any(k not in figures for k in self.usage_keys)
+
+    @property
+    def conditions(self) -> dict[str, str]:
+        """The CEL conditions it has, by the name of their field."""
+        given = {"when": self.when, "without_allowance": self.without_allowance}
+        return {name: text for name, text in given.items() if text is not None}
 
     @property
     def category(self) -> Literal["fixed", "usage"]:

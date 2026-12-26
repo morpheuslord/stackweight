@@ -400,6 +400,8 @@ simulation of every request gives, and brings the result to pull requests and al
 
 ### Fixed
 
+- A Lambda function with provisioned concurrency got the free million requests and the free run time on demand.
+  AWS gives such functions no free tier, so it is left to the other functions.
 - Scaling modules of Ansible are read by the names in their collections, and a Google group manager that names
   its template directly has the price of its machines.
 - A full limit on memory, connections or ports refused nearly every request in one step of a simulation and let
