@@ -350,6 +350,29 @@ def test_a_zone_that_is_gone_takes_its_instances() -> None:
     assert run.series.ready[0][35] == 2
 
 
+def test_a_small_zone_that_is_gone_takes_its_whole_share() -> None:
+    """Each of two zones gets half, so half fails until a check notices, not one in four."""
+    health = Health(every=30, fails_after=2, joins_after=5)
+    fleet = Fleet((3, 1), algorithm="round_robin", cross_zone=False, balancers=2)
+    model = model_for(fleet, fleet.capacity * 0.3, health)
+    happening = Happening((0,), 300, 600, 0.75, 1.0, zone="1")
+    run = simulate(model, flat(1200), happenings=[happening])
+    errors, busiest = run.series.errors[0], run.series.uneven[0]
+    assert average(errors, 300, 340) == pytest.approx(0.5)
+    assert busiest[70] == pytest.approx(1), "the other zone alone until five checks were good"
+    assert busiest[-1] == pytest.approx(busiest[0]) == pytest.approx(2)
+
+
+def test_an_instance_comes_back_where_it_was() -> None:
+    dispatch = Dispatch("test", zones=(("a", 3.0), ("b", 1.0)), cross_zone=False)
+    spreading = Spreading(dispatch, 4)
+    before = spreading.step(0, 10, 4)
+    spreading.step(10, 10, 3)
+    assert spreading.step(20, 10, 4) == before
+    spreading.step(30, 10, 7)  # more than there were: the zone with the fewest first
+    assert [cohort.count for cohort in spreading.cohorts] == [4, 3]
+
+
 def scaled(fleet: Fleet, factor: float, **more: object) -> Run:
     """Run a group whose rule adds two instances at once when its CPU passes 70%."""
     model = model_for(fleet, fleet.capacity * 0.5, **more)  # type: ignore[arg-type]

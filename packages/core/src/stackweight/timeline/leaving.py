@@ -55,7 +55,13 @@ def longer_than(mean: float, variance: float, limit: float) -> float:
 
 
 def blind(
-    given: Dispatch | None, start: float, end: float, left: float, now: float, step: float
+    given: Dispatch | None,
+    start: float,
+    end: float,
+    left: float,
+    now: float,
+    step: float,
+    zone: str = "",
 ) -> float:
     """Return the share of a group's requests that go to instances which are gone.
 
@@ -68,13 +74,17 @@ def blind(
         left: The share of them that still works.
         now: The start of a step, over which this is the average.
         step: Its length.
+        zone: The zone that is gone, when it is one.
     """
     health = given.health if given is not None else None
-    if health is None or health.retried or not 0 < left < 1 or step <= 0:
+    if given is None or health is None or health.retried or not 0 < left < 1 or step <= 0:
         return 0.0
+    share = 1 - left
+    if zone and not given.cross_zone:  # each zone gets as much, whatever stands in it
+        share = 1 / max(sum(count > 0 for _, count in given.zones), 1)
     until = end if _open(health, left) else min(end, start + health.notices)
     during = min(until, now + step) - max(start, now)
-    return (1 - left) * max(during, 0.0) / step
+    return share * max(during, 0.0) / step
 
 
 def _open(health: Health, left: float) -> bool:

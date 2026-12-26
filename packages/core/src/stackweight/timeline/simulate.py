@@ -878,8 +878,9 @@ class _Simulation:
             self._resize(p, ready)
             return
         gone = {
-            e.zone for e in self.happenings if e.zone and p in e.pools and e.start <= now < e.end
-        }
+            e.zone for e in self.happenings if e.zone and p in e.pools
+            and e.start <= now < e.end + self._admitted_late(p, e)
+        }  # fmt: skip
         # With the instances of a zone gone, those of the others stay as many as they are.
         there = self.fleet[p] if gone else ready
         healed = {
@@ -965,6 +966,12 @@ class _Simulation:
             self.model.facts.add("asg.notice_s")
         return now >= event.start + noticed + group.ready_after + _admitted(self.model.pools[p])
 
+    def _admitted_late(self, p: int, event: Happening) -> float:
+        """Return how long instances that are back get nothing, until they have passed checks."""
+        given = self.model.pools[p].group.dispatch
+        health = given.health if given is not None else None
+        return health.admits if health is not None and 0 < event.capacity < 1 else 0.0
+
     def _prepare(self, now: float, offered: Sequence[float], step: float) -> None:
         """Apply events, cache warmth and the capacity of serverless platforms."""
         system = self.system
@@ -974,15 +981,12 @@ class _Simulation:
         for event in self.happenings:
             for p in event.pools:
                 given = self.model.pools[p].group.dispatch
-                health = given.health if given is not None else None
-                # An instance that is back gets nothing before it has passed its checks.
-                late = health.admits if health is not None and 0 < event.capacity < 1 else 0.0
-                if self._healed(p, event, now):
-                    late = -math.inf
+                late = -math.inf if self._healed(p, event, now) else self._admitted_late(p, event)
                 if event.start <= now < event.end + late:
                     system.factor[p] *= event.capacity
                     if self.fleet[p] * event.capacity >= 1:
-                        found = blind(given, event.start, event.end, event.capacity, now, step)
+                        found = blind(given, event.start, event.end, event.capacity, now, step,
+                                      event.zone)  # fmt: skip
                         system.blind[p] = 1 - (1 - system.blind[p]) * (1 - found)
                 if event.start <= now < event.end:
                     system.slower[p] *= event.slower

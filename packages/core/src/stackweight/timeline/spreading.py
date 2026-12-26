@@ -85,6 +85,9 @@ class Spreading:
             self.follow = 1 - picked(rate, dispatch.clients, dispatch.sticky)
         self._number = 0
         self.cohorts = self._start(ready)
+        self._usual: dict[str, float] = {}
+        for cohort in self.cohorts:
+            self._usual[cohort.zone] = self._usual.get(cohort.zone, 0.0) + cohort.count
         self._aim(self.cohorts, 0.0, 0.0, 1.0)
         self._last: tuple[Collection[str], list[Share]] | None = None
 
@@ -178,13 +181,15 @@ class Spreading:
         return ((slow * slow - age * age) / (2 * slow) + ends - slow) / length
 
     def _add(self, now: float, count: float) -> None:
-        """Let instances join, first in the zones with the fewest."""
+        """Let instances join: where some are missing, then in the zones with the fewest."""
         zones: dict[str, float] = {}
         for cohort in self.cohorts:
             zones[cohort.zone] = zones.get(cohort.zone, 0.0) + cohort.count
         more = dict.fromkeys(zones, 0.0)
         while count > _SMALL:
-            fewest = min(zones, key=lambda z: (zones[z] + more[z], z))
+            fewest = min(
+                zones, key=lambda z: (zones[z] + more[z] >= self._usual[z], zones[z] + more[z], z)
+            )
             part = min(count, 1.0)
             more[fewest] += part
             count -= part
