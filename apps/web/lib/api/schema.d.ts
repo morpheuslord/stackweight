@@ -3750,6 +3750,9 @@ export interface components {
          *             the system now holds.
          *         lost_price: Labels of what had a price before and has none now. The later total leaves
          *             their cost out, so the difference says nothing about the bill.
+         *         not_known: Labels of what differs and has no known price, before or after. ``delta_usd``
+         *             leaves it out.
+         *         missing_prices: The services that no price file holds, on either side, and how to get them.
          *         grouped: Whether steps stand for several edits, because there were too many to price one
          *             by one. They still add up exactly.
          */
@@ -3784,6 +3787,16 @@ export interface components {
              * @default []
              */
             lost_price: string[];
+            /**
+             * Not Known
+             * @default []
+             */
+            not_known: string[];
+            /**
+             * Missing Prices
+             * @default []
+             */
+            missing_prices: components["schemas"]["MissingPrices"][];
             /**
              * Grouped
              * @default false
@@ -6939,6 +6952,27 @@ export interface components {
             mfa_required: true;
             /** Mfa Token */
             mfa_token: string;
+        };
+        /**
+         * MissingPrices
+         * @description A service that the price file of its provider does not hold.
+         *
+         *     Attributes:
+         *         provider: The provider.
+         *         service: The service, as the provider's price list names it; ``None`` when there is no
+         *             price file of the provider at all.
+         *         charges: How many charges have no price because of it.
+         *         fetch: The command that gets the prices.
+         */
+        MissingPrices: {
+            /** Provider */
+            provider: string;
+            /** Service */
+            service: string | null;
+            /** Charges */
+            charges: number;
+            /** Fetch */
+            fetch: string;
         };
         /** @enum {string} */
         ModelProvider: "openrouter" | "anthropic" | "openai" | "ollama";

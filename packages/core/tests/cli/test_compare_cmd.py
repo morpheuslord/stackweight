@@ -144,6 +144,42 @@ def test_an_action_followed_through_the_system(prices: list[str]) -> None:
     assert "there are: view_photo, share_photo, resize_photo" in " ".join(wrong.stderr.split())
 
 
+def test_what_has_no_price_is_not_called_no_change(prices: list[str], tmp_path: Path) -> None:
+    server = (
+        'provider "aws" { region = "ap-south-1" }\n'
+        'resource "aws_instance" "api" {\n  ami = "ami-1"\n  instance_type = "m6i.large"\n}\n'
+    )
+    stream = 'resource "aws_kinesis_stream" "events" {\n  name = "events"\n  shard_count = 2\n}\n'
+    for name, code in (("before", server), ("after", server + stream)):
+        (tmp_path / name).mkdir()
+        (tmp_path / name / "main.tf").write_text(code, encoding="utf-8")
+    result = run("compare", tmp_path / "before", tmp_path / "after", *prices)
+    first, second, *rest = result.stdout.splitlines()
+    assert first.startswith("cost not known: events has no known price ($")
+    assert second == "events has no known price, so nobody can say what that costs."
+    assert not any("no change" in line or "0.00  together" in line for line in rest)
+    assert (
+        "the aws price file has no prices of AmazonKinesis, so 1 charge is not in the total; "
+        "add --service AmazonKinesis to stackweight prices fetch aws"
+    ) in result.stderr
+    found = json.loads(
+        run("compare", tmp_path / "before", tmp_path / "after", *prices, "--format", "json").stdout
+    )
+    assert found["not_known"] == ["events"]
+    assert found["missing_prices"] == [
+        {
+            "provider": "aws",
+            "service": "AmazonKinesis",
+            "charges": 1,
+            "fetch": "stackweight prices fetch aws --service AmazonKinesis",
+        }
+    ]
+    markdown = run(
+        "compare", tmp_path / "before", tmp_path / "after", *prices, "--format", "markdown"
+    )
+    assert markdown.stdout.startswith("### Cost and load: cost not known: events")
+
+
 def _servers(at: Path, sizes: dict[str, str]) -> Path:
     at.mkdir()
     blocks = [

@@ -251,6 +251,13 @@ export interface ChangeSide {
   frameworks: Framework[];
 }
 
+export interface MissingPrices {
+  provider: string;
+  /** Null when there is no price list of the provider at all. */
+  service: string | null;
+  charges: number;
+}
+
 export interface Change {
   before: ChangeSide;
   after: ChangeSide;
@@ -263,6 +270,10 @@ export interface Change {
   scenes: LoadScene[];
   match: { matched: number; renamed: number; only_before: number; only_after: number };
   summary: string;
+  /** What differs and has no known price; `delta_usd` leaves it out. */
+  not_known?: string[];
+  /** The services that no price list holds, on either side. */
+  missing_prices?: MissingPrices[];
   /** Some steps stand for several edits, because there were too many to price one by one. */
   grouped: boolean;
 }

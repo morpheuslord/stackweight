@@ -33,7 +33,8 @@ def _exact(change: Change) -> list[str]:
     if rest:
         small = sum((s.usd for s in rest if s.usd is not None), Decimal(0))
         rows.append((_signed(small), smaller(len(rest)), "", ""))
-    rows.append((_signed(change.delta_usd), "together", "", ""))
+    unknown = change.not_known and not change.delta_usd
+    rows.append(("not known" if unknown else _signed(change.delta_usd), "together", "", ""))
     return columns(rows, frozenset({0}))
 
 

@@ -111,6 +111,15 @@ class PriceSource(Protocol):
 
 
 @runtime_checkable
+class ServiceLister(Protocol):
+    """A price source that can say which services it has prices of."""
+
+    def has_service(self, provider: str, service: str | None) -> bool:
+        """Return whether there is any price of ``service``, or of the provider for ``None``."""
+        ...
+
+
+@runtime_checkable
 class ValueLister(Protocol):
     """A price source that can also list the distinct values of one price attribute."""
 

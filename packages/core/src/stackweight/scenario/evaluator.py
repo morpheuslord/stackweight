@@ -15,7 +15,7 @@ from __future__ import annotations
 import hashlib
 import json
 import time
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from decimal import Decimal
 
@@ -59,6 +59,7 @@ from stackweight.load.upsize import (
 from stackweight.models.parsed_stack import ParsedStack
 from stackweight.models.resource import Resource
 from stackweight.models.values import Unknown
+from stackweight.pricing.missing import MissingPrices, missing_prices
 from stackweight.pricing.source import PriceSource
 from stackweight.progress import ProgressCallback, ProgressStage, StageReporter
 from stackweight.scenario.apply import apply_scenario
@@ -439,6 +440,14 @@ class Evaluator:
     def catalog(self) -> Catalog:
         """The catalog it prices with."""
         return self._catalog
+
+    def missing_prices(self, reasons: Iterable[tuple[str, str | None]]) -> list[MissingPrices]:
+        """Return the services that these charges ask for and the price files do not hold.
+
+        Args:
+            reasons: The provider of each charge without a price, and the reason it has none.
+        """
+        return missing_prices(reasons, self._prices)
 
     def suggest_class(
         self,

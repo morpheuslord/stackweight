@@ -7,7 +7,6 @@ A problem with any of them ends the command with :data:`EXIT_ERROR`.
 
 from __future__ import annotations
 
-import shlex
 import zipfile
 from collections.abc import Callable, Sequence
 from enum import StrEnum
@@ -20,7 +19,7 @@ from pydantic import ValidationError
 from stackweight.catalog.loader import Catalog
 from stackweight.cli.parse_cmd import parse_path
 from stackweight.errors import StackweightError
-from stackweight.estimate.model import Estimate, UnpricedReason, UsageMap
+from stackweight.estimate.model import Estimate, UsageMap
 from stackweight.estimate.usage_keys import unknown_keys
 from stackweight.graph.build import StackGraph
 from stackweight.history.system import (
@@ -34,6 +33,7 @@ from stackweight.models.left_out import leaves_out
 from stackweight.models.parsed_stack import ParsedStack, StackWarning
 from stackweight.parsers.base import UNUSED_VALUE, ParseOptions
 from stackweight.parsers.regions import apply_default_regions, without_region
+from stackweight.pricing.missing import missing_prices
 from stackweight.pricing.snapshot_source import SnapshotPriceSource
 from stackweight.providers import PRICED_PROVIDERS
 
@@ -401,25 +401,16 @@ def warn_about_services(
     estimates: Sequence[Estimate], graphs: Sequence[StackGraph], prices: SnapshotPriceSource
 ) -> None:
     """Name each service whose charges have no price because no price file holds the service."""
-    missing: dict[tuple[str, str], int] = {}
-    prefix = f"{UnpricedReason.PRICE_NOT_FOUND.value}: "
     provider_of = {a: r.provider for g in graphs for a, r in g.resources.items()}
-    for item in (i for e in estimates for i in e.line_items if not i.priced):
-        provider = provider_of.get(item.address, "")
-        detail = (item.reason or "").removeprefix(prefix)
-        service = detail.split(" {", 1)[0]
-        if detail in (item.reason, service) or provider not in prices.providers:
-            continue
-        if not prices.has_service(provider, service):
-            missing[provider, service] = missing.get((provider, service), 0) + 1
-    for (provider, service), count in sorted(missing.items()):
-        named = shlex.quote(service)
-        typer.echo(
-            f"warning: the {provider} price file has no prices of {service}, so "
-            f"{'1 charge is' if count == 1 else f'{count} charges are'} not in the total; add "
-            f"--service {named} to stackweight prices fetch {provider}",
-            err=True,
-        )
+    reasons = [
+        (provider_of.get(i.address, ""), i.reason)
+        for e in estimates
+        for i in e.line_items
+        if not i.priced
+    ]
+    for missing in missing_prices(reasons, prices):
+        if missing.service is not None:  # warn_about_gaps names the providers without a file
+            typer.echo(f"warning: {missing.said}", err=True)
 
 
 def write_output(text: str, out: Path | None, summary: str) -> None:

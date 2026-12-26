@@ -7,6 +7,7 @@ import { bridgeOf, highlights, outside, type BridgeRow } from "@/lib/history/bri
 import { dollars, listed, plural, users } from "@/lib/history/format";
 import { limitWords } from "@/lib/history/load";
 import type { Side } from "@/lib/history/sides";
+import { providerLabel } from "@/lib/providers";
 import { EASE, useGsap } from "@/lib/motion";
 
 /** Both totals, the difference between them and what weighs most in it. */
@@ -16,7 +17,10 @@ export function PriceHead({ change, from, to }: { change: Change; from: Side; to
   const first = scene?.after.first;
   const pc = (n: number) => `${String(Math.round(n * 100))}%`;
   const partly = after.partly_priced ?? [];
-  const nameless = after.unpriced.filter((x) => !partly.includes(x));
+  const nameless = [
+    ...after.unpriced.filter((x) => !partly.includes(x)),
+    ...(after.left_out ?? []),
+  ];
   return (
     <section className="sheet" data-settle>
       <Verdict
@@ -66,7 +70,8 @@ export function PriceHead({ change, from, to }: { change: Change; from: Side; to
 
 /** The difference in a sentence or two. */
 export function Say({ change }: { change: Change }) {
-  if (!change.steps.length) return <>Nothing differs between these two scans.</>;
+  const unknown = change.not_known ?? [];
+  if (!change.steps.length && !unknown.length) return <>Nothing differs between these two scans.</>;
   const h = highlights(change);
   const scene = change.scenes[0];
   const a = scene?.before.holds_users ?? null;
@@ -85,7 +90,8 @@ export function Say({ change }: { change: Change }) {
           ).{" "}
         </>
       ) : null}
-      {!h.rise && !h.saving && !h.first ? (
+      {unknown.length ? <NotKnown names={unknown} change={change} /> : null}
+      {!h.rise && !h.saving && !h.first && !unknown.length ? (
         <>
           No edit moved the price by itself.{" "}
           {outside(change).map((x) => (
@@ -105,6 +111,27 @@ export function Say({ change }: { change: Change }) {
         <>
           The stack now holds up to <b>{users(b)}</b> users, {b > a ? "up" : "down"} from {users(a)}
           .
+        </>
+      ) : null}
+    </>
+  );
+}
+
+/** What the difference leaves out, and which price list would fill it in. */
+function NotKnown({ names, change }: { names: string[]; change: Change }) {
+  const services = (change.missing_prices ?? []).map((m) =>
+    m.service ? `${m.service} (${providerLabel(m.provider)})` : providerLabel(m.provider),
+  );
+  return (
+    <>
+      <span className="text-warn">
+        {change.delta_usd === 0 ? "The cost of this change is not known: " : "Not counted: "}
+        {listed(names, 3)} {names.length === 1 ? "has" : "have"} no known price.
+      </span>{" "}
+      {services.length ? (
+        <>
+          No price list here holds {listed(services, 3)}; a server administrator can fetch{" "}
+          {services.length === 1 ? "it" : "them"} under Prices.{" "}
         </>
       ) : null}
     </>

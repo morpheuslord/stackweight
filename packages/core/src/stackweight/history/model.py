@@ -16,6 +16,7 @@ from pydantic import BaseModel, ConfigDict, PlainSerializer
 from stackweight.models.parsed_stack import Framework
 from stackweight.models.resource import ProviderName
 from stackweight.models.values import JSONValue
+from stackweight.pricing.missing import MissingPrices
 
 __all__ = [
     "AttributeChange",
@@ -261,6 +262,9 @@ class Change(_Model):
             the system now holds.
         lost_price: Labels of what had a price before and has none now. The later total leaves
             their cost out, so the difference says nothing about the bill.
+        not_known: Labels of what differs and has no known price, before or after. ``delta_usd``
+            leaves it out.
+        missing_prices: The services that no price file holds, on either side, and how to get them.
         grouped: Whether steps stand for several edits, because there were too many to price one
             by one. They still add up exactly.
     """
@@ -276,6 +280,8 @@ class Change(_Model):
     match: Move
     summary: str
     lost_price: list[str] = []
+    not_known: list[str] = []
+    missing_prices: list[MissingPrices] = []
     grouped: bool = False
 
 

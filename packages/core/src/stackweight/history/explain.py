@@ -13,7 +13,7 @@ sign.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import replace
 from decimal import Decimal
 from typing import Final, Literal
@@ -54,10 +54,10 @@ from stackweight.history.model import (
     ResourceChange,
     Step,
 )
-from stackweight.history.plain import whole_users
+from stackweight.history.plain import few, whole_users
 from stackweight.history.system import live_stack, short_names
 from stackweight.history.version import Leg, Version
-from stackweight.history.words import FRAMEWORK_NAMES, join, labels_of, money
+from stackweight.history.words import FRAMEWORK_NAMES, labels_of, money
 from stackweight.load.definitions import CompiledDefinitions
 from stackweight.load.rename import (
     address_renamer,
@@ -67,6 +67,7 @@ from stackweight.load.rename import (
 )
 from stackweight.load.schema import DefinitionError
 from stackweight.models.parsed_stack import Framework, ParsedStack
+from stackweight.pricing.missing import MissingPrices
 from stackweight.scenario.model import Scenario
 from stackweight.timeline.names import base_of
 
@@ -496,6 +497,7 @@ class _Explainer:
         delta = minus(last.total, first.total)
         without = {a.partition("#")[0] for a, _ in lost_prices(first, last)}
         lost = [self.labels.get(a, a) for a in sorted(without)]
+        unknown = self._not_known(first, last, without)
         resources = self._resources(first, last, writer.on)
         deployments = self._deployments(first, last)
         scene = self._scene(first, last, writer.fixes, users)
@@ -514,10 +516,40 @@ class _Explainer:
                 only_before=len(self.both.matching.removed),
                 only_after=len(self.both.matching.added),
             ),
-            summary=_summary(writer.steps, scene, deployments, lost),
+            summary=_summary(writer.steps, scene, deployments, lost, unknown),
             lost_price=lost,
+            not_known=unknown,
+            missing_prices=self._missing_prices(first, last),
             grouped=self.grouped,
         )
+
+    def _not_known(self, first: State, last: State, lost: Collection[str]) -> list[str]:
+        """Name what differs and has no price, so that the difference lacks it.
+
+        What is priced but for a part, such as a server whose log volume nobody gave, is named only
+        when that part is all that differs.
+        """
+        edited = {a for leg in self.legs for e in leg.edits for a in e.addresses}
+        old, new = (s.unpriced.keys() - s.partly for s in (first, last))
+        found = (old ^ new) | (edited & (old | new))
+        if not found and not minus(last.total, first.total):
+            found = {address for address, _ in first.gaps.keys() ^ last.gaps.keys()}
+        found = {a.partition("#")[0] for a in found}
+        names = [self.labels.get(a, a) for a in sorted(found - set(lost))]
+        return list(dict.fromkeys([*names, *(x for x in last.left_out if x not in first.left_out)]))
+
+    def _missing_prices(self, first: State, last: State) -> list[MissingPrices]:
+        """Return the services without prices of either side, the later side's count first."""
+        found: dict[tuple[str, str | None], MissingPrices] = {}
+        for state, version in ((last, self.new), (first, self.old)):
+            reasons = [
+                (state.resources[a].provider, why)
+                for (a, _), why in state.gaps.items()
+                if a in state.resources
+            ]
+            for item in version.evaluator.missing_prices(reasons):
+                found.setdefault((item.provider, item.service), item)
+        return list(found.values())
 
     def _users(self) -> tuple[float | None, float | None]:
         new = users_of(self.new.definitions, self.new.scenario.load_inputs)
@@ -744,6 +776,7 @@ def _summary(
     scene: LoadScene | None,
     deployments: list[DeploymentChange],
     lost: Sequence[str],
+    unknown: Sequence[str],
 ) -> str:
     """Return a few sentences: the largest rise and saving, and what the system holds now."""
     out = [
@@ -754,7 +787,7 @@ def _summary(
         and d.framework_after is not None
         and d.framework_before != d.framework_after
     ]
-    if not steps:
+    if not steps and not unknown:
         return " ".join([*out, "Nothing else differs." if out else _NOTHING])
     code = [s for s in steps if s.kind in ("add", "remove", "change") and s.usd]
     pool = [s for s in code or [s for s in steps if s.usd] if not s.lost_price]
@@ -768,11 +801,13 @@ def _summary(
         out.append(f"The largest saving is {most.label} ({money(most.usd, signed=True)}).")
     if lost:
         what = "has no known price" if len(lost) == 1 else "have no known price"
-        out.append(
-            f"{join(lost[:3])}{f' and {len(lost) - 3} more' if len(lost) > 3 else ''} {what} any "
-            "more, so the new total leaves out what they cost."
-        )
-    elif not rises and not savings:
+        out.append(f"{few(lost)} {what} any more, so the new total leaves out what they cost.")
+    if unknown:
+        what = "has no known price" if len(unknown) == 1 else "have no known price"
+        moved = rises or savings or lost
+        so = "the difference leaves out" if moved else "nobody can say"
+        out.append(f"{few(unknown)} {what}, so {so} what that costs.")
+    elif not rises and not savings and not lost:
         out.append("The price is the same.")
     first = [s for s in steps if s.kind == "priced" and s.usd]
     if first:

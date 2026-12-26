@@ -15022,6 +15022,22 @@
             "title": "Lost Price",
             "default": []
           },
+          "not_known": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Not Known",
+            "default": []
+          },
+          "missing_prices": {
+            "items": {
+              "$ref": "#/components/schemas/MissingPrices"
+            },
+            "type": "array",
+            "title": "Missing Prices",
+            "default": []
+          },
           "grouped": {
             "type": "boolean",
             "title": "Grouped",
@@ -15040,7 +15056,7 @@
           "summary"
         ],
         "title": "Change",
-        "description": "Everything that differs between two versions of a system.\n\nAttributes:\n    before: The version compared from.\n    after: The version compared to.\n    delta_usd: ``after`` minus ``before``; the sum of the steps' ``usd``.\n    same_inputs: Whether both sides were priced with the same prices and load, so only edits\n        in the code are left.\n    steps: The causes, in the order they were applied.\n    resources: The resources that differ.\n    deployments: The deployments of either side.\n    scenes: The load of both sides under each scenario; empty without a load definition.\n    match: How resources were paired.\n    summary: Two or three plain sentences: the largest rise, the largest saving, and what\n        the system now holds.\n    lost_price: Labels of what had a price before and has none now. The later total leaves\n        their cost out, so the difference says nothing about the bill.\n    grouped: Whether steps stand for several edits, because there were too many to price one\n        by one. They still add up exactly."
+        "description": "Everything that differs between two versions of a system.\n\nAttributes:\n    before: The version compared from.\n    after: The version compared to.\n    delta_usd: ``after`` minus ``before``; the sum of the steps' ``usd``.\n    same_inputs: Whether both sides were priced with the same prices and load, so only edits\n        in the code are left.\n    steps: The causes, in the order they were applied.\n    resources: The resources that differ.\n    deployments: The deployments of either side.\n    scenes: The load of both sides under each scenario; empty without a load definition.\n    match: How resources were paired.\n    summary: Two or three plain sentences: the largest rise, the largest saving, and what\n        the system now holds.\n    lost_price: Labels of what had a price before and has none now. The later total leaves\n        their cost out, so the difference says nothing about the bill.\n    not_known: Labels of what differs and has no known price, before or after. ``delta_usd``\n        leaves it out.\n    missing_prices: The services that no price file holds, on either side, and how to get them.\n    grouped: Whether steps stand for several edits, because there were too many to price one\n        by one. They still add up exactly."
       },
       "ChangeCode": {
         "properties": {
@@ -22101,6 +22117,43 @@
         ],
         "title": "MfaChallengeOut",
         "description": "The password was right and a second factor is needed."
+      },
+      "MissingPrices": {
+        "properties": {
+          "provider": {
+            "type": "string",
+            "title": "Provider"
+          },
+          "service": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Service"
+          },
+          "charges": {
+            "type": "integer",
+            "title": "Charges"
+          },
+          "fetch": {
+            "type": "string",
+            "title": "Fetch"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "provider",
+          "service",
+          "charges",
+          "fetch"
+        ],
+        "title": "MissingPrices",
+        "description": "A service that the price file of its provider does not hold.\n\nAttributes:\n    provider: The provider.\n    service: The service, as the provider's price list names it; ``None`` when there is no\n        price file of the provider at all.\n    charges: How many charges have no price because of it.\n    fetch: The command that gets the prices."
       },
       "ModelProvider": {
         "type": "string",
