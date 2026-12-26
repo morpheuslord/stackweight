@@ -75,5 +75,7 @@ class Tree:
                     text = raw.decode("utf-16" if raw[:2] in _UTF_16_MARKS else "utf-8-sig")
                 except UnicodeDecodeError:
                     text = None
+                if text is not None and "\0" in text:  # UTF-16 without its mark, or no text
+                    text = None
             self._texts[path] = text
         return self._texts[path]

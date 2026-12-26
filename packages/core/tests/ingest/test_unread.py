@@ -106,6 +106,7 @@ def test_a_broken_template_on_one_line_is_still_a_template(tmp_path: Path, text:
         ("web.yaml", MANIFEST.replace("kind:", "kind"), "Kubernetes objects"),
         ("web.yaml", MANIFEST.replace("apiVersion:", "apiVersion"), "Kubernetes objects"),
         ("site.yml", "- hosts localhost\n  tasks: []\n", "an Ansible playbook"),
+        ("site.yml", "[{hosts: a, tasks: [{debug: '{{ a }}'\n", "an Ansible playbook"),
         (
             "disk.yaml",
             "Resources\n  A:\n    Type: AWS::EC2::Volume\n    Properties: {Size: 9}\n",
@@ -125,3 +126,15 @@ def test_a_template_of_another_tool_is_not_broken(tmp_path: Path) -> None:
     templated = MANIFEST.replace("kind:", "kind") + "{% if a %}\n{{ b }}: {\n"
     files = {"main.tf": QUEUE, "web.yaml": templated, "note.yaml": "a: [\n"}
     assert parse(tmp_path, files).warnings == []
+
+
+def test_a_linked_terraform_file_is_read_as_terraform_does(tmp_path: Path) -> None:
+    """Its modules are called from there, so their folders are no roots of their own."""
+    shared = tmp_path / "shared.tf"
+    shared.write_text('module "m" {\n  source = "./m"\n  n = "mail"\n}\n')
+    module = 'variable "n" {}\nresource "aws_sqs_queue" "q" {\n  name = var.n\n}\n'
+    (tmp_path / "stack" / "m").mkdir(parents=True)
+    (tmp_path / "stack" / "shared.tf").symlink_to(shared)
+    stack = parse(tmp_path / "stack", {"m/main.tf": module, "main.tf": QUEUE})
+    assert [r.address for r in stack.resources] == ["aws_sqs_queue.q", "module.m.aws_sqs_queue.q"]
+    assert stack.warnings == []

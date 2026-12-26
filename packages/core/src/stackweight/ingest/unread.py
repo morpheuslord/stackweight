@@ -33,14 +33,14 @@ _NAMES: Final = ("Kustomization", "terraform.tfvars")
 _DATA: Final = (".json", ".jsonc")
 _NOT_SOURCE: Final = frozenset({"node_modules", "site-packages", ".venv", "venv", ".terraform"})
 _LOOKS: Final = re.compile(
-    r"AWSTemplateFormatVersion|[\"']?Type[\"']?\s*:\s*[\"']?AWS::|deploymentTemplate\.json"
+    r"AWSTemplateFormatVersion|\"(?:aws:cloudformation:stack|cdk:cloud-assembly)\"|[\"']?Type[\"']?\s*:\s*[\"']?AWS::|deploymentTemplate\.json"
     r"|^(?:-\s+|\s+)(?:hosts|(?:ansible\.builtin\.)?import_playbook)\s*:",
     re.MULTILINE | re.IGNORECASE,
 )
 _AWS_TYPE: Final = re.compile(r"\bType\b.{0,5}\bAWS::?\w+::\w+")
 _API: Final = re.compile(r"^[ {]*[\"']?apiVersion\b", re.MULTILINE)
 _KIND: Final = re.compile(r"^[ {]*[\"']?kind\b|[\"']kind\b", re.MULTILINE)
-_HOSTS: Final = re.compile(r"^- *hosts\b", re.MULTILINE)
+_HOSTS: Final = re.compile(r"^[-\[{ ]*[\"']?hosts\b(?=[\s\S]*\b(?:tasks|roles)\b)", re.MULTILINE)
 _TEMPLATED: Final = re.compile(r"\{\{|\{%")
 _ZEROS: Final = 0.3
 """Share of zero bytes above which text is UTF-16 without a mark."""
@@ -97,13 +97,15 @@ def _unreadable(file: str, why: str) -> StackWarning:
 
 def _sign_of(path: Path, text: str) -> str | None:
     """Return the format a file seems to be written in, however broken it is."""
-    if not path.name.endswith((*_DATA, ".yaml", ".yml", ".template")) or _TEMPLATED.search(text):
+    if not path.name.endswith((*_DATA, ".yaml", ".yml", ".template")):
         return None
+    if _HOSTS.search(text):
+        return "an Ansible playbook"
+    if _TEMPLATED.search(text):
+        return None  # another tool fills it in first
     if _AWS_TYPE.search(text) and "Properties" in text:
         return "a CloudFormation template"
-    if _API.search(text) and _KIND.search(text):
-        return "Kubernetes objects"
-    return "an Ansible playbook" if _HOSTS.search(text) else None
+    return "Kubernetes objects" if _API.search(text) and _KIND.search(text) else None
 
 
 def _json_error(text: str) -> str | None:

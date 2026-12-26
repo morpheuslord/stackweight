@@ -95,10 +95,12 @@ def detect_stack(root: Path) -> StackInventory:
     ansible: set[Path] = set()
     files_total = 0
     tree = Tree(base)
-    for directory, files in walk_files(base):
+    for directory, files, links in _walk(base):
         files_total += len(files)
         tree.add(files)
         rel = directory.relative_to(base)
+        # Terraform follows a link to a file, and so does the parser: many modules share one.
+        files += [p for p in links if p.name.endswith(_TERRAFORM_SUFFIXES) and p.is_file()]
         downloaded = _DOWNLOADED_MODULES in rel.parts
         for path in files:
             name = path.name
@@ -134,11 +136,18 @@ def tree_for(framework: Framework, base: Path) -> Tree:
 
 def walk_files(base: Path) -> Iterable[tuple[Path, list[Path]]]:
     """Yield each directory with its regular files, never following links."""
+    for directory, files, _ in _walk(base):
+        yield directory, files
+
+
+def _walk(base: Path) -> Iterable[tuple[Path, list[Path], list[Path]]]:
+    """Yield each directory with its regular files and the links that stand for a file."""
     for dirpath, dirnames, filenames in os.walk(base):  # followlinks is False by default
         directory = Path(dirpath)
         dirnames[:] = sorted(d for d in dirnames if d not in SKIPPED_DIRS)
         files = [directory / name for name in sorted(filenames)]
-        yield directory, [f for f in files if not f.is_symlink() and f.is_file()]
+        links = [f for f in files if f.is_symlink()]
+        yield directory, [f for f in files if f not in links and f.is_file()], links
 
 
 def _terraform_roots(base: Path, dirs: dict[Path, list[Path]]) -> list[Path]:
