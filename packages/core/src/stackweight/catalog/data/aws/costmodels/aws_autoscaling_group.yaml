@@ -1,6 +1,7 @@
 # aws_autoscaling_group: instance hours and root volumes for the group's desired capacity (its
 # minimum size when no desired capacity is set). The instance type and the root volume come from
-# the launch template or launch configuration the group refers to.
+# the launch template or launch configuration the group refers to. A mixed group pays the on-demand
+# price for its on-demand share; its spot share is a gap.
 # Follows Infracost's cost model for this type (Apache-2.0; see THIRD_PARTY_NOTICES.md).
 type: aws_autoscaling_group
 provider: aws
@@ -8,10 +9,12 @@ derived_from_infracost: true
 references:
   - https://aws.amazon.com/ec2/pricing/on-demand/
   - https://docs.aws.amazon.com/autoscaling/ec2/userguide/asg-capacity-limits.html
+  - https://docs.aws.amazon.com/autoscaling/ec2/APIReference/API_InstancesDistribution.html
 components:
+  # Of a mixed group: the base, and the on-demand percentage of the instances above it.
   - id: instance_hours
     unit: hour
-    quantity: "month_hours * (has(attrs.desired_capacity) ? attrs.desired_capacity : attrs.min_size)"
+    quantity: "month_hours * (has(attrs.mixed_instances_policy) && size(attrs.mixed_instances_policy) > 0 && has(attrs.mixed_instances_policy[0].instances_distribution) && size(attrs.mixed_instances_policy[0].instances_distribution) > 0 ? ((has(attrs.desired_capacity) ? attrs.desired_capacity : attrs.min_size) <= (has(attrs.mixed_instances_policy[0].instances_distribution[0].on_demand_base_capacity) ? attrs.mixed_instances_policy[0].instances_distribution[0].on_demand_base_capacity : 0) ? (has(attrs.desired_capacity) ? attrs.desired_capacity : attrs.min_size) : (has(attrs.mixed_instances_policy[0].instances_distribution[0].on_demand_base_capacity) ? attrs.mixed_instances_policy[0].instances_distribution[0].on_demand_base_capacity : 0) + ((has(attrs.desired_capacity) ? attrs.desired_capacity : attrs.min_size) - (has(attrs.mixed_instances_policy[0].instances_distribution[0].on_demand_base_capacity) ? attrs.mixed_instances_policy[0].instances_distribution[0].on_demand_base_capacity : 0)) * (has(attrs.mixed_instances_policy[0].instances_distribution[0].on_demand_percentage_above_base_capacity) ? attrs.mixed_instances_policy[0].instances_distribution[0].on_demand_percentage_above_base_capacity : 100) / 100) : (has(attrs.desired_capacity) ? attrs.desired_capacity : attrs.min_size))"
     when: "!has(attrs.spot_only) || attrs.spot_only != true"
     filters_checked: 2026-12-25
     price:
@@ -63,3 +66,8 @@ gaps:
     reason: >-
       the group runs on Spot capacity, whose price changes all day and is not in the price
       list; set an on-demand instance type in a scenario to see the most it can cost
+  - id: spot_share
+    when: "(!has(attrs.spot_only) || attrs.spot_only != true) && has(attrs.mixed_instances_policy) && size(attrs.mixed_instances_policy) > 0 && has(attrs.mixed_instances_policy[0].instances_distribution) && size(attrs.mixed_instances_policy[0].instances_distribution) > 0 && (has(attrs.mixed_instances_policy[0].instances_distribution[0].on_demand_percentage_above_base_capacity) ? attrs.mixed_instances_policy[0].instances_distribution[0].on_demand_percentage_above_base_capacity : 100) < 100 && (has(attrs.desired_capacity) ? attrs.desired_capacity : attrs.min_size) > (has(attrs.mixed_instances_policy[0].instances_distribution[0].on_demand_base_capacity) ? attrs.mixed_instances_policy[0].instances_distribution[0].on_demand_base_capacity : 0)"
+    reason: >-
+      part of the group runs on Spot capacity (instances_distribution), whose price changes all day
+      and is not in the price list; only its on-demand instances are priced
