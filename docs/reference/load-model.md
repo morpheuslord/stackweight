@@ -182,7 +182,9 @@ busiest instance is. That is so
 - without cross-zone balancing, when zones have different numbers of instances. With three in one zone
   and one in the other, that one gets half of everything, so the group carries half of what it could;
 - when clients stay with an instance and there are few of them (`clients`): the share of an instance
-  then varies by chance;
+  then varies by chance. The one with most of them changes as clients come and go, so it is over its
+  capacity for about as long as a client stays, and not for good. The queue that such a load leaves behind
+  is that of a fluid whose inflow wanders (an Ornstein-Uhlenbeck process) and whose outflow is fixed;
 - while new instances get less.
 
 **Joining.** A new instance gets requests when it is ready and has passed its first checks. With slow
@@ -385,6 +387,13 @@ per step. Each step:
    exactly what is not served. [Close to full](#a-queue-that-is-nearly-full) it is corrected.
 5. Autoscalers read their metrics and decide.
 
+A step may be long, such as half an hour of a week, and an autoscaler acts within seconds. So where a
+group scales, a step is played in parts of two minutes at the most, and of 20 seconds while the load
+turns or instances are on their way. The figures of the step are those of its parts: averages for rates,
+times and use, the most for what is paid at one moment. A reading is used and an instance is billed at
+its own time, whatever the steps. The other way round, a few steps with nearly the same load are played as
+one while nothing is close to a limit, and what lies between is on the line that joins them.
+
 When the run is over, each backlog is followed once more. A message that arrives now is served
 after those before it, and by then there may be more workers: it waits until as many have left as
 had come. On a shared CPU a request ends when the parts of it done at each moment add up to one.
@@ -429,7 +438,9 @@ comes too late, and the overload lasts long after the load is back to normal.
 A rule reads the average metric once per period (for a queue the messages in line at that moment,
 without those being worked on), sees it `delay` seconds later, and acts after `points_out` readings over the target. New instances serve `ready_after` seconds after their
 launch and are paid for from the launch. For target tracking the wanted count is
-`instances * metric / target`, rounded up. A CPU cannot be more than 100% busy, so with a target of 50% one
+`instances * metric / target`, rounded up. An alarm of AWS that stays on acts again every minute, and its
+cooldown or the warm-up says whether that adds anything. Nobody lines up the periods of a metric with the
+load, so a limit that is passed is taken to be passed in the middle of one. A CPU cannot be more than 100% busy, so with a target of 50% one
 decision at most doubles a group, however large the load is. That is why spikes outrun it.
 
 A group may have several rules, each with its own metric, period and delay. It grows to the largest count that
@@ -440,6 +451,15 @@ any of them asks for, and shrinks only when all that can remove instances agree
 of AWS acts on its own alarm and asks nobody. A rule whose metric has no figure adds nothing and stops the others from
 removing; `gaps` names it.
 
+Whose figures a reading is of matters while a group grows:
+
+- An HPA adds up the figures of the pods that had one. Those that start count as idle before it looks at its
+  tolerance, and the CPU of a new pod counts after one window of its metric.
+- Instances in their warm-up are left out of the average of an Auto Scaling group, and are a part of what the
+  next step adds. The warm-up begins when the instance is in service, before a balancer has checked it.
+- An autoscale rule of Azure averages its whole window, with the minutes from before the last change. Fewer
+  instances are only taken when that would not start the rule that adds them again.
+
 | Beside the rules | How it is played |
 |---|---|
 | Limits per time (`behavior` of an HPA, scale-in control) | As the Kubernetes controller does it: each policy counts from the number at the start of its period, `selectPolicy` picks one, and the stabilization windows go first |
@@ -449,6 +469,7 @@ removing; `gaps` names it.
 | Zero instances | The last one goes after the cooldown without work, the first comes at the next look. Messages wait in their queue meanwhile; requests fail, unless something in front holds them (KEDA HTTP add-on, Knative) |
 | Spot instances | An event with `interrupt` takes a share of them. The group starts as many others at once |
 | Leaving instances | They finish their requests for the drain time and are paid for until then |
+| A zone that is gone | An Auto Scaling group or ECS service starts as many others in the zones that are left, once it has noticed |
 
 | Platform | Read from the code | Behaviour |
 |---|---|---|
@@ -510,9 +531,10 @@ are as long. Work from a queue is taken by whoever is free.
 **Chance adds instances too.** With few requests the CPU use of a quarter of a minute is not that of the
 hour: its relative variance is `(1 + Cs²)` over the number of requests in it. Two pods that need 48% on
 average, with a target of 50%, pass 55% in one reading of thirty. That adds a pod, and because the
-highest reading of the last five minutes decides when pods go, it stays. So an instance is added when a
-reading over the target is more likely than not in the time the rule looks back, and one is only taken
-away when the highest reading to expect in that time allows it.
+highest reading of the last five minutes decides when pods go, it stays. The chance of each reading is
+that of a gamma figure, which leans to the high side. An instance is added when the chances since the last
+change add up to one such reading, and one is only taken away when the highest reading to expect in the time
+the rule looks back allows it. The same goes for a number of requests, which varies by itself.
 
 Not modelled: the choice of Karpenter or a cluster autoscaler between machine types, sending quotas of
 SES (they differ per account), and the time limit of an API gateway's route.

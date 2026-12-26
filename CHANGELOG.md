@@ -24,6 +24,10 @@ simulation of every request gives, and brings the result to pull requests and al
   taken away (`interrupt` in an event), and groups that go to zero, whose messages wait and whose requests
   wait or fail. The cost follows the instances paid for. In a definition: `rules`, `schedule`, `warm_pool`,
   `behavior` and `spot` under `scaling`. See [Scaling](https://morpheuslord.github.io/stackweight/definitions/#scaling).
+- Long steps are played in parts while a group moves, so a week or a step of half an hour gives the count, the
+  times and the cost of short steps.
+- An Auto Scaling group or ECS service that loses a zone starts others in the zones that are left, and the
+  result shows it.
 - More metrics to scale on: response time (average, 95% or 99%), places taken, requests waiting, messages
   with those being worked on, the age of the oldest message, connections, network and disk.
 - `starts` and `timezone` in `load_profile`: the day, date and time zone a load begins at.
@@ -322,6 +326,12 @@ simulation of every request gives, and brings the result to pull requests and al
   - functions near a small concurrency limit are refused by chance before the average reaches it;
   - workers of a queue serve one line together, and the wait of a message counts the workers that
     are added before its turn.
+  - a group that scales adds and removes instances when the platform does: a reading counts the instances it is
+    of, an alarm that stays on acts every minute, rules of Azure average their window, pods that start count as
+    idle for an HPA, and what is paid ends at the second an instance goes;
+  - a group with few places per instance and uneven work waits as long as its requests played one by one;
+  - clients that stay with an instance for a short time no longer make a group read as over capacity that only
+    has a busy instance now and then.
 - Everything is faster, with the same results to the last digit. An evaluation of 500 resources
   takes less than half the time, one with a load sweep a quarter, and 5,000 resources with a sweep
   take about two seconds. A full AWS price snapshot of a region needs a quarter of the memory, and
@@ -354,6 +364,9 @@ simulation of every request gives, and brings the result to pull requests and al
 
 ### Fixed
 
+- Scaling modules of Ansible are read by the names in their collections, and a Google group manager that names
+  its template directly has the price of its machines.
+- Pods are spread over the zones within the skew that the code allows, whatever the order of the nodes.
 - Workers of a queue that an event took away (`capacity: 0`) went on working in the simulation. Their
   messages wait now.
 - A group that scales on a metric without a figure, such as memory that no request says it uses, shrank to its
