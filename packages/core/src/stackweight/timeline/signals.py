@@ -201,16 +201,38 @@ class Signals:
             station = self.model.stations[s]
             if station.dimension != "memory_mb":
                 continue
-            held = math.fsum(
-                offered[a] * system.work_of(s, a) * max(1.0, system.inside[a] / system.at_rest[a])
-                for a in station.work
-            )
+            held = math.fsum(self._held(s, offered).values())
             uses.append(held / max(system.capacity[s] * system.ready[p], 1e-9))
         if not uses:
             return None
         asked, limit = pool.group.memory_requested, pool.group.memory
         whole = asked / limit if asked and limit else 1.0
         return min(max(uses), 1.0) / whole * 100
+
+    def _held(self, s: int, offered: Sequence[float]) -> dict[int, float]:
+        """Return the memory that the requests of each action hold."""
+        system = self.system
+        return {
+            a: offered[a] * system.work_of(s, a) * max(1.0, system.inside[a] / system.at_rest[a])
+            for a in self.model.stations[s].work
+        }
+
+    def _memory_varies(self, p: int, offered: Sequence[float]) -> float:
+        """Return the relative variance of the memory in use, which is read at one moment.
+
+        The requests that are there vary as a count does, so few large ones vary most.
+        """
+        most = 0.0
+        for s in self.model.pools[p].stations:
+            if self.model.stations[s].dimension != "memory_mb":
+                continue
+            held = self._held(s, offered)
+            whole = math.fsum(held.values())
+            if whole > 0:
+                squares = math.fsum(h * h / (offered[a] * self.system.inside[a] / 1000)
+                                    for a, h in held.items() if h > 0)  # fmt: skip
+                most = max(most, squares / (whole * whole))
+        return most
 
     def _use(self, p: int) -> float | None:
         """Return the use of the fullest limit that every unit brings its share of, in percent.
@@ -267,6 +289,8 @@ class Signals:
             return 1 / came if came > 0 else 0.0
         if rule.metric in ("queue", "backlog") and self.system.ready[p] > 0:
             return self._queue_varies(p, rule)
+        if rule.metric == "memory":
+            return self._memory_varies(p, offered) * rule.period
         cpu = self.model.pools[p].cpu
         if cpu is None or not _by_cpu(rule) or self.system.use[cpu] >= 1:
             return 0.0
