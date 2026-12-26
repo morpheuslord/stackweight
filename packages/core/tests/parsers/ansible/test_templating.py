@@ -8,6 +8,7 @@ from stackweight.models.values import Unknown
 from stackweight.parsers.ansible import templating
 from stackweight.parsers.ansible.templating import (
     OMIT,
+    TaskResult,
     Templar,
     find_unknown,
     is_template,
@@ -126,10 +127,107 @@ def test_combine_filter(t: Templar) -> None:
         ("{% if x %}on{% else %}off{% endif %}", "on"),
         ("{% for i in [1, 2] %}{{ i }}{% endfor %}", "12"),
         ("{# comment #}done", "done"),
+        ("{{ 'y' | bool }}", False),
+        ("{{ [1, 2] | product(['a', 'b']) }}", [[1, "a"], [1, "b"], [2, "a"], [2, "b"]]),
+        ("{{ ['a', 'b'] | product(repeat=2) | map('join') }}", ["aa", "ab", "ba", "bb"]),
+        ("{{ [1, 2, 3] | combinations(2) }}", [[1, 2], [1, 3], [2, 3]]),
+        ("{{ [1, 2] | permutations }}", [[1, 2], [2, 1]]),
+        ("{{ [1, 2] | zip_longest([3], fillvalue=0) }}", [[1, 3], [2, 0]]),
+        ("{{ [{'n': 1, 'd': [5, 6]}] | subelements('d') | map('last') }}", [5, 6]),
+        ("{{ [{'n': 1}] | subelements('d.e', skip_missing=True) }}", []),
+        ("{{ {'a': {'d': [1]}} | subelements(['d']) }}", [[{"d": [1]}, 1]]),
+        ("{{ [0, 2] | map('extract', ['x', 'y', 'z']) }}", ["x", "z"]),
+        ("{{ 'a' | extract({'a': {'b': [7]}}, ['b', 0]) }}", 7),
+        ("{{ [{'n': 'a', 'v': 1}] | rekey_on_member('n') }}", {"a": {"n": "a", "v": 1}}),
+        ("{{ '1.5 GB' | human_to_bytes }}{{ '2' | human_to_bytes('K') }}", "16106127362048"),
+        ("{{ '%s-%02d' | format('a', 1) }}", "a-01"),
+        ("{{ 'a1b2' | regex_findall('[a-z](\\\\d)') }}", ["1", "2"]),
+        ("{{ 'a.b' | regex_escape }}", "a\\.b"),
+        ("{{ 8 | log(2) }}{{ 100 | log(10) }}{{ 2 | pow(3) }}{{ 9 | root }}", "3.02.08.03.0"),
+        ("{{ 'ab' | b64encode }}{{ 'YWI=' | b64decode }}", "YWI=ab"),
+        ("{{ ['a', 'b.yml'] | path_join | splitext }}", ["a/b", ".yml"]),
+        ("{{ [1, 2, 3] | batch(2) }}", [[1, 2], [3]]),
+        ("{{ [{'z': 'a'}, {'z': 'b'}, {'z': 'a'}] | groupby('z') | map('first') }}", ["a", "b"]),
+        ("{{ {'l': [1, 2]} | combine({'l': [2]}, list_merge='append_rp') }}", {"l": [1, 2]}),
+        ("{{ {'l': [1, 2]} | combine({'l': [2]}, list_merge='prepend_rp') }}", {"l": [2, 1]}),
+        ("{{ 'a' | ansible.builtin.ternary('b', 'c') | ansible.builtin.upper }}", "B"),
+        ("{{ 'eu-west-1' is match('eu-') and 'eu-west-1' is not match('west') }}", True),
+        ("{{ 'eu-west-1' is search('WEST', ignorecase=True) }}", True),
+        ("{{ 'a' is regex('A', ignorecase=True, match_type='fullmatch') }}", True),
+        ("{{ '1.10' is version('1.9', '>=') }}{{ '2.0b1' is version('2.0', 'lt') }}", "TrueFalse"),
+        ("{{ '1.10.0' is ansible.builtin.version('1.9.9', 'gt', strict=True) }}", True),
+        ("{{ [1] is subset([1, 2]) and [1, 2] is superset([2]) }}", True),
+        ("{{ [{'z': [1]}, {'z': [2]}] | selectattr('z', 'contains', 2) }}", [{"z": [2]}]),
+        ("{{ ['web1', 'db1'] | select('match', '^web') }}", ["web1"]),
+        ("{{ [true, false] is any }}{{ [true, false] is all }}", "TrueFalse"),
+        ("{{ 'no' is truthy(convert_bool=True) }}{{ 'no' is falsy }}", "FalseFalse"),
     ],
 )
 def test_filters_and_expressions(t: Templar, source: str, expected: object) -> None:
     assert t.render(source, {"x": True}) == expected
+
+
+def test_what_filters_and_tests_refuse(t: Templar) -> None:
+    huge = "{{ range(9000) | product(range(9000)) | length }}"
+    assert "result larger than" in str(reasons(t.render(huge, {})))
+    assert "result larger than" in str(reasons(t.render("{{ range(99) | permutations }}", {})))
+    assert "format width" in str(reasons(t.render("{{ '%999999d' | format(1) }}", {})))
+    for source in (
+        "{{ [{'n': 1}] | subelements('d') }}",
+        "{{ 1 | subelements('d') }}",
+        "{{ [{'d': 1}] | subelements('d') }}",
+        "{{ [{'n': 1}, {'n': 1}] | rekey_on_member('n') }}",
+        "{{ 'big' | human_to_bytes }}",
+        "{{ '1.0rc1' is version('1.0', '>', strict=True) }}",
+        "{{ '1.1' is version('1.x', '<') }}",
+    ):
+        assert isinstance(t.render(source, {}), Unknown), source
+    slow = {"text": "a" * 40}
+    for source in ("{{ text is match('(a|aa)+b') }}", "{{ text | regex_findall('(a|aa)+b') }}"):
+        assert "took too long" in str(reasons(t.render(source, slow))), source
+
+
+def test_a_registered_result_is_taken_to_have_gone_well(t: Templar) -> None:
+    made = {"made": Unknown.of("known after apply: x")}
+    assert t.evaluate("made is succeeded and made is not failed", made) is True
+    assert reasons(t.evaluate("made is changed", made)) == {"known after apply: x"}
+    assert reasons(t.evaluate("other is failed", made)) == {"undefined variable: other"}
+
+
+def test_what_is_known_of_the_results_of_a_loop(t: Templar) -> None:
+    after = "known after apply: "
+    made = [
+        TaskResult(frozenset({after + "a"}), known={"item": {"zone": "a"}}),
+        TaskResult(frozenset({"skipped"}), known={"item": {"zone": "b"}, "skipped": True}),
+        TaskResult(frozenset({after + "c"}), known={"item": {"zone": "c"}}),
+    ]
+    scope = {"made": {"results": made}, "one": made[0], "other": ["x"]}
+    ran = "made.results | rejectattr('skipped', 'defined')"
+
+    def ids(source: str) -> list[object]:
+        value = t.render("{{ " + source + " }}", scope)
+        assert isinstance(value, list)
+        return [sorted(v.reasons) if isinstance(v, Unknown) else v for v in value]
+
+    assert ids(f"{ran} | map(attribute='subnet.id')") == [[after + "a"], [after + "c"]]
+    assert ids(f"{ran} | map(attribute='subnet.id') | list + other") == [
+        [after + "a"],
+        [after + "c"],
+        "x",
+    ]
+    assert ids("made.results | selectattr('item.zone', 'equalto', 'c')") == [[after + "c"]]
+    assert ids("made.results | reject('skipped') | map(attribute='item.zone')") == ["a", "c"]
+    by_zone = "dict(['a', 'c'] | zip(" + ran + " | map(attribute='id')))"
+    got = t.render("{{ " + by_zone + " }}", scope)
+    assert isinstance(got, dict) and reasons(got["c"]) == {after + "c"}
+    merged = t.render("{{ {} | combine({one.item.zone: one.subnet.id}) }}", scope)
+    assert isinstance(merged, dict) and reasons(merged["a"]) == {after + "a"}
+    joined = t.render("{{ " + ran + " | map(attribute='id') | join(',') }}", scope)
+    assert reasons(joined) == {after + "a", after + "c"}
+    assert t.evaluate("made.results[1] is skipped and one is not skipped", scope) is True
+    assert t.evaluate("made.results[1] is changed", scope) is False
+    assert t.evaluate("{'changed': True} is changed and {} is not skipped", {}) is True
+    assert reasons(t.evaluate("{} is changed", {})) == {"known when the task runs: changed"}
 
 
 def test_undefined_is_unknown(t: Templar) -> None:

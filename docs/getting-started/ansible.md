@@ -160,8 +160,13 @@ scenario or a load definition.
 - Variables with Ansible's precedence, all levels of it: role defaults, inventory, `group_vars`,
   `host_vars`, play `vars` and `vars_files`, role `vars`, block and task `vars`, `include_vars`,
   `set_fact`, role parameters, the `vars` of an include, then extra vars.
-- Jinja templates and filters in a sandbox, `loop` and `with_items`, `with_list`,
-  `with_dict` and `with_together`, `when`, `register`, `module_defaults` (including
+- Jinja templates in a sandbox, with Jinja's and Ansible's filters and tests that need no
+  live system (`combine`, `product`, `subelements`, `is version`, `is match`). A registered
+  result is taken to have succeeded.
+- `loop` and `with_items`, `with_list`, `with_dict`, `with_together`, `with_nested`,
+  `with_subelements`, `with_sequence`, `with_indexed_items` and `with_flattened`. Other
+  lookups are not run.
+- `when`, `register`, `module_defaults` (including
   `group/aws`), roles with their dependencies, `include_role` and `import_role` (with
   `tasks_from`, `vars_from`, `defaults_from` and `public`), and `import_tasks` and
   `include_tasks` with a plain file name. A loop on an include runs it once for each item.

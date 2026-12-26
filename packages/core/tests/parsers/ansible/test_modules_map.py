@@ -17,6 +17,7 @@ from stackweight.parsers.ansible.modules_map import (
     is_absent,
 )
 from stackweight.parsers.ansible.runner import TaskRunner
+from stackweight.parsers.ansible.templating import TaskResult
 from stackweight.yamlsafe import VaultValue, load_yaml
 
 ORIGIN = Origin(file="site.yml", line=3)
@@ -265,12 +266,11 @@ def test_false_when_skips(runner: TaskRunner) -> None:
     )
     out = runner.run(t, {}, address_prefix="ansible.s.b")
     assert [r.address for r in out.resources] == ["ansible.s.b.aws_s3_bucket[1]"]
-    assert out.registered == {
-        "results": [
-            Unknown.of("task skipped by its condition: task"),
-            Unknown.of("known after apply: ansible.s.b.aws_s3_bucket[1]"),
-        ]
-    }
+    assert isinstance(out.registered, dict) and isinstance(out.registered["results"], list)
+    assert [r.reasons for r in out.registered["results"] if isinstance(r, TaskResult)] == [
+        {"task skipped by its condition: task"},
+        {"known after apply: ansible.s.b.aws_s3_bucket[1]"},
+    ]
 
 
 def test_non_cloud_module_counts_as_config_task(runner: TaskRunner) -> None:
@@ -294,17 +294,24 @@ def test_set_fact_and_register(runner: TaskRunner) -> None:
     assert out.facts == {"vpc_name": "prod-vpc"}
     t = task("amazon.aws.ec2_vpc_net", {"name": "v"}, register_as="vpc")
     out = runner.run(t, {}, address_prefix="ansible.s.vpc")
-    assert out.registered == Unknown.of("known after apply: ansible.s.vpc.aws_vpc")
+    assert isinstance(out.registered, Unknown)
+    assert out.registered.reasons == {"known after apply: ansible.s.vpc.aws_vpc"}
     t = task("amazon.aws.ec2_ami_info", {"owners": ["amazon"]}, register_as="ami")
     out = runner.run(t, {}, address_prefix="ansible.s.ami")
     assert out.resources[0].mode == "data"
-    assert out.registered == Unknown.of("data source requires live lookup: aws_ami")
+    assert isinstance(out.registered, Unknown)
+    assert out.registered.reasons == {"data source requires live lookup: aws_ami"}
     t = task("ansible.builtin.command", {"_raw_params": "x"}, register_as="cmd")
-    assert runner.run(t, {}, name="run").registered == Unknown.of("runtime result of task: run")
+    ran = runner.run(t, {}, name="run").registered
+    assert isinstance(ran, Unknown) and ran.reasons == {"runtime result of task: run"}
+    assert runner.run(t, {}, name="run").registered.reasons == {"runtime result of task: run"}
     t = task("amazon.aws.s3_bucket", {"name": "b", "state": "absent"}, register_as="b")
-    assert runner.run(t, {}).registered == Unknown.of("resource not created: state is absent")
+    gone = runner.run(t, {}).registered
+    assert isinstance(gone, Unknown) and gone.reasons == {"resource not created: state is absent"}
     t = task("amazon.aws.s3_bucket", {"name": "b"}, when=[False], register_as="b")
-    assert runner.run(t, {}).registered == Unknown.of("task skipped by its condition: task")
+    skipped = runner.run(t, {}).registered
+    assert isinstance(skipped, Unknown)
+    assert skipped.reasons == {"task skipped by its condition: task"}
 
 
 def test_module_defaults_and_omit(runner: TaskRunner) -> None:

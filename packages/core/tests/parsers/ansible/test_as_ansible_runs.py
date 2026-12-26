@@ -8,6 +8,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
+
 from stackweight.models.parsed_stack import ParsedStack
 from stackweight.parsers.ansible.parser import AnsibleParser
 from stackweight.parsers.base import ParseOptions
@@ -249,3 +251,90 @@ def test_included_files_are_also_looked_for_from_the_playbook_and_the_role(tmp_p
     stack = parse(tmp_path, files)
     assert sorted(map(str, buckets(stack))) == ["play", "role"]
     assert stack.warnings == []
+
+
+@pytest.mark.parametrize(
+    ("loop", "expected"),
+    [
+        ("with_nested: [[a, b], [1, 2]]", ["a-1", "a-2", "b-1", "b-2"]),
+        ("with_cartesian: [a, ['{{ one }}']]", ["a-1"]),
+        ("with_subelements: ['{{ apps }}', zones]", ["x-1", "x-2", "y-3"]),
+        ("with_subelements: ['{{ apps }}', none, {skip_missing: true}]", []),
+        ("with_together: [[a, b], [1, 2]]", ["a-1", "b-2"]),
+        ("with_indexed_items: [a, b]", ["0-a", "1-b"]),
+        ("loop: \"{{ ['a'] | product([1, 2]) }}\"", ["a-1", "a-2"]),
+    ],
+)
+def test_loops_over_pairs(tmp_path: Path, loop: str, expected: list[str]) -> None:
+    first = "item.0.name" if "subelements" in loop else "item.0"
+    site = (
+        "- hosts: localhost\n"
+        "  vars: {one: 1, apps: [{name: x, zones: [1, 2]}, {name: y, zones: [3]}]}\n  tasks:\n"
+        f"    - amazon.aws.s3_bucket: {{name: '{{{{ {first} }}}}-{{{{ item.1 }}}}'}}\n"
+        f"      {loop}\n"
+    )
+    assert buckets(parse(tmp_path, {"site.yml": site})) == expected
+
+
+@pytest.mark.parametrize(
+    ("written", "expected"),
+    [
+        ("start=1 end=3 format=web%02d", ["web01", "web02", "web03"]),
+        ("count={{ n }}", ["1", "2"]),
+        ("start=4 end=0 stride=-2", ["4", "2", "0"]),
+        ("start=0 count=3 stride=2", ["0", "2", "4"]),
+        ("2-6/2:db%d", ["db2", "db4", "db6"]),
+        ("3", ["1", "2", "3"]),
+    ],
+)
+def test_a_sequence(tmp_path: Path, written: str, expected: list[str]) -> None:
+    task = "    - amazon.aws.s3_bucket: {name: '{{ item }}'}\n      with_sequence: " + written
+    assert buckets(parse(tmp_path, {"site.yml": TASKS + task}, n=2)) == expected
+
+
+@pytest.mark.parametrize(
+    "loop",
+    [
+        "with_sequence: end=x",
+        "with_sequence: end=3 format=%s",
+        "with_sequence: start=1 end=2 by=1",
+        "with_sequence: count=2 stride=0",
+        "with_subelements: [1]",
+        "with_subelements: ['{{ missing }}', a]",
+        "with_nested: ['{{ missing }}', [1]]",
+        "with_random_choice: [a, b]",
+        "loop: 3",
+    ],
+)
+def test_a_loop_that_is_not_known(tmp_path: Path, loop: str) -> None:
+    task = f"    - amazon.aws.s3_bucket: {{name: b}}\n      {loop}\n"
+    (only,) = parse(tmp_path, {"site.yml": TASKS + task}).resources
+    assert only.address.endswith("[*]")
+
+
+def test_the_results_of_a_loop_keep_their_items(tmp_path: Path) -> None:
+    site = f"""\
+{TASKS}    - amazon.aws.ec2_vpc_subnet: {{az: 'eu-west-1{{{{ item }}}}'}}
+      loop: [a, b, c]
+      when: item != 'a'
+      register: made
+    - amazon.aws.elb_application_lb:
+        name: web
+        subnets: >-
+          {{{{ made.results | rejectattr('skipped', 'defined') | map(attribute='subnet.id') }}}}
+    - amazon.aws.ec2_instance:
+        name: one
+        vpc_subnet_id: >-
+          {{{{ (made.results | selectattr('item', 'equalto', 'c') | first).subnet.id }}}}
+"""
+    stack = parse(tmp_path, {"site.yml": site})
+    subnets = [r.address for r in stack.resources if r.type == "aws_subnet"]
+    targets = {
+        r.type: [e.target for e in stack.edges if e.source == r.address] for r in stack.resources
+    }
+    assert targets["aws_lb"] == subnets and len(subnets) == 2
+    assert targets["aws_instance"] == subnets[1:]
+    server = next(r for r in stack.resources if r.type == "aws_instance")
+    assert server.placement.zone.value == "eu-west-1c"
+    balancer = next(r for r in stack.resources if r.type == "aws_lb")
+    assert balancer.placement.zone.value == ["eu-west-1b", "eu-west-1c"]

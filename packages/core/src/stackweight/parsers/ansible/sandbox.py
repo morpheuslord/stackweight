@@ -8,10 +8,11 @@ See :mod:`.templating` for what the limits are and why. Everything here raises
 from __future__ import annotations
 
 import math
-import re
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Generator, Iterator, Mapping
+from dataclasses import dataclass, field
 from functools import wraps
+from itertools import islice
 from typing import Any, NoReturn
 
 from jinja2.exceptions import SecurityError
@@ -22,12 +23,15 @@ from jinja2.utils import missing
 from stackweight.models.values import Unknown
 from stackweight.parsers.ansible.filters import (
     ANSIBLE_FILTERS,
+    HOLDING_FILTERS,
     JINJA_FILTERS,
     LAZY_FILTERS,
+    WIDE_FORMAT,
     FilterBlocked,
     checked_join,
     checked_replace,
 )
+from stackweight.parsers.ansible.jinja_tests import ANSIBLE_TESTS, RESULT_TESTS
 
 OMIT = "__stackweight_omit_placeholder__"
 """The value of Ansible's ``omit``; arguments equal to it are dropped by the caller."""
@@ -38,7 +42,6 @@ MAX_RENDER_CHARS = 1_048_576
 MAX_RANGE = 10_000
 """Longest ``range()`` a template may build."""
 
-_WIDE_FORMAT = re.compile(r"[%{][^%{}]*\d{5,}")
 CONCAT_FILTER = "__stackweight_concat"
 _STR_METHODS = frozenset(
     {
@@ -98,27 +101,46 @@ class MissingValue(StrictUndefined):
     __hash__ = None  # type: ignore[assignment]
 
 
+@dataclass(frozen=True, slots=True)
+class TaskResult(Unknown):
+    """The registered result of a task: unknown until it runs, but for a few ``known`` parts.
+
+    ``known`` holds the loop's item, and ``skipped`` for a task that does not run. Nothing else
+    says ``skipped``, so asking whether it is defined has an answer.
+    """
+
+    known: Mapping[str, Any] = field(default_factory=dict, compare=False)
+
+
 class UnknownValue:
     """A defined value that cannot be known; any use makes the rendered value unknown."""
 
-    __slots__ = ("unknown",)
+    __slots__ = ("known", "unknown")
 
     def __init__(self, unknown: Unknown) -> None:
         """Wrap ``unknown``."""
         self.unknown = unknown
+        self.known = unknown.known if isinstance(unknown, TaskResult) else {}
+
+    def _part(self, key: object) -> Any:  # noqa: ANN401
+        if key in self.known:
+            return to_jinja(self.known[str(key)])
+        if key == "skipped" and isinstance(self.unknown, TaskResult):
+            return MissingValue(name="skipped", obj=self)
+        return UnknownValue(Unknown(self.unknown.reasons)) if self.known else self
 
     def _fail(self, *_args: object, **_kwargs: object) -> NoReturn:
         raise UnknownUsed(self.unknown)
 
-    def __getattr__(self, name: str) -> UnknownValue:
+    def __getattr__(self, name: str) -> Any:  # noqa: ANN401
         """Return the same unknown for any attribute, so chains stay unknown."""
         if name.startswith("__"):
             raise AttributeError(name)
-        return self
+        return self._part(name)
 
-    def __getitem__(self, _key: object) -> UnknownValue:
+    def __getitem__(self, key: object) -> Any:  # noqa: ANN401
         """Return the same unknown for any item, so chains stay unknown."""
-        return self
+        return self._part(key)
 
     __str__ = __iter__ = __len__ = __bool__ = __int__ = __float__ = _fail
     __eq__ = __ne__ = __lt__ = __le__ = __gt__ = __ge__ = __contains__ = _fail
@@ -126,6 +148,35 @@ class UnknownValue:
     __truediv__ = __rtruediv__ = __floordiv__ = __mod__ = __rmod__ = __pow__ = _fail
     __neg__ = __pos__ = __call__ = __format__ = _fail
     __hash__ = None  # type: ignore[assignment]
+
+
+def _skipped(value: object) -> bool:
+    """Whether a registered result is of a task that does not run."""
+    if isinstance(value, UnknownValue) and isinstance(value.unknown, TaskResult):
+        return bool(value.known.get("skipped"))
+    raise_if_unknown(value)
+    return isinstance(value, Mapping) and bool(value.get("skipped"))
+
+
+def _changed(value: object) -> bool:
+    """Whether a registered result changed something, which is known of a skipped task only."""
+    if isinstance(value, UnknownValue) and value.known.get("skipped"):
+        return False
+    raise_if_unknown(value)
+    if isinstance(value, Mapping) and "changed" in value:
+        return bool(value["changed"])
+    raise UnknownUsed(Unknown.of("known when the task runs: changed"))
+
+
+def _result_test(says: bool) -> Callable[[object], bool]:
+    """A test of a registered result, whose task is taken to have gone well."""
+
+    def test(value: object) -> bool:
+        if isinstance(value, Undefined):
+            raise_if_unknown(value)
+        return says
+
+    return test
 
 
 def _lookup(*args: object, **_kwargs: object) -> UnknownValue:
@@ -164,6 +215,12 @@ class SandboxEnvironment(ImmutableSandboxedEnvironment):
         guarded = {name: self.guard(name, f) for name, f in {**kept, **ANSIBLE_FILTERS}.items()}
         self.filters.clear()
         self.filters.update(guarded)
+        self.tests.update({name: self.guard(name, f) for name, f in ANSIBLE_TESTS.items()})
+        self.tests.update({name: _result_test(says) for name, says in RESULT_TESTS.items()})
+        self.tests.update(dict.fromkeys(("skipped", "skip"), _skipped))
+        self.tests.update(dict.fromkeys(("changed", "change"), _changed))
+        for named in (self.filters, self.tests):
+            named.update({f"ansible.builtin.{k}": v for k, v in named.items()})
 
     def tick(self) -> None:
         """End the render when its time budget is spent."""
@@ -182,15 +239,21 @@ class SandboxEnvironment(ImmutableSandboxedEnvironment):
     def guard(self, name: str, func: Callable[..., Any]) -> Callable[..., Any]:
         """Wrap a filter with the time check, unknown checks and size limits."""
         lazy = name in LAZY_FILTERS
+        holds = name in HOLDING_FILTERS
 
         @wraps(func)
         def guarded(*args: Any, **kwargs: Any) -> Any:  # noqa: ANN401
             self.tick()
             if not lazy:
                 for arg in (*args, *kwargs.values()):
-                    raise_if_unknown(arg)
+                    if not holds or not isinstance(arg, Mapping | list | tuple):
+                        raise_if_unknown(arg)
             try:
-                return to_jinja(func(*args, **kwargs))
+                result = func(*args, **kwargs)
+                if isinstance(result, Generator):
+                    result = list(islice(result, MAX_RENDER_CHARS + 1))
+                    limit_size(len(result))
+                return to_jinja(result)
             except FilterBlocked as exc:
                 raise TemplateBlocked(f"template blocked: {name}: {exc}") from None
 
@@ -199,8 +262,8 @@ class SandboxEnvironment(ImmutableSandboxedEnvironment):
     def call_binop(self, context: Any, operator: str, left: Any, right: Any) -> Any:  # noqa: ANN401
         """Check sizes and unknowns before an intercepted operator runs."""
         self.tick()
-        raise_if_unknown(left)
-        raise_if_unknown(right)
+        if not (operator == "+" and isinstance(left, list) and isinstance(right, list)):
+            raise_if_unknown([left, right])
         if operator == "*":
             sized = left if isinstance(left, str | list) else right
             times = right if sized is left else left
@@ -211,7 +274,7 @@ class SandboxEnvironment(ImmutableSandboxedEnvironment):
             raise TemplateBlocked(msg)
         elif operator == "+" and isinstance(left, str | list) and isinstance(right, str | list):
             limit_size(len(left) + len(right))
-        elif operator == "%" and isinstance(left, str) and _WIDE_FORMAT.search(left):
+        elif operator == "%" and isinstance(left, str) and WIDE_FORMAT.search(left):
             msg = "template blocked: format width too large"
             raise TemplateBlocked(msg)
         return super().call_binop(context, operator, left, right)
@@ -247,7 +310,8 @@ class SandboxEnvironment(ImmutableSandboxedEnvironment):
             msg = f"template blocked: str.{getattr(obj, '__name__', '?')} not allowed"
             raise TemplateBlocked(msg)
         for arg in (*args, *kwargs.values()):
-            raise_if_unknown(arg)
+            if obj is not dict or not isinstance(arg, list):
+                raise_if_unknown(arg)
             if isinstance(arg, int) and abs(arg) > MAX_RENDER_CHARS:
                 msg = "template blocked: number argument too large"
                 raise TemplateBlocked(msg)
@@ -268,7 +332,7 @@ class SandboxEnvironment(ImmutableSandboxedEnvironment):
         wrapped = super().wrap_str_format(value)
         if wrapped is None:
             return None
-        if _WIDE_FORMAT.search(str(value.__self__)):
+        if WIDE_FORMAT.search(str(value.__self__)):
             msg = "template blocked: format width too large"
             raise TemplateBlocked(msg)
         return wrapped
@@ -298,21 +362,27 @@ def limit_size(size: int) -> None:
         raise TemplateBlocked(msg)
 
 
-def raise_if_unknown(value: object, depth: int = 0) -> None:
-    """End the render when ``value`` holds an unknown or undefined part."""
+def raise_if_unknown(value: object) -> None:
+    """End the render when ``value`` holds unknown or undefined parts, with all their reasons."""
+    found: Unknown | None = None
+    for unknown in _unknown_parts(value, 0):
+        found = unknown if found is None else found.merge(unknown)
+    if found is not None:
+        raise UnknownUsed(found)
+
+
+def _unknown_parts(value: object, depth: int) -> Iterator[Unknown]:
     if isinstance(value, UnknownValue):
-        raise UnknownUsed(value.unknown)
-    if isinstance(value, Undefined):
-        # Jinja has no public way to raise an undefined's own error.
-        value._fail_with_undefined_error()  # pylint: disable=protected-access
-    if depth > 20:
-        return
-    if isinstance(value, dict):
-        for item in value.values():
-            raise_if_unknown(item, depth + 1)
-    elif isinstance(value, list | tuple):
-        for item in value:
-            raise_if_unknown(item, depth + 1)
+        yield Unknown(value.unknown.reasons)
+    elif isinstance(value, Undefined):
+        try:
+            # Jinja has no public way to raise an undefined's own error.
+            value._fail_with_undefined_error()  # pylint: disable=protected-access
+        except UnknownUsed as exc:
+            yield exc.unknown
+    elif depth <= 20 and isinstance(value, dict | list | tuple):
+        for item in value.values() if isinstance(value, dict) else value:
+            yield from _unknown_parts(item, depth + 1)
 
 
 def to_jinja(value: object) -> Any:  # noqa: ANN401

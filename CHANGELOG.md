@@ -229,6 +229,12 @@ Loads over time and the distribution of requests, found by playing thousands of 
   without a network interface. A load balancer links to its public address.
 - Ansible on Google Cloud: the disks, local SSDs, GPUs and public address of `gcp_compute_instance` count, and
   so does `preemptible`.
+- Ansible: `with_nested`, `with_subelements`, `with_sequence` and `with_flattened`; the tests `version`, `match`,
+  `search`, `contains`, `subset` and others; the filters `product`, `subelements`, `format`, `human_to_bytes` and
+  others; and names in full, such as `ansible.builtin.combine`. What used them was unknown before.
+- Ansible: `subnets.results | map(attribute='subnet.id')` gave the first subnet only, so a load balancer over
+  several zones was charged for one. The results of a loop keep their items, so `selectattr('item', ...)`,
+  `is skipped` and maps made from them have the right part.
 
 ## [1.0.2] - 2026-12-26
 

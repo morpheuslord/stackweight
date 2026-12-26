@@ -7,10 +7,13 @@ size before building it, and regular expressions run with a time limit.
 
 from __future__ import annotations
 
+import base64
 import json
 import math
 import posixpath
-from collections.abc import Callable, Iterable, Mapping
+import re
+from collections.abc import Callable, Iterable, Iterator, Mapping
+from itertools import combinations, islice, permutations, product, zip_longest
 from typing import Any
 
 import regex
@@ -25,6 +28,9 @@ MAX_FILTER_RESULT = 1_048_576
 REGEX_TIMEOUT_SECONDS = 0.5
 """Longest a regular expression filter may run."""
 
+WIDE_FORMAT = re.compile(r"[%{][^%{}]*\d{5,}")
+"""A format that asks for a very wide field."""
+
 
 class FilterBlocked(Exception):
     """A filter refused its input, for example because the result would be too large."""
@@ -35,7 +41,7 @@ def _bool(value: object) -> bool:
         return value
     if isinstance(value, int | float):
         return value == 1
-    return str(value).strip().lower() in ("yes", "on", "1", "true", "y", "t")
+    return str(value).lower() in ("yes", "on", "1", "true")
 
 
 def _split(value: object, sep: str | None = None, maxsplit: int = -1) -> list[str]:
@@ -102,6 +108,10 @@ def _merge_lists(old: list[Any], new: list[Any], mode: str) -> list[Any]:
         return new + old
     if mode == "keep":
         return old
+    if mode == "append_rp":
+        return [item for item in old if item not in new] + new
+    if mode == "prepend_rp":
+        return new + [item for item in old if item not in new]
     msg = f"combine: list_merge {mode!r} is not supported"
     raise ValueError(msg)
 
@@ -145,7 +155,8 @@ def _from_yaml(value: object) -> Any:  # noqa: ANN401
         raise ValueError(str(exc)) from None
 
 
-def _flags(ignorecase: bool, multiline: bool) -> int:
+def regex_flags(ignorecase: bool, multiline: bool) -> int:
+    """Return the flags of a regular expression."""
     flags = regex.IGNORECASE if ignorecase else 0
     return flags | (regex.MULTILINE if multiline else 0)
 
@@ -160,7 +171,7 @@ def _regex_replace(
 ) -> str:
     text = str(value)
     try:
-        compiled = regex.compile(str(pattern), _flags(ignorecase, multiline))
+        compiled = regex.compile(str(pattern), regex_flags(ignorecase, multiline))
         found = len(compiled.findall(text, timeout=REGEX_TIMEOUT_SECONDS))
         _check_size(len(text) + found * len(str(replacement)) * 2)
         result: str = compiled.sub(
@@ -180,9 +191,8 @@ def _regex_search(
     multiline: bool = False,
 ) -> Any:  # noqa: ANN401
     try:
-        match = regex.search(
-            str(pattern), str(value), _flags(ignorecase, multiline), timeout=REGEX_TIMEOUT_SECONDS
-        )
+        flags = regex_flags(ignorecase, multiline)
+        match = regex.search(str(pattern), str(value), flags, timeout=REGEX_TIMEOUT_SECONDS)
     except TimeoutError:
         msg = "regular expression took too long"
         raise FilterBlocked(msg) from None
@@ -240,17 +250,130 @@ def _zip(*lists: Iterable[Any]) -> list[list[Any]]:
     return [list(t) for t in zip(*lists, strict=False)]
 
 
-def _flatten(value: Iterable[Any], levels: int | None = None, skip_nulls: bool = True) -> list[Any]:
+def flat(value: Iterable[Any], levels: int | None = None, skip_nulls: bool = True) -> list[Any]:
+    """Flatten lists inside a list, as deep as ``levels`` says."""
     out: list[Any] = []
     for item in value:
         if item is None and skip_nulls:
             continue
         if isinstance(item, list | tuple) and (levels is None or levels > 0):
-            out.extend(_flatten(item, None if levels is None else levels - 1, skip_nulls))
+            out.extend(flat(item, None if levels is None else levels - 1, skip_nulls))
         else:
             out.append(item)
     _check_size(len(out))
     return out
+
+
+def _checked(items: Iterator[Any]) -> list[Any]:
+    """Read an iterator that may be long, refusing more than :data:`MAX_FILTER_RESULT`."""
+    out = [list(item) for item in islice(items, MAX_FILTER_RESULT + 1)]
+    _check_size(len(out))
+    return out
+
+
+def cartesian(*lists: Iterable[Any], repeat: int = 1) -> list[Any]:
+    """Return every combination of one item of each list."""
+    held = [list(items) for items in lists]
+    _check_size(math.prod(len(items) for items in held) ** max(int(repeat), 0))
+    return _checked(product(*held, repeat=int(repeat)))
+
+
+def _groups_of(pick: Callable[..., Iterator[Any]], several: bool) -> Callable[..., list[Any]]:
+    def groups(value: Iterable[Any], r: int | None = None) -> list[Any]:
+        held = list(value)
+        size = len(held) if r is None else int(r)
+        count = math.perm(len(held), size) if several else math.comb(len(held), size)
+        _check_size(count * max(size, 1))
+        return _checked(pick(held, size))
+
+    return groups
+
+
+def subelements(value: object, path: object, skip_missing: bool = False) -> list[list[Any]]:
+    """Pair each item with each entry of a list inside it, as ``with_subelements`` does."""
+    items = list(value.values()) if isinstance(value, Mapping) else value
+    if not isinstance(items, list):
+        msg = "subelements expects a list of mappings"
+        raise TypeError(msg)
+    names = [str(name) for name in path] if isinstance(path, list) else str(path).split(".")
+    out: list[list[Any]] = []
+    for item in items:
+        inner: Any = item
+        for name in names:
+            if skip_missing and name not in inner:
+                inner = []
+                break
+            inner = inner[name]
+        if not isinstance(inner, list):
+            msg = "subelements expects a list inside each item"
+            raise TypeError(msg)
+        out.extend([item, entry] for entry in inner)
+        _check_size(len(out))
+    return out
+
+
+def _extract(item: Any, container: Any, morekeys: object = None) -> Any:  # noqa: ANN401
+    more = morekeys if isinstance(morekeys, list) else [] if morekeys is None else [morekeys]
+    found = container
+    for key in (item, *more):
+        found = found[key]
+    return found
+
+
+def _rekey_on_member(value: object, key: str, duplicates: str = "error") -> dict[Any, Any]:
+    items = value.values() if isinstance(value, Mapping) else value
+    out: dict[Any, Any] = {}
+    for item in items if isinstance(items, Iterable) else ():
+        if item[key] in out and duplicates != "overwrite":
+            msg = f"key {item[key]!r} is not unique"
+            raise ValueError(msg)
+        out[item[key]] = item
+    return out
+
+
+_SIZES = {unit: 1 << (10 * n) for n, unit in enumerate("BKMGTPEZY")}
+_SIZE = re.compile(r"\s*(\d+(?:\.\d+)?)\s*([A-Za-z]?)([A-Za-z]*)\s*")
+
+
+def _human_to_bytes(value: object, default_unit: str | None = None, isbits: bool = False) -> int:
+    match = _SIZE.fullmatch(str(value))
+    unit = (match.group(2) or default_unit or "B")[:1].upper() if match else ""
+    if match is None or unit not in _SIZES or (match.group(3) not in ("", "b" if isbits else "B")):
+        msg = f"human_to_bytes: {value!r} is not a size"
+        raise ValueError(msg)
+    return round(float(match.group(1)) * _SIZES[unit])
+
+
+def _format(value: object, *args: object, **kwargs: object) -> str:
+    if WIDE_FORMAT.search(str(value)):
+        msg = "format width too large"
+        raise FilterBlocked(msg)
+    return str(value) % (kwargs or args)
+
+
+def _regex_findall(
+    value: object, pattern: str, multiline: bool = False, ignorecase: bool = False
+) -> list[Any]:
+    try:
+        found = regex.findall(
+            str(pattern),
+            str(value),
+            regex_flags(ignorecase, multiline),
+            timeout=REGEX_TIMEOUT_SECONDS,
+        )
+    except TimeoutError:
+        msg = "regular expression took too long"
+        raise FilterBlocked(msg) from None
+    return [list(item) if isinstance(item, tuple) else item for item in found]
+
+
+def _root(value: float, base: float = 2) -> float:
+    return math.sqrt(value) if base == 2 else math.pow(value, 1.0 / float(base))
+
+
+def _path_join(value: object) -> str:
+    parts = value if isinstance(value, list) else [value]
+    return posixpath.join(*map(str, parts))
 
 
 def _check_size(size: int | float) -> None:
@@ -281,7 +404,27 @@ ANSIBLE_FILTERS: dict[str, Callable[..., Any]] = {
     "intersect": _intersect,
     "symmetric_difference": _symmetric_difference,
     "zip": _zip,
-    "flatten": _flatten,
+    "zip_longest": lambda *lists, fillvalue=None: _checked(
+        zip_longest(*lists, fillvalue=fillvalue)
+    ),
+    "product": cartesian,
+    "permutations": _groups_of(permutations, True),
+    "combinations": _groups_of(combinations, False),
+    "subelements": subelements,
+    "extract": _extract,
+    "rekey_on_member": _rekey_on_member,
+    "human_to_bytes": _human_to_bytes,
+    "format": _format,
+    "regex_findall": _regex_findall,
+    "regex_escape": lambda value: re.escape(str(value)),
+    "log": lambda value, base=math.e: math.log10(value) if base == 10 else math.log(value, base),
+    "pow": math.pow,
+    "root": _root,
+    "b64encode": lambda value: base64.b64encode(str(value).encode()).decode(),
+    "b64decode": lambda value: base64.b64decode(str(value)).decode(),
+    "path_join": _path_join,
+    "splitext": lambda value: list(posixpath.splitext(str(value))),
+    "flatten": flat,
     "basename": lambda value: posixpath.basename(str(value)),
     "dirname": lambda value: posixpath.dirname(str(value)),
 }
@@ -289,9 +432,9 @@ ANSIBLE_FILTERS: dict[str, Callable[..., Any]] = {
 
 JINJA_FILTERS = frozenset(
     {
-        "abs", "capitalize", "count", "d", "default", "dictsort", "first", "float", "int",
-        "items", "last", "length", "list", "lower", "map", "max", "min", "reject",
-        "rejectattr", "reverse", "round", "select", "selectattr", "sort", "string", "sum",
+        "abs", "batch", "capitalize", "count", "d", "default", "dictsort", "first", "float",
+        "groupby", "int", "items", "last", "length", "list", "lower", "map", "max", "min", "reject",
+        "rejectattr", "reverse", "round", "select", "selectattr", "slice", "sort", "string", "sum",
         "title", "trim", "unique", "upper", "attr", "mandatory",
     }
 )  # fmt: skip
@@ -299,3 +442,15 @@ JINJA_FILTERS = frozenset(
 
 LAZY_FILTERS = frozenset({"default", "d", "ternary", "mandatory"})
 """Filters that may receive an unknown or undefined argument without failing."""
+
+HOLDING_FILTERS = frozenset(
+    {
+        "batch", "combine", "dict2items", "extract", "first", "flatten", "items", "items2dict",
+        "last", "length", "count", "list", "map", "product", "reject", "rejectattr", "reverse",
+        "select", "selectattr", "slice", "subelements", "zip", "zip_longest",
+    }
+)  # fmt: skip
+"""Filters that move the items of a list or mapping without a look at them.
+
+An item that is not known stays one item: the ids of three subnets are three, before they exist.
+"""

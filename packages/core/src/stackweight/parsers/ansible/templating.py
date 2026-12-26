@@ -35,6 +35,7 @@ from stackweight.parsers.ansible.sandbox import (
     MAX_RENDER_CHARS,
     OMIT,
     SandboxEnvironment,
+    TaskResult,
     TemplateBlocked,
     UnknownUsed,
     UnknownValue,
@@ -49,6 +50,7 @@ __all__ = [
     "MAX_RENDER_CHARS",
     "OMIT",
     "Rendered",
+    "TaskResult",
     "Templar",
     "UnknownValue",
     "find_unknown",
@@ -241,7 +243,7 @@ class _Scope(Mapping[str, Any]):
 
     def render(self, value: object, stack: tuple[str, ...]) -> Rendered:
         if isinstance(value, Unknown):
-            return Unknown(value.reasons)
+            return value if isinstance(value, TaskResult) else Unknown(value.reasons)
         if isinstance(value, dict):
             return {_name(k): self.render(v, stack) for k, v in value.items()}
         if isinstance(value, list | tuple):
