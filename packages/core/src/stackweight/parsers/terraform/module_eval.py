@@ -41,6 +41,7 @@ from stackweight.parsers.terraform.remote_state import REMOTE_STATE, read_store
 from stackweight.parsers.terraform.scope import Provenance, Scope
 from stackweight.parsers.terraform.targets import TargetFinder
 from stackweight.parsers.terraform.variables import (
+    is_nullable,
     is_sensitive,
     resolve_variables,
     value_files,
@@ -193,6 +194,8 @@ class ModuleEvaluator:
         for block in filter(_is_variable, config.blocks):
             name = block.labels[0]
             given = self.call.inputs.get(name)
+            if given is not None and given.value is None and not is_nullable(block.body):
+                given = None  # null then asks for the default
             if given is None and "default" in block.body:
                 given = Evaluation(
                     self.ev.evaluate(block.body["default"], Scope()),

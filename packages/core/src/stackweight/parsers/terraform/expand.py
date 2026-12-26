@@ -24,6 +24,7 @@ from stackweight.parsers.terraform.hclvalues import (
     EvalError,
     HclValue,
     find_unknown,
+    to_number,
     to_string,
     type_name,
 )
@@ -151,7 +152,9 @@ def _keys(attribute: str, value: HclValue) -> list[tuple[int | str, HclValue]] |
     if nested is not None:
         return nested
     if attribute == "count":
-        if isinstance(value, bool) or not isinstance(value, int | float):
+        try:
+            value = to_number(value)
+        except EvalError:
             return Unknown.of(f"count must be a whole number, got {type_name(value)}")
         if value < 0 or int(value) != value:
             return Unknown.of(f"count must be a whole number of zero or more, got {value}")

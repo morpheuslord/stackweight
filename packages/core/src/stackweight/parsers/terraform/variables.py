@@ -58,19 +58,29 @@ def resolve_variables(
     """
     declared = {b.labels[0]: b for b in module.blocks if b.kind is BlockKind.VARIABLE}
     values: dict[str, tuple[HclValue, Source, Origin | None]] = {}
+
+    def give(name: str, value: HclValue, source: Source, origin: Origin | None) -> None:
+        if name not in declared:
+            return
+        if value is None and not is_nullable(declared[name].body):
+            values.pop(name, None)
+            if "default" in declared[name].body:
+                values[name] = defaults[name]
+            return
+        values[name] = (value, source, origin)
+
     for name, block in declared.items():
         if "default" in block.body:
             default = evaluator.evaluate(block.body["default"], Scope())
             values[name] = (default, Source.DEFAULT, block.origin)
+    defaults = dict(values)
     for path in value_files(module.path, options):
         assignments = _read_tfvars(path)
         file_origin = Origin(file=_relative(path, root))
         for name, expr in assignments.items():
-            if name in declared:
-                values[name] = (evaluator.evaluate(expr, Scope()), Source.VARIABLE, file_origin)
+            give(name, evaluator.evaluate(expr, Scope()), Source.VARIABLE, file_origin)
     for name, override in options.var_overrides.items():
-        if name in declared:
-            values[name] = (from_json_value(override), Source.OVERRIDE, None)
+        give(name, from_json_value(override), Source.OVERRIDE, None)
     converter = TypeConverter(lambda node: evaluator.evaluate_node(node, Scope()))
     out: dict[str, AttrValue] = {}
     for name, block in declared.items():
@@ -81,6 +91,11 @@ def resolve_variables(
         typed = _typed(name, value, source, origin, block.body.get("type"), converter)
         out[name] = _hidden(name, typed, hider or Hider(), secret=is_sensitive(block.body))
     return out
+
+
+def is_nullable(body: Mapping[str, object]) -> bool:
+    """Whether null is a value of its own for a variable, and does not stand for the default."""
+    return str(body.get("nullable", "true")).lower() != "false"
 
 
 def is_sensitive(body: Mapping[str, object]) -> bool:
