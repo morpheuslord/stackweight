@@ -78,6 +78,11 @@ health() {
 compose config --quiet
 
 echo "starting: $services"
+# A registry that is slow to answer is asked again; what is still missing fails below.
+for _ in 1 2 3; do
+  compose pull --quiet postgres redis caddy && break
+  sleep 20
+done
 # shellcheck disable=SC2086 # the service list is split on purpose
 compose up --detach --no-build --wait --wait-timeout 240 $services
 

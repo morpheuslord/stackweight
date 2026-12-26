@@ -16,7 +16,9 @@ from stackweight.kubernetes.start_scripts import decoded_script, install_command
 __all__ = ["hidden_script", "is_script"]
 
 _START: Final = "(script hidden: "
-_SCRIPT: Final = re.compile(r"\s*(?:#!|#cloud-config|#include|<powershell>|<script>|MIME-Version:)")
+_SCRIPT: Final = re.compile(
+    r"\s*(?:#!|#cloud-config|#include|(?i:<powershell>|<script>)|MIME-Version:)"
+)
 _ASSIGNED: Final = re.compile(
     r"\b([A-Z][A-Z0-9_]{2,}\s*=)\s*[\"']?([a-z][a-z0-9+.-]{1,30}://)(?:[^\s/@\"']*@)?"
     r"([a-z0-9][a-z0-9.-]*(?::\d+)?)",

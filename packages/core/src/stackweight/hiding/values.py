@@ -61,7 +61,7 @@ _HOST: Final = re.compile(
     r"(?::\d{1,5})?",
     re.IGNORECASE,
 )
-_PAIRS: Final = re.compile(r"^[\w .-]+=[^;,]*(?:[;,]\s*[\w .-]+=[^;,]*)+[;,]?\s*$")
+_PAIRS: Final = re.compile(r"^[\w .-]+=[^;,]*(?:[;,][\w\s.-]+=[^;,]*)+[;,]?\s*$")
 _KEPT_PAIR: Final = re.compile(
     r"(?:server|host|data ?source|addr\w*|network ?address|endpoint\w*|account ?name|port|protocol"
     r"|default ?endpoints ?protocol|database|initial ?catalog|ssl\w*|encrypt|abort ?connect)",

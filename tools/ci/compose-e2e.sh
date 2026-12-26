@@ -112,6 +112,11 @@ field() {
 compose config --quiet
 
 echo "starting: postgres redis server"
+# A registry that is slow to answer is asked again; what is still missing fails below.
+for _ in 1 2 3; do
+  compose pull --quiet postgres redis caddy && break
+  sleep 20
+done
 compose up --detach --no-build --wait --wait-timeout 300 postgres redis server
 
 # The history tests need prices that are the same in every run. The scheduler asks the price

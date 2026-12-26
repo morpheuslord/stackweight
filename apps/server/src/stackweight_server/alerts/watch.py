@@ -166,7 +166,7 @@ async def _prices(db: AsyncSession, head: Scan) -> dict[str, datetime]:
             PriceSnapshot.provider.in_(list((head.system or {}).get("providers", []))),
         )
     )
-    return {provider: at for provider, at in rows.all()}
+    return dict(rows.all())
 
 
 async def _state(db: AsyncSession, project_id: uuid.UUID, kinds: set[AlertKind]) -> Now:

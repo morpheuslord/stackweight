@@ -235,10 +235,10 @@ def lasting(seconds: float, share: float) -> float:
     return min(LONGEST_S, seconds * max(1.0, 0.25 / (1 - share) ** 2))
 
 
-def costs_now(case: Case, cost: Cost, run: Mapping[str, float]) -> Cost:
+def costs_now(case: Case, cost: Cost, seen: Mapping[str, float]) -> Cost:
     """Return ``cost`` with the CPU times that a run saw."""
-    db = run["db_ms"] if case.path not in ("/cpu", "/job") else 0.0
-    return replace(cost, api_ms=run["api_ms"], db_ms=db, missed=run["missed"])
+    db = seen["db_ms"] if case.path not in ("/cpu", "/job") else 0.0
+    return replace(cost, api_ms=seen["api_ms"], db_ms=db, missed=seen["missed"])
 
 
 def rest(stack: Stack) -> None:

@@ -163,7 +163,7 @@ class AlertService:
                     tuple_(Alert.opened_at, Alert.id) < tuple_(last.opened_at, last.id)
                 )
         query = query.order_by(Alert.opened_at.desc(), Alert.id.desc()).limit(limit + 1)
-        rows = [(alert, number) for alert, number in (await db.execute(query)).all()]
+        rows = list((await db.execute(query)).all())
         page = rows[:limit]
         sent: dict[uuid.UUID, list[AlertDelivery]] | None = None
         if await self._may_change(project_id):

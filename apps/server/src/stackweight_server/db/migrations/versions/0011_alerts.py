@@ -38,8 +38,11 @@ def _ref(name: str, target: str, gone: str, *, nullable: bool = True) -> sa.Colu
     return sa.Column(name, sa.Uuid(), sa.ForeignKey(target, ondelete=gone), nullable=nullable)
 
 
-def _json(name: str, empty: str) -> sa.Column[object]:
-    default = sa.text(f"'{empty}'::jsonb")
+_NOTHING = sa.text("'{}'::jsonb")
+_NO_ITEMS = sa.text("'[]'::jsonb")
+
+
+def _json(name: str, default: sa.TextClause) -> sa.Column[object]:
     return sa.Column(name, postgresql.JSONB(), server_default=default, nullable=False)
 
 
@@ -58,7 +61,7 @@ def upgrade() -> None:
         sa.Column("amount", sa.Numeric()),
         _flag("percent", "false"),
         _flag("enabled", "true"),
-        _json("seen", "{}"),
+        _json("seen", _NOTHING),
         _ref("created_by", "users.id", "SET NULL"),
         sa.PrimaryKeyConstraint("id"),
     )
@@ -71,7 +74,7 @@ def upgrade() -> None:
             "kind", _one_of("alert_channel_kind", "email", "slack", "webhook"), nullable=False
         ),
         sa.Column("name", sa.String(100), nullable=False),
-        _json("emails", "[]"),
+        _json("emails", _NO_ITEMS),
         sa.Column("host", sa.String(255)),
         sa.Column("url_enc", sa.LargeBinary()),
         sa.Column("signing_key_enc", sa.LargeBinary()),
@@ -89,7 +92,7 @@ def upgrade() -> None:
         sa.Column("title", sa.String(300), nullable=False),
         sa.Column("detail", sa.Text(), server_default="", nullable=False),
         sa.Column("ending", sa.String(300)),
-        _json("facts", "{}"),
+        _json("facts", _NOTHING),
         _ref("scan_id", "scans.id", "SET NULL"),
         sa.Column("opened_at", time, server_default=sa.text("now()"), nullable=False),
         sa.Column("closed_at", time),
