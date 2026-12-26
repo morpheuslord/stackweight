@@ -112,8 +112,31 @@ modules:
     attributes:
       name: name
       resource_group_name: resource_group
-      sku_name: sku.name
+      sku_name: "{{ {'Burstable': 'B_', 'GeneralPurpose': 'GP_', 'MemoryOptimized': 'MO_'}[args.sku.tier] ~ args.sku.name if args.sku is defined and args.sku.tier is defined else (args.sku.name if args.sku is defined else omit) }}"
+      high_availability: "{{ [{'mode': args.high_availability.mode}] if args.high_availability is defined and args.high_availability.mode | default('Disabled') != 'Disabled' else omit }}"
       storage_mb: "{{ args.storage.storage_size_gb * 1024 if args.storage is defined and args.storage.storage_size_gb is defined else omit }}"
+      version: version
+      administrator_login: administrator_login
+      backup_retention_days: backup.backup_retention_days
+      zone: availability_zone
+      location: location
+    skip_when: {state: [absent]}
+    placement:
+      region: [location]
+      zone: [availability_zone]
+      region_via: resource_group_name
+    references:
+      - {arg: resource_group, type: azurerm_resource_group, attribute: resource_group_name}
+  azure.azcollection.azure_rm_mysqlflexibleserver:
+    docs: https://docs.ansible.com/ansible/latest/collections/azure/azcollection/azure_rm_mysqlflexibleserver_module.html
+    type: azurerm_mysql_flexible_server
+    name_from: [name]
+    attributes:
+      name: name
+      resource_group_name: resource_group
+      sku_name: "{{ {'Burstable': 'B_', 'GeneralPurpose': 'GP_', 'MemoryOptimized': 'MO_'}[args.sku.tier] ~ args.sku.name if args.sku is defined and args.sku.tier is defined else (args.sku.name if args.sku is defined else omit) }}"
+      high_availability: "{{ [{'mode': args.high_availability.mode}] if args.high_availability is defined and args.high_availability.mode | default('Disabled') != 'Disabled' else omit }}"
+      storage: "{{ [{'size_gb': args.storage.storage_size_gb | default(20), 'iops': args.storage.iops | default(none), 'auto_grow_enabled': args.storage.auto_grow | default('Enabled') == 'Enabled'}] if args.storage is defined else omit }}"
       version: version
       administrator_login: administrator_login
       backup_retention_days: backup.backup_retention_days

@@ -39,6 +39,9 @@ simulation of every request gives, and brings the result to pull requests and al
   adds for tasks. RDS storage and MSK broker volumes cost the size they grow to for what is stored. What a
   definition can't describe, such as EMR or Glue, is a gap with the reason and the bounds in the code. See
   [Autoscaling](https://morpheuslord.github.io/stackweight/reference/load-model/#autoscaling).
+- Disks that grow by themselves on Azure and Google Cloud cost the size they grow to for `stored_bytes`: PostgreSQL
+  and MySQL flexible servers and Cloud SQL, by the steps each provider documents.
+- Ansible: `azure_rm_mysqlflexibleserver`.
 - Findings about scaling: requests that come while a group is at zero, a metric that doesn't show that the
   group is full, and rules that keep adding and removing instances. A maximum that is too low is found for
   every metric, and by the hour where it changes.
@@ -402,6 +405,7 @@ simulation of every request gives, and brings the result to pull requests and al
 
 - A Lambda function with provisioned concurrency got the free million requests and the free run time on demand.
   AWS gives such functions no free tier, so it is left to the other functions.
+- A PostgreSQL flexible server from Ansible had no price for its machine, and none for its standby.
 - Scaling modules of Ansible are read by the names in their collections, and a Google group manager that names
   its template directly has the price of its machines.
 - A full limit on memory, connections or ports refused nearly every request in one step of a simulation and let

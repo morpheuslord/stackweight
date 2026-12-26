@@ -255,17 +255,16 @@
   read: 2026-12-26
 - type: azurerm_postgresql_flexible_server
   what: storage that grows
-  state: named
+  state: followed
   when: auto_grow_enabled
-  why: the disk grows with the data over weeks and never shrinks, and a load runs for hours; its size here stays the one in the code
-  source: https://github.com/hashicorp/terraform-provider-azurerm/blob/main/website/docs/r/postgresql_flexible_server.html.markdown
+  why: the disk doubles when a fifth of it or less than 64 GiB is free, up to 2 TiB, and from 8 TiB on; the cost has the size it grew to
+  source: https://learn.microsoft.com/en-us/azure/postgresql/scale/how-to-auto-grow-storage
   read: 2026-12-26
 - type: azurerm_mysql_flexible_server
   what: storage that grows
-  state: named
-  when: storage.auto_grow_enabled
-  why: the disk grows with the data over weeks and never shrinks, and a load runs for hours; its size here stays the one in the code
-  source: https://github.com/hashicorp/terraform-provider-azurerm/blob/main/website/docs/r/mysql_flexible_server.html.markdown
+  state: followed
+  why: by 5 GB under 100 GB and by a twentieth from there, when less than a tenth or 10 GB is free; the cost has the size it grew to
+  source: https://learn.microsoft.com/en-us/azure/mysql/flexible-server/concepts-service-tiers-storage
   read: 2026-12-26
 - type: azurerm_mysql_flexible_server
   what: disk operations that grow

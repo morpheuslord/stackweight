@@ -93,10 +93,11 @@
   read: 2026-12-26
 - type: google_sql_database_instance
   what: storage that grows
-  state: named
-  when: settings.disk_autoresize
-  why: the disk grows with the data over weeks and never shrinks, and a load runs for hours; its size here stays the one in the code
-  source: https://github.com/hashicorp/terraform-provider-google/blob/main/website/docs/r/sql_database_instance.html.markdown
+  state: followed
+  most: settings.disk_autoresize_limit
+  unit: GB
+  why: by up to 25 GB when less than that is free, or by 15% on a Hyperdisk, up to its limit; the cost has the size it grew to
+  source: https://docs.cloud.google.com/sql/docs/postgres/instance-settings
   read: 2026-12-26
 - type: google_alloydb_instance
   what: nodes of a read pool

@@ -544,9 +544,17 @@ EMR, Glue, Batch, Airflow, Flink, MSK Connect, DMS, Redshift, OpenSearch Serverl
 ElastiCache Serverless, and Lambda's managed instances. Their price stays the one of the code or of the usage
 figures.
 
-Disks that grow by themselves cost what they have grown to. An RDS instance with `max_allocated_storage` gets
-10 GiB or a tenth more whenever a tenth or less is free, and MSK brokers whenever their use
-reaches the target of their policy. Give `stored_bytes` under `usage`, for MSK that of all brokers together.
+Disks that grow by themselves cost what they have grown to. Give `stored_bytes` under `usage`, for MSK that
+of all brokers together. A disk never shrinks, and one that is large enough keeps the size in the code.
+
+| Disk | Grows when | By | Up to |
+| --- | --- | --- | --- |
+| RDS with `max_allocated_storage` | a tenth or less is free | 10 GiB or a tenth, whichever is more | `max_allocated_storage` |
+| MSK brokers with a storage policy | their use reaches the target of the policy | 10 GiB or a tenth, whichever is more | the policy's maximum |
+| PostgreSQL flexible server on Azure with `auto_grow_enabled` | a fifth (from 1 TiB on a tenth) or 64 GiB is free, whichever is less | it doubles | 2 TiB, because the server has to stop to reach 4; from 8 TiB on up to 32 |
+| MySQL flexible server on Azure, unless switched off | under 100 GB less than a tenth is free, from there less than 10 GB | 5 GB, from 100 GB on a twentieth | 16 TiB, memory optimized 32 |
+| Cloud SQL, unless `disk_autoresize` is off | less than 5 GB and a 25th of the disk is free, 25 GB at the most | as much | `disk_autoresize_limit`, 64 TB without one |
+| Cloud SQL on a Hyperdisk | less than a twentieth or 5 GB is free, whichever is more | 15% or 5 GB, whichever is more | the same |
 
 #### In a Kubernetes cluster
 

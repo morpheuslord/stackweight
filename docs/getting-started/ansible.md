@@ -215,6 +215,7 @@ covered collection that has no mapping is reported with the warning
 | `azure.azcollection.azure_rm_publicipaddress` | `azurerm_public_ip` |
 | `azure.azcollection.azure_rm_virtualmachine` | `azurerm_linux_virtual_machine`, or `azurerm_windows_virtual_machine` when `os_type` is `Windows` |
 | `azure.azcollection.azure_rm_storageaccount` | `azurerm_storage_account` |
+| `azure.azcollection.azure_rm_mysqlflexibleserver` | `azurerm_mysql_flexible_server` |
 | `azure.azcollection.azure_rm_postgresqlflexibleserver` | `azurerm_postgresql_flexible_server` |
 | `azure.azcollection.azure_rm_loadbalancer` | `azurerm_lb` |
 | `azure.azcollection.azure_rm_virtualmachinescaleset` | `azurerm_linux_virtual_machine_scale_set`, or `azurerm_windows_virtual_machine_scale_set` when `os_type` is `Windows` |

@@ -255,7 +255,7 @@
           },
           "reason": null,
           "source": "code",
-          "value": "Standard_D2s_v3"
+          "value": "GP_Standard_D2s_v3"
         },
         "storage_mb": {
           "origin": {
