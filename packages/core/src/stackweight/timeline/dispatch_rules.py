@@ -470,13 +470,18 @@ def _annotations(address: str, links: Links) -> Mapping[str, Any]:
     return found if isinstance(found, Mapping) else {}
 
 
+def _has_keys_of(owner: str, annotations: Mapping[str, Any]) -> bool:
+    """Whether an annotation is one of an owner's: what stands before its slash."""
+    return any(key.partition("/")[0] == owner for key in annotations)
+
+
 def _ingress(ingress: str, base: Dispatch, links: Links) -> Dispatch:
     said = _annotations(ingress, links)
     kind = (text(links.attrs(ingress).get("ingress_class")) or "").lower()
-    if "alb" in kind or any(k.startswith("alb.ingress.kubernetes.io/") for k in said):
+    if "alb" in kind or _has_keys_of("alb.ingress.kubernetes.io", said):
         return _alb_ingress(ingress, base, said)
     several = int(value_of("ingress.replicas"))
-    if "nginx" in kind or any(k.startswith("nginx.ingress.kubernetes.io/") for k in said):
+    if "nginx" in kind or _has_keys_of("nginx.ingress.kubernetes.io", said):
         return _nginx(ingress, base, said, several)
     if "traefik" in kind or "haproxy" in kind or "gce" in kind or "contour" in kind:
         return replace(
