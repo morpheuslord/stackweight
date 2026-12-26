@@ -243,3 +243,13 @@ def test_an_alarm_counts_who_joined_within_a_step() -> None:
     scaler.arrive(60.0, 60.0)
     scaler.observe(120.0, 60.0, 100.0)
     assert [(c.at, c.after) for c in scaler.changes] == [(60.0, 4), (120.0, 8)]
+
+
+def test_a_minute_with_more_instances_in_it_removes_no_others() -> None:
+    """Thirteen at 35% became seven, which have 65% to do: AWS goes no further at 70%."""
+    rule = Scaling(name="ecs", min=2, max=14, target=70, period=60, points_in=1, scale_in_ratio=0.9)
+    tracker = Tracker(rule)
+    tracker.take(12.0, 12.0, 35.0, 0.0, 13)
+    tracker.take(60.0, 48.0, 65.0, 0.0, 7)
+    tracker.read(Standing(counted=7, ready=7, wanted=7))
+    assert tracker.wish == 7

@@ -264,7 +264,7 @@ class Scaler:
         """Start with the bounds and the plans that hold at the first moment."""
         rule = self.rule
         self._low, self._high = rule.min, rule.max
-        self._trackers = [Tracker(r, self.whole, phase=self.phase) for r in _followed(rule)]
+        self._trackers = self._track(rule)
         zero = self.agenda.into_hour
         self._diaries = {
             n: _Diary(self.repeats, zero)
@@ -285,6 +285,15 @@ class Scaler:
             self._pool = _Pool(rule.warm_pool, self.ready_after)
             self._pool.there = self._pool.size(self.ready)
 
+    def _track(self, rule: Scaling) -> list[Tracker]:
+        """Follow each rule. One with a warm-up shorter than the start leaves nobody out."""
+        starts = self.ready_after
+        return [
+            Tracker(r, self.whole, phase=self.phase,
+                    practised=self._counts_from(r, starts, 0.0) > starts)
+            for r in _followed(rule)
+        ]  # fmt: skip
+
     # What it is made of -------------------------------------------------------------------------
 
     @property
@@ -302,9 +311,7 @@ class Scaler:
         if profile is None or rules is None:
             return self._trackers
         if profile not in self._profiles:
-            self._profiles[profile] = [
-                Tracker(r, self.whole, phase=self.phase) for r in _followed(rules)
-            ]
+            self._profiles[profile] = self._track(rules)
         return self._profiles[profile]
 
     @property
@@ -733,6 +740,11 @@ class Scaler:
             last = self._changed(rule)
         return now - last >= rule.cooldown_out - _SMALL
 
+    def _changed(self, rule: Scaling) -> float:
+        """Return when the last change was over, as the cooldown of a rule sees it."""
+        served = self._last_out + self.ready_after if rule.simple else -math.inf
+        return max(self._last_change, served)
+
     def _fewest(self, now: float, reading: Sequence[Tracker]) -> float:
         """Return the count that every rule with a say in it could do with; no limit yet."""
         voters = [t for t in self._followed if t.removes]
@@ -740,11 +752,6 @@ class Scaler:
         others = [t for t in voters if not t.rule.alone]
         acting = [t for t in alone if t in reading and t.spares]
         if others and all(t.spares for t in others) and any(t in reading for t in others):
-    def _changed(self, rule: Scaling) -> float:
-        """Return when the last change was over, as the cooldown of a rule sees it."""
-        served = self._last_out + self.ready_after if rule.simple else -math.inf
-        return max(self._last_change, served)
-
             acting += others
         if not acting:
             return math.inf

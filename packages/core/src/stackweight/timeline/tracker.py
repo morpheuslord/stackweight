@@ -67,6 +67,7 @@ class Tracker:
         blind: The metric can't be told, so the rule adds nothing and lets nobody remove.
         phase: The share of a period that has passed when it starts; 0 when the moments of its
             readings are known.
+        practised: New instances have worked for a while when their figures begin to count.
     """
 
     rule: Scaling
@@ -78,6 +79,7 @@ class Tracker:
     by_chance: bool = False
     blind: bool = False
     phase: float = 0.0
+    practised: bool = False
     _recent: deque[float] = field(default_factory=deque)
     _wobble: float = 0.0
     _before: float | None = None
@@ -88,11 +90,11 @@ class Tracker:
     _moved: bool = False
     _pending: deque[tuple[float, float, float, float]] = field(default_factory=deque)
     _calm: float = 0.0
-    _wishes: deque[tuple[float, float]] = field(default_factory=deque)
-    _parts: deque[float] = field(default_factory=deque)
     _runs: list[float] = field(default_factory=list)
     _likely: float = 0.0
     _is_low: bool = False
+    _wishes: deque[tuple[float, float]] = field(default_factory=deque)
+    _parts: deque[float] = field(default_factory=deque)
     _panics_until: float = -math.inf
 
     @property
@@ -145,12 +147,13 @@ class Tracker:
         while left > _SMALL:
             part = min(left, rule.period - self._seconds)
             left -= part
-            # An instance that came late in the period has worked only for a part of it. Where
-            # new ones are left out at first, they have worked for a while when they count.
-            # What a table consumed stays the same when it is made smaller too.
-            waits = rule.warm_up or (rule.settles and rule.metric == "cpu")
-            late = not waits and not self.is_shared
-            fewer = not self.whole and self._counted > count > 0
+            # An instance that came late in the period has worked only for a part of it.
+            # What a table consumed stays the same when it is made smaller too. And AWS removes no
+            # more because of the seconds in which there were more: that would be a swing.
+            each = not self.is_shared and rule.metric not in _LIKE_A_QUEUE
+            late = not self.practised and each
+            holds = rule.scale_in_ratio < 1 and each
+            fewer = self._counted > count > 0 and (not self.whole or holds)
             if (late and count > self._counted > 0) or fewer:
                 self._sum *= self._counted / count
             self._counted = count
@@ -285,8 +288,7 @@ class Tracker:
         if rule.target is None:
             return max((s.under for s in rule.in_steps), default=rule.under)
         within = rule.tolerance if rule.tolerance_in is None else rule.tolerance_in
-        high = value > rule.target * (1 + rule.tolerance)
-        return high, value < rule.target * min(rule.scale_in_ratio, 1 - within)
+        return rule.target * min(rule.scale_in_ratio, 1 - within)
 
     @property
     def seen(self) -> float:
@@ -425,11 +427,14 @@ class Tracker:
         if ratio > 1 and rule.window_in and starting and needed <= group.wanted * (1 + within):
             return min(math.ceil(needed - 1e-6), group.wanted)
         wish = group.counted if abs(ratio - 1) <= within else group.counted * value / rule.target
+        if rule.crowded is not None and rule.metric == "cpu" and value > rule.crowded[0]:
+            wish = min(wish, group.counted * (1 + rule.crowded[1]))
         return math.ceil(wish - 1e-6) if self.whole else wish
 
     def _stepped(self, value: float, group: Standing) -> float:
         """Return the count that the step rules ask for."""
         rule, current = self.rule, group.wanted
+        there = current if rule.cooldown_all or rule.simple else group.counted
         step = next((s for s in reversed(rule.steps) if value >= s.above), None)
         if step is not None:
             if step.to is not None:
@@ -457,11 +462,8 @@ def _highest(readings: int) -> float:
     """Return where the highest of some random readings is, in standard deviations (median)."""
     return _NORMAL.inv_cdf(0.5 ** (1 / max(readings, 1)))
 
-        if rule.crowded is not None and rule.metric == "cpu" and value > rule.crowded[0]:
-            wish = min(wish, group.counted * (1 + rule.crowded[1]))
 
 @lru_cache(maxsize=4096)
 def _tail(deviation: float, limit: float) -> float:
     """Return the chance that a gamma figure that is 1 on average is over a limit."""
     return 1 - gamma_share(1.0, deviation * deviation, limit)
-        there = current if rule.cooldown_all or rule.simple else group.counted
