@@ -13,6 +13,7 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 from support.divided import ROUTES
+from support.history import shop
 
 from stackweight.catalog import Catalog
 from stackweight.graph.build import build_graph
@@ -150,6 +151,14 @@ def test_ansible() -> None:
     assert shares(ask("ansible", "GET /api/1")) == {servers: 0.75, other: 0.25}
     assert shares(ask("ansible", "GET /g")) == {other: 1.0}
     assert shares(ask("ansible", "GET /")) == {servers: 1.0}
+
+
+def test_cloudfront_written_with_ansible() -> None:
+    found = follow(
+        read_balancers(build_graph(shop("ansible"), Catalog.load_builtin())),
+        RequestLine.read("https://shop.example.com/media/1.jpg"),
+    )
+    assert shares(found) == {"ansible.site.uploads_bucket.aws_s3_bucket": 1.0}
 
 
 def test_google() -> None:

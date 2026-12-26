@@ -1313,6 +1313,7 @@
       ]
     },
     "handoffs": [],
+    "hop_shares": [],
     "latency": [
       {
         "action": "send_message",
@@ -1333,7 +1334,8 @@
         "p95_ms": null,
         "p99_ms": null,
         "parts": [],
-        "per_s": 1000.0
+        "per_s": 1000.0,
+        "routes": []
       },
       {
         "action": "upload_image",
@@ -1355,7 +1357,8 @@
         "p95_ms": null,
         "p99_ms": null,
         "parts": [],
-        "per_s": 500.0
+        "per_s": 500.0,
+        "routes": []
       },
       {
         "action": "view_image",
@@ -1373,7 +1376,8 @@
         "p95_ms": 0.0,
         "p99_ms": 0.0,
         "parts": [],
-        "per_s": 500.0
+        "per_s": 500.0,
+        "routes": []
       },
       {
         "action": "send_message",
@@ -1394,7 +1398,8 @@
         "p95_ms": null,
         "p99_ms": null,
         "parts": [],
-        "per_s": 3000.0
+        "per_s": 3000.0,
+        "routes": []
       },
       {
         "action": "upload_image",
@@ -1416,7 +1421,8 @@
         "p95_ms": null,
         "p99_ms": null,
         "parts": [],
-        "per_s": 1500.0
+        "per_s": 1500.0,
+        "routes": []
       },
       {
         "action": "view_image",
@@ -1434,7 +1440,8 @@
         "p95_ms": 0.0,
         "p99_ms": 0.0,
         "parts": [],
-        "per_s": 1500.0
+        "per_s": 1500.0,
+        "routes": []
       }
     ],
     "limits": [

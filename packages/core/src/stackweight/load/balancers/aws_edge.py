@@ -173,7 +173,10 @@ def distributions(names: Names) -> list[Balancer]:
         groups = {str(g.get("origin_id")): g for g in names.blocks(address, "origin_group")}
         rules = [
             _behaviour(names, address, block, origins, groups)
-            for block in names.blocks(address, "ordered_cache_behavior")
+            for block in (
+                names.blocks(address, "ordered_cache_behavior")
+                or names.blocks(address, "cache_behaviors")  # as Ansible writes them
+            )
         ]
         default = first(names.get(address, "default_cache_behavior"))
         if default:
