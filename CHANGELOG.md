@@ -9,6 +9,29 @@ came before it are summed up in its entry.
 
 ## [Unreleased]
 
+### Fixed
+
+Terraform code is read closer to what Terraform itself makes of it:
+
+- Resources inside a module are linked to what the module gets as input: a server to its subnet, a group to its
+  launch template, a node group to its cluster. Before, a group whose template came from outside its module had
+  no price. A link through a table of settings goes to the one row that is meant, no longer to all of them.
+- A map or list in which one value is known only after apply keeps the rest. `merge`, `flatten`, `lookup` and
+  the like no longer turn a whole `for_each` into one placeholder because of a subnet's id.
+- Numbers are counted with Terraform's precision: `ceil(100 * 1.1)` is 110, not 111. New function: `log`.
+- Sets are sets: in a loop over one, the key is the element, not a number.
+- In `.tf.json` files, types, provider names and dependencies are read. Before, a variable with a type was
+  unknown and a resource with a `provider` got the region of the default one.
+- `nullable = false` gives the default for null. `count = "2"`, the types `list` and `map`, and null for a
+  required attribute are read.
+- A provider passed to an alias that a module declares, and OpenTofu's `for_each` in `provider`, give their
+  region. `enabled = false` in OpenTofu's `lifecycle` leaves a block out.
+- An override file replaces blocks that `dynamic` makes, instead of adding to them.
+- Heredocs with quotes inside `${...}` are read, and `~}` strips no further than the end of the line there.
+- `yamldecode` reads `010` as ten and `22:30` as text, as Terraform does.
+- An index after `.*`, a splat inside a splat, a negative index for `element` and references that start with
+  `resource.` are read.
+
 ## [1.0.2] - 2026-12-26
 
 Reads CloudFormation, CDK, Azure Resource Manager, Bicep and Kubernetes. Keeps every scan like a commit,
