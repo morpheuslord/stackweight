@@ -16,8 +16,6 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Final, Literal, Protocol
 
-from stackweight.hiding.names import is_secret_name
-from stackweight.hiding.values import HIDDEN, hide_secret
 from stackweight.models.parsed_stack import StackWarning
 from stackweight.models.values import AttrValue, Origin, Source, Unknown
 from stackweight.parsers.cloudformation.evaluator import Evaluator
@@ -35,6 +33,7 @@ from stackweight.parsers.cloudformation.values import (
     Hidden,
     deployed,
     find_unknown,
+    hidden_as,
     no_parameter,
     pieces,
     plain,
@@ -708,10 +707,8 @@ class Stack:
             return Parameter(no_parameter(name, _choices(spec)), "missing", variable)
         if hidden:
             return Parameter(Hidden(value) if isinstance(value, str) else Hidden(), source)
-        if isinstance(value, str) and not isinstance(value, Hidden) and is_secret_name(name):
-            shown = hide_secret(value)
-            if shown != value:
-                return Parameter(Hidden(value) if shown == HIDDEN else shown, source)
+        if (shown := hidden_as(value, name)) != value:
+            return Parameter(shown, source)
         return Parameter(self._typed(kind, value), source, variable)
 
     def _typed(self, kind: str, value: Any) -> Any:  # noqa: ANN401

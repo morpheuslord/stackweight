@@ -99,6 +99,15 @@ _BLOCK: Final = re.compile(
 _HINT: Final = re.compile(
     r"pass|pwd|secret|token|cred|key|jwt|bearer|webhook|conn|salt|dsn|pin|otp|sas|pat", re.I
 )
+_STANDS_IN: Final = re.compile(
+    r"\*\*\*|\{|\$(?:[{(]|[A-Za-z_]\w*$)|%(?:[({]|[a-z]$|[A-Za-z_]\w*%)", re.DOTALL
+)
+"""How something starts that stands for a password: ``$NAME``, ``{{ name }}``, ``%NAME%``, ``%s``.
+
+``%24`` is the way an address writes a sign of the password itself.
+"""
+_CONNECTION: Final = re.compile(r"[\w .-]+=[^;\n]*(?:;[\w .-]+=[^;\n]*)+;?\s*")
+_NEXT_PAIR: Final = re.compile(r";(?=[\w .-]+=|\s*$)")
 _VALUE_KEYS: Final = frozenset({"value", "values", "default_value", "plain_text", "text"})
 _SECRET_KINDS: Final = frozenset(
     {"securestring", "encrypted", "secret", "sensitive", "secret_text"}
@@ -259,7 +268,19 @@ def worth_looking_for(text: str) -> bool:
 def _hidden_login(match: re.Match[str]) -> str:
     login = match[2]
     password = login.partition(":")[2] or login
-    return match[0] if password.startswith(("$", "{", "%", HIDDEN)) else f"{match[1]}{HIDDEN}@"
+    return match[0] if _STANDS_IN.match(password) else f"{match[1]}{HIDDEN}@"
+
+
+def _hidden_connection(text: str) -> str:
+    """Hide the secrets of ``Server=db;Password=a&b``, where only ``;`` ends a value."""
+
+    def change(part: str) -> str:
+        name, _, value = part.partition("=")
+        if not is_secret_name(name.strip()) or not value.strip():
+            return part
+        return f"{name}={_secret_text(value.strip().strip('"\''))}"
+
+    return ";".join(change(p) for p in _NEXT_PAIR.split(text))
 
 
 def hide_message(text: str) -> str:
@@ -267,6 +288,8 @@ def hide_message(text: str) -> str:
     if "://" in text:
         text = _LOGIN.sub(_hidden_login, text)
     text = _TOKENS.sub(HIDDEN, text)
+    if ";" in text and _HINT.search(text) and _CONNECTION.fullmatch(text):
+        text = _hidden_connection(text)
     return _EQUALS.sub(_hidden_assignment, text) if "=" in text and _HINT.search(text) else text
 
 

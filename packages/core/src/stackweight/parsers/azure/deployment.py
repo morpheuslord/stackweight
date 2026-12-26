@@ -80,7 +80,9 @@ class FileScope(Scope):
             raise EvalError(f"variable {name} is not defined")
         engine, env = self.engine, Env(self)
         return engine.once(
-            self.memo("var", key), lambda: engine.evaluator.eval(node, env), f"variable {name}"
+            self.memo("var", key),
+            lambda: hide_named(engine.evaluator.eval(node, env), key),
+            f"variable {name}",
         )
 
     def function(self, name: str) -> UserFunction | None:

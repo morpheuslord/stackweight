@@ -74,6 +74,9 @@ Terraform code is read closer to what Terraform itself makes of it:
   left out of the total without a word, in every format.
 ### Security
 
+- More secrets are hidden in what a scan holds: ARM and Bicep variables and entries of CloudFormation maps whose
+  name says what they are, a password in an address that starts with an encoded sign such as `%24`, and the
+  whole of a password with `&` or `,` in a connection string.
 - A Terraform file of a few lines, whose locals hold each other many times over, no longer takes hours to look
   through for secrets.
 

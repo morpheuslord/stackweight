@@ -23,6 +23,7 @@ from stackweight.parsers.cloudformation.values import (
     deployed,
     document_text,
     find_unknown,
+    hidden_as,
     joined,
     pieces,
     plain,
@@ -264,7 +265,7 @@ class Evaluator:
         found = _lookup(table, keys)
         if found is not None:
             # A map holds plain values; with the language extensions it may hold functions.
-            return found if isinstance(found, Unknown) else self.value(found)
+            return found if isinstance(found, Unknown) else hidden_as(self.value(found), keys[-1])
         extra = argument[3] if len(argument) == 4 else None
         if isinstance(extra, Mapping) and "DefaultValue" in extra:
             return self.value(extra["DefaultValue"])
