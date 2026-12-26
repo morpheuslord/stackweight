@@ -127,6 +127,8 @@ Range: 1374.48 to 1652.94 USD per month
 Coverage: 90% of resources (6 priced, 7 with assumptions, 36 free, 5 not priced, 0 excluded)
 Not in the total: 1 charge has no price, on resources that are priced otherwise
 Could save 143.20 USD per month: CloudFront Business flat-rate plan for cdk.aws_cloudfront_distribution.ShopApp/Cdn (200.00 instead of 343.20; not in the total)
+Not priced:
+  ...
 
 Bottlenecks (10 of 10, by peak use):
 RANK  RESOURCE                                     DIMENSION          PEAK USE  SATURATION SCALE
@@ -134,8 +136,10 @@ RANK  RESOURCE                                     DIMENSION          PEAK USE  
    2  cdk.aws_instance.ShopApp/Api/Server1         cpu_ms_per_s          21.7%             4.61x
    3  cdk.aws_instance.ShopApp/Api/Server2         cpu_ms_per_s          21.7%             4.61x
    4  cdk.aws_instance.ShopApp/Api/Server3         cpu_ms_per_s          21.7%             4.61x
-   5  cdk.aws_cloudfront_distribution.ShopApp/Cdn  api_request_per_s      0.0%                 -
+   5  cdk.aws_instance.ShopApp/Api/Server0         network_bps            0.6%              180x
 ...
+   9  cdk.aws_cloudfront_distribution.ShopApp/Cdn  api_request_per_s      0.0%                 -
+  10  cdk.aws_cloudfront_distribution.ShopApp/Cdn  network_bps            0.0%                 -
 Saturation scale: the multiple of today's drivers at which peak use reaches 100%.
 
 Unserved demand: none
@@ -157,28 +161,26 @@ $ stackweight load packages/core/tests/fixtures/stacks/cdk/aws_realistic \
     --prices prices.jsonl.gz --definitions load.yaml --profile spike:to=15,rise=2m,hold=20m
 ...
 Profile: spike, 87 min in steps of 4 s, peak 15x the average at 00:32
-Requests: 866,670, 185,580 failed (21.4%)
-Breaks first: cdk.aws_instance.ShopApp/Api/Server0: CPU is over capacity from 00:31 for 22 min, needing 130% at the worst. Nothing adds instances.
+Requests: 866,670, 154,670 failed (17.8%)
+Breaks first: cdk.aws_instance.ShopApp/Api/Server0 and 3 like it: CPU is over capacity from 00:31 for 22 min, needing 130% at the worst. Nothing adds instances.
 
 ...
 What happens:
-  00:31  BREAKS  cdk.aws_instance.ShopApp/Api/Server0: CPU is over capacity from 00:31 for 22 min, needing 130% at the worst. Nothing adds instances.
-                 try: cdk.aws_instance.ShopApp/Api/Server0: run 2 instances instead of 1, 75.86 USD more per month: holds
-  00:32  BREAKS  view_page: up to 52% of requests fail from 00:32 for 24 min.
+  00:31  BREAKS  cdk.aws_instance.ShopApp/Api/Server0 and 3 like it: CPU is over capacity from 00:31 for 22 min, needing 130% at the worst. Nothing adds instances.
+                 try: cdk.aws_instance.ShopApp/Api/Server0 and 3 like it: run 8 instances instead of 4, 302.92 USD more per month: holds
+  00:32  BREAKS  view_page: up to 37% of requests fail from 00:32 for 23 min.
 
-What holds together, 303.44 USD more per month:
-  1. cdk.aws_instance.ShopApp/Api/Server0: run 2 instances instead of 1, 75.86 USD more per month
-  2. cdk.aws_instance.ShopApp/Api/Server1: run 2 instances instead of 1, 75.86 USD more per month
-  3. cdk.aws_instance.ShopApp/Api/Server2: run 2 instances instead of 1, 75.86 USD more per month
-  4. cdk.aws_instance.ShopApp/Api/Server3: run 2 instances instead of 1, 75.86 USD more per month
+What holds together, 302.92 USD more per month:
+  1. cdk.aws_instance.ShopApp/Api/Server0 and 3 like it: run 8 instances instead of 4, 302.92 USD more per month
 
 Cost of this time: 5.55 USD, 2.61 USD more than at the usual load
 Without a profile: 1478.90 USD per month
 ...
 ```
 
-[Evaluate load and bottlenecks](load.md#load-over-time) explains the output and the other
-profiles.
+`Server0 and 3 like it` are the four API servers. They are alike and share the work, so they are looked
+at as one group. [Evaluate load and bottlenecks](load.md#load-over-time) explains the output and the
+other profiles.
 
 This small definition has only page views. The repository also holds a full one, with logins, orders,
 uploads and the queue. Its targets are types and tags in place of addresses, so the same file fits the
@@ -211,7 +213,8 @@ A MONTH  WHAT                              WHY                                  
 
 Load, baseline:
   Still holds 230,400 users.
-  Would break first: ShopApp/Api/Server0, CPU, 22% full with 50,000 users at the peak.
+  Would break first: ShopApp/Api/Server0 and 3 like it, CPU, 22% full with 50,000 users at the peak.
+  ...
 
 STATUS   RESOURCE                              BEFORE  AFTER
 changed  cdk.aws_instance.ShopApp/Api/Server0     $76    $65
@@ -301,7 +304,7 @@ handlers. They are in the diagram and priced, since they are deployed.
 
 Everything on the [CloudFormation page](cloudformation.md#what-stays-unknown-and-what-to-do)
 applies, also how to read the warnings. The most important is `cdk_not_synthesised`: without `cdk.out`
-the estimate is empty, with a total of 0.00 USD. These warnings are only for the CDK:
+there is nothing to read. These warnings are only for the CDK:
 
 | Warning | Meaning |
 | --- | --- |

@@ -192,8 +192,8 @@ with the way in it. `StepTrace.distance_ms` holds the part that is distance.
 A [profile](../definitions.md#load-profile) is a series of multipliers of the average load, one
 per step. Each step:
 
-1. The load is the profile's figure times each action's average rate, plus the retries of
-   requests that failed in the step before.
+1. The load is the profile's figure times each action's average rate, plus the retries that come
+   back in this step.
 2. Instances that finished starting join. Quotas and credits are refilled and spent.
 3. Work passes the pools in order, callers before what they call. What a full limit holds back
    does not reach what is behind it.
@@ -235,7 +235,8 @@ things follow from its formulas, without any figure of ours:
 A request that is refused, or takes longer than `clients.timeout`, fails. Each failure is tried
 again up to `clients.retries` times: with a share `f` failing, one request makes
 `1 + f + f² + ...` attempts, which is how a small overload becomes a large one. The error rate in
-the result counts requests that failed after every attempt.
+the result counts requests that failed after every attempt. A caller waits `clients.backoff` before the
+next attempt, on average: of those who wait, a share of `1 - exp(-step / backoff)` comes back in a step.
 
 A queue holds as many requests as can still be answered in time and refuses the rest
 (`queue_limit` sets a smaller limit). Many programs do worse: they go on working for callers that
@@ -358,7 +359,7 @@ a one-off event, if they stay all month. It is `null` when it is not known.
 
 | Field | Meaning |
 |---|---|
-| `address`, `limit`, `label` | Where, the name of the limit, the same in words |
+| `address`, `limit`, `label` | Where (`ADDRESS and 2 like it` for alike servers that share the work), the name of the limit, the same in words |
 | `use_average`, `use_peak` | Share used; 1 is full. With credits, of what lasts for ever |
 | `holds_until` | Multiple of the average load at which it is full with every instance scaling may add; `null` beyond 1,000 |
 | `capacity`, `unit`, `source` | What it takes now and where the figure comes from |

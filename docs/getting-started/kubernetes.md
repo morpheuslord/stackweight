@@ -442,11 +442,19 @@ stackweight load packages/core/tests/fixtures/stacks/kubernetes/shop --prices aw
 ```
 
 ```text
-Breaks first: kubernetes.kubernetes_deployment.shop/catalogue: CPU is over capacity from 00:00 for 43 min, needing 137% at the worst. Nothing adds instances.
+...
+Breaks first: kubernetes.kubernetes_deployment.shop/web: memory: the limit of 512 MB is reached at 00:00 for 39 min; 1324% of it is needed and the rest is refused.
+...
+  14:35  BREAKS  kubernetes.kubernetes_deployment.shop/catalogue: CPU is over capacity from 14:35 for 4.7 h, needing 200% at the worst. Nothing adds instances.
+                 try: kubernetes.kubernetes_deployment.shop/catalogue: run 6 instances instead of 2, at the same cost per month: holds
+...
 ```
 
-It names what breaks and when, the changes that hold, and what the day costs with the nodes each
-hour had. When pods wait because a pool may not grow, the finding is about the pool, such as
+The two `catalogue` pods are too slow for this day. The requests that wait for them fill the memory of
+`web` and the database's connections, so those limits are reached as well. With six pods nothing breaks.
+
+The command names what breaks and when, the changes that hold, and what the day costs with the nodes
+each hour had. When pods wait because a pool may not grow, the finding is about the pool, such as
 `at its maximum of 5 nodes, and from 17:58 for 4.3 h the pods need up to 7, so some wait`. More
 is in [Load over time](load.md#load-over-time).
 
@@ -486,9 +494,9 @@ stackweight load packages/core/tests/fixtures/stacks/kubernetes/clouds/overlays/
 ```text
 ...
 Response time in ms, steady load:
-ACTION  LOAD     PER S  IDLE  MEAN   P50  P95  P99
-browse  average     50  27.0  43.5  36.5  103  145
-browse  peak       100  27.0  73.8  55.8  201  304
+ACTION  LOAD     PER S  IDLE  MEAN   P50   P95  P99
+browse  average     50  27.0  33.2  26.3  81.9  133
+browse  peak       100  27.0  41.9  29.8   116  176
 
 Limits (2 of 2, the first to be full on top):
 RESOURCE                                         LIMIT  AVERAGE   PEAK  HOLDS UNTIL
@@ -498,18 +506,18 @@ Holds until: the multiple of the average load at which it is full, with every
 instance its scaling may add.
 
 Profile: spike, 1.6 h in steps of 4 s, peak 5x the average at 00:32
-Requests: 693,000, 176,640 failed (25.5%)
-Breaks first: kubernetes.kubernetes_deployment.store/catalog: CPU is over capacity from 00:31 for 33 min, needing 224% at the worst. Nothing adds instances.
+Requests: 693,000, 174,440 failed (25.2%)
+Breaks first: kubernetes.kubernetes_deployment.store/catalog: CPU is over capacity from 00:31 for 33 min, needing 180% at the worst. Nothing adds instances.
 
 ...
 What happens:
-  00:31  BREAKS  kubernetes.kubernetes_deployment.store/catalog: CPU is over capacity from 00:31 for 33 min, needing 224% at the worst. Nothing adds instances.
-                 try: kubernetes.kubernetes_deployment.store/catalog: run 7 instances instead of 2, 79.24 USD more per month: holds
+  00:31  BREAKS  kubernetes.kubernetes_deployment.store/catalog: CPU is over capacity from 00:31 for 33 min, needing 180% at the worst. Nothing adds instances.
+                 try: kubernetes.kubernetes_deployment.store/catalog: run 6 instances instead of 2, 79.24 USD more per month: holds
   00:31  BREAKS  kubernetes.kubernetes_deployment.store/frontend: CPU is over capacity from 00:31 for 4 s, needing 103% at the worst. Scaling reacts 4 s later and a new instance needs another 30 s to serve.
-  00:32  BREAKS  browse: up to 55% of requests fail from 00:32 for 35 min.
+  00:32  BREAKS  browse: up to 100% of requests fail from 00:32 for 32 min.
 
 What holds together, 79.24 USD more per month:
-  1. kubernetes.kubernetes_deployment.store/catalog: run 7 instances instead of 2, 79.24 USD more per month
+  1. kubernetes.kubernetes_deployment.store/catalog: run 6 instances instead of 2, 79.24 USD more per month
   2. kubernetes.kubernetes_deployment.store/frontend: keep at least 8 instances ready before the rise (a scheduled action), at the same cost per month
 
 Cost of this time: 2.03 USD, 0.86 USD more than at the usual load

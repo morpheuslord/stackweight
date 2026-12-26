@@ -14,7 +14,11 @@ current version, with its options and exit codes. The guides show how to use the
 | See what a change does | [`compare`](#stackweight-compare) | [Compare two versions](../getting-started/compare.md) |
 | See who can reach what | [`access`](#stackweight-access) | [Map everything outside the stack](../getting-started/outside-services.md#see-who-can-reach-what) |
 | Use what your own load test measured | [`benchmarks import`](#stackweight-benchmarks-import) | [Your own measurements](../getting-started/load.md#your-own-measurements) |
-| Send a stack to a server without its files | [`agent`](#stackweight-agent-login) | [Scan with the agent](../getting-started/agent.md) |
+| Give what the code can't tell | [`define`](#stackweight-define) | [Fill in what the code can't tell](../getting-started/define.md) |
+| Keep the scans of a project with their history, here or on a server | [`scan`, `push`](#stackweight-scan-and-push), [`log`, `diff`](#stackweight-status-log-diff-show-and-blame), [`branch`, `merge`](#stackweight-branch-switch-merge-and-tag) and the commands after them | [Scan from your terminal](../getting-started/agent.md) |
+| Comment on pull requests | [`scan --comment`](#stackweight-scan-and-push-in-a-build) | [Comment on pull requests](../getting-started/pull-requests.md) |
+| Sign in to a server | [`login`](#stackweight-login-logout-and-whoami) | [Sign in from a terminal](../getting-started/sign-in.md) |
+| Send one scan with a project id and an agent key | [`agent`](#stackweight-agent-login) | [The earlier commands](../getting-started/agent.md#the-earlier-commands) |
 | Work on Stackweight itself | [`schema`](#stackweight-schema-export-path), [`catalog`](#stackweight-catalog-validate), [`benchmarks`](#stackweight-benchmarks-validate) | [Contributing to the catalog](../catalog/CONTRIBUTING-CATALOG.md) |
 
 Each command also prints its options with `--help`.
@@ -323,8 +327,10 @@ also gets, per cluster, how many nodes the pods need, how full they are and each
 share of their cost. When nothing at all could be priced, the total reads "not known".
 
 Warnings on standard error: a provider in the stack with no snapshot (its resources are
-not priced), a usage entry whose address is not in the stack, and what Kubernetes files leave
-out (a base or chart that is not there, a file with an error), at most five of them.
+not priced), a service of which the price file has no prices, with the `--service` to add, a usage entry
+whose address is not in the stack or whose figure no charge reads, a `--var` that nothing in the code takes,
+and what could not be read (a missing module, chart or nested template, a file with an error), at most five
+of those. When a warning is the reason that nothing was found, it is the error, with exit code 1.
 
 | Exit code | When |
 |---|---|
@@ -367,15 +373,14 @@ library's capacities, then the stack is priced with the usage the load produced.
 | `--copy NAME` | no | A deployment that is a test or staging copy: it is left out of the total and gets its own. Repeat for more |
 
 The table shows the scenario name, the total, range, display currency and coverage as
-`estimate` prints them, then the bottlenecks (rank, resource, dimension, peak use, and the
+`estimate` prints them, with what is not priced and why, then the bottlenecks (rank, resource, dimension, peak use, and the
 saturation scale: the multiple of today's drivers at which peak use reaches 100%), the
 unserved demand with its reason, the not-assessable resource dimensions counted by reason,
 load warnings, steps that the stack's own network rules and roles do not allow, the simulation and the
-sweep when asked for, and the snapshot id per provider. It does not say why a resource has no price:
-run `estimate` with the same prices, or read `estimate.line_items` in the JSON.
+sweep when asked for, and the snapshot id per provider.
 
-Warnings on standard error: definition warnings as `warning: definitions PATH: MESSAGE`, a
-provider with no snapshot, and a usage entry whose address is not in the stack.
+Warnings on standard error: definition warnings as `warning: definitions PATH: MESSAGE`, and those of
+`estimate`.
 
 | Exit code | When |
 |---|---|
@@ -418,7 +423,7 @@ walk-through and [the load model](load-model.md) for how it works.
 | 0 | The result was written |
 | 1 | As for `evaluate`, and also: the profile or the CSV file cannot be read |
 | 2 | Usage error |
-| 3 | With `--check`: something breaks or a goal is missed |
+| 3 | With `--check`: something breaks or a goal is missed. Each reason is a line on standard error that begins with `check:` |
 
 ### Progress line
 
@@ -522,6 +527,8 @@ The project is the folder with `.stackweight` in it, here or above. The first `s
 | `--workspace W` | Value of `terraform.workspace`. Remembered |
 | `--offline` | Don't ask the server for anything. A push is kept and sent with the next one |
 | `--json` | Print the answer as JSON |
+| `--quiet`, `-q` | Do not show the progress line |
+| `-C DIR` | Work as if started in this folder. The commands below take it too where their synopsis shows it |
 | `-m`, `--message TEXT` | What changed. Without it, a few words about what did |
 | `--commit` | Save it as the next commit of the branch and don't ask |
 | `--new-scan` | Save it as a scan with a history of its own. Off a terminal, name that history with `--branch` |
@@ -576,8 +583,8 @@ stackweight blame ADDRESS [WHICH] [--prices FILE]... [--offline] [--json] [--qui
 | Command | Does |
 | --- | --- |
 | `status` | Shows the branch, the files that changed since the last scan, and what isn't pushed or pulled yet. It reads no infrastructure code and asks no server |
-| `log` | Lists the scans, the newest first, with price and users. `--graph` draws branches and merges, `--all` shows every branch |
-| `diff` | Shows what differs and why the price moved. Without `SECOND` it compares with the files here; without both, the newest scan with the files |
+| `log` | Lists the scans, the newest first, with price and users. `--graph` draws branches and merges, `--all` shows every branch, `-n N` at most so many |
+| `diff` | Shows what differs and why the price moved. Without `SECOND` it compares with the files here; without both, the newest scan with the files. `--stat` shows only the deployments and how many resources changed, `--markdown` writes it for a comment |
 | `show` | Shows one scan: who, when, its deployments and what it changed |
 | `blame` | Shows who last changed each setting of a resource, in which scan, and what the resource cost then |
 
@@ -608,7 +615,7 @@ stackweight tag [NAME [WHICH]] [-d NAME] [--json] [-C DIR]
 | --- | --- |
 | `branch` | Lists the branches. With `NAME`, starts one from `START` and moves to it. `-d` deletes one whose scans another branch has, `-D` any. `-m` renames the present one, or `NAME` |
 | `switch` | Moves to a branch, or starts it with `-c`. Your files stay as they are |
-| `merge` | Joins a branch into the present one, deployment by deployment. On the branch itself, it is merged into the first branch. `--ours` and `--theirs` say which side counts for a deployment, for `load`, or for `all` |
+| `merge` | Joins a branch into the present one, deployment by deployment. On the branch itself, it is merged into the first branch. `--ours` and `--theirs` say which side counts for a deployment, for `load`, or for `all`. After a conflict, `--continue` goes on and `--abort` forgets the merge. `--offline` records it here and sends it with the next push |
 | `tag` | Lists the tags, gives a scan a name, or removes one with `-d` |
 
 A branch gets to the server with its first push.
@@ -624,7 +631,7 @@ stackweight live [WHICH] [--clear] [-C DIR]
 `undo` and `restore` make a new scan with the content of an earlier one, its load included. `undo` takes the one before the newest when
 none is named. Nothing is deleted, and your code is not touched.
 
-`live` shows or marks which scan is running for real. On a server that takes a maintainer: from a terminal signed in with
+`live` shows or marks which scan is running for real, and `--clear` takes the mark off. On a server that takes a maintainer: from a terminal signed in with
 `stackweight login --allow-changes`, or in the web app.
 
 ## `stackweight init`, `clone`, `fetch`, `pull`, `remote` and `config`
@@ -640,12 +647,12 @@ stackweight config [SETTING [VALUE]] [--unset] [--json] [-C DIR]
 
 | Command | Does |
 | --- | --- |
-| `init` | Starts a project: a `.stackweight` folder beside the code. `scan` does it too |
-| `clone` | Connects a folder to a project on a server and gets its scans. No code is downloaded |
+| `init` | Starts a project: a `.stackweight` folder beside the code, called `--name`. `scan` does it too |
+| `clone` | Connects a folder to a project on a server and gets its scans. No code is downloaded. `--server` names the server when you use several |
 | `fetch` | Gets what others pushed, and leaves your branch as it is |
 | `pull` | Gets it and brings the branch up to date. Scans you didn't send yet go on top. `--ours` and `--theirs` decide where both changed the same deployment |
-| `remote` | Shows the server, connects the project to one, or disconnects it with `--remove`. The project there is made when there is none of that name and you may |
-| `config` | Shows or changes a setting: `name`, `author`, `load`, `workspace`, `prices`, `var_files`, `ignore`, `paths` or `elsewhere` |
+| `remote` | Shows the server, connects the project to one, or disconnects it with `--remove`. `--project` names the project there, which is made when there is none of that name and you may |
+| `config` | Shows or changes a setting: `name`, `author`, `load`, `workspace`, `prices`, `var_files`, `ignore`, `paths` or `elsewhere`. `--unset` sets it back |
 
 `--depth` is the most scans to get the first time (default 100).
 
@@ -715,7 +722,7 @@ stackweight project load [--restore N] [--json] [-C DIR]
 | --- | --- |
 | `show` | Shows the name, the server, the branch and the deployments |
 | `rename` | Gives the project another name, here and on its server. There it takes a terminal signed in with `--allow-changes` |
-| `deployment` | Changes a deployment: its name, whether it is a copy, the cluster it runs on, or its place. `--first` makes it the base. Kept in `.stackweight`, and told to the server when the terminal is signed in with `--allow-changes` |
+| `deployment` | Changes a deployment: its name (`--rename`), whether it is a test copy with a total of its own (`--copy`, or `--copy-of` for the copy of one deployment) or a part of the live system (`--live`), the cluster it runs on (`--cluster` with an address, `eks`, `aks`, `gke` or `self_managed`; empty takes it back), or its place: `--first` makes it the base. Kept in `.stackweight`, and told to the server when the terminal is signed in with `--allow-changes` |
 | `load` | Lists the versions of the load on the server. `--restore N` brings one back into your load file |
 
 ## `stackweight benchmarks import`
@@ -786,7 +793,7 @@ in the `swk_<id>_<secret>` format, or no keyring is usable.
 ## `stackweight agent scan`
 
 ```text
-stackweight agent scan PATH [--project ID] [--var-file F]... [--var KEY=VALUE]... [--workspace W] [--extra-var KEY=VALUE]... [--dry-run] [--out FILE] [--url URL] [--ca-bundle FILE] [--allow-http] [--wait] [--quiet]
+stackweight agent scan PATH [--project ID] [--var-file F]... [--var KEY=VALUE]... [--workspace W] [--extra-var KEY=VALUE]... [--cluster [ROOT:]KEY=VALUE,...]... [--dry-run] [--out FILE] [--url URL] [--ca-bundle FILE] [--allow-http] [--wait] [--quiet]
 ```
 
 Parses the stack as `stackweight parse` does and submits the `ParsedStack` as a new scan of
@@ -839,7 +846,7 @@ stackweight agent status [--project ID] [--url URL] [--ca-bundle FILE] [--allow-
 Prints the configuration file path, the server, the project and where the key came from,
 then calls `GET /api/v1/agent/whoami` and prints the key's name, its project and its expiry.
 Warns on standard error when the key belongs to another project than the configured one or
-expires within 14 days. Exit codes as for `agent scan`.
+expires within 14 days. Options and exit codes as for `agent scan`.
 
 ## `stackweight agent scans`
 
@@ -871,5 +878,6 @@ The message is on standard error. Each command's section says exactly when.
 | 0 | Success |
 | 1 | An input could not be used or an output could not be written. Also `access --fail-on-findings` with a warning, and a check that found something (`catalog validate`, `benchmarks validate`, `prices verify`, `prices check-pages`) |
 | 2 | Usage error: an unknown option, a missing one, or a file that does not exist |
-| 3 | `load --check`: something breaks or a goal is missed. `agent`: the server could not be reached or refused the request |
+| 3 | `load --check`: something breaks or a goal is missed. Commands that talk to a server: it could not be reached or refused the request |
 | 4 | `agent scan --wait`: the scan failed on the server |
+| 5 | `compare`, `scan` and `push`: a `--fail-if` limit was passed |

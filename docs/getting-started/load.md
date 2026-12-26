@@ -123,8 +123,8 @@ Scenario: baseline
 
 Response time in ms, steady load:
 ACTION     LOAD     PER S  IDLE  MEAN   P50   P95   P99
-view_page  average  13.89  22.0  22.1  16.9  58.7  87.9
-view_page  peak     41.67  22.0  22.7  17.2  61.0  91.8
+view_page  average  13.89  22.0  22.1  16.7  59.6  89.7
+view_page  peak     41.67  22.0  22.7  17.1  61.3  92.7
 
 Limits (3 of 3, the first to be full on top):
 RESOURCE              LIMIT      AVERAGE   PEAK  HOLDS UNTIL
@@ -150,6 +150,8 @@ How to read the tables:
   growing queue.
 - `HOLDS UNTIL` counts the instances that autoscaling may add, but not the time this takes. That is what
   [a profile](#load-over-time) shows.
+- Servers that the code declares one by one, are alike and share one action's work are one row, such as
+  `aws_instance.a and 2 like it`.
 - `--top N` sets how many limits are listed (10 when left out).
 
 ### 5. Try a spike
@@ -164,13 +166,13 @@ stackweight load infra --prices aws.jsonl.gz --definitions load.yaml \
 ```text
 ...
 Profile: spike, 1.7 h in steps of 4 s, peak 20x the average at 00:35
-Requests: 637,500, 105,720 failed (16.6%)
+Requests: 637,500, 106,590 failed (16.7%)
 Breaks first: aws_instance.api: CPU is over capacity from 00:34 for 32 min, needing 125% at the worst. Nothing adds instances.
 ...
 What happens:
   00:34  BREAKS  aws_instance.api: CPU is over capacity from 00:34 for 32 min, needing 125% at the worst. Nothing adds instances.
                  try: aws_instance.api: run 4 instances instead of 2, 157.63 USD more per month: holds
-  00:35  BREAKS  view_page: up to 28% of requests fail from 00:35 for 34 min.
+  00:35  BREAKS  view_page: up to 37% of requests fail from 00:35 for 33 min.
 
 What holds together, 157.63 USD more per month:
   1. aws_instance.api: run 4 instances instead of 2, 157.63 USD more per month
@@ -190,7 +192,11 @@ stackweight evaluate infra --prices aws.jsonl.gz --definitions load.yaml
 Scenario: baseline
 Total: 315.53 USD per month
 Range: 287.99 to 361.42 USD per month
-Coverage: 100% of resources (1 priced, 3 with assumptions, 3 free, 0 not priced, 0 excluded)
+Coverage: 93% of resources (1 priced, 3 with assumptions, 3 free, 0 not priced, 0 excluded)
+Not in the total: 2 charges have no price, on resources that are priced otherwise
+Not priced:
+  aws_lb.web (aws.lb_capacity_units): unknown_input: usage figure active_connections is not set for aws_lb.web
+  aws_lb.web (aws.public_ipv4): unknown_input: not set
 
 Bottlenecks (5 of 5, by peak use):
 RANK  RESOURCE              DIMENSION     PEAK USE  SATURATION SCALE
@@ -203,8 +209,9 @@ RANK  RESOURCE              DIMENSION     PEAK USE  SATURATION SCALE
 Your prices may be newer, so your total can differ. The 30 KB of each page are in it, as 83 USD of data
 out: an [estimate](estimate.md) without a load has 232.74 USD for the same stack.
 
-One part is not in it. AWS also charges a load balancer for the connections it holds open, which
-nothing in the file says. Add them, and the total is 323.68 USD:
+Two parts are not in it, and `Not priced:` names them. AWS charges for the load balancer's public
+addresses, one for each subnet, and this short example has no subnets. It also charges for the connections
+the load balancer holds open, which nothing in the file says. Add those, and the total is 323.68 USD:
 
 ```yaml
 usage:
@@ -212,7 +219,7 @@ usage:
     figures: {active_connections: 500, rule_evaluations_per_s: 0}
 ```
 
-`stackweight estimate` lists such parts under "Not priced", with the name of the figure to give.
+The name of the figure to give is in the line under `Not priced:`.
 
 `SATURATION SCALE` is a multiple of today's users, with the peak in it: 5.33 is the 16 of
 `HOLDS UNTIL` divided by the peak factor of 3.
@@ -415,7 +422,7 @@ ACTION        LOAD     PER S  IDLE  MEAN   P50   P95    P99   P95 RANGE
 place_order   average   4.63  48.0  55.9  44.4   138    207
 send_receipt  average   4.63   331   339   314   630    807
 view_page     average  92.59  22.0  26.6  19.1  75.6    119
-place_order   peak     9.259  48.0   174  94.2   599  1,128  522 to 688
+place_order   peak     9.259  48.0   174  94.2   599  1,128  521 to 689
 send_receipt  peak     9.259   331   453   400   930  1,286
 view_page     peak     185.2  22.0  98.5  48.2   359    685  312 to 413
 Range: over 85% busy, chance decides. 8 of 10 measurements of ten minutes
@@ -463,7 +470,7 @@ After the same two tables comes this:
 
 ```text
 Profile: spike, 1.8 h in steps of 4 s, peak 5x the average at 00:32
-Requests: 983,500, 25,827 failed (2.6%)
+Requests: 983,500, 25,813 failed (2.6%)
 Breaks first: aws_autoscaling_group.api: CPU is over capacity from 00:31 for 7 min, needing 204% at the worst. Scaling reacts 5 min later and a new instance needs another 2 min to serve.
 
 Over time (averages of requests, the worst of the rest):
@@ -471,13 +478,13 @@ TIME   PER S  SERVED  FAILED  P95 MS  FULLEST LIMIT                     USE  aws
 00:00  61.11   61.11    0.0%     118  aws_autoscaling_group.api CPU   27.1%                          1 s                                    2
 00:09  61.11   61.11    0.0%     118  aws_autoscaling_group.api CPU   27.1%                          1 s                                    2
 00:17  61.11   61.11    0.0%     118  aws_autoscaling_group.api CPU   27.1%                          1 s                                    2
-00:26  152.1     133   25.9%  10,000  aws_autoscaling_group.api CPU  204.3%                          4 s                                    2
-00:34  305.6   268.5   25.9%  10,000  aws_autoscaling_group.api CPU  204.3%                         36 s                                    6
+00:26  152.1   132.9   25.9%  10,000  aws_autoscaling_group.api CPU  204.3%                          4 s                                    2
+00:34  305.6   268.6   25.9%  10,000  aws_autoscaling_group.api CPU  204.3%                         36 s                                    6
 00:43  305.6   303.7    0.0%     629  aws_autoscaling_group.api CPU   90.3%                        2 min                                    6
 00:51  305.6   303.7    0.0%     151  aws_db_instance.main CPU        63.9%                        3 min                                    6
 01:00  305.6   303.7    0.0%     151  aws_db_instance.main CPU        63.9%                        4 min                                    6
 01:08  236.7     238    0.0%     151  aws_db_instance.main CPU        63.9%                        5 min                                    6
-01:17  61.14   66.54    0.0%     111  aws_db_instance.main CPU        13.4%                        4 min                                    6
+01:17  61.14   66.48    0.0%     111  aws_db_instance.main CPU        13.4%                        4 min                                    6
 01:25  61.11   61.11    0.0%     118  aws_autoscaling_group.api CPU   27.1%                          1 s                                    6
 01:34  61.11   61.11    0.0%     118  aws_autoscaling_group.api CPU   27.1%                          1 s                                    2
 01:43  61.11   61.11    0.0%     118  aws_autoscaling_group.api CPU   27.1%                          1 s                                    2
@@ -487,11 +494,11 @@ What happens:
   00:31  BREAKS  aws_autoscaling_group.api: CPU is over capacity from 00:31 for 7 min, needing 204% at the worst. Scaling reacts 5 min later and a new instance needs another 2 min to serve.
                  try: aws_autoscaling_group.api: keep at least 5 instances ready before the rise (a scheduled action), 221.18 USD more per month: holds
   00:32  SLOWS   aws_instance.worker[0]: every worker is taken from 00:32 for 35 min; the work needs 115% of them.
-                 try: aws_instance.worker[0]: run 2 instances instead of 1, 77.74 USD more per month: holds
+                 try: aws_instance.worker[0]: run 2 instances instead of 1, 62.78 USD more per month: holds
   00:32  BREAKS  place_order: up to 26% of requests fail from 00:32 for 6 min (1 other action too).
 
-What holds together, 298.92 USD more per month:
-  1. aws_instance.worker[0]: run 2 instances instead of 1, 77.74 USD more per month
+What holds together, 283.96 USD more per month:
+  1. aws_instance.worker[0]: run 2 instances instead of 1, 62.78 USD more per month
   2. aws_autoscaling_group.api: keep at least 5 instances ready before the rise (a scheduled action), 221.18 USD more per month
 
 Cost of this time: 4.97 USD, 2.25 USD more than at the usual load
@@ -564,9 +571,9 @@ uv run stackweight load packages/core/tests/fixtures/stacks/terraform/aws_autosc
 ...
 What happens:
   20:00  SLOWS   aws_instance.worker[0]: every worker is taken from 20:00 for 10 min; the work needs 421% of them.
-                 try: aws_instance.worker[0]: run 7 instances instead of 1, 466.21 USD more per month: holds
-  20:01  SLOWS   aws_instance.worker[0]: work waits up to 32 min in the queue from 20:01, over the goal of 5 min.
-                 try: aws_instance.worker[0]: run 7 instances instead of 1, 466.21 USD more per month: holds
+                 try: aws_instance.worker[0]: run 7 instances instead of 1, 376.46 USD more per month: holds
+  20:07  SLOWS   aws_instance.worker[0]: work waits up to 7 min in the queue from 20:07, over the goal of 5 min.
+                 try: aws_instance.worker[0]: run 7 instances instead of 1, 376.46 USD more per month: holds
 ...
 ```
 
@@ -727,7 +734,6 @@ load-and-cost:
   peak load.
 - It fails for what `BREAKS` and for every goal that is missed: `goals.p95`, `goals.errors` and
   `goals.queue_age`. Each reason is a line on standard error that begins with `check:`.
-
 - A name in the definition that matches nothing in the stack is a warning, not an error, so that the
   file keeps working when the stack changes. After you rename a resource, look for `Load warning:` in
   the output.
@@ -792,9 +798,11 @@ The output starts with the cost summary that `estimate` prints, then the load re
 Scenario: baseline
 Total: 338.10 USD per month
 Range: 326.43 to 357.56 USD per month
-Coverage: 97% of resources (7 priced, 3 with assumptions, 26 free, 1 not priced, 0 excluded)
-Not in the total: 1 charge has no price, on resources that are priced otherwise
+Coverage: 92% of resources (7 priced, 3 with assumptions, 26 free, 1 not priced, 0 excluded)
+Not in the total: 11 charges have no price, on resources that are priced otherwise
 Could save 8.00 USD per month: CloudFront Pro flat-rate plan for aws_cloudfront_distribution.media (15.00 instead of 23.00; not in the total)
+Not priced:
+  ...
 
 Bottlenecks (10 of 11, by peak use):
 RANK  RESOURCE                           DIMENSION         PEAK USE  SATURATION SCALE
@@ -828,9 +836,8 @@ Steps the stack's own rules do not allow:
 - **Bottlenecks** are the resource dimensions that have a capacity, ranked by peak use.
   Peak use above 100% means the resource cannot carry the peak load. `unbounded` means
   the demand is too large to hold as a number. `--top N` sets how many rows the table
-  lists; the JSON has all of them. `load` knows more limits than this table, such as requests at once,
-  connection pools and the machines of a group that scales, so use its table to decide what is full
-  first.
+  lists; the JSON has all of them. `load` knows more limits than this table, such as requests at once
+  and connection pools, so use its table to decide what is full first.
 - `pods` and `nodes` are for Kubernetes: what the load makes an autoscaler start, against the
   most it may start. See [Load on pods](kubernetes.md#load-on-pods).
 - **Saturation scale** is the multiple of every count driver at which peak use reaches
@@ -912,7 +919,7 @@ A scenario can have these fields. All are optional:
 | `toggles` | `false` switches a resource or a whole group off |
 | `added_resources` | New resources, in the form they have in [a parsed stack](../reference/parsed-stack.md). Their addresses get `added.` in front |
 | `attribute_fills` | Values for attributes the code leaves unknown, by address |
-| `variable_fills` | Values for variables, used wherever an attribute is exactly that variable |
+| `variable_fills` | Values for variables, used wherever an attribute, or the region of a provider, is exactly that variable |
 | `load_inputs` | `driver_values`, `peak_factor`, `scale` (multiplies every count driver), `time_profile`, `load_profile`, `viewers` and `month` |
 | `pricing` | Discounts, commitments and the rest of the [adjustments](estimate.md#adjustments). `--adjustments FILE` replaces it |
 
@@ -1035,7 +1042,7 @@ aws_instance.api      bandwidth          0.2%   0.6%         469x
 ...
 ```
 
-A file in the folder that can't be read stops the command and names the file and the line of the list.
+A file in the folder that can't be read stops the command, which names the file, the entry and the field.
 `stackweight benchmarks validate --dir capacities` checks the folder without a stack.
 
 A figure measured in a load test says what the whole machine takes for that mix of requests. The
@@ -1055,7 +1062,7 @@ stays right when you change the machine's size.
 | `warning: definitions services.mail.price: no price is given, so its cost shows as unknown` | A service without a price. Nothing is wrong, but the total leaves it out: see [Services](../definitions.md#services) |
 | `Not known, so not part of the simulation` | No capacity is known for this. Give a `limits` figure for a service, or a measurement |
 | Kubernetes workloads have no price or no nodes | The stack declares no cluster. Give it with `--cluster`: see [Say what the pods run on](kubernetes.md#say-what-the-pods-run-on) |
-| The total looks too low | `stackweight estimate` lists what is not priced and which figure is missing |
+| The total looks too low | `Not priced:` in the output lists the charges that are left out, and which price or figure is missing |
 
 Every option and exit code is in the command-line reference: [`load`](../reference/cli.md#stackweight-load),
 [`evaluate`](../reference/cli.md#stackweight-evaluate).

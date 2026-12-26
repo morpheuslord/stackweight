@@ -229,8 +229,8 @@ RANK  RESOURCE                                 DIMENSION     PEAK USE  SATURATIO
    1  cloudformation.aws_instance.ServerA      cpu_ms_per_s     17.4%             5.76x
    2  cloudformation.aws_instance.ServerB      cpu_ms_per_s     17.4%             5.76x
    3  cloudformation.aws_db_instance.Database  cpu_ms_per_s      8.3%               12x
-   4  cloudformation.aws_instance.ServerA      network_bps       0.1%                 -
-   5  cloudformation.aws_instance.ServerB      network_bps       0.1%                 -
+   4  cloudformation.aws_instance.ServerA      network_bps       0.9%              115x
+   5  cloudformation.aws_instance.ServerB      network_bps       0.9%              115x
 Saturation scale: the multiple of today's drivers at which peak use reaches 100%.
 
 Unserved demand: none
@@ -254,36 +254,30 @@ $ stackweight load shop --prices aws.jsonl.gz --var AWS::Region=eu-west-1 \
     --definitions load.yaml --profile spike:to=20,rise=2m,hold=30m
 ...
 Profile: spike, 1.6 h in steps of 4 s, peak 20x the average at 00:32
-Requests: 407,500, 60,683 failed (14.9%)
-Breaks first: cloudformation.aws_instance.ServerA: CPU is over capacity from 00:32 for 31 min, needing 116% at the worst. Nothing adds instances.
+Requests: 407,500, 51,882 failed (12.7%)
+Breaks first: cloudformation.aws_instance.ServerA and 1 like it: CPU is over capacity from 00:32 for 31 min, needing 116% at the worst. Nothing adds instances.
 
 ...
 What happens:
-  00:32  BREAKS  cloudformation.aws_instance.ServerA: CPU is over capacity from 00:32 for 31 min, needing 116% at the worst. Nothing adds instances.
-                 try: cloudformation.aws_instance.ServerA: run 2 instances instead of 1, 80.87 USD more per month: holds
-  00:32  BREAKS  view_page: up to 41% of requests fail from 00:32 for 33 min.
+  00:32  BREAKS  cloudformation.aws_instance.ServerA and 1 like it: CPU is over capacity from 00:32 for 31 min, needing 116% at the worst. Nothing adds instances.
+                 try: cloudformation.aws_instance.ServerA and 1 like it: run 4 instances instead of 2, 161.50 USD more per month: holds
+  00:33  BREAKS  view_page: up to 37% of requests fail from 00:33 for 32 min.
 
-What holds together, 161.73 USD more per month:
-  1. cloudformation.aws_instance.ServerA: run 2 instances instead of 1, 80.87 USD more per month
-  2. cloudformation.aws_instance.ServerB: run 2 instances instead of 1, 80.86 USD more per month
+What holds together, 161.50 USD more per month:
+  1. cloudformation.aws_instance.ServerA and 1 like it: run 4 instances instead of 2, 161.50 USD more per month
 
 Cost of this time: 3.29 USD, 1.97 USD more than at the usual load
 Without a profile: 596.48 USD per month
 ...
 ```
 
-The servers are too small for that, and nothing in the template adds more. The command played
+The servers are too small for that, and nothing in the template adds more. `ServerA and 1 like it` are
+the two servers: they are alike and share the pages, so they are looked at as one group. The command played
 each `try` through the same spike and says whether it holds. How to read the rest of the output, and the
 other profiles, are in [Evaluate load and bottlenecks](load.md#load-over-time).
 
-The table of `evaluate` does not list costs that have no price. If you left a service out of the
-price file, see them with:
-
-```sh
-stackweight evaluate shop --prices aws.jsonl.gz --var AWS::Region=eu-west-1 \
-  --definitions load.yaml --format json |
-  jq -r '.estimate.line_items[] | select(.monthly_usd == null) | "\(.address): \(.reason)"'
-```
+If you left a service out of the price file, a warning names it, and the charges that are missing from
+the total are listed under `Not priced:`.
 
 ## Compare two sets of parameters
 
@@ -308,7 +302,7 @@ A MONTH  WHAT                  WHY                                              
 
 Load, baseline:
   Still holds 115,200 users.
-  Would break first: ServerA, CPU, 17% full with 20,000 users at the peak.
+  Would break first: ServerA and 1 like it, CPU, 17% full with 20,000 users at the peak.
 
 STATUS   RESOURCE                                 BEFORE  AFTER
 changed  cloudformation.aws_db_instance.Database     $65   $285
@@ -463,9 +457,9 @@ change when a logical id does.
 | `exported by another stack as X, which is not in the upload` | Add the template that exports it |
 | `known after apply: ...` | Nothing: AWS decides the value while deploying. The link to the resource is kept |
 
-Problems with files are warnings. The rest of the stack is still read. `stackweight parse` counts
-them and writes them to its file; `estimate`, `evaluate` and `load` do not show them. Read them when
-the count is not 0:
+Problems with files are warnings. The rest of the stack is still read. `estimate`,
+`evaluate`, `load`, `compare` and `access` print the warnings about what is left out on standard error,
+five at most. `stackweight parse` counts them and writes all of them to its file:
 
 ```sh
 stackweight parse shop --out shop.json

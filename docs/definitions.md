@@ -815,8 +815,9 @@ goals: {p95: 400ms, errors: 1%, queue_age: 5m}
 | `goals.errors` | The largest share of requests that may fail | 1% |
 | `goals.queue_age` | The longest a message may wait | 15 minutes |
 
-A missed `p95` or `queue_age` is reported as `SLOWS`. It does not make
-[`load --check`](getting-started/load.md#what-to-know) fail.
+A missed `p95` or `queue_age` is reported as `SLOWS`. With
+[`load --check`](getting-started/load.md#what-to-know), every missed goal ends the command with exit
+code 3.
 
 ## Where the users are
 

@@ -187,7 +187,7 @@ arm.azurerm_public_ip.pip-web-1             address_hours   fixed         730 ho
 Total: 146.42 USD per month
 Range: 146.42 to 146.42 USD per month
 Coverage: 100% of resources (6 priced, 0 with assumptions, 8 free, 0 not priced, 0 excluded)
-Prices: azure azure-20261225T080959Z-ad37781e376b
+Prices: azure azure-20261226T015621Z-cd315d13a138
 ```
 
 `stackweight parse` writes the resources, links and unknowns as
@@ -251,12 +251,16 @@ stackweight evaluate web-arm --prices azure-fixture.jsonl.gz --var location=west
 Scenario: baseline
 Total: 146.42 USD per month
 Range: 146.42 to 146.42 USD per month
-Coverage: 100% of resources (6 priced, 0 with assumptions, 8 free, 0 not priced, 0 excluded)
+Coverage: 95% of resources (6 priced, 0 with assumptions, 8 free, 0 not priced, 0 excluded)
+Not in the total: 2 charges have no price, on resources that are priced otherwise
+Not priced:
+  arm.azurerm_linux_virtual_machine.vm-web-0 (azure.bandwidth_egress): price_not_found: Bandwidth ...
+  arm.azurerm_linux_virtual_machine.vm-web-1 (azure.bandwidth_egress): price_not_found: Bandwidth ...
 
 Bottlenecks (2 of 2, by peak use):
 RANK  RESOURCE                                    DIMENSION     PEAK USE  SATURATION SCALE
-   1  arm.azurerm_linux_virtual_machine.vm-web-0  cpu_ms_per_s     13.0%             7.68x
-   2  arm.azurerm_linux_virtual_machine.vm-web-1  cpu_ms_per_s     13.0%             7.68x
+   1  arm.azurerm_linux_virtual_machine.vm-web-0  cpu_ms_per_s     65.1%             1.54x
+   2  arm.azurerm_linux_virtual_machine.vm-web-1  cpu_ms_per_s     65.1%             1.54x
 Saturation scale: the multiple of today's drivers at which peak use reaches 100%.
 
 Unserved demand: none
@@ -264,7 +268,7 @@ Not assessable: 4 resource dimensions
   2  no benchmark for azurerm_linux_virtual_machine on api_request_per_s
   2  no benchmark for azurerm_linux_virtual_machine on network_bps
 
-Prices: azure azure-20261225T163702Z-fc6281458dfc
+Prices: azure azure-20261226T015621Z-cd315d13a138
 ```
 
 `stackweight load` adds the response times and plays a load over time. Here the traffic rises to 12
@@ -279,13 +283,12 @@ stackweight load web-arm --prices azure-fixture.jsonl.gz --var location=westeuro
 ...
 Response time in ms, steady load:
 ACTION     LOAD     PER S  IDLE  MEAN   P50   P95  P99
-view_page  average  5.787  30.0  30.1  20.8  90.1  139
-view_page  peak     17.36  30.0  30.5  21.0  91.9  142
+view_page  average  5.787  30.0  30.1  20.1  92.5  142
+view_page  peak     17.36  30.0  30.5  20.4  93.6  144
 
-Limits (2 of 2, the first to be full on top):
-RESOURCE                                    LIMIT  AVERAGE   PEAK  HOLDS UNTIL
-arm.azurerm_linux_virtual_machine.vm-web-0  CPU      21.7%  65.1%        4.61x
-arm.azurerm_linux_virtual_machine.vm-web-1  CPU      21.7%  65.1%        4.61x
+Limits (1 of 1, the first to be full on top):
+RESOURCE                                                  LIMIT  AVERAGE   PEAK  HOLDS UNTIL
+arm.azurerm_linux_virtual_machine.vm-web-0 and 1 like it  CPU      21.7%  65.1%        4.61x
 Holds until: the multiple of the average load at which it is full, with every
 instance its scaling may add.
 
@@ -299,21 +302,15 @@ Without a profile: 146.42 USD per month
 ...
 ```
 
-The two commands count a burstable size differently. `evaluate` compares the load with both vCPUs of
-a `Standard_B2s`. The table of `load` compares it with the fifth of them that the size may use all
-day, so its figure is the higher one. A machine saves up credits while it does less, and they carry
-it through these three hours. [Evaluate load and bottlenecks](load.md#load-over-time) explains the
-rest of the output and the other profiles.
+The two machines are alike and share the pages, so they are looked at as one group. A `Standard_B2s` is a
+burstable size: both tables compare the load with the fifth of its two vCPUs that it may use all day. A
+machine saves up credits while it does less, and they carry it through these three hours above that.
+[Evaluate load and bottlenecks](load.md#load-over-time) explains the rest of the output and the other
+profiles.
 
 The replies of 80 KB go out to the internet, which Azure charges for. The made-up price file has no
-price for that, so it is not in the total. With real prices it is, when you fetch the service
-`Bandwidth`. The table of `evaluate` does not list costs without a price; this does:
-
-```sh
-stackweight evaluate web-arm --prices azure-fixture.jsonl.gz --var location=westeurope \
-  --definitions load.yaml --format json |
-  jq -r '.estimate.line_items[] | select(.monthly_usd == null) | "\(.address): \(.reason)"'
-```
+price for that, so it is not in the total and stands under `Not priced:`. A warning says which service to
+add to the price file. With real prices it is in the total, when you fetch the service `Bandwidth`.
 
 A larger example is in the repository: a web tier in a scale set, a load balancer, PostgreSQL and
 storage, with a definition whose targets are types in place of addresses. The same file fits the
@@ -353,7 +350,7 @@ arm.azurerm_public_ip.pip-web-0             address_hours   fixed         730 ho
 Total: 73.21 USD per month
 Range: 73.21 to 73.21 USD per month
 Coverage: 100% of resources (3 priced, 0 with assumptions, 5 free, 0 not priced, 0 excluded)
-Prices: azure azure-20261225T080959Z-ad37781e376b
+Prices: azure azure-20261226T015621Z-cd315d13a138
 ```
 
 `location` also sets where the resource group is, for `resourceGroup().location`. Write the
@@ -381,8 +378,8 @@ A MONTH  WHAT              WHY                                WHERE
 
 Load, baseline:
   Holds 23,040 users, 15,360 before.
-  Would break first: vm-web-0, CPU, 43% full with 10,000 users at the peak.
-  vm-web-2 added: helps. vm-web-0, CPU, 65% to 43%
+  Would break first: vm-web-0 and 2 like it, CPU, 43% full with 10,000 users at the peak.
+  ...
 
 STATUS  RESOURCE                                                     BEFORE  AFTER
 added   arm.azurerm_linux_virtual_machine.vm-web-2                        -    $48
@@ -450,8 +447,9 @@ arguments are the same, so names still match, and it is shown as `{uniqueString}
 
 ## Warnings
 
-A problem in one file never stops the scan. The rest is still read. `stackweight parse` counts them and
-writes them to its file; `estimate`, `evaluate` and `load` do not show them. Read them with:
+A problem in one file never stops the scan. The rest is still read. `estimate`,
+`evaluate`, `load`, `compare` and `access` print the warnings about what is left out on standard error,
+five at most. `stackweight parse` counts them and writes all of them to its file:
 
 ```sh
 jq -r '.warnings[] | "\(.code): \(.message)"' parsed.json

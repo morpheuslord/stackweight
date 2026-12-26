@@ -176,7 +176,7 @@ bicep.module.web[1].azurerm_public_ip.address              address_hours   fixed
 Total: 146.42 USD per month
 Range: 146.42 to 146.42 USD per month
 Coverage: 100% of resources (6 priced, 0 with assumptions, 8 free, 0 not priced, 0 excluded)
-Prices: azure azure-20261225T080959Z-ad37781e376b
+Prices: azure azure-20261226T015621Z-cd315d13a138
 ```
 
 `stackweight parse` writes the resources, links and unknowns as
@@ -192,17 +192,17 @@ wrote parsed.json: 12 resources, 0 unknowns, 0 warnings
 
 `stackweight access web-bicep` shows who can reach what.
 
-### In the web app and with the agent
+### In the web app and from your terminal
 
 Zip the directory and drop it on the project's upload page. Include the `.bicepparam` file with
 the values you deploy with, named after the main file, because an upload has no command line.
 What is still open shows under the unknowns of the scan, where you can fill it in, `location`
 included.
 
-The agent takes the same options and sends only the result:
+The [commands that work like git](agent.md) take the same options and send only the result:
 
 ```sh
-stackweight agent scan web-bicep --var-file main.prod.bicepparam --var location=westeurope
+stackweight scan --var-file main.prod.bicepparam --var location=westeurope
 ```
 
 ## Put a load on it
@@ -240,12 +240,16 @@ stackweight evaluate web-bicep --prices azure-fixture.jsonl.gz --var location=we
 Scenario: baseline
 Total: 146.42 USD per month
 Range: 146.42 to 146.42 USD per month
-Coverage: 100% of resources (6 priced, 0 with assumptions, 8 free, 0 not priced, 0 excluded)
+Coverage: 95% of resources (6 priced, 0 with assumptions, 8 free, 0 not priced, 0 excluded)
+Not in the total: 2 charges have no price, on resources that are priced otherwise
+Not priced:
+  bicep.module.web[0].azurerm_linux_virtual_machine.machine (azure.bandwidth_egress): price_not_found: Bandwidth ...
+  bicep.module.web[1].azurerm_linux_virtual_machine.machine (azure.bandwidth_egress): price_not_found: Bandwidth ...
 
 Bottlenecks (2 of 2, by peak use):
 RANK  RESOURCE                                                   DIMENSION     PEAK USE  SATURATION SCALE
-   1  bicep.module.web[0].azurerm_linux_virtual_machine.machine  cpu_ms_per_s     13.0%             7.68x
-   2  bicep.module.web[1].azurerm_linux_virtual_machine.machine  cpu_ms_per_s     13.0%             7.68x
+   1  bicep.module.web[0].azurerm_linux_virtual_machine.machine  cpu_ms_per_s     65.1%             1.54x
+   2  bicep.module.web[1].azurerm_linux_virtual_machine.machine  cpu_ms_per_s     65.1%             1.54x
 Saturation scale: the multiple of today's drivers at which peak use reaches 100%.
 
 Unserved demand: none
@@ -253,7 +257,7 @@ Not assessable: 4 resource dimensions
   2  no benchmark for azurerm_linux_virtual_machine on api_request_per_s
   2  no benchmark for azurerm_linux_virtual_machine on network_bps
 
-Prices: azure azure-20261225T163702Z-fc6281458dfc
+Prices: azure azure-20261226T015621Z-cd315d13a138
 ```
 
 `stackweight load` adds the response times and plays a load over time. Here the traffic rises to 12
@@ -268,13 +272,12 @@ stackweight load web-bicep --prices azure-fixture.jsonl.gz --var location=westeu
 ...
 Response time in ms, steady load:
 ACTION     LOAD     PER S  IDLE  MEAN   P50   P95  P99
-view_page  average  5.787  30.0  30.1  20.8  90.1  139
-view_page  peak     17.36  30.0  30.5  21.0  91.9  142
+view_page  average  5.787  30.0  30.1  20.1  92.5  142
+view_page  peak     17.36  30.0  30.5  20.4  93.6  144
 
-Limits (2 of 2, the first to be full on top):
-RESOURCE                                                   LIMIT  AVERAGE   PEAK  HOLDS UNTIL
-bicep.module.web[0].azurerm_linux_virtual_machine.machine  CPU      21.7%  65.1%        4.61x
-bicep.module.web[1].azurerm_linux_virtual_machine.machine  CPU      21.7%  65.1%        4.61x
+Limits (1 of 1, the first to be full on top):
+RESOURCE                                                                 LIMIT  AVERAGE   PEAK  HOLDS UNTIL
+bicep.module.web[0].azurerm_linux_virtual_machine.machine and 1 like it  CPU      21.7%  65.1%        4.61x
 Holds until: the multiple of the average load at which it is full, with every
 instance its scaling may add.
 
@@ -288,21 +291,15 @@ Without a profile: 146.42 USD per month
 ...
 ```
 
-The two commands count a burstable size differently. `evaluate` compares the load with both vCPUs of
-a `Standard_B2s`. The table of `load` compares it with the fifth of them that the size may use all
-day, so its figure is the higher one. A machine saves up credits while it does less, and they carry
-it through these three hours. [Evaluate load and bottlenecks](load.md#load-over-time) explains the
-rest of the output and the other profiles.
+The two machines are alike and share the pages, so they are looked at as one group. A `Standard_B2s` is a
+burstable size: both tables compare the load with the fifth of its two vCPUs that it may use all day. A
+machine saves up credits while it does less, and they carry it through these three hours above that.
+[Evaluate load and bottlenecks](load.md#load-over-time) explains the rest of the output and the other
+profiles.
 
 The replies of 80 KB go out to the internet, which Azure charges for. The made-up price file has no
-price for that, so it is not in the total. With real prices it is, when you fetch the service
-`Bandwidth`. The table of `evaluate` does not list costs without a price; this does:
-
-```sh
-stackweight evaluate web-bicep --prices azure-fixture.jsonl.gz --var location=westeurope \
-  --definitions load.yaml --format json |
-  jq -r '.estimate.line_items[] | select(.monthly_usd == null) | "\(.address): \(.reason)"'
-```
+price for that, so it is not in the total and stands under `Not priced:`. A warning says which service to
+add to the price file. With real prices it is in the total, when you fetch the service `Bandwidth`.
 
 A larger example is in the repository: a web tier in a scale set, a load balancer, PostgreSQL and
 storage, with a definition whose targets are types in place of addresses. The same file fits the
@@ -358,7 +355,7 @@ bicep.module.web[2].azurerm_public_ip.address              address_hours   fixed
 Total: 362.60 USD per month
 Range: 362.60 to 362.60 USD per month
 Coverage: 100% of resources (9 priced, 0 with assumptions, 11 free, 0 not priced, 0 excluded)
-Prices: azure azure-20261225T080959Z-ad37781e376b
+Prices: azure azure-20261226T015621Z-cd315d13a138
 ```
 
 To see what changes from one environment to the other, parse the files once with each and compare
@@ -373,14 +370,14 @@ stackweight compare test.json prod.json --prices azure-fixture.jsonl.gz --load l
 
 ```text
 $216 a month more ($146 to $363, 148%)
-The largest rise is machine server (bicep.module.web[2].azurerm_linux_virtual_machine.machine) (+$96). The system now holds up to 115,200 users, up from 15,360.
+The largest rise is machine (bicep.module.web[2].azurerm_linux_virtual_machine.machine) (+$96). The system now holds up to 115,200 users, up from 15,360.
 
-A MONTH  WHAT                                                                                    WHY                                    WHERE
- +95.62  machine server (bicep.module.web[2].azurerm_linux_virtual_machine.machine) added        Standard_D2s_v5 server in westeurope   modules/machine.bicep:29
- +47.65  machine server (bicep.module.web[0].azurerm_linux_virtual_machine.machine) made bigger  size: Standard_B2s to Standard_D2s_v5  modules/machine.bicep:29
- +47.65  machine server (bicep.module.web[1].azurerm_linux_virtual_machine.machine) made bigger  size: Standard_B2s to Standard_D2s_v5  modules/machine.bicep:29
- +21.60  machine/0 managed disk (bicep.module.web[2].azurerm_managed_disk.machine/0) added       Managed disk in westeurope             modules/machine.bicep:29
-  +3.65  address public ip (bicep.module.web[2].azurerm_public_ip.address) added                 Standard public ip in westeurope       modules/machine.bicep:9
+A MONTH  WHAT                                                                               WHY                                    WHERE
+ +95.62  machine (bicep.module.web[2].azurerm_linux_virtual_machine.machine) added          Standard_D2s_v5 server in westeurope   modules/machine.bicep:29
+ +47.65  machine (bicep.module.web[0].azurerm_linux_virtual_machine.machine) made bigger    size: Standard_B2s to Standard_D2s_v5  modules/machine.bicep:29
+ +47.65  machine (bicep.module.web[1].azurerm_linux_virtual_machine.machine) made bigger    size: Standard_B2s to Standard_D2s_v5  modules/machine.bicep:29
+ +21.60  machine/0 managed disk (bicep.module.web[2].azurerm_managed_disk.machine/0) added  Managed disk in westeurope             modules/machine.bicep:29
+  +3.65  address (bicep.module.web[2].azurerm_public_ip.address) added                      Standard public ip in westeurope       modules/machine.bicep:9
 +216.17  together
 
 ...
@@ -442,8 +439,9 @@ arguments are the same, so names still match, and it is shown as `{uniqueString}
 
 ## Warnings
 
-A problem in one place never stops the scan. The rest is still read. `stackweight parse` counts them and
-writes them to its file; `estimate`, `evaluate` and `load` do not show them. Read them with:
+A problem in one place never stops the scan. The rest is still read. `estimate`,
+`evaluate`, `load`, `compare` and `access` print the warnings about what is left out on standard error,
+five at most. `stackweight parse` counts them and writes all of them to its file:
 
 ```sh
 jq -r '.warnings[] | "\(.code): \(.message)"' parsed.json
