@@ -25,263 +25,263 @@ Do not edit it by hand.
 
 ## AWS
 
-| Type | Priced parts | Based on Infracost |
-|---|---|---|
-| `aws_accessanalyzer_analyzer` | `unused_access` (usage), `internal_access` (usage) | no |
-| `aws_acmpca_certificate` |  | no |
-| `aws_acmpca_certificate_authority` | `authority` (fixed), `certificates` (usage) | no |
-| `aws_amplify_app` | `build_minutes` (usage), `storage` (usage), `data_served` (usage), `ssr_requests` (usage), `ssr_duration` (usage) | no |
-| `aws_api_gateway_rest_api` | `requests` (usage) | yes |
-| `aws_api_gateway_stage` | `cache_hours` (fixed) | no |
-| `aws_apigatewayv2_api` | `http_requests` (usage), `websocket_messages` (usage), `websocket_connection_minutes` (usage) | yes |
-| `aws_appflow_flow` | `runs` (usage), `data_processed` (usage) | no |
-| `aws_apprunner_service` | `provisioned_memory` (fixed), `active_vcpu` (usage), `automatic_deployments` (fixed) | no |
-| `aws_appsync_api` | `operations` (usage), `connection_minutes` (usage) | no |
-| `aws_appsync_api_cache` | `cache_hours` (fixed) | no |
-| `aws_appsync_graphql_api` | `operations` (usage), `realtime_updates` (usage), `connection_minutes` (usage) | no |
-| `aws_athena_capacity_reservation` | `reserved_capacity` (fixed) | no |
-| `aws_athena_workgroup` | `data_scanned` (usage) | no |
-| `aws_autoscaling_group` | `instance_hours` (fixed), `root_volumes` (fixed), `cpu_credits` (usage), `detailed_monitoring` (fixed) | yes |
-| `aws_backup_vault` | `warm_storage` (usage) | no |
-| `aws_batch_compute_environment` | `fargate_vcpu` (usage), `fargate_memory` (usage), `instance_hours` (usage) | no |
-| `aws_bedrockagent_agent` |  | no |
-| `aws_bedrockagentcore_agent_runtime` | `vcpu_hours` (usage), `memory_hours` (usage) | no |
-| `aws_cloudfront_distribution` | `data_out` (usage), `https_requests` (usage), `data_to_origin` (usage), `data_out_united_states` (usage), `https_requests_united_states` (usage), `data_to_origin_united_states` (usage), `data_out_canada` (usage), `https_requests_canada` (usage), `data_to_origin_canada` (usage), `data_out_europe` (usage), `https_requests_europe` (usage), `data_to_origin_europe` (usage), `data_out_india` (usage), `https_requests_india` (usage), `data_to_origin_india` (usage), `data_out_japan` (usage), `https_requests_japan` (usage), `data_to_origin_japan` (usage), `data_out_australia` (usage), `https_requests_australia` (usage), `data_to_origin_australia` (usage), `data_out_asia_pacific` (usage), `https_requests_asia_pacific` (usage), `data_to_origin_asia_pacific` (usage), `data_out_middle_east` (usage), `https_requests_middle_east` (usage), `data_to_origin_middle_east` (usage), `data_out_south_africa` (usage), `https_requests_south_africa` (usage), `data_to_origin_south_africa` (usage), `data_out_south_america` (usage), `https_requests_south_america` (usage), `data_to_origin_south_america` (usage) | yes |
-| `aws_cloudfront_function` | `invocations` (usage) | no |
-| `aws_cloudfront_monitoring_subscription` | `metrics` (fixed) | no |
-| `aws_cloudhsm_v2_hsm` | `hsm_hours` (fixed) | no |
-| `aws_cloudtrail` | `data_events` (usage), `insights` (usage), `extra_management_events` (usage) | no |
-| `aws_cloudtrail_event_data_store` | `ingestion` (usage), `queries` (usage) | no |
-| `aws_cloudwatch_composite_alarm` | `composite_alarm` (fixed) | no |
-| `aws_cloudwatch_contributor_insight_rule` | `rule` (fixed), `matched_events` (usage) | no |
-| `aws_cloudwatch_dashboard` | `dashboard` (fixed) | no |
-| `aws_cloudwatch_event_api_destination` | `invocations` (usage) | no |
-| `aws_cloudwatch_event_archive` | `archived` (usage), `storage` (usage) | no |
-| `aws_cloudwatch_event_bus` | `events` (usage) | no |
-| `aws_cloudwatch_log_data_protection_policy` | `scanned` (usage) | no |
-| `aws_cloudwatch_log_delivery` | `delivered` (usage) | no |
-| `aws_cloudwatch_log_group` | `ingestion` (usage), `ingestion_infrequent_access` (usage), `storage` (usage) | yes |
-| `aws_cloudwatch_log_metric_filter` | `custom_metric` (fixed) | no |
-| `aws_cloudwatch_metric_alarm` | `standard_alarm` (fixed), `high_resolution_alarm` (fixed) | no |
-| `aws_cloudwatch_metric_stream` | `metric_updates` (usage) | no |
-| `aws_codeartifact_repository` | `storage` (usage), `requests` (usage) | no |
-| `aws_codebuild_project` | `build_minutes` (usage), `lambda_build_seconds` (usage) | no |
-| `aws_codecommit_repository` | `active_users` (usage) | no |
-| `aws_codepipeline` | `active_pipeline` (fixed), `action_minutes` (usage) | no |
-| `aws_cognito_user_pool` | `active_users` (usage), `federated_users` (usage), `machine_tokens` (usage) | no |
-| `aws_config_config_rule` | `evaluations` (usage) | no |
-| `aws_config_configuration_recorder` | `configuration_items` (usage) | no |
-| `aws_config_conformance_pack` | `evaluations` (usage) | no |
-| `aws_config_organization_conformance_pack` | `evaluations` (usage) | no |
-| `aws_config_organization_custom_policy_rule` | `evaluations` (usage) | no |
-| `aws_config_organization_custom_rule` | `evaluations` (usage) | no |
-| `aws_config_organization_managed_rule` | `evaluations` (usage) | no |
-| `aws_datasync_task` | `data_copied` (usage) | no |
-| `aws_dax_cluster` | `node_hours` (fixed) | no |
-| `aws_db_cluster_snapshot` | `storage` (usage) | no |
-| `aws_db_instance` | `instance_hours` (fixed), `licensed_instance_hours` (fixed), `storage` (fixed), `provisioned_iops` (fixed), `gp3_extra_iops` (fixed), `gp3_extra_throughput` (fixed), `cpu_credits` (usage), `database_insights` (fixed), `backup_storage` (usage) | yes |
-| `aws_db_instance_automated_backups_replication` | `storage` (usage) | no |
-| `aws_db_proxy` | `proxy_vcpu_hours` (fixed) | no |
-| `aws_db_proxy_endpoint` | `endpoint_hours` (fixed) | no |
-| `aws_db_snapshot` | `storage` (usage) | no |
-| `aws_db_snapshot_copy` | `storage` (usage) | no |
-| `aws_detective_graph` | `data_ingested` (usage) | no |
-| `aws_directory_service_directory` | `directory_hours` (fixed) | no |
-| `aws_dms_replication_config` | `capacity_hours` (usage) | no |
-| `aws_dms_replication_instance` | `instance_hours` (fixed), `extra_storage` (fixed) | no |
-| `aws_docdb_cluster` | `storage` (usage), `io_requests` (usage), `backup_storage` (usage) | no |
-| `aws_docdb_cluster_instance` | `instance_hours` (fixed), `serverless_capacity` (usage) | no |
-| `aws_docdb_cluster_snapshot` | `storage` (usage) | no |
-| `aws_docdbelastic_cluster` | `shard_vcpu` (fixed), `storage` (usage) | no |
-| `aws_dsql_cluster` | `processing_units` (usage), `storage` (usage) | no |
-| `aws_dx_connection` | `port_hours` (fixed) | no |
-| `aws_dynamodb_contributor_insights` |  | no |
-| `aws_dynamodb_table` | `read_capacity` (fixed), `write_capacity` (fixed), `index_1_read_capacity` (fixed), `index_2_read_capacity` (fixed), `index_3_read_capacity` (fixed), `index_4_read_capacity` (fixed), `index_5_read_capacity` (fixed), `index_1_write_capacity` (fixed), `index_2_write_capacity` (fixed), `index_3_write_capacity` (fixed), `index_4_write_capacity` (fixed), `index_5_write_capacity` (fixed), `read_requests` (usage), `write_requests` (usage), `replica_writes` (usage), `storage` (usage), `point_in_time_recovery` (usage), `stream_reads` (usage) | yes |
-| `aws_dynamodb_table_replica` | `storage` (usage), `replicated_writes` (usage) | no |
-| `aws_ebs_fast_snapshot_restore` | `dsu_hours` (fixed) | no |
-| `aws_ebs_snapshot` | `storage` (usage) | no |
-| `aws_ebs_snapshot_copy` | `storage` (usage) | no |
-| `aws_ebs_volume` | `storage` (fixed), `adaptive_storage_over_500` (fixed), `provisioned_iops` (fixed), `provisioned_iops_tier2` (fixed), `provisioned_iops_tier3` (fixed), `gp3_extra_iops` (fixed), `gp3_extra_throughput` (fixed), `adaptive_throughput` (fixed), `magnetic_io` (usage) | yes |
-| `aws_ec2_capacity_reservation` | `reserved_hours` (fixed) | no |
-| `aws_ec2_client_vpn_endpoint` | `connection_hours` (usage) | no |
-| `aws_ec2_client_vpn_network_association` | `association_hours` (fixed) | no |
-| `aws_ec2_fleet` |  | no |
-| `aws_ec2_host` | `host_hours` (fixed) | no |
-| `aws_ec2_network_insights_analysis` | `analysis` (fixed) | no |
-| `aws_ec2_network_insights_path` | `analyses` (usage) | no |
-| `aws_ec2_traffic_mirror_session` | `mirror_hours` (fixed) | no |
-| `aws_ec2_transit_gateway_connect` | `attachment_hours` (fixed), `data_processed` (usage) | no |
-| `aws_ec2_transit_gateway_peering_attachment` | `attachment_hours` (fixed) | no |
-| `aws_ec2_transit_gateway_vpc_attachment` | `attachment_hours` (fixed), `data_processed` (usage) | yes |
-| `aws_ecr_repository` | `storage` (usage) | yes |
-| `aws_ecrpublic_repository` | `storage` (usage) | no |
-| `aws_ecs_service` | `fargate_vcpu` (fixed), `fargate_memory` (fixed), `fargate_vcpu_given` (usage), `fargate_memory_given` (usage), `windows_licence` (fixed), `extra_ephemeral_storage` (fixed) | yes |
-| `aws_ecs_task_set` |  | no |
-| `aws_efs_file_system` | `standard_storage` (usage), `infrequent_access_storage` (usage), `archive_storage` (usage), `provisioned_throughput` (fixed), `elastic_reads` (usage), `elastic_writes` (usage), `infrequent_access_reads` (usage) | yes |
-| `aws_efs_replication_configuration` | `replica_storage` (usage) | no |
-| `aws_eip` | `address_hours` (fixed) | yes |
-| `aws_eks_capability` | `capability_hours` (fixed) | no |
-| `aws_eks_cluster` | `cluster_hours` (fixed), `provisioned_control_plane` (fixed) | yes |
-| `aws_eks_fargate_pod` | `vcpu_hours` (fixed), `memory_hours` (fixed) | no |
-| `aws_eks_fargate_profile` | `pod_vcpu` (usage), `pod_memory` (usage) | no |
-| `aws_eks_node_group` | `instance_hours` (fixed), `node_volumes` (fixed), `cpu_credits` (usage) | yes |
-| `aws_elastic_beanstalk_environment` | `instance_hours` (fixed) | no |
-| `aws_elasticache_cluster` | `node_hours` (fixed), `snapshot_storage` (usage) | yes |
-| `aws_elasticache_replication_group` | `node_hours` (fixed), `snapshot_storage` (usage) | yes |
-| `aws_elasticache_serverless_cache` | `cached_data` (usage), `processing_units` (usage), `snapshot_storage` (usage) | no |
-| `aws_elasticsearch_domain` | `data_node_hours` (fixed), `master_node_hours` (fixed), `warm_node_hours` (fixed), `managed_storage` (usage), `storage` (fixed), `gp3_extra_iops` (fixed), `provisioned_iops` (fixed) | no |
-| `aws_elb` | `hours` (fixed), `data_processed` (usage) | no |
-| `aws_emr_cluster` | `master_ec2` (fixed), `master_emr` (fixed), `core_ec2` (fixed), `core_emr` (fixed) | no |
-| `aws_emr_instance_group` | `ec2_hours` (fixed), `emr_hours` (fixed) | no |
-| `aws_emrserverless_application` | `vcpu_hours` (usage), `memory_hours` (usage) | no |
-| `aws_flow_log` | `logs_to_s3` (usage), `logs_to_firehose` (usage) | no |
-| `aws_fms_policy` | `policy` (fixed) | no |
-| `aws_fsx_backup` | `storage` (usage) | no |
-| `aws_fsx_lustre_file_system` | `storage` (fixed), `backups` (usage) | no |
-| `aws_fsx_ontap_file_system` | `storage` (fixed), `throughput` (fixed), `extra_iops` (fixed), `capacity_pool` (usage), `backups` (usage) | no |
-| `aws_fsx_openzfs_file_system` | `storage` (fixed), `throughput` (fixed), `extra_iops` (fixed), `backups` (usage) | no |
-| `aws_fsx_windows_file_system` | `storage` (fixed), `throughput` (fixed), `backups` (usage) | no |
-| `aws_glacier_vault` | `storage` (usage) | no |
-| `aws_globalaccelerator_accelerator` | `accelerator_hours` (fixed), `transfer_premium` (usage) | no |
-| `aws_globalaccelerator_custom_routing_accelerator` | `accelerator_hours` (fixed) | no |
-| `aws_glue_crawler` | `crawler_runs` (usage) | no |
-| `aws_glue_job` | `job_runs` (usage) | no |
-| `aws_grafana_workspace` | `editors` (usage), `viewers` (usage) | no |
-| `aws_guardduty_detector` | `management_events` (usage), `flow_and_dns_logs` (usage), `s3_events` (usage), `eks_audit_logs` (usage), `runtime_monitoring` (usage) | no |
-| `aws_guardduty_detector_feature` |  | no |
-| `aws_inspector2_enabler` | `ec2_instances` (usage), `container_images` (usage), `container_rescans` (usage), `functions` (usage) | no |
-| `aws_instance` | `instance_hours` (fixed), `detailed_monitoring` (fixed), `cpu_credits` (usage) | yes |
-| `aws_iot_topic_rule` | `rules_triggered` (usage), `actions` (usage), `messages` (usage), `connection_minutes` (usage) | no |
-| `aws_kendra_index` | `index_hours` (fixed) | no |
-| `aws_keyspaces_table` | `read_requests` (usage), `write_requests` (usage), `read_capacity` (fixed), `write_capacity` (fixed), `storage` (usage), `point_in_time_recovery` (usage) | no |
-| `aws_kinesis_firehose_delivery_stream` | `data_ingested` (usage), `format_conversion` (usage), `dynamic_partitioning` (usage) | no |
-| `aws_kinesis_stream` | `shard_hours` (fixed), `payload_units` (usage), `stream_hours` (fixed), `data_in` (usage), `data_out` (usage) | no |
-| `aws_kinesis_stream_consumer` | `consumer_shard_hours` (usage), `data_read` (usage) | no |
-| `aws_kinesis_video_stream` | `data_in` (usage), `data_out` (usage), `storage` (usage) | no |
-| `aws_kinesisanalyticsv2_application` | `processing_units` (fixed), `running_storage` (fixed), `processing_units_given` (usage) | no |
-| `aws_kms_external_key` | `key_months` (fixed), `requests` (usage) | no |
-| `aws_kms_key` | `key_months` (fixed) | yes |
-| `aws_kms_replica_external_key` | `key_months` (fixed), `requests` (usage) | no |
-| `aws_kms_replica_key` | `key_months` (fixed), `requests` (usage) | no |
-| `aws_lambda_capacity_provider` |  | no |
-| `aws_lambda_function` | `requests` (usage), `duration_x86` (usage), `duration_arm` (usage), `ephemeral_storage` (usage) | yes |
-| `aws_lambda_provisioned_concurrency_config` | `provisioned_concurrency` (fixed) | no |
-| `aws_launch_configuration` | `instance_hours` (usage) | no |
-| `aws_launch_template` | `instance_hours` (usage) | yes |
-| `aws_lb` | `application_hours` (fixed), `network_hours` (fixed), `gateway_hours` (fixed) | yes |
-| `aws_lightsail_container_service` | `node_hours` (fixed) | no |
-| `aws_lightsail_disk` | `storage` (fixed) | no |
-| `aws_lightsail_instance` | `bundle_hours` (fixed) | no |
-| `aws_lightsail_lb` | `hours` (fixed) | no |
-| `aws_macie2_account` | `bucket_inventory` (usage), `data_inspected` (usage) | no |
-| `aws_memorydb_cluster` | `node_hours` (fixed), `data_written` (usage), `snapshot_storage` (usage) | no |
-| `aws_memorydb_snapshot` | `storage` (usage) | no |
-| `aws_mq_broker` | `broker_hours` (fixed), `storage` (usage) | no |
-| `aws_msk_cluster` | `broker_hours` (fixed), `broker_storage` (fixed), `storage_throughput` (fixed), `tiered_storage` (usage), `express_data_in` (usage), `express_storage` (usage) | yes |
-| `aws_msk_serverless_cluster` | `cluster_hours` (fixed), `partition_hours` (usage), `data_in` (usage), `data_out` (usage), `storage` (usage) | no |
-| `aws_msk_vpc_connection` |  | no |
-| `aws_mskconnect_connector` | `unit_hours` (fixed) | no |
-| `aws_mwaa_environment` | `environment_hours` (fixed), `extra_worker_hours` (fixed), `database_storage` (usage) | no |
-| `aws_nat_gateway` | `hours` (fixed), `other_data_processed` (usage) | yes |
-| `aws_neptune_cluster` | `storage` (usage), `io_requests` (usage), `backup_storage` (usage) | no |
-| `aws_neptune_cluster_instance` | `instance_hours` (fixed), `serverless_capacity` (usage) | no |
-| `aws_neptune_cluster_snapshot` | `storage` (usage) | no |
-| `aws_networkfirewall_firewall` | `endpoint_hours` (fixed), `data_processed` (usage) | no |
-| `aws_networkfirewall_vpc_endpoint_association` | `endpoint_hours` (fixed) | no |
-| `aws_networkmanager_connect_attachment` | `attachment_hours` (fixed), `data_processed` (usage) | no |
-| `aws_networkmanager_core_network` | `edge_hours` (usage) | no |
-| `aws_networkmanager_dx_gateway_attachment` | `attachment_hours` (fixed), `data_processed` (usage) | no |
-| `aws_networkmanager_site_to_site_vpn_attachment` | `attachment_hours` (fixed), `data_processed` (usage) | no |
-| `aws_networkmanager_transit_gateway_peering` | `peering_hours` (fixed) | no |
-| `aws_networkmanager_vpc_attachment` | `attachment_hours` (fixed), `data_processed` (usage) | no |
-| `aws_opensearch_domain` | `data_node_hours` (fixed), `master_node_hours` (fixed), `warm_node_hours` (fixed), `managed_storage` (usage), `storage` (fixed), `gp3_extra_iops` (fixed), `provisioned_iops` (fixed) | yes |
-| `aws_opensearchserverless_collection` | `indexing_units` (usage), `search_units` (usage), `storage` (usage) | no |
-| `aws_opensearchserverless_vpc_endpoint` | `endpoint_hours` (fixed) | no |
-| `aws_osis_pipeline` | `ingestion_units` (usage) | no |
-| `aws_paymentcryptography_key` | `active_key` (fixed), `requests` (usage) | no |
-| `aws_pipes_pipe` | `requests` (usage) | no |
-| `aws_prometheus_scraper` | `collector_hours` (fixed), `samples_collected` (usage) | no |
-| `aws_prometheus_workspace` | `samples_ingested` (usage), `storage` (usage), `query_samples` (usage) | no |
-| `aws_rds_cluster` | `storage` (usage), `io_requests` (usage), `storage_io_optimized` (usage), `backtrack` (usage), `multi_az_cluster_instances` (fixed), `multi_az_cluster_storage` (fixed), `multi_az_cluster_iops` (fixed), `backup_storage` (usage) | yes |
-| `aws_rds_cluster_instance` | `instance_hours` (fixed), `serverless_capacity` (usage), `cpu_credits` (usage), `database_insights` (fixed) | yes |
-| `aws_rds_export_task` | `exported` (usage) | no |
-| `aws_rds_global_cluster` | `replicated_writes` (usage) | no |
-| `aws_redshift_cluster` | `node_hours` (fixed), `managed_storage` (usage) | no |
-| `aws_redshiftserverless_namespace` | `managed_storage` (usage) | no |
-| `aws_redshiftserverless_workgroup` | `rpu_hours` (usage) | no |
-| `aws_route53_health_check` | `health_check` (fixed), `health_check_options` (fixed), `calculated_check` (fixed) | no |
-| `aws_route53_record` | `standard_queries` (usage) | yes |
-| `aws_route53_resolver_endpoint` | `interface_hours` (fixed), `queries` (usage) | no |
-| `aws_route53_resolver_firewall_domain_list` | `domains` (fixed) | no |
-| `aws_route53_resolver_firewall_rule_group_association` | `queries` (usage) | no |
-| `aws_route53_traffic_policy_instance` | `policy_record` (fixed) | no |
-| `aws_route53_zone` | `hosted_zone` (fixed) | yes |
-| `aws_route53domains_domain` |  | no |
-| `aws_route53domains_registered_domain` |  | no |
-| `aws_route53profiles_profile` | `profile_hours` (fixed) | no |
-| `aws_rum_app_monitor` | `events` (usage) | no |
-| `aws_s3_bucket` | `standard_storage` (usage), `put_requests` (usage), `get_requests` (usage), `infrequent_access_storage` (usage), `one_zone_storage` (usage), `glacier_instant_storage` (usage), `glacier_flexible_storage` (usage), `deep_archive_storage` (usage), `intelligent_tiering_storage` (usage), `intelligent_tiering_monitoring` (usage), `infrequent_access_retrieval` (usage), `glacier_instant_retrieval` (usage), `infrequent_access_early_deletion` (usage), `glacier_instant_early_deletion` (usage), `lifecycle_transitions` (usage) | yes |
-| `aws_s3_bucket_accelerate_configuration` |  | no |
-| `aws_s3_bucket_analytics_configuration` | `objects_analyzed` (usage) | no |
-| `aws_s3_bucket_intelligent_tiering_configuration` | `monitored_objects` (usage) | no |
-| `aws_s3_bucket_inventory` | `objects_listed` (usage) | no |
-| `aws_s3_bucket_metadata_configuration` | `updates` (usage), `objects` (usage) | no |
-| `aws_s3_bucket_metric` | `custom_metrics` (fixed) | no |
-| `aws_s3_bucket_replication_configuration` | `replicated_put_requests` (usage), `replication_time_control` (usage) | no |
-| `aws_s3_directory_bucket` | `storage` (usage), `put_requests` (usage), `get_requests` (usage), `data_uploaded` (usage), `data_retrieved` (usage) | no |
-| `aws_s3files_file_system` | `fast_storage` (usage), `data_read` (usage), `data_written` (usage) | no |
-| `aws_s3tables_table_bucket` | `storage` (usage), `put_requests` (usage), `get_requests` (usage), `monitored_objects` (usage) | no |
-| `aws_s3vectors_vector_bucket` | `storage` (usage), `puts` (usage), `queries` (usage) | no |
-| `aws_sagemaker_app` | `instance_hours` (usage) | no |
-| `aws_sagemaker_endpoint_configuration` | `instance_hours` (fixed), `serverless_duration` (usage) | no |
-| `aws_sagemaker_mlflow_tracking_server` | `server_hours` (fixed), `storage` (usage) | no |
-| `aws_sagemaker_notebook_instance` | `instance_hours` (usage), `volume` (fixed) | no |
-| `aws_savingsplans_savings_plan` |  | no |
-| `aws_scheduler_schedule` | `runs` (usage) | no |
-| `aws_schemas_discoverer` | `events` (usage) | no |
-| `aws_secretsmanager_secret` | `secret_months` (fixed) | yes |
-| `aws_securityhub_account` | `security_checks` (usage), `findings` (usage) | no |
-| `aws_securitylake_data_lake` | `ingestion` (usage), `normalization` (usage) | no |
-| `aws_service_discovery_private_dns_namespace` | `hosted_zone` (fixed) | no |
-| `aws_service_discovery_public_dns_namespace` | `hosted_zone` (fixed) | no |
-| `aws_service_discovery_service` | `registered_instances` (usage), `lookups` (usage) | no |
-| `aws_ses_domain_identity` | `email_sent` (usage), `attachments` (usage) | no |
-| `aws_sesv2_dedicated_ip_pool` | `dedicated_addresses` (usage), `managed_subscription` (fixed) | no |
-| `aws_sesv2_email_identity` | `email_sent` (usage), `attachments` (usage) | no |
-| `aws_sfn_state_machine` | `state_transitions` (usage), `express_requests` (usage), `express_duration` (usage) | no |
-| `aws_shield_protection` | `protected_transfer` (usage) | no |
-| `aws_shield_subscription` |  | no |
-| `aws_sns_topic` | `publish_requests` (usage) | yes |
-| `aws_spot_fleet_request` |  | no |
-| `aws_spot_instance_request` |  | no |
-| `aws_sqs_queue` | `requests` (usage) | yes |
-| `aws_ssm_parameter` | `advanced_parameter` (fixed) | yes |
-| `aws_ssmincidents_response_plan` | `plan` (fixed) | no |
-| `aws_storagegateway_gateway` | `data_written` (usage), `volume_storage` (usage) | no |
-| `aws_synthetics_canary` | `runs` (usage) | no |
-| `aws_timestreaminfluxdb_db_instance` | `instance_hours` (fixed), `storage` (fixed) | no |
-| `aws_timestreamwrite_table` | `writes` (usage), `memory_store` (usage), `magnetic_store` (usage) | no |
-| `aws_transfer_connector` | `calls` (usage), `data` (usage) | no |
-| `aws_transfer_server` | `protocol_hours` (fixed), `uploads` (usage), `downloads` (usage) | no |
-| `aws_transfer_web_app` | `unit_hours` (fixed) | no |
-| `aws_verifiedaccess_endpoint` | `application_hours` (fixed), `data_processed` (usage) | no |
-| `aws_verifiedpermissions_policy_store` | `authorization_requests` (usage) | no |
-| `aws_vpc_encryption_control` | `hours` (fixed) | no |
-| `aws_vpc_endpoint` | `endpoint_hours` (fixed), `data_processed` (usage), `gateway_load_balancer_hours` (fixed), `gateway_load_balancer_data` (usage), `resource_endpoint_hours` (fixed) | yes |
-| `aws_vpc_ipam` | `active_addresses` (usage) | no |
-| `aws_vpc_ipam_pool` | `active_addresses` (usage) | no |
-| `aws_vpc_route_server_endpoint` | `endpoint_hours` (fixed) | no |
-| `aws_vpclattice_service` | `service_hours` (fixed), `data_processed` (usage) | no |
-| `aws_vpn_connection` | `connection_hours` (fixed) | yes |
-| `aws_waf_web_acl` | `web_acl` (fixed), `rules` (fixed), `requests` (usage) | no |
-| `aws_wafregional_web_acl` | `web_acl` (fixed), `rules` (fixed), `requests` (usage) | no |
-| `aws_wafv2_rule_group` | `rules` (fixed) | no |
-| `aws_wafv2_web_acl` | `web_acl` (fixed), `rules` (fixed), `requests` (usage), `bot_control` (fixed), `bot_control_requests` (usage), `account_takeover_prevention` (fixed) | yes |
-| `aws_wafv2_web_acl_rule` | `rule` (fixed) | no |
-| `aws_wafv2_web_acl_rule_group_association` | `rule` (fixed) | no |
-| `aws_workspaces_workspace` |  | no |
-| `aws_xray_group` | `traces` (usage) | no |
-| `aws_xray_sampling_rule` | `traces` (usage) | no |
+| Type | Priced parts |
+|---|---|
+| `aws_accessanalyzer_analyzer` | `unused_access` (usage), `internal_access` (usage) |
+| `aws_acmpca_certificate` |  |
+| `aws_acmpca_certificate_authority` | `authority` (fixed), `certificates` (usage) |
+| `aws_amplify_app` | `build_minutes` (usage), `storage` (usage), `data_served` (usage), `ssr_requests` (usage), `ssr_duration` (usage) |
+| `aws_api_gateway_rest_api` | `requests` (usage) |
+| `aws_api_gateway_stage` | `cache_hours` (fixed) |
+| `aws_apigatewayv2_api` | `http_requests` (usage), `websocket_messages` (usage), `websocket_connection_minutes` (usage) |
+| `aws_appflow_flow` | `runs` (usage), `data_processed` (usage) |
+| `aws_apprunner_service` | `provisioned_memory` (fixed), `active_vcpu` (usage), `automatic_deployments` (fixed) |
+| `aws_appsync_api` | `operations` (usage), `connection_minutes` (usage) |
+| `aws_appsync_api_cache` | `cache_hours` (fixed) |
+| `aws_appsync_graphql_api` | `operations` (usage), `realtime_updates` (usage), `connection_minutes` (usage) |
+| `aws_athena_capacity_reservation` | `reserved_capacity` (fixed) |
+| `aws_athena_workgroup` | `data_scanned` (usage) |
+| `aws_autoscaling_group` | `instance_hours` (fixed), `root_volumes` (fixed), `cpu_credits` (usage), `detailed_monitoring` (fixed) |
+| `aws_backup_vault` | `warm_storage` (usage) |
+| `aws_batch_compute_environment` | `fargate_vcpu` (usage), `fargate_memory` (usage), `instance_hours` (usage) |
+| `aws_bedrockagent_agent` |  |
+| `aws_bedrockagentcore_agent_runtime` | `vcpu_hours` (usage), `memory_hours` (usage) |
+| `aws_cloudfront_distribution` | `data_out` (usage), `https_requests` (usage), `data_to_origin` (usage), `data_out_united_states` (usage), `https_requests_united_states` (usage), `data_to_origin_united_states` (usage), `data_out_canada` (usage), `https_requests_canada` (usage), `data_to_origin_canada` (usage), `data_out_europe` (usage), `https_requests_europe` (usage), `data_to_origin_europe` (usage), `data_out_india` (usage), `https_requests_india` (usage), `data_to_origin_india` (usage), `data_out_japan` (usage), `https_requests_japan` (usage), `data_to_origin_japan` (usage), `data_out_australia` (usage), `https_requests_australia` (usage), `data_to_origin_australia` (usage), `data_out_asia_pacific` (usage), `https_requests_asia_pacific` (usage), `data_to_origin_asia_pacific` (usage), `data_out_middle_east` (usage), `https_requests_middle_east` (usage), `data_to_origin_middle_east` (usage), `data_out_south_africa` (usage), `https_requests_south_africa` (usage), `data_to_origin_south_africa` (usage), `data_out_south_america` (usage), `https_requests_south_america` (usage), `data_to_origin_south_america` (usage) |
+| `aws_cloudfront_function` | `invocations` (usage) |
+| `aws_cloudfront_monitoring_subscription` | `metrics` (fixed) |
+| `aws_cloudhsm_v2_hsm` | `hsm_hours` (fixed) |
+| `aws_cloudtrail` | `data_events` (usage), `insights` (usage), `extra_management_events` (usage) |
+| `aws_cloudtrail_event_data_store` | `ingestion` (usage), `queries` (usage) |
+| `aws_cloudwatch_composite_alarm` | `composite_alarm` (fixed) |
+| `aws_cloudwatch_contributor_insight_rule` | `rule` (fixed), `matched_events` (usage) |
+| `aws_cloudwatch_dashboard` | `dashboard` (fixed) |
+| `aws_cloudwatch_event_api_destination` | `invocations` (usage) |
+| `aws_cloudwatch_event_archive` | `archived` (usage), `storage` (usage) |
+| `aws_cloudwatch_event_bus` | `events` (usage) |
+| `aws_cloudwatch_log_data_protection_policy` | `scanned` (usage) |
+| `aws_cloudwatch_log_delivery` | `delivered` (usage) |
+| `aws_cloudwatch_log_group` | `ingestion` (usage), `ingestion_infrequent_access` (usage), `storage` (usage) |
+| `aws_cloudwatch_log_metric_filter` | `custom_metric` (fixed) |
+| `aws_cloudwatch_metric_alarm` | `standard_alarm` (fixed), `high_resolution_alarm` (fixed) |
+| `aws_cloudwatch_metric_stream` | `metric_updates` (usage) |
+| `aws_codeartifact_repository` | `storage` (usage), `requests` (usage) |
+| `aws_codebuild_project` | `build_minutes` (usage), `lambda_build_seconds` (usage) |
+| `aws_codecommit_repository` | `active_users` (usage) |
+| `aws_codepipeline` | `active_pipeline` (fixed), `action_minutes` (usage) |
+| `aws_cognito_user_pool` | `active_users` (usage), `federated_users` (usage), `machine_tokens` (usage) |
+| `aws_config_config_rule` | `evaluations` (usage) |
+| `aws_config_configuration_recorder` | `configuration_items` (usage) |
+| `aws_config_conformance_pack` | `evaluations` (usage) |
+| `aws_config_organization_conformance_pack` | `evaluations` (usage) |
+| `aws_config_organization_custom_policy_rule` | `evaluations` (usage) |
+| `aws_config_organization_custom_rule` | `evaluations` (usage) |
+| `aws_config_organization_managed_rule` | `evaluations` (usage) |
+| `aws_datasync_task` | `data_copied` (usage) |
+| `aws_dax_cluster` | `node_hours` (fixed) |
+| `aws_db_cluster_snapshot` | `storage` (usage) |
+| `aws_db_instance` | `instance_hours` (fixed), `licensed_instance_hours` (fixed), `storage` (fixed), `provisioned_iops` (fixed), `gp3_extra_iops` (fixed), `gp3_extra_throughput` (fixed), `cpu_credits` (usage), `database_insights` (fixed), `backup_storage` (usage) |
+| `aws_db_instance_automated_backups_replication` | `storage` (usage) |
+| `aws_db_proxy` | `proxy_vcpu_hours` (fixed) |
+| `aws_db_proxy_endpoint` | `endpoint_hours` (fixed) |
+| `aws_db_snapshot` | `storage` (usage) |
+| `aws_db_snapshot_copy` | `storage` (usage) |
+| `aws_detective_graph` | `data_ingested` (usage) |
+| `aws_directory_service_directory` | `directory_hours` (fixed) |
+| `aws_dms_replication_config` | `capacity_hours` (usage) |
+| `aws_dms_replication_instance` | `instance_hours` (fixed), `extra_storage` (fixed) |
+| `aws_docdb_cluster` | `storage` (usage), `io_requests` (usage), `backup_storage` (usage) |
+| `aws_docdb_cluster_instance` | `instance_hours` (fixed), `serverless_capacity` (usage) |
+| `aws_docdb_cluster_snapshot` | `storage` (usage) |
+| `aws_docdbelastic_cluster` | `shard_vcpu` (fixed), `storage` (usage) |
+| `aws_dsql_cluster` | `processing_units` (usage), `storage` (usage) |
+| `aws_dx_connection` | `port_hours` (fixed) |
+| `aws_dynamodb_contributor_insights` |  |
+| `aws_dynamodb_table` | `read_capacity` (fixed), `write_capacity` (fixed), `index_1_read_capacity` (fixed), `index_2_read_capacity` (fixed), `index_3_read_capacity` (fixed), `index_4_read_capacity` (fixed), `index_5_read_capacity` (fixed), `index_1_write_capacity` (fixed), `index_2_write_capacity` (fixed), `index_3_write_capacity` (fixed), `index_4_write_capacity` (fixed), `index_5_write_capacity` (fixed), `read_requests` (usage), `write_requests` (usage), `replica_writes` (usage), `storage` (usage), `point_in_time_recovery` (usage), `stream_reads` (usage) |
+| `aws_dynamodb_table_replica` | `storage` (usage), `replicated_writes` (usage) |
+| `aws_ebs_fast_snapshot_restore` | `dsu_hours` (fixed) |
+| `aws_ebs_snapshot` | `storage` (usage) |
+| `aws_ebs_snapshot_copy` | `storage` (usage) |
+| `aws_ebs_volume` | `storage` (fixed), `adaptive_storage_over_500` (fixed), `provisioned_iops` (fixed), `provisioned_iops_tier2` (fixed), `provisioned_iops_tier3` (fixed), `gp3_extra_iops` (fixed), `gp3_extra_throughput` (fixed), `adaptive_throughput` (fixed), `magnetic_io` (usage) |
+| `aws_ec2_capacity_reservation` | `reserved_hours` (fixed) |
+| `aws_ec2_client_vpn_endpoint` | `connection_hours` (usage) |
+| `aws_ec2_client_vpn_network_association` | `association_hours` (fixed) |
+| `aws_ec2_fleet` |  |
+| `aws_ec2_host` | `host_hours` (fixed) |
+| `aws_ec2_network_insights_analysis` | `analysis` (fixed) |
+| `aws_ec2_network_insights_path` | `analyses` (usage) |
+| `aws_ec2_traffic_mirror_session` | `mirror_hours` (fixed) |
+| `aws_ec2_transit_gateway_connect` | `attachment_hours` (fixed), `data_processed` (usage) |
+| `aws_ec2_transit_gateway_peering_attachment` | `attachment_hours` (fixed) |
+| `aws_ec2_transit_gateway_vpc_attachment` | `attachment_hours` (fixed), `data_processed` (usage) |
+| `aws_ecr_repository` | `storage` (usage) |
+| `aws_ecrpublic_repository` | `storage` (usage) |
+| `aws_ecs_service` | `fargate_vcpu` (fixed), `fargate_memory` (fixed), `fargate_vcpu_given` (usage), `fargate_memory_given` (usage), `windows_licence` (fixed), `extra_ephemeral_storage` (fixed) |
+| `aws_ecs_task_set` |  |
+| `aws_efs_file_system` | `standard_storage` (usage), `infrequent_access_storage` (usage), `archive_storage` (usage), `provisioned_throughput` (fixed), `elastic_reads` (usage), `elastic_writes` (usage), `infrequent_access_reads` (usage) |
+| `aws_efs_replication_configuration` | `replica_storage` (usage) |
+| `aws_eip` | `address_hours` (fixed) |
+| `aws_eks_capability` | `capability_hours` (fixed) |
+| `aws_eks_cluster` | `cluster_hours` (fixed), `provisioned_control_plane` (fixed) |
+| `aws_eks_fargate_pod` | `vcpu_hours` (fixed), `memory_hours` (fixed) |
+| `aws_eks_fargate_profile` | `pod_vcpu` (usage), `pod_memory` (usage) |
+| `aws_eks_node_group` | `instance_hours` (fixed), `node_volumes` (fixed), `cpu_credits` (usage) |
+| `aws_elastic_beanstalk_environment` | `instance_hours` (fixed) |
+| `aws_elasticache_cluster` | `node_hours` (fixed), `snapshot_storage` (usage) |
+| `aws_elasticache_replication_group` | `node_hours` (fixed), `snapshot_storage` (usage) |
+| `aws_elasticache_serverless_cache` | `cached_data` (usage), `processing_units` (usage), `snapshot_storage` (usage) |
+| `aws_elasticsearch_domain` | `data_node_hours` (fixed), `master_node_hours` (fixed), `warm_node_hours` (fixed), `managed_storage` (usage), `storage` (fixed), `gp3_extra_iops` (fixed), `provisioned_iops` (fixed) |
+| `aws_elb` | `hours` (fixed), `data_processed` (usage) |
+| `aws_emr_cluster` | `master_ec2` (fixed), `master_emr` (fixed), `core_ec2` (fixed), `core_emr` (fixed) |
+| `aws_emr_instance_group` | `ec2_hours` (fixed), `emr_hours` (fixed) |
+| `aws_emrserverless_application` | `vcpu_hours` (usage), `memory_hours` (usage) |
+| `aws_flow_log` | `logs_to_s3` (usage), `logs_to_firehose` (usage) |
+| `aws_fms_policy` | `policy` (fixed) |
+| `aws_fsx_backup` | `storage` (usage) |
+| `aws_fsx_lustre_file_system` | `storage` (fixed), `backups` (usage) |
+| `aws_fsx_ontap_file_system` | `storage` (fixed), `throughput` (fixed), `extra_iops` (fixed), `capacity_pool` (usage), `backups` (usage) |
+| `aws_fsx_openzfs_file_system` | `storage` (fixed), `throughput` (fixed), `extra_iops` (fixed), `backups` (usage) |
+| `aws_fsx_windows_file_system` | `storage` (fixed), `throughput` (fixed), `backups` (usage) |
+| `aws_glacier_vault` | `storage` (usage) |
+| `aws_globalaccelerator_accelerator` | `accelerator_hours` (fixed), `transfer_premium` (usage) |
+| `aws_globalaccelerator_custom_routing_accelerator` | `accelerator_hours` (fixed) |
+| `aws_glue_crawler` | `crawler_runs` (usage) |
+| `aws_glue_job` | `job_runs` (usage) |
+| `aws_grafana_workspace` | `editors` (usage), `viewers` (usage) |
+| `aws_guardduty_detector` | `management_events` (usage), `flow_and_dns_logs` (usage), `s3_events` (usage), `eks_audit_logs` (usage), `runtime_monitoring` (usage) |
+| `aws_guardduty_detector_feature` |  |
+| `aws_inspector2_enabler` | `ec2_instances` (usage), `container_images` (usage), `container_rescans` (usage), `functions` (usage) |
+| `aws_instance` | `instance_hours` (fixed), `detailed_monitoring` (fixed), `cpu_credits` (usage) |
+| `aws_iot_topic_rule` | `rules_triggered` (usage), `actions` (usage), `messages` (usage), `connection_minutes` (usage) |
+| `aws_kendra_index` | `index_hours` (fixed) |
+| `aws_keyspaces_table` | `read_requests` (usage), `write_requests` (usage), `read_capacity` (fixed), `write_capacity` (fixed), `storage` (usage), `point_in_time_recovery` (usage) |
+| `aws_kinesis_firehose_delivery_stream` | `data_ingested` (usage), `format_conversion` (usage), `dynamic_partitioning` (usage) |
+| `aws_kinesis_stream` | `shard_hours` (fixed), `payload_units` (usage), `stream_hours` (fixed), `data_in` (usage), `data_out` (usage) |
+| `aws_kinesis_stream_consumer` | `consumer_shard_hours` (usage), `data_read` (usage) |
+| `aws_kinesis_video_stream` | `data_in` (usage), `data_out` (usage), `storage` (usage) |
+| `aws_kinesisanalyticsv2_application` | `processing_units` (fixed), `running_storage` (fixed), `processing_units_given` (usage) |
+| `aws_kms_external_key` | `key_months` (fixed), `requests` (usage) |
+| `aws_kms_key` | `key_months` (fixed) |
+| `aws_kms_replica_external_key` | `key_months` (fixed), `requests` (usage) |
+| `aws_kms_replica_key` | `key_months` (fixed), `requests` (usage) |
+| `aws_lambda_capacity_provider` |  |
+| `aws_lambda_function` | `requests` (usage), `duration_x86` (usage), `duration_arm` (usage), `ephemeral_storage` (usage) |
+| `aws_lambda_provisioned_concurrency_config` | `provisioned_concurrency` (fixed) |
+| `aws_launch_configuration` | `instance_hours` (usage) |
+| `aws_launch_template` | `instance_hours` (usage) |
+| `aws_lb` | `application_hours` (fixed), `network_hours` (fixed), `gateway_hours` (fixed) |
+| `aws_lightsail_container_service` | `node_hours` (fixed) |
+| `aws_lightsail_disk` | `storage` (fixed) |
+| `aws_lightsail_instance` | `bundle_hours` (fixed) |
+| `aws_lightsail_lb` | `hours` (fixed) |
+| `aws_macie2_account` | `bucket_inventory` (usage), `data_inspected` (usage) |
+| `aws_memorydb_cluster` | `node_hours` (fixed), `data_written` (usage), `snapshot_storage` (usage) |
+| `aws_memorydb_snapshot` | `storage` (usage) |
+| `aws_mq_broker` | `broker_hours` (fixed), `storage` (usage) |
+| `aws_msk_cluster` | `broker_hours` (fixed), `broker_storage` (fixed), `storage_throughput` (fixed), `tiered_storage` (usage), `express_data_in` (usage), `express_storage` (usage) |
+| `aws_msk_serverless_cluster` | `cluster_hours` (fixed), `partition_hours` (usage), `data_in` (usage), `data_out` (usage), `storage` (usage) |
+| `aws_msk_vpc_connection` |  |
+| `aws_mskconnect_connector` | `unit_hours` (fixed) |
+| `aws_mwaa_environment` | `environment_hours` (fixed), `extra_worker_hours` (fixed), `database_storage` (usage) |
+| `aws_nat_gateway` | `hours` (fixed), `other_data_processed` (usage) |
+| `aws_neptune_cluster` | `storage` (usage), `io_requests` (usage), `backup_storage` (usage) |
+| `aws_neptune_cluster_instance` | `instance_hours` (fixed), `serverless_capacity` (usage) |
+| `aws_neptune_cluster_snapshot` | `storage` (usage) |
+| `aws_networkfirewall_firewall` | `endpoint_hours` (fixed), `data_processed` (usage) |
+| `aws_networkfirewall_vpc_endpoint_association` | `endpoint_hours` (fixed) |
+| `aws_networkmanager_connect_attachment` | `attachment_hours` (fixed), `data_processed` (usage) |
+| `aws_networkmanager_core_network` | `edge_hours` (usage) |
+| `aws_networkmanager_dx_gateway_attachment` | `attachment_hours` (fixed), `data_processed` (usage) |
+| `aws_networkmanager_site_to_site_vpn_attachment` | `attachment_hours` (fixed), `data_processed` (usage) |
+| `aws_networkmanager_transit_gateway_peering` | `peering_hours` (fixed) |
+| `aws_networkmanager_vpc_attachment` | `attachment_hours` (fixed), `data_processed` (usage) |
+| `aws_opensearch_domain` | `data_node_hours` (fixed), `master_node_hours` (fixed), `warm_node_hours` (fixed), `managed_storage` (usage), `storage` (fixed), `gp3_extra_iops` (fixed), `provisioned_iops` (fixed) |
+| `aws_opensearchserverless_collection` | `indexing_units` (usage), `search_units` (usage), `storage` (usage) |
+| `aws_opensearchserverless_vpc_endpoint` | `endpoint_hours` (fixed) |
+| `aws_osis_pipeline` | `ingestion_units` (usage) |
+| `aws_paymentcryptography_key` | `active_key` (fixed), `requests` (usage) |
+| `aws_pipes_pipe` | `requests` (usage) |
+| `aws_prometheus_scraper` | `collector_hours` (fixed), `samples_collected` (usage) |
+| `aws_prometheus_workspace` | `samples_ingested` (usage), `storage` (usage), `query_samples` (usage) |
+| `aws_rds_cluster` | `storage` (usage), `io_requests` (usage), `storage_io_optimized` (usage), `backtrack` (usage), `multi_az_cluster_instances` (fixed), `multi_az_cluster_storage` (fixed), `multi_az_cluster_iops` (fixed), `backup_storage` (usage) |
+| `aws_rds_cluster_instance` | `instance_hours` (fixed), `serverless_capacity` (usage), `cpu_credits` (usage), `database_insights` (fixed) |
+| `aws_rds_export_task` | `exported` (usage) |
+| `aws_rds_global_cluster` | `replicated_writes` (usage) |
+| `aws_redshift_cluster` | `node_hours` (fixed), `managed_storage` (usage) |
+| `aws_redshiftserverless_namespace` | `managed_storage` (usage) |
+| `aws_redshiftserverless_workgroup` | `rpu_hours` (usage) |
+| `aws_route53_health_check` | `health_check` (fixed), `health_check_options` (fixed), `calculated_check` (fixed) |
+| `aws_route53_record` | `standard_queries` (usage) |
+| `aws_route53_resolver_endpoint` | `interface_hours` (fixed), `queries` (usage) |
+| `aws_route53_resolver_firewall_domain_list` | `domains` (fixed) |
+| `aws_route53_resolver_firewall_rule_group_association` | `queries` (usage) |
+| `aws_route53_traffic_policy_instance` | `policy_record` (fixed) |
+| `aws_route53_zone` | `hosted_zone` (fixed) |
+| `aws_route53domains_domain` |  |
+| `aws_route53domains_registered_domain` |  |
+| `aws_route53profiles_profile` | `profile_hours` (fixed) |
+| `aws_rum_app_monitor` | `events` (usage) |
+| `aws_s3_bucket` | `standard_storage` (usage), `put_requests` (usage), `get_requests` (usage), `infrequent_access_storage` (usage), `one_zone_storage` (usage), `glacier_instant_storage` (usage), `glacier_flexible_storage` (usage), `deep_archive_storage` (usage), `intelligent_tiering_storage` (usage), `intelligent_tiering_monitoring` (usage), `infrequent_access_retrieval` (usage), `glacier_instant_retrieval` (usage), `infrequent_access_early_deletion` (usage), `glacier_instant_early_deletion` (usage), `lifecycle_transitions` (usage) |
+| `aws_s3_bucket_accelerate_configuration` |  |
+| `aws_s3_bucket_analytics_configuration` | `objects_analyzed` (usage) |
+| `aws_s3_bucket_intelligent_tiering_configuration` | `monitored_objects` (usage) |
+| `aws_s3_bucket_inventory` | `objects_listed` (usage) |
+| `aws_s3_bucket_metadata_configuration` | `updates` (usage), `objects` (usage) |
+| `aws_s3_bucket_metric` | `custom_metrics` (fixed) |
+| `aws_s3_bucket_replication_configuration` | `replicated_put_requests` (usage), `replication_time_control` (usage) |
+| `aws_s3_directory_bucket` | `storage` (usage), `put_requests` (usage), `get_requests` (usage), `data_uploaded` (usage), `data_retrieved` (usage) |
+| `aws_s3files_file_system` | `fast_storage` (usage), `data_read` (usage), `data_written` (usage) |
+| `aws_s3tables_table_bucket` | `storage` (usage), `put_requests` (usage), `get_requests` (usage), `monitored_objects` (usage) |
+| `aws_s3vectors_vector_bucket` | `storage` (usage), `puts` (usage), `queries` (usage) |
+| `aws_sagemaker_app` | `instance_hours` (usage) |
+| `aws_sagemaker_endpoint_configuration` | `instance_hours` (fixed), `serverless_duration` (usage) |
+| `aws_sagemaker_mlflow_tracking_server` | `server_hours` (fixed), `storage` (usage) |
+| `aws_sagemaker_notebook_instance` | `instance_hours` (usage), `volume` (fixed) |
+| `aws_savingsplans_savings_plan` |  |
+| `aws_scheduler_schedule` | `runs` (usage) |
+| `aws_schemas_discoverer` | `events` (usage) |
+| `aws_secretsmanager_secret` | `secret_months` (fixed) |
+| `aws_securityhub_account` | `security_checks` (usage), `findings` (usage) |
+| `aws_securitylake_data_lake` | `ingestion` (usage), `normalization` (usage) |
+| `aws_service_discovery_private_dns_namespace` | `hosted_zone` (fixed) |
+| `aws_service_discovery_public_dns_namespace` | `hosted_zone` (fixed) |
+| `aws_service_discovery_service` | `registered_instances` (usage), `lookups` (usage) |
+| `aws_ses_domain_identity` | `email_sent` (usage), `attachments` (usage) |
+| `aws_sesv2_dedicated_ip_pool` | `dedicated_addresses` (usage), `managed_subscription` (fixed) |
+| `aws_sesv2_email_identity` | `email_sent` (usage), `attachments` (usage) |
+| `aws_sfn_state_machine` | `state_transitions` (usage), `express_requests` (usage), `express_duration` (usage) |
+| `aws_shield_protection` | `protected_transfer` (usage) |
+| `aws_shield_subscription` |  |
+| `aws_sns_topic` | `publish_requests` (usage) |
+| `aws_spot_fleet_request` |  |
+| `aws_spot_instance_request` |  |
+| `aws_sqs_queue` | `requests` (usage) |
+| `aws_ssm_parameter` | `advanced_parameter` (fixed) |
+| `aws_ssmincidents_response_plan` | `plan` (fixed) |
+| `aws_storagegateway_gateway` | `data_written` (usage), `volume_storage` (usage) |
+| `aws_synthetics_canary` | `runs` (usage) |
+| `aws_timestreaminfluxdb_db_instance` | `instance_hours` (fixed), `storage` (fixed) |
+| `aws_timestreamwrite_table` | `writes` (usage), `memory_store` (usage), `magnetic_store` (usage) |
+| `aws_transfer_connector` | `calls` (usage), `data` (usage) |
+| `aws_transfer_server` | `protocol_hours` (fixed), `uploads` (usage), `downloads` (usage) |
+| `aws_transfer_web_app` | `unit_hours` (fixed) |
+| `aws_verifiedaccess_endpoint` | `application_hours` (fixed), `data_processed` (usage) |
+| `aws_verifiedpermissions_policy_store` | `authorization_requests` (usage) |
+| `aws_vpc_encryption_control` | `hours` (fixed) |
+| `aws_vpc_endpoint` | `endpoint_hours` (fixed), `data_processed` (usage), `gateway_load_balancer_hours` (fixed), `gateway_load_balancer_data` (usage), `resource_endpoint_hours` (fixed) |
+| `aws_vpc_ipam` | `active_addresses` (usage) |
+| `aws_vpc_ipam_pool` | `active_addresses` (usage) |
+| `aws_vpc_route_server_endpoint` | `endpoint_hours` (fixed) |
+| `aws_vpclattice_service` | `service_hours` (fixed), `data_processed` (usage) |
+| `aws_vpn_connection` | `connection_hours` (fixed) |
+| `aws_waf_web_acl` | `web_acl` (fixed), `rules` (fixed), `requests` (usage) |
+| `aws_wafregional_web_acl` | `web_acl` (fixed), `rules` (fixed), `requests` (usage) |
+| `aws_wafv2_rule_group` | `rules` (fixed) |
+| `aws_wafv2_web_acl` | `web_acl` (fixed), `rules` (fixed), `requests` (usage), `bot_control` (fixed), `bot_control_requests` (usage), `account_takeover_prevention` (fixed) |
+| `aws_wafv2_web_acl_rule` | `rule` (fixed) |
+| `aws_wafv2_web_acl_rule_group_association` | `rule` (fixed) |
+| `aws_workspaces_workspace` |  |
+| `aws_xray_group` | `traces` (usage) |
+| `aws_xray_sampling_rule` | `traces` (usage) |
 
 Free types (no charge of their own):
 
@@ -1538,163 +1538,163 @@ Free types (no charge of their own):
 
 ## Azure
 
-| Type | Priced parts | Based on Infracost |
-|---|---|---|
-| `azurerm_active_directory_domain_service` | `domain_hours` (fixed) | yes |
-| `azurerm_api_management` | `unit_hours` (fixed), `calls` (usage) | yes |
-| `azurerm_app_configuration` | `store_days` (fixed) | yes |
-| `azurerm_app_service_certificate_binding` | `ip_ssl` (fixed) | no |
-| `azurerm_app_service_certificate_order` | `certificate` (fixed) | no |
-| `azurerm_app_service_custom_hostname_binding` | `ip_ssl` (fixed) | no |
-| `azurerm_app_service_environment_v3` |  | no |
-| `azurerm_app_service_plan` | `linux_worker_hours` (fixed), `windows_worker_hours` (fixed), `shared_app_hours` (fixed), `elastic_premium_vcpu` (fixed), `elastic_premium_memory` (fixed) | no |
-| `azurerm_app_service_slot_custom_hostname_binding` | `ip_ssl` (fixed) | no |
-| `azurerm_application_gateway` | `fixed_hours` (fixed), `capacity_units` (usage), `v1_instance_hours` (fixed), `v1_data_processed` (usage) | yes |
-| `azurerm_application_insights` | `ingestion` (usage), `retention` (usage) | no |
-| `azurerm_application_insights_standard_web_test` | `runs` (fixed) | yes |
-| `azurerm_automation_account` | `job_minutes` (usage) | yes |
-| `azurerm_backup_protected_vm` | `protected_instance` (usage) | yes |
-| `azurerm_bastion_host` | `host_hours` (fixed), `data_out` (usage) | yes |
-| `azurerm_batch_pool` |  | no |
-| `azurerm_capacity_reservation` | `reserved_vm_hours` (fixed) | no |
-| `azurerm_cdn_endpoint` | `data_out` (usage) | yes |
-| `azurerm_cdn_frontdoor_profile` | `base_fee` (fixed), `requests` (usage), `data_out` (usage), `data_to_origin` (usage) | yes |
-| `azurerm_cognitive_account` |  | no |
-| `azurerm_cognitive_deployment` |  | no |
-| `azurerm_confidential_ledger` |  | no |
-| `azurerm_container_app` | `vcpu_seconds` (usage), `memory_seconds` (usage), `requests` (usage) | no |
-| `azurerm_container_app_environment` |  | no |
-| `azurerm_container_group` | `vcpu_hours` (fixed), `memory_hours` (fixed) | no |
-| `azurerm_container_registry` | `registry_days` (fixed), `extra_storage` (usage) | yes |
-| `azurerm_cosmosdb_account` | `provisioned_throughput` (usage), `serverless_request_units` (usage), `storage` (usage), `backup_storage` (usage) | yes |
-| `azurerm_cosmosdb_cassandra_keyspace` | `provisioned_throughput` (fixed), `autoscale_throughput` (usage) | no |
-| `azurerm_cosmosdb_cassandra_table` | `provisioned_throughput` (fixed), `autoscale_throughput` (usage) | no |
-| `azurerm_cosmosdb_gremlin_database` | `provisioned_throughput` (fixed), `autoscale_throughput` (usage) | no |
-| `azurerm_cosmosdb_gremlin_graph` | `provisioned_throughput` (fixed), `autoscale_throughput` (usage) | no |
-| `azurerm_cosmosdb_mongo_collection` | `provisioned_throughput` (fixed), `autoscale_throughput` (usage) | no |
-| `azurerm_cosmosdb_mongo_database` | `provisioned_throughput` (fixed), `autoscale_throughput` (usage) | no |
-| `azurerm_cosmosdb_sql_container` | `provisioned_throughput` (fixed), `autoscale_throughput` (usage) | no |
-| `azurerm_cosmosdb_sql_database` | `provisioned_throughput` (fixed), `autoscale_throughput` (usage) | no |
-| `azurerm_cosmosdb_sql_dedicated_gateway` | `instance_hours` (fixed) | no |
-| `azurerm_cosmosdb_table` | `provisioned_throughput` (fixed), `autoscale_throughput` (usage) | no |
-| `azurerm_data_factory` | `activity_runs` (usage), `data_movement` (usage), `pipeline_activities` (usage) | yes |
-| `azurerm_data_factory_integration_runtime_azure` | `data_flow_vcores` (usage) | no |
-| `azurerm_data_protection_backup_vault` |  | no |
-| `azurerm_databricks_workspace` | `all_purpose_units` (usage), `jobs_units` (usage) | yes |
-| `azurerm_dns_zone` | `zone_months` (fixed), `queries` (usage) | no |
-| `azurerm_eventgrid_domain` | `operations` (usage) | yes |
-| `azurerm_eventgrid_system_topic` | `operations` (usage) | yes |
-| `azurerm_eventgrid_topic` | `operations` (usage) | yes |
-| `azurerm_eventhub_cluster` | `capacity_units` (fixed) | no |
-| `azurerm_eventhub_namespace` | `capacity` (fixed), `ingress_events` (usage) | yes |
-| `azurerm_express_route_circuit` |  | no |
-| `azurerm_express_route_connection` | `connection_hours` (fixed) | yes |
-| `azurerm_express_route_gateway` | `scale_unit_hours` (fixed) | yes |
-| `azurerm_firewall` | `deployment_hours` (fixed), `data_processed` (usage) | yes |
-| `azurerm_frontdoor` | `routing_rule_hours` (fixed), `included_rule_hours` (fixed), `data_out` (usage), `data_in` (usage) | no |
-| `azurerm_frontdoor_firewall_policy` | `policy` (fixed), `custom_rules` (fixed), `managed_rule_sets` (fixed), `requests` (usage) | no |
-| `azurerm_function_app` | `executions` (usage), `execution_time` (usage) | no |
-| `azurerm_function_app_flex_consumption` | `executions` (usage), `execution_time` (usage) | no |
-| `azurerm_hdinsight_hadoop_cluster` | `head_node_hours` (fixed), `worker_node_hours` (fixed), `zookeeper_node_hours` (fixed) | yes |
-| `azurerm_hdinsight_hbase_cluster` | `head_node_hours` (fixed), `worker_node_hours` (fixed), `zookeeper_node_hours` (fixed) | yes |
-| `azurerm_hdinsight_interactive_query_cluster` | `head_node_hours` (fixed), `worker_node_hours` (fixed), `zookeeper_node_hours` (fixed) | yes |
-| `azurerm_hdinsight_kafka_cluster` | `head_node_hours` (fixed), `worker_node_hours` (fixed), `zookeeper_node_hours` (fixed) | yes |
-| `azurerm_hdinsight_spark_cluster` | `head_node_hours` (fixed), `worker_node_hours` (fixed), `zookeeper_node_hours` (fixed) | yes |
-| `azurerm_image` | `storage` (usage) | no |
-| `azurerm_iothub` | `units` (fixed) | yes |
-| `azurerm_iothub_dps` | `operations` (usage) | yes |
-| `azurerm_key_vault` | `operations` (usage) | yes |
-| `azurerm_key_vault_certificate` | `renewals` (usage) | no |
-| `azurerm_key_vault_key` | `hsm_rsa_2048_key` (fixed), `hsm_advanced_key` (fixed) | no |
-| `azurerm_key_vault_managed_hardware_security_module` | `pool_hours` (fixed) | no |
-| `azurerm_kubernetes_automatic_cluster` | `control_plane_hours` (fixed) | no |
-| `azurerm_kubernetes_cluster` | `standard_tier_hours` (fixed), `long_term_support_hours` (fixed), `default_pool_vm_hours` (fixed), `node_os_disk_months` (fixed) | yes |
-| `azurerm_kubernetes_cluster_node_pool` | `linux_vm_hours` (fixed), `windows_vm_hours` (fixed), `spot_vm_hours` (fixed), `node_os_disk_months` (fixed) | yes |
-| `azurerm_kubernetes_virtual_pod` | `vcpu_hours` (fixed), `memory_hours` (fixed) | no |
-| `azurerm_kusto_cluster` | `engine_vm_hours` (fixed), `engine_fee` (fixed) | no |
-| `azurerm_lb` | `included_rules_hours` (fixed), `data_processed` (usage), `gateway_hours` (fixed), `gateway_data` (usage) | yes |
-| `azurerm_linux_function_app` | `executions` (usage), `execution_time` (usage) | yes |
-| `azurerm_linux_virtual_machine` | `vm_hours` (fixed), `spot_vm_hours` (fixed) | yes |
-| `azurerm_linux_virtual_machine_scale_set` | `vm_hours` (fixed), `spot_vm_hours` (fixed) | yes |
-| `azurerm_log_analytics_solution` |  | no |
-| `azurerm_log_analytics_workspace` | `ingestion` (usage), `retention` (usage) | yes |
-| `azurerm_logic_app_workflow` |  | no |
-| `azurerm_machine_learning_compute_cluster` |  | no |
-| `azurerm_machine_learning_compute_instance` |  | no |
-| `azurerm_managed_disk` | `disk_months` (fixed), `operations` (usage), `v2_capacity` (fixed), `v2_iops` (fixed), `v2_throughput` (fixed), `ultra_capacity` (fixed), `ultra_iops` (fixed), `ultra_throughput` (fixed), `bursting` (fixed) | yes |
-| `azurerm_managed_redis` | `cache_hours` (fixed) | no |
-| `azurerm_mariadb_server` | `vcore_hours` (fixed), `storage` (fixed), `backup_storage` (usage) | no |
-| `azurerm_monitor_action_group` | `emails` (usage) | no |
-| `azurerm_monitor_metric_alert` | `watched_metrics` (fixed) | yes |
-| `azurerm_monitor_scheduled_query_rules_alert` | `rule` (fixed) | yes |
-| `azurerm_monitor_scheduled_query_rules_alert_v2` | `rule` (fixed) | yes |
-| `azurerm_mssql_database` | `general_purpose_vcores` (fixed), `zone_redundancy_vcores` (fixed), `business_critical_vcores` (fixed), `hyperscale_vcores` (fixed), `serverless_vcores` (usage), `hyperscale_serverless_vcores` (usage), `general_purpose_licence` (fixed), `business_critical_licence` (fixed), `dtu_days` (fixed), `general_purpose_storage` (fixed), `business_critical_storage` (fixed), `hyperscale_storage` (usage), `extra_dtu_storage` (fixed), `backup_storage` (usage) | yes |
-| `azurerm_mssql_elasticpool` | `dtu_days` (fixed), `general_purpose_vcores` (fixed), `business_critical_vcores` (fixed), `hyperscale_vcores` (fixed), `general_purpose_licence` (fixed), `business_critical_licence` (fixed), `general_purpose_storage` (fixed), `business_critical_storage` (fixed) | no |
-| `azurerm_mssql_managed_instance` | `vcore_hours` (fixed), `licence_hours` (fixed), `extra_storage` (fixed), `backup_storage` (usage) | yes |
-| `azurerm_mssql_virtual_machine` |  | no |
-| `azurerm_mysql_flexible_server` | `vcore_hours` (fixed), `burstable_hours` (fixed), `storage` (fixed), `backup_storage` (usage) | yes |
-| `azurerm_mysql_server` | `vcore_hours` (fixed), `storage` (fixed), `backup_storage` (usage) | no |
-| `azurerm_nat_gateway` | `gateway_hours` (fixed), `data_processed` (usage) | yes |
-| `azurerm_netapp_pool` | `capacity` (fixed) | no |
-| `azurerm_network_ddos_protection_plan` | `plan_hours` (fixed), `extra_addresses` (usage) | yes |
-| `azurerm_network_watcher_flow_log` | `logs_collected` (usage) | yes |
-| `azurerm_notification_hub_namespace` | `unit` (fixed) | yes |
-| `azurerm_orchestrated_virtual_machine_scale_set` | `vm_hours` (fixed), `windows_vm_hours` (fixed) | no |
-| `azurerm_point_to_site_vpn_gateway` | `scale_unit_hours` (fixed), `user_hours` (usage) | yes |
-| `azurerm_postgresql_flexible_server` | `vcore_hours` (fixed), `burstable_hours` (fixed), `storage` (fixed), `premium_v2_storage` (fixed), `backup_storage` (usage), `extended_support` (fixed) | yes |
-| `azurerm_postgresql_server` | `vcore_hours` (fixed), `storage` (fixed), `backup_storage` (usage) | no |
-| `azurerm_powerbi_embedded` | `node_hours` (fixed) | yes |
-| `azurerm_private_dns_resolver_dns_forwarding_ruleset` | `ruleset` (fixed) | no |
-| `azurerm_private_dns_resolver_inbound_endpoint` | `endpoint` (fixed) | no |
-| `azurerm_private_dns_resolver_outbound_endpoint` | `endpoint` (fixed) | no |
-| `azurerm_private_dns_zone` | `zone_months` (fixed), `queries` (usage) | yes |
-| `azurerm_private_endpoint` | `endpoint_hours` (fixed), `data_in` (usage), `data_out` (usage) | no |
-| `azurerm_public_ip` | `address_hours` (fixed) | yes |
-| `azurerm_public_ip_prefix` | `address_hours` (fixed) | no |
-| `azurerm_purview_account` |  | no |
-| `azurerm_recovery_services_vault` | `storage` (usage) | yes |
-| `azurerm_redis_cache` | `cache_hours` (fixed), `extra_replica_hours` (fixed) | yes |
-| `azurerm_relay_namespace` |  | no |
-| `azurerm_route_server` |  | no |
-| `azurerm_search_service` | `search_unit_hours` (fixed) | yes |
-| `azurerm_security_center_subscription_pricing` |  | no |
-| `azurerm_sentinel_log_analytics_workspace_onboarding` |  | no |
-| `azurerm_service_plan` | `linux_worker_hours` (fixed), `windows_worker_hours` (fixed), `shared_app_hours` (fixed), `elastic_premium_vcpu` (fixed), `elastic_premium_memory` (fixed), `workflow_vcpu` (fixed), `workflow_memory` (fixed) | yes |
-| `azurerm_servicebus_namespace` | `messaging_units` (fixed), `base_hours` (fixed), `operations` (usage) | yes |
-| `azurerm_shared_image_version` | `replica_storage` (usage) | no |
-| `azurerm_signalr_service` | `unit_days` (fixed), `messages` (usage) | yes |
-| `azurerm_site_recovery_replicated_vm` |  | no |
-| `azurerm_snapshot` | `storage` (usage) | no |
-| `azurerm_sql_database` | `dtu_days` (fixed), `default_dtu_days` (fixed) | no |
-| `azurerm_sql_managed_instance` | `vcore_hours` (fixed), `licence_hours` (fixed), `extra_storage` (fixed), `backup_storage` (usage) | yes |
-| `azurerm_static_site` | `app` (fixed) | no |
-| `azurerm_static_web_app` | `app` (fixed) | no |
-| `azurerm_storage_account` | `blob_capacity` (usage), `write_operations` (usage), `read_operations` (usage), `data_retrieval` (usage), `early_deletion` (usage), `geo_replication` (usage), `premium_capacity` (usage), `premium_write_operations` (usage), `premium_read_operations` (usage), `general_purpose_v1_capacity` (usage) | yes |
-| `azurerm_storage_encryption_scope` | `scope` (fixed) | no |
-| `azurerm_storage_queue` | `capacity` (usage), `operations` (usage) | no |
-| `azurerm_storage_share` | `capacity` (usage), `write_operations` (usage), `read_operations` (usage), `premium_provisioned` (fixed) | no |
-| `azurerm_storage_table` | `capacity` (usage), `operations` (usage) | no |
-| `azurerm_stream_analytics_job` |  | no |
-| `azurerm_synapse_spark_pool` | `vcore_hours` (usage) | yes |
-| `azurerm_synapse_sql_pool` | `pool_hours` (usage), `storage` (usage) | yes |
-| `azurerm_synapse_workspace` | `serverless_sql` (usage) | yes |
-| `azurerm_traffic_manager_azure_endpoint` | `health_check` (fixed) | yes |
-| `azurerm_traffic_manager_external_endpoint` | `health_check` (fixed) | yes |
-| `azurerm_traffic_manager_nested_endpoint` | `health_check` (fixed) | yes |
-| `azurerm_traffic_manager_profile` | `queries` (usage) | yes |
-| `azurerm_virtual_hub` | `hub_hours` (fixed), `data_processed` (usage) | yes |
-| `azurerm_virtual_machine` | `vm_hours` (fixed), `windows_vm_hours` (fixed), `licence_brought_vm_hours` (fixed), `os_disk_months` (fixed), `data_disk_0_months` (fixed), `data_disk_1_months` (fixed), `data_disk_2_months` (fixed), `data_disk_3_months` (fixed) | no |
-| `azurerm_virtual_machine_scale_set` | `vm_hours` (fixed), `windows_vm_hours` (fixed) | no |
-| `azurerm_virtual_network_gateway` | `gateway_hours` (fixed), `express_route_gateway_hours` (fixed), `extra_point_to_site` (usage) | yes |
-| `azurerm_virtual_network_gateway_connection` | `extra_tunnel_hours` (usage) | yes |
-| `azurerm_virtual_network_peering` | `data_out` (usage), `data_in` (usage) | no |
-| `azurerm_vmware_private_cloud` |  | no |
-| `azurerm_vpn_gateway` | `scale_unit_hours` (fixed) | yes |
-| `azurerm_vpn_gateway_connection` | `connection_hours` (fixed) | yes |
-| `azurerm_web_pubsub` |  | no |
-| `azurerm_windows_function_app` | `executions` (usage), `execution_time` (usage) | no |
-| `azurerm_windows_virtual_machine` | `vm_hours` (fixed), `licence_brought_vm_hours` (fixed), `spot_vm_hours` (fixed) | yes |
-| `azurerm_windows_virtual_machine_scale_set` | `vm_hours` (fixed), `licence_brought_vm_hours` (fixed), `spot_vm_hours` (fixed) | no |
+| Type | Priced parts |
+|---|---|
+| `azurerm_active_directory_domain_service` | `domain_hours` (fixed) |
+| `azurerm_api_management` | `unit_hours` (fixed), `calls` (usage) |
+| `azurerm_app_configuration` | `store_days` (fixed) |
+| `azurerm_app_service_certificate_binding` | `ip_ssl` (fixed) |
+| `azurerm_app_service_certificate_order` | `certificate` (fixed) |
+| `azurerm_app_service_custom_hostname_binding` | `ip_ssl` (fixed) |
+| `azurerm_app_service_environment_v3` |  |
+| `azurerm_app_service_plan` | `linux_worker_hours` (fixed), `windows_worker_hours` (fixed), `shared_app_hours` (fixed), `elastic_premium_vcpu` (fixed), `elastic_premium_memory` (fixed) |
+| `azurerm_app_service_slot_custom_hostname_binding` | `ip_ssl` (fixed) |
+| `azurerm_application_gateway` | `fixed_hours` (fixed), `capacity_units` (usage), `v1_instance_hours` (fixed), `v1_data_processed` (usage) |
+| `azurerm_application_insights` | `ingestion` (usage), `retention` (usage) |
+| `azurerm_application_insights_standard_web_test` | `runs` (fixed) |
+| `azurerm_automation_account` | `job_minutes` (usage) |
+| `azurerm_backup_protected_vm` | `protected_instance` (usage) |
+| `azurerm_bastion_host` | `host_hours` (fixed), `data_out` (usage) |
+| `azurerm_batch_pool` |  |
+| `azurerm_capacity_reservation` | `reserved_vm_hours` (fixed) |
+| `azurerm_cdn_endpoint` | `data_out` (usage) |
+| `azurerm_cdn_frontdoor_profile` | `base_fee` (fixed), `requests` (usage), `data_out` (usage), `data_to_origin` (usage) |
+| `azurerm_cognitive_account` |  |
+| `azurerm_cognitive_deployment` |  |
+| `azurerm_confidential_ledger` |  |
+| `azurerm_container_app` | `vcpu_seconds` (usage), `memory_seconds` (usage), `requests` (usage) |
+| `azurerm_container_app_environment` |  |
+| `azurerm_container_group` | `vcpu_hours` (fixed), `memory_hours` (fixed) |
+| `azurerm_container_registry` | `registry_days` (fixed), `extra_storage` (usage) |
+| `azurerm_cosmosdb_account` | `provisioned_throughput` (usage), `serverless_request_units` (usage), `storage` (usage), `backup_storage` (usage) |
+| `azurerm_cosmosdb_cassandra_keyspace` | `provisioned_throughput` (fixed), `autoscale_throughput` (usage) |
+| `azurerm_cosmosdb_cassandra_table` | `provisioned_throughput` (fixed), `autoscale_throughput` (usage) |
+| `azurerm_cosmosdb_gremlin_database` | `provisioned_throughput` (fixed), `autoscale_throughput` (usage) |
+| `azurerm_cosmosdb_gremlin_graph` | `provisioned_throughput` (fixed), `autoscale_throughput` (usage) |
+| `azurerm_cosmosdb_mongo_collection` | `provisioned_throughput` (fixed), `autoscale_throughput` (usage) |
+| `azurerm_cosmosdb_mongo_database` | `provisioned_throughput` (fixed), `autoscale_throughput` (usage) |
+| `azurerm_cosmosdb_sql_container` | `provisioned_throughput` (fixed), `autoscale_throughput` (usage) |
+| `azurerm_cosmosdb_sql_database` | `provisioned_throughput` (fixed), `autoscale_throughput` (usage) |
+| `azurerm_cosmosdb_sql_dedicated_gateway` | `instance_hours` (fixed) |
+| `azurerm_cosmosdb_table` | `provisioned_throughput` (fixed), `autoscale_throughput` (usage) |
+| `azurerm_data_factory` | `activity_runs` (usage), `data_movement` (usage), `pipeline_activities` (usage) |
+| `azurerm_data_factory_integration_runtime_azure` | `data_flow_vcores` (usage) |
+| `azurerm_data_protection_backup_vault` |  |
+| `azurerm_databricks_workspace` | `all_purpose_units` (usage), `jobs_units` (usage) |
+| `azurerm_dns_zone` | `zone_months` (fixed), `queries` (usage) |
+| `azurerm_eventgrid_domain` | `operations` (usage) |
+| `azurerm_eventgrid_system_topic` | `operations` (usage) |
+| `azurerm_eventgrid_topic` | `operations` (usage) |
+| `azurerm_eventhub_cluster` | `capacity_units` (fixed) |
+| `azurerm_eventhub_namespace` | `capacity` (fixed), `ingress_events` (usage) |
+| `azurerm_express_route_circuit` |  |
+| `azurerm_express_route_connection` | `connection_hours` (fixed) |
+| `azurerm_express_route_gateway` | `scale_unit_hours` (fixed) |
+| `azurerm_firewall` | `deployment_hours` (fixed), `data_processed` (usage) |
+| `azurerm_frontdoor` | `routing_rule_hours` (fixed), `included_rule_hours` (fixed), `data_out` (usage), `data_in` (usage) |
+| `azurerm_frontdoor_firewall_policy` | `policy` (fixed), `custom_rules` (fixed), `managed_rule_sets` (fixed), `requests` (usage) |
+| `azurerm_function_app` | `executions` (usage), `execution_time` (usage) |
+| `azurerm_function_app_flex_consumption` | `executions` (usage), `execution_time` (usage) |
+| `azurerm_hdinsight_hadoop_cluster` | `head_node_hours` (fixed), `worker_node_hours` (fixed), `zookeeper_node_hours` (fixed) |
+| `azurerm_hdinsight_hbase_cluster` | `head_node_hours` (fixed), `worker_node_hours` (fixed), `zookeeper_node_hours` (fixed) |
+| `azurerm_hdinsight_interactive_query_cluster` | `head_node_hours` (fixed), `worker_node_hours` (fixed), `zookeeper_node_hours` (fixed) |
+| `azurerm_hdinsight_kafka_cluster` | `head_node_hours` (fixed), `worker_node_hours` (fixed), `zookeeper_node_hours` (fixed) |
+| `azurerm_hdinsight_spark_cluster` | `head_node_hours` (fixed), `worker_node_hours` (fixed), `zookeeper_node_hours` (fixed) |
+| `azurerm_image` | `storage` (usage) |
+| `azurerm_iothub` | `units` (fixed) |
+| `azurerm_iothub_dps` | `operations` (usage) |
+| `azurerm_key_vault` | `operations` (usage) |
+| `azurerm_key_vault_certificate` | `renewals` (usage) |
+| `azurerm_key_vault_key` | `hsm_rsa_2048_key` (fixed), `hsm_advanced_key` (fixed) |
+| `azurerm_key_vault_managed_hardware_security_module` | `pool_hours` (fixed) |
+| `azurerm_kubernetes_automatic_cluster` | `control_plane_hours` (fixed) |
+| `azurerm_kubernetes_cluster` | `standard_tier_hours` (fixed), `long_term_support_hours` (fixed), `default_pool_vm_hours` (fixed), `node_os_disk_months` (fixed) |
+| `azurerm_kubernetes_cluster_node_pool` | `linux_vm_hours` (fixed), `windows_vm_hours` (fixed), `spot_vm_hours` (fixed), `node_os_disk_months` (fixed) |
+| `azurerm_kubernetes_virtual_pod` | `vcpu_hours` (fixed), `memory_hours` (fixed) |
+| `azurerm_kusto_cluster` | `engine_vm_hours` (fixed), `engine_fee` (fixed) |
+| `azurerm_lb` | `included_rules_hours` (fixed), `data_processed` (usage), `gateway_hours` (fixed), `gateway_data` (usage) |
+| `azurerm_linux_function_app` | `executions` (usage), `execution_time` (usage) |
+| `azurerm_linux_virtual_machine` | `vm_hours` (fixed), `spot_vm_hours` (fixed) |
+| `azurerm_linux_virtual_machine_scale_set` | `vm_hours` (fixed), `spot_vm_hours` (fixed) |
+| `azurerm_log_analytics_solution` |  |
+| `azurerm_log_analytics_workspace` | `ingestion` (usage), `retention` (usage) |
+| `azurerm_logic_app_workflow` |  |
+| `azurerm_machine_learning_compute_cluster` |  |
+| `azurerm_machine_learning_compute_instance` |  |
+| `azurerm_managed_disk` | `disk_months` (fixed), `operations` (usage), `v2_capacity` (fixed), `v2_iops` (fixed), `v2_throughput` (fixed), `ultra_capacity` (fixed), `ultra_iops` (fixed), `ultra_throughput` (fixed), `bursting` (fixed) |
+| `azurerm_managed_redis` | `cache_hours` (fixed) |
+| `azurerm_mariadb_server` | `vcore_hours` (fixed), `storage` (fixed), `backup_storage` (usage) |
+| `azurerm_monitor_action_group` | `emails` (usage) |
+| `azurerm_monitor_metric_alert` | `watched_metrics` (fixed) |
+| `azurerm_monitor_scheduled_query_rules_alert` | `rule` (fixed) |
+| `azurerm_monitor_scheduled_query_rules_alert_v2` | `rule` (fixed) |
+| `azurerm_mssql_database` | `general_purpose_vcores` (fixed), `zone_redundancy_vcores` (fixed), `business_critical_vcores` (fixed), `hyperscale_vcores` (fixed), `serverless_vcores` (usage), `hyperscale_serverless_vcores` (usage), `general_purpose_licence` (fixed), `business_critical_licence` (fixed), `dtu_days` (fixed), `general_purpose_storage` (fixed), `business_critical_storage` (fixed), `hyperscale_storage` (usage), `extra_dtu_storage` (fixed), `backup_storage` (usage) |
+| `azurerm_mssql_elasticpool` | `dtu_days` (fixed), `general_purpose_vcores` (fixed), `business_critical_vcores` (fixed), `hyperscale_vcores` (fixed), `general_purpose_licence` (fixed), `business_critical_licence` (fixed), `general_purpose_storage` (fixed), `business_critical_storage` (fixed) |
+| `azurerm_mssql_managed_instance` | `vcore_hours` (fixed), `licence_hours` (fixed), `extra_storage` (fixed), `backup_storage` (usage) |
+| `azurerm_mssql_virtual_machine` |  |
+| `azurerm_mysql_flexible_server` | `vcore_hours` (fixed), `burstable_hours` (fixed), `storage` (fixed), `backup_storage` (usage) |
+| `azurerm_mysql_server` | `vcore_hours` (fixed), `storage` (fixed), `backup_storage` (usage) |
+| `azurerm_nat_gateway` | `gateway_hours` (fixed), `data_processed` (usage) |
+| `azurerm_netapp_pool` | `capacity` (fixed) |
+| `azurerm_network_ddos_protection_plan` | `plan_hours` (fixed), `extra_addresses` (usage) |
+| `azurerm_network_watcher_flow_log` | `logs_collected` (usage) |
+| `azurerm_notification_hub_namespace` | `unit` (fixed) |
+| `azurerm_orchestrated_virtual_machine_scale_set` | `vm_hours` (fixed), `windows_vm_hours` (fixed) |
+| `azurerm_point_to_site_vpn_gateway` | `scale_unit_hours` (fixed), `user_hours` (usage) |
+| `azurerm_postgresql_flexible_server` | `vcore_hours` (fixed), `burstable_hours` (fixed), `storage` (fixed), `premium_v2_storage` (fixed), `backup_storage` (usage), `extended_support` (fixed) |
+| `azurerm_postgresql_server` | `vcore_hours` (fixed), `storage` (fixed), `backup_storage` (usage) |
+| `azurerm_powerbi_embedded` | `node_hours` (fixed) |
+| `azurerm_private_dns_resolver_dns_forwarding_ruleset` | `ruleset` (fixed) |
+| `azurerm_private_dns_resolver_inbound_endpoint` | `endpoint` (fixed) |
+| `azurerm_private_dns_resolver_outbound_endpoint` | `endpoint` (fixed) |
+| `azurerm_private_dns_zone` | `zone_months` (fixed), `queries` (usage) |
+| `azurerm_private_endpoint` | `endpoint_hours` (fixed), `data_in` (usage), `data_out` (usage) |
+| `azurerm_public_ip` | `address_hours` (fixed) |
+| `azurerm_public_ip_prefix` | `address_hours` (fixed) |
+| `azurerm_purview_account` |  |
+| `azurerm_recovery_services_vault` | `storage` (usage) |
+| `azurerm_redis_cache` | `cache_hours` (fixed), `extra_replica_hours` (fixed) |
+| `azurerm_relay_namespace` |  |
+| `azurerm_route_server` |  |
+| `azurerm_search_service` | `search_unit_hours` (fixed) |
+| `azurerm_security_center_subscription_pricing` |  |
+| `azurerm_sentinel_log_analytics_workspace_onboarding` |  |
+| `azurerm_service_plan` | `linux_worker_hours` (fixed), `windows_worker_hours` (fixed), `shared_app_hours` (fixed), `elastic_premium_vcpu` (fixed), `elastic_premium_memory` (fixed), `workflow_vcpu` (fixed), `workflow_memory` (fixed) |
+| `azurerm_servicebus_namespace` | `messaging_units` (fixed), `base_hours` (fixed), `operations` (usage) |
+| `azurerm_shared_image_version` | `replica_storage` (usage) |
+| `azurerm_signalr_service` | `unit_days` (fixed), `messages` (usage) |
+| `azurerm_site_recovery_replicated_vm` |  |
+| `azurerm_snapshot` | `storage` (usage) |
+| `azurerm_sql_database` | `dtu_days` (fixed), `default_dtu_days` (fixed) |
+| `azurerm_sql_managed_instance` | `vcore_hours` (fixed), `licence_hours` (fixed), `extra_storage` (fixed), `backup_storage` (usage) |
+| `azurerm_static_site` | `app` (fixed) |
+| `azurerm_static_web_app` | `app` (fixed) |
+| `azurerm_storage_account` | `blob_capacity` (usage), `write_operations` (usage), `read_operations` (usage), `data_retrieval` (usage), `early_deletion` (usage), `geo_replication` (usage), `premium_capacity` (usage), `premium_write_operations` (usage), `premium_read_operations` (usage), `general_purpose_v1_capacity` (usage) |
+| `azurerm_storage_encryption_scope` | `scope` (fixed) |
+| `azurerm_storage_queue` | `capacity` (usage), `operations` (usage) |
+| `azurerm_storage_share` | `capacity` (usage), `write_operations` (usage), `read_operations` (usage), `premium_provisioned` (fixed) |
+| `azurerm_storage_table` | `capacity` (usage), `operations` (usage) |
+| `azurerm_stream_analytics_job` |  |
+| `azurerm_synapse_spark_pool` | `vcore_hours` (usage) |
+| `azurerm_synapse_sql_pool` | `pool_hours` (usage), `storage` (usage) |
+| `azurerm_synapse_workspace` | `serverless_sql` (usage) |
+| `azurerm_traffic_manager_azure_endpoint` | `health_check` (fixed) |
+| `azurerm_traffic_manager_external_endpoint` | `health_check` (fixed) |
+| `azurerm_traffic_manager_nested_endpoint` | `health_check` (fixed) |
+| `azurerm_traffic_manager_profile` | `queries` (usage) |
+| `azurerm_virtual_hub` | `hub_hours` (fixed), `data_processed` (usage) |
+| `azurerm_virtual_machine` | `vm_hours` (fixed), `windows_vm_hours` (fixed), `licence_brought_vm_hours` (fixed), `os_disk_months` (fixed), `data_disk_0_months` (fixed), `data_disk_1_months` (fixed), `data_disk_2_months` (fixed), `data_disk_3_months` (fixed) |
+| `azurerm_virtual_machine_scale_set` | `vm_hours` (fixed), `windows_vm_hours` (fixed) |
+| `azurerm_virtual_network_gateway` | `gateway_hours` (fixed), `express_route_gateway_hours` (fixed), `extra_point_to_site` (usage) |
+| `azurerm_virtual_network_gateway_connection` | `extra_tunnel_hours` (usage) |
+| `azurerm_virtual_network_peering` | `data_out` (usage), `data_in` (usage) |
+| `azurerm_vmware_private_cloud` |  |
+| `azurerm_vpn_gateway` | `scale_unit_hours` (fixed) |
+| `azurerm_vpn_gateway_connection` | `connection_hours` (fixed) |
+| `azurerm_web_pubsub` |  |
+| `azurerm_windows_function_app` | `executions` (usage), `execution_time` (usage) |
+| `azurerm_windows_virtual_machine` | `vm_hours` (fixed), `licence_brought_vm_hours` (fixed), `spot_vm_hours` (fixed) |
+| `azurerm_windows_virtual_machine_scale_set` | `vm_hours` (fixed), `licence_brought_vm_hours` (fixed), `spot_vm_hours` (fixed) |
 
 Free types (no charge of their own):
 
@@ -2534,99 +2534,99 @@ Free types (no charge of their own):
 
 ## Google Cloud
 
-| Type | Priced parts | Based on Infracost |
-|---|---|---|
-| `google_active_directory_domain` | `domain_hours` (fixed) | no |
-| `google_alloydb_cluster` | `storage` (usage), `backups` (usage) | no |
-| `google_alloydb_instance` | `vcpu_hours` (fixed), `memory_hours` (fixed) | no |
-| `google_apigee_organization` |  | no |
-| `google_artifact_registry_repository` | `storage` (usage) | no |
-| `google_backup_dr_backup_vault` |  | no |
-| `google_bigquery_dataset` | `queries` (usage), `active_storage` (usage) | no |
-| `google_bigquery_reservation` | `baseline_slots` (fixed) | no |
-| `google_bigtable_instance` | `node_hours` (fixed), `storage` (usage) | no |
-| `google_certificate_manager_certificate` | `certificate` (fixed) | no |
-| `google_cloud_ids_endpoint` | `endpoint_hours` (fixed) | no |
-| `google_cloud_run_service` | `requests` (usage), `vcpu_seconds` (usage), `memory_seconds` (usage), `idle_vcpu_seconds` (fixed), `idle_memory_seconds` (fixed) | no |
-| `google_cloud_run_v2_job` | `vcpu_seconds` (usage), `memory_seconds` (usage) | no |
-| `google_cloud_run_v2_service` | `requests` (usage), `vcpu_seconds` (usage), `memory_seconds` (usage), `idle_vcpu_seconds` (fixed), `idle_memory_seconds` (fixed) | yes |
-| `google_cloud_run_v2_worker_pool` | `vcpu_seconds` (fixed), `memory_seconds` (fixed) | no |
-| `google_cloud_scheduler_job` | `job` (fixed) | no |
-| `google_cloud_tasks_queue` | `operations` (usage) | no |
-| `google_cloudbuild_trigger` | `build_minutes` (usage) | no |
-| `google_cloudbuild_worker_pool` | `vcpu_minutes` (usage), `memory_minutes` (usage) | no |
-| `google_cloudfunctions2_function` | `invocations` (usage), `vcpu_seconds` (usage), `memory_seconds` (usage) | yes |
-| `google_cloudfunctions_function` | `invocations` (usage), `vcpu_seconds` (usage), `memory_seconds` (usage) | no |
-| `google_composer_environment` | `environment_fee` (fixed) | no |
-| `google_compute_address` | `address_hours` (fixed) | yes |
-| `google_compute_disk` | `capacity` (fixed), `extreme_iops` (fixed), `iops_above_baseline` (fixed), `throughput_above_baseline` (fixed), `throughput` (fixed) | yes |
-| `google_compute_forwarding_rule` | `rule_hours` (fixed), `data_processed` (usage), `proxy_instance_hours` (fixed), `endpoint_hours` (fixed) | yes |
-| `google_compute_global_forwarding_rule` | `rule_hours` (fixed), `data_processed` (usage), `proxy_instance_hours` (fixed), `endpoint_hours` (fixed) | no |
-| `google_compute_image` | `storage` (usage) | no |
-| `google_compute_instance` | `vcpu_hours` (fixed), `memory_hours` (fixed), `extended_memory_hours` (fixed), `instance_hours` (fixed), `large_memory_vcpu_premium` (fixed), `large_memory_premium` (fixed), `machine_gpu_hours` (fixed), `machine_local_ssd` (fixed), `gpu_hours` (fixed), `local_ssd` (fixed), `windows_licence` (fixed), `rhel_licence` (fixed) | yes |
-| `google_compute_instance_from_template` | `vcpu_hours` (fixed), `memory_hours` (fixed), `extended_memory_hours` (fixed), `instance_hours` (fixed), `large_memory_vcpu_premium` (fixed), `large_memory_premium` (fixed), `machine_gpu_hours` (fixed), `machine_local_ssd` (fixed), `gpu_hours` (fixed), `boot_disk` (fixed) | no |
-| `google_compute_instance_group_manager` | `vcpu_hours` (fixed), `memory_hours` (fixed), `extended_memory_hours` (fixed), `instance_hours` (fixed), `large_memory_vcpu_premium` (fixed), `large_memory_premium` (fixed), `machine_gpu_hours` (fixed), `machine_local_ssd` (fixed), `gpu_hours` (fixed), `boot_disks` (fixed), `second_disks` (fixed), `third_disks` (fixed), `boot_disks_from_image` (fixed), `external_addresses` (fixed), `windows_licence` (fixed), `rhel_licence` (fixed) | yes |
-| `google_compute_interconnect` | `circuit_hours` (fixed) | no |
-| `google_compute_interconnect_attachment` | `attachment_hours` (fixed) | no |
-| `google_compute_machine_image` | `storage` (usage) | no |
-| `google_compute_node_group` |  | no |
-| `google_compute_packet_mirroring` | `data_mirrored` (usage) | no |
-| `google_compute_region_disk` | `capacity` (fixed), `extreme_iops` (fixed), `iops_above_baseline` (fixed), `throughput_above_baseline` (fixed), `throughput` (fixed) | no |
-| `google_compute_region_instance_group_manager` | `vcpu_hours` (fixed), `memory_hours` (fixed), `extended_memory_hours` (fixed), `instance_hours` (fixed), `large_memory_vcpu_premium` (fixed), `large_memory_premium` (fixed), `machine_gpu_hours` (fixed), `machine_local_ssd` (fixed), `gpu_hours` (fixed), `boot_disks` (fixed), `second_disks` (fixed), `third_disks` (fixed), `boot_disks_from_image` (fixed), `external_addresses` (fixed), `windows_licence` (fixed), `rhel_licence` (fixed) | no |
-| `google_compute_region_security_policy` | `policy` (fixed), `rules` (fixed), `requests` (usage) | no |
-| `google_compute_region_security_policy_rule` | `rule` (fixed) | no |
-| `google_compute_reservation` | `vcpu_hours` (fixed), `memory_hours` (fixed), `extended_memory_hours` (fixed), `instance_hours` (fixed), `large_memory_vcpu_premium` (fixed), `large_memory_premium` (fixed), `machine_gpu_hours` (fixed), `machine_local_ssd` (fixed) | no |
-| `google_compute_router_nat` | `gateway_uptime` (usage), `private_gateway_uptime` (fixed), `data_processed` (usage), `address_hours` (fixed) | yes |
-| `google_compute_security_policy` | `policy` (fixed), `rules` (fixed), `requests` (usage) | no |
-| `google_compute_security_policy_rule` | `rule` (fixed) | no |
-| `google_compute_snapshot` | `storage` (usage) | no |
-| `google_compute_vpn_tunnel` | `tunnel_hours` (fixed) | no |
-| `google_container_autopilot_pod` | `vcpu_hours` (fixed), `memory_hours` (fixed) | no |
-| `google_container_cluster` | `management_fee` (fixed), `default_pool_vcpu_hours` (fixed), `default_pool_memory_hours` (fixed), `default_pool_extended_memory_hours` (fixed), `default_pool_instance_hours` (fixed), `default_pool_large_memory_vcpu_premium` (fixed), `default_pool_large_memory_premium` (fixed), `default_pool_machine_gpu_hours` (fixed), `default_pool_machine_local_ssd` (fixed), `default_pool_boot_disks` (fixed), `default_pool_local_ssd` (fixed), `pod_vcpu` (usage), `pod_memory` (usage), `pod_storage` (usage) | yes |
-| `google_container_node_pool` | `vcpu_hours` (fixed), `memory_hours` (fixed), `extended_memory_hours` (fixed), `instance_hours` (fixed), `large_memory_vcpu_premium` (fixed), `large_memory_premium` (fixed), `machine_gpu_hours` (fixed), `machine_local_ssd` (fixed), `gpu_hours` (fixed), `boot_disks` (fixed), `local_ssd` (fixed) | yes |
-| `google_data_fusion_instance` | `instance_hours` (fixed) | no |
-| `google_dataflow_job` |  | no |
-| `google_dataproc_cluster` | `master_vcpu_hours` (fixed), `master_memory_hours` (fixed), `master_disks` (fixed), `worker_vcpu_hours` (fixed), `worker_memory_hours` (fixed), `worker_disks` (fixed), `service_fee` (fixed) | no |
-| `google_datastream_stream` | `change_data` (usage), `backfill` (usage) | no |
-| `google_discovery_engine_data_store` |  | no |
-| `google_discovery_engine_search_engine` |  | no |
-| `google_dns_managed_zone` | `zone` (fixed), `queries` (usage) | no |
-| `google_eventarc_message_bus` | `messages` (usage) | no |
-| `google_eventarc_pipeline` | `messages` (usage) | no |
-| `google_filestore_backup` | `storage` (usage) | no |
-| `google_filestore_instance` | `capacity` (fixed), `small_instance_fee` (fixed) | no |
-| `google_firestore_database` | `reads` (usage), `writes` (usage), `deletes` (usage), `storage` (usage) | no |
-| `google_kms_crypto_key` | `active_versions` (usage), `operations` (usage), `hsm_asymmetric_versions` (usage), `hsm_asymmetric_operations` (usage) | yes |
-| `google_logging_billing_account_bucket_config` | `long_retention` (usage), `ingestion` (usage) | no |
-| `google_logging_folder_bucket_config` | `long_retention` (usage), `ingestion` (usage) | no |
-| `google_logging_organization_bucket_config` | `long_retention` (usage), `ingestion` (usage) | no |
-| `google_logging_project_bucket_config` | `long_retention` (usage), `ingestion` (usage) | no |
-| `google_looker_instance` |  | no |
-| `google_managed_kafka_cluster` | `compute_units` (fixed), `local_storage` (fixed), `storage` (usage) | no |
-| `google_managed_kafka_connect_cluster` | `compute_units` (fixed) | no |
-| `google_memcache_instance` | `vcpu_hours` (fixed), `memory_hours` (fixed) | no |
-| `google_memorystore_instance` | `node_hours` (fixed) | no |
-| `google_network_connectivity_spoke` | `spoke_hours` (fixed) | no |
-| `google_network_management_connectivity_test` | `runs` (usage) | no |
-| `google_network_services_edge_cache_origin` |  | no |
-| `google_network_services_edge_cache_service` |  | no |
-| `google_privateca_ca_pool` | `certificates` (usage) | no |
-| `google_privateca_certificate_authority` | `authority` (fixed) | no |
-| `google_pubsub_subscription` | `delivery_throughput` (usage), `retained_messages` (usage) | no |
-| `google_pubsub_topic` | `publish_throughput` (usage), `retained_messages` (usage) | yes |
-| `google_redis_cluster` | `node_hours` (fixed) | no |
-| `google_redis_instance` | `capacity` (fixed), `node_capacity` (fixed) | yes |
-| `google_secret_manager_regional_secret` | `active_versions` (usage), `access_operations` (usage) | no |
-| `google_secret_manager_secret` | `active_versions` (usage), `access_operations` (usage) | yes |
-| `google_sourcerepo_repository` | `users` (usage) | no |
-| `google_spanner_instance` | `compute` (fixed), `storage` (usage) | no |
-| `google_sql_database_instance` | `vcpu_hours` (fixed), `memory_hours` (fixed), `instance_hours` (fixed), `storage` (fixed), `backups` (usage), `extended_support` (fixed), `extended_support_shared_core` (fixed), `sql_server_licence` (fixed) | yes |
-| `google_storage_bucket` | `storage` (usage), `class_a_operations` (usage), `class_b_operations` (usage), `retrieval` (usage) | yes |
-| `google_vertex_ai_endpoint` |  | no |
-| `google_vertex_ai_index_endpoint_deployed_index` | `serving_hours` (fixed) | no |
-| `google_vpc_access_connector` | `vcpu_hours` (fixed), `memory_hours` (fixed), `instance_hours` (fixed) | no |
-| `google_workbench_instance` | `vcpu_hours` (fixed), `memory_hours` (fixed), `extended_memory_hours` (fixed), `instance_hours` (fixed), `large_memory_vcpu_premium` (fixed), `large_memory_premium` (fixed), `machine_gpu_hours` (fixed), `machine_local_ssd` (fixed), `boot_disk` (fixed), `data_disk` (fixed) | no |
-| `google_workflows_workflow` | `internal_steps` (usage), `external_steps` (usage) | no |
+| Type | Priced parts |
+|---|---|
+| `google_active_directory_domain` | `domain_hours` (fixed) |
+| `google_alloydb_cluster` | `storage` (usage), `backups` (usage) |
+| `google_alloydb_instance` | `vcpu_hours` (fixed), `memory_hours` (fixed) |
+| `google_apigee_organization` |  |
+| `google_artifact_registry_repository` | `storage` (usage) |
+| `google_backup_dr_backup_vault` |  |
+| `google_bigquery_dataset` | `queries` (usage), `active_storage` (usage) |
+| `google_bigquery_reservation` | `baseline_slots` (fixed) |
+| `google_bigtable_instance` | `node_hours` (fixed), `storage` (usage) |
+| `google_certificate_manager_certificate` | `certificate` (fixed) |
+| `google_cloud_ids_endpoint` | `endpoint_hours` (fixed) |
+| `google_cloud_run_service` | `requests` (usage), `vcpu_seconds` (usage), `memory_seconds` (usage), `idle_vcpu_seconds` (fixed), `idle_memory_seconds` (fixed) |
+| `google_cloud_run_v2_job` | `vcpu_seconds` (usage), `memory_seconds` (usage) |
+| `google_cloud_run_v2_service` | `requests` (usage), `vcpu_seconds` (usage), `memory_seconds` (usage), `idle_vcpu_seconds` (fixed), `idle_memory_seconds` (fixed) |
+| `google_cloud_run_v2_worker_pool` | `vcpu_seconds` (fixed), `memory_seconds` (fixed) |
+| `google_cloud_scheduler_job` | `job` (fixed) |
+| `google_cloud_tasks_queue` | `operations` (usage) |
+| `google_cloudbuild_trigger` | `build_minutes` (usage) |
+| `google_cloudbuild_worker_pool` | `vcpu_minutes` (usage), `memory_minutes` (usage) |
+| `google_cloudfunctions2_function` | `invocations` (usage), `vcpu_seconds` (usage), `memory_seconds` (usage) |
+| `google_cloudfunctions_function` | `invocations` (usage), `vcpu_seconds` (usage), `memory_seconds` (usage) |
+| `google_composer_environment` | `environment_fee` (fixed) |
+| `google_compute_address` | `address_hours` (fixed) |
+| `google_compute_disk` | `capacity` (fixed), `extreme_iops` (fixed), `iops_above_baseline` (fixed), `throughput_above_baseline` (fixed), `throughput` (fixed) |
+| `google_compute_forwarding_rule` | `rule_hours` (fixed), `data_processed` (usage), `proxy_instance_hours` (fixed), `endpoint_hours` (fixed) |
+| `google_compute_global_forwarding_rule` | `rule_hours` (fixed), `data_processed` (usage), `proxy_instance_hours` (fixed), `endpoint_hours` (fixed) |
+| `google_compute_image` | `storage` (usage) |
+| `google_compute_instance` | `vcpu_hours` (fixed), `memory_hours` (fixed), `extended_memory_hours` (fixed), `instance_hours` (fixed), `large_memory_vcpu_premium` (fixed), `large_memory_premium` (fixed), `machine_gpu_hours` (fixed), `machine_local_ssd` (fixed), `gpu_hours` (fixed), `local_ssd` (fixed), `windows_licence` (fixed), `rhel_licence` (fixed) |
+| `google_compute_instance_from_template` | `vcpu_hours` (fixed), `memory_hours` (fixed), `extended_memory_hours` (fixed), `instance_hours` (fixed), `large_memory_vcpu_premium` (fixed), `large_memory_premium` (fixed), `machine_gpu_hours` (fixed), `machine_local_ssd` (fixed), `gpu_hours` (fixed), `boot_disk` (fixed) |
+| `google_compute_instance_group_manager` | `vcpu_hours` (fixed), `memory_hours` (fixed), `extended_memory_hours` (fixed), `instance_hours` (fixed), `large_memory_vcpu_premium` (fixed), `large_memory_premium` (fixed), `machine_gpu_hours` (fixed), `machine_local_ssd` (fixed), `gpu_hours` (fixed), `boot_disks` (fixed), `second_disks` (fixed), `third_disks` (fixed), `boot_disks_from_image` (fixed), `external_addresses` (fixed), `windows_licence` (fixed), `rhel_licence` (fixed) |
+| `google_compute_interconnect` | `circuit_hours` (fixed) |
+| `google_compute_interconnect_attachment` | `attachment_hours` (fixed) |
+| `google_compute_machine_image` | `storage` (usage) |
+| `google_compute_node_group` |  |
+| `google_compute_packet_mirroring` | `data_mirrored` (usage) |
+| `google_compute_region_disk` | `capacity` (fixed), `extreme_iops` (fixed), `iops_above_baseline` (fixed), `throughput_above_baseline` (fixed), `throughput` (fixed) |
+| `google_compute_region_instance_group_manager` | `vcpu_hours` (fixed), `memory_hours` (fixed), `extended_memory_hours` (fixed), `instance_hours` (fixed), `large_memory_vcpu_premium` (fixed), `large_memory_premium` (fixed), `machine_gpu_hours` (fixed), `machine_local_ssd` (fixed), `gpu_hours` (fixed), `boot_disks` (fixed), `second_disks` (fixed), `third_disks` (fixed), `boot_disks_from_image` (fixed), `external_addresses` (fixed), `windows_licence` (fixed), `rhel_licence` (fixed) |
+| `google_compute_region_security_policy` | `policy` (fixed), `rules` (fixed), `requests` (usage) |
+| `google_compute_region_security_policy_rule` | `rule` (fixed) |
+| `google_compute_reservation` | `vcpu_hours` (fixed), `memory_hours` (fixed), `extended_memory_hours` (fixed), `instance_hours` (fixed), `large_memory_vcpu_premium` (fixed), `large_memory_premium` (fixed), `machine_gpu_hours` (fixed), `machine_local_ssd` (fixed) |
+| `google_compute_router_nat` | `gateway_uptime` (usage), `private_gateway_uptime` (fixed), `data_processed` (usage), `address_hours` (fixed) |
+| `google_compute_security_policy` | `policy` (fixed), `rules` (fixed), `requests` (usage) |
+| `google_compute_security_policy_rule` | `rule` (fixed) |
+| `google_compute_snapshot` | `storage` (usage) |
+| `google_compute_vpn_tunnel` | `tunnel_hours` (fixed) |
+| `google_container_autopilot_pod` | `vcpu_hours` (fixed), `memory_hours` (fixed) |
+| `google_container_cluster` | `management_fee` (fixed), `default_pool_vcpu_hours` (fixed), `default_pool_memory_hours` (fixed), `default_pool_extended_memory_hours` (fixed), `default_pool_instance_hours` (fixed), `default_pool_large_memory_vcpu_premium` (fixed), `default_pool_large_memory_premium` (fixed), `default_pool_machine_gpu_hours` (fixed), `default_pool_machine_local_ssd` (fixed), `default_pool_boot_disks` (fixed), `default_pool_local_ssd` (fixed), `pod_vcpu` (usage), `pod_memory` (usage), `pod_storage` (usage) |
+| `google_container_node_pool` | `vcpu_hours` (fixed), `memory_hours` (fixed), `extended_memory_hours` (fixed), `instance_hours` (fixed), `large_memory_vcpu_premium` (fixed), `large_memory_premium` (fixed), `machine_gpu_hours` (fixed), `machine_local_ssd` (fixed), `gpu_hours` (fixed), `boot_disks` (fixed), `local_ssd` (fixed) |
+| `google_data_fusion_instance` | `instance_hours` (fixed) |
+| `google_dataflow_job` |  |
+| `google_dataproc_cluster` | `master_vcpu_hours` (fixed), `master_memory_hours` (fixed), `master_disks` (fixed), `worker_vcpu_hours` (fixed), `worker_memory_hours` (fixed), `worker_disks` (fixed), `service_fee` (fixed) |
+| `google_datastream_stream` | `change_data` (usage), `backfill` (usage) |
+| `google_discovery_engine_data_store` |  |
+| `google_discovery_engine_search_engine` |  |
+| `google_dns_managed_zone` | `zone` (fixed), `queries` (usage) |
+| `google_eventarc_message_bus` | `messages` (usage) |
+| `google_eventarc_pipeline` | `messages` (usage) |
+| `google_filestore_backup` | `storage` (usage) |
+| `google_filestore_instance` | `capacity` (fixed), `small_instance_fee` (fixed) |
+| `google_firestore_database` | `reads` (usage), `writes` (usage), `deletes` (usage), `storage` (usage) |
+| `google_kms_crypto_key` | `active_versions` (usage), `operations` (usage), `hsm_asymmetric_versions` (usage), `hsm_asymmetric_operations` (usage) |
+| `google_logging_billing_account_bucket_config` | `long_retention` (usage), `ingestion` (usage) |
+| `google_logging_folder_bucket_config` | `long_retention` (usage), `ingestion` (usage) |
+| `google_logging_organization_bucket_config` | `long_retention` (usage), `ingestion` (usage) |
+| `google_logging_project_bucket_config` | `long_retention` (usage), `ingestion` (usage) |
+| `google_looker_instance` |  |
+| `google_managed_kafka_cluster` | `compute_units` (fixed), `local_storage` (fixed), `storage` (usage) |
+| `google_managed_kafka_connect_cluster` | `compute_units` (fixed) |
+| `google_memcache_instance` | `vcpu_hours` (fixed), `memory_hours` (fixed) |
+| `google_memorystore_instance` | `node_hours` (fixed) |
+| `google_network_connectivity_spoke` | `spoke_hours` (fixed) |
+| `google_network_management_connectivity_test` | `runs` (usage) |
+| `google_network_services_edge_cache_origin` |  |
+| `google_network_services_edge_cache_service` |  |
+| `google_privateca_ca_pool` | `certificates` (usage) |
+| `google_privateca_certificate_authority` | `authority` (fixed) |
+| `google_pubsub_subscription` | `delivery_throughput` (usage), `retained_messages` (usage) |
+| `google_pubsub_topic` | `publish_throughput` (usage), `retained_messages` (usage) |
+| `google_redis_cluster` | `node_hours` (fixed) |
+| `google_redis_instance` | `capacity` (fixed), `node_capacity` (fixed) |
+| `google_secret_manager_regional_secret` | `active_versions` (usage), `access_operations` (usage) |
+| `google_secret_manager_secret` | `active_versions` (usage), `access_operations` (usage) |
+| `google_sourcerepo_repository` | `users` (usage) |
+| `google_spanner_instance` | `compute` (fixed), `storage` (usage) |
+| `google_sql_database_instance` | `vcpu_hours` (fixed), `memory_hours` (fixed), `instance_hours` (fixed), `storage` (fixed), `backups` (usage), `extended_support` (fixed), `extended_support_shared_core` (fixed), `sql_server_licence` (fixed) |
+| `google_storage_bucket` | `storage` (usage), `class_a_operations` (usage), `class_b_operations` (usage), `retrieval` (usage) |
+| `google_vertex_ai_endpoint` |  |
+| `google_vertex_ai_index_endpoint_deployed_index` | `serving_hours` (fixed) |
+| `google_vpc_access_connector` | `vcpu_hours` (fixed), `memory_hours` (fixed), `instance_hours` (fixed) |
+| `google_workbench_instance` | `vcpu_hours` (fixed), `memory_hours` (fixed), `extended_memory_hours` (fixed), `instance_hours` (fixed), `large_memory_vcpu_premium` (fixed), `large_memory_premium` (fixed), `machine_gpu_hours` (fixed), `machine_local_ssd` (fixed), `boot_disk` (fixed), `data_disk` (fixed) |
+| `google_workflows_workflow` | `internal_steps` (usage), `external_steps` (usage) |
 
 Free types (no charge of their own):
 
@@ -3570,21 +3570,21 @@ Free types (no charge of their own):
 
 ## Cloudflare
 
-| Type | Priced parts | Based on Infracost |
-|---|---|---|
-| `cloudflare_argo` | `smart_routing` (fixed), `smart_routing_traffic` (usage) | no |
-| `cloudflare_argo_smart_routing` | `smart_routing` (fixed), `smart_routing_traffic` (usage) | no |
-| `cloudflare_certificate_pack` | `advanced_certificates` (fixed) | no |
-| `cloudflare_custom_hostname` | `hostname` (fixed) | no |
-| `cloudflare_d1_database` | `rows_read` (usage), `rows_written` (usage), `storage` (usage) | no |
-| `cloudflare_load_balancer` | `dns_queries` (usage) | no |
-| `cloudflare_pages_project` | `function_requests` (usage), `function_cpu_time` (usage) | no |
-| `cloudflare_queue` | `operations` (usage) | no |
-| `cloudflare_r2_bucket` | `storage` (usage), `class_a_operations` (usage), `class_b_operations` (usage), `infrequent_storage` (usage), `infrequent_class_a_operations` (usage), `infrequent_class_b_operations` (usage), `infrequent_retrieval` (usage) | no |
-| `cloudflare_workers_kv_namespace` | `reads` (usage), `writes` (usage), `storage` (usage) | no |
-| `cloudflare_workers_script` | `requests` (usage), `cpu_time` (usage) | no |
-| `cloudflare_zone` | `pro_plan` (fixed), `business_plan` (fixed), `enterprise_plan` (fixed) | no |
-| `cloudflare_zone_subscription` | `pro_plan` (fixed), `business_plan` (fixed), `enterprise_plan` (fixed) | no |
+| Type | Priced parts |
+|---|---|
+| `cloudflare_argo` | `smart_routing` (fixed), `smart_routing_traffic` (usage) |
+| `cloudflare_argo_smart_routing` | `smart_routing` (fixed), `smart_routing_traffic` (usage) |
+| `cloudflare_certificate_pack` | `advanced_certificates` (fixed) |
+| `cloudflare_custom_hostname` | `hostname` (fixed) |
+| `cloudflare_d1_database` | `rows_read` (usage), `rows_written` (usage), `storage` (usage) |
+| `cloudflare_load_balancer` | `dns_queries` (usage) |
+| `cloudflare_pages_project` | `function_requests` (usage), `function_cpu_time` (usage) |
+| `cloudflare_queue` | `operations` (usage) |
+| `cloudflare_r2_bucket` | `storage` (usage), `class_a_operations` (usage), `class_b_operations` (usage), `infrequent_storage` (usage), `infrequent_class_a_operations` (usage), `infrequent_class_b_operations` (usage), `infrequent_retrieval` (usage) |
+| `cloudflare_workers_kv_namespace` | `reads` (usage), `writes` (usage), `storage` (usage) |
+| `cloudflare_workers_script` | `requests` (usage), `cpu_time` (usage) |
+| `cloudflare_zone` | `pro_plan` (fixed), `business_plan` (fixed), `enterprise_plan` (fixed) |
+| `cloudflare_zone_subscription` | `pro_plan` (fixed), `business_plan` (fixed), `enterprise_plan` (fixed) |
 
 Free types (no charge of their own):
 
@@ -3681,10 +3681,10 @@ Free types (no charge of their own):
 
 ## Vercel
 
-| Type | Priced parts | Based on Infracost |
-|---|---|---|
-| `vercel_blob_store` | `storage` (usage), `simple_operations` (usage), `advanced_operations` (usage), `data_transfer` (usage) | no |
-| `vercel_project` | `cdn_requests` (usage), `fast_data_transfer` (usage), `function_invocations` (usage), `function_active_cpu` (usage), `function_memory` (usage), `fast_origin_transfer` (usage) | no |
+| Type | Priced parts |
+|---|---|
+| `vercel_blob_store` | `storage` (usage), `simple_operations` (usage), `advanced_operations` (usage), `data_transfer` (usage) |
+| `vercel_project` | `cdn_requests` (usage), `fast_data_transfer` (usage), `function_invocations` (usage), `function_active_cpu` (usage), `function_memory` (usage), `fast_origin_transfer` (usage) |
 
 Free types (no charge of their own):
 
@@ -3718,9 +3718,9 @@ Free types (no charge of their own):
 
 ## Netlify
 
-| Type | Priced parts | Based on Infracost |
-|---|---|---|
-| `netlify_site_build_settings` | `requests` (usage), `bandwidth` (usage), `function_compute` (usage), `deploys` (usage) | no |
+| Type | Priced parts |
+|---|---|
+| `netlify_site_build_settings` | `requests` (usage), `bandwidth` (usage), `function_compute` (usage), `deploys` (usage) |
 
 Free types (no charge of their own):
 
@@ -3737,11 +3737,11 @@ Free types (no charge of their own):
 
 ## Supabase
 
-| Type | Priced parts | Based on Infracost |
-|---|---|---|
-| `supabase_branch` | `compute` (fixed) | no |
-| `supabase_edge_function` | `function_calls` (usage) | no |
-| `supabase_project` | `compute` (fixed), `disk` (usage), `egress` (usage), `file_storage` (usage), `active_users` (usage), `function_calls` (usage), `realtime_messages` (usage) | no |
+| Type | Priced parts |
+|---|---|
+| `supabase_branch` | `compute` (fixed) |
+| `supabase_edge_function` | `function_calls` (usage) |
+| `supabase_project` | `compute` (fixed), `disk` (usage), `egress` (usage), `file_storage` (usage), `active_users` (usage), `function_calls` (usage), `realtime_messages` (usage) |
 
 Free types (no charge of their own):
 
@@ -3752,10 +3752,10 @@ Free types (no charge of their own):
 
 ## Neon
 
-| Type | Priced parts | Based on Infracost |
-|---|---|---|
-| `neon_endpoint` | `compute_launch` (usage), `compute_scale` (usage) | no |
-| `neon_project` | `compute_launch` (usage), `compute_scale` (usage), `storage` (usage), `transfer` (usage), `history` (usage) | no |
+| Type | Priced parts |
+|---|---|
+| `neon_endpoint` | `compute_launch` (usage), `compute_scale` (usage) |
+| `neon_project` | `compute_launch` (usage), `compute_scale` (usage), `storage` (usage), `transfer` (usage), `history` (usage) |
 
 Free types (no charge of their own):
 
@@ -3769,11 +3769,11 @@ Free types (no charge of their own):
 
 ## MongoDB Atlas
 
-| Type | Priced parts | Based on Infracost |
-|---|---|---|
-| `mongodbatlas_advanced_cluster` | `nodes_aws` (fixed), `nodes_azure` (fixed), `nodes_gcp` (fixed), `extra_storage` (fixed), `flex_0_ops` (usage), `flex_100_ops` (usage), `flex_200_ops` (usage), `flex_300_ops` (usage), `flex_400_ops` (usage) | no |
-| `mongodbatlas_cluster` | `nodes_aws` (fixed), `nodes_azure` (fixed), `nodes_gcp` (fixed), `extra_storage` (fixed), `flex_0_ops` (usage), `flex_100_ops` (usage), `flex_200_ops` (usage), `flex_300_ops` (usage), `flex_400_ops` (usage) | no |
-| `mongodbatlas_flex_cluster` | `flex_0_ops` (usage), `flex_100_ops` (usage), `flex_200_ops` (usage), `flex_300_ops` (usage), `flex_400_ops` (usage) | no |
+| Type | Priced parts |
+|---|---|
+| `mongodbatlas_advanced_cluster` | `nodes_aws` (fixed), `nodes_azure` (fixed), `nodes_gcp` (fixed), `extra_storage` (fixed), `flex_0_ops` (usage), `flex_100_ops` (usage), `flex_200_ops` (usage), `flex_300_ops` (usage), `flex_400_ops` (usage) |
+| `mongodbatlas_cluster` | `nodes_aws` (fixed), `nodes_azure` (fixed), `nodes_gcp` (fixed), `extra_storage` (fixed), `flex_0_ops` (usage), `flex_100_ops` (usage), `flex_200_ops` (usage), `flex_300_ops` (usage), `flex_400_ops` (usage) |
+| `mongodbatlas_flex_cluster` | `flex_0_ops` (usage), `flex_100_ops` (usage), `flex_200_ops` (usage), `flex_300_ops` (usage), `flex_400_ops` (usage) |
 
 Free types (no charge of their own):
 
@@ -3803,9 +3803,9 @@ Free types (no charge of their own):
 
 ## Upstash
 
-| Type | Priced parts | Based on Infracost |
-|---|---|---|
-| `upstash_redis_database` | `commands` (usage), `storage` (usage), `bandwidth` (usage), `fixed_plan` (fixed), `fixed_read_regions` (fixed) | no |
+| Type | Priced parts |
+|---|---|
+| `upstash_redis_database` | `commands` (usage), `storage` (usage), `bandwidth` (usage), `fixed_plan` (fixed), `fixed_read_regions` (fixed) |
 
 Free types (no charge of their own):
 
@@ -3813,11 +3813,11 @@ Free types (no charge of their own):
 
 ## Redis Cloud
 
-| Type | Priced parts | Based on Infracost |
-|---|---|---|
-| `rediscloud_active_active_subscription` | `subscription` (fixed) | no |
-| `rediscloud_essentials_subscription` | `subscription` (fixed) | no |
-| `rediscloud_subscription` | `subscription` (fixed) | no |
+| Type | Priced parts |
+|---|---|
+| `rediscloud_active_active_subscription` | `subscription` (fixed) |
+| `rediscloud_essentials_subscription` | `subscription` (fixed) |
+| `rediscloud_subscription` | `subscription` (fixed) |
 
 Free types (no charge of their own):
 
@@ -3837,10 +3837,10 @@ Free types (no charge of their own):
 
 ## Snowflake
 
-| Type | Priced parts | Based on Infracost |
-|---|---|---|
-| `snowflake_database` | `storage` (usage) | no |
-| `snowflake_warehouse` | `credits` (usage) | no |
+| Type | Priced parts |
+|---|---|
+| `snowflake_database` | `storage` (usage) |
+| `snowflake_warehouse` | `credits` (usage) |
 
 Free types (no charge of their own):
 
@@ -3880,11 +3880,11 @@ Free types (no charge of their own):
 
 ## Databricks
 
-| Type | Priced parts | Based on Infracost |
-|---|---|---|
-| `databricks_cluster` | `dbu` (usage) | no |
-| `databricks_job` | `dbu` (usage) | no |
-| `databricks_sql_endpoint` | `dbu` (usage) | no |
+| Type | Priced parts |
+|---|---|
+| `databricks_cluster` | `dbu` (usage) |
+| `databricks_job` | `dbu` (usage) |
+| `databricks_sql_endpoint` | `dbu` (usage) |
 
 Free types (no charge of their own):
 
@@ -3925,9 +3925,9 @@ Free types (no charge of their own):
 
 ## Kubernetes
 
-| Type | Priced parts | Based on Infracost |
-|---|---|---|
-| `kubernetes_own_node_pool` | `nodes` (fixed) | no |
+| Type | Priced parts |
+|---|---|
+| `kubernetes_own_node_pool` | `nodes` (fixed) |
 
 Free types (no charge of their own):
 
@@ -3973,9 +3973,9 @@ Free types (no charge of their own):
 
 ## Outside services
 
-| Type | Priced parts | Based on Infracost |
-|---|---|---|
-| `outside_service` | `monthly_fee` (fixed), `running_hours` (usage), `credits` (usage), `credits_used` (usage), `calls` (usage), `data_out` (usage), `data_in` (usage), `storage` (usage), `data_scanned` (usage), `not_priced` (fixed) | no |
+| Type | Priced parts |
+|---|---|
+| `outside_service` | `monthly_fee` (fixed), `running_hours` (usage), `credits` (usage), `credits_used` (usage), `calls` (usage), `data_out` (usage), `data_in` (usage), `storage` (usage), `data_scanned` (usage), `not_priced` (fixed) |
 
 ## Hidden-cost rules
 

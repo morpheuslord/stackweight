@@ -65,7 +65,7 @@ def test_report_lists_coverage_backlog_and_filters(
     catalog = Catalog.load_dir(root)
     report = coverage_report(catalog, provider_types([schema_file(tmp_path)]), {"aws": "6.0.0"})
     assert "| AWS | 2 | 1 | 1 | 1 |" in report
-    assert "| `aws_nat_gateway` | `hours` (fixed) | no |" in report
+    assert "| `aws_nat_gateway` | `hours` (fixed) |" in report
     assert "- `aws_vpc`" in report
     assert "Charged \\| hourly." in report
     assert "| `aws.lb_nodes` | `aws_lb` | `aws_lb` (`#node`) | per_subnet_zone | parent |" in report
