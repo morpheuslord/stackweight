@@ -144,6 +144,7 @@ _AZ_SCALE_REF: Final = f"{_AZURE}/templates/microsoft.insights/autoscalesettings
 _AZ_SNAT: Final = f"{_AZURE}/app-service/troubleshoot-intermittent-outbound-connection-errors"
 _COSMOS_COST: Final = f"{_AZURE}/cosmos-db/key-value-store-cost"
 _AZ_FUNC: Final = f"{_AZURE}/azure-functions/event-driven-scaling"
+_KEDA_SPEC: Final = "https://github.com/kedacore/keda-docs/blob/main/content/docs/2.18/reference/scaledobject-spec.md"
 _ACA_SCALE: Final = f"{_AZURE}/container-apps/scale-app"
 _MIG_CPU: Final = f"{_GCP}/compute/docs/autoscaler/scaling-cpu"
 _RUN: Final = f"{_GCP}/run/docs/about-instance-autoscaling"
@@ -511,18 +512,24 @@ _ALL: Final[tuple[Fact, ...]] = (
         30,
         "s",
         "How often KEDA looks at a trigger while there are no pods",
-        _ACA_SCALE,
-        "the page gives KEDA's defaults for Container Apps",
-        _SCALING,
+        _KEDA_SPEC,
+        read=_SCALING,
+    ),
+    _doc(
+        "keda.http_stream_s",
+        0.2,
+        "s",
+        "How often KEDA's HTTP add-on tells KEDA whether requests wait",
+        "https://github.com/kedacore/http-add-on/blob/main/scaler/config.go",
+        read=_SCALING,
     ),
     _doc(
         "keda.cooldown_s",
         300,
         "s",
         "Time without work before the last pod goes",
-        _ACA_SCALE,
-        "the page gives KEDA's defaults for Container Apps",
-        _SCALING,
+        _KEDA_SPEC,
+        read=_SCALING,
     ),
     _assumed(
         "pod.ready_s",

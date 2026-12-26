@@ -34,6 +34,7 @@ from stackweight.kubernetes.routes import (
 from stackweight.kubernetes.scalers import (
     autoscaler,
     http_scaled_object,
+    interceptor_route,
     scaled_object,
     vertical_autoscaler,
 )
@@ -110,6 +111,7 @@ _TYPES: Final[Mapping[tuple[str, str], str]] = {
     ("autoscaling.k8s.io", "VerticalPodAutoscaler"): "kubernetes_vertical_pod_autoscaler",
     ("keda.sh", "ScaledObject"): "kubernetes_scaled_object",
     ("http.keda.sh", "HTTPScaledObject"): "kubernetes_http_scaled_object",
+    ("http.keda.sh", "InterceptorRoute"): "kubernetes_interceptor_route",
     ("karpenter.sh", "NodePool"): "kubernetes_node_pool",
     ("eks.amazonaws.com", "NodeClass"): "kubernetes_node_class",
     ("karpenter.k8s.aws", "EC2NodeClass"): "kubernetes_node_class",
@@ -686,6 +688,7 @@ _DESCRIBE: Final[Mapping[str, Callable[[Mapping[str, Any]], Facts]]] = {
     "kubernetes_http_route": _route,
     "kubernetes_horizontal_pod_autoscaler": autoscaler,
     "kubernetes_http_scaled_object": http_scaled_object,
+    "kubernetes_interceptor_route": interceptor_route,
     "kubernetes_scaled_object": scaled_object,
     "kubernetes_vertical_pod_autoscaler": vertical_autoscaler,
     "kubernetes_virtual_service": describe_virtual_service,

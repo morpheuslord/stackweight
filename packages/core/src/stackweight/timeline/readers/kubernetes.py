@@ -13,6 +13,7 @@ from typing import Any, Final
 
 from stackweight.kubernetes.metrics import follows
 from stackweight.kubernetes.pods import mappings
+from stackweight.kubernetes.scalers import EVERY_CONTAINER
 from stackweight.timeline.facts import value_of
 from stackweight.timeline.links import Links, at, number, text
 from stackweight.timeline.readers.parts import joined
@@ -129,17 +130,54 @@ def _idle(
         )
     if low > 0 and number(attrs.get("idle_replicas")) != 0:
         return None
+    metrics = mappings(attrs.get("scaling_metrics"))
+    if metrics and all(_of_pods(m) for m in metrics):
+        return None  # KEDA's CPU and memory triggers can't start a first pod
     wait, poll = number(attrs.get("scaling_cooldown")), number(attrs.get("scaling_poll"))
-    main = next((m for m in mappings(attrs.get("scaling_metrics")) if "activation" in m), {})
+    main = next((m for m in metrics if "activation" in m), {})
     factor = 1.0
     if first is not None and first.target and number(main.get("value")):
         factor = first.target / (number(main.get("value")) or 1.0)
+    # The add-on tells KEDA of the first request; nobody has to look.
+    looks = value_of("keda.http_stream_s") if holds else value_of("keda.poll_s")
     return Idle(
         after=wait if wait is not None else value_of("keda.cooldown_s"),
         wakes_at=(number(main.get("activation")) or 0.0) * factor,
-        poll=poll if poll is not None else value_of("keda.poll_s"),
+        poll=poll if poll is not None and not holds else looks,
         holds=holds,
     )
+
+
+def _of_pods(metric: Mapping[str, Any]) -> bool:
+    return str(metric.get("kind")).startswith(("cpu", "memory"))
+
+
+def _resized_in(attrs: Mapping[str, Any]) -> tuple[list[str], str]:
+    """Return what a VerticalPodAutoscaler changes in a pod's containers, and within what sizes."""
+    policies = {str(p.get("container")): p for p in mappings(attrs.get("resize_policies"))}
+    names = [str(c.get("name")) for c in mappings(attrs.get("containers"))] or [EVERY_CONTAINER]
+    usual: Mapping[str, Any] = policies.get(EVERY_CONTAINER, {"resizes": ["cpu", "memory"]})
+    kinds: set[str] = set()
+    sizes: list[str] = []
+    for name in names:
+        policy = policies.get(name, usual)
+        own = [str(v) for v in policy.get("resizes") or []]
+        kinds.update(own)
+        for kind in own:
+            low, high = number(at(policy, "least", kind)), number(at(policy, "most", kind))
+            unit = "CPU" if kind == "cpu" else "GiB"
+            if high is not None:
+                bounds = f"{low:g} to {high:g}" if low is not None else f"up to {high:g}"
+                sizes.append(f"{name} {bounds} {unit}")
+    return sorted(kinds), f" ({', '.join(sizes)})" if sizes else ""
+
+
+_WHEN: Final[Mapping[str, str]] = {
+    "Initial": "when a pod starts",
+    "InPlace": "while it runs, without a restart",
+    "InPlaceOrRecreate": "while it runs, with a new pod where that doesn't work",
+}
+"""When a VerticalPodAutoscaler applies a new size; other modes evict the pod for it."""
 
 
 def resized(attrs: Mapping[str, Any]) -> Iterator[Unread]:
@@ -147,22 +185,22 @@ def resized(attrs: Mapping[str, Any]) -> Iterator[Unread]:
     source = text(attrs.get("resized_by"))
     if source is None:
         return
-    mode = text(attrs.get("resize_mode")) or "Auto"
-    kinds = [str(v) for v in attrs.get("resizes") or []]
+    mode = text(attrs.get("resize_mode")) or "Recreate"
+    kinds, within = _resized_in(attrs)
     if mode == "Off" or not kinds:
         return  # it only recommends
-    when = "when a pod starts" if mode == "Initial" else "while it runs"
+    when = _WHEN.get(mode, "while it runs, each time with a new pod in the place of the old one")
     names = " and ".join("CPU" if k == "cpu" else k for k in kinds)
     yield Unread(
         "a VerticalPodAutoscaler",
-        f"it changes what the pods ask for in {names} {when} (mode {mode}); the pods here keep "
-        "the size of the code",
+        f"it changes what the pods ask for in {names} {when} (mode {mode}){within}, from what "
+        "they used over days; the pods here keep the size of the code",
         source,
     )
     scaled = {
         "cpu" if str(m.get("kind")).startswith("cpu") else "memory"
         for m in mappings(attrs.get("scaling_metrics"))
-        if str(m.get("kind")).startswith(("cpu", "memory"))
+        if _of_pods(m)
     }
     both = sorted(scaled & set(kinds))
     if both and "scaled_by" in attrs:
@@ -195,7 +233,8 @@ def autoscaled(address: str, links: Links) -> Scaling | None:
     if keda:
         base = replace(base, name="KEDA")
     # The add-on's own proxy keeps requests until a pod is there; a Service just refuses them.
-    holds = _is(links, source, ("kubernetes_http_scaled_object",))
+    holds = attrs.get("scaling_holds") is True
+    holds = holds or _is(links, source, ("kubernetes_http_scaled_object",))
     base = _behaves(base, attrs.get("scaling_behavior"))
     rivals = attrs.get("scaled_by_all")
     if isinstance(rivals, list) and len(rivals) > 1:
@@ -215,6 +254,12 @@ def autoscaled(address: str, links: Links) -> Scaling | None:
         )
         return joined(replace(base, max=base.min), (), (), unread)
     rules = _rules(base, attrs, unread, keda=keda)
+    if keda and low <= 0 and rules and all(r.metric in ("cpu", "memory") for r in rules):
+        why = (
+            "it has only CPU or memory triggers and may go to zero pods, which KEDA refuses; one "
+            "pod is taken as the fewest (minReplicaCount: 1)"
+        )
+        unread.append(Unread("the way to zero pods", why, source))
     idle = _idle(attrs, low, rules[0] if rules else None, keda=keda, holds=holds)
     if high <= base.min and idle is None and not plans:
         return None if len(unread) == 0 else joined(base, (), (), unread)
@@ -245,15 +290,21 @@ def _rules(
             continue
         if found.note is not None:
             unread.append(Unread("a metric of the pod autoscaler", found.note, source))
+        window = number(metric.get("window")) or found.window
+        # A cached figure is as old as KEDA's last look.
+        poll = number(attrs.get("scaling_poll")) or value_of("keda.poll_s")
+        cached = metric.get("cached") is True
         rules.append(
             replace(
                 base,
+                period=max(base.period, poll) if cached else base.period,
+                window=window,
                 metric=found.metric,
                 target=found.target,
                 whole_group=found.group,
                 measures=str(metric.get("name") or metric.get("kind")),
                 # The length of a queue is asked for when the autoscaler looks, not kept.
-                delay=0.0 if found.metric == "queue" and keda else base.delay,
+                delay=0.0 if keda and found.metric in ("queue", "backlog") else base.delay,
             )
         )
     place = {name: n for n, name in enumerate(_FIRST)}

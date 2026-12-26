@@ -37,6 +37,10 @@ simulation of every request gives, and brings the result to pull requests and al
   of a HorizontalPodAutoscaler, KEDA's triggers, its HTTP add-on, cron hours and way to zero. What
   can't be followed is named with its resource and reason, and no other rule takes its place. See
   [the load model](https://morpheuslord.github.io/stackweight/reference/load-model/#autoscaling).
+- KEDA's triggers have the figures KEDA itself takes where the code gives none, and count the messages that
+  consumers have taken where KEDA does (`scaleOnInFlight`, `queueLengthStrategy`, `lagStrategy`,
+  `excludeUnacknowledged`). Also read: `useCachedMetrics`, `paused-scale-in` and `paused-scale-out`, the range of
+  a Prometheus query, and the HTTP add-on's `InterceptorRoute`.
 - Ansible: `autoscaling_group`, `ec2_launch_template`, `autoscaling_policy`,
   `autoscaling_scheduled_action`, `cloudwatch_metric_alarm`, `azure_rm_virtualmachinescaleset`,
   `azure_rm_autoscale` and Google Cloud's instance template, group manager and autoscaler make

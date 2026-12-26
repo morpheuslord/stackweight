@@ -79,6 +79,8 @@ class Tracker:
     _pending: deque[tuple[float, float, float]] = field(default_factory=deque)
     _calm: deque[tuple[float, float]] = field(default_factory=deque)
     _wishes: deque[tuple[float, float]] = field(default_factory=deque)
+    _parts: deque[float] = field(default_factory=deque)
+    _panics_until: float = -math.inf
 
     @property
     def due(self) -> float:
@@ -128,9 +130,22 @@ class Tracker:
             value = self._sum / self._seconds
             if rule.metric in _AT_THE_MOMENT:
                 value = metric + (before - metric) * left / step
-            wobble = math.sqrt(uneven / rule.period)
+            if rule.window > rule.period:
+                value = self._over_window(value, count)
+            wobble = math.sqrt(uneven / max(rule.period, rule.window))
             self._pending.append((now - left + rule.delay, value, wobble))
             self._sum = self._seconds = self._counted = 0.0
+
+    def _over_window(self, value: float, count: float) -> float:
+        """Return the average of the last ``window`` seconds, of which ``value`` is the end.
+
+        The metric's total is averaged and divided among the instances there are now.
+        """
+        parts, each = self._parts, 1.0 if self.is_shared else max(count, _SMALL)
+        parts.append(value * each)
+        if len(parts) > max(round(self.rule.window / self.rule.period), 1):
+            parts.popleft()
+        return math.fsum(parts) / len(parts) / each
 
     def read(self, group: Standing) -> None:
         """Use the next reading."""
@@ -141,6 +156,9 @@ class Tracker:
         self.over = self.over + 1 if high else 0
         self.under = self.under + 1 if low else 0
         self.wish = self._wish(value, group)
+        if rule.panic:
+            self._panicked(now, group)
+            return
         self.by_chance = self._chance(now, value, wobble)
         if self.by_chance:
             self.wish = max(self.wish, self._one_over(group))
@@ -148,6 +166,22 @@ class Tracker:
             self._wishes.append((now, self.wish))
             while self._wishes and self._wishes[0][0] <= now - rule.window_in:
                 self._wishes.popleft()
+
+    def _panicked(self, now: float, group: Standing) -> None:
+        """Count only from the moment a burst asks for many times the instances there are.
+
+        While that lasts, and for some time after, the highest count asked for stands.
+        """
+        rule, before = self.rule, max((w for _, w in self._wishes), default=0.0)
+        if self.wish >= rule.panic * max(group.ready, 1.0) - _SMALL:
+            self._panics_until = now + rule.panic_for
+        if now > self._panics_until:
+            self._wishes.clear()
+            self.over, self.wish = 0, 0.0
+            return
+        self.over, self.wish = rule.points_out, max(self.wish, before)
+        self._wishes.clear()
+        self._wishes.append((now, self.wish))
 
     def _sides(self, value: float) -> tuple[bool, bool]:
         """Return whether a reading asks for more and whether fewer would do."""
@@ -178,6 +212,8 @@ class Tracker:
     def removes(self) -> bool:
         """Whether it ever asks for fewer. One that never does has no say in removing."""
         rule = self.rule
+        if rule.panic:
+            return False
         some = rule.target is not None or rule.under > 0 or bool(rule.in_steps)
         return some and rule.in_select != "off" and rule.points_in < NEVER
 

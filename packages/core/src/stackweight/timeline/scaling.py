@@ -227,6 +227,11 @@ class Scaling:
             ``rated_cpu``.
         rated_cpu: For ``balancer_use`` by CPU: the CPU use the balancer calls full, in percent.
         cooldown_all: Adding also has to wait ``cooldown_out`` after a removal (Azure).
+        window: Seconds that each reading is the average of, where that is longer than ``period``
+            (Knative looks every 2 seconds at the average of the last 60).
+        panic: The rule only counts once it asks for this many times the instances there are, and
+            then for ``panic_for`` seconds, in which nothing is removed (Knative's panic mode).
+        panic_for: See ``panic``.
     """
 
     name: str
@@ -272,6 +277,9 @@ class Scaling:
     rated: float = 0.0
     rated_cpu: float = 100.0
     cooldown_all: bool = False
+    window: float = 0.0
+    panic: float = 0.0
+    panic_for: float = 0.0
 
     @property
     def acts(self) -> bool:

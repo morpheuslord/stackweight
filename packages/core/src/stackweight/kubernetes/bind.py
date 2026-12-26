@@ -51,6 +51,7 @@ from stackweight.kubernetes.pools import (
     read_node_group,
     read_pool,
 )
+from stackweight.kubernetes.scalers import ROUTE
 from stackweight.kubernetes.scheduling import asks_virtual_node, fargate_profile
 from stackweight.kubernetes.serverless import pod_bill
 from stackweight.kubernetes.services import SELF_MANAGED
@@ -100,8 +101,10 @@ _COPIED: Final = (
     ("formula", "scaling_formula"),
 )
 """An autoscaler's attributes that its workload gets, and their names there."""
-_RESIZED: Final = (("update_mode", "resize_mode"), ("resizes", "resizes"))
+_RESIZED: Final = (("update_mode", "resize_mode"), ("policies", "resize_policies"))
 """The same for a VerticalPodAutoscaler."""
+_ROUTES: Final = ("kubernetes_interceptor_route", "kubernetes_http_scaled_object")
+"""Objects of KEDA's HTTP add-on that have the figures a ScaledObject goes by."""
 
 
 @dataclass(slots=True)
@@ -369,6 +372,8 @@ class _Binder:
             resizes = scaler.type == "kubernetes_vertical_pod_autoscaler"
             if scaler.type not in SCALER_TYPES and not resizes:
                 continue
+            if _value(scaler, "only_routes") is True:
+                continue  # a ScaledObject of its own names it and has the numbers of pods
             space, _ = _name(scaler)
             type_ = KIND_TYPES.get(str(_value(scaler, "target_kind")), "")
             target = by_name.get((type_, space, str(_value(scaler, "target"))))
@@ -388,6 +393,12 @@ class _Binder:
             for name, there in _RESIZED if resizes else _COPIED:
                 if name in scaler.attributes:
                     copied[there] = scaler.attributes[name]
+            routed = (
+                None if resizes else self._routed(copied.get("scaling_metrics"), space, by_name)
+            )
+            if routed is not None:
+                copied["scaling_metrics"] = _derived(routed)
+                copied["scaling_holds"] = _derived(True)
             self.out.resources[target] = with_attributes(workload, copied)
         for address in scope.members:
             rollout = self.out.resources[address]
@@ -396,6 +407,32 @@ class _Binder:
                 self._hand_over(
                     rollout, by_name.get(("kubernetes_deployment", _name(rollout)[0], name))
                 )
+
+    def _routed(
+        self,
+        given: AttrValue | None,
+        space: str,
+        by_name: Mapping[tuple[str, str, str], str],
+    ) -> list[JSONValue] | None:
+        """Put the figures of the HTTP add-on's object in the place of the trigger that names it.
+
+        Returns:
+            The metrics, or None when no trigger names such an object of the stack.
+        """
+        metrics = mappings(plain_value(given)) if given is not None else []
+        out: list[JSONValue] = []
+        found = False
+        for metric in metrics:
+            name = metric.get(ROUTE)
+            held = next(
+                (a for t in _ROUTES if (a := by_name.get((t, space, str(name)))) is not None), None
+            )
+            if name is None or held is None:
+                out.append(dict(metric))
+                continue
+            found = True
+            out += [dict(m) for m in mappings(_value(self.out.resources[held], "metrics"))]
+        return out if found else None
 
     def _hand_over(self, rollout: Resource, deployment: str | None) -> None:
         """A Rollout that points at a Deployment runs its pods; the Deployment runs none."""

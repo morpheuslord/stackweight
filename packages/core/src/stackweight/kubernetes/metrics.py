@@ -26,6 +26,7 @@ type FollowedMetric = Literal[
     "requests",
     "concurrency",
     "queue",
+    "backlog",
     "queue_age",
     "waiting",
     "response_time",
@@ -45,6 +46,7 @@ class Followed:
         group: Whether the target is for all pods together.
         factor: What the metric's own figures are multiplied with.
         note: What had to be taken as given.
+        window: Seconds that the query averages over; 0 when it says none.
     """
 
     metric: FollowedMetric
@@ -52,6 +54,7 @@ class Followed:
     group: bool = False
     factor: float = 1.0
     note: str | None = None
+    window: float = 0.0
 
 
 _LATENCY: Final = re.compile(r"duration|latency|response_?time")
@@ -66,6 +69,7 @@ _QUEUED: Final = re.compile(
 _REQUESTS: Final = re.compile(r"request|http|rps|qps")
 _A_MINUTE: Final = re.compile(r"per_?min(ute)?(\b|_)|(\b|_)rpm(\b|_)")
 _INCREASE: Final = re.compile(r"increase\(.*\[(\d+)([smh])\]")
+_OVER: Final = re.compile(r"\b(?:rate|increase|avg_over_time)\(.*?\[(\d+)([smh])\]")
 _SECONDS: Final = {"s": 1.0, "m": 60.0, "h": 3600.0}
 
 
@@ -144,17 +148,22 @@ def follows(metric: Mapping[str, Any], attributes: Mapping[str, Any]) -> Followe
     if kind.startswith(("cpu_", "memory_")):
         return _resource(kind, target, metric, attributes)
     group = metric.get("of") == TOTAL
+    query = str(metric.get("query") or "").lower()
+    range_ = _OVER.search(query)
+    window = float(range_[1]) * _SECONDS[range_[2]] if range_ else 0.0
     if kind == "requests":
         return Followed("requests", target, group)
     if kind == "concurrency":
         return Followed("concurrency", target, group)
     if kind == "queue":
         return Followed("queue", target, group)
-    found = _named(f"{name} {metric.get('query') or ''}".lower())
+    if kind == "backlog":
+        return Followed("backlog", target, group)
+    found = _named(f"{name} {query}".lower())
     if isinstance(found, str):
         return f"{name}: {found}"
     if found[0].startswith(("response_time", "queue_age")) and not group:
         if kind == "pods" and found[0] != "queue_age":
-            return Followed(found[0], target * found[1], factor=found[1])
+            return Followed(found[0], target * found[1], factor=found[1], window=window)
         return f"{name}: its figure is divided by the number of pods, which is no response time"
-    return Followed(found[0], target * found[1], group, found[1])
+    return Followed(found[0], target * found[1], group, found[1], window=window)
