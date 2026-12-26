@@ -106,6 +106,23 @@ Three things are added to the textbook network:
 Instances that take their work from a queue serve one line together, because whoever is free takes
 the next message. Requests that a balancer hands out wait at the instance they were given to.
 
+### Messages taken in batches
+
+A worker that takes ten messages at once (`runtime.batch`) works on them one after the other. Those at
+the end of its batch wait although another worker may have nothing to do, so with the same number of
+messages there fewer workers are busy. The messages still come and go one by one, so the queue stays a
+birth and death process; what changes is how many workers are busy with `n` messages there. That comes
+from a chain over the messages there, the busy workers and the messages in line, with the sizes of the
+batches that come out of it. What each worker has left is not followed one by one: it is taken from
+those sizes, so that the wait by Little's law and the wait from what is ahead of a message agree. Up to
+8 workers and batches of 16 are followed. For more workers the figures go with the square root of
+their number (Halfin and Whitt, 1981); larger batches behave almost the same below 95% load.
+
+With 4 workers and batches of 10 at 85% load a message takes about 16% longer on average than with one
+message at a time. At low load most batches hold one message and nothing changes. The most the workers
+carry stays the same. When a batch is finished only as a whole (`done: together`, and always for a
+Lambda function), each message also waits for those after it.
+
 A limit on requests at once is the first to be full when its places run out with the queues there
 are, more than 3% before anything the requests wait for is full itself. Otherwise that thing is
 what fills the places, and it is named.
@@ -256,8 +273,8 @@ comes too late, and the overload lasts long after the load is back to normal.
 
 ### Autoscaling
 
-A rule reads the average metric once per period (the length of a queue at that moment), sees it
-`delay` seconds later, and acts after `points_out` readings over the target. New instances serve `ready_after` seconds after their
+A rule reads the average metric once per period (for a queue the messages in line at that moment,
+without those being worked on), sees it `delay` seconds later, and acts after `points_out` readings over the target. New instances serve `ready_after` seconds after their
 launch and are paid for from the launch. For target tracking the wanted count is
 `instances * metric / target`, rounded up. A CPU cannot be more than 100% busy, so with a target of 50% one
 decision at most doubles a group, however large the load is. That is why spikes outrun it.
@@ -277,9 +294,17 @@ decision at most doubles a group, however large the load is. That is why spikes 
 | DynamoDB | Provisioned, with or without auto scaling, or on-demand | 5 minutes of unused capacity saved; auto scaling after 2 minutes; on-demand serves twice its last peak at once |
 | Cosmos DB containers | `throughput` or the autoscale maximum | Reads and writes draw on the same request units, sized by the item; no saved capacity. A container that uses its database's throughput is a gap |
 
-When instances join a group that has a backlog, new requests are shared by all of them, but
-requests that already wait stay where they are, as behind a load balancer. Work from a queue is
-taken by whoever is free.
+When instances join a group that has a backlog, every one gets as many of the new requests, but
+requests that already wait stay where they are, as behind a load balancer. So the first ones stay
+full and may go on refusing while the new ones have room: their queues are followed apart until both
+are as long. Work from a queue is taken by whoever is free.
+
+**Chance adds instances too.** With few requests the CPU use of a quarter of a minute is not that of the
+hour: its relative variance is `(1 + Cs²)` over the number of requests in it. Two pods that need 48% on
+average, with a target of 50%, pass 55% in one reading of thirty. That adds a pod, and because the
+highest reading of the last five minutes decides when pods go, it stays. So an instance is added when a
+reading over the target is more likely than not in the time the rule looks back, and one is only taken
+away when the highest reading to expect in that time allows it.
 
 Not modelled: scheduled actions, predictive scaling, spot interruptions, Karpenter or cluster
 autoscaler choices between machine types, connections per target of a network load balancer,

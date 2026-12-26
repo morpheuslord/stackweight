@@ -11,6 +11,9 @@ came before it are summed up in its entry.
 
 ### Added
 
+- `runtime.batch`: workers that take several messages from a queue at once and work on them one after
+  the other, finished one by one or all together. A message then waits behind the others of its batch,
+  which the load model counts. The batch size of a Lambda event source mapping is read from the code.
 - Alerts for a project: the price goes up by an amount or a percentage, passes a budget, the system
   holds too few users, another part breaks first, prices are old, or a scan failed. Sent by mail, to
   Slack and to signed webhooks, once for each cause and once when it is over, with tries again, a log
@@ -308,6 +311,16 @@ came before it are summed up in its entry.
   the server had none.
 - Messages count properly ("1 resource"), name a file once, and a subnet that the code does not say is
   told as that. An alert that is over reads "No longer: ..." or "This has ended: ...".
+- When instances join a group with a backlog, the queues of the old and the new ones are followed apart.
+  Before, they were taken as one that could hold more than its limit, so for a moment too many requests
+  failed and answers took longer than a full queue allows.
+- Autoscalers that follow the CPU of a few instances add one by chance, as real ones do when a short
+  reading passes the target although the average doesn't.
+- Autoscaling over time follows its own clock and no longer that of the simulation's steps: readings come
+  every `period`, are used the moment they arrive, and instances serve from the step closest to when they
+  are ready. Before, a group grew up to two steps late and pods were read every 20 s instead of 15. The
+  length of a queue leaves out the messages that are being worked on, an instance that came late in a
+  period counts for the part it was there, and a pod that waited for a node starts when it has one.
 - Burstable databases (T3, T4g, Aurora too) and EKS nodes pay for the CPU time a load takes above their
   baseline, as machines do. A `db.t4g.medium` that uses one of its two vCPUs is $32.85 a month more
   in Mumbai. The T8i and T9g families are known.

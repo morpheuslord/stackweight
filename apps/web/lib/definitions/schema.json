@@ -95,6 +95,32 @@
         }
       ]
     },
+    "BatchDef": {
+      "additionalProperties": false,
+      "description": "Messages that a worker takes from a queue at once and works on one after the other.\n\nAttributes:\n    size: Most messages it takes.\n    done: ``each``: a message is finished when its own work is; ``together``: when the whole\n        batch is, as when a worker deletes all of them at the end.",
+      "properties": {
+        "done": {
+          "default": "each",
+          "enum": [
+            "each",
+            "together"
+          ],
+          "title": "Done",
+          "type": "string"
+        },
+        "size": {
+          "maximum": 10000,
+          "minimum": 1,
+          "title": "Size",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "size"
+      ],
+      "title": "BatchDef",
+      "type": "object"
+    },
     "Bytes": {
       "anyOf": [
         {
@@ -1068,8 +1094,19 @@
     },
     "RuntimeDef": {
       "additionalProperties": false,
-      "description": "How the resources a target matches do their work.\n\nAttributes:\n    target: The resources.\n    instances: How many instances each resource stands for, when its code does not say.\n    vcpus: CPUs of one instance, when its machine type is not known; 0.5 is half of one.\n    memory: Memory of one instance.\n    concurrency: Requests one instance works on at once (worker processes times threads).\n        Unlimited when not given.\n    variability: Spread of the time one piece of work takes: the standard deviation over\n        the average. 0 is always the same, 1 is the default.\n    order: ``shared``: work in progress shares the CPU (the default for CPU time);\n        ``in_order``: first come, first served (the default for everything else).\n    ready_after: Time from the launch of an instance to its first request.\n    cold_start: Time the first request of a new environment waits, for functions and\n        services that scale from zero.\n    scaling: How the number of instances changes.\n    hosts: The machines its instances run on, for containers.\n    connections: Its connection pools.\n    queue_limit: Requests that may wait at one instance before new ones are refused (a\n        listen backlog). As many as can still be answered in time when not given.\n    lock: The busiest row of a database.\n    hot_key: Share of a table's traffic that goes to its busiest partition key.\n    reuse_connections: Whether calls to other services keep their connections open for\n        the next call. Without it each call uses a new port.\n    unlimited_credits: For burstable sizes: keep bursting for a charge when the CPU\n        credits run out, instead of slowing down to the baseline.",
+      "description": "How the resources a target matches do their work.\n\nAttributes:\n    target: The resources.\n    instances: How many instances each resource stands for, when its code does not say.\n    vcpus: CPUs of one instance, when its machine type is not known; 0.5 is half of one.\n    memory: Memory of one instance.\n    concurrency: Requests one instance works on at once (worker processes times threads).\n        Unlimited when not given.\n    batch: Messages each of these takes from a queue at once, to work on them one after the\n        other; one of them when ``concurrency`` is not given.\n    variability: Spread of the time one piece of work takes: the standard deviation over\n        the average. 0 is always the same, 1 is the default.\n    order: ``shared``: work in progress shares the CPU (the default for CPU time);\n        ``in_order``: first come, first served (the default for everything else).\n    ready_after: Time from the launch of an instance to its first request.\n    cold_start: Time the first request of a new environment waits, for functions and\n        services that scale from zero.\n    scaling: How the number of instances changes.\n    hosts: The machines its instances run on, for containers.\n    connections: Its connection pools.\n    queue_limit: Requests that may wait at one instance before new ones are refused (a\n        listen backlog). As many as can still be answered in time when not given.\n    lock: The busiest row of a database.\n    hot_key: Share of a table's traffic that goes to its busiest partition key.\n    reuse_connections: Whether calls to other services keep their connections open for\n        the next call. Without it each call uses a new port.\n    unlimited_credits: For burstable sizes: keep bursting for a charge when the CPU\n        credits run out, instead of slowing down to the baseline.",
       "properties": {
+        "batch": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/BatchDef"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
         "cold_start": {
           "anyOf": [
             {

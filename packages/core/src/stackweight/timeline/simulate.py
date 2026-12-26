@@ -317,7 +317,7 @@ class _Simulation:
         ]
         self._starved(attempts)
         for scaler in self.scalers.values():
-            scaler.arrive(now)
+            scaler.arrive(now, step)
         for p, scaler in self.scalers.items():
             self.fleet[p] = scaler.ready
         for p, (nodes, i) in self.node_pools.items():
@@ -325,7 +325,7 @@ class _Simulation:
             system.ready[p] = float(nodes.ready[i])
             system.worker_use[p] = nodes.pressure(i)
         for s, scaler in self.tables.items():
-            scaler.arrive(now)
+            scaler.arrive(now, step)
             system.capacity[s] = scaler.ready
         self._prepare(now, attempts, step)
         offered = [a + o / step for a, o in zip(attempts, self.owed, strict=True)]
@@ -338,7 +338,8 @@ class _Simulation:
             outcome = self._step(offered, step)
         self._owe(offered, step)
         for p, scaler in self.scalers.items():
-            scaler.observe(end, step, self._metric(p, scaler, outcome, offered))
+            metric = self._metric(p, scaler, outcome, offered)
+            scaler.observe(end, step, metric, self._uneven(p, scaler, offered))
         for s, scaler in self.tables.items():
             used = system.used[s] / system.capacity[s] * 100 if system.capacity[s] else 0.0
             wanted = system.use[s] * 100
@@ -391,7 +392,7 @@ class _Simulation:
             *system.capacity, *system.credits, *system.level, *system.crowd, *system.inside,
         ]  # fmt: skip
         last = self.last
-        if last is not None and _same(state, last[0]):
+        if last is not None and not any(system.older) and _same(state, last[0]):
             kept = last[1]
             return Outcome(list(kept.served), list(kept.kept), list(kept.mean),
                            list(kept.variance))  # fmt: skip
@@ -573,7 +574,22 @@ class _Simulation:
             return arriving / max(warm, 1e-9)
         if name == "concurrency":
             return sum(outcome.served[i] * system.inside[i] / 1000 for i in here) / max(ready, 1e-9)
-        return self._waiting(p) / max(ready, 1e-9)
+        waiting = self._waiting(p)
+        if pool.workers is not None:  # a queue doesn't count the messages that are worked on
+            waiting -= system.occupied[p] * pool.workers * ready
+        return max(waiting, 0.0) / max(ready, 1e-9)
+
+    def _uneven(self, p: int, scaler: Scaler, offered: Sequence[float]) -> float:
+        """Return the relative variance by chance of a second of the CPU's use.
+
+        The work that comes in a time is a sum over random requests, so its variance is their
+        number times the average square of their work.
+        """
+        cpu = self.model.pools[p].cpu
+        if cpu is None or scaler.rule.metric != "cpu" or self.system.use[cpu] >= 1:
+            return 0.0
+        visits, _, spread = self.model.stations[cpu].mixed(list(offered))
+        return (1 + spread) / visits if visits > 0 else 0.0
 
     def _waiting(self, p: int) -> float:
         """Return the events waiting for a pool."""

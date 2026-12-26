@@ -77,17 +77,19 @@ def _in_turn(
     """
     left = list(accumulate(served))
     come = [there + gone for there, gone in zip(waiting, left, strict=True)]
+    half = [(before + after) / 2 for before, after in zip([0.0, *come], come, strict=False)]
+    half[0] = max(come[0] - served[0] / 2, 0.0)
     rate = max(served[-1], 1e-12) / step
     waits: list[float] = []
     ages: list[float] = []
-    for n, number in enumerate(come):
+    for n, number in enumerate(half):  # those that come in the middle of the step
         k = bisect_left(left, number, lo=n)
         if k >= len(left):  # it is still there when the run ends
             ends = (len(left) - 1) * step + (number - left[-1]) / rate
         else:
             before = left[k - 1] if k else 0.0
             ends = (k - 1) * step + step * (number - before) / max(left[k] - before, 1e-12)
-        waits.append(max(ends - n * step, 0.0))
+        waits.append(max(ends - (n - 0.5) * step, 0.0))
         first = bisect_left(come, left[n], hi=n + 1)
         ages.append(max(n - first, 0) * step)
     return waits, ages

@@ -709,6 +709,7 @@ runtime:
 | --- | --- |
 | `target` | The resources, written like [a relation's target](#targets) |
 | `concurrency` | Requests one instance works on at once: worker processes times threads. No limit when left out |
+| `batch` | Messages that one worker takes from a queue at once and works on one after the other: see [Messages in batches](#messages-in-batches) |
 | `instances`, `vcpus`, `memory` | The number and size of the instances, when the code does not say or the size is not known. `vcpus: 0.5` is half a CPU |
 | `variability` | Spread of the CPU work: the standard deviation over the average. 1 by default, 0 when every request costs the same |
 | `order` | `shared` (the default for CPU work) or `in_order`, for a program that does one thing at a time, such as Node.js. For a program with one event loop give it one CPU (`vcpus`) |
@@ -745,6 +746,29 @@ runtime:
   - {target: aws_dynamodb_table.orders, hot_key: 20%}
   - {target: aws_instance.batch, unlimited_credits: true}
 ```
+
+### Messages in batches
+
+A worker that reads a queue often gets several messages in one answer: up to 10 from SQS, more from
+other queues. It works through them alone, so the last ones wait even when another worker is idle.
+Say how many it takes with `batch`, and how many workers an instance has with `concurrency` (one when
+left out):
+
+```yaml
+runtime:
+  - {target: aws_instance.worker, concurrency: 8, batch: 10}
+  - {target: aws_ecs_service.mailer, concurrency: 4, batch: {size: 10, done: together}}
+```
+
+| Setting | Meaning |
+| --- | --- |
+| `size` | The most messages one worker takes at once; `batch: 10` is short for `batch: {size: 10}` |
+| `done` | `each` (the default): a message is finished when its own work is. `together`: when the whole batch is, as when a worker deletes all messages at the end |
+
+The steps of the action describe the work on one message. A worker that works on its messages side by
+side needs no `batch`: count them in `concurrency`. For a Lambda function the `batch_size` of its event
+source mapping is read from the code, and its messages are always done together. With a batching window
+the action describes a whole run: see `batch` under [Hand work on](getting-started/request-flow.md#hand-work-on-then).
 
 ### Scaling
 

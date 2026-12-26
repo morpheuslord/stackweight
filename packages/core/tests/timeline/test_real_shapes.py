@@ -71,3 +71,11 @@ def test_pods_wait_for_their_nodes_as_played() -> None:
     assert all(c.spike["same"] for c in found), "both fail requests, or neither does"
     assert all(abs(c.errors or 0.0) <= 0.03 for c in found)
     assert statistics.median(abs(c.spike["nodes"]) for c in found) <= 1
+
+
+@pytest.mark.parametrize("seed", [610037, 610005])
+def test_pods_that_join_full_ones_have_a_queue_of_their_own(seed: int) -> None:
+    """The first pods stay full and refuse; the new ones fill up from empty."""
+    found = compare_spike(counted_spike("autoscaled_pods", seed, runs=1))
+    assert abs(found.spike["worst"]) <= 0.10
+    assert abs(found.errors or 0.0) <= 0.02
