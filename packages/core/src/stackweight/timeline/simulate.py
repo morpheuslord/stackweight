@@ -364,7 +364,7 @@ class _Simulation:
             *system.capacity, *system.credits, *system.level, *system.crowd, *system.inside,
         ]  # fmt: skip
         last = self.last
-        if last is not None and _same(state, last[0]):
+        if last is not None and not any(system.older) and _same(state, last[0]):
             kept = last[1]
             return Outcome(list(kept.served), list(kept.kept), list(kept.mean),
                            list(kept.variance))  # fmt: skip

@@ -13,10 +13,10 @@ without one the steady state of the given rates is worked out.
 from __future__ import annotations
 
 import math
-from collections.abc import Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from functools import lru_cache, partial
-from typing import Final
+from typing import Final, NamedTuple
 
 from stackweight.timeline.facts import value_of
 from stackweight.timeline.growing import refused_at_rest
@@ -43,9 +43,10 @@ _QUIET: Final = 0.9
 """Under this utilisation a queue settles within a step, so its state needs no history."""
 _SHEDS: Final = 0.05
 """A queue that refuses this much is full most of the time, not by chance."""
+_ALIKE: Final = 0.05
+"""Queues that differ by less than this part are taken as one."""
 _LONGEST_MS: Final = 1e9
 _CONNECTIONS: Final = "pool_connections"
-_ALL_BUSY: Final = 0.98
 _ONE_LINE: Final = 256
 """Places up to which instances that share a queue are taken as one; with more the difference
 between one line and several is lost."""
@@ -82,6 +83,24 @@ class _Stream:
         if self.use <= 0 or (self.came == 1.0 and self.own == 1.0):
             return self.came
         return departing(self.servers, self.use, self.came, self.own, use)
+
+
+class _Queue(NamedTuple):
+    """The queue of one instance after a step.
+
+    Attributes:
+        present: Requests in and before it.
+        finished: Requests a second it finished.
+        full: The most it can.
+        lost: Share of what came that was not let in.
+        failed: Share of what came that failed.
+    """
+
+    present: float
+    finished: float
+    full: float
+    lost: float
+    failed: float
 
 
 @dataclass(slots=True)
@@ -125,10 +144,9 @@ class System:
         crowd: Requests in and before the instances of a pool with limited workers, each.
         held_at_rest: How long an event holds each connection pool when nothing queues, by action.
         occupied: Share of a pool's workers, or of the runs it may have, that are taken.
-        left: Requests that wait at the instances there were before the last ones were added.
-            New instances take new requests; those that already wait stay where they are.
-        left_at: The number of those instances.
-        joined: How many of them, per instance, became part of the common queue this step.
+        older: Instances that had a backlog when others were added, by pool: how many, and the
+            requests in and before each. New instances take new requests; those that already wait
+            stay where they are, so the queues differ until both are as long.
         wobble: How much of the queue at each station is chance (:class:`Moved`); the rest is there
             for sure, so a measurement of it is too.
         door_wobble: The same for the queue before the instances of a pool with limited workers.
@@ -157,9 +175,7 @@ class System:
         self.crowd = [0.0] * len(pools)
         self.worker_use = [0.0] * len(pools)
         self.occupied = [0.0] * len(pools)
-        self.left = [0.0] * len(pools)
-        self.left_at = [1.0] * len(pools)
-        self.joined = [0.0] * len(pools)
+        self.older: list[list[tuple[float, float]]] = [[] for _ in pools]
         self.warmth = self._shown = 0.0
         self.actions = model.actions
         self.wobble = [1.0] * len(stations)
@@ -425,18 +441,15 @@ class System:
         before, pool = self.ready[p], self.model.pools[p]
         if ready == before:
             return
-        ratio = before / ready if ready > 0 else 1.0
-        if ratio < 1 and pool.cpu is not None and not pool.backlog_only:
+        if ready > before and pool.cpu is not None and not pool.backlog_only:
             self._leave_behind(p, before)
+        elif self.older[p]:  # the requests of an instance that stops go to the others
+            self._even_out(p)
+        ratio = before / ready if ready > 0 else 1.0
         for s in pool.stations:
             if self.model.stations[s].per_instance:
                 self.level[s] *= ratio
         self.crowd[p] *= ratio
-        if ratio > 1:  # the requests of an instance that stops go to the others
-            self.crowd[p] += self.left[p] / ready
-            if pool.cpu is not None:
-                self.level[pool.cpu] += self.left[p] / ready
-            self.left[p] = 0.0
         self.ready[p] = max(ready, 1e-9)
 
     def _leave_behind(self, p: int, before: float) -> None:
@@ -444,41 +457,73 @@ class System:
         pool = self.model.pools[p]
         cpu = pool.cpu if pool.cpu is not None else 0
         workers = pool.workers is not None
-        present = self.crowd[p] if workers else self.level[cpu]
+        there = self.crowd if workers else self.level
+        at = p if workers else cpu
         usual = pool.workers or in_system(self.model.stations[cpu].servers, _usual(1.0))
-        extra = present - usual
-        if extra <= 0:
+        if there[at] <= usual:
             return
-        if workers:
-            self.crowd[p] -= extra
-        self.level[cpu] = max(0.0, self.level[cpu] - extra)
-        self.left_at[p] = before if self.left[p] <= 0 else self.left_at[p]
-        self.left[p] += extra * before
+        newest = before - sum(count for count, _ in self.older[p])
+        self.older[p].append((newest, there[at]))
+        there[at] = 0.0
+        self.level[cpu] = 0.0
+
+    def _even_out(self, p: int) -> None:
+        """Forget which instances have the longer queues; each has the average of all."""
+        pool, total = self.model.pools[p], self.ready[p]
+        there, at = (self.crowd, p) if pool.workers is not None else (self.level, pool.cpu or 0)
+        newest = total - sum(count for count, _ in self.older[p])
+        waiting = sum(count * present for count, present in self.older[p])
+        there[at] = (waiting + max(newest, 0.0) * there[at]) / total
+        self.older[p] = []
 
     def _work_off(
-        self, p: int, full: float, finished: float, length: float | None
+        self,
+        p: int,
+        users: Mapping[int, float],
+        kept: list[float],
+        move: Callable[[float], Moved],
+        hold: Callable[[float, float], tuple[float, float, float]],
+        newest: _Queue,
     ) -> tuple[float, float]:
-        """Let the older instances work on what they have left.
+        """Let the queues of the older instances go their own way.
+
+        Every instance gets as many requests, whatever waits at it. What was worked out for the
+        newest holds for all; this is by how much the older ones differ.
+
+        Args:
+            p: The pool.
+            users: The chance that a request of each action is in its queue.
+            kept: Share of the events that did not fail, by action.
+            move: Moves a queue over the step.
+            hold: Applies the limits to its length and what it refused.
+            newest: The queue of the newest instances.
 
         Returns:
-            Requests finished per second in all, and how long an average arrival waits behind
-            the rest, in milliseconds.
+            Requests finished per second in all beyond those of the newest, and how much longer
+            an average arrival waits, in milliseconds.
         """
-        self.joined[p] = 0.0
-        if self.left[p] <= 0 or length is None or full <= 0:
-            return 0.0, 0.0
-        there, before = self.left_at[p], self.left[p]
-        done = min(before, max(0.0, full - finished) * length * there)
-        rest = before - done
-        if finished > _ALL_BUSY * full:
-            # Every instance has its own backlog by now. The older requests are served first and
-            # as many new ones wait in their place, so they are part of the common queue.
-            swapped = min(rest, finished * length * there)
-            rest -= swapped
-            self.joined[p] = swapped / self.ready[p]
-        self.left[p] = rest if rest > 1e-6 else 0.0
-        ahead = (before + self.left[p]) / 2 / there / full * 1000
-        return done / length, ahead * min(1.0, there / self.ready[p])
+        total = self.ready[p]
+        rest = max(total - sum(count for count, _ in self.older[p]), 0.0)
+        extra = refused = 0.0
+        let_in = [(rest * (1 - newest.lost), newest.present)]
+        still: list[tuple[float, float]] = []
+        for count, before in self.older[p]:
+            moved = move(before)
+            present, lost, failed = hold(moved.present, moved.refused)
+            extra += count * (moved.use * newest.full - newest.finished)
+            refused += count / total * (failed - newest.failed)
+            let_in.append((count * (1 - lost), present))
+            still.append((count, present))
+        for a, meets in users.items():
+            kept[a] *= max(1 - meets * refused / max(1 - newest.failed, 1e-9), 0.0)
+        arrivals = sum(n for n, _ in let_in)
+        longer = 0.0
+        if arrivals > 0:
+            average = sum(n * there for n, there in let_in) / arrivals
+            longer = (average - newest.present) / newest.full * 1000
+        apart = max(_ALIKE * max(there for _, there in still), 1.0)
+        self.older[p] = [x for x in still if abs(x[1] - newest.present) > apart]
+        return extra, longer
 
     # Queues ----------------------------------------------------------------------------------
 
@@ -649,17 +694,10 @@ class System:
         finished = share_used * full
         dropped = 0.0
         if length is not None and not pool.backlog_only:
-            present, dropped = self._give_up(
-                {a: self._meets(index, a) for a in users},
-                kept,
-                present,
-                arriving,
-                full,
-                servers,
-                length,
-                pool,
-                refused,
-            )
+            queue = (arriving, full, servers, length, pool)
+            hold = partial(self._held_back, *queue, min(self.at_rest[a] for a in users))
+            met = {a: self._meets(index, a) for a in users}
+            present, dropped, failed = self._give_up(met, kept, hold, present, refused)
         if index in self.bounded:
             present = min(present, self.bounded[index][2])
         self.level[index] = present
@@ -685,9 +723,10 @@ class System:
         self.used[index] = finished * mean * count
         if length is not None:
             extra = 0.0
-            if index == pool.cpu and self.left[station.pool] > 0:
-                extra, ahead = self._work_off(station.pool, full, finished, length)
-                self.level[index] += self.joined[station.pool]
+            if index == pool.cpu and self.older[station.pool] and full > 0:
+                move = partial(_moved, level, arriving, full, length, room)
+                newest = _Queue(present, finished, full, dropped, failed)
+                extra, ahead = self._work_off(station.pool, met, kept, move, hold, newest)
                 self.used[index] += extra * mean
                 busy.backlog_ms += ahead
                 busy.stretch += ahead * full / 1000 / servers
@@ -737,17 +776,10 @@ class System:
         )
         dropped = 0.0
         if length is not None and not pool.backlog_only:
-            present, dropped = self._give_up(
-                {a: self._meets(index, a) for a in users},
-                kept,
-                present,
-                arriving,
-                full,
-                station.servers,
-                length,
-                pool,
-                refused,
-            )
+            queue = (arriving, full, station.servers, length, pool)
+            hold = partial(self._held_back, *queue, min(self.at_rest[a] for a in users))
+            met = {a: self._meets(index, a) for a in users}
+            present, dropped, _ = self._give_up(met, kept, hold, present, refused)
         finished = used * full
         _, within, taken = inside.at(used)
         if wobble is not None:
@@ -888,19 +920,36 @@ class System:
 
     def _give_up(
         self,
-        users: dict[int, float],
+        users: Mapping[int, float],
         kept: list[float],
+        hold: Callable[[float, float], tuple[float, float, float]],
         present: float,
+        refused: float,
+    ) -> tuple[float, float, float]:
+        """Apply a queue's limits to it, and count what they fail.
+
+        ``users`` holds the chance that a request of each action is in this queue. The rest is
+        that of :meth:`_held_back`, which ``hold`` is.
+        """
+        held, lost, failed = hold(present, refused)
+        if lost > _SHEDS or held < present:
+            self.shed.update(users)
+        for a, meets in users.items():
+            kept[a] *= 1 - meets * failed
+        return held, lost, failed
+
+    def _held_back(
+        self,
         arriving: float,
         full: float,
         servers: int,
         length: float,
         pool: Pool,
-        refused: float = 0.0,
-    ) -> tuple[float, float]:
+        rest_ms: float,
+        present: float,
+        refused: float,
+    ) -> tuple[float, float, float]:
         """Apply a queue's limit and the callers' patience to a queue that has grown.
-
-        ``users`` holds the chance that a request of each action is in this queue.
 
         Requests ``refused`` a second met a queue that was full at that moment, by chance or
         because it nearly always is.
@@ -909,28 +958,21 @@ class System:
         when that is less) and refuses the rest. An application that goes on working on
         requests whose caller has gone has no such bound: its queue grows, and once the wait
         is longer than anyone's patience every answer is wasted.
+
+        Returns:
+            Its length, the share of what comes that is not let in, and the share that fails.
         """
-        rest = min((self.at_rest[a] for a in users), default=0.0) / 1000
-        in_time = max(max(self.patience_s - rest, 0.0) * full, servers)
+        in_time = max(max(self.patience_s - rest_ms / 1000, 0.0) * full, servers)
         limited = pool.queue_limit is not None
         most = min(in_time, (pool.queue_limit or 0.0) + servers) if limited else in_time
         lost = min(refused / arriving, 1.0) if arriving > 0 else 0.0
-        if lost > 0:
-            for a, meets in users.items():
-                kept[a] *= 1 - meets * lost
-            if lost > _SHEDS:
-                self.shed.update(users)
         if present <= most:
-            return present, lost
+            return present, lost, lost
         if self.model.clients.abandoned_work and not (limited and most < in_time):
-            for a, meets in users.items():
-                kept[a] *= 1 - meets
-            return present, lost
+            return present, lost, 1.0
         gone = min(1.0, (present - most) / (arriving * length)) if arriving > 0 else 1.0
-        self.shed.update(users)
-        for a, meets in users.items():
-            kept[a] *= 1 - meets * gone
-        return most, 1 - (1 - lost) * (1 - gone)
+        lost = 1 - (1 - lost) * (1 - gone)
+        return most, lost, lost
 
     @staticmethod
     def _waits(
@@ -1051,17 +1093,10 @@ class System:
         dropped = 0.0
         finished = used * full
         if length is not None and not pool.backlog_only and total > 0:
-            present, dropped = self._give_up(
-                dict.fromkeys(here, 1.0),
-                kept,
-                present,
-                arriving,
-                full,
-                places,
-                length,
-                pool,
-                refused,
-            )
+            queue = (arriving, full, places, length, pool)
+            hold = partial(self._held_back, *queue, min(self.at_rest[a] for a in here))
+            met = dict.fromkeys(here, 1.0)
+            present, dropped, failed = self._give_up(met, kept, hold, present, refused)
         self._press(behind, full * count, demanded)
         self.crowd[p] = present / together
         _, within, taken = inside.at(used)
@@ -1071,8 +1106,12 @@ class System:
         if cpu is not None:
             self.wobble[cpu] = self.door_wobble[p]
         self.occupied[p] = 1.0 if over else min(within / places, 1.0)
-        extra, ahead = self._work_off(p, full / together, finished / together, length)
-        self.crowd[p] += self.joined[p]
+        extra = ahead = 0.0
+        if self.older[p] and full > 0 and length is not None and hold is not None:
+            room = _room(pool, places)
+            move = partial(_let_through, inside, arriving, length, room)
+            newest = _Queue(present, finished, full, dropped, failed)
+            extra, ahead = self._work_off(p, met, kept, move, hold, newest)
         self.waiting[p] = (1.0, _LONGEST_MS, 0.0)
         if not over:
             usually, held, _ = inside.at(_usual(demanded))
@@ -1497,6 +1536,25 @@ def _sliced_level(limit: float, work: float, spread: float, use: float) -> float
     found: Standstill = standstill(limit, work, spread, use, period)
     # The formula stops short of a full limit; from there on the queue grows as any other.
     return use * limit * (1 + found.chance * found.mean / work) if use < 0.999 else math.inf
+
+
+def _moved(
+    level: Callable[[float], float],
+    arriving: float,
+    full: float,
+    length: float,
+    room: float,
+    present: float,
+) -> Moved:
+    """Move the queue of one older instance over a step."""
+    return settle(level, present, arriving, full, length, room)
+
+
+def _let_through(
+    inside: Workers, arriving: float, length: float, room: float, present: float
+) -> Moved:
+    """Move the requests in and before one older instance with limited workers over a step."""
+    return _moved(lambda x: inside.at(x)[0], arriving, inside.full_rate, length, room, present)
 
 
 def _level_at_once(crowd: Workers, spread: float, use: float) -> float:

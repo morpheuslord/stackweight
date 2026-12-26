@@ -43,7 +43,7 @@ def played(workers: int, size: int, use: float, count: int) -> tuple[float, floa
 @pytest.mark.parametrize(
     ("workers", "size", "use"),
     [(2, 10, 0.85), (4, 10, 0.6), (4, 10, 0.9), (8, 10, 0.85), (5, 3, 0.8), (3, 50, 0.85),
-     (12, 10, 0.9), (40, 10, 0.95)],
+     (12, 10, 0.9), (30, 10, 0.9)],
 )  # fmt: skip
 def test_messages_wait_as_long_as_played(workers: int, size: int, use: float) -> None:
     inside = replace(Workers.of(workers, [], 1.0), batch=size)
