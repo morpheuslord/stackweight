@@ -168,17 +168,6 @@ def desired_count(properties: Properties) -> Any:  # noqa: ANN401
     return Documented(1)
 
 
-def launch_type(properties: Properties) -> Any:  # noqa: ANN401
-    """Fargate or EC2, from the launch type or the capacity providers named instead."""
-    if properties.get("LaunchType") is not None:
-        return properties["LaunchType"]
-    strategy = _items(properties.get("CapacityProviderStrategy"))
-    names = [str(plain(s.get("CapacityProvider"))) for s in strategy]
-    if not names:
-        return None
-    return "FARGATE" if all(n.startswith("FARGATE") for n in names) else "EC2"
-
-
 def _camel(value: Any) -> Any:  # noqa: ANN401
     """Write container settings as the ECS API does, with small first letters."""
     if isinstance(value, Mapping):
@@ -374,7 +363,6 @@ HOOKS: Final[dict[str, HookFunction]] = {
     "template_tags": template_tags,
     "mixed_instances": mixed_instances,
     "desired_count": desired_count,
-    "launch_type": launch_type,
     "container_definitions": container_definitions,
     "batch_container": batch_container,
     "apprunner_source": apprunner_source,

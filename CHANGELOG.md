@@ -36,6 +36,9 @@ Terraform code is read closer to what Terraform itself makes of it:
 - CloudFormation: a nested stack's template was also counted as a stack of its own, so everything in it was
   counted twice, when the template that nests it is JSON on one line, has more than 600 characters after
   `TemplateURL`, or takes the location from a parameter, a map or `Fn::Join`.
+- ECS services that run on their cluster's default capacity providers were free in Terraform, where those are
+  set by `aws_ecs_cluster_capacity_providers`. A service's own providers now win over the cluster's.
+- CloudFormation: tasks on `FARGATE_SPOT` were priced as tasks on demand.
 
 ## [1.0.2] - 2026-12-26
 

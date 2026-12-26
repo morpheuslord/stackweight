@@ -233,9 +233,26 @@
   via: [replicate_source_db]
   target: aws_db_instance
   value: "attrs.engine_version"
+# In Terraform the capacity providers of a cluster are a resource of their own.
+- type: aws_ecs_cluster
+  attribute: default_capacity_provider_strategy
+  via: [cluster_name]
+  reverse: true
+  target: aws_ecs_cluster_capacity_providers
+  value: "attrs.default_capacity_provider_strategy"
 # A service that names no launch type runs on its cluster's default capacity provider.
 - type: aws_ecs_service
   attribute: launch_type
   via: [cluster]
   target: aws_ecs_cluster
-  value: "attrs.default_capacity_provider_strategy.all(s, s.capacity_provider.startsWith('FARGATE')) ? 'FARGATE' : 'EC2'"
+  unless: [capacity_provider_strategy]
+  value: >-
+    !attrs.default_capacity_provider_strategy.all(s, s.capacity_provider.startsWith('FARGATE')) ? 'EC2'
+    : attrs.default_capacity_provider_strategy.exists(s, s.capacity_provider == 'FARGATE') ? dyn('FARGATE') : null
+# Its split matters only with Fargate Spot, whose tasks have another price.
+- type: aws_ecs_service
+  attribute: capacity_provider_strategy
+  via: [cluster]
+  target: aws_ecs_cluster
+  unless: [launch_type]
+  value: "attrs.default_capacity_provider_strategy.exists(s, s.capacity_provider == 'FARGATE_SPOT') ? attrs.default_capacity_provider_strategy : null"

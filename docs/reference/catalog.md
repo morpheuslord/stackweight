@@ -372,6 +372,10 @@ launch template. `links.yaml` copies such a value along the reference:
 the target's attributes. A value the code sets on the resource itself is never replaced. When
 the target sets a block with one unknown argument, the known ones are still copied.
 
+With `reverse: true` the reference goes the other way: `via` names the attributes of the target
+that point at this resource, as `aws_ecs_cluster_capacity_providers` points at its cluster.
+`unless` lists attributes that switch the rule off when the code sets one of them.
+
 ## Expansion rules
 
 ```yaml

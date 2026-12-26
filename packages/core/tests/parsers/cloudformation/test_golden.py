@@ -97,7 +97,9 @@ def test_fargate_service_asks_for_its_network_once() -> None:
     worker = found["aws_ecs_task_definition.WorkerTask"]
     assert (value(worker, "cpu"), value(worker, "memory")) == ("512", "1024")
     service = found["aws_ecs_service.WorkerService"]
-    assert (value(service, "launch_type"), value(service, "desired_count")) == ("FARGATE", 1)
+    assert value(service, "desired_count") == 1
+    (strategy,) = value(service, "capacity_provider_strategy")
+    assert strategy["capacity_provider"].startswith("FARGATE")
     assert service.attributes["desired_count"].source is Source.DEFAULT
     orders = found["aws_dynamodb_table.Orders"]
     assert (value(orders, "read_capacity"), value(orders, "write_capacity")) == (50, 25)
