@@ -62,6 +62,7 @@ _NOT_COUNTED: Final = frozenset(
         "resource_without_type",
         "stack_set_targets",
         "template_missing",
+        "too_many_resources",
         "too_many_stacks",
         "unsupported_provider",
         "unsupported_resource_type",

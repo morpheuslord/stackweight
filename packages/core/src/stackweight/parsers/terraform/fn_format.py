@@ -13,6 +13,7 @@ from stackweight.parsers.terraform.fnbase import HclFunction, fn
 from stackweight.parsers.terraform.hclvalues import (
     EvalError,
     HclValue,
+    checked_text,
     format_number,
     to_bool,
     to_json_value,
@@ -47,6 +48,7 @@ def format_string(template: str, args: list[HclValue]) -> str:
             raise EvalError(f"format: not enough arguments for {match.group(0)}")
         used.add(next_arg)
         out.append(_verb(verb, flags, width, precision, args[next_arg]))
+        checked_text(sum(map(len, out)) if len(out[-1]) > 1000 else 0)
         next_arg += 1
     out.append(template[position:])
     if len(used) < len(args):

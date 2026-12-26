@@ -6,7 +6,13 @@ from collections.abc import Callable
 
 from stackweight.models.values import Unknown, first_unknown
 from stackweight.parsers.terraform.access import iteration_pairs
-from stackweight.parsers.terraform.hclvalues import HclValue, find_unknown, to_bool, to_string
+from stackweight.parsers.terraform.hclvalues import (
+    HclValue,
+    checked_text,
+    find_unknown,
+    to_bool,
+    to_string,
+)
 from stackweight.parsers.terraform.scope import Scope
 from stackweight.parsers.terraform.syntax import Node, Template, TemplateFor, TemplateIf
 
@@ -39,6 +45,7 @@ def render(template: Template, evaluate: NodeEvaluator, scope: Scope) -> str | U
 
 def _joined(pieces: list[str | Unknown]) -> str | Unknown:
     unknown = first_unknown(*pieces)
+    checked_text(sum(len(p) for p in pieces if isinstance(p, str)))
     if unknown is None:
         return "".join(p for p in pieces if isinstance(p, str))
     texts = [p.text if isinstance(p, Unknown) else p for p in pieces]

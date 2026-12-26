@@ -11,6 +11,7 @@ import json
 import math
 from collections.abc import Mapping
 from dataclasses import dataclass
+from typing import Final
 
 from stackweight.errors import StackweightError
 from stackweight.models.values import JSONValue, Unknown
@@ -19,6 +20,14 @@ from stackweight.parsers.terraform.precise import Precise, exact, read_number
 type HclValue = (
     bool | int | float | str | list[HclValue] | dict[str, HclValue] | Unknown | Assumed | None
 )
+
+
+MAX_TEXT: Final = 16 * 1024 * 1024
+"""Longest text an expression may build."""
+MAX_VALUES: Final = 500_000
+"""Most values a list or a map may hold, those in the lists and maps inside it included."""
+CHARACTERS_PER_VALUE: Final = 64
+"""How much text counts as one more value."""
 
 
 class EvalError(StackweightError):
@@ -159,6 +168,40 @@ def type_name(value: HclValue) -> str:
     if isinstance(value, dict):
         return "object"
     return "unknown"
+
+
+def limited(value: HclValue) -> HclValue:
+    """Return ``value``, or an unknown in its place when it holds too much to be worked with.
+
+    Lists and maps are shared, not copied, so one that doubles with every local takes no room
+    until something walks through all of it. Each is therefore looked at once here.
+    """
+    sizes: dict[int, int] = {}
+
+    def size(item: HclValue) -> int:
+        if isinstance(item, str):
+            return 1 + len(item) // CHARACTERS_PER_VALUE
+        if not isinstance(item, list | dict):
+            return 1
+        found = sizes.get(id(item))
+        if found is None:
+            children = item if isinstance(item, list) else item.values()
+            found = sizes[id(item)] = 1 + sum(map(size, children))
+        return found
+
+    if isinstance(value, list | dict) and size(value) > MAX_VALUES:
+        return Unknown.of(f"more than {MAX_VALUES} values in lists and maps")
+    return value
+
+
+def checked_text(size: int) -> None:
+    """Refuse a text before it is built.
+
+    Raises:
+        EvalError: when it would have more than :data:`MAX_TEXT` characters.
+    """
+    if size > MAX_TEXT:
+        raise EvalError(f"a text would be longer than {MAX_TEXT} characters")
 
 
 def find_unknown(value: HclValue) -> Unknown | None:

@@ -12,7 +12,6 @@ expression for reference extraction.
 from __future__ import annotations
 
 import json
-import math
 from dataclasses import replace
 from typing import Any
 
@@ -35,6 +34,7 @@ from stackweight.parsers.terraform.scope import Preevaluated, Scope
 
 _EXPANSION_KEYS = ("count", "for_each")
 MAX_INSTANCES = 10_000
+_MOST_SHOWN = 1e15
 
 
 class ExpandedInstance(BaseModel):
@@ -172,10 +172,11 @@ def _keys(attribute: str, value: HclValue) -> list[tuple[int | str, HclValue]] |
             value = to_number(value)
         except EvalError:
             return Unknown.of(f"count must be a whole number, got {type_name(value)}")
-        if value < 0 or not math.isfinite(value) or int(value) != value:
-            return Unknown.of(f"count must be a whole number of zero or more, got {value}")
         if value > MAX_INSTANCES:
-            return Unknown.of(f"count of {int(value)} is over the limit of {MAX_INSTANCES}")
+            shown = f"count of {int(value)}" if value < _MOST_SHOWN else "count"
+            return Unknown.of(f"{shown} is over the limit of {MAX_INSTANCES}")
+        if value < 0 or int(value) != value:
+            return Unknown.of(f"count must be a whole number of zero or more, got {value}")
         return [(i, i) for i in range(int(value))]
     if isinstance(value, dict | list) and len(value) > MAX_INSTANCES:
         return Unknown.of(f"for_each of {len(value)} items is over the limit of {MAX_INSTANCES}")

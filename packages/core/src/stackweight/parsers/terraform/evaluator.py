@@ -33,6 +33,7 @@ from stackweight.parsers.terraform.hclvalues import (
     type_name,
 )
 from stackweight.parsers.terraform.loader import BLOCK_MARKER, LABELS_KEY
+from stackweight.parsers.terraform.precise import checked_size
 from stackweight.parsers.terraform.references import reference_keys
 from stackweight.parsers.terraform.scope import Preevaluated, Provenance, Scope
 from stackweight.parsers.terraform.syntax import (
@@ -355,7 +356,10 @@ class TerraformEvaluator:
             if unknown is not None:
                 return unknown
         try:
-            return function(*args)
+            result = function(*args)
+            if isinstance(result, int):
+                checked_size(result)
+            return result
         except (ValueError, TypeError, IndexError, KeyError, OverflowError) as exc:
             raise EvalError(f"{node.name}: {exc}") from exc
 

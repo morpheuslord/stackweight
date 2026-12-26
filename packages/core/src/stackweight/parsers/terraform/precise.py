@@ -16,6 +16,7 @@ from typing import Final
 
 _BITS: Final = 512
 _MAX_EXPONENT: Final = 300
+_MAX_BITS: Final = 2 * 1024
 _NUMBER: Final = re.compile(r"[+-]?(?:[0-9]+\.?[0-9]*|\.[0-9]+)(?:[eE][+-]?[0-9]{1,9})?")
 _WHOLE: Final = re.compile(r"[+-]?[0-9]+")
 
@@ -50,7 +51,18 @@ def _rounded(value: Fraction) -> Fraction:
 def number(value: Fraction) -> int | float:
     """Return a result rounded, as an ``int`` when it is whole."""
     value = _rounded(value)
+    checked_size(value.numerator)
     return value.numerator if value.denominator == 1 else Precise(value)
+
+
+def checked_size(value: int) -> None:
+    """Refuse a whole number that no size or count can be, and that takes long to write out.
+
+    Raises:
+        ValueError: when it is too large.
+    """
+    if value.bit_length() > _MAX_BITS:
+        raise ValueError("the number is too large")
 
 
 def exact(value: int | float) -> Fraction:
@@ -75,7 +87,9 @@ def read_number(text: str) -> int | float:
         ValueError: when the text is no number, or one too large to count with.
     """
     if _WHOLE.fullmatch(text):
-        return int(text)
+        whole = int(text)
+        checked_size(whole)
+        return whole
     if not _NUMBER.fullmatch(text):
         raise ValueError("not a number")
     if abs(Decimal(text).adjusted()) > _MAX_EXPONENT:

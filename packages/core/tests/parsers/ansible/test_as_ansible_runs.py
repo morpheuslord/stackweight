@@ -445,3 +445,21 @@ def test_a_play_with_a_misspelled_keyword_is_told(tmp_path: Path) -> None:
     assert buckets(stack) == []
     (warning,) = stack.warnings
     assert (warning.code, warning.what) == ("ansible_play_key", "task of a play")
+
+
+def test_task_files_that_import_each_other_twice(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """They double with every level: 20 levels would be a million task files."""
+    monkeypatch.setattr("stackweight.parsers.ansible.tasks.MAX_INCLUDED_FILES", 50)
+    site = "- hosts: web\n  tasks:\n    - import_tasks: t.yml\n"
+    stack = parse(tmp_path, {"site.yml": site, "t.yml": "- import_tasks: t.yml\n" * 2})
+    assert "more than 50 task files; the rest is not counted" in {w.message for w in stack.warnings}
+
+
+def test_a_list_that_doubles_with_every_variable(tmp_path: Path) -> None:
+    doubled = "".join(f"    l{i}: '{{{{ [l{i - 1}, l{i - 1}] }}}}'\n" for i in range(1, 40))
+    site = f"- hosts: web\n  vars:\n    l0: [1, 2]\n{doubled}  tasks:\n    - {BUCKET}\n"
+    stack = parse(tmp_path, {"site.yml": site.replace("{{ v }}", "{{ l39 | length }}")})
+    (bucket,) = stack.resources
+    assert "template blocked" in str(bucket.attributes["bucket"].reason)

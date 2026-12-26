@@ -14,7 +14,9 @@ see the [security policy](project/security.md).
   linked template, read files only inside the stack and never read environment variables. The
   work, text, nesting, stacks and loops of one template are capped. User regular
   expressions in stacks run with a time limit. Instance counts, loop lengths, string widths
-  and set products are capped.
+  and set products are capped, and so are the modules and resources of a Terraform root (50,000), the text
+  (16 MiB) and the values (500,000) that one Terraform expression makes, the size of a file (5 MiB) and the
+  task files of a playbook (5,000).
 - **Sandboxed Ansible templates.** Jinja templates render in Jinja's immutable sandbox.
   Lookups (`lookup`, `query`) are never evaluated, so templates cannot read files, the
   environment or the network. Includes, imports, macros and nested loops are refused;

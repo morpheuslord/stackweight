@@ -28,6 +28,7 @@ from lark.exceptions import LarkError, UnexpectedInput
 from pydantic import BaseModel, ConfigDict, Field
 
 from stackweight.characters import load_json
+from stackweight.ingest.tree import MAX_TEMPLATE_BYTES
 from stackweight.models.parsed_stack import StackWarning
 from stackweight.models.values import Origin
 from stackweight.parsers.terraform.overrides import LABELS, apply_overrides, is_override_file
@@ -185,6 +186,12 @@ def _is_config_file(name: str) -> bool:
 
 
 def _load_file(file: Path, rel: str, config: ModuleConfig) -> list[RawBlock] | None:
+    if file.stat().st_size > MAX_TEMPLATE_BYTES:
+        message = f"it is larger than {MAX_TEMPLATE_BYTES // (1024 * 1024)} MiB. Split it"
+        config.warnings.append(
+            StackWarning(code="unreadable_file", message=message, origin=Origin(file=rel))
+        )
+        return None
     try:
         text = file.read_text(encoding="utf-8-sig")
     except (UnicodeDecodeError, OSError) as exc:

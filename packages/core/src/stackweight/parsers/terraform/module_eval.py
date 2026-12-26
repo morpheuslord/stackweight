@@ -9,8 +9,9 @@ from __future__ import annotations
 
 import os
 from collections.abc import Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
+from typing import Final
 
 from stackweight.catalog.schema import DataSourceAssumption
 from stackweight.hiding.values import Hider
@@ -26,6 +27,7 @@ from stackweight.parsers.terraform.hclvalues import (
     EvalError,
     HclValue,
     from_json_value,
+    limited,
 )
 from stackweight.parsers.terraform.instances import InstanceBuilder, scope_value
 from stackweight.parsers.terraform.loader import BlockKind, ModuleConfig, RawBlock, load_module
@@ -53,6 +55,10 @@ from stackweight.parsers.terraform.vartypes import TypeConverter
 MODULE_META = frozenset({"source", "version", "providers", "count", "for_each", "depends_on"})
 
 
+MAX_BLOCKS: Final = 50_000
+"""Most modules and resources, each instance counted, that one root may make."""
+
+
 @dataclass(slots=True)
 class ParseState:
     """Everything one parse collects across modules."""
@@ -73,6 +79,21 @@ class ParseState:
     missing: dict[tuple[str, str, Origin], int] = field(default_factory=dict)
     states: list[StateStore] = field(default_factory=list)
     hider: Hider = field(default_factory=Hider)
+    built: int = 0
+
+    def full(self, origin: Origin) -> bool:
+        """Count one more module or resource; past the limit, say so once and return ``True``.
+
+        Modules that call others twice double with every level, which no machine gets through.
+        """
+        self.built += 1
+        if self.built == MAX_BLOCKS + 1:
+            message = f"more than {MAX_BLOCKS} modules and resources; the rest is left out"
+            origin = Origin(file=origin.file, line=origin.line)
+            self.warnings.append(
+                StackWarning(code="too_many_resources", message=message, origin=origin)
+            )
+        return self.built > MAX_BLOCKS
 
     def load(self, path: Path) -> ModuleConfig:
         """Load a module directory once and record its files and warnings."""
@@ -266,6 +287,7 @@ class ModuleEvaluator:
         if node.startswith("local."):
             name = node.removeprefix("local.")
             detail = self.ev.evaluate_detailed(block.body[name], self.scope)
+            detail = replace(detail, value=limited(detail.value))
             self.local_targets[name] = self._collect(block.body[name], self.scope)
             if not poisoned:
                 self.local[name] = self.state.hider.named(detail.value, name)
@@ -282,6 +304,8 @@ class ModuleEvaluator:
         instances = expand_resource(block, self.scope, self.ev, self.call.prefix)
         built: list[tuple[ExpandedInstance, HclValue]] = []
         for inst in instances:
+            if self.state.full(block.origin):
+                break
             result = self.builder.build(block, inst, self.providers)
             built.append((inst, result.value))
             self.state.unknowns.extend(result.unknowns)
@@ -338,6 +362,8 @@ class ModuleEvaluator:
         self, block: RawBlock, inst: ExpandedInstance
     ) -> tuple[HclValue, dict[str, list[str]]]:
         state, name = self.state, block.labels[0]
+        if state.full(block.origin):
+            return Unknown.of(f"more than {MAX_BLOCKS} modules and resources"), {}
         source = self.ev.evaluate(inst.body.get("source"), inst.scope)
         if not isinstance(source, str):
             return self._unresolved(block, inst, "module source must be a literal string")
@@ -350,9 +376,10 @@ class ModuleEvaluator:
             state.warnings.append(cycle)
             return Unknown.of(cycle.message), {}
         inputs = {
-            k: self.ev.evaluate_detailed(v, inst.scope)
+            k: replace(found, value=limited(found.value))
             for k, v in inst.body.items()
             if k not in MODULE_META
+            for found in (self.ev.evaluate_detailed(v, inst.scope),)
         }
         mapping = inst.body.get("providers")
         child = ModuleCall(
@@ -386,7 +413,7 @@ class ModuleEvaluator:
         for block in self.call.config.blocks:
             if block.kind is BlockKind.OUTPUT:
                 expr = block.body.get("value")
-                outputs[block.labels[0]] = self.ev.evaluate(expr, self.scope)
+                outputs[block.labels[0]] = limited(self.ev.evaluate(expr, self.scope))
                 targets[block.labels[0]] = self._collect(expr, self.scope)
         return ModuleResult(outputs, targets)
 

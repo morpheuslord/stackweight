@@ -18,6 +18,7 @@ lookups) make the rendered value ``Unknown`` with a reason; nothing is guessed.
 
 from __future__ import annotations
 
+import itertools
 import math
 import re
 import time
@@ -66,6 +67,8 @@ type Rendered = JSONValue | Unknown | list[Rendered] | dict[str, Rendered]
 MAX_TEMPLATE_CHARS = 65_536
 """Longest template text compiled."""
 
+MAX_VALUES = 500_000
+"""Most values a template's result may hold: a list of a list twice doubles with every variable."""
 MAX_VARIABLE_DEPTH = 50
 """Deepest chain of variables that refer to other variables."""
 
@@ -334,7 +337,12 @@ def _plain(value: object) -> Rendered:
     return str(value)
 
 
-def _from_native(value: object, depth: int = 0) -> Rendered:
+def _from_native(value: object, depth: int = 0, seen: Iterator[int] | None = None) -> Rendered:
+    """Return a template's result as plain data; ``seen`` counts everything in it."""
+    seen = itertools.count(1) if seen is None else seen
+    if next(seen) > MAX_VALUES:
+        msg = f"template blocked: more than {MAX_VALUES} values in lists and mappings"
+        raise TemplateBlocked(msg)
     if isinstance(value, UnknownValue):
         return value.unknown
     if isinstance(value, Undefined):
@@ -351,11 +359,11 @@ def _from_native(value: object, depth: int = 0) -> Rendered:
     if value is None or isinstance(value, bool | int | float):
         return _plain(value)
     if isinstance(value, Mapping):
-        return {_name(k): _from_native(v, depth + 1) for k, v in value.items()}
+        return {_name(k): _from_native(v, depth + 1, seen) for k, v in value.items()}
     if isinstance(value, list | tuple | range) or _is_iterator(value):
         items: list[Rendered] = []
         for item in cast(Iterable[object], value):
-            items.append(_from_native(item, depth + 1))
+            items.append(_from_native(item, depth + 1, seen))
             limit_size(len(items))
         return items
     return Unknown.of(f"template result is not data: {type(value).__name__}")

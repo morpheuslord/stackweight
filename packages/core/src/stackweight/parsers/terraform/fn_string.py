@@ -18,6 +18,7 @@ from stackweight.parsers.terraform.fnbase import HclFunction, arity, fn
 from stackweight.parsers.terraform.hclvalues import (
     EvalError,
     HclValue,
+    checked_text,
     to_number,
     to_string,
     type_name,
@@ -60,7 +61,9 @@ def _indent(*args: HclValue) -> HclValue:
     if not 0 <= width <= MAX_INDENT:
         raise EvalError(f"indent: width must be between 0 and {MAX_INDENT}")
     pad = " " * width
-    return _text("indent", args[1]).replace("\n", "\n" + pad)
+    text = _text("indent", args[1])
+    checked_text(len(text) + text.count("\n") * width)
+    return text.replace("\n", "\n" + pad)
 
 
 @fn("join")
@@ -73,6 +76,7 @@ def _join(*args: HclValue) -> HclValue:
         if not isinstance(value, list):
             raise EvalError(f"join: expected a list, got {type_name(value)}")
         items.extend(_text("join", item) for item in value)
+    checked_text(sum(map(len, items)) + len(separator) * len(items))
     return separator.join(items)
 
 
@@ -175,10 +179,12 @@ def _replace(*args: HclValue) -> HclValue:
     if len(search) > 1 and search.startswith("/") and search.endswith("/"):
         compiled = _compile("replace", search[1:-1])
         template = _go_replacement(replacement, compiled)
+        checked_text((len(text) + 1) * (len(replacement) + 1) if len(replacement) > 1000 else 0)
         try:
             return compiled.sub(template, text, timeout=REGEX_TIMEOUT_SECONDS)
         except TimeoutError as exc:
             raise EvalError("replace: pattern took too long to match") from exc
+    checked_text(len(text) + (text.count(search) if search else len(text) + 1) * len(replacement))
     return text.replace(search, replacement)
 
 

@@ -54,6 +54,9 @@ _BUILTIN = frozenset(
 )  # fmt: skip
 MAX_INCLUDE_DEPTH = 20
 """Deepest chain of task includes followed."""
+MAX_INCLUDED_FILES = 5_000
+"""Most task files read, one that is included again counted again: files that include each other
+twice double with every level."""
 
 type IncludeReader = Callable[[str, str, str], tuple[str, list[Any]] | None]
 """Reads an included task file: (file of the including task, name written, folder that names
@@ -95,6 +98,7 @@ class TaskFlattener:
         self.known = known_modules
         self.include = include
         self.warnings: list[StackWarning] = []
+        self.includes = 0
         self._by_short: dict[str, list[str]] = {}
         for fqcn in sorted(known_modules):
             self._by_short.setdefault(fqcn.rsplit(".", 1)[-1], []).append(fqcn)
@@ -142,6 +146,12 @@ class TaskFlattener:
         if not isinstance(name, str) or "{{" in name:
             message = f"task include with a templated file name not followed: {name}"
             self._lost(ctx.file, line, message, "an included task file")
+            return []
+        self.includes += 1
+        if self.includes > MAX_INCLUDED_FILES:
+            if self.includes == MAX_INCLUDED_FILES + 1:
+                message = f"more than {MAX_INCLUDED_FILES} task files; the rest is not counted"
+                self._lost(ctx.file, line, message, "more task files")
             return []
         if ctx.depth >= MAX_INCLUDE_DEPTH:
             message = f"task includes nested more than {MAX_INCLUDE_DEPTH}"

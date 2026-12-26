@@ -72,6 +72,10 @@ Terraform code is read closer to what Terraform itself makes of it:
 
 Other fixes:
 
+- Terraform and Ansible code that doubles with every line, such as a local that holds the last one twice, a module
+  that calls the next one twice or a task file that imports itself twice, ends at a limit that is told. Before,
+  the scan took all memory or never ended. The limits: 50,000 modules and resources in one root, 16 MiB of text or
+  500,000 values in one Terraform value, 5,000 task files, and 5 MiB in one `.tf` file, as in other formats.
 - Ansible: a play with a keyword that Ansible does not know, such as `task` for `tasks`, is told. Before, its tasks
   were missing without a word.
 - Files that look like infrastructure code and can't be read are named, and count as left out: a template or
