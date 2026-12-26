@@ -97,6 +97,7 @@ Terraform code is read closer to what Terraform itself makes of it:
 - **Azure load balancers** are charged by the rules in the code: nothing without one, and each rule after the
   fifth. The figure `rules_beyond_included` is gone. An **AKS** cluster pays for the load balancer it makes, 18.25
   dollars a month, also when its workloads are not in the stack.
+- **SNS FIFO topics** pay their own rates, for requests and for the payload (`received_bytes_per_month`).
 
 ## [1.0.2] - 2026-12-26
 

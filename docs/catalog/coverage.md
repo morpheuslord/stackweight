@@ -251,7 +251,7 @@ Do not edit it by hand.
 | `aws_sfn_state_machine` | `state_transitions` (usage), `express_requests` (usage), `express_duration` (usage) |
 | `aws_shield_protection` | `protected_transfer` (usage) |
 | `aws_shield_subscription` |  |
-| `aws_sns_topic` | `publish_requests` (usage) |
+| `aws_sns_topic` | `publish_requests` (usage), `fifo_publish_requests` (usage), `fifo_publish_data` (usage) |
 | `aws_spot_fleet_request` |  |
 | `aws_spot_instance_request` |  |
 | `aws_sqs_queue` | `requests` (usage) |

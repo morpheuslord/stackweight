@@ -278,6 +278,21 @@ resource "azurerm_kubernetes_cluster" "routed" {
             ("azurerm_kubernetes_cluster.routed", "node_os_disk_months"): "19.71",
         },
     ),
+    # 100 million messages of 2 KB: 0.30 a million, and 0.017 a GB. Nothing is free.
+    "sns_fifo_topic": Case(
+        AWS
+        + """
+resource "aws_sns_topic" "f" {
+  name       = "f.fifo"
+  fifo_topic = true
+}
+""",
+        {
+            ("aws_sns_topic.f", "fifo_publish_requests"): "30.00",
+            ("aws_sns_topic.f", "fifo_publish_data"): "3.24",
+        },
+        {"aws_sns_topic.f": {"publishes_per_month": 1e8, "received_bytes_per_month": 1e8 * 2048}},
+    ),
 }
 
 
