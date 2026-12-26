@@ -14,7 +14,7 @@ from decimal import Decimal
 from typing import Final
 
 from stackweight.history.model import Capacity, Change, LoadScene, Step
-from stackweight.history.plain import whole_users
+from stackweight.history.plain import few, whole_users
 from stackweight.history.words import money, number
 
 __all__ = ["biggest", "change_markdown", "escape", "headline", "load_sentence", "smaller"]
@@ -60,12 +60,19 @@ def headline(change: Change) -> str:
             f"cost not known: {what} no price any more "
             f"({money(before)} before, {money(after)} without)"
         )
+    if change.not_known and change.delta_usd == 0:
+        has = "has" if len(change.not_known) == 1 else "have"
+        return (
+            f"cost not known: {few(change.not_known)} {has} no known price "
+            f"({money(after)} a month without)"
+        )
+    without = f", not counting {few(change.not_known)}" if change.not_known else ""
     if change.delta_usd == 0:
         return f"no change, {money(after)} a month"
     share = f", {abs(change.delta_usd) / before:.0%}" if before > 0 else ""
     word = "more" if change.delta_usd > 0 else "less"
     size = money(abs(change.delta_usd))
-    return f"{size} a month {word} ({money(before)} to {money(after)}{share})"
+    return f"{size} a month {word} ({money(before)} to {money(after)}{share}){without}"
 
 
 def _users(value: float | None) -> str:
@@ -196,6 +203,8 @@ def change_markdown(change: Change, *, title: str = "Cost and load") -> str:
     unpriced = [f"- {escape(label)}" for label in change.after.unpriced]
     have = "1 resource has" if len(unpriced) == 1 else f"{len(unpriced)} resources have"
     lines += _folded(f"{have} a part with no known price", unpriced)
+    lost = [f"- {escape(name)}" for name in change.after.left_out]
+    lines += _folded("In the code but not read or not known, so not in the total", lost)
     if change.grouped:
         lines += ["", "Some rows stand for several edits; together they add up exactly."]
     return "\n".join(lines) + "\n"

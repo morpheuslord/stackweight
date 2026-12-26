@@ -90,6 +90,11 @@ def _load() -> _Map:
     return _Map(cities, places, azure, ms)
 
 
+def known_regions(provider: str) -> list[str]:
+    """Return the regions of a cloud whose place is known; empty for a platform without any."""
+    return sorted(region for name, region in _load().cities if name == provider)
+
+
 def city_of(provider: str, region: str) -> str | None:
     """Return the city a region is in, when it is known."""
     return _load().cities.get((provider, region.lower()))

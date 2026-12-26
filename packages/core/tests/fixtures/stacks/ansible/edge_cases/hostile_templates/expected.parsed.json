@@ -275,12 +275,13 @@
   ],
   "warnings": [
     {
-      "code": "ansible_task_skipped",
-      "message": "included task file not read: ../../../../../../etc/hosts",
+      "code": "ansible_tasks_missing",
+      "message": "included task file not read, so its tasks are not counted: ../../../../../../etc/hosts",
       "origin": {
         "file": "site.yml",
         "line": 29
-      }
+      },
+      "what": "task file ../../../../../../etc/hosts"
     }
   ]
 }

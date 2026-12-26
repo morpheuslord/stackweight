@@ -400,6 +400,10 @@ def _show_scan(look: Look, new: bool) -> None:
         for line in lines:
             say(line)
         say()
+    if look.after is not None and look.after.left_out:
+        for x in look.after.left_out:
+            say(typer.style(x.said, fg=typer.colors.YELLOW))
+        say()
     if look.note is not None:
         say(look.note)
     lost = lost_names(look)
@@ -431,6 +435,7 @@ def _checks(look: Look) -> tuple[list[str], list[str]]:
         odd += [lack] if lack else []
         if not lack:
             odd += unpriced_words(after)
+        odd += [x.said for x in after.left_out]
     elif look.note is not None:
         odd.append(look.note[0].lower() + look.note[1:].removesuffix("."))
     if look.load_yaml is None:

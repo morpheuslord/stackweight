@@ -14,7 +14,7 @@ import { lineDiff } from "@/lib/history/diff";
 import { pressure, rangeFor, rateText } from "@/lib/history/flow";
 import { delta, dollars, listed, plural, scanOption, users } from "@/lib/history/format";
 import { deltaOf, lastSet, scanBefore } from "@/lib/history/life";
-import { covers, hoursText, limitPairs, stairs } from "@/lib/history/load";
+import { covers, hoursText, limitFor, limitPairs, stairs } from "@/lib/history/load";
 import { nameProblem } from "@/lib/history/names";
 import { railOf } from "@/lib/history/rail";
 import { pickSides, sideOf } from "@/lib/history/sides";
@@ -303,6 +303,24 @@ describe("load on both sides", () => {
       ["db", 2, 0.6],
       ["cache", null, 0.9],
     ]);
+  });
+
+  it("keeps servers that share the work one part when one of them comes or goes", () => {
+    const group = (used: number, ...members: string[]): Limit => ({
+      ...limit(members[0] ?? "", used),
+      members,
+    });
+    const before = cap([group(0.46, "a", "b")]);
+    const after = cap([group(0.31, "b", "c")]);
+    const [pair, ...more] = limitPairs({ before, after });
+    expect(more).toEqual([]);
+    expect([pair?.before?.used, pair?.after?.used]).toEqual([0.46, 0.31]);
+    const one = changeBetween(14, 21).scenes[0];
+    if (!one?.fixes[0]) throw new Error("no fix");
+    const fix = { ...one.fixes[0], before: before.limits, after: after.limits };
+    expect(stairs({ ...one, before, after, fixes: [fix] })[0]?.worst?.used).toBe(0.31);
+    expect(limitFor(after, "c")?.used).toBe(0.31);
+    expect(limitFor(after, "a")).toBeNull();
   });
 
   it("walks from correction to correction and always knows the fullest part", () => {

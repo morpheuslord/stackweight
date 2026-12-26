@@ -28,7 +28,7 @@ __all__ = [
     "subnet_count",
 ]
 
-from stackweight.models.resource import Resource
+from stackweight.models.resource import NOT_SET, Resource
 from stackweight.models.values import AttrValue, JSONValue, Source, Unknown
 
 
@@ -130,6 +130,8 @@ def subnet_count(resource: Resource) -> int | Unknown:
     """
     value = resource.placement.subnet_id
     if value.is_unknown:
+        if value.reason == NOT_SET:
+            return Unknown.of("the code does not say its subnets")
         return Unknown.of(value.reason or "subnets not known")
     if isinstance(value.value, list):
         return len({str(v) for v in value.value})

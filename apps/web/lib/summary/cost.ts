@@ -3,7 +3,15 @@ import type { Evaluation, GraphView, UnpricedNote } from "../api/types";
 import { dataSize, money, percent } from "../format";
 import { providerLabel } from "../providers";
 import { clause, humanise, named } from "./names";
-import { listOf, plain, plural, type Point, type Sentence, type Summary } from "./text";
+import {
+  leftOutNames,
+  listOf,
+  plain,
+  plural,
+  type Point,
+  type Sentence,
+  type Summary,
+} from "./text";
 
 const TOP = 5;
 
@@ -51,6 +59,7 @@ export function costSummary(view: GraphView, evaluation: Evaluation): Summary {
     (i) => i.component_id === FREE_ALLOWANCE_COMPONENT && i.monthly !== null && i.monthly < 0,
   );
   const allowed = -allowances.reduce((s, i) => s + (i.monthly ?? 0), 0);
+  const lost = est.coverage.left_out.reduce((n, x) => n + x.count, 0);
   const range = est.range.high - est.range.low > 1;
   const lead: Sentence =
     unpriced > 0 && total <= 0
@@ -58,7 +67,7 @@ export function costSummary(view: GraphView, evaluation: Evaluation): Summary {
           `The monthly cost is unknown: nothing is priced yet (${plural(unpriced, "resource")} without a price).`,
         ]
       : [
-          unpriced > 0 ? "At least " : "About ",
+          unpriced + lost > 0 ? "At least " : "About ",
           `${money(total)} a month`,
           range
             ? `, between ${money(est.range.low)} and ${money(est.range.high)} depending on usage`
@@ -67,6 +76,9 @@ export function costSummary(view: GraphView, evaluation: Evaluation): Summary {
           allowed > 0 ? ` That is after ${money(allowed)} of free allowances.` : "",
           unpriced > 0
             ? ` ${plural(unpriced, "resource")} ${unpriced === 1 ? "has" : "have"} no price yet, so the real total is higher.`
+            : "",
+          lost > 0
+            ? ` The code asks for more that is not in the total: ${leftOutNames(est.coverage.left_out)}.`
             : "",
         ];
 

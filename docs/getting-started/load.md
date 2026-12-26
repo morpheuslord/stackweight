@@ -196,7 +196,7 @@ Coverage: 93% of resources (1 priced, 3 with assumptions, 3 free, 0 not priced, 
 Not in the total: 2 charges have no price, on resources that are priced otherwise
 Not priced:
   aws_lb.web (aws.lb_capacity_units): unknown_input: usage figure active_connections is not set for aws_lb.web
-  aws_lb.web (aws.public_ipv4): unknown_input: not set
+  aws_lb.web (aws.public_ipv4): unknown_input: the code does not say its subnets
 
 Bottlenecks (5 of 5, by peak use):
 RANK  RESOURCE              DIMENSION     PEAK USE  SATURATION SCALE

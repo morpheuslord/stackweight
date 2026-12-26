@@ -13,6 +13,7 @@ import { dollars, plural, users, whole } from "@/lib/history/format";
 import {
   band,
   covers,
+  isAbout,
   hoursText,
   keyOf,
   limitFor,
@@ -503,12 +504,15 @@ function LoadMap({
         const limit = limitFor(cap, r.address);
         const was = limit
           ? (scene.before.limits.find(
-              (l) => l.dimension === limit.dimension && covers(l.address, r.address),
+              (l) => l.dimension === limit.dimension && isAbout(l, r.address),
             ) ?? null)
           : null;
         const fixes =
           view === "fixes"
-            ? scene.fixes.flatMap((f, i) => (covers(f.address, r.address) ? [i + 1] : []))
+            ? scene.fixes.flatMap((f, i) => {
+                const own = f.after.find((l) => l.address === f.address) ?? f;
+                return isAbout(own, r.address) ? [i + 1] : [];
+              })
             : [];
         return [
           r.address,

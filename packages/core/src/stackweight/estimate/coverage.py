@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Mapping, Sequence
 from decimal import Decimal
 from typing import Final
 
 from stackweight.estimate.components import PricedComponent
 from stackweight.estimate.model import Coverage, LineItem, ResourceState, Totals
+from stackweight.models.left_out import LeftOut
 
 __all__ = ["compute_coverage", "compute_totals", "reason_code"]
 
@@ -26,6 +27,7 @@ def compute_coverage(
     states: Mapping[str, ResourceState],
     reasons: Mapping[str, str],
     items: Iterable[LineItem] = (),
+    left_out: Sequence[LeftOut] = (),
 ) -> Coverage:
     """Count resources per state and compute the coverage score.
 
@@ -38,6 +40,7 @@ def compute_coverage(
         states: State per resource address.
         reasons: Reason per resource address; unpriced reasons are counted by their code.
         items: The line items, for the charges without a price.
+        left_out: What the code asks for that is no resource; nothing of it is covered.
     """
     charges: dict[str, list[int]] = {}
     for item in items:
@@ -54,7 +57,7 @@ def compute_coverage(
             unpriced[code] = unpriced.get(code, 0) + 1
     covered = sum(counts[state] for state in _COVERED)
     missing = [(total, without) for total, without in charges.values() if without]
-    considered = len(states) - counts[ResourceState.EXCLUDED]
+    considered = len(states) - counts[ResourceState.EXCLUDED] + sum(x.count for x in left_out)
     lost = sum(without / total for total, without in missing)
     return Coverage(
         counts=counts,
@@ -62,6 +65,7 @@ def compute_coverage(
         score=(covered - lost) / considered if considered else 1.0,
         partly_priced=len(missing),
         charges_without_price=sum(without for _, without in missing),
+        left_out=list(left_out),
     )
 
 

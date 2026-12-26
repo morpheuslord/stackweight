@@ -83,7 +83,9 @@ def google(kind: str, name: str, **attributes: object) -> Resource:
 
 def estimate(resources: list[Resource], *commitments: Commitment) -> Estimate:
     catalog = Catalog.load_builtin()
-    graph = build_graph(ParsedStack.model_construct(resources=resources, edges=[]), catalog)
+    graph = build_graph(
+        ParsedStack.model_construct(resources=resources, edges=[], warnings=[]), catalog
+    )
     adjustments = PricingAdjustments(commitments=list(commitments), free_allowances=False)
     return EstimateEngine(catalog, Prices()).estimate(graph, {}, adjustments)  # type: ignore[arg-type]
 
@@ -199,7 +201,9 @@ def test_a_shorter_month_shortens_what_is_billed_by_the_hour() -> None:
     vm = google("google_compute_instance", "vm", machine_type="e2-standard-4")
     disk = google("google_compute_disk", "disk", size=100, type="pd-ssd")
     catalog = Catalog.load_builtin()
-    graph = build_graph(ParsedStack.model_construct(resources=[vm, disk], edges=[]), catalog)
+    graph = build_graph(
+        ParsedStack.model_construct(resources=[vm, disk], edges=[], warnings=[]), catalog
+    )
     engine = EstimateEngine(catalog, Prices())  # type: ignore[arg-type]
     est = engine.estimate(graph, {}, PricingAdjustments(month_hours=672))
     by_id = {i.component_id: i.quantity for i in est.line_items if i.address != "adjustment.gcp"}

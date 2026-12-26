@@ -361,7 +361,12 @@ def _group(address: str) -> str:
     return re.sub(r"\[[^\]]*\]$", "", address)
 
 
-def find_edits(both: Both, catalog: Catalog, moved: Callable[[str], bool]) -> list[Edit]:
+def find_edits(
+    both: Both,
+    catalog: Catalog,
+    moved: Callable[[str], bool],
+    team: Callable[[EditKind, str], object] | None = None,
+) -> list[Edit]:
     """Return the edits between the two versions, like ones together, in address order.
 
     Args:
@@ -369,6 +374,8 @@ def find_edits(both: Both, catalog: Catalog, moved: Callable[[str], bool]) -> li
         catalog: Provider defaults, to compare resources of different frameworks.
         moved: Whether a resource costs or holds something else now. A resource that is only
             written in another framework is an edit when it does.
+        team: What a resource belongs to. The same thing done to several of one team is one edit;
+            by default those of one block with a count are a team.
     """
     groups: dict[tuple[object, ...], Edit] = {}
     for address in sorted(both.addresses):
@@ -394,7 +401,13 @@ def find_edits(both: Both, catalog: Catalog, moved: Callable[[str], bool]) -> li
         else:  # pragma: no cover - every address is on one side at least
             continue
         what = tuple((c.name, repr(c.before), repr(c.after)) for c in changes)
-        key = (kind, resource.deployment, _group(address), what, _size(resource))
+        key = (
+            kind,
+            resource.deployment,
+            team(kind, address) if team is not None else _group(address),
+            what,
+            _size(resource),
+        )
         found = groups.get(key)
         if found is None:
             groups[key] = Edit(kind, [address], changes, resource)

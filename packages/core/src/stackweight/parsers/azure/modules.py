@@ -71,6 +71,7 @@ def find_module(deployment: Deployment, instance: Instance) -> Found | Blank:
             "next to the file to include them",
             deployment.template.file,
             instance.declared.line,
+            f"module {source.path}",
         )
         return _missing(f"module {source.path} is not in the stack")
     if source.value is not None:
@@ -119,6 +120,7 @@ def _linked(deployment: Deployment, instance: Instance, link: Any) -> Found | Bl
         "resources are not in the estimate",
         deployment.template.file,
         instance.declared.line,
+        f"linked template {shown}".rstrip(),
     )
     return _missing(f"linked template {shown} is not in the stack")
 

@@ -194,6 +194,8 @@ export interface ResourceCost {
   reason: string | null;
 }
 
+export type LeftOut = Schema<"LeftOut">;
+
 export interface Coverage {
   priced: number;
   priced_with_assumptions: number;
@@ -210,6 +212,8 @@ export interface Coverage {
   partly_priced: number;
   /** Those charges, which the total leaves out. */
   charges_without_price: number;
+  /** What the code asks for that was not read or is not known, so the total leaves it out. */
+  left_out: LeftOut[];
 }
 
 export interface HiddenCost {

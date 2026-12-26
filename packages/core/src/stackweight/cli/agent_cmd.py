@@ -42,6 +42,7 @@ from stackweight.cli.parse_cmd import (
 )
 from stackweight.cli.progress_line import ProgressLine, Quiet
 from stackweight.errors import StackweightError
+from stackweight.history.plain import count_word
 from stackweight.models.parsed_stack import ParsedStack
 from stackweight.progress import format_eta
 
@@ -190,8 +191,9 @@ def scan_cmd(
     except (StackweightError, NotADirectoryError) as exc:
         raise _fail(str(exc), EXIT_STACK_ERROR) from None
     summary = (
-        f"{len(stack.resources)} resources, {len(stack.unknowns)} unknowns, "
-        f"{len(stack.warnings)} warnings"
+        f"{count_word(len(stack.resources), 'resource')}, "
+        f"{count_word(len(stack.unknowns), 'unknown')}, "
+        f"{count_word(len(stack.warnings), 'warning')}"
     )
     if out is not None:
         _write_stack(stack, out)

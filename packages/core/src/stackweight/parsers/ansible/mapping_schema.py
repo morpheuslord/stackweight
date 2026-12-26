@@ -117,7 +117,11 @@ class ModuleMapping(BaseModel):
 
 
 class CollectionMapping(BaseModel):
-    """A mapping file: every mapped module of one collection."""
+    """A mapping file: every mapped module of one collection.
+
+    ``free`` names modules without a mapping that make nothing with a price of its own, such as a
+    key pair, by their short names. Any other one may, so it is told as missing from the total.
+    """
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
@@ -125,4 +129,5 @@ class CollectionMapping(BaseModel):
     provider: ProviderName
     docs: str
     module_defaults_groups: list[str] = Field(default_factory=list)
+    free: frozenset[str] = frozenset()
     modules: dict[str, ModuleMapping]

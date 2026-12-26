@@ -31,6 +31,7 @@ from stackweight.cli.stack_inputs import (
 )
 from stackweight.errors import StackweightError
 from stackweight.graph.build import build_graph
+from stackweight.history.plain import count_word
 
 __all__ = ["access_cmd", "render_access"]
 
@@ -97,7 +98,9 @@ def access_cmd(
         if output_format is OutputFormat.JSON
         else render_access(found)
     )
-    write_output(text, out, f"{len(found.reach)} resources, {warnings} warnings")
+    write_output(
+        text, out, f"{count_word(len(found.reach), 'resource')}, {count_word(warnings, 'warning')}"
+    )
     if fail_on_findings and warnings:
         raise typer.Exit(code=EXIT_ERROR)
 

@@ -16,6 +16,7 @@ from typing import Any, Literal, Self
 
 from stackweight.kubernetes.fitting import Fitter
 from stackweight.timeline.infra import Burst, Group
+from stackweight.timeline.names import base_of
 from stackweight.timeline.queueing import Order
 from stackweight.timeline.rules import Scaling
 from stackweight.timeline.schema import ClientsDef, GoalsDef
@@ -137,6 +138,20 @@ class Pool:
     backlog_only: bool = False
     queue_limit: float | None = None
     connections: dict[int, int] = field(default_factory=dict)
+
+    @property
+    def address(self) -> str:
+        """The address it goes by in the data: its own, or its first member's.
+
+        The label of servers that are written one by one is for people and is no address.
+        """
+        bases = {base_of(m) for m in self.members}
+        return self.members[0] if len(bases) > 1 else self.label
+
+    @property
+    def several(self) -> list[str]:
+        """The resources it stands for, when it is more than one."""
+        return list(self.members) if len(self.members) > 1 else []
 
 
 @dataclass(slots=True)

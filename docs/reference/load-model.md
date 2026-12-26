@@ -359,7 +359,8 @@ a one-off event, if they stay all month. It is `null` when it is not known.
 
 | Field | Meaning |
 |---|---|
-| `address`, `limit`, `label` | Where (`ADDRESS and 2 like it` for alike servers that share the work), the name of the limit, the same in words |
+| `address`, `limit`, `label` | Where (for servers that share the work, their group, or the first of them when they are written one by one), the name of the limit, the same in words |
+| `members` | The resources of the group, empty for a part by itself |
 | `use_average`, `use_peak` | Share used; 1 is full. With credits, of what lasts for ever |
 | `holds_until` | Multiple of the average load at which it is full with every instance scaling may add; `null` beyond 1,000 |
 | `capacity`, `unit`, `source` | What it takes now and where the figure comes from |
@@ -377,11 +378,11 @@ averaged and everything else keeps its worst step.
 | `events[]` | `label`, `at_s`, `lasts_s`, `addresses`, `capacity`, `slower`: bands to draw on a chart |
 | `times_s` | Start of each point |
 | `actions[]` | `action`, `external`, and series `offered_per_s`, `attempts_per_s`, `served_per_s`, `error_rate`, `mean_ms`, `p50_ms`, `p95_ms`, `p99_ms`, and where the action comes close to a limit `p95_low_ms`, `p95_high_ms` (else `null`) |
-| `limits[]` | `address`, `limit`, `label`, and series `use`, `lost`, and where they apply `credits` (share left) and `capacity`; the fullest first, those under 5% left out |
-| `pools[]` | `address`, `scales_by`, series `serving`, `paid`, and where they apply `hosts`, `in_use`, `waiting`, `oldest_s`, `cold_share`; `changes[]` as `[time, before, after, metric]` |
-| `findings[]` | `kind`, `severity` (`breaks`, `slows`, `costs`, `risk`), `at_s`, `lasts_s`, `address`, `limit`, `label`, `message`, `worst`, `unit`, `actions`, `caused_by` (index in this list), `fixes[]` |
+| `limits[]` | `address`, `members`, `limit`, `label`, and series `use`, `lost`, and where they apply `credits` (share left) and `capacity`; the fullest first, those under 5% left out |
+| `pools[]` | `address`, `members`, `scales_by`, series `serving`, `paid`, and where they apply `hosts`, `in_use`, `waiting`, `oldest_s`, `cold_share`; `changes[]` as `[time, before, after, metric]` |
+| `findings[]` | `kind`, `severity` (`breaks`, `slows`, `costs`, `risk`), `at_s`, `lasts_s`, `address`, `members`, `limit`, `label`, `message`, `worst`, `unit`, `actions`, `caused_by` (index in this list), `fixes[]` |
 | `fixes[]` | `do` (a sentence), `setting`, `value`, `instance_class`, `holds`, `then`, `usd_per_month` |
-| `survival` | `steps[]` (as `fixes`), `holds`, `usd_per_month`; `null` when nothing breaks |
+| `survival` | `steps[]` (as `fixes`; each one is needed), `holds`, `usd_per_month`; `null` when nothing breaks |
 | `cost` | `starts_s` and `usd` per hour, `total_usd`, `usd_per_month`, `steady_usd_per_month`, `extra_usd`, `average_instances` by address, `note` |
 | `assumptions[]` | `id`, `what`, `value`, `unit`, `basis`, `note`, `url`, `read` |
 | `gaps[]` | `[address, limit, reason]` for what could not be assessed |

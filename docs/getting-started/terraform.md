@@ -306,8 +306,8 @@ In the web app, the Unknowns list of a scan has a field for each value that can 
 ## Warnings
 
 Problems with the files do not stop the parse. The rest is still read. `estimate`, `evaluate`, `load`
-and `compare` print those that leave something out, except `unsupported_provider`. All of them are in
-`warnings` of the parsed file:
+and `compare` print those that leave something out, and the coverage counts what is missing. All of
+them are in `warnings` of the parsed file:
 
 ```sh
 jq -r '.warnings[] | "\(.code): \(.message)"' shop.json
@@ -319,6 +319,7 @@ jq -r '.warnings[] | "\(.code): \(.message)"' shop.json
 | `unreadable_file` | A file could not be read |
 | `override_unmatched` | An override file changes a block that does not exist |
 | `reference_cycle`, `module_cycle` | Values or modules that need each other |
+| `module_missing` | The folder of a module is not there or outside the one that was read, so nothing it makes is counted |
 | `unsupported_provider` | Resources of a provider that is not covered. They are left out |
 | `unknown_parameter` | A `--var` for a variable that the code does not declare |
 | `var_file_missing`, `var_file_outside_stack` | A `--var-file` was not found or not used |

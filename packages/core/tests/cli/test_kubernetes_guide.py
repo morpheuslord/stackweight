@@ -97,3 +97,16 @@ def test_nothing_priced_is_not_a_total_of_zero(tmp_path: Path) -> None:
     printed = run("estimate", STACKS / "clouds" / "base", "--prices", snapshot(tmp_path))
     assert "Total: not known" in printed
     assert "0.00" not in printed
+
+
+def test_a_day_names_the_slow_part_and_only_what_has_to_change(guide: str, tmp_path: Path) -> None:
+    """The memory of ``web`` and the connections fill up because ``catalogue`` is slow."""
+    printed = run(
+        *("load", SHOP, "--prices", snapshot(tmp_path), "--definitions", DEFINITIONS),
+        *("--profile", "day:peak=2"),
+    ).splitlines()
+    for line in shown(guide, "...\nBreaks first:"):
+        assert line == "..." or line in printed
+    start = printed.index("What holds together, at the same cost per month:") + 1
+    steps = printed[start : printed.index("", start)]
+    assert len(steps) == 1 and "shop/catalogue: run 6 instances instead of 2" in steps[0]

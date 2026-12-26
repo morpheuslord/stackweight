@@ -138,7 +138,7 @@ The example shop, with a third API server:
 > | -$418 | 2 api servers send out less data | Internet egress: 13,609 to 9,072 GB a month | base |
 > | $0.00 | 1 smaller change | | |
 >
-> **Load, scenario.** Holds 595,862 users, 397,241 before. Would break first: api, CPU, 34% full with 200,000 users
+> **Load, baseline.** Holds 595,862 users, 397,241 before. Would break first: api, CPU, 34% full with 200,000 users
 > at the peak.
 >
 > - api-3 added: helps. api, CPU, 50% to 34%

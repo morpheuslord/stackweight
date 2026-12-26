@@ -24,6 +24,7 @@
       "priced_with_assumptions": 4,
       "unpriced": 1
     },
+    "left_out": [],
     "partly_priced": 1,
     "score": 0.9675675675675675,
     "unpriced_reasons": {

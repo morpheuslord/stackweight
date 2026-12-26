@@ -193,7 +193,7 @@ def stack_of(resources: Mapping[str, Mapping[str, Any]], region: str | None = No
                 ),
             )
         )
-    return ParsedStack.model_construct(resources=items, edges=edges)
+    return ParsedStack.model_construct(resources=items, edges=edges, warnings=[])
 
 
 def estimate(

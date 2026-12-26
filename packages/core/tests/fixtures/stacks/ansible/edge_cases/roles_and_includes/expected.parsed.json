@@ -383,16 +383,9 @@
   "warnings": [
     {
       "code": "ansible_role_missing",
-      "message": "role missing_role is not in the stack",
-      "origin": null
-    },
-    {
-      "code": "ansible_role_skipped",
-      "message": "role missing_role not run",
-      "origin": {
-        "file": "site.yml",
-        "line": 27
-      }
+      "message": "role missing_role is not in the stack, so its tasks are not counted",
+      "origin": null,
+      "what": "role missing_role"
     },
     {
       "code": "ansible_vars_file_missing",

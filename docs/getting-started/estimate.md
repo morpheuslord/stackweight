@@ -523,6 +523,8 @@ Every entry of `line_items` has its `quantity`, `unit_price_usd` and `monthly_us
 and the `snapshot_id` the price came from, and `input_sources`, which says for each input whether it
 came from the code, a default, an assumption or a usage figure. `coverage.unpriced_reasons` counts the reasons,
 and `coverage.charges_without_price` the charges without a price on resources that are priced otherwise.
+`coverage.left_out` names what the code asks for that could not be read or is not known, such as a
+module in another folder, with `what`, `count`, `reason`, `file` and `line`.
 
 The same stack, usage and snapshots always give the same JSON, byte for byte.
 

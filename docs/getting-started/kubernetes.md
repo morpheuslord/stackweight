@@ -443,15 +443,19 @@ stackweight load packages/core/tests/fixtures/stacks/kubernetes/shop --prices aw
 
 ```text
 ...
-Breaks first: kubernetes.kubernetes_deployment.shop/web: memory: the limit of 512 MB is reached at 00:00 for 39 min; 1324% of it is needed and the rest is refused.
+Breaks first: kubernetes.kubernetes_deployment.shop/catalogue: CPU is over capacity from 00:01 for 44 min, needing 136% at the worst. Nothing adds instances.
 ...
-  14:35  BREAKS  kubernetes.kubernetes_deployment.shop/catalogue: CPU is over capacity from 14:35 for 4.7 h, needing 200% at the worst. Nothing adds instances.
-                 try: kubernetes.kubernetes_deployment.shop/catalogue: run 6 instances instead of 2, at the same cost per month: holds
+  00:00  BREAKS  kubernetes.kubernetes_deployment.shop/web: memory: the limit of 512 MB is reached at 00:00 for 39 min; 1324% of it is needed and the rest is refused.
+                 because of kubernetes.kubernetes_deployment.shop/catalogue: CPU
+...
+What holds together, at the same cost per month:
+  1. kubernetes.kubernetes_deployment.shop/catalogue: run 6 instances instead of 2, at the same cost per month
 ...
 ```
 
 The two `catalogue` pods are too slow for this day. The requests that wait for them fill the memory of
-`web` and the database's connections, so those limits are reached as well. With six pods nothing breaks.
+`web` and the database's connections, so those limits are reached as well, each with its cause below
+it. With six pods nothing breaks, and nothing else has to change.
 
 The command names what breaks and when, the changes that hold, and what the day costs with the nodes
 each hour had. When pods wait because a pool may not grow, the finding is about the pool, such as
@@ -627,8 +631,10 @@ jq -r '.warnings[] | "\(.code): \(.message)"' parsed.json
 | `kubernetes_same_workloads` | Directories declare the same workloads and each is counted. Scan one of them if they are copies |
 | `kubernetes_custom_resource` | An operator decides what runs for this object. It is listed under `Not priced` |
 | `kubernetes_too_many` | One deployment has more than 50,000 objects. The rest is left out |
-| `kustomize`, `kustomize_unused_file` | A base, patch or plugin was not used, or a file that no kustomization names was left out |
-| `helm`, `helm_dependency` | A template could not be evaluated, or a subchart is not in `charts/` |
+| `kustomize_left_out` | A base, resource or chart is not in the stack, so nothing in it is counted |
+| `kustomize`, `kustomize_unused_file` | A patch or plugin was not used, or a file that no kustomization names was left out |
+| `helm_left_out`, `helm_dependency` | A template could not be evaluated, or a subchart is not in `charts/`, so nothing in it is counted |
+| `helm` | A value that the chart reads is not set, or the chart is for another version |
 | `helm_values` | Other values files are there, or one cannot be read. Give the one you deploy with `--var-file` |
 
 ## Where the figures come from

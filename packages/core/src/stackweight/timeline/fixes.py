@@ -317,8 +317,16 @@ def _changed(model: LoadModel, tried: Sequence[Tried]) -> LoadModel:
     return out
 
 
-def _worst_first(problems: list[Problem]) -> list[Problem]:
-    return [p for p in problems if not p.actions and p.severity in ("breaks", "slows")]
+def _to_solve(reader: Reader) -> list[Problem]:
+    """Return the limits that break, those that no other one led to first."""
+    problems = reader.problems()
+    led_by = causes(reader, problems)
+    found = [
+        (led_by[n] is not None, n, p)
+        for n, p in enumerate(problems)
+        if not p.actions and p.severity in ("breaks", "slows")
+    ]
+    return [p for _, _, p in sorted(found, key=lambda f: f[:2])]
 
 
 def _still(problem: Problem, after: list[Problem]) -> bool:
@@ -394,7 +402,7 @@ def try_fixes(
             again = play(changed)
             after = Reader(changed, again)
             left = after.problems()
-            next_break = next(iter(_worst_first(left)), None)
+            next_break = next(iter(_to_solve(after)), None)
             usd, name = _Bill(extra, bigger).add(option, changed, again)
             out.setdefault(n, []).append(
                 Fix(
@@ -413,40 +421,69 @@ def try_fixes(
 def survive(
     model: LoadModel, run: Run, play: Play, extra: Extra | None = None, bigger: Bigger | None = None
 ) -> Survival | None:
-    """Find the changes that together carry the system through the profile.
+    """Find the changes that together carry the system through the profile, and no more of them.
 
     The first problem is fixed, the profile is played again, the next problem is fixed, and so
-    on until nothing breaks. Returns None when nothing breaks to begin with.
+    on until nothing breaks. A limit that filled up only because something else was slow needs
+    no change once that is fixed, so each change is then left out in turn, and stays out when
+    the rest holds without it. Returns None when nothing breaks to begin with.
     """
-    steps: list[Fix] = []
+    chosen: list[Tried] = []
     current, played = model, run
-    bill = _Bill(extra, bigger)
-    problems = _worst_first(Reader(model, run).problems())
-    while problems and len(steps) < _MOST_STEPS:
+    problems = _to_solve(Reader(model, run))
+    while problems and len(chosen) < _MOST_STEPS:
         options = [o for f in problems[:2] for o in _options(current, played, f)]
         best: tuple[tuple[int, int], Tried, LoadModel, Run, list[Problem]] | None = None
         for option in options[:3]:
             changed = _changed(current, [option])
             again = play(changed)
-            left = _worst_first(Reader(changed, again).problems())
+            left = _to_solve(Reader(changed, again))
             score = (len(left), sum(len(f.steps) for f in left))
             if best is None or score < best[0]:
                 best = (score, option, changed, again, left)
         if best is None:
             break
-        _, chosen, current, played, problems = best
-        usd, name = bill.add(chosen, current, played)
+        _, option, current, played, problems = best
+        chosen.append(option)
+    if not chosen:
+        return None
+    if not problems:
+        chosen = _needed(model, play, chosen)
+    return _told(model, play, chosen, _Bill(extra, bigger))
+
+
+def _needed(model: LoadModel, play: Play, chosen: Sequence[Tried]) -> list[Tried]:
+    """Leave out the changes that the others hold without, the first ones first."""
+    kept = list(chosen)
+    for change in chosen:
+        rest = [c for c in kept if c is not change]
+        if not rest:
+            break
+        without = _changed(model, rest)
+        if not _to_solve(Reader(without, play(without))):
+            kept = rest
+    return kept
+
+
+def _told(model: LoadModel, play: Play, chosen: Sequence[Tried], bill: _Bill) -> Survival:
+    """Say what each change does on top of the ones before it, and what it adds to the bill."""
+    steps: list[Fix] = []
+    current, problems = model, list[Problem]()
+    for change in chosen:
+        current = _changed(current, [change])
+        played = play(current)
+        reader = Reader(current, played)
+        problems = _to_solve(reader)
+        usd, name = bill.add(change, current, played)
         steps.append(
             Fix(
-                do=chosen.do,
-                setting=chosen.setting,
-                value=chosen.value,
+                do=change.do,
+                setting=change.setting,
+                value=change.value,
                 holds=not problems,
-                then=Reader(current, played).message(problems[0]) if problems else None,
+                then=reader.message(problems[0]) if problems else None,
                 usd_per_month=usd,
                 instance_class=name,
             )
         )
-    if not steps:
-        return None
     return Survival(steps=steps, holds=not problems, usd_per_month=bill.total)

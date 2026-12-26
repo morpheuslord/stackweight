@@ -216,6 +216,9 @@ def renamed(stack: ParsedStack, names: Mapping[str, str]) -> ParsedStack:
             "states": [
                 s.model_copy(update={"deployment": now(s.deployment)}) for s in stack.states
             ],
+            "warnings": [
+                w.model_copy(update={"deployment": now(w.deployment)}) for w in stack.warnings
+            ],
         }
     )
 

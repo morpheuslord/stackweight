@@ -77,8 +77,11 @@ def summary_lines(estimate: Estimate) -> list[str]:
         )
     counts = estimate.coverage.counts
     parts = ", ".join(f"{counts.get(state, 0)} {word}" for state, word in _STATE_WORDS)
-    if not estimate.resource_states:
+    lost = estimate.coverage.left_out
+    if not estimate.resource_states and not lost:
         return [*lines, "Coverage: the stack has no resources"]
+    if lost:
+        parts += f", {sum(x.count for x in lost)} left out"
     lines.append(f"Coverage: {coverage_text(estimate.coverage.score)} of resources ({parts})")
     if missing := _parts_without_price(estimate):
         what = "1 charge has" if len(missing) == 1 else f"{len(missing)} charges have"
@@ -109,6 +112,7 @@ def not_priced_lines(estimate: Estimate) -> list[str]:
         for address, state in estimate.resource_states.items()
         if state is ResourceState.UNPRICED
     ]
+    lines.extend(f"  {x.name}: {x.reason}" for x in estimate.coverage.left_out)
     lines.extend(
         f"  {item.address} ({item.rule_id or item.component_id}): {item.reason}"
         for item in _parts_without_price(estimate)

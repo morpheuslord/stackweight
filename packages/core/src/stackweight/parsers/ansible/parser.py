@@ -246,9 +246,11 @@ class _Run:
         if outcome.unmapped:
             self._warn(
                 "ansible_module_not_mapped",
-                f"module {task.module} is not mapped to a resource type; counted as a "
-                "configuration task",
+                f"module {task.module} is not mapped to a resource type, so what it makes is not "
+                "counted",
                 task.origin,
+                task.module,
+                outcome.unmapped,
             )
         if short == "include_vars":
             self._include_vars(ctx, task, outcome.args)
@@ -269,8 +271,10 @@ class _Run:
         name = self.templar.render(task.args.get("name"), variables)
         role: Role | None = self.project.roles.get(name) if isinstance(name, str) else None
         if role is None or not isinstance(name, str) or depth >= MAX_ROLE_DEPTH:
-            message = f"role {task.args.get('name')} not run"
-            self._warn("ansible_role_skipped", message, task.origin)
+            message = f"role {task.args.get('name')} not run, so its tasks are not counted"
+            if not isinstance(name, str) or name in self.project.roles:
+                what = f"role {task.args.get('name')}"
+                self._warn("ansible_role_skipped", message, task.origin, what)
             return
         tasks = [
             t.model_copy(
@@ -300,8 +304,17 @@ class _Run:
             "ansible_vars_file_missing", f"include_vars file {name} was not read", task.origin
         )
 
-    def _warn(self, code: str, message: str, origin: Origin | None) -> None:
-        self.warnings.append(StackWarning(code=code, message=message, origin=origin))
+    def _warn(
+        self,
+        code: str,
+        message: str,
+        origin: Origin | None,
+        what: str | None = None,
+        count: int = 1,
+    ) -> None:
+        self.warnings.append(
+            StackWarning(code=code, message=message, origin=origin, what=what, count=count)
+        )
 
     # assembly
 

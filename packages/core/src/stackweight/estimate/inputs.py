@@ -7,11 +7,12 @@ CEL come from :mod:`stackweight.catalog.activation`, shared with defaults and ex
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Mapping, Sequence
 from functools import cached_property, lru_cache
 from typing import Any, Protocol
 
 from stackweight.catalog.activation import plain_attributes, subnet_count
+from stackweight.models.left_out import LeftOut
 from stackweight.models.resource import Resource
 from stackweight.models.values import Source, Unknown
 
@@ -32,6 +33,11 @@ class EstimateGraph(Protocol):
     @property
     def resources(self) -> Mapping[str, Resource]:
         """Resources by address."""
+        ...
+
+    @property
+    def left_out(self) -> Sequence[LeftOut]:
+        """What the code asks for that is no resource here."""
         ...
 
     def zone_of(self, address: str) -> str | None:
@@ -57,6 +63,10 @@ class _Replaced:
     @property
     def resources(self) -> Mapping[str, Resource]:
         return self._resources
+
+    @property
+    def left_out(self) -> Sequence[LeftOut]:
+        return self._graph.left_out
 
     def zone_of(self, address: str) -> str | None:
         return self._graph.zone_of(address)
