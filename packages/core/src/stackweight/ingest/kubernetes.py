@@ -149,10 +149,17 @@ def _charts(tree: Tree, files: list[Path]) -> tuple[list[Path], set[Path]]:
     for directory in sorted(dirs, key=lambda d: len(d.parts)):
         if any(parent in dirs for parent in directory.parents):
             continue
-        chart = first_document(tree.text(directory / _CHART))
-        if isinstance(chart, dict) and chart.get("name") and chart.get("type") != "library":
+        text = tree.text(directory / _CHART)
+        chart = first_document(text)
+        if text is not None and not isinstance(chart, dict) and _has_templates(files, directory):
+            roots.append(directory)  # the parser says what is wrong with Chart.yaml
+        elif isinstance(chart, dict) and chart.get("name") and chart.get("type") != "library":
             roots.append(directory)
     return roots, dirs
+
+
+def _has_templates(files: list[Path], directory: Path) -> bool:
+    return any(directory / "templates" in f.parents for f in files)
 
 
 def charts_of(data: object) -> list[tuple[str, dict[str, Any]]]:

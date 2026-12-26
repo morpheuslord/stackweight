@@ -652,7 +652,7 @@ jq -r '.warnings[] | "\(.code): \(.message)"' parsed.json
 | `kubernetes_same_workloads` | Directories declare the same workloads and each is counted. Scan one of them if they are copies |
 | `kubernetes_custom_resource` | An operator decides what runs for this object. It is listed under `Not priced` |
 | `kubernetes_too_many` | One deployment has more than 50,000 objects. The rest is left out |
-| `kustomize_left_out` | A base, resource or chart is not in the stack, so nothing in it is counted |
+| `kustomize_left_out` | A base, resource or chart is not in the stack, so nothing in it is counted. The same code tells of a `Chart.yaml` or a values file with an error, which leaves its values out |
 | `kustomize`, `kustomize_unused_file` | A patch or plugin was not used, or a file that no kustomization names was left out |
 | `helm_left_out`, `helm_dependency` | A template could not be evaluated, or a subchart is not in `charts/`, so nothing in it is counted |
 | `helm` | A value that the chart reads is not set, or the chart is for another version |

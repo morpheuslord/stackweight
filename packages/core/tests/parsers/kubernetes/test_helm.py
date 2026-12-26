@@ -455,3 +455,33 @@ def test_options_reach_the_chart() -> None:
     ads = stack.resource("kubernetes.kubernetes_deployment.default/store-ads")
     assert ads.attributes["replicas"].value == 5
     assert ads.source_ref is not None and ads.source_ref.file == "templates/services.yaml"
+
+
+BROKEN_VALUES = "replicas: 9\n<<<<<<< HEAD\nimage: x\n"
+SMALL_CHART = {
+    "Chart.yaml": "apiVersion: v2\nname: web\nversion: 1.0.0\n",
+    "values.yaml": "replicas: 2\n",
+    "templates/web.yaml": (
+        "apiVersion: apps/v1\nkind: Deployment\nmetadata: {name: web}\n"
+        "spec: {replicas: {{ .Values.replicas }}}\n"
+    ),
+}
+
+
+@pytest.mark.parametrize("broken", ["values.yaml", "prod.yaml"])
+def test_values_that_cannot_be_read_are_told(tmp_path: Path, broken: str) -> None:
+    files(tmp_path, {**SMALL_CHART, broken: BROKEN_VALUES})
+    given = [Path("prod.yaml")] if broken == "prod.yaml" else []
+    stack = parse_stack(tmp_path, ParseOptions(var_files=given))
+    (warning,) = [w for w in stack.warnings if w.code == "helm_left_out"]
+    assert f"the values in {broken} were not read" in warning.message
+    assert warning.origin is not None
+    assert warning.origin.file == broken
+
+
+@pytest.mark.parametrize("about", ["", "apiVersion v2\nname: web\n"])
+def test_a_chart_whose_description_is_broken_is_told(tmp_path: Path, about: str) -> None:
+    files(tmp_path, {**SMALL_CHART, "Chart.yaml": about})
+    stack = parse_stack(tmp_path, ParseOptions())
+    (warning,) = stack.warnings
+    assert (warning.code, warning.message) == ("helm_left_out", "Chart.yaml cannot be read")

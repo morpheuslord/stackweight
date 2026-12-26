@@ -238,6 +238,13 @@ class _Loader:
                     out[path.relative_to(directory).as_posix()] = text
         return out
 
+    def told(self, text: str | None, name: str) -> None:
+        """Say why a file of values cannot be read; Helm would stop there."""
+        for document in read_documents(text) if text is not None else ():
+            if document.problem is not None:
+                why = f"the values in {name} were not read: {document.problem}"
+                self.out.warn(LEFT_OUT, why, name, document.line)
+
     def chart(self, name: str, files: dict[str, str], depth: int = 0) -> _Chart | None:
         """Build the chart whose files are given by their path from its directory."""
         self.count += 1
@@ -248,7 +255,9 @@ class _Loader:
         files = _without_ignored(files) if depth == 0 else files
         about = _first(files.get("Chart.yaml"))
         if not about:
-            self.out.warn(LEFT_OUT, "Chart.yaml cannot be read", f"{name}/Chart.yaml")
+            self.out.warn(
+                LEFT_OUT, "Chart.yaml cannot be read", f"{name}/Chart.yaml".removeprefix("./")
+            )
             return None
         if "dependencies" not in about and "requirements.yaml" in files:
             about["dependencies"] = _first(files["requirements.yaml"]).get("dependencies")
@@ -261,6 +270,7 @@ class _Loader:
                 parts.setdefault(part, {})[inner] = text
             elif head != "charts":
                 own[path] = text
+        self.told(own.get("values.yaml"), f"{name}/values.yaml".removeprefix("./"))
         made = _Chart(name, about, _first(own.get("values.yaml")), own)
         for part, inside in sorted(parts.items()):
             if "Chart.yaml" in inside and not part.startswith(("_", ".")):
@@ -307,12 +317,18 @@ class _Render:
         """Return the chart's values with everything a person gave on top."""
         given: dict[str, Any] = {}
         for path in self.given.files:
-            given = _merged(_first(self._file(path)), given, nulls=True)
+            text = self._file(path)
+            self.loader.told(text, self._shown(path))
+            given = _merged(_first(text), given, nulls=True)
         given = _merged(self.given.inline, given, nulls=True)
         for key, value in self.given.settings.items():
             _put(given, key, value)
         whole = _merged(given, chart.values, parts=self._parts(chart))
         return cast("dict[str, Any]", hide_named(whole))
+
+    def _shown(self, path: Path) -> str:
+        base = self.loader.tree.base
+        return path.relative_to(base).as_posix() if path.is_relative_to(base) else path.name
 
     def _file(self, path: Path) -> str | None:
         try:
