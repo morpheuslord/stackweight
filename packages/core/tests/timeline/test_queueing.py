@@ -280,3 +280,10 @@ def test_queues_of_about_the_same_length_are_followed_as_one() -> None:
     assert sum(count for count, _ in found) == 400
     waiting = sum(count * present for count, present in found)
     assert waiting == pytest.approx(sum(count * present for count, present in each))
+
+
+def test_many_places_with_long_waits_still_have_rates() -> None:
+    """The chance that nothing runs is too small for a float here, which once divided by zero."""
+    places = Workers.of(200, [(2.0, 0.05)], 2.0)
+    assert min(places.rates[1:]) > 0
+    assert places.full_rate == pytest.approx(2.0 / 0.05, rel=0.01)  # both CPUs are busy
