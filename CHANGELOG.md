@@ -72,6 +72,11 @@ Terraform code is read closer to what Terraform itself makes of it:
 
 Other fixes:
 
+- Files that look like infrastructure code and can't be read are named, and count as left out: a template or
+  manifest saved as UTF-16 without a mark or in another encoding, one over 5 MiB, a symbolic link, and a
+  CloudFormation template on one line with an error in it. Before, everything in them was missing without a word.
+  When nothing else is there, the error says why instead of only `no infrastructure code found`. Manifests that
+  PowerShell saved as UTF-16 are read.
 - Two resources with the same name in Terraform or CloudFormation are told, and so is a CloudFormation resource
   without a `Type` or with something beside it that no resource has, as when the next one is indented too far.
 - Helm: a syntax error in `Chart.yaml` or a values file is told. Before, the chart was left out, or its values

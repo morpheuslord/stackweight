@@ -6,10 +6,22 @@ from collections.abc import Iterable, Iterator
 from pathlib import Path
 from typing import Final
 
-__all__ = ["MAX_TEMPLATE_BYTES", "Tree"]
+__all__ = ["MAX_TEMPLATE_BYTES", "Tree", "loose_text"]
 
 MAX_TEMPLATE_BYTES: Final = 5 * 1024 * 1024
 """Largest template a finder reads."""
+
+
+_UTF_16_MARKS: Final = (b"\xff\xfe", b"\xfe\xff")
+
+
+def loose_text(raw: bytes) -> str:
+    """Return the text of a file in whatever encoding it seems to have, to tell what it is."""
+    if raw[:2] in _UTF_16_MARKS:
+        return raw.decode("utf-16", errors="replace")
+    if b"\0" in raw[:200]:
+        raw = raw.replace(b"\0", b"")  # UTF-16 without its mark
+    return raw.decode("utf-8-sig", errors="replace")
 
 
 class Tree:
@@ -51,15 +63,16 @@ class Tree:
         self._claimed.update(paths)
 
     def text(self, path: Path) -> str | None:
-        """Return a file's text; ``None`` when there is none, it is too large or not UTF-8."""
+        """Return a file's text; ``None`` when there is none, it is too large or not text."""
         if path not in self._known:
             return None
         if path not in self._texts:
             full = self.base / path
             text: str | None = None
             if full.stat().st_size <= MAX_TEMPLATE_BYTES:
+                raw = full.read_bytes()
                 try:
-                    text = full.read_text(encoding="utf-8-sig")
+                    text = raw.decode("utf-16" if raw[:2] in _UTF_16_MARKS else "utf-8-sig")
                 except UnicodeDecodeError:
                     text = None
             self._texts[path] = text

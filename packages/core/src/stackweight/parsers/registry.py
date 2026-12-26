@@ -27,7 +27,7 @@ from __future__ import annotations
 import functools
 import importlib
 import re
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping, Sequence, Set
 from datetime import UTC, datetime
 from pathlib import Path
 from types import MappingProxyType
@@ -42,6 +42,7 @@ from stackweight.history.system import SystemSettings, with_roots
 from stackweight.ingest.archive import ExtractionResult
 from stackweight.ingest.environments import Environments, find_environments
 from stackweight.ingest.inventory import StackInventory, detect_stack
+from stackweight.ingest.unread import unread_files
 from stackweight.kubernetes.choice import (
     ClusterChoice,
     folder_of,
@@ -50,6 +51,7 @@ from stackweight.kubernetes.choice import (
 )
 from stackweight.kubernetes.repeats import repeated_workloads
 from stackweight.models.graph import Edge
+from stackweight.models.left_out import leaves_out
 from stackweight.models.parsed_stack import (
     SCHEMA_VERSION,
     Framework,
@@ -215,21 +217,32 @@ class StackParser:
         created_at = self.clock()
         base = root.resolve()
         inventory = inventory or detect_stack(base)
+        unread = unread_files(base)
         if inventory.kind == "empty":
             msg = f"no infrastructure code found in {root}: looked for {_known_frameworks()}"
+            if unread:
+                more = f" (and {len(unread) - 1} more)" if len(unread) > 1 else ""
+                msg = f"{msg}. {unread[0].message}{more}"
             raise StackNotFound(msg)
         found = find_environments(base, inventory)
         options = options.model_copy(update={"picked": picks(found, options)})
         if options.environment and found.has(options.environment):
             inventory = inventory.only(found.roots(options.environment))
         stack = self._parse(
-            base, options, found, allow_external_var_files, inventory, settings, created_at
+            base, options, found, allow_external_var_files, inventory, settings, created_at, unread
         )
 
         def again(other: ParseOptions) -> ParsedStack:
             other = other.model_copy(update={"picked": picks(found, other)})
             return self._parse(
-                base, other, found, allow_external_var_files, inventory, settings, created_at
+                base,
+                other,
+                found,
+                allow_external_var_files,
+                inventory,
+                settings,
+                created_at,
+                unread,
             )
 
         return with_effects(stack, options, again)
@@ -243,6 +256,7 @@ class StackParser:
         inventory: StackInventory,
         settings: SystemSettings | None,
         created_at: datetime,
+        unread: Sequence[StackWarning],
     ) -> ParsedStack:
         """Parse the roots in ``inventory`` for the environments picked in ``options``."""
         warnings = not_found(found, options)
@@ -279,6 +293,7 @@ class StackParser:
         merged = _merge(inventory, parts, warnings, created_at)
         merged = without_secrets(merged, [s for part in parts for s in part.secrets])
         late = [
+            *_still_unread(unread, everything, merged.warnings),
             *repeated_workloads(merged.resources),
             *_clusters_nowhere(merged, inventory, options),
             *_unused_extra_vars(base, inventory, options),
@@ -338,6 +353,16 @@ class StackParser:
             own = _for_environment(options, options.picked_for(framework, base / root, base))
             part = parser.parse_root_with_files(base / root, base, own)
             yield RootParse(_rename(part.stack, _prefixer(prefix)), part.files_parsed, part.secrets)
+
+
+def _still_unread(
+    unread: Sequence[StackWarning], read: Set[str], told: Iterable[StackWarning]
+) -> list[StackWarning]:
+    """Return the warnings about files that no parser read and that none has spoken of."""
+    if not unread:
+        return []
+    named = {w.origin.file for w in told if w.origin is not None and leaves_out(w)}
+    return [w for w in unread if w.origin is None or w.origin.file not in read | named]
 
 
 def _for_environment(options: ParseOptions, picked: Picked | None) -> ParseOptions:

@@ -17,11 +17,12 @@ from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict
 
 from stackweight.ingest.finders import FINDERS
-from stackweight.ingest.tree import Tree
+from stackweight.ingest.tree import Tree, loose_text
 from stackweight.models.parsed_stack import Framework
 from stackweight.yamlsafe import MAX_YAML_BYTES, YamlLoadError, load_yaml
 
-_SKIPPED_DIRS = frozenset({".git", ".hg", ".svn", ".stackweight"})
+SKIPPED_DIRS = frozenset({".git", ".hg", ".svn", ".stackweight"})
+"""Directories that never hold code to read."""
 _TERRAFORM_SUFFIXES = (".tf", ".tf.json")
 _YAML_SUFFIXES = (".yml", ".yaml")
 _DOWNLOADED_MODULES = ".terraform"
@@ -135,7 +136,7 @@ def walk_files(base: Path) -> Iterable[tuple[Path, list[Path]]]:
     """Yield each directory with its regular files, never following links."""
     for dirpath, dirnames, filenames in os.walk(base):  # followlinks is False by default
         directory = Path(dirpath)
-        dirnames[:] = sorted(d for d in dirnames if d not in _SKIPPED_DIRS)
+        dirnames[:] = sorted(d for d in dirnames if d not in SKIPPED_DIRS)
         files = [directory / name for name in sorted(filenames)]
         yield directory, [f for f in files if not f.is_symlink() and f.is_file()]
 
@@ -173,10 +174,7 @@ def _is_playbook(path: Path) -> bool:
     """Whether ``path`` is a list of plays (each has ``hosts``) or playbook imports."""
     if path.stat().st_size > MAX_YAML_BYTES:
         return False
-    try:
-        text = path.read_text(encoding="utf-8-sig")
-    except UnicodeDecodeError:
-        return False
+    text = loose_text(path.read_bytes())  # the parser says that it is not UTF-8
     if text.lstrip().startswith(_VAULT_HEADER) or not _may_be_playbook(text):
         return False
     try:

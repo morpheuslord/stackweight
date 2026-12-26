@@ -26,6 +26,8 @@ _BUILD: Final = ".aws-sam"
 _VERSION: Final = "AWSTemplateFormatVersion"
 _AWS_TYPE: Final = re.compile(r"""["']?Type["']?\s*:\s*["']?(?:AWS|Alexa|Custom)::""")
 _YAML_HEAD: Final = re.compile(r"^[\"']?(AWSTemplateFormatVersion|Resources)[\"']?\s*:", re.M)
+_JSON_HEAD: Final = re.compile(r"\"?Resources\"?\s*:\s*\{")
+_CONFLICT: Final = re.compile(r"\A\s*<{7}[^\n]*\n")
 _NAMES_FILES: Final = ("TemplateURL", "Location")
 _FILE_NAME: Final = re.compile(r"([A-Za-z0-9_./-]*[A-Za-z0-9_-]+\.(?:ya?ml|json|template))\b")
 _FILLED: Final = re.compile(r"\$\{([A-Za-z0-9]+)\}")
@@ -82,6 +84,7 @@ def is_template(text: str | None) -> bool:
     """Whether a file's text is a template: a cheap look at its text, then at its shape."""
     if text is None or ("Resources" not in text and _VERSION not in text):
         return False
+    text = _CONFLICT.sub("", text, count=1)  # the parser says what it found instead
     if text.lstrip()[:1] != "{":
         heads = {m[1] for m in _YAML_HEAD.finditer(text)}
         return _VERSION in heads or ("Resources" in heads and bool(_AWS_TYPE.search(text)))
@@ -91,7 +94,7 @@ def is_template(text: str | None) -> bool:
         data = json.loads(text)
     except (ValueError, RecursionError):
         # Broken JSON still counts, so that the parser can say what is wrong with it.
-        return _VERSION in text or _YAML_HEAD.search(text) is not None
+        return _VERSION in text or _JSON_HEAD.search(text) is not None
     if not isinstance(data, dict):
         return False
     resources = data.get("Resources")

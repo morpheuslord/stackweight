@@ -173,9 +173,10 @@ def test_files_that_are_not_playbooks(tmp_path: Path, text: str) -> None:
     assert inv.kind == "empty"
 
 
-def test_non_utf8_yaml_is_not_a_playbook(tmp_path: Path) -> None:
+def test_a_playbook_that_is_not_utf8_still_counts(tmp_path: Path) -> None:
+    """The parser says what is wrong with it; nobody else would."""
     (tmp_path / "x.yml").write_bytes(b"- hosts: \xff\n")
-    assert detect_stack(tmp_path).kind == "empty"
+    assert detect_stack(tmp_path).kind == "ansible"
 
 
 def test_oversized_yaml_is_not_read(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
