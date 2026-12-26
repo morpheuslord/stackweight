@@ -219,3 +219,73 @@ def test_a_node_takes_as_long_as_the_definition_says(tmp_path: Path) -> None:
     (usual, step), (slow, _) = starting
     assert usual == pytest.approx(130, abs=step)
     assert slow == pytest.approx(310, abs=step)
+
+
+MAILER = """
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: mailer, namespace: shop}
+spec:
+  selector: {matchLabels: {app: mailer}}
+  template:
+    metadata: {labels: {app: mailer}}
+    spec:
+      containers:
+        - name: mailer
+          image: registry.example.com/shop/mailer:1.4
+          resources: {requests: {cpu: 250m, memory: 256Mi}}
+---
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata: {name: mailer, namespace: shop}
+spec:
+  scaleTargetRef: {name: mailer}
+  minReplicaCount: 0
+  maxReplicaCount: 30
+  triggers:
+    - type: aws-sqs-queue
+      metadata:
+        queueURL: https://sqs.eu-west-1.amazonaws.com/123456789012/mails
+        queueLength: "20"
+        awsRegion: eu-west-1
+"""
+MAILS = """
+version: 1
+drivers: {mails: {kind: rate, value: 2, every: second}}
+actions:
+  send:
+    rate: drivers.mails
+    runs_on: kubernetes.kubernetes_deployment.shop/mailer
+    request:
+      steps:
+        - {do: queue_message, to: aws_sqs_queue.mails}
+        - {do: compute, time: 25ms}
+runtime:
+  - {target: kubernetes.kubernetes_deployment.shop/mailer, concurrency: 4}
+"""
+
+
+def test_pods_that_go_to_none_have_one_for_steady_work(tmp_path: Path) -> None:
+    """Divided by hardly any pod, the work was a billion requests at once and took all memory."""
+    root = tmp_path / "shop"
+    (root / "k8s").mkdir(parents=True)
+    (root / "k8s" / "worker.yaml").write_text(MAILER)
+    (root / "main.tf").write_text(
+        'provider "aws" {\n  region = "eu-west-1"\n}\n'
+        'resource "aws_sqs_queue" "mails" {\n  name = "mails"\n}\n'
+    )
+    choice = ClusterChoice(service="eks", region="eu-west-1", node_type="m6i.large")
+    evaluator = Evaluator(
+        Catalog.load_builtin(), prices(tmp_path), LibraryBenchmarks.load_builtin()
+    )
+    load = evaluator.evaluate(
+        parse_stack(root, ParseOptions(clusters={"": choice})),
+        Scenario(name="mails"),
+        compile_definitions(MAILS),
+        with_sweep=False,
+    ).load
+    assert load is not None
+    # 2 a second of 25 ms are 5% of a CPU, and one pod asks for a quarter of one.
+    cpu = next(u for u in load.limits if u.limit == "cpu_ms_per_s")
+    assert (cpu.use_average, cpu.use_peak) == (pytest.approx(0.2),) * 2
+    assert all(e.p95_ms is not None for e in load.latency)

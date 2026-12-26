@@ -11,6 +11,14 @@ came before it are summed up in its entry.
 
 ### Fixed
 
+- `stackweight load` took all memory when pods that go down to none, as KEDA's with `minReplicaCount: 0`, had a
+  number of requests at once in the load definition. Such a group has one pod for work that never stops, and the
+  table says "none there" where it starts with nothing.
+- Nothing on a page is cut off or lies over another part from 320 pixels wide to a large screen. On a phone,
+  the steps of a figure fit the screen.
+- Moving or closing a panel while it is still opening no longer leaves it half shown.
+- A scan that couldn't be read shows no price instead of $0, and the number of resources is the same on every page.
+- Messages and links say in plain words what they do and where they lead.
 - A scan that a worker had just taken when Redis went away stayed at "Parsing" for ever. It is taken up again
   after 21 minutes, the longest that a job may take.
 - The first estimates after PostgreSQL was restarted ended with "Internal server error". The connection is

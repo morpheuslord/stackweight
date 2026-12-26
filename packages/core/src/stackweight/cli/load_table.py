@@ -106,6 +106,10 @@ def _groups(load: LoadResult) -> list[str]:
     ]
 
 
+_NOTHING_THERE: Final = 1e6
+"""A limit used so many times over at the start is one of a group that starts with nothing."""
+
+
 def _limits(evaluation: Evaluation, top: int) -> list[str]:
     load = evaluation.load
     if load is None or not load.limits:
@@ -119,7 +123,9 @@ def _limits(evaluation: Evaluation, top: int) -> list[str]:
         more: tuple[str, ...] = ()
         if u.instances is not None and u.use_at_start is not None:
             unit = units.get(u.address, "instances")
-            more = (f"{figure(u.instances)} {unit}", percent(u.use_at_start))
+            unit = unit.removesuffix("s") if u.instances == 1 else unit
+            first = percent(u.use_at_start) if u.use_at_start < _NOTHING_THERE else "none there"
+            more = (f"{figure(u.instances)} {unit}", first)
         rows.append(
             (u.where, u.label, percent(u.use_average), percent(u.use_peak),
              *(more or ("",) * len(head)), scale(u.holds_until))

@@ -106,6 +106,18 @@ def _asked(
     return groups, tables
 
 
+def _started(model: LoadModel, rates: Sequence[float], counts: list[float]) -> None:
+    """Start one instance of each group that has none at rest and work to do.
+
+    With hardly any instance to divide the work by, one would have a billion requests at once.
+    """
+    most = most_instances(model)
+    working = {a.handler for a, rate in zip(model.actions, rates, strict=True) if rate > 0}
+    for p in working:
+        if p >= 0 and counts[p] < 1 <= most[p]:
+            counts[p] = 1.0
+
+
 def settled_with_scaling(
     model: LoadModel,
     rates: Sequence[float],
@@ -121,6 +133,7 @@ def settled_with_scaling(
         fixed: Groups whose number is known already, such as pods that a cluster has counted.
     """
     counts = list(instances) if instances is not None else [p.instances for p in model.pools]
+    _started(model, rates, counts)
     units: dict[int, float] = {}
     found = steady_state(model, rates, counts, units)
     for _ in range(_ROUNDS):
