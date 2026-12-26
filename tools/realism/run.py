@@ -141,6 +141,8 @@ class Result:
     ratio_apart: float = 0.0
     rows: list[Row] = field(default_factory=list)
     burst: dict[str, float] = field(default_factory=dict)
+    runs: dict[str, list[dict[str, float]]] = field(default_factory=dict)
+    """Every run that counted, by what it was; a median can't say which run was odd."""
     disturbed: list[str] = field(default_factory=list)
     """Runs that counted although something disturbed the machine, and what it was."""
 
@@ -153,6 +155,7 @@ class Runner:
         self.stack, self.case, self.watch = stack, case, watch
         self.warm, self.repeats, self.retries = options.warm, options.repeats, options.retries
         self.disturbed: list[str] = []
+        self.kept: dict[str, list[dict[str, float]]] = {}
         self.idle_ms = (0.0, 0.0)
         """CPU time a second that the API and the database use with nothing to do."""
 
@@ -206,6 +209,8 @@ class Runner:
         kept: list[dict[str, float]] = []
         spare = self.retries
         for n in range(self.repeats + self.retries):
+            # The database may still work for callers of the last run that have given up.
+            rest(self.stack)
             own = self._own_s()
             self.watch.begin()
             seen = once(n)
@@ -218,14 +223,23 @@ class Runner:
             kept.append(seen)
             if len(kept) == self.repeats:
                 break
+        self.kept[what] = kept
         # Close to the edge of the range some runs have one and others don't.
         found = {key: [f[key] for f in kept if key in f] for one in kept for key in one}
         middle = {key: statistics.median(values) for key, values in found.items()}
-        apart = {
-            key: statistics.stdev(values) / middle[key] if len(values) > 1 and middle[key] else 0.0
-            for key, values in found.items()
-        }
-        return middle, apart
+        return middle, {key: spread(values) for key, values in found.items()}
+
+
+def spread(values: Sequence[float]) -> float:
+    """Return how far runs are apart: their standard deviation over their middle.
+
+    A run whose own costs leave no room for its load has no predicted time; it is endless.
+    """
+    if len(values) < 2 or not (middle := statistics.median(values)):
+        return 0.0
+    if not all(map(math.isfinite, values)):
+        return float("inf")
+    return statistics.stdev(values) / middle
 
 
 def lasting(seconds: float, share: float) -> float:
@@ -258,8 +272,6 @@ def cost_of(runner: Runner, seconds: float) -> Cost:
     """Measure what one request costs, at a load that leaves most of the time idle."""
     stack, case = runner.stack, runner.case
     runner.play(case.low_rate, 2, 1)
-    if case.cache_mb:  # fill the cache first; what is measured is a cache in use
-        runner.play(case.low_rate, seconds * 6, 3)
     rest(stack)
 
     before = stack.cpu_ms("api"), stack.cpu_ms("db")
@@ -453,6 +465,7 @@ def figures(sample: Sample, waited: float) -> dict[str, float]:
         "p50": sample.quantile(0.5),
         "p95": sample.quantile(0.95),
         "per_s": sample.per_s,
+        "missed_per_s": sample.missed_within / sample.seconds,
         "offered": sample.offered,
         "waited": waited,
         "generator_late": sample.late_ms,
@@ -484,7 +497,7 @@ def measure(
     if growing:
         # Each run starts with the first workers again.
         result.burst = growth(case, cost, result.predicted_per_s, predictor, options, parent)
-    result.disturbed = runner.disturbed
+    result.disturbed, result.runs = runner.disturbed, runner.kept
     return result
 
 
@@ -499,6 +512,10 @@ def _steps(
     def flood(n: int) -> dict[str, float]:
         found = runner.steady(capacity * 1.4, options.seconds * 0.7, 50 + n)
         then = definition(case, costs_now(case, cost, found), 1.0)
+        if case.path == "/cached":
+            # What the cache answers never waits for the database, so with a load that is too much
+            # more is answered than the database allows for: count what it does itself.
+            found["per_s"] = found["missed_per_s"] / found["missed"]
         found["full_at"] = full_at(predictor.ask(then), 1.0)[1]
         found["ratio"] = found["full_at"] / found["per_s"]
         return found

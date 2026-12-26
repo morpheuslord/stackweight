@@ -366,6 +366,7 @@ def _expand_requests(
                 / h.batch
                 * ((latency.get(h.target) or 0.0) + fit.far.get((name, h.target), 0.0)),
                 h.share,
+                h.times / h.batch,
             )
             for h in mine
             if h.source == name and h.wait

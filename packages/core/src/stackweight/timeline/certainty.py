@@ -24,6 +24,8 @@ from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Final
 
+from stackweight.timeline.awaiting import reached
+
 if TYPE_CHECKING:
     from stackweight.timeline.model import LoadModel
 
@@ -103,9 +105,9 @@ def on_way(
         wobble: How much of the queue at each station is chance; all of it when None.
         door_wobble: The same of the queue for a place, by pool.
     """
-    handler = model.actions[action].handler
     out: list[Crowded] = []
-    for s in {leg.station for leg in model.actions[action].legs if leg.station >= 0}:
+    way = [model.actions[a] for a in (action, *reached(model, action))]
+    for s in {leg.station for a in way for leg in a.legs if leg.station >= 0}:
         station = model.stations[s]
         if station.kind != "queue" or use[s] < CERTAIN_BELOW:
             continue
@@ -113,7 +115,9 @@ def on_way(
         count = ready[station.pool] if station.per_instance else 1.0
         out.append(Crowded(use[s], visits / use[s] / max(count, 1e-9), (1 + station.spread) / 2,
                            wobble[s] if wobble is not None else 1.0))  # fmt: skip
-    if handler >= 0 and model.pools[handler].workers is not None:
+    for handler in {a.handler for a in way if a.handler >= 0}:
+        if model.pools[handler].workers is None:
+            continue
         taken = worker_use[handler]
         if taken >= CERTAIN_BELOW:
             here = sum(r for r, a in zip(rates, model.actions, strict=True) if a.handler == handler)

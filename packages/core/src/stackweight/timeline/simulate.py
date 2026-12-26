@@ -18,6 +18,7 @@ from typing import Final
 from stackweight.timeline.ahead import look_ahead
 from stackweight.timeline.distribution import gamma_share, time_quantiles
 from stackweight.timeline.facts import value_of
+from stackweight.timeline.hits import halves_of
 from stackweight.timeline.model import LoadModel, Pool
 from stackweight.timeline.nodes import ClusterNodes, Share
 from stackweight.timeline.profiles import Curve
@@ -77,6 +78,8 @@ class Series:
         cold: Share of requests that start a new environment, by pool.
         wobble: How much of the queue at each station is chance.
         door_wobble: The same of the queue for a place, by pool.
+        beside: By action, for each of its parts that shares a CPU: the share of the answered
+            requests that had it, and how long it took them in milliseconds.
     """
 
     offered: list[list[float]]
@@ -102,6 +105,7 @@ class Series:
     cold: dict[int, list[float]]
     wobble: list[list[float]]
     door_wobble: list[list[float]]
+    beside: dict[int, list[list[tuple[float, float]]]]
 
     @property
     def by_action(self) -> list[tuple[list[float], ...]]:
@@ -149,7 +153,28 @@ class Series:
             cold={p: [] for p in elastic},
             wobble=per(stations),
             door_wobble=per(pools),
+            beside={i: [[] for _ in legs] for i, legs in _side_by_side(model).items()},
         )
+
+
+def _side_by_side(model: LoadModel) -> dict[int, list[int]]:
+    """Return the legs of each action whose work shares a CPU with that of the others.
+
+    Those of a pool with limited workers are left out: its crowd stays outside.
+    """
+    out: dict[int, list[int]] = {}
+    for i, action in enumerate(model.actions):
+        if not action.external or action.handler < 0:
+            continue
+        if model.pools[action.handler].workers is None:
+            legs = [
+                n for n, leg in enumerate(action.legs)
+                if leg.station >= 0 and model.stations[leg.station].order != "in_order"
+                and model.stations[leg.station].kind == "queue"
+            ]  # fmt: skip
+            if legs:
+                out[i] = legs
+    return out
 
 
 def _changes(model: LoadModel, station: int) -> bool:
@@ -266,6 +291,7 @@ class _Simulation:
         self.last: tuple[list[float], Outcome] | None = None
         self.recorded: list[tuple[tuple[float, ...], tuple[float, ...]] | None]
         self.recorded = [None] * len(model.actions)
+        self.beside = _side_by_side(model)
 
     def _room(self, p: int, pool: Pool) -> Room | None:
         """Return the machines a pool's instances need: its own, or a cluster's nodes."""
@@ -341,15 +367,16 @@ class _Simulation:
         while ends - since > 1e-6 * step:
             part = max((refill.done + refill.late) * _FINER, step / _FINEST)
             part = min(part, ends - since)
-            system.warmth = refill.cold(since, part)
+            system.warmth = refill.cold(part)
             if system.warmth < 1e-3:
                 system.warmth = 0.0
                 if since == ends - step:  # as good as new
                     part = step
             each.append((part / step, system.step(offered, part)))
             since += part
-            waiting, missed, let_in = system.misses(attempts)
-            refill.let_in(since, part * let_in, part * missed, waiting)
+            found = system.misses(attempts)
+            refill.let_in(since, part * found.let_in, part * found.coming,
+                          found.in_line, found.at_work)  # fmt: skip
         return each[0][1] if len(each) == 1 else _joined(each)
 
     def _step(self, offered: list[float], step: float) -> Outcome:
@@ -586,6 +613,10 @@ class _Simulation:
                 last = self.recorded[i] = (asked, self._figures(i, *asked))
             for column, value in zip(columns, last[1], strict=True):
                 column.append(value)
+        for i, parts in self.beside.items():
+            times = system.leg_times(i, parts)
+            for leg, each in zip(series.beside[i], times, strict=True):
+                leg.append(each)
         for p, pool in enumerate(self.model.pools):
             scaler = self.scalers.get(p)
             series.ready[p].append(system.ready[p])
@@ -641,7 +672,16 @@ class _Simulation:
         failing = (1 - kept) ** (self.retries + 1)
         if mean > limit:
             mean, spread = limit, 0.0
-        within = (min(q, limit) for q in time_quantiles(mean, spread, _LEVELS))
+        system = self.system
+        halves = None
+        if spread > 0:
+            halves = halves_of(system.seen[i], i, self.model.stations, system.conditions())
+        found = (
+            halves.quantiles(mean, _LEVELS)
+            if halves is not None
+            else time_quantiles(mean, spread, _LEVELS)
+        )
+        within = (min(q, limit) for q in found)
         return base, offered, base * (1 - failing), failing, mean, *within
 
 

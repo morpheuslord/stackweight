@@ -170,6 +170,8 @@ class Leg:
         connections: The connection-pool station it holds meanwhile, or -1.
         is_cpu: It is CPU time at the handler.
         in_path: It happens before the request reaches the handler.
+        awaits: The action it waits for, or -1; ``visits`` is how many runs of it, one after the
+            other, and ``base_ms`` what they take when nothing queues.
         on_miss: Only requests that miss a cache take it, so ``share`` is the usual miss ratio.
     """
 
@@ -185,6 +187,7 @@ class Leg:
     is_cpu: bool = False
     in_path: bool = False
     on_miss: bool = False
+    awaits: int = -1
 
 
 @dataclass(slots=True)

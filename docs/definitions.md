@@ -713,7 +713,7 @@ runtime:
 | `variability` | Spread of the CPU work: the standard deviation over the average. 1 by default, 0 when every request costs the same |
 | `order` | `shared` (the default for CPU work) or `in_order`, for a program that does one thing at a time, such as Node.js. For a program with one event loop give it one CPU (`vcpus`) |
 | `scaling` | How the number of instances changes: see [Scaling](#scaling) |
-| `ready_after` | Time from the launch of an instance to its first request |
+| `ready_after` | Time from the launch of an instance to its first request. For a node group or node pool of a cluster: until the node takes pods |
 | `cold_start` | Wait of the first request of a new function environment |
 | `hosts` | The machines its containers run on, when they can run out of room: see [Machines behind containers](#machines-behind-containers) |
 | `connections` | Its connection pools, a list: `to`, what it connects to, and `per_instance`, the most connections one instance opens |

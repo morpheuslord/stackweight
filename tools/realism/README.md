@@ -73,8 +73,14 @@ is compared with a prediction for its own costs.
 4. For the cache, the share of requests that found nothing is read off the application at each load,
    as its owner would read it off the metrics. For workers that are added, the time a new one takes
    to start is measured once and given.
+   The application fills its cache before it takes requests, so that this share is the one of a
+   cache in use. What the cache answers never waits for the database: with too much load more is
+   answered than the database allows for. So where this system is full is counted by the queries
+   that the database finishes.
 5. The same loads are played against the containers. A short run sends a few percent more or less
    than it was asked to, so response times are predicted for what was sent.
+
+Every run that counted is in the JSON under `runs`. A median hides which one was odd.
 
 `generator_late` in the JSON is how late the generator started its requests at the 99th
 percentile. When it is more than a few milliseconds, the machine was too busy to measure on.

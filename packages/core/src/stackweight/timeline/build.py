@@ -73,9 +73,12 @@ class _Builder(Limits):
             else:
                 self._operation_legs(action, i)
             out.append(action)
+        somebody_waits = {leg.awaits for a in out for leg in a.legs}
         for index, pool in enumerate(self.pools):
-            here = [a for a in out if a.handler == index]
-            pool.backlog_only = bool(here) and not any(a.external for a in here)
+            here = [i for i, a in enumerate(out) if a.handler == index]
+            pool.backlog_only = bool(here) and not any(
+                out[i].external or i in somebody_waits for i in here
+            )
         self._outbound(out)
         return out
 
@@ -89,7 +92,8 @@ class _Builder(Limits):
         came = others = 0.0
         for h in self.defs.handoffs:
             if h.target == name and h.source in self.rates:
-                each = max(h.times / h.batch, 1.0)
+                # Whoever waits for them asks for one after the other.
+                each = 1.0 if h.wait else max(h.times / h.batch, 1.0)
                 rate = self.rates[h.source] * h.share * h.times / h.batch
                 came += rate
                 others += rate * each
@@ -191,7 +195,14 @@ class _Builder(Limits):
             previous = main
         for awaited in plan.awaits:
             action.legs.append(
-                Leg(f"waiting for {awaited.action}", awaited.ms, self.wait_scv, share=awaited.share)
+                Leg(
+                    f"waiting for {awaited.action}",
+                    awaited.ms,
+                    self.wait_scv,
+                    visits=awaited.times,
+                    share=awaited.share,
+                    awaits=self.names.index(awaited.action) if awaited.action in self.names else -1,
+                )
             )
         for pool, holder in enumerate(self.pools):
             if pool == action.handler:

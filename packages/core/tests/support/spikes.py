@@ -15,8 +15,10 @@ from typing import Any
 
 import yaml
 
+from stackweight.models.parsed_stack import ParsedStack
 from stackweight.models.resource import Resource
 from support.estimating import resource
+from support.scenarios import make_stack
 from support.shape_simulator import Cache, Counted, Cpu, Places, Program, World
 from support.shapes import document, machines_named, milliseconds
 
@@ -41,6 +43,8 @@ class Spike:
         pool: The address whose instances are followed.
         cold: When its cache is emptied and how long it takes to fill.
         known: What was drawn.
+        code: The stack as code, where resources by themselves don't say how they hang together.
+        nodes: The address whose machines are followed too.
     """
 
     kind: str
@@ -56,6 +60,13 @@ class Spike:
     pool: str
     cold: dict[str, Any] | None = None
     known: dict[str, Any] = field(default_factory=dict)
+    code: ParsedStack | None = None
+    nodes: str = ""
+
+    @property
+    def stack(self) -> ParsedStack:
+        """The stack."""
+        return self.code if self.code is not None else make_stack(self.resources)
 
     def rate(self, t: float) -> float:
         """Return the requests a second at a moment."""
@@ -134,8 +145,11 @@ class _Scaler:
         wanted = min(self.most, wanted)
         for _ in range(max(0, wanted - there)):
             self.coming += 1
-            self.world.at(self.world.now + self.ready_after, self._join)
+            self._start()
         self.above = 0
+
+    def _start(self) -> None:
+        self.world.at(self.world.now + self.ready_after, self._join)
 
     def _join(self) -> None:
         self.coming -= 1

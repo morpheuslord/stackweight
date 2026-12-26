@@ -122,13 +122,15 @@ gets its share of what the database can do.
 
 An action's response time is the sum of its parts: the way to the handler, the wait for a place,
 CPU work, each call with its wait, and the queueing at each busy limit. Steps with `alongside`
-take the slowest of the group. A part with a `share` counts for that part of the requests.
+take the slowest of the group. A part with a `share` counts for that part of the requests. Steps with
+`on_miss` go together: a request that misses takes all of them, one that finds its answer none.
 
 Percentiles do not add up, so the whole distribution is combined: each part has a known Laplace
 transform, their product is inverted numerically (Abate and Whitt's Euler method), and the
 median, 95th and 99th percentile are read from the result. In a simulation, where this would be
 done at every step, a gamma distribution with the same average and variance is used instead, moved
-a third of the way to a lognormal one where times vary more than an exponential one does.
+a third of the way to a lognormal one where times vary more than an exponential one does. Where a cache
+answers some requests, hits and misses each get a curve of their own.
 
 `LoadResult.latency` holds these figures at average and at peak load. A limit over 100% has no
 steady state: the times are `null` and `limited_by` names the limit.
@@ -165,6 +167,15 @@ then deletes them. Topics and
 event buses that deliver by themselves count only what is sent to them. Without `wait: true` the
 sender's response time has none of it. With it, the time of the work is added: `times` / `batch` runs one
 after the other, for the `share` of events that hand any over.
+
+Work that somebody waits for is a call, however many deployments and clouds are between the two. So:
+
+- its time is the one it takes now, with every queue it meets, and not the one it takes at rest;
+- what the sender refuses never asks for it, and what the sender tries again asks again;
+- when it fails, the sender's request fails, and a full queue refuses instead of waiting for ever;
+- with a limit on requests at once at the sender, never more than those are at the services behind it.
+
+It gives the same figures as the same work written as steps of one request.
 
 Work that one event hands over comes all at once. Ten jobs from one upload wait for each other even when
 the workers are idle most of the time. With `n` jobs at a time the number `j` in the system has the
@@ -300,11 +311,22 @@ until they are down to the usual share, where the cache is full (Che, Tung and W
 chosen so that 95% of the hits are back after `warms_in` at the average load. So the keys asked for
 most are back within seconds and the rare ones take the rest of the time.
 
-A key is back when the answer of the first request that missed it is back. At any moment the cache
-holds what was asked for by the requests that have been answered: the model counts back from now by as
-many misses as still wait for their answer. A database that can't keep up therefore keeps the cache
-empty for longer, and what is refused fills nothing. The first seconds decide how bad it gets, so
-steps are split into parts as short as a tenth of the time the cache has been filling.
+A key is back when the first answer to any request that missed it is back. What is refused fills
+nothing, and what is let in counts from the moment its answer comes:
+
+- Queries that wait in line for a connection, or for a database that takes them one by one, are
+  answered in the order they came. The model counts back from now by as many misses as stand in line.
+- Queries that share a CPU are each as likely as the others to end next, however late they came. In a
+  short time `t` a share of `answers per second * t / queries under way` of them ends.
+
+So a database that can't keep up keeps the cache empty for longer. But it does not stay empty for
+ever: a popular key is asked for again and again, and one query that gets through and is quick is
+enough to bring it back. The first seconds decide how bad it gets, so steps are split into parts as
+short as a tenth of the time the cache has been filling.
+
+Response times are those of the requests that are answered. When the database refuses two queries of
+three, everyone who finds the answer in the cache is still answered at once, so fewer of the answers
+are ones that waited.
 
 The steps with `on_miss` are then taken by more requests, with all that follows for connections and
 response times. Only the requests that take such a step need a connection for it. `events`

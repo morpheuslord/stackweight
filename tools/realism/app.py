@@ -39,6 +39,8 @@ ROWS = int(os.environ.get("ROWS", "3000"))
 SLOW_MS = float(os.environ.get("SLOW_MS", "20"))
 KEYS = int(os.environ.get("KEYS", "0"))
 VALUE = b"x" * 2048
+MISSED = "missed"
+"""What a request answers for which the cache had nothing."""
 SPREAD = 0.5
 """Standard deviation of the work over its average; the definition file says the same."""
 QUERY = "SELECT max(md5(i::text)) FROM generate_series(1, $1::int) i"
@@ -46,6 +48,20 @@ QUERY = "SELECT max(md5(i::text)) FROM generate_series(1, $1::int) i"
 
 _POPULAR = list(itertools.accumulate(k**-0.8 for k in range(1, KEYS + 1)))
 """Keys by popularity, after Zipf's law, as web requests are."""
+
+
+def some_key() -> str:
+    """Return the key a request asks the cache for."""
+    point = random.random() * _POPULAR[-1]  # noqa: S311  # nosec B311
+    return f"key:{bisect.bisect_left(_POPULAR, point)}"
+
+
+async def fill(cache: redis.Redis) -> None:
+    """Ask for so many keys that the cache holds what it holds after a day of use."""
+    for _ in range(3 * KEYS):
+        key = some_key()
+        if await cache.get(key) is None:
+            await cache.set(key, VALUE)
 
 
 def varied(average: float) -> float:
@@ -67,6 +83,7 @@ async def lifespan(server: Starlette) -> AsyncIterator[None]:
     server.state.db = await asyncpg.create_pool(os.environ["DB"], min_size=POOL, max_size=POOL)
     server.state.cache = redis.from_url(os.environ["CACHE"])
     await server.state.cache.set("greeting", "hello")
+    await fill(server.state.cache)
     server.state.asked = server.state.missed = 0
     server.state.jobs = {}
     listening = asyncio.create_task(listen(server))
@@ -116,17 +133,17 @@ async def page(request: Request) -> PlainTextResponse:
 
 
 async def cached(request: Request) -> PlainTextResponse:
-    """Ask the cache first."""
+    """Ask the cache first, and say when the answer was not there."""
     state = request.app.state
     burn(CPU_MS)
-    point = random.random() * _POPULAR[-1]  # noqa: S311  # nosec B311
-    key = f"key:{bisect.bisect_left(_POPULAR, point)}"
+    key = some_key()
     state.asked += 1
-    if await state.cache.get(key) is None:
-        state.missed += 1
-        await state.db.fetchval(QUERY, max(1, round(varied(ROWS))))
-        await state.cache.set(key, VALUE)
-    return PlainTextResponse("ok")
+    if await state.cache.get(key) is not None:
+        return PlainTextResponse("ok")
+    state.missed += 1
+    await state.db.fetchval(QUERY, max(1, round(varied(ROWS))))
+    await state.cache.set(key, VALUE)
+    return PlainTextResponse(MISSED)
 
 
 async def job(request: Request) -> PlainTextResponse:

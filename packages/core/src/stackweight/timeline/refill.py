@@ -12,11 +12,19 @@ from then on forgets as much as it learns (Che, Tung and Wang, 2002). Nobody has
 number of keys: with the requests a second, it follows from the usual share of misses and the time
 until 95% of the hits are back.
 
-**How fast it fills.** A key is back when the *answer* of the first request that missed it is back.
-At any moment the cache holds what was asked for by the requests that have been answered: with a
-database that answers a minute late, it is as full as it would have been a minute earlier. What was
-refused fills nothing. That is why an emptied cache is so much worse with a busy database behind
-it. :class:`Refill` keeps time in seconds of the usual load for that reason.
+**How fast it fills.** A key is back when the *first answer* to any request that missed it is back.
+Requests for a key come at random, each is let in or refused, and each that is let in is answered
+after a while of its own. So the answers to one key come at random too, and with ``n`` the requests
+whose answer would be back by now, ``exp(-p(k) * n)`` is still the chance that none has come for
+key ``k``. What was refused fills nothing: with a database at three times what it can do, two of
+three queries are lost, and yet the keys that everybody wants are back soon, because one of their
+many queries gets through.
+
+How late an answer is depends on who waits for whom. Queries that stand in line are answered in the
+order they came: as long as the line is, so long ago came the requests that are answered now.
+Queries that share a CPU are not: with four hundred on it a short one that came last is done first,
+and each of them is as likely to be the next to end. Of a popular key hundreds are on their way at
+a time, and one that is quick is enough. :class:`Refill` keeps time in seconds of the usual load.
 """
 
 from __future__ import annotations
@@ -82,10 +90,6 @@ def keys_that_fit(share: float, requests: float, popularity: float) -> int:
 class Refill:
     """A cache that was emptied, in seconds of the usual load.
 
-    The requests that miss and are not answered yet are the last ones that came, so counting back
-    as many of them from now finds the moment whose requests are all answered. With a CPU that all
-    queries share a late one may overtake, but then as many early ones are still waited for.
-
     Attributes:
         warms_in: Seconds until 95% of the usual hits are back, on a quiet day.
         usual: The usual share of requests that miss.
@@ -94,8 +98,10 @@ class Refill:
         times: Moments since it was emptied.
         asked: Seconds of usual load that had been let in by then.
         missed: Requests that had missed by then.
-        waiting: Requests that miss and wait for their answer now.
-        done: How far it had filled by the last step.
+        in_line: Requests that miss and stand in line now.
+        at_work: Requests that miss and are being answered now, side by side.
+        begun: Seconds of usual load whose requests have left the line.
+        done: How far it had filled by the last step: those whose answers are back.
         pace: How much of it filled per second in the last step.
     """
 
@@ -106,7 +112,9 @@ class Refill:
     times: list[float] = field(default_factory=lambda: [0.0])
     asked: list[float] = field(default_factory=lambda: [0.0])
     missed: list[float] = field(default_factory=lambda: [0.0])
-    waiting: float = 0.0
+    in_line: float = 0.0
+    at_work: float = 0.0
+    begun: float = 0.0
     done: float = 0.0
     pace: float = 1.0
     keys: int = field(init=False)
@@ -116,21 +124,43 @@ class Refill:
         left = self.usual + _BACK * (1 - self.usual)
         self.keys = keys_that_fit(left, self.warms_in * self.per_s, self.popularity)
 
-    def let_in(self, now: float, seconds: float, missed: float, waiting: float) -> None:
-        """Note what came in up to ``now``, how much of it missed, and how many still wait."""
+    def let_in(
+        self, now: float, seconds: float, missed: float, in_line: float, at_work: float
+    ) -> None:
+        """Note what came in up to ``now``.
+
+        Args:
+            now: Seconds since it was emptied.
+            seconds: What was let in since the last note, in seconds of the usual load.
+            missed: How many requests of it missed.
+            in_line: How many that missed stand in line now.
+            at_work: How many that missed are being answered now, side by side.
+        """
+        answered = max(missed + self.in_line + self.at_work - in_line - at_work, 0.0)
+        there = (self.at_work + at_work) / 2
+        length = now - self.times[-1]
         self.times.append(now)
         self.asked.append(self.asked[-1] + seconds)
         self.missed.append(self.missed[-1] + missed)
-        self.waiting = waiting
+        self.in_line, self.at_work = in_line, at_work
+        begun = max(self.begun, self._back(self.asked, in_line))
+        # Each of those side by side is as likely as any other to be the next that is answered.
+        ended = answered / there if there > 0 else math.inf
+        stay = math.exp(-ended)
+        fresh = (1 - stay) / ended if ended > 1e-9 else 1.0
+        rest = (self.begun - self.done) * stay + (begun - self.begun) * fresh
+        before, self.begun, self.done = self.done, begun, max(self.done, begun - rest)
+        if length > 0:
+            self.pace = min(max((self.done - before) / length, 0.05), 2.0)
 
     @property
     def late(self) -> float:
-        """How long ago the requests came that are answered now, in seconds."""
-        return self.times[-1] - self._back(self.times)
+        """How long ago the requests came that are answered now, if all stood in line."""
+        return self.times[-1] - self._back(self.times, self.in_line + self.at_work)
 
-    def _back(self, values: Sequence[float]) -> float:
-        """Return ``values`` at the last moment whose requests are all answered."""
-        answered = self.missed[-1] - self.waiting
+    def _back(self, values: Sequence[float], waiting: float) -> float:
+        """Return ``values`` at the last moment since which only ``waiting`` requests missed."""
+        answered = self.missed[-1] - waiting
         n = bisect_right(self.missed, answered)
         if n == 0:
             return values[0]
@@ -139,16 +169,12 @@ class Refill:
         part = (answered - self.missed[n - 1]) / (self.missed[n] - self.missed[n - 1])
         return values[n - 1] + (values[n] - values[n - 1]) * part
 
-    def cold(self, now: float, step: float) -> float:
-        """Return how cold it is during the step that begins ``now``: 1 is empty, 0 as usual."""
-        before = self.done
-        self.done = max(before, self._back(self.asked))
-        if now > 0:
-            # It goes on during the step about as fast as in the last one.
-            self.pace = min(max((self.done - before) / step, 0.05), 2.0)
+    def cold(self, step: float) -> float:
+        """Return how cold it is during the next ``step`` seconds: 1 is empty, 0 as usual."""
         parts = 8
         found = 0.0
         for n in range(parts):
+            # It goes on during the step about as fast as in the last one.
             at = self.done + (n + 0.5) / parts * step * self.pace
             found += misses(at * self.per_s, self.keys, self.popularity) / parts
         return max(found - self.usual, 0.0) / (1 - self.usual) if self.usual < 1 else 0.0

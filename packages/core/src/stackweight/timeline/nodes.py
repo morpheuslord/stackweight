@@ -41,6 +41,7 @@ def with_nodes(
     fitter: Fitter,
     usage: Mapping[str, Mapping[str, object]],
     peak: float = 1.0,
+    starts: Mapping[str, float] | None = None,
 ) -> LoadModel:
     """Add the node pools of every cluster whose pods can be counted.
 
@@ -51,7 +52,10 @@ def with_nodes(
             simulation does not follow.
         peak: The highest load as a multiple of the average. Hardware of one's own is there all
             day, so where nobody says how many machines there are, this load decides.
+        starts: Seconds a new node of a pool takes until it accepts pods, by the pool's address,
+            where the definition says so.
     """
+    given = starts or {}
     where = {address: p for p, pool in enumerate(model.pools) for address in pool.members}
     for number, prepared in enumerate(fitter.clusters):
         moment = fitter.moment(number, usage, 1.0)
@@ -74,14 +78,17 @@ def with_nodes(
             limit = room.limit if room is not None else count
             ready = _READY.get(pool.cloud, "mig.instance_ready_s")
             group = Group(pool.address, NODE_POOL, pool.cloud)
-            group.instances, group.ready_after = float(count), value_of(ready)
+            group.instances = float(count)
+            group.ready_after = given.get(pool.address, value_of(ready))
             if not pool.steady and limit > (room.start if room is not None else count):
                 name = "Karpenter" if pool.rules is not None else "cluster autoscaler"
                 most = float(limit) if limit < MANY_NODES else float("inf")
                 low = float(room.start) if room is not None else float(count)
                 group.scaling = Scaling(name=name, min=low, max=most)
-                group.facts.append(ready)
-                model.facts |= {ready, "cluster_autoscaler.scan_s", "cluster_autoscaler.unneeded_s"}
+                if pool.address not in given:
+                    group.facts.append(ready)
+                    model.facts.add(ready)
+                model.facts |= {"cluster_autoscaler.scan_s", "cluster_autoscaler.unneeded_s"}
             model.pools.append(Pool(pool.address, (pool.address,), group, float(count)))
         pods = {
             a: found.count

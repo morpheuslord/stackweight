@@ -14,6 +14,7 @@ from typing import Final
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from stackweight.timeline.awaiting import reached
 from stackweight.timeline.certainty import busiest, counted_from, limits_of, on_way
 from stackweight.timeline.distribution import percentiles
 from stackweight.timeline.model import LoadModel
@@ -186,17 +187,19 @@ def steady_state(
     }
     blocked: list[list[str]] = []
     mean: list[float] = []
-    for i, action in enumerate(model.actions):
-        passed = {leg.station for leg in action.legs if leg.station >= 0}
-        passed |= {s for s, st in enumerate(model.stations) if i in st.work}
+    for i in range(len(model.actions)):
+        way = {i, *reached(model, i)}
+        passed = {leg.station for a in way for leg in model.actions[a].legs if leg.station >= 0}
+        passed |= {s for s, st in enumerate(model.stations) if not way.isdisjoint(st.work)}
         over = sorted(s for s in passed if s in full)
         refused = [s for s in passed if model.stations[s].kind != "queue" and system.use[s] > 1]
-        crowded = action.handler >= 0 and system.waiting[action.handler][1] >= 1e9
+        doors = [h for a in sorted(way) if (h := model.actions[a].handler) >= 0]
+        crowded = next((h for h in doors if system.waiting[h][1] >= 1e9), None)
         labels = [names[s] for s in [*over, *sorted(refused)]]
-        if crowded and not over:
-            labels.append(f"{model.pools[action.handler].label}: workers")
+        if crowded is not None and not over:
+            labels.append(f"{model.pools[crowded].label}: workers")
         blocked.append(labels)
-        mean.append(math.inf if over or crowded else outcome.mean[i])
+        mean.append(math.inf if over or crowded is not None else outcome.mean[i])
     return Settled(system, [names[s] for s in sorted(full)], mean, blocked)
 
 
@@ -376,6 +379,7 @@ def limits_at(model: LoadModel, average: Settled, peak: Settled) -> list[LimitUs
         until = grown * room / busy if busy > 0 else math.inf
         if not function:
             here = {i for i, a in enumerate(model.actions) if a.handler == p}
+            here |= {j for i in here for j in reached(model, i, closed=True)}
             until = _taken_until(model, low, here, until, grown / low.worker_use[p])
             if until > _FILLED * connections[p]:
                 # Requests that wait for a connection are what takes the places.

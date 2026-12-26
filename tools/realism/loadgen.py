@@ -28,6 +28,7 @@ class Sample:
         seconds: The length of the run.
         within: Requests that were answered while the run lasted; an overloaded server goes on
             answering after it.
+        missed_within: Those of them that found nothing in the cache.
         sent: Every request, those of the warm-up included.
     """
 
@@ -37,6 +38,7 @@ class Sample:
     late_ms: float = 0.0
     seconds: float = 0.0
     within: int = 0
+    missed_within: int = 0
     sent: int = 0
 
     def quantile(self, q: float) -> float:
@@ -66,7 +68,8 @@ class _Client:
         self.request = f"GET {path} HTTP/1.1\r\nHost: test\r\n\r\n".encode()
         self.idle: deque[tuple[asyncio.StreamReader, asyncio.StreamWriter]] = deque()
 
-    async def get(self) -> None:
+    async def get(self) -> bytes:
+        """Send the request and return the answer."""
         if self.idle:
             reader, writer = self.idle.pop()
         else:
@@ -78,11 +81,12 @@ class _Client:
                 msg = "not a 200"
                 raise ConnectionError(msg)
             length = int(head.lower().split(b"content-length:", 1)[1].split(b"\r\n", 1)[0])
-            await reader.readexactly(length)
+            answer = await reader.readexactly(length)
         except BaseException:
             writer.close()
             raise
         self.idle.append((reader, writer))
+        return answer
 
     def close(self) -> None:
         for _, writer in self.idle:
@@ -110,7 +114,7 @@ async def run(
     async def one(due: float) -> None:
         try:
             async with asyncio.timeout(timeout):
-                await client.get()
+                answer = await client.get()
         except (OSError, TimeoutError, asyncio.IncompleteReadError):
             if due >= skip:
                 sample.failed += 1
@@ -118,6 +122,7 @@ async def run(
         now = time.perf_counter() - begin
         if skip <= now <= seconds:
             sample.within += 1
+            sample.missed_within += answer == b"missed"
         if due >= skip:
             sample.started.append(due)
             sample.took.append((now - due) * 1000)
