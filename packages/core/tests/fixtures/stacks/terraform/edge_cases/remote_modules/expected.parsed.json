@@ -268,5 +268,15 @@
       "variable": null
     }
   ],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "module_missing",
+      "message": "module source not included: terraform-aws-modules/vpc/aws, so what module vpc makes is not counted; run terraform get first, so that .terraform/modules holds it",
+      "origin": {
+        "file": "main.tf",
+        "line": 4
+      },
+      "what": "module vpc"
+    }
+  ]
 }

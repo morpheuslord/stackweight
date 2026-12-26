@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Callable, Mapping
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Final
 
 from stackweight.catalog.schema import DataSourceAssumption
 from stackweight.hiding.files import secrets_of_files
@@ -30,7 +31,7 @@ from stackweight.parsers.terraform.module_eval import (
     ModuleResult,
     ParseState,
 )
-from stackweight.parsers.terraform.modules import ModuleResolver
+from stackweight.parsers.terraform.modules import OUTSIDE_STACK, ModuleResolver
 from stackweight.parsers.terraform.providers import ProviderConfigs
 from stackweight.parsers.terraform.remote_state import own_store, stack_outputs
 from stackweight.parsers.terraform.scope import Scope
@@ -39,6 +40,22 @@ from stackweight.version import __version__
 
 def _utc_now() -> datetime:
     return datetime.now(UTC)
+
+
+_NO_CLOUD: Final = (
+    "archive_",
+    "cloudinit_",
+    "external",
+    "http",
+    "local_",
+    "null_",
+    "random_",
+    "template_",
+    "terraform_",
+    "time_",
+    "tls_",
+)
+"""Types of the providers that only compute, wait or write files where Terraform runs."""
 
 
 class TerraformParser:
@@ -130,13 +147,7 @@ class TerraformParser:
             (e for e in state.edges.values() if e.source in known and e.target in known),
             key=lambda e: (e.source, e.target, e.kind.value, e.attribute or ""),
         )
-        warnings = list(state.warnings) + [
-            StackWarning(
-                code="unsupported_provider",
-                message=f"resources of type {t} are not part of the graph: provider not supported",
-            )
-            for t in sorted(state.unsupported)
-        ]
+        warnings = [*state.warnings, *_left_out(state)]
         declared = {
             b.labels[0]
             for b in state.load(state.root_module).blocks
@@ -175,6 +186,45 @@ class TerraformParser:
                 ),
             ),
         )
+
+
+def _left_out(state: ParseState) -> list[StackWarning]:
+    """Name what the code declares that is in no figure: modules not there, types not known."""
+    out = [
+        StackWarning(
+            code="module_missing",
+            message=f"{reason}, so what module {name} makes is not counted; "
+            f"{_module_advice(reason)}",
+            origin=origin,
+            what=f"module {name}",
+            count=count,
+        )
+        for (name, reason, origin), count in state.missing.items()
+    ]
+    for type_, origins in sorted(state.unsupported.items()):
+        if type_.startswith(_NO_CLOUD):
+            continue
+        out.append(
+            StackWarning(
+                code="unsupported_provider",
+                message=f"{len(origins)} of type {type_} not counted: this version does not read "
+                "that provider",
+                origin=origins[0],
+                what=type_,
+                count=len(origins),
+            )
+        )
+    return out
+
+
+def _module_advice(reason: str) -> str:
+    if reason.startswith(OUTSIDE_STACK):
+        return "read a folder that holds both"
+    if "literal string" in reason:
+        return "write the source as plain text"
+    if "./" in reason:
+        return "check the path"
+    return "run terraform get first, so that .terraform/modules holds it"
 
 
 def _outputs(config: ModuleConfig, found: ModuleResult) -> list[StackOutput]:

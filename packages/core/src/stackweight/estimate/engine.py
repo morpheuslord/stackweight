@@ -201,7 +201,7 @@ class EstimateEngine:
             resource_states=bill.states,
             resource_reasons=bill.reasons,
             totals=totals,
-            coverage=compute_coverage(bill.states, bill.reasons, line_items),
+            coverage=compute_coverage(bill.states, bill.reasons, line_items, graph.left_out),
             range_usd=usd_range,
             snapshot_ids=dict(sorted(snapshot_ids.items())),
             display=display,

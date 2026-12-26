@@ -286,6 +286,11 @@ came before it are summed up in its entry.
 
 ### Fixed
 
+- A total names everything it leaves out: a module, nested template, role or task file that is not
+  there, a file that cannot be read, a provider or type this version does not know. Each is in the
+  text, in `coverage.left_out` of the JSON and the API, in the web app, in `scan`, `push` and
+  `compare`, and counts against the coverage, which no longer says 100% for them.
+- An `--extra-var` that no playbook reads gives a warning.
 - The changes that a load over time offers are the ones it needs: each is left out in turn and played
   again. The findings name the part that fills the others up, not the ones that wait for it.
 - Servers written one by one are one group in a comparison and in the findings of a load, under the

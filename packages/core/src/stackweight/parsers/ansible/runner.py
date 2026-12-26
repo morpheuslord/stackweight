@@ -57,7 +57,8 @@ class TaskOutcome:
         registered: The value bound by ``register``, if any.
         facts: Variables set by ``set_fact``.
         args: Rendered arguments of the first item that ran, for control modules.
-        unmapped: The module is in a mapped collection but has no mapping.
+        unmapped: How often it ran a cloud's module that has no mapping, so that what the module
+            makes is not known.
     """
 
     kind: TaskKind = "skipped"
@@ -68,7 +69,7 @@ class TaskOutcome:
     registered: Rendered | None = None
     facts: dict[str, Rendered] = field(default_factory=dict)
     args: dict[str, Rendered] = field(default_factory=dict)
-    unmapped: bool = False
+    unmapped: int = 0
 
 
 class TaskRunner:
@@ -135,8 +136,8 @@ class TaskRunner:
             registered.append(_registered(mapped))
         if mapped_any:
             outcome.kind = "resource"
-        if outcome.kind == "config" and self.mapper.in_mapped_collection(task.module):
-            outcome.unmapped = not short.endswith("_info")
+        if outcome.kind == "config" and self.mapper.may_cost(task.module):
+            outcome.unmapped = len(registered)
         if task.register_as:
             results: dict[str, Rendered] = {"results": list(registered)}
             outcome.registered = results if task.loop_kind is not None else _merge(registered)

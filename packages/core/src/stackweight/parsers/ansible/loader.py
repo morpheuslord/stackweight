@@ -260,7 +260,8 @@ class _ProjectLoader:
             return self.project.roles[name]
         directory = self._find_role(name, base)
         if directory is None:
-            self.reader.warn("ansible_role_missing", f"role {name} is not in the stack")
+            message = f"role {name} is not in the stack, so its tasks are not counted"
+            self.reader.warn("ansible_role_missing", message, what=f"role {name}")
             return None
         role = Role(name=name, path=self.reader.rel(directory))
         self.project.roles[name] = role

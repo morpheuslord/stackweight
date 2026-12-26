@@ -5,6 +5,13 @@ collection: google.cloud
 provider: gcp
 docs: https://docs.ansible.com/ansible/latest/collections/google/cloud/index.html
 module_defaults_groups: [gcp]
+free: # no price of their own, and nothing in the graph to show for them
+  [
+    gcp_compute_firewall, gcp_compute_health_check, gcp_compute_http_health_check,
+    gcp_compute_https_health_check, gcp_compute_instance_template, gcp_compute_route,
+    gcp_compute_router, gcp_iam_role, gcp_iam_service_account, gcp_resourcemanager_project,
+    gcp_sql_database, gcp_sql_ssl_cert, gcp_sql_user, gcp_storage_object,
+  ]
 modules:
   google.cloud.gcp_compute_network:
     docs: https://docs.ansible.com/ansible/latest/collections/google/cloud/gcp_compute_network_module.html

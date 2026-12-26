@@ -3,6 +3,13 @@ collection: community.aws
 provider: aws
 docs: https://docs.ansible.com/ansible/latest/collections/community/aws/index.html
 module_defaults_groups: [aws]
+free: # no price of their own, and nothing in the graph to show for them
+  [
+    acm_certificate, autoscaling_policy, ec2_launch_template, ec2_placement_group, ec2_vpc_nacl,
+    ecs_attribute, ecs_taskdefinition, elasticache_parameter_group, iam_saml_federation,
+    iam_server_certificate, s3_cors, s3_logging, s3_sync, s3_website, ses_identity,
+    ses_identity_policy, ses_rule_set,
+  ]
 modules:
   community.aws.elb_target_group:
     docs: https://docs.ansible.com/ansible/latest/collections/community/aws/elb_target_group_module.html

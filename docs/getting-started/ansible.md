@@ -289,7 +289,8 @@ jq -r '.warnings[] | "\(.code): \(.message)"' shop.json
 | `ansible_module_not_mapped` | A cloud module that this version cannot price |
 | `ansible_reference_not_found` | An argument names a resource that no task creates |
 | `ansible_role_missing`, `ansible_role_skipped` | A role is not in the directory, or its name is not known. Install it below the stack's `roles` folder |
-| `ansible_import_skipped`, `ansible_task_skipped` | A playbook or a task file with a templated name, one that is missing, or a task that could not be read |
+| `ansible_import_skipped`, `ansible_tasks_missing` | A playbook or a task file with a templated name, or one that is missing. Nothing in it is counted |
+| `ansible_task_skipped` | A task that could not be read |
 | `ansible_vars_file_missing` | A `vars_files` or `include_vars` file was not found, or its name is not known |
 | `ansible_yaml_error`, `ansible_file_unreadable`, `ansible_config_unreadable`, `ansible_inventory_line` | A file or a line could not be read. The message says where |
 | `ansible_outside_stack` | The inventory or a playbook is outside the directory. Give the directory above it |

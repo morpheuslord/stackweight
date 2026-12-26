@@ -26,6 +26,7 @@ from stackweight_server.db.models import (
 )
 from stackweight_server.db.models.history import LIVE_TAG
 from stackweight_server.history.views import AuthorOut, ScanCounts
+from stackweight_server.repositories.summaries import without_price
 
 
 @dataclass(slots=True)
@@ -138,9 +139,8 @@ async def scan_extras(db: AsyncSession, scans: Sequence[Scan]) -> dict[uuid.UUID
         out[scan.id].author = found.get((scan.created_by_user_id, scan.created_by_agent_key_id))
     recorded = {s.recorded_evaluation_id for s in scans if s.recorded_evaluation_id is not None}
     if recorded:
-        counted = EvaluationRecord.coverage[("counts", "unpriced")].astext
         rows = await db.execute(
-            select(EvaluationRecord.id, counted).where(EvaluationRecord.id.in_(recorded))
+            select(EvaluationRecord.id, without_price()).where(EvaluationRecord.id.in_(recorded))
         )
         missing = {i: int(count or 0) for i, count in rows.all()}
         for scan in scans:

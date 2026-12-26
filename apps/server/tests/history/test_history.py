@@ -1,6 +1,7 @@
 """The list of versions, the events between them, the chart, and what upgrades leave to do."""
 
 from decimal import Decimal
+from typing import Any
 
 import pytest
 from server_support.actors import client_for, services
@@ -11,6 +12,13 @@ from sqlalchemy import event, select, update
 from stackweight_server.db.models import EvaluationRecord, HistoryEvent, Scan
 
 SIZES = ("t3.micro", "t3.small", "t3.medium")
+
+
+async def _in_the_list(repo: Repo) -> dict[str, Any]:
+    """Return the project's figures as the list of projects and the overview show them."""
+    projects = await repo.get(f"/api/v1/orgs/{repo.project.org_id}/projects")
+    found: dict[str, Any] = next(p["baseline"] for p in projects if p["id"] == str(repo.project.id))
+    return found
 
 
 async def _save_load(repo: Repo, text: str, message: str) -> None:
@@ -71,6 +79,16 @@ async def test_a_total_with_a_part_missing_says_so_everywhere(repo: Repo) -> Non
     heads = {b["name"]: b["head"]["unpriced"] for b in await repo.get("branches")}
     assert heads == {"main": 1, "old": 2}
     assert [s["unpriced"] for s in await repo.get("scans")] == [1, 2]
+
+
+async def test_what_the_scan_could_not_read_counts_as_missing_everywhere(repo: Repo) -> None:
+    """A module in another folder, and three machines of a provider that nobody here reads."""
+    await repo.commit(code(server()))
+    droplets = 'resource "digitalocean_droplet" "web" {\n  count = 3\n}'
+    await repo.commit(code(server(), 'module "net" {\n  source = "../../net"\n}', droplets))
+    assert [s["unpriced"] for s in await repo.get("scans")] == [3, 1]
+    assert [r["scan"]["unpriced"] for r in (await repo.get("history"))["rows"]] == [3, 1]
+    assert (await _in_the_list(repo))["unpriced"] == 3
 
 
 async def _pull(repo: Repo, **hourly: str) -> None:

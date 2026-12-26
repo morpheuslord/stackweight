@@ -99,9 +99,16 @@ class StackFiles:
         except UnicodeDecodeError:
             raise EvalError(f"file {path} is not text") from None
 
-    def warn(self, code: str, message: str, file: str, line: int | None = None) -> None:
+    def warn(
+        self,
+        code: str,
+        message: str,
+        file: str,
+        line: int | None = None,
+        what: str | None = None,
+    ) -> None:
         """Record a problem and where it is, once."""
         origin = Origin(file=file, line=line)
         if (code, message, origin) not in self._warned:
             self._warned.add((code, message, origin))
-            self.warnings.append(StackWarning(code=code, message=message, origin=origin))
+            self.warnings.append(StackWarning(code=code, message=message, origin=origin, what=what))

@@ -246,6 +246,8 @@ export interface ChangeSide {
   unpriced: string[];
   /** Those of `unpriced` that are priced but for a part. */
   partly_priced?: string[];
+  /** What the code asks for that was not read or is not known, so no figure holds it. */
+  left_out?: string[];
   frameworks: Framework[];
 }
 

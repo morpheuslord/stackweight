@@ -316,6 +316,8 @@ class _RootRead:
                 message=f"{count} of type {type_} not in the estimate: this version does not "
                 "know what it costs",
                 origin=Origin(file=self.file),
+                what=type_,
+                count=count,
             )
             for type_, count in sorted(built.unmapped.items())
         ]

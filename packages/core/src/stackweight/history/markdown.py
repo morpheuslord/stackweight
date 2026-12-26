@@ -196,6 +196,8 @@ def change_markdown(change: Change, *, title: str = "Cost and load") -> str:
     unpriced = [f"- {escape(label)}" for label in change.after.unpriced]
     have = "1 resource has" if len(unpriced) == 1 else f"{len(unpriced)} resources have"
     lines += _folded(f"{have} a part with no known price", unpriced)
+    lost = [f"- {escape(name)}" for name in change.after.left_out]
+    lines += _folded("In the code but not read or not known, so not in the total", lost)
     if change.grouped:
         lines += ["", "Some rows stand for several edits; together they add up exactly."]
     return "\n".join(lines) + "\n"

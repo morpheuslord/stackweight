@@ -13,6 +13,7 @@ import { SheetFoot } from "@/components/ui/TitleBlock";
 import { useProject } from "@/lib/api/hooks/projects";
 import { useCreateScenario, useEvaluation, useScenarios, useUnknowns } from "@/lib/api/hooks/scans";
 import type {
+  LeftOut,
   Scenario,
   ScenarioInput,
   UnknownGroupReason,
@@ -140,12 +141,13 @@ export function CoverageScreen({ org, slug }: { org: string; slug: string }) {
       {p?.latest_scan ? (
         <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
           <div className="flex min-w-0 flex-col gap-6">
+            {b?.coverage.left_out.length ? <LeftOutOfTotal items={b.coverage.left_out} /> : null}
             {b?.unpriced_notes.length ? <WhyUnpriced notes={b.unpriced_notes} /> : null}
             <QueryState
               query={unknowns}
               what="the coverage list"
               empty={
-                items.length === 0 && !b?.unpriced_notes.length
+                items.length === 0 && !b?.unpriced_notes.length && !b?.coverage.left_out.length
                   ? "Everything in this scan is priced from code."
                   : null
               }
@@ -280,6 +282,33 @@ export function CoverageScreen({ org, slug }: { org: string; slug: string }) {
       ) : null}
       <SheetFoot sheet="10" title="Coverage" extra={[{ k: "ref", v: slug }]} />
     </main>
+  );
+}
+
+/** What the code asks for that is no resource of the scan: a missing module, an unknown type. */
+export function LeftOutOfTotal({ items }: { items: LeftOut[] }) {
+  return (
+    <section aria-labelledby="cov-left-out" data-settle>
+      <div className="mb-2.5 flex items-center gap-2">
+        <h2 id="cov-left-out" className="text-[14.5px] font-semibold">
+          In the code but not in this scan
+        </h2>
+        <Badge tone="mid">{items.reduce((n, x) => n + x.count, 0)}</Badge>
+        <span className="flex-1" />
+        <span className="text-caption text-ink-3">Left out of the total</span>
+      </div>
+      <ul className="sheet divide-y divide-line overflow-hidden">
+        {items.map((x) => (
+          <li key={`${x.what} ${x.file ?? ""} ${String(x.line)}`} className="px-[18px] py-3">
+            <p className="text-control text-ink">{x.reason}</p>
+            <p className="mt-1 font-mono text-[11.5px] break-all text-ink-3">
+              {x.count > 1 ? `${String(x.count)} × ${x.what}` : x.what}
+              {x.file ? ` · ${x.file}${x.line ? `:${String(x.line)}` : ""}` : ""}
+            </p>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 

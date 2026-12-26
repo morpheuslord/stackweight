@@ -92,6 +92,7 @@ class State:
         load: The whole load result.
         peak: Peak load as a multiple of average.
         coverage: Share of the resources that have a price.
+        left_out: Names of what the code asks for that is no resource, so nothing here holds it.
         snapshots: The price list used per provider.
     """
 
@@ -105,6 +106,7 @@ class State:
     load: LoadResult | None = None
     peak: float = 1.0
     coverage: float = 1.0
+    left_out: tuple[str, ...] = ()
     snapshots: Mapping[str, str] = field(default_factory=dict)
     gaps: dict[LineKey, str] = field(default_factory=dict)
 
@@ -183,6 +185,7 @@ def _state(
         load=load,
         peak=peak,
         coverage=estimate.coverage.score,
+        left_out=tuple(x.name for x in estimate.coverage.left_out),
         snapshots=dict(estimate.snapshot_ids),
         gaps=gaps,
     )

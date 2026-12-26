@@ -196,6 +196,12 @@ def _cost(estimate: Estimate, focus: str | None) -> tuple[list[str], bool]:
         + ", ".join(f"{v} {k}" for k, v in sorted(counts.items()))
         + f"; score {estimate.coverage.score:.0%}."
     )
+    if estimate.coverage.left_out:
+        lines.append(
+            "In the code but in no figure: "
+            + "; ".join(x.name for x in estimate.coverage.left_out[:20])
+            + "."
+        )
     allowances = [
         i for i in estimate.line_items if i.label is not None and i.monthly_usd is not None
     ]

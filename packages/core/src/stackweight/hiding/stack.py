@@ -151,7 +151,13 @@ def without_secrets(stack: ParsedStack, found: Iterable[str] = ()) -> ParsedStac
                 u.model_copy(update={"reason": _said(u.reason, copies)}) for u in stack.unknowns
             ],
             "warnings": [
-                w.model_copy(update={"message": _said(w.message, copies)}) for w in stack.warnings
+                w.model_copy(
+                    update={
+                        "message": _said(w.message, copies),
+                        "what": _said(w.what, copies) if w.what is not None else None,
+                    }
+                )
+                for w in stack.warnings
             ],
             "links": [
                 link.model_copy(update={"reason": _said(link.reason, copies)})

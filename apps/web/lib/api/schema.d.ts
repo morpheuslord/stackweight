@@ -3858,6 +3858,11 @@ export interface components {
              */
             partly_priced: string[];
             /**
+             * Left Out
+             * @default []
+             */
+            left_out: string[];
+            /**
              * Frameworks
              * @default []
              */
@@ -4282,6 +4287,9 @@ export interface components {
          *             there are none.
          *         partly_priced: Resources counted as priced that have a charge without a price.
          *         charges_without_price: Those charges, which the total leaves out.
+         *         left_out: What the code asks for that is no resource of the stack: a module or template
+         *             that is not there, a file that cannot be read, a type nobody here knows. Each counts
+         *             as one thing without a price.
          */
         Coverage: {
             /** Counts */
@@ -4304,6 +4312,11 @@ export interface components {
              * @default 0
              */
             charges_without_price: number;
+            /**
+             * Left Out
+             * @default []
+             */
+            left_out: components["schemas"]["LeftOut"][];
         };
         /**
          * CoverageCountOut
@@ -5348,6 +5361,8 @@ export interface components {
          *         unsized: Short names of the servers that do some of the work and whose size is not known.
          *         unpriced: Short names of what has no price at all.
          *         partly_priced: Short names of what has a part without a price.
+         *         left_out: What the code asks for that was not read or is not known, so that no figure here
+         *             holds it.
          *         without_prices: Clouds in the system with no price list at all.
          *         with_prices: Clouds in the system with one.
          *         deployments: Each live deployment, in order.
@@ -5375,6 +5390,11 @@ export interface components {
              * @default []
              */
             partly_priced: string[];
+            /**
+             * Left Out
+             * @default []
+             */
+            left_out: components["schemas"]["LeftOut"][];
             /**
              * Without Prices
              * @default []
@@ -6042,6 +6062,32 @@ export interface components {
             queue_ms: number;
             /** Share */
             share: number;
+        };
+        /**
+         * LeftOut
+         * @description One thing the code asks for that is not in the total.
+         *
+         *     Attributes:
+         *         what: Its short name, such as ``module network`` or ``digitalocean_droplet``.
+         *         count: How many of them there are.
+         *         reason: Why it is missing and what to do about it.
+         *         file: The file that asks for it, when that is known.
+         *         line: The line in that file.
+         */
+        LeftOut: {
+            /** What */
+            what: string;
+            /**
+             * Count
+             * @default 1
+             */
+            count: number;
+            /** Reason */
+            reason: string;
+            /** File */
+            file?: string | null;
+            /** Line */
+            line?: number | null;
         };
         Level: number;
         /**
@@ -9005,6 +9051,14 @@ export interface components {
         /**
          * StackWarning
          * @description A problem that did not stop the parse, such as a syntax error in one file.
+         *
+         *     Attributes:
+         *         code: What sort of problem it is.
+         *         message: What happened and what to do about it.
+         *         origin: Where in the code.
+         *         what: The short name of the thing it is about, such as ``module network``.
+         *         count: How many of them there are.
+         *         deployment: The deployment it is about, when the stack has several.
          */
         StackWarning: {
             /** Code */
@@ -9012,6 +9066,12 @@ export interface components {
             /** Message */
             message: string;
             origin?: components["schemas"]["Origin"] | null;
+            /** What */
+            what?: string | null;
+            /** Count */
+            count?: number;
+            /** Deployment */
+            deployment?: string | null;
         };
         /**
          * StateStore

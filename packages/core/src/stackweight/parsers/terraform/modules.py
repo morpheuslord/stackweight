@@ -12,10 +12,13 @@ from __future__ import annotations
 import json
 from collections.abc import Sequence
 from pathlib import Path
+from typing import Final
 
 from stackweight.models.parsed_stack import StackWarning
 from stackweight.models.values import Origin, Unknown
 
+OUTSIDE_STACK: Final = "module source outside stack"
+"""What the reason starts with when a module is in a folder that was not read."""
 MANIFEST = Path(".terraform") / "modules" / "modules.json"
 _LOCAL_PREFIXES = ("./", "../", ".\\", "..\\")
 
@@ -73,7 +76,7 @@ class ModuleResolver:
     def _inside(self, candidate: Path, source: str) -> Path | Unknown:
         resolved = candidate.resolve()
         if not resolved.is_relative_to(self.root):
-            return Unknown.of(f"module source outside stack: {source}")
+            return Unknown.of(f"{OUTSIDE_STACK}: {source}")
         if not resolved.is_dir():
             return Unknown.of(f"module source not included: {source}")
         return resolved

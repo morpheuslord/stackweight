@@ -36,6 +36,9 @@ __all__ = ["CHART_KIND", "ChartValues", "render_chart"]
 CHART_KIND: Final = "Chart"
 """The kind of the object that stands for a chart that is not in the stack."""
 
+LEFT_OUT: Final = "helm_left_out"
+"""Code of a warning about something that is in no figure now."""
+
 _KUBERNETES: Final = "v1.35.0"
 """The version a chart sees, as ``helm template`` shows its own when no cluster is asked."""
 _MAX_CHARTS: Final = 200
@@ -185,11 +188,12 @@ class _Loader:
         """Build the chart whose files are given by their path from its directory."""
         self.count += 1
         if self.count > _MAX_CHARTS or depth > _MAX_DEPTH:
-            self.out.warn("helm", "too many charts inside each other; the rest is left out", name)
+            message = "too many charts inside each other; the rest is left out"
+            self.out.warn(LEFT_OUT, message, name)
             return None
         about = _first(files.get("Chart.yaml"))
         if not about:
-            self.out.warn("helm", "Chart.yaml cannot be read", f"{name}/Chart.yaml")
+            self.out.warn(LEFT_OUT, "Chart.yaml cannot be read", f"{name}/Chart.yaml")
             return None
         if "dependencies" not in about and "requirements.yaml" in files:
             about["dependencies"] = _first(files["requirements.yaml"]).get("dependencies")
@@ -211,7 +215,7 @@ class _Loader:
         for archive in self.tree.packed(Path(name) / "charts") if "!" not in name else ():
             packed = unpacked(self.tree.base / archive)
             if packed is None:
-                self.out.warn("helm", "the packed chart cannot be read", archive.as_posix())
+                self.out.warn(LEFT_OUT, "the packed chart cannot be read", archive.as_posix())
                 continue
             self.out.files.add(archive.as_posix())
             found = self.chart(f"{archive.as_posix()}!", packed, depth + 1)
@@ -232,12 +236,12 @@ class _Render:
         self.pages: list[_Page] = []
         self.notes = 0
 
-    def _warn(self, message: str, name: str, line: int | None) -> None:
+    def _warn(self, message: str, name: str, line: int | None, code: str = "helm") -> None:
         plain = name if "!" not in name else name.partition("!")[0]
         if name.startswith("a text given"):
             plain, message = self.where, f"{message}, in a text of the values"
             line = None
-        self.out.warn("helm", message, plain, line)
+        self.out.warn(code, message, plain, line)
 
     where = ""
 
@@ -407,7 +411,7 @@ class _Render:
                 parsed.append((page, self.engine.add(page.file, page.text, page.called)))
             except TemplateError as exc:
                 message = f"a template was not read: {exc.message}"
-                self._warn(message, exc.name or page.file, exc.line)
+                self._warn(message, exc.name or page.file, exc.line, LEFT_OUT)
         for page, body in parsed:
             if page.data is not None:
                 self._page(page, body)
@@ -438,7 +442,7 @@ class _Render:
             text = self.engine.render(page.file, body, page.data)
         except TemplateError as exc:
             message = f"a template was not rendered: {exc.message}"
-            self._warn(message, exc.name or page.file, exc.line)
+            self._warn(message, exc.name or page.file, exc.line, LEFT_OUT)
             return
         if not text.strip():
             return

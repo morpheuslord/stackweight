@@ -238,6 +238,8 @@ class ChangeSide(_Model):
     """Labels of what has no price, and of what has a part without one."""
     partly_priced: list[str] = []
     """Those of ``unpriced`` that have a price for all but a part of what they do."""
+    left_out: list[str] = []
+    """What the code asks for that was not read or is not known, so that no figure holds it."""
     frameworks: list[Framework] = []
 
 

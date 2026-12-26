@@ -81,6 +81,8 @@ def render_change(change: Change) -> str:
     if move.renamed:
         what = "1 resource" if move.matched == 1 else f"{move.matched} resources"
         lines += ["", f"{what} matched, {move.renamed} under another address."]
+    if change.after.left_out:
+        lines += ["", "In the code but not in the total: " + ", ".join(change.after.left_out)]
     if change.after.unpriced:
         lines += ["", "With a part that has no price: " + ", ".join(change.after.unpriced)]
     return "\n".join(lines) + "\n"

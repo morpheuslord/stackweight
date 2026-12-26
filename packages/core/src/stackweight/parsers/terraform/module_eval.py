@@ -17,7 +17,7 @@ from stackweight.hiding.values import Hider
 from stackweight.models.graph import Edge
 from stackweight.models.parsed_stack import StackWarning, StateStore, UnknownRecord
 from stackweight.models.resource import Resource
-from stackweight.models.values import Source, Unknown
+from stackweight.models.values import Origin, Source, Unknown
 from stackweight.parsers.base import ParseOptions
 from stackweight.parsers.terraform.evaluator import Evaluation, TerraformEvaluator
 from stackweight.parsers.terraform.expand import ExpandedInstance, base_address, expand_resource
@@ -66,7 +66,8 @@ class ParseState:
     warnings: list[StackWarning] = field(default_factory=list)
     files_parsed: set[str] = field(default_factory=set)
     modules: dict[Path, ModuleConfig] = field(default_factory=dict)
-    unsupported: set[str] = field(default_factory=set)
+    unsupported: dict[str, list[Origin]] = field(default_factory=dict)
+    missing: dict[tuple[str, str, Origin], int] = field(default_factory=dict)
     states: list[StateStore] = field(default_factory=list)
     hider: Hider = field(default_factory=Hider)
 
@@ -276,8 +277,8 @@ class ModuleEvaluator:
                 values = result.value if isinstance(result.value, dict) else {}
                 folder = _rel(self.state.root_module, self.state.root)
                 self.state.states.append(read_store(inst.address, values, folder))
-            else:
-                self.state.unsupported.add(block.labels[0])
+            elif block.kind is BlockKind.RESOURCE:
+                self.state.unsupported.setdefault(block.labels[0], []).append(block.origin)
         self.instances[node] = [(inst.key, inst.address) for inst in instances]
         if poisoned:
             self.cyclic.extend(instances)
@@ -308,11 +309,11 @@ class ModuleEvaluator:
         state, name = self.state, block.labels[0]
         source = self.ev.evaluate(inst.body.get("source"), inst.scope)
         if not isinstance(source, str):
-            return self._unresolved(inst, "module source must be a literal string")
+            return self._unresolved(block, inst, "module source must be a literal string")
         call_names = [*self.call.call_names, name]
         path = state.resolver.resolve(source, self.call.config.path, module_key(call_names))
         if isinstance(path, Unknown):
-            return self._unresolved(inst, path.reason_text())
+            return self._unresolved(block, inst, path.reason_text())
         cycle = state.resolver.check_cycle(path, self.call.call_stack, block.origin)
         if cycle is not None:
             state.warnings.append(cycle)
@@ -336,8 +337,10 @@ class ModuleEvaluator:
         return ComputedObject(result.outputs, inst.address, reason), result.output_targets
 
     def _unresolved(
-        self, inst: ExpandedInstance, reason: str
+        self, block: RawBlock, inst: ExpandedInstance, reason: str
     ) -> tuple[HclValue, dict[str, list[str]]]:
+        key = (block.labels[0], reason, block.origin)
+        self.state.missing[key] = self.state.missing.get(key, 0) + 1
         self.state.unknowns.append(
             UnknownRecord(address=inst.address, attribute="source", reason=reason, fillable=False)
         )

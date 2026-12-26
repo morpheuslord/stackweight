@@ -15168,6 +15168,14 @@
             "title": "Partly Priced",
             "default": []
           },
+          "left_out": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Left Out",
+            "default": []
+          },
           "frameworks": {
             "items": {
               "$ref": "#/components/schemas/Framework"
@@ -16100,6 +16108,14 @@
             "type": "integer",
             "title": "Charges Without Price",
             "default": 0
+          },
+          "left_out": {
+            "items": {
+              "$ref": "#/components/schemas/LeftOut"
+            },
+            "type": "array",
+            "title": "Left Out",
+            "default": []
           }
         },
         "additionalProperties": false,
@@ -16110,7 +16126,7 @@
           "score"
         ],
         "title": "Coverage",
-        "description": "How much of the stack is priced.\n\nAttributes:\n    counts: Resources per state; every state is present.\n    unpriced_reasons: Unpriced resources per :class:`UnpricedReason` value.\n    score: How much of the stack is priced, from 0 to 1: the resources that are priced or\n        free over all that are not excluded. A resource with charges that have no price\n        counts for the share of its charges that do. 1.0 when every resource is excluded or\n        there are none.\n    partly_priced: Resources counted as priced that have a charge without a price.\n    charges_without_price: Those charges, which the total leaves out."
+        "description": "How much of the stack is priced.\n\nAttributes:\n    counts: Resources per state; every state is present.\n    unpriced_reasons: Unpriced resources per :class:`UnpricedReason` value.\n    score: How much of the stack is priced, from 0 to 1: the resources that are priced or\n        free over all that are not excluded. A resource with charges that have no price\n        counts for the share of its charges that do. 1.0 when every resource is excluded or\n        there are none.\n    partly_priced: Resources counted as priced that have a charge without a price.\n    charges_without_price: Those charges, which the total leaves out.\n    left_out: What the code asks for that is no resource of the stack: a module or template\n        that is not there, a file that cannot be read, a type nobody here knows. Each counts\n        as one thing without a price."
       },
       "CoverageCountOut": {
         "properties": {
@@ -18474,6 +18490,14 @@
             "title": "Partly Priced",
             "default": []
           },
+          "left_out": {
+            "items": {
+              "$ref": "#/components/schemas/LeftOut"
+            },
+            "type": "array",
+            "title": "Left Out",
+            "default": []
+          },
           "without_prices": {
             "items": {
               "$ref": "#/components/schemas/ProviderName"
@@ -18512,7 +18536,7 @@
           "total_usd"
         ],
         "title": "Figures",
-        "description": "The total, what it holds, and what is missing from both.\n\nAttributes:\n    total_usd: The monthly total of the live system.\n    holds_users: Users it holds before its first limit is reached; ``None`` also when\n        ``unsized`` names a server.\n    needs_users: Users the load definition asks for.\n    first: The limit that is reached first.\n    unsized: Short names of the servers that do some of the work and whose size is not known.\n    unpriced: Short names of what has no price at all.\n    partly_priced: Short names of what has a part without a price.\n    without_prices: Clouds in the system with no price list at all.\n    with_prices: Clouds in the system with one.\n    deployments: Each live deployment, in order.\n    crossings: What goes from one cloud to another, the most first."
+        "description": "The total, what it holds, and what is missing from both.\n\nAttributes:\n    total_usd: The monthly total of the live system.\n    holds_users: Users it holds before its first limit is reached; ``None`` also when\n        ``unsized`` names a server.\n    needs_users: Users the load definition asks for.\n    first: The limit that is reached first.\n    unsized: Short names of the servers that do some of the work and whose size is not known.\n    unpriced: Short names of what has no price at all.\n    partly_priced: Short names of what has a part without a price.\n    left_out: What the code asks for that was not read or is not known, so that no figure here\n        holds it.\n    without_prices: Clouds in the system with no price list at all.\n    with_prices: Clouds in the system with one.\n    deployments: Each live deployment, in order.\n    crossings: What goes from one cloud to another, the most first."
       },
       "Finding": {
         "properties": {
@@ -20014,6 +20038,54 @@
         ],
         "title": "LatencyPart",
         "description": "One part of an action's average response time.\n\nAttributes:\n    name: What it is.\n    work_ms: What it takes when nothing else is running.\n    queue_ms: What queueing adds.\n    share: The part of requests that take it."
+      },
+      "LeftOut": {
+        "properties": {
+          "what": {
+            "type": "string",
+            "title": "What"
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Count",
+            "default": 1
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason"
+          },
+          "file": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "File"
+          },
+          "line": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Line"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "what",
+          "reason"
+        ],
+        "title": "LeftOut",
+        "description": "One thing the code asks for that is not in the total.\n\nAttributes:\n    what: Its short name, such as ``module network`` or ``digitalocean_droplet``.\n    count: How many of them there are.\n    reason: Why it is missing and what to do about it.\n    file: The file that asks for it, when that is known.\n    line: The line in that file."
       },
       "Level": {
         "type": "number",
@@ -26765,6 +26837,33 @@
                 "type": "null"
               }
             ]
+          },
+          "what": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "What"
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Count"
+          },
+          "deployment": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deployment"
           }
         },
         "additionalProperties": false,
@@ -26774,7 +26873,7 @@
           "message"
         ],
         "title": "StackWarning",
-        "description": "A problem that did not stop the parse, such as a syntax error in one file."
+        "description": "A problem that did not stop the parse, such as a syntax error in one file.\n\nAttributes:\n    code: What sort of problem it is.\n    message: What happened and what to do about it.\n    origin: Where in the code.\n    what: The short name of the thing it is about, such as ``module network``.\n    count: How many of them there are.\n    deployment: The deployment it is about, when the stack has several."
       },
       "StateStore": {
         "properties": {

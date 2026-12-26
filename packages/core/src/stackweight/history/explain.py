@@ -702,6 +702,7 @@ def _side(state: State, stack: ParsedStack) -> ChangeSide:
         resources=sum(r.mode == "managed" for r in live.resources),
         unpriced=[labels.get(a, a) for a in sorted(state.unpriced)],
         partly_priced=[labels.get(a, a) for a in sorted(state.partly)],
+        left_out=list(state.left_out),
         frameworks=frameworks,
     )
 

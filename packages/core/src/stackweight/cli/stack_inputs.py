@@ -30,6 +30,7 @@ from stackweight.history.system import (
     assemble,
     suggest_copies,
 )
+from stackweight.models.left_out import leaves_out
 from stackweight.models.parsed_stack import ParsedStack, StackWarning
 from stackweight.parsers.base import ParseOptions
 from stackweight.parsers.regions import apply_default_regions, without_region
@@ -65,8 +66,6 @@ _NO_GAP: Final = frozenset(
         "azure_compiled_used",
         "deployment_looks_like_a_copy",
         "kubernetes_custom_resource",
-        "unsupported_provider",
-        "unsupported_resource_type",
     }
 )
 """Warnings that are told in another way, or about something no figure depends on."""
@@ -111,12 +110,14 @@ def load_stack(path: Path, options: ParseOptions, parse_flags_given: bool) -> Pa
             err=True,
         )
     try:
-        return ParsedStack.model_validate_json(path.read_bytes())
+        stack = ParsedStack.model_validate_json(path.read_bytes())
     except ValidationError:
         msg = f"{path} is not a stack directory, a zip archive or a ParsedStack JSON file"
         raise InputFailure(msg) from None
     except OSError as exc:
         raise InputFailure(f"cannot read {path}: {exc.strerror}") from None
+    _show_left_out(stack)
+    return stack
 
 
 Also = Annotated[
@@ -293,6 +294,7 @@ def _show_left_out(stack: ParsedStack) -> None:
             would read as a system that is free.
     """
     found = [w for w in stack.warnings if w.code not in _NO_GAP]
+    found.sort(key=lambda w: not leaves_out(w))
     if found and not any(r.mode == "managed" for r in stack.resources):
         more = f" (and {len(found) - 1} more)" if len(found) > 1 else ""
         raise InputFailure(f"no resources found. {_said(found[0])}{more}")

@@ -42,10 +42,14 @@ class FileReader:
             return None
         return resolved
 
-    def warn(self, code: str, message: str, file: str | None = None) -> None:
+    def warn(
+        self, code: str, message: str, file: str | None = None, what: str | None = None
+    ) -> None:
         """Record a warning on the project."""
         origin = Origin(file=file) if file else None
-        self.project.warnings.append(StackWarning(code=code, message=message, origin=origin))
+        self.project.warnings.append(
+            StackWarning(code=code, message=message, origin=origin, what=what)
+        )
 
     def load(self, path: Path) -> Any:  # noqa: ANN401
         """Load ``path`` as YAML, or return ``None`` with a warning."""

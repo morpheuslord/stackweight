@@ -1,7 +1,7 @@
 import { Ring } from "@/components/ui/Ring";
 import type { Coverage, PricingState } from "@/lib/api/types";
 import { count, percent } from "@/lib/format";
-import { plural } from "@/lib/summary/text";
+import { leftOutNames, plural } from "@/lib/summary/text";
 
 const STATES: { key: PricingState; label: string; mark: string }[] = [
   { key: "priced", label: "Priced", mark: "bg-band-low" },
@@ -30,6 +30,9 @@ export function CoverageScore({ coverage }: { coverage: Coverage }) {
               {plural(coverage.charges_without_price, "charge")} on{" "}
               {plural(coverage.partly_priced, "priced resource")} without a price, not in the total
             </p>
+          ) : null}
+          {coverage.left_out.length > 0 ? (
+            <p className="text-caption text-ink-2">Left out: {leftOutNames(coverage.left_out)}</p>
           ) : null}
         </div>
       </div>
