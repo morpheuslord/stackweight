@@ -12,7 +12,7 @@ from __future__ import annotations
 import math
 from bisect import bisect_left
 from collections import deque
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from functools import partial
 from itertools import accumulate
@@ -53,6 +53,7 @@ from stackweight.timeline.jobs import JobStarter
 from stackweight.timeline.leaving import Leaving, blind, longer_than, share_of_gone
 from stackweight.timeline.model import Growth, LoadModel, Pool
 from stackweight.timeline.nodes import ClusterNodes, Share
+from stackweight.timeline.pace import Mover, Others, Pace
 from stackweight.timeline.parts import Division, Shown, Split, parts_of, shown
 from stackweight.timeline.profiles import Curve
 from stackweight.timeline.readers.aws_functions import Kept
@@ -411,8 +412,12 @@ class _Simulation:
         happenings: Sequence[Happening],
         cold_cache: ColdCacheDef | None,
         timing: _Timing,
+        pace: Pace | None = None,
+        others: Others | None = None,
     ) -> None:
         self.model = model
+        self.pace = pace
+        self.others = others
         self.curves = curves
         self.happenings = happenings
         self.cold_cache = cold_cache
@@ -572,16 +577,16 @@ class _Simulation:
             rows: The multipliers within it, each for an equal part.
             series: Where its figures go.
         """
-        groups = [*self.scalers.values(), *self.keepers.values(), *self.tables.values()]
+        in_parts = bool(self.scalers or self.keepers or self.tables) or self.is_paced
+        in_parts = in_parts or (self.others is not None and self.others.scales)
         each, at = step / len(rows), 0
         lengths: list[float] = []
         calm, quick = (max(1, int(most / each + 1e-6)) for most in (CALM_S, MOVING_S))
         if _turns(self.before, rows[:1]):
             self.turned = now
         while at < len(rows):
-            scales = bool(groups) or self.is_paced
-            part = rows[at : at + calm] if scales else rows
-            if scales and (any(s.is_moving for s in groups) or _turns(self.before, part)):
+            part = rows[at : at + calm] if in_parts else rows
+            if in_parts and self._hurries(now + at * each, part):
                 part = part[:quick]
             count = len(part)
             row = part[0] if count == 1 else [math.fsum(c) / count for c in zip(*part, strict=True)]
@@ -595,6 +600,24 @@ class _Simulation:
             self.before = part[-1]
         if series is not None and len(lengths) > 1:
             join_parts(series, lengths, self.starters)
+
+    def _hurries(self, now: float, part: Rows) -> bool:
+        """Whether the load or the count of a group moves, here or elsewhere in the stack."""
+        turned = _turns(self.before, part)
+        if self.pace is not None:
+            moving = None if turned else frozenset(self._moving())
+            self.pace.times.append(now)
+            self.pace.movers.append(moving)
+            return turned or bool(moving)
+        if turned or (self.others is not None and self.others.hurry(now)):
+            return True
+        return next(self._moving(), None) is not None
+
+    def _moving(self) -> Iterator[Mover]:
+        for kind, sizes in (("pool", self.scalers), ("kept", self.keepers), ("table", self.tables)):
+            for n, scaler in sizes.items():
+                if scaler.is_moving:
+                    yield kind, n
 
     @property
     def fullest(self) -> float:
@@ -1380,6 +1403,8 @@ def simulate(
     happenings: Sequence[Happening] = (),
     cold_cache: ColdCacheDef | None = None,
     clock: Clock = MONDAY,
+    pace: Pace | None = None,
+    others: Others | None = None,
 ) -> Run:
     """Run ``model`` through ``curve``.
 
@@ -1390,15 +1415,21 @@ def simulate(
         happenings: Things that go wrong on the way.
         cold_cache: When a cache starts empty.
         clock: The date and time of its first second, which plans go by.
+        pace: Takes down how long the steps are, for parts of the stack to be played by themselves.
+        others: The rest of the stack, when the model is such a part.
     """
     curves = [(per_action or {}).get(i, curve) for i in range(len(model.actions))]
     step, count = curve.step_s, len(curve.values)
     turns = curve.repeats and (len(set(curve.values)) > 1 or _is_planned(model))
     before = (_LEARNS if _foresees(model) else 1) if turns else 0
+    if others is not None:
+        turns, before = others.rounds > 0, others.rounds
+    if pace is not None:
+        pace.rounds = before
     begin = -before * count * step if turns else -_SETTLE_S
     repeats = curve.duration_s if turns and curve.duration_s % 3600 < 1 else 0.0
     timing = _Timing(clock, begin, curve.duration_s, repeats)
-    run = _Simulation(model, curves, happenings, cold_cache, timing)
+    run = _Simulation(model, curves, happenings, cold_cache, timing, pace, others)
     table = [list(row) for row in zip(*(c.values for c in curves), strict=True)] if curves else []
     if not table:
         table = [[] for _ in range(count)]
@@ -1432,6 +1463,11 @@ def simulate(
     n = 0
     while n < count:
         joined = alike(rows, n, run.at_ease(times[n], step, rows[n]), run.fullest)
+        if others is not None:
+            joined = min(joined, others.most(times[n], n))
+        if pace is not None:
+            pace.begins.append(times[n])
+            pace.steps.append(joined)
         here = rows[n] if joined == 1 else tuple(row for one in rows[n : n + joined] for row in one)
         run.play(times[n], joined * step, here, series)
         played.append(joined)

@@ -18,6 +18,7 @@ from stackweight.timeline.result import CostSeries, EventInfo, Finding, Timeline
 from stackweight.timeline.result import series_of as lay_out
 from stackweight.timeline.scaled import with_prices
 from stackweight.timeline.schema import LoadProfileDef
+from stackweight.timeline.separate import Separately
 from stackweight.timeline.simulate import Happening, Run, simulate
 from stackweight.timeline.unfollowed import note_unfollowed
 
@@ -235,18 +236,12 @@ def play_profile(
     curve, own = _curves(profile, model, hours, peak_factor)
     happenings, events, missed = _happenings(profile, model, resources)
 
-    def play(changed: LoadModel, along: Curve, each: Mapping[int, Curve]) -> Run:
-        return simulate(
-            changed, along, per_action=each, happenings=happenings,
-            cold_cache=profile.cold_cache, clock=profile.clock,
-        )  # fmt: skip
-
-    run = play(model, curve, own)
-    rough, rough_own = _coarser(curve), {i: _coarser(c) for i, c in own.items()}
-
-    def again(changed: LoadModel) -> Run:
-        return play(changed, rough, rough_own)
-
+    run = simulate(
+        model, curve, per_action=own, happenings=happenings,
+        cold_cache=profile.cold_cache, clock=profile.clock,
+    )  # fmt: skip
+    rough = {i: _coarser(c) for i, c in own.items()}
+    trials = Separately(model, profile, _coarser(curve), rough, happenings)
     note_unfollowed(model, profile.clock, curve.duration_s)
     timeline = lay_out(model, run, curve, profile.kind)
     extra: Callable[[LoadModel, Run], Decimal | None] | None = None
@@ -261,7 +256,7 @@ def play_profile(
 
         extra = added
     bigger = costing.bigger_class if costing is not None else None
-    fixes = try_fixes(model, run, again, extra, bigger) if with_fixes else {}
+    fixes = try_fixes(model, run, trials.play, extra, bigger) if with_fixes else {}
     findings = find_problems(model, run, fixes)
     first = _first(findings)
     cost = costing.series(model, run, curve) if costing is not None else None
@@ -277,7 +272,7 @@ def play_profile(
             "findings": findings,
             "gaps": [*timeline.gaps, *missed],
             "summary": summary,
-            "survival": survive(model, run, again, extra, bigger) if with_fixes else None,
+            "survival": survive(model, run, trials.play, extra, bigger) if with_fixes else None,
             "cost": cost,
             "scaling": with_prices(timeline.scaling, cost.per_instance_hour)
             if cost is not None
