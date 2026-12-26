@@ -171,6 +171,26 @@
   via: [function_name]
   target: aws_lambda_function
   value: "attrs.architectures"
+- type: aws_lambda_alias
+  attribute: memory_size
+  via: [function_name]
+  target: aws_lambda_function
+  value: "attrs.memory_size"
+- type: aws_lambda_provisioned_concurrency_config
+  attribute: memory_size
+  via: [function_name, qualifier]
+  target: aws_lambda_alias
+  value: "attrs.memory_size"
+- type: aws_lambda_alias
+  attribute: architectures
+  via: [function_name]
+  target: aws_lambda_function
+  value: "attrs.architectures"
+- type: aws_lambda_provisioned_concurrency_config
+  attribute: architectures
+  via: [function_name, qualifier]
+  target: aws_lambda_alias
+  value: "attrs.architectures"
 - type: aws_emr_instance_group
   attribute: cluster_known
   via: [cluster_id]
