@@ -498,6 +498,7 @@ function DiagramInner({
                 nodesDraggable={false}
                 nodesConnectable={false}
                 edgesFocusable={false}
+                elevateEdgesOnSelect={false}
                 elementsSelectable
                 minZoom={0.2}
                 maxZoom={2.5}
