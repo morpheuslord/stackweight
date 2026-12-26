@@ -111,7 +111,7 @@ every `k`. The queue outside is a birth and death process with those rates. When
 behind the pool is busy, its queue is part of the same network, because it can never hold more
 requests than the pool lets through.
 
-Three things are added to the textbook network:
+Four things are added to the textbook network:
 
 - **Uneven work in order.** With few requests inside, a run of short pieces empties the queue at
   the CPU, and it idles while everybody waits elsewhere. The CPU's time is replaced by phases with
@@ -121,6 +121,13 @@ Three things are added to the textbook network:
 - **Work of others.** What other groups ask of the same CPU or database slows it by the exact
   factor for a shared station with several kinds of requests (Baskett, Chandy, Muntz and Palacios,
   1975).
+- **Requests that need the slow part and requests that don't.** Say 7 of 10 find their answer in a
+  cache and 3 wait for a busy database. Once every place is held for the database, nobody gets in
+  until it has finished one; then a few quick requests pass one after the other. As many pass in the
+  end, but in bursts, so the queue outside is longer. How much more their number varies follows from
+  the chain of the requests at the slow part (Neuts, 1979): behind one busy server that a share `p`
+  of the requests need, and with the rest done at once, it is `(2 - p) / p`. The wait outside
+  goes with half of one plus that.
 
 Instances that take their work from a queue serve one line together, because whoever is free takes
 the next message. Requests that a balancer hands out wait at the instance they were given to.

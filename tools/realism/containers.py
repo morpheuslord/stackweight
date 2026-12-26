@@ -22,6 +22,9 @@ PACKAGES = next(p for p in sys.path if p.endswith("site-packages"))
 """The environment's own packages (the versions in ``uv.lock``), mounted read-only."""
 
 
+CPUS = {"api": 1, "db": 2}
+"""The CPU that each measured machine has for itself."""
+
 GROUPS = Path("/sys/fs/cgroup/cpu")
 """Where control groups of version 1 set how the CPU is shared."""
 
@@ -129,7 +132,7 @@ class Stack:
             self._run(
                 "db",
                 f"--cpus={self.db_cpus}",
-                "--cpuset-cpus=2",
+                f"--cpuset-cpus={CPUS['db']}",
                 "-e",
                 "POSTGRES_HOST_AUTH_METHOD=trust",
                 "postgres:16-alpine",
@@ -146,7 +149,7 @@ class Stack:
             self._run(
                 "api",
                 f"--cpus={self.api_cpus}",
-                "--cpuset-cpus=1",
+                f"--cpuset-cpus={CPUS['api']}",
                 *self._application(),
                 "python:3.13-slim",
                 # Reached through the container's own private network; no port is published.

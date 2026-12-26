@@ -27,9 +27,9 @@ from pathlib import Path
 
 import yaml
 from app import SPREAD
-from containers import Priority, Stack
+from containers import CPUS, Priority, Stack
 from loadgen import Sample, run
-from pace import Pace, Sampler, paces
+from pace import Sampler, Speed, speeds
 from quiet import Noise, Watch, settle
 
 from stackweight.benchmarks.source import LibraryBenchmarks
@@ -41,7 +41,6 @@ from stackweight.models.values import AttrValue, Source
 from stackweight.pricing.snapshot_source import SnapshotPriceSource
 from stackweight.scenario.evaluator import Evaluation, Evaluator
 from stackweight.scenario.model import Scenario
-from stackweight.timeline.result import Timeline
 
 
 @dataclass(frozen=True)
@@ -82,6 +81,9 @@ LOOKS_EVERY_S = 5.0
 
 ENOUGH = 1500
 """Queries a run at half load should see; by chance their average is then off by a few percent."""
+
+PART_S, LEAD_S, MOST_EVENTS = 105.0, 15.0, 50
+"""A prediction takes fifty events, so long runs are predicted in parts; each begins earlier."""
 
 LEAST_SPREAD = 0.05
 """Standard deviation over the average of what is the same for every request."""
@@ -167,8 +169,8 @@ class Runner:
         self.kept: dict[str, list[dict[str, float]]] = {}
         self.idle_ms = (0.0, 0.0)
         """CPU time a second that the API and the database use with nothing to do."""
-        self.paces: dict[str, list[Pace]] = {}
-        """What a request cost on each machine in the last run, one stretch after the other."""
+        self.speeds: dict[str, Speed] = {}
+        """How fast each machine was in the last run."""
 
     def play(self, rate: float, seconds: float, seed: int) -> Sample:
         """Send a steady load and count what comes after the warm-up."""
@@ -184,7 +186,7 @@ class Runner:
 
     def _own_s(self) -> float:
         names = ["api", "db", "cache", *(f"worker{n}" for n in range(self.stack.workers))]
-        return sum(self.stack.cpu_ms(name) for name in names) / 1000 + time.process_time()
+        return sum(self.stack.cpu_ms(name) for name in names) / 1000 + sum(os.times()[:4])
 
     def steady(self, rate: float, seconds: float, seed: int) -> dict[str, float]:
         """Send a steady load and return its figures, and how disturbed the run was."""
@@ -202,7 +204,7 @@ class Runner:
         (asked, missed), begun = self.stack.missed(), time.monotonic()
         before = self.stack.cpu_ms("api"), self.stack.cpu_ms("db")
         machines = {name: partial(self.stack.cpu_ms, name) for name in ("api", "db")}
-        with Sampler(machines) as sampler:
+        with Sampler(machines, CPUS) as sampler:
             sample = play()
         after = self.stack.cpu_ms("api"), self.stack.cpu_ms("db")
         asked_now, missed_now = self.stack.missed()
@@ -214,9 +216,8 @@ class Runner:
         cached = self.case.path == "/cached"
         for name, idle in zip(machines, self.idle_ms, strict=True):
             seen = [(t - sample.begun, used[name]) for t, used in sampler.seen]
-            queried = cached and name == "db"
-            answered = [t for t, missed_it in sample.answered if missed_it or not queried]
-            self.paces[name] = paces(seen, answered, idle, sample.whole)
+            pieces = [(t - sample.begun, took) for t, took in sampler.pieces[name]]
+            self.speeds[name] = speeds(seen, pieces, idle)
         share = (missed_now - missed) / max(asked_now - asked, 1) if cached else 1.0
         return sample, {"missed": share, "api_ms": api, "db_ms": db / max(share, 1e-3)}
 
@@ -281,63 +282,97 @@ def costs_now(case: Case, cost: Cost, seen: Mapping[str, float]) -> Cost:
     return replace(cost, api_ms=seen["api_ms"], db_ms=db, missed=seen["missed"])
 
 
+type Point = tuple[float, float, float, tuple[float, float, float]]
+"""A moment: when, requests a second, the average, and the 50th, 95th and 99th percentile."""
+
+
 def over_time(
     case: Case,
     cost: Cost,
     rate: float,
     load: dict[str, object],
-    found: Mapping[str, Sequence[Pace]],
+    found: Mapping[str, Speed],
     predictor: Predictor,
-) -> Timeline:
-    """Predict a load over time on machines that are now faster and now slower.
+    begin: float = 0.0,
+) -> list[Point]:
+    """Predict a load over time on a machine that is slow every now and then.
 
     Args:
         case: The system.
         cost: What a request costs on average over the run.
         rate: Requests a second that the load is a multiple of.
         load: The load over time.
-        found: What a request cost on each machine during the run.
+        found: How fast each machine was during the run.
         predictor: Who is asked.
+        begin: Where in the run the load begins.
     """
-    events: list[dict[str, object]] = []
-    best: dict[str, float] = {}
-    for name, average in (("api", cost.api_ms), ("db", cost.db_ms)):
-        seen = found.get(name, [])
-        if average <= 0 or len(seen) < 2:
-            continue
-        best[name] = min(p.ms for p in seen)
-        for n, pace in enumerate(seen):
-            begin = 0.0 if n == 0 else pace.begin
-            end = pace.end if n + 1 < len(seen) else LONGEST_S * 2
-            events.append({"target": f"aws_instance.{name}", "at": begin, "lasts": end - begin,
-                           "capacity": best[name] / pace.ms})  # fmt: skip
-    fast = replace(cost, api_ms=best.get("api", cost.api_ms), db_ms=best.get("db", cost.db_ms))
-    asked = predictor.ask(definition(case, fast, rate), {**load, "events": events})
-    return given(asked.timeline)
-
-
-def together(timeline: Timeline, skip: float) -> dict[str, float]:
-    """Return the average, the median and the 95th percentile of all requests after ``skip``."""
+    # The machine that is fuller decides; the other one's speed hardly shows.
+    name = "db" if cost.db_ms * cost.missed > cost.api_ms else "api"
+    speed = Speed([], 1.0) if case.workers else found.get(name, Speed([], 1.0))
+    spells = sorted(
+        (p for p in speed.spells if p.end > begin),
+        key=lambda p: (1 - p.times) * (p.end - p.begin),
+    )
+    events = [
+        {"target": f"aws_instance.{name}", "at": max(p.begin - begin, 0.0),
+         "lasts": p.end - max(p.begin, begin), "capacity": 1 / p.times}
+        for p in spells[:MOST_EVENTS]
+    ]  # fmt: skip
+    share = {name: speed.share}
+    usual = replace(cost, api_ms=cost.api_ms * share.get("api", 1.0),
+                    db_ms=cost.db_ms * share.get("db", 1.0))  # fmt: skip
+    asked = predictor.ask(definition(case, usual, rate), {**load, "events": events})
+    timeline = given(asked.timeline)
     action = timeline.actions[0]
-    points = [
-        (offered, mean, (p50, p95, p99))
+    return [
+        (begin + t, offered, mean, (p50, p95, p99))
         for t, offered, mean, p50, p95, p99 in zip(
             timeline.times_s, action.offered_per_s, action.mean_ms, action.p50_ms, action.p95_ms,
             action.p99_ms, strict=True,
         )
-        if t >= skip
     ]  # fmt: skip
-    count = sum(offered for offered, _, _ in points)
+
+
+def steadily(
+    case: Case,
+    cost: Cost,
+    rate: float,
+    whole: float,
+    found: Mapping[str, Speed],
+    predictor: Predictor,
+) -> list[Point]:
+    """Predict a steady load of ``whole`` seconds, in parts with few enough slow spells each."""
+    points: list[Point] = []
+    since = 0.0
+    while since < whole:
+        begin, end = max(since - LEAD_S, 0.0), min(since + PART_S, whole)
+        flat: dict[str, object] = {
+            "kind": "points", "points": [(0, 1.0), (end - begin, 1.0)], "step": 0.5,
+        }  # fmt: skip
+        spells = {
+            name: Speed([p for p in speed.spells if p.begin < end], speed.share)
+            for name, speed in found.items()
+        }
+        part = over_time(case, cost, rate, flat, spells, predictor, begin)
+        points += [p for p in part if since <= p[0] < end]
+        since = end
+    return points
+
+
+def together(points: Sequence[Point], skip: float) -> dict[str, float]:
+    """Return the average, the median and the 95th percentile of all requests after ``skip``."""
+    points = [p for p in points if p[0] >= skip]
+    count = sum(offered for _, offered, _, _ in points)
 
     def until(level: float) -> float:
-        low, high = 0.0, 4 * max(p99 for _, _, (_, _, p99) in points)
+        low, high = 0.0, 4 * max(p99 for *_, (_, _, p99) in points)
         for _ in range(40):
             middle = (low + high) / 2
-            under = sum(offered * _under(middle, levels) for offered, _, levels in points) / count
-            low, high = (middle, high) if under < level else (low, middle)
+            under = sum(offered * _under(middle, levels) for _, offered, _, levels in points)
+            low, high = (middle, high) if under / count < level else (low, middle)
         return high
 
-    mean = sum(offered * mean for offered, mean, _ in points) / count
+    mean = sum(offered * mean for _, offered, mean, _ in points) / count
     return {"mean": mean, "p50": until(0.5), "p95": until(0.95)}
 
 
@@ -662,13 +697,8 @@ def _steps(
             found["share"] = found["offered"] / full_at(asked, found["offered"])[1]
             steady_ms = {"mean": entry.mean_ms, "p50": entry.p50_ms, "p95": entry.p95_ms}
             whole = lasting(half, share) + options.warm
-            flat: dict[str, object] = {
-                "kind": "points", "points": [(0, 1.0), (whole, 1.0)],
-                "step": max(1.0, math.ceil(whole / 250)),
-            }  # fmt: skip
-            followed = together(
-                over_time(case, now, found["offered"], flat, runner.paces, predictor), options.warm
-            )
+            points = steadily(case, now, found["offered"], whole, runner.speeds, predictor)
+            followed = together(points, options.warm)
             for key, value in steady_ms.items():
                 # At one speed, as the tables of the app say it, and at the speeds of the run.
                 found[f"steady_{key}"] = value or float("inf")
@@ -792,12 +822,12 @@ def burst(runner: Runner, cost: Cost, capacity: float, predictor: Predictor) -> 
             lambda: runner.play_changing(rate, capacity * top, whole, 200 + n, 1.0)
         )
         now = costs_now(case, cost, spent)
-        timeline = over_time(case, now, usual, profile, runner.paces, predictor)
-        means = timeline.actions[0].mean_ms
+        played = over_time(case, now, usual, profile, runner.speeds, predictor)
+        means = [p[2] for p in played]
         late = 3 * (now.api_ms + now.db_ms + now.wait_ms) + 200
         return {
             "predicted_worst_ms": max(means),
-            "predicted_clear_s": _last(timeline.times_s, means, late),
+            "predicted_clear_s": _last([p[0] for p in played], means, late),
             "measured_worst_ms": _worst(sample),
             "measured_clear_s": cleared(sample, usual * late / 1000),
         }

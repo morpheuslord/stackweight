@@ -9,6 +9,12 @@ came before it are summed up in its entry.
 
 ## [Unreleased]
 
+## [1.0.2] - 2026-12-26
+
+Reads CloudFormation, CDK, Azure Resource Manager, Bicep and Kubernetes. Keeps every scan like a commit,
+with branches, comparisons and an agent that works like git. Plays loads over time close to what a
+simulation of every request gives, and brings the result to pull requests and alerts.
+
 ### Added
 
 - `runtime.batch`: workers that take several messages from a queue at once and work on them one after
@@ -302,6 +308,7 @@ came before it are summed up in its entry.
   text, in `coverage.left_out` of the JSON and the API, in the web app, in `scan`, `push` and
   `compare`, and counts against the coverage, which no longer says 100% for them.
 - An `--extra-var` that no playbook reads gives a warning.
+- The cost of a load over time is left out when nothing that costs money has a price. It read "0.00 USD".
 - A comparison names every resource and service without a price: the headline reads "cost not known",
   and a total that others moved says what it does not count. A new bucket without a price file read as
   "No change in cost".
@@ -457,6 +464,9 @@ came before it are summed up in its entry.
   the connections held; steps with `on_miss` now run for more requests everywhere.
 - CPU work that other actions bring to a group with `concurrency` was left out of its CPU use.
 - A service with several copies behind a group with `concurrency` counted as one.
+- A limit on requests at once in front of a cache and a busy service, or of a mix of quick and slow
+  actions: when every place is held for the slow service, quick requests leave in bursts, and the queue
+  outside is longer than it was given. Near 90% load such averages were 30% to 50% too low.
 - A database behind a small connection pool and a limit on requests at once: the connections of all
   instances now count, and never more requests wait for the database than there are connections.
   Such systems could look full at 80% of what they carry.

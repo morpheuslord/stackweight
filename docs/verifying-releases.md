@@ -3,7 +3,7 @@
 Every release is built by the release workflow in GitHub Actions from a tag on a signed commit. Nothing
 is built on a developer machine. Each artifact can be verified before you use it.
 
-The commands use version 1.0.1. For another release, put its number in every place.
+The commands use version 1.0.2. For another release, put its number in every place.
 
 ## What a release publishes
 
@@ -25,9 +25,9 @@ lists have been verified against their signed provenance.
 You need the [GitHub CLI](https://cli.github.com/).
 
 ```sh
-gh release download v1.0.1 --repo morpheuslord/stackweight
-gh attestation verify stackweight-1.0.1-py3-none-any.whl --repo morpheuslord/stackweight
-gh attestation verify stackweight-1.0.1.tar.gz --repo morpheuslord/stackweight
+gh release download v1.0.2 --repo morpheuslord/stackweight
+gh attestation verify stackweight-1.0.2-py3-none-any.whl --repo morpheuslord/stackweight
+gh attestation verify stackweight-1.0.2.tar.gz --repo morpheuslord/stackweight
 sha256sum --check SHA256SUMS
 ```
 
@@ -38,8 +38,8 @@ Each asset also has a `.sigstore.json` bundle next to it. To verify one without 
 
 ```sh
 python -m pip install sigstore
-python -m sigstore verify github stackweight-1.0.1-py3-none-any.whl \
-  --cert-identity "https://github.com/morpheuslord/stackweight/.github/workflows/release.yml@refs/tags/v1.0.1" \
+python -m sigstore verify github stackweight-1.0.2-py3-none-any.whl \
+  --cert-identity "https://github.com/morpheuslord/stackweight/.github/workflows/release.yml@refs/tags/v1.0.2" \
   --repository morpheuslord/stackweight
 ```
 
@@ -51,7 +51,7 @@ the release workflow. Each one is listed in `SHA256SUMS`, has a `.sigstore.json`
 is covered by the build provenance attestation.
 
 ```sh
-gh release download v1.0.1 --repo morpheuslord/stackweight \
+gh release download v1.0.2 --repo morpheuslord/stackweight \
   --pattern 'stackweight-agent-linux-x86_64*' --pattern SHA256SUMS
 gh attestation verify stackweight-agent-linux-x86_64 --repo morpheuslord/stackweight
 sha256sum --check --ignore-missing SHA256SUMS
@@ -64,7 +64,7 @@ Without the GitHub CLI, check the Sigstore bundle:
 ```sh
 python -m pip install sigstore
 python -m sigstore verify github stackweight-agent-linux-x86_64 \
-  --cert-identity "https://github.com/morpheuslord/stackweight/.github/workflows/release.yml@refs/tags/v1.0.1" \
+  --cert-identity "https://github.com/morpheuslord/stackweight/.github/workflows/release.yml@refs/tags/v1.0.2" \
   --repository morpheuslord/stackweight
 ```
 
@@ -96,18 +96,18 @@ the `ParsedStack` JSON Schema (`stackweight-parsed-stack-X.Y.Z.schema.json`) and
 snapshots. All of them are verified the same way as the other assets:
 
 ```sh
-gh release download v1.0.1 --repo morpheuslord/stackweight \
+gh release download v1.0.2 --repo morpheuslord/stackweight \
   --pattern '*.cdx.json' --pattern 'stackweight-openapi-*' \
   --pattern 'stackweight-parsed-stack-*' --pattern SHA256SUMS
-gh attestation verify stackweight-server-1.0.1.cdx.json --repo morpheuslord/stackweight
+gh attestation verify stackweight-server-1.0.2.cdx.json --repo morpheuslord/stackweight
 sha256sum --check --ignore-missing SHA256SUMS
 ```
 
 Without the GitHub CLI, check a Sigstore bundle:
 
 ```sh
-python -m sigstore verify github stackweight-web-1.0.1.cdx.json \
-  --cert-identity "https://github.com/morpheuslord/stackweight/.github/workflows/release.yml@refs/tags/v1.0.1" \
+python -m sigstore verify github stackweight-web-1.0.2.cdx.json \
+  --cert-identity "https://github.com/morpheuslord/stackweight/.github/workflows/release.yml@refs/tags/v1.0.2" \
   --repository morpheuslord/stackweight
 ```
 
@@ -115,8 +115,8 @@ An SBOM can then go to any tool that reads CycloneDX. For example, to list the c
 check them for known vulnerabilities:
 
 ```sh
-jq -r '.components[] | "\(.name) \(.version)"' stackweight-server-1.0.1.cdx.json
-trivy sbom stackweight-server-1.0.1.cdx.json
+jq -r '.components[] | "\(.name) \(.version)"' stackweight-server-1.0.2.cdx.json
+trivy sbom stackweight-server-1.0.2.cdx.json
 ```
 
 A price snapshot is checked twice: the signature and checksum show where the file came from,
@@ -124,12 +124,12 @@ and `stackweight prices verify` checks every row against the row count and SHA-2
 file's header before you import it:
 
 ```sh
-gh release download v1.0.1 --repo morpheuslord/stackweight \
+gh release download v1.0.2 --repo morpheuslord/stackweight \
   --pattern 'stackweight-prices-*' --pattern SHA256SUMS
-gh attestation verify stackweight-prices-aws-1.0.1.jsonl.gz --repo morpheuslord/stackweight
+gh attestation verify stackweight-prices-aws-1.0.2.jsonl.gz --repo morpheuslord/stackweight
 sha256sum --check --ignore-missing SHA256SUMS
-stackweight prices verify stackweight-prices-aws-1.0.1.jsonl.gz
-stackweight-server pricing import stackweight-prices-aws-1.0.1.jsonl.gz
+stackweight prices verify stackweight-prices-aws-1.0.2.jsonl.gz
+stackweight-server pricing import stackweight-prices-aws-1.0.2.jsonl.gz
 ```
 
 The last command runs where the server's settings are;
@@ -140,10 +140,10 @@ smaller platforms, such as Cloudflare or Vercel.
 ## Verify the PyPI package
 
 ```sh
-python -m pip download --no-deps stackweight==1.0.1 -d dl
+python -m pip download --no-deps stackweight==1.0.2 -d dl
 python -m pip install pypi-attestations
 python -m pypi_attestations verify pypi --repository https://github.com/morpheuslord/stackweight \
-  pypi:stackweight-1.0.1-py3-none-any.whl
+  pypi:stackweight-1.0.2-py3-none-any.whl
 ```
 
 `pip` downloads from PyPI over HTTPS and checks the file hash PyPI publishes. The attestation
@@ -154,8 +154,8 @@ check adds proof that the file came from this repository's release workflow.
 You need [cosign](https://docs.sigstore.dev/cosign/system_config/installation/).
 
 ```sh
-cosign verify ghcr.io/morpheuslord/stackweight-server:1.0.1 \
-  --certificate-identity "https://github.com/morpheuslord/stackweight/.github/workflows/release.yml@refs/tags/v1.0.1" \
+cosign verify ghcr.io/morpheuslord/stackweight-server:1.0.2 \
+  --certificate-identity "https://github.com/morpheuslord/stackweight/.github/workflows/release.yml@refs/tags/v1.0.2" \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
 ```
 
@@ -174,7 +174,7 @@ morpheuslord GitHub account. Get the key from there, then check the commit under
 curl -fsSL https://api.github.com/users/morpheuslord/ssh_signing_keys \
   | jq -r '.[] | "* " + .key' > allowed_signers
 git fetch --tags
-git -c gpg.ssh.allowedSignersFile=allowed_signers verify-commit v1.0.1
+git -c gpg.ssh.allowedSignersFile=allowed_signers verify-commit v1.0.2
 ```
 
 ```text

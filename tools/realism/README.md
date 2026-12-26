@@ -61,10 +61,11 @@ Virtual machines also change their speed from one minute to the next, by a third
 CPU time that a request costs is measured in every run, from outside the containers, and each run
 is compared with a prediction for its own costs.
 
-It changes within a run too, and a database that is 85% full on average is over its limit while the
-machine is slow. The CPU time is therefore read every second, and the prediction is for a machine
-that is now faster and now slower, as it was in that run. The results also have the prediction for
-one steady speed (`steady_`).
+Within a run they drop to half their speed for a second or two, many times in a minute. A database
+that is 65% full on average is over its limit meanwhile. `probe.py` therefore times a small piece of
+work on the CPU of the API and of the database all along, which takes 2% of each. The prediction is
+for machines that are slow at those moments. The results also have the prediction for one steady
+speed (`steady_`), which is what the app shows.
 
 ## How it compares
 
