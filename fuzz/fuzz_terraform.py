@@ -19,7 +19,7 @@ def TestOneInput(data: bytes) -> None:
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
         (root / "main.tf").write_text(text, encoding="utf-8")
-        PARSER.parse(root, ParseOptions())
+        PARSER.parse(root, ParseOptions()).model_dump_json()
 
 
 def main() -> None:
