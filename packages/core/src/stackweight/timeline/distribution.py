@@ -33,6 +33,7 @@ __all__ = [
     "gamma_quantile",
     "gamma_quantiles",
     "gamma_share",
+    "mixed_quantiles",
     "percentiles",
     "slowest",
     "survival",
@@ -460,6 +461,29 @@ def gamma_share(mean: float, variance: float, limit: float) -> float:
     if mean <= 0 or variance <= 0:
         return 1.0 if mean <= limit else 0.0
     return _lower_gamma(mean * mean / variance, limit * mean / variance)
+
+
+def mixed_quantiles(
+    parts: Sequence[tuple[float, float, float]], levels: Sequence[float]
+) -> list[float]:
+    """Return quantiles of a time that is one of several gamma times.
+
+    Args:
+        parts: The share of the requests that take each, its average and its variance.
+        levels: Shares such as 0.5, 0.95 and 0.99.
+    """
+    out: list[float] = []
+    for level in levels:
+        ends = [gamma_quantile(mean, variance, level) for _, mean, variance in parts]
+        low, high = min(ends), max(ends)
+        while high - low > 1e-3 * high:
+            middle = (low + high) / 2
+            if sum(n * gamma_share(mean, v, middle) for n, mean, v in parts) < level:
+                low = middle
+            else:
+                high = middle
+        out.append(high)
+    return out
 
 
 def fitted_percentile(mean: float, variance: float, level: float, offset: float = 0.0) -> float:

@@ -18,7 +18,13 @@ from typing import Final
 
 from stackweight.timeline.ahead import look_ahead
 from stackweight.timeline.apart import Part
-from stackweight.timeline.distribution import gamma_share, percentiles, time_quantiles
+from stackweight.timeline.distribution import (
+    gamma_quantiles,
+    gamma_share,
+    mixed_quantiles,
+    percentiles,
+    time_quantiles,
+)
 from stackweight.timeline.facts import value_of
 from stackweight.timeline.hits import halves_of
 from stackweight.timeline.leaving import Leaving, blind, longer_than
@@ -26,7 +32,7 @@ from stackweight.timeline.model import LoadModel, Pool
 from stackweight.timeline.nodes import ClusterNodes, Share
 from stackweight.timeline.profiles import Curve
 from stackweight.timeline.refill import Refill
-from stackweight.timeline.respond import distribution
+from stackweight.timeline.respond import distribution, moments
 from stackweight.timeline.retrying import Retries
 from stackweight.timeline.scaler import Change, Hosts, Room, Scaler
 from stackweight.timeline.schema import ColdCacheDef
@@ -808,18 +814,29 @@ class _Simulation:
         if spread <= 0:
             return found
         system, action = self.system, self.system.seen[i]
-        if not any(
+        odd = any(
             leg.station >= 0
             and (system.busy[leg.station].pauses or system.busy[leg.station].wait_shape)
             for leg in action.legs
-        ) and not (action.handler >= 0 and system.parts[action.handler]):
+        )
+        unlike = action.handler >= 0 and bool(system.parts[action.handler])
+        if not odd and not unlike:
             halves = halves_of(action, i, self.model.stations, system.conditions())
             return found if halves is None else halves.quantiles(mean, _LEVELS)
         # The more kinds of instances there are, the longer one distribution takes to work out.
-        near = 5 if action.handler >= 0 and system.parts[action.handler] else 10
+        near = 5 if unlike else 10
         like = (i, round(near * math.log(mean)), round(near * math.log(spread)))
         off = self.shapes.get(like)
-        if off is None:
+        if off is None and not odd:
+            now = system.conditions()
+            kinds = [
+                (share, *moments(action, i, self.model.stations, one)[:2])
+                for share, one in now.views.get(action.handler, ())
+            ]
+            real = mixed_quantiles(kinds, _LEVELS)
+            known = gamma_quantiles(*moments(action, i, self.model.stations, now)[:2], _LEVELS)
+            off = self.shapes[like] = [a / max(b, 1e-9) for a, b in zip(real, known, strict=True)]
+        elif off is None:
             whole = distribution(action, i, self.model.stations, system.conditions())
             known = time_quantiles(whole.mean, whole.variance, _LEVELS)
             real = percentiles(whole, _LEVELS)
