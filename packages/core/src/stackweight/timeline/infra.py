@@ -106,6 +106,8 @@ class Group:
         elastic: How a serverless platform adds capacity.
         sliced: Whether its CPUs are a limit that the kernel enforces in slices of time.
         concurrency: Requests one instance takes at once.
+        batch: Messages one of its workers takes at once, to do them one after the other.
+        batch_together: Whether these are finished only when all of them are.
         ready_after: Seconds from launch to the first request.
         cold_start_ms: Wait of the first request of a new environment.
         hosts: The machines its containers run on.
@@ -132,6 +134,8 @@ class Group:
     elastic: Elastic | None = None
     sliced: bool = False
     concurrency: float | None = None
+    batch: int = 1
+    batch_together: bool = False
     ready_after: float = 0.0
     cold_start_ms: float = 0.0
     hosts: HostsDef | None = None
@@ -356,6 +360,19 @@ def _pods(group: Group, links: Links) -> None:
     group.facts.append("pod.ready_s")
 
 
+def _messages_at_once(function: str, links: Links) -> int:
+    """Return the most messages a run of a function gets from its queue.
+
+    With a window the runs wait until they are full, so a run is described as a full one already.
+    """
+    sizes = [1.0]
+    for mapping in links.users_of(function, "aws_lambda_event_source_mapping"):
+        own = links.attrs(mapping)
+        if not number(own.get("maximum_batching_window_in_seconds")):
+            sizes.append(number(own.get("batch_size")) or 1.0)
+    return int(max(sizes))
+
+
 def _serverless(group: Group, links: Links) -> None:
     attrs = links.attrs(group.address)
     kind = group.type
@@ -379,6 +396,7 @@ def _serverless(group: Group, links: Links) -> None:
             ),
         )
         group.concurrency = 1.0
+        group.batch, group.batch_together = _messages_at_once(group.address, links), True
         group.cold_start_ms = value_of("lambda.cold_start_ms")
         group.facts.append("lambda.cold_start_ms")
     elif kind == "google_cloud_run_v2_service":
@@ -524,6 +542,11 @@ def read_group(
             group.memory = given.memory
         if given.concurrency is not None:
             group.concurrency = given.concurrency
+        if given.batch is not None:
+            group.batch = given.batch.size
+            group.batch_together = given.batch.done == "together" or group.elastic is not None
+            if group.concurrency is None:
+                group.concurrency = 1.0
         if given.ready_after is not None:
             group.ready_after = given.ready_after
             group.facts = [f for f in group.facts if not f.endswith("ready_s")]

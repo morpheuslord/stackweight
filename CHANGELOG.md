@@ -11,6 +11,9 @@ came before it are summed up in its entry.
 
 ### Added
 
+- `runtime.batch`: workers that take several messages from a queue at once and work on them one after
+  the other, finished one by one or all together. A message then waits behind the others of its batch,
+  which the load model counts. The batch size of a Lambda event source mapping is read from the code.
 - Alerts for a project: the price goes up by an amount or a percentage, passes a budget, the system
   holds too few users, another part breaks first, prices are old, or a scan failed. Sent by mail, to
   Slack and to signed webhooks, once for each cause and once when it is over, with tries again, a log

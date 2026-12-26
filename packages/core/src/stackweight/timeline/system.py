@@ -51,6 +51,8 @@ _ONE_LINE: Final = 256
 between one line and several is lost."""
 _APART: Final = 4
 """Copies of a service that are followed one by one; more are taken together."""
+_FEW_RUNS: Final = 0.3
+"""Under this share of the runs a function may have at once, no message waits for one."""
 _FILLS: Final = 0.85
 """A service this busy when all places before it are taken is what fills them."""
 
@@ -1035,6 +1037,10 @@ class System:
         at_once = max(1, round(self._at_once(here, flow) / count))
         if at_once > 1:
             inside, plain = replace(inside, together=at_once), replace(plain, together=at_once)
+        batch = pool.group.batch if pool.backlog_only else 1
+        singly = inside
+        if batch > 1:
+            inside = replace(inside, batch=batch)
         full = inside.full_rate
         demanded = arriving / full if full > 0 else math.inf
         self.worker_use[p] = demanded
@@ -1077,8 +1083,18 @@ class System:
             each_ms = 1000 / finished if finished > 0 else 0.0
             uneven = self._door_spread(here, flow, cpu, full / together, spread)
             uneven = (at_once - 1 + 2 * uneven) / (at_once + 1)
+            if batch > 1 and usually > held:
+                # How even the work is changes the line, not that a batch is done in turn.
+                alone, there, _ = singly.at(_usual(demanded))
+                part = min((alone - there) / (usually - held), 1.0)
+                uneven = part * uneven + 1 - part
             waits = random * uneven * each_ms
             self.door_scv[p] = inside.wait_scv(used)
+            if batch > 1 and pool.group.batch_together:
+                sure = 0.0 if wobble is None else 1 - wobble
+                rest = inside.rest_of_batch(_usual(demanded), sure, outside)
+                waits += rest.mean * 1000
+                self.door_scv[p] = rest.scv
             self.waiting[p] = (
                 taken if taken > 1e-9 else 0.0,
                 waits / taken if taken > 1e-9 else 0.0,
@@ -1444,11 +1460,34 @@ class System:
         self.occupied[p] = min(need, room) / high
         self.ready[p] = max(min(need, room), 1e-9)
         self.crowd[p] = 0.0 if share >= 1 else 1 - share
+        self.waiting[p] = (0.0, 0.0, 0.0)
+        if pool.backlog_only and pool.group.batch > 1 and requests > 0 and need < high:
+            self._wait_for_run(p, pool.group.batch, round(high), need / high, need / requests)
         if share < 1:
             for i in users:
                 flow[i] *= share
                 if not pool.backlog_only:
                     kept[i] *= share
+
+    def _wait_for_run(self, p: int, batch: int, runs: int, use: float, seconds: float) -> None:
+        """Let messages wait for one of the runs a function may have, and for their batch.
+
+        Args:
+            p: The function's pool.
+            batch: Most messages a run takes, to finish them together.
+            runs: Most runs at once.
+            use: Share of them the messages need.
+            seconds: What one message takes.
+        """
+        if not 1 <= runs <= _ONE_LINE or use < _FEW_RUNS:
+            return
+        inside = replace(Workers.of(runs, [], seconds), batch=batch)
+        present, held, taken = inside.at(use)
+        if taken <= 1e-9:
+            return
+        rest = inside.rest_of_batch(use)
+        wait = (present - held) / (use * inside.full_rate) + rest.mean
+        self.waiting[p], self.door_scv[p] = (taken, wait * 1000 / taken, 0.0), rest.scv
 
 
 def _sliced_level(limit: float, work: float, spread: float, use: float) -> float:
