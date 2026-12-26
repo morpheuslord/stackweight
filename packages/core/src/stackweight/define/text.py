@@ -18,12 +18,10 @@ import yaml
 from yaml.nodes import MappingNode, Node, ScalarNode, SequenceNode
 
 from stackweight.errors import StackweightError
-from stackweight.yamlsafe import load_yaml
+from stackweight.yamlsafe import load_yaml, reader_for
 
 __all__ = ["LoadText", "LoadTextError", "flow_text"]
 
-# libyaml finds the positions many times faster; the published PyYAML wheels all include it.
-_LOADER: Final[Any] = yaml.CSafeLoader if yaml.__with_libyaml__ else yaml.SafeLoader
 _PLAIN: Final = re.compile(r"[A-Za-z][A-Za-z0-9_./-]*(?: [A-Za-z0-9_./-]+)*")
 _MEASURE: Final = re.compile(r"\d+(?:\.\d+)?(?:ms|s|min|h|B|[KMGTP]i?B)")
 _NOT_PLAIN: Final = frozenset({"true", "false", "yes", "no", "on", "off", "null", "y", "n"})
@@ -105,7 +103,7 @@ class LoadText:
         self.data: dict[str, Any] = data
 
     def _root(self) -> MappingNode:
-        found = yaml.compose(self.text, Loader=_LOADER)
+        found = yaml.compose(self.text, Loader=reader_for(self.text))
         if not isinstance(found, MappingNode):
             msg = "the load file is not a list of settings"
             raise LoadTextError(msg)

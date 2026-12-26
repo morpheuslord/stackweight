@@ -122,7 +122,7 @@ class Templar:
         """
         self.env.deadline = time.monotonic() + RENDER_SECONDS
         scope = _Scope(self, variables)
-        return scope.render(value, ())
+        return _with_text_names(scope.render(value, ()))
 
     def evaluate(self, expression: str, variables: Mapping[str, Any]) -> Rendered:
         """Evaluate a bare expression, as written in ``when``."""
@@ -243,7 +243,7 @@ class _Scope(Mapping[str, Any]):
         if isinstance(value, Unknown):
             return Unknown(value.reasons)
         if isinstance(value, dict):
-            return {str(k): self.render(v, stack) for k, v in value.items()}
+            return {_name(k): self.render(v, stack) for k, v in value.items()}
         if isinstance(value, list | tuple):
             return [self.render(v, stack) for v in value]
         if isinstance(value, UnsafeText):
@@ -296,6 +296,18 @@ def _template_error(exc: TemplateError) -> Unknown:
     return Unknown.of(f"template error: {type(exc).__name__}")
 
 
+def _name(key: object) -> Any:  # noqa: ANN401
+    """Return a mapping's key as a template sees it: ``ports[80]`` finds the number 80."""
+    return key if isinstance(key, int) else str(key)
+
+
+def _with_text_names(value: Rendered) -> Rendered:
+    """Return a finished value with text as names, as every setting of a resource has."""
+    if isinstance(value, dict):
+        return {str(k): _with_text_names(v) for k, v in value.items()}
+    return [_with_text_names(v) for v in value] if isinstance(value, list) else value
+
+
 def _plain(value: object) -> Rendered:
     if value is None or isinstance(value, bool | int | str):
         return value
@@ -321,7 +333,7 @@ def _from_native(value: object, depth: int = 0) -> Rendered:
     if value is None or isinstance(value, bool | int | float):
         return _plain(value)
     if isinstance(value, Mapping):
-        return {str(k): _from_native(v, depth + 1) for k, v in value.items()}
+        return {_name(k): _from_native(v, depth + 1) for k, v in value.items()}
     if isinstance(value, list | tuple | range) or _is_iterator(value):
         items: list[Rendered] = []
         for item in cast(Iterable[object], value):

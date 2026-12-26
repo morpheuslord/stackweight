@@ -27,6 +27,7 @@ from hcl2.utils import SerializationOptions
 from lark.exceptions import LarkError, UnexpectedInput
 from pydantic import BaseModel, ConfigDict, Field
 
+from stackweight.characters import load_json
 from stackweight.models.parsed_stack import StackWarning
 from stackweight.models.values import Origin
 from stackweight.parsers.terraform.overrides import apply_overrides, is_override_file
@@ -136,7 +137,7 @@ def load_tfvars(path: Path) -> dict[str, Any]:
     """
     text = path.read_text(encoding="utf-8")
     if path.name.endswith(".json"):
-        data = json.loads(text)
+        data = load_json(text)
         return {k: _json_value(v) for k, v in data.items() if k != "//"}
     raw = _read_hcl(text)
     return {k: _normalise(v) for k, v in raw.items() if k not in _META_KEYS}
@@ -168,7 +169,7 @@ def _load_file(file: Path, rel: str, config: ModuleConfig) -> list[RawBlock] | N
         return None
     try:
         if file.name.endswith(".json"):
-            return _blocks_from_json(json.loads(text), rel)
+            return _blocks_from_json(load_json(text), rel)
         return _blocks_from_hcl(_read_hcl(text), rel)
     except (LarkError, ValueError, RuntimeError) as exc:  # hcl2 raises RuntimeError on repeats
         line = exc.line if isinstance(exc, UnexpectedInput) else getattr(exc, "lineno", None)
@@ -264,7 +265,7 @@ def _object_key(key: str) -> str:
 
 def _unquote(label: str) -> str:
     if len(label) >= 2 and label[0] == '"' and label[-1] == '"':
-        decoded = json.loads(label)
+        decoded = load_json(label)
         return decoded if isinstance(decoded, str) else label
     return label
 

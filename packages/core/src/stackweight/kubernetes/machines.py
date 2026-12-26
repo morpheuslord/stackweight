@@ -21,6 +21,7 @@ from typing import Any, Final
 
 from stackweight.kubernetes.nodes import default_max_pods, node_shape
 from stackweight.kubernetes.packing import PodGroup, PoolRoom, pack
+from stackweight.kubernetes.pods import as_list
 from stackweight.kubernetes.pools import is_arm
 from stackweight.models.values import Unknown
 from stackweight.pricing.source import InstanceSpec, PriceQuery, PriceSource
@@ -114,7 +115,7 @@ def _met(rule: Mapping[str, Any], labels: Mapping[str, str | None]) -> bool:
     key, operator = str(rule.get("key")), str(rule.get("operator") or "In")
     if key not in labels:
         return True  # nothing in the price list shows it
-    values = [str(v) for v in rule.get("values") or []]
+    values = [str(v) for v in as_list(rule.get("values"))]
     have = labels[key]
     if operator == "Exists":
         return have is not None

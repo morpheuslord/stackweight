@@ -184,9 +184,11 @@ def hide_secret(value: Any, name: str = "") -> Any:  # noqa: ANN401
         return _secret_text(value)
     if isinstance(value, list):
         return [hide_secret(v, name) for v in value]
-    if _is_object(value):
+    if _is_object(value):  # YAML also has numbers and true as names
         return {
-            k: v if is_plain_name(k) and not isinstance(v, dict | list) else hide_secret(v, k)
+            k: v
+            if is_plain_name(str(k)) and not isinstance(v, dict | list)
+            else hide_secret(v, str(k))
             for k, v in value.items()
         }
     if isinstance(value, int | float) and not isinstance(value, bool) and may_be_a_number(name):
@@ -202,7 +204,7 @@ def hide_named(value: Any, name: str = "") -> Any:  # noqa: ANN401
     if is_secret_name(name):
         return value if isinstance(value, str) and "{{" in value else hide_secret(value, name)
     if _is_object(value):
-        return {k: hide_named(v, k) for k, v in value.items()}
+        return {k: hide_named(v, str(k)) for k, v in value.items()}
     if isinstance(value, list):
         return [hide_named(v) if isinstance(v, dict | list) else v for v in value]
     return value
@@ -301,8 +303,8 @@ class Hider:
         )
         return {
             k: self.secret(v, "password")
-            if secret and k.lower() in _VALUE_KEYS
-            else self.value(v, k)
+            if secret and str(k).lower() in _VALUE_KEYS
+            else self.value(v, str(k))
             for k, v in value.items()
         }
 

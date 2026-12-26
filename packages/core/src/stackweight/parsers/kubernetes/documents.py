@@ -38,15 +38,13 @@ from stackweight.yamlsafe import (
     MAX_YAML_BYTES,
     MAX_YAML_DEPTH,
     MarkedDict,
+    reader_for,
 )
 
 __all__ = ["MAX_DOCUMENTS", "Document", "plain_scalar", "read_documents"]
 
 MAX_DOCUMENTS: Final = 50_000
 """Most documents one stream may hold."""
-
-_LOADER: Final[type[Any]] = getattr(yaml, "CLoader", yaml.Loader)
-"""Only its event parser is used; nothing is constructed by it."""
 
 _START: Final = re.compile(r"^---(?=[ \t\r\n]|\Z)", re.MULTILINE)
 _NULLS: Final = frozenset({"", "~", "null", "Null", "NULL"})
@@ -109,7 +107,7 @@ class _Reader:
 
     def __init__(self, text: str, line: int) -> None:
         self.offset = line
-        self.events: Iterator[Any] = iter(yaml.parse(text, Loader=_LOADER))
+        self.events: Iterator[Any] = iter(yaml.parse(text, Loader=reader_for(text)))
         self.anchors: dict[str, tuple[object, int] | None] = {}
         self.added = 0
         self.nodes = 0

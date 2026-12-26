@@ -7,12 +7,12 @@ resolves either to the resource's address.
 
 from __future__ import annotations
 
-import json
 import re
 from collections.abc import Iterable, Iterator, Mapping
 from typing import Any, Final
 
 from stackweight.catalog.activation import plain_value
+from stackweight.characters import load_json
 from stackweight.graph.build import StackGraph
 from stackweight.models.graph import EdgeKind
 from stackweight.models.resource import Resource
@@ -137,7 +137,7 @@ def parse_document(value: object) -> Mapping[str, Any] | None:
     if not isinstance(value, str) or not value.lstrip().startswith("{"):
         return None
     try:
-        loaded = json.loads(value)
+        loaded = load_json(value)
     except ValueError:
         return None
     return loaded if isinstance(loaded, Mapping) else None

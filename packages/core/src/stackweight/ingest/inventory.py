@@ -28,6 +28,9 @@ _DOWNLOADED_MODULES = ".terraform"
 _IMPORT_KEYS = frozenset({"import_playbook", "ansible.builtin.import_playbook"})
 _VAULT_HEADER = "$ANSIBLE_VAULT"
 # `source = "./x"` in HCL or `"source": "./x"` in JSON, for local paths only.
+_PLAY = re.compile(
+    r"^(?:-\s+|\s+)(?:hosts|(?:ansible\.builtin\.)?import_playbook)\s*:", re.MULTILINE
+)
 _LOCAL_SOURCE = re.compile(r'(?:\bsource\s*=|"source"\s*:)\s*"(\.{1,2}(?:[/\\][^"\n]*)?)"')
 
 type StackKind = Framework | Literal["mixed", "empty"]
@@ -174,7 +177,8 @@ def _is_playbook(path: Path) -> bool:
     try:
         data: Any = load_yaml(text)
     except YamlLoadError:
-        return False
+        # A broken playbook still counts, so that the parser can say what is wrong with it.
+        return _PLAY.search(text) is not None
     return (
         isinstance(data, list)
         and bool(data)
