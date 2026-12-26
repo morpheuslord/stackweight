@@ -61,7 +61,8 @@ class Fleet:
         work: CPU seconds of a request.
         varies: Standard deviation of that over the average.
         pause: Seconds a request waits for something else while it has its place.
-        algorithm: ``random``, ``round_robin``, ``least``, ``two`` or ``hash``.
+        algorithm: ``random``, ``round_robin``, ``least``, ``two`` (different ones),
+            ``draws`` (two that may be the same) or ``hash``.
         balancers: Nodes that hand out requests.
         cross_zone: Whether each node knows the instances of all zones.
         session: Seconds a client stays, when it stays with one instance.
@@ -218,6 +219,9 @@ class _Play:
             return dice.choice([i for i in there if i.counts[balancer] == fewest])
         if fleet.algorithm == "two" and len(there) > 1:
             one, other = dice.sample(there, 2)
+            return one if one.counts[balancer] <= other.counts[balancer] else other
+        if fleet.algorithm == "draws":
+            one, other = dice.choices(there, k=2)
             return one if one.counts[balancer] <= other.counts[balancer] else other
         return dice.choice(there)
 

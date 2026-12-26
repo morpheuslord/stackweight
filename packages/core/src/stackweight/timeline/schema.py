@@ -628,7 +628,8 @@ class BalancingDef(_Model):
 
     Attributes:
         algorithm: ``random``, ``round_robin``, ``least_requests``, ``two_choices`` (the better of
-            two picked at random) or ``hash`` (by a key of the client).
+            two picked at random), ``two_draws`` (the same, but both may be the same one) or
+            ``hash`` (by a key of the client).
         balancers: How many nodes hand out requests, each on its own.
         sticky: How long a client stays with its instance; 0 for every request on its own.
         clients: How many clients there are at once, for clients that stay. With few of them some
@@ -641,9 +642,10 @@ class BalancingDef(_Model):
         drain: How long an instance that leaves keeps the requests it has.
     """
 
-    algorithm: Literal["random", "round_robin", "least_requests", "two_choices", "hash"] | None = (
-        None
-    )
+    algorithm: (
+        Literal["random", "round_robin", "least_requests", "two_choices", "two_draws", "hash"]
+        | None
+    ) = None
     balancers: int | None = Field(default=None, ge=1, le=10_000)
     sticky: Seconds | None = None
     clients: float | None = Field(default=None, gt=0, allow_inf_nan=False)

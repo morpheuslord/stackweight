@@ -11,8 +11,8 @@ from __future__ import annotations
 
 import math
 from collections.abc import Mapping, Sequence
-from copy import copy
 from dataclasses import dataclass, field, replace
+from operator import attrgetter
 from typing import TYPE_CHECKING, Any, Final
 
 from stackweight.timeline.respond import Busy, Conditions
@@ -35,6 +35,8 @@ _WORST: Final = frozenset({"use", "worker_use", "slowed"})
 _BY_LOAD: Final = frozenset({"lost"})
 _SHARED: Final = frozenset({"level", "credits"})
 """What the parts have together of a limit that is one for the whole group."""
+_STATIONS_OF: Final = attrgetter(*_BY_STATION)
+_POOLS_OF: Final = attrgetter(*_BY_POOL)
 
 
 @dataclass(frozen=True, slots=True)
@@ -95,21 +97,19 @@ class Part:
 
     def enter(self, system: System, p: int) -> None:
         """Let the group be these instances alone."""
-        for name, own in self.stations.items():
-            there = getattr(system, name)
-            for s, value in own.items():
+        for there, name in zip(_STATIONS_OF(system), _BY_STATION, strict=True):
+            for s, value in self.stations[name].items():
                 there[s] = value
-        for name, value in self.pool.items():
-            getattr(system, name)[p] = value
+        for there, name in zip(_POOLS_OF(system), _BY_POOL, strict=True):
+            there[p] = self.pool[name]
 
     def leave(self, system: System, p: int) -> None:
         """Keep the state the group has now."""
         places = system.model.pools[p].stations
-        for name in _BY_STATION:
-            there = getattr(system, name)
+        for there, name in zip(_STATIONS_OF(system), _BY_STATION, strict=True):
             self.stations[name] = {s: there[s] for s in places}
-        for name in _BY_POOL:
-            self.pool[name] = getattr(system, name)[p]
+        for there, name in zip(_POOLS_OF(system), _BY_POOL, strict=True):
+            self.pool[name] = there[p]
 
     def resize(self, system: System, count: float, fresh: Mapping[int, float]) -> None:
         """Change how many instances it has; what waits is spread over them."""
@@ -177,11 +177,11 @@ def _average(shares: Sequence[float], found: Sequence[Busy]) -> Busy:
         backlog += share * busy.backlog_ms
         stretch += share * busy.stretch
         certain += share * busy.certain
-    whole = copy(fullest)
-    whole.chance, whole.wait_ms = chance, wait / chance if chance > 0 else 0.0
-    whole.backlog_ms, whole.stretch, whole.certain = backlog, stretch, certain
-    whole.apart = tuple(zip(shares, found, strict=True))
-    return whole
+    return Busy(
+        fullest.use, chance, wait / chance if chance > 0 else 0.0, backlog, stretch, certain,
+        fullest.wait_scv, fullest.residual_ms, fullest.wait_shape, fullest.pauses,
+        tuple(zip(shares, found, strict=True)),
+    )  # fmt: skip
 
 
 def merge(system: System, p: int, parts: Sequence[Part]) -> None:
@@ -191,20 +191,24 @@ def merge(system: System, p: int, parts: Sequence[Part]) -> None:
         [n / max(sum(weights), 1e-12) for n in weights] for weights in (loads, counts)
     )
     stations = system.model.stations
-    for name in _BY_STATION:
-        there, rows = getattr(system, name), [part.stations[name] for part in parts]
+    for there, name in zip(_STATIONS_OF(system), _BY_STATION, strict=True):
+        rows = [part.stations[name] for part in parts]
+        if name == "busy":
+            for s in rows[0]:
+                there[s] = _average(loads, [row[s] for row in rows])
+            continue
+        how = max if name in _WORST else None
+        weights = by_load if name in _BY_LOAD else by_count
         for s in rows[0]:
             values = [row[s] for row in rows]
-            if name == "busy":
-                there[s] = _average(loads, values)
+            if how is not None:
+                there[s] = how(values)
             elif name in _TOTALS or (name in _SHARED and not stations[s].per_instance):
                 there[s] = sum(values)
-            elif name in _WORST:
-                there[s] = max(values)
             else:
-                there[s] = math.sumprod(by_load if name in _BY_LOAD else by_count, values)
-    for name in _BY_POOL:
-        there, values = getattr(system, name), [part.pool[name] for part in parts]
+                there[s] = math.sumprod(weights, values)
+    for there, name in zip(_POOLS_OF(system), _BY_POOL, strict=True):
+        values = [part.pool[name] for part in parts]
         if name == "older":
             there[p] = []
         elif name == "waiting":

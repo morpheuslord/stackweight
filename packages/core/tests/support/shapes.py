@@ -454,6 +454,59 @@ def pods(rng: random.Random) -> Shape:
     )
 
 
+def loops(rng: random.Random) -> Shape:
+    """Event loops with a CPU limit: each does one piece of work at a time and waits for others."""
+    count, limit = rng.randint(1, 6), rng.choice([0.1, 0.2, 0.3, 0.5, 0.8])
+    work, wait = rng.uniform(0.002, 0.03), rng.uniform(0.0, 0.05)
+    cv = rng.choice([0.3, 0.5, 1.0])
+
+    def setup(
+        world: World, rate: float, counted: Counted, until: float
+    ) -> dict[str, Callable[[], float]]:
+        cpus = [Cpu(world, 1, limit * 0.1) for _ in range(count)]
+        lines = [Places(world, 1) for _ in range(count)]
+
+        def request() -> Program:
+            born, n = world.now, world.random.randrange(count)
+            yield lines[n].ask()
+            yield cpus[n].work(world.draw(work, cv))
+            lines[n].leave()
+            yield world.sleep(world.draw(wait, 0.5))
+            counted.answered(born, world.now)
+
+        world.arrivals(lambda _: rate, rate, until, lambda: world.start(request()))
+        return {"pods": _all(cpus, limit)}
+
+    at = "kubernetes_deployment.web"
+    attrs = {
+        "replicas": count,
+        "pod_cpu_limit": limit,
+        "pod_cpu_request": limit,
+        "pod_memory_limit_gib": 1,
+    }
+
+    def definitions(rate: float) -> dict[str, Any]:
+        return document(
+            {
+                "go": {
+                    "rate": str(rate),
+                    "request": {"at": at, "steps": [_cpu(work), _call(wait)]},
+                }
+            },
+            [{"target": at, "variability": cv, "order": "in_order"}],
+        )
+
+    return Shape(
+        "event loops with a CPU limit",
+        count * limit / work,
+        setup,
+        definitions,
+        [resource(at, attrs=attrs)],
+        {"pods": (at, CPU)},
+        {"pods": count, "limit": limit, "work": work, "wait": wait, "cv": cv},
+    )
+
+
 def replicas(rng: random.Random) -> Shape:
     """A database with copies that serve reads and repeat every write a little later."""
     machines, cores, db_cores = rng.randint(2, 4), 4, rng.choice([1, 2, 4])
@@ -768,6 +821,7 @@ SHAPES: dict[str, Callable[[random.Random], Shape]] = {
     "fan_out": fan_out,
     "functions": functions,
     "pods": pods,
+    "loops": loops,
     "replicas": replicas,
     "limited": limited,
     "mixed": mixed,

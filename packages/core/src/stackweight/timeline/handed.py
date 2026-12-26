@@ -11,6 +11,8 @@ that looks at what the instances do, or that goes round, makes the queues shorte
 - ``two_choices``: with many instances the share of those with ``k`` or more requests is the
   fixed point of Vvedenskaya, Dobrushin and Karpelevich (1996) and Mitzenmacher (1996). With few
   of them, a common line forms as well;
+- ``two_draws``: Envoy draws each of the two from all instances (``unweightedHostPickNChoices`` in
+  its source), so one of ``n`` requests has no choice;
 - ``round_robin``: each instance gets every ``n``-th request of a balancer, which are more even
   gaps (:func:`regular`).
 
@@ -24,11 +26,11 @@ from __future__ import annotations
 
 import math
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import lru_cache
 from typing import Final, NamedTuple
 
-from stackweight.timeline.dispatch import Algorithm
+from stackweight.timeline.dispatch import LOOKING, Algorithm
 
 __all__ = [
     "SAME",
@@ -76,7 +78,18 @@ class Hand:
     @property
     def looks(self) -> bool:
         """Whether it looks at what the instances do, and there is a choice."""
-        return self.algorithm in ("least_requests", "two_choices") and self.instances > 1
+        return self.algorithm in LOOKING and self.instances > 1
+
+    def drawn(self) -> Hand:
+        """Return the same with two different instances to choose from.
+
+        With each of the two drawn from all, both are the same one in one of ``instances`` cases;
+        the request is then handed out at random.
+        """
+        if self.algorithm != "two_draws":
+            return self
+        different = self.picked * (1 - 1 / self.instances)
+        return replace(self, algorithm="two_choices", picked=different)
 
 
 class Compared(NamedTuple):
@@ -136,7 +149,7 @@ def compared(rates: tuple[float, ...], hand: Hand, use: float) -> Compared:
     """
     if not hand.looks or use <= 0:
         return SAME
-    return _at_use(rates, hand, round(min(use, 1.0) * _FINE))
+    return _at_use(rates, hand.drawn(), round(min(use, 1.0) * _FINE))
 
 
 @lru_cache(maxsize=65536)
@@ -150,22 +163,36 @@ def _at_use(rates: tuple[float, ...], hand: Hand, fine: int) -> Compared:
         found = _mixed(found, _between_counts(shape, hand, low + 1), part)
     if hand.picked >= 1:
         return found
-    return _mixed(SAME, found, _helped(shape, max(low, 1), round(hand.picked, 2)))
+    if hand.picked <= 0:
+        return SAME
+    left = _unhelped(shape, max(low, 1), round(hand.picked, 2), max(round(hand.instances), 2))
+    longer = found.waiting + left * (1 - found.waiting)
+    # The other figures are as far on the way as the line is, on the scale that fits them.
+    gain = -math.log(max(found.waiting, _NOTHING))
+    return _mixed(SAME, found, -math.log(longer) / gain if gain > 1e-9 else hand.picked)
 
 
 @lru_cache(maxsize=4096)
-def _helped(shape: tuple[float, ...], step: int, part: float) -> float:
-    """Return how much of a choice's gain is there when only ``part`` of the requests has it.
+def _unhelped(shape: tuple[float, ...], step: int, part: float, count: int) -> float:
+    """Return what is left of a choice's gain when only ``part`` of the requests has it.
 
-    That is more than the part: whoever picks the shorter line leaves the longer ones to those
-    that don't, and no line grows long. It is taken from the lines of very many instances, where
-    the picking share has the better of two (Mitzenmacher, 1996).
+    0 is a line as if all had it and 1 as if nobody had. It is less than the others' part: whoever
+    picks the shorter line leaves the longer ones to those that don't, and no line grows long.
+
+    With very many instances it is taken from the lines where the picking share has the better of
+    two (Mitzenmacher, 1996). With two of them the difference between the lines goes back by itself
+    as fast as ``part`` of the requests come, and grows to ``1 / (1 - use)`` when nobody picks. The
+    formula was compared with the exact chain of two lines, which it meets within 1% of the line.
+    Between them it goes by the share of the instances that are one of two.
     """
-    if part <= 0:
-        return 0.0
     use = min(step / _STEPS, _FULL)
-    none, some, every = (math.log(max(_line(shape, use, x), _NOTHING)) for x in (0.0, part, 1.0))
-    return min(max((none - some) / (none - every), part), 1.0) if none - every > 1e-9 else part
+    two = (1 - part) * (1 - use)
+    two /= two + part * (1 + 0.7 * use * (1 - use))
+    if count <= 2:
+        return two
+    none, some, every = (_line(shape, use, x) for x in (0.0, part, 1.0))
+    many = min(max((some - every) / (none - every), 0.0), 1.0) if none > every else 0.0
+    return many + (two - many) * 2 / count
 
 
 def _line(shape: tuple[float, ...], use: float, part: float) -> float:

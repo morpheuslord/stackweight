@@ -1045,7 +1045,7 @@ runtime:
 
 | Setting | Meaning |
 | --- | --- |
-| `algorithm` | `random`, `round_robin`, `least_requests`, `two_choices` (the better of two picked at random: Envoy, ewma of ingress-nginx) or `hash` (the same client always gets the same instance) |
+| `algorithm` | `random`, `round_robin`, `least_requests`, `two_choices` (the better of two picked at random: Linkerd, NGINX, ewma of ingress-nginx), `two_draws` (the same, but both can be the same instance: Envoy, Istio, HAProxy's `random(2)`) or `hash` (the same client always gets the same instance) |
 | `balancers` | How many nodes hand out requests, each knowing only its own |
 | `sticky` | How long a client stays with its instance, on average. 10 minutes when the code makes clients stay and doesn't say for how long |
 | `clients` | How many clients there are at once. With few that stay, some instances get more work than others |

@@ -162,7 +162,7 @@ def test_a_classic_load_balancer_looks_at_http_requests() -> None:
 
 @pytest.mark.parametrize(
     ("settings", "algorithm"),
-    [({}, "round_robin"), ({"locality_lb_policy": "LEAST_REQUEST"}, "two_choices"),
+    [({}, "round_robin"), ({"locality_lb_policy": "LEAST_REQUEST"}, "two_draws"),
      ({"session_affinity": "CLIENT_IP"}, "hash"),
      ({"locality_lb_policy": "RANDOM"}, "random")],
 )  # fmt: skip
@@ -314,6 +314,16 @@ def test_a_mesh_looks_at_two_pods(cluster: Cluster) -> None:
     )
     found = read(API, cluster(meshed, service(ports="[{name: grpc, port: 80}]")))
     assert (found.name, found.algorithm, found.sticky) == ("Linkerd", "two_choices", 0)
+
+
+def test_istio_may_draw_the_same_pod_twice(cluster: Cluster) -> None:
+    """Envoy takes the better of two draws from all pods (``unweightedHostPickNChoices``)."""
+    meshed = DEPLOYMENT.replace(
+        "labels: {app: api}}\n    spec",
+        'labels: {app: api, sidecar.istio.io/inject: "true"}}\n    spec',
+    )
+    found = read(API, cluster(meshed, service(ports="[{name: http, port: 80}]")))
+    assert (found.name, found.algorithm) == ("Istio", "two_draws")
 
 
 @pytest.mark.parametrize(

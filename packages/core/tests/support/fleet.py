@@ -36,6 +36,7 @@ class Machine:
         open: Requests on it.
         taken: Requests it got so far.
         held: Memory of the requests on it, in MiB.
+        gained: What a balancer that weighs has put on its account since its last turn.
     """
 
     cpu: Cpu
@@ -49,6 +50,7 @@ class Machine:
     open: int = 0
     taken: int = 0
     held: float = 0.0
+    gained: float = 0.0
 
 
 @dataclass
@@ -57,6 +59,9 @@ class Balancer:
 
     Attributes:
         how: ``random``, ``round_robin``, ``least_requests`` or ``two_choices``.
+        twice: The two of ``two_choices`` may be the same instance, as each is drawn from all of
+            them. So do HAProxy (``get_server_rnd`` in ``src/backend.c``) and Envoy
+            (``unweightedHostPickNChoices``); NGINX draws until it has two.
         nodes: Balancer nodes, each with its own turn.
         sticky: Seconds a client keeps coming on average, and stays with its instance.
         clients_every: Requests a client sends a second.
@@ -71,6 +76,7 @@ class Balancer:
     """
 
     how: str = "random"
+    twice: bool = False
     nodes: int = 1
     sticky: float = 0.0
     clients_every: float = 0.05
@@ -106,6 +112,8 @@ class Balancer:
                 for m in known
             ]
             if min(shares) < 1:
+                if self.how == "round_robin":
+                    return self._weighted(known, shares)
                 return dice.choices(known, shares)[0]
         if self.how == "round_robin":
             return self._in_turn(dice.randrange(self.nodes) if self.nodes > 1 else 0, known)
@@ -113,8 +121,22 @@ class Balancer:
             least = min(m.open for m in known)
             return dice.choice([m for m in known if m.open == least])
         if self.how == "two_choices" and len(known) > 1:
-            return min(dice.sample(known, 2), key=lambda m: m.open)
+            two = dice.choices(known, k=2) if self.twice else dice.sample(known, 2)
+            return min(two, key=lambda m: m.open)
         return dice.choice(known)
+
+    def _weighted(self, known: list[Machine], shares: list[float]) -> Machine:
+        """Take turns in which each has its share, those with more spread out between the others.
+
+        So NGINX does it (``ngx_http_upstream_get_peer``: everybody gains its weight, the first is
+        picked and gives back the sum of all), and HAProxy much alike (``src/lb_fwrr.c``). Measured
+        on both with ``tools/realism/balancers.py``.
+        """
+        for machine, share in zip(known, shares, strict=True):
+            machine.gained += share
+        first = max(known, key=lambda m: m.gained)
+        first.gained -= sum(shares)
+        return first
 
     def _in_turn(self, node: int, known: list[Machine]) -> Machine:
         while len(self.turns) <= node:
@@ -390,7 +412,10 @@ class Fleet:
         if self.in_order:
             line = self.lines.setdefault(id(chosen), Places(world, 1))
             yield line.ask()
-            yield world.sleep(world.draw(self.work, self.spread))
+            if self.quota is None:
+                yield world.sleep(world.draw(self.work, self.spread))
+            else:  # alone on its CPU, until the CPU time of the period is used up
+                yield chosen.cpu.work(world.draw(self.work, self.spread))
             line.leave()
         else:
             yield chosen.cpu.work(world.draw(self.work, self.spread))

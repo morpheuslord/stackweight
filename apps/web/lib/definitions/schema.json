@@ -107,6 +107,7 @@
                 "round_robin",
                 "least_requests",
                 "two_choices",
+                "two_draws",
                 "hash"
               ],
               "type": "string"
@@ -116,7 +117,7 @@
             }
           ],
           "default": null,
-          "description": "`random`, `round_robin`, `least_requests`, `two_choices` (the better of two picked at random) or `hash` (by a key of the client).",
+          "description": "`random`, `round_robin`, `least_requests`, `two_choices` (the better of two picked at random), `two_draws` (the same, but both may be the same one) or `hash` (by a key of the client).",
           "title": "Algorithm"
         },
         "balancers": {

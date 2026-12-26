@@ -35,7 +35,7 @@ _AWS_ALGORITHMS: Final[Mapping[str, Algorithm]] = {
 _GCP_POLICIES: Final[Mapping[str, Algorithm]] = {
     "ROUND_ROBIN": "round_robin",
     "WEIGHTED_ROUND_ROBIN": "round_robin",
-    "LEAST_REQUEST": "two_choices",
+    "LEAST_REQUEST": "two_draws",
     "RANDOM": "random",
     "RING_HASH": "hash",
     "MAGLEV": "hash",
@@ -450,7 +450,9 @@ def _pods(members: Sequence[str], links: Links, _count: float) -> Dispatch | Non
     callers = [a for a in links.senders_to(chosen, *WORKLOAD_TYPES) if a != member]
     if mesh is not None:
         meshed = replace(
-            base, name="Linkerd" if mesh == "linkerd" else "Istio", algorithm="two_choices",
+            base, name="Linkerd" if mesh == "linkerd" else "Istio",
+            # Linkerd's proxy draws two different ones, Envoy each of the two from all.
+            algorithm="two_choices" if mesh == "linkerd" else "two_draws",
             balancers=_replicas(callers, links), facts=(*base.facts, "mesh.two_choices"),
         )  # fmt: skip
         return meshed

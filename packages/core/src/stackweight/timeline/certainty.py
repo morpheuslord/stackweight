@@ -4,7 +4,7 @@ Close to full, a queue lives from chance. Two runs of the same system at 95% for
 show averages that differ by half, and one percent more or less capacity moves them as much. One
 number then says more than anybody can know, so the result gives a range as well.
 
-The range has two parts:
+The range has three parts:
 
 - chance: the average over a time of ``n`` requests at a use of ``p`` has a relative standard
   deviation of about ``2 / ((1 - p) * sqrt(n))`` for random arrivals and work (Whitt, 1989,
@@ -13,7 +13,11 @@ The range has two parts:
   time there is only that queue: then the measurement varies as much as the queue itself, which is
   nearly always shorter than its average and now and then much longer;
 - the model: how far it was off against simulated systems this busy
-  (``tools/realism/simulated.py``).
+  (``tools/realism/simulated.py``);
+- the draw: clients that are given to an instance by a key, or that keep their connection, stay
+  where they are. Which instance has most of them, and how many more, is drawn once and holds for
+  every measurement. Another draw can leave the fullest instance half empty or over its limit
+  (:func:`drawn`).
 
 Eight of ten measurements of ten minutes should fall inside it, on a machine that does nothing
 else. It does not cover what the definition gets wrong: work that takes 5% longer than it says
@@ -29,7 +33,9 @@ from functools import lru_cache
 from typing import TYPE_CHECKING, Final
 
 from stackweight.timeline.awaiting import reached
+from stackweight.timeline.dispatch import LOOKING
 from stackweight.timeline.distribution import gamma_quantile
+from stackweight.timeline.spreading import by_chance, places_of_busiest
 
 if TYPE_CHECKING:
     from stackweight.timeline.model import LoadModel
@@ -40,8 +46,10 @@ __all__ = [
     "Crowded",
     "busiest",
     "counted_from",
+    "drawn",
     "limits_of",
     "on_way",
+    "unsure_from",
 ]
 
 CERTAIN_BELOW: Final = 0.85
@@ -53,6 +61,8 @@ _MODEL: Final = 0.08
 _OVERLOAD: Final = 0.2
 """The same for a queue that grows: against simulated spikes."""
 _EIGHT_OF_TEN: Final = 1.28
+_FOR_GOOD: Final = 3600.0
+"""Clients that stay longer than this are where they are for good, as far as a load lasts."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -68,6 +78,8 @@ class Crowded:
         count: How many of them share the requests, each with a queue of its own.
         varies: Squared variation of the time in one and the same queue: that of the work of a
             request on a shared CPU, nothing in a line.
+        draws: The use of the fullest instance that one of ten draws of the clients stays under, and
+            that one of ten is above; None when they don't stay.
     """
 
     use: float
@@ -76,6 +88,18 @@ class Crowded:
     wobble: float = 1.0
     count: float = 1.0
     varies: float = 0.0
+    draws: tuple[float, float] | None = None
+
+    def _waits(self, use: float, window_s: float) -> float:
+        """Return how long requests wait on average at another use, over a while.
+
+        The work in line goes up and down like a Brownian motion that can't go below 0, with
+        ``1 - use`` as its drift. From nothing it gets to ``spread / per_s / (1 - use)`` when there
+        is time, and with too much work it grows for the whole time. In between, at a use of 1, this
+        meets the exact average within a tenth.
+        """
+        drift = use - 1
+        return drift + math.sqrt(drift * drift + 8 * self.spread / self.per_s / window_s)
 
     def deviation(self, window_s: float = WINDOW_S) -> float:
         """Return the relative standard deviation of the time spent queueing."""
@@ -111,8 +135,13 @@ class Crowded:
         shorter = 1.0
         if tail:
             shorter -= min(self._chance(window_s), 1.0) ** 2 * (1 - _in_one_queue(self.varies))
-        low, high = (gamma_quantile(1.0, deviation**2, level) for level in (0.1, 0.9))
-        return shorter * low, shorter * high
+        low, high = (shorter * gamma_quantile(1.0, deviation**2, q) for q in (0.1, 0.9))
+        if self.draws is not None:
+            usual = self._waits(self.use, window_s)
+            fewer, more = (self._waits(use, window_s) / usual for use in self.draws)
+            low = max(1 - math.hypot(1 - min(low, 1.0), 1 - min(fewer, 1.0)), 0.0)
+            high = 1 + math.hypot(max(high, 1.0) - 1, max(more, 1.0) - 1)
+        return low, high
 
 
 @lru_cache(maxsize=256)
@@ -135,8 +164,42 @@ def _in_one_queue(varies: float) -> float:
 
 def busiest(found: Iterable[Crowded]) -> Crowded | None:
     """Return the fullest one when it is close enough to its limit to matter."""
-    top = max(found, key=lambda c: c.use, default=None)
-    return top if top is not None and top.use >= CERTAIN_BELOW else None
+
+    def may_be(one: Crowded) -> float:
+        return one.use if one.draws is None else max(one.use, one.draws[1])
+
+    top = max(found, key=may_be, default=None)
+    return top if top is not None and may_be(top) >= CERTAIN_BELOW else None
+
+
+def drawn(model: LoadModel, pool: int, count: float, use: float) -> tuple[float, float] | None:
+    """Return the use of the fullest instance in a good and in a bad draw of the clients.
+
+    Args:
+        model: The model.
+        pool: The group.
+        count: Its instances.
+        use: The use of the fullest one in the usual draw.
+
+    Returns:
+        What one of ten draws stays under and what one of ten is above; None when clients don't stay
+        for good, or nobody knows how many there are.
+    """
+    given = model.pools[pool].group.dispatch
+    if given is None or given.weights or (given.algorithm != "hash" and given.sticky < _FOR_GOOD):
+        return None
+    deviation = by_chance(given, count, 1.0)
+    if deviation <= 0:
+        return None
+    usual, low, high = places_of_busiest(max(round(count), 2))
+    average = use / (1 + deviation * usual)
+    return max(average * (1 + deviation * low), 0.0), average * (1 + deviation * high)
+
+
+def unsure_from(model: LoadModel, pool: int, count: float) -> float:
+    """Return the use of a group from which on its response times need a range."""
+    found = drawn(model, pool, count, 1.0)
+    return CERTAIN_BELOW if found is None else CERTAIN_BELOW / max(found[1], 1.0)
 
 
 def _apart(model: LoadModel, pool: int, count: float) -> float:
@@ -145,7 +208,7 @@ def _apart(model: LoadModel, pool: int, count: float) -> float:
     With a balancer that gives a request to the least busy one, their queues are one line.
     """
     given = model.pools[pool].group.dispatch
-    looks = given is not None and given.algorithm in ("least_requests", "two_choices")
+    looks = given is not None and given.algorithm in LOOKING
     return 1.0 if looks else count
 
 
@@ -175,21 +238,26 @@ def on_way(
     way = [model.actions[a] for a in (action, *reached(model, action))]
     for s in {leg.station for a in way for leg in a.legs if leg.station >= 0}:
         station = model.stations[s]
-        if station.kind != "queue" or use[s] < CERTAIN_BELOW:
+        there = ready[station.pool]
+        starts = unsure_from(model, station.pool, there) if station.per_instance else CERTAIN_BELOW
+        if station.kind != "queue" or use[s] < starts:
             continue
         visits = sum(rates[a] * n for a, n in station.visits.items()) or rates[action]
         count = ready[station.pool] if station.per_instance else 1.0
         if station.per_instance:
             count = _apart(model, station.pool, count)
         uneven = station.mixed(rates)[2]
+        shared = station.order in ("shared", "sliced")
         out.append(Crowded(use[s], visits / use[s] / max(count, 1e-9), (1 + uneven) / 2,
                            wobble[s] if wobble is not None else 1.0, count,
-                           station.spread if station.order != "in_order" else 0.0))  # fmt: skip
+                           station.spread if shared else 0.0,
+                           drawn(model, station.pool, there, use[s]) if station.per_instance
+                           else None))  # fmt: skip
     for handler in {a.handler for a in way if a.handler >= 0}:
         if model.pools[handler].workers is None:
             continue
         taken = worker_use[handler]
-        if taken >= CERTAIN_BELOW:
+        if taken >= unsure_from(model, handler, ready[handler]):
             here = sum(r for r, a in zip(rates, model.actions, strict=True) if a.handler == handler)
             chance = door_wobble[handler] if door_wobble is not None else 1.0
             count = _apart(model, handler, ready[handler])
@@ -199,6 +267,7 @@ def on_way(
                     here / taken / max(count, 1e-9),
                     wobble=chance,
                     count=count,
+                    draws=drawn(model, handler, ready[handler], taken),
                 )
             )
     return out

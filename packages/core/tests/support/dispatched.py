@@ -18,6 +18,7 @@ NAMES: Final[dict[str, Algorithm]] = {
     "round_robin": "round_robin",
     "least": "least_requests",
     "two": "two_choices",
+    "draws": "two_draws",
     "hash": "hash",
 }
 

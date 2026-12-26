@@ -88,8 +88,15 @@ more often, the longer it is and the more there are. So most requests are not he
 and a few stand still for many periods; the percentiles come from the three together. Work that runs
 through many periods is never delayed more than by a CPU as slow as the limit, which is the upper bound.
 
-It takes for granted that requests run in parallel, on threads or processes. A program with one
-event loop can't use more than one CPU at a time: set `order: in_order` for it.
+That is for requests that run in parallel, on threads or processes. A program with one event loop,
+such as Node.js or one uvicorn process, answers one after the other. Set `order: in_order` for it. The
+loop runs at full speed as well until its container has used up the CPU time of a period, so with a
+limit of 0.3 CPUs a request of 10 ms takes 10 ms when nobody is before it, not 33. What waits is the
+queue of one server without a limit (Pollaczek and Khinchine) and, on top of it, the work that the
+limit holds back from one period to the next, less what one loop could not have done anyway. Those who
+find more work before them than the period has CPU time left wait until it ends, and then for as many
+periods as the queue needs. Nobody waits longer than at a loop that is as slow as the limit. With one
+CPU or more, one loop never uses up its CPU time and the limit does nothing.
 
 ### One queue after another
 
@@ -152,7 +159,7 @@ the code can't. The result names it for every group (`balancing`, and `stackweig
 | Kubernetes Service | Session affinity, readiness probe, grace period, gRPC ports | Any pod at random |
 | ingress-nginx | `load-balance`, `upstream-hash-by`, `affinity` and `service-upstream` annotations | Each pod in turn; another pod is tried when one doesn't answer |
 | Ingress of an application load balancer | Target type, target group attributes | With target type `instance` any pod, with `ip` each in turn |
-| Istio and Linkerd, switched on for the pods | Labels and annotations of the pods | The better of two pods |
+| Istio and Linkerd, switched on for the pods | Labels and annotations of the pods | The better of two pods: two different ones for Linkerd, two draws that may give the same pod for Istio |
 
 What can't be followed is named in the result, with the reason: `externalTrafficPolicy: Local`,
 `trafficDistribution`, an ingress controller that isn't in the table.
@@ -170,6 +177,10 @@ What can't be followed is named in the result, with the reason: `externalTraffic
 - *The better of two* leaves `use^(2^k - 1)` of the instances with `k` or more requests when there are
   many (Vvedenskaya and others, 1996; Mitzenmacher, 1996), and the common line on top when there
   are few.
+- *The better of two draws* is what Envoy does, and with it Istio and `LEAST_REQUEST` of Google's
+  balancers: each of the two is drawn from all instances, so in one of `n` cases both are the same one
+  and there is no choice. With two instances that is every other request, and response times are about
+  a tenth longer than with two different ones.
 - Several nodes that hand out requests know only their own, which takes some of the gain away.
 
 How often a request waits, and what several nodes lose, was fitted to queues in which every request
@@ -258,7 +269,7 @@ what fails until then, only a load profile shows.
 Close to full, a queue lives from chance. Two measurements of the same system at 95% can differ by
 half. Where something on an action's way is more than 85% busy, the result therefore says
 `certain: false` and gives a low and a high end as well. Eight of ten measurements of ten minutes
-should fall between them. Four things make a measurement differ from the figure:
+should fall between them. Five things make a measurement differ from the figure:
 
 - chance over a long time: a relative standard deviation of `2 sqrt((Ca² + Cs²) / 2) / ((1 - p) sqrt(n))`
   for `n` requests at one instance (Whitt, 1989, "Planning queueing simulations"), which grows with
@@ -269,7 +280,12 @@ should fall between them. Four things make a measurement differ from the figure:
   falls as the queue is replaced by others. Several instances with a queue each even it out;
 - the model's own error against simulated systems this busy: 8%, or 20% while a backlog grows;
 - counting: the 95th percentile of `n` requests has a relative standard deviation of `sqrt(19 / n) / 3`
-  and their average one of `1 / sqrt(n)`.
+  and their average one of `1 / sqrt(n)`;
+- the draw of the clients: where `clients` is known and they are given to an instance by a key, or keep
+  their connection, chance decides once which instance has most of them. The ends then also hold what
+  one of ten draws stays under and what one of ten is above. A draw that takes the fullest instance
+  over its limit makes a queue that grows for all of the ten minutes, so the high end can be many
+  times the figure. The range is given from the load on at which such a draw is more than 85% busy.
 
 The time spent queueing is taken to vary like a gamma time with these together, so a range of few
 requests is not even: most measurements are shorter than the figure, a few much longer. The 95th
@@ -721,7 +737,7 @@ stands by (`standby`), is the balancer's own answer (`answered`) or is `missing`
 |---|---|
 | `address`, `members` | The group |
 | `by`, `source` | What hands them out, and the resource it was read from (`null` when the definition says it) |
-| `algorithm` | `random`, `round_robin`, `least_requests`, `two_choices` or `hash` |
+| `algorithm` | `random`, `round_robin`, `least_requests`, `two_choices`, `two_draws` or `hash` |
 | `zones`, `cross_zone` | Instances by zone, and whether the share of a zone goes to all of them |
 | `sticky_s`, `drain_s`, `notices_s` | How long a client stays, how long an instance that leaves is kept, and how long one that is gone still gets requests |
 | `busiest` | The work of the busiest instance over that of an average one |

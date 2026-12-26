@@ -7,16 +7,16 @@ slowed at all, and a burst that would share one CPU politely is over in a moment
 
 What a period cannot do is carried to the next one. That is Lindley's recursion for a queue in
 discrete time, and Spitzer's identity (1956) gives the chance and the average of what is
-carried from the sums of the work of 1, 2, 3 ... periods (:func:`_carried`). From there one period
-is followed from its start (:func:`_period`): when its CPU time is used up, how long the
+carried from the sums of the work of 1, 2, 3 ... periods (:func:`carried_over`). From there one
+period is followed from its start (:func:`_period`): when its CPU time is used up, how long the
 standstill lasts then, and how much work stands still on average. Work left over is requests
 left over, so Little's law gives the average delay.
 
 A request is held up in two ways. It may arrive during a standstill and wait for the end of it.
 And it may be stopped while it runs. With half a CPU 120 ms of work take three periods also when
-nobody else is there, and that is certain (:func:`_alone`). The more requests use the CPU time with
-it, the more often it is stopped besides. How often is a Poisson number around a level that differs
-from one crowd to the next, as the delay on a shared CPU does
+nobody else is there, and that is certain (:func:`stops_alone`). The more requests use the CPU time
+with it, the more often it is stopped besides. How often is a Poisson number around a level that
+differs from one crowd to the next, as the delay on a shared CPU does
 (:mod:`stackweight.timeline.sharing`), so most requests are not held up by others at all while a few
 stand still for many periods. :class:`Pauses` puts the three together.
 """
@@ -34,7 +34,21 @@ from stackweight.timeline.distribution import Transform, gamma_share
 from stackweight.timeline.queueing import erlang_c
 from stackweight.timeline.sharing import sizes
 
-__all__ = ["Pauses", "Standstill", "standstill"]
+__all__ = [
+    "LAGUERRE",
+    "USES",
+    "Held",
+    "Pauses",
+    "Standstill",
+    "between",
+    "beyond_limit",
+    "carried_over",
+    "in_window",
+    "standstill",
+    "stops_alone",
+    "stops_on_average",
+    "used_within",
+]
 
 _FEW: Final = 12
 """Sums of so many periods are taken one by one, longer ones in growing steps."""
@@ -45,14 +59,14 @@ _MOMENTS: Final = 10
 _COUNTED: Final = 20
 """Up to so many requests on average their number is counted out; with more the sum of their work is
 taken as gamma distributed."""
-_NODES: Final = (
+LAGUERRE: Final = (
     (0.3225476896, 0.6031541043),
     (1.7457611012, 0.3574186924),
     (4.5366202969, 0.0388879085),
     (9.3950709123, 0.0005392947),
 )
 """Gauss-Laguerre points and weights for an average over an exponential amount."""
-_USES: Final = (
+USES: Final = (
     0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4, 0.45, 0.5, 0.55, 0.6, 0.65, 0.7, 0.75, 0.8,
     0.84, 0.88, 0.91, 0.94, 0.96, 0.98, 0.995,
 )  # fmt: skip
@@ -132,7 +146,7 @@ class Pauses:
         # A shorter queue than usual: both ways to be held up are rarer.
         rarer = min(1.0, delay / (found.delay * 1000)) if found.delay > 0 else 0.0
         allowed, rest = limit * period, max(1 - limit, 0.0) * period
-        itself = rest * _alone_on_average(work, spread, limit, allowed)
+        itself = rest * stops_on_average(work, spread, limit, allowed)
         servers = max(1, math.ceil(limit - 1e-9))
         slack = 1 - min(use, 0.995)
         longer = 1 + erlang_c(servers, 1 - slack) / (servers * slack)
@@ -177,7 +191,9 @@ class Pauses:
                 base * base * size.variance,
                 work * size.mean * self.slower,
                 self._crowds(work * size.mean),
-                _alone(work * size.mean, work * math.sqrt(size.variance), self.limit, self.allowed)
+                stops_alone(
+                    work * size.mean, work * math.sqrt(size.variance), self.limit, self.allowed
+                )
                 if self.rest > 0
                 else 0.0,
             )
@@ -267,7 +283,7 @@ class Held:
         return product
 
 
-def _alone(work: float, deviation: float, limit: float, allowed: float) -> float:
+def stops_alone(work: float, deviation: float, limit: float, allowed: float) -> float:
     """Return how often a request uses up the CPU time of a period by itself, on average.
 
     It does so once when the work is more than ``allowed`` and the period has not ended before. For
@@ -295,12 +311,12 @@ def _alone(work: float, deviation: float, limit: float, allowed: float) -> float
     return (1 - limit) * first + limit * part
 
 
-def _alone_on_average(work: float, spread: float, limit: float, allowed: float) -> float:
+def stops_on_average(work: float, spread: float, limit: float, allowed: float) -> float:
     """Return the same over requests of all sizes."""
     if limit >= 1 or work <= 0:
         return 0.0
     return sum(
-        size.share * _alone(work * size.mean, work * math.sqrt(size.variance), limit, allowed)
+        size.share * stops_alone(work * size.mean, work * math.sqrt(size.variance), limit, allowed)
         for size in sizes(spread)
     )
 
@@ -321,37 +337,39 @@ def standstill(
     """
     if use <= 0 or work <= 0:
         return Standstill(0.0, 0.0, period / 2, 0.3, 0.0)
-    use = min(max(use, _USES[0]), _USES[-1])
-    after = min(bisect_right(_USES, use), len(_USES) - 1)
+    use = min(max(use, USES[0]), USES[-1])
+    after = min(bisect_right(USES, use), len(USES) - 1)
     machine = max(machine, 2 * limit)
     size, varies = float(f"{work:.2g}"), round(max(spread, 0.05), 2)
     low = _standstill(limit, size, varies, after - 1, period, machine)
-    part = (use - _USES[after - 1]) / (_USES[after] - _USES[after - 1])
+    part = (use - USES[after - 1]) / (USES[after] - USES[after - 1])
     if part <= 0:
         return low
     high = _standstill(limit, size, varies, after, period, machine)
 
-    def between(a: float, b: float) -> float:
-        return math.exp(math.log(a + _NONE) * (1 - part) + math.log(b + _NONE) * part)
-
     # How often it stands still grows by leaps; how long it does then hardly changes.
     return Standstill(
-        between(low.delay, high.delay),
-        between(low.share, high.share),
+        between(low.delay, high.delay, part),
+        between(low.share, high.share, part),
         low.length + (high.length - low.length) * part,
         low.spread + (high.spread - low.spread) * part,
         low.carried + (high.carried - low.carried) * part,
     )
 
 
+def between(low: float, high: float, part: float) -> float:
+    """Return a figure between two that are far apart, as it is on a logarithmic scale."""
+    return math.exp(math.log(low + _NONE) * (1 - part) + math.log(high + _NONE) * part)
+
+
 @lru_cache(maxsize=8192)
 def _standstill(
     limit: float, work: float, spread: float, step: int, period: float, machine: float
 ) -> Standstill:
-    use = _USES[step]
+    use = USES[step]
     allowed = limit * period
     arriving = use * limit / work
-    chance, left = _carried(allowed, work, spread, arriving, period)
+    chance, left = carried_over(allowed, work, spread, arriving, period)
     if chance < 1e-6 or left <= 0:
         return Standstill(0.0, 0.0, period / 2, 0.3, 0.0)
     share, square, ends, frozen = _period(
@@ -363,11 +381,11 @@ def _standstill(
     # it has left is that of a renewal process seen at a random moment.
     held = frozen / (work * (1 + spread) / 2)
     delay = min(held / arriving, _smooth(limit, work, use, period))
-    itself = (1 - limit) * period * _alone_on_average(work, spread, limit, allowed)
+    itself = (1 - limit) * period * stops_on_average(work, spread, limit, allowed)
     return Standstill(max(delay, itself), share, length, varies, chance)
 
 
-def _carried(
+def carried_over(
     allowed: float, work: float, spread: float, arriving: float, period: float
 ) -> tuple[float, float]:
     """Return the chance that a period leaves work to the next, and the average of it."""
@@ -378,7 +396,7 @@ def _carried(
         k = begin + width / 2
         begin += width
         most = k * allowed
-        above, beyond = _above(*_window(arriving, work, spread, k * period), most)
+        above, beyond = beyond_limit(*in_window(arriving, work, spread, k * period), most)
         carried = max(beyond - most * above, 0.0)
         over += width * above / k
         left += width * carried / k
@@ -419,7 +437,7 @@ def _period(
     share = square = ends = before = frozen = first = second = 0.0
     for n in range(_MOMENTS):
         now = (n + 0.5) * step
-        done, squared = _within(work, spread, now)
+        done, squared = used_within(work, spread, now)
         first += arriving * done * step / 2
         second += arriving * squared * step / 2
         ran = done / work
@@ -428,16 +446,16 @@ def _period(
         most = min(machine * now, allowed)
         stops = float(machine * now >= allowed)
         # Nothing was carried: what runs is new, or was running when the period began.
-        used, beyond = _above(*_window(arriving, work, spread, now), most)
+        used, beyond = beyond_limit(*in_window(arriving, work, spread, now), most)
         before, ends = ends, (1 - chance) * used * stops
         frozen += (1 - chance) * max(beyond - most * used, 0.0)
-        for node, weight in _NODES:
+        for node, weight in LAGUERRE:
             carried, here = node * left, chance * weight
             need = most - carried * ran
             if need <= 0:
                 used, beyond = 1.0, first
             else:
-                used, beyond = _above(count, first / count, second / count, need)
+                used, beyond = beyond_limit(count, first / count, second / count, need)
             ends += here * used * stops
             frozen += here * (beyond - need * used + carried * (1 - ran))
         share += ends
@@ -449,7 +467,7 @@ def _period(
 
 
 @lru_cache(maxsize=16384)
-def _within(work: float, spread: float, time: float) -> tuple[float, float]:
+def used_within(work: float, spread: float, time: float) -> tuple[float, float]:
     """Return what a request has used after ``time`` at full speed: the average and the square."""
     variance = spread * work * work
     scale = spread * work
@@ -468,19 +486,21 @@ def _touched(work: float, spread: float, time: float) -> float:
     total = 0.0
     for n in range(20):
         x = (n + 0.5) * time / 20
-        done, squared = _within(work, spread, x)
+        done, squared = used_within(work, spread, x)
         # Those that begin in the window, and those that were running when it began.
         total += squared + 2 * x * (work - done)
     return total * time / 20
 
 
-def _window(arriving: float, work: float, spread: float, time: float) -> tuple[float, float, float]:
+def in_window(
+    arriving: float, work: float, spread: float, time: float
+) -> tuple[float, float, float]:
     """Return the requests that run in a window, and the average and square of what each uses."""
     count = arriving * (time + work)
     return count, arriving * work * time / count, arriving * _touched(work, spread, time) / count
 
 
-def _above(count: float, each: float, square: float, most: float) -> tuple[float, float]:
+def beyond_limit(count: float, each: float, square: float, most: float) -> tuple[float, float]:
     """Return the chance that a random number of requests uses more than ``most``.
 
     The second figure is the average of what they use when they do, and nothing when they don't.

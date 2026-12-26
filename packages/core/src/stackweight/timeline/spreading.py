@@ -18,15 +18,16 @@ from __future__ import annotations
 import math
 from collections.abc import Collection, Sequence
 from dataclasses import dataclass
+from functools import lru_cache
 from itertools import pairwise
-from statistics import NormalDist
+from statistics import NormalDist, pvariance
 from typing import Final
 
 from stackweight.timeline.apart import Share
 from stackweight.timeline.dispatch import Dispatch
 from stackweight.timeline.handed import picked
 
-__all__ = ["Spreading", "at_rest", "busiest_over", "by_chance", "evens_out"]
+__all__ = ["Spreading", "at_rest", "busiest_over", "by_chance", "evens_out", "places_of_busiest"]
 
 _ALIKE: Final = 0.02
 """Instances whose shares differ by less than this part are taken as alike."""
@@ -85,6 +86,7 @@ class Spreading:
         self._number = 0
         self.cohorts = self._start(ready)
         self._aim(self.cohorts, 0.0, 0.0, 1.0)
+        self._last: tuple[Collection[str], list[Share]] | None = None
 
     @property
     def slow(self) -> bool:
@@ -127,10 +129,15 @@ class Spreading:
             grown: The load over that of the step before.
             without: Zones whose instances are gone.
         """
-        if ready > self.count + _SMALL:
-            self._add(now, ready - self.count)
-        elif ready < self.count - _SMALL:
-            self._remove(self.count - ready)
+        count = self.count
+        if abs(ready - count) <= _SMALL and not self.slow and self._last is not None:
+            gone, shares = self._last  # they only move while a new instance fills up
+            if gone == without:
+                return list(shares)
+        if ready > count + _SMALL:
+            self._add(now, ready - count)
+        elif ready < count - _SMALL:
+            self._remove(count - ready)
         moves = 1.0
         if self.dispatch.sticky > 0:
             moves = 1 - math.exp(-length / self.dispatch.sticky) / max(grown, 1.0)
@@ -142,7 +149,9 @@ class Spreading:
             if cohort not in there:
                 cohort.load = 0.0
         self._join_alike()
-        return self.shares([c for c in self.cohorts if c in there])
+        found = self.shares([c for c in self.cohorts if c in there])
+        self._last = (frozenset(without), found)
+        return list(found)
 
     def _aim(self, there: Sequence[_Cohort], now: float, length: float, moves: float) -> None:
         """Move the shares towards those that a request without a history gets."""
@@ -256,7 +265,7 @@ def evens_out(given: Dispatch, count: float) -> float:
     """
     if given.algorithm == "least_requests":
         return 1 + (1 - 1 / count) / (1 - _BUSY)
-    return 1 + 1 / (2 * (1 - _BUSY)) if given.algorithm == "two_choices" else 1.0
+    return 1 + 1 / (2 * (1 - _BUSY)) if given.algorithm in ("two_choices", "two_draws") else 1.0
 
 
 def by_chance(given: Dispatch, count: float, follow: float) -> float:
@@ -281,6 +290,34 @@ def by_chance(given: Dispatch, count: float, follow: float) -> float:
     return follow * math.sqrt(square / evens_out(given, count))
 
 
+def _place(number: int, count: int) -> float:
+    """Return how many deviations the ``number``-th smallest of so many shares is off the average.
+
+    For normal values that have nothing to do with each other it is Blom's (1958). Shares add up to
+    1: what one has more the others have less, so for the same deviation of each they are further
+    apart, by the root of ``1 - 1 / count``.
+    """
+    return _NORMAL.inv_cdf((number - 0.375) / (count + 0.25)) / math.sqrt(1 - 1 / count)
+
+
+@lru_cache(maxsize=256)
+def places_of_busiest(count: int) -> tuple[float, float, float]:
+    """Return how many deviations the largest of so many shares is above the average.
+
+    Returns:
+        What it is on average, what one of ten draws stays under and what one of ten is above.
+    """
+    usual, apart = _place(count, count), math.sqrt(1 - 1 / count)
+    # The largest of independent values is under a value when all are.
+    free = [_NORMAL.inv_cdf(level ** (1 / count)) for level in (0.1, 0.9)]
+    levels = [_NORMAL.inv_cdf(((n + 0.5) / 400) ** (1 / count)) for n in range(400)]
+    varies = pvariance(levels)
+    # Without their common average, which moves all of them alike and is not in a share.
+    left = math.sqrt(max(1 - 1 / count / varies, 0.0))
+    low, high = (usual + (each / apart - usual) * left for each in free)
+    return usual, low, high
+
+
 def _uneven(share: Share, deviation: float) -> list[Share]:
     """Divide instances whose shares differ by chance into those with most, more and fewer.
 
@@ -289,7 +326,7 @@ def _uneven(share: Share, deviation: float) -> list[Share]:
     count = max(round(share.count), 1)
     if count == 1:
         return [share]
-    places = [_NORMAL.inv_cdf((i - 0.375) / (count + 0.25)) for i in range(1, count + 1)]
+    places = [_place(i, count) for i in range(1, count + 1)]
     if count <= _MOST:
         groups = [[x] for x in places]
     else:

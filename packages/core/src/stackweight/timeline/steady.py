@@ -182,7 +182,8 @@ class HandedOut(_Model):
         address: The group.
         members: The resources, when there are several.
         by: What hands them out.
-        algorithm: ``random``, ``round_robin``, ``least_requests``, ``two_choices`` or ``hash``.
+        algorithm: ``random``, ``round_robin``, ``least_requests``, ``two_choices``,
+            ``two_draws`` or ``hash``.
         source: The resource it was read from; None when the definition says it.
         zones: Instances by zone, where they are known.
         cross_zone: Whether the share of a zone goes to all instances.

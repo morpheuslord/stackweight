@@ -353,11 +353,14 @@ def percentiles(part: Part, levels: Sequence[float]) -> list[float]:
     return out
 
 
-def _lower_gamma(shape: float, x: float) -> float:
-    """Return the regularised lower incomplete gamma function."""
+def _lower_gamma(shape: float, x: float, close: float = 1e-12) -> float:
+    """Return the regularised lower incomplete gamma function, right to about ``close``."""
     if x <= 0:
         return 0.0
     scale = math.exp(-x + shape * math.log(x) - math.lgamma(shape))
+    # Beyond the average the terms fall off faster than a geometric series: far out nothing is left.
+    if abs(x - shape) > 1 and scale < 1e-15 * abs(x - shape):
+        return float(x > shape)
     if x < shape + 1:
         term = total = 1 / shape
         n = shape
@@ -365,7 +368,7 @@ def _lower_gamma(shape: float, x: float) -> float:
             n += 1
             term *= x / n
             total += term
-            if term < total * 1e-12:
+            if term < total * close:
                 break
         return min(1.0, total * scale)
     b = x + 1 - shape
@@ -381,7 +384,7 @@ def _lower_gamma(shape: float, x: float) -> float:
         c = c if abs(c) > 1e-300 else 1e-300
         step = d * c
         h *= step
-        if abs(step - 1) < 1e-12:
+        if abs(step - 1) < close:
             break
     return 1 - scale * h
 
@@ -461,7 +464,13 @@ def gamma_share(mean: float, variance: float, limit: float) -> float:
 
 def _beyond(parts: Sequence[tuple[float, float, float]], level: float, limit: float) -> float:
     """Return how much more than ``level`` of a time that is one of several is within a limit."""
-    return sum(n * gamma_share(mean, v, limit) for n, mean, v in parts) - level
+    within = -level
+    for n, mean, variance in parts:
+        if mean <= 0 or variance <= 0:
+            within += n * gamma_share(mean, variance, limit)
+        else:  # the quantile is looked for to a thousandth
+            within += n * _lower_gamma(mean * mean / variance, limit * mean / variance, 1e-9)
+    return within
 
 
 def mixed_quantiles(

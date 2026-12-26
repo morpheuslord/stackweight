@@ -545,6 +545,20 @@ simulation of every request gives, and brings the result to pull requests and al
 
 ### Fixed
 
+- Istio, and Google's balancers with `LEAST_REQUEST`, draw each of the two instances they compare from all
+  of them, so both can be the same one. With two or three instances response times were shown a tenth too
+  low. `two_draws` says it in a definition.
+- With zones that keep to themselves, instances of several weights or clients that stay, one kind of
+  instances got its requests as evenly as another kind finishes them. A single instance in a zone behind
+  a balancer that takes turns showed a queue a fifth too short.
+- Where few clients are given to instances by a key or keep their connections, the busiest instance has
+  more of them than was shown (a third more than its share in place of 30% with 90 clients on 6 pods), and
+  the range of a response time also covers another draw of the clients.
+- A simulated day of a group whose zones are uneven is worked out a fifth faster.
+- A program with one event loop (`order: in_order`) in a container with a CPU limit was taken to be as slow as
+  the limit all the time: with 0.3 CPUs a request of 10 ms waited as if each took 33 ms. It runs at full speed
+  until the CPU time of the period is used up, as Linux does it, and the average and the percentiles follow.
+  Below half load its average was up to 1.5 times too high and its 95th percentile up to 1.8 times.
 - A Lambda function with provisioned concurrency got the free million requests and the free run time on demand.
   AWS gives such functions no free tier, so it is left to the other functions.
 - The queue rule of a Container App counted only the messages that wait. It counts those in work too, as KEDA does

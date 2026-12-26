@@ -138,6 +138,10 @@ class Limits(Grouping):
             if group.sliced and station.order == "shared":
                 station.order, station.fact = "sliced", "container.cpu_period_ms"
                 self.facts |= {"container.cpu_period_ms", "container.machine_vcpus"}
+            elif group.sliced and station.order == "in_order" and capacity < 1000:
+                # One loop on part of a CPU. With whole CPUs it never uses up their time.
+                station.order, station.fact = "looped", "container.cpu_period_ms"
+                self.facts.add("container.cpu_period_ms")
             sizes = group.cpu_credits
             if sizes is not None:
                 station.burst = Burst(

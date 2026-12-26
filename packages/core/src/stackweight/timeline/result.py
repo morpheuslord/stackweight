@@ -15,7 +15,7 @@ from typing import Final, Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 from stackweight.pricing.money import Amount
-from stackweight.timeline.certainty import CERTAIN_BELOW, busiest, counted_from, limits_of, on_way
+from stackweight.timeline.certainty import busiest, counted_from, limits_of, on_way, unsure_from
 from stackweight.timeline.distribution import time_quantiles
 from stackweight.timeline.facts import FACTS
 from stackweight.timeline.infra import NODE_POOL
@@ -530,11 +530,16 @@ def _range(model: LoadModel, series: Series, i: int) -> tuple[list[float], list[
     """Return the low and the high end of the 95th percentile of one of the model's actions."""
     times = series.p95[i]
     own = {leg.station for leg in model.actions[i].legs if leg.station >= 0}
-    busy = [series.use[s] for s in own]
+    busy = [(series.use[s], model.stations[s].pool) for s in own]
     handler = model.actions[i].handler
     if handler in series.worker_use:
-        busy.append(series.worker_use[handler])
-    if max((max(u, default=0.0) for u in busy), default=0.0) < CERTAIN_BELOW:
+        busy.append((series.worker_use[handler], handler))
+    starts = [unsure_from(model, p, max(series.ready[p], default=1.0)) for _, p in busy]
+    unsure = [
+        any(use[n] >= start for (use, _), start in zip(busy, starts, strict=True))
+        for n in range(len(times))
+    ]
+    if not any(unsure):
         return None
     # A profile may be busy from its first step to its last, so its quietest step says nothing.
     rest = System(model)
@@ -542,7 +547,7 @@ def _range(model: LoadModel, series: Series, i: int) -> tuple[list[float], list[
     everyone = range(len(model.pools))
     low, high, changed = list(times), list(times), False
     for n, time in enumerate(times):
-        if all(u[n] < CERTAIN_BELOW for u in busy):
+        if not unsure[n]:
             continue
         crowded = busiest(
             on_way(

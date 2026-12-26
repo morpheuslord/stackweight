@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import replace
-from itertools import pairwise
+from itertools import chain, pairwise
 
 import pytest
 from hypothesis import given, settings
@@ -38,6 +38,11 @@ CASES = {
     "fewest requests, uneven work": Fleet((4,), shared=False, varies=1.5, algorithm="least"),
     "better of two": Fleet((10,), cpus=1, algorithm="two"),
     "better of two, in order": Fleet((5,), shared=False, algorithm="two"),
+    "better of two draws": Fleet((3,), cpus=1, algorithm="draws"),
+    "better of two draws, two instances": Fleet((2,), algorithm="draws"),
+    "better of two draws, in order": Fleet(
+        (3,), cpus=1, shared=False, varies=0.5, algorithm="draws"
+    ),
     "few places, in turn": Fleet((4,), places=8, pause=0.15, algorithm="round_robin"),
     "few places, fewest requests": Fleet((4,), places=8, pause=0.15, algorithm="least"),
     "few places, uneven work": Fleet((2,), places=6, pause=0.15, varies=1.5),
@@ -63,7 +68,10 @@ def test_response_times_agree_with_the_simulator(name: str, load: float) -> None
     fleet = CASES[name]
     rate = breaks_at(fleet) * load
     seconds = max((30_000 if load < 0.7 else 60_000) / rate, 60 if fleet.clients else 0)
-    mean, high = spread(play(fleet, rate, seconds, seed=7).between(seconds / 12, math.inf))
+    # Where clients stay, single runs of this length are far apart: 184 to 277 ms in 24 of them.
+    seeds = range(7, 13) if fleet.clients else (7,)
+    times = [play(fleet, rate, seconds, seed).between(seconds / 12, math.inf) for seed in seeds]
+    mean, high = spread(sorted(chain.from_iterable(times)))
     found = times_of(fleet, rate)
     assert found.mean_ms == pytest.approx(mean * 1000, rel=0.15)
     assert found.p95_ms == pytest.approx(high * 1000, rel=0.15)
@@ -82,7 +90,7 @@ def test_response_times_rise_without_jumps(name: str) -> None:
 
 @pytest.mark.parametrize("servers", [1, 2, 8, 32])
 @pytest.mark.parametrize("instances", [2, 3, 10, 40])
-@pytest.mark.parametrize("algorithm", ["least_requests", "two_choices"])
+@pytest.mark.parametrize("algorithm", ["least_requests", "two_choices", "two_draws"])
 def test_a_look_never_beats_one_line_nor_loses_to_chance(
     algorithm: str, instances: int, servers: int
 ) -> None:
@@ -104,6 +112,48 @@ def test_two_choices_have_the_known_fixed_point() -> None:
     queued = sum(use ** (2**k - 1) for k in range(2, 12))  # beyond the one at work
     found = compared(of_servers(1), Hand("two_choices", 400), use)
     assert found.waiting * use * use / (1 - use) == pytest.approx(queued, rel=0.02)
+
+
+@pytest.mark.parametrize(
+    ("use", "part", "waiting"),
+    [
+        (0.5, 0.5, 0.298),
+        (0.8, 0.25, 2.140),
+        (0.8, 0.5, 1.814),
+        (0.9, 0.5, 4.378),
+        (0.9, 0.75, 4.151),
+    ],
+)
+def test_two_lines_of_which_only_some_requests_pick_the_shorter(
+    use: float, part: float, waiting: float
+) -> None:
+    """The figures are those of the chain of two lengths, solved to ten digits by iteration."""
+    found = compared(of_servers(1), Hand("least_requests", 2, picked=part), use)
+    assert found.waiting * use * use / (1 - use) == pytest.approx(waiting, rel=0.04)
+
+
+def test_a_draw_can_give_the_same_instance_twice() -> None:
+    """With two instances that is every other request; with many it makes no difference."""
+    for use in (0.6, 0.9):
+        few = compared(of_servers(1), Hand("two_draws", 2), use)
+        assert few == compared(of_servers(1), Hand("two_choices", 2, picked=0.5), use)
+        assert few.waiting > compared(of_servers(1), Hand("two_choices", 2), use).waiting * 1.05
+    many = [compared(of_servers(1), Hand(how, 400), 0.9) for how in ("two_draws", "two_choices")]
+    assert many[0].waiting == pytest.approx(many[1].waiting, rel=0.02)
+
+
+@pytest.mark.parametrize("algorithm", ["round_robin", "two", "least"])
+@pytest.mark.parametrize("shared", [True, False])
+def test_a_zone_queues_as_if_it_were_alone(algorithm: str, shared: bool) -> None:
+    """What leaves the instances of one zone never comes to those of another."""
+    rate = 0.85 * 2 * 2 / 0.05  # of which each zone gets half
+    both = Fleet((3, 1), cross_zone=False, balancers=2, algorithm=algorithm, shared=shared,
+                 varies=1.5)  # fmt: skip
+    parts = steady_state(model_for(both, rate), [rate]).system.parts[0]
+    for part, count in zip(parts, both.zones, strict=True):
+        alone = Fleet((count,), algorithm=algorithm, shared=shared, varies=1.5)
+        level = steady_state(model_for(alone, rate / 2), [rate / 2]).system.level[0]
+        assert part.stations["level"][0] == pytest.approx(level, rel=1e-6)
 
 
 def test_only_the_first_request_of_a_stay_is_handed_out() -> None:

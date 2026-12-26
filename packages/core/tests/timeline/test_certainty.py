@@ -3,12 +3,16 @@
 from __future__ import annotations
 
 import math
+import random
+from dataclasses import replace
 
 import pytest
+from support.dispatch_simulator import Fleet
+from support.dispatched import model_for
 from support.modelled import model_of
 from support.request_simulator import Machines, System, Work
 
-from stackweight.timeline.certainty import Crowded, counted_from, limits_of
+from stackweight.timeline.certainty import Crowded, counted_from, drawn, limits_of, unsure_from
 from stackweight.timeline.profiles import Curve
 from stackweight.timeline.result import series_of
 from stackweight.timeline.simulate import simulate
@@ -100,3 +104,57 @@ def test_a_load_that_is_busy_all_the_time_has_a_range_all_the_time() -> None:
     assert action.p95_high_ms is not None
     assert action.p95_low_ms[9] < 0.9 * action.p95_ms[9] < action.p95_ms[9]
     assert action.p95_high_ms[9] > 1.1 * action.p95_ms[9]
+
+
+HASHED = Fleet((6,), cpus=2, algorithm="hash", clients=90, session=1e9)
+
+
+@pytest.mark.parametrize(("instances", "clients"), [(2, 80), (6, 90), (10, 400)])
+def test_another_draw_of_the_clients_fills_another_instance_more(
+    instances: int, clients: int
+) -> None:
+    """The ends are those of clients that fall on the instances at random, counted."""
+    fleet = Fleet((instances,), algorithm="hash", clients=clients, session=1e9)
+    dice, most = random.Random(3), []
+    for _ in range(4000):
+        homes = [dice.randrange(instances) for _ in range(clients)]
+        most.append(max(homes.count(n) for n in range(instances)) / clients * instances)
+    most.sort()
+    usual = sum(most) / len(most)
+    found = drawn(model_for(fleet, 1.0), 0, instances, 0.8 * usual)
+    assert found is not None
+    assert found[0] == pytest.approx(0.8 * most[400], rel=0.05)
+    assert found[1] == pytest.approx(0.8 * most[3600], rel=0.05)
+
+
+def test_clients_that_come_and_go_are_no_draw() -> None:
+    for fleet in (
+        Fleet((6,), algorithm="round_robin", clients=90, session=20.0),
+        Fleet((6,), algorithm="hash"),
+        Fleet((6,), algorithm="round_robin"),
+    ):
+        assert drawn(model_for(fleet, 1.0), 0, 6, 0.9) is None
+    assert unsure_from(model_for(HASHED, 1.0), 0, 6) < 0.8
+
+
+def test_a_draw_over_the_limit_makes_a_queue_that_grows() -> None:
+    """With 4% too much work the line grows for ten minutes and is 12 s long on average."""
+    usual = Crowded(0.9, 40.0, 1.6)
+    low, high = replace(usual, draws=(0.77, 1.04)).ends()
+    waits = 1.6 / 40 / (1 - 0.9)
+    assert high * waits == pytest.approx(0.04 * 600 / 2, rel=0.15)
+    assert low < usual.ends()[0]
+    assert replace(usual, draws=(0.9, 0.9)).ends() == pytest.approx(usual.ends())
+
+
+def test_the_range_of_hashed_clients_holds_their_draws() -> None:
+    """Forty draws of ten minutes had 95th percentiles of 0.4 to 13.5 s between the first and the
+    last tenth of them; a single figure of 0.46 s hid that."""
+    fleet = Fleet((6,), cpus=8, limit=2, varies=1.5, algorithm="hash", clients=90, session=1e9)
+    model = model_for(fleet, 166.0)
+    run = simulate(model, Curve(60.0, [1.0] * 30, repeats=False))
+    action = series_of(model, run, Curve(60.0, [1.0] * 30, repeats=False), "steady").actions[0]
+    assert action.p95_low_ms is not None
+    assert action.p95_high_ms is not None
+    assert action.p95_low_ms[-1] < 410
+    assert action.p95_high_ms[-1] > 3000

@@ -33,9 +33,11 @@ from stackweight.timeline.handed import (
     regular,
     turned,
 )
+from stackweight.timeline.looped import Looped, Turns, looped
 from stackweight.timeline.model import ActionModel, LoadModel, Pool, Station
 from stackweight.timeline.queueing import (
     Moved,
+    Order,
     Server,
     Workers,
     crowd_behind,
@@ -114,6 +116,19 @@ class _Stream:
         if self.use <= 0 or (self.came == 1.0 and self.own == 1.0):
             return self.came
         return departing(self.servers, self.use, self.came, self.own, use)
+
+
+def _side_by_side(streams: Sequence[_Stream]) -> _Stream:
+    """Return the requests that leave instances of several kinds, as from so many alike ones."""
+    first, *others = streams
+    rate = sum(one.rate for one in streams)
+    if all(one is first for one in others) or rate <= 0:
+        return first
+    came, own, use = (
+        sum(one.rate * value for one, value in zip(streams, values, strict=True)) / rate
+        for values in zip(*((one.came, one.own, one.use) for one in streams), strict=True)
+    )
+    return _Stream(rate, sum(one.sources for one in streams), came, own, use, first.servers)
 
 
 class _Place(NamedTuple):
@@ -315,7 +330,9 @@ class System:
             self.busy, self.waiting, self.slower, self.cold, self.door_scv, self.replies
         )
         found = {p: views(now, p, parts) for p, parts in enumerate(self.parts) if parts}
-        return replace(now, views=found) if found else now
+        if found:
+            now.views = found
+        return now
 
     def _held(self, i: int) -> dict[int, tuple[float, float]]:
         """Return how long one event holds each connection pool: average and variance."""
@@ -413,7 +430,7 @@ class System:
                 all_of_it = sum(offered[a] * self._visits(s, a) for a in station.work) or mine
                 share = count * (mine / all_of_it if all_of_it > 0 else 0.0)
                 # Work on a shared CPU is all under way; connections are given out in order.
-                beside = station.servers if station.order == "in_order" else math.inf
+                beside = station.servers if station.order in ("in_order", "looped") else math.inf
                 work += min(self.level[s], beside) * share
                 line += max(self.level[s] - beside, 0.0) * share
         return Missing(line, work, coming, passed / usual if usual > 0 else 1.0)
@@ -639,8 +656,12 @@ class System:
         zones: dict[str, float] = {}
         for part in self.parts[p]:
             zones[part.zone] = zones.get(part.zone, 0.0) + part.count
+        streams = self.streams
+        left: list[tuple[dict[int, _Stream], float, list[float]]] = []
         for part in self.parts[p]:
             part.enter(self, p)
+            # What leaves one of them never comes to another.
+            self.streams = dict(streams)
             for s, limit in zip(whole, limits, strict=True):
                 self.capacity[s] = limit * max(part.load, 1e-9)
             own, good = [x * part.load for x in came], list(before)
@@ -648,12 +669,20 @@ class System:
             self.among = zones[part.zone]
             saturated.update(self._serve(p, own, good, length))
             part.leave(self, p)
+            left.append((self.streams, part.count, own))
             for i, x in enumerate(own):
                 passed[i] += x
                 fine[i] += part.load * good[i]
         for s, limit in zip(whole, limits, strict=True):
             self.capacity[s] = limit
         self.beside, self.among = [], 0.0
+        users = {a for found, *_ in left for a in found} if p + 1 < len(self.parts) else set()
+        self.streams = {
+            a: _side_by_side(
+                [found.get(a) or _Stream(own[a], count, 1.0) for found, count, own in left]
+            )
+            for a in sorted(users)
+        }
         flow[:], kept[:] = passed, fine
         merge(self, p, self.parts[p])
         return sorted(saturated)
@@ -1028,12 +1057,14 @@ class System:
         flow: Sequence[float],
         use: float,
         count: float,
+        hand: Hand | None,
     ) -> float:
         """Return how uneven the arrivals at one instance are (1 is random)."""
-        hand = self._hand(station.pool) if station.per_instance else None
         in_turn = hand is not None and hand.algorithm == "round_robin"
         if not self.streams and self.arrival_scv == 1.0 and not in_turn:
             return 1.0
+        if hand is not None and in_turn and not self.streams and self.arrival_scv == 1.0:
+            return _in_turn(1.0, hand, use)  # random requests are random in every part of them
         found: dict[int, tuple[_Stream, float]] = {}
         outside = _Stream(sum(flow), 1.0, self.arrival_scv)
         for a in users:
@@ -1131,8 +1162,9 @@ class System:
         self.use[index] = visits * mean / there if there > 0 else math.inf
         self.use[index] *= self.pressed.get(index, 1.0)
         self.use[index] = max(self.use[index], self.needed.get(index, 0.0))
-        gaps = self._gaps(users, station, flow, demanded, count)
-        sliced = station.order == "sliced" and speed > 0
+        hand = self._hand(station.pool) if station.per_instance else None
+        gaps = self._gaps(users, station, flow, demanded, count, hand)
+        sliced = station.order in ("sliced", "looped") and speed > 0
         if station.order == "shared":
             spreads = (gaps + spread) / (1 + spread)
         else:
@@ -1148,8 +1180,9 @@ class System:
             crowd = Workers(tuple(k / servers for k in range(1, servers + 1)), together)
             level = partial(_level_at_once, crowd, (together - 1 + 2 * spreads) / (together + 1))
         if sliced:
-            level = partial(_sliced_level, speed / 1000, mean / 1000, spread)
-        hand = self._hand(station.pool) if station.per_instance and together == 1 else None
+            level = partial(_sliced_level, station.order, speed / 1000, mean / 1000, spread)
+        if together != 1:
+            hand = None
         looks = hand is not None and hand.looks
         line = None
         if station.order == "in_order" and together == 1 and not pooled:
@@ -1204,7 +1237,8 @@ class System:
         self.lost[index] = dropped
         self._leave(users, station, flow, min(demanded, 1.0), gaps, spread, count)
         if sliced and not over and finished > 0:
-            self._stands(busy, speed / 1000, mean / 1000, spread, present, share_used, demanded,
+            self._stands(busy, station.order, speed / 1000, mean / 1000, spread, present,
+                         share_used, demanded,
                          against.waiting if against is not None else 1.0)  # fmt: skip
         else:
             self._waits(busy, station, present, share_used, finished, full, spreads, over, demanded,
@@ -1578,17 +1612,17 @@ class System:
 
     @staticmethod
     def _stands(
-        busy: Busy, limit: float, work: float, spread: float, present: float, used: float,
-        demanded: float, shorter: float = 1.0,
+        busy: Busy, order: Order, limit: float, work: float, spread: float, present: float,
+        used: float, demanded: float, shorter: float = 1.0,
     ) -> None:  # fmt: skip
         """Turn a queue's length into the time a container with a CPU limit stands still."""
         usual = _usual(demanded)
-        found = _standstill(limit, work, spread, usual)
+        found = _standstill(order, limit, work, spread, usual)
         finished = used * limit / work
         waiting = max(0.0, present - used * limit)
         random = min(waiting, usual * limit / work * found.delay * shorter) / finished * 1000
         busy.use, busy.chance, busy.wait_ms = used, 1.0, random
-        busy.pauses = Pauses.of(found, limit, work * 1000, spread, usual, random)
+        busy.pauses = _pauses(found, limit, work * 1000, spread, usual, random)
         busy.backlog_ms = waiting / finished * 1000 - random
         busy.stretch, busy.certain = waiting / (used * limit), 0.0
 
@@ -1735,9 +1769,10 @@ class System:
                 )
                 queued = min(queued, max(places / finished * 1000 - needed, 0.0))
                 station = self.model.stations[cpu]
-                if station.order == "sliced":
+                if station.order in ("sliced", "looped"):
                     found = _standstill(
-                        speed / together / 1000, cpu_ms / 1000, 2 * spread - self.arrival_scv,
+                        station.order, speed / together / 1000, cpu_ms / 1000,
+                        2 * spread - self.arrival_scv,
                         min((finished * cpu_ms + rest_ms) / speed, 0.99),
                     )  # fmt: skip
                     queued = min(queued, found.delay * 1000)
@@ -1758,7 +1793,7 @@ class System:
             busy.pauses = None
             if found is not None and busy.stretch > 1e-9:
                 limit = speed / together / 1000
-                busy.pauses = Pauses.of(found, limit, each, work, busy.use, busy.stretch * each)
+                busy.pauses = _pauses(found, limit, each, work, busy.use, busy.stretch * each)
             self.use[cpu] = (arriving * cpu_ms + rest_ms) / (self.capacity[cpu] * together)
             self.lost[cpu] = dropped
             self.used[cpu] = (finished * count + extra) * cpu_ms + rest_ms * count
@@ -1928,7 +1963,7 @@ class System:
             return (self.arrival_scv + 1) / 2, False
         station = self.model.stations[cpu]
         _, _, spread = station.mixed(flow)
-        return (self.arrival_scv + spread) / 2, station.order == "in_order"
+        return (self.arrival_scv + spread) / 2, station.order in ("in_order", "looped")
 
     def _behind(
         self,
@@ -2278,16 +2313,30 @@ class System:
         self.waiting[p], self.door_scv[p] = (taken, wait * 1000 / taken, 0.0), rest.scv
 
 
-def _standstill(limit: float, work: float, spread: float, use: float) -> Standstill:
+def _standstill(
+    order: Order, limit: float, work: float, spread: float, use: float
+) -> Standstill | Looped:
     """Return how a container with a CPU limit stands still, with the kernel's usual period."""
     period = value_of("container.cpu_period_ms") / 1000
+    if order == "looped":
+        return looped(limit, work, spread, use, period)
     return standstill(limit, work, spread, use, period, value_of("container.machine_vcpus"))
 
 
-def _sliced_level(limit: float, work: float, spread: float, use: float) -> float:
+def _pauses(
+    found: Standstill | Looped, limit: float, work_ms: float, spread: float, use: float,
+    delay_ms: float,
+) -> Pauses | Turns:  # fmt: skip
+    """Return what requests of any size meet there when an average one is held up this long."""
+    if isinstance(found, Looped):
+        return Turns.of(found, limit, work_ms, spread, use, delay_ms)
+    return Pauses.of(found, limit, work_ms, spread, use, delay_ms)
+
+
+def _sliced_level(order: Order, limit: float, work: float, spread: float, use: float) -> float:
     """Return the average number of requests in a container with a CPU limit."""
     use = min(use, 0.999)
-    found = _standstill(limit, work, spread, use)
+    found = _standstill(order, limit, work, spread, use)
     # The formula stops short of a full limit; from there on the queue grows as any other.
     return use * limit * (1 + found.delay / work) if use < 0.999 else math.inf
 

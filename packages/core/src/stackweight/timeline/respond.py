@@ -23,6 +23,7 @@ from stackweight.timeline.distribution import (
     Transform,
     slowest,
 )
+from stackweight.timeline.looped import Turns
 from stackweight.timeline.model import ActionModel, Leg, Station
 from stackweight.timeline.sharing import Shared, delay_variance
 from stackweight.timeline.sliced import Pauses
@@ -61,7 +62,7 @@ class Busy:
     wait_scv: float = 1.0
     residual_ms: float = 0.0
     wait_shape: Transform | None = None
-    pauses: Pauses | None = None
+    pauses: Pauses | Turns | None = None
     apart: tuple[tuple[float, Busy], ...] = ()
 
     @property

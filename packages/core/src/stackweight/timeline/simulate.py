@@ -64,8 +64,9 @@ __all__ = ["Happening", "Run", "Series", "simulate"]
 _LEVELS: Final = (0.5, 0.95, 0.99)
 _SETTLE_S: Final = 3 * 3600.0
 _SETTLE_STEPS: Final = 600
-_AT_EASE: Final = 0.95
-"""How full anything may be while a few steps are played as one."""
+_AT_EASE: Final = 0.87
+"""How full anything may be while a few steps are played as one. Between them the times are taken to
+change evenly; above this they bend by more than half a percent within five minutes of a day."""
 _FOLLOWS_S: Final = 1800.0
 """How long after a jump of the load every step is played, for what a group still does then."""
 _SOON_S: Final = 6.0
@@ -276,7 +277,7 @@ def _side_by_side(model: LoadModel) -> dict[int, list[int]]:
         if model.pools[action.handler].workers is None:
             legs = [
                 n for n, leg in enumerate(action.legs)
-                if leg.station >= 0 and model.stations[leg.station].order != "in_order"
+                if leg.station >= 0 and model.stations[leg.station].order in ("shared", "sliced")
                 and model.stations[leg.station].kind == "queue"
             ]  # fmt: skip
             if legs:
@@ -1213,9 +1214,13 @@ class _Simulation:
 
 def _turns(before: Sequence[float], rows: Rows) -> bool:
     """Whether the load of a part is another one than before."""
-    return bool(before) and any(
-        abs(a - b) > _TURNS * max(a, b) for row in rows for a, b in zip(row, before, strict=True)
-    )
+    if not before:
+        return False
+    for row in rows:
+        for a, b in zip(row, before, strict=True):
+            if abs(a - b) > _TURNS * (a if a > b else b):
+                return True
+    return False
 
 
 def _unlike(parts: Sequence[Part]) -> tuple[float, str]:

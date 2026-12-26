@@ -7,7 +7,7 @@ service times that is the M/M/c queue, whose chance of waiting is Erlang's C for
 and ``Cs`` are the coefficients of variation of the gaps between arrivals and of the service
 time (Allen and Cunneen's approximation, exact for M/M/c and for M/G/1).
 
-Three orders of service are modelled:
+Four orders of service are modelled:
 
 - ``in_order``: first come, first served (a worker pool, a connection pool, a queue). Everyone
   waits the same time on average, however short their own work is;
@@ -16,6 +16,7 @@ Three orders of service are modelled:
   spread of the service times. How much it varies is in :mod:`stackweight.timeline.sharing`;
 - ``sliced``: a container with a CPU limit, which runs at full speed and then stands still
   (:mod:`stackweight.timeline.sliced`).
+- ``looped``: one event loop in such a container (:mod:`stackweight.timeline.looped`).
 
 When demand passes capacity there is no steady state. :func:`settle` steps the number of
 requests in the system through time with the pointwise stationary fluid flow approximation
@@ -56,7 +57,7 @@ __all__ = [
     "wait_scv",
 ]
 
-type Order = Literal["in_order", "shared", "sliced"]
+type Order = Literal["in_order", "shared", "sliced", "looped"]
 
 _GRID: Final = 2000
 """Utilisation steps the cached formulas are rounded to."""

@@ -8,13 +8,17 @@ queues in front of the instances and for what happens while instances join, leav
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Literal
+from typing import Final, Literal
 
 from stackweight.timeline.scaling import Unread
 
-__all__ = ["Algorithm", "Dispatch", "Health"]
+__all__ = ["LOOKING", "Algorithm", "Dispatch", "Health"]
 
-type Algorithm = Literal["random", "round_robin", "least_requests", "two_choices", "hash"]
+type Algorithm = Literal[
+    "random", "round_robin", "least_requests", "two_choices", "two_draws", "hash"
+]
+LOOKING: Final[tuple[Algorithm, ...]] = ("least_requests", "two_choices", "two_draws")
+"""Those that look at what the instances do."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -69,6 +73,7 @@ class Dispatch:
         algorithm: ``random``: any instance, whatever it does (iptables, an NLB's hash over many
             clients); ``round_robin``: in turn, by each of ``balancers``; ``least_requests``: the
             one with the fewest requests; ``two_choices``: the better of two picked at random;
+            ``two_draws``: the same, but each is drawn from all, so that both may be the same one;
             ``hash``: by a key, so instances get uneven shares.
         balancers: How many nodes hand out requests, each on its own.
         sticky: Seconds a client stays with its instance; 0 for every request on its own.
