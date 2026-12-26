@@ -675,8 +675,9 @@ stack with the usage the load produced. The response holds:
 
 - `estimate`: line items, totals, resource states and coverage.
 - `load`: demand and flows (`routing`), demand against capacity per resource and dimension
-  (`utilisation`, with the benchmark entry each capacity came from), `bottlenecks` ranked by
-  peak utilisation with the driver scale at which each saturates (`saturation_scale`), the
+  (`utilisation`, with the benchmark entry each capacity came from, and at the peak with the
+  instances that scaling has by then), `bottlenecks`, the first to be full on top, with the
+  driver scale at which each saturates (`saturation_scale`), the
   `division` of operations and monthly cost per action and resource, monthly `usage` per
   address, the derivation `trace` and `diagnostics`. `null` without definitions.
 - `sweep`: utilisation and monthly cost at a series of driver scales. Interactive

@@ -397,7 +397,7 @@ stackweight evaluate packages/core/tests/fixtures/stacks/kubernetes/shop --price
 ```
 
 ```text
-Bottlenecks (10 of 10, by peak use):
+Bottlenecks (10 of 10, the first to be full on top):
 RANK  RESOURCE                                         DIMENSION     PEAK USE  SATURATION SCALE
    1  kubernetes.kubernetes_deployment.shop/catalogue  cpu_ms_per_s    200.0%              0.5x
    2  kubernetes.kubernetes_deployment.shop/web        pods            110.8%            0.903x

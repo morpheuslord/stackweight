@@ -106,18 +106,35 @@ def _groups(load: LoadResult) -> list[str]:
     ]
 
 
-def _limits(load: LoadResult, top: int) -> list[str]:
-    if not load.limits:
+def _limits(evaluation: Evaluation, top: int) -> list[str]:
+    load = evaluation.load
+    if load is None or not load.limits:
         return ["Limits: none is known for what this load uses"]
     shown = load.limits[:top]
-    rows = [("RESOURCE", "LIMIT", "AVERAGE", "PEAK", "HOLDS UNTIL")]
-    rows.extend(
-        (u.where, u.label, percent(u.use_average), percent(u.use_peak), scale(u.holds_until))
-        for u in shown
-    )
-    return [
+    units = {a: s.unit for s in evaluation.scaling for a in (s.address, *s.members)}
+    scaled = any(u.instances is not None for u in shown)
+    head = ("SCALED TO", "AT START") if scaled else ()
+    rows: list[tuple[str, ...]] = [("RESOURCE", "LIMIT", "AVERAGE", "PEAK", *head, "HOLDS UNTIL")]
+    for u in shown:
+        more: tuple[str, ...] = ()
+        if u.instances is not None and u.use_at_start is not None:
+            unit = units.get(u.address, "instances")
+            more = (f"{figure(u.instances)} {unit}", percent(u.use_at_start))
+        rows.append(
+            (u.where, u.label, percent(u.use_average), percent(u.use_peak),
+             *(more or ("",) * len(head)), scale(u.holds_until))
+        )  # fmt: skip
+    lines = [
         f"Limits ({len(shown)} of {len(load.limits)}, the first to be full on top):",
-        *columns(rows, frozenset({2, 3, 4})),
+        *columns(rows, frozenset({2, 3, 5, 6} if scaled else {2, 3, 4})),
+    ]
+    if scaled:
+        lines += [
+            "Peak: with the instances that scaling has by then. At start: the same load with those",
+            "it starts with.",
+        ]
+    return [
+        *lines,
         "Holds until: the multiple of the average load at which it is full, with every",
         "instance its scaling may add.",
     ]
@@ -356,7 +373,7 @@ def render_load(
             *_latency(evaluation.load),
             *_groups(evaluation.load),
             "",
-            *_limits(evaluation.load, top),
+            *_limits(evaluation, top),
             *_balancing(evaluation.load),
             *_parts(evaluation),
         ]

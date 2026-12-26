@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import math
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from decimal import Decimal
 
 from pydantic import BaseModel, ConfigDict
@@ -22,6 +22,7 @@ from stackweight.estimate.model import Flow
 from stackweight.load.capacity import Utilisation
 from stackweight.load.keys import pair_key
 from stackweight.load.routing import RoutingResult
+from stackweight.timeline.sizes import Size, Sizes
 
 __all__ = [
     "COARSE_POINTS",
@@ -134,20 +135,32 @@ class LoadBasis:
         unbounded: Pair keys whose utilisation is not a finite number (no usable capacity).
         usage: Per action, monthly usage per address and usage key.
         flows: Per action, bytes per month per ``(source, target, via, assumed)``.
+        scaled: The size of every pair whose instances scaling adds to, by address and pair key.
     """
 
     peaks: dict[str, dict[str, float]]
     unbounded: frozenset[str]
     usage: dict[str, dict[str, dict[str, float]]]
     flows: dict[str, dict[tuple[str, str, str | None, bool], float]]
+    scaled: dict[str, dict[str, Size]] = field(default_factory=dict)
 
     @staticmethod
     def build(
         per_action: Mapping[
             str, tuple[RoutingResult, Sequence[Utilisation], Mapping[str, Mapping[str, float]]]
         ],
+        sizes: Sizes | None = None,
     ) -> LoadBasis:
-        """Build the basis from each action's routing, utilisation and usage at one event/s."""
+        """Build the basis from each action's routing, utilisation and usage at one event/s.
+
+        Args:
+            per_action: These, with the instances that every group starts with.
+            sizes: How many more its scaling can add.
+        """
+        scaled: dict[str, dict[str, Size]] = {}
+        for (address, dimension), size in (sizes or {}).items():
+            if size.most > 1:
+                scaled.setdefault(address, {})[pair_key(address, dimension)] = size
         peaks: dict[str, dict[str, float]] = {}
         unbounded: set[str] = set()
         usage: dict[str, dict[str, dict[str, float]]] = {}
@@ -169,7 +182,7 @@ class LoadBasis:
                 k = (f.source, f.target, f.via, f.assumed)
                 moved[k] = moved.get(k, 0.0) + f.bytes_per_month
             flows[action] = moved
-        return LoadBasis(peaks=peaks, unbounded=frozenset(unbounded), usage=usage, flows=flows)
+        return LoadBasis(peaks, frozenset(unbounded), usage, flows, scaled)
 
     def at(
         self, rates: Mapping[str, float]
@@ -194,6 +207,11 @@ class LoadBasis:
                 moved[k] = moved.get(k, 0.0) + value * rate
         for key in self.unbounded:
             peaks.pop(key, None)
+        for pairs in self.scaled.values():
+            here = {key: size for key, size in pairs.items() if key in peaks}
+            grown = max((size.grown(peaks[key]) for key, size in here.items()), default=1.0)
+            for key in here:
+                peaks[key] /= grown
         flows = [
             Flow(source=s, target=t, via=v, bytes_per_month=b, assumed=a)
             for (s, t, v, a), b in sorted(

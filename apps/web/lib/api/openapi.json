@@ -14890,7 +14890,7 @@
           "rank"
         ],
         "title": "Bottleneck",
-        "description": "One assessable pair in bottleneck order.\n\nAttributes:\n    address: The resource address.\n    dimension: The capacity dimension.\n    util_peak: Utilisation at peak; None when unbounded.\n    rank: 1 for the highest utilisation.\n    saturation_scale: The driver scale at which peak utilisation reaches 1.0.\n    saturation_method: How the scale was found."
+        "description": "One assessable pair in bottleneck order.\n\nAttributes:\n    address: The resource address.\n    dimension: The capacity dimension.\n    util_peak: Utilisation at peak; None when unbounded.\n    rank: 1 for the one that is full first.\n    saturation_scale: The driver scale at which peak utilisation reaches 1.0.\n    saturation_method: How the scale was found."
       },
       "BranchCreateIn": {
         "properties": {
@@ -20885,6 +20885,28 @@
             "type": "array",
             "title": "Members",
             "default": []
+          },
+          "instances": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Instances"
+          },
+          "use_at_start": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Use At Start"
           }
         },
         "additionalProperties": false,
@@ -20901,7 +20923,7 @@
           "source"
         ],
         "title": "LimitUse",
-        "description": "One limit of the system and how much of it a load uses.\n\nAttributes:\n    address: The resource. For several that share the work, the address of their group, or of\n        the first when they are written one by one.\n    members: The resources, when there are several.\n    limit: What is limited, such as ``cpu_ms_per_s`` or ``ports to service.mail``.\n    label: The same in words.\n    use_average: The share used at average load.\n    use_peak: The share used at peak load.\n    holds_until: The multiple of average load at which it is full, with every instance\n        its scaling may add. None when it is beyond 1,000 times.\n    capacity: What it takes, in ``unit``, with the instances there are.\n    unit: The unit.\n    source: Where the capacity comes from.\n    account_wide: Whether the limit belongs to the account, not to this resource alone."
+        "description": "One limit of the system and how much of it a load uses.\n\nAttributes:\n    address: The resource. For several that share the work, the address of their group, or of\n        the first when they are written one by one.\n    members: The resources, when there are several.\n    limit: What is limited, such as ``cpu_ms_per_s`` or ``ports to service.mail``.\n    label: The same in words.\n    use_average: The share used at average load, with the instances its scaling has then.\n    use_peak: The same at peak load.\n    holds_until: The multiple of average load at which it is full, with every instance\n        its scaling may add. None when it is beyond 1,000 times.\n    capacity: What it takes, in ``unit``, with the instances there are.\n    unit: The unit.\n    source: Where the capacity comes from.\n    account_wide: Whether the limit belongs to the account, not to this resource alone.\n    instances: The instances, or the units of a table, that its scaling has at the peak; None\n        when these are as many as it starts with.\n    use_at_start: The share used at peak load if it stayed at the number it starts with."
       },
       "LineItem": {
         "properties": {
@@ -29887,6 +29909,28 @@
               }
             ],
             "title": "Trace Id"
+          },
+          "instances": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Instances"
+          },
+          "util_at_start": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Util At Start"
           }
         },
         "additionalProperties": false,
@@ -29901,7 +29945,7 @@
           "band"
         ],
         "title": "Utilisation",
-        "description": "Demand against capacity for one resource and dimension.\n\nAttributes:\n    address: The resource address.\n    dimension: The capacity dimension.\n    demand: The demand figure from routing.\n    capacity: The capacity found, or None when the pair is not assessable.\n    util_avg: Utilisation at average load; None when not assessable or unbounded.\n    util_peak: Utilisation at peak load; None when not assessable or unbounded.\n    band: ``low``, ``mid``, ``high`` or ``not_assessable``.\n    reason: Why the pair is not assessable, or why utilisation is unbounded.\n    trace_id: The trace node of the peak utilisation, when there is a capacity."
+        "description": "Demand against capacity for one resource and dimension.\n\nAttributes:\n    address: The resource address.\n    dimension: The capacity dimension.\n    demand: The demand figure from routing.\n    capacity: The capacity found, or None when the pair is not assessable.\n    util_avg: Utilisation at average load, with the instances its scaling has then; None when\n        not assessable or unbounded.\n    util_peak: The same at peak load.\n    band: ``low``, ``mid``, ``high`` or ``not_assessable``.\n    reason: Why the pair is not assessable, or why utilisation is unbounded.\n    trace_id: The trace node of the peak utilisation, when there is a capacity.\n    instances: The instances, or the units of a table, that its scaling has at the peak; None\n        when these are as many as it starts with.\n    util_at_start: Utilisation at peak load if it stayed at the number it starts with."
       },
       "ValueSet": {
         "properties": {

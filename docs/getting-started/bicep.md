@@ -246,7 +246,7 @@ Not priced:
   bicep.module.web[0].azurerm_linux_virtual_machine.machine (azure.bandwidth_egress): price_not_found: Bandwidth ...
   bicep.module.web[1].azurerm_linux_virtual_machine.machine (azure.bandwidth_egress): price_not_found: Bandwidth ...
 
-Bottlenecks (2 of 2, by peak use):
+Bottlenecks (2 of 2, the first to be full on top):
 RANK  RESOURCE                                                   DIMENSION     PEAK USE  SATURATION SCALE
    1  bicep.module.web[0].azurerm_linux_virtual_machine.machine  cpu_ms_per_s     65.1%             1.54x
    2  bicep.module.web[1].azurerm_linux_virtual_machine.machine  cpu_ms_per_s     65.1%             1.54x

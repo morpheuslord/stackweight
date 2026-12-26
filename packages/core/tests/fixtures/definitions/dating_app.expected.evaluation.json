@@ -1473,11 +1473,13 @@
         "address": "aws_db_instance.main",
         "capacity": 1.0,
         "holds_until": 0.20930232558139536,
+        "instances": null,
         "label": "query capacity",
         "limit": "queries",
         "members": [],
         "source": "fixture-only.aws.db.writes.t3-medium-newer",
         "unit": "share of capacity",
+        "use_at_start": null,
         "use_average": 4.777777777777778,
         "use_peak": 13.666666666666666
       },
@@ -1486,6 +1488,7 @@
         "address": "aws_instance.api",
         "capacity": 6000.0,
         "holds_until": 0.3,
+        "instances": null,
         "label": "CPU",
         "limit": "cpu_ms_per_s",
         "members": [
@@ -1495,6 +1498,7 @@
         ],
         "source": "vCPUs of one instance",
         "unit": "ms/s",
+        "use_at_start": null,
         "use_average": 3.3333333333333335,
         "use_peak": 10.0
       },
@@ -1503,11 +1507,13 @@
         "address": "aws_db_instance.main#standby",
         "capacity": 1.0,
         "holds_until": 0.9999999999999998,
+        "instances": null,
         "label": "query capacity",
         "limit": "queries",
         "members": [],
         "source": "fixture-only.aws.db.writes.t3-medium-newer",
         "unit": "share of capacity",
+        "use_at_start": null,
         "use_average": 1.0000000000000002,
         "use_peak": 1.0000000000000009
       },
@@ -1516,6 +1522,7 @@
         "address": "aws_instance.api",
         "capacity": 1875000000.0,
         "holds_until": 23.7799310064935,
+        "instances": null,
         "label": "bandwidth",
         "limit": "network_bps",
         "members": [
@@ -1525,6 +1532,7 @@
         ],
         "source": "published bandwidth",
         "unit": "B/s",
+        "use_at_start": null,
         "use_average": 0.04205226666666668,
         "use_peak": 0.04423679999999999
       },
@@ -1533,11 +1541,13 @@
         "address": "aws_s3_bucket.media",
         "capacity": 3500.0,
         "holds_until": 111.48148148148145,
+        "instances": null,
         "label": "writes per second",
         "limit": "object_put_per_s",
         "members": [],
         "source": "fixture-only.aws.s3.puts",
         "unit": "per second",
+        "use_at_start": null,
         "use_average": 0.008970099667774088,
         "use_peak": 0.00313588850174216
       }
@@ -3053,8 +3063,10 @@
           "trace_id": "n20"
         },
         "dimension": "network_bps",
+        "instances": null,
         "reason": "not assessable: no benchmark for aws_cloudfront_distribution on network_bps",
         "trace_id": null,
+        "util_at_start": null,
         "util_avg": null,
         "util_peak": null
       },
@@ -3071,8 +3083,10 @@
           "trace_id": "n21"
         },
         "dimension": "object_get_per_s",
+        "instances": null,
         "reason": "not assessable: no benchmark for aws_cloudfront_distribution on object_get_per_s",
         "trace_id": null,
+        "util_at_start": null,
         "util_avg": null,
         "util_peak": null
       },
@@ -3101,8 +3115,10 @@
           "trace_id": "n22"
         },
         "dimension": "db_write_per_s",
+        "instances": null,
         "reason": null,
         "trace_id": "n41",
+        "util_at_start": null,
         "util_avg": 5.555555555555555,
         "util_peak": 16.666666666666668
       },
@@ -3119,8 +3135,10 @@
           "trace_id": "n23"
         },
         "dimension": "storage_bytes",
+        "instances": null,
         "reason": "not assessable: storage growth per month is not compared with a capacity",
         "trace_id": null,
+        "util_at_start": null,
         "util_avg": null,
         "util_peak": null
       },
@@ -3149,8 +3167,10 @@
           "trace_id": "n24"
         },
         "dimension": "db_write_per_s",
+        "instances": null,
         "reason": null,
         "trace_id": "n43",
+        "util_at_start": null,
         "util_avg": 5.555555555555555,
         "util_peak": 16.666666666666668
       },
@@ -3168,8 +3188,10 @@
           "trace_id": "n25"
         },
         "dimension": "api_request_per_s",
+        "instances": null,
         "reason": "not assessable: no benchmark for aws_instance on api_request_per_s",
         "trace_id": null,
+        "util_at_start": null,
         "util_avg": null,
         "util_peak": null
       },
@@ -3197,8 +3219,10 @@
           "trace_id": "n26"
         },
         "dimension": "cpu_ms_per_s",
+        "instances": null,
         "reason": null,
         "trace_id": "n45",
+        "util_at_start": null,
         "util_avg": 3.333333333333333,
         "util_peak": 10.0
       },
@@ -3227,8 +3251,10 @@
           "trace_id": "n27"
         },
         "dimension": "network_bps",
+        "instances": null,
         "reason": null,
         "trace_id": "n47",
+        "util_at_start": null,
         "util_avg": 0.1376256,
         "util_peak": 0.4128768
       },
@@ -3246,8 +3272,10 @@
           "trace_id": "n28"
         },
         "dimension": "api_request_per_s",
+        "instances": null,
         "reason": "not assessable: no benchmark for aws_instance on api_request_per_s",
         "trace_id": null,
+        "util_at_start": null,
         "util_avg": null,
         "util_peak": null
       },
@@ -3275,8 +3303,10 @@
           "trace_id": "n29"
         },
         "dimension": "cpu_ms_per_s",
+        "instances": null,
         "reason": null,
         "trace_id": "n49",
+        "util_at_start": null,
         "util_avg": 3.333333333333333,
         "util_peak": 10.0
       },
@@ -3305,8 +3335,10 @@
           "trace_id": "n30"
         },
         "dimension": "network_bps",
+        "instances": null,
         "reason": null,
         "trace_id": "n51",
+        "util_at_start": null,
         "util_avg": 0.1376256,
         "util_peak": 0.4128768
       },
@@ -3324,8 +3356,10 @@
           "trace_id": "n31"
         },
         "dimension": "api_request_per_s",
+        "instances": null,
         "reason": "not assessable: no benchmark for aws_instance on api_request_per_s",
         "trace_id": null,
+        "util_at_start": null,
         "util_avg": null,
         "util_peak": null
       },
@@ -3353,8 +3387,10 @@
           "trace_id": "n32"
         },
         "dimension": "cpu_ms_per_s",
+        "instances": null,
         "reason": null,
         "trace_id": "n53",
+        "util_at_start": null,
         "util_avg": 3.333333333333333,
         "util_peak": 10.0
       },
@@ -3383,8 +3419,10 @@
           "trace_id": "n33"
         },
         "dimension": "network_bps",
+        "instances": null,
         "reason": null,
         "trace_id": "n55",
+        "util_at_start": null,
         "util_avg": 0.1376256,
         "util_peak": 0.4128768
       },
@@ -3402,8 +3440,10 @@
           "trace_id": "n34"
         },
         "dimension": "api_request_per_s",
+        "instances": null,
         "reason": "not assessable: no benchmark for aws_lb on api_request_per_s",
         "trace_id": null,
+        "util_at_start": null,
         "util_avg": null,
         "util_peak": null
       },
@@ -3421,8 +3461,10 @@
           "trace_id": "n35"
         },
         "dimension": "network_bps",
+        "instances": null,
         "reason": "not assessable: no benchmark for aws_lb on network_bps",
         "trace_id": null,
+        "util_at_start": null,
         "util_avg": null,
         "util_peak": null
       },
@@ -3439,8 +3481,10 @@
           "trace_id": "n36"
         },
         "dimension": "network_bps",
+        "instances": null,
         "reason": "not assessable: no benchmark for aws_nat_gateway on network_bps",
         "trace_id": null,
+        "util_at_start": null,
         "util_avg": null,
         "util_peak": null
       },
@@ -3457,8 +3501,10 @@
           "trace_id": "n37"
         },
         "dimension": "network_bps",
+        "instances": null,
         "reason": "not assessable: no benchmark for aws_s3_bucket on network_bps",
         "trace_id": null,
+        "util_at_start": null,
         "util_avg": null,
         "util_peak": null
       },
@@ -3475,8 +3521,10 @@
           "trace_id": "n38"
         },
         "dimension": "object_get_per_s",
+        "instances": null,
         "reason": "not assessable: no benchmark for aws_s3_bucket on object_get_per_s",
         "trace_id": null,
+        "util_at_start": null,
         "util_avg": null,
         "util_peak": null
       },
@@ -3504,8 +3552,10 @@
           "trace_id": "n39"
         },
         "dimension": "object_put_per_s",
+        "instances": null,
         "reason": null,
         "trace_id": "n57",
+        "util_at_start": null,
         "util_avg": 0.14285714285714285,
         "util_peak": 0.42857142857142855
       }

@@ -1207,9 +1207,10 @@ targets against a stack graph.
 Utilisation is demand divided by the capacity a [benchmark entry](benchmarks/SOURCES.md)
 gives for that resource and dimension. A resource with no matching entry is shown as not
 assessable, never as idle. Bands are under 60 percent, 60 to 90 percent and over 90
-percent, and bottlenecks are ranked by utilisation at peak. Each bottleneck also gets its
+percent. A group that scales is measured with the instances its scaling has at the peak. The
+bottleneck that is full first when the load grows is on top. Each also gets its
 saturation scale: the multiple of today's count drivers at which its peak utilisation
-reaches 100 percent.
+reaches 100 percent, with every instance its scaling may add.
 
 You can add your own measured capacities, from pgbench, sysbench, k6 or JMeter: see
 [Your own measurements](getting-started/load.md#your-own-measurements). In a project of the web app they win

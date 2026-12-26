@@ -377,9 +377,13 @@ with_saturation=True)` returns a `LoadResult` for a graph built with `build_grap
   0.90). When no entry applies, or a formula entry lacks an input, the band is
   `not_assessable` and `reason` says why. Utilisation too large to hold as a number is
   None with the `high` band.
-- `bottlenecks` ranks the assessable pairs by `util_peak`. `saturation_scale` is the
-  driver scale at which a pair reaches 1.0: `1 / util_peak` when its demand grows linearly
-  with the scale (`saturation_method="linear"`), otherwise found by bisection.
+  For a group that scales, `util_peak` is with the instances it has by then: `instances`. What the
+  number it starts with would give is `util_at_start`. Both are None when scaling adds none.
+- `bottlenecks` ranks the assessable pairs, the one that is full first on top. That goes by
+  `util_peak`, and for a group that scales by the share of all it may have. `saturation_scale`
+  is the driver scale at which a pair reaches 1.0 with every instance its scaling may add:
+  worked out from `util_peak` when its demand grows linearly with the scale
+  (`saturation_method="linear"`), otherwise found by bisection.
 - `division` holds operations per second per action and resource (each hop counts);
   `usage` holds monthly usage per address from the catalog's usage mappings, plus
   `bytes_processed_per_month` on resources that flows pass through as a `via`.

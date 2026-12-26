@@ -21,6 +21,7 @@ from stackweight.timeline.ahead import look_ahead
 from stackweight.timeline.apart import Part
 from stackweight.timeline.calendar import MONDAY, Agenda, Clock, agenda_of
 from stackweight.timeline.capacity_provider import ManagedHosts, TaskShare
+from stackweight.timeline.carried import needed_containers
 from stackweight.timeline.distribution import (
     gamma_quantiles,
     gamma_share,
@@ -1000,16 +1001,7 @@ class _Simulation:
         elastic = pool.group.elastic
         if elastic is None:
             return
-        here = [i for i, a in enumerate(self.model.actions) if a.handler == p]
-        at_once = sum(offered[i] * system.at_rest[i] / 1000 for i in here)
-        of_cpu = elastic.share if elastic.cpu_share is None else elastic.cpu_share
-        need = at_once / ((pool.group.concurrency or 1.0) * (elastic.share or 1.0))
-        if elastic.share <= 0 < of_cpu:
-            need = 0.0
-        if pool.cpu is not None and of_cpu > 0:
-            each = system.capacity[pool.cpu]
-            busy = sum(offered[a] * u for a, u in self.model.stations[pool.cpu].work.items())
-            need = max(need, busy / (each * of_cpu))
+        need = needed_containers(system, self.model, p, offered)
         before = system.ready[p]
         room = before + elastic.grow * step if elastic.grow is not None else math.inf
         wanted = min(max(math.ceil(need - 1e-9), elastic.low, 1.0), elastic.high, max(room, 1.0))

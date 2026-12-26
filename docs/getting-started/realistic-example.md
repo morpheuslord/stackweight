@@ -58,7 +58,7 @@ Could save 334.34 USD per month: CloudFront Premium flat-rate plan for aws_cloud
 Could save 22.63 USD per month: Valkey instead of Redis OSS for aws_elasticache_cluster.cache (90.52 instead of 113.15; not in the total)
 Could save 60.92 USD per month: S3 gateway endpoint for aws_nat_gateway.nat (0.00 instead of 60.92; not in the total)
 
-Bottlenecks (5 of 17, by peak use):
+Bottlenecks (5 of 17, the first to be full on top):
 RANK  RESOURCE                DIMENSION     PEAK USE  SATURATION SCALE
    1  aws_instance.api[0]     cpu_ms_per_s     29.5%             3.39x
    2  aws_instance.api[1]     cpu_ms_per_s     29.5%             3.39x

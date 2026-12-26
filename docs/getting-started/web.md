@@ -198,7 +198,8 @@ requests.
 - Line width follows requests per second on a log scale with a floor, so a quiet path stays
   visible. The busiest lines print their rate. A dashed line carries only bytes (logs, for
   example), with no counted request alongside.
-- The top three bottlenecks carry their rank; rank 1 is marked "most load".
+- The top three bottlenecks carry their rank. Rank 1, marked "full first", is full before the others when the
+  load grows, with every instance its scaling may add.
 - Resources the definition sends no traffic to are listed under "Not on a traffic path", managed
   ones first. Pick one to open it in the inspector.
 

@@ -3673,7 +3673,7 @@ export interface components {
          *         address: The resource address.
          *         dimension: The capacity dimension.
          *         util_peak: Utilisation at peak; None when unbounded.
-         *         rank: 1 for the highest utilisation.
+         *         rank: 1 for the one that is full first.
          *         saturation_scale: The driver scale at which peak utilisation reaches 1.0.
          *         saturation_method: How the scale was found.
          */
@@ -6441,14 +6441,17 @@ export interface components {
          *         members: The resources, when there are several.
          *         limit: What is limited, such as ``cpu_ms_per_s`` or ``ports to service.mail``.
          *         label: The same in words.
-         *         use_average: The share used at average load.
-         *         use_peak: The share used at peak load.
+         *         use_average: The share used at average load, with the instances its scaling has then.
+         *         use_peak: The same at peak load.
          *         holds_until: The multiple of average load at which it is full, with every instance
          *             its scaling may add. None when it is beyond 1,000 times.
          *         capacity: What it takes, in ``unit``, with the instances there are.
          *         unit: The unit.
          *         source: Where the capacity comes from.
          *         account_wide: Whether the limit belongs to the account, not to this resource alone.
+         *         instances: The instances, or the units of a table, that its scaling has at the peak; None
+         *             when these are as many as it starts with.
+         *         use_at_start: The share used at peak load if it stayed at the number it starts with.
          */
         LimitUse: {
             /** Address */
@@ -6479,6 +6482,10 @@ export interface components {
              * @default []
              */
             members: string[];
+            /** Instances */
+            instances?: number | null;
+            /** Use At Start */
+            use_at_start?: number | null;
         };
         /**
          * LineItem
@@ -10472,11 +10479,15 @@ export interface components {
          *         dimension: The capacity dimension.
          *         demand: The demand figure from routing.
          *         capacity: The capacity found, or None when the pair is not assessable.
-         *         util_avg: Utilisation at average load; None when not assessable or unbounded.
-         *         util_peak: Utilisation at peak load; None when not assessable or unbounded.
+         *         util_avg: Utilisation at average load, with the instances its scaling has then; None when
+         *             not assessable or unbounded.
+         *         util_peak: The same at peak load.
          *         band: ``low``, ``mid``, ``high`` or ``not_assessable``.
          *         reason: Why the pair is not assessable, or why utilisation is unbounded.
          *         trace_id: The trace node of the peak utilisation, when there is a capacity.
+         *         instances: The instances, or the units of a table, that its scaling has at the peak; None
+         *             when these are as many as it starts with.
+         *         util_at_start: Utilisation at peak load if it stayed at the number it starts with.
          */
         Utilisation: {
             /** Address */
@@ -10494,6 +10505,10 @@ export interface components {
             reason?: string | null;
             /** Trace Id */
             trace_id?: string | null;
+            /** Instances */
+            instances?: number | null;
+            /** Util At Start */
+            util_at_start?: number | null;
         };
         /**
          * ValueSet

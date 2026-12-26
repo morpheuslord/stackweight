@@ -37,6 +37,13 @@ simulation of every request gives, and brings the result to pull requests and al
 - `stackweight load` lists what scales, and when it grew and shrank, why and at what cost. JSON has the same under
   `scaling` and `timeline.scaling`. A comparison, and so the comment on a pull request, says when a change
   alters how something scales and what that can add at the peak.
+- The load at the peak counts the instances that scaling has by then, in the maps, the table, the inspector, the
+  sweep, `stackweight load` and `stackweight evaluate`, and so do the response times. A group whose scaling
+  carries the peak is no longer shown at 210%. How many it has then, and what the number it starts with would
+  give, stand beside the figure. The first bottleneck is the one that is full first with all that scaling adds.
+- Machines that a capacity provider starts for tasks, the environments a function keeps ready, Jobs for messages,
+  app plans, Cosmos DB throughput and services bought in units show how they scale like everything else does,
+  and so does a folded network or zone, as the sum of what is inside.
 - `starts` and `timezone` in `load_profile`: the day, date and time zone a load begins at.
 - Every AWS service that scales by itself is followed or named. Followed under a played load, with the cost of
   each hour: Lambda's provisioned concurrency with its schedules, its own price for run time and the requests

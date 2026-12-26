@@ -24,7 +24,7 @@ from stackweight.timeline.names import group_words
 from stackweight.timeline.parts import one_of, parts_of
 from stackweight.timeline.respond import distribution, leg_moments
 from stackweight.timeline.spreading import busiest_over
-from stackweight.timeline.system import System
+from stackweight.timeline.system import Outcome, System
 
 __all__ = [
     "ActionLatency",
@@ -35,6 +35,7 @@ __all__ = [
     "Settled",
     "handed_out",
     "limits_at",
+    "most_instances",
     "steady_latency",
     "steady_state",
 ]
@@ -141,14 +142,17 @@ class LimitUse(_Model):
         members: The resources, when there are several.
         limit: What is limited, such as ``cpu_ms_per_s`` or ``ports to service.mail``.
         label: The same in words.
-        use_average: The share used at average load.
-        use_peak: The share used at peak load.
+        use_average: The share used at average load, with the instances its scaling has then.
+        use_peak: The same at peak load.
         holds_until: The multiple of average load at which it is full, with every instance
             its scaling may add. None when it is beyond 1,000 times.
         capacity: What it takes, in ``unit``, with the instances there are.
         unit: The unit.
         source: Where the capacity comes from.
         account_wide: Whether the limit belongs to the account, not to this resource alone.
+        instances: The instances, or the units of a table, that its scaling has at the peak; None
+            when these are as many as it starts with.
+        use_at_start: The share used at peak load if it stayed at the number it starts with.
     """
 
     address: str
@@ -162,6 +166,8 @@ class LimitUse(_Model):
     source: str
     account_wide: bool = False
     members: list[str] = []
+    instances: float | None = None
+    use_at_start: float | None = None
 
     @property
     def where(self) -> str:
@@ -215,16 +221,21 @@ class Settled:
         saturated: Names of the limits over 100%.
         mean: Average response time by action; infinite when it has no steady state.
         blocked: The limits over 100% on each action's way.
+        outcome: What the last pass served.
     """
 
     system: System
     saturated: list[str]
     mean: list[float]
     blocked: list[list[str]]
+    outcome: Outcome
 
 
 def steady_state(
-    model: LoadModel, rates: Sequence[float], instances: Sequence[float] | None = None
+    model: LoadModel,
+    rates: Sequence[float],
+    instances: Sequence[float] | None = None,
+    units: Mapping[int, float] | None = None,
 ) -> Settled:
     """Work out the steady state at ``rates`` events per second.
 
@@ -232,10 +243,13 @@ def steady_state(
         model: The model.
         rates: Events per second by action.
         instances: Instances by pool; those of the model when None.
+        units: The capacity of tables that have another than the model's, by station.
     """
     system = System(model)
     if instances is not None:
         system.ready = [max(n, 1e-9) for n in instances]
+    for s, capacity in (units or {}).items():
+        system.capacity[s] = capacity
     system.split_at_rest()
     outcome = system.step(rates, None)
     # Waiting for a worker or a connection depends on how long the others hold theirs, which
@@ -267,7 +281,7 @@ def steady_state(
             labels.append(f"{model.pools[crowded].label}: workers")
         blocked.append(labels)
         mean.append(math.inf if over or crowded is not None else outcome.mean[i])
-    return Settled(system, [names[s] for s in sorted(full)], mean, blocked)
+    return Settled(system, [names[s] for s in sorted(full)], mean, blocked, outcome)
 
 
 def steady_latency(
@@ -453,7 +467,8 @@ def handed_out(model: LoadModel) -> list[HandedOut]:
     return out
 
 
-def _most_instances(model: LoadModel) -> list[float]:
+def most_instances(model: LoadModel) -> list[float]:
+    """Return the most instances that each group may have, those of its machines counted."""
     out: list[float] = []
     for pool in model.pools:
         rule, elastic = pool.group.scaling, pool.group.elastic
@@ -469,13 +484,12 @@ def _most_instances(model: LoadModel) -> list[float]:
     return out
 
 
-def _grown(model: LoadModel, p: int, most: float) -> float:
-    """Return how many times its load a group carries with ``most`` instances.
+def _grown(model: LoadModel, p: int, now: float, most: float) -> float:
+    """Return how many times the load of ``now`` instances a group carries with ``most``.
 
     The busiest instance decides, and with more of them the shares are others.
     """
-    pool = model.pools[p]
-    now, dispatch = max(pool.instances, 1e-9), pool.group.dispatch
+    now, dispatch = max(now, 1e-9), model.pools[p].group.dispatch
     if dispatch is None:
         return most / now
     rate = model.rate_at(p)
@@ -499,14 +513,22 @@ def _taken_until(
         counted: The same with the queues there are.
     """
     behind = math.inf
-    most = _most_instances(model)
+    most = most_instances(model)
     for s, station in enumerate(model.stations):
         if station.towards >= 0 or station.kind != "queue" or users.isdisjoint(station.work):
             continue
-        grown = _grown(model, station.pool, most[station.pool]) if station.per_instance else 1.0
+        p = station.pool
+        grown = _grown(model, p, state.ready[p], most[p]) if station.per_instance else 1.0
         if state.use[s] > 0:
             behind = min(behind, grown / state.use[s])
     return min(at_rest, counted) if counted < _FILLED * behind else at_rest
+
+
+def _with_more(use: float, added: float, count: float) -> dict[str, float]:
+    """Return what a limit says of the instances that scaling adds until the peak, if any."""
+    if added <= 1 + 1e-6:
+        return {}
+    return {"instances": count, "use_at_start": min(use * added, 1e9)}
 
 
 def limits_at(model: LoadModel, average: Settled, peak: Settled) -> list[LimitUse]:
@@ -518,7 +540,7 @@ def limits_at(model: LoadModel, average: Settled, peak: Settled) -> list[LimitUs
         peak: The steady state at peak load.
     """
     low, high = average.system, peak.system
-    most = _most_instances(model)
+    most = most_instances(model)
     connections = [math.inf] * len(model.pools)
     out: list[LimitUse] = []
     for s, station in enumerate(model.stations):
@@ -528,21 +550,26 @@ def limits_at(model: LoadModel, average: Settled, peak: Settled) -> list[LimitUs
             # What lasts is the baseline; the credits only help for a while.
             ratio = station.capacity / station.burst.baseline
             use_low, use_high = use_low * ratio, use_high * ratio
+        now, then = low.ready[station.pool], high.ready[station.pool]
         if station.towards >= 0:
             # How many connections are taken, not how full the service behind them is.
-            places = station.capacity * pool.instances
-            use_low, use_high = min(low.used[s] / places, 1.0), min(high.used[s] / places, 1.0)
+            use_low = min(low.used[s] / (station.capacity * now), 1.0)
+            use_high = min(high.used[s] / (station.capacity * then), 1.0)
         if use_low <= 0 and use_high <= 0:
             continue
-        grown = _grown(model, station.pool, most[station.pool]) if station.per_instance else 1.0
+        p = station.pool
+        grown = _grown(model, p, now, most[p]) if station.per_instance else 1.0
+        # The same between the instances that the group starts with and those at the peak.
+        added = _grown(model, p, pool.instances, then) if station.per_instance else 1.0
         if station.autoscale is not None:
-            grown = max(1.0, station.autoscale.max / station.capacity)
+            grown = max(1.0, station.autoscale.max / low.capacity[s])
+            added = high.capacity[s] / station.capacity
         until = grown / use_low if use_low > 0 else math.inf
         if station.towards >= 0:
             held = sum(
                 a.rate * low.held_at_rest[i].get(s, 0.0) for i, a in enumerate(model.actions)
             )
-            until = grown * station.capacity * pool.instances / held if held > 0 else math.inf
+            until = grown * station.capacity * now / held if held > 0 else math.inf
             if pool.workers is None:
                 until = _taken_until(model, low, set(low.model.stations[s].work), until,
                                      grown / max(low.use[s], 1e-12))  # fmt: skip
@@ -561,6 +588,7 @@ def limits_at(model: LoadModel, average: Settled, peak: Settled) -> list[LimitUs
                 unit=station.unit,
                 source=station.source,
                 account_wide=station.is_account_limit,
+                **_with_more(use_high, added, high.capacity[s] if station.autoscale else then),
             )
         )
     for p, pool in enumerate(model.pools):
@@ -569,8 +597,10 @@ def limits_at(model: LoadModel, average: Settled, peak: Settled) -> list[LimitUs
         if not named or low.worker_use[p] <= 0:
             continue
         function = elastic is not None and elastic.kind == "function"
-        grown = 1.0 if function else _grown(model, p, most[p])
-        room = elastic.high if function and elastic else (pool.workers or 1) * pool.instances
+        now, then = low.ready[p], high.ready[p]
+        grown = 1.0 if function else _grown(model, p, now, most[p])
+        added = 1.0 if function else _grown(model, p, pool.instances, then)
+        room = elastic.high if function and elastic else (pool.workers or 1) * now
         # What is full first may be the CPU; this is how far the places for requests go.
         busy = sum(
             a.rate * low.at_rest[i] / 1000 for i, a in enumerate(model.actions) if a.handler == p
@@ -596,6 +626,7 @@ def limits_at(model: LoadModel, average: Settled, peak: Settled) -> list[LimitUs
                 unit="requests at once",
                 source="lambda.account_concurrency" if function else "runtime setting",
                 account_wide=function,
+                **_with_more(high.occupied[p], added, then),
             )
         )
     # At the same load, what fills the places comes before the places.

@@ -246,6 +246,13 @@ answers some requests, hits and misses each get a curve of their own.
 `LoadResult.latency` holds these figures at average and at peak load. A limit over 100% has no
 steady state: the times are `null` and `limited_by` names the limit.
 
+Each level of load has the instances that scaling makes of it. Every rule of a group is asked, as in a
+simulation, how many instances it wants at what it sees, until none wants more or the group is at its most:
+with a target of 50% CPU, work for 3 CPUs gives 6 instances of one. Tables with autoscaling, serverless
+databases and platforms that run containers on demand are treated alike. A group never gets fewer
+here than it starts with. Pods are counted by the cluster's own fit. How long the new instances take, and
+what fails until then, only a load profile shows.
+
 ### A range near the limit
 
 Close to full, a queue lives from chance. Two measurements of the same system at 95% can differ by
@@ -687,7 +694,8 @@ a one-off event, if they stay all month. It is `null` when it is not known.
 |---|---|
 | `address`, `limit`, `label` | Where (for servers that share the work, their group, or the first of them when they are written one by one), the name of the limit, the same in words |
 | `members` | The resources of the group, empty for a part by itself |
-| `use_average`, `use_peak` | Share used; 1 is full. With credits, of what lasts for ever |
+| `use_average`, `use_peak` | Share used; 1 is full. With credits, of what lasts for ever. With the instances that scaling has at that load, if these are more than it starts with |
+| `instances`, `use_at_start` | The instances (or units of a table) at the peak, and the share the peak would use of those it starts with; `null` when scaling adds none |
 | `holds_until` | Multiple of the average load at which it is full with every instance scaling may add; `null` beyond 1,000 |
 | `capacity`, `unit`, `source` | What it takes now and where the figure comes from |
 | `account_wide` | It belongs to the account, not to this resource |
