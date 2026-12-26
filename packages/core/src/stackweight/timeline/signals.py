@@ -265,11 +265,24 @@ class Signals:
         if rule.metric == "requests" or (rule.metric == "balancer_use" and rule.rated > 0):
             came = self._requests(p, offered)
             return 1 / came if came > 0 else 0.0
+        if rule.metric in ("queue", "backlog") and self.system.ready[p] > 0:
+            return self._queue_varies(p, rule)
         cpu = self.model.pools[p].cpu
         if cpu is None or not _by_cpu(rule) or self.system.use[cpu] >= 1:
             return 0.0
         visits, _, spread = self.model.stations[cpu].mixed(list(offered))
         return (1 + spread) / visits if visits > 0 else 0.0
+
+    def _queue_varies(self, p: int, rule: Scaling) -> float:
+        """Return the same for the length of a queue, which is read at one moment.
+
+        Messages at work vary as a count does, and a line that comes and goes as much as it is long.
+        """
+        there, at_work = self.waiting(p), self._worked_on(p)
+        line = max(there - at_work, 0.0) * self.system.door_wobble[p]
+        read = there if rule.metric == "backlog" else line
+        varies = (at_work if rule.metric == "backlog" else 0.0) + line + line * line
+        return varies / (read * read) * rule.period if read > 0 else 0.0
 
     def waiting(self, p: int) -> float:
         """Return the events waiting for a pool."""

@@ -75,38 +75,50 @@ def test_a_rise_within_a_step_is_followed_as_in_short_ones(group: str, step: flo
     assert all(len(row) == len(long.times) for row in long.series.ready)
 
 
-@pytest.mark.parametrize("step", [120, 600])
-def test_a_queue_is_looked_at_closely_after_every_change(tmp_path: Path, step: int) -> None:
-    """Two workers do seven messages a second. With eight a second they are three for a while."""
+def pods_of_keda(tmp_path: Path, rate: float, work: str, aim: int, load: str) -> float:
+    """Return the average count of workers that take one message at a time, from 2 to 40."""
     worker = "kubernetes.kubernetes_deployment.shop/worker"
-    trigger = "- {type: aws-sqs-queue, metadata: {queueURL: https://sqs/jobs, queueLength: '10'}}"
+    queue = f"{{queueURL: https://sqs/jobs, queueLength: '{aim}'}}"
+    trigger = f"- {{type: aws-sqs-queue, metadata: {queue}}}"
     files = {
         "main.tf": 'resource "aws_sqs_queue" "jobs" { name = "jobs" }\n',
         "app.yaml": code.deployment("worker", cpu='"1"', limit='"2"')
         + "---" + code.scaled_object(trigger, name="worker", least=2, most=40),
     }  # fmt: skip
-    average = []
-    for length in (10, step):
-        text = f"""
+    text = f"""
 version: 1
-drivers: {{rate: {{kind: rate, value: 8, every: second}}}}
+drivers: {{rate: {{kind: rate, value: {rate}, every: second}}}}
 actions:
   go:
     rate: drivers.rate
     runs_on: {worker}
     request: {{steps: [{{do: queue_message, to: aws_sqs_queue.jobs, times: 0, wait: 0ms}},
-                      {{do: compute, time: 285ms}}]}}
+                      {{do: compute, time: {work}}}]}}
 runtime: [{{target: {worker}, concurrency: 1, ready_after: 0}}]
-load_profile:
-  {{kind: points, step: {length}, points: [[0, 0.5], [3600, 0.5], [7200, 1], [28800, 1]]}}
+load_profile: {{duration: 8h, {load}}}
 """
-        changes = pool_of(play(tmp_path / f"{length}", files, text), "worker").changes
-        ends = [at for at, *_ in changes[1:]] + [8 * HOUR]
-        lasted = (end - at for (at, *_), end in zip(changes, ends, strict=True))
-        whole = [n * s for (_, _, n, _), s in zip(changes, lasted, strict=True)]
-        average.append((2 * changes[0][0] + math.fsum(whole)) / (8 * HOUR))
+    changes = pool_of(play(tmp_path, files, text), "worker").changes
+    ends = [at for at, *_ in changes[1:]] + [8 * HOUR]
+    lasted = (end - at for (at, *_), end in zip(changes, ends, strict=True))
+    whole = [n * s for (_, _, n, _), s in zip(changes, lasted, strict=True)]
+    return (changes[0][1] * changes[0][0] + math.fsum(whole)) / (8 * HOUR)
+
+
+@pytest.mark.parametrize("step", [10, 120, 600])
+def test_a_queue_is_looked_at_closely_after_every_change(tmp_path: Path, step: int) -> None:
+    """Two workers do seven messages a second. With eight a second they are three for a while."""
+    load = f"kind: points, step: {step}, points: [[0, 0.5], [3600, 0.5], [7200, 1], [28800, 1]]"
     # Message by message, KEDA's own loop runs 3.42 pods on average.
-    assert average == pytest.approx([3.42, 3.42], rel=0.05)
+    assert pods_of_keda(tmp_path, 8, "285ms", 10, load) == pytest.approx(3.42, rel=0.05)
+
+
+def test_a_short_queue_goes_up_and_down_by_chance(tmp_path: Path) -> None:
+    """Five messages are at work on average, but the most at any reading of five minutes counts.
+
+    Message by message KEDA runs 10.6 of them. Without chance they were 7.9.
+    """
+    load = "kind: points, points: [[0, 1], [28800, 1]]"
+    assert pods_of_keda(tmp_path, 5, "1s", 1, load) == pytest.approx(10.6, rel=0.12)
 
 
 def test_a_group_that_stays_plays_whole_steps() -> None:

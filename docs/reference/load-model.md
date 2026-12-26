@@ -617,7 +617,8 @@ average, with a target of 50%, pass 55% in one reading of thirty. That adds a po
 highest reading of the last five minutes decides when pods go, it stays. The chance of each reading is
 that of a gamma figure, which leans to the high side. An instance is added when the chances since the last
 change add up to one such reading, and one is only taken away when the highest reading to expect in the time
-the rule looks back allows it. The same goes for a number of requests, which varies by itself.
+the rule looks back allows it. The same goes for a number of requests, which varies by itself, and for the
+length of a queue at one moment: messages at work vary as a count does, a line as much as it is long.
 
 Not modelled: the choice of Karpenter or a cluster autoscaler between machine types, sending quotas of
 SES (they differ per account), and the time limit of an API gateway's route.
