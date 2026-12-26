@@ -25,12 +25,13 @@ told=""
 
 say() { echo "stackweight: $*"; }
 
-# Stops with a message, and leaves it for the postgres container to repeat.
+# Stops with a message, and leaves it for the postgres container to repeat. What is half done goes,
+# so a full disk has room again.
 fail() {
   told=yes
   if [ "$mode" != start ]; then
-    mkdir -p "$work"
-    printf '%s\n' "$*" >"$work/problem"
+    rm -rf "${work:?}/copy" "${incoming:?}" || true
+    { mkdir -p "$work" && printf '%s\n' "$*" >"$work/problem"; } || true
   fi
   printf '\nstackweight: PostgreSQL 19 was not started.\n%s\nYour old data is unchanged.\nSee %s.\n\n' \
     "$*" "$guide" >&2
