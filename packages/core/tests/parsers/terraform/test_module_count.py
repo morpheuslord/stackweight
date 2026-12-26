@@ -1,4 +1,4 @@
-"""A module that nobody knows the number of is counted once, and that is said."""
+"""What is said of a module call: how often, when nobody knows, and arguments nobody takes."""
 
 from __future__ import annotations
 
@@ -44,3 +44,10 @@ def test_a_known_number_is_not(tmp_path: Path) -> None:
     stack = parse(tmp_path, "count = var.n", n=2)
     assert len(stack.resources) == 2
     assert stack.unknowns == []
+
+
+def test_an_argument_without_a_variable_is_told(tmp_path: Path) -> None:
+    stack = parse(tmp_path, 'count = 2\n  size = 5\n  name = "x"')
+    (warning,) = stack.warnings
+    assert (warning.code, warning.what) == ("module_argument_unknown", "module m")
+    assert "is given name, size, which it has no variable for" in warning.message

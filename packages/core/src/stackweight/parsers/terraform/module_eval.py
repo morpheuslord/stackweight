@@ -8,7 +8,7 @@ resources are still listed.
 from __future__ import annotations
 
 import os
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Final
@@ -381,6 +381,7 @@ class ModuleEvaluator:
             if k not in MODULE_META
             for found in (self.ev.evaluate_detailed(v, inst.scope),)
         }
+        self._arguments_nobody_takes(block, inputs.keys(), state.load(path))
         mapping = inst.body.get("providers")
         child = ModuleCall(
             config=state.load(path),
@@ -396,6 +397,27 @@ class ModuleEvaluator:
         result = ModuleEvaluator(state, child).run()
         reason = f"module output not available: {inst.address}.{{name}}"
         return ComputedObject(result.outputs, inst.address, reason), result.output_targets
+
+    def _arguments_nobody_takes(
+        self, block: RawBlock, given: Iterable[str], config: ModuleConfig
+    ) -> None:
+        """Warn about arguments the module has no variable for: mostly, a file of it is missing."""
+        known = {b.labels[0] for b in config.blocks if _is_variable(b)}
+        unknown = sorted(set(given) - known)
+        if not unknown or config.skipped:
+            return
+        what = f"module {block.labels[0]}"
+        warning = StackWarning(
+            code="module_argument_unknown",
+            message=(
+                f"{what} is given {', '.join(unknown)}, which it has no variable for. Terraform "
+                "refuses that. Check the name, and that every file of the module is there"
+            ),
+            origin=Origin(file=block.origin.file, line=block.origin.line),
+            what=what,
+        )
+        if warning not in self.state.warnings:
+            self.state.warnings.append(warning)
 
     def _unresolved(
         self, block: RawBlock, inst: ExpandedInstance, reason: str

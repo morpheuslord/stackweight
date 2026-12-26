@@ -328,6 +328,7 @@ jq -r '.warnings[] | "\(.code): \(.message)"' shop.json
 | `override_unmatched` | An override file changes a block that does not exist |
 | `reference_cycle`, `module_cycle` | Values or modules that need each other |
 | `module_missing` | The folder of a module is not there or outside the one that was read, so nothing it makes is counted |
+| `module_argument_unknown` | A module is given an argument that it has no variable for, which Terraform refuses. The name has a typo, or a file of the module is missing |
 | `unsupported_provider` | Resources of a provider that is not covered. They are left out |
 | `unknown_parameter` | A `--var` for a variable that the code does not declare |
 | `var_file_missing`, `var_file_outside_stack` | A `--var-file` was not found or not used |
