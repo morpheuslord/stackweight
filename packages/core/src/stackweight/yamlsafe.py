@@ -302,6 +302,52 @@ _TextTimestampLoader.yaml_implicit_resolvers = {
 }
 
 
+class _TerraformLoader(_LimitedLoader):
+    """Loader that reads unquoted values as Terraform's ``yamldecode`` does.
+
+    ``010`` is ten, ``0o10`` eight and ``1e3`` a thousand. ``22:30``, ``1_000``, ``0b11`` and
+    dates are text.
+    """
+
+
+def _terraform_whole(loader: yaml.SafeLoader, node: Node) -> int:
+    text = str(loader.construct_scalar(node))  # type: ignore[arg-type]
+    base = {"0x": 16, "0o": 8}.get(text[:2], 10)
+    return int(text, base)
+
+
+_TERRAFORM_VALUES: tuple[tuple[str, str, str], ...] = (
+    (
+        "bool",
+        r"y|Y|yes|Yes|YES|true|True|TRUE|on|On|ON|n|N|no|No|NO|false|False|FALSE|off|Off|OFF",
+        "yYnNtTfFoO",
+    ),
+    ("int", r"[-+]?[0-9]+|0o[0-7]+|0x[0-9a-fA-F]+", "-+0123456789"),
+    (
+        "float",
+        r"[-+]?(?:\.[0-9]+|[0-9]+(?:\.[0-9]*)?)(?:[eE][-+]?[0-9]+)?"
+        r"|[-+]?\.(?:inf|Inf|INF)|\.(?:nan|NaN|NAN)",
+        "-+0123456789.",
+    ),
+    ("null", r"~|null|Null|NULL|", "~nN\0"),
+    ("merge", r"<<", "<"),
+)
+_TerraformLoader.yaml_implicit_resolvers = {}
+for _name, _pattern, _first in _TERRAFORM_VALUES:
+    _TerraformLoader.add_implicit_resolver(
+        f"tag:yaml.org,2002:{_name}",
+        re.compile(rf"(?:{_pattern})\Z"),
+        [c.strip("\0") for c in _first],
+    )
+_TerraformLoader.add_constructor(
+    "tag:yaml.org,2002:int", _checked("a valid whole number", _terraform_whole)
+)
+_TerraformLoader.add_constructor(
+    "tag:yaml.org,2002:bool",
+    lambda loader, node: str(loader.construct_scalar(node)).lower() in ("y", "yes", "true", "on"),
+)
+
+
 def _construct_marked_map(loader: yaml.SafeLoader, node: Node) -> Iterator[MarkedDict]:
     data = MarkedDict()
     data.line = node.start_mark.line + 1
@@ -356,7 +402,9 @@ def _fast(loader_class: type[_LimitedLoader]) -> type[_FastLoader]:
 
 
 _FAST_LOADERS: dict[type[_LimitedLoader], type[_FastLoader]] = (
-    {loader: _fast(loader) for loader in _LOADERS.values()} if yaml.__with_libyaml__ else {}
+    {loader: _fast(loader) for loader in (*_LOADERS.values(), _TerraformLoader)}
+    if yaml.__with_libyaml__
+    else {}
 )
 
 
@@ -471,6 +519,7 @@ def load_yaml(
     max_alias_nodes: int = MAX_YAML_ALIAS_NODES,
     timestamps_as_text: bool = False,
     track_lines: bool = False,
+    terraform_values: bool = False,
 ) -> Any:  # noqa: ANN401
     """Load one YAML document as plain data.
 
@@ -482,6 +531,8 @@ def load_yaml(
         max_alias_nodes: Most nodes that aliases may add once expanded.
         timestamps_as_text: Keep dates and times as the text written.
         track_lines: Load mappings as :class:`MarkedDict` with their line.
+        terraform_values: Read unquoted values as Terraform does instead; the two options above
+            do not count then.
 
     Returns:
         The loaded value; ``None`` for an empty document.
@@ -495,6 +546,8 @@ def load_yaml(
     limits = _Limits(aliases=max_aliases, alias_nodes=max_alias_nodes, depth=max_depth)
     _check_limits(text, limits, max_bytes)
     loader_class = _LOADERS[timestamps_as_text, track_lines]
+    if terraform_values:
+        loader_class = _TerraformLoader
     return _load(text, limits, every=False, loader_class=loader_class)
 
 

@@ -81,7 +81,7 @@ def test_edge_values(expr, expected):
         'chunklist(["a"], -1)',
         "coalescelist([], [])",
         "concat(1)",
-        "element([1], -1)",
+        "element([], 0)",
         "flatten(1)",
         "keys([])",
         "length(1)",

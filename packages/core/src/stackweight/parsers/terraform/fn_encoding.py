@@ -1,8 +1,8 @@
 """Encoding and hashing functions.
 
 ``yamldecode`` reads untrusted text, so it goes through :mod:`stackweight.yamlsafe`, which
-limits aliases, their expansion, nesting and size and refuses unsafe tags. It does not turn
-timestamps into date objects, matching Terraform, which keeps them as strings.
+limits aliases, their expansion, nesting and size and refuses unsafe tags. Unquoted values are
+read by Terraform's rules, not by those of YAML 1.1.
 """
 
 from __future__ import annotations
@@ -127,7 +127,7 @@ def _key(key: object) -> str:
 def _yamldecode(*args: HclValue) -> HclValue:
     arity("yamldecode", args, 1)
     try:
-        data = load_yaml(to_string(args[0]), timestamps_as_text=True)
+        data = load_yaml(to_string(args[0]), terraform_values=True)
     except YamlLoadError as exc:
         raise EvalError(f"yamldecode: {exc}") from exc
     return _plain(data)

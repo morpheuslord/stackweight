@@ -141,7 +141,8 @@ def test_function_case(name, case, tmp_path):
         assert detail.value == Unknown.of(case["unknown"])
     else:
         assert detail.value == case["result"]
-        assert type(detail.value) is type(case["result"]) or isinstance(case["result"], float)
+        same_type = type(detail.value) is type(case["result"])
+        assert same_type or isinstance(case["result"], float | list)  # a set is a list here
     assert bool(detail.assumptions) is bool(case.get("assumed"))
 
 
