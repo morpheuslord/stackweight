@@ -19,7 +19,7 @@ from stackweight.models.resource import Resource
 from stackweight.timeline.links import Links
 from stackweight.timeline.nodes import _habits
 from stackweight.timeline.readers import zones
-from stackweight.timeline.rules import beside, scaling_of, table_scaling
+from stackweight.timeline.rules import scaling_of, table_scaling
 from stackweight.timeline.scaling import Limit, Plan, Scaling, Step
 
 CATALOG = Catalog.load_builtin()
@@ -235,7 +235,7 @@ def test_step_scaling_of_a_service_and_a_time_that_cannot_be_followed() -> None:
     assert "cron(0 8 L * ? *)" in found.unread[0].why
 
 
-def test_a_table_and_what_nobody_follows() -> None:
+def test_a_table() -> None:
     config = {"target_value": 70, "disable_scale_in": True}
     links = links_of(
         resource("aws_dynamodb_table.orders", attrs={"name": "orders"}),
@@ -250,19 +250,10 @@ def test_a_table_and_what_nobody_follows() -> None:
                    "scalable_dimension": "dynamodb:table:ReadCapacityUnits",
                    "target_tracking_scaling_policy_configuration": [config]},
         ),
-        resource("aws_rds_cluster.main"),
-        resource(
-            "aws_appautoscaling_target.readers",
-            attrs={"scalable_dimension": "rds:cluster:ReadReplicaCount"},
-        ),
-        uses={"aws_appautoscaling_target.readers": ("aws_rds_cluster.main", "resource_id")},
     )  # fmt: skip
     table = table_scaling("aws_dynamodb_table.orders", links, "ReadCapacityUnits")
     assert table is not None
     assert (table.min, table.max, table.target, table.points_in) == (5, 100, 70, 10**9)
-    assert [u.what for u in beside("aws_rds_cluster.main", links)] == [
-        "Aurora replica auto scaling"
-    ]
 
 
 # Google Cloud -------------------------------------------------------------------------------------

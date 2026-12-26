@@ -1,0 +1,55 @@
+# What changes its size by itself at AWS. The fields are those of stackweight.timeline.listed.Listed.
+- type: aws_rds_cluster
+  what: Aurora replica auto scaling
+  state: named
+  by: aws_appautoscaling_target
+  dimension: rds:cluster:ReadReplicaCount
+  least: min_capacity
+  most: max_capacity
+  unit: readers
+  why: it adds readers, and the load doesn't say which statements they may answer
+  source: https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/Aurora.Integrating.AutoScaling.html
+  read: 2026-12-26
+- type: aws_lambda_function
+  what: scaling of provisioned concurrency
+  state: named
+  by: aws_appautoscaling_target
+  dimension: lambda:function:ProvisionedConcurrency
+  least: min_capacity
+  most: max_capacity
+  unit: environments
+  why: it changes how many environments are kept ready, which the load takes as they start
+  source: https://docs.aws.amazon.com/autoscaling/application/userguide/services-that-can-integrate-lambda.html
+  read: 2026-12-26
+- type: aws_elasticache_replication_group
+  what: ElastiCache auto scaling
+  state: named
+  by: aws_appautoscaling_target
+  dimension: elasticache:replication-group
+  least: min_capacity
+  most: max_capacity
+  unit: shards or replicas
+  why: it adds shards or replicas over many minutes; the cache here keeps its size
+  source: https://docs.aws.amazon.com/autoscaling/application/userguide/services-that-can-integrate-elasticache.html
+  read: 2026-12-26
+- type: aws_sagemaker_endpoint
+  what: SageMaker auto scaling
+  state: named
+  by: aws_appautoscaling_target
+  dimension: sagemaker:variant
+  least: min_capacity
+  most: max_capacity
+  unit: instances
+  why: the load has no model endpoints
+  source: https://docs.aws.amazon.com/autoscaling/application/userguide/services-that-can-integrate-sagemaker.html
+  read: 2026-12-26
+- type: aws_msk_cluster
+  what: broker storage
+  state: named
+  by: aws_appautoscaling_target
+  dimension: kafka:broker-storage
+  most: max_capacity
+  unit: GiB for each broker
+  why: it changes disks, not what brokers can do
+  source: https://docs.aws.amazon.com/msk/latest/developerguide/msk-autoexpand-details.html
+  read: 2026-12-26
