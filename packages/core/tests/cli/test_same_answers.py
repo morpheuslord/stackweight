@@ -219,11 +219,14 @@ def test_what_a_template_leaves_out_is_named(files: list[Path], tmp_path: Path) 
 
 
 def _without_flows(estimate: dict[str, Any]) -> dict[tuple[str, str], Decimal]:
-    return {
-        (i["address"], i["component_id"]): Decimal(i["monthly_usd"])
-        for i in estimate["line_items"]
-        if i["flow"] is None and i["monthly_usd"] is not None
-    }
+    """Return what is paid besides traffic between parts, and the free part of that traffic."""
+    out: dict[tuple[str, str], Decimal] = {}
+    for i in estimate["line_items"]:
+        free_traffic = i["rule_id"] == "aws.free.internet_egress"
+        if i["flow"] is None and i["monthly_usd"] is not None and not free_traffic:
+            key = (i["address"], i["component_id"])
+            out[key] = out.get(key, Decimal(0)) + Decimal(i["monthly_usd"])
+    return out
 
 
 def test_every_command_gives_the_same_total_and_the_same_limit(
