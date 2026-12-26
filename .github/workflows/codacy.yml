@@ -25,7 +25,7 @@ permissions:
 jobs:
   analyse:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 20
     permissions:
       contents: read
       security-events: write
@@ -38,57 +38,28 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # Codacy's image is run directly. Its action does the same, but first downloads a script from
+      # raw.githubusercontent.com in every job, and that server refuses GitHub's runners now and then
+      # for longer than a job can wait. The digest is that of codacy/codacy-analysis-cli:7.9.25.
       - name: Run ${{ matrix.tool }} through the Codacy analysis CLI
-        id: scan
-        # Its script and images come over the network, which fails now and then: tried twice more below.
-        continue-on-error: true
-        uses: codacy/codacy-analysis-cli-action@562ee3e92b8e92df8b67e0a5ff8aa8e261919c08 # v4.4.7
-        with:
-          project-token: ${{ secrets.CODACY_PROJECT_TOKEN }}
-          tool: ${{ matrix.tool }}
-          verbose: true
-          output: results.sarif
-          format: sarif
-          gh-code-scanning-compat: true
-          # Report everything here; the last step fails the job on findings.
-          max-allowed-issues: 2147483647
-          upload: false
-      # An outage of a minute fails a second try that comes at once, so each one waits first. The last
-      # try is allowed to fail the job.
-      - name: Wait a minute if that failed
-        if: steps.scan.outcome == 'failure'
-        run: sleep 60
-      - name: Run ${{ matrix.tool }} once more if that failed
-        id: again
-        if: steps.scan.outcome == 'failure'
-        continue-on-error: true
-        uses: codacy/codacy-analysis-cli-action@562ee3e92b8e92df8b67e0a5ff8aa8e261919c08 # v4.4.7
-        with:
-          project-token: ${{ secrets.CODACY_PROJECT_TOKEN }}
-          tool: ${{ matrix.tool }}
-          verbose: true
-          output: results.sarif
-          format: sarif
-          gh-code-scanning-compat: true
-          # Report everything here; the last step fails the job on findings.
-          max-allowed-issues: 2147483647
-          upload: false
-      - name: Wait three minutes if that failed too
-        if: steps.again.outcome == 'failure'
-        run: sleep 180
-      - name: Run ${{ matrix.tool }} a last time if that failed too
-        if: steps.again.outcome == 'failure'
-        uses: codacy/codacy-analysis-cli-action@562ee3e92b8e92df8b67e0a5ff8aa8e261919c08 # v4.4.7
-        with:
-          project-token: ${{ secrets.CODACY_PROJECT_TOKEN }}
-          tool: ${{ matrix.tool }}
-          verbose: true
-          output: results.sarif
-          format: sarif
-          gh-code-scanning-compat: true
-          # Report everything here; the last step fails the job on findings.
-          max-allowed-issues: 2147483647
-          upload: false
+        env:
+          CODACY_CODE: ${{ github.workspace }}
+          CODACY_PROJECT_TOKEN: ${{ secrets.CODACY_PROJECT_TOKEN }}
+          IMAGE: codacy/codacy-analysis-cli@sha256:339e0103e28804f9d76aff34503e505440e5d5b42f5dd70dae73b592ea87826a
+          TOOL: ${{ matrix.tool }}
+        run: |
+          # Everything is reported here; the last step fails the job on findings.
+          scan() {
+            docker run --rm --env CODACY_CODE --env CODACY_PROJECT_TOKEN \
+              --volume /var/run/docker.sock:/var/run/docker.sock \
+              --volume "$CODACY_CODE:$CODACY_CODE" --volume /tmp:/tmp \
+              "$IMAGE" analyze --tool "$TOOL" --directory "$CODACY_CODE" \
+              --skip-commit-uuid-validation --commit-uuid "$GITHUB_SHA" --verbose \
+              --format sarif --output "$CODACY_CODE/results.sarif" --gh-code-scanning-compat \
+              --max-allowed-issues 2147483647
+          }
+          # Pulling the two images can fail, so it is tried once more.
+          scan || { echo "::warning::$TOOL failed, trying once more in 30 seconds"; sleep 30; scan; }
       # The CLI can write several runs even for one tool, and code scanning takes one run per
       # category, so the runs are merged: rules by id, results with ruleIndex dropped (it points
       # into a run's own rule list, which no longer holds once the lists are merged).
