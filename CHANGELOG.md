@@ -286,6 +286,8 @@ came before it are summed up in its entry.
 
 ### Fixed
 
+- `prices fetch --region` stops at a name that is no region and offers the one that is nearest. It
+  wrote a file without prices. A region that has no prices of its own gives a warning.
 - Burstable databases (T3, T4g, Aurora too) and EKS nodes pay for the CPU time a load takes above their
   baseline, as machines do. A `db.t4g.medium` that uses one of its two vCPUs is $32.85 a month more
   in Mumbai. The T8i and T9g families are known.
