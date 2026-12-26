@@ -131,8 +131,9 @@ PYTHONPATH=../../packages/core/tests uv run python cluster.py --json cluster.jso
 
 It needs a Docker that runs privileged containers. A container in a container may often not lower its OOM
 score, which the kubelet asks for with the first container of every pod, so containerd is told not to try
-(`restrict_oom_score_adj`). The machine itself
-is not changed: the kubelet makes its control groups below those of its own container.
+(`restrict_oom_score_adj`). The machine itself is not changed: the kubelet makes its control groups below
+those of its own container. The workflow "Real cluster" does the same on a runner of GitHub, when it is
+started by hand, and keeps the tables as an artifact.
 
 ## Against a simulator
 
