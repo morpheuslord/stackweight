@@ -59,6 +59,16 @@ async def test_a_new_comparison_is_worked_out_by_the_worker(repo: Repo) -> None:
     assert nothing.status_code == 404
 
 
+async def test_scans_with_a_provider_without_prices_are_compared(repo: Repo) -> None:
+    topic = 'resource "google_pubsub_topic" "orders" {\n  name = "orders"\n}\n'
+    await repo.commit(code(server(), topic))
+    await repo.commit(code(server(size="t3.small"), topic))
+    rows = (await repo.get("history"))["rows"]
+    assert [r["comparison"] for r in rows] == ["ready", "none"]
+    status, change, _ = await _asked(repo, "changes?from=1&to=2")
+    assert (status, change["delta_usd"]) == (200, "7.3000000000000000")
+
+
 async def test_a_price_pull_leaves_a_stored_comparison_alone(repo: Repo) -> None:
     await repo.commit(code(server()))
     await repo.commit(code(server(size="t3.small")))

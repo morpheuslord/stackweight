@@ -316,6 +316,10 @@ simulation of every request gives, and brings the result to pull requests and al
   sideways.
 - The same alert can't be added twice, which sent every message twice.
 - After too many tries, the message says in how many minutes to try again.
+- Two scans could not be compared on the server when a provider in them had no price list, such as Google
+  Cloud without an API key. They are compared now, with that provider's parts named as not priced.
+- What a free allowance or a plan's credit takes off is counted with the kind of cost it covers. A stack
+  whose only traffic was free showed a negative sum under `usage` in `by_category`.
 - When a value can't be evaluated in the workspace, or the server is away for a moment, the last result and
   the sliders stay, so that the value can be put right. The whole page went before.
 - A YAML file with a date that does not exist, such as `2026-13-45`, a number or `true` that is none, or

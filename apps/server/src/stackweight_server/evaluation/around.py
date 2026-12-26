@@ -26,6 +26,7 @@ from stackweight_server.db.models.enums import SnapshotStatus
 from stackweight_server.evaluation.evaluator import EvaluationInputs
 from stackweight_server.evaluation.inputs import project_benchmarks, system_settings
 from stackweight_server.org_settings import OrgSettings
+from stackweight_server.pricing.pg_source import NO_SNAPSHOT
 from stackweight_server.project_settings import ProjectSettings
 
 
@@ -38,7 +39,8 @@ class Around(BaseModel):
         org: The organisation's settings.
         system: The project's decisions about its deployments, as canonical JSON.
         benchmarks: The project's own measurements.
-        snapshots: The price list per provider that had one.
+        snapshots: The price list per provider. An evaluation keeps ``none`` for a provider that
+            had none.
     """
 
     model_config = ConfigDict(extra="ignore")
@@ -84,7 +86,7 @@ async def inputs_of(db: AsyncSession, around: Around) -> EvaluationInputs:
         if around.load_version is not None
         else None
     )
-    wanted = [uuid.UUID(s) for s in around.snapshots.values()]
+    wanted = [uuid.UUID(s) for s in around.snapshots.values() if s != NO_SNAPSHOT]
     kept = await db.execute(
         select(PriceSnapshot.provider, PriceSnapshot.id).where(
             PriceSnapshot.id.in_(wanted),
