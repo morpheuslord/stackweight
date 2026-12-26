@@ -18,6 +18,7 @@ __all__ = [
     "EBS_BASELINE",
     "FACTS",
     "NETWORK_BASELINE_GBPS",
+    "UNLIMITED_AWS",
     "Basis",
     "BurstableSize",
     "Fact",
@@ -659,12 +660,15 @@ BURSTABLE_AWS: Final[dict[str, BurstableSize]] = {
     "t2.xlarge": _t(0.225, 54, 120),
     "t2.2xlarge": _t(0.17, 81.6, 240),
     **{f"{family}.{size}": v for family in ("t3", "t3a", "t4g") for size, v in _T3.items()},
+    **{f"{f}.{s}": _T3[s] for f in ("t8i", "t9g") for s in ("nano", "micro", "small", "medium")},
 }
 """CPU credits per T size: baseline, earned per hour, most kept, launch credits (T2 only).
 
 Source: "Key concepts for burstable performance instances" and "Standard mode concepts" in the
-Amazon EC2 User Guide, read 2026-12-25.
+Amazon EC2 User Guide, read 2026-12-26.
 """
+UNLIMITED_AWS: Final = ("t3.", "t3a.", "t4g.", "t8i.", "t9g.")
+"""Families that run in unlimited mode unless told otherwise. T2 has to be told to."""
 
 
 def _b(percent: float, initial: float, banked: float, most: float) -> BurstableSize:

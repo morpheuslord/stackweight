@@ -402,6 +402,7 @@ class Fitter:
         for number, prepared in enumerate(self.clusters):
             hours = [self._moment(number, prepared, usage, s) for s in (profile or (1.0,))]
             self._record(prepared, hours, usage, result)
+            self._cpu_time(prepared, hours, usage, profile or (1.0,), result)
         return result
 
     def moment(
@@ -602,6 +603,30 @@ class Fitter:
                 notes=list(prepared.notes),
             )
         )
+
+    def _cpu_time(
+        self,
+        prepared: Prepared,
+        hours: Sequence[Moment],
+        usage: Mapping[str, Mapping[str, object]],
+        profile: Sequence[float],
+        result: Fitted,
+    ) -> None:
+        """Say how much CPU time a second the pods take of each pool with burst credits."""
+        for index, pool in enumerate(prepared.pools):
+            machine = pool.machine
+            if not isinstance(machine, str) or not machine.startswith("t"):
+                continue
+            taken = nodes = 0.0
+            for hour, scale in zip(hours, profile, strict=True):
+                nodes += hour.packed.nodes[index]
+                for (address, at), pods in hour.packed.placed.items():
+                    if at == index and pods and address in hour.pods:
+                        cores = Use.of(usage.get(address, {}), scale).cpu
+                        taken += cores * pods / max(hour.pods[address].count, 1)
+            figures = result.figures.setdefault(pool.address, {})
+            figures.setdefault("nodes", nodes / len(hours))
+            figures["cpu_ms_per_s"] = 1000 * taken / len(hours)
 
     @staticmethod
     def _why_unknown(prepared: Prepared, hours: Sequence[Moment]) -> str | None:

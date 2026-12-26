@@ -217,7 +217,7 @@ def _aws_size(group: Group, links: Links) -> None:
         for template in links.used_by(group.address, "aws_launch_template"):
             own = at(links.attrs(template), "credit_specification", "cpu_credits")
             asked = asked or text(own)
-        # T3, T3a and T4g start in unlimited mode, T2 in standard mode, unless told otherwise.
+        # All start in unlimited mode but T2, unless told otherwise.
         group.unlimited = asked == "unlimited" or (asked is None and not machine.startswith("t2."))
     baseline = NETWORK_BASELINE_GBPS.get(machine)
     if baseline is not None:

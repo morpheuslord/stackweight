@@ -15,6 +15,11 @@
   via: [launch_template, mixed_instances_policy]
   target: aws_launch_template
   value: attrs.credit_specification
+- type: aws_eks_node_group
+  attribute: credit_specification
+  via: [launch_template]
+  target: aws_launch_template
+  value: attrs.credit_specification
 - type: aws_autoscaling_group
   attribute: root_volume_size
   via: [launch_template, mixed_instances_policy]

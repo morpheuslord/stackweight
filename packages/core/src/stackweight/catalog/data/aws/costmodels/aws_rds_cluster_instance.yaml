@@ -32,6 +32,18 @@ components:
       filters:
         databaseEngine: "${attrs.engine == 'aurora-postgresql' ? 'Aurora PostgreSQL' : 'Aurora MySQL'}"
         usagetype_name: "${has(attrs.storage_type) && attrs.storage_type == 'aurora-iopt1' ? 'Aurora:ServerlessV2IOOptimizedUsage' : 'Aurora:ServerlessV2Usage'}"
+  - id: cpu_credits
+    unit: vCPU-hour
+    quantity: "usage.cpu_credit_vcpu_hours_per_month"
+    usage_keys: [cpu_credit_vcpu_hours_per_month]
+    when: "attrs.instance_class.startsWith('db.t3.') || attrs.instance_class.startsWith('db.t4g.')"
+    filters_checked: 2026-12-26
+    price:
+      service: AmazonRDS
+      filters:
+        productFamily: CPU Credits
+        databaseEngine: "${attrs.engine == 'aurora-postgresql' ? 'Aurora PostgreSQL' : 'Aurora MySQL'}"
+        usagetype_suffix: "CPUCredits:${attrs.instance_class.startsWith('db.t3.') ? 'db.t3' : 'db.t4g'}"
   - id: database_insights
     unit: vCPU-hour
     quantity: "month_hours * spec.vcpu"

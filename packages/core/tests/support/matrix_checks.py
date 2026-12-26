@@ -31,6 +31,7 @@ __all__ = [
     "evaluator",
     "holds",
     "in_region",
+    "lines_of",
     "official_rows",
     "price_source",
     "read",
@@ -42,7 +43,7 @@ _SNAPSHOTS: Final = Path(__file__).parents[1] / "fixtures" / "pricing" / "snapsh
 _AT: Final = datetime(2026, 12, 25, tzinfo=UTC)
 
 
-def _lines(path: Path) -> Iterable[PriceRow]:
+def lines_of(path: Path) -> Iterable[PriceRow]:
     for line in path.read_text(encoding="utf-8").splitlines():
         data = json.loads(line)
         if "sku" in data:
@@ -55,8 +56,8 @@ def official_rows() -> tuple[PriceRow, ...]:
     found: dict[tuple[object, ...], PriceRow] = {}
     kubernetes = [_SNAPSHOTS / f"{p}_kubernetes.rows.jsonl" for p in HOME_REGION]
     extracts = [row for provider in HOME_REGION for row in price_rows(provider)]
-    whole = _lines(REALISM / "prices" / "whole_systems.jsonl")
-    for row in [*whole, *extracts, *(r for path in kubernetes for r in _lines(path))]:
+    whole = lines_of(REALISM / "prices" / "whole_systems.jsonl")
+    for row in [*whole, *extracts, *(r for path in kubernetes for r in lines_of(path))]:
         key = (row.provider, row.region, row.service, row.sku, row.term, row.tier_start)
         found.setdefault(key, row)
     return tuple(found.values())

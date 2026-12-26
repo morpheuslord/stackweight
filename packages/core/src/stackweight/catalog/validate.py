@@ -15,7 +15,9 @@ from stackweight.kubernetes.describe import WORKLOAD_TYPES
 from stackweight.kubernetes.replicas import SCALING_KEYS
 from stackweight.pricing.selector import PriceSelector
 
-BURSTABLE_TYPES: Final = frozenset({"aws_instance", "aws_autoscaling_group"})
+BURSTABLE_TYPES: Final = frozenset(
+    {"aws_instance", "aws_autoscaling_group", "aws_db_instance", "aws_rds_cluster_instance"}
+)
 """Machines whose CPU credits are worked out from the CPU time they need (``estimate/derived``)."""
 
 COMPONENT_ROOTS: Final = frozenset(

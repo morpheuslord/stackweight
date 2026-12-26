@@ -286,6 +286,9 @@ came before it are summed up in its entry.
 
 ### Fixed
 
+- Burstable databases (T3, T4g, Aurora too) and EKS nodes pay for the CPU time a load takes above their
+  baseline, as machines do. A `db.t4g.medium` that uses one of its two vCPUs is $32.85 a month more
+  in Mumbai. The T8i and T9g families are known.
 - Losing a zone takes servers away: the others answer at their usual speed and share the work, and what
   is needed is said as a share of what is left. All of them worked at half speed instead. An event on
   one server of a group leaves the others alone.
