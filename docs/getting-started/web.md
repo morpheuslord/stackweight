@@ -200,6 +200,10 @@ requests.
   example), with no counted request alongside.
 - The top three bottlenecks carry their rank. Rank 1, marked "full first", is full before the others when the
   load grows, with every instance its scaling may add.
+- What scales has a row of slots, here and in every other map. At rest a solid slot is an instance it starts
+  with and a grey one is added by the peak; the utilisation is the one with both. The inspector also says what
+  it would be with the count it starts with. Press play, or pick a moment, to see instances start and leave.
+  A folded zone or group adds up the slots of what is inside.
 - Resources the definition sends no traffic to are listed under "Not on a traffic path", managed
   ones first. Pick one to open it in the inspector.
 
