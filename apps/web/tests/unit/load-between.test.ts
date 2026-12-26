@@ -12,6 +12,7 @@ const answer = (over: Partial<Answer>): Answer => ({
   p99_ms: 200,
   parts: [],
   limited_by: [],
+  routes: [],
   complete: true,
   certain: true,
   mean_low_ms: null,

@@ -29,6 +29,32 @@ describe("requests view", () => {
     expect(onSelect).toHaveBeenCalledWith("aws_db_instance.main");
   });
 
+  it("names the rule and the share of every group that handles a request", async () => {
+    const send = mockEvaluation.load.requests.find((r) => r.action === "send_message");
+    const way = send?.routes?.[0];
+    if (!send || !way) throw new Error("no send_message request with a route");
+    const first = { ...way, at: ["aws_instance.api[0]"], share: 0.9 };
+    const routes = [
+      first,
+      { ...first, at: ["aws_instance.api[1]"], share: 0.1 },
+      { ...first, at: ["aws_instance.api[2]"], share: 0.5, is_copy: true },
+      { ...first, at: [], share: 0, missing: "aws_lb_target_group.next" },
+    ];
+    const requests = [{ ...send, routes }];
+    const evaluation = { ...mockEvaluation, load: { ...mockEvaluation.load, requests } };
+    const onSelect = vi.fn();
+    render(<RequestsView view={graph} evaluation={evaluation} onSelect={onSelect} />);
+    const table = screen.getByRole("table", { name: "Where the rules in the code send it" });
+    expect(within(table).getByText("90%")).toBeInTheDocument();
+    expect(within(table).getByText("10%")).toBeInTheDocument();
+    expect(within(table).getByText("a copy, nobody waits for it")).toBeInTheDocument();
+    expect(within(table).getByText(/nothing is registered with/)).toBeInTheDocument();
+    expect(within(table).getAllByText("aws_lb_listener.https, default action")).toHaveLength(4);
+    const handled = within(table).getAllByRole("button");
+    await userEvent.click(handled[0] as HTMLElement);
+    expect(onSelect).toHaveBeenCalledWith("aws_instance.api[0]");
+  });
+
   it("says how to spell a request out when none is", () => {
     const bare = { ...mockEvaluation, load: { ...mockEvaluation.load, requests: [] } };
     render(<RequestsView view={graph} evaluation={bare} onSelect={vi.fn()} />);

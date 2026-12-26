@@ -93,6 +93,10 @@ export interface LoadFlowLink {
   per_second: number;
   by_driver: Record<string, number>;
   operations: string[];
+  /** The rules of a balancer that sent the requests this way, each with its share. */
+  rules: string[];
+  /** The share a balancer's rules give this way, when they divide the requests. */
+  divided: number | null;
   /** Vertical offsets of the ends from the node centres, so links stack like a Sankey. */
   sourceOffset: number;
   targetOffset: number;
@@ -152,6 +156,46 @@ export function linkWidth(value: number, max: number, min = max): number {
 export function linkLabel(link: Pick<LoadFlowLink, "kind" | "per_second">, value?: number): string {
   const v = value ?? link.per_second;
   return link.kind === "data" ? bytesPerSecond(v) : `${count(v)}/s`;
+}
+
+export interface RuleShare {
+  /** "aws_lb_listener.https, default action: 90%". */
+  rules: string[];
+  shares: number[];
+}
+
+/** What the balancers' rules say about each way between two ends, keyed "source target". */
+export function ruleShares(load: LoadResult): Map<string, RuleShare> {
+  const out = new Map<string, RuleShare>();
+  const add = (from: string, to: string, rule: string, share: number) => {
+    const key = `${from}\u0000${to}`;
+    const known = out.get(key) ?? { rules: [], shares: [] };
+    const said = `${rule}: ${percent(share)}`;
+    if (!known.rules.includes(said)) known.rules.push(said);
+    known.shares.push(share);
+    out.set(key, known);
+  };
+  for (const r of load.requests)
+    for (const way of r.routes ?? []) {
+      const rule = way.rules.at(-1);
+      if (!rule || way.standby) continue;
+      for (const from of way.path.at(-1) ?? [])
+        for (const to of way.at)
+          add(from, to, `${rule.source}, ${rule.label}`, way.share / way.at.length);
+    }
+  for (const hop of load.hop_shares ?? [])
+    for (const h of load.hops) {
+      const share = hop.shares[h.target];
+      if (share !== undefined) add(h.source, h.target, hop.source, share);
+    }
+  return out;
+}
+
+/** The share to print on a link: only where rules divide, and all agree on it. */
+function dividedBy(found: RuleShare | undefined): number | null {
+  const first = found?.shares[0];
+  if (first === undefined || first >= 0.9995) return null;
+  return found?.shares.every((s) => Math.abs(s - first) < 1e-6) ? first : null;
 }
 
 function bytesPerSecond(v: number): string {
@@ -518,6 +562,9 @@ export function buildLoadFlow(view: GraphView, load: LoadResult): LoadFlowModel 
   const requestRates = acc.filter((l) => l.kind === "requests").map((l) => l.per_second);
   const maxRequests = Math.max(0, ...requestRates);
   const minRequests = Math.min(maxRequests, ...requestRates);
+  const ruled = ruleShares(load);
+  const ruleOf = (l: Acc) =>
+    l.kind === "requests" ? ruled.get(`${l.source}\u0000${l.target}`) : undefined;
   const links: LoadFlowLink[] = acc
     .map((l) => ({
       id: `${l.source}->${l.target}${l.kind === "data" ? ":data" : ""}`,
@@ -527,6 +574,8 @@ export function buildLoadFlow(view: GraphView, load: LoadResult): LoadFlowModel 
       per_second: l.per_second,
       by_driver: l.by_driver,
       operations: [...l.operations].sort(),
+      rules: ruleOf(l)?.rules ?? [],
+      divided: dividedBy(ruleOf(l)),
       sourceOffset: 0,
       targetOffset: 0,
       width: l.kind === "data" ? DATA_WIDTH : linkWidth(l.per_second, maxRequests, minRequests),

@@ -2755,6 +2755,7 @@ export interface components {
          *         mean_high_ms: The high end of it.
          *         p95_low_ms: The low end of the 95th percentile.
          *         p95_high_ms: The high end of it.
+         *         routes: The same by group, when the requests go to several.
          */
         ActionLatency: {
             /** Action */
@@ -2801,6 +2802,11 @@ export interface components {
             p95_low_ms?: number | null;
             /** P95 High Ms */
             p95_high_ms?: number | null;
+            /**
+             * Routes
+             * @default []
+             */
+            routes: components["schemas"]["RouteLatency"][];
         };
         /**
          * ActionSeries
@@ -2821,6 +2827,7 @@ export interface components {
          *             than 85% busy and chance decides; the same figure elsewhere. None when that never
          *             happens.
          *         p95_high_ms: The high end of it.
+         *         routes: Who gets how many of its requests, when several groups do.
          */
         ActionSeries: {
             /** Action */
@@ -2850,6 +2857,11 @@ export interface components {
             p95_low_ms?: number[] | null;
             /** P95 High Ms */
             p95_high_ms?: number[] | null;
+            /**
+             * Routes
+             * @default []
+             */
+            routes: components["schemas"]["RouteSeries"][];
         };
         Address: string;
         /**
@@ -5923,6 +5935,28 @@ export interface components {
             };
         };
         /**
+         * HopShare
+         * @description The shares of a relation's hop that the definition leaves out and a rule gives.
+         *
+         *     Attributes:
+         *         relation: The relation's position in ``relations``.
+         *         hop: The hop's position, 1 for the first ``then``.
+         *         source: The rule.
+         *         shares: The share of each address.
+         */
+        HopShare: {
+            /** Relation */
+            relation: number;
+            /** Hop */
+            hop: number;
+            /** Source */
+            source: string;
+            /** Shares */
+            shares: {
+                [key: string]: number;
+            };
+        };
+        /**
          * InstanceOrgOut
          * @description An organisation as an instance administrator sees it.
          */
@@ -6677,6 +6711,7 @@ export interface components {
          *         latency: How long each action takes at average and at peak load, queueing included
          *             (see :mod:`stackweight.timeline.steady`).
          *         limits: Every limit the load meets, the one that is full first at the top.
+         *         hop_shares: Shares of relations' hops that come from the code's balancers.
          */
         LoadResult: {
             routing: components["schemas"]["RoutingResult"];
@@ -6734,6 +6769,11 @@ export interface components {
              * @default []
              */
             limits: components["schemas"]["LimitUse"][];
+            /**
+             * Hop Shares
+             * @default []
+             */
+            hop_shares: components["schemas"]["HopShare"][];
         };
         /**
          * LoadScene
@@ -8000,6 +8040,7 @@ export interface components {
          *         usd_per_million: That cost per million requests.
          *         unpriced: What the request uses that has a part with no known price, so the costs
          *             leave it out.
+         *         routes: Where the requests go and which rule sends them there, when the code says it.
          */
         RequestTrace: {
             /** Action */
@@ -8036,6 +8077,8 @@ export interface components {
             usd_per_million?: string | null;
             /** Unpriced */
             unpriced?: string[];
+            /** Routes */
+            routes?: components["schemas"]["RouteTrace"][];
         };
         /**
          * Resource
@@ -8304,6 +8347,122 @@ export interface components {
             known: boolean;
             /** Policy */
             policy?: string | null;
+        };
+        /**
+         * RouteLatency
+         * @description How long the requests take that go to one of an action's groups.
+         *
+         *     Attributes:
+         *         to: What handles them.
+         *         share: The part of the action's requests that goes there.
+         *         mean_ms: Their average; None when some limit on the way is over 100%.
+         *         p95_ms: 95% of them are faster.
+         *         is_copy: They are copies, whose answers nobody waits for.
+         *         limited_by: The limits over 100%.
+         */
+        RouteLatency: {
+            /** To */
+            to: string;
+            /** Share */
+            share: number;
+            /** Mean Ms */
+            mean_ms: number | null;
+            /** P95 Ms */
+            p95_ms: number | null;
+            /**
+             * Is Copy
+             * @default false
+             */
+            is_copy: boolean;
+            /**
+             * Limited By
+             * @default []
+             */
+            limited_by: string[];
+        };
+        /**
+         * RouteRule
+         * @description A rule that sent a request on.
+         *
+         *     Attributes:
+         *         source: The resource that has it.
+         *         label: Which of its rules, such as ``priority 10`` or ``default action``.
+         */
+        RouteRule: {
+            /** Source */
+            source: string;
+            /** Label */
+            label: string;
+        };
+        /**
+         * RouteSeries
+         * @description The requests of an action that go to one of its groups, over time.
+         *
+         *     Attributes:
+         *         to: What handles them.
+         *         is_copy: They are copies, whose answers nobody waits for.
+         *         attempts_per_s: How many come a second, retries included.
+         *         error_rate: Share of them that fail.
+         *         p95_ms: 95% of their answers are faster.
+         */
+        RouteSeries: {
+            /** To */
+            to: string;
+            /**
+             * Is Copy
+             * @default false
+             */
+            is_copy: boolean;
+            /** Attempts Per S */
+            attempts_per_s: number[];
+            /** Error Rate */
+            error_rate: number[];
+            /** P95 Ms */
+            p95_ms: number[];
+        };
+        /**
+         * RouteTrace
+         * @description One way that the requests of an action take, read from the rules in the code.
+         *
+         *     Attributes:
+         *         path: The addresses they pass, one list per hop.
+         *         at: The addresses that handle them.
+         *         share: The part of the action's requests; for copies, the part that is copied.
+         *         per_s_avg: Requests per second at average load.
+         *         rules: What sent them there, from the client inwards.
+         *         is_copy: They are copies of requests that another group answers.
+         *         standby: Nothing goes there until another group has no healthy instance.
+         *         answered: What the last balancer answers by itself, when no server is reached.
+         *         missing: Where the rule sends them when the code registers nothing there.
+         *         usd_per_month: Their part of the monthly cost of what they use.
+         */
+        RouteTrace: {
+            /** Path */
+            path: string[][];
+            /** At */
+            at: string[];
+            /** Share */
+            share: number;
+            /** Per S Avg */
+            per_s_avg: number;
+            /** Rules */
+            rules: components["schemas"]["RouteRule"][];
+            /**
+             * Is Copy
+             * @default false
+             */
+            is_copy: boolean;
+            /**
+             * Standby
+             * @default false
+             */
+            standby: boolean;
+            /** Answered */
+            answered?: string | null;
+            /** Missing */
+            missing?: string | null;
+            /** Usd Per Month */
+            usd_per_month?: string | null;
         };
         /**
          * RoutingResult

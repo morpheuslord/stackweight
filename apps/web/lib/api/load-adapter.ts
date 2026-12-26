@@ -306,6 +306,18 @@ export function requestsOf(load: ServerLoad): RequestPath[] {
     monthly: decimal(r.usd_per_month),
     per_million: decimal(r.usd_per_million),
     unpriced: r.unpriced ?? [],
+    routes: (r.routes ?? []).map((way) => ({
+      path: way.path,
+      at: way.at,
+      share: way.share,
+      per_second: way.per_s_avg,
+      rules: way.rules,
+      is_copy: way.is_copy,
+      standby: way.standby,
+      answered: way.answered ?? null,
+      missing: way.missing ?? null,
+      monthly: decimal(way.usd_per_month),
+    })),
     steps: r.steps.map((s) => ({
       kind: s.do,
       label: s.label,
@@ -407,6 +419,7 @@ export function toLoad(
     sweep: toSweep(sweep),
     requests: requestsOf(load),
     latency: load.latency,
+    hop_shares: load.hop_shares,
     platforms: load.platforms.map((p) => ({
       source: p.source,
       target: p.target,
