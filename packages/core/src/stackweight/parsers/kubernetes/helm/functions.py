@@ -21,6 +21,7 @@ from functools import cmp_to_key
 from typing import Any, Final
 from urllib.parse import quote, urlsplit
 
+from stackweight.characters import load_json
 from stackweight.parsers.kubernetes.documents import read_documents
 from stackweight.parsers.kubernetes.helm.errors import TemplateError
 from stackweight.parsers.kubernetes.helm.printf import sprintf
@@ -496,7 +497,7 @@ def _from_yaml_array(text: object) -> list[Any]:
 
 def _from_json(text: object) -> Any:  # noqa: ANN401
     try:
-        return json.loads(shown(text))
+        return load_json(shown(text))
     except (ValueError, RecursionError) as exc:
         return {"Error": str(exc)}
 

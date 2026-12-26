@@ -7,9 +7,10 @@ Nothing is templated here; templating happens per task in the parser.
 
 from __future__ import annotations
 
-from typing import Any, Literal
+from collections.abc import Mapping
+from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, BeforeValidator, ConfigDict, Field
 
 from stackweight.models.parsed_stack import StackWarning
 from stackweight.models.values import Origin
@@ -17,6 +18,17 @@ from stackweight.models.values import Origin
 type Section = Literal["pre_tasks", "roles", "tasks", "post_tasks"]
 
 _CONFIG = ConfigDict(extra="forbid", arbitrary_types_allowed=True)
+
+
+def with_text_names(variables: Mapping[Any, Any]) -> dict[str, Any]:
+    """Return variables whose own names are text; YAML reads ``80:`` as a number.
+
+    The names inside a value stay as they are, since a template asks for ``ports[80]``.
+    """
+    return {str(name): value for name, value in variables.items()}
+
+
+Variables = Annotated[dict[str, Any], BeforeValidator(with_text_names)]
 
 
 class Task(BaseModel):
@@ -45,17 +57,17 @@ class Task(BaseModel):
 
     name: str | None = None
     module: str
-    args: dict[str, Any] = Field(default_factory=dict)
+    args: Variables = Field(default_factory=dict)
     loop: Any = None
     loop_kind: str | None = None
     loop_var: str = "item"
     index_var: str | None = None
     when: list[Any] = Field(default_factory=list)
-    vars: dict[str, Any] = Field(default_factory=dict)
-    block_vars: dict[str, Any] = Field(default_factory=dict)
+    vars: Variables = Field(default_factory=dict)
+    block_vars: Variables = Field(default_factory=dict)
     register_as: str | None = None
     no_log: bool = False
-    module_defaults: dict[str, Any] = Field(default_factory=dict)
+    module_defaults: Variables = Field(default_factory=dict)
     role: str | None = None
     section: Section = "tasks"
     origin: Origin
@@ -67,7 +79,7 @@ class RoleRef(BaseModel):
     model_config = _CONFIG
 
     name: str
-    params: dict[str, Any] = Field(default_factory=dict)
+    params: Variables = Field(default_factory=dict)
     when: list[Any] = Field(default_factory=list)
 
 
@@ -79,8 +91,8 @@ class Role(BaseModel):
     name: str
     path: str
     tasks: list[Task] = Field(default_factory=list)
-    defaults: dict[str, Any] = Field(default_factory=dict)
-    vars: dict[str, Any] = Field(default_factory=dict)
+    defaults: Variables = Field(default_factory=dict)
+    vars: Variables = Field(default_factory=dict)
     dependencies: list[RoleRef] = Field(default_factory=list)
 
 
@@ -95,12 +107,12 @@ class Play(BaseModel):
 
     name: str | None = None
     hosts: str
-    vars: dict[str, Any] = Field(default_factory=dict)
+    vars: Variables = Field(default_factory=dict)
     vars_files: list[str] = Field(default_factory=list)
     roles: list[RoleRef] = Field(default_factory=list)
     tasks: list[Task] = Field(default_factory=list)
     collections: list[str] = Field(default_factory=list)
-    module_defaults: dict[str, Any] = Field(default_factory=dict)
+    module_defaults: Variables = Field(default_factory=dict)
     origin: Origin
 
 
@@ -120,7 +132,7 @@ class InventoryGroup(BaseModel):
 
     hosts: list[str] = Field(default_factory=list)
     children: list[str] = Field(default_factory=list)
-    vars: dict[str, Any] = Field(default_factory=dict)
+    vars: Variables = Field(default_factory=dict)
 
 
 class Inventory(BaseModel):

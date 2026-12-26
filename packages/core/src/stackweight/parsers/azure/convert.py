@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 from typing import Any
 
+from stackweight.characters import load_json
 from stackweight.parsers.azure.blanks import EvalError
 
 __all__ = ["as_type"]
@@ -34,7 +35,7 @@ def as_type(value: Any, type_: str, name: str) -> Any:  # noqa: ANN401
             raise EvalError(f"parameter {name} needs true or false")
         case "array" | "object" if text.startswith(("[", "{")):
             try:
-                return json.loads(text)
+                return load_json(text)
             except (json.JSONDecodeError, RecursionError):
                 raise EvalError(f"parameter {name} is not valid JSON") from None
     return value

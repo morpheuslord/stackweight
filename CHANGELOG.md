@@ -289,6 +289,14 @@ came before it are summed up in its entry.
 
 ### Fixed
 
+- A YAML file with a date that does not exist, such as `2026-13-45`, a number or `true` that is none, or
+  an escape for no character stopped the scan with an error. The file is now named with the line and
+  the rest is read; a load definition gets the same message. Such escapes in Terraform, Azure and JSON
+  files stopped it as well, and are now read as U+FFFD, as Terraform does.
+- A playbook that is not valid YAML is reported, where it was left out without a word.
+- A map with numbers as names in Ansible variables, such as `ports: {80: http}`, ended a scan with an
+  error, and a template that reads `ports[80]` now finds the port. A value of the wrong kind in a
+  Kubernetes file, a kustomization or a role, such as `accessModes: 1.5`, no longer ends a scan.
 - A total names everything it leaves out: a module, nested template, role or task file that is not
   there, a file that cannot be read, a provider or type this version does not know. Each is in the
   text, in `coverage.left_out` of the JSON and the API, in the web app, in `scan`, `push` and

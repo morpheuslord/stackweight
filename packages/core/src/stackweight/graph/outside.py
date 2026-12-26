@@ -8,11 +8,11 @@ never kept, and neither is any other setting.
 
 from __future__ import annotations
 
-import json
 import re
 from collections.abc import Iterable, Iterator, Mapping
 from typing import Final
 
+from stackweight.characters import load_json
 from stackweight.endpoints import Endpoints
 from stackweight.kubernetes.describe import WORKLOAD_TYPES
 from stackweight.kubernetes.links import service_names
@@ -171,7 +171,7 @@ def _texts(value: JSONValue, key: str = "") -> Iterator[tuple[str, str]]:
     if isinstance(value, str):
         if value.lstrip().startswith(("[", "{")):
             try:
-                yield from _texts(json.loads(value), key)
+                yield from _texts(load_json(value), key)
             except ValueError:
                 yield key, value
             return

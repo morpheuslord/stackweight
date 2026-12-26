@@ -17,7 +17,15 @@ from stackweight.kubernetes.hosts import hosts_in
 from stackweight.kubernetes.quantities import cores, gibibytes, parse_quantity
 from stackweight.models.values import JSONValue, Unknown
 
-__all__ = ["ContainerDefaults", "Facts", "describe_pod", "mapping", "mappings", "text_map"]
+__all__ = [
+    "ContainerDefaults",
+    "Facts",
+    "as_list",
+    "describe_pod",
+    "mapping",
+    "mappings",
+    "text_map",
+]
 
 type Facts = dict[str, JSONValue | Unknown]
 """Attribute name to value; an unknown one says why."""
@@ -64,6 +72,11 @@ def mapping(value: object) -> Mapping[str, Any]:
 def mappings(value: object) -> list[Mapping[str, Any]]:
     """Return the mappings in a list; empty for anything else."""
     return [v for v in value if isinstance(v, Mapping)] if isinstance(value, list) else []
+
+
+def as_list(value: object) -> list[Any]:
+    """Return ``value`` when it is a list, else an empty one: a file may hold anything there."""
+    return value if isinstance(value, list) else []
 
 
 def text_map(value: object) -> dict[str, JSONValue]:
@@ -282,7 +295,7 @@ def _placing(spec: Mapping[str, Any], labels: Mapping[str, JSONValue]) -> Facts:
             {
                 "key": str(e.get("key")),
                 "operator": str(e.get("operator") or "In"),
-                "values": [str(v) for v in e.get("values") or [] if not isinstance(v, Unknown)],
+                "values": [str(v) for v in as_list(e.get("values")) if not isinstance(v, Unknown)],
             }
             for e in mappings(term.get("matchExpressions"))
         ]
@@ -340,7 +353,7 @@ def _selects(selector: object, labels: Mapping[str, JSONValue]) -> bool:
         if labels.get(str(key)) != value:
             return False
     for rule in mappings(chosen.get("matchExpressions")):
-        have, values = labels.get(str(rule.get("key"))), rule.get("values") or []
+        have, values = labels.get(str(rule.get("key"))), as_list(rule.get("values"))
         operator = rule.get("operator")
         wanted = {
             "In": have in values,
@@ -386,7 +399,7 @@ def _uses(spec: Mapping[str, Any], containers: Iterable[Mapping[str, Any]]) -> F
             if isinstance(item.get("value"), str):
                 settings.append((str(item.get("name") or "env"), item["value"]))
         for key in ("command", "args"):
-            for text in container.get(key) or [] if isinstance(container.get(key), list) else []:
+            for text in as_list(container.get(key)):
                 if isinstance(text, str):
                     name, equals, value = text.partition("=")
                     settings.append((name.lstrip("-") or key, value) if equals else (key, text))
@@ -420,7 +433,7 @@ def describe_claim(claim: Mapping[str, Any], fallback: str) -> dict[str, JSONVal
     }
     if isinstance(spec.get("storageClassName"), str):
         out["storage_class"] = spec["storageClassName"]
-    modes = [m for m in spec.get("accessModes") or [] if isinstance(m, str)]
+    modes = [m for m in as_list(spec.get("accessModes")) if isinstance(m, str)]
     if modes:
         out["access_modes"] = list(modes)
     return out

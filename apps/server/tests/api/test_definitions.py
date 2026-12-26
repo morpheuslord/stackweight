@@ -79,6 +79,18 @@ async def test_invalid_definitions_422_with_diagnostics(app: FastAPI, world: Pro
     assert listed.json() == []
 
 
+@pytest.mark.parametrize("value", [r'"\U00110000"', r'"\uD800"', "2026-13-45"])
+async def test_definitions_that_cannot_be_read_say_where(
+    app: FastAPI, world: ProjectWorld, value: str
+) -> None:
+    async with client_for(app, world.editor) as http:
+        created = await http.post(
+            _url(world), json={"name": "main", "source_yaml": f"version: 1\nnote: {value}\n"}
+        )
+    assert created.status_code == 422
+    assert "line 2" in created.json()["diagnostics"][0]["message"]
+
+
 async def test_put_with_errors_keeps_the_previous_version(
     app: FastAPI, world: ProjectWorld
 ) -> None:

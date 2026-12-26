@@ -10,7 +10,7 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from typing import Any, Final
 
-from stackweight.kubernetes.pods import mappings
+from stackweight.kubernetes.pods import as_list, mappings
 from stackweight.kubernetes.pools import FargateRule, NodePool, is_arm
 from stackweight.models.values import Unknown
 
@@ -54,7 +54,7 @@ def node_labels(pool: NodePool, region: str | None) -> dict[str, str]:
 
 def _met(rule: Mapping[str, Any], labels: Mapping[str, str], zones: Sequence[str]) -> bool:
     key, operator = str(rule.get("key")), str(rule.get("operator") or "In")
-    values = [str(v) for v in rule.get("values") or []]
+    values = [str(v) for v in as_list(rule.get("values"))]
     if key.endswith("/zone") and zones:
         inside = any(z in values for z in zones)
         return {"In": inside, "NotIn": any(z not in values for z in zones)}.get(operator, True)
@@ -105,7 +105,7 @@ def allowed_pools(
         region: The cluster's region.
     """
     selector: Mapping[str, Any] = attributes.get("node_selector") or {}
-    terms = [mappings(t) for t in attributes.get("required_nodes") or []]
+    terms = [mappings(t) for t in as_list(attributes.get("required_nodes"))]
     tolerations = mappings(attributes.get("tolerations"))
     out: list[int] = []
     for index, pool in enumerate(pools):

@@ -49,18 +49,25 @@ _API_GROUPS: Final = (
 )
 
 
+def _is_named(item: object, key: str) -> bool:
+    return (
+        isinstance(item, dict)
+        and (key in item or "$patch" in item)
+        and not isinstance(item.get(key), dict | list)
+    )
+
+
 def _merge_key(field: str, items: list[Any]) -> str | None:
     """Return the key that names the items of a list, or ``None`` when it is replaced."""
     for key in _KEYS.get(field, ()):
-        if items and all(isinstance(i, dict) and (key in i or "$patch" in i) for i in items):
+        if items and all(_is_named(i, key) for i in items):
             return key
     return None
 
 
 def _merge_list(old: list[Any], new: list[Any], key: str) -> list[Any]:
     kept = [item for item in new if not (isinstance(item, dict) and item.get("$patch"))]
-    orders = {item["$patch"] for item in new if isinstance(item, dict) and item.get("$patch")}
-    if "replace" in orders:
+    if any(item.get("$patch") == "replace" for item in new if isinstance(item, dict)):
         return [_clean(item) for item in kept]
     out, added = list(old), []
     where = {item.get(key): i for i, item in enumerate(out) if isinstance(item, dict)}

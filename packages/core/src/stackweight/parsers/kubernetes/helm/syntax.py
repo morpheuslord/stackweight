@@ -12,6 +12,7 @@ from dataclasses import dataclass, field
 from functools import lru_cache
 from typing import Final
 
+from stackweight.characters import character
 from stackweight.parsers.kubernetes.helm.errors import TemplateError
 
 __all__ = [
@@ -200,10 +201,9 @@ def _unquote(text: str) -> str:
     def one(match: re.Match[str]) -> str:
         for group in (1, 2, 3):
             if match[group] is not None:
-                code = int(match[group], 16)
-                return chr(code) if code <= 0x10FFFF else "\ufffd"
+                return character(int(match[group], 16))
         if match[4] is not None:
-            return chr(int(match[4], 8))
+            return character(int(match[4], 8))
         found = _ESCAPES.get(match[5])
         if found is None:
             message = f"\\{match[5]} is not an escape"

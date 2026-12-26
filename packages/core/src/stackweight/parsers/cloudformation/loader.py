@@ -7,7 +7,6 @@ that lose text when read as numbers stay text: ``Version: 1.30`` is ``"1.30"``, 
 
 from __future__ import annotations
 
-import json
 import re
 from collections.abc import Mapping
 from dataclasses import dataclass, field
@@ -16,6 +15,7 @@ from typing import Any, Final
 
 from yaml.nodes import MappingNode, Node, ScalarNode, SequenceNode
 
+from stackweight.characters import load_json
 from stackweight.errors import StackweightError
 from stackweight.ingest.tree import MAX_TEMPLATE_BYTES
 from stackweight.models.values import Origin
@@ -28,7 +28,6 @@ __all__ = [
     "TemplateError",
     "load_template",
     "parse_template",
-    "well_formed",
 ]
 
 MAX_DEPTH: Final = 100
@@ -46,8 +45,6 @@ _INT: Final = re.compile(r"[-+]?(?:0|[1-9][0-9]*)")
 _PLAIN_TAGS: Final = frozenset({"Ref", "Condition"})
 _JSON_MARK: Final = re.compile(r'"(?:[^"\\\n]|\\.)*"|[{}\[\]:\n]')
 _LINE: Final = re.compile(r"line (\d+)")
-_SURROGATE: Final = re.compile(r"\\u[dD][89a-fA-F]")
-"""An escape for half a character outside Unicode's first plane."""
 
 
 class TemplateError(StackweightError):
@@ -121,11 +118,11 @@ def parse_template(text: str) -> tuple[dict[str, Any], dict[tuple[str, str], int
     """
     if text.lstrip()[:1] == "{":
         try:
-            loaded = json.loads(text, parse_float=_number, parse_constant=str)
+            loaded = load_json(text, parse_float=_number, parse_constant=str)
         except (ValueError, RecursionError):
             loaded = None  # a YAML flow mapping, or JSON whose error YAML describes as well
         if isinstance(loaded, dict):
-            return well_formed(_checked(loaded), text), _json_lines(text)
+            return _checked(loaded), _json_lines(text)
     try:
         node = compose_yaml(text, max_bytes=MAX_TEMPLATE_BYTES, max_depth=MAX_DEPTH)
     except YamlLoadError as exc:
@@ -136,23 +133,6 @@ def parse_template(text: str) -> tuple[dict[str, Any], dict[tuple[str, str], int
         raise TemplateError(msg)
     document = _Builder().build(node)
     return document, _node_lines(node)
-
-
-def well_formed[T](data: T, text: str) -> T:
-    r"""Return the data read from ``text`` without halves of characters.
-
-    An escape such as ``\ud83d`` alone is valid JSON, but the character it makes cannot be
-    written to a file. Two halves that belong together are joined. YAML refuses such escapes.
-    """
-    return _joined_halves(data) if _SURROGATE.search(text) else data
-
-
-def _joined_halves(data: Any) -> Any:  # noqa: ANN401
-    if isinstance(data, str):
-        return data.encode("utf-16", "surrogatepass").decode("utf-16", "replace")
-    if isinstance(data, dict):
-        return {_joined_halves(k): _joined_halves(v) for k, v in data.items()}
-    return [_joined_halves(v) for v in data] if isinstance(data, list) else data
 
 
 def _checked(document: dict[str, Any]) -> dict[str, Any]:

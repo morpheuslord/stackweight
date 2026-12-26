@@ -193,6 +193,18 @@ def test_what_is_hidden_inside_a_value(value: Any, shown: Any) -> None:
     assert Hider().value(shown) == shown
 
 
+def test_names_that_yaml_reads_as_numbers() -> None:
+    ports = {"ports": {80: "web", True: "on"}, "db_password": {1: WORD}}
+    shown = {"ports": {80: "web", True: "on"}, "db_password": {1: "***"}}
+    assert hide_named(ports) == shown
+    assert Hider().value(ports) == shown
+    assert Hider().mapping({"name": "db_password", 1: "x", "value": WORD}) == {
+        "name": "db_password",
+        1: "x",
+        "value": "***",
+    }
+
+
 def test_the_found_secrets_are_remembered_when_they_can_be_looked_for() -> None:
     hider = Hider()
     hider.value({"password": WORD, "token": "short", "secret": ["ordinary words"], "a": {"pwd": 1}})

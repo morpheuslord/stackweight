@@ -195,9 +195,13 @@ def test_a_file_that_reads_as_nothing_is_not_a_deployment_that_is_gone(shop: Sho
     site.parent.mkdir()
     site.write_text("- hosts: all\n  tasks: []\n", encoding="utf-8")
     pushed(shop)
-    site.write_text("- hosts: [all\n", encoding="utf-8")
+    site.write_text("hosts: all\n", encoding="utf-8")
     out = shop.run("push", code=1)
     assert "hosts: nothing in it reads as Ansible any more" in out
+    assert "stackweight push --keep hosts" in out
+    site.write_text("- hosts: [all\n", encoding="utf-8")
+    out = shop.run("push", code=1)
+    assert "hosts/site.yml, line 2: expected" in out
     assert "stackweight push --keep hosts" in out
 
 

@@ -6,6 +6,7 @@ import json
 import re
 from typing import Final
 
+from stackweight.characters import character
 from stackweight.parsers.kubernetes.helm.errors import TemplateError
 from stackweight.parsers.kubernetes.helm.values import shown
 
@@ -44,7 +45,7 @@ def _one(verb: str, value: object, flags: str, precision: int | None) -> str:
     if verb in "ob" and number:
         return format(_whole(value), verb)
     if verb == "c" and number:
-        return chr(_whole(value)) if 0 <= _whole(value) <= 0x10FFFF else "\ufffd"
+        return character(_whole(value))
     if verb == "t" and isinstance(value, bool):
         return shown(value)
     if verb == "T":

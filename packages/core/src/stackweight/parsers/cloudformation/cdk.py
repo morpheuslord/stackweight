@@ -11,7 +11,6 @@ https://github.com/aws/aws-cdk-cli/tree/main/packages/%40aws-cdk/cloud-assembly-
 
 from __future__ import annotations
 
-import json
 import re
 from collections import Counter
 from collections.abc import Callable, Mapping, Sequence
@@ -20,13 +19,13 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Final
 
+from stackweight.characters import load_json
 from stackweight.ingest.tree import MAX_TEMPLATE_BYTES
 from stackweight.models.parsed_stack import ParsedStack
 from stackweight.models.values import AttrValue, Origin, Source
 from stackweight.parsers.base import ParseOptions, RootParse
 from stackweight.parsers.cloudformation.assemble import assemble, new_builder
 from stackweight.parsers.cloudformation.files import StackFiles
-from stackweight.parsers.cloudformation.loader import well_formed
 from stackweight.parsers.cloudformation.mappings import as_mapping, builtin_mappings
 from stackweight.parsers.cloudformation.parser import Given, given_values
 from stackweight.parsers.cloudformation.stacks import Group, Stack, open_all
@@ -133,7 +132,7 @@ def _json(group: Group, path: Path) -> Any:  # noqa: ANN401
     try:
         if path.stat().st_size <= MAX_TEMPLATE_BYTES:
             text = path.read_text(encoding="utf-8-sig")
-            return well_formed(json.loads(text), text)
+            return load_json(text)
         problem = "it is too large"
     except (OSError, ValueError, RecursionError):
         problem = "it is not valid JSON"

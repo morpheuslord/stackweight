@@ -16,6 +16,7 @@ from typing import Any
 import regex
 import yaml
 
+from stackweight.characters import load_json
 from stackweight.yamlsafe import YamlLoadError, load_yaml
 
 MAX_FILTER_RESULT = 1_048_576
@@ -130,7 +131,7 @@ def _to_nice_json(value: object, indent: int = 4) -> str:
 
 
 def _from_json(value: object) -> Any:  # noqa: ANN401
-    return json.loads(str(value))
+    return load_json(str(value))
 
 
 def _to_yaml(value: object, **_kwargs: Any) -> str:  # noqa: ANN401
