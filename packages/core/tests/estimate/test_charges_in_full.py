@@ -372,6 +372,67 @@ resource "aws_efs_file_system" "big" {
             "aws_efs_file_system.big": {"stored_bytes": 1000 * GIB},
         },
     ),
+    # Two nodes each. io1: 0.169 a GB and 0.088 an IOPS. gp3 of 100 GB: 3,000 IOPS and 125 MiB/s are
+    # included; of 2,000 GB: 6,000 and 250. Above: 0.008 and 0.064.
+    "opensearch_volumes": Case(
+        AWS
+        + """
+resource "aws_opensearch_domain" "io" {
+  domain_name = "io"
+  cluster_config {
+    instance_type  = "m7g.large.search"
+    instance_count = 2
+  }
+  ebs_options {
+    ebs_enabled = true
+    volume_type = "io1"
+    volume_size = 100
+    iops        = 1000
+  }
+}
+resource "aws_opensearch_domain" "small" {
+  domain_name = "small"
+  cluster_config {
+    instance_type  = "m7g.large.search"
+    instance_count = 2
+  }
+  ebs_options {
+    ebs_enabled = true
+    volume_type = "gp3"
+    volume_size = 100
+    iops        = 4000
+    throughput  = 225
+  }
+}
+resource "aws_opensearch_domain" "large" {
+  domain_name = "large"
+  cluster_config {
+    instance_type  = "m7g.large.search"
+    instance_count = 2
+  }
+  ebs_options {
+    ebs_enabled = true
+    volume_type = "gp3"
+    volume_size = 2000
+    iops        = 7000
+    throughput  = 350
+  }
+}
+""",
+        {
+            ("aws_opensearch_domain.io", "data_node_hours"): "197.10",
+            ("aws_opensearch_domain.io", "storage"): "33.80",
+            ("aws_opensearch_domain.io", "provisioned_iops"): "176.00",
+            ("aws_opensearch_domain.small", "data_node_hours"): "197.10",
+            ("aws_opensearch_domain.small", "storage"): "24.40",
+            ("aws_opensearch_domain.small", "gp3_extra_iops"): "16.00",
+            ("aws_opensearch_domain.small", "gp3_extra_throughput"): "12.80",
+            ("aws_opensearch_domain.large", "data_node_hours"): "197.10",
+            ("aws_opensearch_domain.large", "storage"): "488.00",
+            ("aws_opensearch_domain.large", "gp3_extra_iops"): "16.00",
+            ("aws_opensearch_domain.large", "gp3_extra_throughput"): "12.80",
+        },
+    ),
 }
 
 

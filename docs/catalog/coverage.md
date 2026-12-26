@@ -129,7 +129,7 @@ Do not edit it by hand.
 | `aws_elasticache_cluster` | `node_hours` (fixed), `snapshot_storage` (usage) |
 | `aws_elasticache_replication_group` | `node_hours` (fixed), `snapshot_storage` (usage) |
 | `aws_elasticache_serverless_cache` | `cached_data` (usage), `processing_units` (usage), `snapshot_storage` (usage) |
-| `aws_elasticsearch_domain` | `data_node_hours` (fixed), `master_node_hours` (fixed), `warm_node_hours` (fixed), `managed_storage` (usage), `storage` (fixed), `gp3_extra_iops` (fixed), `provisioned_iops` (fixed) |
+| `aws_elasticsearch_domain` | `data_node_hours` (fixed), `master_node_hours` (fixed), `warm_node_hours` (fixed), `managed_storage` (usage), `storage` (fixed), `gp3_extra_iops` (fixed), `gp3_extra_throughput` (fixed), `provisioned_iops` (fixed) |
 | `aws_elb` | `hours` (fixed), `data_processed` (usage) |
 | `aws_emr_cluster` | `master_ec2` (fixed), `master_emr` (fixed), `core_ec2` (fixed), `core_emr` (fixed) |
 | `aws_emr_instance_group` | `ec2_hours` (fixed), `emr_hours` (fixed) |
@@ -194,7 +194,7 @@ Do not edit it by hand.
 | `aws_networkmanager_site_to_site_vpn_attachment` | `attachment_hours` (fixed), `data_processed` (usage) |
 | `aws_networkmanager_transit_gateway_peering` | `peering_hours` (fixed) |
 | `aws_networkmanager_vpc_attachment` | `attachment_hours` (fixed), `data_processed` (usage) |
-| `aws_opensearch_domain` | `data_node_hours` (fixed), `master_node_hours` (fixed), `warm_node_hours` (fixed), `managed_storage` (usage), `storage` (fixed), `gp3_extra_iops` (fixed), `provisioned_iops` (fixed) |
+| `aws_opensearch_domain` | `data_node_hours` (fixed), `master_node_hours` (fixed), `warm_node_hours` (fixed), `managed_storage` (usage), `storage` (fixed), `gp3_extra_iops` (fixed), `gp3_extra_throughput` (fixed), `provisioned_iops` (fixed) |
 | `aws_opensearchserverless_collection` | `indexing_units` (usage), `search_units` (usage), `storage` (usage) |
 | `aws_opensearchserverless_vpc_endpoint` | `endpoint_hours` (fixed) |
 | `aws_osis_pipeline` | `ingestion_units` (usage) |

@@ -3,6 +3,7 @@
 type: aws_elasticsearch_domain
 provider: aws
 references:
+  - https://aws.amazon.com/blogs/big-data/lower-your-amazon-opensearch-service-storage-cost-with-gp3-amazon-ebs-volumes/
   - https://aws.amazon.com/opensearch-service/pricing/
 components:
   - id: data_node_hours
@@ -54,17 +55,27 @@ components:
     price:
       service: AmazonES
       filters:
-        productFamily: Amazon OpenSearch Service Volume
-        storageMedia: "${has(attrs.ebs_options[0].volume_type) ? (attrs.ebs_options[0].volume_type == 'gp3' ? 'GP3' : attrs.ebs_options[0].volume_type == 'io1' ? 'PIOPS' : attrs.ebs_options[0].volume_type == 'standard' ? 'Magnetic' : 'GP2') : 'GP2'}"
+        usagetype_name: "ES:${has(attrs.ebs_options[0].volume_type) ? (attrs.ebs_options[0].volume_type == 'gp3' ? 'GP3' : attrs.ebs_options[0].volume_type == 'io1' ? 'PIOPS' : attrs.ebs_options[0].volume_type == 'standard' ? 'Magnetic' : 'GP2') : 'GP2'}-Storage"
+  # gp3 includes 3,000 IOPS, or 3 for each GiB above 1 TiB, and 125 MiB/s, or 250 for each 3 TiB
+  # of a volume above 170 GiB.
   - id: gp3_extra_iops
     unit: IOPS-month
-    quantity: "attrs.cluster_config[0].instance_count * (attrs.ebs_options[0].iops - 3000)"
-    when: "has(attrs.ebs_options) && size(attrs.ebs_options) > 0 && has(attrs.ebs_options[0].volume_type) && attrs.ebs_options[0].volume_type == 'gp3' && has(attrs.ebs_options[0].iops) && attrs.ebs_options[0].iops > 3000 && attrs.ebs_options[0].volume_size < 1024"
-    filters_checked: 2026-12-25
+    quantity: "attrs.cluster_config[0].instance_count * (attrs.ebs_options[0].iops - (attrs.ebs_options[0].volume_size > 1024 ? attrs.ebs_options[0].volume_size * 3.0 : 3000.0))"
+    when: "has(attrs.ebs_options) && size(attrs.ebs_options) > 0 && has(attrs.ebs_options[0].volume_type) && attrs.ebs_options[0].volume_type == 'gp3' && has(attrs.ebs_options[0].volume_size) && has(attrs.ebs_options[0].iops) && attrs.ebs_options[0].iops > (attrs.ebs_options[0].volume_size > 1024 ? attrs.ebs_options[0].volume_size * 3.0 : 3000.0)"
+    filters_checked: 2026-12-26
     price:
       service: AmazonES
       filters:
         usagetype_name: "ES:GP3-PIOPS"
+  - id: gp3_extra_throughput
+    unit: MiBps-month
+    quantity: "attrs.cluster_config[0].instance_count * (attrs.ebs_options[0].throughput - (attrs.ebs_options[0].volume_size <= 170 ? 125.0 : 250.0 * double(int((attrs.ebs_options[0].volume_size + 3071.0) / 3072.0))))"
+    when: "has(attrs.ebs_options) && size(attrs.ebs_options) > 0 && has(attrs.ebs_options[0].volume_type) && attrs.ebs_options[0].volume_type == 'gp3' && has(attrs.ebs_options[0].volume_size) && has(attrs.ebs_options[0].throughput) && attrs.ebs_options[0].throughput > (attrs.ebs_options[0].volume_size <= 170 ? 125.0 : 250.0 * double(int((attrs.ebs_options[0].volume_size + 3071.0) / 3072.0)))"
+    filters_checked: 2026-12-26
+    price:
+      service: AmazonES
+      filters:
+        usagetype_name: "ES:GP3-Provisioned-ThroughPut"
   - id: provisioned_iops
     unit: IOPS-month
     quantity: "attrs.cluster_config[0].instance_count * attrs.ebs_options[0].iops"
