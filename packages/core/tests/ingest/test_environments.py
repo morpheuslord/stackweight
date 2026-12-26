@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import time
 from collections.abc import Mapping
 from pathlib import Path
 
@@ -10,8 +11,10 @@ import pytest
 
 from stackweight.environments.found import Place
 from stackweight.environments.names import canonical, left_of, spread
+from stackweight.environments.reading import not_found
 from stackweight.environments.terraform import in_blocks
 from stackweight.ingest.environments import Environments, find_environments
+from stackweight.parsers.base import ParseOptions
 
 VARIABLE = 'variable "size" {\n  type = number\n}\n'
 TEMPLATE = """AWSTemplateFormatVersion: "2010-09-09"
@@ -274,3 +277,32 @@ def test_names() -> None:
     assert spread(["qa", "production", "prod", "blue"]) == ["prod", "qa", "blue"]
     text = 'a = { x = { y = 1 }\n "b-c" = "}", d = [1, { e = 2 }] }'
     assert list(in_blocks(text, 4)) == ["x", "b-c", "d"]
+
+
+@pytest.mark.no_cover
+def test_a_hostile_stack_ends_soon(tmp_path: Path) -> None:
+    long = "a" * 200_000
+    maps = "\n".join(f"m{n} = {{\n prod = 1\n}}\nx = local.m{n}[var.env]" for n in range(3000))
+    files = {
+        "tf/main.tf": f'x = "{long}\n{maps}',
+        "tf/more.tf": "contains([" * 20_000 + "{" * 100_000,
+        "play/site.yml": f"- hosts: all\n  x: {long}\n",
+        "bicep/main.bicep": "resource a 'x/y@2020' = {}\n@allowed(['prod'])\n" + "@" * 100_000,
+        "cfn/a.yaml": TEMPLATE + "  A:\n" * 20_000,
+        "cfn/samconfig.toml": "[" * 50_000,
+        "helmfile.yaml": "environments:\n" + "  a:\n" * 20_000,
+    }
+    files |= {f"cfn/{n}-params.json": PARAMETERS for n in range(300)}
+    files |= {f"play/inventories/e{n}/hosts": "a" for n in range(300)}
+    started = time.process_time()
+    found_in(tmp_path, files)
+    assert time.process_time() - started < 20
+
+
+def test_a_wrapper_says_why_it_is_not_read(tmp_path: Path) -> None:
+    write = {"live/prod/terragrunt.hcl": "inputs = {}\n", "main.tf": VARIABLE}
+    found = found_in(tmp_path, write)
+    said = not_found(found, ParseOptions(environment="prod"))
+    assert said[0].message.startswith(
+        "prod is in live/prod/terragrunt.hcl, which is not read. Terragrunt works out"
+    )

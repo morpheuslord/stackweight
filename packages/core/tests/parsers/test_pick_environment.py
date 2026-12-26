@@ -333,3 +333,11 @@ def test_a_cdk_stage(tmp_path: Path) -> None:
     beta = parse_stack(fixture, ParseOptions(environment="beta"))
     assert 0 < len(prod.resources) < len(whole.resources)
     assert not {r.address for r in prod.resources} & {r.address for r in beta.resources}
+
+
+def test_a_value_file_with_a_mistake_is_named(tmp_path: Path) -> None:
+    root = write(tmp_path, {"main.tf": GROUP, "prod.tfvars": "max_size = = 3\n"})
+    stack = parse_stack(root, ParseOptions(environment="prod"))
+    told = next(w for w in stack.warnings if w.code == "var_file_unreadable")
+    assert told.origin is not None
+    assert told.origin.file == "prod.tfvars"

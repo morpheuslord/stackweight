@@ -53,6 +53,10 @@ _LIST: Final = re.compile(
 _DEFAULT: Final = re.compile(r"^\s*Default:[ \t]*['\"]?([\w-]+)", re.MULTILINE)
 _WORD: Final = re.compile(r"\w[\w-]*")
 _LARGEST_CONFIG: Final = 1_000_000
+_MOST_CHECKED: Final = 20
+"""Names of a parameter file that are looked for in a template."""
+_MOST_PAIRS: Final = 2000
+"""Files and templates that are compared, so that a hostile upload ends soon."""
 
 
 def _allowed(text: str) -> Iterator[tuple[str, list[str], str | None]]:
@@ -110,15 +114,19 @@ def _sections(tree: Tree, template: str) -> Iterator[Found]:
             yield Found(name, place, (config,), "section", current=current)
 
 
-def _fits(tree: Tree, file: str, template: str) -> bool:
-    """Whether a file holds values for parameters that a template has."""
+def _values(tree: Tree, file: str) -> list[re.Pattern[str]]:
+    """Return a pattern for each parameter a file has a value for; none for another file."""
     try:
-        values = read_parameters(tree.base / file)
+        names = read_parameters(tree.base / file)
     except ParameterFileError:
-        return False
-    text = tree.text(Path(template)) or ""
-    known = [n for n in values if re.search(rf"\b{re.escape(n)}\b", text)]
-    return bool(known) and len(known) * 2 >= len(values)
+        return []
+    return [re.compile(rf"\b{re.escape(n)}\b") for n in list(names)[:_MOST_CHECKED]]
+
+
+def _fits(names: Sequence[re.Pattern[str]], template: str) -> bool:
+    """Whether a file holds values for parameters that a template has."""
+    known = sum(n.search(template) is not None for n in names)
+    return known > 0 and known * 2 >= len(names)
 
 
 def template_environments(tree: Tree, roots: Sequence[str]) -> list[Found]:
@@ -127,6 +135,7 @@ def template_environments(tree: Tree, roots: Sequence[str]) -> list[Found]:
     if not roots:
         return out
     taken = set(roots)
+    pairs = 0
     automatic = {
         r: {p.relative_to(tree.base).as_posix() for p in conventional_files(tree.base / r)}
         for r in roots
@@ -137,7 +146,10 @@ def template_environments(tree: Tree, roots: Sequence[str]) -> list[Found]:
         marked = _MARKS & {w.lower() for w in words_of(path.stem)}
         if file in taken or not (marked or _FOLDERS & {f.lower() for f in folders_of(file)[-2:]}):
             continue
-        for root in _near(file, roots):
+        near = _near(file, roots)
+        given = _values(tree, file) if near and pairs < _MOST_PAIRS else []
+        pairs += len(near)
+        for root in near if given else ():
             if file in automatic[root]:
                 continue
             stem = PurePosixPath(root).name.partition(".")[0]
@@ -145,7 +157,7 @@ def template_environments(tree: Tree, roots: Sequence[str]) -> list[Found]:
             by_folder = folder_environment(folders_of(file))
             name = own if own is not None and (is_known(own) or by_folder is None) else None
             name = name or (by_folder[1] if by_folder is not None else None)
-            if name is None or not _fits(tree, file, root):
+            if name is None or not _fits(given, tree.text(Path(root)) or ""):
                 continue
             if name.lower() in SHARED:
                 shared.setdefault(Place("cloudformation", root), []).append(file)

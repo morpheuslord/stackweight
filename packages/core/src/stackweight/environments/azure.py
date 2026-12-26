@@ -34,7 +34,7 @@ _MARKS: Final = frozenset({"parameters", "parameter", "params", "param"})
 _NOISE: Final = _MARKS | {"azuredeploy", "main", "template", "deploy", "arm", "bicep"}
 _USING: Final = re.compile(r"^[ \t]*using[ \t]+'([^']+)'", re.MULTILINE)
 _BICEP: Final = re.compile(
-    r"@allowed\(\s*\[(?P<list>[^\]]{0,1000})\]\s*\)(?P<between>(?:\s|@[^\n]*)*)"
+    r"@allowed\(\s*\[(?P<list>[^\]]{0,1000})\]\s*\)(?P<between>(?:\s*@[^\n]*\n)*\s*)"
     r"param[ \t]+(?P<name>\w+)[ \t]+string(?:[ \t]*=[ \t]*'(?P<preset>[\w-]+)')?"
 )
 _WORD: Final = re.compile(r"'([\w-]+)'")

@@ -56,6 +56,8 @@ _TEXT: Final = re.compile(r"\"([\w-]+)\"")
 _KEY: Final = re.compile(r"\s*\"?([\w-]+)\"?\s*[=:]")
 _MOST: Final = 1_000_000
 _MOST_NAMES: Final = 30
+_MOST_MAPS: Final = 40
+"""Maps and file names of one root that are looked into, so that a hostile one ends soon."""
 
 
 def in_blocks(text: str, start: int) -> Iterator[str]:
@@ -105,7 +107,7 @@ def _asks(texts: Mapping[str, str], files: Sequence[str]) -> Iterator[tuple[str,
         for name in in_blocks("{" + found["body"] + "}", 0):
             yield found["who"], name, ""
     maps = {(m["map"], m["who"]) for p in (_INDEX, _LOOKUP) for m in p.finditer(whole)}
-    for name, who in sorted(maps):
+    for name, who in sorted(maps)[:_MOST_MAPS]:
         for start in re.finditer(rf"^[ \t]*{re.escape(name)}\s*=\s*\{{", whole, re.MULTILINE):
             yield from ((who, key, "") for key in in_blocks(whole, start.end() - 1))
         block = re.search(rf'^variable\s+"{re.escape(name)}"\s*\{{', whole, re.MULTILINE)
@@ -113,15 +115,13 @@ def _asks(texts: Mapping[str, str], files: Sequence[str]) -> Iterator[tuple[str,
         start_ = default.search(whole, block.end()) if block is not None else None
         if start_ is not None:
             yield from ((who, key, "") for key in in_blocks(whole, start_.end() - 1))
-    for found in _PATTERN.finditer(whole):
-        head, tail = found["head"], found["tail"]
-        if not head and not tail:
-            continue
+    shapes = {(m["head"], m["tail"], m["who"]) for m in _PATTERN.finditer(whole)}
+    for head, tail, who in sorted(s for s in shapes if s[0] or s[1])[:_MOST_MAPS]:
         shape = re.compile(rf"(?:^|/){re.escape(head.lstrip('./'))}([\w-]+){re.escape(tail)}$")
         for file in files:
             match = shape.search(file)
             if match is not None:
-                yield found["who"], match[1], file
+                yield who, match[1], file
 
 
 def _default(texts: Mapping[str, str], variable: str) -> str | None:

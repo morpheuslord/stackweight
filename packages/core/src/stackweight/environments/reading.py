@@ -33,7 +33,7 @@ class UnknownEnvironment(StackweightError):
 
 _MOST_TRIED: Final = 6
 _LARGEST: Final = 3000
-"""Resources of a stack that is read again for each environment, to say what it would change."""
+"""Resources that may be read again in all, to say what environments would change."""
 
 
 def picks(found: Environments, options: ParseOptions) -> dict[str, Picked]:
@@ -126,7 +126,8 @@ def with_effects(
     roots = {d.name: d.root for d in stack.deployments}
     alone = len(roots) == 1
     sets: dict[tuple[str, str | None], list[ValueSet]] = {}
-    for name in names[:_MOST_TRIED]:
+    affordable = _LARGEST // max(len(stack.resources), 1)
+    for name in names[: min(_MOST_TRIED, affordable)]:
         mine = {e.deployment for e in open_ if canonical(e.name) == name}
         chosen = {root: name for d, root in roots.items() if alone or d in mine}
         again = read_again(options.model_copy(update={"environments": chosen}))
@@ -154,12 +155,21 @@ def not_found(found: Environments, options: ParseOptions) -> list[StackWarning]:
     return [
         StackWarning(
             code=NOT_FOUND,
-            message=f"there is no environment called {name} (there are: {known})",
+            message=_wrapped(found, name)
+            or f"there is no environment called {name} (there are: {known})",
             what=name,
         )
         for name in dict.fromkeys(wanted)
         if name != options.environment or not found.has(name)
     ]
+
+
+def _wrapped(found: Environments, name: str) -> str | None:
+    """Say why an environment that is there can't be read, when that is so."""
+    for item in found.found:
+        if item.way == "unread" and matches(item.name, name):
+            return f"{name} is in {', '.join(item.files)}, which is not read. {item.why}"
+    return None
 
 
 def check_found(stack: ParsedStack) -> None:

@@ -21,12 +21,14 @@ _ENDINGS: Final = ("", ".ini", ".yml", ".yaml", ".cfg")
 _YAML: Final = (".yml", ".yaml")
 _VARIABLES: Final = frozenset({"group_vars", "host_vars"})
 _TEMPLATED: Final = re.compile(
-    r"(?P<head>[\w./-]*)\{\{\s*(?P<who>\w+)\s*(?:\|\s*default\(\s*['\"](?P<preset>[\w-]+)['\"]"
+    r"(?<![\w./-])(?P<head>[\w./-]{0,200})\{\{\s*(?P<who>\w+)\s*(?:\|\s*default\(\s*['\"](?P<preset>[\w-]+)['\"]"
     r"[^}]{0,40}\)\s*)?\}\}(?P<tail>[\w./-]*\.(?:ya?ml|json))"
 )
 _SECTION: Final = re.compile(r"^\[([\w-]+)(?::\w+)?\]", re.MULTILINE)
 _YAML_KEY: Final = re.compile(r"^\s+([\w-]+):\s*$", re.MULTILINE)
 _LARGEST: Final = 300_000
+_MOST_PATHS: Final = 40
+"""Templated paths of one root that are looked into."""
 
 
 def _below(path: str, root: str) -> tuple[str, ...]:
@@ -40,6 +42,7 @@ def _joined(root: str, parts: Sequence[str]) -> str:
 
 def _inventories(root: str, files: Sequence[str]) -> Iterator[tuple[str, str, str]]:
     """Yield each environment's name, the place of its inventory, and a file of it."""
+    folders: dict[str, bool] = {}
     for file in files:
         parts = _below(file, root)
         name = parts[-1]
@@ -59,8 +62,10 @@ def _inventories(root: str, files: Sequence[str]) -> Iterator[tuple[str, str, st
                 yield own, file, file
             continue
         whole = _joined(root, parts[: at + 2])
-        inside = {f for f in files if f.startswith(f"{whole}/")}
-        if rest[0] not in _VARIABLES and any(_is_inventory(f, whole) for f in inside):
+        if whole not in folders:
+            inside = (f for f in files if f.startswith(f"{whole}/"))
+            folders[whole] = any(_is_inventory(f, whole) for f in inside)
+        if folders[whole]:
             yield rest[0], whole, file
 
 
@@ -114,7 +119,7 @@ def _by_variable(
             continue
         for m in _TEMPLATED.finditer(text):
             asked.add((m["head"].lstrip("./"), m["who"], m["tail"], m["preset"] or ""))
-    for head, who, tail, preset in sorted(asked):
+    for head, who, tail, preset in sorted(asked)[:_MOST_PATHS]:
         shape = re.compile(rf"(?:^|/){re.escape(head)}([\w-]+){re.escape(tail)}$")
         fits = [
             (found[1], f)
@@ -131,7 +136,7 @@ def ansible_environments(tree: Tree, roots: Sequence[str]) -> list[Found]:
     by_root: dict[str, list[str]] = {r: [] for r in roots}
     if roots:
         for path in tree.every():
-            home = nearest(path.as_posix(), roots)
+            home = nearest(path.as_posix(), by_root)
             if home is not None:
                 by_root[home].append(path.as_posix())
     out: list[Found] = []

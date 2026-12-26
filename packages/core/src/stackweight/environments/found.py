@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from pathlib import Path, PurePosixPath
 from typing import Literal
@@ -100,11 +100,10 @@ def folders_of(path: str) -> tuple[str, ...]:
     return parts[:-1] if parts else ()
 
 
-def nearest(path: str, homes: Iterable[str]) -> str | None:
-    """Return the innermost of ``homes`` that a file is in, or ``None``."""
-    known = set(homes)
+def nearest(path: str, homes: Collection[str]) -> str | None:
+    """Return the innermost of ``homes`` (a set) that a file is in, or ``None``."""
     for parent in PurePosixPath(path).parents:
-        if parent.as_posix() in known:
+        if parent.as_posix() in homes:
             return parent.as_posix()
     return None
 

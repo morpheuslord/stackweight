@@ -48,11 +48,12 @@ def helm_environments(tree: Tree, roots: Sequence[str]) -> list[Found]:
     charts = [r for r in roots if (f"{r}/Chart.yaml" if r != "." else "Chart.yaml") in every]
     if not charts:
         return []
+    homes = set(charts)
     out: list[Found] = []
     shared: dict[Place, list[str]] = {}
     for file in named_files(tree, *_YAML):
         path = PurePosixPath(file)
-        home = nearest(file, charts)
+        home = nearest(file, homes)
         rest = folders_of(file) if home in (None, ".") else path.relative_to(str(home)).parts[:-1]
         if home is not None and (_SKIPPED & set(rest) or (not rest and path.stem == "values")):
             continue
