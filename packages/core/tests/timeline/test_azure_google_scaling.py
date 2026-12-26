@@ -150,6 +150,27 @@ def test_auto_inflate_adds_throughput_units_and_keeps_them() -> None:
     assert fixed.ends(address) == (1, 1, 1)
 
 
+def test_large_events_need_throughput_units_for_their_bytes() -> None:
+    """A unit takes 1,000 events a second or 1 MB: 1,500 of 4 KB need 6 MB, 6.7 units at 90%."""
+    address = "azurerm_eventhub_namespace.bus"
+    attrs = {"sku": "Standard", "capacity": 1, "auto_inflate_enabled": True,
+             "maximum_throughput_units": 10}  # fmt: skip
+    action = calls("queue_message", address)
+    action["request"]["steps"][0]["send"] = "4KB"
+    found = play([APP, resource(address, attrs=attrs)], action, 1500)
+    assert found.ends(address) == (1, 7, 7)
+
+
+@pytest.mark.parametrize(("size", "refused"), [("500B", 0.0), ("4KB", 0.5)])
+def test_large_records_fill_a_shard_by_their_bytes(size: str, refused: float) -> None:
+    address = "aws_kinesis_stream.events"
+    action = calls("queue_message", address)
+    action["request"]["steps"][0]["send"] = size
+    found = play([APP, resource(address, attrs={"shard_count": 2})], action, 1000, shape=(1.0,))
+    lost = max(max(column) for column in found.run.series.lost)
+    assert lost == pytest.approx(refused, abs=0.01)
+
+
 @pytest.mark.follows("azurerm_servicebus_namespace: messaging units")
 def test_messaging_units_double_and_halve() -> None:
     address = "azurerm_servicebus_namespace.bus"

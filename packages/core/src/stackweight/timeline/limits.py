@@ -44,6 +44,8 @@ _NETWORK_OF: Final = {"network_in": Operation.BYTES_IN, "network_out": Operation
 
 _LARGE_STREAMS: Final = ("us-east-1", "us-west-2", "eu-west-1")
 """Regions where a Kinesis stream on demand grows to 10 GB/s instead of 200 MB/s."""
+_BY_THE_KILOBYTE: Final = ("aws_kinesis_stream", "azurerm_eventhub_namespace")
+"""What takes a thousand messages a second or 1 MB, whichever comes first, for each of its units."""
 _TABLES: Final = ("aws_dynamodb_table", "aws_keyspaces_table")
 """Tables with provisioned or on-demand throughput in units of 1 KB written or 4 KB read."""
 
@@ -191,8 +193,9 @@ class Limits(Grouping):
             station.kind = "held"
         elif dimension == "network_bps":
             station.kind, station.order = "queue", "shared"
+        size = self._size(pool, dimension)
         for action, amount in work.items():
-            station.add(action, amount, 1.0 if station.kind != "rate" else amount)
+            station.add(action, amount * size, 1.0 if station.kind != "rate" else amount)
         self.add_station(station)
 
     def _order(self, pool: Pool, usual: Order) -> Order:
@@ -335,7 +338,8 @@ class Limits(Grouping):
                 station.add(action, units, 1.0)
             self.add_station(station)
             return
-        station = self._rate(index, dimension, figure, work)
+        size = self._size(pool, dimension)
+        station = self._rate(index, dimension, figure, {a: n * size for a, n in work.items()})
         if resource.type.startswith("aws_api"):
             saved = value_of("apigateway.burst")
             station.burst = Burst(station.capacity, float("inf"), saved, "apigateway.burst")
@@ -355,13 +359,25 @@ class Limits(Grouping):
         station.source, station.fact = "on_demand", "kinesis.on_demand_first"
         station.per_instance, station.unit = False, "MB/s"
         calls = self.calls(pool, (op,))
-        total = sum(n * self.rates[self.names[i]] for i, n in calls.items())
-        moved = sum(self.routed.call_bytes.get((m, op), 0.0) for m in pool.members)
-        each = max(moved / total / 1e6 if total else 0.0, 1 / value_of("kinesis.shard_records"))
+        each = max(self._megabytes(pool), 1 / value_of("kinesis.shard_records"))
         for action, amount in calls.items():
             station.add(action, amount * each, amount)
         self.facts.update((*facts, "kinesis.shard_records"))
         self.add_station(station)
+
+    def _megabytes(self, pool: Pool) -> float:
+        """Return the size of a message, on average."""
+        op = Operation.QUEUE_MESSAGE
+        calls = self.calls(pool, (op,))
+        total = sum(n * self.rates[self.names[i]] for i, n in calls.items())
+        moved = sum(self.routed.call_bytes.get((m, op), 0.0) for m in pool.members)
+        return moved / total / 1e6 if total else 0.0
+
+    def _size(self, pool: Pool, dimension: str) -> float:
+        """Return how many messages of 1 KB one of them counts for."""
+        if pool.group.type not in _BY_THE_KILOBYTE or dimension != "queue_message_per_s":
+            return 1.0
+        return max(self._megabytes(pool) * 1000, 1.0)
 
     def _request_units(self, index: int, pool: Pool, dimension: str) -> None:
         """A Cosmos DB container: reads and writes share its provisioned request units.
