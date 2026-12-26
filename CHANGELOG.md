@@ -563,6 +563,7 @@ simulation of every request gives, and brings the result to pull requests and al
   include the database password, the Redis password or the single sign-on client secret, to its log. It
   now names the setting only. If a server of 1.0.1 or earlier failed to start that way, look through its log.
 - A failed database statement no longer puts its values into the error.
+- The web app runs on Next.js 16.5.3, which has the fixes of the Next.js security release of December 2026.
 
 ## [1.0.1] - 2026-12-24
 

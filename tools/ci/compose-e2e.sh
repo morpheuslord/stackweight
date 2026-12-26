@@ -23,7 +23,7 @@
 #   E2E_SKIP_PLAYWRIGHT=1   skip step 2, for machines without a Playwright browser
 #   E2E_PLAYWRIGHT_ARGS     extra arguments for `playwright test`, such as `--grep @api`
 #   E2E_PLAYWRIGHT_IMAGE    run Playwright inside this container image (for example
-#                           mcr.microsoft.com/playwright:v1.66.0-noble, matching the
+#                           mcr.microsoft.com/playwright:v1.66.1-noble, matching the
 #                           playwright-core pin) instead of on the host, for machines where
 #                           no browser can be installed; it uses the host network and the
 #                           checkout mounted at the same path
