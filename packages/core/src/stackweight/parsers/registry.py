@@ -69,6 +69,7 @@ from stackweight.parsers.base import (
     unused_value,
 )
 from stackweight.parsers.errors import StackNotFound
+from stackweight.parsers.mixed_groups import with_first_type
 from stackweight.parsers.terraform.parser import TerraformParser
 from stackweight.version import __version__
 from stackweight.yamlsafe import MAX_YAML_BYTES
@@ -624,7 +625,7 @@ def _merge(
     files: set[str] = set()
     config_tasks = 0
     for part in parts:
-        resources.extend(with_region_code(r) for r in part.stack.resources)
+        resources.extend(with_first_type(with_region_code(r)) for r in part.stack.resources)
         for e in part.stack.edges:
             edges[(e.source, e.target, e.kind.value, e.attribute or "")] = e
         for u in part.stack.unknowns:

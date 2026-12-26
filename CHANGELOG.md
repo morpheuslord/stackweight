@@ -41,6 +41,8 @@ Terraform code is read closer to what Terraform itself makes of it:
 - CloudFormation: tasks on `FARGATE_SPOT` were priced as tasks on demand.
 - ElastiCache replication groups with only `ReplicasPerNodeGroup`, or whose shards have different numbers of
   replicas, were priced without their replicas.
+- Terraform and Ansible: an Auto Scaling group with a mixed instances policy was priced as the type of its
+  launch template instead of the first of its overrides, as it already was from CloudFormation.
 
 ## [1.0.2] - 2026-12-26
 
