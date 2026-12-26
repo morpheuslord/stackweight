@@ -19,7 +19,7 @@ from stackweight.models.parsed_stack import ParsedStack
 from stackweight.models.resource import Resource
 from stackweight.providers import canonical_type
 
-__all__ = ["Matching", "local_address", "match_stacks"]
+__all__ = ["Matching", "local_address", "match_stacks", "own_address"]
 
 _FRAMEWORKS: Final = frozenset({"ansible", "cloudformation", "cdk", "arm", "bicep", "kubernetes"})
 _MOST_PAIRS: Final = 40_000
@@ -58,7 +58,7 @@ def _homes(stack: ParsedStack) -> dict[str, str]:
     return {r.address: home for r in stack.resources if (home := r.deployment or only) is not None}
 
 
-def _own_address(address: str) -> str:
+def own_address(address: str) -> str:
     """Return an address as it is when its deployment stands alone, without the framework."""
     head, mark, rest = address.partition(".")
     return local_address(rest if mark and head in _FRAMEWORKS else address)
@@ -249,7 +249,7 @@ def match_stacks(before: ParsedStack, after: ParsedStack) -> Matching:
     if old and new:
         for name in sorted(both):
             mine = here(0, name), here(1, name)
-            take(_unique(*mine, lambda r: (_kind(r), _own_address(r.address))))
+            take(_unique(*mine, lambda r: (_kind(r), own_address(r.address))))
         take([(a, b) for a, b in _index_groups(old, new) if not apart(a, b)])
         take(_unique(old, new, lambda r: (_kind(r), local_address(r.address))))
         take(_unique(old, new, _cloud_key))

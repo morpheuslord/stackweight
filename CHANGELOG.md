@@ -86,6 +86,8 @@ Terraform code is read closer to what Terraform itself makes of it:
   text such as a policy, is another one.
 - When the first Terraform deployment of a system moves to another framework, a comparison no longer takes the
   resources of the next one for those that were there before.
+- `scan` and `push` see a resource that only got another name or moved to a module, and say so. Before, `push` said
+  that nothing changed and recorded nothing, also when the load definition no longer found the resource.
 
 ## [1.0.2] - 2026-12-26
 

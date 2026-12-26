@@ -161,6 +161,18 @@ def test_a_comment_is_no_change(shop: Shop) -> None:
     assert "No file changed since #1." in shop.run("status")
 
 
+def test_a_renamed_resource_can_be_recorded(shop: Shop) -> None:
+    """A load that names it reaches it no more, so the price moves without another setting."""
+    pushed(shop)
+    shop.edit("photos/main.tf", '"resize"', '"shrink"')
+    shop.edit("photos/main.tf", "function.resize.", "function.shrink.")
+    out = shop.run("scan")
+    assert out.count("moved") == 1
+    assert "Nothing changed" not in out
+    pushed(shop, "Another name")
+    assert "Nothing changed since #2." in shop.run("push")
+
+
 def test_all_or_nothing(shop: Shop) -> None:
     pushed(shop)
     path = shop.folder / "photos" / "main.tf"

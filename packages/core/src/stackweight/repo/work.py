@@ -17,6 +17,7 @@ from pathlib import Path
 from pydantic import ValidationError
 
 from stackweight.history.edits import Both
+from stackweight.history.matching import own_address
 from stackweight.kubernetes.states import CHOICE_TYPE
 from stackweight.models.parsed_stack import ParsedStack
 from stackweight.models.resource import Resource
@@ -136,18 +137,25 @@ class Delta:
     added: int = 0
     changed: int = 0
     removed: int = 0
+    moved: int = 0
+    """Resources that only have another address: renamed, or in another module."""
     new: bool = False
 
     def __bool__(self) -> bool:
         """Whether anything differs."""
-        return bool(self.new or self.added or self.changed or self.removed)
+        return bool(self.new or self.added or self.changed or self.removed or self.moved)
 
     @property
     def text(self) -> str:
         """The change in a few words."""
         if self.new:
             return "new"
-        parts = ((self.added, "added"), (self.changed, "changed"), (self.removed, "removed"))
+        parts = (
+            (self.added, "added"),
+            (self.changed, "changed"),
+            (self.removed, "removed"),
+            (self.moved, "moved"),
+        )
         return ", ".join(f"{n} {word}" for n, word in parts if n) or "no change"
 
 
@@ -177,6 +185,9 @@ def deltas(before: ParsedStack | None, after: ParsedStack) -> dict[str, Delta]:
             found.added += 1
         elif both.changes(address, known):
             found.changed += 1
+        elif address not in both.crossed:
+            earlier = own_address(both.old[address].address)
+            found.moved += earlier != own_address(address)
     for d in after.deployments:
         if (was := then.get(d.name)) is not None and not out[d.name]:
             # What it is for, or the framework, is a change of its own.

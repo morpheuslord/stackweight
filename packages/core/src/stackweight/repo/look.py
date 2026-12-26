@@ -238,6 +238,7 @@ def as_json(out: Look) -> dict[str, Any]:
                 "added": out.deltas[d.name].added,
                 "changed": out.deltas[d.name].changed,
                 "removed": out.deltas[d.name].removed,
+                "moved": out.deltas[d.name].moved,
             }
             for d in (stack.deployments if stack is not None else ())
         ],
