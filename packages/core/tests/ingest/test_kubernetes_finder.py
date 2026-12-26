@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
+
 from stackweight.ingest.inventory import detect_stack
 
 WEB = "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: web\n"
@@ -35,6 +37,33 @@ def test_same_objects_twice_split_into_environments(tmp_path: Path) -> None:
 def test_json_manifest(tmp_path: Path) -> None:
     tree(tmp_path, {"web.json": '{\n "apiVersion": "v1",\n "kind": "Pod", "metadata": {}}'})
     assert roots(tmp_path) == ["."]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        '---\n{"apiVersion": "v1", "kind": "Pod", "metadata": {"name": "a"}}\n',
+        '# made by a tool\n--- # first\n\n{\n  "apiVersion": "v1",\n  "kind": "Pod"\n}\n---\n',
+        "{apiVersion: apps/v1, kind: Deployment, metadata: {name: web}}\n",
+        '"apiVersion": v1\n"kind": Pod\n"metadata": {"name": "a"}\n',
+    ],
+)
+def test_json_in_a_yaml_file(tmp_path: Path, text: str) -> None:
+    tree(tmp_path, {"web.yaml": text})
+    assert roots(tmp_path) == ["."]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        '{"apiVersion": "apps/v1", "kind": "Deployment", "metadata": {"name": "web"}}',
+        "apiVersion: v1\nkind: List\nitems:\n- apiVersion: v1\n  kind: Pod\n"
+        "  metadata: {name: a}\n",
+    ],
+)
+def test_same_objects_twice_in_json_or_a_list(tmp_path: Path, text: str) -> None:
+    tree(tmp_path, {"k8s/dev/all.yaml": text, "k8s/prod/all.yaml": text})
+    assert roots(tmp_path) == ["k8s/dev", "k8s/prod"]
 
 
 def test_overlays_are_roots_and_their_base_is_not(tmp_path: Path) -> None:

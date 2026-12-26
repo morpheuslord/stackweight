@@ -26,6 +26,7 @@ from typing import Any, Final
 
 from stackweight.ingest.tree import Tree
 from stackweight.parsers.kubernetes.documents import read_documents
+from stackweight.parsers.kubernetes.objects import objects_in
 
 __all__ = [
     "KUSTOMIZATION_NAMES",
@@ -41,11 +42,20 @@ __all__ = [
 KUSTOMIZATION_NAMES: Final = ("kustomization.yaml", "kustomization.yml", "Kustomization")
 _CHART: Final = "Chart.yaml"
 _SUFFIXES: Final = (".yaml", ".yml", ".json")
-_API: Final = re.compile(r"^(?:\ufeff)?apiVersion:[ \t]*[\"']?([^\s\"'#]+)", re.MULTILINE)
-_KIND: Final = re.compile(r"^kind:[ \t]*[\"']?([A-Za-z][A-Za-z0-9]*)", re.MULTILINE)
-_JSON_API: Final = re.compile(r'"apiVersion"\s*:\s*"((?:[^"\s/]{1,190}/)?v[0-9][a-z0-9]{0,12})"')
+_API: Final = re.compile(
+    r"^\ufeff?[\"']?apiVersion[\"']?[ \t]*:[ \t]*[\"']?([^\s\"'#]+)", re.MULTILINE
+)
+_KIND: Final = re.compile(
+    r"^\ufeff?[\"']?kind[\"']?[ \t]*:[ \t]*[\"']?([A-Za-z][A-Za-z0-9]*)", re.MULTILINE
+)
+_JSON_API: Final = re.compile(
+    r"\bapiVersion[\"']?\s*:\s*[\"']?((?:[^\"'\s/]{1,190}/)?v[0-9][a-z0-9]{0,12})\b"
+)
 """In JSON a date such as ``2024-05-01`` is a version of Azure's, not of Kubernetes."""
-_JSON_KIND: Final = re.compile(r'"kind"\s*:\s*"[A-Za-z]')
+_JSON_KIND: Final = re.compile(r"\bkind[\"']?\s*:\s*[\"']?[A-Za-z]")
+_FLOW: Final = re.compile(r"\ufeff?(?:\s++|#[^\n]*+|---(?=\s)|\.\.\.(?=\s))*+[{\[]")
+"""A file whose first document is JSON, after comments and separators."""
+_LISTS: Final = re.compile(r"^kind:[ \t]*[\"']?\w*List\b", re.MULTILINE)
 _SPLIT: Final = re.compile(r"^---.*$", re.MULTILINE)
 _TEMPLATED: Final = re.compile(r"\{\{|\{%")
 _TOOL_GROUPS: Final = (
@@ -96,11 +106,9 @@ class Discovery:
 
 def looks_like_kubernetes(text: str, *, is_json: bool = False) -> bool:
     """Whether a file may hold objects for a cluster, without parsing it."""
-    if is_json or text.lstrip()[:1] in ("{", "["):
-        versions = _JSON_API.findall(text)
-        kinds: Any = _JSON_KIND.search(text)
-    else:
-        versions, kinds = _API.findall(text), _KIND.search(text)
+    versions, kinds = _API.findall(text), _KIND.search(text)
+    if is_json or (not versions and _FLOW.match(text)):
+        versions, kinds = _JSON_API.findall(text), _JSON_KIND.search(text)
     return kinds is not None and any(not v.startswith(_TOOL_GROUPS) for v in versions)
 
 
@@ -199,7 +207,11 @@ def _kustomizations(
 
 
 def _identities(text: str) -> Iterator[tuple[str, str, str]]:
-    """Yield the kind, namespace and name of each object, read without parsing."""
+    """Yield the kind, namespace and name of each object, read without parsing where possible."""
+    if _FLOW.match(text) or _LISTS.search(text):
+        for item in objects_in(text, "").objects:
+            yield item.kind, str(item.metadata.get("namespace") or ""), item.name
+        return
     for part in _SPLIT.split(text):
         kind = _KIND.search(part)
         if kind is None:
