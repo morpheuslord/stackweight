@@ -89,6 +89,9 @@ Terraform code is read closer to what Terraform itself makes of it:
 - `scan` and `push` see a resource that only got another name or moved to a module, and say so. Before, `push` said
   that nothing changed and recorded nothing, also when the load definition no longer found the resource.
 - `blame` follows a resource through other names, modules and frameworks.
+- **EBS volumes written inside an instance** (`ebs_block_device`), and the data volumes of a launch template,
+  were left out without a word. They are billed now, and so are the IOPS and throughput of root volumes. An
+  `io2` root volume has a price.
 
 ## [1.0.2] - 2026-12-26
 

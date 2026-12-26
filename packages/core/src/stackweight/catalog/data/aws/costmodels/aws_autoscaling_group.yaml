@@ -35,6 +35,152 @@ components:
         productFamily: Storage
         volumeApiName: "${attrs.root_volume_type}"
         usagetype_not_contains: MULTI_AZ
+  - id: data_volumes_gp3
+    unit: GB-month
+    quantity: "(attrs.block_volumes.filter(v, (has(v.volume_type) ? v.volume_type : 'gp2') == 'gp3' && has(v.volume_size)).map(v, double(v.volume_size)).total() - ([attrs.block_volumes[0]].filter(v, (has(v.volume_type) ? v.volume_type : 'gp2') == 'gp3' && has(v.volume_size)).map(v, double(v.volume_size)).total())) * (has(attrs.desired_capacity) ? attrs.desired_capacity : attrs.min_size)"
+    when: "has(attrs.block_volumes) && size(attrs.block_volumes) > 1 && attrs.block_volumes.exists(v, (has(v.volume_type) ? v.volume_type : 'gp2') == 'gp3')"
+    filters_checked: 2026-12-26
+    price:
+      service: AmazonEC2
+      filters:
+        productFamily: Storage
+        volumeApiName: gp3
+        usagetype_not_contains: MULTI_AZ
+  - id: data_volumes_gp2
+    unit: GB-month
+    quantity: "(attrs.block_volumes.filter(v, (has(v.volume_type) ? v.volume_type : 'gp2') == 'gp2' && has(v.volume_size)).map(v, double(v.volume_size)).total() - ([attrs.block_volumes[0]].filter(v, (has(v.volume_type) ? v.volume_type : 'gp2') == 'gp2' && has(v.volume_size)).map(v, double(v.volume_size)).total())) * (has(attrs.desired_capacity) ? attrs.desired_capacity : attrs.min_size)"
+    when: "has(attrs.block_volumes) && size(attrs.block_volumes) > 1 && attrs.block_volumes.exists(v, (has(v.volume_type) ? v.volume_type : 'gp2') == 'gp2')"
+    filters_checked: 2026-12-26
+    price:
+      service: AmazonEC2
+      filters:
+        productFamily: Storage
+        volumeApiName: gp2
+        usagetype_not_contains: MULTI_AZ
+  - id: data_volumes_io1
+    unit: GB-month
+    quantity: "(attrs.block_volumes.filter(v, (has(v.volume_type) ? v.volume_type : 'gp2') == 'io1' && has(v.volume_size)).map(v, double(v.volume_size)).total() - ([attrs.block_volumes[0]].filter(v, (has(v.volume_type) ? v.volume_type : 'gp2') == 'io1' && has(v.volume_size)).map(v, double(v.volume_size)).total())) * (has(attrs.desired_capacity) ? attrs.desired_capacity : attrs.min_size)"
+    when: "has(attrs.block_volumes) && size(attrs.block_volumes) > 1 && attrs.block_volumes.exists(v, (has(v.volume_type) ? v.volume_type : 'gp2') == 'io1')"
+    filters_checked: 2026-12-26
+    price:
+      service: AmazonEC2
+      filters:
+        productFamily: Storage
+        volumeApiName: io1
+        usagetype_not_contains: MULTI_AZ
+  - id: data_volumes_io2
+    unit: GB-month
+    quantity: "(attrs.block_volumes.filter(v, (has(v.volume_type) ? v.volume_type : 'gp2') == 'io2' && has(v.volume_size)).map(v, double(v.volume_size)).total() - ([attrs.block_volumes[0]].filter(v, (has(v.volume_type) ? v.volume_type : 'gp2') == 'io2' && has(v.volume_size)).map(v, double(v.volume_size)).total())) * (has(attrs.desired_capacity) ? attrs.desired_capacity : attrs.min_size)"
+    when: "has(attrs.block_volumes) && size(attrs.block_volumes) > 1 && attrs.block_volumes.exists(v, (has(v.volume_type) ? v.volume_type : 'gp2') == 'io2')"
+    filters_checked: 2026-12-26
+    price:
+      service: AmazonEC2
+      filters:
+        productFamily: Storage
+        volumeApiName: io2
+        usagetype_not_contains: MULTI_AZ
+  - id: data_volumes_st1
+    unit: GB-month
+    quantity: "(attrs.block_volumes.filter(v, (has(v.volume_type) ? v.volume_type : 'gp2') == 'st1' && has(v.volume_size)).map(v, double(v.volume_size)).total() - ([attrs.block_volumes[0]].filter(v, (has(v.volume_type) ? v.volume_type : 'gp2') == 'st1' && has(v.volume_size)).map(v, double(v.volume_size)).total())) * (has(attrs.desired_capacity) ? attrs.desired_capacity : attrs.min_size)"
+    when: "has(attrs.block_volumes) && size(attrs.block_volumes) > 1 && attrs.block_volumes.exists(v, (has(v.volume_type) ? v.volume_type : 'gp2') == 'st1')"
+    filters_checked: 2026-12-26
+    price:
+      service: AmazonEC2
+      filters:
+        productFamily: Storage
+        volumeApiName: st1
+        usagetype_not_contains: MULTI_AZ
+  - id: data_volumes_sc1
+    unit: GB-month
+    quantity: "(attrs.block_volumes.filter(v, (has(v.volume_type) ? v.volume_type : 'gp2') == 'sc1' && has(v.volume_size)).map(v, double(v.volume_size)).total() - ([attrs.block_volumes[0]].filter(v, (has(v.volume_type) ? v.volume_type : 'gp2') == 'sc1' && has(v.volume_size)).map(v, double(v.volume_size)).total())) * (has(attrs.desired_capacity) ? attrs.desired_capacity : attrs.min_size)"
+    when: "has(attrs.block_volumes) && size(attrs.block_volumes) > 1 && attrs.block_volumes.exists(v, (has(v.volume_type) ? v.volume_type : 'gp2') == 'sc1')"
+    filters_checked: 2026-12-26
+    price:
+      service: AmazonEC2
+      filters:
+        productFamily: Storage
+        volumeApiName: sc1
+        usagetype_not_contains: MULTI_AZ
+  - id: data_volumes_standard
+    unit: GB-month
+    quantity: "(attrs.block_volumes.filter(v, (has(v.volume_type) ? v.volume_type : 'gp2') == 'standard' && has(v.volume_size)).map(v, double(v.volume_size)).total() - ([attrs.block_volumes[0]].filter(v, (has(v.volume_type) ? v.volume_type : 'gp2') == 'standard' && has(v.volume_size)).map(v, double(v.volume_size)).total())) * (has(attrs.desired_capacity) ? attrs.desired_capacity : attrs.min_size)"
+    when: "has(attrs.block_volumes) && size(attrs.block_volumes) > 1 && attrs.block_volumes.exists(v, (has(v.volume_type) ? v.volume_type : 'gp2') == 'standard')"
+    filters_checked: 2026-12-26
+    price:
+      service: AmazonEC2
+      filters:
+        productFamily: Storage
+        volumeApiName: standard
+        usagetype_not_contains: MULTI_AZ
+  - id: volume_iops_gp3
+    unit: IOPS-month
+    quantity: "attrs.block_volumes.filter(v, (has(v.volume_type) ? v.volume_type : 'gp2') == 'gp3' && has(v.iops) && v.iops > 3000).map(v, v.iops - 3000.0).total() * (has(attrs.desired_capacity) ? attrs.desired_capacity : attrs.min_size)"
+    when: "has(attrs.block_volumes) && attrs.block_volumes.exists(v, (has(v.volume_type) ? v.volume_type : 'gp2') == 'gp3' && has(v.iops) && v.iops > 3000)"
+    filters_checked: 2026-12-26
+    price:
+      service: AmazonEC2
+      filters:
+        productFamily: System Operation
+        group: EBS IOPS
+        volumeApiName: gp3
+        usagetype_not_contains: MULTI_AZ
+  - id: volume_iops_io1
+    unit: IOPS-month
+    quantity: "attrs.block_volumes.filter(v, (has(v.volume_type) ? v.volume_type : 'gp2') == 'io1' && has(v.iops) && v.iops > 0).map(v, double(v.iops)).total() * (has(attrs.desired_capacity) ? attrs.desired_capacity : attrs.min_size)"
+    when: "has(attrs.block_volumes) && attrs.block_volumes.exists(v, (has(v.volume_type) ? v.volume_type : 'gp2') == 'io1' && has(v.iops) && v.iops > 0)"
+    filters_checked: 2026-12-26
+    price:
+      service: AmazonEC2
+      filters:
+        productFamily: System Operation
+        group: EBS IOPS
+        volumeApiName: io1
+        usagetype_not_contains: MULTI_AZ
+  - id: volume_iops_io2
+    unit: IOPS-month
+    quantity: "attrs.block_volumes.filter(v, (has(v.volume_type) ? v.volume_type : 'gp2') == 'io2' && has(v.iops) && v.iops > 0).map(v, v.iops > 32000 ? 32000.0 : double(v.iops)).total() * (has(attrs.desired_capacity) ? attrs.desired_capacity : attrs.min_size)"
+    when: "has(attrs.block_volumes) && attrs.block_volumes.exists(v, (has(v.volume_type) ? v.volume_type : 'gp2') == 'io2' && has(v.iops) && v.iops > 0)"
+    filters_checked: 2026-12-26
+    price:
+      service: AmazonEC2
+      filters:
+        productFamily: System Operation
+        group: EBS IOPS
+        volumeApiName: io2
+        usagetype_not_contains: MULTI_AZ
+  - id: volume_iops_io2_tier2
+    unit: IOPS-month
+    quantity: "attrs.block_volumes.filter(v, (has(v.volume_type) ? v.volume_type : 'gp2') == 'io2' && has(v.iops) && v.iops > 32000).map(v, (v.iops > 64000 ? 64000.0 : double(v.iops)) - 32000.0).total() * (has(attrs.desired_capacity) ? attrs.desired_capacity : attrs.min_size)"
+    when: "has(attrs.block_volumes) && attrs.block_volumes.exists(v, (has(v.volume_type) ? v.volume_type : 'gp2') == 'io2' && has(v.iops) && v.iops > 32000)"
+    filters_checked: 2026-12-26
+    price:
+      service: AmazonEC2
+      filters:
+        group: EBS IOPS Tier 2
+        volumeApiName: io2
+        usagetype_not_contains: MULTI_AZ
+  - id: volume_iops_io2_tier3
+    unit: IOPS-month
+    quantity: "attrs.block_volumes.filter(v, (has(v.volume_type) ? v.volume_type : 'gp2') == 'io2' && has(v.iops) && v.iops > 64000).map(v, v.iops - 64000.0).total() * (has(attrs.desired_capacity) ? attrs.desired_capacity : attrs.min_size)"
+    when: "has(attrs.block_volumes) && attrs.block_volumes.exists(v, (has(v.volume_type) ? v.volume_type : 'gp2') == 'io2' && has(v.iops) && v.iops > 64000)"
+    filters_checked: 2026-12-26
+    price:
+      service: AmazonEC2
+      filters:
+        group: EBS IOPS Tier 3
+        volumeApiName: io2
+        usagetype_not_contains: MULTI_AZ
+  - id: volume_throughput_gp3
+    unit: GiBps-month
+    quantity: "attrs.block_volumes.filter(v, (has(v.volume_type) ? v.volume_type : 'gp2') == 'gp3' && has(v.throughput) && v.throughput > 125).map(v, v.throughput - 125.0).total() / 1024.0 * (has(attrs.desired_capacity) ? attrs.desired_capacity : attrs.min_size)"
+    when: "has(attrs.block_volumes) && attrs.block_volumes.exists(v, (has(v.volume_type) ? v.volume_type : 'gp2') == 'gp3' && has(v.throughput) && v.throughput > 125)"
+    filters_checked: 2026-12-26
+    price:
+      service: AmazonEC2
+      filters:
+        productFamily: Provisioned Throughput
+        volumeApiName: gp3
+        usagetype_not_contains: MULTI_AZ
   - id: cpu_credits
     unit: vCPU-hour
     quantity: "usage.cpu_credit_vcpu_hours_per_month"

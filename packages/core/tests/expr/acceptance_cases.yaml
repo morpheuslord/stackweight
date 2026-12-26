@@ -259,3 +259,17 @@
   source: attrs.size.capture('_v([0-9]+)$')
   activation: {attrs: {size: Standard_B1ms}}
   result: ""
+
+# The sum of a list, for charges that add up several blocks
+- name: total_of_a_list
+  source: attrs.disks.filter(d, d.kind == 'a').map(d, d.size).total()
+  activation: {attrs: {disks: [{kind: a, size: 20}, {kind: b, size: 5}, {kind: a, size: 1.5}]}}
+  result: 21.5
+- name: total_of_nothing
+  source: attrs.disks.map(d, d.size).total()
+  activation: {attrs: {disks: []}}
+  result: 0.0
+- name: total_of_text_is_an_error
+  source: attrs.disks.total()
+  activation: {attrs: {disks: [a]}}
+  error: total

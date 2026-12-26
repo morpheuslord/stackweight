@@ -157,6 +157,9 @@ Three functions cut names apart, next to CEL's own `contains`, `startsWith`, `en
 | `text.part('.', 1)` | One piece of the text cut at the separator, counted from 0, or from the end with a negative number |
 | `text.capture('rhel-?([0-9]+)')` | The first group of a regular expression, or empty text without a match |
 
+`list.total()` adds up a list of numbers: `attrs.disks.map(d, d.size).total()`. An empty list
+gives 0.
+
 What an expression may read depends on where it is:
 
 | Where | Names |

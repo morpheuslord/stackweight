@@ -40,6 +40,24 @@
   via: [launch_configuration]
   target: aws_launch_configuration
   value: "attrs.root_block_device[0].volume_type"
+# Every EBS volume of an instance of the group, the root volume first.
+- type: aws_autoscaling_group
+  attribute: block_volumes
+  via: [launch_template, mixed_instances_policy]
+  target: aws_launch_template
+  value: "attrs.block_device_mappings.filter(b, has(b.ebs) && size(b.ebs) > 0).map(b, b.ebs[0])"
+- type: aws_autoscaling_group
+  attribute: block_volumes
+  via: [launch_configuration]
+  target: aws_launch_configuration
+  value: >-
+    (has(attrs.root_block_device) && size(attrs.root_block_device) > 0 ? attrs.root_block_device : [{}])
+    + (has(attrs.ebs_block_device) ? attrs.ebs_block_device : [])
+- type: aws_eks_node_group
+  attribute: block_volumes
+  via: [launch_template]
+  target: aws_launch_template
+  value: "attrs.block_device_mappings.filter(b, has(b.ebs) && size(b.ebs) > 0).map(b, b.ebs[0])"
 - type: aws_autoscaling_group
   attribute: spot_only
   via: [launch_template]
@@ -216,18 +234,14 @@
   via: [launch_template]
   target: aws_launch_template
   value: "attrs.operating_system"
-# The parts of the root volume the template sets.
+# The parts of the root volume the template sets, and the volumes after it.
 - type: aws_instance
   attribute: root_block_device
   via: [launch_template]
   target: aws_launch_template
   value: >-
-    !has(attrs.block_device_mappings.filter(b, has(b.ebs))[0].ebs[0].volume_type)
-    ? [{'volume_size': attrs.block_device_mappings.filter(b, has(b.ebs))[0].ebs[0].volume_size}]
-    : !has(attrs.block_device_mappings.filter(b, has(b.ebs))[0].ebs[0].volume_size)
-    ? [{'volume_type': attrs.block_device_mappings.filter(b, has(b.ebs))[0].ebs[0].volume_type}]
-    : [{'volume_size': attrs.block_device_mappings.filter(b, has(b.ebs))[0].ebs[0].volume_size,
-    'volume_type': attrs.block_device_mappings.filter(b, has(b.ebs))[0].ebs[0].volume_type}]
+    [attrs.block_device_mappings.filter(b, has(b.ebs))[0].ebs.filter(e, has(e.volume_size)
+    || has(e.volume_type) || has(e.iops) || has(e.throughput))[0]]
 - type: aws_db_instance
   attribute: engine_version
   via: [replicate_source_db]

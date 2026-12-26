@@ -7,7 +7,7 @@ swapped in here (ADR-0002).
 from __future__ import annotations
 
 import re
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Mapping, Sequence
 from typing import Final
 
 from cel_expr_python import cel
@@ -54,6 +54,37 @@ def _capture(text: str, pattern: str) -> str:
     found = re.search(pattern, text[:MAX_SEARCHED])
     return (found.group(1) or "") if found else ""
 
+
+def _total(numbers: Sequence[object]) -> float:
+    """The sum of a list of numbers; 0 for an empty list."""
+    summed = 0.0
+    for number in numbers:
+        if isinstance(number, bool) or not isinstance(number, int | float):
+            msg = f"total() adds numbers, got {number!r}"
+            raise TypeError(msg)
+        summed += number
+    return summed
+
+
+_LISTS: Final = cel.CelExtension(
+    "stackweight_lists",
+    [
+        cel.FunctionDecl(
+            "total",
+            [
+                cel.Overload(
+                    "list_total",
+                    cel.Type.DOUBLE,
+                    [cel.Type.LIST],
+                    True,
+                    _total,
+                )
+            ],
+        )
+    ],
+)
+"""The sum of a list, for charges that add up what several blocks of a resource ask for."""
+_LIST_CALL: Final = re.compile(r"\.total\(")
 
 _STRINGS: Final = cel.CelExtension(
     "stackweight_strings",
@@ -126,6 +157,8 @@ class CelProgram:
         """Compile ``text`` with ``variables`` declared."""
         self._source = source
         extensions = [_STRINGS] if _STRING_CALL.search(text) else []
+        if _LIST_CALL.search(text):
+            extensions.append(_LISTS)
         env = cel.NewEnv(variables=dict.fromkeys(variables, cel.Type.DYN), extensions=extensions)
         try:
             self._program = env.compile(text)

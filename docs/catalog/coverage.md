@@ -7,7 +7,7 @@ Do not edit it by hand.
 
 | Provider | Cost models | Free types | Hidden-cost rules | Expansions |
 |---|---|---|---|---|
-| AWS | 255 | 1250 | 19 | 3 |
+| AWS | 255 | 1250 | 20 | 3 |
 | Azure | 155 | 833 | 8 | 6 |
 | Google Cloud | 91 | 937 | 5 | 2 |
 | Cloudflare | 13 | 90 | 0 | 0 |
@@ -41,7 +41,7 @@ Do not edit it by hand.
 | `aws_appsync_graphql_api` | `operations` (usage), `realtime_updates` (usage), `connection_minutes` (usage) |
 | `aws_athena_capacity_reservation` | `reserved_capacity` (fixed) |
 | `aws_athena_workgroup` | `data_scanned` (usage) |
-| `aws_autoscaling_group` | `instance_hours` (fixed), `root_volumes` (fixed), `cpu_credits` (usage), `detailed_monitoring` (fixed) |
+| `aws_autoscaling_group` | `instance_hours` (fixed), `root_volumes` (fixed), `data_volumes_gp3` (fixed), `data_volumes_gp2` (fixed), `data_volumes_io1` (fixed), `data_volumes_io2` (fixed), `data_volumes_st1` (fixed), `data_volumes_sc1` (fixed), `data_volumes_standard` (fixed), `volume_iops_gp3` (fixed), `volume_iops_io1` (fixed), `volume_iops_io2` (fixed), `volume_iops_io2_tier2` (fixed), `volume_iops_io2_tier3` (fixed), `volume_throughput_gp3` (fixed), `cpu_credits` (usage), `detailed_monitoring` (fixed) |
 | `aws_backup_vault` | `warm_storage` (usage) |
 | `aws_batch_compute_environment` | `fargate_vcpu` (usage), `fargate_memory` (usage), `instance_hours` (usage) |
 | `aws_bedrockagent_agent` |  |
@@ -124,7 +124,7 @@ Do not edit it by hand.
 | `aws_eks_cluster` | `cluster_hours` (fixed), `provisioned_control_plane` (fixed) |
 | `aws_eks_fargate_pod` | `vcpu_hours` (fixed), `memory_hours` (fixed) |
 | `aws_eks_fargate_profile` | `pod_vcpu` (usage), `pod_memory` (usage) |
-| `aws_eks_node_group` | `instance_hours` (fixed), `node_volumes` (fixed), `cpu_credits` (usage) |
+| `aws_eks_node_group` | `instance_hours` (fixed), `node_volumes` (fixed), `data_volumes_gp3` (fixed), `data_volumes_gp2` (fixed), `data_volumes_io1` (fixed), `data_volumes_io2` (fixed), `data_volumes_st1` (fixed), `data_volumes_sc1` (fixed), `data_volumes_standard` (fixed), `volume_iops_gp3` (fixed), `volume_iops_io1` (fixed), `volume_iops_io2` (fixed), `volume_iops_io2_tier2` (fixed), `volume_iops_io2_tier3` (fixed), `volume_throughput_gp3` (fixed), `cpu_credits` (usage) |
 | `aws_elastic_beanstalk_environment` | `instance_hours` (fixed) |
 | `aws_elasticache_cluster` | `node_hours` (fixed), `snapshot_storage` (usage) |
 | `aws_elasticache_replication_group` | `node_hours` (fixed), `snapshot_storage` (usage) |
@@ -3984,7 +3984,8 @@ Free types (no charge of their own):
 | `aws.cloudwatch_logs` | resource | `aws_lambda_function`, `aws_ecs_task_definition`, `aws_api_gateway_stage`, `aws_flow_log` | CloudWatch Logs charges per GB ingested. Lambda functions, ECS tasks using the awslogs driver, API Gateway access logs and VPC flow logs all send logs there by default. |
 | `aws.cross_az_transfer` | flow | `*` | Data between availability zones in the same region is charged per GB in each direction: once leaving the source zone and once entering the target zone. Traffic to and from regional services and load balancers is not charged this way. When AWS picks the zone (a database or cache in a multi-zone subnet group), the estimate charges the expected share that crosses zones. |
 | `aws.documentdb_extended_support` | resource | `aws_docdb_cluster_instance` | DocumentDB 3.6 left standard support on 30 March 2026. Every vCPU hour of its instances is charged on top, twice as much from the third year. |
-| `aws.ebs_root_volumes` | resource | `aws_instance` | Every instance has an EBS root volume that is charged like any other volume, even when the code never declares it. |
+| `aws.ebs_data_volumes` | resource | `aws_instance` | Volumes written inside an instance (ebs_block_device) are charged like volumes of their own: their size, and the IOPS and throughput above what gp3 includes. Without a type AWS makes gp2. |
+| `aws.ebs_root_volumes` | resource | `aws_instance` | Every instance has an EBS root volume that is charged like any other volume, even when the code never declares it: its size, and the IOPS and throughput above what gp3 includes. |
 | `aws.ebs_snapshots` | resource | `aws_backup_plan`, `aws_dlm_lifecycle_policy` | Backup plans and lifecycle policies keep EBS snapshots, which are charged per GB-month of changed blocks stored. |
 | `aws.eks_auto_mode_fee` | resource | `aws_eks_node_group` | EKS Auto Mode starts and patches the nodes for you, and charges a fee an hour for each of them on top of the price of the instance. |
 | `aws.eks_extended_support` | resource | `aws_eks_cluster` | An EKS cluster on a Kubernetes version past standard support pays the extended support rate on top of the hourly one, six times as much in all. With the upgrade policy STANDARD, AWS upgrades the cluster at that point instead and nothing is added. |
@@ -4537,7 +4538,6 @@ component unpriced with reason `price_not_found`; it never produces a wrong pric
 | rule `aws.cloudwatch_logs` | `flow_log_ingestion` | AmazonCloudWatch | `productFamily: Data Payload`; `usagetype_suffix: DataProcessing-Bytes` |
 | rule `aws.cross_az_transfer` | `inter_zone_transfer` | AWSDataTransfer | `productFamily: Data Transfer`; `transferType: IntraRegion`; `usagetype_not_contains: Global`; `usagetype_suffix: DataTransfer-Regional-Bytes` |
 | rule `aws.documentdb_extended_support` | `extended_support_vcpu_hours` | AmazonDocDB | `usagetype_name: ExtendedSupport:${'2028-03-31' <= priced_on ? 'Yr3' : 'Yr1-Yr2'}:DocumentDB3.6:${resource.attrs.instance_class.part('.', 1)}` |
-| rule `aws.ebs_root_volumes` | `root_volume_storage` | AmazonEC2 | `productFamily: Storage`; `volumeApiName: ${resource.attrs.root_block_device[0].volume_type}` |
 | rule `aws.ebs_snapshots` | `snapshot_storage` | AmazonEC2 | `productFamily: Storage Snapshot`; `usagetype_suffix: EBS:SnapshotUsage` |
 | rule `aws.eks_auto_mode_fee` | `auto_mode_hours` | AmazonEKS | `eKSProductType: AutoMode`; `instanceType: ${resource.attrs.instance_types[0]}` |
 | rule `aws.eks_extended_support` | `extended_support_hours` | AmazonEKS | `usagetype_suffix: AmazonEKS-Hours:extendedSupport` |
