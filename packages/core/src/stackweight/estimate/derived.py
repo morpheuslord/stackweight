@@ -40,7 +40,8 @@ except that stored data grows from the figure given.
   use it. With no ``vm_count``, the stack's machines without an address of their own are
   counted, groups and node pools by their size.
 - **Burstable machines.** A T3 or T4g instance in unlimited mode pays for the vCPU hours above
-  its baseline. With no ``cpu_credit_vcpu_hours_per_month`` it is assumed to stay within it, so
+  its baseline, on average over a day. With no ``cpu_credit_vcpu_hours_per_month`` they come
+  from the CPU time the load needs. Without a load it is assumed to stay within the baseline, so
   the charge is nothing and marked as assumed: give the figure for a machine that runs hot.
 - **Viewer geography.** When the definitions or the scenario say where viewers are
   (:attr:`UsageContext.viewers`), each CDN distribution gets ``viewer_share_home`` (the share
@@ -66,6 +67,7 @@ from stackweight.graph.listener_rules import LISTENER_RULES
 from stackweight.models.resource import Resource
 from stackweight.models.values import Unknown
 from stackweight.pricing.edge import VIEWER_GEOGRAPHIES, edge_geography
+from stackweight.timeline.facts import BURSTABLE_AWS, BurstableSize
 from stackweight.units import HOURS_PER_MONTH
 
 __all__ = [
@@ -125,6 +127,7 @@ _GIB: Final = 1024**3
 _BYTES_KEY: Final = "bytes_processed_per_month"
 VM_COUNT_KEY: Final = "vm_count"
 CREDITS_KEY: Final = "cpu_credit_vcpu_hours_per_month"
+CPU_KEY: Final = "cpu_ms_per_s"
 _BURSTABLE: Final = ("t3", "t4g")
 """AWS instance families that can burst beyond their baseline for a charge."""
 _MACHINE_GROUPS: Final = frozenset(
@@ -222,7 +225,8 @@ class UsageTargets:
         self.balancers: list[tuple[str, Resource, tuple[tuple[str, float], ...]]] = []
         self.gateways: list[str] = []
         self.machines = 0.0
-        self.burstable: list[str] = []
+        self.servers: list[str] = []
+        self.burstable: list[tuple[str, BurstableSize, float]] = []
         self.edges: list[tuple[str, str]] = []
         for address, resource in graph.resources.items():
             if resource.type == "aws_lb":
@@ -242,9 +246,11 @@ class UsageTargets:
                 self.databases.append((address, resource, region))
         elif kind == "google_compute_router_nat":
             self.gateways.append(address)
-        elif kind == "aws_instance":
-            if str(_attr(resource, "instance_type")).startswith(_BURSTABLE):
-                self.burstable.append(address)
+        elif kind in ("aws_instance", "aws_autoscaling_group"):
+            self.servers.append(address)
+            size = str(_attr(resource, "instance_type"))
+            if size.startswith(_BURSTABLE) and size in BURSTABLE_AWS:
+                self.burstable.append((address, BURSTABLE_AWS[size], _machines(resource)))
         elif kind in EDGE_TYPES and region is not None:
             self.edges.append((address, region))
         self.machines += _private_machines(resource)
@@ -269,7 +275,7 @@ def derive_usage(
     _serverless(graph, out, assumed)
     _capacity_units(targets, out, context, assumed)
     _nat_machines(targets, out, assumed)
-    _surplus_credits(targets, out, assumed)
+    _surplus_credits(targets, out, context, assumed)
     if context.viewers:
         _viewer_shares(targets, out, context.viewers)
     return DerivedUsage(usage=out, assumed=frozenset(assumed))
@@ -437,11 +443,41 @@ def _nat_machines(targets: UsageTargets, usage: UsageMap, assumed: set[tuple[str
         assumed.add((address, VM_COUNT_KEY))
 
 
-def _surplus_credits(targets: UsageTargets, usage: UsageMap, assumed: set[tuple[str, str]]) -> None:
-    for address in targets.burstable:
-        if CREDITS_KEY not in usage.get(address, {}):
-            usage.setdefault(address, {})[CREDITS_KEY] = 0.0
+def _machines(resource: Resource) -> float:
+    """Return how many machines an instance or an Auto Scaling group stands for."""
+    if resource.type == "aws_instance":
+        return 1.0
+    wanted = _number(_attr(resource, "desired_capacity"))
+    return wanted if wanted is not None else _number(_attr(resource, "min_size")) or 0.0
+
+
+def _surplus_credits(
+    targets: UsageTargets, usage: UsageMap, context: UsageContext, assumed: set[tuple[str, str]]
+) -> None:
+    """Fill in the vCPU hours above the baseline that unlimited mode bills.
+
+    What a quiet hour leaves of the baseline pays for a busy one of the same day: AWS charges
+    only when the average of 24 hours is above it. So the average load decides, not its peak.
+    Source: "Unlimited mode concepts" in the Amazon EC2 User Guide, read 2026-12-25.
+    """
+    for address, size, machines in targets.burstable:
+        figures = usage.setdefault(address, {})
+        if CREDITS_KEY in figures:
+            continue
+        used = _number(figures.get(CPU_KEY))
+        if used is None:
+            figures[CREDITS_KEY] = 0.0
             assumed.add((address, CREDITS_KEY))
+            continue
+        # One credit is one vCPU for a minute, and the credits earned are the baseline.
+        lasting = machines * size.earned_per_hour / 60
+        most = lasting / size.baseline
+        figures[CREDITS_KEY] = max(0.0, min(used / 1000, most) - lasting) * context.month_hours
+    # No price reads the CPU time itself. Left in, it would have a server priced again at every
+    # point of a sweep, though its charges stay the same.
+    for address in targets.servers:
+        if address in usage:
+            usage[address].pop(CPU_KEY, None)
 
 
 def _private_machines(resource: Resource) -> float:

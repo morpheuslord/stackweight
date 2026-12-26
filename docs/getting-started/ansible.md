@@ -195,6 +195,8 @@ covered collection that has no mapping is reported with the warning
 | `community.aws.elasticache_subnet_group` | `aws_elasticache_subnet_group` |
 | `community.aws.cloudfront_distribution` | `aws_cloudfront_distribution` (an origin whose `domain_name` reads a registered result links to that resource) |
 | `community.aws.s3_lifecycle` | `aws_s3_bucket_lifecycle_configuration` |
+| `community.aws.eks_cluster` | `aws_eks_cluster` |
+| `community.aws.eks_nodegroup` | `aws_eks_node_group` |
 | `community.aws.sqs_queue` | `aws_sqs_queue` (`queue_type: fifo` is a FIFO queue) |
 | `azure.azcollection.azure_rm_resourcegroup` | `azurerm_resource_group` |
 | `azure.azcollection.azure_rm_virtualnetwork` | `azurerm_virtual_network` |

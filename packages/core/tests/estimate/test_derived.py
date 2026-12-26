@@ -338,3 +338,22 @@ def test_a_burstable_machine_is_assumed_to_stay_within_its_baseline() -> None:
     derived = derive_usage(SimpleGraph(items), given, UsageContext())
     assert derived.usage == {"aws_instance.a": {key: 0.0}, "aws_instance.hot": {key: 90.0}}
     assert derived.assumed == {("aws_instance.a", key)}
+
+
+def test_a_load_that_changes_no_charge_leaves_the_figures_of_servers_alone() -> None:
+    # The points of a sweep price a resource again only when its figures change.
+    group = {"instance_type": "t3.medium", "desired_capacity": 2}
+    items = [
+        resource("aws_autoscaling_group.web", attrs=group),
+        resource("aws_instance.steady", attrs={"instance_type": "m5.large"}),
+    ]
+
+    def figures(cpu_ms: float) -> dict[str, float]:
+        cpu = {item.address: {"cpu_ms_per_s": cpu_ms} for item in items}
+        usage = derive_usage(SimpleGraph(items), cpu, UsageContext()).usage
+        assert usage["aws_instance.steady"] == {}
+        return dict(usage["aws_autoscaling_group.web"])
+
+    # Two machines of two vCPUs each, 20% of which are theirs to keep: 0.8 vCPUs.
+    assert figures(100) == figures(700) == {"cpu_credit_vcpu_hours_per_month": 0.0}
+    assert figures(1800)["cpu_credit_vcpu_hours_per_month"] == pytest.approx(730)

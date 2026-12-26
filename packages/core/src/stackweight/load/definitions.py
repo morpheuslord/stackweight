@@ -66,7 +66,7 @@ from stackweight.load.services_schema import SERVICE_PREFIX
 from stackweight.load.targets import target_key
 from stackweight.providers import provider_of_type
 from stackweight.units import UnitError, parse_ms, parse_size
-from stackweight.yamlsafe import YamlLoadError, load_yaml
+from stackweight.yamlsafe import YamlLoadError, load_yaml, repeated_keys
 
 __all__ = [
     "CompiledDefinitions",
@@ -552,6 +552,8 @@ def compile_definitions(
         doc = DefinitionDoc.model_validate(data)
     except ValidationError as e:
         raise DefinitionError(_schema_diagnostics(data, e)) from None
+    for path, line in repeated_keys(yaml_text):
+        out.warning(path, f"given twice; only the last one, on line {line}, counts")
     _check_drivers(doc, out)
     _check_services(doc, out)
     _check_profile(doc, out)

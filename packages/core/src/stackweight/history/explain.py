@@ -385,7 +385,7 @@ class _Explainer:
             return
         # Which end the walk starts from depends on the two systems only, not on which of them
         # was asked for first; so a comparison and its reverse visit the same systems.
-        flip = _heavier(start, end, self.both)
+        flip = _heavier(start, end, self.old.stack, self.new.stack)
         groups = self._ordered(edits, start, end, flip)
         self.todo = self.done + len(groups)
         states = [end if flip else start]
@@ -622,16 +622,19 @@ _STEERS: Final = frozenset({"aws_route", "aws_route_table", "aws_route_table_ass
 """Free resources that decide where traffic goes, so an edit to one is looked at by itself."""
 
 
-def _heavier(start: State, end: State, both: Both) -> bool:
-    """Whether the walk goes from the later version to the earlier one."""
+def _heavier(start: State, end: State, before: ParsedStack, after: ParsedStack) -> bool:
+    """Whether the walk goes from the later version to the earlier one.
+
+    It looks at the two systems as they were written, so the answer turns round with them.
+    """
     if start.total != end.total:
         return start.total > end.total
-    old, new = both.before.resources, both.after.resources
+    old, new = ({r.address: r for r in side.resources} for side in (before, after))
     if len(old) != len(new):
         return len(old) > len(new)
     texts = [
         sorted(
-            repr(sorted((k, repr(v.value)) for k, v in r.attributes.items()))
+            (repr(sorted((k, repr(v.value)) for k, v in r.attributes.items())), a)
             for a, r in side.items()
             if other.get(a) != r
         )

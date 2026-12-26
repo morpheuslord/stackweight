@@ -120,7 +120,9 @@ _NAME_LOOKUPS: Final[Mapping[str, tuple[str, ...]]] = {
     "aws_ecs_cluster": ("cluster_name",),
 }
 """Data sources that take the name under another setting than the resource does."""
-_NOT_A_USE: Final = frozenset({"tags", "tags_all", "labels", "description", "name"})
+_NOT_A_USE: Final = frozenset(
+    {"tags", "tags_all", "labels", "effective_labels", "description", "name"}
+)
 _RECORDS: Final = frozenset(
     {"aws_route53_record", "cloudflare_record", "cloudflare_dns_record", "google_dns_record_set"}
     | {"azurerm_dns_a_record", "azurerm_dns_cname_record"}

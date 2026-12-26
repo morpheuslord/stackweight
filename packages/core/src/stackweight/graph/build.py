@@ -42,7 +42,7 @@ from stackweight.graph.platforms import complete_platform
 from stackweight.kubernetes.bind import bind_clusters
 from stackweight.models.graph import Edge, EdgeKind
 from stackweight.models.parsed_stack import ParsedStack
-from stackweight.models.resource import Resource
+from stackweight.models.resource import Resource, with_region_code
 from stackweight.models.values import AttrValue, JSONValue, Source
 
 __all__ = ["StackGraph", "build_graph", "known_strings"]
@@ -130,7 +130,9 @@ def build_graph(stack: ParsedStack, catalog: Catalog) -> StackGraph:
     Returns:
         The graph, with derived resources added.
     """
-    linked = apply_links({r.address: r for r in stack.resources}, stack.edges, catalog)
+    linked = apply_links(
+        {r.address: with_region_code(r) for r in stack.resources}, stack.edges, catalog
+    )
     linked = count_listener_rules(linked, stack.edges)
     resources = {a: complete_platform(apply_defaults(r, catalog)) for a, r in linked.items()}
     edges = list(stack.edges)

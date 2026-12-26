@@ -18,7 +18,7 @@ from stackweight.history.matching import Matching, local_address, match_stacks
 from stackweight.history.model import AttributeChange
 from stackweight.models.graph import Edge
 from stackweight.models.parsed_stack import Deployment, Framework, ParsedStack, UnknownRecord
-from stackweight.models.resource import Resource
+from stackweight.models.resource import Resource, with_region_code
 from stackweight.models.values import AttrValue, JSONValue, Source
 
 __all__ = ["Both", "Edit", "attribute_changes", "find_edits", "framework_of"]
@@ -300,9 +300,10 @@ def attribute_changes(
             AttributeChange(name=leaf, before=x, after=y, file=file, line=line)
             for leaf, x, y in found
         )
-    for name in ("region", "zone", "network_id", "subnet_id"):
-        a, b = getattr(before.placement, name), getattr(after.placement, name)
-        if a.value != b.value and name in ("region", "zone"):
+    old_place, new_place = with_region_code(before).placement, with_region_code(after).placement
+    for name in ("region", "zone"):
+        a, b = getattr(old_place, name), getattr(new_place, name)
+        if a.value != b.value:
             file, line = _where(after, name)
             out.append(
                 AttributeChange(
@@ -319,7 +320,8 @@ def _crossed_changes(before: Resource, after: Resource, catalog: Catalog) -> lis
     settings both sides give count; names and tags are how each one writes them.
     """
     a, b = apply_defaults(before, catalog), apply_defaults(after, catalog)
-    skipped = {"tags", "tags_all", "name", "description", "labels"}
+    skipped = {"tags", "tags_all", "name", "description", "labels", "effective_labels"}
+    skipped |= {"region", "location"}  # compared as where the two are
     shared = (a.attributes.keys() & b.attributes.keys()) - skipped
     one = {k: v for k, v in a.attributes.items() if k in shared and not v.is_unknown}
     two = {k: v for k, v in b.attributes.items() if k in one and not v.is_unknown}

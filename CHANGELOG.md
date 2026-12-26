@@ -315,6 +315,29 @@ came before it are summed up in its entry.
   a new discount as what moved the price. It said that a price was known for the first time.
 - `GET /scans/{id}/copies` puts the load of the live system on a test copy, as the command line does.
   The copy had neither its traffic in the total nor the users it holds.
+- A load definition with hundreds of actions, as imported traffic gives, is worked out in a time
+  that grows with their number, not with its square.
+- Bringing back an earlier scan on the server brings its load back too, as `stackweight restore`
+  does. The old code was worked out with the present load.
+- A comparison knows a group of like servers under another name, or in another framework, as the
+  same servers. It said that they were removed and added. With totals that are the same, reading a
+  comparison backwards gives the same steps with the other sign.
+- A request that enters at a resource the code no longer has puts no traffic on the others. What
+  they send was billed as data to the internet.
+- A load definition with a key given twice gets a warning that names the key and the line that
+  counts, `value: true` is no number any more, and a rate that no system can get is refused. That
+  one ended in figures without end.
+- T3 and T4g machines that run hot pay for it in the monthly estimate. The CPU time a load needs
+  gives the vCPU hours above the baseline, for servers and Auto Scaling groups. They cost nothing,
+  while the same load over time had the charge: a `t3.medium` at 50% is $21.90 a month more.
+- A region written by its name gets its prices. `location = "West Europe"` in Terraform or Ansible
+  left every price of the resource unknown, and so did `US-CENTRAL1` for a Google Cloud bucket.
+- A load definition finds resources by tag wherever the tag is written: Google Cloud labels, the
+  `tag` blocks of an Auto Scaling group, `default_tags` and `default_labels` of a Terraform
+  provider, and tags and labels in Ansible's Azure and Google Cloud tasks. Such a selector matched
+  nothing.
+- Ansible playbooks that make an EKS cluster and its node groups (`community.aws.eks_cluster`,
+  `community.aws.eks_nodegroup`) are read. The nodes were missing and the pods had no cluster.
 - Every table says how many charges have no price although the rest of their resource has one, and
   `stackweight evaluate` lists them, as `estimate` does. It said that everything had a price.
 - AWS prices in every region. All 36 regions with a public price list were checked against

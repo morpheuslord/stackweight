@@ -308,7 +308,7 @@
 - key: run_minutes
   description: How long one run of a Kubernetes CronJob takes, in minutes.
 - key: cpu_ms_per_s
-  description: CPU time the pods of a Kubernetes workload use together, in milliseconds per second (1000 is one core). The pod autoscaler follows it.
+  description: CPU time a machine, a group of them or the pods of a Kubernetes workload use together, in milliseconds per second (1000 is one core). The pod autoscaler follows it, and burstable machines pay for the part above their baseline.
 - key: memory_mb
   description: Memory the requests of a Kubernetes workload hold at once, in MB, all pods together.
 - key: requests_per_s

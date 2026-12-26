@@ -15,6 +15,9 @@ from stackweight.kubernetes.describe import WORKLOAD_TYPES
 from stackweight.kubernetes.replicas import SCALING_KEYS
 from stackweight.pricing.selector import PriceSelector
 
+BURSTABLE_TYPES: Final = frozenset({"aws_instance", "aws_autoscaling_group"})
+"""Machines whose CPU credits are worked out from the CPU time they need (``estimate/derived``)."""
+
 COMPONENT_ROOTS: Final = frozenset(
     {
         *("attrs", "usage", "tables", "unit_bytes", "month_hours", "priced_on"),
@@ -378,6 +381,7 @@ def _check_usage_keys(content: CatalogContent) -> list[CatalogIssue]:
                     msg = f"rule {rule.id}: usage key {key} has no usage mapping or manual entry"
                     issues.append(CatalogIssue(hidden.path, msg))
     read |= {(t, key) for t in WORKLOAD_TYPES for key in SCALING_KEYS}
+    read |= {(t, "cpu_ms_per_s") for t in BURSTABLE_TYPES}
     for mapping in content.usage_maps:
         m = mapping.item
         if (m.type, m.usage_key) not in read:

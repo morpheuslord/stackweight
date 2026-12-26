@@ -621,7 +621,7 @@ stackweight restore WHICH [-m MESSAGE] [--offline] [-C DIR]
 stackweight live [WHICH] [--clear] [-C DIR]
 ```
 
-`undo` and `restore` make a new scan with the content of an earlier one. `undo` takes the one before the newest when
+`undo` and `restore` make a new scan with the content of an earlier one, its load included. `undo` takes the one before the newest when
 none is named. Nothing is deleted, and your code is not touched.
 
 `live` shows or marks which scan is running for real. On a server that takes a maintainer: from a terminal signed in with

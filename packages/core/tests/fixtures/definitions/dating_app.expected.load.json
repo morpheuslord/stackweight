@@ -1696,6 +1696,15 @@
     "aws_db_instance.main#standby": {
       "changed_bytes_per_month": 6727680000000.0
     },
+    "aws_instance.api[0]": {
+      "cpu_ms_per_s": 6666.666666666666
+    },
+    "aws_instance.api[1]": {
+      "cpu_ms_per_s": 6666.666666666666
+    },
+    "aws_instance.api[2]": {
+      "cpu_ms_per_s": 6666.666666666666
+    },
     "aws_lb.api": {
       "bytes_processed_per_month": 678150144000000.0,
       "requests_per_month": 3942000000.0
