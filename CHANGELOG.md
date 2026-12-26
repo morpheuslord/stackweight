@@ -311,6 +311,9 @@ came before it are summed up in its entry.
   the server had none.
 - Messages count properly ("1 resource"), name a file once, and a subnet that the code does not say is
   told as that. An alert that is over reads "No longer: ..." or "This has ended: ...".
+- A service that an event slows down, or that has no CPU credits left, slows down what waits for it
+  through a connection pool or with limited workers. Before, these answered as fast as ever until the
+  service was full. Nodes and machines that containers wait for join on time, not a step late.
 - When instances join a group with a backlog, the queues of the old and the new ones are followed apart.
   Before, they were taken as one that could hold more than its limit, so for a moment too many requests
   failed and answers took longer than a full queue allows.

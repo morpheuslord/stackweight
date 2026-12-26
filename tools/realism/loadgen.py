@@ -30,6 +30,9 @@ class Sample:
             answering after it.
         missed_within: Those of them that found nothing in the cache.
         sent: Every request, those of the warm-up included.
+        begun: When the run started, on the clock of :func:`time.perf_counter`.
+        answered: When each answer came, those of the warm-up included, and whether the cache had
+            nothing for it.
     """
 
     started: list[float] = field(default_factory=list)
@@ -40,6 +43,8 @@ class Sample:
     within: int = 0
     missed_within: int = 0
     sent: int = 0
+    begun: float = 0.0
+    answered: list[tuple[float, bool]] = field(default_factory=list)
 
     def quantile(self, q: float) -> float:
         """Return a percentile of the response time in milliseconds."""
@@ -50,6 +55,11 @@ class Sample:
     def mean(self) -> float:
         """The average response time in milliseconds."""
         return sum(self.took) / len(self.took) if self.took else float("nan")
+
+    @property
+    def whole(self) -> float:
+        """The length of the run with its warm-up."""
+        return max((when for when, _ in self.answered), default=self.seconds)
 
     @property
     def per_s(self) -> float:
@@ -109,7 +119,7 @@ async def run(
     rng, client, sample = random.Random(seed), _Client(host, port, path), Sample()  # noqa: S311  # nosec B311
     late: list[float] = []
     tasks: set[asyncio.Task[None]] = set()
-    begin = time.perf_counter()
+    begin = sample.begun = time.perf_counter()
 
     async def one(due: float) -> None:
         try:
@@ -120,6 +130,7 @@ async def run(
                 sample.failed += 1
             return
         now = time.perf_counter() - begin
+        sample.answered.append((now, answer == b"missed"))
         if skip <= now <= seconds:
             sample.within += 1
             sample.missed_within += answer == b"missed"

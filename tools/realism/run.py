@@ -22,12 +22,14 @@ import time
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import asdict, dataclass, field, replace
 from datetime import UTC, datetime
+from functools import partial
 from pathlib import Path
 
 import yaml
 from app import SPREAD
 from containers import Priority, Stack
 from loadgen import Sample, run
+from pace import Pace, Sampler, paces
 from quiet import Noise, Watch, settle
 
 from stackweight.benchmarks.source import LibraryBenchmarks
@@ -39,6 +41,7 @@ from stackweight.models.values import AttrValue, Source
 from stackweight.pricing.snapshot_source import SnapshotPriceSource
 from stackweight.scenario.evaluator import Evaluation, Evaluator
 from stackweight.scenario.model import Scenario
+from stackweight.timeline.result import Timeline
 
 
 @dataclass(frozen=True)
@@ -161,6 +164,8 @@ class Runner:
         self.kept: dict[str, list[dict[str, float]]] = {}
         self.idle_ms = (0.0, 0.0)
         """CPU time a second that the API and the database use with nothing to do."""
+        self.paces: dict[str, list[Pace]] = {}
+        """What a request cost on each machine in the last run, one stretch after the other."""
 
     def play(self, rate: float, seconds: float, seed: int) -> Sample:
         """Send a steady load and count what comes after the warm-up."""
@@ -193,7 +198,9 @@ class Runner:
         """
         (asked, missed), begun = self.stack.missed(), time.monotonic()
         before = self.stack.cpu_ms("api"), self.stack.cpu_ms("db")
-        sample = play()
+        machines = {name: partial(self.stack.cpu_ms, name) for name in ("api", "db")}
+        with Sampler(machines) as sampler:
+            sample = play()
         after = self.stack.cpu_ms("api"), self.stack.cpu_ms("db")
         asked_now, missed_now = self.stack.missed()
         lasted = time.monotonic() - begun
@@ -202,6 +209,11 @@ class Runner:
             for i in range(2)
         )
         cached = self.case.path == "/cached"
+        for name, idle in zip(machines, self.idle_ms, strict=True):
+            seen = [(t - sample.begun, used[name]) for t, used in sampler.seen]
+            queried = cached and name == "db"
+            answered = [t for t, missed_it in sample.answered if missed_it or not queried]
+            self.paces[name] = paces(seen, answered, idle, sample.whole)
         share = (missed_now - missed) / max(asked_now - asked, 1) if cached else 1.0
         return sample, {"missed": share, "api_ms": api, "db_ms": db / max(share, 1e-3)}
 
@@ -258,6 +270,79 @@ def costs_now(case: Case, cost: Cost, seen: Mapping[str, float]) -> Cost:
     """Return ``cost`` with the CPU times that a run saw."""
     db = seen["db_ms"] if case.path not in ("/cpu", "/job") else 0.0
     return replace(cost, api_ms=seen["api_ms"], db_ms=db, missed=seen["missed"])
+
+
+def over_time(
+    case: Case,
+    cost: Cost,
+    rate: float,
+    load: dict[str, object],
+    found: Mapping[str, Sequence[Pace]],
+    predictor: Predictor,
+) -> Timeline:
+    """Predict a load over time on machines that are now faster and now slower.
+
+    Args:
+        case: The system.
+        cost: What a request costs on average over the run.
+        rate: Requests a second that the load is a multiple of.
+        load: The load over time.
+        found: What a request cost on each machine during the run.
+        predictor: Who is asked.
+    """
+    events: list[dict[str, object]] = []
+    best: dict[str, float] = {}
+    for name, average in (("api", cost.api_ms), ("db", cost.db_ms)):
+        seen = found.get(name, [])
+        if average <= 0 or len(seen) < 2:
+            continue
+        best[name] = min(p.ms for p in seen)
+        for n, pace in enumerate(seen):
+            begin = 0.0 if n == 0 else pace.begin
+            end = pace.end if n + 1 < len(seen) else LONGEST_S * 2
+            events.append({"target": f"aws_instance.{name}", "at": begin, "lasts": end - begin,
+                           "capacity": best[name] / pace.ms})  # fmt: skip
+    fast = replace(cost, api_ms=best.get("api", cost.api_ms), db_ms=best.get("db", cost.db_ms))
+    asked = predictor.ask(definition(case, fast, rate), {**load, "events": events})
+    return given(asked.timeline)
+
+
+def together(timeline: Timeline, skip: float) -> dict[str, float]:
+    """Return the average, the median and the 95th percentile of all requests after ``skip``."""
+    action = timeline.actions[0]
+    points = [
+        (offered, mean, (p50, p95, p99))
+        for t, offered, mean, p50, p95, p99 in zip(
+            timeline.times_s, action.offered_per_s, action.mean_ms, action.p50_ms, action.p95_ms,
+            action.p99_ms, strict=True,
+        )
+        if t >= skip
+    ]  # fmt: skip
+    count = sum(offered for offered, _, _ in points)
+
+    def until(level: float) -> float:
+        low, high = 0.0, 4 * max(p99 for _, _, (_, _, p99) in points)
+        for _ in range(40):
+            middle = (low + high) / 2
+            under = sum(offered * _under(middle, levels) for offered, _, levels in points) / count
+            low, high = (middle, high) if under < level else (low, middle)
+        return high
+
+    mean = sum(offered * mean for offered, mean, _ in points) / count
+    return {"mean": mean, "p50": until(0.5), "p95": until(0.95)}
+
+
+def _under(time_ms: float, levels: tuple[float, float, float]) -> float:
+    """Return the share of requests under a time, from three percentiles.
+
+    Between them, what is left falls off like an exponential.
+    """
+    p50, p95, p99 = levels
+    if time_ms <= p50:
+        return 0.5 * time_ms / p50
+    if time_ms <= p95:
+        return 1 - 0.5 * 0.1 ** ((time_ms - p50) / max(p95 - p50, 1e-9))
+    return 1 - 0.05 * 0.2 ** ((time_ms - p95) / max(p99 - p95, 1e-9))
 
 
 def rest(stack: Stack) -> None:
@@ -565,12 +650,19 @@ def _steps(
             load = given(asked.load)
             entry = load.latency[0]
             found["share"] = found["offered"] / full_at(asked, found["offered"])[1]
-            for key, value in (
-                ("mean", entry.mean_ms),
-                ("p50", entry.p50_ms),
-                ("p95", entry.p95_ms),
-            ):
-                found[f"predicted_{key}"] = value or float("inf")
+            steady_ms = {"mean": entry.mean_ms, "p50": entry.p50_ms, "p95": entry.p95_ms}
+            whole = lasting(options.seconds, share) + options.warm
+            flat: dict[str, object] = {
+                "kind": "points", "points": [(0, 1.0), (whole, 1.0)],
+                "step": max(1.0, math.ceil(whole / 250)),
+            }  # fmt: skip
+            followed = together(
+                over_time(case, now, found["offered"], flat, runner.paces, predictor), options.warm
+            )
+            for key, value in steady_ms.items():
+                # At one speed, as the tables of the app say it, and at the speeds of the run.
+                found[f"steady_{key}"] = value or float("inf")
+                found[f"predicted_{key}"] = followed[key]
                 found[f"ratio_{key}"] = found[f"predicted_{key}"] / found[key]
             low, high = entry.p95_low_ms, entry.p95_high_ms
             if low is not None and high is not None:
@@ -690,7 +782,7 @@ def burst(runner: Runner, cost: Cost, capacity: float, predictor: Predictor) -> 
             lambda: runner.play_changing(rate, capacity * top, whole, 200 + n, 1.0)
         )
         now = costs_now(case, cost, spent)
-        timeline = given(predictor.ask(definition(case, now, usual), profile).timeline)
+        timeline = over_time(case, now, usual, profile, runner.paces, predictor)
         means = timeline.actions[0].mean_ms
         late = 3 * (now.api_ms + now.db_ms + now.wait_ms) + 200
         return {
