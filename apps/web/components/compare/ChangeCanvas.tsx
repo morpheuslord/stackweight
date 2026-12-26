@@ -489,6 +489,7 @@ function Canvas({
           nodesDraggable={false}
           nodesConnectable={false}
           edgesFocusable={false}
+          elevateEdgesOnSelect={false}
           zoomOnScroll={false}
           preventScrolling={false}
           minZoom={0.1}
