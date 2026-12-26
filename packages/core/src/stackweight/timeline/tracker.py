@@ -61,6 +61,7 @@ class Tracker:
         value: The last reading.
         by_chance: The last reading has probably been over the target, though the average isn't.
         blind: The metric can't be told, so the rule adds nothing and lets nobody remove.
+        phase: The share of a period that has passed when it starts.
     """
 
     rule: Scaling
@@ -71,6 +72,7 @@ class Tracker:
     value: float = 0.0
     by_chance: bool = False
     blind: bool = False
+    phase: float = 0.0
     _recent: deque[float] = field(default_factory=deque)
     _wobble: float = 0.0
     _before: float | None = None
@@ -113,6 +115,9 @@ class Tracker:
             self._pending.clear()
             return
         rule = self.rule
+        if self._before is None:
+            self._seconds = self.phase * rule.period
+            self._sum = metric * self._seconds
         left, before = step, metric if self._before is None else self._before
         self._before = metric
         while left > _SMALL:
@@ -120,7 +125,8 @@ class Tracker:
             left -= part
             # An instance that came late in the period has worked only for a part of it. Where
             # new ones are left out at first, they have worked for a while when they count.
-            late = not (rule.warm_up or rule.settles or self.is_shared)
+            waits = rule.warm_up or (rule.settles and rule.metric == "cpu")
+            late = not waits and not self.is_shared
             if late and count > self._counted > 0:
                 self._sum *= self._counted / count
             self._counted = count
@@ -142,6 +148,9 @@ class Tracker:
         if rule.looks_again and not rule.whole_group and group.ready > 0:
             # It adds up the figures of single instances. Who came since then has none yet.
             group = replace(group, counted=count)
+        elif rule.target is not None and value < rule.target:
+            # What was removed since then has not made the others any busier in it.
+            group = replace(group, counted=max(count, group.counted))
         out, into = self._averaged(value)
         if rule.average_out > rule.period:
             wobble *= math.sqrt(rule.period / rule.average_out)

@@ -347,6 +347,7 @@ class _Simulation:
                     rule, pool.group.ready_after + _admitted(pool), start, hosts=hosts,
                     drain=dispatch.drain if dispatch is not None else 0.0,
                     agenda=timing.agenda(rule), repeats=timing.repeats,
+                    admits=_admitted(pool), phase=0.5,
                 )  # fmt: skip
                 self.scalers[p] = scaler
                 self.system.ready[p] = scaler.ready
@@ -368,6 +369,9 @@ class _Simulation:
             if p in self.scalers
         }
         self.left: dict[int, float] = {}
+        self.cut: dict[int, tuple[float, float]] = {}
+        """Seconds' worth of an action's requests that still have to fail, and at most which share
+        of them at a time."""
         self.tables: dict[int, Scaler] = {}
         self.on_demand: dict[int, _OnDemand] = {}
         for s, station in enumerate(model.stations):
@@ -375,7 +379,9 @@ class _Simulation:
                 rule = station.autoscale
                 start = min(max(station.capacity, rule.min), rule.max)
                 apply = value_of("dynamodb.scale_apply_s")
-                table = Scaler(rule, apply, start, whole=False, agenda=timing.agenda(rule))
+                table = Scaler(
+                    rule, apply, start, whole=False, agenda=timing.agenda(rule), phase=0.5
+                )
                 self.tables[s] = table
                 self.system.capacity[s] = table.ready
             elif station.source == "on_demand":
@@ -458,8 +464,7 @@ class _Simulation:
             outcome = self._step(offered, step)
         for i in self.failed:
             outcome.kept[i] = outcome.served[i] = 0.0
-        if self.left:
-            self._cut_off(outcome, step)
+        self._cut_off(outcome, step)
         self._owe(offered, step)
         for p, scaler in self.scalers.items():
             rules = scaler.rules
@@ -680,7 +685,10 @@ class _Simulation:
         )  # fmt: skip
 
     def _cut_off(self, outcome: Outcome, step: float) -> None:
-        """Fail the requests that take longer than an instance waits for them when it leaves."""
+        """Fail the requests that take longer than an instance waits for them when it leaves.
+
+        They came over a longer time than one step, and only those at the leaving instances fail.
+        """
         for p, left in self.left.items():
             for i, action in enumerate(self.model.actions):
                 if action.handler != p or not action.external:
@@ -688,9 +696,17 @@ class _Simulation:
                 seconds = longer_than(
                     outcome.mean[i] / 1000, outcome.variance[i] / 1e6, self.leaving[p].drain
                 )
-                share = min(left / (self.fleet[p] + left) * seconds / step, 1.0)
-                outcome.kept[i] *= 1 - share
-                outcome.served[i] *= 1 - share
+                part = left / (self.fleet[p] + left)
+                if seconds > 0:
+                    more, before = self.cut.get(i, (0.0, 0.0))
+                    self.cut[i] = (more + part * seconds, max(part, before))
+        for i, (seconds, part) in list(self.cut.items()):
+            share = min(seconds / step, part)
+            outcome.kept[i] *= 1 - share
+            outcome.served[i] *= 1 - share
+            self.cut[i] = (seconds - share * step, part)
+            if self.cut[i][0] <= 1e-9 * step:
+                del self.cut[i]
 
     def _resize(self, p: int, ready: float) -> None:
         """Change a pool's instances; new ones start with their own credits."""
@@ -869,7 +885,7 @@ class _Simulation:
                 series.why[p] = why
             column.append(most)
             series.blind[p].append(system.blind[p])
-        for p, pool in enumerate(self.model.pools):
+        for p in range(len(self.model.pools)):
             scaler = self.scalers.get(p)
             series.ready[p].append(system.ready[p] if self.fleet[p] > 0 else 0.0)
             series.door_wobble[p].append(system.door_wobble[p])
@@ -909,7 +925,7 @@ class _Simulation:
         limit = self.system.patience_s * 1000
         if not self.model.actions[i].external:
             return base, offered, served, 0.0, mean, *self._levels(i, mean, spread)
-        failing = (1 - kept) ** (self.retries + 1)
+        failing = max(1 - kept, 0.0) ** (self.retries + 1)
         if mean > limit:
             mean, spread = limit, 0.0
         within = (min(q, limit) for q in self._levels(i, mean, spread))

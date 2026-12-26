@@ -227,6 +227,8 @@ class Scaling:
             ``rated_cpu``.
         rated_cpu: For ``balancer_use`` by CPU: the CPU use the balancer calls full, in percent.
         cooldown_all: Adding also has to wait ``cooldown_out`` after a removal (Azure).
+        in_service: The warm-up begins when an instance is in service and not at its launch: at
+            AWS once it runs and is registered, before a balancer has checked it.
         average_out: Seconds whose readings are averaged before they are held against the figure
             at which it adds; 0 for each reading by itself (Azure looks at the last minutes of
             its window at every run).
@@ -278,6 +280,7 @@ class Scaling:
     rated: float = 0.0
     rated_cpu: float = 100.0
     cooldown_all: bool = False
+    in_service: bool = False
     average_out: float = 0.0
     average_in: float = 0.0
     steady: bool = False

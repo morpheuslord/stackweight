@@ -112,7 +112,7 @@ class Signals:
         if name in _OF_INSTANCES and system.speed[p] <= 0:
             return None
         if name in ("cpu", "memory"):
-            return self._cpu(p, counted) if name == "cpu" else self._memory(p)
+            return self._cpu(p, counted) if name == "cpu" else self._memory(p, offered)
         if name == "balancer_use":
             if rule.rated > 0:
                 return self._requests(p, offered) / max(system.ready[p], 1e-9) / rule.rated * 100
@@ -171,9 +171,18 @@ class Signals:
         whole = asked * 1000 / self.system.capacity[pool.cpu] if asked else 1.0
         return used / whole * 100
 
-    def _memory(self, p: int) -> float | None:
-        pool, stations = self.model.pools[p], self.model.stations
-        uses = [self.system.use[s] for s in pool.stations if stations[s].dimension == "memory_mb"]
+    def _memory(self, p: int, offered: Sequence[float]) -> float | None:
+        """Return the memory that requests hold for the time that they take now."""
+        pool, system, uses = self.model.pools[p], self.system, list[float]()
+        for s in pool.stations:
+            station = self.model.stations[s]
+            if station.dimension != "memory_mb":
+                continue
+            held = math.fsum(
+                offered[a] * system.work_of(s, a) * max(1.0, system.inside[a] / system.at_rest[a])
+                for a in station.work
+            )
+            uses.append(held / max(system.capacity[s] * system.ready[p], 1e-9))
         if not uses:
             return None
         asked, limit = pool.group.memory_requested, pool.group.memory

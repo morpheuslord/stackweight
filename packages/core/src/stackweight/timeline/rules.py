@@ -149,7 +149,11 @@ def _generic(provider: str, kind: str, low: float, high: float) -> Scaling:
     if kind == "aws_autoscaling_group":
         warm = value_of("asg.default_cooldown_s")
         return replace(
-            base, target=60.0, warm_up=warm, facts=(*AWS_FACTS, "asg.default_cooldown_s")
+            base,
+            target=60.0,
+            warm_up=warm,
+            in_service=True,
+            facts=(*AWS_FACTS, "asg.default_cooldown_s"),
         )
     cool = value_of("ecs.cooldown_s")
     return replace(
