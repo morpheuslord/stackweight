@@ -107,6 +107,6 @@ def test_a_day_names_the_slow_part_and_only_what_has_to_change(guide: str, tmp_p
     ).splitlines()
     for line in shown(guide, "...\nBreaks first:"):
         assert line == "..." or line in printed
-    start = printed.index("What holds together, at the same cost per month:") + 1
+    start = printed.index("What holds together, 1.20 USD more per month:") + 1
     steps = printed[start : printed.index("", start)]
     assert len(steps) == 1 and "shop/catalogue: run 6 instances instead of 2" in steps[0]

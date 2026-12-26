@@ -312,6 +312,8 @@ simulation of every request gives, and brings the result to pull requests and al
   messages wait now.
 - A group that scales on a metric without a figure, such as memory that no request says it uses, shrank to its
   minimum in the simulation. It keeps its instances now, and the result names the rule.
+- Pods that found no room on the nodes kept a HorizontalPodAutoscaler from ever removing any, so a workload
+  that once asked for more than fits stayed large, with its nodes and their cost. They go first now.
 - An Auto Scaling group with a mix of on-demand and spot instances was priced as if all of it ran on demand.
   Only its on-demand share has a price now, and the spot share is named as a part without one.
 - A YAML file with a date that does not exist, such as `2026-13-45`, a number or `true` that is none, or
