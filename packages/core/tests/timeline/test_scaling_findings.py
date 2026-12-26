@@ -111,7 +111,7 @@ def test_a_higher_maximum_also_counts_in_the_plans(evaluate: Evaluate) -> None:
         "min": 2, "max": 4,
         "schedule": [{"cron": "0 0 * * *", "min": 2, "max": 4}],
     }  # fmt: skip
-    timeline = played(evaluate, scaling, RISE | {"to": 7}, ready_after="10s")
+    timeline = played(evaluate, scaling, RISE | {"to": 10}, ready_after="10s")
     fixes = [f for found in timeline.findings for f in found.fixes]
     grown = next(f for f in fixes if f.setting == "max instances")
     assert grown.holds or grown.then is not None

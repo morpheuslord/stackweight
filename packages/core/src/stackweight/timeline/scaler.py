@@ -42,6 +42,7 @@ class Change:
         metric: The reading that led to it; 0 when it was something else.
         why: The metric's name, or ``plan``, ``forecast``, ``work`` (the first instance for new
             work) or ``idle``.
+        chance: A reading that is over its target by chance led to it, or its end.
     """
 
     at: float
@@ -49,6 +50,7 @@ class Change:
     after: float
     metric: float
     why: str = ""
+    chance: bool = False
 
 
 class Watch(NamedTuple):
@@ -253,6 +255,7 @@ class Scaler:
     _cold: list[tuple[float, float, float]] = field(default_factory=list)
     _leaving: deque[tuple[float, float]] = field(default_factory=deque)
     _placeless: float = 0.0
+    _lucky: bool = False
     _now: float = -math.inf
     _last_out: float = -math.inf
     _last_change: float = -math.inf
@@ -476,7 +479,9 @@ class Scaler:
         if self.drain > 0:
             self._leaving.append((now + self.drain, count))
 
-    def _set(self, now: float, count: float, metric: float, why: str) -> None:
+    def _set(
+        self, now: float, count: float, metric: float, why: str, *, chance: bool = False
+    ) -> None:
         """Change the wanted count at once."""
         current = self.wanted
         if abs(count - current) <= _SMALL:
@@ -486,7 +491,7 @@ class Scaler:
             self._launch(now, count - current)
         else:
             self._remove(now, current - count)
-        self.changes.append(Change(now, current, count, metric, why))
+        self.changes.append(Change(now, current, count, metric, why, chance))
 
     # The clock ----------------------------------------------------------------------------------
 
@@ -637,7 +642,8 @@ class Scaler:
             if self.rule.window_out:
                 after = min(after, max(current, min(n for _, n in self._asked)))
             if after > current + _SMALL:
-                self._set(now, after, first.value, first.rule.metric)
+                self._lucky = first.by_chance and first.over < first.rule.points_out
+                self._set(now, after, first.value, first.rule.metric, chance=self._lucky)
                 self._events.append((now, after - current))
                 self._last_out = self._last_change = now
                 for tracker in trackers:
@@ -650,7 +656,8 @@ class Scaler:
         after = self._paced(now, current, after, self.rule)
         if after < current - _SMALL:
             value = min(reading, key=lambda t: t.wish).value
-            self._set(now, after, value, reading[0].rule.metric)
+            self._set(now, after, value, reading[0].rule.metric, chance=self._lucky)
+            self._lucky = False
             self._events.append((now, after - current))
             self._last_change = now
             for tracker in trackers:

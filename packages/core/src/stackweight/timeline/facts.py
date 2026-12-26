@@ -521,6 +521,15 @@ _ALL: Final[tuple[Fact, ...]] = (
         "metrics-server asks every 15 seconds for what the kubelet works out as often; on average "
         "half of each has passed",
     ),
+    _assumed(
+        "hpa.pod_metric_delay_s",
+        7.5,
+        "s",
+        "Age of a figure that the pods count themselves, such as requests a second",
+        "an adapter that asks the pods every 15 seconds is assumed; on average half has passed, "
+        "and the kubelet has no part in it",
+        _HPA,
+    ),
     _doc(
         "hpa.metric_window_s",
         15,

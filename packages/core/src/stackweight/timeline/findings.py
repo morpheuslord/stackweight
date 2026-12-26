@@ -294,7 +294,10 @@ class Reader:
 
     def _flapping(self, p: int) -> list[Problem]:
         """Find hours in which a group keeps adding and removing, more often than the load turns."""
-        changes = [c for c in self.run.changes.get(p, []) if c.why not in ("plan", "forecast")]
+        changes = [
+            c for c in self.run.changes.get(p, [])
+            if c.why not in ("plan", "forecast") and not c.chance
+        ]  # fmt: skip
         turns = [b for a, b in pairwise(changes) if (a.after > a.before) != (b.after > b.before)]
         load = [sum(values) for values in zip(*self.series.offered, strict=True)]
         steps: set[int] = set()

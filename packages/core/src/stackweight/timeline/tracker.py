@@ -15,6 +15,7 @@ from functools import lru_cache
 from statistics import NormalDist
 from typing import Final
 
+from stackweight.timeline.distribution import gamma_share
 from stackweight.timeline.scaling import NEVER, Scaling
 from stackweight.timeline.schema import ScalingMetric
 
@@ -30,7 +31,6 @@ _NOT_WAKING: Final[frozenset[ScalingMetric]] = frozenset({"cpu", "memory"})
 """What cannot start the first instance, because without one there is nothing to measure."""
 _SMALL: Final = 1e-9
 _NORMAL: Final = NormalDist()
-_LIKELY: Final = math.log(0.5)
 
 
 @dataclass(frozen=True, slots=True)
@@ -80,7 +80,7 @@ class Tracker:
     _seconds: float = 0.0
     _counted: float = 0.0
     _pending: deque[tuple[float, float, float, float]] = field(default_factory=deque)
-    _calm: deque[tuple[float, float]] = field(default_factory=deque)
+    _calm: float = 0.0
     _wishes: deque[tuple[float, float]] = field(default_factory=deque)
 
     @property
@@ -160,7 +160,7 @@ class Tracker:
         self.over = self.over + 1 if high else 0
         self.under = self.under + 1 if low else 0
         self.wish = self._wish(into if low and into is not None else value, group)
-        self.by_chance = self._chance(now, value, wobble)
+        self.by_chance = self._chance(value, wobble)
         if self.by_chance:
             self.wish = max(self.wish, self._one_over(group))
         if rule.window_in:
@@ -235,7 +235,7 @@ class Tracker:
 
     def acted(self, *, added: bool) -> None:
         """Start to count again after the group has changed."""
-        self._calm.clear()
+        self._calm = 0.0
         if added:
             self.over = 0
 
@@ -253,11 +253,12 @@ class Tracker:
         lasts = max(rule.window_in, rule.average_in)
         return max(round(lasts / rule.period), rule.points_in)
 
-    def _chance(self, now: float, value: float, wobble: float) -> bool:
+    def _chance(self, value: float, wobble: float) -> bool:
         """Whether a reading has probably been over the target by chance, though the average isn't.
 
         A few pods that need 50% of their CPU on average need 55% in one quarter of a minute out of
-        thirty. One such reading adds a pod, and it stays as long as the rule remembers.
+        thirty. One such reading adds a pod, and it stays as long as the rule remembers. It comes
+        when as many are due on average, counted from the last change.
         """
         rule = self.rule
         if wobble <= 0 or (rule.target is None and not rule.steps):
@@ -265,13 +266,15 @@ class Tracker:
         limit = rule.steps[0].above if rule.target is None else rule.target * (1 + rule.tolerance)
         if not 0 < value < limit:
             return False
-        over = 1 - _NORMAL.cdf((limit / value - 1) / wobble)
+        # Sums of work of any size lean to the high side, so more of them are far above the average.
+        over = 1 - gamma_share(1.0, wobble * wobble, limit / value)
         # Averages of windows that overlap are not one chance each.
         apart = min(rule.period / rule.average_out, 1.0) if rule.average_out else 1.0
-        self._calm.append((now, apart * math.log1p(-min(over**rule.points_out, 0.999))))
-        while self._calm[0][0] <= now - self._remembers * rule.period:
-            self._calm.popleft()
-        return math.fsum(x for _, x in self._calm) <= _LIKELY
+        self._calm -= apart * math.log1p(-min(over**rule.points_out, 0.999))
+        if self._calm < 1:
+            return False
+        self._calm = 0.0
+        return True
 
     def _one_over(self, group: Standing) -> float:
         """Return the count that a reading just over the target asks for."""

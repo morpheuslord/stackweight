@@ -17,6 +17,7 @@ from stackweight.timeline.facts import value_of
 from stackweight.timeline.links import Links, at, number, text
 from stackweight.timeline.readers.parts import joined
 from stackweight.timeline.scaling import Idle, Limit, Plan, Scaling, Select, Unread
+from stackweight.timeline.schema import ScalingMetric
 
 __all__ = ["autoscaled", "hpa_defaults", "resized"]
 
@@ -46,6 +47,7 @@ def hpa_defaults(low: float, high: float) -> Scaling:
             "hpa.scale_up_pods",
             "hpa.scale_up_percent",
             "hpa.metric_delay_s",
+            "hpa.pod_metric_delay_s",
             "hpa.metric_window_s",
         ),
     )
@@ -228,6 +230,11 @@ def _is(links: Links, address: str | None, kinds: tuple[str, ...]) -> bool:
     return resource is not None and resource.type in kinds
 
 
+def _age(metric: ScalingMetric, base: Scaling) -> float:
+    """Return how old a figure is: the kubelet works out CPU and memory, the pods the others."""
+    return base.delay if metric in ("cpu", "memory") else value_of("hpa.pod_metric_delay_s")
+
+
 def _rules(
     base: Scaling, attrs: Mapping[str, Any], unread: list[Unread], *, keda: bool
 ) -> list[Scaling]:
@@ -255,7 +262,7 @@ def _rules(
                 whole_group=found.group,
                 measures=str(metric.get("name") or metric.get("kind")),
                 # The length of a queue is asked for when the autoscaler looks, not kept.
-                delay=0.0 if found.metric == "queue" and keda else base.delay,
+                delay=0.0 if found.metric == "queue" and keda else _age(found.metric, base),
             )
         )
     place = {name: n for n, name in enumerate(_FIRST)}

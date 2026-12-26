@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import itertools
 from dataclasses import replace
 
 import pytest
@@ -9,6 +10,7 @@ from hypothesis import given, settings
 from hypothesis import strategies as st
 
 from stackweight.timeline.billed import Bill
+from stackweight.timeline.distribution import gamma_share
 from stackweight.timeline.rules import hpa_defaults
 from stackweight.timeline.scaler import Scaler
 from stackweight.timeline.scaling import Scaling, Step, StepIn
@@ -132,3 +134,34 @@ def test_a_bill_adds_up_whatever_the_steps() -> None:
         for now in times:
             bill.pay(now, 3 if now <= 10 else 5 if now <= 40 else 2)
     assert short.take(2) == long.take(2) == (5, 3 * 10 + 5 * 30 + 2 * 20)
+
+
+# By chance ---------------------------------------------------------------------------------------
+
+
+def by_chance(uneven: float, value: float, readings: int = 400) -> list[int]:
+    """Return which of the readings of a steady metric is taken to be over its target."""
+    tracker, group, found = Tracker(HPA), Standing(counted=4, ready=4, wanted=4), []
+    for n in range(readings):
+        tracker.take(15.0 * (n + 1), 15.0, value, uneven, 4)
+        tracker.read(group)
+        if tracker.by_chance:
+            found.append(n)
+            assert tracker.wish == 5
+    return found
+
+
+def test_a_reading_by_chance_comes_as_often_as_it_is_due() -> None:
+    """At 80% of the target, a count of 36 requests a reading is over 110% once in 56 readings."""
+    found = by_chance(15 / 36, 40.0)
+    due = 1 / (1 - gamma_share(1.0, 1 / 36, 1.1 / 0.8))
+    assert due == pytest.approx(56, abs=5)
+    assert all(b - a == pytest.approx(due, abs=1.5) for a, b in itertools.pairwise([-1, *found]))
+    assert by_chance(15 / 36, 20.0) == []
+
+
+@settings(max_examples=60)
+@given(uneven=st.floats(0.01, 2.0), value=st.floats(5.0, 54.0))
+def test_more_chance_never_waits_longer(uneven: float, value: float) -> None:
+    calm, wild = by_chance(uneven, value, 200), by_chance(uneven * 1.5, value, 200)
+    assert len(wild) >= len(calm)

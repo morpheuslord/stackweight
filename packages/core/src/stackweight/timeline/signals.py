@@ -220,11 +220,14 @@ class Signals:
         return float(sum(own)) if own else None
 
     def uneven(self, p: int, rule: Scaling, offered: Sequence[float]) -> float:
-        """Return the relative variance by chance of a second of the CPU's use.
+        """Return the relative variance by chance of a second of a rule's metric.
 
         The work that comes in a time is a sum over random requests, so its variance is their
-        number times the average square of their work.
+        number times the average square of their work. A count of requests varies by itself alone.
         """
+        if rule.metric == "requests" or (rule.metric == "balancer_use" and rule.rated > 0):
+            came = self._requests(p, offered)
+            return 1 / came if came > 0 else 0.0
         cpu = self.model.pools[p].cpu
         if cpu is None or not _by_cpu(rule) or self.system.use[cpu] >= 1:
             return 0.0
