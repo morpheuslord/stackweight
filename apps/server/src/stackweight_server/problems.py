@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from http import HTTPStatus
-from typing import Any, Final
+from typing import Any, Final, Self
 
 import structlog
 from fastapi import FastAPI, Request
@@ -133,6 +133,13 @@ class TooManyRequestsProblem(Problem):
 
     status = 429
     title = "Too many requests"
+
+    @classmethod
+    def after(cls, reached: str, seconds: int) -> Self:
+        """Say what was reached and when to try again, in the words and in ``Retry-After``."""
+        minutes = max(1, -(-seconds // 60))
+        wait = "a minute" if minutes == 1 else f"{minutes} minutes"
+        return cls(f"{reached} Try again in {wait}.", headers={"Retry-After": str(seconds)})
 
 
 class BadGatewayProblem(Problem):

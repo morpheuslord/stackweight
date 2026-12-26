@@ -124,9 +124,8 @@ class AdminService:
         key = f"mail-test:{self.ctx.user_id}"
         window = services.settings.login_window_seconds
         if not await services.rate_limiter.hit(key, MAIL_TESTS_PER_WINDOW, window):
-            raise TooManyRequestsProblem(
-                "Too many test messages. Wait and try again.",
-                headers={"Retry-After": str(await services.rate_limiter.retry_after(key))},
+            raise TooManyRequestsProblem.after(
+                "Too many test messages.", await services.rate_limiter.retry_after(key)
             )
         if to is None:
             caller = await self.users.get(self.ctx.user_id)

@@ -143,10 +143,7 @@ async def _rate_limit(services: AppServices, key: str, limit: int) -> None:
     window = services.settings.login_window_seconds
     if not await services.rate_limiter.hit(key, limit, window):
         retry = await services.rate_limiter.retry_after(key)
-        raise TooManyRequestsProblem(
-            "Too many attempts. Wait and try again.",
-            headers={"Retry-After": str(retry)},
-        )
+        raise TooManyRequestsProblem.after("Too many attempts.", retry)
 
 
 async def start_session(

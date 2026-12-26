@@ -80,6 +80,7 @@ async def test_login_rate_limited_after_10_in_15_minutes(app: FastAPI, client: A
     )
     assert limited.status_code == 429
     assert int(limited.headers["retry-after"]) > 0
+    assert limited.json()["detail"] == "Too many attempts. Try again in 15 minutes."
     other = await client.post(
         "/api/v1/auth/login", json={"email": "other@example.com", "password": "x" * 12}
     )
