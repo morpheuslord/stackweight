@@ -316,6 +316,8 @@ simulation of every request gives, and brings the result to pull requests and al
   sideways.
 - The same alert can't be added twice, which sent every message twice.
 - After too many tries, the message says in how many minutes to try again.
+- When a value can't be evaluated in the workspace, or the server is away for a moment, the last result and
+  the sliders stay, so that the value can be put right. The whole page went before.
 - A YAML file with a date that does not exist, such as `2026-13-45`, a number or `true` that is none, or
   an escape for no character stopped the scan with an error. The file is now named with the line and
   the rest is read; a load definition gets the same message. Such escapes in Terraform, Azure and JSON
