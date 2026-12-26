@@ -6,7 +6,7 @@ import uuid
 from datetime import datetime
 from typing import Annotated, Any, Literal
 
-from fastapi import APIRouter, Header, Path, Query, Response
+from fastapi import APIRouter, Header, Path, Query, Request, Response
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
@@ -238,6 +238,7 @@ async def evaluate_inline(
     scan_id: uuid.UUID,
     body: ScenarioSpec,
     ctx: Context,
+    request: Request,
     sweep: Annotated[
         bool, Query(description="Also compute the load sweep (cost and use at 20 scales).")
     ] = False,
@@ -255,7 +256,7 @@ async def evaluate_inline(
     """Evaluate the scenario in the body without storing it."""
     service = EvaluationService(ctx)
     result, sweep_status = await service.evaluate_inline(
-        scan_id, body, sweep=sweep, progress_token=progress
+        scan_id, body, sweep=sweep, progress_token=progress, gone=request.is_disconnected
     )
     notes = await service.unpriced_notes(result.output.estimate)
     return EvaluationOut(**evaluation_body(result, notes), sweep_status=sweep_status)

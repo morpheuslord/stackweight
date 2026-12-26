@@ -6,6 +6,7 @@ These functions do no permission checks; the services and jobs that call them do
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import functools
 import hashlib
 import logging
@@ -14,6 +15,7 @@ import uuid
 from collections.abc import Callable
 from concurrent.futures import Executor, ProcessPoolExecutor
 from concurrent.futures.process import BrokenProcessPool
+from contextlib import AbstractAsyncContextManager
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from typing import Any
@@ -421,6 +423,7 @@ class Evaluations:
         with_sweep: bool = False,
         progress: ProgressTarget | None = None,
         around: Around | None = None,
+        turn: AbstractAsyncContextManager[None] | None = None,
     ) -> Evaluated:
         """Evaluate ``spec`` on ``scan``; store it when ``scenario_id`` is given.
 
@@ -431,7 +434,9 @@ class Evaluations:
         unless a sweep is asked for, the engine can compute one and the stored one has none.
         An unsaved evaluation with no stored row is looked up in, and kept in, the
         :class:`~stackweight_server.evaluation.cache.OutputCache` the same way. The engine's
-        progress goes to ``progress`` when given; the caller publishes the final event.
+        progress goes to ``progress`` when given; the caller publishes the final event. The engine
+        runs in ``turn`` when given (:mod:`stackweight_server.evaluation.turns`); a result that is
+        there already waits for nobody.
         """
         stack_id, stack = await self.stack_of(scan)
         spec = await self.with_project_defaults(scan, spec, around)
@@ -468,9 +473,10 @@ class Evaluations:
             kept = await self.cache.get(digest)
             if kept is not None and (kept.sweep is not None or not want_sweep):
                 return Evaluated(kept, digest, 0, None, True, sweepable)
-        start = time.perf_counter()
-        output = await self._engine(stack, spec, adjustments, inputs, want_sweep, progress)
-        elapsed = time.perf_counter() - start
+        async with turn if turn is not None else contextlib.nullcontext():
+            start = time.perf_counter()
+            output = await self._engine(stack, spec, adjustments, inputs, want_sweep, progress)
+            elapsed = time.perf_counter() - start
         if self.observe is not None:
             self.observe(elapsed)
         duration_ms = round(elapsed * 1000)

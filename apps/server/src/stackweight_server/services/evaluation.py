@@ -11,7 +11,8 @@ import contextlib
 import csv
 import io
 import uuid
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Awaitable, Callable
+from contextlib import AbstractAsyncContextManager
 from decimal import Decimal
 from typing import Any, Final, Literal
 
@@ -46,6 +47,7 @@ from stackweight_server.evaluation.store import (
     EvaluationInputError,
     Evaluations,
 )
+from stackweight_server.evaluation.turns import CallerGone
 from stackweight_server.jobs.events import (
     EVALUATION_RETENTION_SECONDS,
     EVALUATION_STREAM_SECONDS,
@@ -70,6 +72,7 @@ VERSION_NOT_FOUND = "The definition set version does not exist or belongs to ano
 WAITING = "Waiting for an evaluation worker"
 READY = "The estimate is ready."
 FAILED = "The estimate could not be computed."
+HUNG_UP = "Nobody waits for this evaluation any more, so it was not begun."
 STOPPED = (
     "The calculation stopped unexpectedly. Try again; if it keeps happening, check the "
     "server's memory."
@@ -322,10 +325,16 @@ class EvaluationService:
         *,
         with_sweep: bool = False,
         progress: ProgressTarget | None = None,
+        turn: AbstractAsyncContextManager[None] | None = None,
     ) -> Evaluated:
         try:
             return await self.runner.evaluate(
-                scan, spec, scenario_id=scenario_id, with_sweep=with_sweep, progress=progress
+                scan,
+                spec,
+                scenario_id=scenario_id,
+                with_sweep=with_sweep,
+                progress=progress,
+                turn=turn,
             )
         except EvaluationInputError as exc:
             raise ConflictProblem(f"This scan cannot be evaluated: {exc}.") from exc
@@ -365,6 +374,7 @@ class EvaluationService:
         *,
         sweep: bool = False,
         progress_token: str | None = None,
+        gone: Callable[[], Awaitable[bool]] | None = None,
     ) -> tuple[Evaluated, SweepStatus]:
         """Evaluate an unsaved scenario; nothing is stored.
 
@@ -374,12 +384,18 @@ class EvaluationService:
             sweep: Also compute the load sweep, when the engine can.
             progress_token: The caller's token for this evaluation: its progress is
                 published on a stream only the caller can read (:meth:`progress_events`).
+            gone: Whether the caller has hung up, as the editor does when an edit is followed by
+                another one; an evaluation that has not begun by then never does.
         """
         scan = await self.scans.require_scan(scan_id, Permission.SCAN_READ)
         target = self._progress_target(progress_token) if progress_token else None
         await self._report(target, ScanEvent(stage="queued", message=WAITING))
+        turn = self.ctx.services.eval_turns.turn(progress_owner(self.ctx.principal), gone)
         try:
-            result = await self._run(scan, spec, None, with_sweep=sweep, progress=target)
+            result = await self._run(scan, spec, None, with_sweep=sweep, progress=target, turn=turn)
+        except CallerGone as exc:
+            await self._report(target, ScanEvent(stage="failed", message=HUNG_UP))
+            raise ServiceUnavailableProblem(HUNG_UP, extra={"retryable": True}) from exc
         except BaseException as exc:
             message = exc.detail if isinstance(exc, Problem) and exc.detail else FAILED
             await self._report(target, ScanEvent(stage="failed", message=message))

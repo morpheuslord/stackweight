@@ -775,7 +775,10 @@ the current class, already under the target, or no known class fits). Nothing is
 address the scenario's graph does not hold answers 409.
 
 Interactive evaluations run in a pool of worker processes (`EVAL_WORKERS`,
-`EVAL_PROCESSES`), so a slow evaluation does not hold up other requests. The result of an
+`EVAL_PROCESSES`), so a slow evaluation does not hold up other requests. For unsaved scenarios one
+person gets all of them but one at the same time, so that somebody at a large stack never keeps
+everybody else waiting. An evaluation that still waits for its turn when its caller has closed the
+connection, as the editor does with every edit that is typed over, is not begun. The result of an
 unsaved evaluation, with its sweep when one was asked for, is kept in Redis by its input hash
 for `EVALUATION_CACHE_MINUTES`; the same request then answers with `cached: true` and
 `duration_ms: 0` without computing. A kept result without a sweep does not answer a request

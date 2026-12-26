@@ -51,6 +51,7 @@ from stackweight_server.auth.sessions import SessionStore
 from stackweight_server.db.migrate import upgrade_async
 from stackweight_server.db.session import create_engine, create_sessionmaker
 from stackweight_server.evaluation.evaluator import ScenarioEvaluator
+from stackweight_server.evaluation.turns import Turns
 from stackweight_server.evaluation.worker import EvaluationPool, process_pool
 from stackweight_server.jobs.broker import JobQueue, create_broker
 from stackweight_server.jobs.events import JobEvents
@@ -102,12 +103,13 @@ def create_app(
         http = httpx.AsyncClient(
             transport=http_transport, timeout=_OUTBOUND_TIMEOUT_SECONDS, follow_redirects=False
         )
+        workers = settings.eval_workers or os.cpu_count() or 1
         executor: Executor
         if evaluator is None and settings.eval_processes:
             executor = process_pool(settings)
         else:
             executor = ThreadPoolExecutor(
-                max_workers=settings.eval_workers or os.cpu_count() or 1,
+                max_workers=workers,
                 thread_name_prefix="sw-eval",
             )
         app.state.services = AppServices(
@@ -129,6 +131,7 @@ def create_app(
             events=JobEvents(redis, settings.events_retention_hours * 3600),
             evaluator=evaluator or default_evaluator(settings),
             eval_executor=executor,
+            eval_turns=Turns(workers),
         )
         every = settings.alerts_poll_seconds
         beside = [
