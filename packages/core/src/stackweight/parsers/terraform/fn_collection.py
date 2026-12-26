@@ -60,10 +60,10 @@ def as_map(name: str, value: HclValue) -> dict[str, HclValue]:
 
 
 def _int(name: str, value: HclValue) -> int:
-    number = to_number(value)
-    if not isinstance(number, int):
-        raise EvalError(f"{name}: {number} is not a whole number")
-    return number
+    whole = to_number(value)
+    if not isinstance(whole, int):
+        raise EvalError(f"{name}: {whole} is not a whole number")
+    return whole
 
 
 def set_of(items: list[HclValue]) -> HclSet:

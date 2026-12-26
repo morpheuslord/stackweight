@@ -26,10 +26,10 @@ class Precise(float):
     __slots__ = ("exact",)
     exact: Fraction
 
-    def __new__(cls, exact: Fraction) -> Precise:
-        """Hold ``exact``, which was rounded already."""
-        self = super().__new__(cls, exact)
-        self.exact = exact
+    def __new__(cls, value: Fraction) -> Precise:
+        """Hold ``value``, which was rounded already."""
+        self = super().__new__(cls, value)
+        self.exact = value
         return self
 
 
