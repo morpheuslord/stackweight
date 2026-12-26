@@ -56,7 +56,7 @@ class TaskOutcome:
         references: Arguments naming other resources.
         registered: The value bound by ``register``, if any.
         facts: Variables set by ``set_fact``.
-        args: Rendered arguments of the first item that ran, for control modules.
+        args: Rendered arguments of each item that ran.
         unmapped: How often it ran a cloud's module that has no mapping, so that what the module
             makes is not known.
     """
@@ -68,8 +68,23 @@ class TaskOutcome:
     references: list[PendingReference] = field(default_factory=list)
     registered: Rendered | None = None
     facts: dict[str, Rendered] = field(default_factory=dict)
-    args: dict[str, Rendered] = field(default_factory=dict)
+    args: list[dict[str, Rendered]] = field(default_factory=list)
     unmapped: int = 0
+
+
+@dataclass(frozen=True, slots=True)
+class Pass:
+    """One time an include runs.
+
+    Attributes:
+        variables: The loop's variables, for the tasks that are included.
+        when: Why it is not known whether it runs, if so.
+        loop: Why the items of its loop are not known, if so.
+    """
+
+    variables: dict[str, Any]
+    when: Unknown | None = None
+    loop: Unknown | None = None
 
 
 class TaskRunner:
@@ -105,14 +120,15 @@ class TaskRunner:
         mapped_any = False
         registered: list[Rendered] = []
         for position, key, item in items:
-            scope = self._scope(task, variables, position, item)
+            # What an item sets, the next one sees: a list can grow in a loop.
+            seen = ChainMap(outcome.facts, variables) if outcome.facts else variables  # type: ignore[arg-type]
+            scope = self._scope(task, seen, position, item)
             condition = self._condition(task, scope)
             if condition is False:
                 registered.append(Unknown.of(f"task skipped by its condition: {name}"))
                 continue
             args = self._args(task, scope)
-            if not outcome.args:
-                outcome.args = args
+            outcome.args.append(args)
             index: list[int | str] = [] if key is None else [key]
             mapped = self.mapper.map_task(
                 task,
@@ -142,6 +158,17 @@ class TaskRunner:
             results: dict[str, Rendered] = {"results": list(registered)}
             outcome.registered = results if task.loop_kind is not None else _merge(registered)
         return outcome
+
+    def passes(self, task: Task, variables: Mapping[str, Any]) -> list[Pass]:
+        """Return each time an include runs: once, or once for each item of its loop."""
+        items, unknown = self._items(task, variables)
+        found: list[Pass] = []
+        for position, _, item in items:
+            condition = self._condition(task, self._scope(task, variables, position, item))
+            if condition is not False:
+                when = condition if isinstance(condition, Unknown) else None
+                found.append(Pass(_loop_variables(task, position, item), when, unknown))
+        return found
 
     def _items(
         self, task: Task, variables: Mapping[str, Any]
@@ -191,12 +218,8 @@ class TaskRunner:
     def _scope(
         self, task: Task, variables: Mapping[str, Any], position: int, item: Rendered
     ) -> Mapping[str, Any]:
-        if task.loop_kind is None:
-            return variables
-        loop: dict[str, Any] = {task.loop_var: item, "ansible_loop": {"index0": position}}
-        if task.index_var:
-            loop[task.index_var] = position
-        return ChainMap(loop, dict(variables))
+        loop = _loop_variables(task, position, item)
+        return ChainMap(loop, dict(variables)) if loop else variables
 
     def _condition(self, task: Task, scope: Mapping[str, Any]) -> bool | Unknown:
         """True when every condition holds, False when one fails, else why it is unknown."""
@@ -250,6 +273,15 @@ class TaskRunner:
             if loop is not None and resource.address.endswith("[*]"):
                 record = _record(resource.address, "count", loop)
                 outcome.unknowns.append(record.model_copy(update={"variable": loop_variable}))
+
+
+def _loop_variables(task: Task, position: int, item: Rendered) -> dict[str, Any]:
+    if task.loop_kind is None:
+        return {}
+    loop: dict[str, Any] = {task.loop_var: item, "ansible_loop": {"index0": position}}
+    if task.index_var:
+        loop[task.index_var] = position
+    return loop
 
 
 def _truth(value: Rendered) -> bool | Unknown:

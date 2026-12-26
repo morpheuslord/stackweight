@@ -12,7 +12,7 @@ from typing import Any, Final, cast
 
 from stackweight.hiding.values import hide_named, hide_secret
 from stackweight.models.resource import Resource
-from stackweight.parsers.ansible.models import AnsibleProject, Task, with_text_names
+from stackweight.parsers.ansible.models import AnsibleProject, RoleRef, Task, with_text_names
 
 __all__ = ["hidden_variables", "hide_project", "hide_settings"]
 
@@ -27,6 +27,13 @@ def hidden_variables(variables: Mapping[str, Any]) -> dict[str, Any]:
 def _hide_task(task: Task) -> None:
     task.vars = hidden_variables(task.vars)
     task.block_vars = hidden_variables(task.block_vars)
+    for included in task.included or ():
+        _hide_task(included)
+
+
+def _hide_ref(ref: RoleRef) -> None:
+    ref.params = hidden_variables(ref.params)
+    ref.vars = hidden_variables(ref.vars)
 
 
 def hide_project(project: AnsibleProject) -> None:
@@ -44,13 +51,13 @@ def hide_project(project: AnsibleProject) -> None:
         role.defaults = hidden_variables(role.defaults)
         role.vars = hidden_variables(role.vars)
         for ref in role.dependencies:
-            ref.params = hidden_variables(ref.params)
+            _hide_ref(ref)
         for task in role.tasks:
             _hide_task(task)
     for play in plays:
         play.vars = hidden_variables(play.vars)
         for ref in play.roles:
-            ref.params = hidden_variables(ref.params)
+            _hide_ref(ref)
         for task in play.tasks:
             _hide_task(task)
 

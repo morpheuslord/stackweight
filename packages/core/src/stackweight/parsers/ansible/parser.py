@@ -14,7 +14,9 @@ points at that resource. See :mod:`.linking`.
 from __future__ import annotations
 
 import re
-from collections.abc import Callable, Mapping
+from collections import ChainMap
+from collections.abc import Callable, Iterable, Iterator, Mapping
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -31,11 +33,12 @@ from stackweight.models.values import Origin
 from stackweight.parsers.ansible.files import walk_files
 from stackweight.parsers.ansible.linking import Linker
 from stackweight.parsers.ansible.loader import load_project, load_vars_file
-from stackweight.parsers.ansible.models import AnsibleProject, Play, Role, RoleRef, Task
+from stackweight.parsers.ansible.models import AnsibleProject, Play, RoleRef, Task
 from stackweight.parsers.ansible.modules_map import UNDEFINED, ModuleMapper, PendingReference
+from stackweight.parsers.ansible.roles import FROM_FILES, RoleUse, role_key
 from stackweight.parsers.ansible.runner import TaskRunner
 from stackweight.parsers.ansible.secrets import hidden_variables, hide_project, hide_settings
-from stackweight.parsers.ansible.templating import Rendered, is_template
+from stackweight.parsers.ansible.templating import Rendered, find_unknown, is_template
 from stackweight.parsers.ansible.variables import resolve_host, task_variables
 from stackweight.parsers.base import ParseOptions, RootParse
 from stackweight.version import __version__
@@ -44,10 +47,38 @@ ADDRESS_PREFIX = "ansible."
 """Every Ansible address starts with this."""
 
 MAX_ROLE_DEPTH = 20
-"""Deepest chain of roles including roles."""
+"""Deepest chain of roles and task files that include others."""
+
+MAX_INCLUDES = 2_000
+"""Most times that roles and task files are included in one parse, loops counted by their items."""
 
 _SLUG = re.compile(r"[^a-z0-9]+")
 _ROLE_TASKS = frozenset({"include_role", "import_role"})
+
+
+@dataclass(frozen=True, slots=True)
+class _Around:
+    """What the tasks of a role or an included file take from the task that includes them."""
+
+    use: RoleUse | None = None
+    params: Mapping[str, Any] = field(default_factory=dict)
+    block_vars: Mapping[str, Any] = field(default_factory=dict)
+    when: tuple[Any, ...] = ()
+    module_defaults: Mapping[str, Any] = field(default_factory=dict)
+    depth: int = 0
+
+    def give(self, task: Task) -> Task:
+        """Return ``task`` with what it takes from around it."""
+        if not (self.params or self.block_vars or self.when or self.module_defaults):
+            return task
+        return task.model_copy(
+            update={
+                "include_params": {**self.params, **task.include_params},
+                "block_vars": {**self.block_vars, **task.block_vars},
+                "when": [*self.when, *task.when],
+                "module_defaults": {**self.module_defaults, **task.module_defaults},
+            }
+        )
 
 
 def _utc_now() -> datetime:
@@ -137,12 +168,13 @@ class _Run:
         self.config_tasks = 0
         self.stems: dict[str, str] = {}
         self.slugs: dict[str, int] = {}
+        self.includes = 0
 
     # running
 
     def all_playbooks(self) -> None:
         for book in self.project.playbooks:
-            facts: dict[str, dict[str, Any]] = {}
+            facts: dict[str, _HostFacts] = {}
             stem = self._stem(book.path)
             for play in book.plays:
                 self._play(stem, play, facts)
@@ -159,18 +191,39 @@ class _Run:
         self.stems[path] = stem
         return stem
 
-    def _play(self, stem: str, play: Play, facts: dict[str, dict[str, Any]]) -> None:
+    def _play(self, stem: str, play: Play, facts: dict[str, _HostFacts]) -> None:
         host = resolve_host(self.project, play.hosts)
-        host_facts = facts.setdefault(host, {})
+        host_facts = facts.setdefault(host, _HostFacts())
         ctx = _PlayContext(stem, play, host, host_facts, self._vars_files(play, host))
         sections = {"pre_tasks": [], "tasks": [], "post_tasks": []}  # type: dict[str, list[Task]]
         for task in play.tasks:
             sections.setdefault(task.section, []).append(task)
-        self._tasks(ctx, sections["pre_tasks"], None, 0)
-        for ref in play.roles:
-            self._role(ctx, ref, 0)
-        self._tasks(ctx, sections["tasks"], None, 0)
-        self._tasks(ctx, sections["post_tasks"], None, 0)
+        uses = [
+            RoleUse(role, ref)
+            for ref in play.roles
+            if (role := self.project.roles.get(ref.name)) is not None
+        ]
+        inside = [task for use in uses for task in use.role.tasks]
+        ctx.shown = [*uses, *self._imported([*inside, *play.tasks], set())]
+        plain = _Around()
+        self._tasks(ctx, sections["pre_tasks"], plain)
+        for use in uses:
+            self._role(ctx, use, _Around(module_defaults=play.module_defaults))
+        self._tasks(ctx, sections["tasks"], plain)
+        self._tasks(ctx, sections["post_tasks"], plain)
+
+    def _imported(self, tasks: Iterable[Task], seen: set[str]) -> Iterator[RoleUse]:
+        """Yield the roles that tasks import, whose variables the whole play sees."""
+        for task in tasks:
+            name = task.args.get("name", task.args.get("role"))
+            if task.module.rsplit(".", 1)[-1] != "import_role" or not isinstance(name, str):
+                continue
+            role = self.project.roles.get(role_key(name, task.args))
+            if role is None or role.name in seen or task.args.get("public") is False:
+                continue
+            seen.add(role.name)
+            yield RoleUse(role)
+            yield from self._imported(role.tasks, seen)
 
     def _vars_files(self, play: Play, host: str) -> list[Mapping[str, Any]]:
         loaded: list[Mapping[str, Any]] = []
@@ -196,31 +249,26 @@ class _Run:
         self.warnings.extend(w for w in self.project.warnings if w not in self.warnings)
         return loaded
 
-    def _role(self, ctx: _PlayContext, ref: RoleRef, depth: int) -> None:
-        role = self.project.roles.get(ref.name)
-        if role is None or ref.name in ctx.roles_run or depth > MAX_ROLE_DEPTH:
+    def _role(
+        self, ctx: _PlayContext, use: RoleUse, around: _Around, *, again: bool = False
+    ) -> None:
+        """Run a role after the roles it depends on; once for the same parameters."""
+        if around.depth > MAX_ROLE_DEPTH:
             return
-        ctx.roles_run.add(ref.name)
-        for dep in role.dependencies:
-            self._role(ctx, dep, depth + 1)
-        params = dict(ref.params)
-        tasks = role.tasks
-        if ref.when:
-            tasks = [t.model_copy(update={"when": [*ref.when, *t.when]}) for t in tasks]
-        self._tasks(ctx, tasks, params, depth)
+        if not again and not use.role.allow_duplicates:
+            if use.ref in ctx.roles_run:
+                return
+            ctx.roles_run.append(use.ref)
+        for needed in use.dependencies(self.project):
+            self._role(ctx, needed, replace(around, depth=around.depth + 1))
+        when = (*around.when, *use.conditions())
+        self._tasks(ctx, use.role.tasks, replace(around, use=use, when=when))
 
-    def _tasks(
-        self, ctx: _PlayContext, tasks: list[Task], params: dict[str, Any] | None, depth: int
-    ) -> None:
+    def _tasks(self, ctx: _PlayContext, tasks: Iterable[Task], around: _Around) -> None:
         for task in tasks:
-            self._task(ctx, task, params, depth)
+            self._task(ctx, around.give(task), around)
 
-    def _task(
-        self, ctx: _PlayContext, task: Task, params: dict[str, Any] | None, depth: int
-    ) -> None:
-        if task.role is not None and ctx.play.module_defaults:
-            defaults = {**ctx.play.module_defaults, **task.module_defaults}
-            task = task.model_copy(update={"module_defaults": defaults})
+    def _task(self, ctx: _PlayContext, task: Task, around: _Around) -> None:
         variables = task_variables(
             self.project,
             ctx.play,
@@ -228,12 +276,14 @@ class _Run:
             ctx.host,
             self.extra_vars,
             vars_files=ctx.vars_files,
-            facts=ctx.facts,
-            role_params=params,
+            facts=ctx.facts.set,
+            use=around.use,
+            shown=ctx.shown,
+            read=ctx.facts.read,
         )
         short = task.module.rsplit(".", 1)[-1]
-        if short in _ROLE_TASKS:
-            self._include_role(ctx, task, variables, depth)
+        if short in _ROLE_TASKS or task.included is not None:
+            self._include(ctx, task, variables, around)
             return
         name = self._slug(ctx.stem, task)
         prefix = f"{ADDRESS_PREFIX}{ctx.stem}.{name}"
@@ -258,10 +308,11 @@ class _Run:
                 outcome.unmapped,
             )
         if short == "include_vars":
-            self._include_vars(ctx, task, outcome.args)
-        ctx.facts.update(hidden_variables(outcome.facts))
+            for args in outcome.args:
+                self._include_vars(ctx, task, args)
+        ctx.facts.set.update(hidden_variables(outcome.facts))
         if task.register_as and outcome.registered is not None:
-            ctx.facts[task.register_as] = outcome.registered
+            ctx.facts.set[task.register_as] = outcome.registered
 
     def _slug(self, stem: str, task: Task) -> str:
         base = slug(task.name or task.module.rsplit(".", 1)[-1])
@@ -270,29 +321,78 @@ class _Run:
         count = self.slugs[key]
         return base if count == 1 else f"{base}_{count}"
 
-    def _include_role(
-        self, ctx: _PlayContext, task: Task, variables: Mapping[str, Any], depth: int
+    def _include(
+        self, ctx: _PlayContext, task: Task, variables: Mapping[str, Any], around: _Around
     ) -> None:
-        name = self.templar.render(task.args.get("name"), variables)
-        role: Role | None = self.project.roles.get(name) if isinstance(name, str) else None
-        if role is None or not isinstance(name, str) or depth >= MAX_ROLE_DEPTH:
-            message = f"role {task.args.get('name')} not run, so its tasks are not counted"
-            if not isinstance(name, str) or name in self.project.roles:
-                what = f"role {task.args.get('name')}"
-                self._warn("ansible_role_skipped", message, task.origin, what)
-            return
-        tasks = [
-            t.model_copy(
-                update={
-                    "when": [*task.when, *t.when],
-                    "block_vars": {**task.block_vars, **t.block_vars},
-                }
+        """Run the tasks of an included file or role, once for each item of its loop.
+
+        The conditions of an import belong to each of its tasks; those of an include are looked at
+        once, before it.
+        """
+        if task.module.rsplit(".", 1)[-1] == "import_role":
+            block_vars = {**task.block_vars, **task.vars}
+            self._include_role(
+                ctx, task, variables, self._inside(task, around, block_vars, {}, tuple(task.when))
             )
-            for t in role.tasks
-        ]
-        for dep in role.dependencies:
-            self._role(ctx, dep, depth + 1)
-        self._tasks(ctx, tasks, dict(task.vars), depth + 1)
+            return
+        for once in self.runner.passes(task, variables):
+            self.includes += 1
+            if self.includes > MAX_INCLUDES:
+                message = f"more than {MAX_INCLUDES} includes; the rest is not counted"
+                if self.includes == MAX_INCLUDES + 1:
+                    self._warn("ansible_tasks_missing", message, task.origin, "more includes")
+                return
+            if once.loop is not None:
+                message = "loop of an include not known, so its tasks are read once"
+                reason = once.loop.reason_text()
+                self._warn("ansible_task_skipped", f"{message}: {reason}", task.origin)
+            when = (once.when,) if once.when is not None else ()
+            params = {**task.vars, **once.variables}
+            inside = self._inside(task, around, task.block_vars, params, when)
+            if task.included is not None:
+                self._tasks(ctx, task.included, inside)
+            else:
+                scope = ChainMap(once.variables, dict(variables))
+                self._include_role(ctx, task, scope, inside)
+
+    @staticmethod
+    def _inside(
+        task: Task,
+        around: _Around,
+        block_vars: Mapping[str, Any],
+        params: Mapping[str, Any],
+        when: tuple[Any, ...],
+    ) -> _Around:
+        return _Around(
+            use=around.use,
+            params={**task.include_params, **params},
+            block_vars=block_vars,
+            when=when,
+            module_defaults=task.module_defaults,
+            depth=around.depth + 1,
+        )
+
+    def _include_role(
+        self, ctx: _PlayContext, task: Task, variables: Mapping[str, Any], inside: _Around
+    ) -> None:
+        written = task.args.get("name", task.args.get("role"))
+        name = self.templar.render(written, variables)
+        files = self.templar.render({k: task.args.get(k) for k in FROM_FILES}, variables)
+        known = isinstance(name, str) and isinstance(files, dict) and find_unknown(files) is None
+        key = role_key(str(name), files) if known and isinstance(files, dict) else ""
+        role = self.project.roles.get(key)
+        if role is None or inside.depth > MAX_ROLE_DEPTH:
+            # A role that is not in the stack was named when the project was loaded.
+            if not known or role is not None or is_template(written):
+                message = f"role {written} not run, so its tasks are not counted"
+                self._warn("ansible_role_skipped", message, task.origin, f"role {written}")
+            return
+        chain = (*inside.use.chain, inside.use) if inside.use is not None else ()
+        use = RoleUse(role, RoleRef(name=key), chain)
+        public = task.args.get("public", task.module.endswith("import_role"))
+        if public is True and all(shown.role is not role for shown in ctx.shown):
+            ctx.shown = [*ctx.shown, RoleUse(role)]
+        self._role(ctx, use, inside, again=task.args.get("allow_duplicates") is not False)
 
     def _include_vars(self, ctx: _PlayContext, task: Task, args: Mapping[str, Rendered]) -> None:
         name = args.get("file", args.get("_raw_params"))
@@ -303,7 +403,10 @@ class _Run:
         for candidate in (base / name, base.parent / "vars" / name, base / "vars" / name):
             data = load_vars_file(self.project, self.stack_root, candidate.as_posix())
             if data is not None:
-                ctx.facts.update(hidden_variables(data))
+                named = args.get("name")
+                ctx.facts.read.update(
+                    hidden_variables({named: data} if isinstance(named, str) else data)
+                )
                 return
         self._warn(
             "ansible_vars_file_missing", f"include_vars file {name} was not read", task.origin
@@ -392,13 +495,21 @@ class _Run:
         ]
 
 
+@dataclass(slots=True)
+class _HostFacts:
+    """What earlier tasks left for a host: results and ``set_fact`` win over ``include_vars``."""
+
+    set: dict[str, Any] = field(default_factory=dict)
+    read: dict[str, Any] = field(default_factory=dict)
+
+
 class _PlayContext:
     def __init__(
         self,
         stem: str,
         play: Play,
         host: str,
-        facts: dict[str, Any],
+        facts: _HostFacts,
         vars_files: list[Mapping[str, Any]],
     ) -> None:
         self.stem = stem
@@ -406,4 +517,5 @@ class _PlayContext:
         self.host = host
         self.facts = facts
         self.vars_files = vars_files
-        self.roles_run: set[str] = set()
+        self.roles_run: list[RoleRef] = []
+        self.shown: list[RoleUse] = []

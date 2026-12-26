@@ -1,9 +1,10 @@
 """Turning task lists into flat :class:`Task` lists.
 
 Blocks are flattened with their ``vars``, ``when`` and ``module_defaults`` passed down to
-their tasks (``rescue`` sections run only on failure and are left out). Static task includes
-(``import_tasks`` and ``include_tasks`` with a plain file name) are read in place through
-the ``include`` callback, so the loader decides which files may be read.
+their tasks (``rescue`` sections run only on failure and are left out). Files named by
+``import_tasks`` and ``include_tasks`` are read through the ``include`` callback, so the loader
+decides which files may be read. An import is put in place; the tasks of an include stay with
+it, since its loop and its conditions are looked at when it runs.
 """
 
 from __future__ import annotations
@@ -41,6 +42,7 @@ _INCLUDE_TASKS = frozenset(
         "ansible.builtin.include",
     }
 )  # fmt: skip
+_DYNAMIC = frozenset({"include_tasks", "ansible.builtin.include_tasks"})
 _BUILTIN = frozenset(
     {
         "add_host", "apt", "assert", "command", "copy", "debug", "dnf", "fail", "file",
@@ -53,17 +55,22 @@ _BUILTIN = frozenset(
 MAX_INCLUDE_DEPTH = 20
 """Deepest chain of task includes followed."""
 
-type IncludeReader = Callable[[str, str], tuple[str, list[Any]] | None]
-"""Reads an included task file: (file of the including task, name written) to
-(the included file relative to the stack, its loaded task list), or ``None``."""
+type IncludeReader = Callable[[str, str, str], tuple[str, list[Any]] | None]
+"""Reads an included task file: (file of the including task, name written, folder that names
+also start from) to (the included file relative to the stack, its loaded task list), or ``None``."""
 
 
 @dataclass(slots=True)
 class TaskContext:
-    """What a task inherits from the play, role, blocks and includes around it."""
+    """What a task inherits from the play, role, blocks and includes around it.
+
+    ``base`` is the folder of the playbook or of the role's tasks, where names of included files
+    may start as well.
+    """
 
     file: str
     section: Section
+    base: str = "."
     role: str | None = None
     collections: tuple[str, ...] = ()
     when: tuple[Any, ...] = ()
@@ -134,21 +141,30 @@ class TaskFlattener:
             message = f"task include with a templated file name not followed: {name}"
             self._lost(ctx.file, line, message, "an included task file")
             return []
-        if task.loop is not None:
-            self._warn(ctx.file, line, "loop on a task include ignored; tasks read once")
         if ctx.depth >= MAX_INCLUDE_DEPTH:
             message = f"task includes nested more than {MAX_INCLUDE_DEPTH}"
             self._lost(ctx.file, line, message, f"task file {name}")
             return []
-        found = self.include(ctx.file, name)
+        found = self.include(ctx.file, name, ctx.base)
         if found is None:
             message = f"included task file not read, so its tasks are not counted: {name}"
             self._lost(ctx.file, line, message, f"task file {name}")
             return []
         file, items = found
+        if task.module in _DYNAMIC:
+            own = TaskContext(
+                file=file,
+                section=ctx.section,
+                base=ctx.base,
+                role=ctx.role,
+                collections=ctx.collections,
+                depth=ctx.depth + 1,
+            )
+            return [task.model_copy(update={"included": self.flatten(items, own)})]
         inner = TaskContext(
             file=file,
             section=ctx.section,
+            base=ctx.base,
             role=ctx.role,
             collections=ctx.collections,
             when=(*ctx.when, *task.when),
@@ -242,6 +258,7 @@ def _inherit(ctx: TaskContext, block: dict[str, Any]) -> TaskContext:
     return TaskContext(
         file=ctx.file,
         section=ctx.section,
+        base=ctx.base,
         role=ctx.role,
         collections=(*_strings(block.get("collections")), *ctx.collections),
         when=(*ctx.when, *_conditions(block.get("when"))),

@@ -157,13 +157,14 @@ scenario or a load definition.
 
 ## What the parser supports
 
-- Variables with Ansible's precedence: role defaults, inventory and `group_vars` /
-  `host_vars`, play `vars` and `vars_files`, `include_vars`, `set_fact`, role parameters,
-  block and task vars, then extra vars.
+- Variables with Ansible's precedence, all levels of it: role defaults, inventory, `group_vars`,
+  `host_vars`, play `vars` and `vars_files`, role `vars`, block and task `vars`, `include_vars`,
+  `set_fact`, role parameters, the `vars` of an include, then extra vars.
 - Jinja templates and filters in a sandbox, `loop` and `with_items`, `with_list`,
   `with_dict` and `with_together`, `when`, `register`, `module_defaults` (including
-  `group/aws`), roles, `include_role` and `import_role`, and `import_tasks` and
-  `include_tasks` with a plain file name.
+  `group/aws`), roles with their dependencies, `include_role` and `import_role` (with
+  `tasks_from`, `vars_from`, `defaults_from` and `public`), and `import_tasks` and
+  `include_tasks` with a plain file name. A loop on an include runs it once for each item.
 - Tasks with `state: absent` remove something, so they make no resource.
 - Files encrypted with Ansible Vault are not read; values that depend on them stay unknown.
 - Variables with a secret's name, such as `db_password`, are shown as `***`, and so is the

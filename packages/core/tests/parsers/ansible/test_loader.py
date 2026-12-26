@@ -352,11 +352,11 @@ def test_unreadable_tasks_and_files_warn(tmp_path: Path) -> None:
     project = load_project(tmp_path)
     play = project.playbooks[0].plays[0]
     assert play.hosts == "web,db"
-    assert [t.module for t in play.tasks] == ["ansible.builtin.debug"]
+    assert [t.module for t in play.tasks] == ["include_tasks"]
+    assert [t.module for t in play.tasks[0].included or ()] == ["ansible.builtin.debug"]
     codes = sorted(w.code for w in project.warnings)
     assert codes == [
         "ansible_file_unreadable",
-        "ansible_task_skipped",
         "ansible_task_skipped",
         "ansible_task_skipped",
         "ansible_task_skipped",

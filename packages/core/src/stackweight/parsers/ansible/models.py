@@ -44,7 +44,10 @@ class Task(BaseModel):
         index_var: Name the loop index is bound to, if ``loop_control`` sets one.
         when: Every condition that applies, outer blocks first.
         vars: The task's own ``vars``.
-        block_vars: Variables of the enclosing blocks and includes, inner ones winning.
+        block_vars: Variables of the enclosing blocks and imports, inner ones winning.
+        include_params: Variables given to the ``include_tasks`` and ``include_role`` around the
+            task, which win over facts.
+        included: The tasks of the file that ``include_tasks`` reads.
         no_log: Whether the task hides what it does (``no_log``).
         register_as: Variable the task's result is registered as (``register``).
         module_defaults: ``module_defaults`` of the play, blocks and task, merged.
@@ -65,6 +68,8 @@ class Task(BaseModel):
     when: list[Any] = Field(default_factory=list)
     vars: Variables = Field(default_factory=dict)
     block_vars: Variables = Field(default_factory=dict)
+    include_params: Variables = Field(default_factory=dict)
+    included: list[Task] | None = None
     register_as: str | None = None
     no_log: bool = False
     module_defaults: Variables = Field(default_factory=dict)
@@ -74,17 +79,25 @@ class Task(BaseModel):
 
 
 class RoleRef(BaseModel):
-    """A role named by a play or a role dependency, with its parameters."""
+    """A role named by a play or a role dependency.
+
+    ``params`` are written next to the role's name and win over facts; ``vars`` are those of its
+    ``vars`` keyword, which lose to a task's own.
+    """
 
     model_config = _CONFIG
 
     name: str
     params: Variables = Field(default_factory=dict)
+    vars: Variables = Field(default_factory=dict)
     when: list[Any] = Field(default_factory=list)
 
 
 class Role(BaseModel):
-    """A role directory: its tasks, defaults, vars and dependencies."""
+    """A role directory: its tasks, defaults, vars and dependencies.
+
+    A role runs once in a play for the same parameters, unless it says ``allow_duplicates``.
+    """
 
     model_config = _CONFIG
 
@@ -94,6 +107,7 @@ class Role(BaseModel):
     defaults: Variables = Field(default_factory=dict)
     vars: Variables = Field(default_factory=dict)
     dependencies: list[RoleRef] = Field(default_factory=list)
+    allow_duplicates: bool = False
 
 
 class NearbyVars(BaseModel):

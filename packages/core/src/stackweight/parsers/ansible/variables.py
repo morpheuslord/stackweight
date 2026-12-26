@@ -1,11 +1,13 @@
 """Ansible variable precedence for one task.
 
-From lowest to highest: role defaults, group vars in the inventory (``all`` first, parents before
-children, then by priority and name), ``group_vars/all`` (next to the inventory, then next to the
-playbook), the other ``group_vars`` in the same two steps, host vars (inventory, then
-``host_vars``), play ``vars``, ``vars_files``, role ``vars``, block vars, task vars, facts set
-by earlier tasks (``set_fact`` and registered results), role parameters and extra vars. Magic
-variables (``inventory_hostname``, ``group_names``, ``groups``) sit below everything.
+From lowest to highest: role defaults (those of every role of the play, then of the task's own),
+group vars in the inventory (``all`` first, parents before children, then by priority and name),
+``group_vars/all`` (next to the inventory, then next to the playbook), the other ``group_vars`` in
+the same two steps, host vars (inventory, then ``host_vars``), play ``vars``, ``vars_files``, role
+``vars`` (in the same two steps), block vars, task vars, ``include_vars``, facts set by earlier
+tasks (``set_fact`` and registered results), role parameters, the variables given to
+``include_tasks`` and ``include_role``, and extra vars. Magic variables (``inventory_hostname``,
+``group_names``, ``groups``) sit below everything.
 
 Cloud provisioning plays usually run against ``localhost``; variables resolve for the first
 inventory host the play's ``hosts`` pattern matches, or for ``localhost``.
@@ -25,6 +27,7 @@ from stackweight.parsers.ansible.models import (
     Play,
     Task,
 )
+from stackweight.parsers.ansible.roles import RoleUse
 
 _LOCAL = ("localhost", "127.0.0.1", "::1")
 MAX_GROUP_DEPTH = 100
@@ -155,7 +158,9 @@ def task_variables(
     *,
     vars_files: Sequence[Mapping[str, Any]] = (),
     facts: Mapping[str, Any] | None = None,
-    role_params: Mapping[str, Any] | None = None,
+    use: RoleUse | None = None,
+    shown: Sequence[RoleUse] = (),
+    read: Mapping[str, Any] | None = None,
 ) -> ChainMap[str, Any]:
     """Build the variables ``task`` sees, highest precedence first.
 
@@ -167,17 +172,18 @@ def task_variables(
         extra_vars: Extra vars from the scan options; they win over everything.
         vars_files: The play's ``vars_files``, already read, in order.
         facts: Values from ``set_fact`` and registered results of earlier tasks.
-        role_params: Parameters the play or a dependency passed to the task's role.
+        use: The use of the role the task belongs to, if any.
+        shown: The uses of roles whose variables every task of the play sees.
+        read: Values from ``include_vars`` of earlier tasks.
 
     Returns:
         A ``ChainMap`` whose first mapping has the highest precedence.
     """
     inventory = project.inventory
-    role = project.roles.get(task.role) if task.role else None
     groups = host_groups(inventory, host_or_group)
     layers: list[Mapping[str, Any]] = [_magic(inventory, host_or_group, groups)]
-    if role is not None:
-        layers.append(role.defaults)
+    for role in (*shown, *([use] if use is not None else [])):
+        layers += role.default_layers(project)
     layers += [inventory.groups[group].vars for group in groups if group in inventory.groups]
     beside: list[AnsibleProject | NearbyVars] = [project.inventory_vars, project]
     if play.nearby is not None:
@@ -188,9 +194,12 @@ def task_variables(
     layers += [files.host_vars.get(host_or_group, {}) for files in beside]
     layers.append(play.vars)
     layers.extend(vars_files)
-    if role is not None:
-        layers.append(role.vars)
-    layers += [task.block_vars, task.vars, facts or {}, role_params or {}, extra_vars]
+    for role in shown:
+        layers += role.shown_layers(project)
+    if use is not None:
+        layers += use.variable_layers(project)
+    layers += [task.block_vars, task.vars, read or {}, facts or {}]
+    layers += [use.params() if use is not None else {}, task.include_params, extra_vars]
     return ChainMap(*(dict(layer) for layer in reversed(layers)))
 
 

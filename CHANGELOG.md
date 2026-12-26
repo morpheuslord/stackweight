@@ -216,6 +216,10 @@ Loads over time and the distribution of requests, found by playing thousands of 
   through for secrets.
 - Ansible: files of `group_vars` win over the group variables of the inventory itself, those next to the
   playbook over those next to the inventory, and `group_vars` next to a playbook in a folder are read.
+- Ansible: roles and includes run as Ansible runs them. A role runs again for other parameters; a loop on
+  `include_role` or `include_tasks` runs it for each item; a role that is not to run leaves out the roles it
+  depends on, which take its parameters; `tasks_from`, `vars_from`, `defaults_from` and `public` count; the
+  variables of a play's roles are seen by the whole play; `set_fact` can build a list in a loop.
 
 ## [1.0.2] - 2026-12-26
 

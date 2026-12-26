@@ -12,8 +12,10 @@ from stackweight.parsers.ansible.models import (
     NearbyVars,
     Play,
     Role,
+    RoleRef,
     Task,
 )
+from stackweight.parsers.ansible.roles import RoleUse
 from stackweight.parsers.ansible.variables import host_groups, resolve_host, task_variables
 
 ORIGIN = Origin(file="site.yml", line=1)
@@ -52,7 +54,11 @@ def task(role: str | None = "app", **kw: object) -> Task:
 
 
 def value(p: AnsibleProject, pl: Play, t: Task, host: str = "web1", **kw: object) -> object:
-    return task_variables(p, pl, t, host, kw.pop("extra", {}), **kw)["v"]  # type: ignore[arg-type]
+    role = p.roles[t.role] if t.role else None
+    ref = RoleRef(name="app", params=kw.pop("role_params", {}), vars=kw.pop("role_vars", {}))
+    use = RoleUse(role, ref) if role is not None else None
+    extra = kw.pop("extra", {})
+    return task_variables(p, pl, t, host, extra, use=use, **kw)["v"]  # type: ignore[arg-type]
 
 
 def strip(p: AnsibleProject, *, host_vars: bool = False, inv_host: bool = False) -> None:
@@ -185,11 +191,21 @@ def test_block_vars_lose_to_task_vars() -> None:
     assert value(project(), play(), t) == "task"
 
 
-def test_task_vars_lose_to_facts_and_role_params() -> None:
+def test_task_vars_lose_to_facts_and_parameters() -> None:
     t = task(vars={"v": "task"})
-    assert value(project(), play(), t, facts={"v": "fact"}) == "fact"
-    got = value(project(), play(), t, facts={"v": "fact"}, role_params={"v": "param"})
-    assert got == "param"
+    assert value(project(), play(), t, read={"v": "include_vars"}) == "include_vars"
+    seen: dict[str, object] = {"read": {"v": "include_vars"}, "facts": {"v": "fact"}}
+    assert value(project(), play(), t, **seen) == "fact"
+    assert value(project(), play(), t, **seen, role_params={"v": "param"}) == "param"
+    t.include_params = {"v": "include"}
+    assert value(project(), play(), t, **seen, role_params={"v": "param"}) == "include"
+
+
+def test_the_vars_keyword_of_a_role_wins_over_role_vars_and_loses_to_task_vars() -> None:
+    p = project()
+    p.roles["app"].vars = {"v": "role vars"}
+    assert value(p, play(), task(), role_vars={"v": "keyword"}) == "keyword"
+    assert value(p, play(), task(vars={"v": "task"}), role_vars={"v": "keyword"}) == "task"
 
 
 def test_extra_vars_win() -> None:

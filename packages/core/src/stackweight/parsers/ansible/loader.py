@@ -8,7 +8,7 @@ rest of the project still loads.
 from __future__ import annotations
 
 import os
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from pathlib import Path
 from typing import Any
 
@@ -25,7 +25,9 @@ from stackweight.parsers.ansible.models import (
     Section,
     Task,
 )
+from stackweight.parsers.ansible.roles import FROM_FILES, role_key
 from stackweight.parsers.ansible.tasks import TaskContext, TaskFlattener
+from stackweight.parsers.ansible.templating import is_template
 from stackweight.yamlsafe import MAX_YAML_BYTES
 
 _YAML = (".yml", ".yaml")
@@ -46,6 +48,8 @@ _ROLE_MODULES = frozenset({"ansible.builtin.include_role", "ansible.builtin.impo
 _ROLE_KEYWORDS = frozenset({"role", "name", "when", "tags", "vars", "become", "become_user"})
 MAX_PLAYBOOK_DEPTH = 20
 """Deepest chain of ``import_playbook`` followed."""
+MAX_ROLES_BY_TEMPLATE = 200
+"""Most roles loaded for an ``include_role`` whose name is a template."""
 
 
 def load_project(
@@ -249,14 +253,17 @@ class _ProjectLoader:
         sections: tuple[Section, ...] = ("pre_tasks", "tasks", "post_tasks")
         for section in sections:
             ctx = TaskContext(
-                file=rel, section=section, collections=collections, module_defaults=defaults
+                file=rel,
+                section=section,
+                base=os.path.dirname(rel),
+                collections=collections,
+                module_defaults=defaults,
             )
             tasks.extend(self.flattener.flatten(item.get(section), ctx))
         roles = [r for r in (_role_ref(e) for e in _listed(item.get("roles"))) if r is not None]
         for ref in roles:
             self._role(ref.name, path.parent)
-        for task in tasks:
-            self._task_roles(task.module, task.args, path.parent)
+        self._task_roles(tasks, path.parent)
         vars_files = [
             str(f) if "{{" in str(f) else _join(rel, str(f))
             for f in _as_list(item.get("vars_files"))
@@ -275,40 +282,54 @@ class _ProjectLoader:
 
     # roles and includes
 
-    def _task_roles(self, module: str, args: dict[str, Any], base: Path) -> None:
-        if module in _ROLE_MODULES and isinstance(args.get("name"), str):
-            self._role(args["name"], base)
+    def _task_roles(self, tasks: Iterable[Task], base: Path) -> None:
+        """Load the roles that tasks include or import."""
+        for task in tasks:
+            self._task_roles(task.included or (), base)
+            name = task.args.get("name", task.args.get("role"))
+            if task.module in _ROLE_MODULES and isinstance(name, str):
+                for each in self._all_roles() if is_template(name) else (name,):
+                    self._role(each, base, task.args)
 
-    def _role(self, name: str, base: Path) -> Role | None:
-        if name in self.project.roles:
-            return self.project.roles[name]
+    def _all_roles(self) -> list[str]:
+        """Return the roles of the stack, any of which a templated name may stand for."""
+        folders = [f for f in map(self.reader.inside, self.role_dirs) if f is not None]
+        names = {d.name for f in folders if f.is_dir() for d in f.iterdir() if d.is_dir()}
+        return sorted(names)[:MAX_ROLES_BY_TEMPLATE]
+
+    def _role(self, name: str, base: Path, args: Mapping[str, Any] | None = None) -> Role | None:
+        files = {arg: str((args or {}).get(arg) or "main") for arg in FROM_FILES}
+        key = role_key(name, args or {})
+        if key in self.project.roles:
+            return self.project.roles[key]
         directory = self._find_role(name, base)
         if directory is None:
             message = f"role {name} is not in the stack, so its tasks are not counted"
             self.reader.warn("ansible_role_missing", message, what=f"role {name}")
             return None
-        role = Role(name=name, path=self.reader.rel(directory))
-        self.project.roles[name] = role
-        role.defaults = self._role_vars(directory / "defaults")
-        role.vars = self._role_vars(directory / "vars")
+        role = Role(name=key, path=self.reader.rel(directory))
+        self.project.roles[key] = role
+        role.defaults = self._role_vars(directory / "defaults", files["defaults_from"])
+        role.vars = self._role_vars(directory / "vars", files["vars_from"])
         meta = self.reader.load(directory / "meta" / "main.yml") or self.reader.load(
             directory / "meta" / "main.yaml"
         )
         if isinstance(meta, dict):
             deps = [_role_ref(d) for d in _listed(meta.get("dependencies"))]
             role.dependencies = [d for d in deps if d is not None]
-        for main in ("main.yml", "main.yaml"):
-            data = self.reader.load(directory / "tasks" / main)
+            role.allow_duplicates = meta.get("allow_duplicates") is True
+        for ending in (".yml", ".yaml", ""):
+            file = directory / "tasks" / f"{files['tasks_from']}{ending}"
+            data = self.reader.load(file)
             if data is not None:
-                ctx = TaskContext(
-                    file=self.reader.rel(directory / "tasks" / main), section="roles", role=name
-                )
+                rel = self.reader.rel(file.resolve())
+                home = f"{role.path}/tasks"
+                ctx = TaskContext(file=rel, section="roles", base=home, role=key)
                 role.tasks = self.flattener.flatten(data, ctx)
                 break
         for dep in role.dependencies:
             self._role(dep.name, base)
-        for task in role.tasks:
-            self._task_roles(task.module, task.args, base)
+        self._task_roles(role.tasks, base)
         return role
 
     def _find_role(self, name: str, base: Path) -> Path | None:
@@ -322,10 +343,10 @@ class _ProjectLoader:
                 return resolved
         return None
 
-    def _role_vars(self, folder: Path) -> dict[str, Any]:
+    def _role_vars(self, folder: Path, main: str) -> dict[str, Any]:
         merged: dict[str, Any] = {}
-        for name in ("main.yml", "main.yaml", "main"):
-            path = folder / name
+        for ending in (".yml", ".yaml", ""):
+            path = folder / f"{main}{ending}"
             files = walk_files(path, skip=set()) if path.is_dir() else [path]
             for file in files:
                 data = self.reader.load(file)
@@ -333,11 +354,12 @@ class _ProjectLoader:
                     merged.update(data)
         return merged
 
-    def _include(self, including: str, name: str) -> tuple[str, list[Any]] | None:
+    def _include(self, including: str, name: str, base: str) -> tuple[str, list[Any]] | None:
         resolved = self.reader.inside(self.reader.stack_root / including)
         if resolved is None:
             return None  # pragma: no cover - including files are always inside
-        for folder in (resolved.parent, resolved.parent.parent / "tasks"):
+        beside = resolved.parent
+        for folder in (beside, beside.parent / "tasks", self.reader.stack_root / base):
             target = self.reader.inside(folder / name)
             if target is not None and target.is_file():
                 data = self.reader.load(target)
@@ -393,12 +415,12 @@ def _role_ref(entry: object) -> RoleRef | None:
     if not isinstance(name, str):
         return None
     params = {str(k): v for k, v in entry.items() if k not in _ROLE_KEYWORDS}
-    if isinstance(entry.get("vars"), dict):
-        params.update(entry["vars"])
+    own = entry.get("vars")
     when = entry.get("when")
     return RoleRef(
         name=name,
         params=params,
+        vars=own if isinstance(own, dict) else {},
         when=when if isinstance(when, list) else [when] if when is not None else [],
     )
 
