@@ -27,6 +27,14 @@ simulation of every request gives, and brings the result to pull requests and al
 - More metrics to scale on: response time (average, 95% or 99%), places taken, requests waiting, messages
   with those being worked on, the age of the oldest message, connections, network and disk.
 - `starts` and `timezone` in `load_profile`: the day, date and time zone a load begins at.
+- Every AWS service that scales by itself is followed or named. Followed under a played load, with the cost of
+  each hour: Lambda's provisioned concurrency with its schedules, its own price for run time and the requests
+  that find none free; the maximum concurrency and the event pollers of a queue's reader; readers of Aurora and
+  Neptune; DocumentDB and Neptune Serverless; shards of ElastiCache; SageMaker endpoints; Spot Fleets; Elastic
+  Beanstalk; App Runner; Keyspaces; Kinesis streams on demand; and the machines that an ECS capacity provider
+  adds for tasks. RDS storage and MSK broker volumes cost the size they grow to for what is stored. What a
+  definition can't describe, such as EMR or Glue, is a gap with the reason and the bounds in the code. See
+  [Autoscaling](https://morpheuslord.github.io/stackweight/reference/load-model/#autoscaling).
 - Findings about scaling: requests that come while a group is at zero, a metric that doesn't show that the
   group is full, and rules that keep adding and removing instances. A maximum that is too low is found for
   every metric, and by the hour where it changes.

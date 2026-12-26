@@ -76,8 +76,8 @@ def test_a_schedule_changes_the_count_and_the_cost_of_its_hours(evaluate: Evalua
 
 
 @pytest.mark.follows("aws_lb: capacity of the balancer")
-def test_a_balancer_needs_time_for_a_load_that_more_than_doubles(evaluate: Evaluate) -> None:
-    for to, warned in (("1.8", False), ("8", True)):
+def test_a_balancer_needs_time_for_a_large_load_that_multiplies(evaluate: Evaluate) -> None:
+    for to, warned in (("8", False), ("25", True)):
         timeline = evaluate(parse_profile(f"ramp:to={to},rise=1m,at=30m")).timeline
         assert timeline is not None
         found = [f for f in timeline.findings if f.kind == "sharp_rise"]

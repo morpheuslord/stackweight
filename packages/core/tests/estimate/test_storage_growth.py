@@ -11,7 +11,7 @@ from stackweight.catalog import Catalog
 from stackweight.estimate.adjustments import PricingAdjustments
 from stackweight.estimate.engine import EstimateEngine
 from stackweight.estimate.model import LineItem
-from stackweight.estimate.storage_growth import grown_to
+from stackweight.estimate.storage_growth import grown_disks, grown_to
 from stackweight.graph.build import build_graph
 from stackweight.parsers.base import ParseOptions
 from stackweight.parsers.registry import parse_stack
@@ -65,6 +65,34 @@ resource "aws_appautoscaling_policy" "disks" {
 """
 
 
+OTHERS = {
+    "template.yaml": """
+AWSTemplateFormatVersion: "2010-09-09"
+Resources:
+  Main:
+    Type: AWS::RDS::DBInstance
+    Properties:
+      Engine: postgres
+      DBInstanceClass: db.m6i.large
+      AllocatedStorage: "100"
+      MaxAllocatedStorage: 1000
+      StorageType: gp3
+""",
+    "site.yml": """
+- hosts: localhost
+  connection: local
+  tasks:
+    - amazon.aws.rds_instance:
+        db_instance_identifier: main
+        engine: postgres
+        db_instance_class: db.m6i.large
+        allocated_storage: 100
+        max_allocated_storage: 1000
+        storage_type: gp3
+""",
+}
+
+
 def items_of(folder: Path, code: str, address: str, stored: float) -> dict[str, LineItem]:
     """Return the line items of a resource that stores so many GiB, by their id."""
     text = 'provider "aws" {\n  region = "us-east-1"\n}\n' + code
@@ -111,3 +139,12 @@ def test_brokers_pay_for_the_volumes_they_grew_to(tmp_path: Path) -> None:
     # 2,100 GiB on three brokers are 700 each, 60% of 1,167: 1,000, 1,100, then 1,210.
     assert items_of(tmp_path, KAFKA, address, 2100)["broker_storage"].quantity == 3630
     assert items_of(tmp_path, KAFKA, address, 1500)["broker_storage"].quantity == 3000
+
+
+@pytest.mark.parametrize("name", OTHERS)
+def test_every_format_says_how_far_a_disk_may_grow(tmp_path: Path, name: str) -> None:
+    (tmp_path / name).write_text(OTHERS[name], encoding="utf-8")
+    graph = build_graph(parse_stack(tmp_path, ParseOptions()), Catalog.load_builtin())
+    (address,) = [a for a, r in graph.resources.items() if r.type == "aws_db_instance"]
+    grown = grown_disks(graph, {address: {"stored_bytes": 200 * GIB}})
+    assert grown[address].attributes["allocated_storage"].value == 240

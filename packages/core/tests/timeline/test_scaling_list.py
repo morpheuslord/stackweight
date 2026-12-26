@@ -64,7 +64,7 @@ def test_a_named_part_gives_its_gap_under_load(entry: Listed) -> None:
     pool = Pool(address, (address,), Group(address, entry.type, "any"), 1.0)
     gaps = [g for g in note_listed(links, [pool], {address: 0}) if entry.why in g[2]]
     assert [(label, kind) for label, kind, _ in gaps] == [(address, "scaling")]
-    assert gaps[0][2].startswith(entry.what)
+    assert gaps[0][2].startswith(f"the scaling of {entry.what}")
 
 
 @pytest.mark.parametrize("entry", NAMED, ids=lambda e: e.key)

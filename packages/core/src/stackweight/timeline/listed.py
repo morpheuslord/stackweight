@@ -58,7 +58,7 @@ class Listed:
             path may end in ``=value`` to ask for that value.
         loaded: Name it only where the load reaches it, even when the code asks for it.
         dimension: A part of the scalable dimension that the resource in ``by`` must have.
-        least: The path of its fewest units, in it or in what is named in ``by``.
+        least: The paths of its fewest units, in it or in what is named in ``by``.
         most: The same for its most units.
         unit: What these count.
     """
@@ -73,8 +73,8 @@ class Listed:
     when: tuple[str, ...] = ()
     loaded: bool = False
     dimension: str | None = None
-    least: str | None = None
-    most: str | None = None
+    least: tuple[str, ...] = ()
+    most: tuple[str, ...] = ()
     unit: str = "units"
 
     @property
@@ -102,7 +102,8 @@ def _entry(raw: Mapping[str, Any]) -> Listed:
     if raw["state"] not in ("followed", "named"):
         msg = f"{raw['type']}: the state {raw['state']!r} is not followed or named"
         raise ValueError(msg)
-    given = dict(raw, by=_texts(raw.get("by", ITSELF)), when=_texts(raw.get("when")))
+    lists = {name: _texts(raw.get(name)) for name in ("when", "least", "most")}
+    given = dict(raw, by=_texts(raw.get("by", ITSELF)), **lists)
     return Listed(**given)
 
 
@@ -160,9 +161,8 @@ def _askers(entry: Listed, address: str, links: Links) -> Iterator[str]:
 def _range(entry: Listed, holders: Sequence[Mapping[str, Any]]) -> str:
     """Return the fewest and most units the code allows, as the end of a sentence."""
 
-    def bound(path: str | None) -> float | None:
-        paths = path.split(".") if path else None
-        found = (number(at(h, *paths)) for h in holders) if paths else iter(())
+    def bound(paths: Sequence[str]) -> float | None:
+        found = (number(at(h, *path.split("."))) for path in paths for h in holders)
         return next((n for n in found if n is not None), None)
 
     least, most = bound(entry.least), bound(entry.most)
@@ -182,7 +182,7 @@ def _missing(entry: Listed, address: str, links: Links, loaded: bool) -> str | N
     of = f" ({askers[0]})" if askers else ""
     told = _range(entry, [own, *(links.attrs(a) for a in askers)])
     end = "." if told else ""
-    return f"{entry.what}{of} is not followed: {entry.why}{end}{told}"
+    return f"the scaling of {entry.what}{of} is not followed: {entry.why}{end}{told}"
 
 
 def note_listed(

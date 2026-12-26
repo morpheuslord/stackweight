@@ -460,10 +460,19 @@ removing; `gaps` names it.
 | Managed instance group | Autoscaler | The signal that asks for most machines, initialization period, 10 minutes before removing |
 | Scale set, App Service plan | Autoscale setting | Rules on a time window, cooldown; the profile that holds at the time |
 | Container Apps | Scale rules, fewest and most replicas | As KEDA: every 15 s, double or 4 more at a time, 5 minutes before removing |
-| Lambda | Reserved concurrency | 1,000 more environments per 10 s; 1,000 at once per account; pollers of a queue grow by 300 a minute. Close to the limit some requests are refused by chance (Erlang's loss formula), which matters for small limits |
+| Lambda | Reserved concurrency, the `scaling_config` and `provisioned_poller_config` of a queue's event source mapping | 1,000 more environments per 10 s; 1,000 at once per account; runs that read a queue grow by 300 a minute up to 1,250 or its maximum concurrency, in provisioned mode by 1,000 a minute with ten for each poller. Close to the limit some requests are refused by chance (Erlang's loss formula), which matters for small limits |
+| Lambda provisioned concurrency | Its number, target tracking and scheduled actions | Prepared environments start nothing. The same formula says how many requests find none free: those start on demand, with a cold start and at the price of running on demand. A change takes a minute and a half to begin. Without requests the alarm has no figure, so nothing is removed |
+| Machines under ECS tasks | The capacity provider of the service or its cluster, with managed scaling | Once a minute the machines that all tasks need, over the target capacity. No more within the warm-up, two at first when there is none, and empty ones go after 15 minutes, half of them a minute at the most. How many tasks fit comes from the CPU and memory of the task and the machine |
+| Aurora and Neptune readers | Scalable target and policies of the cluster | Send reads to the instances that are readers. One instance is the writer: the one called writer or primary, else the first in line by `promotion_tier`. A writer written in the same resource as the readers is counted, and the gaps say that its writes are spread too |
+| ElastiCache shards | Scalable target and policies on `NodeGroups` | The CPU of the engine is that of one core. A fifth of the shards at the least is added at a time; some go when the metric is under 75% of the target |
+| SageMaker endpoint | The first production variant, its target and policies | Invocations of a minute for each instance, or steps |
+| Spot Fleet | Target capacity, target and policies | As an Auto Scaling group of spot instances |
+| Elastic Beanstalk | `aws:autoscaling:asg` and `aws:autoscaling:trigger` | The trigger's two alarms, on outgoing traffic when it says nothing, and six minutes between two changes |
+| App Runner | Fewest and most instances, requests at once | One more when those there are full. Memory is paid for all of them and CPU for those at work |
+| Kinesis stream on demand | Its mode and region | It takes twice its highest load at once. A new highest load counts after 15 minutes. A record uses a thousandth of a MB/s at the least |
 | Cloud Run, Azure Functions | Most and fewest instances, concurrency | Follows the requests in progress; idle instances stay for a while |
-| Aurora Serverless | Least and most ACUs | Capacity takes about 2.5 minutes to double |
-| DynamoDB | Provisioned, with or without auto scaling, or on-demand | 5 minutes of unused capacity saved; auto scaling after 2 minutes; on-demand serves twice its last peak at once |
+| Aurora, DocumentDB and Neptune Serverless | Least and most units of capacity | Capacity takes about 2.5 minutes to double, as measured for Aurora |
+| DynamoDB and Keyspaces | Provisioned, with or without auto scaling, or on-demand | 5 minutes of unused capacity saved; auto scaling after 2 minutes; on-demand serves twice its last peak at once |
 | Cosmos DB containers | `throughput` or the autoscale maximum | Reads and writes draw on the same request units, sized by the item; no saved capacity. A container that uses its database's throughput is a gap |
 
 #### What is read of the rules
@@ -494,10 +503,18 @@ requests at once, `histogram_quantile(0.95, ..._duration_seconds_bucket)` a resp
 What can't be followed is listed under the gaps of the result as `scaling`, with the resource and the
 reason, and no other rule takes its place. That is so for metrics the load doesn't give, sums of
 several metrics other than a backlog per instance, a formula of KEDA, a VerticalPodAutoscaler
-that changes requests, automatic scaling of App Service, the machines that an ECS capacity
-provider adds (give them as `runtime.hosts`), and the scaling of Aurora readers, ElastiCache and
-Lambda's provisioned concurrency. Two autoscalers for one workload are named too: the controller
+that changes requests, and automatic scaling of App Service. Two autoscalers for one workload are named too: the controller
 then scales nothing.
+
+Services whose load a definition can't describe are named the same way, with the fewest and most
+units that the code allows: replicas of a cache and nodes of Memcached, the indexes of a DynamoDB table,
+EMR, Glue, Batch, Airflow, Flink, MSK Connect, DMS, Redshift, OpenSearch Serverless and Ingestion,
+ElastiCache Serverless, and Lambda's managed instances. Their price stays the one of the code or of the usage
+figures.
+
+Disks that grow by themselves cost what they have grown to. An RDS instance with `max_allocated_storage` gets
+10 GiB or a tenth more whenever a tenth or less is free, and MSK brokers whenever their use
+reaches the target of their policy. Give `stored_bytes` under `usage`, for MSK that of all brokers together.
 
 A PodDisruptionBudget and a Deployment's rollout settings don't limit an autoscaler, so they change
 nothing here.

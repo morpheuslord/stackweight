@@ -311,11 +311,12 @@
   source: https://docs.aws.amazon.com/redshift/latest/mgmt/serverless-capacity.html
   read: 2026-12-26
 - type: aws_emr_cluster
-  what: managed scaling
+  what: a cluster with managed scaling
   state: named
   by: aws_emr_managed_scaling_policy
-  least: compute_limits.minimum_capacity_units
-  most: compute_limits.maximum_capacity_units
+  when: managed_scaling_policy
+  least: [compute_limits.minimum_capacity_units, managed_scaling_policy.compute_limits.minimum_capacity_units]
+  most: [compute_limits.maximum_capacity_units, managed_scaling_policy.compute_limits.maximum_capacity_units]
   unit: units
   why: >-
     it follows the jobs on the cluster, which the load does not have; the price is that of the instances
@@ -354,7 +355,7 @@
 - type: aws_glue_job
   what: workers
   state: named
-  when: default_arguments.--enable-auto-scaling=true
+  when: [default_arguments.--enable-auto-scaling=true, default_arguments.enable_auto_scaling=true]
   most: number_of_workers
   unit: workers
   why: >-
@@ -374,9 +375,9 @@
 - type: aws_mskconnect_connector
   what: workers
   state: named
-  when: capacity.autoscaling
-  least: capacity.autoscaling.min_worker_count
-  most: capacity.autoscaling.max_worker_count
+  when: [capacity.autoscaling, capacity.auto_scaling]
+  least: [capacity.autoscaling.min_worker_count, capacity.auto_scaling.min_worker_count]
+  most: [capacity.autoscaling.max_worker_count, capacity.auto_scaling.max_worker_count]
   unit: workers
   why: they follow their CPU, which the load does not have
   source: https://docs.aws.amazon.com/MSKC/latest/mskc/API_AutoScaling.html
@@ -411,7 +412,7 @@
   what: machines of managed instances
   state: named
   when: capacity_provider_scaling_config
-  most: capacity_provider_scaling_config.max_vcpu_count
+  most: [capacity_provider_scaling_config.max_vcpu_count, capacity_provider_scaling_config.max_v_cpu_count]
   unit: vCPUs
   why: the functions on it share instances that Lambda chooses
   source: https://docs.aws.amazon.com/lambda/latest/api/API_CapacityProviderScalingConfig.html
