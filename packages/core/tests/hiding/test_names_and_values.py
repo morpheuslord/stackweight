@@ -303,3 +303,24 @@ def test_code_with_a_secret_in_it(name: str, text: str) -> None:
 )  # fmt: skip
 def test_code_without_one(name: str, text: str) -> None:
     assert not holds_secret(name, text)
+
+
+@pytest.mark.parametrize("name", ["layers", "db_password"])
+def test_a_list_that_shares_its_parts_is_looked_at_once(name: str) -> None:
+    """Forty lines of a template can stand for a list with a million million entries."""
+    value: list[Any] = [{"password": WORD, "size": 1}]
+    for _ in range(40):
+        value = [value, value]
+    hider = Hider()
+    shown = hider.named(value, name)
+    while isinstance(shown, list):
+        assert shown[0] is shown[-1]
+        shown = shown[0]
+    assert shown == {"password": "***", "size": 1}
+    assert hider.found == {WORD}
+
+
+def test_what_holds_no_secret_is_not_copied() -> None:
+    plain = {"sizes": [{"name": "a", "size": 1}]}
+    assert hide_named(plain) is plain
+    assert hide_secret(plain) is plain

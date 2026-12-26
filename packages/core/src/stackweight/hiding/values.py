@@ -180,20 +180,7 @@ def hide_secret(value: Any, name: str = "") -> Any:  # noqa: ANN401
         value: Plain data, or a parser's own value; what is not known stays as it is.
         name: The setting that holds it.
     """
-    if isinstance(value, str):
-        return _secret_text(value)
-    if isinstance(value, list):
-        return [hide_secret(v, name) for v in value]
-    if _is_object(value):  # YAML also has numbers and true as names
-        return {
-            k: v
-            if is_plain_name(str(k)) and not isinstance(v, dict | list)
-            else hide_secret(v, str(k))
-            for k, v in value.items()
-        }
-    if isinstance(value, int | float) and not isinstance(value, bool) and may_be_a_number(name):
-        return HIDDEN
-    return value
+    return _secret(value, name, {})
 
 
 def hide_named(value: Any, name: str = "") -> Any:  # noqa: ANN401
@@ -201,13 +188,62 @@ def hide_named(value: Any, name: str = "") -> Any:  # noqa: ANN401
 
     A template is left as it is: the variables it reads are hidden themselves.
     """
-    if is_secret_name(name):
-        return value if isinstance(value, str) and "{{" in value else hide_secret(value, name)
-    if _is_object(value):
-        return {k: hide_named(v, str(k)) for k, v in value.items()}
+    return _named(value, name, {}, {})
+
+
+type _Seen = dict[tuple[int, bool], Any]
+"""What was made of each object and list, since a small template can use one a million times."""
+
+
+def _secret(value: Any, name: str, seen: _Seen) -> Any:  # noqa: ANN401
+    if isinstance(value, str):
+        return _secret_text(value)
     if isinstance(value, list):
-        return [hide_named(v) if isinstance(v, dict | list) else v for v in value]
+        key = id(value), may_be_a_number(name)
+        if key not in seen:
+            seen[key] = _same_or(value, [_secret(v, name, seen) for v in value])
+        return seen[key]
+    if _is_object(value):  # YAML also has numbers and true as names
+        key = id(value), False
+        if key not in seen:
+            found = {
+                k: v
+                if is_plain_name(str(k)) and not isinstance(v, dict | list)
+                else _secret(v, str(k), seen)
+                for k, v in value.items()
+            }
+            seen[key] = _same_or(value, found)
+        return seen[key]
+    if isinstance(value, int | float) and not isinstance(value, bool) and may_be_a_number(name):
+        return HIDDEN
     return value
+
+
+def _named(value: Any, name: str, seen: _Seen, secrets: _Seen) -> Any:  # noqa: ANN401
+    if is_secret_name(name):
+        return value if isinstance(value, str) and "{{" in value else _secret(value, name, secrets)
+    key = id(value), False
+    if key in seen:
+        return seen[key]
+    found: Any
+    if _is_object(value):
+        found = {k: _named(v, str(k), seen, secrets) for k, v in value.items()}
+    elif isinstance(value, list):
+        found = [_named(v, "", seen, secrets) if isinstance(v, dict | list) else v for v in value]
+    else:
+        return value
+    seen[key] = _same_or(value, found)
+    return seen[key]
+
+
+def _same_or(before: Any, after: Any) -> Any:  # noqa: ANN401
+    """Return ``before`` when nothing in it was hidden, so that what is shared stays shared."""
+    pairs = (
+        zip(before.values(), after.values(), strict=True)
+        if isinstance(before, dict)
+        else zip(before, after, strict=True)
+    )
+    return before if all(a is b for a, b in pairs) else after
 
 
 def worth_looking_for(text: str) -> bool:
@@ -342,14 +378,19 @@ class Hider:
         return _ASSIGNED.sub(_hidden_assignment, text) if ":" in text or "=" in text else text
 
 
-def _changed(before: Any, after: Any) -> Iterator[str]:  # noqa: ANN401
+def _changed(before: Any, after: Any, seen: set[int] | None = None) -> Iterator[str]:  # noqa: ANN401
     """Yield the texts that were hidden."""
+    seen = set() if seen is None else seen
+    if before is after or id(before) in seen:
+        return
     if isinstance(before, str):
         if before != after:
             yield before.strip()
-    elif isinstance(before, list) and isinstance(after, list):
+        return
+    seen.add(id(before))
+    if isinstance(before, list) and isinstance(after, list):
         for old, new in zip(before, after, strict=True):
-            yield from _changed(old, new)
+            yield from _changed(old, new, seen)
     elif isinstance(before, dict) and isinstance(after, dict):
         for key, old in before.items():
-            yield from _changed(old, after[key])
+            yield from _changed(old, after[key], seen)

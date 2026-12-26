@@ -72,6 +72,10 @@ Terraform code is read closer to what Terraform itself makes of it:
 - ARM: a linked template is found when a SAS token in a plain string parameter ends its address.
 - Azure: the data disks of a scale set (`data_disk`, `dataDisks`) are priced, one for each instance. They were
   left out of the total without a word, in every format.
+### Security
+
+- A Terraform file of a few lines, whose locals hold each other many times over, no longer takes hours to look
+  through for secrets.
 
 ## [1.0.2] - 2026-12-26
 
