@@ -209,7 +209,7 @@ def stage_of(artifact: str, body: Mapping[str, Any]) -> str | None:
 def cdk_environments(tree: Tree, roots: Sequence[str]) -> list[Found]:
     """Return the stages of the synthesised apps in ``roots``, and those only cdk.json knows."""
     out: list[Found] = []
-    manifests = [f for f in named_files(tree, "manifest.json")]
+    manifests = named_files(tree, "manifest.json")
     for root in roots:
         place = Place("cdk", root)
         inside = [f for f in manifests if root == "." or f.startswith(f"{root}/")]

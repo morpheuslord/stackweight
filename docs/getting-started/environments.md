@@ -156,7 +156,7 @@ Choose a zip and the form lists the environments it finds; pick one, or none. Th
 which environment it was read for, and what the values that were left out would change about its size. Pick
 another there and press **Scan the same code**: the same files are read again as a new scan, and both can be
 compared. That needs a project that keeps uploaded files (its settings
-have a switch for it).
+have a switch for it). For a scan that came from a terminal, run `stackweight push --env prod` there.
 
 With the API, send `environment=prod` with the upload. See [HTTP API](../reference/api.md).
 

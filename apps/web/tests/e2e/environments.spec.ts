@@ -31,12 +31,11 @@ for (const colorScheme of ["light", "dark"] as const)
     });
 
     test("a scan says what the values it left out would change", async ({ page }) => {
-      await page.goto(`${PROJECT}/scans/scan_12`);
+      await page.goto(`${PROJECT}/scans/scan_14`);
       const drivers = page.getByRole("complementary", { name: "Load drivers" });
       await expect(drivers.getByText("prod.tfvars makes 6 of aws_instance.api")).toBeVisible();
-      await drivers.getByRole("combobox", { name: "Environment" }).selectOption("prod");
-      await expect(
-        drivers.getByRole("button", { name: "Scan the same code for prod" }),
-      ).toBeVisible();
+      // It came from a terminal, so that is where it can be read for another one.
+      await expect(drivers.getByRole("combobox", { name: "Environment" })).toBeDisabled();
+      await expect(drivers.getByText("stackweight push --env prod")).toBeVisible();
     });
   });

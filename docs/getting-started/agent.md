@@ -803,16 +803,16 @@ There is never a key in it. Everything can be edited by hand. `stackweight confi
 
 ```console
 $ stackweight config
-  name        shop                                                  What the project is called
-  author      -                                                     Who scans made here are by
-  load        -                                                     Where the load definition is, instead of .stackweight/load
-  workspace   -                                                     The Terraform workspace
-  environment -                                                     The environment the code is read for, such as prod
-  prices      ../aws.jsonl.gz, ../azure.jsonl.gz, ../gcp.jsonl.gz   Price snapshot files, separated by commas
-  var_files   -                                                     Files with values, separated by commas
-  ignore      -                                                     Folders that are no part of the system, separated by commas
-  paths       -                                                     The only folders to read, separated by commas
-  elsewhere   -                                                     Deployments whose code is in another folder, separated by commas
+  name          shop                                                  What the project is called
+  author        -                                                     Who scans made here are by
+  load          -                                                     Where the load definition is, instead of .stackweight/load
+  workspace     -                                                     The Terraform workspace
+  environment   -                                                     The environment the code is read for, such as prod
+  prices        ../aws.jsonl.gz, ../azure.jsonl.gz, ../gcp.jsonl.gz   Price snapshot files, separated by commas
+  var_files     -                                                     Files with values, separated by commas
+  ignore        -                                                     Folders that are no part of the system, separated by commas
+  paths         -                                                     The only folders to read, separated by commas
+  elsewhere     -                                                     Deployments whose code is in another folder, separated by commas
 ```
 
 Two commands at the same time wait for each other. Every file is replaced in one go, so a crash or a full disk
