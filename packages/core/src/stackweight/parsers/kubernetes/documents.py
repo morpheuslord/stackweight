@@ -54,7 +54,6 @@ _INT: Final = re.compile(r"[-+]?(?:0b[01]+|0o?[0-7]+|0x[0-9a-fA-F]+|[1-9][0-9]*|
 _FLOAT: Final = re.compile(r"[-+]?(?:[0-9]+\.?[0-9]*|\.[0-9]+)(?:[eE][-+]?[0-9]+)?")
 _MAX_DIGITS: Final = 40
 _TAG: Final = "tag:yaml.org,2002:"
-_SPECIAL: Final = {".inf": math.inf, "+.inf": math.inf, "-.inf": -math.inf, ".nan": math.nan}
 
 
 @dataclass(frozen=True, slots=True)
@@ -99,7 +98,7 @@ def plain_scalar(text: str) -> object:
     if _FLOAT.fullmatch(text):
         value = float(text)
         return value if math.isfinite(value) else text
-    return _SPECIAL.get(text.lower(), text)
+    return text  # .nan and .inf too: JSON, which the cluster is sent, cannot hold them
 
 
 class _Reader:

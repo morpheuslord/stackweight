@@ -212,12 +212,15 @@ class _RootRead:
         """Collect parameter values; a later source wins, as with the Azure tools."""
         values: dict[str, RootValue] = {}
         for name in companion_files(self.file, self.files):
-            values.update(self.parameter_file(engine, name, self.files.text(name)))
+            if (text := self.parameter_text(name)) is not None:
+                values.update(self.parameter_file(engine, name, text))
         for given in self.options.var_files:
             if not given.name.lower().endswith(_PARAMETER_SUFFIXES):
                 continue
             inside = self.in_stack(given)
-            text = self.files.text(inside) if inside is not None else read_text(given)
+            text = self.parameter_text(inside) if inside is not None else read_text(given)
+            if text is None and inside is not None:
+                continue
             if text is None or (inside is None and not given.is_absolute()):
                 message = f"parameter file {given.as_posix()} was not found or is not text"
                 self.warnings.append(StackWarning(code="var_file_missing", message=message))
@@ -225,6 +228,14 @@ class _RootRead:
             values.update(self.parameter_file(engine, inside or given.as_posix(), text))
         values.update(override_values(self.options.var_overrides))
         return values
+
+    def parameter_text(self, name: str) -> str | None:
+        """Return the text of a parameter file of the stack; one that cannot be read is told."""
+        try:
+            return self.files.text(name)
+        except EvalError as exc:
+            self.files.warn("azure_parameters", f"its values are left out: {exc}", name)
+            return None
 
     def in_stack(self, given: Path) -> str | None:
         """Return a named file as a path from the stack root, or ``None`` when it is outside.

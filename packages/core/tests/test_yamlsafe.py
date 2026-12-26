@@ -435,5 +435,5 @@ def test_a_version_that_is_too_long_is_refused() -> None:
 def test_values_of_every_kind_are_still_read() -> None:
     text = "[2026-02-28, 0x1F, 0b11, 017, 1_000, 1:30, .5, 1e3, .inf, yes, !!int '7', !!float '1']"
     assert load_yaml(text) == [
-        date(2026, 2, 28), 31, 3, 15, 1000, 90, 0.5, "1e3", float("inf"), True, 7, 1.0,
+        date(2026, 2, 28), 31, 3, 15, 1000, 90, 0.5, "1e3", ".inf", True, 7, 1.0,
     ]  # fmt: skip

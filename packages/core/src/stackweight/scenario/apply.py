@@ -76,7 +76,7 @@ def _set(resource: Resource, attribute: str, value: JSONValue) -> Resource:
 
 
 def _count(value: JSONValue, address: str) -> int:
-    if isinstance(value, bool) or not isinstance(value, int | float) or value != int(value):
+    if isinstance(value, bool) or not isinstance(value, int | float) or value % 1 != 0:
         msg = f"count for {address} must be a whole number, got {value!r}"
         raise ScenarioError(msg)
     if value < 0:

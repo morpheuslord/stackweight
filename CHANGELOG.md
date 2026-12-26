@@ -72,6 +72,8 @@ Terraform code is read closer to what Terraform itself makes of it:
 
 Other fixes:
 
+- `.inf`, `.nan` and numbers too large to hold no longer end the scan with an internal error, and neither does an
+  Azure parameter file that is not text.
 - Terraform: a module whose `count` or `for_each` is not known is listed as unknown. Before, everything in it was
   counted once without a word.
 - Ansible: a value under `[group:vars]` of an INI inventory is read as Ansible reads it. `region="eu-west-1"`

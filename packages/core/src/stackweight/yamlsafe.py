@@ -19,6 +19,7 @@ and ``12:30`` are text, for the tools that follow that version.
 
 from __future__ import annotations
 
+import math
 import re
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
@@ -276,6 +277,15 @@ def _checked(
     return construct
 
 
+def _construct_float(loader: yaml.SafeLoader, node: Node) -> float | str:
+    """Return a number, or the text of ``.nan``, ``.inf`` and of one too large to hold.
+
+    They are no size or count of anything, and JSON has no way to write them.
+    """
+    number: float = yaml.SafeLoader.construct_yaml_float(loader, node)  # type: ignore[arg-type]
+    return number if math.isfinite(number) else str(node.value)
+
+
 for _name, _kind in (
     ("bool", "true or false"),
     ("int", "a valid whole number"),
@@ -284,7 +294,12 @@ for _name, _kind in (
 ):
     _LimitedLoader.add_constructor(
         f"tag:yaml.org,2002:{_name}",
-        _checked(_kind, yaml.SafeLoader.yaml_constructors[f"tag:yaml.org,2002:{_name}"]),
+        _checked(
+            _kind,
+            _construct_float
+            if _name == "float"
+            else yaml.SafeLoader.yaml_constructors[f"tag:yaml.org,2002:{_name}"],
+        ),
     )
 _LimitedLoader.add_constructor("!vault", _construct_vault)
 _LimitedLoader.add_constructor("!unsafe", _construct_unsafe)
@@ -309,6 +324,12 @@ class _TerraformLoader(_LimitedLoader):
     ``010`` is ten, ``0o10`` eight and ``1e3`` a thousand. ``22:30``, ``1_000``, ``0b11`` and
     dates are text.
     """
+
+
+_TerraformLoader.add_constructor(  # it has an error for infinity, which its reader gives
+    "tag:yaml.org,2002:float",
+    _checked("a valid number", yaml.SafeLoader.yaml_constructors["tag:yaml.org,2002:float"]),
+)
 
 
 def _terraform_whole(_loader: yaml.SafeLoader, node: Node) -> int:

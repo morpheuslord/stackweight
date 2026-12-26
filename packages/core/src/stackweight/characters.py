@@ -9,6 +9,7 @@ them: U+FFFD stands in its place, as it does in Terraform.
 from __future__ import annotations
 
 import json
+import math
 import re
 from typing import Any, Final
 
@@ -43,12 +44,21 @@ def _storable(data: Any) -> Any:  # noqa: ANN401
     return [_storable(v) for v in data] if isinstance(data, list) else data
 
 
+def _finite(text: str) -> float | str:
+    number = float(text)
+    return number if math.isfinite(number) else text
+
+
 def load_json(text: str, **options: Any) -> Any:  # noqa: ANN401
     """Return what ``json.loads`` does, without characters that nothing could store.
+
+    ``NaN``, ``Infinity`` and a number too large to hold stay the text that is written: they are
+    no size or count of anything, and no JSON could hold them again.
 
     Raises:
         ValueError: The text is not valid JSON.
         RecursionError: It is nested too deeply.
     """
+    options = {"parse_float": _finite, "parse_constant": str, **options}
     data = json.loads(text, **options)
     return storable(data) if UNSTORABLE.search(text) else data

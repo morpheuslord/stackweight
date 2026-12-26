@@ -274,3 +274,20 @@ def test_random_damage_never_raises(tmp_path: Path) -> None:
             for text in (source[:at], source[:at] + source[at + 7 :]):
                 (tmp_path / root).write_text(text, encoding="utf-8")
                 json.loads(parse(tmp_path, root).model_dump_json())
+
+
+def test_a_parameter_file_that_is_not_text_is_told_and_ends_nothing(tmp_path: Path) -> None:
+    template = arm(
+        [account("kept", sku={"name": "[parameters('kind')]"})],
+        parameters={"kind": {"type": "string", "defaultValue": "Standard_LRS"}},
+    )
+    write(tmp_path, {"azuredeploy.json": template})
+    broken = tmp_path / "azuredeploy.parameters.json"
+    broken.write_bytes('{"parameters": {"kind": {"value": "Premium_ZRSé"}}}'.encode("latin-1"))
+    for options in (ParseOptions(), ParseOptions(var_files=[Path(broken.name)])):
+        stack = parse_stack(tmp_path, options)
+        assert len(stack.resources) == 1
+        (warning,) = [w for w in stack.warnings if w.code == "azure_parameters"]
+        assert warning.origin is not None
+        assert warning.origin.file == broken.name
+        assert "is not text" in warning.message

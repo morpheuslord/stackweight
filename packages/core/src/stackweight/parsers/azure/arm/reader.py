@@ -7,6 +7,7 @@ executed, and nesting is limited.
 from __future__ import annotations
 
 import bisect
+import math
 import re
 from typing import Any, Final
 
@@ -96,7 +97,8 @@ class _Reader:
         if match is not None:
             self.at = match.end()
             if match[1] or match[2]:
-                return float(match[0])
+                number = float(match[0])
+                return number if math.isfinite(number) else match[0]
             if len(match[0]) > 40:
                 raise self.error("a number is too long")
             return int(match[0])

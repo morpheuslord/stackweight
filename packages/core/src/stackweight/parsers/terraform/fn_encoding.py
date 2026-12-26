@@ -69,7 +69,7 @@ def _csvdecode(*args: HclValue) -> HclValue:
 def _jsondecode(*args: HclValue) -> HclValue:
     arity("jsondecode", args, 1)
     try:
-        return _plain(load_json(to_string(args[0])))
+        return _plain(load_json(to_string(args[0]), parse_float=float, parse_constant=float))
     except json.JSONDecodeError as exc:
         raise EvalError(f"jsondecode: {exc}") from exc
 
