@@ -6,6 +6,7 @@ tenth again. The number of units that the load needs follows from the target and
 
 from __future__ import annotations
 
+import math
 from collections.abc import Sequence
 from dataclasses import dataclass
 from itertools import pairwise
@@ -540,6 +541,22 @@ def test_instances_of_cloud_run_and_functions(address: str, attrs: dict, most: f
     found = play([resource(address, attrs=attrs)], work(address), 290)
     assert found.run.series.paid[found.pool(address)][118] == most
     assert found.run.series.paid[found.pool(address)][170] == 1
+
+
+def test_cloud_run_is_paid_for_while_it_has_requests() -> None:
+    """One instance with requests of 10 ms: each is paid for as 100 ms, and what overlaps once."""
+    address = "google_cloud_run_v2_service.api"
+    found = play([resource(address, attrs=RUN_V2)], work(address), 10).averages.usage[address]
+    share = found["instance_seconds_per_month"] / (730 * 3600)
+    # An hour at ten a second between two at one.
+    assert share == pytest.approx(((1 - math.exp(-1)) + 2 * (1 - math.exp(-0.1))) / 3, rel=0.05)
+    assert found["idle_instance_seconds_per_month"] == 0
+    kept = {"template": [{**RUN_V2["template"][0], "scaling": [{"min_instance_count": 1}]}]}
+    found = play([resource(address, attrs=kept)], work(address), 10).averages.usage[address]
+    assert found["idle_instance_seconds_per_month"] / (730 * 3600) == pytest.approx(1 - share)
+    always = {"template": [{"containers": [{"resources": [{"cpu_idle": False}]}]}]}
+    found = play([resource(address, attrs=always)], work(address), 10).averages.usage[address]
+    assert found["instance_seconds_per_month"] == pytest.approx(730 * 3600)
 
 
 def test_the_settings_of_cloud_run_count() -> None:

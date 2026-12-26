@@ -9,6 +9,7 @@ from typing import Final
 
 from stackweight.benchmarks.model import CapacityFigure
 from stackweight.benchmarks.source import BenchmarkSource
+from stackweight.estimate.serving import BY_REQUEST
 from stackweight.load.capacity import capacity_for
 from stackweight.load.definitions import CompiledDefinitions
 from stackweight.load.operations import Dimension, Operation
@@ -360,6 +361,9 @@ class Grouping:
         if group.scaling is not None:
             count = min(max(count, group.scaling.min), group.scaling.max)
         group.dispatch = self._dispatch(addresses, count)
+        if group.dispatch is None and group.concurrency == 1 and BY_REQUEST.match(group.type):
+            # An instance with a request gets no other: each goes to one that is free.
+            group.dispatch = Dispatch("the platform", "least_requests")
         pool = Pool(label, tuple(addresses), group, count)
         if group.elastic is None or group.elastic.kind == "container":
             pool.workers = group.concurrency

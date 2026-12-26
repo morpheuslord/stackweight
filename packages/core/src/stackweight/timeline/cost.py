@@ -80,6 +80,8 @@ _COUNTS: Final[Mapping[str, tuple[str, ...]]] = {
 """The attribute that says how many instances a group runs, by type."""
 
 
+_BY_REQUEST: Final = frozenset({"google_cloud_run_service", "google_cloud_run_v2_service"})
+"""What is billed for the time in which its instances have a request."""
 _GATEWAY: Final = "azurerm_application_gateway"
 _FEES: Final = frozenset({*CLUSTER_FEES, "fixed_hours"})
 """Components that cost the same however many instances run."""
@@ -266,6 +268,8 @@ class _Reader:
                 self.out.paid[address] = shape
         elif group.type == "aws_apprunner_service":
             self._app_runner(p, pool)
+        elif group.type in _BY_REQUEST:
+            self._cloud_run(p, pool)
         self._kept(p, pool)
         hosts = self.run.series.hosts_billed.get(p)
         if hosts is not None and group.managed is not None:
@@ -294,6 +298,26 @@ class _Reader:
         for address in pool.members:
             hours = self.mean(active) * HOURS_PER_MONTH / len(pool.members)
             self.out.usage[address] = {"active_instance_hours_per_month": hours}
+
+    def _cloud_run(self, p: int, pool: Pool) -> None:
+        """Read the time Cloud Run bills: while requests are served, or all of it.
+
+        The instances kept at the least cost less while they have no request.
+        """
+        series, attrs = (
+            self.run.series,
+            plain_attributes(self.graph.resources[pool.members[0]].attributes),
+        )
+        always = at(attrs, "template", "containers", "resources", "cpu_idle") is False
+        there = [n if m > 0 else 0.0 for n, m in zip(series.ready[p], series.paid[p], strict=True)]
+        billed = there if always else series.serving[p]
+        self.out.shown[pool.label] = self.mean(series.paid[p])
+        for address in pool.members:
+            month = HOURS_PER_MONTH * _HOUR / len(pool.members)
+            self.out.usage[address] = {
+                "instance_seconds_per_month": self.mean(billed) * month,
+                "idle_instance_seconds_per_month": self.mean(series.idle[p]) * month,
+            }
 
     def _kept(self, p: int, pool: Pool) -> None:
         """Read what a function keeps ready: its number, and how much work it takes on."""

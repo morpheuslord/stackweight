@@ -10,6 +10,7 @@ first runs for some hours at its opening level.
 from __future__ import annotations
 
 import math
+from bisect import bisect_left
 from collections import deque
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
@@ -17,6 +18,12 @@ from functools import partial
 from itertools import accumulate
 from typing import Final
 
+from stackweight.estimate.serving import (
+    BY_REQUEST,
+    CLOUD_RUN_STEP_S,
+    idle_instances,
+    serving_instances,
+)
 from stackweight.timeline.ahead import look_ahead
 from stackweight.timeline.apart import Part
 from stackweight.timeline.calendar import MONDAY, Agenda, Clock, agenda_of
@@ -136,6 +143,8 @@ class Series:
         kept: Environments that are prepared ahead and paid for, by pool of a function.
         beyond_kept: Share of its requests that they don't take, by the same pools.
         refused: Share of the requests refused for want of a run, by pool of a function.
+        serving: Instances that have a request, by pool of a platform that runs them for requests.
+        idle: Instances of the least number there are that have none, by the same pools.
         wobble: How much of the queue at each station is chance.
         door_wobble: The same of the queue for a place, by pool.
         watched: What the scaling of a group made of each step, by pool that has one.
@@ -193,6 +202,8 @@ class Series:
     machines: dict[str, list[Stand]] = field(default_factory=dict)
     prepared: dict[int, list[Stand]] = field(default_factory=dict)
     refused: dict[int, list[float]] = field(default_factory=dict)
+    serving: dict[int, list[float]] = field(default_factory=dict)
+    idle: dict[int, list[float]] = field(default_factory=dict)
 
     @property
     def by_action(self) -> list[tuple[list[float], ...]]:
@@ -257,11 +268,17 @@ class Series:
             kept={p: [] for p in _keepers(model)},
             beyond_kept={p: [] for p in _keepers(model)},
             refused={p: [] for p in pools if _refuses(model.pools[p])},
+            serving={p: [] for p in pools if _runs_containers(model.pools[p])},
+            idle={p: [] for p in pools if _runs_containers(model.pools[p])},
         )
 
 
 def _has_hosts(pool: Pool) -> bool:
     return pool.group.hosts is not None or pool.group.managed is not None
+
+
+def _runs_containers(pool: Pool) -> bool:
+    return pool.group.elastic is not None and pool.group.elastic.kind == "container"
 
 
 def _refuses(pool: Pool) -> bool:
@@ -486,6 +503,7 @@ class _Simulation:
             for p in model.pools
         )
         """Whether something grows by so many a minute while messages wait."""
+        self.serving: dict[int, tuple[float, float]] = {}
         self.kept_warm: dict[int, deque[tuple[float, float]]] = {}
         self.quiet: dict[int, float] = {}
         self.failing = [0.0] * len(model.actions)
@@ -1078,6 +1096,12 @@ class _Simulation:
         if elastic is None:
             return
         need = needed_containers(system, self.model, p, offered)
+        here = [i for i, a in enumerate(self.model.actions) if a.handler == p]
+        at_once = sum(offered[i] * system.at_rest[i] / 1000 for i in here)
+        each, busy = 1000.0, 0.0
+        if pool.cpu is not None:
+            each = system.capacity[pool.cpu]
+            busy = sum(offered[a] * u for a, u in self.model.stations[pool.cpu].work.items())
         before = system.ready[p]
         room = before + elastic.grow * step if elastic.grow is not None else math.inf
         wanted = min(max(math.ceil(need - 1e-9), elastic.low, 1.0), elastic.high, max(room, 1.0))
@@ -1092,7 +1116,27 @@ class _Simulation:
         if pool.group.payer is not None:  # a plan pays for what runs, busy or not
             spare = elastic.spare if need > 0 else 0.0
             self.elastic_paid[p] = min(max(warm, elastic.low) + spare, elastic.high)
+        asked, places = sum(offered[i] for i in here), pool.group.concurrency
+        none_left = elastic.low <= 0 and self.quiet.get(p, 0.0) > keeps
+        self.quiet[p] = self.quiet.get(p, 0.0) + step if asked <= 0 else 0.0
+        if pool.group.payer is None and elastic.low <= 0 and self.quiet[p] > keeps:
+            self.elastic_paid[p] = 0.0  # none is left until the next request
+        if BY_REQUEST.match(pool.group.type):
+            most = _most_at_once(at_once, asked, keeps)
+            if none_left:  # all that come while the first ones start need a place
+                most = max(most, at_once + asked * pool.group.cold_start_ms / 1000)
+            there = min(math.ceil(most / (places or math.inf)), elastic.high)
+            if none_left:
+                recent[-1] = now, max(wanted, there)
+            warm = max(warm, there)
         self._resize(p, warm)
+        spread = system.ready[p] if places == 1 else wanted
+        serving = serving_instances(
+            spread, asked, max(at_once - busy / 1000, 0.0) / max(asked, 1e-9),
+            busy / 1000 / max(asked, 1e-9), cpus=max(each / 1000, 1e-3), places=places,
+            step=CLOUD_RUN_STEP_S,
+        )  # fmt: skip
+        self.serving[p] = serving, idle_instances(elastic.low, spread, serving)
         starting = min(1.0, new / wanted * min(1.0, pool.group.cold_start_ms / 1000 / step))
         system.cold[p] = (starting, pool.group.cold_start_ms)
         system.worker_use[p] = system.occupied[p] = need * elastic.share / elastic.high
@@ -1178,6 +1222,10 @@ class _Simulation:
                 series.occupied[p].append(system.occupied[p])
             if p in series.cold:
                 series.cold[p].append(system.cold[p][0])
+            if p in series.serving:
+                serving, idle = self.serving.get(p, (0.0, 0.0))
+                series.serving[p].append(serving)
+                series.idle[p].append(idle)
             if p in series.refused:
                 series.refused[p].append(system.crowd[p])
             if p in series.kept:
@@ -1277,6 +1325,25 @@ def _turns(before: Sequence[float], rows: Rows) -> bool:
             if abs(a - b) > _TURNS * (a if a > b else b):
                 return True
     return False
+
+
+def _most_at_once(at_once: float, per_s: float, keeps: float) -> float:
+    """Return the most requests to expect in progress while an idle instance is kept.
+
+    A request that finds no room starts an instance, and random arrivals find ``n`` others in
+    progress as often as Poisson's law says. There are enough once fewer than one of the requests
+    of that time would find none.
+    """
+    if at_once <= 0 or per_s <= 0:
+        return 0.0
+    rare = -math.log(max(keeps * per_s, 2.0))
+
+    def seldom(n: int) -> bool:
+        share = n * math.log(at_once) - at_once - math.lgamma(n + 1)
+        return share - math.log1p(-at_once / (n + 1)) < rare
+
+    low = math.ceil(at_once)
+    return low + bisect_left(range(low, low + 40 + 10 * math.isqrt(low)), True, key=seldom)
 
 
 def _unlike(parts: Sequence[Part]) -> tuple[float, str]:

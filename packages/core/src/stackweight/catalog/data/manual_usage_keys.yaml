@@ -23,6 +23,8 @@
   description: Average number of instances running from this template that no group in the stack already counts.
 - key: instance_seconds_per_month
   description: Seconds that instances spend serving requests each month, from the service's billable instance time metric.
+- key: idle_instance_seconds_per_month
+  description: Seconds each month in which instances kept as the minimum have no request. Without it they are taken to idle all month.
 - key: cpu_credit_vcpu_hours_per_month
   description: vCPU hours above the baseline each month that unlimited mode bills as surplus credits.
 - key: acu_hours_per_month

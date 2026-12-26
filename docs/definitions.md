@@ -284,7 +284,10 @@ Serverless time follows the load: a function's duration is each action's `latenc
 (rounded up to whole milliseconds) per invocation, or the `function_ms` routed to it, and a
 Cloud Run service bills its requests' time shared by the requests an instance serves at once
 (assumed a quarter of `max_instance_request_concurrency`). Give `avg_duration_ms` or
-`instance_seconds_per_month` under `usage` when you know them.
+`instance_seconds_per_month` under `usage` when you know them. A load that is played over time
+needs no such guess: an instance is billed from its first request until it has none left, rounded
+up to 100 ms, those kept as the minimum cost the idle price the rest of the time, and with
+`cpu_idle = false` an instance costs for as long as it exists.
 
 `miss_to` is a target, or a hop with its own `split` and `then`, for misses that travel on:
 

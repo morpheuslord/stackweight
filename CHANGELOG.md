@@ -187,6 +187,10 @@ Loads over time and the distribution of requests, found by playing thousands of 
   as it should be. Each part of the work now waits for itself only.
 - Pods of two workloads that ask for room on the same nodes at once get it in the order in which requests come
   to them, and no longer by the names of their actions.
+- Cloud Run costs for the time in which its instances have a request, whatever the number that overlap, and
+  the instances kept as the minimum cost the idle price for the rest. A load over time used to share the
+  requests' time by a quarter of the concurrency, which came out at half the bill or less. A service
+  without a minimum costs nothing once its last instance is gone.
 
 ### Security
 

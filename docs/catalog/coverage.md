@@ -2547,9 +2547,9 @@ Free types (no charge of their own):
 | `google_bigtable_instance` | `node_hours` (fixed), `storage` (usage) |
 | `google_certificate_manager_certificate` | `certificate` (fixed) |
 | `google_cloud_ids_endpoint` | `endpoint_hours` (fixed) |
-| `google_cloud_run_service` | `requests` (usage), `vcpu_seconds` (usage), `memory_seconds` (usage), `idle_vcpu_seconds` (fixed), `idle_memory_seconds` (fixed) |
+| `google_cloud_run_service` | `requests` (usage), `vcpu_seconds` (usage), `memory_seconds` (usage), `idle_vcpu_seconds` (usage), `idle_memory_seconds` (usage) |
 | `google_cloud_run_v2_job` | `vcpu_seconds` (usage), `memory_seconds` (usage) |
-| `google_cloud_run_v2_service` | `requests` (usage), `vcpu_seconds` (usage), `memory_seconds` (usage), `idle_vcpu_seconds` (fixed), `idle_memory_seconds` (fixed) |
+| `google_cloud_run_v2_service` | `requests` (usage), `vcpu_seconds` (usage), `memory_seconds` (usage), `idle_vcpu_seconds` (usage), `idle_memory_seconds` (usage) |
 | `google_cloud_run_v2_worker_pool` | `vcpu_seconds` (fixed), `memory_seconds` (fixed) |
 | `google_cloud_scheduler_job` | `job` (fixed) |
 | `google_cloud_tasks_queue` | `operations` (usage) |
