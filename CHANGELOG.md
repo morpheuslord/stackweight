@@ -246,6 +246,12 @@ simulation of every request gives, and brings the result to pull requests and al
 
 ### Changed
 
+- **Needs action when you upgrade:** both deployments run PostgreSQL 19 in place of 16, which cannot open
+  the old files. The new version stops with a message until you start it once with the profile
+  `postgres-upgrade` (`COMPOSE_PROFILES=postgres-upgrade` in Komodo). That makes a backup, loads it into
+  a new database next to the old one and checks that every row arrived. The old data is only read, so you
+  can go back to 1.0.1. The steps are in
+  [Backups and upgrades](https://morpheuslord.github.io/stackweight/deploy/backups-and-upgrades/#from-postgresql-16-to-19).
 - The README and the first page of the documentation start with what a stack does under load, with a
   quick start that works offline and pictures of the new screens.
 - Every guide was followed again, command by command and screen by screen. New in the guides: a first

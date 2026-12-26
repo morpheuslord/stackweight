@@ -135,7 +135,7 @@ class Stack:
                 f"--cpuset-cpus={CPUS['db']}",
                 "-e",
                 "POSTGRES_HOST_AUTH_METHOD=trust",
-                "postgres:16-alpine",
+                "postgres:19-alpine",
                 *("-c", "max_parallel_workers_per_gather=0", "-c", "jit=off"),
             )
             forget = ("--maxmemory", f"{self.cache_mb}mb", "--maxmemory-policy", "allkeys-lru")

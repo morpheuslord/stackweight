@@ -79,6 +79,11 @@ updates:
       interval: weekly
     cooldown:
       default-days: 7
+    ignore:
+      # A PostgreSQL major cannot open the files of the one before, so it needs a way to bring the
+      # data along, and postgres-backup has to stay on the old one. Moved by hand.
+      - dependency-name: postgres
+        update-types: ["version-update:semver-major"]
     groups:
       compose-images:
         patterns: ["*"]

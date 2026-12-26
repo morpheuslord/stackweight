@@ -24,7 +24,7 @@ from stackweight_server.settings import Settings
 # The reaper container would need another image pull; fixtures stop their own containers.
 os.environ.setdefault("TESTCONTAINERS_RYUK_DISABLED", "true")
 
-POSTGRES_IMAGE = "postgres:16-alpine"
+POSTGRES_IMAGE = os.environ.get("STACKWEIGHT_TEST_POSTGRES", "postgres:19-alpine")
 REDIS_IMAGE = "redis:8-alpine"
 TEMPLATE_DB = "sw_template"
 BASE_URL = "https://sw.test"

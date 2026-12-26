@@ -126,6 +126,62 @@ The version that runs is shown by:
 docker compose exec server python -c "import stackweight; print(stackweight.__version__)"
 ```
 
+### From PostgreSQL 16 to 19
+
+Stackweight 1.0.1 and earlier ran on PostgreSQL 16, and 1.0.2 runs on 19, which cannot open the old
+files. Bringing the data along is one extra start. It makes a backup, loads it into a new database, and
+checks that every table has as many rows as before. Your old data is only read, so you can
+[go back](#roll-back).
+
+It needs free disk space of about 1.3 times the size of the old database, plus 1 GB. Without it, or when
+anything else goes wrong, it stops, says why, and has changed nothing.
+
+#### With Docker Compose
+
+```sh
+git pull
+docker compose pull
+docker compose stop
+docker compose --profile postgres-upgrade up -d
+```
+
+With Caddy, add `--profile tls` to the last command. When you can sign in and your projects are there,
+remove the two containers that did the work:
+
+```sh
+docker compose rm postgres-backup postgres-restore
+```
+
+#### With Komodo
+
+1. Replace the compose file with the new `deploy/komodo/compose.yaml`, with your own edits.
+2. In the environment, set `STACKWEIGHT_VERSION=1.0.2` and add the line
+   `COMPOSE_PROFILES=postgres-upgrade`. Leave `POSTGRES_DIR` as it is.
+3. Deploy. If Komodo gives up waiting on a large database, the work goes on. Deploy again, and it picks
+   up where it is.
+4. Sign in, and check that your projects are there. Take the `COMPOSE_PROFILES` line out and deploy
+   again, then remove the two containers that did the work, with your stack's name in front:
+
+    ```sh
+    docker rm stackweight-postgres-backup-1 stackweight-postgres-restore-1
+    ```
+
+#### Where everything is
+
+If you start 1.0.2 without the profile, `postgres` stops with a message that says to use it. To read what
+happened, look at the logs of `postgres-backup`, `postgres-restore` and `postgres`.
+
+| | Docker Compose | Komodo |
+| --- | --- | --- |
+| Old data, unchanged | volume `postgres-data` | `POSTGRES_DIR` |
+| New data | volume `postgres-19-data` | `POSTGRES_DIR` with `-19` added |
+| The backup | `from-16/postgres-16.dump` in the new volume | `from-16/postgres-16.dump` in the new folder |
+
+Once you are sure you will not go back, you can delete the old folder's content or the old volume, and
+the `from-16` folder, to free the space. Stackweight never deletes them.
+
+If you run your own PostgreSQL through `DATABASE_URL`, nothing changes: 16 and newer work.
+
 ### From 1.0.1
 
 The scans of each project become the history of its branch `main`, in number order, and the newest
@@ -153,6 +209,15 @@ Migrations only move forward. To go back to an older version, set `STACKWEIGHT_V
 the files that belong to it (`git checkout v1.0.1`), and [restore](#restore) the backup you took before
 the upgrade.
 
+From 1.0.2 back to 1.0.1 or earlier you need no backup, because the data of PostgreSQL 16 is still where
+it was. Put the old version and the old compose file back and start the stack, on Komodo without the
+`COMPOSE_PROFILES` line. What was added since the upgrade is not there, but stays in the new volume or
+folder.
+
+If you upgrade again after that, the two databases differ, and 1.0.2 stops and says so. To keep what
+1.0.1 has now, rename the new folder (or remove the volume `postgres-19-data`) and do the upgrade
+again. To keep what 1.0.2 had, move the old data away instead.
+
 ## The Komodo stack
 
 [That stack](komodo.md) keeps its data in host folders. Its containers are called
@@ -164,7 +229,7 @@ docker exec stackweight-postgres-1 \
 ```
 
 Copy `UPLOADS_DIR` with it, and keep the stack's environment, above all `SECRET_KEY_ENCRYPTION`. Do not
-copy `POSTGRES_DIR` while the database runs: such a copy may not start.
+copy the PostgreSQL folder while the database runs: such a copy may not start.
 
 To restore, stop `server`, `worker`, `pricing-worker` and `scheduler`, load the dump, and start them
 again:
