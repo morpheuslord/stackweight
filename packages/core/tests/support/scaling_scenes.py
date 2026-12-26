@@ -279,8 +279,8 @@ def _at(times: list[float], step: float, values: list[float], a: float, b: float
 
 
 def _pool(timeline: Timeline, address: str) -> PoolSeries | None:
-    if "." not in address:
-        return next((p for p in timeline.pools if f"{address}." in p.address), None)
+    if "." not in address:  # a type, which stands last in the address of a playbook's task
+        return next((p for p in timeline.pools if address in p.address.split(".")), None)
     name = address.partition("[")[0]
     return next((p for p in timeline.pools if p.address.partition("[")[0] == name), None)
 
