@@ -4,6 +4,7 @@ import { expect, test, type Page } from "@playwright/test";
 /** What scales, on every map and through a day of load: look, keyboard, motion and phone. */
 const SHOP = "/atlas-team/p/scaling-shop/scans/scan_scaling-shop";
 const FLEET = "/atlas-team/p/scaling-fleet/scans/scan_scaling-fleet";
+const KINDS = "/atlas-team/p/scaling-kinds/scans/scan_scaling-kinds";
 const PROJECT = "/atlas-team/p/dating-app";
 /** The group of servers when it grows, is at its most, and shrinks. */
 const MOMENTS = { growing: 15.63, "at its most": 18.6, shrinking: 21.3 };
@@ -54,6 +55,24 @@ for (const colorScheme of ["light", "dark"] as const)
       }
     });
 
+    test("machines, Jobs, units and plans show the same signs", async ({ page }) => {
+      await open(page, KINDS);
+      await noViolations(page);
+      await goTo(page, 12.53);
+      const at = (id: string) =>
+        page.locator(`.react-flow__node[data-id="${id}"]`).getByRole("img").first();
+      await expect(at("aws_ecs_service.web")).toHaveAccessibleName(/1 waiting for a place/);
+      await expect(at("aws_autoscaling_group.hosts")).toHaveAccessibleName(/1 starting/);
+      await expect(at("kubernetes.kubernetes_scaled_job.shop/reports")).toHaveAccessibleName(
+        /Jobs?, .*fewest 0, most 20/,
+      );
+      await expect(at("azurerm_eventhub_namespace.clicks")).toHaveAccessibleName(
+        /3 throughput units/,
+      );
+      await expect(at("azurerm_service_plan.site")).toHaveAccessibleName(/fewest 1, most 6/);
+      await noViolations(page);
+    });
+
     test("comparisons and deployments show the same signs", async ({ page }) => {
       await page.goto(`${PROJECT}/compare?from=21&to=22`);
       const changed = page.getByRole("region", { name: "What scales differently" });
@@ -75,12 +94,43 @@ test.describe("through a day", () => {
     const api = page
       .locator('.react-flow__node[data-id="aws_autoscaling_group.api"]')
       .getByRole("img", { name: /^api: / });
-    await expect(api).toHaveAccessibleName(/2 instances, fewest 2, most 8/);
+    await expect(api).toHaveAccessibleName(/2 instances, 6 more by the peak, the most it may have/);
     await goTo(page, MOMENTS["at its most"]);
     await expect(api).toHaveAccessibleName(/8 instances, the most it may have/);
     await expect(api).toHaveAttribute("data-full", "true");
     await page.getByRole("button", { name: "At rest" }).click();
     await expect(api).toHaveAccessibleName(/2 instances/);
+  });
+
+  test("a group whose scaling carries the peak is not in red at rest", async ({ page }) => {
+    await open(page);
+    const node = page.locator('.react-flow__node[data-id="aws_autoscaling_group.api"]');
+    await expect(node.getByText("53%")).toBeVisible();
+    await node.click();
+    await expect(page.getByText("Peak load, with 8 instances")).toBeVisible();
+    await expect(page.getByTestId("peak-at-start")).toHaveText("With the 2 it starts with210%");
+    await view(page, "Flat").click();
+    await expect(
+      page.getByRole("meter", { name: /^api utilisation at peak, with the 8 instances/ }),
+    ).toBeVisible();
+  });
+
+  test("a folded network shows what scales inside it", async ({ page }) => {
+    await open(page);
+    await page
+      .getByRole("button", { name: "Collapse aws_vpc.main", exact: true })
+      .dispatchEvent("click");
+    const box = page.getByRole("button", { name: /^Expand aws_vpc\.main/ });
+    await expect(box).toHaveAccessibleName(/2 parts scale: 4 instances, 9 more by the peak/);
+    await goTo(page, MOMENTS.growing);
+    await expect(box).toHaveAccessibleName(/2 parts scale: 9 instances, 1 starting/);
+    await expect(box.locator(".rk-tag.up")).toHaveText("+1");
+    await noViolations(page);
+    await box.focus();
+    await page.keyboard.press("Enter");
+    await expect(
+      page.locator('.react-flow__node[data-id="aws_autoscaling_group.api"]'),
+    ).toBeVisible();
   });
 
   test("works from the keyboard, and every view keeps the moment", async ({ page }) => {

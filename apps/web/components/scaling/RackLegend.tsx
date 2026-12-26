@@ -37,7 +37,16 @@ export function RackLegend({ moving }: { moving: boolean }) {
       scales, fewest to most
     </span>
   );
-  if (!moving) return atRest;
+  if (!moving)
+    return (
+      <>
+        {atRest}
+        <span className="inline-flex items-center gap-1.5">
+          <Rack rack={{ ...NONE, added: 1 }} bare />
+          added by the peak
+        </span>
+      </>
+    );
   const signs = (
     <>
       {atRest}

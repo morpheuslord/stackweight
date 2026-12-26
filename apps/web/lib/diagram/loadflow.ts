@@ -77,7 +77,7 @@ export interface LoadFlowNode {
   share: number;
   utilisation: number | null;
   band: Band | null;
-  /** Bottleneck rank, 1 to 3: 1 carries the most load against its capacity. */
+  /** Bottleneck rank, 1 to 3: 1 is full first when the load grows, with what its scaling adds. */
   rank: number | null;
   /** Drivers whose traffic reaches this node. */
   drivers: string[];

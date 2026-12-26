@@ -34,6 +34,8 @@ export interface ChipData extends Record<string, unknown> {
   /** For "collapsed": the group it stands for. For "free": the group it sits in. */
   groupId: string;
   members: string[];
+  /** Something inside scales, so it has a row for the rack of all of it. */
+  rack?: boolean;
 }
 
 export type GroupNode = Node<GroupData, "group">;
@@ -77,6 +79,9 @@ export const NODE_SIZE = {
   chip: { width: 120, height: 28 },
 } as const;
 
+/** A folded frame in which something scales: a rack for all of it and the count under its name. */
+export const CHIP_WITH_RACK = { width: 144, height: NODE_SIZE.chip.height + RACK_ROW + 4 };
+
 /** The external pill grows with its label. */
 export function externalWidth(label: string): number {
   return Math.max(84, Math.round(44 + label.length * 7));
@@ -95,7 +100,7 @@ export function nodeSize(n: FlowNode): { width: number; height: number } {
     case "external":
       return { width: externalWidth(n.data.external.label), height: NODE_SIZE.external.height };
     default:
-      return NODE_SIZE.chip;
+      return n.data.rack ? CHIP_WITH_RACK : NODE_SIZE.chip;
   }
 }
 

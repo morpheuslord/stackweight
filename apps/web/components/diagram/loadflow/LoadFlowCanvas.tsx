@@ -14,7 +14,7 @@ import {
 } from "@/lib/diagram/loadflow";
 import type { Play } from "@/components/scaling/usePlay";
 import { shownRack } from "@/components/scaling/RackRow";
-import { rackWords, type Part } from "@/lib/scaling";
+import { peakWords, rackWords, type Part } from "@/lib/scaling";
 import { count, percent } from "@/lib/format";
 import { reducedMotion, useGsap } from "@/lib/motion";
 import { LoadFlowContext, type LoadFlowContextValue } from "./context";
@@ -63,10 +63,11 @@ function ariaLabel(
     n.utilisation !== null
       ? `, ${percent(n.utilisation)} ${play?.at == null ? "at peak" : "now"}`
       : ", no capacity figure";
-  const rank = n.rank === 1 ? ", most load" : n.rank ? `, bottleneck rank ${String(n.rank)}` : "";
+  const rank = n.rank === 1 ? ", full first" : n.rank ? `, bottleneck rank ${String(n.rank)}` : "";
+  const scaled = play?.at == null ? peakWords(parts.get(n.id)) : "";
   const rack = shownRack(parts.get(n.id) ?? [], play);
   const scales = rack ? `. ${rackWords(rack)}` : "";
-  return `${n.label}, ${percent(n.share)} of traffic, ${count(n.inbound)} per second${util}${rank}${scales}`;
+  return `${n.label}, ${percent(n.share)} of traffic, ${count(n.inbound)} per second${util}${scaled ? `, ${scaled}` : ""}${rank}${scales}`;
 }
 
 export interface LoadFlowCanvasProps {

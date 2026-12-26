@@ -11,7 +11,7 @@ import type {
   ScaleTrack,
   Timeline,
 } from "./api/types";
-import { count, money } from "./format";
+import { count, money, percent } from "./format";
 import { moment, spell } from "./overtime";
 
 /** Most slots a rack has; with more instances each slot stands for several. */
@@ -31,11 +31,13 @@ export interface Rack {
   low: number;
   /** Null when nothing limits it. */
   high: number | null;
+  /** At rest: those that scaling adds until the peak, for which the map's figures are. */
+  added?: number;
   /** A change that is on its way, or has only just been decided. */
   change: ScaleEvent | null;
 }
 
-export type SlotState = "ready" | "starting" | "draining" | "waiting" | "failed" | "room";
+export type SlotState = "ready" | "added" | "starting" | "draining" | "waiting" | "failed" | "room";
 
 /** A part of a slot, from left to right, as shares of its width. */
 export interface SlotPart {
@@ -60,6 +62,10 @@ const ONES: Record<string, string> = {
   pods: "pod",
   nodes: "node",
   tasks: "task",
+  Jobs: "Job",
+  shards: "shard",
+  vCores: "vCore",
+  "RU/s": "RU/s",
   replicas: "replica",
   readers: "reader",
   environments: "environment",
@@ -70,15 +76,19 @@ const ONES: Record<string, string> = {
 
 const SMALL = 1e-6;
 
-/** "5", "1.5", "1,200" */
+/** "5", "1.5", "107", "1,200" */
 export function countText(n: number): string {
-  if (n >= 100) return Math.round(n).toLocaleString("en-US");
+  if (n >= 20) return Math.round(n).toLocaleString("en-US");
   return String(Math.round(n * 10) / 10);
 }
 
 export function countOf(n: number, unit: string): string {
-  return `${countText(n)} ${n === 1 ? (ONES[unit] ?? unit) : unit}`;
+  return `${countText(n)} ${n === 1 ? (ONES[unit] ?? unit.replace(/s$/, "")) : unit}`;
 }
+
+/** Bought or billed as an amount; nothing there takes one request or another. */
+export const isAmount = (unit: string): boolean =>
+  /units$|^(ACUs|vCores|RU\/s|environments|prepared environments)$/.test(unit);
 
 export const boundsText = (s: { low: number; high: number | null }): string =>
   s.high === null
@@ -89,9 +99,14 @@ export const boundsText = (s: { low: number; high: number | null }): string =>
 
 /* ---------- The state at a moment ---------- */
 
-export const atRest = (s: Scales): Rack => ({
+/** What a part starts with. A platform that follows the load by itself starts with its fewest. */
+export const startOf = (s: Scales, peak: Peak | null | undefined): number | null =>
+  s.now ?? (peak?.atStart ? s.low : null);
+
+export const atRest = (s: Scales, peak: Peak | null = null): Rack => ({
   unit: s.unit,
-  ready: s.now ?? null,
+  ready: startOf(s, peak),
+  added: peak ? Math.max(0, peak.count - (startOf(s, peak) ?? peak.count)) : 0,
   starting: 0,
   draining: 0,
   waiting: 0,
@@ -164,7 +179,7 @@ export const isFull = (r: Rack): boolean =>
   r.high !== null &&
   r.ready !== null &&
   r.high > r.low &&
-  r.ready + r.starting + r.waiting + r.failed >= r.high - SMALL;
+  r.ready + (r.added ?? 0) + r.starting + r.waiting + r.failed >= r.high - SMALL;
 
 /** Growing, shrinking, or neither, by the change that is on its way. */
 export function way(r: Rack): "up" | "down" | null {
@@ -189,7 +204,7 @@ export function eachOf(most: number, slots = MOST_SLOTS): number {
 
 /** How many instances a rack needs room for. */
 function topOf(r: Rack): number {
-  const there = present(r);
+  const there = present(r) + (r.added ?? 0);
   return r.high === null ? Math.max(there, r.low, 1) + 1 : Math.max(r.high, there, 1);
 }
 
@@ -206,6 +221,7 @@ export function slotsOf(r: Rack, each = eachOf(topOf(r))): Slots {
     ["starting", r.starting],
     ["waiting", r.waiting],
     ["draining", r.draining],
+    ["added", r.added ?? 0],
   ];
   const count = Math.max(1, Math.ceil(top / each - SMALL));
   const slots: SlotPart[][] = Array.from({ length: count }, () => []);
@@ -233,6 +249,7 @@ export function rackWords(r: Rack): string {
   const add = (n: number, words: string) => {
     if (n > SMALL) parts.push(`${countText(n)} ${words}`);
   };
+  add(r.added ?? 0, "more by the peak");
   add(r.starting, "starting");
   add(r.waiting, "waiting for a place");
   add(r.draining, "finishing their requests");
@@ -283,10 +300,38 @@ export function doneText(e: ScaleEvent): string {
 
 /* ---------- Finding the part ---------- */
 
+/** What scaling makes of a part by the peak. */
+export interface Peak {
+  count: number;
+  /** How busy the peak would keep those it starts with, where that is known. */
+  atStart: number | null;
+}
+
 /** One part of the map: how it scales at rest, and what it did when a load was played. */
 export interface Part {
   scales: Scales | null;
   track: ScaleTrack | null;
+  peak?: Peak | null;
+}
+
+/** The dimensions that count a table's units; every other one is about the group itself. */
+const UNITS_OF: Record<string, string> = {
+  db_read_per_s: "read units",
+  db_write_per_s: "write units",
+};
+
+/** What scaling adds to one part by the peak: of several limits, the one it helps most. */
+function peakOf(load: LoadResult | undefined, address: string, unit: string): Peak | null {
+  if (unit === "prepared environments") return null;
+  const ofTable = Object.values(UNITS_OF).includes(unit);
+  const about = (load?.resources[address]?.dimensions ?? []).filter(
+    (d) => d.instances && (!ofTable || UNITS_OF[d.dimension] === unit),
+  );
+  if (!about.length) return null;
+  return {
+    count: Math.max(...about.map((d) => d.instances ?? 0)),
+    atStart: Math.max(...about.map((d) => d.at_start ?? 0)) || null,
+  };
 }
 
 const spread = (address: string, members?: string[]): string[] =>
@@ -296,6 +341,7 @@ const spread = (address: string, members?: string[]): string[] =>
 export function partsOf(
   scales: readonly Scales[] | undefined,
   timeline: Timeline | null | undefined,
+  load?: LoadResult,
 ): Map<string, Part[]> {
   const out = new Map<string, Part[]>();
   const add = (address: string, unit: string, part: Partial<Part>) => {
@@ -309,14 +355,79 @@ export function partsOf(
     for (const a of spread(s.address, s.members)) add(a, s.unit, { scales: s });
   for (const t of timeline?.scaling ?? [])
     for (const a of spread(t.address, t.members)) add(a, t.unit, { track: t });
+  for (const [address, parts] of out)
+    for (const p of parts)
+      p.peak = peakOf(load, address, p.scales?.unit ?? p.track?.unit ?? "instances");
   return out;
 }
 
 /** What a map draws for a part: at rest without a moment, else as it is then. */
 export function rackOf(part: Part, at: number | null, lately = 1): Rack | null {
   if (at !== null && part.track) return rackAt(part.track, at, lately);
-  if (part.scales) return atRest(part.scales);
+  if (part.scales) return atRest(part.scales, part.peak);
   return part.track ? { ...rackAt(part.track, 0, 0), change: null } : null;
+}
+
+export interface Together {
+  /** Everything that comes in whole instances, added up; null when nothing inside does. */
+  rack: Rack | null;
+  /** How many parts scale. */
+  parts: number;
+  /** Instances that are being added and taken away; null when nothing is. */
+  up: number | null;
+  down: number | null;
+}
+
+/** What scales inside a folded frame, as one rack. A part with several addresses counts once. */
+export function togetherOf(parts: readonly Part[], at: number | null, lately = 1): Together | null {
+  const seen = new Set<unknown>();
+  const mine = parts.filter((p) => {
+    const it = p.scales ?? p.track;
+    return it && !seen.has(it) && seen.add(it);
+  });
+  if (!mine.length) return null;
+  const out: Together = { rack: null, parts: mine.length, up: null, down: null };
+  for (const p of mine) {
+    const r = rackOf(p, at, lately);
+    if (!r) continue;
+    // Units of a table and the like can't be added to instances, but their direction shows.
+    const by = r.change && !isAmount(r.unit) ? Math.abs(r.change.after - r.change.before) : 0;
+    if (r.change && way(r) === "up") out.up = (out.up ?? 0) + by;
+    if (r.change && way(r) === "down") out.down = (out.down ?? 0) + by;
+    if (r.ready === null || isAmount(r.unit)) continue;
+    const all = out.rack;
+    out.rack = all
+      ? {
+          unit: all.unit === r.unit ? r.unit : "instances",
+          ready: (all.ready ?? 0) + r.ready,
+          added: (all.added ?? 0) + (r.added ?? 0),
+          starting: all.starting + r.starting,
+          draining: all.draining + r.draining,
+          waiting: all.waiting + r.waiting,
+          warm: all.warm + r.warm,
+          failed: all.failed + r.failed,
+          low: all.low + r.low,
+          high: all.high === null || r.high === null ? null : all.high + r.high,
+          change: null,
+        }
+      : { ...r, change: null };
+  }
+  return out;
+}
+
+/** "4 parts scale: 22 instances, 2 starting, fewest 9, most 60" */
+export function togetherWords(t: Together): string {
+  const head = t.parts === 1 ? "1 part scales" : `${String(t.parts)} parts scale`;
+  return t.rack ? `${head}: ${rackWords(t.rack)}` : head;
+}
+
+/** "with the 8 instances it scales to, 210% with the 2 it starts with"; empty where none come. */
+export function peakWords(parts: readonly Part[] | undefined): string {
+  const { scales, peak } = parts?.find((p) => p.peak && p.scales) ?? {};
+  if (!scales || !peak) return "";
+  const now = countText(startOf(scales, peak) ?? scales.low);
+  const start = peak.atStart ? `, ${percent(peak.atStart)} with the ${now} it starts with` : "";
+  return `with the ${countOf(peak.count, scales.unit)} it scales to${start}`;
 }
 
 /** A short name for a part that has no label here: "search" of "…deployment.shop/search". */
@@ -476,7 +587,8 @@ export function loadAt(load: LoadResult, t: Timeline, at: number): LoadResult {
         full.get(address) ??
         full.get(address.replace(/\[[^[\]]+\]$/, "")) ??
         (r.peak_utilisation === null ? null : (r.peak_utilisation / (load.peak_factor || 1)) * all);
-      return [address, { ...r, peak_utilisation: use }];
+      const dimensions = r.dimensions.map((d) => ({ ...d, instances: null, at_start: null }));
+      return [address, { ...r, dimensions, peak_utilisation: use }];
     }),
   );
   const hops = load.hops.map((h) => {

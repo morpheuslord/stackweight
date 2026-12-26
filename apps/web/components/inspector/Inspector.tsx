@@ -16,7 +16,7 @@ import { useDebouncedValue } from "@/lib/scenario/debounce";
 import { EDIT_DEBOUNCE_MS } from "@/lib/scenario/useScenarioEditor";
 import { PartScaling } from "@/components/scaling/ScalingView";
 import type { Play } from "@/components/scaling/usePlay";
-import { partsOf } from "@/lib/scaling";
+import { countOf, countText, partsOf, startOf } from "@/lib/scaling";
 import { resourceSummary } from "@/lib/summary";
 import { AccessPanel } from "./AccessPanel";
 import { AttributeRow } from "./AttributeRow";
@@ -203,7 +203,9 @@ const ResourceInspector = forwardRef<HTMLHeadingElement, InspectorProps>(functio
       </div>
     );
   }
-  const scaling = partsOf(evaluation.scaling, evaluation.timeline).get(r.address) ?? [];
+  const scaling =
+    partsOf(evaluation.scaling, evaluation.timeline, evaluation.load).get(r.address) ?? [];
+  const grown = scaling.find((p) => p.peak && p.scales);
   const handed =
     evaluation.load.balancing?.find(
       (h) => h.address === r.address || h.members.includes(r.address),
@@ -313,13 +315,30 @@ const ResourceInspector = forwardRef<HTMLHeadingElement, InspectorProps>(functio
         {tab === "load" ? (
           dims.length ? (
             <>
-              <div className="flex items-end gap-5 pt-4">
+              <div className="flex flex-wrap items-end gap-x-5 gap-y-2 pt-4">
                 <div>
-                  <p className="readout-k">Peak load</p>
-                  <p className={`readout-v text-hero ${band ? `t-${band}` : ""}`}>
-                    {peak === null ? "n/a" : percent(peak)}
+                  <p className="readout-k">
+                    Peak load
+                    {grown?.peak && grown.scales
+                      ? `, with ${countOf(grown.peak.count, grown.scales.unit)}`
+                      : ""}
+                  </p>
+                  <p className="flex items-center gap-2.5">
+                    <span className={`readout-v text-hero ${band ? `t-${band}` : ""}`}>
+                      {peak === null ? "n/a" : percent(peak)}
+                    </span>
+                    {band ? <BandSwatch band={band} className="size-7" /> : null}
                   </p>
                 </div>
+                {grown?.peak?.atStart && grown.scales ? (
+                  <div className="pb-1" data-testid="peak-at-start">
+                    <p className="readout-k">
+                      With the {countText(startOf(grown.scales, grown.peak) ?? grown.scales.low)} it
+                      starts with
+                    </p>
+                    <p className="fig text-[19px] font-semibold">{percent(grown.peak.atStart)}</p>
+                  </div>
+                ) : null}
                 {breaks?.saturation_driver_value ? (
                   <div className="pb-1">
                     <p className="readout-k">Breaks at</p>
@@ -328,8 +347,6 @@ const ResourceInspector = forwardRef<HTMLHeadingElement, InspectorProps>(functio
                     </p>
                   </div>
                 ) : null}
-                <span className="flex-1" />
-                {band ? <BandSwatch band={band} className="mb-1.5 size-7" /> : null}
               </div>
               <Section title="Load at peak, by dimension">
                 <LoadTable

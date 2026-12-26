@@ -207,6 +207,8 @@ function dimensionLoad(
     demand_peak: u.demand.per_s_peak,
     capacity: u.capacity?.value ?? null,
     utilisation: assessable ? u.util_peak : null,
+    instances: u.instances ?? null,
+    at_start: u.util_at_start ?? null,
     benchmark: benchmarkOf(u),
     reason: u.reason ?? null,
     trace: traceTree(trace, u.trace_id ?? u.demand.trace_id, sources),

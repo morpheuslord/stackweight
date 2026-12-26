@@ -56,7 +56,7 @@ export function LoadFlowLegend({
             aria-hidden
             className="flex h-4 items-center rounded-full bg-ink px-1.5 text-[9.5px] font-semibold text-paper"
           >
-            1 most load
+            1 full first
           </span>
           top bottlenecks
         </span>

@@ -12,6 +12,7 @@ import {
   costText,
   countText,
   doneText,
+  isAmount,
   pointAt,
   rackOf,
   slotsOf,
@@ -79,7 +80,7 @@ function causesText(s: Scales): string {
 
 /** Whether requests come to one or another of them; nodes and units of throughput get none. */
 const takesRequests = (unit: string): boolean =>
-  !["nodes", "ACUs", "environments", "units"].some((u) => unit.endsWith(u));
+  !isAmount(unit) && unit !== "nodes" && unit !== "Jobs";
 
 /** What each instance gets now: "each takes 24 requests a second and is 71% busy". */
 function eachText(t: Timeline, track: ScaleTrack, rack: RackState, at: number): string {
@@ -199,7 +200,7 @@ function Group({
         <div className="flex min-h-[56px] items-end gap-2">
           <Rack
             rack={rack}
-            size={track.unit.endsWith("units") ? "md" : "lg"}
+            size={isAmount(track.unit) ? "md" : "lg"}
             feed={at !== null && takesRequests(track.unit)}
             label={label}
           />
@@ -398,6 +399,7 @@ export function PartScaling({
             </div>
             <p className="text-caption text-ink-2">
               {rack.ready === null ? "" : `${countText(rack.ready)} now, `}
+              {rack.added ? `${countText((rack.ready ?? 0) + rack.added)} at the peak, ` : ""}
               {boundsText(rack)} {rack.unit}
               {most > 1 ? `. Each slot is ${String(most)}` : ""}
             </p>

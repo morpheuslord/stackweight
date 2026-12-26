@@ -7,6 +7,7 @@ import { RackInline, RackRow, RackTag } from "@/components/scaling/RackRow";
 import { Meter } from "@/components/ui/Meter";
 import { cn } from "@/lib/cn";
 import { count, percent } from "@/lib/format";
+import { peakWords } from "@/lib/scaling";
 import { shareLabel, type LoadFlowNode } from "@/lib/diagram/loadflow";
 import { serviceTag } from "@/lib/diagram/tag";
 import { shortName } from "../ResourceNode";
@@ -126,7 +127,7 @@ export function DriverNodeView({ id, data }: NodeProps<LfFlowNode>) {
   );
 }
 
-/** The top bottlenecks: rank 1 says "most load" above the node, 2 and 3 sit on its corner. */
+/** The top bottlenecks: rank 1 says "full first" above the node, 2 and 3 sit on its corner. */
 function RankBadge({ rank }: { rank: number }) {
   const words = rank === 1 ? "Most load, bottleneck rank 1" : `Bottleneck rank ${String(rank)}`;
   return (
@@ -139,7 +140,7 @@ function RankBadge({ rank }: { rank: number }) {
       aria-label={words}
     >
       {rank}
-      {rank === 1 ? <span className="text-[10.5px] font-medium">most load</span> : null}
+      {rank === 1 ? <span className="text-[10.5px] font-medium">full first</span> : null}
     </span>
   );
 }
@@ -153,6 +154,8 @@ export function TrafficNodeView({ id, data, selected }: NodeProps<LfFlowNode>) {
   const dim = useDim(id);
   const tag = serviceTag(n.type ?? "");
   const name = shortName(n.label, tag);
+  const words = now ? "" : peakWords(scaling);
+  const scaled = words ? `, ${words}` : "";
   const traffic = n.inbound > 0 ? shareLabel(n.inbound, n.share) : "data only";
   return (
     <div
@@ -191,7 +194,7 @@ export function TrafficNodeView({ id, data, selected }: NodeProps<LfFlowNode>) {
           value={n.utilisation}
           band={n.band}
           label={percent(n.utilisation)}
-          name={`${n.label}: ${percent(n.utilisation)} ${now ? "now" : "at peak"}`}
+          name={`${n.label}: ${percent(n.utilisation)} ${now ? "now" : "at peak"}${scaled}`}
           thickness={6}
           labelClassName={cn("min-w-[34px] text-[12px] font-semibold", dim && "!text-ink-3")}
         />
@@ -220,7 +223,7 @@ export function TrafficNodeView({ id, data, selected }: NodeProps<LfFlowNode>) {
         title={
           now
             ? traffic
-            : `${traffic}, at average load. Utilisation is at peak (×${count(peakFactor)}).`
+            : `${traffic}, at average load. Utilisation is at peak (×${count(peakFactor)})${scaled}.`
         }
       >
         {traffic}

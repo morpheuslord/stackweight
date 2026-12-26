@@ -12,10 +12,13 @@ import {
   eventText,
   isFull,
   nameOf,
+  peakWords,
   rackAt,
   rackWords,
   slotsOf,
   stopsOf,
+  togetherOf,
+  togetherWords,
   way,
   withValues,
   type Rack,
@@ -193,5 +196,64 @@ describe("the values of an environment", () => {
       [],
     );
     expect(withValues([group()], [set("max_size", "")])).toEqual([]);
+  });
+});
+
+describe("at rest, for the load at the peak", () => {
+  const peak = { count: 6, atStart: 2.1 };
+
+  it("shows what scaling adds, beside those it starts with", () => {
+    const r = atRest(group(), peak);
+    expect(states(r)).toEqual([
+      ...Array<string>(3).fill("ready"),
+      ...Array<string>(3).fill("added"),
+      ...Array<string>(2).fill("room"),
+    ]);
+    expect(rackWords(r)).toBe("3 instances, 3 more by the peak, fewest 2, most 8");
+    expect(isFull(r)).toBe(false);
+    expect(isFull(atRest(group(), { count: 8, atStart: null }))).toBe(true);
+  });
+
+  it("says nothing of a peak that needs no more", () => {
+    expect(atRest(group(), { count: 2, atStart: null }).added).toBe(0);
+    expect(atRest(group()).added).toBe(0);
+    expect(peakWords([{ scales: group(), track: null, peak: null }])).toBe("");
+  });
+
+  it("says in words with how many, and what it is without them", () => {
+    expect(peakWords([{ scales: group(), track: null, peak }])).toBe(
+      "with the 6 instances it scales to, 210% with the 3 it starts with",
+    );
+  });
+});
+
+describe("a folded frame", () => {
+  const pods = group({ address: "search", unit: "pods", now: 4, low: 2, high: 20 });
+  const reads = group({ address: "table", unit: "read units", now: 40, low: 40, high: 400 });
+  const part = (s: Scales, t: ScaleTrack | null = null) => ({ scales: s, track: t });
+
+  it("adds up what comes in whole instances, and counts every part once", () => {
+    const api = part(group());
+    const all = togetherOf([api, api, part(pods), part(reads)], null);
+    expect(all).toMatchObject({ parts: 3, up: null, down: null });
+    expect(all?.rack).toMatchObject({ unit: "instances", ready: 7, low: 4, high: 28 });
+    expect(all && togetherWords(all)).toBe("3 parts scale: 7 instances, fewest 4, most 28");
+  });
+
+  it("shows both ways when one part grows while another shrinks", () => {
+    const less: ScaleTrack = {
+      ...track,
+      address: "b",
+      events: [event({ at_s: 140, before: 3, after: 2, done_s: 300 })],
+    };
+    const all = togetherOf([part(group(), track), part(pods, less)], 150);
+    expect(all).toMatchObject({ up: 2, down: 1 });
+    expect(all?.rack?.starting).toBe(4);
+  });
+
+  it("shows the direction of what can't be counted with them", () => {
+    const table: ScaleTrack = { ...track, unit: "read units" };
+    const all = togetherOf([part(reads, table)], 150);
+    expect(all).toMatchObject({ rack: null, parts: 1, up: 0, down: null });
   });
 });

@@ -202,8 +202,8 @@ function DiagramInner({
     [costs],
   );
   const parts = useMemo(
-    () => partsOf(evaluation.scaling, evaluation.timeline),
-    [evaluation.scaling, evaluation.timeline],
+    () => partsOf(evaluation.scaling, evaluation.timeline, evaluation.load),
+    [evaluation.scaling, evaluation.timeline, evaluation.load],
   );
   // Which parts scale follows from the code, so an edit to the load leaves the layout alone.
   const scalingKey = [...parts.keys()].sort().join("|");
@@ -526,7 +526,7 @@ function DiagramInner({
               </div>
               <span className="flex-1" />
               {freeHidden && mode !== "flat" ? (
-                <span className="mb-5 font-mono text-[10px] text-ink-3">
+                <span className="mb-5 rounded-chip bg-canvas px-1 font-mono text-[10px] text-ink-3 max-sm:hidden">
                   {freeHidden} free resources hidden
                 </span>
               ) : null}

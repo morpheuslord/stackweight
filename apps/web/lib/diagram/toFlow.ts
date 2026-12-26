@@ -170,10 +170,11 @@ export function toFlow(
       chip.data.count += 1;
       chip.data.monthly += opts.costs?.[r.address] ?? 0;
       chip.data.members.push(r.address);
+      if (opts.scaling?.has(r.address)) chip.data.rack = true;
       hiddenBy.set(r.address, chip.id);
       continue;
     }
-    if (r.free) {
+    if (r.free && !opts.scaling?.has(r.address)) {
       const chipId = `free:${groupId ?? "*"}`;
       if (!opts.expandedFree?.has(chipId)) {
         const chip = addChip(chipId, "free", "free resources", groupId ?? "*", groupId);

@@ -323,6 +323,10 @@ export interface DimensionLoad {
   demand_peak: number;
   capacity: number | null;
   utilisation: number | null;
+  /** The count that scaling has at the peak, when it is more than the part starts with. */
+  instances?: number | null;
+  /** Utilisation at the peak with the count it starts with, when scaling adds some. */
+  at_start?: number | null;
   benchmark: Benchmark | null;
   /** Why utilisation cannot be assessed, when it cannot. */
   reason: string | null;
@@ -332,7 +336,10 @@ export interface DimensionLoad {
 export interface ResourceLoad {
   address: string;
   dimensions: DimensionLoad[];
-  /** Highest utilisation at peak across dimensions, null when none is assessable. */
+  /**
+   * Highest utilisation at peak across dimensions, null when none is assessable. A part that
+   * scales has the instances that its scaling adds by then.
+   */
   peak_utilisation: number | null;
 }
 

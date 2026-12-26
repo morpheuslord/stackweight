@@ -28,7 +28,8 @@ const FOOT = 5;
 /**
  * A part that scales, drawn as a rack: a slot for each instance it may have. Solid is ready, a
  * slot that fills from the bottom is starting, a hatched one that empties is leaving, a dashed
- * one is wanted and has no machine to run on, a crossed one doesn't work, a thin one is room.
+ * one is wanted and has no machine to run on, a crossed one doesn't work, a thin one is room. At
+ * rest a grey one is what scaling adds until the peak.
  * The heavy line underneath marks those that are always there. Two bars close the rack when
  * nothing more can come; three dots leave it open when there is no limit.
  */
@@ -152,6 +153,17 @@ function Slot({
   switch (state) {
     case "ready":
       return <rect {...box} className="rk-ready" fill="var(--ink)" />;
+    case "added":
+      return (
+        <rect
+          {...frame}
+          className="rk-added"
+          fill="var(--ink)"
+          fillOpacity={0.32}
+          stroke="var(--ink)"
+          strokeWidth={line * 0.8}
+        />
+      );
     case "starting":
       return (
         <>
@@ -268,7 +280,11 @@ export function RackCount({ rack, className }: { rack: RackState; className?: st
   return (
     <span className={cn("type-figure font-semibold whitespace-nowrap text-ink", className)}>
       {countText(rack.ready)}
-      {isFull(rack) ? <small className="ml-0.5 font-semibold">max</small> : null}
+      {rack.added ? (
+        <small className="ml-0.5 font-semibold">+{countText(rack.added)}</small>
+      ) : isFull(rack) ? (
+        <small className="ml-0.5 font-semibold">max</small>
+      ) : null}
     </span>
   );
 }
@@ -277,7 +293,19 @@ export function RackCount({ rack, className }: { rack: RackState; className?: st
 export function ChangeTag({ rack, className }: { rack: RackState; className?: string }) {
   const to = way(rack);
   const e = rack.change;
-  if (!to || !e) return null;
+  return to && e ? <Tag to={to} text={changeText(e)} className={className} /> : null;
+}
+
+/** The tag itself: which way, and by how many. */
+export function Tag({
+  to,
+  text,
+  className,
+}: {
+  to: "up" | "down";
+  text: string;
+  className?: string;
+}) {
   return (
     <span className={cn("rk-tag", to, className)} aria-hidden>
       <svg width="8" height="8" viewBox="0 0 8 8">
@@ -289,7 +317,7 @@ export function ChangeTag({ rack, className }: { rack: RackState; className?: st
           strokeLinejoin="round"
         />
       </svg>
-      {changeText(e)}
+      {text}
     </span>
   );
 }
