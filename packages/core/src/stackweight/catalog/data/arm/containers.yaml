@@ -76,7 +76,7 @@ types:
       mode: properties.mode
       os_type: properties.osType
       os_sku: properties.osSKU
-      os_disk_size_gb: properties.osDiskSizeGB
+      os_disk_size_gb: _.osDiskSizeGB
       os_disk_type: properties.osDiskType
       priority: properties.scaleSetPriority
       eviction_policy: properties.scaleSetEvictionPolicy

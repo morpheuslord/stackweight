@@ -727,3 +727,26 @@ def test_a_scenario_that_fills_the_location_places_everything(tmp_path: Path) ->
         "azurerm_storage_account.a": "northeurope",
         "azurerm_storage_account.b": "northeurope",
     }
+
+
+def test_a_node_disk_of_0_gb_has_the_default_size(tmp_path: Path) -> None:
+    """The published AKS templates pass 0 for the default size of the machine."""
+    pool = {"vmSize": "Standard_D2s_v5", "count": 1, "osDiskSizeGB": 0}
+    cluster = {
+        "type": "Microsoft.ContainerService/managedClusters",
+        "apiVersion": "2025-01-01",
+        "name": "aks",
+        "location": "eastus",
+        "properties": {
+            "agentPoolProfiles": [
+                {"name": "main", "mode": "System", **pool},
+                {"name": "user", "mode": "User", **pool},
+            ]
+        },
+    }
+    stack = parse(write(tmp_path, {"main.json": arm([cluster])}), "main.json")
+    main = only(stack, "azurerm_kubernetes_cluster").attributes["default_node_pool"].value[0]
+    assert "os_disk_size_gb" not in main
+    user = only(stack, "azurerm_kubernetes_cluster_node_pool").attributes
+    assert "os_disk_size_gb" not in user
+    assert user["node_count"].value == 1

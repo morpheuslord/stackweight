@@ -181,9 +181,14 @@ def _node_pool(_facts: Facts, item: Item) -> None:
 
 
 def _pool(_item: Item, body: Mapping[str, Any]) -> dict[str, Any]:
-    """Azure counts nodes in ``count``; an autoscaled pool may give only the smallest number."""
+    """Azure counts nodes in ``count``; an autoscaled pool may give only the smallest number.
+
+    An ``osDiskSizeGB`` of 0 asks for the default size of the machine, as leaving it out does.
+    https://learn.microsoft.com/en-us/azure/templates/microsoft.containerservice/managedclusters
+    """
     count = read(body, "count")
-    kept = {k: v for k, v in body.items() if k.lower() != "count"}
+    left_out = {"count"} | ({"osdisksizegb"} if _number(read(body, "osDiskSizeGB")) == 0 else set())
+    kept = {k: v for k, v in body.items() if k.lower() not in left_out}
     return {**kept, "count": read(body, "minCount") if count is None else count}
 
 

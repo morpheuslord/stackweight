@@ -272,6 +272,11 @@ Loads over time and the distribution of requests, found by playing thousands of 
   their property names (`"Count": 5`). A pool counted as one node.
 - ARM and Bicep: a number or flag written as text, as string parameters give it (`"storageSizeGB": "128"`,
   `"reserved": "true"`), is read as Azure reads it.
+- Bicep: `loadYamlContent` reads YAML 1.2, as Bicep does. A key or value `on`, `off`, `yes` or `no` was
+  taken for true or false, so a condition on it could not be decided and its resource was billed.
+- ARM and Bicep: an `existing` resource no longer lists the size or kind it was made with elsewhere as unknown.
+- ARM and Bicep: an AKS pool with `osDiskSizeGB: 0`, as the published templates have it, gets the default disk
+  of its machine size. It was priced as a disk of 4 GB.
 
 ## [1.0.2] - 2026-12-26
 
