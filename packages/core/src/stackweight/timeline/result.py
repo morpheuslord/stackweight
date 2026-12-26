@@ -63,6 +63,9 @@ type FindingKind = Literal[
     "queue_age",
     "too_many_connections",
     "sharp_rise",
+    "no_instances",
+    "flapping",
+    "unseen_load",
 ]
 
 

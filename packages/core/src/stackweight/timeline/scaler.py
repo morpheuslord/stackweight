@@ -1,40 +1,71 @@
-"""Autoscaling through time: metrics that arrive late, waits, launches and removals.
+"""Autoscaling through time: rules, bounds, plans, waits, launches and removals.
 
-A :class:`Scaler` follows one :class:`~stackweight.timeline.rules.Scaling` rule. Each step it is
-given the average metric of the instances that are ready and warm; once per period it takes a
-reading, which it can only use ``delay`` seconds later, as published metrics are. Enough
-readings over the target add instances, which are paid for from their launch and serve
-``ready_after`` seconds later.
+A :class:`Scaler` follows the :class:`~stackweight.timeline.scaling.Scaling` of one group. Each
+step it is given the metric of each rule (:class:`~stackweight.timeline.tracker.Tracker`). The
+rule that asks for most adds instances, which are paid for from their launch and serve
+``ready_after`` seconds later. Instances are removed when every rule that has a say in it could do
+with fewer, never faster than the group's limits allow. Plans change the bounds by the clock
+(:mod:`stackweight.timeline.calendar`), a forecast starts instances ahead of the load, a warm
+pool shortens their start, and a group without work may go to zero.
 """
 
 from __future__ import annotations
 
 import math
+from bisect import insort
 from collections import deque
+from collections.abc import Sequence
 from dataclasses import dataclass, field
-from functools import lru_cache
-from statistics import NormalDist
-from typing import Final, Protocol
+from typing import Final, NamedTuple, Protocol
 
+from stackweight.timeline.calendar import Agenda, Turn
 from stackweight.timeline.facts import value_of
-from stackweight.timeline.rules import Scaling, Step
+from stackweight.timeline.scaling import Scaling, WarmPool
 from stackweight.timeline.schema import HostsDef
+from stackweight.timeline.tracker import Standing, Tracker
 
-__all__ = ["Change", "Hosts", "Room", "Scaler"]
+__all__ = ["Change", "Hosts", "Room", "Scaler", "Watch"]
 
 _SMALL: Final = 1e-9
-_NORMAL: Final = NormalDist()
-_LIKELY: Final = math.log(0.5)
+_HOUR: Final = 3600.0
 
 
 @dataclass(frozen=True, slots=True)
 class Change:
-    """One change of the number of instances wanted."""
+    """One change of the number of instances wanted.
+
+    Attributes:
+        at: When.
+        before: The count before.
+        after: The count after.
+        metric: The reading that led to it; 0 when it was something else.
+        why: The metric's name, or ``plan``, ``forecast``, ``work`` (the first instance for new
+            work) or ``idle``.
+    """
 
     at: float
     before: float
     after: float
     metric: float
+    why: str = ""
+
+
+class Watch(NamedTuple):
+    """What a group's scaling makes of one step.
+
+    Attributes:
+        low: The fewest instances it may have then.
+        high: The most.
+        asks: The count its rules ask for, more than ``high`` when that holds it back.
+        metric: The metric of the rule that is closest to adding instances, or furthest past it.
+        seen: That metric over the figure at which instances are added.
+    """
+
+    low: float
+    high: float
+    asks: float
+    metric: str
+    seen: float
 
 
 class Room(Protocol):
@@ -109,6 +140,69 @@ class Hosts:
 
 
 @dataclass(slots=True)
+class _Pool:
+    """Instances that wait beside the group, prepared ahead."""
+
+    rule: WarmPool
+    ready_after: float
+    there: float = 0.0
+    filling: deque[tuple[float, float]] = field(default_factory=deque)
+
+    def size(self, wanted: float) -> float:
+        """Return how many it should hold beside ``wanted`` instances of the group."""
+        rule = self.rule
+        return max(rule.size, 0.0 if rule.prepared is None else rule.prepared - wanted)
+
+    def arrive(self, now: float) -> None:
+        """Take in the instances that are prepared by now."""
+        while self.filling and self.filling[0][0] <= now:
+            self.there += self.filling.popleft()[1]
+
+    def fill(self, now: float, wanted: float) -> None:
+        """Prepare more instances, or stop those that are too many."""
+        coming = sum(n for _, n in self.filling)
+        more = self.size(wanted) - self.there - coming
+        if more > _SMALL:
+            self.filling.append((now + self.ready_after, more))
+        elif more < -_SMALL:
+            self.there = max(0.0, self.there + more)
+
+    @property
+    def paid(self) -> float:
+        """What it costs, in instances: those being prepared run and cost all of their price."""
+        return self.there * self.rule.paid + sum(n for _, n in self.filling)
+
+
+@dataclass(slots=True)
+class _Diary:
+    """The load of each hour, from which a forecast tells that of the same hour next time.
+
+    Attributes:
+        every: Seconds after which the load repeats; 0 when it is not known to.
+        offset: Seconds into an hour of the clock at the simulation's second 0.
+    """
+
+    every: float = 0.0
+    offset: float = 0.0
+    hours: dict[int, tuple[float, float]] = field(default_factory=dict)
+
+    def note(self, now: float, seconds: float, total: float) -> None:
+        """Add ``seconds`` of a load, in instances at their target, that end at ``now``."""
+        hour = math.floor((now - seconds / 2 + self.offset) / _HOUR)
+        load, long = self.hours.get(hour, (0.0, 0.0))
+        self.hours[hour] = (load + total * seconds, long + seconds)
+
+    def expects(self, moment: float) -> float:
+        """Return the instances that the hour of ``moment`` needs; 0 when nothing is known."""
+        hour = math.floor((moment + self.offset) / _HOUR + _SMALL)
+        if self.every > 0:
+            found = self.hours.get(hour - round(self.every / _HOUR))
+        else:  # nobody foresees what happens once, so the days before were like the start
+            found = self.hours.get(math.floor(self.offset / _HOUR) - 1)
+        return found[0] / found[1] if found is not None and found[1] > 0 else 0.0
+
+
+@dataclass(slots=True)
 class Scaler:
     """One group's instances through time.
 
@@ -119,6 +213,9 @@ class Scaler:
         whole: Whether instances come in whole numbers (a table's throughput does not).
         hosts: The machines its containers need.
         changes: Every change of the wanted count.
+        drain: Seconds an instance that leaves finishes its requests and is still paid for.
+        agenda: Its plans, laid over the simulation.
+        repeats: Seconds after which the load repeats, for a forecast; 0 when it doesn't.
     """
 
     rule: Scaling
@@ -127,31 +224,144 @@ class Scaler:
     whole: bool = True
     hosts: Room | None = None
     changes: list[Change] = field(default_factory=list)
-    _launching: deque[tuple[float, float]] = field(default_factory=deque)
-    _cold: deque[tuple[float, float]] = field(default_factory=deque)
+    drain: float = 0.0
+    agenda: Agenda = field(default_factory=Agenda)
+    repeats: float = 0.0
+    asleep: bool = False
+    _trackers: list[Tracker] = field(default_factory=list)
+    _profiles: dict[int, list[Tracker]] = field(default_factory=dict)
+    _active: dict[int, float] = field(default_factory=dict)
+    _turns: deque[Turn] = field(default_factory=deque)
+    _low: float = 0.0
+    _high: float = 0.0
+    _raised: float = 0.0
+    _foreseen: float = 0.0
+    _launching: list[tuple[float, float, float]] = field(default_factory=list)
+    _cold: list[tuple[float, float, float]] = field(default_factory=list)
+    _leaving: deque[tuple[float, float]] = field(default_factory=deque)
     _placeless: float = 0.0
-    _before: float | None = None
-    _sum: float = 0.0
-    _seconds: float = 0.0
-    _counted: float = 0.0
-    _pending: deque[tuple[float, float, float]] = field(default_factory=deque)
-    _calm: deque[tuple[float, float]] = field(default_factory=deque)
-    _over: int = 0
-    _under: int = 0
+    _now: float = -math.inf
     _last_out: float = -math.inf
     _last_change: float = -math.inf
-    _wishes: deque[tuple[float, float]] = field(default_factory=deque)
+    _last_active: float | None = None
+    _asked: deque[tuple[float, float]] = field(default_factory=deque)
+    _events: deque[tuple[float, float]] = field(default_factory=deque)
+    _pool: _Pool | None = None
+    _diaries: dict[int, _Diary] = field(default_factory=dict)
+
+    def __post_init__(self) -> None:
+        """Start with the bounds and the plans that hold at the first moment."""
+        rule = self.rule
+        self._low, self._high = rule.min, rule.max
+        self._trackers = [Tracker(r, self.whole) for r in _followed(rule)]
+        zero = self.agenda.into_hour
+        self._diaries = {
+            n: _Diary(self.repeats, zero)
+            for n, t in enumerate(self._trackers)
+            if t.rule.forecast is not None and t.rule.target
+        }
+        for turn in self.agenda.before:
+            self._note(turn)
+        self._turns.extend(self.agenda.turns)
+        if self.agenda.before:
+            low, high = self.bounds
+            last = self.agenda.before[-1]
+            count = self.agenda.plans[last.plan].count if last.starts else None
+            self.ready = min(max(count if count is not None else self.ready, low), high)
+        if rule.warm_pool is not None:
+            self._pool = _Pool(rule.warm_pool, self.ready_after)
+            self._pool.there = self._pool.size(self.ready)
+
+    # What it is made of -------------------------------------------------------------------------
+
+    @property
+    def rules(self) -> tuple[Scaling, ...]:
+        """The rules it follows now, in the order :meth:`observe` takes their metrics."""
+        return tuple(t.rule for t in self._followed)
+
+    @property
+    def _followed(self) -> list[Tracker]:
+        """The trackers of the rules that count now: those of a profile, or the group's own."""
+        if not self._active:
+            return self._trackers
+        profile = self._profile
+        rules = self.agenda.plans[profile].rules if profile is not None else None
+        if profile is None or rules is None:
+            return self._trackers
+        if profile not in self._profiles:
+            self._profiles[profile] = [Tracker(r, self.whole) for r in _followed(rules)]
+        return self._profiles[profile]
+
+    @property
+    def _profile(self) -> int | None:
+        """The plan that takes the place of the group's bounds: with a date first, then the last."""
+        if not self._active:
+            return None
+        plans = self.agenda.plans
+        found = [i for i in self._active if plans[i].max is not None]
+        return max(found, key=lambda i: (bool(plans[i].once), self._active[i]), default=None)
+
+    @property
+    def _floor(self) -> float:
+        """The instances that plans without a maximum ask for now."""
+        if not self._active:
+            return 0.0
+        plans = self.agenda.plans
+        mins = (plans[i].min or 0.0 for i in self._active if plans[i].max is None)
+        return max(mins, default=0.0)
+
+    @property
+    def bounds(self) -> tuple[float, float]:
+        """The fewest and the most instances now."""
+        low, high = self._planned
+        return low, max(high, self._raised)
+
+    @property
+    def _planned(self) -> tuple[float, float]:
+        """The bounds of the code and its plans, without what a forecast adds to the maximum."""
+        low, high = self._low, self._high
+        profile = self._profile
+        if profile is not None:
+            plan = self.agenda.plans[profile]
+            low = plan.min if plan.min is not None else low
+            high = plan.max if plan.max is not None else high
+        floor = self._floor
+        low = max(low, floor)
+        if self.rule.idle is not None:
+            low = 0.0 if self.asleep and floor <= 0 else max(low, 1.0)
+        return min(low, high), high
 
     @property
     def wanted(self) -> float:
         """Instances wanted: ready, on their way or waiting for a place."""
-        return self.ready + sum(n for _, n in self._launching) + self._placeless
+        return self.ready + sum(n for _, _, n in self._launching) + self._placeless
 
-    def warm(self, now: float) -> float:
-        """Return the ready instances whose figures count in the metric."""
-        while self._cold and self._cold[0][0] <= now:
-            self._cold.popleft()
-        return max(self.ready - sum(n for _, n in self._cold), min(self.ready, 1.0))
+    @property
+    def paid(self) -> float:
+        """Instances paid for: wanted, still finishing their requests, or waiting in a pool."""
+        beside = self._pool.paid if self._pool is not None else 0.0
+        return self.wanted + sum(n for _, n in self._leaving) + beside
+
+    def warm(self, rule: Scaling | None = None) -> float:
+        """Return the ready instances whose figures count in the metric of a rule."""
+        rule = self.rule if rule is None else rule
+        cold = sum(n for due, begun, n in self._cold if _counts_from(rule, due, begun) > self._now)
+        return max(self.ready - cold, min(self.ready, 1.0))
+
+    @property
+    def watch(self) -> Watch:
+        """What the rules make of the last step."""
+        low, high = self.bounds
+        trackers = self._followed
+        asks = max((t.wish for t in trackers if t.pressing), default=0.0)
+        nearest = max(trackers, key=lambda t: t.seen, default=None)
+        if nearest is None or nearest.seen <= 0:
+            return Watch(low, high, max(asks, self.wanted), "", 0.0)
+        name, called = nearest.rule.metric.replace("_", " "), nearest.rule.measures
+        name = f"{name} ({called})" if called and called != name else name
+        return Watch(low, high, max(asks, self.wanted), name, nearest.seen)
+
+    # Instances that come and go -----------------------------------------------------------------
 
     def arrive(self, now: float, step: float = 0.0) -> None:
         """Put the instances that finish starting in the first half of a step into service.
@@ -161,171 +371,310 @@ class Scaler:
         """
         self._place(now, step / 2 + _SMALL)
         while self._launching and self._launching[0][0] <= now + step / 2 + _SMALL:
-            due, count = self._launching.popleft()
-            self.ready += count
-            if self.rule.warm_up > self.ready_after:
-                self._cold.append((due + self.rule.warm_up - self.ready_after, count))
+            joined = self._launching.pop(0)
+            self.ready += joined[2]
+            self._cold.append(joined)
+        while self._leaving and self._leaving[0][0] <= now + step / 2 + _SMALL:
+            self._leaving.popleft()
+        if self._pool is not None:
+            self._pool.arrive(now + step / 2 + _SMALL)
+
+    def interrupt(self, now: float, share: float) -> float:
+        """Let the provider take a share of the spot instances away; the group replaces them.
+
+        Returns:
+            How many are gone.
+        """
+        gone = self.ready * self.rule.spot * share
+        gone = min(float(round(gone)) if self.whole else gone, self.ready)
+        if gone > 0:
+            self.ready -= gone
+            self._launch(now, gone)
+        return gone
 
     def _place(self, now: float, ahead: float = 0.0) -> None:
         """Start the instances that waited for a machine with room, now or ``ahead`` seconds on."""
         if self._placeless <= 0 or self.hosts is None:
             return
-        running = self.ready + sum(n for _, n in self._launching)
+        running = self.ready + sum(n for _, _, n in self._launching)
         fits = max(0.0, min(self._placeless, self.hosts.room(now + ahead, running) - running))
         if fits > 0:
             self._placeless -= fits
-            self._launching.append((now + self.ready_after, fits))
+            insort(self._launching, (now + self.ready_after, now, fits))
 
-    def observe(self, now: float, step: float, metric: float, uneven: float = 0.0) -> None:
-        """Take the metric of the step that ends at ``now`` into account.
+    def _launch(self, now: float, count: float) -> None:
+        if self.hosts is not None:
+            self._placeless += count
+            self.hosts.ask(now, self.wanted)
+            self._place(now)
+            return
+        if self._pool is not None:
+            self._pool.arrive(now)
+            prepared = min(count, self._pool.there)
+            if prepared > 0:
+                self._pool.there -= prepared
+                count -= prepared
+                insort(self._launching, (now + self._pool.rule.ready_after, now, prepared))
+        if count > 0:
+            insort(self._launching, (now + self.ready_after, now, count))
 
-        Readings are due once a period, whatever the length of a step, and are used the moment
-        they come in, not at the end of the step.
+    def _remove(self, now: float, count: float) -> None:
+        """Take instances away: those without a place first, then the newest that still start."""
+        part = min(count, self._placeless)
+        self._placeless -= part
+        count -= part
+        while count > _SMALL and self._launching:
+            due, begun, coming = self._launching.pop()
+            part = min(count, coming)
+            count -= part
+            if coming > part:
+                self._launching.append((due, begun, coming - part))
+        if count <= _SMALL:
+            return
+        count = min(count, self.ready)
+        self.ready -= count
+        if self._pool is not None and self._pool.rule.reuse:
+            room = self._pool.size(self.wanted) - self._pool.there
+            self._pool.there += min(max(room, 0.0), count)
+        if self.drain > 0:
+            self._leaving.append((now + self.drain, count))
+
+    def _set(self, now: float, count: float, metric: float, why: str) -> None:
+        """Change the wanted count at once."""
+        current = self.wanted
+        if abs(count - current) <= _SMALL:
+            return
+        if count > current:
+            self._launch(now, count - current)
+        else:
+            self._remove(now, current - count)
+        self.changes.append(Change(now, current, count, metric, why))
+
+    # The clock ----------------------------------------------------------------------------------
+
+    def _note(self, turn: Turn) -> None:
+        """Take the bounds of a plan that starts or ends."""
+        plan = self.agenda.plans[turn.plan]
+        if not turn.starts:
+            self._active.pop(turn.plan, None)
+        elif plan.until or plan.lasts is not None:
+            self._active[turn.plan] = turn.at
+        else:
+            self._low = plan.min if plan.min is not None else self._low
+            self._high = plan.max if plan.max is not None else self._high
+            self._low = min(self._low, self._high)
+
+    def _turn(self, turn: Turn) -> None:
+        self._note(turn)
+        low, high = self.bounds
+        plan = self.agenda.plans[turn.plan]
+        count = self.wanted
+        if turn.starts and plan.count is not None:
+            count = plan.count
+        self._set(turn.at, min(max(count, low), high), 0.0, "plan")
+
+    def _foresee(self, now: float) -> None:
+        """Have the instances that the forecast asks for, some time before its hour."""
+        foreseen = 0.0
+        for n, diary in self._diaries.items():
+            forecast = self._trackers[n].rule.forecast
+            if forecast is None:
+                continue
+            wanted = max(diary.expects(now), diary.expects(now + forecast.ahead))
+            wanted = math.ceil(wanted - 1e-6) if self.whole else wanted
+            high = self._planned[1]
+            if wanted > high and forecast.beyond_max > 0:  # the maximum stays raised
+                self._raised = max(self._raised, min(wanted, high * (1 + forecast.beyond_max)))
+            wanted = min(wanted, self.bounds[1])
+            foreseen = max(foreseen, wanted)
+            if wanted > self.wanted + _SMALL:
+                self._set(now, wanted, 0.0, "forecast")
+        self._foreseen = foreseen
+
+    def _doze(self, begin: float, now: float) -> None:
+        """Go to zero when there has been nothing to do for a while, and come back for work."""
+        idle = self.rule.idle
+        if idle is None:
+            return
+        if self._last_active is None:
+            self._last_active = begin
+        busy = self._floor > 0 or any(
+            t.wakes(self.ready, (t.rule.idle or idle).wakes_at) for t in self._followed
+        )
+        if busy:
+            self._last_active = now
+            looks = math.ceil(begin / idle.poll - _SMALL) * idle.poll if idle.poll > 0 else begin
+            if self.asleep and looks <= now + _SMALL:
+                self.asleep = False
+                self._set(max(looks, begin), max(self.bounds[0], self.wanted), 0.0, "work")
+        elif not self.asleep and now - self._last_active >= idle.after:
+            self.asleep = True
+            self._set(now, 0.0, 0.0, "idle")
+
+    # The metrics --------------------------------------------------------------------------------
+
+    def observe(
+        self,
+        now: float,
+        step: float,
+        metric: float | Sequence[float | None] | None,
+        uneven: float | Sequence[float] = 0.0,
+    ) -> None:
+        """Take the metrics of the step that ends at ``now`` into account.
 
         Args:
             now: When the step ends.
             step: Its length.
-            metric: The average of the metric.
-            uneven: The relative variance of the metric over one second, by chance.
+            metric: The average of the metric of each of :attr:`rules`; None for one that can't
+                be told.
+            uneven: The relative variance of each over one second, by chance.
         """
-        left, before = step, metric if self._before is None else self._before
-        self._before = metric
-        count = self.warm(now)
-        while left > _SMALL:
-            part = min(left, self.rule.period - self._seconds)
-            left -= part
-            # An instance that came late in the period has worked only for a part of it.
-            if count > self._counted > 0:
-                self._sum *= self._counted / count
-            self._counted = count
-            self._sum += metric * part
-            self._seconds += part
-            if self._seconds + _SMALL < self.rule.period:
+        self._now = now
+        self._cold = [c for c in self._cold if self._is_cold(c)]
+        trackers = self._followed
+        metrics = metric if isinstance(metric, Sequence) else (metric,) * len(trackers)
+        chance = uneven if isinstance(uneven, Sequence) else (uneven,) * len(trackers)
+        for n, (tracker, value) in enumerate(zip(trackers, metrics, strict=True)):
+            count = self.warm(tracker.rule)
+            tracker.take(now, step, value, chance[n], count)
+            if trackers is self._trackers and n in self._diaries and value is not None:
+                self._diaries[n].note(now, step, value / (tracker.rule.target or 1.0) * count)
+        self._doze(now - step, now)
+        while True:
+            due = min(t.due for t in self._followed) if self._followed else math.inf
+            turn = self._turns[0] if self._turns else None
+            if turn is not None and turn.at <= min(due, now + _SMALL):
+                self._turn(self._turns.popleft())
+                continue
+            if due > now + _SMALL:
                 break
-            value = self._sum / self._seconds
-            if self.rule.metric == "queue":
-                # The length of a queue is read off at that moment; the others are averages.
-                value = metric + (before - metric) * left / step
-            wobble = math.sqrt(uneven / self.rule.period)
-            self._pending.append((now - left + self.rule.delay, value, wobble))
-            self._sum = self._seconds = self._counted = 0.0
-        while self._pending and self._pending[0][0] <= now + _SMALL:
-            self._decide(*self._pending.popleft())
+            self._foresee(due)
+            reading = [t for t in self._followed if t.due <= due + _SMALL]
+            for tracker in reading:
+                tracker.read(self._standing(tracker.rule))
+            if not self.asleep:
+                self._decide(due, reading)
+        self._foresee(now)
         if self.hosts is not None:
             self.hosts.ask(now, self.wanted)
+        if self._pool is not None:
+            self._pool.fill(now, self.wanted)
 
-    def _by_chance(self, now: float, value: float, wobble: float) -> bool:
-        """Whether a reading has probably been over the target by chance, though the average isn't.
+    def _is_cold(self, joined: tuple[float, float, float]) -> bool:
+        due, begun, _ = joined
+        return any(_counts_from(r, due, begun) > self._now for r in (self.rule, *self.rules))
 
-        A few pods that need 50% of their CPU on average need 55% in one quarter of a minute out of
-        thirty. One such reading adds a pod, and it stays as long as the rule remembers.
-        """
-        rule = self.rule
-        limit = rule.steps[0].above if rule.target is None else rule.target * (1 + rule.tolerance)
-        if wobble <= 0 or not 0 < value < limit:
-            return False
-        over = 1 - _NORMAL.cdf((limit / value - 1) / wobble)
-        self._calm.append((now, math.log1p(-min(over**rule.points_out, 0.999))))
-        while self._calm[0][0] <= now - self._remembers * rule.period:
-            self._calm.popleft()
-        return math.fsum(x for _, x in self._calm) <= _LIKELY
+    def _standing(self, rule: Scaling) -> Standing:
+        # Before the first instance serves, what waits is counted as if one had it.
+        counted = self.warm(rule) if self.ready > 0 else min(self.wanted, 1.0)
+        return Standing(counted, self.ready, self.wanted)
 
-    @property
-    def _remembers(self) -> int:
-        """How many readings have to be low before instances are removed."""
-        return max(round(self.rule.window_in / self.rule.period), self.rule.points_in)
+    def _decide(self, now: float, reading: Sequence[Tracker]) -> None:
+        """Follow the rules: whoever asks for most, and fewer only when nobody objects."""
+        current, trackers = self.wanted, self._followed
+        low, high = self.bounds
+        asked = [t for t in trackers if not t.blind]
+        if self.rule.window_out:
+            most = max((t.wish for t in asked), default=current)
+            self._asked.append((now, most))
+            while self._asked[0][0] <= now - self.rule.window_out:
+                self._asked.popleft()
+        adding = [t for t in reading if t.pressing and self._has_waited(now, t.rule)]
+        if adding:
+            first = max(adding, key=lambda t: t.wish)
+            after = min(max(first.wish, current), high)
+            after = self._paced(now, current, after, first.rule)
+            if self.rule.window_out:
+                after = min(after, max(current, min(n for _, n in self._asked)))
+            if after > current + _SMALL:
+                self._set(now, after, first.value, first.rule.metric)
+                self._events.append((now, after - current))
+                self._last_out = self._last_change = now
+                for tracker in trackers:
+                    tracker.acted(added=True)
+            return
+        if any(t.pressing for t in trackers):
+            return
+        # What a forecast asks for counts like the wish of any other rule.
+        after = max(min(self._fewest(now, reading), current), low, min(self._foreseen, high))
+        after = self._paced(now, current, after, self.rule)
+        if after < current - _SMALL:
+            value = min(reading, key=lambda t: t.wish).value
+            self._set(now, after, value, reading[0].rule.metric)
+            self._events.append((now, after - current))
+            self._last_change = now
+            for tracker in trackers:
+                tracker.acted(added=False)
 
-    def _decide(self, now: float, value: float, wobble: float = 0.0) -> None:
-        rule = self.rule
-        if rule.target is None:
-            high = value >= rule.steps[0].above
-            low = value < rule.under
-        else:
-            high = value > rule.target * (1 + rule.tolerance)
-            low = value < rule.target * min(rule.scale_in_ratio, 1 - rule.tolerance)
-        self._over = self._over + 1 if high else 0
-        self._under = self._under + 1 if low else 0
-        wish = self._wish(now, value)
-        chance = self._by_chance(now, value, wobble)
-        if chance:
-            wish = max(wish, self._one_over(now))
-        if rule.window_in:
-            self._wishes.append((now, wish))
-            while self._wishes and self._wishes[0][0] < now - rule.window_in:
-                self._wishes.popleft()
-        current = self.wanted
-        if (self._over >= rule.points_out or chance) and now - self._last_out >= rule.cooldown_out:
-            after = min(max(wish, current), rule.max)
-            if rule.burst_out is not None:
+    def _has_waited(self, now: float, rule: Scaling) -> bool:
+        last = self._last_change if rule.cooldown_all else self._last_out
+        return now - last >= rule.cooldown_out
+
+    def _fewest(self, now: float, reading: Sequence[Tracker]) -> float:
+        """Return the count that every rule with a say in it could do with; no limit yet."""
+        voters = [t for t in self._followed if t.removes]
+        alone = [t for t in voters if t.rule.alone]
+        others = [t for t in voters if not t.rule.alone]
+        acting = [t for t in alone if t in reading and t.spares]
+        if others and all(t.spares for t in others) and any(t in reading for t in others):
+            acting += others
+        if not acting:
+            return math.inf
+        for tracker in acting:
+            rule = tracker.rule
+            starting = self.wanted > self.ready and not _looks_again(rule)
+            warming = any(begun + rule.warm_up > max(due, self._now)
+                          for due, begun, _ in self._cold)  # fmt: skip
+            if starting or warming or now - self._last_change < rule.cooldown_in:
+                return math.inf
+        return max(t.fewest(self._standing(t.rule)) for t in acting)
+
+    def _paced(self, now: float, current: float, after: float, rule: Scaling) -> float:
+        """Hold a change back to what the limits allow in their time."""
+        adds, own = after > current, self.rule
+        if abs(after - current) <= _SMALL:
+            return after
+        limits = own.out_limits if adds else own.in_limits
+        select = own.out_select if adds else own.in_select
+        if select == "off":
+            return current
+        if not limits:
+            if adds and rule.burst_out is not None:
                 count, share = rule.burst_out
                 periods = max(1.0, 60.0 / rule.period) if rule.period > 15 else 1.0
-                after = min(after, current + max(count, current * share) * periods)
-            if after > current + _SMALL:
-                self._launch(now, after - current)
-                self._last_out = self._last_change = now
-                self.changes.append(Change(now, current, after, value))
-                self._over = 0
-                self._calm.clear()
-            return
-        ready_to_shrink = self._under >= rule.points_in and self.wanted <= self.ready
-        if not ready_to_shrink or now - self._last_change < rule.cooldown_in or self._cold:
-            return
-        floor = max((w for _, w in self._wishes), default=wish) if rule.window_in else wish
-        if wobble > 0 and rule.target is not None:
-            # Fewer would do for the average, but the highest reading would add some again.
-            most = self.warm(now) * value / rule.target * (1 + wobble * _highest(self._remembers))
-            most /= 1 + rule.tolerance
-            floor = max(floor, math.ceil(most - 1e-6) if self.whole else most)
-        after = max(min(floor, current), rule.min)
-        if after < current - _SMALL:
-            self.ready = after
-            self._last_change = now
-            self._calm.clear()
-            self.changes.append(Change(now, current, after, value))
-
-    def _one_over(self, now: float) -> float:
-        """Return the count that a reading just over the target asks for."""
-        rule = self.rule
-        if rule.target is None:
-            return self._wish(now, rule.steps[0].above)
-        base = self.warm(now) * (1 + rule.tolerance)
-        return math.floor(base + 1e-6) + 1 if self.whole else base
-
-    def _wish(self, now: float, value: float) -> float:
-        """Return the count this reading asks for."""
-        rule = self.rule
-        base = self.warm(now)
-        if rule.target is None:
-            chosen: Step | None = None
-            for step in rule.steps:
-                if value >= step.above:
-                    chosen = step
-            current = self.wanted
-            if chosen is not None:
-                more = chosen.add
-                if chosen.percent:
-                    share = current * chosen.percent / 100
-                    more = max(1.0, math.floor(share))
-                # Instances still starting count, so one breach does not add them twice.
-                return max(current, self.ready + more)
-            if value < rule.under:
-                return current - rule.remove
-            return current
-        wish = base * value / rule.target
-        if abs(value / rule.target - 1) <= rule.tolerance:
-            wish = base
-        return math.ceil(wish - 1e-6) if self.whole else wish
-
-    def _launch(self, now: float, count: float) -> None:
-        if self.hosts is None:
-            self._launching.append((now + self.ready_after, count))
-            return
-        self._placeless += count
-        self.hosts.ask(now, self.wanted)
-        self._place(now)
+                return min(after, current + max(count, current * share) * periods)
+            return after
+        longest = max(limit.seconds for limit in (*own.out_limits, *own.in_limits))
+        while self._events and self._events[0][0] <= now - longest:
+            self._events.popleft()
+        allowed: list[float] = []
+        for limit in limits:
+            recent = math.fsum(n for at, n in self._events if at > now - limit.seconds + _SMALL)
+            begun = current - recent  # how many there were when its time began
+            size = max(limit.count, begun * limit.share)
+            each = begun + size if adds else begun - size
+            if self.whole:
+                each = math.ceil(each - 1e-6) if adds else math.floor(each + 1e-6)
+            allowed.append(each)
+        # "most" is the largest change: the highest count when adding, the lowest when removing.
+        if adds:
+            return max(current, min(after, max(allowed) if select == "most" else min(allowed)))
+        return min(current, max(after, min(allowed) if select == "most" else max(allowed)))
 
 
-@lru_cache(maxsize=256)
-def _highest(readings: int) -> float:
-    """Return where the highest of some random readings is, in standard deviations (median)."""
-    return _NORMAL.inv_cdf(0.5 ** (1 / max(readings, 1)))
+def _followed(rule: Scaling) -> tuple[Scaling, ...]:
+    return rule.rules if rule.combine == "most" else (rule,)
+
+
+def _counts_from(rule: Scaling, due: float, begun: float) -> float:
+    """Return when the figures of an instance that began then and served from ``due`` count."""
+    warm = begun + rule.warm_up
+    return max(warm if warm > due else -math.inf, due + rule.settles if rule.settles else -math.inf)
+
+
+def _looks_again(rule: Scaling) -> bool:
+    """Whether the rule works the count out anew at every look, as a control loop does.
+
+    It then takes back what is still starting. An alarm waits until that has come.
+    """
+    return bool(rule.window_in or rule.in_limits or rule.out_limits or rule.tolerance)

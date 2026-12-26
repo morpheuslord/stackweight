@@ -57,7 +57,9 @@ def sizes_of(model: LoadModel) -> dict[tuple[str, str], Size]:
             if lasting < station.capacity:
                 source = f"{source}, without burst credits"
         rule = pool.group.scaling
-        grown = max(rule.max / max(pool.instances, 1e-9), 1.0) if rule is not None else 1.0
+        grown = 1.0
+        if rule is not None and rule.acts:  # bounds alone add no instance
+            grown = max(rule.max / max(pool.instances, 1e-9), 1.0)
         for address in pool.members:
             value = lasting * pool.instances / len(pool.members)
             out[address, station.dimension] = Size(value, source, grown)

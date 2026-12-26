@@ -10,6 +10,7 @@ that the result names as an assumption.
 from __future__ import annotations
 
 import math
+from datetime import date
 from itertools import pairwise
 from typing import Annotated, Any, Final, Literal, Self
 
@@ -17,11 +18,13 @@ from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, model_valida
 
 from stackweight.load.services_schema import Bytes
 from stackweight.load.targets_schema import Target
+from stackweight.timeline.calendar import Clock, Cron, PlanError, clock_of, zone_of
 from stackweight.units import UnitError, parse_ms
 
 __all__ = [
     "MAX_DURATION_S",
     "MAX_POINTS",
+    "BehaviorDef",
     "ClientsDef",
     "ColdCacheDef",
     "ConnectionsDef",
@@ -30,13 +33,17 @@ __all__ = [
     "HostsDef",
     "LoadProfileDef",
     "LockDef",
+    "PaceDef",
+    "PlanDef",
     "PointsUnit",
     "ProfileKind",
+    "RuleDef",
     "RuntimeDef",
     "ScaleInDef",
     "ScaleStepDef",
     "ScalingDef",
     "ShapeDef",
+    "WarmPoolDef",
 ]
 
 MAX_POINTS: Final = 20_000
@@ -81,6 +88,16 @@ def _share(value: Any) -> Any:  # noqa: ANN401
     return value
 
 
+def _start(value: Any) -> Any:  # noqa: ANN401
+    """Take a start as YAML reads it: a date is an object there, and 18:00 a number (60 * 18)."""
+    if isinstance(value, date):  # a datetime is one too
+        return value.isoformat()
+    if isinstance(value, int) and not isinstance(value, bool) and 0 <= value < 24 * 60:
+        return f"{value // 60:02d}:{value % 60:02d}"
+    return value
+
+
+type Start = Annotated[str, BeforeValidator(_start, json_schema_input_type=str)]
 type Seconds = Annotated[float, BeforeValidator(_seconds, json_schema_input_type=float | str)]
 type Millis = Annotated[float, BeforeValidator(_milliseconds, json_schema_input_type=float | str)]
 type Share = Annotated[
@@ -222,6 +239,8 @@ class EventDef(_Model):
         capacity: The share of its capacity that is left (0.5 when one zone of two is gone). A
             group loses instances; a single instance works slower. At 0 nothing answers.
         slower: How many times longer it takes to answer.
+        interrupt: The share of its spot instances that the provider takes away at that moment.
+            The group starts others in their place.
         label: The name shown.
     """
 
@@ -230,6 +249,7 @@ class EventDef(_Model):
     lasts: Seconds = 600.0
     capacity: Share = 1.0
     slower: float = Field(default=1.0, ge=0.01, le=100_000)
+    interrupt: Share = 0.0
     label: str | None = Field(default=None, max_length=100)
 
 
@@ -237,14 +257,34 @@ class LoadProfileDef(ShapeDef):
     """The load over time of every action, with exceptions and events.
 
     Attributes:
+        starts: The date or the day and time at which it starts: ``2026-11-27T06:00``,
+            ``friday``, ``friday 06:00`` or ``06:00``. Days, weeks and scaling by the clock
+            follow it. Monday at 00:00 when not given.
+        timezone: The time zone of the profile's own times, such as ``Europe/Berlin``. UTC when
+            not given.
         per_action: Actions with a shape of their own, such as a job that runs at night.
         cold_cache: A cache that starts empty at some point.
         events: Things that go wrong on the way.
     """
 
+    starts: Start | None = None
+    timezone: str | None = Field(default=None, max_length=64)
     per_action: dict[str, ShapeDef] = Field(default_factory=dict)
     cold_cache: ColdCacheDef | None = None
     events: list[EventDef] = Field(default_factory=list, max_length=50)
+
+    @property
+    def clock(self) -> Clock:
+        """The date and time of its first second."""
+        return clock_of(self.starts, self.timezone)
+
+    @model_validator(mode="after")
+    def _has_a_clock(self) -> Self:
+        try:
+            _ = self.clock
+        except PlanError as exc:
+            raise ValueError(str(exc)) from None
+        return self
 
 
 class ScaleStepDef(_Model):
@@ -269,7 +309,152 @@ class ScaleInDef(_Model):
     remove: float = Field(default=1, gt=0)
 
 
-type ScalingMetric = Literal["cpu", "memory", "requests", "concurrency", "queue"]
+class RuleDef(_Model):
+    """One more rule of a group. What it doesn't say is as in the group's first rule.
+
+    Attributes:
+        metric: What it follows, as in ``scaling``.
+        target: The figure it keeps the metric at.
+        steps: Step rules instead of a target.
+        scale_in: When steps are given, the rule that removes instances.
+        period: How often the metric is read.
+        delay: How old the metric is when it is read.
+        points_out: Readings above the target before instances are added.
+        points_in: Readings under the target before instances are removed.
+    """
+
+    metric: ScalingMetric
+    target: float | None = Field(default=None, gt=0)
+    steps: list[ScaleStepDef] | None = Field(default=None, min_length=1, max_length=20)
+    scale_in: ScaleInDef | None = None
+    period: Seconds | None = None
+    delay: Seconds | None = None
+    points_out: int | None = Field(default=None, ge=1, le=1440)
+    points_in: int | None = Field(default=None, ge=1, le=1440)
+
+    @model_validator(mode="after")
+    def _one(self) -> Self:
+        if (self.target is None) == (self.steps is None):
+            msg = "a rule needs 'target' or 'steps'"
+            raise ValueError(msg)
+        return self
+
+
+class PlanDef(_Model):
+    """Bounds or a count that change by the clock.
+
+    Attributes:
+        cron: When it starts: minute, hour, day of the month, month, day of the week.
+        at: When it starts, for one that happens once: ``2026-11-27T06:00``.
+        timezone: The zone its times are in, such as ``Europe/Berlin``; UTC when not given.
+        min: Fewest instances from then on.
+        max: Most instances from then on.
+        count: The count it sets at that moment.
+        until: The same as ``cron`` for its end. Without an end it holds until the next one.
+        lasts: How long it holds, instead of ``until``.
+    """
+
+    cron: str | None = Field(default=None, max_length=200)
+    at: Start | None = None
+    timezone: str = Field(default="UTC", max_length=64)
+    min: float | None = Field(default=None, ge=0)
+    max: float | None = Field(default=None, ge=0)
+    count: float | None = Field(default=None, ge=0)
+    until: str | None = Field(default=None, max_length=200)
+    lasts: Seconds | None = None
+
+    @model_validator(mode="after")
+    def _makes_sense(self) -> Self:
+        if (self.cron is None) == (self.at is None):
+            msg = "a plan needs 'cron' or 'at'"
+            raise ValueError(msg)
+        if self.min is None and self.max is None and self.count is None:
+            msg = "a plan needs 'min', 'max' or 'count'"
+            raise ValueError(msg)
+        if self.min is not None and self.max is not None and self.min > self.max:
+            msg = "'min' is more than 'max'"
+            raise ValueError(msg)
+        if self.until is not None and self.lasts is not None:
+            msg = "give 'until' or 'lasts', not both"
+            raise ValueError(msg)
+        try:
+            zone_of(self.timezone)
+            for line in (self.cron, self.until):
+                if line is not None:
+                    Cron.parse(line)
+            if self.at is not None:
+                clock_of(self.at, self.timezone)
+        except PlanError as exc:
+            raise ValueError(str(exc)) from None
+        return self
+
+
+class WarmPoolDef(_Model):
+    """Instances kept ready beside the group, which join sooner than new ones.
+
+    Attributes:
+        size: How many.
+        ready_after: Time until one of them serves.
+        paid: The share of an instance's price that one costs while it waits: 1 when it runs,
+            0 when it is stopped.
+        reuse: Whether instances go back there when the group shrinks.
+    """
+
+    size: float = Field(ge=0, le=100_000)
+    ready_after: Seconds
+    paid: Share = 0.0
+    reuse: bool = False
+
+
+class PaceDef(_Model):
+    """How fast a group may change in one direction, as in the ``behavior`` of an HPA.
+
+    Attributes:
+        instances: Most instances per ``every``.
+        percent: The most in percent of those there per ``every``.
+        every: The time both are for.
+        choose: Which counts when both are given: the larger change (``most``), the smaller one
+            (``least``), or none at all, never (``off``).
+        window: Only the calmest count wanted in this time is followed.
+        tolerance: Difference from the target that is ignored: ``5%``.
+    """
+
+    instances: float | None = Field(default=None, gt=0)
+    percent: float | None = Field(default=None, gt=0)
+    every: Seconds = 60.0
+    choose: Literal["most", "least", "off"] = "most"
+    window: Seconds | None = None
+    tolerance: Share | None = None
+
+
+class BehaviorDef(_Model):
+    """How fast a group may grow and shrink."""
+
+    out: PaceDef | None = None
+    in_: PaceDef | None = Field(default=None, alias="in")
+
+
+type ScalingMetric = Literal[
+    "cpu",
+    "memory",
+    "requests",
+    "concurrency",
+    "queue",
+    "backlog",
+    "queue_age",
+    "waiting",
+    "places",
+    "connections",
+    "response_time",
+    "response_time_p95",
+    "response_time_p99",
+    "network_in",
+    "network_out",
+    "disk_io",
+    "disk_bytes",
+    "balancer_use",
+]
+"""What a group can scale on; see :class:`ScalingDef` for the unit of each."""
 
 
 class ScalingDef(_Model):
@@ -278,9 +463,15 @@ class ScalingDef(_Model):
     Attributes:
         min: Fewest instances.
         max: Most instances.
-        metric: What it follows: ``cpu`` and ``memory`` in percent, ``requests`` per second
-            per instance, ``concurrency`` (requests at once per instance), ``queue``
-            (messages waiting per instance).
+        metric: What it follows. In percent: ``cpu``, ``memory``, ``places`` (the requests an
+            instance can take at once that are taken) and ``balancer_use`` (of what the balancer
+            may send to an instance). Per instance: ``requests`` a second, ``concurrency``
+            (requests at once), ``waiting`` (requests that wait for a place), ``queue``
+            (messages waiting), ``backlog`` (those and the ones being worked on),
+            ``connections`` (open to its database), ``network_in``, ``network_out`` and
+            ``disk_bytes`` (bytes a second) and ``disk_io`` (reads and writes a second). Of the
+            group: ``response_time``, ``response_time_p95`` and ``response_time_p99`` in
+            milliseconds, and ``queue_age``, the seconds the oldest message has waited.
         target: The figure it keeps the metric at.
         steps: Step rules instead of a target.
         scale_in: When steps are given, the rule that removes instances.
@@ -291,6 +482,12 @@ class ScalingDef(_Model):
         cooldown_out: Wait after adding before adding again.
         cooldown_in: Wait after a change before removing.
         warm_up: How long a new instance is left out of the metric.
+        rules: More rules of the same group, in place of those in the code. The group follows the
+            one that asks for most and removes instances only when none needs them.
+        schedule: Bounds or counts that change by the clock, in place of those in the code.
+        warm_pool: Instances kept ready beside the group.
+        behavior: How fast it may grow (``out``) and shrink (``in``).
+        spot: The share of its instances that the provider may take away.
     """
 
     min: float | None = Field(default=None, ge=0)
@@ -306,6 +503,11 @@ class ScalingDef(_Model):
     cooldown_out: Seconds | None = None
     cooldown_in: Seconds | None = None
     warm_up: Seconds | None = None
+    rules: list[RuleDef] | None = Field(default=None, max_length=20)
+    schedule: list[PlanDef] | None = Field(default=None, max_length=200)
+    warm_pool: WarmPoolDef | None = None
+    behavior: BehaviorDef | None = None
+    spot: Share | None = None
 
     @model_validator(mode="after")
     def _bounds(self) -> Self:

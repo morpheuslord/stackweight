@@ -7,12 +7,14 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Final, Literal
+from typing import TYPE_CHECKING, Final, Literal
 
-from stackweight.timeline.schema import ScalingMetric
+if TYPE_CHECKING:  # the definition's schema reads times with the calendar, which knows plans
+    from stackweight.timeline.schema import ScalingMetric
 
 __all__ = [
     "EVERY_DAY",
+    "NEVER",
     "Forecast",
     "Idle",
     "Limit",
@@ -20,23 +22,43 @@ __all__ = [
     "Scaling",
     "Select",
     "Step",
+    "StepIn",
     "Unread",
     "WarmPool",
 ]
 
 EVERY_DAY: Final = (0, 1, 2, 3, 4, 5, 6)
 """Monday is 0."""
+NEVER: Final = 10**9
+"""Readings that never come together: a rule with this many ``points_in`` never removes."""
 
 type Select = Literal["most", "least", "off"]
 
 
 @dataclass(frozen=True, slots=True)
 class Step:
-    """One step rule: at or above ``above``, add ``add`` instances or ``percent`` of them."""
+    """One step rule: at or above ``above``, add ``add`` instances or ``percent`` of them.
+
+    With ``to`` it sets the count itself (AWS ``ExactCapacity``, Azure ``ExactCount``). A
+    percentage changes the count by ``least`` at the least (AWS ``MinAdjustmentMagnitude``).
+    """
 
     above: float
     add: float = 0.0
     percent: float = 0.0
+    to: float | None = None
+    least: float = 1.0
+
+
+@dataclass(frozen=True, slots=True)
+class StepIn:
+    """The same for removing: under ``under``, remove instances, a share, or down to ``to``."""
+
+    under: float
+    remove: float = 0.0
+    percent: float = 0.0
+    to: float | None = None
+    least: float = 1.0
 
 
 @dataclass(frozen=True, slots=True)
@@ -54,7 +76,10 @@ class Plan:
 
     Without ``until`` they hold until the next plan of the group starts (an AWS scheduled
     action); with it they hold for that long and the group's own bounds are back afterwards (an
-    Azure profile, a KEDA cron trigger, a Google schedule).
+    Azure profile, a KEDA cron trigger, a Google schedule). Of several that hold at once, one
+    with a ``max`` is a profile that takes the place of the group's own bounds (Azure: one with a
+    date before one that recurs). Those with only a ``min`` never lower the group's own, and the
+    largest counts (KEDA, Google).
 
     Attributes:
         cron: When it starts: five fields, minute first, Sunday 0. Empty for ``once``.
@@ -63,10 +88,12 @@ class Plan:
         min: Fewest instances from then on.
         max: Most instances from then on.
         count: The count it sets at that moment.
-        until: The same as ``cron`` for its end.
+        until: The same as ``cron`` for its end, or as ``once``.
         lasts: Its length in seconds, where the code gives that instead of an end.
         source: The resource it comes from.
         label: What the code calls it.
+        rules: The rules that count while it holds, instead of the group's own; the first one
+            carries the others in ``also``.
     """
 
     cron: str = ""
@@ -79,6 +106,7 @@ class Plan:
     lasts: float | None = None
     source: str | None = None
     label: str = ""
+    rules: Scaling | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -89,11 +117,15 @@ class Idle:
         after: Seconds without work before the last instance goes.
         wakes_at: The metric above which the first instance starts.
         poll: Seconds between looks while there is none.
+        holds: Requests that come while there is none wait for the first instance (the KEDA HTTP
+            add-on, Knative, Container Apps). Without it they fail, as at a Service without
+            pods. Messages wait in their queue in any case.
     """
 
     after: float
     wakes_at: float = 0.0
     poll: float = 30.0
+    holds: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -105,12 +137,16 @@ class WarmPool:
         ready_after: Seconds until one of them serves.
         paid: The share of an instance's price that one of them costs while it waits.
         reuse: Whether instances go back there when the group shrinks.
+        prepared: The most instances that run and wait together; the pool then shrinks as the
+            group grows, but never under ``size`` (AWS ``MaxGroupPreparedCapacity``, which is
+            the group's maximum when the code gives none).
     """
 
     size: float
     ready_after: float
     paid: float = 0.0
     reuse: bool = False
+    prepared: float | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -143,7 +179,8 @@ class Scaling:
         name: The platform's name for it, shown in results.
         min: Fewest instances.
         max: Most instances.
-        metric: What it follows; percent for ``cpu`` and ``memory``, else per instance.
+        metric: What it follows; the units are those of
+            :class:`~stackweight.timeline.schema.ScalingDef`.
         target: The figure it keeps the metric at; None with step rules.
         steps: Step rules, lowest first.
         under: Scale in when the metric is under this, with step rules.
@@ -178,6 +215,18 @@ class Scaling:
         forecast: Capacity started ahead of the load it expects.
         spot: The share of its instances that the provider may take away.
         unread: Parts of its scaling that could not be used, each with the reason.
+        in_steps: Step rules for removing, instead of ``under`` and ``remove``.
+        whole_group: The target and the steps are for the group's total and not per instance
+            (the length of a queue in an alarm, the HPA's ``Value`` of an external metric).
+        alone: Its removals don't wait for the other rules to agree. An AWS step or simple policy
+            acts when its own alarm goes off; target tracking, Azure and the HPA wait.
+        settles: Seconds after a new instance starts to serve until its figures count (the HPA
+            leaves a pod's CPU out until one whole metrics window lies after it became ready).
+        rated: For ``balancer_use``: the requests a second an instance may get from the balancer.
+            0 when the balancer goes by the use of the CPU; ``target`` is then a share of
+            ``rated_cpu``.
+        rated_cpu: For ``balancer_use`` by CPU: the CPU use the balancer calls full, in percent.
+        cooldown_all: Adding also has to wait ``cooldown_out`` after a removal (Azure).
     """
 
     name: str
@@ -216,6 +265,23 @@ class Scaling:
     forecast: Forecast | None = None
     spot: float = 0.0
     unread: tuple[Unread, ...] = ()
+    in_steps: tuple[StepIn, ...] = ()
+    whole_group: bool = False
+    alone: bool = False
+    settles: float = 0.0
+    rated: float = 0.0
+    rated_cpu: float = 100.0
+    cooldown_all: bool = False
+
+    @property
+    def acts(self) -> bool:
+        """Whether the group follows a figure of the load, and doesn't only have bounds."""
+        return any(r.target is not None or r.steps for r in self.rules)
+
+    @property
+    def moves(self) -> bool:
+        """Whether its count may change at all: by load, by the clock, or by losing instances."""
+        return self.acts or bool(self.plans or self.idle or self.warm_pool or self.spot)
 
     @property
     def rules(self) -> tuple[Scaling, ...]:

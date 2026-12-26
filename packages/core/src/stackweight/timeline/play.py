@@ -17,6 +17,7 @@ from stackweight.timeline.result import CostSeries, EventInfo, Finding, Timeline
 from stackweight.timeline.result import series_of as lay_out
 from stackweight.timeline.schema import LoadProfileDef
 from stackweight.timeline.simulate import Happening, Run, simulate
+from stackweight.timeline.unfollowed import note_unfollowed
 
 __all__ = ["CapacityCost", "Costing", "busiest", "hourly_shape", "play_profile"]
 
@@ -76,7 +77,8 @@ def _curves(
     hours: Sequence[float] | None,
     peak_factor: float | None,
 ) -> tuple[Curve, dict[int, Curve]]:
-    main = curve_of(profile, hours=hours, peak_factor=peak_factor)
+    offset = profile.clock.into_week
+    main = curve_of(profile, hours=hours, peak_factor=peak_factor, offset_s=offset)
     total = sum(a.rate for a in model.actions if a.external)
     main = _relative(main, total, "the definitions have")
     own: dict[int, Curve] = {}
@@ -90,6 +92,7 @@ def _curves(
             peak_factor=peak_factor,
             duration_s=main.duration_s,
             step_s=main.step_s,
+            offset_s=offset,
         )
         own[i] = _relative(curve, action.rate, f"{action.name} has")
     return main, own
@@ -134,7 +137,12 @@ def _happenings(
             members = model.pools[p].members
             hit = len(addresses.intersection(members)) / len(members)
             left = 1 - hit * (1 - event.capacity)
-            out.append(Happening((p,), event.at, end, left, 1 + hit * (event.slower - 1)))
+            slower, spot = 1 + hit * (event.slower - 1), hit * event.interrupt
+            out.append(Happening((p,), event.at, end, left, slower, spot))
+        rules = [model.pools[p].group.scaling for p in pools]
+        if event.interrupt > 0 and not any(r is not None and r.spot > 0 for r in rules):
+            reason = "no interruption: none of its instances are known to be spot (scaling.spot)"
+            missed.append((target_key(event.target), "event", reason))
         labels = [model.pools[p].label for p in pools]
         shown.append(
             EventInfo(
@@ -189,8 +197,9 @@ def play_profile(
 
     def play(changed: LoadModel, along: Curve, each: Mapping[int, Curve]) -> Run:
         return simulate(
-            changed, along, per_action=each, happenings=happenings, cold_cache=profile.cold_cache
-        )
+            changed, along, per_action=each, happenings=happenings,
+            cold_cache=profile.cold_cache, clock=profile.clock,
+        )  # fmt: skip
 
     run = play(model, curve, own)
     rough, rough_own = _coarser(curve), {i: _coarser(c) for i, c in own.items()}
@@ -198,6 +207,7 @@ def play_profile(
     def again(changed: LoadModel) -> Run:
         return play(changed, rough, rough_own)
 
+    note_unfollowed(model, profile.clock, curve.duration_s)
     timeline = lay_out(model, run, curve, profile.kind)
     extra: Callable[[LoadModel, Run], Decimal | None] | None = None
     if costing is not None:
@@ -250,7 +260,7 @@ def hourly_shape(curve: Curve) -> tuple[float, ...] | None:
         return None
     totals, seen = [0.0] * _DAY_HOURS, [0] * _DAY_HOURS
     for n, value in enumerate(curve.values):
-        hour = int(n * curve.step_s % 86_400 // 3600)
+        hour = int((n * curve.step_s + curve.offset_s) % 86_400 // 3600)
         totals[hour] += value
         seen[hour] += 1
     if not all(seen):

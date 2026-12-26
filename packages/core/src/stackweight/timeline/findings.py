@@ -10,6 +10,7 @@ from __future__ import annotations
 import math
 from collections.abc import Sequence
 from dataclasses import dataclass
+from itertools import pairwise
 from typing import Final
 
 from stackweight.timeline.facts import value_of
@@ -23,6 +24,11 @@ __all__ = ["Problem", "Reader", "amount", "causes", "clock", "find_problems", "s
 _JOIN_S: Final = 900.0
 """Two stretches of one problem closer than this are one finding."""
 _LOST: Final = 0.005
+_LASTS_S: Final = 600.0
+"""Shorter than this, a group at its maximum or a rule that sees nothing is not told."""
+_HOUR_S: Final = 3600.0
+_TURNS: Final = 4
+"""Times a group has to turn from adding to removing or back within an hour to be unsteady."""
 
 
 @dataclass(slots=True)
@@ -166,7 +172,7 @@ class Reader:
     def _pool(self, p: int) -> list[Problem]:
         pool = self.model.pools[p]
         found: list[Problem] = []
-        elastic, rule = pool.group.elastic, pool.group.scaling
+        elastic = pool.group.elastic
         in_use = self.series.worker_use.get(p)
         if pool.group.type == NODE_POOL:
             steps = [n for n in range(self.count) if in_use is not None and in_use[n] > 1.001]
@@ -187,18 +193,8 @@ class Reader:
             }
             steps = self._not_behind(steps, behind)
             found += self._split(kind, severity, steps, in_use, "share of the limit", pool=p)
-        if rule is not None and rule.target is not None:
-            busy = self._pressure(p)
-            if busy is not None:
-                level = rule.target / 100 * 1.1 if rule.metric in ("cpu", "memory") else math.inf
-                paid = self.series.paid[p]
-                steps = [
-                    n for n in range(self.count) if paid[n] >= rule.max - 1e-6 and busy[n] > level
-                ]
-                if len(steps) * self.run.step_s >= 600:
-                    found += self._split(
-                        "at_most_instances", "risk", steps, busy, "share of capacity", pool=p
-                    )
+        if p in self.series.watched:
+            found += self._scaling(p)
         ages = self.series.age.get(p)
         goal = self.model.goals.queue_age
         if ages is not None and max(ages, default=0.0) > goal:
@@ -209,6 +205,68 @@ class Reader:
         if pool.group.type == "aws_lb":
             found += self._rise(p)
         return found
+
+    def _scaling(self, p: int) -> list[Problem]:
+        """Find where a group's scaling holds it back, sees nothing, or goes back and forth."""
+        watched, series = self.series.watched[p], self.series
+        found: list[Problem] = []
+        busy, rule = self._pressure(p), self.model.pools[p].group.scaling
+        paid, ready = series.paid[p], series.ready[p]
+        # A CPU target gives the share of the CPU itself, which says more than what was asked for.
+        by_cpu = rule is not None and rule.metric == "cpu" and rule.target and not rule.also
+        if by_cpu and rule is not None and rule.target and busy is not None:
+            level = rule.target / 100 * 1.1
+            figures, unit = busy, "share of capacity"
+            steps = [n for n in range(self.count) if paid[n] >= watched[n].high - 1e-6
+                     and busy[n] > level]  # fmt: skip
+        else:
+            figures, unit = [w.asks / max(w.high, 1.0) for w in watched], "share of the maximum"
+            steps = [n for n in range(self.count) if figures[n] > 1.001]
+        if len(steps) * self.run.step_s >= _LASTS_S:
+            found += self._split("at_most_instances", "risk", steps, figures, unit, pool=p)
+        crowd = self._crowd(p)
+        steps = [n for n, w in enumerate(watched) if crowd[n] > 1.001 and ready[n] > 0
+                 and w.seen < 1 and paid[n] < w.high - 1e-6 and w.metric]  # fmt: skip
+        lasting = [part for part in _runs(steps, 1) if len(part) * self.run.step_s >= _LASTS_S]
+        for part in lasting:
+            found += self._split("unseen_load", "risk", part, crowd, "share of capacity", pool=p)
+        actions = [i for i, a in enumerate(self.model.actions) if a.handler == p and a.external]
+        steps = [n for n in range(self.count) if ready[n] <= 0
+                 and any(series.offered[a][n] > 0 for a in actions)]  # fmt: skip
+        if steps:
+            lost = [max((series.errors[a][n] for a in actions), default=0.0)
+                    for n in range(self.count)]  # fmt: skip
+            fails = max(lost[n] for n in steps) > _LOST
+            found += self._split("no_instances", "breaks" if fails else "slows", steps, lost,
+                                 "share of requests", pool=p)  # fmt: skip
+        return found + self._flapping(p)
+
+    def _crowd(self, p: int) -> list[float]:
+        """Return how far the fullest limit of a group's own instances is used at each step."""
+        rows = [
+            self.series.use[s]
+            for s in self.model.pools[p].stations
+            if self.model.stations[s].kind == "queue" and self.model.stations[s].towards < 0
+        ]
+        if p in self.series.worker_use:
+            rows.append(self.series.worker_use[p])
+        return [max(values) for values in zip(*rows, strict=True)] if rows else [0.0] * self.count
+
+    def _flapping(self, p: int) -> list[Problem]:
+        """Find hours in which a group keeps adding and removing, more often than the load turns."""
+        changes = [c for c in self.run.changes.get(p, []) if c.why not in ("plan", "forecast")]
+        turns = [b for a, b in pairwise(changes) if (a.after > a.before) != (b.after > b.before)]
+        load = [sum(values) for values in zip(*self.series.offered, strict=True)]
+        steps: set[int] = set()
+        for first, last in zip(turns, turns[_TURNS - 1 :], strict=False):
+            if last.at - first.at > _HOUR_S:
+                continue
+            begin, end = (min(int(c.at / self.run.step_s), self.count - 1) for c in (first, last))
+            part = load[begin : end + 1]
+            if max(part) <= 1.2 * min(part):
+                steps.update(range(begin, end + 1))
+        return self._split("flapping", "risk", sorted(steps), self.series.ready[p], "instances",
+                           pool=p)  # fmt: skip
 
     def _not_behind(self, steps: list[int], pools: set[int]) -> list[int]:
         """Leave out the steps in which a full service in ``pools`` is what takes the places."""
@@ -328,19 +386,24 @@ class Reader:
                 f"at {when}; a load balancer needs about that long to double what it "
                 "carries, so some connections may fail."
             )
+        if f.kind in ("no_instances", "unseen_load", "flapping"):
+            return self._scaling_message(f, when, long)
         if f.kind == "at_most_instances":
             rule = pool.group.scaling
             most = rule.max if rule is not None else pool.instances
+            watched = self.series.watched.get(f.pool or 0)
+            if watched is not None:
+                most = watched[first].high
             if pool.group.type == NODE_POOL:
                 can = "at its maximum of" if rule is not None else "has a fixed size of"
                 return (
                     f"{label}: {can} {amount(most)} nodes, and from {when} for {long} the pods "
                     f"need up to {amount(math.ceil(f.worst * most - 1e-6))}, so some wait."
                 )
-            return (
-                f"{label}: at its maximum of {amount(most)} instances from {when} for {long}, "
-                "still above its scaling target."
-            )
+            text = f"{label}: at its maximum of {amount(most)} instances from {when} for {long}, "
+            if f.unit == "share of the maximum":
+                return f"{text}while its scaling asks for up to {amount(f.worst * most)}."
+            return f"{text}still above its scaling target."
         elastic = pool.group.elastic
         if elastic is not None:
             return (
@@ -351,6 +414,36 @@ class Reader:
             f"{label}: every worker is taken from {when} for {long}; the work needs "
             f"{f.worst:.0%} of them."
         )
+
+    def _scaling_message(self, f: Problem, when: str, long: str) -> str:
+        p, first = f.pool or 0, f.steps[0]
+        label = self.model.pools[p].label
+        if f.kind == "no_instances":
+            what = "fail" if f.severity == "breaks" else "wait"
+            return (
+                f"{label}: it has gone to zero, and the requests that come at {when} {what} for "
+                f"{long}, until the first instance serves."
+            )
+        if f.kind == "unseen_load":
+            seen = max((self.series.watched[p][n] for n in f.steps), key=lambda w: w.seen)
+            return (
+                f"{label}: needs {f.worst:.0%} of what it can do from {when} for {long}, and its "
+                f"scaling doesn't see it: {seen.metric} is at most at "
+                f"{seen.seen:.0%} of the figure at which it adds instances."
+            )
+        ends = self.run.times[f.steps[-1]] + self.run.step_s
+        inside = [c for c in self.run.changes[p] if self.run.times[first] <= c.at <= ends]
+        ups = {c.why.replace("_", " ") for c in inside if c.after > c.before}
+        downs = {c.why.replace("_", " ") for c in inside if c.after < c.before}
+        text = (
+            f"{label}: goes back and forth between {amount(min(c.after for c in inside))} and "
+            f"{amount(max(c.after for c in inside))} instances from {when} for {long}, though the "
+            "load hardly changes"
+        )
+        if ups and downs and ups != downs:
+            both = f"{' and '.join(sorted(ups))} adds them, {' and '.join(sorted(downs))}"
+            return f"{text}: {both} takes them away."
+        return f"{text}: its rules add and remove at figures that are too close."
 
     def _station_message(self, f: Problem, when: str, long: str) -> str:
         station = self.model.stations[f.station or 0]
@@ -390,13 +483,18 @@ class Reader:
         start = self.run.times[f.steps[0]]
         later = [c for c in self.run.changes.get(p, []) if c.at >= start - 1]
         ready = self.model.pools[p].group.ready_after
-        if self.series.paid[p][f.steps[0]] >= rule.max - 1e-6:
-            return f" It already has its maximum of {amount(rule.max)} instances."
+        watched = self.series.watched.get(p)
+        most = watched[f.steps[0]].high if watched is not None else rule.max
+        if self.series.paid[p][f.steps[0]] >= most - 1e-6:
+            return f" It already has its maximum of {amount(most)} instances."
         if not later:
             return " Its scaling rule does not react."
         wait = later[0].at - start
+        few = ""
+        if watched is not None and self.series.ready[p][f.steps[0]] <= watched[f.steps[0]].low:
+            few = f" It was at its minimum of {amount(watched[f.steps[0]].low)} when the load rose."
         return (
-            f" Scaling reacts {span(wait)} later and a new instance needs another "
+            f"{few} Scaling reacts {span(wait)} later and a new instance needs another "
             f"{span(ready)} to serve."
         )
 

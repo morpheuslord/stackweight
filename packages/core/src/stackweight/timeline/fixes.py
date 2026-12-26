@@ -19,6 +19,7 @@ from stackweight.timeline.infra import NODE_POOL
 from stackweight.timeline.model import LoadModel, Pool
 from stackweight.timeline.result import Fix, Survival
 from stackweight.timeline.rules import Scaling
+from stackweight.timeline.scaling import Plan
 from stackweight.timeline.simulate import Run
 
 __all__ = ["Tried", "survive", "try_fixes"]
@@ -54,6 +55,8 @@ def _options(model: LoadModel, run: Run, problem: Problem) -> list[Tried]:
     if problem.pool is None:
         return []
     pool = model.pools[problem.pool]
+    if problem.kind == "no_instances":
+        return [_never_empty(problem.pool, pool.label)]
     if problem.kind == "throttled" and pool.group.elastic is not None:
         return [_raise_elastic(problem.pool, model, problem.worst)]
     if problem.kind in ("overloaded", "at_most_instances", "queue_age"):
@@ -139,8 +142,9 @@ def _more_instances(model: LoadModel, run: Run, p: int, problem: Problem) -> lis
     if rule is not None:
         share = rule.target / 100 if rule.target and rule.metric == "cpu" else _ROOM
         most = float(math.ceil(needed / min(share, 0.9)))
-        paid = run.series.paid[p]
-        if most > rule.max and any(paid[n] >= rule.max - 1e-6 for n in problem.steps):
+        paid, watched = run.series.paid[p], run.series.watched.get(p)
+        high = [rule.max if watched is None else watched[n].high for n in range(len(paid))]
+        if any(most > high[n] and paid[n] >= high[n] - 1e-6 for n in problem.steps):
             both = _with_nodes(model, p, most)
             if both is not None:
                 options.append(both)
@@ -269,13 +273,36 @@ def _single(kind: str) -> bool:
     )
 
 
+def _never_empty(p: int, label: str) -> Tried:
+    """Keep one instance of a group that goes to zero."""
+
+    def apply(changed: LoadModel) -> None:
+        rule = changed.pools[p].group.scaling
+        if rule is not None:
+            changed.pools[p].group.scaling = replace(rule, idle=None, min=max(rule.min, 1.0))
+
+    return Tried(
+        f"{label}: keep one instance when there is nothing to do", "min instances", 1, apply
+    )
+
+
+def _at_least(plan: Plan, least: float, most: float) -> Plan:
+    """Return a plan whose bounds let a group have as many instances."""
+    low = None if plan.min is None else max(plan.min, least)
+    high = None if plan.max is None else max(plan.max, most, least)
+    return replace(plan, min=low, max=high)
+
+
 def _bounds(
     p: int, label: str, least: float, most: float, setting: str, value: float, words: str
 ) -> Tried:
     def apply(changed: LoadModel) -> None:
         pool = changed.pools[p]
         if pool.group.scaling is not None:
-            pool.group.scaling = replace(pool.group.scaling, min=least, max=max(most, least))
+            rule = pool.group.scaling
+            fewest = least if setting == "min instances" else 0.0
+            plans = tuple(_at_least(plan, fewest, most) for plan in rule.plans)
+            pool.group.scaling = replace(rule, min=least, max=max(most, least), plans=plans)
         pool.instances = max(pool.instances, least)
 
     return Tried(f"{label}: {words}", setting, value, apply)

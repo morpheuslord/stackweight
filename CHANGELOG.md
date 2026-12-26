@@ -17,6 +17,19 @@ simulation of every request gives, and brings the result to pull requests and al
 
 ### Added
 
+- Scaling through time follows everything a group has. Several rules at once, each with its own metric, period
+  and delay: the one that asks for most adds, and instances go only when none needs them. How fast a group may
+  change, as the `behavior` of a HorizontalPodAutoscaler says it, worked out as its controller does. Bounds
+  that change by the clock in their own time zone. Warm pools, predictive scaling, spot instances that are
+  taken away (`interrupt` in an event), and groups that go to zero, whose messages wait and whose requests
+  wait or fail. The cost follows the instances paid for. In a definition: `rules`, `schedule`, `warm_pool`,
+  `behavior` and `spot` under `scaling`. See [Scaling](https://morpheuslord.github.io/stackweight/definitions/#scaling).
+- More metrics to scale on: response time (average, 95% or 99%), places taken, requests waiting, messages
+  with those being worked on, the age of the oldest message, connections, network and disk.
+- `starts` and `timezone` in `load_profile`: the day, date and time zone a load begins at.
+- Findings about scaling: requests that come while a group is at zero, a metric that doesn't show that the
+  group is full, and rules that keep adding and removing instances. A maximum that is too low is found for
+  every metric, and by the hour where it changes.
 - `runtime.batch`: workers that take several messages from a queue at once and work on them one after
   the other, finished one by one or all together. A message then waits behind the others of its batch,
   which the load model counts. The batch size of a Lambda event source mapping is read from the code.
@@ -295,6 +308,14 @@ simulation of every request gives, and brings the result to pull requests and al
 
 ### Fixed
 
+- Workers of a queue that an event took away (`capacity: 0`) went on working in the simulation. Their
+  messages wait now.
+- A group that scales on a metric without a figure, such as memory that no request says it uses, shrank to its
+  minimum in the simulation. It keeps its instances now, and the result names the rule.
+- Pods that found no room on the nodes kept a HorizontalPodAutoscaler from ever removing any, so a workload
+  that once asked for more than fits stayed large, with its nodes and their cost. They go first now.
+- An Auto Scaling group with a mix of on-demand and spot instances was priced as if all of it ran on demand.
+  Only its on-demand share has a price now, and the spot share is named as a part without one.
 - A YAML file with a date that does not exist, such as `2026-13-45`, a number or `true` that is none, or
   an escape for no character stopped the scan with an error. The file is now named with the line and
   the rest is read; a load definition gets the same message. Such escapes in Terraform, Azure and JSON

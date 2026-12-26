@@ -57,12 +57,14 @@ class Curve:
         values: The multiplier of each step, averaged over the step.
         repeats: Whether it starts again when it ends.
         absolute: The figures are requests per second instead of multipliers.
+        offset_s: Seconds from Monday 00:00 to its start, by the clock on the wall.
     """
 
     step_s: float
     values: list[float]
     repeats: bool
     absolute: bool = False
+    offset_s: float = 0.0
 
     @property
     def duration_s(self) -> float:
@@ -139,6 +141,17 @@ def _day(shape: ShapeDef, hours: Sequence[float] | None, peak: float) -> Callabl
     return at
 
 
+def _later(curve: Callable[[float], float], offset: float) -> Callable[[float], float]:
+    """Return a curve of a day or a week for a profile that starts ``offset`` seconds into it."""
+    if offset == 0:
+        return curve
+
+    def at(t: float) -> float:
+        return curve(t + offset)
+
+    return at
+
+
 def _steady(_t: float) -> float:
     return 1.0
 
@@ -193,6 +206,7 @@ def curve_of(
     peak_factor: float | None = None,
     duration_s: float | None = None,
     step_s: float | None = None,
+    offset_s: float = 0.0,
 ) -> Curve:
     """Lay ``shape`` out in steps.
 
@@ -203,6 +217,7 @@ def curve_of(
         peak_factor: The peak of a day when neither the shape nor ``hours`` says.
         duration_s: Length to lay out, for an action that joins another profile.
         step_s: Step length, for the same.
+        offset_s: Seconds from Monday 00:00 to the start, which days and weeks go by.
     """
     peak = peak_factor if peak_factor is not None and peak_factor > 1 else _DEFAULT_PEAK
     quickest = 3600.0
@@ -212,9 +227,9 @@ def curve_of(
     if shape.kind == "steady":
         at, natural = _steady, 3600.0
     elif shape.kind == "day":
-        at, natural = _day(shape, hours, peak), DAY_S
+        at, natural = _later(_day(shape, hours, peak), offset_s), DAY_S
     elif shape.kind == "week":
-        at, natural = _week(shape, _day(shape, hours, peak)), WEEK_S
+        at, natural = _later(_week(shape, _day(shape, hours, peak)), offset_s), WEEK_S
     elif shape.kind == "points":
         points = shape.points or []
         scale = 1 / 60 if shape.unit == "requests_per_minute" else 1.0
@@ -226,7 +241,7 @@ def curve_of(
     else:
         at, natural, quickest = _event(shape)
         if shape.on_day:
-            at = _product(at, _day(shape, hours, peak))
+            at = _product(at, _later(_day(shape, hours, peak), offset_s))
     length = duration_s or shape.duration or natural
     step = step_s or shape.step or _step(length, quickest)
     count = max(1, min(_MAX_STEPS, round(length / step)))
@@ -236,7 +251,7 @@ def curve_of(
         sum(at((i + (j + 0.5) / samples) * step) for j in range(samples)) / samples
         for i in range(count)
     ]
-    return Curve(step, values, repeats, absolute)
+    return Curve(step, values, repeats, absolute, offset_s)
 
 
 def _step(length: float, quickest: float) -> float:

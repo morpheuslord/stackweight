@@ -629,6 +629,10 @@ Further settings:
   midnight.
 - `repeats`: whether it starts again when it ends. Days and weeks do. It decides the state it
   starts from and whether the cost is given per month.
+- `starts`: the moment it starts, such as `friday`, `friday 06:00`, `06:00` or `2026-11-27T06:00`.
+  Monday at 00:00 when left out. The curve of a day or a week and everything that
+  [scales by the clock](#scaling-by-the-clock) follow it. A plan for one date needs a date here.
+- `timezone`: the zone of that time and of the curve, such as `Europe/Berlin`. UTC when left out.
 - `per_action`: a shape of its own for an action, such as a job that runs at night.
 - `cold_cache: {at: 1h, warms_in: 15m}`: a cache that is emptied at `at` (the start when left out) and has
   95% of its hits back after `warms_in` (15m) on a quiet day. Most of the hits are back soon and the
@@ -638,7 +642,8 @@ Further settings:
   `miss_ratio` and steps with `on_miss` then go to the database every time until it is warm again.
 - `events`: things that go wrong. `target` is what it happens to, `at` when it starts and `lasts` for how
   long (10m when left out). `capacity` is the share that is left, and `slower` how many times longer it
-  takes to answer; both are 1 when left out. `label` is the name shown.
+  takes to answer; both are 1 when left out. `interrupt` is the share of a group's spot instances that
+  the provider takes away at that moment; the group starts others. `label` is the name shown.
 
 ```yaml
 load_profile:
@@ -778,7 +783,7 @@ What you leave out comes from the code, then from the
 | Setting | Meaning |
 | --- | --- |
 | `min`, `max` | Fewest and most instances |
-| `metric` | What it follows: `cpu` or `memory` in percent, `requests` a second per instance, `concurrency` (requests at once per instance) or `queue` (messages waiting per instance) |
+| `metric` | What it follows: see [the metrics](#metrics-to-scale-on) |
 | `target` | The figure it keeps the metric at |
 | `steps` | Rules instead of a `target`, as a list: `above` this figure, `add` so many instances or `add_percent` |
 | `scale_in` | With `steps`: `under` this figure, `remove` so many (1 when left out) |
@@ -787,6 +792,11 @@ What you leave out comes from the code, then from the
 | `points_out`, `points_in` | Readings over the target before instances are added, and under it before they are removed |
 | `cooldown_out`, `cooldown_in` | Wait after adding before adding again, and after a change before removing |
 | `warm_up` | How long a new instance is left out of the metric |
+| `rules` | More rules of the same group: see [Several rules](#several-rules) |
+| `schedule` | Bounds that change by the clock: see [Scaling by the clock](#scaling-by-the-clock) |
+| `warm_pool` | Instances kept ready: see [Warm pools and spot instances](#warm-pools-and-spot-instances) |
+| `behavior` | How fast it may change: see [How fast a group may change](#how-fast-a-group-may-change) |
+| `spot` | The share of its instances that the provider may take away, such as `60%` |
 
 ```yaml
 runtime:
@@ -805,6 +815,110 @@ runtime:
       cooldown_out: 1m
       cooldown_in: 5m
       warm_up: 2m
+```
+
+#### Metrics to scale on
+
+| `metric` | Unit |
+| --- | --- |
+| `cpu`, `memory` | Percent of an instance, for a pod of what it asks for |
+| `requests` | Requests a second per instance |
+| `concurrency` | Requests in progress per instance |
+| `places` | Percent of the requests an instance can take at once (`concurrency` of the `runtime`) |
+| `waiting` | Requests waiting for a place, per instance |
+| `queue` | Messages waiting in the queue, per instance |
+| `backlog` | The same with those being worked on |
+| `queue_age` | Seconds the oldest message has waited |
+| `response_time`, `response_time_p95`, `response_time_p99` | Milliseconds: the average, or what 95% or 99% stay under |
+| `connections` | Connections to a database, per instance of it |
+| `network_in`, `network_out` | Bytes a second per instance. The load model has one figure for both directions, so each sees their sum |
+| `disk_io`, `disk_bytes` | Reads and writes a second, and their bytes, per instance |
+
+A metric that has no figure here, such as `memory` when no request says how much it uses, is named in the
+result. Its rule then adds nothing, and nothing is removed while nobody knows better.
+
+#### Several rules
+
+The figures of `scaling` are the first rule. `rules` adds others, in place of those in the code. The group
+follows the rule that asks for most, and removes instances only when none of them needs those. Each takes `metric`
+with `target` or `steps` and `scale_in`, and `period`, `delay`, `points_out` and `points_in` where they differ.
+
+```yaml
+runtime:
+  - target: aws_autoscaling_group.api
+    scaling:
+      metric: cpu
+      target: 60
+      rules:
+        - {metric: requests, target: 80}
+        - {metric: response_time_p95, target: 400, points_out: 3}
+```
+
+#### Scaling by the clock
+
+`schedule` lists plans, in place of those in the code. Each has `cron` (minute, hour, day of the month, month,
+day of the week) or `at` for one date, a `timezone` (UTC when left out), and `min`, `max` or `count`.
+
+- With `until` (a cron line) or `lasts` it holds for that time, and then the group's own bounds are back.
+- Without an end it holds until the next plan, as a scheduled action on AWS does.
+- Of several that hold at once, one with a `max` takes the place of the group's bounds. Those with only a `min`
+  never lower the group's own, and the largest counts.
+
+```yaml
+load_profile: {kind: week, peak: 3, starts: monday, timezone: Europe/Berlin}
+
+runtime:
+  - target: aws_autoscaling_group.api
+    scaling:
+      min: 2
+      max: 20
+      schedule:
+        - {cron: "30 7 * * 1-5", timezone: Europe/Berlin, min: 6}
+        - {cron: "0 20 * * 1-5", timezone: Europe/Berlin, min: 2}
+        - {cron: "0 12 * * *", lasts: 2h, min: 10}
+```
+
+Use a `week` when plans differ between days: a `day` plays only the day it starts on.
+
+#### Warm pools and spot instances
+
+A `warm_pool` has a `size`, the time until one of its instances serves (`ready_after`), the share of an
+instance's price that one costs while it waits (`paid`, 0 when stopped, 1 when running), and `reuse`, whether
+instances go back there when the group shrinks.
+
+```yaml
+load_profile:
+  kind: steady
+  duration: 3h
+  events:
+    - {target: aws_autoscaling_group.api, at: 1h, interrupt: 30%, label: Spot instances taken}
+
+runtime:
+  - target: aws_autoscaling_group.api
+    scaling:
+      spot: 70%
+      warm_pool: {size: 4, ready_after: 30s, paid: 0}
+```
+
+#### How fast a group may change
+
+`behavior` has a part for growing (`out`) and one for shrinking (`in`), as a HorizontalPodAutoscaler does:
+
+| Setting | Meaning |
+| --- | --- |
+| `instances`, `percent` | The most that may be added or removed per `every`: a number, a share of those there, or both |
+| `every` | The time both are for; `1m` when left out |
+| `choose` | With both: the larger change (`most`, when left out) or the smaller (`least`). `off` never changes in that direction |
+| `window` | Only the calmest count wanted in this time is followed |
+| `tolerance` | Difference from the target that is ignored |
+
+```yaml
+runtime:
+  - target: aws_autoscaling_group.api
+    scaling:
+      behavior:
+        out: {instances: 4, percent: 100, every: 15s}
+        in: {percent: 10, every: 1m, window: 5m}
 ```
 
 ### Machines behind containers

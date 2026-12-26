@@ -389,6 +389,14 @@ _ALL: Final[tuple[Fact, ...]] = (
         _AURORA,
     ),
     # Kubernetes
+    _assumed(
+        "profile.timezone",
+        0,
+        "hours from UTC",
+        "The time zone of a load profile that names none",
+        "Some of the scaling goes by the clock of a time zone. Set timezone in load_profile when "
+        "the load follows people elsewhere.",
+    ),
     _doc("hpa.period_s", 15, "s", "How often a HorizontalPodAutoscaler looks at its metric", _HPA),
     _doc("hpa.tolerance", 0.1, "share", "Difference from the target it ignores", _HPA),
     _doc(
