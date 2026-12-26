@@ -28,7 +28,7 @@ const EXTENSIONLESS_DIRS = new Set([
   "group_vars",
   "host_vars",
 ]);
-const EXTENSIONLESS_NAMES = new Set(["Kustomization"]);
+const EXTENSIONLESS_NAMES = new Set(["Kustomization", ".helmignore"]);
 const MAX_PATH = 400;
 const MAX_SEGMENT = 255;
 
@@ -49,7 +49,7 @@ export function sourcePathProblem(path: string): string | null {
   const inVarsDir =
     !name.includes(".") && parts.slice(0, -1).some((p) => EXTENSIONLESS_DIRS.has(p));
   if (!known && !inVarsDir && !EXTENSIONLESS_NAMES.has(name))
-    return "The parsers read .tf, .tfvars, .yml, .yaml, .json, .template, .bicep, .bicepparam, .tpl, .ini, .cfg, .toml, .hcl and .gotmpl files, Kustomization, and files under inventory, group_vars or host_vars.";
+    return "The parsers read .tf, .tfvars, .yml, .yaml, .json, .template, .bicep, .bicepparam, .tpl, .ini, .cfg, .toml, .hcl and .gotmpl files, Kustomization, .helmignore, and files under inventory, group_vars or host_vars.";
   return null;
 }
 

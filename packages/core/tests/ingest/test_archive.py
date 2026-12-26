@@ -382,6 +382,16 @@ def test_allowed_suffixes_match_spec() -> None:
     )
 
 
+def test_files_known_by_their_name(tmp_path: Path) -> None:
+    names = ["over/Kustomization", "chart/.helmignore"]
+    archive = make_zip(tmp_path, dict.fromkeys([*names, "chart/.env", "LICENSE"], b"x"))
+    extract_archive(archive, tmp_path / "out")
+    assert sorted(p.name for p in (tmp_path / "out").rglob("*") if p.is_file()) == [
+        ".helmignore",
+        "Kustomization",
+    ]
+
+
 def test_writes_allowed_files_and_counts_everything(tmp_path: Path) -> None:
     entries = {
         "main.tf": b"",

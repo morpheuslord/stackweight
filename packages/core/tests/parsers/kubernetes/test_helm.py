@@ -336,6 +336,23 @@ def test_conditions_and_imports_see_the_defaults_of_a_subchart(tmp_path: Path) -
     assert sorted(o.name for o in found.objects) == ["2-4", "lit"]
 
 
+def test_ignored_files_and_objects_beside_the_tests(tmp_path: Path) -> None:
+    hook = "{name: ping, annotations: {helm.sh/hook: test}}"
+    texts = {
+        "Chart.yaml": ONE,
+        ".helmignore": "# drafts\n*.bak\ndraft-?.yaml\nold/\n/templates/no.yaml\n",
+        "templates/a.yaml": POD % "a",
+        "templates/draft-1.yaml": POD % "draft",
+        "templates/old/b.yaml": POD % "old",
+        "templates/no.yaml": POD % "no",
+        "templates/sub/no.yaml": POD % "sub",
+        "templates/tests/fixture.yaml": POD % "fixture",
+        "templates/tests/ping.yaml": (POD % "ping").replace("{name: ping}", hook),
+    }
+    found = render(files(tmp_path, texts))
+    assert sorted(o.name for o in found.objects) == ["a", "fixture", "sub"]
+
+
 def test_null_takes_a_default_away(tmp_path: Path) -> None:
     """In any values file or setting, for the chart and for the charts below it."""
     show = POD % "x{{ range $k, $v := .Values }}{{ if ne $k `global` }}-{{ $k }}{{ end }}{{ end }}"

@@ -60,8 +60,8 @@ EXTENSIONLESS_DIRS: frozenset[str] = frozenset(
     {"inventory", "inventories", "environments", "group_vars", "host_vars"}
 )
 """Directories under which files without an extension are kept (Ansible inventories and vars)."""
-EXTENSIONLESS_NAMES: frozenset[str] = frozenset({"Kustomization"})
-"""Files without an extension that are kept anywhere."""
+EXTENSIONLESS_NAMES: frozenset[str] = frozenset({"Kustomization", ".helmignore"})
+"""Files without a known extension that are kept anywhere."""
 
 _ARCHIVE_SUFFIXES = (
     ".zip", ".tar", ".tgz", ".tbz", ".tbz2", ".txz", ".tzst", ".gz", ".bz2", ".xz", ".zst",

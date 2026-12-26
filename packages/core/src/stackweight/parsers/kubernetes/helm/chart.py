@@ -14,6 +14,7 @@ import re
 from collections.abc import Collection, Iterable, Mapping
 from dataclasses import dataclass, field
 from fnmatch import fnmatchcase
+from functools import cache
 from pathlib import Path
 from typing import Any, Final, cast
 
@@ -87,6 +88,46 @@ class _Chart:
     @property
     def name(self) -> str:
         return str(self.about.get("name") or Path(self.path).name or "chart")
+
+
+def _fits(rule: str, path: str) -> bool:
+    """Whether a path meets a pattern as Go's ``filepath.Match`` does, part by part."""
+    wanted, parts = rule.split("/"), path.split("/")
+    return len(wanted) == len(parts) and all(map(fnmatchcase, parts, wanted))
+
+
+def _without_ignored(files: dict[str, str]) -> dict[str, str]:
+    """Leave out what the chart's ``.helmignore`` names, as Helm does when it loads a chart.
+
+    A pattern without a slash is for the last part of a path, one that ends in a slash for
+    directories only (https://helm.sh/docs/chart_template_guide/helm_ignore_file/).
+    """
+    rules = [r for line in files.get(".helmignore", "").splitlines()[:500] if (r := line.strip())]
+    rules = [r for r in rules if not r.startswith("#")]
+    if not rules:
+        return files
+
+    @cache
+    def ignored(path: str, *, directory: bool) -> bool:
+        for rule in rules:
+            negated, pattern = rule.startswith("!"), rule.removeprefix("!")
+            wants_directory, pattern = pattern.endswith("/"), pattern.removesuffix("/")
+            whole = "/" in pattern
+            fits = _fits(pattern.removeprefix("/"), path if whole else path.rpartition("/")[2])
+            if negated and ((wants_directory and not directory) or not fits):
+                return True
+            if not negated and fits and (directory or not wants_directory):
+                return True
+        return False
+
+    def kept(path: str) -> bool:
+        above = path.split("/")[:-1]
+        inside = ("/".join(above[: i + 1]) for i in range(len(above)))
+        return not ignored(path, directory=False) and not any(
+            ignored(parent, directory=True) for parent in inside
+        )
+
+    return {path: text for path, text in files.items() if kept(path)}
 
 
 def _first(text: str | None) -> dict[str, Any]:
@@ -204,6 +245,7 @@ class _Loader:
             message = "too many charts inside each other; the rest is left out"
             self.out.warn(LEFT_OUT, message, name)
             return None
+        files = _without_ignored(files) if depth == 0 else files
         about = _first(files.get("Chart.yaml"))
         if not about:
             self.out.warn(LEFT_OUT, "Chart.yaml cannot be read", f"{name}/Chart.yaml")
@@ -421,7 +463,7 @@ class _Render:
             name = f"{chart.path}/{path}".removeprefix("./")
             self.out.files.add(name.partition("!")[0])
             last = path.rpartition("/")[2]
-            silent = library or last.startswith("_") or last == "NOTES.txt" or "/tests/" in path
+            silent = library or last.startswith("_") or last == "NOTES.txt"
             self.pages.append(_Page(f"{base}/{path}", name, text, None if silent else context))
         return context
 
