@@ -428,6 +428,13 @@ _ALL: Final[tuple[Fact, ...]] = (
         "https://docs.kernel.org/6.16/scheduler/sched-bwc.html",
         "the Linux kernel's default period",
     ),
+    _assumed(
+        "container.machine_vcpus",
+        4,
+        "vCPUs",
+        "CPUs of the machine under a container with a CPU limit",
+        "small machines for containers have 2 to 8; twice the limit when that is more",
+    ),
     _doc(
         "cluster_autoscaler.scan_s", 10, "s", "How often it looks for pods without a node", _EKS_CAS
     ),

@@ -321,6 +321,23 @@ came before it are summed up in its entry.
   are ready. Before, a group grew up to two steps late and pods were read every 20 s instead of 15. The
   length of a queue leaves out the messages that are being worked on, an instance that came late in a
   period counts for the part it was there, and a pod that waited for a node starts when it has one.
+- `tools/realism` reads what one request costs without the queues of the run that measures it, and lets
+  only the work that varies vary. Its predictions for a single API server were 8 to 12% too long, of
+  which 4 to 5% are left.
+- The Over time table and the steady response times give the same 95th percentile for containers with a CPU
+  limit and for lines behind heavy requests. Over time worked with the average and the variance alone.
+- The range near the limit holds for requests that take long. Ten minutes that see a hundred requests see one
+  queue and not a hundred independent ones, and it is mostly shorter than the average. A queue that
+  has grown by chance stays uncertain while it shrinks, and long requests take their time to settle
+  below 90% load too. For a week with 11 s of CPU time a request the range held 67% of ten-minute
+  measurements, now 78 to 81%.
+- Percentiles of containers with a CPU limit follow what the limit does: most requests are not stopped,
+  a few stand still for several periods, and long requests are stopped more often than short ones.
+  Medians were up to 60% too high and the slowest 1% up to a quarter too fast. The average delay
+  counts work that is still running when a period ends, and the CPUs of the machine.
+- Quick requests in a line for several CPUs (`order: in_order`) no longer wait as if every rare heavy
+  request held all of them. With one request in a hundred that takes fifty times as long, on four CPUs
+  at 60%, the wait was 70% too long. Medians and high percentiles behind such work follow too.
 - Burstable databases (T3, T4g, Aurora too) and EKS nodes pay for the CPU time a load takes above their
   baseline, as machines do. A `db.t4g.medium` that uses one of its two vCPUs is $32.85 a month more
   in Mumbai. The T8i and T9g families are known.

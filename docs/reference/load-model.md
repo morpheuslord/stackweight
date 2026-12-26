@@ -58,6 +58,16 @@ Coffman, Muntz and Trotter (1970) for one CPU, carried over to several and to ot
 `order: in_order` changes a group to first come, first served, which fits a program with one
 event loop.
 
+Served in order, work of very different sizes waits less on several CPUs than the formula above says.
+While a heavy request runs on one of four CPUs, the quick ones still have three. Everybody waits only
+when several heavy requests run at the same moment. So the work is split into quick and heavy requests,
+and the chances of every number of waiting requests are worked out together with the number of CPUs
+that heavy ones hold (the M/H2/c queue, solved with Neuts' matrix-geometric method, 1981). The average,
+the square and the cube of the wait come from it. For work that varies less than an exponential time
+the result is made shorter: with a short line by the time until the first of the CPUs is free, with
+a long one by `(1 + Cs²) / 2`. With one CPU the whole distribution is that of Pollaczek and Khinchine.
+Beyond 12 CPUs the gain is taken to be that of 12.
+
 ### A CPU limit
 
 A container with a limit of half a CPU is not half as fast. Linux lets it run at full speed, on as
@@ -66,8 +76,17 @@ many CPUs as it has threads, until it has used 50 ms of CPU time within
 begin. At a low load a request is not slowed at all; a burst stops dead. This applies to pods with
 a CPU limit and to ECS tasks with a CPU size. What one period cannot do is carried to the next
 (Lindley's recursion); Spitzer's identity (1956) gives the chance and the average of what is
-carried, and from that follow how many requests stand still and for how long. Work that runs through
-many periods is never delayed more than by a CPU as slow as the limit, which is the upper bound.
+carried. One period is then followed from its start: when its CPU time is used up, how long nothing
+runs after that, and how much work stands still. Requests that all start again when a period begins
+share the CPUs of the machine, which are taken to be four (`container.machine_vcpus`) or twice the
+limit.
+
+A request is held up in three ways. It may arrive while nothing runs and wait for the next period. It may
+be longer than the CPU time of a period, and then it is stopped also when nobody else is there: 120 ms of
+work take three periods with half a CPU. And others may use the CPU time with it, so that it is stopped
+more often, the longer it is and the more there are. So most requests are not held up by others at all,
+and a few stand still for many periods; the percentiles come from the three together. Work that runs
+through many periods is never delayed more than by a CPU as slow as the limit, which is the upper bound.
 
 It takes for granted that requests run in parallel, on threads or processes. A program with one
 event loop can't use more than one CPU at a time: set `order: in_order` for it.
@@ -157,15 +176,24 @@ steady state: the times are `null` and `limited_by` names the limit.
 Close to full, a queue lives from chance. Two measurements of the same system at 95% can differ by
 half. Where something on an action's way is more than 85% busy, the result therefore says
 `certain: false` and gives a low and a high end as well. Eight of ten measurements of ten minutes
-should fall between them. The width has two parts for the time spent queueing, and one for all of it:
+should fall between them. Four things make a measurement differ from the figure:
 
-- chance: a relative standard deviation of `2 sqrt((Ca² + Cs²) / 2) / ((1 - p) sqrt(n))` for `n`
-  requests at one instance (Whitt, 1989, "Planning queueing simulations");
+- chance over a long time: a relative standard deviation of `2 sqrt((Ca² + Cs²) / 2) / ((1 - p) sqrt(n))`
+  for `n` requests at one instance (Whitt, 1989, "Planning queueing simulations"), which grows with
+  requests of very different sizes;
+- chance over a short time: requests that share a queue are not independent. When ten minutes hold few
+  requests, they all meet about the same queue, and the measurement varies as much as
+  [the part of the queue that is chance](#a-queue-that-is-nearly-full). In between, the variation
+  falls as the queue is replaced by others. Several instances with a queue each even it out;
 - the model's own error against simulated systems this busy: 8%, or 20% while a backlog grows;
 - counting: the 95th percentile of `n` requests has a relative standard deviation of `sqrt(19 / n) / 3`
-  and their average one of `1 / sqrt(n)`, which matters when only a few requests come in ten minutes.
+  and their average one of `1 / sqrt(n)`.
 
-The first is never more than [the part of the queue that is chance](#a-queue-that-is-nearly-full).
+The time spent queueing is taken to vary like a gamma time with these together, so a range of few
+requests is not even: most measurements are shorter than the figure, a few much longer. The 95th
+percentile of all moments contains the longest queues, which most measurements of ten minutes never
+meet. For those it is a third of it in a line served in order, and three quarters on a shared CPU. A
+point of a chart that stands for several steps has the lowest and the highest end of them.
 
 It was checked on 60 random systems at 85% to 96% busy: 86% of the averages and 83% of the 95th
 percentiles of single runs were inside. The range does not cover what the definition gets wrong:
@@ -476,6 +504,7 @@ result lists the ones it used under `assumptions`.
 | `cluster_autoscaler.scan_s` | How often it looks for pods without a node | 10 s | [documented](https://docs.aws.amazon.com/eks/latest/best-practices/cas.html), read 2026-12-25 |
 | `cluster_autoscaler.unneeded_s` | How long a node must be unneeded before it is removed | 600 s | [documented](https://learn.microsoft.com/en-us/azure/aks/cluster-autoscaler), read 2026-12-25 |
 | `container.cpu_period_ms` | Time in which a container may use its CPU limit before it is paused | 100 ms | [documented](https://docs.kernel.org/6.16/scheduler/sched-bwc.html), read 2026-12-25. the Linux kernel's default period |
+| `container.machine_vcpus` | CPUs of the machine under a container with a CPU limit | 4 vCPUs | assumed. small machines for containers have 2 to 8; twice the limit when that is more |
 | `cosmos.read_ru_100kb` | Request units to read an item of 100 KB | 10 RU | [documented](https://learn.microsoft.com/en-us/azure/cosmos-db/key-value-store-cost), read 2026-12-25. without indexing, at session consistency or weaker |
 | `cosmos.read_ru_1kb` | Request units to read an item of 1 KB | 1 RU | [documented](https://learn.microsoft.com/en-us/azure/cosmos-db/key-value-store-cost), read 2026-12-25. without indexing, at session consistency or weaker |
 | `cosmos.write_ru_100kb` | Request units to write an item of 100 KB | 50 RU | [documented](https://learn.microsoft.com/en-us/azure/cosmos-db/key-value-store-cost), read 2026-12-25. without indexing, at session consistency or weaker |

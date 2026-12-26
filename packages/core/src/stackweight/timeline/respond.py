@@ -12,9 +12,19 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 
 from stackweight.timeline.awaiting import Reply
-from stackweight.timeline.distribution import Delayed, Fixed, Gamma, Mixed, Part, Sum, slowest
+from stackweight.timeline.distribution import (
+    Delayed,
+    Fixed,
+    Gamma,
+    Mixed,
+    Part,
+    Sum,
+    Transform,
+    slowest,
+)
 from stackweight.timeline.model import ActionModel, Leg, Station
 from stackweight.timeline.sharing import Shared, delay_variance
+from stackweight.timeline.sliced import Pauses
 
 __all__ = ["Busy", "Conditions", "distribution", "leg_moments", "leg_time", "moments"]
 
@@ -34,6 +44,9 @@ class Busy:
         certain: The part of ``stretch`` that everyone meets, because the crowd is there for sure.
         wait_scv: How much the wait of those that wait varies; 1 for an exponential time.
         residual_ms: The work a request found in service still needs, on average.
+        wait_shape: The transform of the wait of those that wait, over its average; None when
+            only the two figures above are known.
+        pauses: How a container with a CPU limit stands still, for its CPU.
     """
 
     use: float = 0.0
@@ -44,6 +57,8 @@ class Busy:
     certain: float = 0.0
     wait_scv: float = 1.0
     residual_ms: float = 0.0
+    wait_shape: Transform | None = None
+    pauses: Pauses | None = None
 
     @property
     def mean_ms(self) -> float:
@@ -99,7 +114,13 @@ def leg_time(
             busy.residual_ms or own / visits, busy.certain,
         )  # fmt: skip
         return *leg_moments(leg, stations, action, at), part
-    wait = Delayed(busy.chance, busy.wait_ms, busy.wait_scv)
+    if busy.pauses is not None:
+        own = station.work.get(action, 0.0)
+        held: Part = busy.pauses.part(base, own, leg.spread, visits)
+        if busy.backlog_ms > 0:
+            held = Sum((held, Fixed(visits * busy.backlog_ms)))
+        return *leg_moments(leg, stations, action, at), held
+    wait = Delayed(busy.chance, busy.wait_ms, busy.wait_scv, busy.wait_shape)
     base += visits * busy.backlog_ms
     mean = base + visits * wait.mean
     variance = own_variance + visits * wait.variance
@@ -143,6 +164,9 @@ def leg_moments(
             busy.residual_ms or own / visits, busy.certain,
         ) / (1 + leg.spread)  # fmt: skip
         return mean, leg.spread * mean * mean + delay
+    if busy.pauses is not None:
+        held = busy.pauses.part(base, station.work.get(action, 0.0), leg.spread, visits)
+        return held.mean + visits * busy.backlog_ms, held.variance
     if_waiting = busy.wait_ms
     wait = chance * if_waiting
     wait_variance = (1 + busy.wait_scv) * chance * if_waiting * if_waiting - wait**2

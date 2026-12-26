@@ -281,6 +281,7 @@ def settle(
     full_rate: float,
     step: float,
     room: float = math.inf,
+    wobbled: float = 0.0,
 ) -> Moved:
     """Move the number of requests in the system over one time step.
 
@@ -297,7 +298,7 @@ def settle(
         full_rate: Requests per second finished when all servers are busy.
         step: Length of the step in seconds.
         room: The most requests the system holds.
-
+        wobbled: How much of the queue was chance when the step started (:class:`Moved`).
     """
     if full_rate <= 0:
         there = present + step * arriving
@@ -357,8 +358,15 @@ def settle(
         there, busy, lost = moved((low + high) / 2)
         if busy >= 0.999:  # what is left of a long step is all rounding below that
             there = max(0.0, total - step * full_rate * busy)
-    if there > settled:  # a backlog, on top of the queue that is always there
-        return Moved(there, busy, lost, settled / there)
+    if there > settled:
+        # A queue that shrinks: how much it varies is known from how it came to be. Its mean square
+        # grows by the variance of what comes and goes, and falls with the drift.
+        square = present * present * (1 + wobbled * wobbled)
+        square += step * ((arriving - full_rate) * (present + there) + varies)
+        chance = math.sqrt(max(square / (there * there) - 1, 0.0))
+        if limited and there > _CROWDED * room:
+            chance = min(chance, wobbles_within(min(there, room), room))
+        return Moved(there, busy, lost, min(max(chance, settled / there), 1.0))
     wobble = wobbles(drift(there))
     if limited and there > _CROWDED * room:
         wobble = min(wobble, wobbles_within(min(there, room), room))

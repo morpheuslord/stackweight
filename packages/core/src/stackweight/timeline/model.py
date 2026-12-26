@@ -10,7 +10,7 @@ them.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any, Literal, Self
 
@@ -91,7 +91,7 @@ class Station:
         each = units / visits if visits > 0 else units
         self.square[action] = self.square.get(action, 0.0) + max(visits, 1e-12) * each * each
 
-    def mixed(self, rates: list[float]) -> tuple[float, float, float]:
+    def mixed(self, rates: Sequence[float]) -> tuple[float, float, float]:
         """Return the visits a second, the average work of one and its squared variation.
 
         Pieces of very different size on one station vary more than each kind does by
@@ -107,6 +107,17 @@ class Station:
             return 0.0, 0.0, self.spread
         mean = work / visits
         return visits, mean, max(0.0, (1 + self.spread) * square / visits / (mean * mean) - 1)
+
+    def kinds(self, rates: Sequence[float]) -> list[tuple[float, float, float]]:
+        """Return the visits a second, the average work and its squared variation, by action."""
+        out: list[tuple[float, float, float]] = []
+        for action, units in self.work.items():
+            visits = self.visits[action]
+            if rates[action] > 0 and visits > 0 and units > 0:
+                each = units / visits
+                spread = (1 + self.spread) * self.square[action] / visits / (each * each) - 1
+                out.append((rates[action] * visits, each, max(spread, 0.0)))
+        return out
 
 
 @dataclass(slots=True)

@@ -127,7 +127,7 @@ class Limits(Grouping):
             station.order = self._order(pool, "shared")
             if group.sliced and station.order == "shared":
                 station.order, station.fact = "sliced", "container.cpu_period_ms"
-                self.facts.add("container.cpu_period_ms")
+                self.facts |= {"container.cpu_period_ms", "container.machine_vcpus"}
             sizes = group.cpu_credits
             if sizes is not None:
                 station.burst = Burst(

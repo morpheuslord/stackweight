@@ -77,6 +77,9 @@ JOBS_EACH = 5
 LOOKS_EVERY_S = 5.0
 """How often the queue is looked at for that."""
 
+LEAST_SPREAD = 0.05
+"""Standard deviation over the average of what is the same for every request."""
+
 LONGEST_S = 300.0
 """The longest run."""
 
@@ -268,8 +271,8 @@ def rest(stack: Stack) -> None:
     raise RuntimeError("the system does not come to rest")
 
 
-def cost_of(runner: Runner, seconds: float) -> Cost:
-    """Measure what one request costs, at a load that leaves most of the time idle."""
+def cost_of(runner: Runner, seconds: float, predictor: Predictor) -> Cost:
+    """Measure what one request costs, at a load that leaves some of the time idle."""
     stack, case = runner.stack, runner.case
     runner.play(case.low_rate, 2, 1)
     rest(stack)
@@ -297,9 +300,30 @@ def cost_of(runner: Runner, seconds: float) -> Cost:
     if case.path == "/cached":
         # Hits are most of the requests; the middle one shows the CPU time and the way.
         return Cost(api, db, max(0.0, sample.quantile((1 - share) / 2) - api), share)
-    # The median hardly sees the few requests that queued behind another one.
-    typical = sample.quantile(0.5) if case.path == "/slow" else sample.quantile(0.5) / 0.92
-    return Cost(api, db, max(0.0, typical - api - db), 1.0, ready)
+    cost = Cost(api, db, 0.0, 1.0, ready)
+    if case.workers:
+        return replace(cost, wait_ms=max(0.0, sample.quantile(0.5) / 0.92 - api))
+    return replace(
+        cost, wait_ms=waited(case, cost, sample.offered, sample.quantile(0.5), predictor)
+    )
+
+
+def waited(case: Case, cost: Cost, rate: float, median: float, predictor: Predictor) -> float:
+    """Return the time of a request that is neither CPU time nor a queue, in milliseconds.
+
+    Also at a low load some requests queue behind another one: with 15 ms of CPU time and 30
+    requests a second the database is half full. So the wait is what the median has on top of the
+    CPU times, their variation and the queues they make.
+    """
+    wait = max(median - cost.api_ms - cost.db_ms, 0.0)
+    for _ in range(12):
+        found = predictor.latency(definition(case, replace(cost, wait_ms=wait), rate))["p50"]
+        if found is None:
+            raise RuntimeError(f"{case.path} is full at {rate} requests a second")
+        before, wait = wait, max(wait + median - found, 0.0)
+        if abs(wait - before) < 0.01:
+            break
+    return wait
 
 
 def definition(
@@ -318,10 +342,15 @@ def definition(
         return _queue_definition(case, cost, rate, grows=grows)
     steps: list[dict[str, object]] = [{"do": "compute", "time": f"{cost.api_ms:.4f}ms"}]
     way = cost.wait_ms
+    # Only the work that is asked for varies, not what every request needs besides.
+    burnt = float(case.env.get("CPU_MS", "0")) if case.path in ("/cpu", "/page", "/cached") else 0.0
+    varies = (
+        max(SPREAD * min(burnt / cost.api_ms, 1.0), LEAST_SPREAD) if cost.api_ms > 0 else SPREAD
+    )
     query = {"do": "compute", "to": "aws_instance.db", "time": f"{cost.db_ms:.4f}ms"}
     if case.path == "/slow":  # its wait is the query, which holds a connection
         way = 1.0
-        held = f"{cost.db_ms + cost.wait_ms - way:.4f}ms"
+        held = f"{max(cost.db_ms + cost.wait_ms - way, 0.0):.4f}ms"
         steps.append({"do": "db_read", "to": "aws_instance.db", "wait": held})
     elif case.path == "/cached":
         steps.append({**query, "share": cost.missed if missed is None else missed, "on_miss": True})
@@ -335,12 +364,13 @@ def definition(
             "target": "aws_instance.api",
             "vcpus": min(case.api_cpus, 1.0),
             "order": "in_order",
-            "variability": SPREAD,
+            "variability": round(varies, 3),
             "connections": [{"to": "aws_instance.db", "per_instance": case.pool}],
         },
         {"target": "aws_instance.db", "vcpus": case.db_cpus, "variability": SPREAD},
     ]
-    return _document(rate, request, runtime, 0.3)
+    # A query that sleeps always takes as long; the way through the kernel does not.
+    return _document(rate, request, runtime, LEAST_SPREAD if case.path == "/slow" else 0.3)
 
 
 def _queue_definition(case: Case, cost: Cost, rate: float, *, grows: bool) -> str:
@@ -486,7 +516,7 @@ def measure(
         case.api_cpus, case.db_cpus, env, parent, workers=case.workers, cache_mb=case.cache_mb
     ) as stack:
         runner = Runner(stack, case, watch, options)
-        cost = cost_of(runner, options.seconds * 2)
+        cost = cost_of(runner, options.seconds * 2, predictor)
         print(f"{case.name}: {cost}", file=sys.stderr)  # noqa: T201
         if growing:
             limit, capacity = full_at(predictor.ask(definition(case, cost, 1.0)), 1.0)

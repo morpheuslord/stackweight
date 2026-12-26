@@ -45,11 +45,8 @@ from support.shape_simulator import Counted, Places, Program, World
 
 _LIMIT: Final = 0.15
 KNOWN: Final[dict[str, str]] = {
-    "event loops with rare heavy requests, 60% full": "waits in order behind work this uneven on "
-    "several CPUs are shorter than the approximation says",
     "queue, workers follow its length": "at 97% load the worst half minute of each run is "
     "compared with the average of all runs, which the model gives",
-    "pods of a quarter CPU, short requests, 70%": "the pauses of a CPU limit are approximated",
 }
 """Combinations that miss a target, and why; they may pass by chance."""
 _FROM: Final = 700_000

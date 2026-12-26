@@ -36,8 +36,6 @@ _BUCKETS: Final = 60
 _BUSY: Final = 0.9
 _LIMIT: Final = 0.15
 KNOWN: Final[dict[str, str]] = {
-    "week, 90%": "a request takes 50 s here, so ten minutes hold about 20 of them",
-    "week, 100%": "a request takes 50 s here, so ten minutes hold about 20 of them",
     "emptied cache, 300%": "the simulator stops before every request it let in is answered: 400 "
     "queries wait 48 minutes on average, and the slowest of those that come last are not counted",
     "half the group gone, 100%": "at exactly 100% it is chance when a backlog is gone",

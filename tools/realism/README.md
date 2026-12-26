@@ -65,7 +65,8 @@ is compared with a prediction for its own costs.
 
 1. A run at 30 requests a second measures what one request costs: the CPU time of each container
    from its control group, less what it uses with nothing to do, and the rest of the response
-   time.
+   time. That is what the median has on top of the CPU time and of the queues at that rate, which
+   half fill a database that needs 15 ms for a query.
 2. Those three figures, the CPU limits and the pool size go into a definition file, as anyone
    would write it (`definition()` in `run.py`). Nothing else about the system is given.
 3. Stackweight predicts the first limit, the requests a second at which it is full, the response

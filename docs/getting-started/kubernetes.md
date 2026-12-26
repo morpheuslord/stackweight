@@ -499,8 +499,8 @@ stackweight load packages/core/tests/fixtures/stacks/kubernetes/clouds/overlays/
 ...
 Response time in ms, steady load:
 ACTION  LOAD     PER S  IDLE  MEAN   P50   P95  P99
-browse  average     50  27.0  33.2  26.3  81.9  133
-browse  peak       100  27.0  41.9  29.8   116  176
+browse  average     50  27.0  31.1  25.1  67.5  137
+browse  peak       100  27.0  39.6  28.8   109  181
 
 Limits (2 of 2, the first to be full on top):
 RESOURCE                                         LIMIT  AVERAGE   PEAK  HOLDS UNTIL
@@ -510,18 +510,18 @@ Holds until: the multiple of the average load at which it is full, with every
 instance its scaling may add.
 
 Profile: spike, 1.6 h in steps of 4 s, peak 5x the average at 00:32
-Requests: 693,000, 174,440 failed (25.2%)
-Breaks first: kubernetes.kubernetes_deployment.store/catalog: CPU is over capacity from 00:31 for 33 min, needing 180% at the worst. Nothing adds instances.
+Requests: 693,000, 174,850 failed (25.2%)
+Breaks first: kubernetes.kubernetes_deployment.store/catalog: CPU is over capacity from 00:31 for 33 min, needing 221% at the worst. Nothing adds instances.
 
 ...
 What happens:
-  00:31  BREAKS  kubernetes.kubernetes_deployment.store/catalog: CPU is over capacity from 00:31 for 33 min, needing 180% at the worst. Nothing adds instances.
-                 try: kubernetes.kubernetes_deployment.store/catalog: run 6 instances instead of 2, 79.24 USD more per month: holds
+  00:31  BREAKS  kubernetes.kubernetes_deployment.store/catalog: CPU is over capacity from 00:31 for 33 min, needing 221% at the worst. Nothing adds instances.
+                 try: kubernetes.kubernetes_deployment.store/catalog: run 7 instances instead of 2, 79.24 USD more per month: holds
   00:31  BREAKS  kubernetes.kubernetes_deployment.store/frontend: CPU is over capacity from 00:31 for 4 s, needing 103% at the worst. Scaling reacts 4 s later and a new instance needs another 30 s to serve.
   00:32  BREAKS  browse: up to 100% of requests fail from 00:32 for 32 min.
 
 What holds together, 79.24 USD more per month:
-  1. kubernetes.kubernetes_deployment.store/catalog: run 6 instances instead of 2, 79.24 USD more per month
+  1. kubernetes.kubernetes_deployment.store/catalog: run 7 instances instead of 2, 79.24 USD more per month
   2. kubernetes.kubernetes_deployment.store/frontend: keep at least 8 instances ready before the rise (a scheduled action), at the same cost per month
 
 Cost of this time: 2.03 USD, 0.86 USD more than at the usual load
