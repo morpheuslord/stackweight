@@ -67,6 +67,9 @@ data against a server too.
 | `pnpm e2e`                                           | Playwright end-to-end and axe checks against `next start` in mock mode   |
 | `pnpm screenshots`                                   | Writes the main screens to `docs/assets/screenshots/*.png`               |
 
+`tsc` is TypeScript 7 (`@typescript/native` in `package.json`). typescript-eslint still needs the programming
+interface of version 6, so the package named `typescript` is TypeScript 6, for the lint rules only.
+
 CI runs install, lint, typecheck, unit tests, `pnpm audit --prod --audit-level high` and
 the build. The `End-to-end` workflow runs the Playwright suites in mock mode, and the
 `stack` project (`stack-smoke`, `rbac` and `history-live` in `tests/e2e`) against the
