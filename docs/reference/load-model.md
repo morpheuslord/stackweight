@@ -76,8 +76,16 @@ many CPUs as it has threads, until it has used 50 ms of CPU time within
 begin. At a low load a request is not slowed at all; a burst stops dead. This applies to pods with
 a CPU limit and to ECS tasks with a CPU size. What one period cannot do is carried to the next
 (Lindley's recursion); Spitzer's identity (1956) gives the chance and the average of what is
-carried, and from that follow how many requests stand still and for how long. Work that runs through
-many periods is never delayed more than by a CPU as slow as the limit, which is the upper bound.
+carried. One period is then followed from its start: when its CPU time is used up, how long nothing
+runs after that, and how much work stands still. Requests that all start again when a period begins
+share the CPUs of the machine, which are taken to be four (`container.machine_vcpus`) or twice the
+limit.
+
+A request is held up in two ways. It may arrive while nothing runs and wait for the next period. And it
+may be stopped while it runs, the more often the longer its own work is and the more requests use the
+CPU time with it. So most requests are not held up at all, and a few stand still for many periods; the
+percentiles come from the two together. Work that runs through many periods is never delayed more than
+by a CPU as slow as the limit, which is the upper bound.
 
 It takes for granted that requests run in parallel, on threads or processes. A program with one
 event loop can't use more than one CPU at a time: set `order: in_order` for it.
@@ -438,6 +446,7 @@ result lists the ones it used under `assumptions`.
 | `cluster_autoscaler.scan_s` | How often it looks for pods without a node | 10 s | [documented](https://docs.aws.amazon.com/eks/latest/best-practices/cas.html), read 2026-12-25 |
 | `cluster_autoscaler.unneeded_s` | How long a node must be unneeded before it is removed | 600 s | [documented](https://learn.microsoft.com/en-us/azure/aks/cluster-autoscaler), read 2026-12-25 |
 | `container.cpu_period_ms` | Time in which a container may use its CPU limit before it is paused | 100 ms | [documented](https://docs.kernel.org/6.16/scheduler/sched-bwc.html), read 2026-12-25. the Linux kernel's default period |
+| `container.machine_vcpus` | CPUs of the machine under a container with a CPU limit | 4 vCPUs | assumed. small machines for containers have 2 to 8; twice the limit when that is more |
 | `cosmos.read_ru_100kb` | Request units to read an item of 100 KB | 10 RU | [documented](https://learn.microsoft.com/en-us/azure/cosmos-db/key-value-store-cost), read 2026-12-25. without indexing, at session consistency or weaker |
 | `cosmos.read_ru_1kb` | Request units to read an item of 1 KB | 1 RU | [documented](https://learn.microsoft.com/en-us/azure/cosmos-db/key-value-store-cost), read 2026-12-25. without indexing, at session consistency or weaker |
 | `cosmos.write_ru_100kb` | Request units to write an item of 100 KB | 50 RU | [documented](https://learn.microsoft.com/en-us/azure/cosmos-db/key-value-store-cost), read 2026-12-25. without indexing, at session consistency or weaker |

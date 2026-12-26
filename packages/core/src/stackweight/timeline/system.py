@@ -35,7 +35,7 @@ from stackweight.timeline.queueing import (
     wait_scv,
 )
 from stackweight.timeline.respond import Busy, Conditions, leg_moments, moments
-from stackweight.timeline.sliced import Standstill, standstill
+from stackweight.timeline.sliced import Pauses, Standstill, standstill
 from stackweight.timeline.unlike import Line, Mix, line_for, longer, split
 
 __all__ = ["Outcome", "System"]
@@ -994,14 +994,13 @@ class System:
     ) -> None:  # fmt: skip
         """Turn a queue's length into the time a container with a CPU limit stands still."""
         usual = _usual(demanded)
-        found = standstill(limit, work, spread, usual, value_of("container.cpu_period_ms") / 1000)
+        found = _standstill(limit, work, spread, usual)
         finished = used * limit / work
         waiting = max(0.0, present - used * limit)
-        random = min(waiting, usual * limit / work * found.chance * found.mean)
-        busy.use, busy.chance = used, max(found.chance, 1e-12)
-        busy.wait_ms = random / finished * 1000 / busy.chance
-        busy.wait_scv = found.spread
-        busy.backlog_ms = (waiting - random) / finished * 1000
+        random = min(waiting, usual * limit / work * found.delay) / finished * 1000
+        busy.use, busy.chance, busy.wait_ms = used, 1.0, random
+        busy.pauses = Pauses.of(found, limit, work * 1000, spread, usual, random)
+        busy.backlog_ms = waiting / finished * 1000 - random
         busy.stretch, busy.certain = waiting / (used * limit), 0.0
 
     # Workers and functions -------------------------------------------------------------------
@@ -1106,7 +1105,7 @@ class System:
         if cpu is not None:
             station, busy = self.model.stations[cpu], self.busy[cpu]
             each = max(cpu_ms, 1e-9)
-            queued = 0.0
+            queued, found = 0.0, None
             if finished > 0:
                 needed = waiting_ms + cpu_ms + sum(own for own, _ in behind.values())
                 # The queue at the CPU is that of exponential work, scaled by the spread; it
@@ -1118,12 +1117,11 @@ class System:
                 queued = min(queued, max(places / finished * 1000 - needed, 0.0))
                 station = self.model.stations[cpu]
                 if station.order == "sliced":
-                    found = standstill(
+                    found = _standstill(
                         speed / together / 1000, cpu_ms / 1000, 2 * spread - self.arrival_scv,
                         min((finished * cpu_ms + rest_ms) / speed, 0.99),
-                        value_of("container.cpu_period_ms") / 1000,
                     )  # fmt: skip
-                    queued = min(queued, found.chance * found.mean * 1000)
+                    queued = min(queued, found.delay * 1000)
             at_cpu = cpu_ms + self._share_wait(cpu, cpu_ms, behind, queued, here, places * count)
             busy.stretch = max(0.0, at_cpu / each - 1) if finished > 0 else 0.0
             busy.use = min(1.0, (finished * cpu_ms + rest_ms) / speed) if speed > 0 else 1.0
@@ -1138,6 +1136,10 @@ class System:
             work = 2 * spread - self.arrival_scv
             busy.wait_scv = wait_scv(busy.use, work)
             busy.residual_ms = each * (1 + work) / 2
+            busy.pauses = None
+            if found is not None and busy.stretch > 1e-9:
+                limit = speed / together / 1000
+                busy.pauses = Pauses.of(found, limit, each, work, busy.use, busy.stretch * each)
             self.use[cpu] = (arriving * cpu_ms + rest_ms) / (self.capacity[cpu] * together)
             self.lost[cpu] = dropped
             self.used[cpu] = (finished * count + extra) * cpu_ms + rest_ms * count
@@ -1470,13 +1472,18 @@ class System:
                     kept[i] *= share
 
 
+def _standstill(limit: float, work: float, spread: float, use: float) -> Standstill:
+    """Return how a container with a CPU limit stands still, with the kernel's usual period."""
+    period = value_of("container.cpu_period_ms") / 1000
+    return standstill(limit, work, spread, use, period, value_of("container.machine_vcpus"))
+
+
 def _sliced_level(limit: float, work: float, spread: float, use: float) -> float:
     """Return the average number of requests in a container with a CPU limit."""
-    period = value_of("container.cpu_period_ms") / 1000
     use = min(use, 0.999)
-    found: Standstill = standstill(limit, work, spread, use, period)
+    found = _standstill(limit, work, spread, use)
     # The formula stops short of a full limit; from there on the queue grows as any other.
-    return use * limit * (1 + found.chance * found.mean / work) if use < 0.999 else math.inf
+    return use * limit * (1 + found.delay / work) if use < 0.999 else math.inf
 
 
 def _level_in_line(servers: int, mix: Mix, spread: float, use: float) -> float:

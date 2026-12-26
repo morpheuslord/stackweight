@@ -286,6 +286,10 @@ came before it are summed up in its entry.
 
 ### Fixed
 
+- Percentiles of containers with a CPU limit follow what the limit does: most requests are not stopped,
+  a few stand still for several periods, and long requests are stopped more often than short ones.
+  Medians were up to 60% too high and the slowest 1% up to a quarter too fast. The average delay
+  counts work that is still running when a period ends, and the CPUs of the machine.
 - Quick requests in a line for several CPUs (`order: in_order`) no longer wait as if every rare heavy
   request held all of them. With one request in a hundred that takes fifty times as long, on four CPUs
   at 60%, the wait was 70% too long. Medians and high percentiles behind such work follow too.
