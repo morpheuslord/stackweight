@@ -153,12 +153,8 @@ def leg_moments(
         ) / (1 + leg.spread)  # fmt: skip
         return mean, leg.spread * mean * mean + delay
     if busy.pauses is not None:
-        waits, stops, varies = busy.pauses.moments(
-            station.work.get(action, 0.0), leg.spread, visits
-        )
-        # Longer work is stopped more often, so the two grow together.
-        varies += leg.spread * (base + stops) ** 2
-        return base + stops + waits + visits * busy.backlog_ms, varies
+        held = busy.pauses.part(base, station.work.get(action, 0.0), leg.spread, visits)
+        return held.mean + visits * busy.backlog_ms, held.variance
     if_waiting = busy.wait_ms
     wait = chance * if_waiting
     wait_variance = (1 + busy.wait_scv) * chance * if_waiting * if_waiting - wait**2

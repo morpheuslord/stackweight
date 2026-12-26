@@ -59,25 +59,22 @@ def test_few_requests_carry_most_of_the_delay(
     assert high / 1000 == pytest.approx(times[int(0.95 * len(times))], rel=0.15)
 
 
-def test_the_quick_figures_are_those_of_the_distribution() -> None:
+def test_the_average_is_that_of_the_transform() -> None:
     found = standstill(0.5, 0.02, 1.0, 0.7, 0.1)
-    pauses = Pauses.of(found, 0.5, 20.0, 1.0, 0.7, found.delay * 1000)
-    held = pauses.part(25.0, 20.0, 1.0)
-    waits, stops, varies = pauses.moments(20.0, 1.0)
-    assert 25 + waits + stops == pytest.approx(held.mean, rel=0.01)
-    assert varies + (25 + stops) ** 2 == pytest.approx(held.variance, rel=0.07)
+    held = Pauses.of(found, 0.5, 20.0, 1.0, 0.7, found.delay * 1000).part(25.0, 20.0, 1.0)
     transform = held.transform()
     assert transform is not None
     small = 1e-7
     assert (1 - transform(complex(small))).real / small == pytest.approx(held.mean, rel=0.01)
 
 
-def test_a_longer_request_is_stopped_more_often() -> None:
-    found = standstill(0.5, 0.02, 1.0, 0.7, 0.1)
-    pauses = Pauses.of(found, 0.5, 20.0, 1.0, 0.7, found.delay * 1000)
-    (door, short, _), (same, long, _) = pauses.moments(5.0, 0.0), pauses.moments(50.0, 0.0)
-    assert door == same
-    assert long == pytest.approx(10 * short)
+def test_long_work_stops_itself() -> None:
+    """130 ms of work on half a CPU: at least 50 ms a period, so two stops or three periods."""
+    found = standstill(0.5, 0.13, 0.05, 0.05, 0.1)
+    held = Pauses.of(found, 0.5, 130.0, 0.0, 0.05, found.delay * 1000).part(130.0, 130.0, 0.0)
+    assert 130 + 1.5 * 50 < held.mean < 130 + 2.2 * 50
+    short = Pauses.of(found, 0.5, 130.0, 0.0, 0.05, found.delay * 1000).part(40.0, 40.0, 0.0)
+    assert short.mean < 45
 
 
 def test_a_container_that_is_hardly_used_never_stands_still() -> None:

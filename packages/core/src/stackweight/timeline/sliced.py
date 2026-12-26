@@ -13,11 +13,12 @@ standstill lasts then, and how much work stands still on average. Work left over
 left over, so Little's law gives the average delay.
 
 A request is held up in two ways. It may arrive during a standstill and wait for the end of it.
-And it may be stopped while it runs, once or many times: the more often the longer its own work
-is, and the more requests use the CPU time with it. :class:`Pauses` puts the two together. The
-number of stops is a Poisson number around a level that differs from one crowd to the next, as the
-delay on a shared CPU does (:mod:`stackweight.timeline.sharing`), so most requests are not held up
-at all while a few stand still for many periods.
+And it may be stopped while it runs. With half a CPU 120 ms of work take three periods also when
+nobody else is there, and that is certain (:func:`_alone`). The more requests use the CPU time with
+it, the more often it is stopped besides. How often is a Poisson number around a level that differs
+from one crowd to the next, as the delay on a shared CPU does
+(:mod:`stackweight.timeline.sharing`), so most requests are not held up by others at all while a few
+stand still for many periods. :class:`Pauses` puts the three together.
 """
 
 from __future__ import annotations
@@ -86,10 +87,13 @@ class Pauses:
         share: The part of requests that arrive during a standstill.
         length: The average length of one.
         spread: The squared coefficient of variation of that length.
-        slower: The time a request is stopped, over its own CPU time.
+        slower: The time a request is stopped because of others, over its own CPU time.
         carried: The chance that a period begins with work left over.
         changes: How many times the crowd becomes another one while a request is there, for one of
             a millisecond.
+        limit: The limit in CPUs.
+        allowed: The CPU time of a period.
+        rest: How long the container stands still after a request that used it up by itself.
     """
 
     share: float
@@ -98,10 +102,19 @@ class Pauses:
     slower: float
     carried: float
     changes: float
+    limit: float
+    allowed: float
+    rest: float
 
     @staticmethod
     def of(
-        found: Standstill, limit: float, work: float, spread: float, use: float, delay: float
+        found: Standstill,
+        limit: float,
+        work: float,
+        spread: float,
+        use: float,
+        delay: float,
+        period: float = 100.0,
     ) -> Pauses:
         """Put them together for requests that are held up for ``delay`` on average.
 
@@ -112,11 +125,14 @@ class Pauses:
             spread: The squared coefficient of variation of that work.
             use: The share of the limit in use.
             delay: How long an average request is held up.
+            period: Time after which the CPU time is given again.
         """
         length = found.length * 1000
         arrives = found.share * length * (1 + found.spread) / 2
         # A shorter queue than usual: both ways to be held up are rarer.
         rarer = min(1.0, delay / (found.delay * 1000)) if found.delay > 0 else 0.0
+        allowed, rest = limit * period, max(1 - limit, 0.0) * period
+        itself = rest * _alone_on_average(work, spread, limit, allowed)
         servers = max(1, math.ceil(limit - 1e-9))
         slack = 1 - min(use, 0.995)
         longer = 1 + erlang_c(servers, 1 - slack) / (servers * slack)
@@ -124,10 +140,13 @@ class Pauses:
             found.share * rarer,
             length,
             found.spread,
-            max(delay - arrives * rarer, 0.0) / work,
+            max(delay - itself - arrives * rarer, 0.0) / work,
             found.carried,
             # As at a CPU that is as slow as the limit: Ott's limit for long work (1984).
             longer * servers * slack * slack / (work * (1 + spread) / 2),
+            limit,
+            allowed,
+            rest,
         )
 
     def _crowds(self, work: float) -> float:
@@ -141,25 +160,6 @@ class Pauses:
         seen = work * self.changes
         kept = 1 - seen / 3 if seen < 1e-3 else 2 * (math.exp(-seen) - 1 + seen) / (seen * seen)
         return (2 - self.carried) / self.carried * kept
-
-    def moments(
-        self, work: float, spread: float, visits: float = 1.0
-    ) -> tuple[float, float, float]:
-        """Return the average wait at the door, the average time stopped, and their variance.
-
-        What the variance leaves out is that longer work is stopped for longer.
-
-        Args:
-            work: Its average CPU time.
-            spread: The squared coefficient of variation of that time.
-            visits: How often it arrives.
-        """
-        stops = work * self.slower
-        waits = self.share * self.length * (1 + self.spread) / 2
-        square = self.share * (self.length * (1 + self.spread)) ** 2 / 3
-        variance = visits * (square - waits * waits) + stops * self.length * (1 + self.spread)
-        variance += self._crowds(work * (1 + spread)) * stops * stops * (1 + spread)
-        return visits * waits, stops, variance
 
     def part(self, base: float, work: float, spread: float, visits: float = 1.0) -> Held:
         """Return the time of a request that takes ``base`` with nothing else running.
@@ -177,10 +177,13 @@ class Pauses:
                 base * base * size.variance,
                 work * size.mean * self.slower,
                 self._crowds(work * size.mean),
+                _alone(work * size.mean, work * math.sqrt(size.variance), self.limit, self.allowed)
+                if self.rest > 0
+                else 0.0,
             )
             for size in sizes(spread)
         )
-        return Held(classes, self.share, self.length, self.spread, visits)
+        return Held(classes, self.share, self.length, self.spread, self.rest, visits)
 
 
 @dataclass(frozen=True, slots=True)
@@ -189,23 +192,26 @@ class Held:
 
     Attributes:
         classes: For each size: its share, average time and variance with nothing else running, how
-            long it is stopped on average, and how much that varies with the crowd.
+            long others stop it on average, how much that varies with the crowd, and how often it
+            stops itself.
         share: The part of requests that arrive during a standstill.
         length: The average length of a standstill.
         spread: The squared coefficient of variation of that length.
+        rest: How long one lasts that a request has caused by itself.
         visits: How often a request arrives.
     """
 
-    classes: tuple[tuple[float, float, float, float, float], ...]
+    classes: tuple[tuple[float, float, float, float, float, float], ...]
     share: float
     length: float
     spread: float
+    rest: float = 0.0
     visits: float = 1.0
 
     @property
     def mean(self) -> float:
         """The average."""
-        stops = sum(share * (time + stopped) for share, time, _, stopped, _ in self.classes)
+        stops = sum(c[0] * (c[1] + c[3] + c[5] * self.rest) for c in self.classes)
         return stops + self.visits * self.share * self.length * (1 + self.spread) / 2
 
     @property
@@ -213,10 +219,12 @@ class Held:
         """The variance."""
         each = self.length * (1 + self.spread)
         first = second = 0.0
-        for share, time, varies, stopped, crowds in self.classes:
-            whole = time + stopped
+        for share, time, varies, stopped, crowds, itself in self.classes:
+            whole = time + stopped + itself * self.rest
             first += share * whole
-            grown = varies * (whole / time) ** 2 if time > 0 else 0.0
+            grown = varies * ((time + stopped) / time) ** 2 if time > 0 else 0.0
+            part = itself - math.floor(itself)
+            grown += part * (1 - part) * self.rest * self.rest
             second += share * (whole * whole + grown + stopped * each + crowds * stopped * stopped)
         waits = self.share * each / 2
         return second - first * first + self.visits * (self.share * each * each / 3 - waits * waits)
@@ -229,30 +237,72 @@ class Held:
     def transform(self) -> Transform | None:
         """Return the transform: the wait at the door times that of the stopped work."""
         exp, log = cmath.exp, cmath.log
-        length, share, visits = self.length, self.share, self.visits
+        length, share, visits, rest = self.length, self.share, self.visits, self.rest
         fits = 1 / self.spread
         scale = length * self.spread
-        terms: list[tuple[float, float, float, float, float, float]] = []
-        for part, time, varies, stopped, crowds in self.classes:
+        terms: list[tuple[float, float, float, float, float, float, int, float]] = []
+        for part, time, varies, stopped, crowds, itself in self.classes:
             rigid = varies <= 1e-9 * time * time
             stops = stopped / length
             terms.append((
                 part, time if rigid else varies / time, 0.0 if rigid else -time * time / varies,
                 stops, crowds * stops, -1 / crowds if crowds > 1e-9 else 0.0,
+                math.floor(itself), itself - math.floor(itself),
             ))  # fmt: skip
 
         def product(s: complex) -> complex:
             # A standstill, and what is left of one at a random moment of it.
             going = 1 - exp(-fits * log(1 + s * scale))
+            alone = exp(-s * rest)
             total = 0j
-            for part, size, power, stops, mixed, turns in terms:
+            for part, size, power, stops, mixed, turns, sure, more in terms:
                 own = exp(power * log(1 + s * size)) if power else exp(-s * size)
                 own *= exp(turns * log(1 + mixed * going)) if turns else exp(-stops * going)
+                if sure or more:
+                    own *= alone**sure * (1 - more + more * alone)
                 total += part * own
             door = 1 - share + share * going / (s * length)
             return total * (door if visits == 1 else exp(visits * log(door)))
 
         return product
+
+
+def _alone(work: float, deviation: float, limit: float, allowed: float) -> float:
+    """Return how often a request uses up the CPU time of a period by itself, on average.
+
+    It does so once when the work is more than ``allowed`` and the period has not ended before. For
+    ``limit`` of all requests one ends meanwhile, which gives them a part of ``allowed`` for free.
+
+    Args:
+        work: Its average CPU time.
+        deviation: The standard deviation of that, evenly spread around it.
+        limit: The limit in CPUs, below 1.
+        allowed: The CPU time of a period.
+    """
+    low = max(work - math.sqrt(3) * deviation, 0.0) / allowed
+    high = max((work + math.sqrt(3) * deviation) / allowed, low + 1e-9)
+    if high <= 1:
+        return 0.0
+    wide = high - low
+
+    def stopped(size: float) -> float:
+        """Return the sum of the stops of all sizes up to this one: a staircase, added up."""
+        steps = math.floor(size)
+        return steps * (steps - 1) / 2 + steps * (size - steps)
+
+    first = (stopped(high) - stopped(low)) / wide
+    part = (max(high - 1, 0.0) ** 2 - max(low - 1, 0.0) ** 2) / 2 / wide
+    return (1 - limit) * first + limit * part
+
+
+def _alone_on_average(work: float, spread: float, limit: float, allowed: float) -> float:
+    """Return the same over requests of all sizes."""
+    if limit >= 1 or work <= 0:
+        return 0.0
+    return sum(
+        size.share * _alone(work * size.mean, work * math.sqrt(size.variance), limit, allowed)
+        for size in sizes(spread)
+    )
 
 
 def standstill(
@@ -312,9 +362,9 @@ def _standstill(
     # Whatever shares a CPU evenly is met at every point of its work with the same chance, so what
     # it has left is that of a renewal process seen at a random moment.
     held = frozen / (work * (1 + spread) / 2)
-    return Standstill(
-        min(held / arriving, _smooth(limit, work, use, period)), share, length, varies, chance
-    )
+    delay = min(held / arriving, _smooth(limit, work, use, period))
+    itself = (1 - limit) * period * _alone_on_average(work, spread, limit, allowed)
+    return Standstill(max(delay, itself), share, length, varies, chance)
 
 
 def _carried(

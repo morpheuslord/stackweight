@@ -495,8 +495,8 @@ stackweight load packages/core/tests/fixtures/stacks/kubernetes/clouds/overlays/
 ...
 Response time in ms, steady load:
 ACTION  LOAD     PER S  IDLE  MEAN   P50   P95  P99
-browse  average     50  27.0  31.1  25.1  68.0  132
-browse  peak       100  27.0  39.6  28.8   105  184
+browse  average     50  27.0  31.1  25.1  67.5  137
+browse  peak       100  27.0  39.6  28.8   109  181
 
 Limits (2 of 2, the first to be full on top):
 RESOURCE                                         LIMIT  AVERAGE   PEAK  HOLDS UNTIL

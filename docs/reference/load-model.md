@@ -81,11 +81,12 @@ runs after that, and how much work stands still. Requests that all start again w
 share the CPUs of the machine, which are taken to be four (`container.machine_vcpus`) or twice the
 limit.
 
-A request is held up in two ways. It may arrive while nothing runs and wait for the next period. And it
-may be stopped while it runs, the more often the longer its own work is and the more requests use the
-CPU time with it. So most requests are not held up at all, and a few stand still for many periods; the
-percentiles come from the two together. Work that runs through many periods is never delayed more than
-by a CPU as slow as the limit, which is the upper bound.
+A request is held up in three ways. It may arrive while nothing runs and wait for the next period. It may
+be longer than the CPU time of a period, and then it is stopped also when nobody else is there: 120 ms of
+work take three periods with half a CPU. And others may use the CPU time with it, so that it is stopped
+more often, the longer it is and the more there are. So most requests are not held up by others at all,
+and a few stand still for many periods; the percentiles come from the three together. Work that runs
+through many periods is never delayed more than by a CPU as slow as the limit, which is the upper bound.
 
 It takes for granted that requests run in parallel, on threads or processes. A program with one
 event loop can't use more than one CPU at a time: set `order: in_order` for it.
