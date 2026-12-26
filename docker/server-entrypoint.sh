@@ -20,6 +20,8 @@ case "$command" in
     esac
     # Migrations ran above (or were turned off); the application must not run them again.
     export MIGRATE_ON_START=false
+    # Connections are kept longer than a proxy in front keeps them (Caddy: 2 minutes), so that
+    # the proxy never sends a request on one that is being closed here.
     exec uvicorn stackweight_server.main:create_app \
       --factory \
       --host 0.0.0.0 \
@@ -28,6 +30,7 @@ case "$command" in
       --proxy-headers \
       --forwarded-allow-ips "${FORWARDED_ALLOW_IPS:-127.0.0.1}" \
       --no-server-header \
+      --timeout-keep-alive 130 \
       "$@"
     ;;
   worker)

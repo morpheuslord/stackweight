@@ -11,6 +11,8 @@ came before it are summed up in its entry.
 
 ### Fixed
 
+- The API closed idle connections after five seconds, just before a proxy or the agent sent the next request
+  on one. It keeps them longer than Caddy does.
 - Two tabs with the same load definition: the second save silently took back what the first one changed. It
   is refused now and says which version was saved meanwhile; saving again puts it on top.
 - Two people who changed two different settings of a project or an organisation in the same moment: the
