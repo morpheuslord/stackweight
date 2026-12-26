@@ -2261,18 +2261,22 @@ class System:
         high = max(elastic.high * self.factor[p], 1e-9)
         prepared = min(self.kept[p], high)  # whether requests come or not
         before = max(self.ready[p], prepared)
-        room = high
+        room, late = high, 0.0
         if length is not None and elastic.grow is not None:
             if pool.backlog_only and any(self.actions[i].queues for i in here):
                 high = min(high, pace.most)
-                room = min(high, max(before, pace.start) + length * pace.per_min / 60)
+                begin, more = min(max(before, pace.start), high), length * pace.per_min / 60
+                room = min(high, begin + more)
+                # They come evenly, so for a part of the step there are fewer than at its end.
+                short = max(min(need, room) - begin, 0.0)
+                late = short * short / more / 2
             else:
                 room = min(
                     high, before + max(elastic.grow * length, value_of("lambda.scale_per_10s"))
                 )
         # Runs come and go at random, so some requests meet a full limit well before the average
         # reaches it (Erlang's loss formula). Work from a queue waits for its turn instead.
-        share = 1.0 if need <= room or need <= 0 else room / need
+        share = 1.0 if need <= room - late or need <= 0 else (min(need, room) - late) / need
         if not pool.backlog_only and need > high - 4 * math.sqrt(high):
             share = min(share, 1 - _refused(high, need))
         requests = sum(flow[i] for i in users)

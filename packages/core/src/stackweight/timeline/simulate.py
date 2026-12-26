@@ -481,6 +481,11 @@ class _Simulation:
                                 repeats=timing.repeats)  # fmt: skip
                 self.keepers[p], self.system.kept[p] = keeper, keeper.ready
         self.elastic_paid = [p.instances for p in model.pools]
+        self.is_paced = any(
+            p.backlog_only and p.group.elastic is not None and p.group.elastic.grow is not None
+            for p in model.pools
+        )
+        """Whether something grows by so many a minute while messages wait."""
         self.kept_warm: dict[int, deque[tuple[float, float]]] = {}
         self.quiet: dict[int, float] = {}
         self.failing = [0.0] * len(model.actions)
@@ -553,8 +558,9 @@ class _Simulation:
         if _turns(self.before, rows[:1]):
             self.turned = now
         while at < len(rows):
-            part = rows[at : at + calm] if groups else rows
-            if groups and (any(s.is_moving for s in groups) or _turns(self.before, part)):
+            scales = bool(groups) or self.is_paced
+            part = rows[at : at + calm] if scales else rows
+            if scales and (any(s.is_moving for s in groups) or _turns(self.before, part)):
                 part = part[:quick]
             count = len(part)
             row = part[0] if count == 1 else [math.fsum(c) / count for c in zip(*part, strict=True)]

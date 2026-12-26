@@ -345,6 +345,16 @@ def test_a_queue_never_gets_more_runs_than_its_maximum(tmp_path: Path) -> None:
     assert max(pool.oldest_s or [0]) > 600, "80 a second come and 40 are done"
 
 
+def test_a_queue_waits_while_its_runs_grow(tmp_path: Path) -> None:
+    """From 40 runs to 400 at 300 a minute takes 72 s, in which half of the 360 are missing."""
+    request = """runs_on: aws_lambda_function.api
+    request: {steps: [{do: queue_message, to: aws_sqs_queue.jobs, wait: 0ms},
+                      {do: compute, time: 1s}]}"""
+    code = FUNCTION + SOURCE.format(settings="")
+    timeline = play(tmp_path, code, 40, "ramp:to=10,rise=1s,at=590,duration=30m,step=60s", request)
+    assert max(function(timeline).waiting or [0]) == pytest.approx(360 * 72 / 2, rel=0.15)
+
+
 def test_target_tracking_that_never_removes(tmp_path: Path) -> None:
     kept = TRACKED.replace("target_value = 0.7", "target_value = 0.7\n    disable_scale_in = true")
     links = links_of(tmp_path, {"terraform": FUNCTION + KEPT % 10 + SCALED + kept})
