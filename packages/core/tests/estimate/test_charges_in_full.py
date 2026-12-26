@@ -197,6 +197,87 @@ resource "azurerm_mssql_elasticpool" "p" {
         },
         {"azurerm_mssql_database.h": {"stored_bytes": 2 * GIB}},
     ),
+    # Seven rules: the first five together at 0.025 an hour, two at 0.01. No rule, no charge.
+    "azure_load_balancer_rules": Case(
+        AZURE
+        + """
+resource "azurerm_lb" "used" {
+  name                = "used"
+  location            = azurerm_resource_group.g.location
+  resource_group_name = azurerm_resource_group.g.name
+  sku                 = "Standard"
+}
+resource "azurerm_lb_rule" "r" {
+  count                          = 6
+  name                           = "r${count.index}"
+  loadbalancer_id                = azurerm_lb.used.id
+  protocol                       = "Tcp"
+  frontend_port                  = 80 + count.index
+  backend_port                   = 80
+  frontend_ip_configuration_name = "f"
+}
+resource "azurerm_lb_outbound_rule" "o" {
+  name                    = "o"
+  loadbalancer_id         = azurerm_lb.used.id
+  protocol                = "All"
+  backend_address_pool_id = "p"
+}
+resource "azurerm_lb" "idle" {
+  name                = "idle"
+  location            = azurerm_resource_group.g.location
+  resource_group_name = azurerm_resource_group.g.name
+  sku                 = "Standard"
+}
+""",
+        {
+            ("azurerm_lb.used", "included_rules_hours"): "18.25",
+            ("azurerm_lb.used", "overage_rules_hours"): "14.60",
+        },
+        {
+            "azurerm_lb.used": {"bytes_processed_per_month": 0},
+            "azurerm_lb.idle": {"bytes_processed_per_month": 0},
+        },
+    ),
+    # AKS makes a load balancer with an outbound rule and an address, unless told otherwise
+    "aks_pays_for_its_load_balancer": Case(
+        AZURE
+        + """
+resource "azurerm_kubernetes_cluster" "k" {
+  name                = "k"
+  location            = azurerm_resource_group.g.location
+  resource_group_name = azurerm_resource_group.g.name
+  dns_prefix          = "k"
+  default_node_pool {
+    name       = "system"
+    vm_size    = "Standard_D2s_v5"
+    node_count = 1
+  }
+}
+resource "azurerm_kubernetes_cluster" "routed" {
+  name                = "routed"
+  location            = azurerm_resource_group.g.location
+  resource_group_name = azurerm_resource_group.g.name
+  dns_prefix          = "r"
+  default_node_pool {
+    name       = "system"
+    vm_size    = "Standard_D2s_v5"
+    node_count = 1
+  }
+  network_profile {
+    network_plugin = "azure"
+    outbound_type  = "userDefinedRouting"
+  }
+}
+""",
+        {
+            ("azurerm_kubernetes_cluster.k", "default_pool_vm_hours"): "70.08",
+            ("azurerm_kubernetes_cluster.k", "node_os_disk_months"): "19.71",
+            ("azurerm_kubernetes_cluster.k", "aks_outbound_address"): "3.65",
+            ("azurerm_kubernetes_cluster.k", "aks_load_balancer"): "18.25",
+            ("azurerm_kubernetes_cluster.routed", "default_pool_vm_hours"): "70.08",
+            ("azurerm_kubernetes_cluster.routed", "node_os_disk_months"): "19.71",
+        },
+    ),
 }
 
 

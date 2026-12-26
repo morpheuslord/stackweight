@@ -94,6 +94,9 @@ Terraform code is read closer to what Terraform itself makes of it:
   `io2` root volume has a price.
 - **Azure SQL** General Purpose and Business Critical storage was 23% too low: Azure bills 30% more than the
   maximum size, for the log.
+- **Azure load balancers** are charged by the rules in the code: nothing without one, and each rule after the
+  fifth. The figure `rules_beyond_included` is gone. An **AKS** cluster pays for the load balancer it makes, 18.25
+  dollars a month, also when its workloads are not in the stack.
 
 ## [1.0.2] - 2026-12-26
 

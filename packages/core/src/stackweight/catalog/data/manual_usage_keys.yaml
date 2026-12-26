@@ -243,8 +243,6 @@
   description: Reads and writes of the disk each month, counted in units of up to 256 KB.
 - key: early_deleted_bytes
   description: Data deleted or moved before the shortest time its tier is billed for, times the share of that time that was left.
-- key: rules_beyond_included
-  description: 1 when this rule is beyond the five a Standard load balancer includes.
 - key: retrieved_bytes_per_month
   description: Data read back from an infrequent access, cool or archive tier each month.
 - key: vcore_hours_per_month

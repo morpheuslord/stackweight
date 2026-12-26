@@ -8,7 +8,7 @@ Do not edit it by hand.
 | Provider | Cost models | Free types | Hidden-cost rules | Expansions |
 |---|---|---|---|---|
 | AWS | 255 | 1250 | 20 | 3 |
-| Azure | 155 | 833 | 8 | 6 |
+| Azure | 155 | 833 | 7 | 6 |
 | Google Cloud | 91 | 937 | 5 | 2 |
 | Cloudflare | 13 | 90 | 0 | 0 |
 | Vercel | 2 | 27 | 0 | 0 |
@@ -1612,7 +1612,7 @@ Free types (no charge of their own):
 | `azurerm_kubernetes_cluster_node_pool` | `linux_vm_hours` (fixed), `windows_vm_hours` (fixed), `spot_vm_hours` (fixed), `node_os_disk_months` (fixed) |
 | `azurerm_kubernetes_virtual_pod` | `vcpu_hours` (fixed), `memory_hours` (fixed) |
 | `azurerm_kusto_cluster` | `engine_vm_hours` (fixed), `engine_fee` (fixed) |
-| `azurerm_lb` | `included_rules_hours` (fixed), `data_processed` (usage), `gateway_hours` (fixed), `gateway_data` (usage) |
+| `azurerm_lb` | `included_rules_hours` (fixed), `overage_rules_hours` (fixed), `data_processed` (usage), `gateway_hours` (fixed), `gateway_data` (usage) |
 | `azurerm_linux_function_app` | `executions` (usage), `execution_time` (usage) |
 | `azurerm_linux_virtual_machine` | `vm_hours` (fixed), `spot_vm_hours` (fixed) |
 | `azurerm_linux_virtual_machine_scale_set` | `vm_hours` (fixed), `spot_vm_hours` (fixed) |
@@ -4004,11 +4004,10 @@ Free types (no charge of their own):
 | `azure.aks_automatic_fee` | resource | `azurerm_kubernetes_cluster_node_pool` | AKS Automatic starts and patches the nodes for you, and charges a fee an hour for each of their vCPUs on top of the price of the virtual machine. |
 | `azure.bandwidth_egress` | flow | `*` | Data sent from Azure to the internet is charged per GB in tiers after the first 100 GB each month. The bandwidth pricing page lists no charge for transfer between availability zones in one region, so inter-zone flows add nothing here. |
 | `azure.inter_region_transfer` | flow | `*` | Data sent to another Azure region, to a resource of this stack or to a hosted service that runs there, is charged per GB by the sending region. Data coming in is free. |
-| `azure.lb_overage_rules` | resource | `azurerm_lb_rule`, `azurerm_lb_outbound_rule` | A Standard load balancer includes five load balancing and outbound rules in its hourly price. Each further rule is charged by the hour. |
 | `azure.log_analytics_ingestion` | resource | `azurerm_monitor_diagnostic_setting` | A diagnostic setting that sends logs or metrics to a Log Analytics workspace is charged per GB ingested by the workspace, on top of the resource it watches. |
 | `azure.managed_disk_data` | resource | `azurerm_linux_virtual_machine_scale_set`, `azurerm_windows_virtual_machine_scale_set` | Every instance of a scale set gets a managed disk of its own for each data disk of the model, billed at the size tier that holds it. The first eight are priced. |
 | `azure.managed_disk_os` | resource | `azurerm_linux_virtual_machine`, `azurerm_windows_virtual_machine`, `azurerm_linux_virtual_machine_scale_set`, `azurerm_windows_virtual_machine_scale_set` | Every virtual machine and scale set instance has a managed OS disk, billed at the size tier that holds it, even when the code declares no azurerm_managed_disk. A disk kept on the host itself (diff_disk_settings) is free. |
-| `azure.public_ip` | resource | `azurerm_kubernetes_cluster`, `azurerm_linux_virtual_machine_scale_set`, `azurerm_windows_virtual_machine_scale_set` | Standard public IP addresses are charged by the hour. AKS creates one for the outbound load balancer unless another outbound type is set, and a scale set with a public IP configuration gives every instance its own address. Addresses declared as azurerm_public_ip are priced by their own cost model. |
+| `azure.public_ip` | resource | `azurerm_kubernetes_cluster`, `azurerm_linux_virtual_machine_scale_set`, `azurerm_windows_virtual_machine_scale_set` | Standard public IP addresses are charged by the hour. AKS creates one for the outbound load balancer unless another outbound type is set. That load balancer has an outbound rule, so it is charged by the hour as well. And a scale set with a public IP configuration gives every instance its own address. Addresses declared as azurerm_public_ip are priced by their own cost model. |
 | `gcp.boot_disks` | resource | `google_compute_instance` | Every instance has a boot disk, charged per GiB-month by disk type, even when the code declares no google_compute_disk, and also while the instance is stopped. |
 | `gcp.cloud_logging_ingestion` | resource | `google_container_cluster`, `google_cloud_run_v2_service`, `google_cloud_run_service`, `google_cloud_run_v2_job`, `google_cloudfunctions2_function`, `google_cloudfunctions_function` | Cloud Logging charges per GiB of logs stored above the free allotment each project gets per month. GKE clusters, Cloud Run services and functions write logs by default. The free allotment is shared by the whole project. |
 | `gcp.egress` | flow | `*` | Google Cloud charges per GiB for data sent to the internet, between regions and between zones in the same region. A hosted service in the same region is reached at the inter-zone rate. The rate to another region depends on the pair of regions; the estimate uses the lowest one listed from the sending region and names the others as alternatives. |

@@ -135,6 +135,7 @@ modules:
       resource_group_name: resource_group
       sku: sku
       frontend_ip_configuration: frontend_ip_configurations
+      load_balancing_rules: load_balancing_rules
       location: location
     skip_when: {state: [absent]}
     placement:
