@@ -4,6 +4,8 @@ from pathlib import Path
 
 from stackweight.parsers.ansible.inventory import expand_host_pattern
 from stackweight.parsers.ansible.loader import load_project, load_vars_file
+from stackweight.parsers.ansible.parser import AnsibleParser
+from stackweight.parsers.base import ParseOptions
 from stackweight.yamlsafe import VaultValue
 
 KNOWN = {"amazon.aws.ec2_instance", "amazon.aws.ec2_vpc_net", "google.cloud.gcp_compute_network"}
@@ -373,3 +375,40 @@ def test_load_vars_file(tmp_path: Path) -> None:
     assert load_vars_file(project, tmp_path, "vars/list.yml") is None
     assert load_vars_file(project, tmp_path, "../etc/passwd") is None
     assert "vars/prod.yml" in project.files_parsed
+
+
+def test_names_that_yaml_reads_as_numbers(tmp_path: Path) -> None:
+    task = "    - amazon.aws.ec2_instance: {name: web, tags: {80: '{{ ports[80] }}'}}\n"
+    site = "- hosts: localhost\n  vars: {7: a, true: b}\n  tasks:\n" + task
+    write(tmp_path / "site.yml", site + "      when: ports[443] == 'https'\n")
+    secrets = "passwords: {1: Fixture7x9Q}\n2: {password: Fixture7x9Q}\n"
+    write(tmp_path / "group_vars/all.yml", "ports: {80: http, 443: https}\n" + secrets)
+    project = load_project(tmp_path, known_modules=KNOWN)
+    assert project.playbooks[0].plays[0].vars == {"7": "a", "True": "b"}
+
+    stack = AnsibleParser().parse(tmp_path, ParseOptions())
+    assert not stack.warnings
+    (server,) = stack.resources
+    assert server.attributes["tags"].value == {"Name": "web", "80": "http"}
+    assert "Fixture7x9Q" not in stack.model_dump_json()
+
+
+def test_a_loop_over_a_map_of_ports(tmp_path: Path) -> None:
+    write(
+        tmp_path / "site.yml",
+        "- hosts: localhost\n  vars: {ports: {80: 1, 443: 2}}\n  tasks:\n"
+        "    - amazon.aws.ec2_instance: {name: 'web{{ item.key + 1 }}'}\n"
+        "      loop: '{{ ports | dict2items }}'\n",
+    )
+    stack = AnsibleParser().parse(tmp_path, ParseOptions())
+    names = [r.attributes["tags"].value for r in stack.resources]
+    assert names == [{"Name": "web81"}, {"Name": "web444"}]
+
+
+def test_lists_that_are_none(tmp_path: Path) -> None:
+    write(tmp_path / "site.yml", "- {hosts: all, roles: 5, collections: true, tasks: 1.5}\n")
+    write(tmp_path / "roles/web/meta/main.yml", "dependencies: 5\n")
+    write(tmp_path / "roles/web/tasks/main.yml", "- debug: {msg: a}\n")
+    write(tmp_path / "other.yml", "- {hosts: all, roles: [web]}\n")
+    project = load_project(tmp_path, known_modules=KNOWN)
+    assert project.roles["web"].dependencies == []

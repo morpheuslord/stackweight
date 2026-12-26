@@ -12,7 +12,7 @@ from typing import Any, Final, cast
 
 from stackweight.hiding.values import hide_named, hide_secret
 from stackweight.models.resource import Resource
-from stackweight.parsers.ansible.models import AnsibleProject, Task
+from stackweight.parsers.ansible.models import AnsibleProject, Task, with_text_names
 
 __all__ = ["hidden_variables", "hide_project", "hide_settings"]
 
@@ -21,7 +21,7 @@ _SETTINGS: Final = re.compile(r"env(ironment)?(_|$)|settings|variables|parameter
 
 def hidden_variables(variables: Mapping[str, Any]) -> dict[str, Any]:
     """Return variables with the values of the secret ones hidden."""
-    return cast("dict[str, Any]", hide_named(dict(variables)))
+    return cast("dict[str, Any]", hide_named(with_text_names(variables)))
 
 
 def _hide_task(task: Task) -> None:

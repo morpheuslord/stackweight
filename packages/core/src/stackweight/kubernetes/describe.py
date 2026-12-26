@@ -15,6 +15,7 @@ from stackweight.kubernetes.hosts import hosts_in
 from stackweight.kubernetes.pods import (
     ContainerDefaults,
     Facts,
+    as_list,
     describe_claim,
     describe_pod,
     mapping,
@@ -646,7 +647,7 @@ def _node_pool(data: Mapping[str, Any]) -> Facts:
             {
                 "key": str(rule.get("key")),
                 "operator": str(rule.get("operator") or "In"),
-                "values": [str(v) for v in rule.get("values") or [] if isinstance(v, str | int)],
+                "values": [str(v) for v in as_list(rule.get("values")) if isinstance(v, str | int)],
             }
         )
     taints: list[JSONValue] = [

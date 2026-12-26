@@ -218,7 +218,7 @@ class _ProjectLoader:
         hosts = item.get("hosts", "localhost")
         if isinstance(hosts, list):
             hosts = ",".join(str(h) for h in hosts)
-        collections = tuple(str(c) for c in item.get("collections") or [] if isinstance(c, str))
+        collections = tuple(str(c) for c in _listed(item.get("collections")) if isinstance(c, str))
         raw_defaults = item.get("module_defaults")
         defaults: dict[str, Any] = dict(raw_defaults) if isinstance(raw_defaults, dict) else {}
         tasks: list[Task] = []
@@ -228,7 +228,7 @@ class _ProjectLoader:
                 file=rel, section=section, collections=collections, module_defaults=defaults
             )
             tasks.extend(self.flattener.flatten(item.get(section), ctx))
-        roles = [r for r in (_role_ref(e) for e in item.get("roles") or []) if r is not None]
+        roles = [r for r in (_role_ref(e) for e in _listed(item.get("roles"))) if r is not None]
         for ref in roles:
             self._role(ref.name, path.parent)
         for task in tasks:
@@ -271,7 +271,7 @@ class _ProjectLoader:
             directory / "meta" / "main.yaml"
         )
         if isinstance(meta, dict):
-            deps = [_role_ref(d) for d in meta.get("dependencies") or []]
+            deps = [_role_ref(d) for d in _listed(meta.get("dependencies"))]
             role.dependencies = [d for d in deps if d is not None]
         for main in ("main.yml", "main.yaml"):
             data = self.reader.load(directory / "tasks" / main)
@@ -371,6 +371,10 @@ def _role_ref(entry: object) -> RoleRef | None:
         params=params,
         when=when if isinstance(when, list) else [when] if when is not None else [],
     )
+
+
+def _listed(value: object) -> list[Any]:
+    return value if isinstance(value, list) else []
 
 
 def _as_list(value: object) -> list[Any]:

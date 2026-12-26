@@ -121,6 +121,23 @@ async def test_a_file_with_an_escape_for_no_character_is_named_in_the_scan(app: 
     assert queue["attributes"]["name"]["value"] == "x\ufffd\ufffd"
 
 
+async def test_a_map_of_ports_in_ansible_variables_is_stored(app: FastAPI) -> None:
+    task = "    - amazon.aws.ec2_instance: {name: web, instance_type: t3.micro, tags: {80: a}}\n"
+    files = {
+        "site.yml": "- hosts: localhost\n  tasks:\n" + task,
+        "group_vars/all.yml": "ports: {80: http, 443: https}\npasswords: {1: Fixture7x9Q}\n",
+    }
+    world = await build_project_world(app)
+    scan_id = await _queued_upload(app, world, zip_bytes(files))
+    await run_parse(JobRuntime.from_services(services(app)), scan_id)
+    assert (await _scan(app, scan_id)).status is ScanStatus.EVALUATING
+    async with services(app).sessionmaker() as db:
+        stack = (await db.execute(select(ParsedStackRecord))).scalar_one().document
+    (server,) = stack["resources"]
+    assert server["attributes"]["tags"]["value"] == {"Name": "web", "80": "a"}
+    assert "Fixture7x9Q" not in str(stack)
+
+
 async def test_parse_job_skips_scan_not_queued(app: FastAPI, tmp_path: Path) -> None:
     world = await build_project_world(app)
     scan, _ = await stored_scan(app, world.project, parsed_stack(tmp_path))  # type: ignore[arg-type]

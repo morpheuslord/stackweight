@@ -6,6 +6,7 @@ import re
 from collections.abc import Callable, Mapping
 from typing import Any, Final
 
+from stackweight.kubernetes.pods import as_list
 from stackweight.parsers.kubernetes.kustomize.data import PatchError, copied, each_text
 from stackweight.parsers.kubernetes.kustomize.entries import Entry, Selector
 
@@ -119,18 +120,18 @@ def _source(entries: list[Entry], rule: Mapping[str, Any]) -> object:
 
 def _replace(entries: list[Entry], rule: Mapping[str, Any]) -> None:
     value = _source(entries, rule)
-    for target in rule.get("targets") or []:
+    for target in as_list(rule.get("targets")):
         if not isinstance(target, dict) or not isinstance(target.get("select"), dict):
             msg = "a target of a replacement selects nothing"
             raise PatchError(msg)
         found = Selector(target["select"], exact=True).of(entries)
-        for reject in target.get("reject") or []:
+        for reject in as_list(target.get("reject")):
             if isinstance(reject, dict):
                 without = Selector(reject, exact=True)
                 found = [e for e in found if not without.matches(e)]
         given = target.get("options")
         options = given if isinstance(given, dict) else {}
-        for path in target.get("fieldPaths") or ["metadata.name"]:
+        for path in as_list(target.get("fieldPaths")) or ["metadata.name"]:
             for entry in found:
                 for holder, key in _find(entry.data, path, create=options.get("create") is True):
                     _write(holder, key, value, options)

@@ -154,8 +154,9 @@ def charts_of(data: object) -> list[tuple[str, dict[str, Any]]]:
     settings = data.get("helmGlobals")
     home = settings.get("chartHome") if isinstance(settings, dict) else None
     home = home if isinstance(home, str) and home else "charts"
+    charts = data.get("helmCharts")
     out = []
-    for item in data.get("helmCharts") or []:
+    for item in charts if isinstance(charts, list) else []:
         if isinstance(item, dict) and isinstance(item.get("name"), str):
             out.append((f"{home}/{item['name']}", item))
     return out
