@@ -55,6 +55,17 @@ IMAGES: Final = (
 )
 """What k3s and the pods run. They are pulled by Docker and handed over as a file, as k3s documents
 for machines without internet access, so the cluster itself pulls nothing."""
+_CONTAINERD: Final = """imports = ["/etc/oom-score.toml"]
+{{ template "base" . }}
+"""
+"""k3s' template for containerd's settings, with one file more. https://docs.k3s.io/advanced"""
+_OOM_SCORE: Final = """version = 3
+[plugins.'io.containerd.cri.v1.runtime']
+  restrict_oom_score_adj = true
+"""
+"""containerd then never asks for a lower OOM score than its own. That is its documented setting for
+hosts that don't let a container lower it; such a pod only has less protection when memory runs out.
+https://github.com/containerd/containerd/blob/main/docs/cri/config.md"""
 CPU_MS: Final = 10
 LIMIT, REQUEST = 0.3, 0.2
 """CPUs a pod may use and asks for: eight of them fit beside k3s on three cores."""
@@ -215,6 +226,9 @@ class Cluster:
             if _run_docker("image", "inspect", image).returncode:
                 docker("pull", "-q", image)
         docker("save", "-o", str(images / "all.tar"), *IMAGES)
+        (self.folder / "containerd.tmpl").write_text(_CONTAINERD, encoding="utf-8")
+        (self.folder / "oom-score.toml").write_text(_OOM_SCORE, encoding="utf-8")
+        settings = "/var/lib/rancher/k3s/agent/etc/containerd/config-v3.toml.tmpl"
         group = [f"--cgroup-parent={self.parent}"] if self.parent is not None else []
         docker(
             "run", "-d", "--rm", *group, "--name", self.id,
@@ -225,6 +239,8 @@ class Cluster:
             # refuses below a container that has fewer.
             "--cpus=3",
             "-v", f"{images}:/var/lib/rancher/k3s/agent/images:ro",
+            "-v", f"{self.folder / 'containerd.tmpl'}:{settings}:ro",
+            "-v", f"{self.folder / 'oom-score.toml'}:/etc/oom-score.toml:ro",
             "-v", f"{PACKAGES}:/packages:ro", "-v", f"{HERE}:/srv:ro",
             K3S, "server", "--disable=servicelb", "--disable=local-storage",
             "--disable-cloud-controller",
@@ -497,6 +513,10 @@ def measure(case: Case, cluster: Cluster, options: argparse.Namespace, watch: Wa
     ready_s = _starts(cluster)
     rate = USUAL_USE * 2 * REQUEST * 1000 / cost
     result = Result(case.name, rate, cost, wait, ready_s)
+    # Both say what will happen before the load is sent.
+    costs = (cost, wait)
+    result.simulated = [simulate(case, rate, costs, ready_s, seed) for seed in range(4)]
+    result.predicted = predict(case, definition(case, rate, costs, ready_s))
     for n in range(options.repeats):
         cluster.apply(parts[-1])
         # The autoscaler needs a first reading of both pods.
@@ -520,9 +540,6 @@ def measure(case: Case, cluster: Cluster, options: argparse.Namespace, watch: Wa
         cluster.kubectl("-n", "shop", "delete", "hpa", "web")
         cluster.kubectl("-n", "shop", "scale", "deployment/web", "--replicas=2")
         cluster.rolled_out("web")
-    costs = (cost, wait)
-    result.simulated = [simulate(case, rate, costs, ready_s, seed) for seed in range(4)]
-    result.predicted = predict(case, definition(case, rate, costs, ready_s))
     return result
 
 

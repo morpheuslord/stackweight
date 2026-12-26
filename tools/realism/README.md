@@ -129,7 +129,7 @@ and a Service with connections that are kept and with new ones.
 PYTHONPATH=../../packages/core/tests uv run python cluster.py --json cluster.json
 ```
 
-It needs a Docker that runs privileged containers and may lower the OOM score of a process: `runc`
+@@
 does that for the first container of every pod. Where the machine doesn't allow it, the pods stay in
 `ContainerCreating` and the tool stops with "the cluster does not become ready". The machine itself
 is not changed: the kubelet makes its control groups below those of its own container.
