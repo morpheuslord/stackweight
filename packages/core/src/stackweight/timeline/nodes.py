@@ -18,11 +18,13 @@ from __future__ import annotations
 from collections import deque
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
-from typing import Final
+from typing import Any, Final
 
 from stackweight.kubernetes.fitting import MANY_NODES, Fitter
+from stackweight.kubernetes.quantities import seconds
 from stackweight.timeline.facts import value_of
 from stackweight.timeline.infra import NODE_POOL, Group
+from stackweight.timeline.links import at
 from stackweight.timeline.model import LoadModel, NodeModel, Pool
 from stackweight.timeline.rules import Scaling
 
@@ -101,6 +103,22 @@ def with_nodes(
     return model
 
 
+def _habits(attributes: Mapping[str, Any], own: float | None) -> tuple[float, float]:
+    """Return how often a cluster's autoscaler looks, and how long it keeps a node without need.
+
+    Args:
+        attributes: The cluster's settings; AKS has the autoscaler's among them.
+        own: What the pool itself says about its nodes (Karpenter's ``consolidateAfter``).
+    """
+    profile = at(attributes, "auto_scaler_profile")
+    scan = seconds(at(profile, "scan_interval"))
+    keeps = own if own is not None else seconds(at(profile, "scale_down_unneeded"))
+    return (
+        scan if scan is not None else value_of("cluster_autoscaler.scan_s"),
+        keeps if keeps is not None else value_of("cluster_autoscaler.unneeded_s"),
+    )
+
+
 @dataclass(slots=True)
 class ClusterNodes:
     """The nodes of one cluster during a simulation.
@@ -112,6 +130,7 @@ class ClusterNodes:
         ready: Nodes that take pods.
         needed: Nodes the pods would have without a maximum.
         ready_after: Seconds from launch until a node takes pods, by pool.
+        habits: Seconds between two looks and until a node without need goes, by pool.
     """
 
     model: NodeModel
@@ -119,6 +138,7 @@ class ClusterNodes:
     fewest: list[int]
     ready_after: list[float]
     ready: list[int]
+    habits: list[tuple[float, float]]
     needed: list[int] = field(default_factory=list)
     pods: dict[str, int] = field(default_factory=dict)
     launching: list[deque[tuple[float, int]]] = field(default_factory=list)
@@ -131,6 +151,7 @@ class ClusterNodes:
         """Start with the nodes the cluster has at average load."""
         own = pools[cluster.first : cluster.first + cluster.count]
         rules = [p.group.scaling for p in own]
+        prepared = cluster.fitter.clusters[cluster.number]
         ready = [round(p.instances) for p in own]
         return ClusterNodes(
             cluster,
@@ -141,6 +162,7 @@ class ClusterNodes:
             fewest=[n if r is None else round(r.min) for r, n in zip(rules, ready, strict=True)],
             ready_after=[p.group.ready_after for p in own],
             ready=ready,
+            habits=[_habits(prepared.cluster.attributes, p.idle_after) for p in prepared.pools],
             pods=dict(cluster.pods),
             needed=list(ready),
             launching=[deque() for _ in own],
@@ -198,14 +220,14 @@ class ClusterNodes:
         self.needed = fitter.packed(number, self.pods, None, self.fewest).nodes
         for i, (wanted, paid) in enumerate(zip(limited, self.paid, strict=True)):
             if wanted > paid:
-                due = now + value_of("cluster_autoscaler.scan_s") + self.ready_after[i]
+                due = now + self.habits[i][0] + self.ready_after[i]
                 self.launching[i].append((due, wanted - paid))
                 self.unneeded[i] = None
             elif wanted < self.ready[i] and not self.launching[i]:
                 since = self.unneeded[i]
                 if since is None:
                     self.unneeded[i] = now
-                elif now - since >= value_of("cluster_autoscaler.unneeded_s"):
+                elif now - since >= self.habits[i][1]:
                     self.ready[i] = max(wanted, self.fewest[i])
                     self.unneeded[i] = None
                     self._rooms.clear()

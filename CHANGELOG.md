@@ -17,6 +17,17 @@ simulation of every request gives, and brings the result to pull requests and al
 
 ### Added
 
+- Autoscaling is read in full from every format: every policy, metric and alarm of an Auto Scaling
+  group and of Application Auto Scaling, schedules, warm pools, predictive scaling and spot shares;
+  every signal, schedule and scale-in control of a managed instance group; every rule and profile of
+  an Azure autoscale setting, and the scale rules of Container Apps; every metric and the `behavior`
+  of a HorizontalPodAutoscaler, KEDA's triggers, its HTTP add-on, cron hours and way to zero. What
+  can't be followed is named with its resource and reason, and no other rule takes its place. See
+  [the load model](https://morpheuslord.github.io/stackweight/reference/load-model/#autoscaling).
+- Ansible: `autoscaling_group`, `ec2_launch_template`, `autoscaling_policy`,
+  `autoscaling_scheduled_action`, `cloudwatch_metric_alarm`, `azure_rm_virtualmachinescaleset`,
+  `azure_rm_autoscale` and Google Cloud's instance template, group manager and autoscaler make
+  resources with a price.
 - `runtime.batch`: workers that take several messages from a queue at once and work on them one after
   the other, finished one by one or all together. A message then waits behind the others of its batch,
   which the load model counts. The batch size of a Lambda event source mapping is read from the code.

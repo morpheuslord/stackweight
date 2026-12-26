@@ -318,16 +318,53 @@ decision at most doubles a group, however large the load is. That is why spikes 
 |---|---|---|
 | Auto Scaling group | Target tracking, step and simple policies with their alarms, warm-up, detailed monitoring | 5 minute metrics unless detailed monitoring is on; instances warming up are left out of the average |
 | ECS service | Application Auto Scaling target and policy | 1 minute metrics, 3 readings out, 15 in, cooldowns |
-| Kubernetes workloads | HorizontalPodAutoscaler or KEDA `ScaledObject`: its CPU target, else its requests, else its memory | Every 15 s, 10% tolerance, at most double or 4 pods more per 15 s, 5 minutes before removing; CPU compared with the request |
-| Nodes of a Kubernetes cluster | Node pools of the stack, or the cluster you give, with their minimum and maximum | All workloads share them. Every 10 s a look for pods without room, then the time a machine takes to start; a node goes after 10 minutes without need. Pods are packed as in the [estimate](../getting-started/kubernetes.md) |
+| Kubernetes workloads | HorizontalPodAutoscaler, or KEDA's `ScaledObject` or `HTTPScaledObject` | Every 15 s, 10% tolerance, at most double or 4 pods more per 15 s, 5 minutes before removing; CPU compared with the request |
+| Nodes of a Kubernetes cluster | Node pools of the stack, or the cluster you give, with their minimum and maximum | All workloads share them. Every 10 s a look for pods without room, then the time a machine takes to start; a node goes after 10 minutes without need. The `auto_scaler_profile` of AKS and `consolidateAfter` of a Karpenter `NodePool` replace these times. Pods are packed as in the [estimate](../getting-started/kubernetes.md) |
 | Machines behind other containers | `runtime.hosts` | A pod or task with no room waits for a new machine |
-| Managed instance group | Autoscaler | CPU target, initialization period, 10 minutes before removing |
-| Scale set, App Service plan | Autoscale setting | Rules on a time window, cooldown |
+| Managed instance group | Autoscaler | The signal that asks for most machines, initialization period, 10 minutes before removing |
+| Scale set, App Service plan | Autoscale setting | Rules on a time window, cooldown; the profile that holds at the time |
+| Container Apps | Scale rules, fewest and most replicas | As KEDA: every 15 s, double or 4 more at a time, 5 minutes before removing |
 | Lambda | Reserved concurrency | 1,000 more environments per 10 s; 1,000 at once per account; pollers of a queue grow by 300 a minute. Close to the limit some requests are refused by chance (Erlang's loss formula), which matters for small limits |
 | Cloud Run, Azure Functions | Most and fewest instances, concurrency | Follows the requests in progress; idle instances stay for a while |
 | Aurora Serverless | Least and most ACUs | Capacity takes about 2.5 minutes to double |
 | DynamoDB | Provisioned, with or without auto scaling, or on-demand | 5 minutes of unused capacity saved; auto scaling after 2 minutes; on-demand serves twice its last peak at once |
 | Cosmos DB containers | `throughput` or the autoscale maximum | Reads and writes draw on the same request units, sized by the item; no saved capacity. A container that uses its database's throughput is a gap |
+
+#### What is read of the rules
+
+The same rule gives the same result in every format: Terraform, Ansible, CloudFormation, SAM and CDK,
+Azure templates and Bicep, Kubernetes manifests, Helm and Kustomize, and Kubernetes objects declared in
+Terraform. What the code says needs no line in the definition.
+
+| Platform | Rules | Metrics | By the clock, and more |
+| --- | --- | --- | --- |
+| Auto Scaling group | Every policy: target tracking, step and simple policies in both directions, each with the alarms that run it (statistic, period, data points, comparison) | CPU, network, requests per target, response time, the length and age of an SQS queue, and a queue divided by the number of instances | Scheduled actions with their time zone, predictive scaling, warm pools, on-demand base and spot share, weights, instance warm-up, detailed monitoring |
+| ECS service, DynamoDB table | Target tracking and step policies of Application Auto Scaling | CPU, memory, requests per target, and the metrics above | Scheduled actions (`cron` and `at`) |
+| Managed instance group | Every signal at once, `ONLY_UP`, scale-in control | CPU, use of the load balancer from the backend service's rate or CPU limit, network, memory, requests, Pub/Sub messages | Schedules, predictive CPU |
+| Autoscale setting | Every rule with its own window, statistic and cooldown; change by a count, a percentage or to a count | CPU, memory, HTTP queue, network, Service Bus and storage queues | Profiles that recur or have dates, with their own bounds and rules |
+| Container Apps | `http`, `tcp`, storage queue and KEDA rules | Requests, connections at once, queues, CPU, memory | Cron rules, zero replicas |
+| HorizontalPodAutoscaler | Every metric, as average or total; `behavior` with policies, windows and tolerance | CPU and memory of the pod or one container; requests, requests at once, queues and response times by their names | Zero pods where `minReplicas` is 0 |
+| KEDA | Every trigger; polling, cooldown and activation; the HTTP add-on | CPU, memory, queues (SQS, Service Bus, RabbitMQ, Kafka, Pub/Sub, Redis and others), Prometheus queries on requests, requests at once or queues | Cron triggers, zero pods, `idleReplicaCount` |
+
+Figures are turned into the model's units: requests or bytes of a minute into those of a second,
+seconds of response time into milliseconds, an amount of CPU per pod into a share of its request.
+Microsoft counts the "concurrent requests" of a container app as the requests of 15 seconds divided by
+15, so that rule is one on requests a second.
+
+A metric of your own, or a Prometheus query, is recognised by the words in its name:
+`http_requests_total` counts requests, `rabbitmq_queue_messages_ready` a queue, `requests_in_flight`
+requests at once, `histogram_quantile(0.95, ..._duration_seconds_bucket)` a response time.
+
+What can't be followed is listed under the gaps of the result as `scaling`, with the resource and the
+reason, and no other rule takes its place. That is so for metrics the load doesn't give, sums of
+several metrics other than a backlog per instance, a formula of KEDA, a VerticalPodAutoscaler
+that changes requests, automatic scaling of App Service, the machines that an ECS capacity
+provider adds (give them as `runtime.hosts`), and the scaling of Aurora readers, ElastiCache and
+Lambda's provisioned concurrency. Two autoscalers for one workload are named too: the controller
+then scales nothing.
+
+A PodDisruptionBudget and a Deployment's rollout settings don't limit an autoscaler, so they change
+nothing here.
 
 When instances join a group that has a backlog, every one gets as many of the new requests, but
 requests that already wait stay where they are, as behind a load balancer. So the first ones stay
@@ -495,6 +532,9 @@ result lists the ones it used under `assumptions`.
 | `asg.default_cooldown_s` | Warm-up of a new instance when the group sets none (its default cooldown) | 300 s | [documented](https://docs.aws.amazon.com/autoscaling/ec2/userguide/ec2-auto-scaling-scaling-cooldowns.html), read 2026-12-25 |
 | `asg.detailed_metric_period_s` | How often EC2 publishes CPU use with detailed monitoring | 60 s | [documented](https://docs.aws.amazon.com/autoscaling/ec2/userguide/as-scaling-target-tracking.html), read 2026-12-25 |
 | `asg.metric_period_s` | How often EC2 publishes CPU use without detailed monitoring | 300 s | [documented](https://docs.aws.amazon.com/autoscaling/ec2/userguide/as-scaling-target-tracking.html), read 2026-12-25 |
+| `asg.schedule_buffer_s` | How long before its forecast predictive scaling starts instances | 300 s | [documented](https://docs.aws.amazon.com/autoscaling/ec2/APIReference/API_PredictiveScalingConfiguration.html), read 2026-12-26 |
+| `asg.warm_running_ready_s` | Time a running instance of a warm pool takes to serve | 15 s | [assumed](https://docs.aws.amazon.com/autoscaling/ec2/userguide/ec2-auto-scaling-warm-pools.html), read 2026-12-26. AWS gives no figure; it only has to pass the checks of the load balancer |
+| `asg.warm_stopped_ready_s` | Time a stopped instance of a warm pool takes to serve | 45 s | [assumed](https://docs.aws.amazon.com/autoscaling/ec2/userguide/ec2-auto-scaling-warm-pools.html), read 2026-12-26. AWS gives no figure; it starts again without its first setup; set ready_after |
 | `aurora.doubling_s` | Time capacity takes to double under load | 147 s | [derived](https://aws.amazon.com/blogs/database/aurora-serverless-faster-performance-enhanced-scaling-and-still-scales-down-to-zero/), read 2026-12-25. AWS measured 22 minutes from 0.5 to 256 ACUs, which is nine doublings |
 | `aurora.step_acu` | Smallest change of capacity | 0.5 ACU | [documented](https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-serverless-v2.how-it-works.html), read 2026-12-25 |
 | `aurora.vcpu_per_acu` | CPU that comes with one ACU (about 2 GiB of memory) | 0.25 vCPU | [assumed](https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-serverless-v2.how-it-works.html), read 2026-12-25. AWS says only 'corresponding CPU'; memory-optimised classes have 8 GiB per vCPU |
@@ -512,6 +552,8 @@ result lists the ones it used under `assumptions`.
 | `cluster_autoscaler.unneeded_s` | How long a node must be unneeded before it is removed | 600 s | [documented](https://learn.microsoft.com/en-us/azure/aks/cluster-autoscaler), read 2026-12-25 |
 | `container.cpu_period_ms` | Time in which a container may use its CPU limit before it is paused | 100 ms | [documented](https://docs.kernel.org/6.16/scheduler/sched-bwc.html), read 2026-12-25. the Linux kernel's default period |
 | `container.machine_vcpus` | CPUs of the machine under a container with a CPU limit | 4 vCPUs | assumed. small machines for containers have 2 to 8; twice the limit when that is more |
+| `containerapps.max_replicas` | Most replicas of a container app that sets none | 10 replicas | [documented](https://learn.microsoft.com/en-us/azure/container-apps/scale-app), read 2026-12-26 |
+| `containerapps.requests` | What one replica takes when an app has no scale rule | 10 requests/s | [documented](https://learn.microsoft.com/en-us/azure/container-apps/scale-app), read 2026-12-26. called concurrent requests; the page counts them as those of 15 seconds over 15 |
 | `cosmos.read_ru_100kb` | Request units to read an item of 100 KB | 10 RU | [documented](https://learn.microsoft.com/en-us/azure/cosmos-db/key-value-store-cost), read 2026-12-25. without indexing, at session consistency or weaker |
 | `cosmos.read_ru_1kb` | Request units to read an item of 1 KB | 1 RU | [documented](https://learn.microsoft.com/en-us/azure/cosmos-db/key-value-store-cost), read 2026-12-25. without indexing, at session consistency or weaker |
 | `cosmos.write_ru_100kb` | Request units to write an item of 100 KB | 50 RU | [documented](https://learn.microsoft.com/en-us/azure/cosmos-db/key-value-store-cost), read 2026-12-25. without indexing, at session consistency or weaker |
@@ -546,6 +588,8 @@ result lists the ones it used under `assumptions`.
 | `hpa.scale_up_percent` | Or the share of the running pods, whichever is more | 100 % | [documented](https://kubernetes.io/docs/concepts/workloads/autoscaling/horizontal-pod-autoscale/), read 2026-12-25 |
 | `hpa.scale_up_pods` | Pods it may add every 15 seconds | 4 pods | [documented](https://kubernetes.io/docs/concepts/workloads/autoscaling/horizontal-pod-autoscale/), read 2026-12-25 |
 | `hpa.tolerance` | Difference from the target it ignores | 0.1 share | [documented](https://kubernetes.io/docs/concepts/workloads/autoscaling/horizontal-pod-autoscale/), read 2026-12-25 |
+| `keda.cooldown_s` | Time without work before the last pod goes | 300 s | [documented](https://learn.microsoft.com/en-us/azure/container-apps/scale-app), read 2026-12-26. the page gives KEDA's defaults for Container Apps |
+| `keda.poll_s` | How often KEDA looks at a trigger while there are no pods | 30 s | [documented](https://learn.microsoft.com/en-us/azure/container-apps/scale-app), read 2026-12-26. the page gives KEDA's defaults for Container Apps |
 | `lambda.account_concurrency` | Function runs at once in an account and region, by default | 1000 requests at once | [documented](https://docs.aws.amazon.com/lambda/latest/dg/lambda-concurrency.html), read 2026-12-25 |
 | `lambda.cold_share` | Requests that start a new environment while the load is steady | 0.005 share | [assumed](https://docs.aws.amazon.com/lambda/latest/dg/lambda-runtime-environment.html), read 2026-12-25. the page says cold starts are typically under 1% of invocations; half of that is assumed |
 | `lambda.cold_start_ms` | Time a new environment takes to start | 500 ms | [assumed](https://docs.aws.amazon.com/lambda/latest/dg/lambda-runtime-environment.html), read 2026-12-25. the page gives a range, under 100 ms to over 1 second; set cold_start for your runtime and package size |
@@ -556,6 +600,7 @@ result lists the ones it used under `assumptions`.
 | `lambda.sqs_start` | Runs at once when a queue starts to be read | 5 runs at once | [documented](https://docs.aws.amazon.com/lambda/latest/dg/services-sqs-scaling.html), read 2026-12-25 |
 | `mig.initialization_s` | Time a new instance is left out of the autoscaler's sums | 60 s | [documented](https://docs.cloud.google.com/compute/docs/autoscaler/scaling-cpu), read 2026-12-25 |
 | `mig.instance_ready_s` | Time a new instance takes to serve requests | 60 s | [assumed](https://docs.cloud.google.com/compute/docs/autoscaler/scaling-cpu), read 2026-12-25. the default initialization period is used; set ready_after for your image |
+| `mig.max_utilization` | CPU use a backend service calls full when it sets no max_utilization | 0.8 share | assumed. the default of the Terraform provider |
 | `mig.stabilization_s` | It keeps enough instances for the peak of this window | 600 s | [documented](https://docs.cloud.google.com/compute/docs/autoscaler/scaling-cpu), read 2026-12-25 |
 | `nat.connections_per_destination` | Connections at once to one destination, per address of a NAT gateway | 55000 connections | [documented](https://docs.aws.amazon.com/vpc/latest/userguide/nat-gateway-basics.html), read 2026-12-25 |
 | `pod.ready_s` | Time a new pod takes to be ready on a node with room | 30 s | assumed. depends on the image and the readiness probe; set ready_after |

@@ -22,7 +22,13 @@ from stackweight.kubernetes.pods import (
     mappings,
     text_map,
 )
-from stackweight.kubernetes.quantities import cores, gibibytes, parse_quantity
+from stackweight.kubernetes.quantities import cores, gibibytes, parse_quantity, seconds
+from stackweight.kubernetes.scalers import (
+    autoscaler,
+    http_scaled_object,
+    scaled_object,
+    vertical_autoscaler,
+)
 from stackweight.models.values import JSONValue, Unknown
 
 __all__ = [
@@ -88,7 +94,9 @@ _TYPES: Final[Mapping[tuple[str, str], str]] = {
     ("gateway.networking.k8s.io", "TCPRoute"): "kubernetes_http_route",
     ("gateway.networking.k8s.io", "TLSRoute"): "kubernetes_http_route",
     ("helm.sh", "Chart"): "helm_chart",
+    ("autoscaling.k8s.io", "VerticalPodAutoscaler"): "kubernetes_vertical_pod_autoscaler",
     ("keda.sh", "ScaledObject"): "kubernetes_scaled_object",
+    ("http.keda.sh", "HTTPScaledObject"): "kubernetes_http_scaled_object",
     ("karpenter.sh", "NodePool"): "kubernetes_node_pool",
     ("eks.amazonaws.com", "NodeClass"): "kubernetes_node_class",
     ("karpenter.k8s.aws", "EC2NodeClass"): "kubernetes_node_class",
@@ -463,94 +471,6 @@ def _route(data: Mapping[str, Any]) -> Facts:
     return {"parents": parents, "rules": rules}
 
 
-def _metric(kind: str, value: float | None, name: str | None = None) -> dict[str, JSONValue]:
-    out: dict[str, JSONValue] = {"kind": kind}
-    if value is not None:
-        out["value"] = value
-    if name is not None:
-        out["name"] = name
-    return out
-
-
-def _resource_metric(source: Mapping[str, Any]) -> dict[str, JSONValue]:
-    """Read ``{name: cpu, target: {type: Utilization, averageUtilization: 70}}``."""
-    name = str(source.get("name") or "resource")
-    target = mapping(source.get("target"))
-    percent = target.get("averageUtilization", source.get("targetAverageUtilization"))
-    if percent is not None:
-        return _metric(f"{name}_utilization", parse_quantity(percent))
-    average = target.get("averageValue", source.get("targetAverageValue"))
-    amount = cores(average) if name == "cpu" else gibibytes(average)
-    return _metric(f"{name}_average", amount)
-
-
-def _autoscaler(data: Mapping[str, Any]) -> Facts:
-    spec = mapping(data.get("spec"))
-    target = mapping(spec.get("scaleTargetRef"))
-    metrics: list[JSONValue] = []
-    percent = spec.get("targetCPUUtilizationPercentage")
-    if percent is not None:
-        metrics.append(_metric("cpu_utilization", parse_quantity(percent)))
-    for item in mappings(spec.get("metrics")):
-        kind = item.get("type")
-        if kind in ("Resource", "ContainerResource"):
-            key = "resource" if kind == "Resource" else "containerResource"
-            metrics.append(_resource_metric(mapping(item.get(key))))
-            continue
-        source = mapping(item.get({"Pods": "pods", "Object": "object"}.get(str(kind), "external")))
-        name = mapping(source.get("metric")).get("name") or source.get("metricName")
-        aim = mapping(source.get("target"))
-        average = aim.get("averageValue", source.get("targetAverageValue"))
-        metrics.append(
-            _metric(str(kind).lower(), parse_quantity(average), str(name) if name else None)
-        )
-    if not metrics:
-        metrics.append(_metric("cpu_utilization", 80.0))  # the API's default
-    low, _ = _count(spec.get("minReplicas"), 1)
-    high, _ = _count(spec.get("maxReplicas"), 1)
-    return {
-        "target": str(target.get("name") or ""),
-        "target_kind": str(target.get("kind") or "Deployment"),
-        "min_replicas": low,
-        "max_replicas": high,
-        "metrics": metrics,
-    }
-
-
-def _scaled_object(data: Mapping[str, Any]) -> Facts:
-    """KEDA: scales on events, down to ``minReplicaCount``, which is 0 unless set."""
-    spec = mapping(data.get("spec"))
-    target = mapping(spec.get("scaleTargetRef"))
-    metrics: list[JSONValue] = []
-    for trigger in mappings(spec.get("triggers")):
-        kind, details = str(trigger.get("type")), mapping(trigger.get("metadata"))
-        value = parse_quantity(details.get("value"))
-        if kind in ("cpu", "memory"):
-            style = trigger.get("metricType") or details.get("type") or "Utilization"
-            if style == "Utilization":
-                metrics.append(_metric(f"{kind}_utilization", value))
-            else:
-                amount = (
-                    cores(details.get("value"))
-                    if kind == "cpu"
-                    else gibibytes(details.get("value"))
-                )
-                metrics.append(_metric(f"{kind}_average", amount))
-            continue
-        for key in ("queueLength", "lagThreshold", "threshold", "messageCount", "listLength"):
-            value = value if value is not None else parse_quantity(details.get(key))
-        metrics.append(_metric("external", value, kind))
-    low, _ = _count(spec.get("minReplicaCount"), 0)
-    high, _ = _count(spec.get("maxReplicaCount"), 100)
-    return {
-        "target": str(target.get("name") or ""),
-        "target_kind": str(target.get("kind") or "Deployment"),
-        "min_replicas": low,
-        "max_replicas": high,
-        "metrics": metrics,
-    }
-
-
 def _claim(data: Mapping[str, Any]) -> Facts:
     found = describe_claim(data, "claim")
     asked = _at(data, "spec", "resources", "requests").get("storage")
@@ -666,6 +586,7 @@ def _node_pool(data: Mapping[str, Any]) -> Facts:
         ("nodes_limit", parse_quantity(limits.get("nodes"))),
         ("replicas", parse_quantity(spec.get("replicas"))),
         ("weight", parse_quantity(spec.get("weight"))),
+        ("consolidate_after_s", seconds(_at(spec, "disruption").get("consolidateAfter"))),
     ):
         if value is not None:
             out[name] = value
@@ -726,8 +647,10 @@ _DESCRIBE: Final[Mapping[str, Callable[[Mapping[str, Any]], Facts]]] = {
     "kubernetes_gateway": _gateway,
     "kubernetes_gateway_class": _class("controllerName"),
     "kubernetes_http_route": _route,
-    "kubernetes_horizontal_pod_autoscaler": _autoscaler,
-    "kubernetes_scaled_object": _scaled_object,
+    "kubernetes_horizontal_pod_autoscaler": autoscaler,
+    "kubernetes_http_scaled_object": http_scaled_object,
+    "kubernetes_scaled_object": scaled_object,
+    "kubernetes_vertical_pod_autoscaler": vertical_autoscaler,
     "kubernetes_persistent_volume_claim": _claim,
     "kubernetes_persistent_volume": _volume,
     "kubernetes_storage_class": _storage_class,

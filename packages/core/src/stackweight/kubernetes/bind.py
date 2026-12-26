@@ -42,7 +42,7 @@ from stackweight.kubernetes.cloud import (
 )
 from stackweight.kubernetes.describe import CHART_TYPES, CUSTOM, WORKLOAD_TYPES
 from stackweight.kubernetes.karpenter import NODE_POOL, karpenter_groups, picks_nodes
-from stackweight.kubernetes.links import KIND_TYPES, Item, link
+from stackweight.kubernetes.links import KIND_TYPES, SCALER_TYPES, Item, link
 from stackweight.kubernetes.machine_groups import clusters_in
 from stackweight.kubernetes.pods import mappings
 from stackweight.kubernetes.pools import (
@@ -89,12 +89,19 @@ _CONTROLLERS: Final[tuple[tuple[str, tuple[str, ...]], ...]] = (
 )
 """Words in a Service's name that show it fronts an ingress controller, and its classes."""
 
-_SCALERS: Final = ("kubernetes_horizontal_pod_autoscaler", "kubernetes_scaled_object")
 _COPIED: Final = (
     ("min_replicas", "min_replicas"),
     ("max_replicas", "max_replicas"),
     ("metrics", "scaling_metrics"),
+    ("behavior", "scaling_behavior"),
+    ("polling_interval", "scaling_poll"),
+    ("cooldown_period", "scaling_cooldown"),
+    ("idle_replicas", "idle_replicas"),
+    ("formula", "scaling_formula"),
 )
+"""An autoscaler's attributes that its workload gets, and their names there."""
+_RESIZED: Final = (("update_mode", "resize_mode"), ("resizes", "resizes"))
+"""The same for a VerticalPodAutoscaler."""
 
 
 @dataclass(slots=True)
@@ -359,18 +366,29 @@ class _Binder:
         }
         for address in scope.members:
             scaler = self.out.resources[address]
-            if scaler.type not in _SCALERS:
+            resizes = scaler.type == "kubernetes_vertical_pod_autoscaler"
+            if scaler.type not in SCALER_TYPES and not resizes:
                 continue
             space, _ = _name(scaler)
             type_ = KIND_TYPES.get(str(_value(scaler, "target_kind")), "")
             target = by_name.get((type_, space, str(_value(scaler, "target"))))
             if target is None:
                 continue
-            copied: dict[str, AttrValue] = {"scaled_by": _derived(address)}
-            for name, there in _COPIED:
+            workload = self.out.resources[target]
+            if _value(scaler, "paused") is True:
+                if "paused_replicas" in scaler.attributes:
+                    fixed = {"replicas": scaler.attributes["paused_replicas"]}
+                    self.out.resources[target] = with_attributes(workload, fixed)
+                continue
+            role = "resized_by" if resizes else "scaled_by"
+            copied: dict[str, AttrValue] = {role: _derived(address)}
+            if not resizes and "scaled_by" in workload.attributes:
+                before = _value(workload, "scaled_by_all") or [_value(workload, "scaled_by")]
+                copied["scaled_by_all"] = _derived([*before, address])
+            for name, there in _RESIZED if resizes else _COPIED:
                 if name in scaler.attributes:
                     copied[there] = scaler.attributes[name]
-            self.out.resources[target] = with_attributes(self.out.resources[target], copied)
+            self.out.resources[target] = with_attributes(workload, copied)
         for address in scope.members:
             rollout = self.out.resources[address]
             name = _value(rollout, "workload_ref")

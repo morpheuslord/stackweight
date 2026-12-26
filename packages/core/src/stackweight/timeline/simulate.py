@@ -267,7 +267,7 @@ class _Simulation:
         for p, pool in enumerate(model.pools):
             rule = pool.group.scaling
             hosts: Room | None = self._room(p, pool)
-            if rule is not None and p not in self.node_pools:
+            if rule is not None and rule.acts and p not in self.node_pools:
                 start = min(max(pool.instances, rule.min), rule.max)
                 self.scalers[p] = Scaler(rule, pool.group.ready_after, start, hosts=hosts)
                 self.system.ready[p] = start

@@ -17,6 +17,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from stackweight.timeline.awaiting import reached
 from stackweight.timeline.certainty import busiest, counted_from, limits_of, on_way
 from stackweight.timeline.distribution import percentiles, time_quantiles
+from stackweight.timeline.infra import NODE_POOL
 from stackweight.timeline.model import LoadModel
 from stackweight.timeline.names import group_words
 from stackweight.timeline.respond import distribution, leg_moments
@@ -278,7 +279,9 @@ def _most_instances(model: LoadModel) -> list[float]:
     out: list[float] = []
     for pool in model.pools:
         rule, elastic = pool.group.scaling, pool.group.elastic
-        most = rule.max if rule is not None else pool.instances
+        # A node pool's rule has bounds only; any other without a figure to follow stays put.
+        grows = rule is not None and (rule.acts or pool.group.type == NODE_POOL)
+        most = rule.max if rule is not None and grows else pool.instances
         if pool.group.hosts is not None:
             hosts = pool.group.hosts
             most = min(most, (hosts.max or hosts.count) * hosts.per_host)

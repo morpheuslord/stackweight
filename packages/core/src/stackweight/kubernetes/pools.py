@@ -132,6 +132,7 @@ class NodePool:
         memory_limit_gib: Most memory it may run, with ``rules``.
         weight: Pools with a higher weight are used first, with ``rules``.
         self_managed: Whether the machines are the person's own to run, not a managed service's.
+        idle_after: Seconds without need before one of its nodes goes, where the code says so.
         size: The size of one node, for machines that no price list names.
         steady: Whether the nodes the busiest hour needs run all day, as nothing sizes them.
     """
@@ -156,6 +157,7 @@ class NodePool:
     memory_limit_gib: float | None = None
     weight: float = 0.0
     self_managed: bool = False
+    idle_after: float | None = None
     size: InstanceSpec | None = None
     steady: bool = False
 
@@ -301,6 +303,7 @@ def read_node_group(resource: Resource) -> NodePool:
         cpu_limit=_known(attributes.get("cpu_limit")),
         memory_limit_gib=_known(attributes.get("memory_limit_gib")),
         weight=_known(attributes.get("pool_weight")) or 0.0,
+        idle_after=_known(attributes.get("node_idle_s")),
     )
 
 

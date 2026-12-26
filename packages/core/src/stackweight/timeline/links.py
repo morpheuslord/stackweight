@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from collections.abc import Iterator, Mapping
 from typing import Any, Protocol
 
@@ -46,17 +47,16 @@ def at(value: object, *path: str) -> Any:  # noqa: ANN401
 
 
 def number(value: object) -> float | None:
-    """Return a number, or text that is one; None for anything else."""
+    """Return a number, or text that is one; None for anything else, infinity included."""
     if isinstance(value, bool):
         return None
-    if isinstance(value, int | float):
-        return float(value)
-    if isinstance(value, str):
-        try:
-            return float(value)
-        except ValueError:
-            return None
-    return None
+    if not isinstance(value, int | float | str):
+        return None
+    try:
+        found = float(value)
+    except (ValueError, OverflowError):
+        return None
+    return found if math.isfinite(found) else None
 
 
 def text(value: object) -> str | None:
@@ -73,6 +73,7 @@ class Links:
         self._out: dict[str, list[tuple[str, str]]] = {}
         self._into: dict[str, list[tuple[str, str]]] = {}
         self._attrs: dict[str, dict[str, Any]] = {}
+        self._types: dict[str, list[str]] | None = None
         for edge in graph.edges:
             if edge.kind is not EdgeKind.REFERENCE:
                 continue
@@ -88,6 +89,15 @@ class Links:
             found = plain_attributes(resource.attributes) if resource is not None else {}
             self._attrs[address] = found
         return found
+
+    def typed(self, type_: str) -> list[str]:
+        """Return every resource of exactly ``type_``, sorted."""
+        if self._types is None:
+            self._types = {}
+            for address in sorted(self.graph.resources):
+                kind = self.graph.resources[address].type
+                self._types.setdefault(kind, []).append(address)
+        return self._types.get(type_, [])
 
     def _typed(
         self, pairs: list[tuple[str, str]], types: tuple[str, ...], attribute: str | None

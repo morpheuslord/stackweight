@@ -15,6 +15,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any, Final
 
+from stackweight.kubernetes.metrics import CPU_REQUEST, MEMORY_REQUEST, follows
 from stackweight.kubernetes.pods import mappings
 from stackweight.kubernetes.schedule import runs_per_month
 from stackweight.models.values import Unknown
@@ -28,7 +29,6 @@ __all__ = [
     "SCALING_KEYS",
     "Pods",
     "Use",
-    "counts_requests",
     "job_pods",
     "pods_at",
 ]
@@ -45,6 +45,10 @@ _MINUTES_PER_MONTH: Final = 730.0 * 60.0
 
 _MB_PER_GIB: Final = 1024.0**3 / 1e6
 _ROUNDING: Final = 1e-9
+_TOLERATED: Final = 1.1
+"""The controller leaves a metric alone that is within a tenth of its target."""
+_SHOWN: Final = frozenset({"requests"})
+"""Metrics whose total the load gives."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -114,28 +118,31 @@ def _number(value: object) -> float:
     return float(value) if isinstance(value, int | float) and not isinstance(value, bool) else 0.0
 
 
-def counts_requests(name: str) -> bool:
-    """Whether a metric's name says that it counts requests per second."""
-    return any(word in name.lower() for word in ("request", "http", "rps", "qps"))
-
-
 def _per_metric(metric: Mapping[str, Any], attributes: Mapping[str, Any], use: Use) -> float | str:
     """Return the pods one metric asks for, or why it cannot say."""
-    kind, target = str(metric.get("kind")), _number(metric.get("value"))
-    if target <= 0:
-        return f"the target of {metric.get('name') or kind} is not known"
-    if kind == "cpu_utilization":
-        asked = _number(attributes.get("pod_cpu_request")) * target / 100.0
-        return use.cpu / asked if asked > 0 else "its pods ask for no CPU, so it cannot scale on it"
-    if kind == "cpu_average":
-        return use.cpu / target
-    if kind == "memory_utilization":
-        asked = _number(attributes.get("pod_memory_request_gib")) * target / 100.0
-        return use.memory_gib / asked if asked > 0 else "its pods ask for no memory"
-    if kind == "memory_average":
-        return use.memory_gib / target
-    if counts_requests(str(metric.get("name") or "")):
-        return use.requests / target
+    kind = str(metric.get("kind"))
+    if kind == "cron":
+        return (
+            "a schedule sets the number of pods for some hours, which a monthly figure leaves out"
+        )
+    target = _number(metric.get("value"))
+    if target > 0 and kind in ("cpu_average", "memory_average"):  # needs no request to compare with
+        return (use.cpu if kind == "cpu_average" else use.memory_gib) / target
+    found = follows(metric, attributes)
+    if isinstance(found, str):
+        return found
+    if found.group and found.metric in _SHOWN:
+        # The controller goes on until the total is at the target, which more pods don't change.
+        total = use.requests if found.metric == "requests" else 0.0
+        return math.inf if total > found.target * _TOLERATED else 0.0
+    if found.metric in ("cpu", "memory"):
+        cpu = found.metric == "cpu"
+        asked = _number(attributes.get(CPU_REQUEST if cpu else MEMORY_REQUEST))
+        if asked <= 0:
+            return f"its pods ask for no {'CPU' if cpu else 'memory'}, so it cannot scale on it"
+        return (use.cpu if cpu else use.memory_gib) / (found.target / 100 * asked)
+    if found.metric == "requests":
+        return use.requests / found.target
     return f"nothing in the load says how {metric.get('name') or kind} moves"
 
 
@@ -163,6 +170,7 @@ def pods_at(attributes: Mapping[str, Any], use: Use) -> Pods | Unknown:
             notes.append(found)
         else:
             asked = max(asked or 0.0, found)
+    asked = min(asked, float(high)) if asked is not None and math.isinf(asked) else asked
     wanted = max(float(low), asked or 0.0)
     count = min(max(low, math.ceil(wanted - _ROUNDING)), max(low, high))
     return Pods(count, wanted, low, high, "; ".join(notes) or None, asked)
