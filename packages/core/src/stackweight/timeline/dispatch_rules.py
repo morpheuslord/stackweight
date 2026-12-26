@@ -470,6 +470,9 @@ def _pods(members: Sequence[str], links: Links, _count: float) -> Dispatch | Non
     ingress = links.senders_to(chosen, "kubernetes_ingress")
     if ingress:
         return _ingress(ingress[0], base, links)
+    routes = links.senders_to(chosen, "kubernetes_http_route")
+    if routes:
+        return _route(routes[0], base, links)
     return _service(chosen, base, callers, links, attrs)
 
 
@@ -522,17 +525,29 @@ def _ingress(ingress: str, base: Dispatch, links: Links) -> Dispatch:
     kind = (text(links.attrs(ingress).get("ingress_class")) or "").lower()
     if "alb" in kind or _has_keys_of("alb.ingress.kubernetes.io", said):
         return _alb_ingress(ingress, base, said)
-    several = int(value_of("ingress.replicas"))
     if "nginx" in kind or _has_keys_of("nginx.ingress.kubernetes.io", said):
-        return _nginx(ingress, base, said, several)
-    if "traefik" in kind or "haproxy" in kind or "gce" in kind or "contour" in kind:
+        return _nginx(ingress, base, said, int(value_of("ingress.replicas")))
+    return _controller(ingress, "ingress", kind, base)
+
+
+def _route(route: str, base: Dispatch, links: Links) -> Dispatch:
+    """Return how the controller of a route's Gateway picks a pod."""
+    gateways = links.senders_to(route, "kubernetes_gateway")
+    kinds = (text(links.attrs(g).get("gateway_class")) for g in gateways)
+    return _controller(route, "gateway", (next(filter(None, kinds), None) or "").lower(), base)
+
+
+def _controller(address: str, what: str, kind: str, base: Dispatch) -> Dispatch:
+    """Return how a controller hands out requests that has no settings of its own here."""
+    if any(name in kind for name in ("traefik", "haproxy", "gce", "gke", "contour")):
         return replace(
-            base, name=f"ingress ({kind})", algorithm="round_robin", balancers=several,
-            facts=(*base.facts, "ingress.replicas"), source=ingress,
+            base, name=f"{what} ({kind})", algorithm="round_robin",
+            balancers=int(value_of("ingress.replicas")),
+            facts=(*base.facts, "ingress.replicas"), source=address,
         )  # fmt: skip
     why = "how it picks a pod isn't known, so a pod is taken at random; say it under balancing"
-    what = f"the ingress controller {kind}" if kind else "the ingress controller"
-    return replace(base, name="ingress", source=ingress, unread=(Unread(what, why, ingress),))
+    named = f"the {what} controller {kind}".rstrip()
+    return replace(base, name=what, source=address, unread=(Unread(named, why, address),))
 
 
 def _alb_ingress(ingress: str, base: Dispatch, said: Mapping[str, Any]) -> Dispatch:

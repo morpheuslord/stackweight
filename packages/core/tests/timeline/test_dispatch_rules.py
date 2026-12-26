@@ -408,6 +408,27 @@ def test_an_ingress_of_an_application_load_balancer(cluster: Cluster) -> None:
     assert (to_pods.algorithm, to_pods.drain) == ("least_requests", 20)
 
 
+ROUTE = """
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata: {name: front}
+spec: {gatewayClassName: %s, listeners: [{name: http, port: 80, protocol: HTTP}]}
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata: {name: api}
+spec: {parentRefs: [{name: front}], rules: [{backendRefs: [{name: api, port: 80}]}]}
+"""
+
+
+def test_a_route_is_handed_out_by_its_gateway(cluster: Cluster) -> None:
+    known = read(API, cluster(DEPLOYMENT, service(), ROUTE % "traefik"))
+    assert (known.name, known.algorithm) == ("gateway (traefik)", "round_robin")
+    other = read(API, cluster(DEPLOYMENT, service(), ROUTE % "eg"))
+    assert (other.name, other.algorithm) == ("gateway", "random")
+    assert other.unread[0].what == "the gateway controller eg"
+
+
 def test_what_a_service_says_that_cannot_be_followed_is_named(cluster: Cluster) -> None:
     links = cluster(DEPLOYMENT, service("  trafficDistribution: PreferClose\n"))
     found = read(API, links)
