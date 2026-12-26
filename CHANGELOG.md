@@ -168,10 +168,16 @@ Loads over time and the distribution of requests, found by playing thousands of 
 - A request that asks several services one after the other no longer asks the later ones when an earlier one
   refused it, whatever the services are called and whether the calls are steps or `then` with `wait`. Before,
   the names decided it: a service that nobody reached any more could get, and scale for, the full load.
-- Groups that random settings found: a full group on Google Cloud grows by half of the instances whose CPU
-  it knows, the cooldown of a simple policy starts when what it added serves, fifteen low readings in a row
-  take longer when readings vary, a reading leaves out the seconds of other instances, and the memory that a
-  few large requests hold varies by chance.
+- A managed instance group on Google Cloud that is full grows by half of the instances whose CPU it knows, and
+  one that isn't full gets all it needs.
+- The cooldown of a simple scaling policy starts when what it added serves.
+- Rules that ask for several low readings in a row wait longer when the readings vary by chance. Memory and
+  network traffic vary too when a few large requests make them up.
+- A reading leaves out the seconds of instances that came or went within it, and an instance stays in its
+  warm-up until that is over, also within a long step.
+- A HorizontalPodAutoscaler counts a new pod with the first full window of its CPU, 15 seconds earlier.
+- A container with a CPU limit that works, asks another service and works again was held up for twice as long
+  as it should be. Each part of the work now waits for itself only.
 
 ### Security
 
