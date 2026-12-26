@@ -22,7 +22,7 @@ from functools import lru_cache
 from typing import Final
 
 from lark import Lark, ParseTree, Token, Transformer, v_args
-from lark.exceptions import LarkError
+from lark.exceptions import LarkError, VisitError
 
 from stackweight.parsers.terraform.hclvalues import EvalError
 from stackweight.parsers.terraform.precise import read_number
@@ -147,6 +147,8 @@ def parse_expression(source: str) -> Node:
         tree = _lark().parse(cut)
         return _to_nodes().transform_with(tree, templates)
     except (LarkError, UnbalancedBraces) as exc:
+        if isinstance(exc, VisitError) and isinstance(exc.orig_exc, ExpressionSyntaxError):
+            raise exc.orig_exc from None
         first = str(exc).splitlines()[0] if str(exc) else type(exc).__name__
         raise ExpressionSyntaxError(f"syntax error in expression: {first}") from exc
     except RecursionError as exc:

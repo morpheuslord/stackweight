@@ -285,6 +285,7 @@ everything computed from them, are marked `assumed` with the reason. See
 | `file not included in stack: ...`, `path outside stack` | Add the file, or give the directory above it |
 | `data source requires live lookup: ...` | Often nothing: an image id changes no price. When it decides a size or a count, use a variable |
 | `function not supported: ...` | Set the value with a scenario, see below |
+| `count` or `for_each` of a `module.name[*]` | Give the variable a value. Until then, everything in the module is counted once |
 | `known after apply: ...` | Nothing. The provider decides the value while it applies. The link to the resource is kept |
 
 The region is the one to look at first: without it, nothing in that provider has a price, and the
@@ -321,7 +322,9 @@ jq -r '.warnings[] | "\(.code): \(.message)"' shop.json
 | Warning | Meaning |
 | --- | --- |
 | `hcl_syntax` | A file has a syntax error, so nothing in that file is counted. `origin` has the file and the line |
-| `unreadable_file` | A file could not be read |
+| `unreadable_file` | A file could not be read. Mostly it is saved as UTF-16 or is larger than 5 MiB |
+| `link_not_followed` | A file or folder is a symbolic link. Links are not followed, so put the file itself there |
+| `declared_twice` | Two blocks have the same name, which Terraform refuses. Only one of them is counted |
 | `override_unmatched` | An override file changes a block that does not exist |
 | `reference_cycle`, `module_cycle` | Values or modules that need each other |
 | `module_missing` | The folder of a module is not there or outside the one that was read, so nothing it makes is counted |

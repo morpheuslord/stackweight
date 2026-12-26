@@ -44,6 +44,7 @@ from stackweight.parsers.terraform.variables import (
     is_nullable,
     is_sensitive,
     resolve_variables,
+    unknown_record_for,
     value_files,
     variable_unknown_records,
 )
@@ -305,6 +306,9 @@ class ModuleEvaluator:
     def _module_call(self, block: RawBlock, *, poisoned: bool) -> None:
         name = block.labels[0]
         instances = expand_resource(block, self.scope, self.ev, self.call.prefix)
+        for inst in instances:
+            if inst.count_unknown is not None and inst.count_attribute is not None:
+                self._count_not_known(inst, inst.count_attribute, inst.count_unknown)
         built: list[tuple[ExpandedInstance, HclValue]] = []
         targets: list[tuple[int | str | None, dict[str, list[str]]]] = []
         for inst in instances:
@@ -316,6 +320,19 @@ class ModuleEvaluator:
             placeholder = instances[0].count_unknown if instances else None
             kind = instances[0].count_attribute if instances else None
             self._store(f"module.{name}", scope_value(kind, built, placeholder))
+
+    def _count_not_known(self, inst: ExpandedInstance, attribute: str, unknown: Unknown) -> None:
+        """Say that everything in the module is counted once because nobody knows how often."""
+        detail = self.ev.evaluate_detailed(inst.count_expression, inst.scope)
+        record = unknown_record_for(
+            inst.address,
+            attribute,
+            inst.count_expression,
+            Evaluation(unknown, detail.provenance),
+            static_vars=not self.call.call_names,
+        )
+        # A module is no resource, so its count can only be given through the variable.
+        self.state.unknowns.append(record.model_copy(update={"fillable": False}))
 
     def _module_instance(
         self, block: RawBlock, inst: ExpandedInstance

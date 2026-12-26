@@ -12,6 +12,7 @@ expression for reference extraction.
 from __future__ import annotations
 
 import json
+import math
 from dataclasses import replace
 from typing import Any
 
@@ -171,7 +172,7 @@ def _keys(attribute: str, value: HclValue) -> list[tuple[int | str, HclValue]] |
             value = to_number(value)
         except EvalError:
             return Unknown.of(f"count must be a whole number, got {type_name(value)}")
-        if value < 0 or int(value) != value:
+        if value < 0 or not math.isfinite(value) or int(value) != value:
             return Unknown.of(f"count must be a whole number of zero or more, got {value}")
         if value > MAX_INSTANCES:
             return Unknown.of(f"count of {int(value)} is over the limit of {MAX_INSTANCES}")
