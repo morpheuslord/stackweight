@@ -417,3 +417,63 @@
   why: the functions on it share instances that Lambda chooses
   source: https://docs.aws.amazon.com/lambda/latest/api/API_CapacityProviderScalingConfig.html
   read: 2026-12-26
+- type: aws_appautoscaling_target
+  what: an AppStream fleet
+  state: named
+  when: service_namespace=appstream
+  least: min_capacity
+  most: max_capacity
+  unit: instances
+  why: the load has no model of what it scales
+  source: https://docs.aws.amazon.com/autoscaling/application/userguide/integrated-services-list.html
+  read: 2026-12-26
+- type: aws_appautoscaling_target
+  what: a pool of WorkSpaces
+  state: named
+  when: service_namespace=workspaces
+  least: min_capacity
+  most: max_capacity
+  unit: units
+  why: the load has no model of what it scales
+  source: https://docs.aws.amazon.com/autoscaling/application/userguide/integrated-services-list.html
+  read: 2026-12-26
+- type: aws_appautoscaling_target
+  what: a Comprehend endpoint
+  state: named
+  when: service_namespace=comprehend
+  least: min_capacity
+  most: max_capacity
+  unit: units
+  why: the load has no model of what it scales
+  source: https://docs.aws.amazon.com/autoscaling/application/userguide/integrated-services-list.html
+  read: 2026-12-26
+- type: aws_appautoscaling_target
+  what: an EMR instance group
+  state: named
+  when: service_namespace=elasticmapreduce
+  least: min_capacity
+  most: max_capacity
+  unit: instances
+  why: the load has no model of what it scales
+  source: https://docs.aws.amazon.com/autoscaling/application/userguide/integrated-services-list.html
+  read: 2026-12-26
+- type: aws_appautoscaling_target
+  what: a resource of your own
+  state: named
+  when: service_namespace=custom-resource
+  least: min_capacity
+  most: max_capacity
+  unit: units
+  why: the load has no model of what it scales
+  source: https://docs.aws.amazon.com/autoscaling/application/userguide/integrated-services-list.html
+  read: 2026-12-26
+- type: aws_appautoscaling_target
+  what: a SageMaker inference component
+  state: named
+  when: scalable_dimension=sagemaker:inference-component:DesiredCopyCount
+  least: min_capacity
+  most: max_capacity
+  unit: copies
+  why: the load has no model of what it scales
+  source: https://docs.aws.amazon.com/autoscaling/application/userguide/services-that-can-integrate-sagemaker.html
+  read: 2026-12-26
