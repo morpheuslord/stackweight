@@ -2,7 +2,7 @@
   "$defs": {
     "ActionDef": {
       "additionalProperties": false,
-      "description": "Something the business does, at a rate, causing operations.\n\n``runs_on`` names the resources the action runs on when it is work done inside the stack,\nsuch as a queue consumer: its operations then start there (divided evenly) instead of\noutside the stack or where the API requests end.\n\nWhat one event does is said by ``ops`` (amounts per event, routed by the relations), by\n``request`` (the steps of one request, each naming what it uses), or by both when they\nname different operations. With ``request``, ``latency_ms`` is worked out from the steps\nunless it is given.\n\n``then`` names the actions it sets off. An action that others set off, or that the code\nshows being started by a queue, a bucket or a schedule, needs no ``rate``; with one, both\nadd up.",
+      "description": "Something the business does, at a rate, causing operations. `runs_on` names the resources the action runs on when it is work done inside the stack, such as a queue consumer: its operations then start there (divided evenly) instead of outside the stack or where the API requests end. What one event does is said by `ops` (amounts per event, routed by the relations), by `request` (the steps of one request, each naming what it uses), or by both when they name different operations. With `request`, `latency_ms` is worked out from the steps unless it is given. `then` names the actions it sets off. An action that others set off, or that the code shows being started by a queue, a bucket or a schedule, needs no `rate`; with one, both add up.",
       "properties": {
         "description": {
           "anyOf": [
@@ -97,7 +97,7 @@
     },
     "BalancingDef": {
       "additionalProperties": false,
-      "description": "How requests are handed out to the instances, for what the stack's code can't say.\n\nAttributes:\n    algorithm: ``random``, ``round_robin``, ``least_requests``, ``two_choices`` (the better of\n        two picked at random) or ``hash`` (by a key of the client).\n    balancers: How many nodes hand out requests, each on its own.\n    sticky: How long a client stays with its instance; 0 for every request on its own.\n    clients: How many clients there are at once, for clients that stay. With few of them some\n        instances get more work than others.\n    slow_start: Time in which a new instance's share grows to that of the others.\n    zones: Instances by zone, or their proportions.\n    cross_zone: Whether the share of a zone goes to all instances or only to its own.\n    weights: Shares of single instances by a name of your choice, against each other.\n    health: Its health checks.\n    drain: How long an instance that leaves keeps the requests it has.",
+      "description": "How requests are handed out to the instances, for what the stack's code can't say.",
       "properties": {
         "algorithm": {
           "anyOf": [
@@ -116,6 +116,7 @@
             }
           ],
           "default": null,
+          "description": "`random`, `round_robin`, `least_requests`, `two_choices` (the better of two picked at random) or `hash` (by a key of the client).",
           "title": "Algorithm"
         },
         "balancers": {
@@ -130,6 +131,7 @@
             }
           ],
           "default": null,
+          "description": "How many nodes hand out requests, each on its own.",
           "title": "Balancers"
         },
         "clients": {
@@ -143,6 +145,7 @@
             }
           ],
           "default": null,
+          "description": "How many clients there are at once, for clients that stay. With few of them some instances get more work than others.",
           "title": "Clients"
         },
         "cross_zone": {
@@ -155,6 +158,7 @@
             }
           ],
           "default": null,
+          "description": "Whether the share of a zone goes to all instances or only to its own.",
           "title": "Cross Zone"
         },
         "drain": {
@@ -166,7 +170,8 @@
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "description": "How long an instance that leaves keeps the requests it has."
         },
         "health": {
           "anyOf": [
@@ -177,7 +182,8 @@
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "description": "Its health checks."
         },
         "slow_start": {
           "anyOf": [
@@ -188,7 +194,8 @@
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "description": "Time in which a new instance's share grows to that of the others."
         },
         "sticky": {
           "anyOf": [
@@ -199,7 +206,8 @@
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "description": "How long a client stays with its instance; 0 for every request on its own."
         },
         "weights": {
           "anyOf": [
@@ -217,6 +225,7 @@
             }
           ],
           "default": null,
+          "description": "Shares of single instances by a name of your choice, against each other.",
           "title": "Weights"
         },
         "zones": {
@@ -235,6 +244,7 @@
             }
           ],
           "default": null,
+          "description": "Instances by zone, or their proportions.",
           "title": "Zones"
         }
       },
@@ -243,10 +253,11 @@
     },
     "BatchDef": {
       "additionalProperties": false,
-      "description": "Messages that a worker takes from a queue at once and works on one after the other.\n\nAttributes:\n    size: Most messages it takes.\n    done: ``each``: a message is finished when its own work is; ``together``: when the whole\n        batch is, as when a worker deletes all of them at the end.",
+      "description": "Messages that a worker takes from a queue at once and works on one after the other.",
       "properties": {
         "done": {
           "default": "each",
+          "description": "`each`: a message is finished when its own work is; `together`: when the whole batch is, as when a worker deletes all of them at the end.",
           "enum": [
             "each",
             "together"
@@ -255,6 +266,7 @@
           "type": "string"
         },
         "size": {
+          "description": "Most messages it takes.",
           "maximum": 10000,
           "minimum": 1,
           "title": "Size",
@@ -280,7 +292,8 @@
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "description": "How fast it removes them."
         },
         "out": {
           "anyOf": [
@@ -291,7 +304,8 @@
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "description": "How fast it adds instances."
         }
       },
       "title": "BehaviorDef",
@@ -309,10 +323,11 @@
     },
     "ClientsDef": {
       "additionalProperties": false,
-      "description": "How the callers of the application behave.\n\nAttributes:\n    timeout: How long they wait for an answer.\n    retries: How many times they try again after a failure.\n    backoff: Average wait before a retry.\n    arrivals: Spread of the gaps between requests; 1 is random, 0 is a metronome.\n    waits: Spread of the waits the definitions give for other services.\n    abandoned_work: Whether the application still works on requests whose caller has\n        gone. When it does, an overload does not end by itself: see the load model page.",
+      "description": "How the callers of the application behave.",
       "properties": {
         "abandoned_work": {
           "default": false,
+          "description": "Whether the application still works on requests whose caller has gone. When it does, an overload does not end by itself: see the load model page.",
           "title": "Abandoned Work",
           "type": "boolean"
         },
@@ -328,14 +343,17 @@
             }
           ],
           "default": null,
+          "description": "Spread of the gaps between requests; 1 is random, 0 is a metronome.",
           "title": "Arrivals"
         },
         "backoff": {
           "$ref": "#/$defs/Seconds",
-          "default": 1.0
+          "default": 1.0,
+          "description": "Average wait before a retry."
         },
         "retries": {
           "default": 0,
+          "description": "How many times they try again after a failure.",
           "maximum": 20,
           "minimum": 0,
           "title": "Retries",
@@ -350,7 +368,8 @@
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "description": "How long they wait for an answer."
         },
         "waits": {
           "anyOf": [
@@ -364,6 +383,7 @@
             }
           ],
           "default": null,
+          "description": "Spread of the waits the definitions give for other services.",
           "title": "Waits"
         }
       },
@@ -372,11 +392,12 @@
     },
     "ColdCacheDef": {
       "additionalProperties": false,
-      "description": "A cache that starts empty: after a deploy, a flush or a failover.\n\nWhile it is cold, relations with a ``miss_ratio`` miss every time and request steps marked\n``on_miss`` always run; both return to their usual share as the cache fills.\n\nAttributes:\n    at: When it is emptied.\n    warms_in: How long until about 95% of the usual hits are back, on a quiet day. A database\n        that can't keep up makes it longer; that is worked out.\n    popularity: How unevenly the keys are asked for: the exponent of Zipf's law. 0 asks for\n        all alike; web pages, products and profiles are near 0.8.",
+      "description": "A cache that starts empty: after a deploy, a flush or a failover. While it is cold, relations with a `miss_ratio` miss every time and request steps marked `on_miss` always run; both return to their usual share as the cache fills.",
       "properties": {
         "at": {
           "$ref": "#/$defs/Seconds",
-          "default": 0.0
+          "default": 0.0,
+          "description": "When it is emptied."
         },
         "popularity": {
           "anyOf": [
@@ -390,11 +411,13 @@
             }
           ],
           "default": null,
+          "description": "How unevenly the keys are asked for: the exponent of Zipf's law. 0 asks for all alike; web pages, products and profiles are near 0.8.",
           "title": "Popularity"
         },
         "warms_in": {
           "$ref": "#/$defs/Seconds",
-          "default": 900.0
+          "default": 900.0,
+          "description": "How long until about 95% of the usual hits are back, on a quiet day. A database that can't keep up makes it longer; that is worked out."
         }
       },
       "title": "ColdCacheDef",
@@ -402,16 +425,18 @@
     },
     "ConnectionsDef": {
       "additionalProperties": false,
-      "description": "The connection pool each instance keeps to a database or a cache.\n\nAttributes:\n    to: What it connects to.\n    per_instance: Most connections one instance opens.",
+      "description": "The connection pool each instance keeps to a database or a cache.",
       "properties": {
         "per_instance": {
+          "description": "Most connections one instance opens.",
           "maximum": 100000,
           "minimum": 1,
           "title": "Per Instance",
           "type": "integer"
         },
         "to": {
-          "$ref": "#/$defs/Target"
+          "$ref": "#/$defs/Target",
+          "description": "What it connects to."
         }
       },
       "required": [
@@ -453,7 +478,7 @@
     },
     "DriverDef": {
       "additionalProperties": false,
-      "description": "A business input: a count (``users``) or a rate (``messages_per_user``).\n\nA rate with ``per`` is per entity of that count driver (``20 per users per day``); a rate\nwithout ``per`` is absolute.",
+      "description": "A business input: a count (`users`) or a rate (`messages_per_user`). A rate with `per` is per entity of that count driver (`20 per users per day`); a rate without `per` is absolute.",
       "properties": {
         "description": {
           "anyOf": [
@@ -525,18 +550,21 @@
     },
     "EventDef": {
       "additionalProperties": false,
-      "description": "Something that goes wrong for a while.\n\nAttributes:\n    target: What it happens to. With ``zone`` it may be left out: every group with instances\n        in that zone loses them.\n    zone: The zone that is gone, as the code names it (``eu-west-1a``) or its last letter or\n        number.\n    at: When it starts.\n    lasts: How long it lasts.\n    capacity: The share of its capacity that is left (0.5 when one zone of two is gone). A\n        group loses instances; a single instance works slower. At 0 nothing answers.\n    slower: How many times longer it takes to answer.\n    interrupt: The share of its spot instances that the provider takes away at that moment.\n        The group starts others in their place.\n    label: The name shown.",
+      "description": "Something that goes wrong for a while.",
       "properties": {
         "at": {
-          "$ref": "#/$defs/Seconds"
+          "$ref": "#/$defs/Seconds",
+          "description": "When it starts."
         },
         "capacity": {
           "$ref": "#/$defs/Share",
-          "default": 1.0
+          "default": 1.0,
+          "description": "The share of its capacity that is left (0.5 when one zone of two is gone). A group loses instances; a single instance works slower. At 0 nothing answers."
         },
         "interrupt": {
           "$ref": "#/$defs/Share",
-          "default": 0.0
+          "default": 0.0,
+          "description": "The share of its spot instances that the provider takes away at that moment. The group starts others in their place."
         },
         "label": {
           "anyOf": [
@@ -549,14 +577,17 @@
             }
           ],
           "default": null,
+          "description": "The name shown.",
           "title": "Label"
         },
         "lasts": {
           "$ref": "#/$defs/Seconds",
-          "default": 600.0
+          "default": 600.0,
+          "description": "How long it lasts."
         },
         "slower": {
           "default": 1.0,
+          "description": "How many times longer it takes to answer.",
           "maximum": 100000,
           "minimum": 0.01,
           "title": "Slower",
@@ -571,7 +602,8 @@
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "description": "What it happens to. With `zone` it may be left out: every group with instances in that zone loses them."
         },
         "zone": {
           "anyOf": [
@@ -585,6 +617,7 @@
             }
           ],
           "default": null,
+          "description": "The zone that is gone, as the code names it (`eu-west-1a`) or its last letter or number.",
           "title": "Zone"
         }
       },
@@ -606,11 +639,12 @@
     },
     "GoalsDef": {
       "additionalProperties": false,
-      "description": "What the application promises; a moment that breaks one is reported.\n\nAttributes:\n    p95: The response time 95% of the requests of every action stay within.\n    errors: The largest share of requests that may fail.\n    queue_age: The longest a message may wait in a queue.",
+      "description": "What the application promises; a moment that breaks one is reported.",
       "properties": {
         "errors": {
           "$ref": "#/$defs/Share",
-          "default": 0.01
+          "default": 0.01,
+          "description": "The largest share of requests that may fail."
         },
         "p95": {
           "anyOf": [
@@ -621,11 +655,13 @@
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "description": "The response time 95% of the requests of every action stay within."
         },
         "queue_age": {
           "$ref": "#/$defs/Seconds",
-          "default": 900.0
+          "default": 900.0,
+          "description": "The longest a message may wait in a queue."
         }
       },
       "title": "GoalsDef",
@@ -633,7 +669,7 @@
     },
     "HealthDef": {
       "additionalProperties": false,
-      "description": "How a balancer notices that an instance works again or no longer. Unset: as in the code.\n\nAttributes:\n    every: Time between two checks.\n    fails_after: Failed checks in a row until an instance gets nothing more.\n    joins_after: Good checks in a row until one gets requests.\n    timeout: How long a check waits for its answer.",
+      "description": "How a balancer notices that an instance works again or no longer. Unset: as in the code.",
       "properties": {
         "every": {
           "anyOf": [
@@ -645,7 +681,8 @@
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "description": "Time between two checks."
         },
         "fails_after": {
           "anyOf": [
@@ -659,6 +696,7 @@
             }
           ],
           "default": null,
+          "description": "Failed checks in a row until an instance gets nothing more.",
           "title": "Fails After"
         },
         "joins_after": {
@@ -673,6 +711,7 @@
             }
           ],
           "default": null,
+          "description": "Good checks in a row until one gets requests.",
           "title": "Joins After"
         },
         "timeout": {
@@ -684,7 +723,8 @@
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "description": "How long a check waits for its answer."
         }
       },
       "title": "HealthDef",
@@ -736,9 +776,10 @@
     },
     "HostsDef": {
       "additionalProperties": false,
-      "description": "The machines that containers run on, when they can run out of room.\n\nAttributes:\n    per_host: Instances (pods, tasks) that fit on one machine.\n    count: Machines at the start.\n    max: Most machines the node group or cluster autoscaler may reach.\n    ready_after: Time a new machine takes to accept work.\n    group: The node group, whose cost then follows the number of machines.",
+      "description": "The machines that containers run on, when they can run out of room.",
       "properties": {
         "count": {
+          "description": "Machines at the start.",
           "exclusiveMinimum": 0,
           "title": "Count",
           "type": "number"
@@ -752,7 +793,8 @@
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "description": "The node group, whose cost then follows the number of machines."
         },
         "max": {
           "anyOf": [
@@ -765,9 +807,11 @@
             }
           ],
           "default": null,
+          "description": "Most machines the node group or cluster autoscaler may reach.",
           "title": "Max"
         },
         "per_host": {
+          "description": "Instances (pods, tasks) that fit on one machine.",
           "exclusiveMinimum": 0,
           "title": "Per Host",
           "type": "number"
@@ -781,7 +825,8 @@
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "description": "Time a new machine takes to accept work."
         }
       },
       "required": [
@@ -859,15 +904,17 @@
     },
     "LoadProfileDef": {
       "additionalProperties": false,
-      "description": "The load over time of every action, with exceptions and events.\n\nAttributes:\n    starts: The date or the day and time at which it starts: ``2026-11-27T06:00``,\n        ``friday``, ``friday 06:00`` or ``06:00``. Days, weeks and scaling by the clock\n        follow it. Monday at 00:00 when not given.\n    timezone: The time zone of the profile's own times, such as ``Europe/Berlin``. UTC when\n        not given.\n    per_action: Actions with a shape of their own, such as a job that runs at night.\n    cold_cache: A cache that starts empty at some point.\n    events: Things that go wrong on the way.",
+      "description": "The load over time of every action, with exceptions and events.",
       "properties": {
         "at": {
           "$ref": "#/$defs/Seconds",
-          "default": 1800.0
+          "default": 1800.0,
+          "description": "When it starts."
         },
         "begin": {
           "$ref": "#/$defs/Level",
-          "default": 1.0
+          "default": 1.0,
+          "description": "`spike`, `ramp` and `launch`: the level before."
         },
         "cold_cache": {
           "anyOf": [
@@ -878,7 +925,8 @@
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "description": "A cache that starts empty at some point."
         },
         "days": {
           "anyOf": [
@@ -893,6 +941,7 @@
             }
           ],
           "default": null,
+          "description": "`week`: seven multipliers, Monday first, that average 1.",
           "title": "Days"
         },
         "duration": {
@@ -904,9 +953,11 @@
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "description": "How long to simulate. A day, a week, or the length of the event by default."
         },
         "events": {
+          "description": "Things that go wrong on the way.",
           "items": {
             "$ref": "#/$defs/EventDef"
           },
@@ -916,15 +967,18 @@
         },
         "fall": {
           "$ref": "#/$defs/Seconds",
-          "default": 300.0
+          "default": 300.0,
+          "description": "`spike`: how long it takes to come back."
         },
         "half_life": {
           "$ref": "#/$defs/Seconds",
-          "default": 7200.0
+          "default": 7200.0,
+          "description": "`launch`: how long until half of the jump is gone."
         },
         "hold": {
           "$ref": "#/$defs/Seconds",
-          "default": 1800.0
+          "default": 1800.0,
+          "description": "`spike`: how long it stays."
         },
         "hours": {
           "anyOf": [
@@ -939,14 +993,17 @@
             }
           ],
           "default": null,
+          "description": "24 hourly multipliers that average 1, instead of `peak` and `trough`.",
           "title": "Hours"
         },
         "kind": {
           "$ref": "#/$defs/ProfileKind",
-          "default": "steady"
+          "default": "steady",
+          "description": "`steady`; `day` and `week` (they repeat); `spike` (up, hold, down); `ramp` (from one level to another, then stay); `launch` (a jump that fades); `points` (your own figures)."
         },
         "on_day": {
           "default": false,
+          "description": "`spike`, `ramp` and `launch`: multiply with the day's curve (`hours` or the `time_profile`), `at` counting from midnight.",
           "title": "On Day",
           "type": "boolean"
         },
@@ -959,10 +1016,12 @@
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "description": "`day` and `week`: the busiest moment, as a multiple of the average. The peak factor when not given, else 2."
         },
         "peak_hour": {
           "default": 20.0,
+          "description": "The hour of the busiest moment, 0 to 24.",
           "maximum": 24,
           "minimum": 0,
           "title": "Peak Hour",
@@ -972,6 +1031,7 @@
           "additionalProperties": {
             "$ref": "#/$defs/ShapeDef"
           },
+          "description": "Actions with a shape of their own, such as a job that runs at night.",
           "title": "Per Action",
           "type": "object"
         },
@@ -1006,6 +1066,7 @@
             }
           ],
           "default": null,
+          "description": "`[time, figure]` pairs in time order; straight lines join them.",
           "title": "Points"
         },
         "repeats": {
@@ -1018,11 +1079,13 @@
             }
           ],
           "default": null,
+          "description": "Whether the profile starts again when it ends, so the state it ends in is the one it starts from. Days and weeks do.",
           "title": "Repeats"
         },
         "rise": {
           "$ref": "#/$defs/Seconds",
-          "default": 60.0
+          "default": 60.0,
+          "description": "How long it takes to get there."
         },
         "starts": {
           "anyOf": [
@@ -1033,7 +1096,8 @@
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "description": "The date or the day and time at which it starts: `2026-11-27T06:00`, `friday`, `friday 06:00` or `06:00`. Days, weeks and scaling by the clock follow it. Monday at 00:00 when not given."
         },
         "step": {
           "anyOf": [
@@ -1044,7 +1108,8 @@
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "description": "Length of a simulated step; chosen to fit when not given."
         },
         "timezone": {
           "anyOf": [
@@ -1057,6 +1122,7 @@
             }
           ],
           "default": null,
+          "description": "The time zone of the profile's own times, such as `Europe/Berlin`. UTC when not given.",
           "title": "Timezone"
         },
         "to": {
@@ -1068,15 +1134,18 @@
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "description": "The level reached."
         },
         "trough": {
           "$ref": "#/$defs/Level",
-          "default": 0.3
+          "default": 0.3,
+          "description": "The quietest moment, as a multiple of the average."
         },
         "unit": {
           "$ref": "#/$defs/PointsUnit",
-          "default": "multiplier"
+          "default": "multiplier",
+          "description": "What the points' figures are. Requests are the total of the requests that clients send, and replace the drivers' average."
         }
       },
       "title": "LoadProfileDef",
@@ -1084,13 +1153,15 @@
     },
     "LockDef": {
       "additionalProperties": false,
-      "description": "Rows or keys that many requests change, so they take turns.\n\nNothing in the stack's code shows this, so it is an assumption you make: the share of\nthe writes that meet on the busiest row, and how long each holds its lock.\n\nAttributes:\n    share: Share of ``db_write`` operations that lock the busiest row.\n    held: How long one of them holds the lock, the network round trips of its\n        transaction included.",
+      "description": "Rows or keys that many requests change, so they take turns. Nothing in the stack's code shows this, so it is an assumption you make: the share of the writes that meet on the busiest row, and how long each holds its lock.",
       "properties": {
         "held": {
-          "$ref": "#/$defs/Millis"
+          "$ref": "#/$defs/Millis",
+          "description": "How long one of them holds the lock, the network round trips of its transaction included."
         },
         "share": {
-          "$ref": "#/$defs/Share"
+          "$ref": "#/$defs/Share",
+          "description": "Share of `db_write` operations that lock the busiest row."
         }
       },
       "required": [
@@ -1135,10 +1206,11 @@
     },
     "PaceDef": {
       "additionalProperties": false,
-      "description": "How fast a group may change in one direction, as in the ``behavior`` of an HPA.\n\nAttributes:\n    instances: Most instances per ``every``.\n    percent: The most in percent of those there per ``every``.\n    every: The time both are for.\n    choose: Which counts when both are given: the larger change (``most``), the smaller one\n        (``least``), or none at all, never (``off``).\n    window: Only the calmest count wanted in this time is followed.\n    tolerance: Difference from the target that is ignored: ``5%``.",
+      "description": "How fast a group may change in one direction, as in the `behavior` of an HPA.",
       "properties": {
         "choose": {
           "default": "most",
+          "description": "Which counts when both are given: the larger change (`most`), the smaller one (`least`), or none at all, never (`off`).",
           "enum": [
             "most",
             "least",
@@ -1149,7 +1221,8 @@
         },
         "every": {
           "$ref": "#/$defs/Seconds",
-          "default": 60.0
+          "default": 60.0,
+          "description": "The time both are for."
         },
         "instances": {
           "anyOf": [
@@ -1162,6 +1235,7 @@
             }
           ],
           "default": null,
+          "description": "Most instances per `every`.",
           "title": "Instances"
         },
         "percent": {
@@ -1175,6 +1249,7 @@
             }
           ],
           "default": null,
+          "description": "The most in percent of those there per `every`.",
           "title": "Percent"
         },
         "tolerance": {
@@ -1186,7 +1261,8 @@
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "description": "Difference from the target that is ignored: `5%`."
         },
         "window": {
           "anyOf": [
@@ -1197,7 +1273,8 @@
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "description": "Only the calmest count wanted in this time is followed."
         }
       },
       "title": "PaceDef",
@@ -1205,7 +1282,7 @@
     },
     "PlanDef": {
       "additionalProperties": false,
-      "description": "Bounds or a count that change by the clock.\n\nAttributes:\n    cron: When it starts: minute, hour, day of the month, month, day of the week.\n    at: When it starts, for one that happens once: ``2026-11-27T06:00``.\n    timezone: The zone its times are in, such as ``Europe/Berlin``; UTC when not given.\n    min: Fewest instances from then on.\n    max: Most instances from then on.\n    count: The count it sets at that moment.\n    until: The same as ``cron`` for its end. Without an end it holds until the next one.\n    lasts: How long it holds, instead of ``until``.",
+      "description": "Bounds or a count that change by the clock.",
       "properties": {
         "at": {
           "anyOf": [
@@ -1216,7 +1293,8 @@
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "description": "When it starts, for one that happens once: `2026-11-27T06:00`."
         },
         "count": {
           "anyOf": [
@@ -1229,6 +1307,7 @@
             }
           ],
           "default": null,
+          "description": "The count it sets at that moment.",
           "title": "Count"
         },
         "cron": {
@@ -1242,6 +1321,7 @@
             }
           ],
           "default": null,
+          "description": "When it starts: minute, hour, day of the month, month, day of the week.",
           "title": "Cron"
         },
         "lasts": {
@@ -1253,7 +1333,8 @@
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "description": "How long it holds, instead of `until`."
         },
         "max": {
           "anyOf": [
@@ -1266,6 +1347,7 @@
             }
           ],
           "default": null,
+          "description": "Most instances from then on.",
           "title": "Max"
         },
         "min": {
@@ -1279,10 +1361,12 @@
             }
           ],
           "default": null,
+          "description": "Fewest instances from then on.",
           "title": "Min"
         },
         "timezone": {
           "default": "UTC",
+          "description": "The zone its times are in, such as `Europe/Berlin`; UTC when not given.",
           "maxLength": 64,
           "title": "Timezone",
           "type": "string"
@@ -1298,6 +1382,7 @@
             }
           ],
           "default": null,
+          "description": "The same as `cron` for its end. Without an end it holds until the next one.",
           "title": "Until"
         }
       },
@@ -1326,7 +1411,7 @@
     },
     "RelationDef": {
       "additionalProperties": false,
-      "description": "Routes one operation to the resources that handle it.\n\n``actions`` limits the relation to the units of those actions. For one operation, an\naction that some relation names uses only the relations that name it; every other action\nuses the relations without ``actions``. ``miss_to`` is a target, or a hop with its own\n``split`` and ``then`` (a CDN miss that goes to the load balancer and on to the servers).\n\n``bytes_each`` is the bytes one unit of a counted operation moves, request and answer\ntogether; database, cache and queue calls have defaults\n(:data:`~stackweight.load.operations.DEFAULT_BYTES_EACH`). ``consistency`` says how\n``db_read`` and ``db_write`` units count as request units on a store that bills them\n(DynamoDB): ``eventual`` reads (the default) count half a unit per 4 KB, ``strong`` reads\none, ``transactional`` reads and writes two; writes count one unit per 1 KB (a write\ntakes only ``transactional``).",
+      "description": "Routes one operation to the resources that handle it. `actions` limits the relation to the units of those actions. For one operation, an action that some relation names uses only the relations that name it; every other action uses the relations without `actions`. `miss_to` is a target, or a hop with its own `split` and `then` (a CDN miss that goes to the load balancer and on to the servers). `bytes_each` is the bytes one unit of a counted operation moves, request and answer together; database, cache and queue calls have defaults (:data:`~stackweight.load.operations.DEFAULT_BYTES_EACH`). `consistency` says how `db_read` and `db_write` units count as request units on a store that bills them (DynamoDB): `eventual` reads (the default) count half a unit per 4 KB, `strong` reads one, `transactional` reads and writes two; writes count one unit per 1 KB (a write takes only `transactional`).",
       "properties": {
         "actions": {
           "anyOf": [
@@ -1491,7 +1576,7 @@
     },
     "RequestDef": {
       "additionalProperties": false,
-      "description": "What one request does, from the client and back.\n\nAttributes:\n    path: What the request passes through before it is handled, from the client inwards\n        (a CDN, a load balancer). Empty when clients reach the handler directly.\n    at: Where it is handled. Not given for an action with ``runs_on``, which is handled\n        there.\n    url: What it asks for, such as ``GET /api/cart`` or ``https://shop.example.com/``, in\n        place of ``at``: the rules of the load balancers in the code say what it passes, who\n        handles it and in which shares. With ``path``, the balancer it comes in at.\n    headers: Headers of the request that the rules may look at, with ``url``.\n    body: Bytes the client sends.\n    reply: Bytes sent back to the client.\n    memory: Memory the handler holds for one request while it runs.\n    steps: What the handler does, in order.",
+      "description": "What one request does, from the client and back.",
       "properties": {
         "at": {
           "anyOf": [
@@ -1502,16 +1587,19 @@
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "description": "Where it is handled. Not given for an action with `runs_on`, which is handled there."
         },
         "body": {
           "$ref": "#/$defs/Bytes",
-          "default": 0.0
+          "default": 0.0,
+          "description": "Bytes the client sends."
         },
         "headers": {
           "additionalProperties": {
             "type": "string"
           },
+          "description": "Headers of the request that the rules may look at, with `url`.",
           "maxProperties": 50,
           "title": "Headers",
           "type": "object"
@@ -1525,9 +1613,11 @@
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "description": "Memory the handler holds for one request while it runs."
         },
         "path": {
+          "description": "What the request passes through before it is handled, from the client inwards (a CDN, a load balancer). Empty when clients reach the handler directly.",
           "items": {
             "$ref": "#/$defs/Target"
           },
@@ -1537,9 +1627,11 @@
         },
         "reply": {
           "$ref": "#/$defs/Bytes",
-          "default": 0.0
+          "default": 0.0,
+          "description": "Bytes sent back to the client."
         },
         "steps": {
+          "description": "What the handler does, in order.",
           "items": {
             "$ref": "#/$defs/StepDef"
           },
@@ -1560,6 +1652,7 @@
             }
           ],
           "default": null,
+          "description": "What it asks for, such as `GET /api/cart` or `https://shop.example.com/`, in place of `at`: the rules of the load balancers in the code say what it passes, who handles it and in which shares. With `path`, the balancer it comes in at.",
           "title": "Url"
         }
       },
@@ -1571,7 +1664,7 @@
     },
     "RuleDef": {
       "additionalProperties": false,
-      "description": "One more rule of a group. What it doesn't say is as in the group's first rule.\n\nAttributes:\n    metric: What it follows, as in ``scaling``.\n    target: The figure it keeps the metric at.\n    steps: Step rules instead of a target.\n    scale_in: When steps are given, the rule that removes instances.\n    period: How often the metric is read.\n    delay: How old the metric is when it is read.\n    points_out: Readings above the target before instances are added.\n    points_in: Readings under the target before instances are removed.",
+      "description": "One more rule of a group. What it doesn't say is as in the group's first rule.",
       "properties": {
         "delay": {
           "anyOf": [
@@ -1582,10 +1675,12 @@
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "description": "How old the metric is when it is read."
         },
         "metric": {
-          "$ref": "#/$defs/ScalingMetric"
+          "$ref": "#/$defs/ScalingMetric",
+          "description": "What it follows, as in `scaling`."
         },
         "period": {
           "anyOf": [
@@ -1596,7 +1691,8 @@
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "description": "How often the metric is read."
         },
         "points_in": {
           "anyOf": [
@@ -1610,6 +1706,7 @@
             }
           ],
           "default": null,
+          "description": "Readings under the target before instances are removed.",
           "title": "Points In"
         },
         "points_out": {
@@ -1624,6 +1721,7 @@
             }
           ],
           "default": null,
+          "description": "Readings above the target before instances are added.",
           "title": "Points Out"
         },
         "scale_in": {
@@ -1635,7 +1733,8 @@
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "description": "When steps are given, the rule that removes instances."
         },
         "steps": {
           "anyOf": [
@@ -1652,6 +1751,7 @@
             }
           ],
           "default": null,
+          "description": "Step rules instead of a target.",
           "title": "Steps"
         },
         "target": {
@@ -1665,6 +1765,7 @@
             }
           ],
           "default": null,
+          "description": "The figure it keeps the metric at.",
           "title": "Target"
         }
       },
@@ -1676,7 +1777,7 @@
     },
     "RuntimeDef": {
       "additionalProperties": false,
-      "description": "How the resources a target matches do their work.\n\nAttributes:\n    target: The resources.\n    instances: How many instances each resource stands for, when its code does not say.\n    vcpus: CPUs of one instance, when its machine type is not known; 0.5 is half of one.\n    memory: Memory of one instance.\n    concurrency: Requests one instance works on at once (worker processes times threads).\n        Unlimited when not given.\n    batch: Messages each of these takes from a queue at once, to work on them one after the\n        other; one of them when ``concurrency`` is not given.\n    variability: Spread of the time one piece of work takes: the standard deviation over\n        the average. 0 is always the same, 1 is the default.\n    order: ``shared``: work in progress shares the CPU (the default for CPU time);\n        ``in_order``: first come, first served (the default for everything else).\n    ready_after: Time from the launch of an instance to its first request.\n    cold_start: Time the first request of a new environment waits, for functions and\n        services that scale from zero.\n    scaling: How the number of instances changes.\n    hosts: The machines its instances run on, for containers.\n    balancing: How requests are handed out to its instances.\n    connections: Its connection pools.\n    queue_limit: Requests that may wait at one instance before new ones are refused (a\n        listen backlog). As many as can still be answered in time when not given.\n    lock: The busiest row of a database.\n    hot_key: Share of a table's traffic that goes to its busiest partition key.\n    reuse_connections: Whether calls to other services keep their connections open for\n        the next call. Without it each call uses a new port.\n    unlimited_credits: For burstable sizes: keep bursting for a charge when the CPU\n        credits run out, instead of slowing down to the baseline.",
+      "description": "How the resources a target matches do their work.",
       "properties": {
         "balancing": {
           "anyOf": [
@@ -1687,7 +1788,8 @@
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "description": "How requests are handed out to its instances."
         },
         "batch": {
           "anyOf": [
@@ -1698,7 +1800,8 @@
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "description": "Messages each of these takes from a queue at once, to work on them one after the other; one of them when `concurrency` is not given."
         },
         "cold_start": {
           "anyOf": [
@@ -1709,7 +1812,8 @@
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "description": "Time the first request of a new environment waits, for functions and services that scale from zero."
         },
         "concurrency": {
           "anyOf": [
@@ -1723,9 +1827,11 @@
             }
           ],
           "default": null,
+          "description": "Requests one instance works on at once (worker processes times threads). Unlimited when not given.",
           "title": "Concurrency"
         },
         "connections": {
+          "description": "Its connection pools.",
           "items": {
             "$ref": "#/$defs/ConnectionsDef"
           },
@@ -1742,7 +1848,8 @@
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "description": "The machines its instances run on, for containers."
         },
         "hot_key": {
           "anyOf": [
@@ -1753,7 +1860,8 @@
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "description": "Share of a table's traffic that goes to its busiest partition key."
         },
         "instances": {
           "anyOf": [
@@ -1766,6 +1874,7 @@
             }
           ],
           "default": null,
+          "description": "How many instances each resource stands for, when its code does not say.",
           "title": "Instances"
         },
         "lock": {
@@ -1777,7 +1886,8 @@
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "description": "The busiest row of a database."
         },
         "memory": {
           "anyOf": [
@@ -1788,7 +1898,8 @@
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "description": "Memory of one instance."
         },
         "order": {
           "anyOf": [
@@ -1804,6 +1915,7 @@
             }
           ],
           "default": null,
+          "description": "`shared`: work in progress shares the CPU (the default for CPU time); `in_order`: first come, first served (the default for everything else).",
           "title": "Order"
         },
         "queue_limit": {
@@ -1817,6 +1929,7 @@
             }
           ],
           "default": null,
+          "description": "Requests that may wait at one instance before new ones are refused (a listen backlog). As many as can still be answered in time when not given.",
           "title": "Queue Limit"
         },
         "ready_after": {
@@ -1828,10 +1941,12 @@
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "description": "Time from the launch of an instance to its first request."
         },
         "reuse_connections": {
           "default": true,
+          "description": "Whether calls to other services keep their connections open for the next call. Without it each call uses a new port.",
           "title": "Reuse Connections",
           "type": "boolean"
         },
@@ -1844,10 +1959,12 @@
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "description": "How the number of instances changes."
         },
         "target": {
-          "$ref": "#/$defs/Target"
+          "$ref": "#/$defs/Target",
+          "description": "The resources."
         },
         "unlimited_credits": {
           "anyOf": [
@@ -1859,6 +1976,7 @@
             }
           ],
           "default": null,
+          "description": "For burstable sizes: keep bursting for a charge when the CPU credits run out, instead of slowing down to the baseline.",
           "title": "Unlimited Credits"
         },
         "variability": {
@@ -1873,6 +1991,7 @@
             }
           ],
           "default": null,
+          "description": "Spread of the time one piece of work takes: the standard deviation over the average. 0 is always the same, 1 is the default.",
           "title": "Variability"
         },
         "vcpus": {
@@ -1887,6 +2006,7 @@
             }
           ],
           "default": null,
+          "description": "CPUs of one instance, when its machine type is not known; 0.5 is half of one.",
           "title": "Vcpus"
         }
       },
@@ -1962,7 +2082,7 @@
     },
     "ScalingDef": {
       "additionalProperties": false,
-      "description": "How a group changes its number of instances. Unset figures come from the stack's code.\n\nAttributes:\n    min: Fewest instances.\n    max: Most instances.\n    metric: What it follows. In percent: ``cpu``, ``memory``, ``places`` (the requests an\n        instance can take at once that are taken) and ``balancer_use`` (of what the balancer\n        may send to an instance). Per instance: ``requests`` a second, ``concurrency``\n        (requests at once), ``waiting`` (requests that wait for a place), ``queue``\n        (messages waiting), ``backlog`` (those and the ones being worked on),\n        ``connections`` (open to its database), ``network_in``, ``network_out`` and\n        ``disk_bytes`` (bytes a second) and ``disk_io`` (reads and writes a second). Of the\n        group: ``response_time``, ``response_time_p95`` and ``response_time_p99`` in\n        milliseconds, and ``queue_age``, the seconds the oldest message has waited.\n    target: The figure it keeps the metric at.\n    steps: Step rules instead of a target.\n    scale_in: When steps are given, the rule that removes instances.\n    period: How often the metric is read.\n    delay: How old the metric is when it is read.\n    points_out: Readings above the target before instances are added.\n    points_in: Readings under the target before instances are removed.\n    cooldown_out: Wait after adding before adding again.\n    cooldown_in: Wait after a change before removing.\n    warm_up: How long a new instance is left out of the metric.\n    rules: More rules of the same group, in place of those in the code. The group follows the\n        one that asks for most and removes instances only when none needs them.\n    schedule: Bounds or counts that change by the clock, in place of those in the code.\n    warm_pool: Instances kept ready beside the group.\n    behavior: How fast it may grow (``out``) and shrink (``in``).\n    spot: The share of its instances that the provider may take away.",
+      "description": "How a group changes its number of instances. Unset figures come from the stack's code.",
       "properties": {
         "behavior": {
           "anyOf": [
@@ -1973,7 +2093,8 @@
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "description": "How fast it may grow (`out`) and shrink (`in`)."
         },
         "cooldown_in": {
           "anyOf": [
@@ -1984,7 +2105,8 @@
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "description": "Wait after a change before removing."
         },
         "cooldown_out": {
           "anyOf": [
@@ -1995,7 +2117,8 @@
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "description": "Wait after adding before adding again."
         },
         "delay": {
           "anyOf": [
@@ -2006,7 +2129,8 @@
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "description": "How old the metric is when it is read."
         },
         "max": {
           "anyOf": [
@@ -2019,6 +2143,7 @@
             }
           ],
           "default": null,
+          "description": "Most instances.",
           "title": "Max"
         },
         "metric": {
@@ -2030,7 +2155,8 @@
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "description": "What it follows. In percent: `cpu`, `memory`, `places` (the requests an instance can take at once that are taken) and `balancer_use` (of what the balancer may send to an instance). Per instance: `requests` a second, `concurrency` (requests at once), `waiting` (requests that wait for a place), `queue` (messages waiting), `backlog` (those and the ones being worked on), `connections` (open to its database), `network_in`, `network_out` and `disk_bytes` (bytes a second) and `disk_io` (reads and writes a second). Of the group: `response_time`, `response_time_p95` and `response_time_p99` in milliseconds, and `queue_age`, the seconds the oldest message has waited."
         },
         "min": {
           "anyOf": [
@@ -2043,6 +2169,7 @@
             }
           ],
           "default": null,
+          "description": "Fewest instances.",
           "title": "Min"
         },
         "period": {
@@ -2054,7 +2181,8 @@
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "description": "How often the metric is read."
         },
         "points_in": {
           "anyOf": [
@@ -2068,6 +2196,7 @@
             }
           ],
           "default": null,
+          "description": "Readings under the target before instances are removed.",
           "title": "Points In"
         },
         "points_out": {
@@ -2082,6 +2211,7 @@
             }
           ],
           "default": null,
+          "description": "Readings above the target before instances are added.",
           "title": "Points Out"
         },
         "rules": {
@@ -2098,6 +2228,7 @@
             }
           ],
           "default": null,
+          "description": "More rules of the same group, in place of those in the code. The group follows the one that asks for most and removes instances only when none needs them.",
           "title": "Rules"
         },
         "scale_in": {
@@ -2109,7 +2240,8 @@
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "description": "When steps are given, the rule that removes instances."
         },
         "schedule": {
           "anyOf": [
@@ -2125,6 +2257,7 @@
             }
           ],
           "default": null,
+          "description": "Bounds or counts that change by the clock, in place of those in the code.",
           "title": "Schedule"
         },
         "spot": {
@@ -2136,7 +2269,8 @@
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "description": "The share of its instances that the provider may take away."
         },
         "steps": {
           "anyOf": [
@@ -2153,6 +2287,7 @@
             }
           ],
           "default": null,
+          "description": "Step rules instead of a target.",
           "title": "Steps"
         },
         "target": {
@@ -2166,6 +2301,7 @@
             }
           ],
           "default": null,
+          "description": "The figure it keeps the metric at.",
           "title": "Target"
         },
         "warm_pool": {
@@ -2177,7 +2313,8 @@
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "description": "Instances kept ready beside the group."
         },
         "warm_up": {
           "anyOf": [
@@ -2188,7 +2325,8 @@
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "description": "How long a new instance is left out of the metric."
         }
       },
       "title": "ScalingDef",
@@ -2229,7 +2367,7 @@
     },
     "SelectorDef": {
       "additionalProperties": false,
-      "description": "A target chosen by resource type and tag values.\n\nA selector matches the resources the stack declares, never the nodes Stackweight derives\nfrom them, so the same selector fits a Terraform and an Ansible version of a stack.\n``derived`` names a kind of derived node instead (``standby`` for a Multi-AZ standby,\n``node`` for a load balancer's zone nodes): the selector then matches those nodes of the\nresources it would match.",
+      "description": "A target chosen by resource type and tag values. A selector matches the resources the stack declares, never the nodes Stackweight derives from them, so the same selector fits a Terraform and an Ansible version of a stack. `derived` names a kind of derived node instead (`standby` for a Multi-AZ standby, `node` for a load balancer's zone nodes): the selector then matches those nodes of the resources it would match.",
       "properties": {
         "derived": {
           "anyOf": [
@@ -2265,12 +2403,13 @@
     },
     "ServiceDef": {
       "additionalProperties": false,
-      "description": "One service the application uses that the stack's code does not declare.\n\nIt is one of three things:\n\n- ``kind`` (with ``host`` when it has one): any service, priced by ``price``. When the\n  application's settings already name the host, this replaces the node found there;\n- ``type`` with ``attributes`` and ``region``: a resource the catalog knows, such as a\n  ``supabase_project`` made by hand, priced like one in the code;\n- ``resource``: an address of the stack that has no published price, to give it one.\n\nAttributes:\n    kind: What sort of service it is.\n    type: A resource type of the catalog.\n    resource: An address in the stack.\n    attributes: The resource's settings, for ``type``.\n    host: The host name the application calls.\n    label: The name shown.\n    cloud: The cloud it runs in, when known; it decides what traffic to it costs.\n    region: Its region.\n    latency: How long the application waits for one call.\n    price: What it costs.\n    limits: The most it takes, by capacity dimension (``service_call_per_s: 100``,\n        ``connections: 60``).\n    description: Free text.",
+      "description": "One service the application uses that the stack's code does not declare. It is one of three things: - `kind` (with `host` when it has one): any service, priced by `price`. When the application's settings already name the host, this replaces the node found there; - `type` with `attributes` and `region`: a resource the catalog knows, such as a `supabase_project` made by hand, priced like one in the code; - `resource`: an address of the stack that has no published price, to give it one.",
       "properties": {
         "attributes": {
           "additionalProperties": {
             "$ref": "#/$defs/JSONValue"
           },
+          "description": "The resource's settings, for `type`.",
           "title": "Attributes",
           "type": "object"
         },
@@ -2289,6 +2428,7 @@
             }
           ],
           "default": null,
+          "description": "The cloud it runs in, when known; it decides what traffic to it costs.",
           "title": "Cloud"
         },
         "description": {
@@ -2302,6 +2442,7 @@
             }
           ],
           "default": null,
+          "description": "Free text.",
           "title": "Description"
         },
         "host": {
@@ -2316,6 +2457,7 @@
             }
           ],
           "default": null,
+          "description": "The host name the application calls.",
           "title": "Host"
         },
         "kind": {
@@ -2327,7 +2469,8 @@
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "description": "What sort of service it is."
         },
         "label": {
           "anyOf": [
@@ -2340,6 +2483,7 @@
             }
           ],
           "default": null,
+          "description": "The name shown.",
           "title": "Label"
         },
         "latency": {
@@ -2351,12 +2495,14 @@
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "description": "How long the application waits for one call."
         },
         "limits": {
           "additionalProperties": {
             "type": "number"
           },
+          "description": "The most it takes, by capacity dimension (`service_call_per_s: 100`, `connections: 60`).",
           "propertyNames": {
             "$ref": "#/$defs/Dimension"
           },
@@ -2372,7 +2518,8 @@
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "description": "What it costs."
         },
         "region": {
           "anyOf": [
@@ -2385,6 +2532,7 @@
             }
           ],
           "default": null,
+          "description": "Its region.",
           "title": "Region"
         },
         "resource": {
@@ -2398,6 +2546,7 @@
             }
           ],
           "default": null,
+          "description": "An address in the stack.",
           "title": "Resource"
         },
         "type": {
@@ -2411,6 +2560,7 @@
             }
           ],
           "default": null,
+          "description": "A resource type of the catalog.",
           "title": "Type"
         }
       },
@@ -2431,10 +2581,11 @@
     },
     "ServicePriceDef": {
       "additionalProperties": false,
-      "description": "What a service costs, in US dollars, as its contract or pricing page says.\n\nAttributes:\n    per_month: A fixed monthly fee.\n    per_hour: Per running hour (730 a month unless ``running_hours_per_month`` is set).\n    per_credit: Per credit or unit a warehouse uses while it runs.\n    per_call: Per request, query or message.\n    per_gb_out: Per GB (10^9 bytes) the service sends back.\n    per_gb_in: Per GB sent to the service.\n    per_gb_month: Per GB kept for a month (``stored_bytes`` in ``usage``).\n    per_tb_scanned: Per TB (10^12 bytes) a query reads.\n    included: What is free each month.\n    reference: The page or contract the figures come from.",
+      "description": "What a service costs, in US dollars, as its contract or pricing page says.",
       "properties": {
         "included": {
-          "$ref": "#/$defs/IncludedDef"
+          "$ref": "#/$defs/IncludedDef",
+          "description": "What is free each month."
         },
         "per_call": {
           "anyOf": [
@@ -2445,7 +2596,8 @@
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "description": "Per request, query or message."
         },
         "per_credit": {
           "anyOf": [
@@ -2456,7 +2608,8 @@
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "description": "Per credit or unit a warehouse uses while it runs."
         },
         "per_gb_in": {
           "anyOf": [
@@ -2467,7 +2620,8 @@
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "description": "Per GB sent to the service."
         },
         "per_gb_month": {
           "anyOf": [
@@ -2478,7 +2632,8 @@
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "description": "Per GB kept for a month (`stored_bytes` in `usage`)."
         },
         "per_gb_out": {
           "anyOf": [
@@ -2489,7 +2644,8 @@
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "description": "Per GB (10^9 bytes) the service sends back."
         },
         "per_hour": {
           "anyOf": [
@@ -2500,7 +2656,8 @@
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "description": "Per running hour (730 a month unless `running_hours_per_month` is set)."
         },
         "per_month": {
           "anyOf": [
@@ -2511,7 +2668,8 @@
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "description": "A fixed monthly fee."
         },
         "per_tb_scanned": {
           "anyOf": [
@@ -2522,7 +2680,8 @@
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "description": "Per TB (10^12 bytes) a query reads."
         },
         "reference": {
           "anyOf": [
@@ -2537,6 +2696,7 @@
             }
           ],
           "default": null,
+          "description": "The page or contract the figures come from.",
           "title": "Reference"
         }
       },
@@ -2545,15 +2705,17 @@
     },
     "ShapeDef": {
       "additionalProperties": false,
-      "description": "How load changes over time, as a multiple of the average load the drivers give.\n\nAttributes:\n    kind: ``steady``; ``day`` and ``week`` (they repeat); ``spike`` (up, hold, down);\n        ``ramp`` (from one level to another, then stay); ``launch`` (a jump that fades);\n        ``points`` (your own figures).\n    duration: How long to simulate. A day, a week, or the length of the event by default.\n    step: Length of a simulated step; chosen to fit when not given.\n    peak: ``day`` and ``week``: the busiest moment, as a multiple of the average. The peak\n        factor when not given, else 2.\n    trough: The quietest moment, as a multiple of the average.\n    peak_hour: The hour of the busiest moment, 0 to 24.\n    hours: 24 hourly multipliers that average 1, instead of ``peak`` and ``trough``.\n    days: ``week``: seven multipliers, Monday first, that average 1.\n    begin: ``spike``, ``ramp`` and ``launch``: the level before.\n    to: The level reached.\n    at: When it starts.\n    rise: How long it takes to get there.\n    hold: ``spike``: how long it stays.\n    fall: ``spike``: how long it takes to come back.\n    half_life: ``launch``: how long until half of the jump is gone.\n    on_day: ``spike``, ``ramp`` and ``launch``: multiply with the day's curve\n        (``hours`` or the ``time_profile``), ``at`` counting from midnight.\n    points: ``[time, figure]`` pairs in time order; straight lines join them.\n    unit: What the points' figures are. Requests are the total of the requests that\n        clients send, and replace the drivers' average.\n    repeats: Whether the profile starts again when it ends, so the state it ends in is\n        the one it starts from. Days and weeks do.",
+      "description": "How load changes over time, as a multiple of the average load the drivers give.",
       "properties": {
         "at": {
           "$ref": "#/$defs/Seconds",
-          "default": 1800.0
+          "default": 1800.0,
+          "description": "When it starts."
         },
         "begin": {
           "$ref": "#/$defs/Level",
-          "default": 1.0
+          "default": 1.0,
+          "description": "`spike`, `ramp` and `launch`: the level before."
         },
         "days": {
           "anyOf": [
@@ -2568,6 +2730,7 @@
             }
           ],
           "default": null,
+          "description": "`week`: seven multipliers, Monday first, that average 1.",
           "title": "Days"
         },
         "duration": {
@@ -2579,19 +2742,23 @@
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "description": "How long to simulate. A day, a week, or the length of the event by default."
         },
         "fall": {
           "$ref": "#/$defs/Seconds",
-          "default": 300.0
+          "default": 300.0,
+          "description": "`spike`: how long it takes to come back."
         },
         "half_life": {
           "$ref": "#/$defs/Seconds",
-          "default": 7200.0
+          "default": 7200.0,
+          "description": "`launch`: how long until half of the jump is gone."
         },
         "hold": {
           "$ref": "#/$defs/Seconds",
-          "default": 1800.0
+          "default": 1800.0,
+          "description": "`spike`: how long it stays."
         },
         "hours": {
           "anyOf": [
@@ -2606,14 +2773,17 @@
             }
           ],
           "default": null,
+          "description": "24 hourly multipliers that average 1, instead of `peak` and `trough`.",
           "title": "Hours"
         },
         "kind": {
           "$ref": "#/$defs/ProfileKind",
-          "default": "steady"
+          "default": "steady",
+          "description": "`steady`; `day` and `week` (they repeat); `spike` (up, hold, down); `ramp` (from one level to another, then stay); `launch` (a jump that fades); `points` (your own figures)."
         },
         "on_day": {
           "default": false,
+          "description": "`spike`, `ramp` and `launch`: multiply with the day's curve (`hours` or the `time_profile`), `at` counting from midnight.",
           "title": "On Day",
           "type": "boolean"
         },
@@ -2626,10 +2796,12 @@
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "description": "`day` and `week`: the busiest moment, as a multiple of the average. The peak factor when not given, else 2."
         },
         "peak_hour": {
           "default": 20.0,
+          "description": "The hour of the busiest moment, 0 to 24.",
           "maximum": 24,
           "minimum": 0,
           "title": "Peak Hour",
@@ -2666,6 +2838,7 @@
             }
           ],
           "default": null,
+          "description": "`[time, figure]` pairs in time order; straight lines join them.",
           "title": "Points"
         },
         "repeats": {
@@ -2678,11 +2851,13 @@
             }
           ],
           "default": null,
+          "description": "Whether the profile starts again when it ends, so the state it ends in is the one it starts from. Days and weeks do.",
           "title": "Repeats"
         },
         "rise": {
           "$ref": "#/$defs/Seconds",
-          "default": 60.0
+          "default": 60.0,
+          "description": "How long it takes to get there."
         },
         "step": {
           "anyOf": [
@@ -2693,7 +2868,8 @@
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "description": "Length of a simulated step; chosen to fit when not given."
         },
         "to": {
           "anyOf": [
@@ -2704,15 +2880,18 @@
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "description": "The level reached."
         },
         "trough": {
           "$ref": "#/$defs/Level",
-          "default": 0.3
+          "default": 0.3,
+          "description": "The quietest moment, as a multiple of the average."
         },
         "unit": {
           "$ref": "#/$defs/PointsUnit",
-          "default": "multiplier"
+          "default": "multiplier",
+          "description": "What the points' figures are. Requests are the total of the requests that clients send, and replace the drivers' average."
         }
       },
       "title": "ShapeDef",
@@ -2744,15 +2923,17 @@
     },
     "StepDef": {
       "additionalProperties": false,
-      "description": "One step of a request.\n\nAttributes:\n    do: What the step does. ``compute`` is work on the CPU; ``call`` is a request to\n        another service; ``function`` runs another function; ``scan`` is a query billed\n        by the data it reads; the others are the operations of the same name.\n    to: What it uses, named as in the relations. Compute runs where the request is handled\n        when it is not given; every other step needs it.\n    time: CPU time, for ``compute``.\n    send: Bytes sent to it, per call.\n    receive: Bytes it sends back, per call.\n    scan: Bytes the query reads, for ``scan``.\n    times: How many times the step runs per request.\n    share: The part of requests that run it (0.2 for a cache that misses one in five).\n    wait: How long the request waits for one answer.\n    alongside: It runs at the same time as the step before it, not after it.\n    via: A gateway its traffic goes through. A NAT gateway is found from the subnet's\n        route table when the step leaves the cloud, so this is rarely needed.\n    on_miss: The step only runs when a cache misses, so ``share`` is the usual miss\n        ratio; while a simulated cache is cold it runs for every request.\n    label: The name shown.\n    then: Actions the step sets off, such as the workers of the queue it writes to.",
+      "description": "One step of a request.",
       "properties": {
         "alongside": {
           "default": false,
+          "description": "It runs at the same time as the step before it, not after it.",
           "title": "Alongside",
           "type": "boolean"
         },
         "do": {
-          "$ref": "#/$defs/StepKind"
+          "$ref": "#/$defs/StepKind",
+          "description": "What the step does. `compute` is work on the CPU; `call` is a request to another service; `function` runs another function; `scan` is a query billed by the data it reads; the others are the operations of the same name."
         },
         "label": {
           "anyOf": [
@@ -2765,10 +2946,12 @@
             }
           ],
           "default": null,
+          "description": "The name shown.",
           "title": "Label"
         },
         "on_miss": {
           "default": false,
+          "description": "The step only runs when a cache misses, so `share` is the usual miss ratio; while a simulated cache is cold it runs for every request.",
           "title": "On Miss",
           "type": "boolean"
         },
@@ -2781,7 +2964,8 @@
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "description": "Bytes it sends back, per call."
         },
         "scan": {
           "anyOf": [
@@ -2792,7 +2976,8 @@
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "description": "Bytes the query reads, for `scan`."
         },
         "send": {
           "anyOf": [
@@ -2803,16 +2988,19 @@
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "description": "Bytes sent to it, per call."
         },
         "share": {
           "default": 1.0,
+          "description": "The part of requests that run it (0.2 for a cache that misses one in five).",
           "maximum": 1,
           "minimum": 0,
           "title": "Share",
           "type": "number"
         },
         "then": {
+          "description": "Actions the step sets off, such as the workers of the queue it writes to.",
           "items": {
             "$ref": "#/$defs/ThenDef"
           },
@@ -2829,10 +3017,12 @@
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "description": "CPU time, for `compute`."
         },
         "times": {
           "default": 1.0,
+          "description": "How many times the step runs per request.",
           "maximum": 100000,
           "minimum": 0,
           "title": "Times",
@@ -2847,7 +3037,8 @@
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "description": "What it uses, named as in the relations. Compute runs where the request is handled when it is not given; every other step needs it."
         },
         "via": {
           "anyOf": [
@@ -2858,7 +3049,8 @@
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "description": "A gateway its traffic goes through. A NAT gateway is found from the subnet's route table when the step leaves the cloud, so this is rarely needed."
         },
         "wait": {
           "anyOf": [
@@ -2869,7 +3061,8 @@
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "description": "How long the request waits for one answer."
         }
       },
       "required": [
@@ -2907,15 +3100,17 @@
     },
     "ThenDef": {
       "additionalProperties": false,
-      "description": "Another action this one sets off.\n\nAttributes:\n    action: Its name. It runs as often as it is handed work, on top of its own ``rate``.\n    times: Pieces of work for each event: 3 sizes of a photo, 25 followers.\n    share: The part of events that hand any over.\n    batch: Pieces of work done in one run, such as a function that takes 10 messages.\n    through: What carries the work: a queue, a topic, a bucket whose events start it. On a\n        step it is what the step uses.\n    message: Bytes of one message.\n    wait: Whether the request waits until the work is done. It does not when this is not\n        given: the work goes on by itself.",
+      "description": "Another action this one sets off.",
       "properties": {
         "action": {
+          "description": "Its name. It runs as often as it is handed work, on top of its own `rate`.",
           "minLength": 1,
           "title": "Action",
           "type": "string"
         },
         "batch": {
           "default": 1.0,
+          "description": "Pieces of work done in one run, such as a function that takes 10 messages.",
           "maximum": 100000,
           "minimum": 1,
           "title": "Batch",
@@ -2930,10 +3125,12 @@
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "description": "Bytes of one message."
         },
         "share": {
           "default": 1.0,
+          "description": "The part of events that hand any over.",
           "maximum": 1,
           "minimum": 0,
           "title": "Share",
@@ -2948,10 +3145,12 @@
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "description": "What carries the work: a queue, a topic, a bucket whose events start it. On a step it is what the step uses."
         },
         "times": {
           "default": 1.0,
+          "description": "Pieces of work for each event: 3 sizes of a photo, 25 followers.",
           "maximum": 1000000,
           "minimum": 0,
           "title": "Times",
@@ -2959,6 +3158,7 @@
         },
         "wait": {
           "default": false,
+          "description": "Whether the request waits until the work is done. It does not when this is not given: the work goes on by itself.",
           "title": "Wait",
           "type": "boolean"
         }
@@ -2971,18 +3171,20 @@
     },
     "UsageDef": {
       "additionalProperties": false,
-      "description": "Usage figures for the resources a target matches.\n\nAttributes:\n    target: An address, pattern or selector; every resource it matches gets the figures.\n    figures: Usage key to amount, in the unit the cost model reads (monthly counts,\n        figures per second where the key says so); sizes such as ``800GiB`` are bytes.",
+      "description": "Usage figures for the resources a target matches.",
       "properties": {
         "figures": {
           "additionalProperties": {
             "$ref": "#/$defs/Amount"
           },
+          "description": "Usage key to amount, in the unit the cost model reads (monthly counts, figures per second where the key says so); sizes such as `800GiB` are bytes.",
           "minProperties": 1,
           "title": "Figures",
           "type": "object"
         },
         "target": {
-          "$ref": "#/$defs/Target"
+          "$ref": "#/$defs/Target",
+          "description": "An address, pattern or selector; every resource it matches gets the figures."
         }
       },
       "required": [
@@ -2994,21 +3196,25 @@
     },
     "WarmPoolDef": {
       "additionalProperties": false,
-      "description": "Instances kept ready beside the group, which join sooner than new ones.\n\nAttributes:\n    size: How many.\n    ready_after: Time until one of them serves.\n    paid: The share of an instance's price that one costs while it waits: 1 when it runs,\n        0 when it is stopped.\n    reuse: Whether instances go back there when the group shrinks.",
+      "description": "Instances kept ready beside the group, which join sooner than new ones.",
       "properties": {
         "paid": {
           "$ref": "#/$defs/Share",
-          "default": 0.0
+          "default": 0.0,
+          "description": "The share of an instance's price that one costs while it waits: 1 when it runs, 0 when it is stopped."
         },
         "ready_after": {
-          "$ref": "#/$defs/Seconds"
+          "$ref": "#/$defs/Seconds",
+          "description": "Time until one of them serves."
         },
         "reuse": {
           "default": false,
+          "description": "Whether instances go back there when the group shrinks.",
           "title": "Reuse",
           "type": "boolean"
         },
         "size": {
+          "description": "How many.",
           "maximum": 100000,
           "minimum": 0,
           "title": "Size",
