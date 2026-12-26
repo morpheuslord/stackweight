@@ -14,10 +14,11 @@ imports the job code (or the price fetchers) to enqueue work.
 from __future__ import annotations
 
 import uuid
-from typing import Final
+from typing import Final, cast
 
 import dramatiq
 from dramatiq.brokers.redis import RedisBroker
+from dramatiq.common import dq_name
 from dramatiq.middleware import AgeLimit, Middleware, Retries, TimeLimit
 from redis.exceptions import ConnectionError as RedisConnectionError
 from redis.exceptions import TimeoutError as RedisTimeoutError
@@ -35,6 +36,9 @@ DEFAULT_TIME_LIMIT_MS: Final = 600_000
 PRICING_TIME_LIMIT_MS: Final = 6 * 3600 * 1000
 REPRICE_DELAY_MS: Final = 60_000
 """Delay before baselines are repriced: longer than the price source's snapshot cache (30 s)."""
+MAINTENANCE_CHANCE: Final = 50_000
+"""How many of a million queue commands also look for the jobs of a worker that died. With
+Dramatiq's own 1,000, an idle server of two workers got to it after twenty minutes or more."""
 
 #: Errors worth a retry: the database or Redis was briefly unreachable. Anything else is a
 #: problem with the input or the code, and a retry would fail the same way.
@@ -73,7 +77,9 @@ def job_middleware() -> list[Middleware]:
 def create_broker(settings: Settings) -> dramatiq.Broker:
     """Return a Redis broker for the configured Redis, with the job middleware."""
     broker = RedisBroker(  # type: ignore[no-untyped-call]
-        url=str(settings.redis_url), middleware=job_middleware()
+        url=str(settings.redis_url),
+        middleware=job_middleware(),
+        maintenance_chance=MAINTENANCE_CHANCE,
     )
     for queue in QUEUES:
         broker.declare_queue(queue)
@@ -93,6 +99,22 @@ class JobQueue:
         for queue in QUEUES:
             if queue not in broker.get_declared_queues():
                 broker.declare_queue(queue)
+
+    def pending(self) -> frozenset[str] | None:
+        """Return the first argument of every job that waits, runs or is to be tried again.
+
+        ``None`` when the broker cannot tell, which only a broker made for tests can't.
+        """
+        if not isinstance(self.broker, RedisBroker):
+            return None
+        found: set[str] = set()
+        for queue in (DEFAULT_QUEUE, dq_name(DEFAULT_QUEUE)):
+            # Every message stays in this hash until the worker is done with it.
+            kept = self.broker.client.hvals(f"{self.broker.namespace}:{queue}.msgs")
+            for raw in cast("list[bytes]", kept):
+                args = dramatiq.Message.decode(raw).args
+                found.update(str(a) for a in args[:1])
+        return frozenset(found)
 
     def _send(self, queue: str, actor: str, *args: object, delay_ms: int | None = None) -> str:
         message: dramatiq.Message[object] = dramatiq.Message(

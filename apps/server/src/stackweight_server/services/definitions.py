@@ -226,18 +226,45 @@ class DefinitionService:
                 return version
         raise NotFoundProblem("The definition set has no such version.")
 
+    async def _still_newest(self, dset: DefinitionSet, edited: int) -> None:
+        """Refuse a save that was made from another version than the newest one."""
+        await self.ctx.db.refresh(dset, with_for_update=True)  # until this save is committed
+        newest = DefinitionSetState(dset, await self._versions(dset.id)).latest
+        if newest is not None and newest.version != edited:
+            raise ConflictProblem(
+                f"Version {newest.version} was saved while you edited version {edited}. Load it "
+                "to see what changed, or save again to put yours on top.",
+                extra={"code": "not_latest", "latest": newest.version},
+            )
+
     async def put(
-        self, set_id: uuid.UUID, source: str, name: str | None, message: str | None = None
+        self,
+        set_id: uuid.UUID,
+        source: str,
+        name: str | None,
+        message: str | None = None,
+        *,
+        edited: int | None = None,
     ) -> DefinitionSetState:
         """Store a new version of a definition set, and rename it when ``name`` is given.
 
+        Args:
+            set_id: The definition set.
+            source: The YAML.
+            name: Its new name.
+            message: What changed, in the caller's words.
+            edited: The version the YAML was made from; not checked when it is not given.
+
         Raises:
             UnprocessableProblem: The YAML does not compile (``diagnostics`` lists why).
-            ConflictProblem: The new name is taken, or another save took the version number.
+            ConflictProblem: ``edited`` is not the newest version (code ``not_latest``), the new
+                name is taken, or another save took the version number.
         """
         dset = await self._require(set_id, Permission.DEFINITIONS_WRITE)
         project = await self.projects.require(dset.project_id, Permission.DEFINITIONS_WRITE)
         defs = await self._compile_or_fail(source)
+        if edited is not None:
+            await self._still_newest(dset, edited)
         try:
             async with self.ctx.db.begin_nested():
                 if name is not None and name != dset.name:

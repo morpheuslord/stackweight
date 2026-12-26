@@ -20,6 +20,7 @@ import time
 import uuid
 
 import structlog
+from dramatiq.middleware.time_limit import TimeLimitExceeded
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -33,6 +34,7 @@ from stackweight_server.evaluation.store import EvaluationInputError, Evaluation
 from stackweight_server.history.noting import note
 from stackweight_server.jobs.broker import is_transient
 from stackweight_server.jobs.events import ScanEvent, scan_stream
+from stackweight_server.jobs.lost import STOPPED, Tries
 from stackweight_server.jobs.runtime import JobRuntime
 from stackweight_server.repositories.history import HistoryRepository
 from stackweight_server.repositories.scans import ScanRepository, ScenarioRepository
@@ -41,6 +43,7 @@ from stackweight_server.services.ingest import fail_scan
 _log = structlog.get_logger(__name__)
 
 EVALUATION_FAILED = "The estimate could not be computed."
+TIMED_OUT = "Working out the estimate took longer than the server allows."
 DONE = "The estimate is ready."
 
 
@@ -80,6 +83,32 @@ async def run_evaluate(rt: JobRuntime, scenario_id: uuid.UUID, *, with_sweep: bo
     Raises:
         Exception: Only transient database or Redis errors, so the job is retried.
     """
+    tries = Tries(rt.redis, f"evaluate:{scenario_id}")
+    if not await tries.begin():
+        await _give_up(rt, scenario_id, STOPPED)
+        return
+    try:
+        await _evaluate(rt, scenario_id, with_sweep=with_sweep)
+    except TimeLimitExceeded:
+        await _give_up(rt, scenario_id, TIMED_OUT)
+        raise
+    finally:
+        await tries.end()
+
+
+async def _give_up(rt: JobRuntime, scenario_id: uuid.UUID, message: str) -> None:
+    """Mark a scan failed that still waits for this scenario's result."""
+    async with rt.sessionmaker() as db:
+        scenario = await ScenarioRepository(db).get(scenario_id)
+        scan = await db.get(Scan, scenario.scan_id) if scenario is not None else None
+    _log.warning("evaluate_given_up", scenario_id=str(scenario_id))
+    if scenario is None or scan is None or not scenario.is_baseline:
+        return
+    if scan.status is ScanStatus.EVALUATING:
+        await fail_scan(rt, scan.id, message)
+
+
+async def _evaluate(rt: JobRuntime, scenario_id: uuid.UUID, *, with_sweep: bool) -> None:
     started = time.perf_counter()
     outcome = "failed"
     async with rt.sessionmaker() as db:

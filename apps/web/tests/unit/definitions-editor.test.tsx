@@ -6,15 +6,16 @@ import { mockDefinitionSet } from "@/lib/mocks/definitions";
 import { DefinitionsScreen } from "@/components/definitions/DefinitionsScreen";
 import { previewTrace } from "@/lib/definitions/preview";
 import { parse, readActions } from "@/lib/definitions/yamlDoc";
+import { ApiError } from "@/lib/api/errors";
 import { api } from "@/lib/api/source";
 import { baseline, evaluation as shown } from "../fixtures";
 import { renderWithClient } from "../render";
 
-function setup() {
+function setup(set = mockDefinitionSet) {
   return renderWithClient(
     <DefinitionsEditor
       projectId="prj_7f3a"
-      set={mockDefinitionSet}
+      set={set}
       scanId="scan_14"
       scanLabel="Scan 14"
       baseline={baseline}
@@ -106,5 +107,24 @@ describe("definitions editor", () => {
     setup();
     await userEvent.click(screen.getByRole("button", { name: "Save as v4" }));
     expect(await screen.findByText(/Saved as version 4/)).toBeInTheDocument();
+  });
+
+  it("says that somebody else saved first, and saves on top only when asked again", async () => {
+    const refused = new ApiError({
+      type: "about:blank",
+      title: "Conflict",
+      status: 409,
+      code: "not_latest",
+      latest: 5,
+      detail: "Version 5 was saved while you edited version 3.",
+    });
+    const save = vi.spyOn(api, "saveDefinitions").mockRejectedValueOnce(refused);
+    setup({ ...mockDefinitionSet, latest: 3 });
+    await userEvent.click(screen.getByRole("button", { name: "Save as v4" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Version 5 was saved while you");
+    await userEvent.click(screen.getByRole("button", { name: "Save as v4" }));
+    expect(await screen.findByText(/Saved as version/)).toBeInTheDocument();
+    expect(save.mock.calls.map((c) => c[4])).toEqual([3, 5]);
+    vi.restoreAllMocks();
   });
 });

@@ -26,10 +26,8 @@ export function useDefinitionDiagnostics(yaml: string | undefined, scanId?: stri
 export function useSaveDefinitions(projectId: string, setId: string) {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (saved: string | { yaml: string; message?: string }) =>
-      typeof saved === "string"
-        ? api.saveDefinitions(projectId, setId, saved)
-        : api.saveDefinitions(projectId, setId, saved.yaml, saved.message),
+    mutationFn: (saved: { yaml: string; message?: string; edited?: number }) =>
+      api.saveDefinitions(projectId, setId, saved.yaml, saved.message, saved.edited),
     onSuccess: (saved) => {
       client.setQueryData(qk.definitionSet(projectId), saved);
       void client.invalidateQueries({ queryKey: ["projects", projectId, "history"] });

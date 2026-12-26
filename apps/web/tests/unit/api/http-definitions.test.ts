@@ -110,6 +110,9 @@ describe("definition sets", () => {
     expect(saved.versions[0]?.version).toBe(3);
     expect(requests[0]?.headers.get("X-CSRF-Token")).toBe("tok");
     expect(requests[0]?.body).toEqual({ source_yaml: "version: 1\n" });
+    expect(requests[0]?.headers.get("If-Match")).toBeNull();
+    await api.saveDefinitions("prj-1", "ds-new", "version: 1\n", undefined, 2);
+    expect(requests[1]?.headers.get("If-Match")).toBe('"2"');
   });
 
   it("turns a save with errors into an ApiError", async () => {

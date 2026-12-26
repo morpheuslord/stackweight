@@ -2154,6 +2154,9 @@ export interface paths {
         /**
          * Save a new version of a definition set
          * @description Compile the YAML and store it as the next version; earlier versions are kept.
+         *
+         *     With ``If-Match`` it is stored only when the version it names is still the newest one
+         *     (``latest``), so that nobody undoes what somebody else saved meanwhile without knowing.
          */
         put: operations["put_definition_set_api_v1_definition_sets__set_id__put"];
         post?: never;
@@ -17954,7 +17957,10 @@ export interface operations {
     put_definition_set_api_v1_definition_sets__set_id__put: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description The version that was edited, as "3". */
+                "if-match"?: string | null;
+            };
             path: {
                 set_id: string;
             };
@@ -18002,7 +18008,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description A concurrent save or a taken name */
+            /** @description Not the newest version, or a taken name */
             409: {
                 headers: {
                     [name: string]: unknown;

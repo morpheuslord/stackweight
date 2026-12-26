@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import socket
 from collections.abc import Mapping
 from http import HTTPStatus
 from typing import Any, Final, Self
@@ -10,13 +11,26 @@ import structlog
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, Response
-from sqlalchemy.exc import DBAPIError
+from redis.exceptions import ConnectionError as RedisConnectionError
+from redis.exceptions import TimeoutError as RedisTimeoutError
+from sqlalchemy.exc import DBAPIError, InterfaceError, InvalidRequestError, OperationalError
+from sqlalchemy.exc import TimeoutError as PoolTimeoutError
+from sqlalchemy.orm.exc import StaleDataError
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 PROBLEM_MEDIA_TYPE = "application/problem+json"
 
 _BAD_TEXT: Final = frozenset({"22021", "22P05"})
 """PostgreSQL's codes for a character that its text and JSON types can't hold."""
+
+_CHANGED_MEANWHILE: Final = frozenset({"23503", "23505", "40001", "40P01"})
+"""PostgreSQL's codes for a row that another request removed, made or held at the same moment:
+foreign key, unique value, serialization and deadlock."""
+
+_NO_DATABASE: Final = ("08", "53", "57P")
+"""How PostgreSQL's codes start when it has no connection to give, or is stopping or starting."""
+
+_RETRY_SECONDS: Final = 5
 
 _log = structlog.get_logger(__name__)
 
@@ -208,14 +222,62 @@ async def _handle_validation(request: Request, exc: Exception) -> JSONResponse:
     return problem_response(problem, request)
 
 
+def _changed_meanwhile() -> ConflictProblem:
+    return ConflictProblem(
+        "Something this needs was changed or removed at the same moment. Load it again, then "
+        "try once more.",
+        extra={"code": "changed_meanwhile"},
+    )
+
+
+def _unreachable(what: str) -> ServiceUnavailableProblem:
+    return ServiceUnavailableProblem(
+        f"The server cannot reach its {what} at the moment. Try again shortly.",
+        extra={"code": "dependency_unreachable", "retryable": True},
+        headers={"Retry-After": str(_RETRY_SECONDS)},
+    )
+
+
 async def _handle_database(request: Request, exc: Exception) -> Response:
-    """Answer 422 for text that the database can't hold, such as a NUL; the caller sent it."""
-    if isinstance(exc, DBAPIError) and getattr(exc.orig, "sqlstate", None) in _BAD_TEXT:
-        problem = UnprocessableProblem(
+    """Answer for a statement that the database refused.
+
+    422 for text that it can't hold, such as a NUL, which the caller sent; 409 when another
+    request changed or removed the same thing; 503 while there is no connection.
+    """
+    if not isinstance(exc, DBAPIError):
+        raise exc
+    code = str(getattr(exc.orig, "sqlstate", None) or "")
+    if code in _BAD_TEXT:
+        problem: Problem = UnprocessableProblem(
             "The request holds a character that cannot be stored.", extra={"code": "bad_character"}
         )
-        return problem_response(problem, request)
+    elif code in _CHANGED_MEANWHILE:
+        problem = _changed_meanwhile()
+    elif (
+        exc.connection_invalidated
+        or code.startswith(_NO_DATABASE)
+        or (not code and isinstance(exc, OperationalError | InterfaceError))
+    ):
+        _log.warning("database_unreachable", error_type=type(exc.orig).__name__, sqlstate=code)
+        problem = _unreachable("database")
+    else:
+        raise exc
+    return problem_response(problem, request)
+
+
+async def _handle_gone_row(request: Request, exc: Exception) -> Response:
+    """Answer 409 when a row was deleted between reading and writing it."""
+    # SQLAlchemy has no class of its own for a refresh that found nothing.
+    if isinstance(exc, StaleDataError) or str(exc).startswith("Could not refresh instance"):
+        return problem_response(_changed_meanwhile(), request)
     raise exc
+
+
+async def _handle_unreachable(request: Request, exc: Exception) -> Response:
+    """Answer 503 while PostgreSQL or Redis can't be reached, or every connection is taken."""
+    redis = isinstance(exc, RedisConnectionError | RedisTimeoutError)
+    _log.warning("dependency_unreachable", error_type=type(exc).__name__, redis=redis)
+    return problem_response(_unreachable("job queue" if redis else "database"), request)
 
 
 async def _handle_unexpected(request: Request, exc: Exception) -> JSONResponse:
@@ -230,4 +292,15 @@ def install_problem_handlers(app: FastAPI) -> None:
     app.add_exception_handler(StarletteHTTPException, _handle_http)
     app.add_exception_handler(RequestValidationError, _handle_validation)
     app.add_exception_handler(DBAPIError, _handle_database)
+    for gone in (StaleDataError, InvalidRequestError):
+        app.add_exception_handler(gone, _handle_gone_row)
+    for lost in (
+        RedisConnectionError,
+        RedisTimeoutError,
+        PoolTimeoutError,
+        ConnectionError,
+        TimeoutError,
+        socket.gaierror,
+    ):
+        app.add_exception_handler(lost, _handle_unreachable)
     app.add_exception_handler(Exception, _handle_unexpected)

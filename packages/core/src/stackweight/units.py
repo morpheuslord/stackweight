@@ -76,9 +76,19 @@ def _split_literal(text: str, kind: str) -> tuple[Decimal, str]:
     return Decimal(match["number"]), match["unit"].lower()
 
 
-def _check_number(value: int | float, kind: str) -> None:
-    if isinstance(value, bool) or not math.isfinite(value) or value < 0:
-        msg = f"{kind} must be a finite, non-negative number, got {value!r}"
+def _check_number(value: object, kind: str) -> None:
+    """Refuse what is no usable number: a list or a mapping from a file or a request, too."""
+    try:
+        good = (
+            isinstance(value, int | float | Decimal)
+            and not isinstance(value, bool)
+            and math.isfinite(float(value))
+            and value >= 0
+        )
+    except OverflowError:  # a whole number with more than 308 digits
+        good = False
+    if not good:
+        msg = f"{kind} must be a finite, non-negative number, got {repr(value)[:80]}"
         raise UnitError(msg)
 
 
@@ -107,6 +117,7 @@ def parse_size(text: str | int | float) -> int:
     if factor is None:
         msg = f"unknown size unit {unit!r} in {text!r}"
         raise UnitError(msg)
+    _check_number(number * factor, "size")
     with localcontext() as ctx:
         ctx.prec = 60
         return int((number * factor).to_integral_value(rounding=ROUND_HALF_UP))
@@ -135,6 +146,7 @@ def parse_ms(text: str | int | float) -> float:
     if factor is None:
         msg = f"unknown duration unit {unit!r} in {text!r}"
         raise UnitError(msg)
+    _check_number(number * factor, "duration")
     return float(number * factor)
 
 

@@ -54,6 +54,7 @@ from stackweight_server.evaluation.evaluator import ScenarioEvaluator
 from stackweight_server.evaluation.worker import EvaluationPool, process_pool
 from stackweight_server.jobs.broker import JobQueue, create_broker
 from stackweight_server.jobs.events import JobEvents
+from stackweight_server.jobs.lost import run_watch
 from stackweight_server.jobs.runtime import default_evaluator
 from stackweight_server.logging import configure_logging
 from stackweight_server.metrics import Metrics, MetricsMiddleware
@@ -130,14 +131,18 @@ def create_app(
             eval_executor=executor,
         )
         every = settings.alerts_poll_seconds
-        sender = asyncio.create_task(run_sender(app.state.services, every)) if every else None
+        beside = [
+            asyncio.create_task(run_watch(app.state.services.sessionmaker, app.state.services.jobs))
+        ]
+        if every:
+            beside.append(asyncio.create_task(run_sender(app.state.services, every)))
         try:
             yield
         finally:
-            if sender is not None:
-                sender.cancel()
+            for task in beside:
+                task.cancel()
                 with suppress(asyncio.CancelledError):
-                    await sender
+                    await task
             executor.shutdown(
                 wait=isinstance(executor, ProcessPoolExecutor | EvaluationPool), cancel_futures=True
             )

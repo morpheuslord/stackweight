@@ -51,6 +51,17 @@ def test_size_fraction_rounds_to_nearest_byte() -> None:
     assert parse_size("0.5 B") == 1  # half rounds up
 
 
+@pytest.mark.parametrize(
+    "value", [{"minutes": 5}, ["5m"], None, True, 10**400, math.inf, math.nan, -1, "1e999 h"]
+)
+def test_what_is_no_amount_is_a_unit_error(value: object) -> None:
+    """Requests and YAML files can hold anything; who reads them catches only this error."""
+    with pytest.raises(UnitError):
+        parse_ms(value)  # type: ignore[arg-type]
+    with pytest.raises(UnitError):
+        parse_size("1e999 GB" if value == "1e999 h" else value)  # type: ignore[arg-type]
+
+
 def test_month_is_730_hours() -> None:
     assert HOURS_PER_MONTH == 730
     assert SECONDS_PER_MONTH == 730 * 3600

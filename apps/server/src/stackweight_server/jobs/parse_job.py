@@ -30,6 +30,7 @@ from stackweight_server.db.models.enums import ScanStatus
 from stackweight_server.ingest.bodies import remove_quietly
 from stackweight_server.jobs.broker import is_transient
 from stackweight_server.jobs.events import ScanEvent
+from stackweight_server.jobs.lost import STOPPED, Tries
 from stackweight_server.jobs.runtime import JobRuntime, upload_path
 from stackweight_server.project_settings import ProjectSettings
 from stackweight_server.repositories.scans import ScanRepository
@@ -73,6 +74,11 @@ async def run_parse(rt: JobRuntime, scan_id: uuid.UUID) -> None:
         await ScanRepository(db).set_status(scan_id, ScanStatus.PARSING)
         await db.commit()
     archive = upload_path(rt.settings, scan_id)
+    tries = Tries(rt.redis, f"parse:{scan_id}")
+    if not await tries.begin():
+        await fail_scan(rt, scan_id, STOPPED)
+        remove_quietly(archive)
+        return
     work = Path(tempfile.mkdtemp(prefix="sw-parse-"))
     keep_archive = retain
     outcome = "failed"
@@ -124,6 +130,7 @@ async def run_parse(rt: JobRuntime, scan_id: uuid.UUID) -> None:
         shutil.rmtree(work, ignore_errors=True)
         if not keep_archive:
             remove_quietly(archive)
+        await tries.end()
         if rt.metrics is not None:
             rt.metrics.job_seconds.labels("parse_upload", outcome).observe(
                 time.perf_counter() - started

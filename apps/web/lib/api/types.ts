@@ -922,6 +922,8 @@ export interface DefinitionSet {
   name: string;
   description: string;
   versions: DefinitionVersion[];
+  /** The version `source_yaml` is; a save names it, so it undoes nobody else's unseen. */
+  latest?: number;
   source_yaml: string;
 }
 
@@ -959,4 +961,6 @@ export interface Problem {
   code?: string;
   /** Validation errors on a 422. */
   errors?: unknown[];
+  /** The newest version of a definition set, with code `not_latest`. */
+  latest?: number;
 }

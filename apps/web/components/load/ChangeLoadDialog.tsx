@@ -69,7 +69,11 @@ export function ChangeLoadDialog({
               e.preventDefault();
               if (!lines.length) return;
               save.mutate(
-                { yaml: edited, ...(message.trim() ? { message: message.trim() } : {}) },
+                {
+                  yaml: edited,
+                  ...(message.trim() ? { message: message.trim() } : {}),
+                  ...(set.data?.latest ? { edited: set.data.latest } : {}),
+                },
                 {
                   onSuccess: () => {
                     toast({ title: `Saved as load v${String(next)}`, tone: "ok" });

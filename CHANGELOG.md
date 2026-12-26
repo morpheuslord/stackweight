@@ -11,6 +11,26 @@ came before it are summed up in its entry.
 
 ### Fixed
 
+- A list or a mapping where a duration or a size belongs, or a number with hundreds of digits, stopped the
+  command line with an error trace and the server with "Internal server error". The message names what was
+  given.
+- The API closed idle connections after five seconds, just before a proxy or the agent sent the next request
+  on one. It keeps them longer than Caddy does.
+- Two tabs with the same load definition: the second save silently took back what the first one changed. It
+  is refused now and says which version was saved meanwhile; saving again puts it on top.
+- Two people who changed two different settings of a project or an organisation in the same moment: the
+  later save took the other one back, two-factor sign-in for everybody included.
+- A scan stayed at "Parsing" or "Evaluating" for ever when Redis was away in the moment it was handed to a
+  worker, or lost its last second. Every minute, scans that no job speaks of get a new one. The jobs of a
+  worker that was killed are taken over within a minute, not after twenty. A scan that stops its worker
+  three times, or takes longer than the limit, is marked as failed with the reason.
+- When somebody removed a team, an alert or a project in the moment another person changed it, the second
+  got "Internal server error". They are told that it changed meanwhile. While PostgreSQL or Redis is away,
+  every answer says so and that it can be tried again, and no longer reads like a fault of the server.
+- Two scans could not be compared on the server when a provider in them had no price list, such as Google
+  Cloud without an API key. They are compared now, with that provider's parts named as not priced.
+- What a free allowance or a plan's credit takes off is counted with the kind of cost it covers. A stack
+  whose only traffic was free showed a negative sum under `usage` in `by_category`.
 Terraform code is read closer to what Terraform itself makes of it:
 
 - Resources inside a module are linked to what the module gets as input: a server to its subnet, a group to its
@@ -101,6 +121,7 @@ Other fixes:
 - RDS databases with **extended support** switched off no longer pay for it.
 - **Dedicated instances** name the 2 dollars an hour that AWS adds once for the region. It is not in the total.
 - An AWS image that is looked up by a **Windows, RHEL or SUSE** name brings its licence.
+- A load that goes down to nothing no longer ends with a moment in which all requests are said to fail.
 
 ### Security
 

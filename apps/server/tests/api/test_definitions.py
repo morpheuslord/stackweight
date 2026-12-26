@@ -1,9 +1,11 @@
 """Definition sets: versions, compile errors as problem details, validation against a scan."""
 
+import asyncio
 from pathlib import Path
 
 import pytest
 from fastapi import FastAPI
+from httpx import AsyncClient
 from server_support.actors import client_for, services
 from server_support.scans import parsed_stack, stored_scan
 from server_support.world import ProjectWorld, build_project_world
@@ -208,3 +210,46 @@ async def test_list_statement_count_does_not_grow_with_sets(
     assert [s["name"] for s in listed] == ["a", "b", "c", "d"]
     assert [s["latest"]["version"] for s in listed] == [1, 2, 2, 2]
     assert four == one
+
+
+async def test_a_save_from_an_older_version_is_refused_and_says_so(
+    app: FastAPI, world: ProjectWorld
+) -> None:
+    async with client_for(app, world.editor) as http:
+        url = f"/api/v1/definition-sets/{await _first_set(http, world)}"
+        mine, theirs = (GOOD.replace("value: 100", f"value: {n}") for n in (200, 300))
+        first = await http.put(url, json={"source_yaml": theirs}, headers={"If-Match": '"1"'})
+        late = await http.put(url, json={"source_yaml": mine}, headers={"If-Match": '"1"'})
+        assert first.status_code == 200, first.text
+        assert late.status_code == 409
+        assert (late.json()["code"], late.json()["latest"]) == ("not_latest", 2)
+        assert "saved while you edited version 1" in late.json()["detail"]
+        assert (await http.get(url)).json()["latest"]["source_yaml"] == theirs
+        again = await http.put(url, json={"source_yaml": mine}, headers={"If-Match": '"2"'})
+        assert again.json()["latest"]["version"] == 3
+        # Clients that do not say which version they edited save as before.
+        assert (await http.put(url, json={"source_yaml": theirs})).status_code == 200
+
+
+async def test_of_two_saves_at_the_same_moment_one_is_told(
+    app: FastAPI, world: ProjectWorld
+) -> None:
+    async with client_for(app, world.editor) as http:
+        url = f"/api/v1/definition-sets/{await _first_set(http, world)}"
+        answers = await asyncio.gather(
+            *(
+                http.put(
+                    url,
+                    json={"source_yaml": GOOD.replace("value: 100", f"value: {n}")},
+                    headers={"If-Match": '"1"'},
+                )
+                for n in range(200, 206)
+            )
+        )
+        assert sorted(a.status_code for a in answers) == [200, 409, 409, 409, 409, 409]
+        assert (await http.get(url)).json()["latest"]["version"] == 2
+
+
+async def _first_set(http: AsyncClient, world: ProjectWorld) -> str:
+    made = await http.post(_url(world), json={"name": "main", "source_yaml": GOOD})
+    return str(made.json()["id"])

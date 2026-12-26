@@ -12,6 +12,7 @@ from stackweight.catalog.schema import AllowanceSwitch, FreeAllowance
 from stackweight.estimate.account import (
     FREE_ALLOWANCE_ID,
     AccountPricing,
+    Category,
     allowance_label,
     allowances_for,
 )
@@ -56,6 +57,7 @@ def line(
     component: str = "data_out",
     unit: str = "GB",
     scalable: bool = True,
+    category: Category = "hidden",
 ) -> PricedComponent:
     points = points or tiers()
     q = D(quantity)
@@ -63,7 +65,7 @@ def line(
     item = LineItem(
         address=address,
         component_id=component,
-        category="hidden",
+        category=category,
         quantity=q,
         unit=unit,
         unit_price_usd=cost / q if q else points[0].usd_per_unit,
@@ -162,7 +164,7 @@ def test_allowance_is_one_negative_line_with_a_label() -> None:
     out = AccountPricing([a], [allowance("5")]).settled(apply_allowances=True)
     (free,) = free_lines(out)
     assert free.address == "adjustment.aws"
-    assert free.category == "usage"
+    assert free.category == "hidden"  # that of the charge it takes off
     assert free.quantity == D(3)  # covers no more than is used
     assert free.monthly_usd == D(-3)
     assert free.unit == "GB"
@@ -170,6 +172,25 @@ def test_allowance_is_one_negative_line_with_a_label() -> None:
     assert free.label == "AWS free allowance: 5 GB data out"
     assert free.price_skus == ["EGRESS-APS3"]
     assert total(out) == D(0)
+
+
+@pytest.mark.parametrize("scope", ["account", "resource"])
+def test_an_allowance_is_taken_off_the_categories_it_covers(scope: str) -> None:
+    a = line("aws_instance.a", "2", category="usage")
+    b = line("aws_nat_gateway.b", "7", category="hidden")
+    out = AccountPricing([a, b], [allowance("6", scope)]).settled(apply_allowances=True)
+    totals = compute_totals(out)
+    assert all(amount >= 0 for amount in totals.by_category.values())
+    assert sum(totals.by_category.values()) == totals.total_usd
+    free = free_lines(out)
+    assert {i.category for i in free} == {"usage", "hidden"}
+    assert sum(i.quantity or 0 for i in free) == (6 if scope == "account" else 8)
+
+
+def test_no_category_goes_below_zero_when_only_hidden_charges_are_free() -> None:
+    a = line("aws_nat_gateway.a", "3")
+    out = AccountPricing([a], [allowance("5")]).settled(apply_allowances=True)
+    assert compute_totals(out).by_category == {"hidden": D(0)}
 
 
 def test_allowance_applies_once_per_account_across_lines_and_regions() -> None:

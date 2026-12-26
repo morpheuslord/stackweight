@@ -9971,7 +9971,7 @@
           "definitions"
         ],
         "summary": "Save a new version of a definition set",
-        "description": "Compile the YAML and store it as the next version; earlier versions are kept.",
+        "description": "Compile the YAML and store it as the next version; earlier versions are kept.\n\nWith ``If-Match`` it is stored only when the version it names is still the newest one\n(``latest``), so that nobody undoes what somebody else saved meanwhile without knowing.",
         "operationId": "put_definition_set_api_v1_definition_sets__set_id__put",
         "parameters": [
           {
@@ -9983,6 +9983,24 @@
               "format": "uuid",
               "title": "Set Id"
             }
+          },
+          {
+            "name": "if-match",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The version that was edited, as \"3\".",
+              "title": "If-Match"
+            },
+            "description": "The version that was edited, as \"3\"."
           }
         ],
         "requestBody": {
@@ -10007,7 +10025,7 @@
             }
           },
           "409": {
-            "description": "A concurrent save or a taken name",
+            "description": "Not the newest version, or a taken name",
             "content": {
               "application/problem+json": {
                 "schema": {
