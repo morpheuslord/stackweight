@@ -283,7 +283,8 @@ def _said(warning: StackWarning) -> str:
     if origin is None:
         return warning.message
     where = f"{origin.file}:{origin.line}" if origin.line else origin.file
-    return f"{where}: {warning.message}"
+    # Some parsers name the file themselves.
+    return f"{where}: {warning.message.removeprefix(f'{origin.file}: ')}"
 
 
 def _show_left_out(stack: ParsedStack) -> None:

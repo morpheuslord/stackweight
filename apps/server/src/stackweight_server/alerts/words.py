@@ -63,7 +63,7 @@ def _line(text: str) -> str:
 
 
 def _heading(message: Message) -> str:
-    over = "Over: " if message.moment is AlertMoment.CLOSED else ""
+    over = "No longer: " if message.moment is AlertMoment.CLOSED else ""
     return f"{message.project}: {over}{_line(message.title)}"
 
 
@@ -71,7 +71,7 @@ def as_mail(message: Message) -> tuple[str, str]:
     """Return the subject and the text. Plain text only, so names stay names."""
     lines = [_line(message.title), ""]
     if message.moment is AlertMoment.CLOSED:
-        lines = [f"This is over: {_line(message.title)}", "", _line(message.ending), ""]
+        lines = [f"This has ended: {_line(message.title)}", "", _line(message.ending), ""]
     elif message.detail:
         lines += [_line(message.detail), ""]
     lines += [f"See it: {message.url}", ""]

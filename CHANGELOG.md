@@ -286,6 +286,8 @@ came before it are summed up in its entry.
 
 ### Fixed
 
+- Messages count properly ("1 resource"), name a file once, and a subnet that the code does not say is
+  told as that. An alert that is over reads "No longer: ..." or "This has ended: ...".
 - A total names everything it leaves out: a module, nested template, role or task file that is not
   there, a file that cannot be read, a provider or type this version does not know. Each is in the
   text, in `coverage.left_out` of the JSON and the API, in the web app, in `scan`, `push` and

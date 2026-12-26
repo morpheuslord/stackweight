@@ -171,7 +171,7 @@ vault-encrypted files, unmapped cloud modules and types, and skipped archive ent
 var can fill are marked `fillable`.
 
 Output: the JSON file, and a line such as
-`wrote out.json: 31 resources, 5 unknowns, 1 warnings` on standard output. The unknowns and warnings
+`wrote out.json: 31 resources, 5 unknowns, 1 warning` on standard output. The unknowns and warnings
 themselves are in the file. With [jq](https://jqlang.org/):
 
 ```sh

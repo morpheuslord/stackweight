@@ -235,3 +235,28 @@ def test_scan_and_push_name_a_missing_template(
     data = json.loads(run("scan", *prices, "--json").stdout)
     assert "nested stack Shared" in [x["what"] for x in data["after"]["left_out"]]
     assert said in run("push", *prices, "-m", "First").stdout
+
+
+def test_a_warning_names_its_file_once_and_counts_in_words(
+    prices: list[str], tmp_path: Path
+) -> None:
+    template = CLOUDFORMATION["template.yaml"].replace(
+        "Resources:", "Transform: [Vendor::Macro]\nResources:"
+    )
+    stack = folder(tmp_path, {"template.yaml": template})
+    result = run("estimate", str(stack), *prices)
+    assert "warning: template.yaml: macro Vendor::Macro is not run" in result.stderr
+    assert "template.yaml: template.yaml" not in result.output
+    plain = folder(tmp_path / "one", {"main.tf": SERVER + 'module "a" { source = "../../a" }\n'})
+    said = run("parse", str(plain), "--out", str(tmp_path / "stack.json")).stdout
+    assert said.rstrip().endswith("1 resource, 1 unknown, 1 warning")
+
+
+def test_an_address_charge_says_what_the_code_leaves_open(
+    prices: list[str], tmp_path: Path
+) -> None:
+    code = SERVER + 'resource "aws_lb" "web" {\n  load_balancer_type = "application"\n}\n'
+    stack = str(folder(tmp_path, {"main.tf": code}))
+    items = json.loads(run("estimate", stack, *prices, "--format", "json").stdout)["line_items"]
+    [reason] = [i["reason"] for i in items if i["rule_id"] == "aws.public_ipv4"]
+    assert reason == "unknown_input: the code does not say its subnets"
