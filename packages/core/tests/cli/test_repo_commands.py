@@ -64,15 +64,7 @@ def prices(tmp_path_factory: pytest.TempPathFactory) -> list[str]:
 class Shop:
     """The photo shop in a folder of its own, with its prices known to the project."""
 
-    def __init__(self, folder: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-        shutil.copytree(PHOTO_SHOP, folder)
-        shutil.rmtree(folder / "staging")
-        (folder / ".stackweight").mkdir()
-        (folder / "load.yaml").rename(folder / ".stackweight" / "load")
-        monkeypatch.setenv("GIT_AUTHOR_NAME", "ana")
-        monkeypatch.setenv("COLUMNS", "200")
-        for name in ("URL", "PROJECT", "KEY", "KEY_FILE"):
-            monkeypatch.delenv(f"STACKWEIGHT_AGENT_{name}", raising=False)
+    def __init__(self, folder: Path) -> None:
         self.folder = folder
 
     def run(self, *args: str, code: int = 0) -> str:
@@ -89,11 +81,31 @@ class Shop:
         path.write_text(text.replace(old, new), encoding="utf-8")
 
 
+def on_this_machine(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("GIT_AUTHOR_NAME", "ana")
+    monkeypatch.setenv("COLUMNS", "200")
+    for name in ("URL", "PROJECT", "KEY", "KEY_FILE"):
+        monkeypatch.delenv(f"STACKWEIGHT_AGENT_{name}", raising=False)
+
+
+@pytest.fixture(scope="module")
+def scanned(tmp_path_factory: pytest.TempPathFactory, prices: list[str]) -> Path:
+    """The shop after its first scan; every test gets a copy."""
+    folder = tmp_path_factory.mktemp("scanned") / "shop"
+    shutil.copytree(PHOTO_SHOP, folder)
+    shutil.rmtree(folder / "staging")
+    (folder / ".stackweight").mkdir()
+    (folder / "load.yaml").rename(folder / ".stackweight" / "load")
+    with pytest.MonkeyPatch.context() as monkeypatch:
+        on_this_machine(monkeypatch)
+        Shop(folder).run("scan", *prices)
+    return folder
+
+
 @pytest.fixture
-def shop(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, prices: list[str]) -> Shop:
-    made = Shop(tmp_path / "shop", monkeypatch)
-    made.run("scan", *prices)
-    return made
+def shop(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, scanned: Path) -> Shop:
+    on_this_machine(monkeypatch)
+    return Shop(Path(shutil.copytree(scanned, tmp_path / "shop")))
 
 
 def pushed(shop: Shop, message: str = "Start") -> str:

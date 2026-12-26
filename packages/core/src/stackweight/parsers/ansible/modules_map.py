@@ -12,6 +12,7 @@ turns into a reference edge, as the Terraform parser does for ``aws_subnet.a.id`
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
+from functools import cache
 from pathlib import Path
 from typing import Any, Final
 
@@ -70,6 +71,18 @@ _OTHER_CLOUDS: Final = (
 """What the modules of clouds without a mapping file start with."""
 
 
+def _collections(path: Path) -> tuple[CollectionMapping, ...]:
+    return tuple(
+        CollectionMapping.model_validate(load_yaml(p.read_text(encoding="utf-8")))
+        for p in sorted(path.glob("*.yaml"))
+    )
+
+
+@cache
+def _builtin_collections() -> tuple[CollectionMapping, ...]:
+    return _collections(MAPPING_DIR)
+
+
 class ModuleMapper:
     """Maps tasks of known cloud modules to canonical resources."""
 
@@ -87,16 +100,12 @@ class ModuleMapper:
     @classmethod
     def load_dir(cls, path: Path) -> ModuleMapper:
         """Load every ``*.yaml`` mapping file in ``path``."""
-        collections = [
-            CollectionMapping.model_validate(load_yaml(p.read_text(encoding="utf-8")))
-            for p in sorted(path.glob("*.yaml"))
-        ]
-        return cls(collections)
+        return cls(_collections(path))
 
     @classmethod
     def load_builtin(cls) -> ModuleMapper:
-        """Load the mapping files shipped with the package."""
-        return cls.load_dir(MAPPING_DIR)
+        """Load the mapping files shipped with the package; they are read once."""
+        return cls(_builtin_collections())
 
     @property
     def known_modules(self) -> frozenset[str]:

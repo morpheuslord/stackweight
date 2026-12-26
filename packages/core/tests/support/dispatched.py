@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from functools import cache
 from typing import Any, Final
 
 import yaml
@@ -76,6 +77,7 @@ def times_of(fleet: Fleet, rate: float) -> ActionLatency:
     return steady_latency(model, [rate], "test", steady_state(model, [rate]))[0]
 
 
+@cache
 def breaks_at(fleet: Fleet) -> float:
     """Return the requests a second at which the model says the first instance is full."""
     system = steady_state(model_for(fleet, 1.0), [1.0]).system

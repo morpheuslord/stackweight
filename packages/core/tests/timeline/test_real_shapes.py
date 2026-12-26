@@ -8,6 +8,7 @@ table; the tolerances here leave room for a few systems and short runs.
 from __future__ import annotations
 
 import statistics
+from functools import cache
 
 import pytest
 from support.comparing import Compared, compare, compare_spike, counted, counted_spike
@@ -15,6 +16,7 @@ from support.comparing import Compared, compare, compare_spike, counted, counted
 SEEDS = range(5000, 5004)
 
 
+@cache
 def played(kind: str, requests: int = 8000) -> list[Compared]:
     return [compare(counted(kind, seed, requests)) for seed in SEEDS]
 
