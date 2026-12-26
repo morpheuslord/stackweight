@@ -123,6 +123,56 @@ Other fixes:
 - An AWS image that is looked up by a **Windows, RHEL or SUSE** name brings its licence.
 - A load that goes down to nothing no longer ends with a moment in which all requests are said to fail.
 
+Loads over time and the distribution of requests, found by playing thousands of random groups:
+
+- Ansible: thresholds and the timeout of a target group's health check count when no interval is given.
+- Terraform: `probe_threshold` of an Azure load balancer's probe is read.
+- Kubernetes: `target-group-attributes` of an ingress are read when there are spaces after the commas.
+- Google: clients stay with their backend with `CLIENT_IP_NO_DESTINATION`, and don't with `CLIENT_IP_PORT_PROTO`.
+- CloudFormation: stickiness policies of a classic load balancer are read, and so is how long their cookie holds.
+- Istio: the policy of a DestinationRule (round robin, random, by a header or cookie, warm-up) decides which pod gets a request.
+- Gateway API: Traefik, HAProxy, Contour and GKE hand out requests in turn; for other controllers the result says that a pod is taken at random.
+- Errors and response times no longer rise in the minutes before an event starts: steps that are played together are not joined to the event by a line.
+- Without cross-zone balancing, a zone that goes takes its zone's share of the requests with it, however few instances it has; instances that come back stand where they were.
+- When instances leave and those left are too busy, only the requests of the leaving ones that outlast the drain time fail, not as many as the crowd that follows suggests.
+- An instance that is back before its balancer noticed gets requests at once, not after passing its health checks.
+- Requests in progress on an instance that goes at once fail, besides those that still come to it.
+- A container with a CPU limit such as 1.5 and few requests at once is no longer taken to be slower than one CPU for a request that has it alone.
+- When several instances die at once, each is noticed by checks of its own, and those not noticed yet get more of the requests: more of them fail than half a check period would give.
+- Clients that a balancer keeps by a hash, such as client IP affinity, and that leave after a while no longer count as an overload for good when one instance has more of them for a time.
+- An autoscaler whose fewest and most instances are the same number sets the size of its group. It was left
+  out, so a managed instance group, ECS service, scale set or Deployment was played with the count of its own
+  code. The same goes for `min` and `max` under `scaling` in a definition.
+- A `min` above zero under `scaling` also holds for a group that the code lets go to zero.
+- A managed instance group on Google Cloud grows by whole instances: from three to five, not to 4.5.
+- An Azure rule whose average hovers around its threshold is read every period. With short steps it could add
+  instances minutes late, or never.
+- Figures of long quiet stretches stay whole when a group shrinks further than its load allows: errors under
+  zero and fewer attempts than requests came out for some steps.
+- Workers that scale on the length of a queue are followed in short steps after every change. Eight messages a
+  second kept 7 to 11 pods running, depending on `step`, where KEDA runs 3.4.
+- `scale_in` under `scaling` counts for a group whose code has step scaling too, instead of the code's own rule.
+- Rules on the length of a queue take into account that it goes up and down by chance, as those on CPU and
+  requests do. With few messages for each pod a quarter of the pods was missing.
+- Groups that scale on their response time are followed in short steps after a change too. Their count depended
+  on `step` by up to a fifth.
+- What a table, a stream, an API or a function refuses costs nothing in a load over time.
+- Throughput units of Event Hubs and shards of Kinesis take 1 MB a second or 1,000 messages, whichever comes first.
+- API Management adds no unit while the last one is still being added.
+- Messages wait while a queue's Lambda function grows by its 300 runs a minute, also within a long step.
+- Tables of DynamoDB and Keyspaces with auto scaling follow what AWS documents. What is refused no longer counts
+  as consumed, so a full table grows step by step; units go once the use is 20 points under the target; a
+  smaller size takes as long to apply as a larger one; and a table is made smaller four times, then once an hour.
+- A node of Redis or Valkey in ElastiCache does its commands on one core, however many CPUs it has.
+- The cooldowns of a table's policy count, and a table that only has scheduled actions follows them.
+- A request that asks several services one after the other no longer asks the later ones when an earlier one
+  refused it, whatever the services are called and whether the calls are steps or `then` with `wait`. Before,
+  the names decided it: a service that nobody reached any more could get, and scale for, the full load.
+- Groups that random settings found: a full group on Google Cloud grows by half of the instances whose CPU
+  it knows, the cooldown of a simple policy starts when what it added serves, fifteen low readings in a row
+  take longer when readings vary, a reading leaves out the seconds of other instances, and the memory that a
+  few large requests hold varies by chance.
+
 ### Security
 
 - More secrets are hidden in what a scan holds: ARM and Bicep variables and entries of CloudFormation maps whose
