@@ -183,13 +183,16 @@ export interface ApiSource {
   validateDefinitions(yaml: string, scanId?: string): Promise<Diagnostic[]>;
   /**
    * Saves the script as the set's next version (PUT /definition-sets/{id}), or creates the
-   * project's first set when `setId` is empty. `message` says what changed.
+   * project's first set when `setId` is empty. `message` says what changed. `edited` is the
+   * version the script was made from: when a newer one is there, the save is refused with code
+   * `not_latest`.
    */
   saveDefinitions(
     projectId: string,
     setId: string,
     yaml: string,
     message?: string,
+    edited?: number,
   ): Promise<DefinitionSet>;
   grants(projectId: string): Promise<Grant[]>;
   addGrant(projectId: string, subjectId: string, role: ProjectRole): Promise<Grant>;

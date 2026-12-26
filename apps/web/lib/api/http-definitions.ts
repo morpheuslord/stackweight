@@ -55,6 +55,7 @@ export function toDefinitionSet(s: SetOut): DefinitionSet {
         created_at: v.created_at,
         created_by: null,
       })),
+    ...(s.latest ? { latest: s.latest.version } : {}),
     source_yaml: s.latest?.source_yaml.trim() ? s.latest.source_yaml : STARTER_DEFINITIONS,
   };
 }
@@ -111,12 +112,13 @@ export function createDefinitionsSource(
       return out.diagnostics.map(toDiagnostic);
     },
 
-    saveDefinitions: async (projectId, setId, yaml, message) =>
+    saveDefinitions: async (projectId, setId, yaml, message, edited) =>
       toDefinitionSet(
         await unwrap(
           setId
             ? client.PUT("/api/v1/definition-sets/{set_id}", {
                 params: { path: { set_id: setId } },
+                ...(edited ? { headers: { "If-Match": `"${String(edited)}"` } } : {}),
                 body: { source_yaml: yaml, ...(message ? { message } : {}) },
               })
             : client.POST("/api/v1/projects/{project_id}/definition-sets", {

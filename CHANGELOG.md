@@ -11,6 +11,8 @@ came before it are summed up in its entry.
 
 ### Fixed
 
+- Two tabs with the same load definition: the second save silently took back what the first one changed. It
+  is refused now and says which version was saved meanwhile; saving again puts it on top.
 - Two people who changed two different settings of a project or an organisation in the same moment: the
   later save took the other one back, two-factor sign-in for everybody included.
 - A scan stayed at "Parsing" or "Evaluating" for ever when Redis was away in the moment it was handed to a

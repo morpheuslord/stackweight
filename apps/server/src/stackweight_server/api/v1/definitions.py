@@ -6,7 +6,7 @@ import uuid
 from datetime import datetime
 from typing import Annotated, Any, Final
 
-from fastapi import APIRouter, Path
+from fastapi import APIRouter, Header, Path
 from pydantic import BaseModel, Field
 
 from stackweight.load.definitions import Diagnostic
@@ -18,6 +18,7 @@ from stackweight_server.services.definitions import (
     DefinitionSetState,
     stored_warnings,
 )
+from stackweight_server.services.scenarios import parse_if_match
 
 router = APIRouter(tags=["definitions"])
 
@@ -179,13 +180,28 @@ async def get_definition_set(set_id: uuid.UUID, ctx: Context) -> DefinitionSetOu
 @router.put(
     "/definition-sets/{set_id}",
     summary="Save a new version of a definition set",
-    responses={409: {"description": "A concurrent save or a taken name"}, **_INVALID},
+    responses={409: {"description": "Not the newest version, or a taken name"}, **_INVALID},
 )
 async def put_definition_set(
-    set_id: uuid.UUID, body: DefinitionSetPutIn, ctx: Context
+    set_id: uuid.UUID,
+    body: DefinitionSetPutIn,
+    ctx: Context,
+    if_match: Annotated[
+        str | None, Header(description='The version that was edited, as "3".')
+    ] = None,
 ) -> DefinitionSetOut:
-    """Compile the YAML and store it as the next version; earlier versions are kept."""
-    state = await DefinitionService(ctx).put(set_id, body.source_yaml, body.name, body.message)
+    """Compile the YAML and store it as the next version; earlier versions are kept.
+
+    With ``If-Match`` it is stored only when the version it names is still the newest one
+    (``latest``), so that nobody undoes what somebody else saved meanwhile without knowing.
+    """
+    state = await DefinitionService(ctx).put(
+        set_id,
+        body.source_yaml,
+        body.name,
+        body.message,
+        edited=parse_if_match(if_match, "definition set") if if_match is not None else None,
+    )
     return DefinitionSetOut.of(state)
 
 

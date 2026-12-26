@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { ErrorNote } from "@/components/ui/ErrorNote";
+import { ApiError } from "@/lib/api/errors";
 import { useDefinitionDiagnostics, useSaveDefinitions } from "@/lib/api/hooks/definitions";
 import { useEvaluation, useGraph } from "@/lib/api/hooks/scans";
 import type { DefinitionSet, DefinitionVersion, Scenario } from "@/lib/api/types";
@@ -65,6 +66,8 @@ export function DefinitionsEditor({
   canWrite,
 }: EditorProps) {
   const [text, setText] = useState(set.source_yaml);
+  // The version the text was made from. The set itself can move on while somebody types here.
+  const [edited, setEdited] = useState(set.latest);
   const [action, setAction] = useState("send_message");
   const [saved, setSaved] = useState<number | null>(null);
   const doc = useMemo(() => parse(text), [text]);
@@ -138,11 +141,20 @@ export function DefinitionsEditor({
               className="ml-1"
               pending={save.isPending}
               onClick={() => {
-                save.mutate(text, {
-                  onSuccess: (s) => {
-                    setSaved(s.versions[0]?.version ?? null);
+                save.mutate(
+                  { yaml: text, ...(edited ? { edited } : {}) },
+                  {
+                    onSuccess: (s) => {
+                      setSaved(s.versions[0]?.version ?? null);
+                      setEdited(s.latest);
+                    },
+                    onError: (e) => {
+                      // Told once that there is a newer one, saving again is a decision.
+                      if (e instanceof ApiError && e.code === "not_latest")
+                        setEdited(e.problem.latest);
+                    },
                   },
-                });
+                );
               }}
             >
               Save as v{(version?.version ?? 0) + 1}
