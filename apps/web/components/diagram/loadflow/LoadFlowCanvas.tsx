@@ -181,7 +181,9 @@ export function LoadFlowCanvas({
 
   // Flow marks run along the traced links; GSAP does nothing under reduced motion.
   useGsap(wrapper, () => {
-    gsap.to(".lf-flow", {
+    const marks = gsap.utils.toArray<SVGElement>(".lf-flow");
+    if (marks.length === 0) return; // no traffic, or no driver is traced
+    gsap.to(marks, {
       strokeDashoffset: -32,
       duration: 1.1,
       ease: "none",
