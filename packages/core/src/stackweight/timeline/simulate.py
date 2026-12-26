@@ -20,6 +20,7 @@ from typing import Final
 from stackweight.timeline.ahead import look_ahead
 from stackweight.timeline.apart import Part
 from stackweight.timeline.calendar import MONDAY, Agenda, Clock, agenda_of
+from stackweight.timeline.capacity_provider import ManagedHosts, TaskShare
 from stackweight.timeline.distribution import (
     gamma_quantiles,
     gamma_share,
@@ -30,7 +31,7 @@ from stackweight.timeline.distribution import (
 from stackweight.timeline.facts import value_of
 from stackweight.timeline.hits import halves_of
 from stackweight.timeline.leaving import Leaving, blind, longer_than
-from stackweight.timeline.model import LoadModel, Pool
+from stackweight.timeline.model import Growth, LoadModel, Pool
 from stackweight.timeline.nodes import ClusterNodes, Share
 from stackweight.timeline.parts import Division, Shown, Split, parts_of, shown
 from stackweight.timeline.profiles import Curve
@@ -191,7 +192,7 @@ class Series:
             p99=per(actions),
             ready=per(pools),
             paid=per(pools),
-            hosts={p: [] for p in pools if model.pools[p].group.hosts is not None},
+            hosts={p: [] for p in pools if _has_hosts(model.pools[p])},
             use=per(stations),
             lost=per(stations),
             credits={s: [] for s in burst},
@@ -212,6 +213,10 @@ class Series:
             kept={p: [] for p in _keepers(model)},
             beyond_kept={p: [] for p in _keepers(model)},
         )
+
+
+def _has_hosts(pool: Pool) -> bool:
+    return pool.group.hosts is not None or pool.group.managed is not None
 
 
 def _keepers(model: LoadModel) -> dict[int, Kept]:
@@ -242,7 +247,7 @@ def _side_by_side(model: LoadModel) -> dict[int, list[int]]:
 
 def _changes(model: LoadModel, station: int) -> bool:
     found = model.stations[station]
-    return found.autoscale is not None or found.source == "on_demand"
+    return found.autoscale is not None or found.grows is not None
 
 
 @dataclass(slots=True)
@@ -267,19 +272,18 @@ class Run:
 
 @dataclass(slots=True)
 class _OnDemand:
-    """An on-demand table: it serves up to twice its last peak at once."""
+    """A table or stream on demand: it serves up to twice its last peak at once."""
 
     first: float
-    quota: float
+    growth: Growth
     recent: deque[tuple[float, float]] = field(default_factory=deque)
     peak: float = 0.0
 
     def capacity(self, now: float, used: float) -> float:
         self.recent.append((now, used))
-        window = value_of("dynamodb.on_demand_window_s")
-        while self.recent and self.recent[0][0] < now - window:
+        while self.recent and self.recent[0][0] < now - self.growth.after:
             self.peak = max(self.peak, self.recent.popleft()[1])
-        return min(self.quota, max(self.first, self.peak * value_of("dynamodb.on_demand_growth")))
+        return min(self.growth.most, max(self.first, self.peak * self.growth.times))
 
 
 def _same(state: Sequence[float], before: Sequence[float]) -> bool:
@@ -340,6 +344,7 @@ class _Simulation:
         self.signals = Signals(model, self.system)
         self.at = 0.0
         self.scalers: dict[int, Scaler] = {}
+        self.managed: dict[str, ManagedHosts] = {}
         self.nodes = [ClusterNodes.of(n, model.pools) for n in model.nodes]
         self.node_pools = {
             n.model.first + i: (n, i) for n in self.nodes for i in range(n.model.count)
@@ -385,9 +390,8 @@ class _Simulation:
                 table = Scaler(rule, apply, start, whole=False, agenda=timing.agenda(rule))
                 self.tables[s] = table
                 self.system.capacity[s] = table.ready
-            elif station.source == "on_demand":
-                quota = value_of("dynamodb.table_quota")
-                self.on_demand[s] = _OnDemand(station.capacity, quota)
+            elif station.grows is not None:
+                self.on_demand[s] = _OnDemand(station.capacity, station.grows)
         self.keepers: dict[int, Scaler] = {}
         for p, kept in _keepers(model).items():
             rule = kept.scaling
@@ -419,6 +423,11 @@ class _Simulation:
         """Return the machines a pool's instances need: its own, or a cluster's nodes."""
         if pool.group.hosts is not None:
             return Hosts.of(pool.group.hosts)
+        managed = pool.group.managed
+        if managed is not None:
+            hosts = self.managed.setdefault(managed.group, ManagedHosts(managed))
+            hosts.wanted[p] = pool.instances / managed.per_host
+            return TaskShare(hosts, p, managed.per_host)
         for nodes in self.nodes:
             if p in nodes.model.workloads.values() and nodes.pods.keys() >= set(pool.members):
                 share = Share(nodes, pool.members)
@@ -444,6 +453,8 @@ class _Simulation:
         ]
         self._try_elsewhere(base, attempts)
         self._starved(attempts)
+        for hosts in self.managed.values():
+            hosts.look(now)
         for scaler in self.scalers.values():
             scaler.arrive(now, step)
         for event in self.happenings:
@@ -876,7 +887,9 @@ class _Simulation:
                 series.paid[p].append(self.elastic_paid[p])
             else:
                 series.paid[p].append(self.fleet[p] if elastic is None else system.ready[p])
-            if p in series.hosts and scaler is None and pool.group.hosts is not None:
+            if pool.group.managed is not None:
+                series.hosts[p].append(self.managed[pool.group.managed.group].paid)
+            elif p in series.hosts and scaler is None and pool.group.hosts is not None:
                 series.hosts[p].append(pool.group.hosts.count)
             if p in series.worker_use:
                 series.worker_use[p].append(system.worker_use[p])

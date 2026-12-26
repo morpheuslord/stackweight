@@ -90,8 +90,8 @@ def _raise_limit(model: LoadModel, s: int, worst: float) -> Tried:
             found.autoscale = replace(
                 found.autoscale, max=most, min=max(found.autoscale.min, value)
             )
-        if found.source == "on_demand":
-            found.source = "warm throughput"
+        if found.grows is not None:
+            found.grows, found.source = None, "warm throughput"
 
     if station.dimension == "pool_connections":
         size = max(1, round(value / 1000))

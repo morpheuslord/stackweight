@@ -562,8 +562,8 @@ def _follows_tasks(owner: _Owner, address: str, links: Links) -> None:
         if text(at(managed, "status")) == "ENABLED":
             owner.skip(
                 "the managed scaling of a capacity provider",
-                "it adds machines for tasks without room; give the machines under a service's "
-                "tasks as runtime.hosts",
+                "it adds machines for tasks without room; send the load to the services whose "
+                "tasks run here, and the machines follow them",
                 provider,
             )
 
@@ -726,23 +726,27 @@ def application(
     return None
 
 
-def table_scaling(address: str, links: Links, dimension: str) -> Scaling | None:
-    """Return how DynamoDB auto scaling changes a table's read or write capacity.
+def table_scaling(
+    address: str, links: Links, dimension: str, service: str = "DynamoDB"
+) -> Scaling | None:
+    """Return how Application Auto Scaling changes a table's read or write capacity.
 
     Args:
         address: The table.
         links: The graph's references.
         dimension: ``ReadCapacityUnits`` or ``WriteCapacityUnits``.
+        service: Whose table it is: DynamoDB's, or that of Keyspaces, which scales alike.
     """
-    for target, low, high in _targets(address, links, f"table:{dimension}"):
-        owner = _Owner("DynamoDB auto scaling", low, high)
+    name_in = "table_name" if service == "Keyspaces" else "name"
+    for target, low, high in _targets(address, links, f"table:{dimension}", (), name_in):
+        owner = _Owner(f"{service} auto scaling", low, high)
         plans = tuple(_actions(target, links, owner))
         for policy in _policies(target, links):
             config = at(links.attrs(policy), "target_tracking_scaling_policy_configuration")
             wanted = number(at(config, "target_value"))
             if wanted and (high > low or plans):
                 return Scaling(
-                    name="DynamoDB auto scaling",
+                    name=owner.name,
                     min=low,
                     max=high,
                     target=wanted,

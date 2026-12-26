@@ -22,9 +22,33 @@ from stackweight.timeline.queueing import Order
 from stackweight.timeline.rules import Scaling
 from stackweight.timeline.schema import ClientsDef, GoalsDef
 
-__all__ = ["ActionModel", "Leg", "LoadModel", "NodeModel", "Pool", "Station", "StationKind"]
+__all__ = [
+    "ActionModel",
+    "Growth",
+    "Leg",
+    "LoadModel",
+    "NodeModel",
+    "Pool",
+    "Station",
+    "StationKind",
+]
 
 type StationKind = Literal["queue", "rate", "held"]
+
+
+@dataclass(frozen=True, slots=True)
+class Growth:
+    """How a service on demand raises what it takes: a multiple of its highest load so far.
+
+    Attributes:
+        times: The multiple of the highest load it takes at once.
+        after: Seconds until a new highest load counts.
+        most: The most it ever takes.
+    """
+
+    times: float
+    after: float
+    most: float
 
 
 @dataclass(slots=True)
@@ -58,6 +82,7 @@ class Station:
         is_account_limit: The limit belongs to the account or region, not the resource.
         fact: The fact it rests on, when it is one.
         autoscale: How its capacity itself is changed (a table's provisioned throughput).
+        grows: How its capacity follows the highest load, for a service on demand.
         towards: For a connection pool, the pool its connections go to.
     """
 
@@ -82,6 +107,7 @@ class Station:
     fact: str | None = None
     autoscale: Scaling | None = None
     towards: int = -1
+    grows: Growth | None = None
 
     def add(self, action: int, units: float, visits: float) -> None:
         """Add work of ``units`` in all over ``visits`` visits per event."""

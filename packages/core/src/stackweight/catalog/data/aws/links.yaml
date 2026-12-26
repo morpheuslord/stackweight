@@ -171,6 +171,11 @@
   via: [function_name]
   target: aws_lambda_function
   value: "attrs.architectures"
+- type: aws_apprunner_service
+  attribute: min_size
+  via: [auto_scaling_configuration_arn]
+  target: aws_apprunner_auto_scaling_configuration_version
+  value: "attrs.min_size"
 - type: aws_lambda_alias
   attribute: memory_size
   via: [function_name]

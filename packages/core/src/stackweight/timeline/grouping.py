@@ -33,7 +33,7 @@ __all__ = ["MACHINES", "Grouping", "base_of"]
 MACHINES: Final = re.compile(
     r"^(aws_(instance|autoscaling_group|db_instance|rds_cluster|rds_cluster_instance|ecs_service"
     r"|elasticache_\w+|eks_node_group|opensearch_domain|redshift_cluster|msk_cluster"
-    r"|launch_template|spot_fleet_request|sagemaker_endpoint|elastic_beanstalk_environment"
+    r"|launch_template|spot_fleet_request|sagemaker_endpoint|apprunner_service|elastic_beanstalk_environment"
     r"|neptune_cluster_instance|docdb_cluster_instance)"
     r"|azurerm_(linux|windows|orchestrated)_virtual_machine\w*|azurerm_service_plan"
     r"|azurerm_(linux|windows)_web_app|azurerm_\w*(postgresql|mysql|mssql|mariadb|redis)\w*"
