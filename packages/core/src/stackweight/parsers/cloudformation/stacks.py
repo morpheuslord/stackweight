@@ -341,7 +341,9 @@ class Stack:
             for s in document.values()
         )
         wanted = ("Mappings", "Conditions", "Resources", "Outputs")
-        sections = {n: self.template.section(n) for n in wanted}
+        whole = self._included(document)
+        dynamic = dynamic or bool(whole)
+        sections = {n: {**as_mapping(whole.get(n)), **self.template.section(n)} for n in wanted}
         if dynamic or _mentions(sections["Resources"], "Fn::Transform", "Fn::ForEach"):
             sections = {n: self.evaluator.expanded(s) for n, s in sections.items()}
             for code, message in self.evaluator.skipped:
@@ -362,6 +364,20 @@ class Stack:
             if isinstance(body, Mapping) and isinstance(body.get("Type"), str)
         }
         self.outputs = sections["Outputs"]
+
+    def _included(self, document: Mapping[str, Any]) -> dict[str, Any]:
+        """Return the sections of the files that ``AWS::Include`` puts at the template's top."""
+        transforms = document.get("Transform")
+        items = transforms if isinstance(transforms, list) else [transforms]
+        out: dict[str, Any] = {}
+        for item in (*items, document.get("Fn::Transform")):
+            if not isinstance(item, Mapping) or item.get("Name") != "AWS::Include":
+                continue
+            location = as_mapping(item.get("Parameters")).get("Location")
+            for name, section in as_mapping(self.include(self.evaluator.text(location))).items():
+                own = as_mapping(out.get(name))
+                out[name] = {**own, **as_mapping(section)}
+        return out
 
     def _region_of_zones(self) -> str | None:
         """Return the region that every zone named in the template belongs to."""
