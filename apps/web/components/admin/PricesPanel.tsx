@@ -226,7 +226,7 @@ function SnapshotsTable({ providers }: { providers: ProviderLibrary[] }) {
       </p>
     );
   return (
-    <div className="overflow-x-auto rounded-panel border border-line bg-surface">
+    <div className="relative overflow-x-auto rounded-panel border border-line bg-surface">
       <table className="w-full min-w-[820px] text-left text-caption">
         <caption className="sr-only">Kept price snapshots, newest first</caption>
         <thead>
@@ -377,7 +377,7 @@ function CoverageSection({
           items={PRICED_PROVIDERS.map((id) => ({ id, label: providerLabel(id) }))}
           value={provider}
           onChange={setProvider}
-          size="sm"
+          variant="chips"
         />
         <div
           role="tabpanel"
@@ -662,7 +662,7 @@ function SearchSection({
             >
               {search.data ? (
                 <div className="flex flex-col gap-3">
-                  <div className="overflow-x-auto rounded-panel border border-line bg-surface">
+                  <div className="relative overflow-x-auto rounded-panel border border-line bg-surface">
                     <table className="w-full min-w-[900px] text-left text-caption">
                       <caption className="sr-only">Price rows found</caption>
                       <thead>

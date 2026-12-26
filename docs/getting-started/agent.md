@@ -576,9 +576,10 @@ Get it first with stackweight pull, then push again.
 ```console
 $ stackweight pull
 main is at #12 now: More memory for the resizer, by ben
+Your code is left as it is. Get the newest code with git before you push.
 ```
 
-Get their code with git as well, then push again. `fetch` only looks at what is new. Scans that you
+A push records the files in your folder. Without their code it would take their change back. `fetch` only looks at what is new. Scans that you
 made offline go on top of theirs.
 
 ## Without a connection

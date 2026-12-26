@@ -31,6 +31,9 @@ Emails = Annotated[list[Email], Field(max_length=50)]
 _FULL: Final[dict[int | str, dict[str, Any]]] = {
     409: {"description": "The project has as many as it can have"}
 }
+_THERE: Final[dict[int | str, dict[str, Any]]] = {
+    409: {"description": "The project has this alert already, or as many as it can have"}
+}
 
 
 class AlertRuleIn(StrictModel):
@@ -257,7 +260,7 @@ async def get_history(
     "/projects/{project_id}/alerts/rules",
     status_code=201,
     summary="Watch something",
-    responses=_FULL,
+    responses=_THERE,
 )
 async def create_rule(project_id: uuid.UUID, body: AlertRuleIn, ctx: Context) -> AlertRuleOut:
     """Add an alert (``project.settings.update``). It looks at the newest scan of ``main``."""
@@ -266,7 +269,7 @@ async def create_rule(project_id: uuid.UUID, body: AlertRuleIn, ctx: Context) ->
     return AlertRuleOut.of(rule, (await service.overview(project_id)).open.get(rule.id))
 
 
-@router.patch("/alert-rules/{rule_id}", summary="Change an alert")
+@router.patch("/alert-rules/{rule_id}", summary="Change an alert", responses=_THERE)
 async def patch_rule(rule_id: uuid.UUID, body: AlertRulePatchIn, ctx: Context) -> AlertRuleOut:
     """Change the limit, or turn the alert on or off (``project.settings.update``)."""
     service = AlertService(ctx)

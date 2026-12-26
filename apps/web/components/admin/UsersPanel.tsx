@@ -201,7 +201,7 @@ export function UsersPanel() {
         what="users"
         empty={users.data && list.length === 0 ? "No users match this search." : null}
       >
-        <div className="overflow-x-auto rounded-panel border border-line bg-surface">
+        <div className="relative overflow-x-auto rounded-panel border border-line bg-surface">
           <table className="w-full min-w-[880px] text-left">
             <caption className="sr-only">Users on this instance</caption>
             <thead>

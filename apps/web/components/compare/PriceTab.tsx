@@ -158,6 +158,7 @@ export function PriceTab({
   const titles = new Map(change.steps.map((s) => [s.id, s.title]));
   const box = useRef<HTMLElement>(null);
   useGsap(box, () => {
+    if (change.steps.length === 0) return; // two versions that are the same have no bars
     gsap.from("[data-bar]", {
       scaleX: 0,
       duration: 0.45,

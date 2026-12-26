@@ -659,4 +659,5 @@ def live_cmd(
             commit = session.store.commit(refs.tags["live"])
             say(f"{title(refs, commit.id)} is live: {commit.message}")
         else:
-            say("No scan is marked as live. Mark one with stackweight live 21.")
+            newest = title(refs, refs.tip).lstrip("#") if refs.tip is not None else "SCAN"
+            say(f"No scan is marked as live. Mark one with stackweight live {newest}.")

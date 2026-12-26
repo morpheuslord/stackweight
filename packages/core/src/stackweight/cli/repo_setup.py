@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Callable
+from dataclasses import replace
 from pathlib import Path
 from typing import Annotated, Final, Literal
 
@@ -77,6 +78,12 @@ def _signed_in(project: Project) -> Remote:
     if found is None:
         msg = f"you are not signed in to {project.server}"
         raise RepoError(msg, hint=f"Sign in with stackweight login {project.server}")
+    if found.known is not None:  # how it was reached then; not kept in the project's file
+        project = replace(
+            project,
+            ca_bundle=project.ca_bundle or found.known.ca_bundle,
+            allow_http=project.allow_http or found.known.allow_http,
+        )
     return Remote.of(project, found.key)
 
 
@@ -293,6 +300,7 @@ def pull_cmd(
             commit = session.store.commit(refs.server[refs.head])
             said = commit.message.splitlines()[0]
             say(f"{refs.head} is at {title(refs, commit.id)} now: {said}, by {commit.author}")
+            say("Your code is left as it is. Get the newest code with git before you push.")
         if got.moved:
             count = count_word(len(got.moved), "scan")
             say(f"{count} of yours on top of it. Send with stackweight push.")

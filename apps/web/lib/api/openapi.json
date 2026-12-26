@@ -7883,7 +7883,7 @@
             }
           },
           "409": {
-            "description": "The project has as many as it can have",
+            "description": "The project has this alert already, or as many as it can have",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -7972,6 +7972,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/AlertRuleOut"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The project has this alert already, or as many as it can have",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
                 }
               }
             }

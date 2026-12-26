@@ -188,9 +188,8 @@ class AiAdminService:
         key = f"{name}:{self.ctx.user_id}"
         window = services.settings.login_window_seconds
         if not await services.rate_limiter.hit(key, limit, window):
-            raise TooManyRequestsProblem(
-                f"Too many {what}. Wait and try again.",
-                headers={"Retry-After": str(await services.rate_limiter.retry_after(key))},
+            raise TooManyRequestsProblem.after(
+                f"Too many {what}.", await services.rate_limiter.retry_after(key)
             )
 
     async def models(
@@ -403,9 +402,9 @@ class AiExplainService:
         settings = services.settings
         key = f"ai-explain:{self.ctx.user_id}"
         if not await services.rate_limiter.hit(key, settings.ai_requests_per_hour, _HOUR):
-            raise TooManyRequestsProblem(
-                "You have asked for many explanations in the last hour. Wait and try again.",
-                headers={"Retry-After": str(await services.rate_limiter.retry_after(key))},
+            raise TooManyRequestsProblem.after(
+                "You have asked for many explanations in the last hour.",
+                await services.rate_limiter.retry_after(key),
             )
         try:
             done: Completion = await complete(

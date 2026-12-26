@@ -152,9 +152,8 @@ async def accept(
     key = f"invite-accept:{client_host(request)}"
     window = services.settings.login_window_seconds
     if not await services.rate_limiter.hit(key, _ACCEPTS_PER_WINDOW, window):
-        raise TooManyRequestsProblem(
-            "Too many attempts. Wait and try again.",
-            headers={"Retry-After": str(await services.rate_limiter.retry_after(key))},
+        raise TooManyRequestsProblem.after(
+            "Too many attempts.", await services.rate_limiter.retry_after(key)
         )
     if auth is not None and auth.user is None:
         raise ForbiddenProblem("Agent keys cannot accept invitations.")

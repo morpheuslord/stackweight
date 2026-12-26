@@ -199,6 +199,7 @@ class AlertService:
         project = await self._project(project_id, Permission.PROJECT_SETTINGS_UPDATE)
         await self._room(AlertRule, project_id, MOST_RULES, "alerts")
         amount = self._checked(kind, amount, percent)
+        await self._only_one(project_id, kind, amount, percent)
         rule = AlertRule(
             project_id=project_id,
             kind=kind,
@@ -228,7 +229,9 @@ class AlertService:
         if "amount" in given or "percent" in given:
             wanted = percent if percent is not None else rule.percent
             new = amount if "amount" in given else rule.amount
-            rule.amount, rule.percent = self._checked(rule.kind, new, wanted), wanted
+            new = self._checked(rule.kind, new, wanted)
+            await self._only_one(rule.project_id, rule.kind, new, wanted, but=rule.id)
+            rule.amount, rule.percent = new, wanted
         if enabled is not None:
             rule.enabled = enabled
         # It starts afresh: what an old limit saw says nothing about the new one.
@@ -261,6 +264,24 @@ class AlertService:
         await self.ctx.commit()
 
     # -- channels ------------------------------------------------------------------------------
+
+    async def _only_one(
+        self,
+        project_id: uuid.UUID,
+        kind: AlertKind,
+        amount: Decimal | None,
+        percent: bool,
+        *,
+        but: uuid.UUID | None = None,
+    ) -> None:
+        """Refuse a second rule for the same thing: it would send every message twice."""
+        found = await self.ctx.db.scalars(
+            select(AlertRule).where(AlertRule.project_id == project_id, AlertRule.kind == kind)
+        )
+        if any((r.amount, r.percent) == (amount, percent) and r.id != but for r in found):
+            raise ConflictProblem(
+                "The project has this alert already.", extra={"code": "alert_exists"}
+            )
 
     async def _room(
         self, model: type[AlertRule] | type[AlertChannel], project_id: uuid.UUID, most: int, of: str
@@ -390,9 +411,8 @@ class AlertService:
         services = self.ctx.services
         key, window = f"alert-test:{user_id}", services.settings.login_window_seconds
         if not await services.rate_limiter.hit(key, TESTS_PER_WINDOW, window):
-            raise TooManyRequestsProblem(
-                "Too many tests. Wait and try again.",
-                headers={"Retry-After": str(await services.rate_limiter.retry_after(key))},
+            raise TooManyRequestsProblem.after(
+                "Too many tests.", await services.rate_limiter.retry_after(key)
             )
         mail = channel.kind is AlertChannelKind.EMAIL
         rows = [

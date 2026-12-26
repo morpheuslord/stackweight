@@ -309,6 +309,13 @@ simulation of every request gives, and brings the result to pull requests and al
   to the page where they set it up. They saw "Could not load" on every page before.
 - Files that start with a byte order mark, as some Windows editors save them, are read. Terraform files
   with one were skipped, and some Kubernetes and Ansible files as well.
+- `stackweight remote` and `clone` reach a server the way it was reached when signing in, with the same
+  `--ca-bundle`. `stackweight pull` says to get the newest code with git before the next push, which would
+  take somebody's change back otherwise.
+- On a phone, the project list, the members, the benchmarks and the price library no longer scroll
+  sideways.
+- The same alert can't be added twice, which sent every message twice.
+- After too many tries, the message says in how many minutes to try again.
 - A YAML file with a date that does not exist, such as `2026-13-45`, a number or `true` that is none, or
   an escape for no character stopped the scan with an error. The file is now named with the line and
   the rest is read; a load definition gets the same message. Such escapes in Terraform, Azure and JSON
