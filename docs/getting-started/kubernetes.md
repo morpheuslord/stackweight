@@ -518,6 +518,11 @@ Requests go to:
   kubernetes.kubernetes_deployment.store/frontend: application load balancer (kubernetes.kubernetes_ingress.store/store), each instance in turn
   kubernetes.kubernetes_deployment.store/catalog: Kubernetes Service (kubernetes.kubernetes_service.store/catalog), any instance at random
 
+What scales:
+RESOURCE                                         NOW  BOUNDS           CHANGES WITH
+kubernetes.kubernetes_cluster.cluster#nodes        3  1 or more nodes  pods without a place
+kubernetes.kubernetes_deployment.store/frontend    4  3 to 30 pods     CPU over 60%
+
 Profile: spike, 1.6 h in steps of 4 s, peak 5x the average at 00:32
 Requests: 693,010, 189,060 failed (27.3%)
 Breaks first: kubernetes.kubernetes_deployment.store/catalog: CPU is over capacity from 00:31 for 33 min, needing 203% at the worst. Nothing adds instances.

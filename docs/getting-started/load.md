@@ -396,6 +396,10 @@ it starts with.
 Holds until: the multiple of the average load at which it is full, with every
 instance its scaling may add.
 
+What scales:
+RESOURCE                   NOW  BOUNDS            CHANGES WITH
+aws_autoscaling_group.api    2  2 to 6 instances  CPU over 50%
+
 Profile: day, 24.0 h in steps of 60 s, peak 2x the average at 19:59
 Requests: 5,040,000, 0 failed (0.0%)
 Breaks first: nothing breaks
