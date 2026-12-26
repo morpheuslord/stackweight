@@ -275,7 +275,13 @@ function DiagramInner({
       const el = wrapper.current;
       if (!el || !rects.size) return;
       // The load flow has a trace row under the tools and a taller key at the foot.
-      const extra = mode === "loadflow" ? LOAD_FLOW_INSET : { top: 0, bottom: 0 };
+      const extra = mode === "loadflow" ? { ...LOAD_FLOW_INSET } : { top: 0, bottom: 0 };
+      // On a phone the trace row stands lower and wraps, so the flow starts under where it ends.
+      const row = mode === "loadflow" ? el.querySelector("[data-trace-row]") : null;
+      if (row) {
+        const end = row.getBoundingClientRect().bottom - el.getBoundingClientRect().top;
+        extra.top = Math.max(extra.top, end + 8 - INSET.top);
+      }
       const vp = initialViewport(
         bounds(rects.values()),
         {

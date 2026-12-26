@@ -323,7 +323,7 @@ export function LoadFlowCanvas({
           />
         )}
         <div className="pointer-events-none absolute top-14 left-3 z-10 max-sm:top-[100px] max-sm:right-3">
-          <div className="pointer-events-auto max-sm:overflow-x-auto max-sm:pb-1">
+          <div data-trace-row className="pointer-events-auto">
             <TraceSwitch
               drivers={model.drivers}
               traced={pin}

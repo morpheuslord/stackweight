@@ -202,4 +202,26 @@ test.describe("on a phone", () => {
     expect(over).toBeLessThanOrEqual(0);
     await noViolations(page);
   });
+
+  for (const scan of [`${PROJECT}/scans/scan_14`, SHOP]) {
+    test(`the drivers to trace fit and leave the flow free, ${scan}`, async ({ page }) => {
+      await page.goto(scan);
+      await view(page, "Load flow").click();
+      const trace = page.getByRole("radiogroup", { name: "Trace" });
+      await expect(trace).toBeVisible();
+      for (const part of [trace, ...(await trace.getByRole("radio").all())]) {
+        const box = await part.boundingBox();
+        if (!box) throw new Error("a control without a place");
+        expect(box.x).toBeGreaterThanOrEqual(0);
+        expect(box.x + box.width).toBeLessThanOrEqual(390);
+      }
+      const entry = page.locator(".react-flow__node-lfDriver").first();
+      await expect
+        .poll(async () => {
+          const [row, node] = [await trace.boundingBox(), await entry.boundingBox()];
+          return row && node ? node.y - (row.y + row.height) : -1;
+        })
+        .toBeGreaterThanOrEqual(0);
+    });
+  }
 });

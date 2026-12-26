@@ -3,6 +3,7 @@
 import { useRef, type KeyboardEvent } from "react";
 import { RackLegend } from "@/components/scaling/RackLegend";
 import { BandSwatch } from "@/components/ui/BandSwatch";
+import { cn } from "@/lib/cn";
 import { count } from "@/lib/format";
 import type { Band } from "@/lib/lenses/types";
 
@@ -68,7 +69,8 @@ export function LoadFlowLegend({
 
 /**
  * Which driver's path to draw alone: "All traffic" or one driver. A radio group (arrow keys
- * move the choice), so tracing works without a pointer.
+ * move the choice), so tracing works without a pointer. On a phone the names wrap: beside each
+ * other they are wider than the screen.
  */
 export function TraceSwitch({
   drivers,
@@ -98,15 +100,15 @@ export function TraceSwitch({
   };
   if (!drivers.length) return null;
   return (
-    <div className="flex items-center gap-2 text-[12px]">
-      <span id="lf-trace-label" className="text-ink-2">
+    <div className="flex items-center gap-2 text-[12px] max-sm:items-start">
+      <span id="lf-trace-label" className="text-ink-2 max-sm:mt-[7px]">
         Trace
       </span>
       <div
         role="radiogroup"
         aria-labelledby="lf-trace-label"
         onKeyDown={onKeyDown}
-        className="seg sm bg-surface shadow-[var(--shadow-1)]"
+        className="seg sm min-w-0 bg-surface shadow-[var(--shadow-1)] max-sm:max-h-[86px] max-sm:flex-wrap max-sm:overflow-y-auto"
       >
         {options.map((d, i) => (
           <button
@@ -122,9 +124,9 @@ export function TraceSwitch({
             onClick={() => {
               onTrace(d);
             }}
-            className={d ? "font-mono" : undefined}
+            className={cn("max-w-full min-w-0", d && "font-mono")}
           >
-            {d ?? "All traffic"}
+            <span className="truncate">{d ?? "All traffic"}</span>
           </button>
         ))}
       </div>
