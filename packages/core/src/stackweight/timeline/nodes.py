@@ -15,6 +15,7 @@ scaler of one workload sees of it.
 
 from __future__ import annotations
 
+import math
 from collections import deque
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
@@ -27,6 +28,7 @@ from stackweight.timeline.infra import NODE_POOL, Group
 from stackweight.timeline.links import at
 from stackweight.timeline.model import LoadModel, NodeModel, Pool
 from stackweight.timeline.rules import Scaling
+from stackweight.timeline.scaler import Change, Stand
 
 __all__ = ["ClusterNodes", "Share", "with_nodes"]
 
@@ -131,6 +133,7 @@ class ClusterNodes:
         needed: Nodes the pods would have without a maximum.
         ready_after: Seconds from launch until a node takes pods, by pool.
         habits: Seconds between two looks and until a node without need goes, by pool.
+        changes: Every change of the nodes, by pool.
     """
 
     model: NodeModel
@@ -143,6 +146,7 @@ class ClusterNodes:
     pods: dict[str, int] = field(default_factory=dict)
     launching: list[deque[tuple[float, int]]] = field(default_factory=list)
     unneeded: list[float | None] = field(default_factory=list)
+    changes: list[list[Change]] = field(default_factory=list)
     _running: dict[str, int] = field(default_factory=dict)
     _rooms: dict[str, int] = field(default_factory=dict)
 
@@ -167,6 +171,7 @@ class ClusterNodes:
             needed=list(ready),
             launching=[deque() for _ in own],
             unneeded=[None] * len(own),
+            changes=[[] for _ in own],
         )
 
     @property
@@ -222,17 +227,26 @@ class ClusterNodes:
             if wanted > paid:
                 due = now + self.habits[i][0] + self.ready_after[i]
                 self.launching[i].append((due, wanted - paid))
+                self.changes[i].append(Change(now, paid, wanted, 0.0, "room"))
                 self.unneeded[i] = None
             elif wanted < self.ready[i] and not self.launching[i]:
                 since = self.unneeded[i]
                 if since is None:
                     self.unneeded[i] = now
                 elif now - since >= self.habits[i][1]:
-                    self.ready[i] = max(wanted, self.fewest[i])
+                    left = max(wanted, self.fewest[i])
+                    self.changes[i].append(Change(now, self.ready[i], left, 0.0, "idle"))
+                    self.ready[i] = left
                     self.unneeded[i] = None
                     self._rooms.clear()
             else:
                 self.unneeded[i] = None
+
+    def stand(self, i: int) -> Stand:
+        """Return where the nodes of pool ``i`` are."""
+        starting = sum(n for _, n in self.launching[i])
+        most = self.limits[i] if self.limits[i] < MANY_NODES else math.inf
+        return Stand(self.fewest[i], most, self.ready[i], starting)
 
     def pressure(self, i: int) -> float:
         """Return the nodes pool ``i`` needs over the most it may have."""

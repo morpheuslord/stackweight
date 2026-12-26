@@ -16,6 +16,7 @@ from stackweight.timeline.model import ActionModel, LoadModel
 from stackweight.timeline.profiles import Curve, ProfileError, curve_of
 from stackweight.timeline.result import CostSeries, EventInfo, Finding, Timeline
 from stackweight.timeline.result import series_of as lay_out
+from stackweight.timeline.scaled import with_prices
 from stackweight.timeline.schema import LoadProfileDef
 from stackweight.timeline.simulate import Happening, Run, simulate
 from stackweight.timeline.unfollowed import note_unfollowed
@@ -264,6 +265,7 @@ def play_profile(
     fixes = try_fixes(model, run, again, extra, bigger) if with_fixes else {}
     findings = find_problems(model, run, fixes)
     first = _first(findings)
+    cost = costing.series(model, run, curve) if costing is not None else None
     summary = timeline.summary.model_copy(
         update={
             "first_problem": first.message if first is not None else None,
@@ -277,7 +279,10 @@ def play_profile(
             "gaps": [*timeline.gaps, *missed],
             "summary": summary,
             "survival": survive(model, run, again, extra, bigger) if with_fixes else None,
-            "cost": costing.series(model, run, curve) if costing is not None else None,
+            "cost": cost,
+            "scaling": with_prices(timeline.scaling, cost.per_instance_hour)
+            if cost is not None
+            else timeline.scaling,
         }
     )
 

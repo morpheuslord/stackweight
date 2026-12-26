@@ -22,6 +22,8 @@ from stackweight.timeline.infra import NODE_POOL
 from stackweight.timeline.model import LoadModel
 from stackweight.timeline.parts import Shown
 from stackweight.timeline.profiles import Curve
+from stackweight.timeline.scaled import tracks_of
+from stackweight.timeline.scales import ScaleTrack
 from stackweight.timeline.simulate import Run, Series
 from stackweight.timeline.system import System
 
@@ -322,6 +324,7 @@ class CostSeries(_Model):
         extra_usd: For a profile that does not repeat, what it costs beyond the same time at
             the usual load.
         average_instances: Average instances paid for, by group that scales.
+        per_instance_hour: What one more instance adds to the cost of an hour, by group.
         note: How to read it.
     """
 
@@ -332,6 +335,7 @@ class CostSeries(_Model):
     steady_usd_per_month: Amount | None
     extra_usd: Amount | None = None
     average_instances: dict[str, float] = {}
+    per_instance_hour: dict[str, Amount] = {}
     note: str
 
 
@@ -397,6 +401,8 @@ class Timeline(_Model):
         cost: The cost over the same time, when prices are known.
         assumptions: The figures used that the code does not say.
         gaps: ``[address, limit, reason]`` for what could not be assessed.
+        scaling: Every part that can scale: where its instances are over the time, and each change
+            with its reason and what it costs.
     """
 
     profile: ProfileInfo
@@ -411,6 +417,7 @@ class Timeline(_Model):
     cost: CostSeries | None = None
     assumptions: list[Assumption] = []
     gaps: list[tuple[str, str, str]] = Field(default_factory=list)
+    scaling: list[ScaleTrack] = []
 
 
 def _rounded(value: float) -> float:
@@ -623,6 +630,7 @@ def series_of(model: LoadModel, run: Run, curve: Curve, kind: str) -> Timeline:
         pools=[_pool(model, run, p, size) for p in pools],
         assumptions=assumptions_of(model.facts),
         gaps=model.gaps,
+        scaling=tracks_of(model, run),
     )
 
 

@@ -24,7 +24,7 @@ from stackweight.timeline.scaling import Scaling, WarmPool
 from stackweight.timeline.schema import HostsDef
 from stackweight.timeline.tracker import Standing, Tracker
 
-__all__ = ["Change", "Hosts", "Room", "Scaler", "Watch"]
+__all__ = ["Change", "Hosts", "Room", "Scaler", "Stand", "Watch"]
 
 _SMALL: Final = 1e-9
 _HOUR: Final = 3600.0
@@ -41,6 +41,7 @@ class Change:
         metric: The reading that led to it; 0 when it was something else.
         why: The metric's name, or ``plan``, ``forecast``, ``work`` (the first instance for new
             work) or ``idle``.
+        label: What the code calls the plan that did it.
     """
 
     at: float
@@ -48,6 +49,7 @@ class Change:
     after: float
     metric: float
     why: str = ""
+    label: str = ""
 
 
 class Watch(NamedTuple):
@@ -66,6 +68,28 @@ class Watch(NamedTuple):
     asks: float
     metric: str
     seen: float
+
+
+class Stand(NamedTuple):
+    """How many instances of a group are where, in one step.
+
+    Attributes:
+        low: The fewest it may have then.
+        high: The most.
+        ready: Those that serve.
+        starting: Those that are paid for and don't serve yet.
+        draining: Those that finish their last requests.
+        waiting: Those that are wanted and have no machine to run on.
+        warm: Those that wait prepared beside the group.
+    """
+
+    low: float
+    high: float
+    ready: float
+    starting: float = 0.0
+    draining: float = 0.0
+    waiting: float = 0.0
+    warm: float = 0.0
 
 
 class Room(Protocol):
@@ -213,6 +237,7 @@ class Scaler:
         whole: Whether instances come in whole numbers (a table's throughput does not).
         hosts: The machines its containers need.
         changes: Every change of the wanted count.
+        taken: The instances a provider took away, and at once started again.
         drain: Seconds an instance that leaves finishes its requests and is still paid for.
         agenda: Its plans, laid over the simulation.
         repeats: Seconds after which the load repeats, for a forecast; 0 when it doesn't.
@@ -224,6 +249,7 @@ class Scaler:
     whole: bool = True
     hosts: Room | None = None
     changes: list[Change] = field(default_factory=list)
+    taken: list[Change] = field(default_factory=list)
     drain: float = 0.0
     agenda: Agenda = field(default_factory=Agenda)
     repeats: float = 0.0
@@ -361,6 +387,15 @@ class Scaler:
         name = f"{name} ({called})" if called and called != name else name
         return Watch(low, high, max(asks, self.wanted), name, nearest.seen)
 
+    @property
+    def stand(self) -> Stand:
+        """How many of its instances are where."""
+        low, high = self.bounds
+        starting = sum(n for _, _, n in self._launching)
+        draining = sum(n for _, n in self._leaving)
+        warm = self._pool.there if self._pool is not None else 0.0
+        return Stand(low, high, self.ready, starting, draining, self._placeless, warm)
+
     # Instances that come and go -----------------------------------------------------------------
 
     def arrive(self, now: float, step: float = 0.0) -> None:
@@ -388,6 +423,7 @@ class Scaler:
         gone = self.ready * self.rule.spot * share
         gone = min(float(round(gone)) if self.whole else gone, self.ready)
         if gone > 0:
+            self.taken.append(Change(now, self.ready, self.ready - gone, 0.0, "interrupt"))
             self.ready -= gone
             self._launch(now, gone)
         return gone
@@ -439,7 +475,7 @@ class Scaler:
         if self.drain > 0:
             self._leaving.append((now + self.drain, count))
 
-    def _set(self, now: float, count: float, metric: float, why: str) -> None:
+    def _set(self, now: float, count: float, metric: float, why: str, label: str = "") -> None:
         """Change the wanted count at once."""
         current = self.wanted
         if abs(count - current) <= _SMALL:
@@ -448,7 +484,7 @@ class Scaler:
             self._launch(now, count - current)
         else:
             self._remove(now, current - count)
-        self.changes.append(Change(now, current, count, metric, why))
+        self.changes.append(Change(now, current, count, metric, why, label))
 
     # The clock ----------------------------------------------------------------------------------
 
@@ -471,7 +507,7 @@ class Scaler:
         count = self.wanted
         if turn.starts and plan.count is not None:
             count = plan.count
-        self._set(turn.at, min(max(count, low), high), 0.0, "plan")
+        self._set(turn.at, min(max(count, low), high), 0.0, "plan", plan.label)
 
     def _foresee(self, now: float) -> None:
         """Have the instances that the forecast asks for, some time before its hour."""

@@ -1,0 +1,61 @@
+# What the shop's visitors do, and a day with a busy evening. Test data, not a measured app.
+version: 1
+
+drivers:
+  users: {kind: count, value: 60000, unit: users}
+  pages_per_user: {kind: rate, value: 90, per: users, every: day}
+  searches_per_user: {kind: rate, value: 24, per: users, every: day}
+  orders_per_user: {kind: rate, value: 6, per: users, every: day}
+  uploads_per_user: {kind: rate, value: 4, per: users, every: day}
+  peak_factor: {kind: count, value: 2.4}
+
+actions:
+  view_page:
+    rate: drivers.users * drivers.pages_per_user
+    request:
+      path: [aws_lb.web]
+      at: aws_autoscaling_group.api
+      body: 1KB
+      reply: 30KB
+      steps:
+        - {do: db_read, to: aws_dynamodb_table.sessions, receive: 1KB, wait: 3ms, label: Find the session}
+        - {do: compute, time: 52ms, label: Render the page}
+        - {do: compute, to: aws_rds_cluster.orders, time: 5ms, label: Queries}
+  search:
+    rate: drivers.users * drivers.searches_per_user
+    request:
+      at: kubernetes.kubernetes_deployment.shop/search
+      body: 1KB
+      reply: 8KB
+      steps:
+        - {do: compute, time: 110ms, label: Look through the index}
+  place_order:
+    rate: drivers.users * drivers.orders_per_user
+    request:
+      path: [aws_lb.web]
+      at: aws_autoscaling_group.api
+      body: 2KB
+      reply: 2KB
+      steps:
+        - {do: compute, time: 60ms, label: Check the order}
+        - {do: compute, to: aws_rds_cluster.orders, time: 18ms, label: Write the order}
+        - {do: queue_message, to: aws_sqs_queue.orders, send: 1KB, wait: 6ms, label: Queue it}
+  send_receipt:
+    rate: drivers.users * drivers.orders_per_user
+    runs_on: aws_lambda_function.receipts
+    request:
+      steps:
+        - {do: queue_message, to: aws_sqs_queue.orders, receive: 1KB, wait: 6ms, label: Take it}
+        - {do: compute, time: 1800ms, label: Make the receipt}
+  resize_image:
+    rate: drivers.users * drivers.uploads_per_user
+    request:
+      at: aws_ecs_service.images
+      body: 2MB
+      reply: 1KB
+      steps:
+        - {do: compute, time: 180ms, label: Make three sizes}
+
+goals: {p95: 800ms, errors: 1%, queue_age: 5m}
+
+load_profile: {kind: day, peak: 2.4, trough: 0.25, peak_hour: 19, step: 1m}

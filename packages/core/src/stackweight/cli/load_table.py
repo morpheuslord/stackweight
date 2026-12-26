@@ -13,12 +13,15 @@ from stackweight.scenario.evaluator import Evaluation
 from stackweight.timeline.findings import clock, span
 from stackweight.timeline.names import base_of, group_words
 from stackweight.timeline.result import CostSeries, Finding, Fix, Timeline
+from stackweight.timeline.scales import figure
 from stackweight.timeline.steady import ActionLatency, HandedOut
 
 __all__ = ["render_load", "timeline_lines"]
 
 _ROWS: Final = 13
 """Rows of the table over time."""
+_EVENTS: Final = 30
+"""Rows of the table of what scales."""
 _UNLIKE: Final = 1.05
 """Instances whose shares differ by less are as good as alike."""
 _LEVELS: Final = {"breaks": "BREAKS", "slows": "SLOWS", "costs": "COSTS", "risk": "RISK"}
@@ -212,6 +215,56 @@ def _over_time(timeline: Timeline) -> list[str]:
     ]
 
 
+def _bounds(low: float, high: float | None) -> str:
+    return f"{figure(low)} to {figure(high)}" if high is not None else f"{figure(low)} or more"
+
+
+def _parts(evaluation: Evaluation) -> list[str]:
+    """Return every part that can scale, with its bounds and what makes its count change."""
+    if not evaluation.scaling:
+        return []
+    rows: list[tuple[str, ...]] = [("RESOURCE", "NOW", "BOUNDS", "CHANGES WITH")]
+    for s in evaluation.scaling:
+        causes = [t.text for t in s.triggers]
+        more = f" (and {len(causes) - 2} more)" if len(causes) > 2 else ""
+        rows.append(
+            (
+                group_words(s.address, s.members),
+                figure(s.now) if s.now is not None else "-",
+                f"{_bounds(s.low, s.high)} {s.unit}",
+                "; ".join(causes[:2]) + more or s.by,
+            )
+        )
+    return ["", "What scales:", *columns(rows, frozenset({1}))]
+
+
+def _scale_events(timeline: Timeline) -> list[str]:
+    """Return every change of a count in time order, with its reason and cost."""
+    found = sorted(
+        ((e, t) for t in timeline.scaling for e in t.events),
+        key=lambda pair: (pair[0].at_s, pair[1].address),
+    )
+    if not found:
+        return []
+    rows: list[tuple[str, ...]] = [("TIME", "RESOURCE", "COUNT", "WHY", "USD PER HOUR")]
+    for event, track in found[:_EVENTS]:
+        count = f"{figure(event.before)} to {figure(event.after)} {track.unit}"
+        usd = event.usd_per_hour
+        rows.append(
+            (
+                clock(event.at_s),
+                group_words(track.address, track.members),
+                count + (", the most" if event.at_most else ""),
+                event.text,
+                f"{usd:+.2f}" if usd is not None else "",
+            )
+        )
+    lines = ["", "What scales, and when:", *columns(rows, frozenset({4}))]
+    if len(found) > _EVENTS:
+        lines.append(f"and {len(found) - _EVENTS} more, in the JSON output under timeline.scaling")
+    return lines
+
+
 def _cost(cost: CostSeries) -> list[str]:
     lines = [f"Cost of this time: {money(cost.total_usd)} USD"]
     if cost.usd_per_month is not None:
@@ -252,6 +305,7 @@ def timeline_lines(timeline: Timeline, *, assumptions: bool = False) -> list[str
         else "Breaks first: nothing breaks",
         "",
         *_over_time(timeline),
+        *_scale_events(timeline),
     ]
     if timeline.findings:
         lines += ["", "What happens:"]
@@ -304,6 +358,7 @@ def render_load(
             "",
             *_limits(evaluation.load, top),
             *_balancing(evaluation.load),
+            *_parts(evaluation),
         ]
         warnings = [d for d in evaluation.load.diagnostics if d.level == "warning"]
         lines += [f"Load warning: {d.path}: {d.message}" for d in warnings]

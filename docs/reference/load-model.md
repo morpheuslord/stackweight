@@ -639,6 +639,21 @@ stands by (`standby`), is the balancer's own answer (`answered`) or is `missing`
 | `busiest` | The work of the busiest instance over that of an average one |
 | `unread` | What the code says that can't be followed, with the reason |
 
+`Evaluation.scaling`, one entry for each part whose number of instances can change, with or without a
+load profile:
+
+| Field | Meaning |
+| --- | --- |
+| `address`, `members` | The part |
+| `unit` | What is counted: `instances`, `pods`, `nodes`, `tasks`, `environments`, `ACUs` or another word |
+| `by` | What changes the count, such as `target tracking` or `Karpenter` |
+| `now`, `low`, `high` | How many there are at the average load (`null` when that is not known), the fewest and the most (`null` when nothing limits it) |
+| `triggers[]` | What makes the count change: `kind`, `text` (`CPU over 55%`), `metric`, `target` and `source`, the resource it was read from |
+| `warm`, `spot`, `to_zero` | Instances kept prepared, the share that the provider may take back, and whether it goes to none |
+| `runs_on` | The node pools its pods run on |
+| `usd_per_month` | What one of them costs a month, `null` where one has no price of its own |
+| `unread` | What else changes it and can't be followed, with the reason |
+
 `Evaluation.timeline` is there when the scenario (`load_inputs.load_profile`) or the definitions
 (`load_profile`) have a profile, else `null`. All times are seconds from its start, all series
 have one figure per entry of `times_s` and at most 288 entries. When steps are joined, rates are
@@ -653,10 +668,11 @@ averaged and everything else keeps its worst step.
 | `actions[]` | `action`, `external`, and series `offered_per_s`, `attempts_per_s`, `served_per_s`, `error_rate`, `mean_ms`, `p50_ms`, `p95_ms`, `p99_ms`, and where the action comes close to a limit `p95_low_ms`, `p95_high_ms` (else `null`); `routes[]` with `to`, `is_copy`, `attempts_per_s`, `error_rate` and `p95_ms` when the requests go to several groups |
 | `limits[]` | `address`, `members`, `limit`, `label`, and series `use`, `lost`, and where they apply `credits` (share left) and `capacity`; the fullest first, those under 5% left out |
 | `pools[]` | `address`, `members`, `scales_by`, series `serving`, `paid`, and where they apply `hosts`, `in_use`, `waiting`, `oldest_s`, `cold_share`, `busiest` (the work of the busiest instance over the average); `changes[]` as `[time, before, after, metric]` |
+| `scaling[]` | One entry for each part that scales: `address`, `members`, `unit`, `by`, `usd_per_hour` (what one costs an hour), `phases[]` and `events[]`; see [below](#steps-of-scaling) |
 | `findings[]` | `kind`, `severity` (`breaks`, `slows`, `costs`, `risk`), `at_s`, `lasts_s`, `address`, `members`, `limit`, `label`, `message`, `worst`, `unit`, `actions`, `caused_by` (index in this list), `fixes[]` |
 | `fixes[]` | `do` (a sentence), `setting`, `value`, `instance_class`, `holds`, `then`, `usd_per_month` |
 | `survival` | `steps[]` (as `fixes`; each one is needed), `holds`, `usd_per_month`; `null` when nothing breaks |
-| `cost` | `starts_s` and `usd` per hour, `total_usd`, `usd_per_month`, `steady_usd_per_month`, `extra_usd`, `average_instances` by address, `note` |
+| `cost` | `starts_s` and `usd` per hour, `per_instance_hour` (what one instance costs an hour, by address), `total_usd`, `usd_per_month`, `steady_usd_per_month`, `extra_usd`, `average_instances` by address, `note` |
 | `assumptions[]` | `id`, `what`, `value`, `unit`, `basis`, `note`, `url`, `read` |
 | `gaps[]` | `[address, limit, reason]` for what could not be assessed |
 
@@ -666,6 +682,29 @@ The kinds of finding are `overloaded`, `throttled`, `full`, `credits_gone`, `sur
 its rules doesn't show it) and `flapping` (it keeps adding and removing though the load hardly changes).
 For instances behind a balancer `uneven` (some instances have much more work than others) and `unnoticed` (requests go to instances that
 are gone).
+
+### Steps of scaling
+
+A row of `phases` holds from its time until the next row:
+`[at_s, low, high, ready, starting, draining, waiting, warm, failed]`. `low` and `high` are the fewest and
+the most at that time, since a schedule can change them. `waiting` ones are wanted and have no place yet,
+such as pods without a node. `draining` ones finish their requests and are paid for. Short
+steps are joined in a long profile, so a part has at most 288 rows.
+
+An entry of `events` is one change of the count that is wanted:
+
+| Field | Meaning |
+| --- | --- |
+| `at_s`, `before`, `after` | When it is decided, and the count before and after |
+| `reason` | `rule` (a metric), `plan` (the clock), `forecast`, `work` (the first after none), `idle` (none for a while), `room` (pods without a node), `load` (the platform follows it by itself), `interrupt` (the provider takes spot instances back), `failure` or `back` |
+| `text` | The reason in words, such as `CPU 84% over 60%` |
+| `metric`, `value`, `target` | What was read, and what it is compared with |
+| `done_s` | When the last new one takes requests, or the last leaving one is gone; `null` when the load ends first |
+| `at_most` | True when it now has the most it may have |
+| `usd_per_hour` | What the change adds to an hour, negative for a saving; `null` where one has no price of its own |
+
+What a platform changes in small amounts all the time (functions, tables, serverless databases) is told as rises
+and falls, not as every step.
 
 Amounts of money are strings, as in the estimate. `stackweight load --format json` writes
 `latency`, `limits` and `timeline`; `stackweight evaluate --format json` writes everything.

@@ -397,7 +397,8 @@ stackweight load PATH --definitions FILE [--prices FILE]... [--profile SPEC | --
 
 Shows the response time of each action, how far each limit goes, and, with a load profile, what
 the load does to the stack over time: what breaks first and why, which changes would hold, and
-what that time costs. See [Load over time](../getting-started/load.md#load-over-time) for a
+what that time costs. For everything that scales it shows the count, its bounds and what changes it, and with a profile when it grew
+and shrank, why, and what that did to the cost of an hour. See [Load over time](../getting-started/load.md#load-over-time) for a
 walk-through and [the load model](load-model.md) for how it works.
 
 | Argument or option | Required | Meaning |

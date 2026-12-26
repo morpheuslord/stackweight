@@ -59,6 +59,7 @@ __all__ = [
     "Fitter",
     "Moment",
     "Prepared",
+    "node_range",
     "with_costs",
 ]
 
@@ -376,7 +377,7 @@ class Fitter:
                 cpu += workload.cpu
                 memory += workload.memory
                 pods += 1
-        start, limit = _range(pool)
+        start, limit = node_range(pool)
         return PoolRoom(
             shape=shape,
             start=start,
@@ -840,7 +841,7 @@ def _containers(resource: Resource) -> object:
     return found.value if found is not None else None
 
 
-def _range(pool: NodePool) -> tuple[int, int]:
+def node_range(pool: NodePool) -> tuple[int, int]:
     """Return the nodes a pool starts with and the most it may have."""
     count = math.ceil(pool.count) if isinstance(pool.count, float) else 0
     high = pool.high if pool.high is not None else MANY_NODES
