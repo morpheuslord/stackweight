@@ -144,6 +144,7 @@ types:
       ip_version: properties.publicIPAddressVersion
       domain_name_label: properties.dnsSettings.domainNameLabel
       idle_timeout_in_minutes: properties.idleTimeoutInMinutes
+      load_distribution: properties.loadDistribution
       public_ip_prefix_id: properties.publicIPPrefix.id
     placement: {zone: [zones]}
   Microsoft.Network/publicIPPrefixes:
@@ -219,6 +220,7 @@ types:
       protocol: properties.protocol
       request_path: properties.requestPath
       interval_in_seconds: properties.intervalInSeconds
+      number_of_probes: [properties.probeThreshold, properties.numberOfProbes]
   Microsoft.Network/loadBalancers/loadBalancingRules:
     docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.network/loadbalancers
     type: azurerm_lb_rule
@@ -285,6 +287,23 @@ types:
           name: name
           fqdns: properties.backendAddresses.*.fqdn
           ip_addresses: properties.backendAddresses.*.ipAddress
+      backend_http_settings:
+        each: properties.backendHttpSettingsCollection
+        object:
+          name: name
+          cookie_based_affinity: properties.cookieBasedAffinity
+          request_timeout: properties.requestTimeout
+          connection_draining:
+            object:
+              enabled: properties.connectionDraining.enabled
+              drain_timeout_sec: properties.connectionDraining.drainTimeoutInSec
+      probe:
+        each: properties.probes
+        object:
+          name: name
+          interval: properties.interval
+          timeout: properties.timeout
+          unhealthy_threshold: properties.unhealthyThreshold
       firewall_policy_id: properties.firewallPolicy.id
       waf_configuration:
         object:

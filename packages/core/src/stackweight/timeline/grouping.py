@@ -18,6 +18,8 @@ from stackweight.load.walk import EXTERNAL
 from stackweight.models.resource import Resource
 from stackweight.models.values import JSONValue
 from stackweight.pricing.source import InstanceSpec, PriceSource
+from stackweight.timeline.dispatch import Dispatch
+from stackweight.timeline.dispatch_rules import dispatch_of, with_balancing
 from stackweight.timeline.facts import value_of
 from stackweight.timeline.infra import read_group, spec_of
 from stackweight.timeline.links import Links, LoadGraph
@@ -287,12 +289,17 @@ class Grouping:
         count = sum(g.instances for g in groups)
         if group.scaling is not None:
             count = min(max(count, group.scaling.min), group.scaling.max)
+        group.dispatch = self._dispatch(addresses, count)
         pool = Pool(label, tuple(addresses), group, count)
         if group.elastic is None or group.elastic.kind == "container":
             pool.workers = group.concurrency
         for entry in self.runtime.get(addresses[0], ()):
             if entry.queue_limit is not None:
                 pool.queue_limit = entry.queue_limit
+        if group.dispatch is not None:
+            self.facts.update(group.dispatch.facts)
+            self.gaps.extend((label, "balancing", f"{u.what}: {u.why}")
+                             for u in group.dispatch.unread)  # fmt: skip
         self.pools.append(pool)
         for address in addresses:
             self.pool_of[address] = index
@@ -302,6 +309,14 @@ class Grouping:
             self.facts.update(group.scaling.facts)
         if group.elastic is not None:
             self.facts.update(group.elastic.facts)
+
+    def _dispatch(self, addresses: list[str], count: float) -> Dispatch | None:
+        """Return how requests reach a group, from the code and the definition."""
+        found = dispatch_of(addresses, self.links, count)
+        for entry in self.runtime.get(addresses[0], ()):
+            if entry.balancing is not None:
+                found = with_balancing(found, entry.balancing, count)
+        return found
 
     # Stations --------------------------------------------------------------------------------
 

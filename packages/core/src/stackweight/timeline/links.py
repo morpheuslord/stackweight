@@ -73,7 +73,13 @@ class Links:
         self._out: dict[str, list[tuple[str, str]]] = {}
         self._into: dict[str, list[tuple[str, str]]] = {}
         self._attrs: dict[str, dict[str, Any]] = {}
+        self._sends: dict[str, list[tuple[str, str]]] = {}
+        self._gets: dict[str, list[tuple[str, str]]] = {}
         for edge in graph.edges:
+            if edge.kind in (EdgeKind.NETWORK, EdgeKind.DATA_FLOW):
+                name = edge.attribute or ""
+                self._sends.setdefault(edge.source, []).append((edge.target, name))
+                self._gets.setdefault(edge.target, []).append((edge.source, name))
             if edge.kind is not EdgeKind.REFERENCE:
                 continue
             name = edge.attribute or ""
@@ -109,3 +115,11 @@ class Links:
         A type is a prefix, so ``aws_autoscaling_policy`` also matches a longer name.
         """
         return sorted(set(self._typed(self._into.get(address, []), types, attribute)))
+
+    def senders_to(self, address: str, *types: str) -> list[str]:
+        """Return the resources of ``types`` that send requests to ``address``.
+
+        Those are the links that carry traffic: a Service to the pods it selects, an ingress to
+        its Services, an application to a Service it calls.
+        """
+        return sorted(set(self._typed(self._gets.get(address, []), types, None)))

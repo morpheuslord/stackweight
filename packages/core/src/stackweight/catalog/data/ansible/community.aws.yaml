@@ -21,7 +21,10 @@ modules:
       port: port
       vpc_id: vpc_id
       target_type: target_type
-      health_check: "{{ {'path': args.health_check_path, 'protocol': args.health_check_protocol | default(args.protocol | default('HTTP'))} if args.health_check_path is defined else omit }}"
+      health_check: "{{ {'path': args.health_check_path | default('/'), 'protocol': args.health_check_protocol | default(args.protocol | default('HTTP')), 'interval': args.health_check_interval | default(none), 'timeout': args.health_check_timeout | default(none), 'healthy_threshold': args.healthy_threshold_count | default(none), 'unhealthy_threshold': args.unhealthy_threshold_count | default(none)} if args.health_check_path is defined or args.health_check_interval is defined else omit }}"
+      load_balancing_algorithm_type: load_balancing_algorithm_type
+      deregistration_delay: deregistration_delay_timeout
+      stickiness: "{{ {'enabled': args.stickiness_enabled, 'type': args.stickiness_type | default('lb_cookie'), 'cookie_duration': args.stickiness_lb_cookie_duration | default(args.stickiness_app_cookie_duration | default(86400))} if args.stickiness_enabled is defined else omit }}"
     skip_when: {state: [absent]}
     placement:
       region: [region, aws_region, ec2_region]
