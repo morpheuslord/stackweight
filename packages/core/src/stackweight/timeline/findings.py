@@ -428,7 +428,7 @@ class Reader:
             seen = max((self.series.watched[p][n] for n in f.steps), key=lambda w: w.seen)
             return (
                 f"{label}: needs {f.worst:.0%} of what it can do from {when} for {long}, and its "
-                f"scaling doesn't see it: {seen.metric.replace('_', ' ')} is at most at "
+                f"scaling doesn't see it: {seen.metric} is at most at "
                 f"{seen.seen:.0%} of the figure at which it adds instances."
             )
         ends = self.run.times[f.steps[-1]] + self.run.step_s

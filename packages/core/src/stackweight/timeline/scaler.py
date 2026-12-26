@@ -57,7 +57,7 @@ class Watch(NamedTuple):
         low: The fewest instances it may have then.
         high: The most.
         asks: The count its rules ask for, more than ``high`` when that holds it back.
-        metric: The rule that is closest to adding instances, or furthest past it.
+        metric: The metric of the rule that is closest to adding instances, or furthest past it.
         seen: That metric over the figure at which instances are added.
     """
 
@@ -351,7 +351,8 @@ class Scaler:
         nearest = max(trackers, key=lambda t: t.seen, default=None)
         if nearest is None or nearest.seen <= 0:
             return Watch(low, high, max(asks, self.wanted), "", 0.0)
-        name = nearest.rule.measures or nearest.rule.metric
+        name, called = nearest.rule.metric.replace("_", " "), nearest.rule.measures
+        name = f"{name} ({called})" if called and called != name else name
         return Watch(low, high, max(asks, self.wanted), name, nearest.seen)
 
     # Instances that come and go -----------------------------------------------------------------

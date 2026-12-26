@@ -56,7 +56,7 @@ def test_a_rule_on_the_cpu_does_not_see_that_every_place_is_taken(evaluate: Eval
     found = told(timeline, "unseen_load")
     assert found is not None
     assert found.address == GROUP
-    assert "cpu is at most at" in found.message
+    assert "doesn't see it: cpu" in found.message
     seeing = played(evaluate, scaling | {"metric": "places"}, RISE, concurrency=1)
     assert told(seeing, "unseen_load") is None
 
