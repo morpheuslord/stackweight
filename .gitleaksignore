@@ -25,3 +25,4 @@ a73d62119074029248d2bed064064ca709910adb:packages/core/tests/fixtures/stacks/cdk
 30d6b7b74b4b61307500ad1bcf900e10b6d7e46b:packages/core/tests/realism/test_changing_months.py:generic-api-key:191
 # A made-up encryption key in the PostgreSQL upgrade test (now made at run time).
 ccbe6c9156f690a54d5fe11d35f09bb84a2b5cf2:tools/ci/postgres-upgrade.sh:generic-api-key:113
+0f3f394adffac1430a910f6d8d613f89b5a0fba6:packages/core/tests/parsers/test_pick_environment.py:generic-api-key:33

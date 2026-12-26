@@ -30,7 +30,7 @@ resource "aws_autoscaling_policy" "cpu" {
 }
 resource "aws_db_instance" "main" { password = var.db_password }
 """
-PROD = 'max_size = 20\nscale = true\ndb_password = "hunter2-long-secret"\n'
+PROD = 'max_size = 20\nscale = true\ndb_password = "not-a-real-password"\n'
 TEMPLATE = """AWSTemplateFormatVersion: "2010-09-09"
 Parameters:
   MaxSize:
