@@ -230,7 +230,7 @@ export function AppHeader() {
         {tabs.length ? (
           <nav
             aria-label={projectBase ? "Project" : "Organisation"}
-            className="flex h-[42px] items-stretch gap-0.5 overflow-x-auto border-t border-line px-[18px]"
+            className="flex h-[42px] items-stretch gap-0.5 relative overflow-x-auto border-t border-line px-[18px]"
           >
             {tabs.map((t) => (
               <Link

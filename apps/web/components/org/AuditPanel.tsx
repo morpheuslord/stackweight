@@ -268,7 +268,7 @@ export function AuditPanel({ orgId }: { orgId: string }) {
         what="the audit log"
         empty={events.length === 0 ? "No events match these filters." : null}
       >
-        <div className="sheet overflow-x-auto">
+        <div className="sheet relative overflow-x-auto">
           <table className="sw-table compact min-w-[820px]">
             <caption className="sr-only">Audit events, newest first</caption>
             <thead>

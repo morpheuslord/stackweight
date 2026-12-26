@@ -110,7 +110,7 @@ export function ProjectsScreen({ org }: { org: string }) {
         empty={
           list.length === 0
             ? canCreate
-              ? "No projects yet. Create one, then upload a stack or connect an agent."
+              ? "No projects you can open yet. Create one, then upload a stack or connect an agent. To see somebody else's, ask them for access."
               : "This organisation has no projects you can open."
             : null
         }

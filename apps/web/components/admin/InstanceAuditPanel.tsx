@@ -70,7 +70,7 @@ export function InstanceAuditPanel() {
         what="the instance audit log"
         empty={events.length === 0 ? "No events of this kind yet." : null}
       >
-        <div className="sheet overflow-x-auto">
+        <div className="sheet relative overflow-x-auto">
           <table className="sw-table compact min-w-[760px]">
             <caption className="sr-only">Instance events, newest first</caption>
             <thead>

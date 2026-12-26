@@ -46,7 +46,7 @@ export function EntryTable({ entries, caption, trailing, note }: EntryTableProps
   const [open, setOpen] = useState<string | null>(null);
   const cols = trailing ? 6 : 5;
   return (
-    <div className="overflow-x-auto rounded-panel border border-line bg-surface">
+    <div className="relative overflow-x-auto rounded-panel border border-line bg-surface">
       <table className="w-full min-w-[760px] border-collapse text-left">
         <caption className="sr-only">{caption}</caption>
         <thead>

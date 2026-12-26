@@ -151,7 +151,7 @@ export function InvitesPanel({
             : null
         }
       >
-        <div className="sheet overflow-x-auto">
+        <div className="sheet relative overflow-x-auto">
           <table className="sw-table compact min-w-[560px]">
             <caption className="sr-only">Pending invitations</caption>
             <thead>
