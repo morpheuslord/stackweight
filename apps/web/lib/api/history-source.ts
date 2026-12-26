@@ -247,6 +247,7 @@ function toSystem(s: Schema<"DeploymentsOut">): SystemView {
       resources: d.resources,
       cluster: d.cluster,
       uses: d.uses,
+      scaling: d.scaling,
     })),
     overlaps: s.overlaps.map((o) => ({ ...o, usd: num(o.usd) })),
     crossings: s.crossings.map((c) => ({

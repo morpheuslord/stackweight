@@ -1009,6 +1009,14 @@ export const CODE: Record<number, MockFile[]> = {
         ["+", "});"],
       ],
     },
+    {
+      path: "k8s/feed/hpa.yaml",
+      at: 9,
+      lines: [
+        ["-", "  maxReplicas: 8", ""],
+        ["+", "  maxReplicas: 12", ""],
+      ],
+    },
   ],
 };
 

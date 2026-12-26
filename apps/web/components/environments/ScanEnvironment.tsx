@@ -2,12 +2,14 @@
 
 import Link from "next/link";
 import { useId, useState } from "react";
+import { RackPair } from "@/components/scaling/ScalingChanges";
 import { Button } from "@/components/ui/Button";
 import { ErrorNote } from "@/components/ui/ErrorNote";
 import { Select } from "@/components/ui/Field";
 import { useReviseScan, useScanEnvironments, useScans } from "@/lib/api/hooks/projects";
-import type { Project } from "@/lib/api/types";
+import type { Project, Scales } from "@/lib/api/types";
 import { byName, changeText, valuesOf } from "@/lib/environments";
+import { boundsText, nameOf, withValues } from "@/lib/scaling";
 
 const MOST = 3;
 
@@ -19,16 +21,29 @@ export function ScanEnvironment({
   base,
   project,
   scanId,
+  scaling = [],
 }: {
   base: string;
   project: Project | undefined;
   scanId: string;
+  /** What scales in this scan, to show what other values would make of it. */
+  scaling?: readonly Scales[];
 }) {
   if (!project) return null;
-  return <Loaded key={scanId} base={base} project={project} scanId={scanId} />;
+  return <Loaded key={scanId} base={base} project={project} scanId={scanId} scaling={scaling} />;
 }
 
-function Loaded({ base, project, scanId }: { base: string; project: Project; scanId: string }) {
+function Loaded({
+  base,
+  project,
+  scanId,
+  scaling,
+}: {
+  base: string;
+  project: Project;
+  scanId: string;
+  scaling: readonly Scales[];
+}) {
   const found = useScanEnvironments(scanId);
   const again = useReviseScan(project.id, scanId);
   const scans = useScans(project.id);
@@ -85,6 +100,20 @@ function Loaded({ base, project, scanId }: { base: string; project: Project; sca
                 ? ` and changes ${String((e.sets?.length ?? 1) - 1)} more`
                 : ""}
               .
+              {withValues(scaling, e.sets ?? [])
+                .slice(0, MOST)
+                .map(({ before, after }) => (
+                  <span
+                    key={`${before.address} ${before.unit}`}
+                    className="mt-1.5 flex flex-wrap items-end gap-x-3 gap-y-1"
+                  >
+                    <RackPair before={before} after={after} label={nameOf(before.address)} />
+                    <span>
+                      {nameOf(before.address)}{" "}
+                      {boundsText({ low: after.low, high: after.high ?? null })} {after.unit}
+                    </span>
+                  </span>
+                ))}
             </li>
           ))}
         </ul>
