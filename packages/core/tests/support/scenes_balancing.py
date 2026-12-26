@@ -127,7 +127,8 @@ spec:
         - {name: next, port: 80, weight: 20}
 """
     beta = "kubernetes.kubernetes_deployment.shop/next"
-    split = _url({"go": ("GET https://shop.example.com/", 1.0)}, [WEB, beta], 4.0)
+    # The Gateway listens on port 80 alone, so nothing would answer a request by https.
+    split = _url({"go": ("GET http://shop.example.com/", 1.0)}, [WEB, beta], 4.0)
     split["actions"]["go"]["request"]["steps"][0]["time"] = "100ms"
     for entry in split["runtime"]:
         entry["ready_after"] = 20
