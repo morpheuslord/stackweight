@@ -498,7 +498,7 @@ def _keys(*maps: object) -> list[Any]:
 
 
 def _sorted_text(items: object) -> list[Any]:
-    return sorted(shown(i) for i in _list(items))
+    return sorted(shown(i) for i in _list(items) if i is not None)
 
 
 def _unique(items: object) -> list[Any]:

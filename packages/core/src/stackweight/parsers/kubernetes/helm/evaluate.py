@@ -46,6 +46,9 @@ __all__ = ["UNSET", "Engine"]
 _MAX_STEPS: Final = 4_000_000
 _MAX_DEPTH: Final = 70
 _NOTHING: Final = object()
+_MISSING: Final = "<no value>"
+"""What Go writes for nothing. Helm takes it out of a finished page, so a named template that
+writes a missing value is not empty to the one that includes it."""
 UNSET: Final = "unset"
 """What a required value that nobody gave is written as."""
 
@@ -136,7 +139,7 @@ class Engine:
         except (_Break, _Continue):
             message = "break or continue outside a range"
             raise TemplateError(message, name, 1) from None
-        return "".join(out)
+        return "".join(out).replace(_MISSING, "")
 
     # Templates by name
 
@@ -176,7 +179,7 @@ class Engine:
         self._body(parsed.body, data, _Scope("a text given to tpl", data), out)
         self._depth -= 1
         self.named = kept
-        return "".join(out)
+        return "".join(out).replace(_MISSING, "")
 
     # Nodes
 
@@ -201,7 +204,7 @@ class Engine:
             elif isinstance(node, Action):
                 value = self._pipeline(node.pipeline, dot, scope)
                 if not node.pipeline.names:
-                    self._write(shown(value), out)
+                    self._write(_MISSING if value is None else shown(value), out)
             elif isinstance(node, If | With):
                 self._choice(node, dot, scope, out)
             elif isinstance(node, Range):
