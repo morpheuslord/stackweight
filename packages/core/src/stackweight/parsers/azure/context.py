@@ -23,7 +23,7 @@ from stackweight.yamlsafe import YamlLoadError, load_yaml
 if TYPE_CHECKING:
     from stackweight.parsers.azure.deployment import Deployment, FileScope
 
-__all__ = ["CONTEXT", "FILE_FUNCTIONS", "list_function"]
+__all__ = ["CONTEXT", "FILE_FUNCTIONS", "NEW_GUID", "list_function"]
 
 type ContextFunction = Callable[[Any, str, list[Any]], Any]
 
@@ -32,6 +32,9 @@ FILE_FUNCTIONS: Final = frozenset(
     | {"loaddirectoryfileinfo", "environment", "utcnow", "newguid"}
 )
 """The functions that a file without a deployment may call too."""
+
+NEW_GUID: Final = "newGuid()"
+"""The key of the value ``newGuid`` gives."""
 
 CONTEXT: Final[dict[str, ContextFunction]] = {}
 """The functions by lower-case name."""
@@ -352,7 +355,7 @@ def _utc_now(dep: FileScope, _name: str, args: list[Any]) -> str:
 @_context("newGuid")
 def _new_guid(_dep: FileScope, _name: str, _args: list[Any]) -> Blank:
     reason = "newGuid() gives another value at every deployment"
-    return Blank("newGuid()", "{newGuid}", frozenset({reason}), identity=True)
+    return Blank(NEW_GUID, "{newGuid}", frozenset({reason}), identity=True)
 
 
 # Files loaded when Bicep compiles

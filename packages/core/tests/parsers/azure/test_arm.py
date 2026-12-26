@@ -518,6 +518,7 @@ class TestDeployments:
     )
 
     def test_inner_scope_and_outputs(self, tmp_path: Path) -> None:
+        name = "reference('first').outputs.name.value"
         template = arm(
             [
                 nested(
@@ -529,9 +530,7 @@ class TestDeployments:
                     "second",
                     self.INNER,
                     properties={
-                        "parameters": {
-                            "name": {"value": "[toLower(reference('first').outputs.name.value)]"}
-                        }
+                        "parameters": {"name": {"value": f"[concat(toLower({name}), 'b')]"}}
                     },
                 ),
             ],
@@ -540,7 +539,7 @@ class TestDeployments:
         found = by_address(run(tmp_path, template))
         assert set(found) == {
             "module.first.azurerm_storage_account.stouter",
-            "module.second.azurerm_storage_account.stouter",
+            "module.second.azurerm_storage_account.stouterb",
         }
 
     def test_outer_scope_reads_the_outer_template(self, tmp_path: Path) -> None:

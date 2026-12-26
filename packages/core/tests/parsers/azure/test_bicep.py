@@ -543,3 +543,35 @@ resource ip 'Microsoft.Network/publicIPAddresses@2024-05-01' existing = {
     assert [u for u in stack.unknowns if u.address] == []
     assert "disk_size_gb" not in only(stack, "azurerm_managed_disk").attributes
     assert "allocation_method" not in only(stack, "azurerm_public_ip").attributes
+
+
+def test_a_resource_deployed_again_is_still_one(tmp_path: Path) -> None:
+    """Azure knows a resource by its id: the second deployment changes the first one's result."""
+    module = """param name string
+param size int
+param unique string = newGuid()
+resource disk 'Microsoft.Compute/disks@2024-03-02' = {
+  name: name
+  location: 'eastus'
+  sku: { name: 'Premium_LRS' }
+  properties: { diskSizeGB: size, creationData: { createOption: 'Empty' } }
+}
+resource other 'Microsoft.Compute/disks@2024-03-02' = {
+  name: 'disk-${unique}'
+  location: 'eastus'
+  sku: { name: 'Premium_LRS' }
+  properties: { diskSizeGB: 32, creationData: { createOption: 'Empty' } }
+}
+"""
+    main = """module a 'disk.bicep' = { name: 'a', params: { name: 'data', size: 128 } }
+module b 'disk.bicep' = { name: 'b', params: { name: 'data', size: 256 } }
+module c 'disk.bicep' = {
+  name: 'c'
+  scope: resourceGroup('two')
+  params: { name: 'data', size: 64 }
+}
+"""
+    files = {"main.bicep": main, "disk.bicep": module}
+    stack = parse(write(tmp_path, files), "main.bicep")
+    sizes = [r.attributes["disk_size_gb"].value for r in stack.resources]
+    assert sorted(sizes) == [32, 32, 32, 64, 256]
