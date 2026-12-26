@@ -2,15 +2,19 @@
 
 Rules (from Terraform's documentation on override files): a block in an override file
 replaces the same-named attributes of the matching block, and each nested block type present
-in the override replaces every nested block of that type in the original. ``locals`` merge
+in the override replaces every nested block of that type in the original, written out or made
+by ``dynamic``. ``locals`` merge
 per local name. Provider blocks match on name and ``alias``.
 """
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Final
 
 from stackweight.models.parsed_stack import StackWarning
+
+LABELS: Final = "__labels__"
+"""The key under which a nested block's body keeps its labels."""
 
 if TYPE_CHECKING:
     from stackweight.parsers.terraform.loader import RawBlock
@@ -43,10 +47,19 @@ def apply_overrides(
 
 
 def merge_bodies(base: dict[str, Any], over: dict[str, Any]) -> dict[str, Any]:
-    """Return ``base`` with every key of ``over`` replacing the same key wholesale."""
-    merged = dict(base)
+    """Return ``base`` with every argument and block type of ``over`` replacing its own."""
+    made = {_made_by(spec) for spec in over.get("dynamic", [])}
+    merged = {k: v for k, v in base.items() if k not in made and k != "dynamic"}
     merged.update(over)
+    kept = [d for d in base.get("dynamic", []) if _made_by(d) not in made | set(over)]
+    if kept:
+        merged["dynamic"] = [*kept, *over.get("dynamic", [])]
     return merged
+
+
+def _made_by(spec: dict[str, Any]) -> object:
+    """Return the type of the blocks a ``dynamic`` block makes."""
+    return next(iter(spec.get(LABELS) or ()), None)
 
 
 def _key(block: RawBlock) -> tuple[str, tuple[str, ...], object]:

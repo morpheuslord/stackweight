@@ -30,12 +30,12 @@ from pydantic import BaseModel, ConfigDict, Field
 from stackweight.characters import load_json
 from stackweight.models.parsed_stack import StackWarning
 from stackweight.models.values import Origin
-from stackweight.parsers.terraform.overrides import apply_overrides, is_override_file
+from stackweight.parsers.terraform.overrides import LABELS, apply_overrides, is_override_file
 from stackweight.parsers.terraform.textscan import quote_template
 from stackweight.parsers.terraform.transforming import bind_rules
 
 BLOCK_MARKER = "__is_block__"
-LABELS_KEY = "__labels__"
+LABELS_KEY = LABELS
 _META_KEYS = frozenset({"__is_block__", "__start_line__", "__end_line__", "__comments__"})
 _HCL_OPTIONS = SerializationOptions(with_meta=True, with_comments=False, preserve_heredocs=False)
 
@@ -303,7 +303,7 @@ def _json_sources(kind: BlockKind, body: dict[str, Any]) -> dict[str, Any]:
     if kind is BlockKind.VARIABLE:
         if "default" in body:
             out["default"] = _json_literal(body["default"])
-        names = ("type",)
+        names: tuple[str, ...] = ("type",)
     elif kind is BlockKind.MODULE:
         names = ("providers", "depends_on")
     else:
