@@ -24,13 +24,15 @@ to each resource on its own. After every component is priced, this step:
    pool's paid tiers count from where they end, as the Azure and Google Cloud price lists
    write it. Each allowance's saving is one negative line item on ``adjustment.<provider>``
    with component ``adjustment:free_allowance``, rule id ``<provider>.free.<id>`` and a
-   plain label; it is left out when it saves nothing.
+   plain label; it is left out when it saves nothing. It has the category of the charges it
+   takes off, and is one line item per category when it covers charges of several.
 
 5. **Rounds up** a pool whose price says the provider bills whole steps (the price attribute
    ``billing_step``: Cloudflare R2 charges by the million requests), after the allowance.
 6. **Applies account credits** (:class:`~stackweight.catalog.schema.AccountCharge` of kind
    ``credit``): a plan's monthly credit pays for the charges it covers, up to its amount,
-   as one negative line item with component ``adjustment:account_credit``.
+   as a negative line item with component ``adjustment:account_credit``, one per category
+   of the charges it pays for.
 
 The cost range (:func:`~stackweight.estimate.settle.cost_range`) builds the same pools from
 the settled line items and settles them again at its scaled quantities, so the range moves
@@ -42,6 +44,7 @@ from __future__ import annotations
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from decimal import ROUND_CEILING, Decimal
+from typing import Literal
 
 from stackweight.catalog.schema import AccountCharge, FreeAllowance
 from stackweight.estimate.components import PoolKey, PricedComponent
@@ -67,6 +70,7 @@ FREE_ALLOWANCE_ID = "adjustment:free_allowance"
 ACCOUNT_CREDIT_ID = "adjustment:account_credit"
 _ZERO = Decimal(0)
 
+type Category = Literal["fixed", "usage", "hidden"]
 type Allowances = Sequence[tuple[str, FreeAllowance]]
 
 
@@ -150,6 +154,15 @@ class _Saving:
     saving: Decimal
     skus: frozenset[str]
     snapshot_id: str | None
+    by_category: dict[Category, tuple[Decimal, Decimal]]
+    """What was covered and saved of each category's charges."""
+
+
+@dataclass(frozen=True, slots=True)
+class _Spent:
+    credit: AccountCredit
+    amount: Decimal
+    by_category: dict[Category, Decimal]
 
 
 @dataclass(frozen=True, slots=True)
@@ -157,7 +170,7 @@ class _Settlement:
     costs: dict[int, Decimal]
     pool_totals: dict[int, Decimal]
     savings: list[_Saving]
-    credits: list[tuple[AccountCredit, Decimal]]
+    credits: list[_Spent]
 
 
 class AccountPricing:
@@ -221,7 +234,8 @@ class AccountPricing:
                     continue
                 out[index] = _recosted(out[index], cost, pool, marker)
         out.extend(self._allowance_lines(settlement.savings))
-        out.extend(_credit_line(credit, amount) for credit, amount in settlement.credits)
+        for spent in settlement.credits:
+            out.extend(_credit_lines(spent))
         return out
 
     def provider_totals(self, factor: Decimal, apply_allowances: bool) -> dict[str, Decimal] | None:
@@ -251,8 +265,8 @@ class AccountPricing:
             add(self._pools[pool_index].key[0], total)
         for saving in settlement.savings:
             add(self._allowances[saving.allowance][0], -saving.saving)
-        for credit, amount in settlement.credits:
-            add(credit.provider, -amount)
+        for spent in settlement.credits:
+            add(spent.credit.provider, -spent.amount)
         return out
 
     def _quantities(self, factor: Decimal) -> dict[int, Decimal]:
@@ -283,15 +297,19 @@ class AccountPricing:
                 saving = self._apply(allowance, quantities, totals, used, saved)
                 if saving is not None:
                     savings.append(saving)
-        return _Settlement(costs, totals, savings, self._spend_credits(totals, saved))
+        return _Settlement(costs, totals, savings, self._spend_credits(totals, saved, quantities))
 
     def _spend_credits(
-        self, totals: Mapping[int, Decimal], saved: Mapping[int, Decimal]
-    ) -> list[tuple[AccountCredit, Decimal]]:
+        self,
+        totals: Mapping[int, Decimal],
+        saved: Mapping[int, Decimal],
+        quantities: Mapping[int, Decimal],
+    ) -> list[_Spent]:
         """Return what each credit pays: up to its amount of the charges it covers."""
-        out: list[tuple[AccountCredit, Decimal]] = []
+        out: list[_Spent] = []
         for credit in self._credits:
             covered = _ZERO
+            weights: dict[Category, Decimal] = {}
             for index, total in totals.items():
                 first = self._components[self._pools[index].members[0]]
                 if first.provider == credit.provider and any(
@@ -299,10 +317,14 @@ class AccountPricing:
                     and filters_match(first.tiers[0].attributes, c.filters)
                     for c in credit.charge.covers
                 ):
-                    covered += total - saved[index]
+                    charge = total - saved[index]
+                    covered += charge
+                    by_quantity = self._weights(self._pools[index].members, quantities)
+                    for category, part in _split(charge, by_quantity).items():
+                        weights[category] = weights.get(category, _ZERO) + part
             amount = min(credit.amount, covered)
             if amount > 0:
-                out.append((credit, amount))
+                out.append(_Spent(credit, amount, _split(amount, weights)))
         return out
 
     def _pool_costs(
@@ -355,6 +377,7 @@ class AccountPricing:
         covered_all = saving_all = _ZERO
         skus: set[str] = set()
         snapshots: list[str] = []
+        parts: dict[Category, tuple[Decimal, Decimal]] = {}
         for bucket in sorted(buckets):
             shares = _share(allowance.amount, buckets[bucket], used, quantities, self._pools)
             for pool_index, covered in shares:
@@ -367,10 +390,28 @@ class AccountPricing:
                 saving_all += saving
                 skus.add(pool.key[2])
                 snapshots.append(pool.tiers[0].snapshot_id)
+                members = pool.members
+                if allowance.scope == "resource":
+                    members = [i for i in members if self._components[i].item.address == bucket[0]]
+                weights = self._weights(members, quantities)
+                savings = _split(saving, weights)
+                for category, part in _split(covered, weights).items():
+                    before = parts.get(category, (_ZERO, _ZERO))
+                    parts[category] = (before[0] + part, before[1] + savings[category])
         if covered_all <= 0 or saving_all <= 0:
             return None
         snapshot = min(snapshots) if snapshots else None
-        return _Saving(allowance_index, covered_all, saving_all, frozenset(skus), snapshot)
+        return _Saving(allowance_index, covered_all, saving_all, frozenset(skus), snapshot, parts)
+
+    def _weights(
+        self, members: Iterable[int], quantities: Mapping[int, Decimal]
+    ) -> dict[Category, Decimal]:
+        """Return the quantity of each category among ``members``."""
+        out: dict[Category, Decimal] = {}
+        for index in members:
+            category = self._components[index].item.category
+            out[category] = out.get(category, _ZERO) + quantities[index]
+        return out
 
     def _bucket_quantities(
         self, pool: _Pool, allowance: FreeAllowance, quantities: Mapping[int, Decimal]
@@ -391,42 +432,63 @@ class AccountPricing:
         out: list[PricedComponent] = []
         for saving in savings:
             provider, allowance = self._allowances[saving.allowance]
-            item = LineItem(
-                address=f"adjustment.{provider}",
-                component_id=FREE_ALLOWANCE_ID,
-                category="usage",
-                quantity=saving.covered,
-                unit=allowance.unit,
-                unit_price_usd=-saving.saving / saving.covered,
-                monthly_usd=-saving.saving,
-                priced=True,
-                price_skus=sorted(saving.skus),
-                snapshot_id=saving.snapshot_id,
-                rule_id=f"{provider}.free.{allowance.id}",
-                label=allowance_label(provider, allowance),
-            )
-            out.append(PricedComponent(item, provider, allowance.service))
+            for category, (covered, saved) in sorted(saving.by_category.items()):
+                if covered <= 0 or saved <= 0:
+                    continue
+                item = LineItem(
+                    address=f"adjustment.{provider}",
+                    component_id=FREE_ALLOWANCE_ID,
+                    category=category,
+                    quantity=covered,
+                    unit=allowance.unit,
+                    unit_price_usd=-saved / covered,
+                    monthly_usd=-saved,
+                    priced=True,
+                    price_skus=sorted(saving.skus),
+                    snapshot_id=saving.snapshot_id,
+                    rule_id=f"{provider}.free.{allowance.id}",
+                    label=allowance_label(provider, allowance),
+                )
+                out.append(PricedComponent(item, provider, allowance.service))
         return out
 
 
-def _credit_line(credit: AccountCredit, amount: Decimal) -> PricedComponent:
+def _credit_lines(spent: _Spent) -> Iterable[PricedComponent]:
+    credit = spent.credit
     first = credit.price.tiers[0]
-    item = LineItem(
-        address=f"adjustment.{credit.provider}",
-        component_id=ACCOUNT_CREDIT_ID,
-        category="usage",
-        quantity=amount,
-        unit="USD",
-        unit_price_usd=Decimal(-1),
-        monthly_usd=-amount,
-        priced=True,
-        price_skus=[first.sku],
-        snapshot_id=first.snapshot_id,
-        rule_id=f"{credit.provider}.account.{credit.charge.id}",
-        label=f"{provider_label(credit.provider)}: {credit.charge.title}",
-        input_sources={"plan": Source.ASSUMED},
-    )
-    return PricedComponent(item, credit.provider, credit.charge.price.service)
+    for category, amount in sorted(spent.by_category.items()):
+        if amount <= 0:
+            continue
+        item = LineItem(
+            address=f"adjustment.{credit.provider}",
+            component_id=ACCOUNT_CREDIT_ID,
+            category=category,
+            quantity=amount,
+            unit="USD",
+            unit_price_usd=Decimal(-1),
+            monthly_usd=-amount,
+            priced=True,
+            price_skus=[first.sku],
+            snapshot_id=first.snapshot_id,
+            rule_id=f"{credit.provider}.account.{credit.charge.id}",
+            label=f"{provider_label(credit.provider)}: {credit.charge.title}",
+            input_sources={"plan": Source.ASSUMED},
+        )
+        yield PricedComponent(item, credit.provider, credit.charge.price.service)
+
+
+def _split(amount: Decimal, weights: Mapping[Category, Decimal]) -> dict[Category, Decimal]:
+    """Share ``amount`` out by weight; the parts add up to it exactly."""
+    total = sum(weights.values(), _ZERO)
+    out: dict[Category, Decimal] = {}
+    left = amount
+    last = max(weights, key=lambda c: (weights[c], c))
+    for category, weight in weights.items():
+        if category != last:
+            out[category] = amount * weight / total if total else _ZERO
+            left -= out[category]
+    out[last] = left
+    return out
 
 
 def _sum(quantities: Mapping[int, Decimal], pool: _Pool) -> Decimal:

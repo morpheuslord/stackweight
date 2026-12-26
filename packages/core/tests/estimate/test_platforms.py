@@ -114,6 +114,12 @@ def test_a_credit_never_pays_more_than_was_used(tmp_path: Path) -> None:
     assert credits["adjustment.supabase"] == Decimal(-10)
 
 
+def test_a_credit_is_taken_off_the_charges_it_pays_for(tmp_path: Path) -> None:
+    estimate = _estimate(tmp_path)
+    assert all(amount >= 0 for amount in estimate.totals.by_category.values())
+    assert sum(estimate.totals.by_category.values()) == estimate.totals.total_usd
+
+
 def test_missing_usage_is_unknown_and_never_zero(tmp_path: Path) -> None:
     estimate = _estimate(tmp_path, usage={})
     storage = _item(estimate, "cloudflare_r2_bucket.media", "storage")
