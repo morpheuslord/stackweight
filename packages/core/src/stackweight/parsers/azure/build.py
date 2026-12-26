@@ -20,6 +20,7 @@ from stackweight.parsers.azure.identity import GROUP_TYPE, split_id
 from stackweight.parsers.azure.inline import with_inline
 from stackweight.parsers.azure.items import Collected, Item
 from stackweight.parsers.azure.limits import MAX_VALUE_DEPTH
+from stackweight.parsers.azure.spelling import settle
 from stackweight.parsers.mapped.build import (
     Built,
     Declared,
@@ -53,6 +54,8 @@ def build_items(engine: Engine, collected: Collected) -> tuple[Built, set[str]]:
     Returns:
         What was built, and the parameters without a value that something depends on.
     """
+    for item in collected.items:
+        settle(item)
     items = with_inline(collected.items)
     facts = Facts(items)
     for item in items:

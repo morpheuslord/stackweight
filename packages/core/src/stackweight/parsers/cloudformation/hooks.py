@@ -175,17 +175,6 @@ def desired_count(properties: Properties) -> Any:  # noqa: ANN401
     return Documented(1)
 
 
-def launch_type(properties: Properties) -> Any:  # noqa: ANN401
-    """Fargate or EC2, from the launch type or the capacity providers named instead."""
-    if properties.get("LaunchType") is not None:
-        return properties["LaunchType"]
-    strategy = _items(properties.get("CapacityProviderStrategy"))
-    names = [str(plain(s.get("CapacityProvider"))) for s in strategy]
-    if not names:
-        return None
-    return "FARGATE" if all(n.startswith("FARGATE") for n in names) else "EC2"
-
-
 def _camel(value: Any) -> Any:  # noqa: ANN401
     """Write container settings as the ECS API does, with small first letters."""
     if isinstance(value, Mapping):
@@ -206,30 +195,32 @@ def batch_container(properties: Properties) -> Any:  # noqa: ANN401
 
 
 def apprunner_source(properties: Properties) -> Any:  # noqa: ANN401
-    """An App Runner service's image and its settings, by name."""
+    """An App Runner service's image with its settings by name, and whether it deploys itself."""
+    found: dict[str, Any] = {}
+    deploys = cast_value(_get(properties, "SourceConfiguration.AutoDeploymentsEnabled"), "bool")
+    if deploys is not None:
+        found["auto_deployments_enabled"] = deploys
     image = _get(properties, "SourceConfiguration.ImageRepository")
-    if not isinstance(image, Mapping):
-        return None
-    settings = _get(image, "ImageConfiguration.RuntimeEnvironmentVariables")
-    variables = {str(s.get("Name")): s.get("Value") for s in _items(settings)}
-    return [
-        {
-            "image_repository": [
-                {
-                    "image_identifier": image.get("ImageIdentifier"),
-                    "image_configuration": [{"runtime_environment_variables": variables}],
-                }
-            ]
-        }
-    ]
+    if isinstance(image, Mapping):
+        settings = _get(image, "ImageConfiguration.RuntimeEnvironmentVariables")
+        variables = {str(s.get("Name")): s.get("Value") for s in _items(settings)}
+        found["image_repository"] = [
+            {
+                "image_identifier": image.get("ImageIdentifier"),
+                "image_configuration": [{"runtime_environment_variables": variables}],
+            }
+        ]
+    return [found] if found else None
 
 
 # Databases
 
 
 def rds_engine(properties: Properties) -> Any:  # noqa: ANN401
-    """The engine; ``aurora`` alone is the old name of Aurora MySQL."""
+    """The engine in small letters, as AWS keeps it; ``aurora`` alone is the old Aurora MySQL."""
     found = properties.get("Engine")
+    if isinstance(found, str):
+        found = found.lower()
     return "aurora-mysql" if found == "aurora" else found
 
 
@@ -251,6 +242,38 @@ def stream_enabled(properties: Properties) -> bool | None:
     return True if properties.get("StreamSpecification") is not None else None
 
 
+def global_table_indexes(properties: Properties) -> Any:  # noqa: ANN401
+    """A global table's indexes: they write at the table's settings, and read at a replica's."""
+    indexes = properties.get("GlobalSecondaryIndexes")
+    if not isinstance(indexes, list):
+        return indexes
+    replicas = _items(properties.get("Replicas"))
+    reads = {
+        str(i.get("IndexName")): i
+        for i in _items(replicas[0].get("GlobalSecondaryIndexes") if replicas else None)
+    }
+    out = []
+    for index in _items(indexes):
+        read = _get(reads.get(str(index.get("IndexName")), {}), "ReadProvisionedThroughputSettings")
+        found = {
+            "name": index.get("IndexName"),
+            "projection_type": _get(index, "Projection.ProjectionType"),
+            "read_capacity": _least(read, "Read"),
+            "write_capacity": _least(index.get("WriteProvisionedThroughputSettings"), "Write"),
+        }
+        out.append({k: v for k, v in found.items() if v is not None})
+    return out or None
+
+
+def _least(settings: Any, side: str) -> Any:  # noqa: ANN401
+    """Return the capacity that is always on: the fixed one, or the least a rule scales to."""
+    if not isinstance(settings, Mapping):
+        return settings
+    fixed = settings.get(f"{side}CapacityUnits")
+    scaled = _get(settings, f"{side}CapacityAutoScalingSettings.MinCapacity")
+    return cast_value(fixed if fixed is not None else scaled, "number")
+
+
 def _node_groups(properties: Properties) -> list[Any]:
     found = properties.get("NodeGroupConfiguration")
     return found if isinstance(found, list) else []
@@ -263,13 +286,19 @@ def node_groups(properties: Properties) -> Any:  # noqa: ANN401
 
 
 def node_group_replicas(properties: Properties) -> Any:  # noqa: ANN401
-    """The replicas of each shard, when every shard has the same number."""
+    """The replicas of each shard; their mean when the shards have different numbers."""
     count = cast_value(properties.get("ReplicasPerNodeGroup"), "number")
     if count is not None:
         return count
-    counts = [cast_value(g.get("ReplicaCount"), "number") for g in _items(_node_groups(properties))]
-    known = {c for c in counts if isinstance(c, int)}
-    return known.pop() if len(known) == 1 and len(counts) == len(_node_groups(properties)) else None
+    groups = _items(_node_groups(properties))
+    counts = [cast_value(g.get("ReplicaCount"), "number") for g in groups]
+    missing = next((c for c in counts if isinstance(c, Unknown)), None)
+    if missing is not None or not any(isinstance(c, int) for c in counts):
+        return missing
+    if not all(isinstance(c, int) for c in counts):
+        return unknown("NodeGroupConfiguration gives the replicas of some shards only")
+    total = sum(counts)
+    return total // len(counts) if total % len(counts) == 0 else total / len(counts)
 
 
 # Storage and messaging
@@ -381,13 +410,13 @@ HOOKS: Final[dict[str, HookFunction]] = {
     "template_tags": template_tags,
     "mixed_instances": mixed_instances,
     "desired_count": desired_count,
-    "launch_type": launch_type,
     "container_definitions": container_definitions,
     "batch_container": batch_container,
     "apprunner_source": apprunner_source,
     "rds_engine": rds_engine,
     "rds_storage_type": rds_storage_type,
     "stream_enabled": stream_enabled,
+    "global_table_indexes": global_table_indexes,
     "node_groups": node_groups,
     "node_group_replicas": node_group_replicas,
     "versioning": versioning,

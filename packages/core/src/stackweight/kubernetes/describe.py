@@ -282,19 +282,20 @@ def is_configuration(group: str, kind: str) -> bool:
 def limit_defaults(spec: Mapping[str, Any]) -> ContainerDefaults:
     """Return what a LimitRange gives containers that leave their amounts out.
 
-    A default limit stands in for the default request when there is none, as the API does.
+    The API fills in what the rule doesn't say: the default limit is the largest allowed one,
+    and the default request is the default limit, or the smallest allowed request without one
+    (https://kubernetes.io/docs/concepts/policy/limit-range/).
     """
     for item in mappings(spec.get("limits")):
         if item.get("type") != "Container":
             continue
-        limits, asked = mapping(item.get("default")), mapping(item.get("defaultRequest"))
-        cpu, memory = cores(limits.get("cpu")), gibibytes(limits.get("memory"))
-        asked_cpu, asked_memory = cores(asked.get("cpu")), gibibytes(asked.get("memory"))
+        limits = {**mapping(item.get("max")), **mapping(item.get("default"))}
+        asked = {**mapping(item.get("min")), **limits, **mapping(item.get("defaultRequest"))}
         return ContainerDefaults(
-            cpu_request=asked_cpu if asked_cpu is not None else cpu,
-            memory_request=asked_memory if asked_memory is not None else memory,
-            cpu_limit=cpu,
-            memory_limit=memory,
+            cpu_request=cores(asked.get("cpu")),
+            memory_request=gibibytes(asked.get("memory")),
+            cpu_limit=cores(limits.get("cpu")),
+            memory_limit=gibibytes(limits.get("memory")),
         )
     return ContainerDefaults()
 

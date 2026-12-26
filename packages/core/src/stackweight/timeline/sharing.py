@@ -174,10 +174,11 @@ class Shared:
             for share, mean, var in self.classes
             if mean > 0
         ]
+        at_once = math.fsum(share for share, mean, _ in self.classes if mean <= 0)
         exp, log = cmath.exp, cmath.log
 
         def mixture(s: complex) -> complex:
-            total = 0j
+            total = complex(at_once)
             for share, scale, power in terms:
                 total += share * (exp(power * log(1 + s * scale)) if scale else exp(-s * power))
             return total

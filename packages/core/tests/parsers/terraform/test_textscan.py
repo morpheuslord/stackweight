@@ -17,8 +17,13 @@ def test_matching_brace_unbalanced():
         matching_brace('${"abc', 1)
 
 
+def test_matching_brace_passes_over_escaped_sequences_in_strings():
+    text = '${"$${" == "%%{"} tail'
+    assert matching_brace(text, 1) == text.index(" tail") - 1
+
+
 def test_quote_template_escapes_literal_text_only():
-    assert quote_template('a"b\\c\n${lookup(m, "k")}') == '"a\\"b\\\\c\\n${lookup(m, "k")}"'
+    assert quote_template('a"b\\c\n${lookup(m, "k")}') == '"a\\"b\\\\c\n${lookup(m, "k")}"'
     assert quote_template("$${x} %%{y}") == '"$${x} %%{y}"'
     assert quote_template("${open") == '"${open"'
 

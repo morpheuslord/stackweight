@@ -1,4 +1,5 @@
-# aws_fsx_windows_file_system: storage, throughput capacity and backups.
+# aws_fsx_windows_file_system: storage, throughput capacity, SSD IOPS above the 3 a GB that are
+# included, and backups.
 type: aws_fsx_windows_file_system
 provider: aws
 references:
@@ -25,6 +26,16 @@ components:
         fileSystemType: Windows
         productFamily: Provisioned Throughput
         deploymentOption: "${attrs.deployment_type.startsWith('MULTI_AZ') ? 'Multi-AZ' : 'Single-AZ'}"
+  - id: extra_iops
+    unit: IOPS-month
+    quantity: "attrs.disk_iops_configuration[0].iops - 3.0 * attrs.storage_capacity"
+    when: "has(attrs.disk_iops_configuration) && size(attrs.disk_iops_configuration) > 0 && has(attrs.disk_iops_configuration[0].mode) && attrs.disk_iops_configuration[0].mode == 'USER_PROVISIONED' && attrs.disk_iops_configuration[0].iops > 3.0 * attrs.storage_capacity"
+    filters_checked: 2026-12-26
+    price:
+      service: AmazonFSx
+      filters:
+        operation: "CreateFileSystem:Windows"
+        usagetype_name: "ProvisionedSSDIOPS${attrs.deployment_type.startsWith('MULTI_AZ') ? '.MultiAZ' : ''}"
   - id: backups
     unit: GB-month
     unit_bytes: 1073741824

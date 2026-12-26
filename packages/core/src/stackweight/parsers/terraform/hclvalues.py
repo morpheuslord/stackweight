@@ -14,6 +14,7 @@ from dataclasses import dataclass
 
 from stackweight.errors import StackweightError
 from stackweight.models.values import JSONValue, Unknown
+from stackweight.parsers.terraform.precise import Precise, exact, read_number
 
 type HclValue = (
     bool | int | float | str | list[HclValue] | dict[str, HclValue] | Unknown | Assumed | None
@@ -33,6 +34,13 @@ class Assumed:
 
     value: HclValue
     reason: str
+
+
+class HclSet(list["HclValue"]):
+    """A Terraform set: its elements in Terraform's order, each once.
+
+    An element has no index. Where a loop asks for a key, it gets the element itself.
+    """
 
 
 class ComputedObject(dict[str, HclValue]):
@@ -75,7 +83,7 @@ class ComputedObject(dict[str, HclValue]):
 
 def normalise_number(value: int | float) -> int | float:
     """Return ``value`` as an ``int`` when it is a whole number, as Terraform prints it."""
-    if isinstance(value, float) and value.is_integer() and math.isfinite(value):
+    if isinstance(value, float) and math.isfinite(value) and value.is_integer():
         return int(value)
     return value
 
@@ -92,14 +100,10 @@ def to_number(value: HclValue) -> int | float:
         return value
     if isinstance(value, str):
         try:
-            return normalise_number(float(value)) if _looks_float(value) else int(value)
+            return read_number(value)
         except ValueError:
             pass
     raise EvalError(f"cannot convert {type_name(value)} to number: {_short(value)}")
-
-
-def _looks_float(text: str) -> bool:
-    return any(c in text for c in ".eE")
 
 
 def to_bool(value: HclValue) -> bool:
@@ -151,7 +155,7 @@ def type_name(value: HclValue) -> str:
     if isinstance(value, str):
         return "string"
     if isinstance(value, list):
-        return "tuple"
+        return "set" if isinstance(value, HclSet) else "tuple"
     if isinstance(value, dict):
         return "object"
     return "unknown"
@@ -184,6 +188,8 @@ def to_json_value(value: HclValue) -> JSONValue:
         return value.text
     if isinstance(value, Assumed):
         return to_json_value(value.value)
+    if isinstance(value, Precise):
+        return float(value)
     if isinstance(value, list):
         return [to_json_value(v) for v in value]
     if isinstance(value, dict):
@@ -196,8 +202,12 @@ def equal(left: HclValue, right: HclValue) -> bool:
     if isinstance(left, bool) != isinstance(right, bool):
         return False
     if isinstance(left, int | float) and isinstance(right, int | float):
-        return left == right
-    if type_name(left) != type_name(right):
+        if isinstance(left, int) and isinstance(right, int):
+            return left == right
+        if not (math.isfinite(left) and math.isfinite(right)):
+            return left == right
+        return exact(left) == exact(right)
+    if type_name(left) != type_name(right) or isinstance(left, HclSet) != isinstance(right, HclSet):
         return False
     return left == right
 

@@ -358,3 +358,25 @@ def test_a_loop_over_an_unknown_list_is_not_left_out_quietly(tmp_path: Path) -> 
     )
     given = {"AWS::Region": "eu-west-1", "Names": "a,b"}
     assert len(parse(tmp_path, text, variables=given).resources) == 3
+
+
+def test_a_file_included_at_the_top_brings_its_sections(tmp_path: Path) -> None:
+    head = "Transform:\n  - AWS::LanguageExtensions\n  - Name: AWS::Include\n    Parameters: "
+    stack = parse(
+        tmp_path,
+        {
+            "main.yaml": f"""{head}{{Location: !Sub "s3://bucket/${{AWS::Region}}/shared.yaml"}}
+Resources:
+  Own: {{Type: AWS::SQS::Queue, Properties: {{QueueName: !FindInMap [Names, own, name]}}}}
+""",
+            "ap-south-1/shared.yaml": """
+                Mappings: {Names: {own: {name: jobs}}}
+                Resources:
+                  Address: {Type: AWS::EC2::EIP}
+                """,
+        },
+    )
+    assert codes(stack) == []
+    found = by_address(stack)
+    assert sorted(found) == ["aws_eip.Address", "aws_sqs_queue.Own"]
+    assert value(found["aws_sqs_queue.Own"], "name") == "jobs"

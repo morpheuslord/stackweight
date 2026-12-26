@@ -10,6 +10,7 @@ from __future__ import annotations
 from collections.abc import Callable, Iterable, Iterator, Mapping
 from typing import Any, Final
 
+from stackweight.parsers.azure.context import NEW_GUID
 from stackweight.parsers.azure.identity import resource_id
 from stackweight.parsers.azure.items import Item
 
@@ -34,7 +35,7 @@ def with_inline(items: Iterable[Item]) -> list[Item]:
     A reference to an existing resource that the same root deploys stands for the deployed one:
     a module often reads back a subnet that its virtual network lists.
     """
-    given = list(items)
+    given = _once(items)
     made = [i for i in given if not i.existing]
     known = {i.id.lower() for i in made}
     for item in list(made):
@@ -44,6 +45,25 @@ def with_inline(items: Iterable[Item]) -> list[Item]:
                 known.add(key)
                 made.append(part)
     return made + [i for i in given if i.existing and i.id.lower() not in known]
+
+
+def _once(items: Iterable[Item]) -> list[Item]:
+    """Return each deployed id once: deploying one again changes it and makes no second.
+
+    The last one says how it ends up. One that may not be deployed at all, or whose name is not
+    known, is kept, because it may stand for another resource.
+    """
+    given = list(items)
+    last = {i.id.lower(): i for i in given if _is_certain(i)}
+    return [i for i in given if not _is_certain(i) or last[i.id.lower()] is i]
+
+
+def _is_certain(item: Item) -> bool:
+    if item.existing or item.conditional or item.count is not None:
+        return False
+    # A new GUID is another one each time, although it is written the same here.
+    blanks = item.deployment.engine.blanks.within(item.id)
+    return all(b.identity and not b.key.startswith(NEW_GUID) for b in blanks)
 
 
 def _parts(item: Item) -> Iterator[Item]:

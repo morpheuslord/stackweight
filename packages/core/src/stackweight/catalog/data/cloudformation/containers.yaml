@@ -59,7 +59,7 @@ types:
       # AWS starts one task when the count is not set; a daemon runs one on each instance.
       desired_count: {hook: desired_count, reads: [DesiredCount, SchedulingStrategy]}
       scheduling_strategy: SchedulingStrategy
-      launch_type: {hook: launch_type, reads: [LaunchType, CapacityProviderStrategy]}
+      launch_type: LaunchType
       platform_version: PlatformVersion
       capacity_provider_strategy:
         each: CapacityProviderStrategy

@@ -411,6 +411,9 @@ class LinkRule(_Model):
         target: The type referred to.
         value: CEL over the target's ``attrs`` giving the value. A target that does not set
             what it reads leaves the attribute unset.
+        reverse: Whether the target refers to this resource, through its own ``via``
+            attributes, instead of the other way round.
+        unless: Attributes that keep the rule from applying when the code sets one of them.
     """
 
     type: str
@@ -418,6 +421,8 @@ class LinkRule(_Model):
     via: list[Key] = Field(min_length=1)
     target: str
     value: str
+    reverse: bool = False
+    unless: list[Key] = []
 
 
 class UsageMapping(_Model):

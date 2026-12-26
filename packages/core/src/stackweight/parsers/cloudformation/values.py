@@ -13,6 +13,8 @@ import json
 from collections.abc import Iterable, Mapping
 from typing import Any, Final
 
+from stackweight.hiding.names import is_secret_name
+from stackweight.hiding.values import hide_secret
 from stackweight.models.values import Unknown, first_unknown
 from stackweight.parsers.mapped.build import AFTER_APPLY
 
@@ -25,6 +27,7 @@ __all__ = [
     "deployed",
     "document_text",
     "find_unknown",
+    "hidden_as",
     "joined",
     "no_parameter",
     "pieces",
@@ -57,6 +60,14 @@ class Hidden(str):
         made = super().__new__(cls, HIDDEN_TEXT)
         made.real = real
         return made
+
+
+def hidden_as(value: Any, name: object) -> Any:  # noqa: ANN401
+    """Hide a text whose name says that it is a secret; the host of an address stays."""
+    if not isinstance(value, str) or isinstance(value, Hidden) or not isinstance(name, str):
+        return value
+    shown = hide_secret(value) if is_secret_name(name) else value
+    return Hidden(value) if shown == HIDDEN_TEXT and shown != value else shown
 
 
 def unknown(reason: str, text: str = UNKNOWN_TEXT) -> Unknown:

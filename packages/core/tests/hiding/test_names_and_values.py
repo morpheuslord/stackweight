@@ -178,6 +178,16 @@ def test_named_values_are_hidden_in_a_variable_at_any_depth() -> None:
          None),
         ({"http_tokens": "required", "password_length": 20, "max_tokens": 4096}, None),
         ("postgres://app:${random_password.db.result}@db.example.net/shop", None),
+        ("postgres://app:$DB_PASSWORD@db.example.net/shop", None),
+        ("postgres://app:$(DB_PASSWORD)@db.example.net/shop", None),
+        ("postgres://app:%DB_PASSWORD%@db.example.net/shop", None),
+        ("postgres://app:%s@db.example.net/shop", None),
+        (f"postgres://app:%24{WORD}@db.example.net/shop", "postgres://***@db.example.net/shop"),
+        (f"postgres://app:$7{WORD}$x@db.example.net/shop", "postgres://***@db.example.net/shop"),
+        (f"Server=db.example.net;User=app;Password={WORD}&,{WORD};Encrypt=true",
+         "Server=db.example.net;User=app;Password=***;Encrypt=true"),
+        (f"Endpoint=sb://bus.example.net/;SharedAccessKeyName=app;SharedAccessKey={WORD}/{WORD}=",
+         "Endpoint=sb://bus.example.net/;SharedAccessKeyName=app;SharedAccessKey=***"),
         ("-----BEGIN " + f"PRIVATE KEY-----\n{WORD}\n-----END " + "PRIVATE KEY-----", "***"),
         ("id " + "AKIA" + "Z" * 16, "id ***"),
         ("ghp" + "_" + "a1" * 18, "***"),
@@ -303,3 +313,24 @@ def test_code_with_a_secret_in_it(name: str, text: str) -> None:
 )  # fmt: skip
 def test_code_without_one(name: str, text: str) -> None:
     assert not holds_secret(name, text)
+
+
+@pytest.mark.parametrize("name", ["layers", "db_password"])
+def test_a_list_that_shares_its_parts_is_looked_at_once(name: str) -> None:
+    """Forty lines of a template can stand for a list with a million million entries."""
+    value: list[Any] = [{"password": WORD, "size": 1}]
+    for _ in range(40):
+        value = [value, value]
+    hider = Hider()
+    shown = hider.named(value, name)
+    while isinstance(shown, list):
+        assert shown[0] is shown[-1]
+        shown = shown[0]
+    assert shown == {"password": "***", "size": 1}
+    assert hider.found == {WORD}
+
+
+def test_what_holds_no_secret_is_not_copied() -> None:
+    plain = {"sizes": [{"name": "a", "size": 1}]}
+    assert hide_named(plain) is plain
+    assert hide_secret(plain) is plain

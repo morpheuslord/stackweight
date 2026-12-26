@@ -6,6 +6,9 @@ expression subset Stackweight evaluates. Quoted templates are cut out of the sou
 Lark runs (each one becomes a ``TEMPLATE`` placeholder token) because their ``${...}`` parts
 can contain further quotes; the template body is then parsed by ``_TemplateParser``.
 
+A call's ``(`` is on the line of the function's name. On the next line it starts the next item of
+an object, ``(var.k) = 1``.
+
 A parenthesised bare name used as an object key, ``{(k) = 1}``, is read as the literal key
 ``"k"``; ``{(var.k) = 1}`` and other expressions work as in Terraform.
 """
@@ -14,13 +17,15 @@ from __future__ import annotations
 
 import threading
 from collections.abc import Callable
+from dataclasses import replace
 from functools import lru_cache
 from typing import Final
 
 from lark import Lark, ParseTree, Token, Transformer, v_args
 from lark.exceptions import LarkError
 
-from stackweight.parsers.terraform.hclvalues import EvalError, normalise_number
+from stackweight.parsers.terraform.hclvalues import EvalError
+from stackweight.parsers.terraform.precise import read_number
 from stackweight.parsers.terraform.syntax import (
     Binary,
     Call,
@@ -76,7 +81,7 @@ _GRAMMAR = r"""
         | postfix "." NUMBER -> legacy_index
         | postfix "[" expr "]" -> index
         | postfix "[" "*" "]" -> splat
-        | postfix "." "*" -> splat
+        | postfix "." "*" -> names_splat
 
 ?primary: NUMBER -> number
         | TEMPLATE -> template
@@ -84,8 +89,8 @@ _GRAMMAR = r"""
         | "false" -> false
         | "null" -> null
         | NAME -> name
-        | NAME "(" args? ")" -> call
-        | "(" expr ")"
+        | FUNCTION args? ")" -> call
+        | "(" expr ")" -> parens
         | "[" (expr ("," expr)* ","?)? "]" -> tuple_cons
         | "{" (object_elem ","?)* "}" -> object_cons
         | "[" "for" for_intro ":" expr ("if" expr)? "]" -> for_tuple
@@ -96,6 +101,7 @@ args: expr ("," expr)* ELLIPSIS? ","?
 object_elem: expr ("=" | ":") expr
 
 ELLIPSIS: "..."
+FUNCTION: /(?!(in|if)[ \t]*\()([a-zA-Z_][a-zA-Z0-9_-]*::)*[a-zA-Z_][a-zA-Z0-9_-]*[ \t]*\(/
 NAME: /[a-zA-Z_][a-zA-Z0-9_-]*/
 NUMBER: /[0-9]+(\.[0-9]+)?([eE][+-]?[0-9]+)?/
 TEMPLATE: /\x01[0-9]+\x01/
@@ -200,9 +206,10 @@ class _ToNodes(Transformer[Token, Node]):  # pylint: disable=too-many-public-met
 
     def number(self, tok: Token) -> Node:
         text = str(tok)
-        if any(c in text for c in ".eE"):
-            return Literal(normalise_number(float(text)))
-        return Literal(int(text))
+        try:
+            return Literal(read_number(text))
+        except ValueError as exc:
+            raise ExpressionSyntaxError(f"{text}: {exc}") from exc
 
     def template(self, tok: Token) -> Node:
         return self.templates[int(str(tok).strip("\x01"))]
@@ -221,7 +228,8 @@ class _ToNodes(Transformer[Token, Node]):  # pylint: disable=too-many-public-met
 
     def call(self, tok: Token, args: tuple[tuple[Node, ...], bool] | None = None) -> Node:
         items, expand = args if args is not None else ((), False)
-        return Call(str(tok), items, expand)
+        name = str(tok).rstrip("( \t").removeprefix("core::")
+        return Call(name, items, expand)
 
     def args(self, *children: Node | Token) -> tuple[tuple[Node, ...], bool]:
         nodes = tuple(c for c in children if not isinstance(c, Token))
@@ -234,10 +242,18 @@ class _ToNodes(Transformer[Token, Node]):  # pylint: disable=too-many-public-met
         return _extend(obj, lambda inner: Index(inner, Literal(int(float(str(tok))))))
 
     def index(self, obj: Node, key: Node) -> Node:
+        if isinstance(obj, Splat) and obj.takes == "names":
+            return Index(obj, key)
         return _extend(obj, lambda inner: Index(inner, key))
 
     def splat(self, obj: Node) -> Node:
-        return Splat(obj, SplatItem())
+        return _extend(obj, lambda inner: Splat(inner, SplatItem()))
+
+    def names_splat(self, obj: Node) -> Node:
+        return Splat(obj, SplatItem(), "names")
+
+    def parens(self, inner: Node) -> Node:
+        return replace(inner, takes="none") if isinstance(inner, Splat) else inner
 
     def not_op(self, operand: Node) -> Node:
         return Unary("!", operand)
@@ -297,6 +313,6 @@ def _to_nodes() -> _ToNodes:
 
 def _extend(obj: Node, step: Callable[[Node], Node]) -> Node:
     """Apply a traversal step, pushing it inside a splat body when ``obj`` is a splat."""
-    if isinstance(obj, Splat):
-        return Splat(obj.source, step(obj.body))
+    if isinstance(obj, Splat) and obj.takes != "none":
+        return replace(obj, body=_extend(obj.body, step))
     return step(obj)

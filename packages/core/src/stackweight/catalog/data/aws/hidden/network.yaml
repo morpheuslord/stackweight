@@ -4,7 +4,7 @@
   title: Public IPv4 addresses
   provider: aws
   scope: resource
-  applies_to: [aws_instance, aws_lb, aws_elb]
+  applies_to: [aws_instance, aws_lb, aws_elb, aws_ecs_service]
   when: "true"
   components:
     - id: instance_address
@@ -23,9 +23,17 @@
         service: AmazonVPC
         filters:
           usagetype_suffix: PublicIPv4:InUseAddress
+    - id: task_addresses
+      unit: hour
+      quantity: "month_hours * resource.attrs.desired_count"
+      when: "resource.type == 'aws_ecs_service' && resource.attrs.on_fargate && has(resource.attrs.network_configuration) && size(resource.attrs.network_configuration) > 0 && has(resource.attrs.network_configuration[0].assign_public_ip) && resource.attrs.network_configuration[0].assign_public_ip == true"
+      price:
+        service: AmazonVPC
+        filters:
+          usagetype_suffix: PublicIPv4:InUseAddress
   explanation: >-
     AWS charges by the hour for every public IPv4 address. An instance launched with a public
-    address and each zone node of an internet-facing load balancer hold one. Elastic IPs are
+    address, each Fargate task that gets one and each zone node of an internet-facing load balancer hold one. Elastic IPs are
     priced by their own cost model, so a NAT gateway's address is counted there.
   reference: https://aws.amazon.com/vpc/pricing/
 - id: aws.nat_data_processing

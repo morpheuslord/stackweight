@@ -23,7 +23,7 @@ from stackweight.yamlsafe import YamlLoadError, load_yaml
 if TYPE_CHECKING:
     from stackweight.parsers.azure.deployment import Deployment, FileScope
 
-__all__ = ["CONTEXT", "FILE_FUNCTIONS", "list_function"]
+__all__ = ["CONTEXT", "FILE_FUNCTIONS", "NEW_GUID", "list_function"]
 
 type ContextFunction = Callable[[Any, str, list[Any]], Any]
 
@@ -32,6 +32,9 @@ FILE_FUNCTIONS: Final = frozenset(
     | {"loaddirectoryfileinfo", "environment", "utcnow", "newguid"}
 )
 """The functions that a file without a deployment may call too."""
+
+NEW_GUID: Final = "newGuid()"
+"""The key of the value ``newGuid`` gives."""
 
 CONTEXT: Final[dict[str, ContextFunction]] = {}
 """The functions by lower-case name."""
@@ -352,7 +355,7 @@ def _utc_now(dep: FileScope, _name: str, args: list[Any]) -> str:
 @_context("newGuid")
 def _new_guid(_dep: FileScope, _name: str, _args: list[Any]) -> Blank:
     reason = "newGuid() gives another value at every deployment"
-    return Blank("newGuid()", "{newGuid}", frozenset({reason}), identity=True)
+    return Blank(NEW_GUID, "{newGuid}", frozenset({reason}), identity=True)
 
 
 # Files loaded when Bicep compiles
@@ -390,7 +393,8 @@ def _load_json(dep: FileScope, name: str, args: list[Any]) -> Any:  # noqa: ANN4
 def _load_yaml(dep: FileScope, name: str, args: list[Any]) -> Any:  # noqa: ANN401
     path = _file(dep, name, args)
     try:
-        value = load_yaml(dep.engine.files.text(path), timestamps_as_text=True)
+        # Bicep reads YAML 1.2, where ``on`` and ``yes`` are text.
+        value = load_yaml(dep.engine.files.text(path), core_schema=True)
     except YamlLoadError as exc:
         raise EvalError(f"{path} is not valid YAML: {exc}") from None
     return _part(value, args)

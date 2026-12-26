@@ -1,4 +1,5 @@
-# aws_sns_topic: publish requests. Delivery charges depend on each subscription's protocol and
+# aws_sns_topic: publish requests. A FIFO topic has its own rate, pays for the payload as well (1 KB
+# a message at least) and has no free part. Delivery charges depend on each subscription's protocol and
 # are not priced here.
 # Follows Infracost's cost model for this type (Apache-2.0; see THIRD_PARTY_NOTICES.md).
 # Price filters use the attribute names of the AWS Price List API offer files.
@@ -12,9 +13,31 @@ components:
     unit: request
     quantity: "usage.publishes_per_month"
     usage_keys: [publishes_per_month]
+    when: "!(has(attrs.fifo_topic) && attrs.fifo_topic == true)"
     filters_checked: 2026-12-25
     price:
       service: AmazonSNS
       filters:
         productFamily: API Request
         usagetype_suffix: Requests-Tier1
+  - id: fifo_publish_requests
+    unit: request
+    quantity: "usage.publishes_per_month"
+    usage_keys: [publishes_per_month]
+    when: "has(attrs.fifo_topic) && attrs.fifo_topic == true"
+    filters_checked: 2026-12-26
+    price:
+      service: AmazonSNS
+      filters:
+        usagetype_name: F-Request-Tier1
+  - id: fifo_publish_data
+    unit: GB
+    unit_bytes: 1073741824
+    quantity: "(usage.publishes_per_month * 1024.0 > usage.received_bytes_per_month ? usage.publishes_per_month * 1024.0 : usage.received_bytes_per_month) / unit_bytes"
+    usage_keys: [publishes_per_month, received_bytes_per_month]
+    when: "has(attrs.fifo_topic) && attrs.fifo_topic == true"
+    filters_checked: 2026-12-26
+    price:
+      service: AmazonSNS
+      filters:
+        usagetype_name: F-Ingress-Tier1

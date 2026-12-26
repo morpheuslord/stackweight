@@ -6,6 +6,7 @@ from stackweight.models.values import Unknown
 from stackweight.parsers.terraform.hclvalues import (
     ComputedObject,
     EvalError,
+    HclSet,
     HclValue,
     to_number,
     to_string,
@@ -16,13 +17,16 @@ from stackweight.parsers.terraform.hclvalues import (
 def iteration_pairs(collection: HclValue) -> list[tuple[HclValue, HclValue]] | Unknown:
     """Return (key, value) pairs for a for-expression, ``for_each`` or ``dynamic`` block.
 
-    Lists give their index as key; maps iterate in lexical key order, as Terraform does.
+    Lists give their index as key, sets the element itself; maps iterate in lexical key order,
+    as Terraform does.
 
     Raises:
         EvalError: when the value cannot be iterated.
     """
     if isinstance(collection, Unknown):
         return collection
+    if isinstance(collection, HclSet):
+        return [(item, item) for item in collection]
     if isinstance(collection, list):
         return list(enumerate(collection))
     if isinstance(collection, dict):
@@ -57,6 +61,8 @@ def index_value(value: HclValue, key: HclValue) -> HclValue:
         return value
     if isinstance(key, Unknown):
         return key
+    if isinstance(value, HclSet):
+        raise EvalError("the elements of a set have no index")
     if isinstance(value, list):
         position = to_number(key)
         if not isinstance(position, int) or not 0 <= position < len(value):

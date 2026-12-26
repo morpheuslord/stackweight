@@ -181,6 +181,8 @@ AWSTemplateFormatVersion: "2010-09-09"
 Parameters:
   Hidden: {Type: String, NoEcho: true, Default: <NoEcho>}
   DbPassword: {Type: String, Default: <CfnName>}
+Mappings:
+  Stages: {prod: {Password: <CfnMapping>, Size: 512}}
 Resources:
   Api:
     Type: AWS::Lambda::Function
@@ -196,6 +198,7 @@ Resources:
           URL: !Sub "postgres://app:${DbPassword}@db.example.net/shop"
           OTHER: !Ref DbPassword
           API_KEY: <CfnLiteral>
+          MAPPED: !FindInMap [Stages, prod, Password]
   Database:
     Type: AWS::RDS::DBInstance
     Properties:
@@ -226,6 +229,10 @@ Resources:
     "settings": {"type": "secureObject", "defaultValue": {"word": "<ArmObject>"}},
     "apiToken": {"type": "string", "defaultValue": "<ArmName>"}
   },
+  "variables": {
+    "dbPassword": "<ArmVariable>",
+    "databases": {"orders": {"password": "<ArmNested>"}}
+  },
   "resources": [{
     "type": "Microsoft.Web/sites", "apiVersion": "2022-09-01", "name": "shop-web",
     "location": "westeurope", "kind": "app,linux",
@@ -233,6 +240,8 @@ Resources:
       {"name": "WORD", "value": "[parameters('hidden')]"},
       {"name": "OBJECT", "value": "[parameters('settings').word]"},
       {"name": "OTHER", "value": "[concat('x-', parameters('apiToken'))]"},
+      {"name": "FROM_VARIABLE", "value": "[variables('dbPassword')]"},
+      {"name": "NESTED", "value": "[variables('databases').orders.password]"},
       {"name": "STORE", "value": "AccountName=shop;AccountKey=<ArmPairs>;Protocol=https"},
       {"name": "SESSION_SECRET", "value": "<ArmLiteral>"}
     ]}}
@@ -247,6 +256,7 @@ Resources:
 @secure()
 param hidden string = '<BicepSecure>'
 param apiToken string = '<BicepName>'
+var dbPassword = '<BicepVariable>'
 resource web 'Microsoft.Web/sites@2022-09-01' = {
   name: 'shop-web'
   location: 'westeurope'
@@ -256,6 +266,7 @@ resource web 'Microsoft.Web/sites@2022-09-01' = {
       appSettings: [
         { name: 'WORD', value: hidden }
         { name: 'OTHER', value: 'x-${apiToken}' }
+        { name: 'FROM_VARIABLE', value: 'x-${dbPassword}' }
         { name: 'SESSION_SECRET', value: '<BicepLiteral>' }
       ]
     }

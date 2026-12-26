@@ -4,7 +4,8 @@ Stackweight reads Terraform code and works out which resources it creates: how m
 in which region and linked to what. Every estimate and load check starts from that. It evaluates the
 configuration itself. It never runs `terraform`, never reads your state and needs no cloud account.
 
-OpenTofu code in `.tf` files is read in the same way.
+OpenTofu code in `.tf` files is read in the same way, with `for_each` in `provider` blocks and
+`enabled` in `lifecycle`.
 
 ## Try it
 
@@ -251,7 +252,7 @@ These functions are evaluated. Any other one leaves the value unknown, with the 
 
 | Kind | Functions |
 | --- | --- |
-| Numbers | `abs`, `ceil`, `floor`, `max`, `min`, `parseint`, `pow`, `signum`, `sum` |
+| Numbers | `abs`, `ceil`, `floor`, `log`, `max`, `min`, `parseint`, `pow`, `signum`, `sum` |
 | Text | `chomp`, `endswith`, `format`, `formatlist`, `indent`, `join`, `lower`, `regex`, `regexall`, `replace`, `split`, `startswith`, `strcontains`, `strrev`, `substr`, `title`, `trim`, `trimprefix`, `trimspace`, `trimsuffix`, `upper` |
 | Collections | `alltrue`, `anytrue`, `chunklist`, `coalesce`, `coalescelist`, `compact`, `concat`, `contains`, `distinct`, `element`, `flatten`, `index`, `keys`, `length`, `lookup`, `matchkeys`, `merge`, `one`, `range`, `reverse`, `setintersection`, `setproduct`, `setsubtract`, `setunion`, `slice`, `sort`, `transpose`, `values`, `zipmap` |
 | Encoding | `base64decode`, `base64encode`, `csvdecode`, `jsondecode`, `jsonencode`, `md5`, `sha1`, `sha256`, `urlencode`, `yamldecode`, `yamlencode` |

@@ -71,7 +71,7 @@ components:
         productName: SQL Database Single/Elastic Pool Business Critical - SQL License
   - id: general_purpose_storage
     unit: GB-month
-    quantity: "(has(attrs.max_size_gb) ? double(attrs.max_size_gb) : 32.0)"
+    quantity: "(has(attrs.max_size_gb) ? double(attrs.max_size_gb) : 32.0) * 1.3"
     when: "attrs.sku[0].tier == 'GeneralPurpose'"
     filters_checked: 2026-12-25
     price:
@@ -81,7 +81,7 @@ components:
         meterName: General Purpose Data Stored
   - id: business_critical_storage
     unit: GB-month
-    quantity: "(has(attrs.max_size_gb) ? double(attrs.max_size_gb) : 32.0)"
+    quantity: "(has(attrs.max_size_gb) ? double(attrs.max_size_gb) : 32.0) * 1.3"
     when: "attrs.sku[0].tier == 'BusinessCritical'"
     filters_checked: 2026-12-25
     price:

@@ -46,10 +46,10 @@ class Reference:
     Attributes:
         key: ``var.x``, ``local.y``, ``module.m``, ``data.type.name``, ``type.name``, or
             ``each.value`` (resolved by the caller to the current ``for_each`` entry).
-        index: the index expression right after a resource or data name, as in
+        index: the index expression right after a resource, data or module name, as in
             ``aws_subnet.private[count.index]``, used to pick the referenced instance.
         splat: whether the reference is followed by a splat (``aws_instance.api[*]``).
-        output: for ``module.m.out``, the output name.
+        output: for ``module.m.out`` or ``module.m[0].out``, the output name.
     """
 
     key: str
@@ -126,10 +126,27 @@ def _walk(
             _walk(node.then if flag else node.other, bound, out, node, prune)
             return
     match node:
+        case GetAttr(obj=GetAttr(obj=Name(name="resource"), name=type_), name=name) if (
+            "resource" not in bound
+        ):
+            out.append(_with_index(f"{type_}.{name}", parent, node))
+            return
         case GetAttr(obj=Name(name=root), name=attr) if root not in bound:
             ref = _root_reference(root, attr, node, parent)
             if ref is not None:
                 out.append(ref)
+        case GetAttr(
+            obj=Index(obj=GetAttr(obj=Name(name="module"), name=called), key=key), name=output
+        ) if "module" not in bound:
+            out.append(Reference(f"module.{called}", index=key, output=output))
+            _walk(key, bound, out, node, prune)
+            return
+        case Splat(
+            source=GetAttr(obj=Name(name="module"), name=called), body=GetAttr() as body
+        ) if "module" not in bound:
+            out.append(Reference(f"module.{called}", splat=True, output=_first_name(body)))
+            _walk(body, bound, out, node, prune)
+            return
         case GetAttr(obj=GetAttr(obj=Name(name="data"), name=type_), name=name) if (
             "data" not in bound
         ):
@@ -139,6 +156,15 @@ def _walk(
             pass
     for child, extra in _children(node):
         _walk(child, bound | extra, out, node, prune)
+
+
+def _first_name(body: Node) -> str | None:
+    """Return the name a splat reads from each element first, ``out`` in ``[*].out.id``."""
+    while isinstance(body, GetAttr | Index):
+        if isinstance(body, GetAttr) and isinstance(body.obj, SplatItem):
+            return body.name
+        body = body.obj
+    return None
 
 
 def _root_reference(root: str, attr: str, node: Node, parent: Node | None) -> Reference | None:

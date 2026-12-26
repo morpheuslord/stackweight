@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import os
 import re
-from collections.abc import Iterable, Mapping
+from collections.abc import Collection, Iterable, Mapping
 from dataclasses import dataclass, field
 from fnmatch import fnmatchcase
 from pathlib import Path
@@ -96,15 +96,28 @@ def _first(text: str | None) -> dict[str, Any]:
     return {}
 
 
-def _merged(over: Mapping[str, Any], under: Mapping[str, Any], depth: int = 0) -> dict[str, Any]:
-    """Return ``over`` completed with ``under``; a null in ``over`` removes the default."""
+def _merged(
+    over: Mapping[str, Any],
+    under: Mapping[str, Any],
+    depth: int = 0,
+    *,
+    nulls: bool = False,
+    parts: Collection[str] = (),
+) -> dict[str, Any]:
+    """Return ``over`` completed with ``under``; a null in ``over`` removes the default.
+
+    ``nulls`` keeps the nulls, for values that still have to go over a chart's defaults. Those
+    under the names in ``parts`` are always kept: they are for the defaults of a subchart.
+    """
     out = dict(under)
     for key, value in over.items():
-        if value is None:
+        if value is None and not nulls:
             out.pop(key, None)
         elif isinstance(value, dict) and depth < 60:
             below = out.get(key)
-            out[key] = _merged(value, below if isinstance(below, dict) else {}, depth + 1)
+            keep = nulls or key in parts
+            below = below if isinstance(below, dict) else {}
+            out[key] = _merged(value, below, depth + 1, nulls=keep)
         else:
             out[key] = value
     return out
@@ -234,6 +247,7 @@ class _Render:
         self.engine = Engine(self._note)
         self.release: dict[str, Any] = {}
         self.pages: list[_Page] = []
+        self.tags: object = None
         self.notes = 0
 
     def _warn(self, message: str, name: str, line: int | None, code: str = "helm") -> None:
@@ -251,11 +265,12 @@ class _Render:
         """Return the chart's values with everything a person gave on top."""
         given: dict[str, Any] = {}
         for path in self.given.files:
-            given = _merged(_first(self._file(path)), given)
-        given = _merged(self.given.inline, given)
+            given = _merged(_first(self._file(path)), given, nulls=True)
+        given = _merged(self.given.inline, given, nulls=True)
         for key, value in self.given.settings.items():
             _put(given, key, value)
-        return cast("dict[str, Any]", hide_named(_merged(given, chart.values)))
+        whole = _merged(given, chart.values, parts=self._parts(chart))
+        return cast("dict[str, Any]", hide_named(whole))
 
     def _file(self, path: Path) -> str | None:
         try:
@@ -272,13 +287,42 @@ class _Render:
         listed = chart.about.get("dependencies")
         return [d for d in (listed if isinstance(listed, list) else []) if isinstance(d, dict)]
 
-    def _enabled(self, dependency: Mapping[str, Any], values: Mapping[str, Any]) -> bool:
+    def _parts(self, chart: _Chart) -> dict[str, _Chart | None]:
+        """Return the charts below a chart by the names that values are given under."""
+        listed = self._dependencies(chart)
+        named = {str(d.get("name")) for d in listed}
+        out: dict[str, _Chart | None] = {n: p for n, p in chart.parts.items() if n not in named}
+        for dependency in listed:
+            out[_called(dependency)] = self._part(chart, dependency)
+        return out
+
+    def _part(self, chart: _Chart, dependency: Mapping[str, Any]) -> _Chart | None:
+        """Return the chart of a dependency: from ``charts/``, or a directory of the stack."""
+        wanted = str(dependency.get("name"))
+        if wanted not in chart.parts:
+            found = self._local(chart, dependency)
+            if found is not None:
+                chart.parts[wanted] = found
+        return chart.parts.get(wanted)
+
+    def _whole(self, chart: _Chart, values: Mapping[str, Any], depth: int = 0) -> dict[str, Any]:
+        """Return values with the defaults of the charts below, which conditions look at too."""
+        out = dict(values)
+        for name, part in self._parts(chart).items() if depth < _MAX_DEPTH else ():
+            mine = values.get(name)
+            if part is not None and isinstance(mine, dict | None):
+                out[name] = self._whole(part, _merged(mine or {}, part.values), depth + 1)
+        return out
+
+    def _enabled(
+        self, dependency: Mapping[str, Any], values: Mapping[str, Any], tagged: object
+    ) -> bool:
         condition = dependency.get("condition")
         for path in str(condition).split(",") if condition else ():
             found = _at(values, path.strip())
             if isinstance(found, bool):
                 return found
-        tags, wanted = dependency.get("tags"), values.get("tags")
+        tags, wanted = dependency.get("tags"), tagged
         if isinstance(tags, list) and isinstance(wanted, dict):
             told = [wanted[t] for t in tags if isinstance(wanted.get(t), bool)]
             if told:
@@ -326,24 +370,35 @@ class _Render:
         subcharts: dict[str, Any] = {}
         named: list[tuple[str, _Chart, bool]] = []
         used: set[str] = set()
+        whole = self._whole(chart, values)
+        # Only the values of the chart that is installed switch tags, also those further down.
+        if depth == 0:
+            self.tags = values.get("tags")
+        own_tags = chart.values.get("tags")
+        tags = _merged(
+            self.tags if isinstance(self.tags, dict) else {},
+            own_tags if isinstance(own_tags, dict) else {},
+        )
         for dependency in self._dependencies(chart):
-            wanted = str(dependency.get("name"))
-            name = str(dependency.get("alias") or wanted)
-            part = chart.parts.get(wanted) or self._local(chart, dependency)
-            used.add(wanted)
-            if not self._enabled(dependency, values):
+            name = _called(dependency)
+            part = self._part(chart, dependency)
+            used.add(str(dependency.get("name")))
+            if not self._enabled(dependency, whole, tags):
                 continue
             if part is None:
                 self._missing(chart, dependency, name)
                 continue
-            self._import(dependency, part, values)
+            usual = chart.values.get(name)
+            theirs = _merged(usual if isinstance(usual, dict) else {}, part.values)
+            self._import(dependency, theirs, values)
             named.append((name, part, True))
         named += [(n, p, True) for n, p in chart.parts.items() if n not in used]
         shared = values.get("global")
         for name, part, _ in named if depth < _MAX_DEPTH else ():
             mine = values.get(name)
             given = dict(mine) if isinstance(mine, dict) else {}
-            inner = cast("dict[str, Any]", hide_named(_merged(given, part.values)))
+            merged = _merged(given, part.values, parts=self._parts(part))
+            inner = cast("dict[str, Any]", hide_named(merged))
             if isinstance(shared, dict):
                 own = inner.get("global")
                 inner["global"] = _merged(shared, own if isinstance(own, dict) else {})
@@ -371,13 +426,15 @@ class _Render:
         return context
 
     @staticmethod
-    def _import(dependency: Mapping[str, Any], part: _Chart, values: dict[str, Any]) -> None:
+    def _import(
+        dependency: Mapping[str, Any], theirs: Mapping[str, Any], values: dict[str, Any]
+    ) -> None:
         """Copy the subchart values that a dependency's ``import-values`` names."""
         for rule in dependency.get("import-values") or []:
             if isinstance(rule, str):
-                found, parent = _at(part.values, f"exports.{rule}"), ""
+                found, parent = _at(theirs, f"exports.{rule}"), ""
             elif isinstance(rule, dict):
-                found, parent = _at(part.values, str(rule.get("child"))), str(rule.get("parent"))
+                found, parent = _at(theirs, str(rule.get("child"))), str(rule.get("parent"))
             else:
                 continue
             if not isinstance(found, dict):
@@ -465,6 +522,11 @@ class _Render:
             data = {**item.data, "metadata": {**item.metadata, "namespace": space}}
             item = item.with_data(data) or item
         self.out.objects.append(item)
+
+
+def _called(dependency: Mapping[str, Any]) -> str:
+    """Return the name a dependency's values are given under."""
+    return str(dependency.get("alias") or dependency.get("name"))
 
 
 def _supported(wanted: str) -> bool:

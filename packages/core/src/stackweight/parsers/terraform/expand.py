@@ -24,10 +24,12 @@ from stackweight.parsers.terraform.hclvalues import (
     EvalError,
     HclValue,
     find_unknown,
+    to_number,
     to_string,
     type_name,
 )
 from stackweight.parsers.terraform.loader import BLOCK_MARKER, LABELS_KEY, BlockKind, RawBlock
+from stackweight.parsers.terraform.pointing import pointed_at
 from stackweight.parsers.terraform.scope import Preevaluated, Scope
 
 _EXPANSION_KEYS = ("count", "for_each")
@@ -47,6 +49,7 @@ class ExpandedInstance(BaseModel):
         count_expression: the source of that meta-argument.
         each_source: for ``for_each`` over a literal map, the source of this key's value, so
             references through ``each.value`` point at the right resource.
+        each_targets: the addresses that any value of the ``for_each`` map points at.
     """
 
     model_config = ConfigDict(arbitrary_types_allowed=True, extra="forbid")
@@ -59,6 +62,7 @@ class ExpandedInstance(BaseModel):
     count_attribute: str | None = None
     count_expression: Any = None
     each_source: Any = None
+    each_targets: frozenset[str] = frozenset()
 
 
 def instance_key(key: int | str | None) -> str:
@@ -96,7 +100,7 @@ def expand_resource(
     body = {k: v for k, v in block.body.items() if k not in _EXPANSION_KEYS}
     attribute = next((k for k in _EXPANSION_KEYS if k in block.body), None)
     if attribute is None:
-        return [_instance(address, None, scope, body, evaluator)]
+        return _single(address, scope, body, evaluator)
     expr = block.body[attribute]
     detail = evaluator.evaluate_detailed(expr, scope)
     keys = _keys(attribute, detail.value)
@@ -110,6 +114,7 @@ def expand_resource(
         inst = _instance(f"{address}[*]", None, placeholder, body, evaluator)
         return [inst.model_copy(update=_count_info(attribute, expr, keys))]
     out: list[ExpandedInstance] = []
+    pointed = frozenset(pointed_at(detail.value)) if attribute == "for_each" else frozenset()
     for key, value in keys:
         bound = (
             scope.child(count={"index": key})
@@ -117,11 +122,26 @@ def expand_resource(
             else scope.child(each={"key": key, "value": value})
         )
         inst = _instance(address + instance_key(key), key, bound, body, evaluator)
-        info = _count_info(attribute, expr, None)
+        info = {**_count_info(attribute, expr, None), "each_targets": pointed}
         if attribute == "for_each" and isinstance(expr, dict) and isinstance(key, str):
             info["each_source"] = expr.get(key)
         out.append(inst.model_copy(update=info))
     return out
+
+
+def _single(
+    address: str, scope: Scope, body: dict[str, Any], evaluator: TerraformEvaluator
+) -> list[ExpandedInstance]:
+    """Return the one instance, or none where OpenTofu's ``lifecycle.enabled`` is false."""
+    lifecycle = body.get("lifecycle")
+    switch = lifecycle[0].get("enabled") if isinstance(lifecycle, list) and lifecycle else None
+    if switch is None:
+        return [_instance(address, None, scope, body, evaluator)]
+    on = evaluator.evaluate(switch, scope)
+    if isinstance(on, Unknown):
+        inst = _instance(f"{address}[*]", None, scope, body, evaluator)
+        return [inst.model_copy(update=_count_info("lifecycle.enabled", switch, on))]
+    return [] if on in (False, "false") else [_instance(address, None, scope, body, evaluator)]
 
 
 def _count_info(attribute: str, expr: object, unknown: Unknown | None) -> dict[str, Any]:
@@ -147,7 +167,9 @@ def _keys(attribute: str, value: HclValue) -> list[tuple[int | str, HclValue]] |
     if nested is not None:
         return nested
     if attribute == "count":
-        if isinstance(value, bool) or not isinstance(value, int | float):
+        try:
+            value = to_number(value)
+        except EvalError:
             return Unknown.of(f"count must be a whole number, got {type_name(value)}")
         if value < 0 or int(value) != value:
             return Unknown.of(f"count must be a whole number of zero or more, got {value}")

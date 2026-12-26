@@ -7,6 +7,7 @@ renamed or moved to another framework is one resource. :func:`find_edits` lists 
 
 from __future__ import annotations
 
+import json
 import re
 from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
@@ -30,6 +31,8 @@ _FRAMEWORKS: Final[tuple[Framework, ...]] = (
     "ansible", "cloudformation", "cdk", "arm", "bicep", "kubernetes",
 )  # fmt: skip
 _MOST_LEAVES: Final = 12
+_MAX_DOCUMENT: Final = 200_000
+_BLOCK_NAMES: Final = ("device_name", "name", "key", "id")
 
 type Reader = Callable[[str, AttrValue], JSONValue]
 """Reads a value of the resource at an address, with the addresses in it renamed."""
@@ -249,7 +252,7 @@ def _reader(names: Mapping[str, str]) -> Reader:
 
 def _leaves(name: str, before: JSONValue, after: JSONValue) -> Iterator[tuple[str, Any, Any]]:
     """Yield the parts of a nested setting that differ, with their path."""
-    if before == after and type(before) is type(after):
+    if (before == after and type(before) is type(after)) or _same_document(before, after):
         return
     if isinstance(before, dict) and isinstance(after, dict):
         for key in sorted(before.keys() | after.keys()):
@@ -258,11 +261,48 @@ def _leaves(name: str, before: JSONValue, after: JSONValue) -> Iterator[tuple[st
     if isinstance(before, list) and isinstance(after, list) and len(before) == len(after):
         blocks = all(isinstance(v, dict | list) for v in (*before, *after))
         if blocks:
+            before = _in_order_of(before, after)
             for i, (a, b) in enumerate(zip(before, after, strict=True)):
                 yield from _leaves(name if len(before) == 1 else f"{name}[{i}]", a, b)
             return
     if before != after:
         yield name, before, after
+
+
+def _same_document(before: JSONValue, after: JSONValue) -> bool:
+    """Whether two texts are one JSON document, such as a policy with its keys in another order."""
+    if not isinstance(before, str) or not isinstance(after, str) or len(before) > _MAX_DOCUMENT:
+        return False
+    if not all(text.lstrip()[:1] in ("{", "[") for text in (before, after)):
+        return False
+    try:
+        return bool(json.loads(before) == json.loads(after))
+    except (ValueError, RecursionError):
+        return False
+
+
+def _in_order_of(before: list[Any], after: list[Any]) -> list[Any]:
+    """Return the blocks of a setting in the order that ``after`` has them.
+
+    The order of blocks such as disks says nothing. A block is the same one when all of it is
+    equal, or else when it has the same name.
+    """
+    left = [*before]
+    found: list[Any] = [None] * len(after)
+    for alike in (lambda a, b: a == b, lambda a, b: (n := _block_name(a)) and n == _block_name(b)):
+        for i, wanted in enumerate(after):
+            if found[i] is None:
+                at = next((j for j, block in enumerate(left) if alike(block, wanted)), None)
+                found[i] = left.pop(at) if at is not None else None
+    rest = iter(left)
+    return [block if block is not None else next(rest) for block in found]
+
+
+def _block_name(block: Any) -> str | None:  # noqa: ANN401
+    if not isinstance(block, dict):
+        return None
+    found = (block.get(key) for key in _BLOCK_NAMES)
+    return next((name for name in found if isinstance(name, str) and name), None)
 
 
 def _where(resource: Resource, name: str) -> tuple[str | None, int | None]:

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
+from pathlib import Path
 
 import pytest
 from support.history import (
@@ -18,6 +19,10 @@ from support.history import (
 from stackweight.estimate.model import ResourceState
 from stackweight.history.explain import explain, resource_history
 from stackweight.history.model import Change, Step
+from stackweight.history.version import Version
+from stackweight.models.parsed_stack import ParsedStack
+from stackweight.parsers.base import ParseOptions
+from stackweight.parsers.registry import parse_stack
 
 DB = "aws_db_instance.primary"
 LOGS = "aws_cloudwatch_log_group.api"
@@ -89,6 +94,45 @@ def test_a_changed_setting_says_what_changed() -> None:
     assert resource.steps == [step.id]
 
 
+def test_a_free_template_gets_the_blame_for_what_its_servers_cost(tmp_path: Path) -> None:
+    def group(folder: str, size: str, more: str = "") -> Version:
+        (tmp_path / folder).mkdir()
+        (tmp_path / folder / "main.tf").write_text(
+            f"""
+            provider "aws" {{ region = "ap-south-1" }}
+            resource "aws_launch_template" "web" {{
+              image_id      = "ami-1"
+              instance_type = "{size}"
+            }}
+            resource "aws_autoscaling_group" "web" {{
+              min_size         = 2
+              max_size         = 2
+              desired_capacity = 2
+              launch_template {{ id = aws_launch_template.web.id }}
+            }}
+            {more}
+            """,
+            encoding="utf-8",
+        )
+        return version(parse_stack(tmp_path / folder, ParseOptions()))
+
+    vpcs = "".join(
+        f'resource "aws_vpc" "v{i}" {{ cidr_block = "10.{i}.0.0/16" }}\n' for i in (1, 2)
+    )
+    before, after = group("a", "m6i.large"), group("b", "c6i.large", vpcs)
+    change = explain(before, after)
+    assert_adds_up(change)
+    (cause,) = steps(change, "change")
+    (moved,) = steps(change, "follow")
+    assert cause.why == "instance_type: m6i.large to c6i.large"
+    assert moved.caused_by == cause.id
+    assert moved.title == "web costs less"
+    assert moved.why.startswith("Instance hours: $0.1")
+    assert moved.why.endswith(" per hour")
+    back = explain(after, before)
+    assert [s.title for s in steps(back, "follow")] == ["web costs more"]
+
+
 def test_the_load_definition_is_a_cause_of_its_own() -> None:
     before = version(shop(), shop_load())
     after = version(shop(), shop_load(uploads_per_user="0.3", orders_per_user="0.1"))
@@ -145,6 +189,34 @@ def test_the_order_of_files_does_not_matter() -> None:
     one = explain(version(shop(), shop_load()), version(after, shop_load()))
     two = explain(version(shop(), shop_load()), version(turned, shop_load()))
     assert one == two
+
+
+def test_the_order_of_blocks_does_not_matter() -> None:
+    def disks(*blocks: tuple[str, int]) -> ParsedStack:
+        listed = [{"device_name": name, "volume_size": size} for name, size in blocks]
+        return changed(shop(), "aws_instance.api[0]", ebs_block_device=listed)
+
+    before = version(disks(("/dev/sdf", 100), ("/dev/sdg", 8), ("/dev/sdh", 20)))
+    turned = explain(before, version(disks(("/dev/sdh", 20), ("/dev/sdf", 100), ("/dev/sdg", 8))))
+    assert turned.steps == []
+    assert turned.resources == []
+    grown = explain(before, version(disks(("/dev/sdg", 8), ("/dev/sdh", 50), ("/dev/sdf", 100))))
+    (step,) = grown.steps
+    assert [(a.name, a.before, a.after) for a in step.attributes] == [
+        ("ebs_block_device[1].volume_size", 20, 50)
+    ]
+
+
+def test_the_order_of_keys_in_a_json_text_does_not_matter() -> None:
+    def policy(text: str) -> ParsedStack:
+        return changed(shop(), "aws_sqs_queue.jobs", policy=text)
+
+    before = version(policy('{"Version": "1", "Statement": [{"Effect": "Allow", "Action": "a"}]}'))
+    turned = policy('{"Statement":[{"Action":"a","Effect":"Allow"}],"Version":"1"}')
+    assert explain(before, version(turned)).resources == []
+    other = policy('{"Statement":[{"Action":"b","Effect":"Allow"}],"Version":"1"}')
+    (resource,) = explain(before, version(other)).resources
+    assert [a.name for a in resource.attributes] == ["policy"]
 
 
 def test_a_rename_is_not_an_edit() -> None:

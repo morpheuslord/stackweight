@@ -253,6 +253,7 @@ def spot_at_night() -> Stack:
                 "sku": "Standard_D2s_v5",
                 "instances": 2,
                 "os_disk": disk,
+                "data_disk": [disk[0], disk[0]],
             },
             "azurerm_linux_virtual_machine_scale_set.night": {
                 "sku": "Standard_D2s_v5",
@@ -265,6 +266,8 @@ def spot_at_night() -> Stack:
         bill={
             ("azurerm_linux_virtual_machine_scale_set.web", "vm_hours"): 2 * HOURS * usd("0.096"),
             ("azurerm_linux_virtual_machine_scale_set.web", "os_disk_months"): 2 * usd("19.71"),
+            ("azurerm_linux_virtual_machine_scale_set.web", "data_disk_0_months"): 2 * usd("19.71"),
+            ("azurerm_linux_virtual_machine_scale_set.web", "data_disk_1_months"): 2 * usd("19.71"),
             ("azurerm_linux_virtual_machine_scale_set.night", "spot_vm_hours"): usd("2.5")
             * HOURS
             * usd("0.020266"),

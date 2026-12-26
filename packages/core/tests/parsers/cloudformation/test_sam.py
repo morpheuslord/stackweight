@@ -129,6 +129,20 @@ def test_api_events_make_one_shared_api(tmp_path: Path) -> None:
     assert types(stack).count("aws_api_gateway_stage") == 1
 
 
+def test_a_function_left_out_adds_no_route(tmp_path: Path) -> None:
+    function = "{Type: AWS::Serverless::Function, %sProperties: {Events: {E: {Type: %s, %s}}}}"
+    kinds = {"Api": "aws_api_gateway_rest_api", "HttpApi": "aws_apigatewayv2_api"}
+    for kind, type_ in kinds.items():
+        kept = function % ("", kind, "Properties: {Path: /kept, Method: get}")
+        gone = function % ("Condition: Never, ", kind, "Properties: {Path: /gone, Method: get}")
+        text = f"{HEAD}Conditions: {{Never: !Equals [a, b]}}\nResources:\n"
+        stack = parse(tmp_path / kind, f"{text}  Kept: {kept}\n  Gone: {gone}\n")
+        assert stack.unknowns == []
+        (api,) = (r for r in stack.resources if r.type == type_)
+        assert "/kept" in str(api.attributes["body"].value)
+        assert "Gone" not in str(api.attributes["body"])
+
+
 def test_provisioned_concurrency_and_other_types(tmp_path: Path) -> None:
     files = {
         "template.yaml": """

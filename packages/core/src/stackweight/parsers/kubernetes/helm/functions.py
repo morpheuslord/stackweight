@@ -17,9 +17,11 @@ import posixpath
 import re
 import zlib
 from collections.abc import Callable
+from decimal import ROUND_HALF_UP, Context, Decimal
 from functools import cmp_to_key
+from html import escape
 from typing import Any, Final
-from urllib.parse import quote, urlsplit
+from urllib.parse import quote_plus, urlsplit
 
 from stackweight.characters import load_json
 from stackweight.parsers.kubernetes.documents import read_documents
@@ -67,6 +69,20 @@ def _dict(value: object) -> dict[str, Any]:
     raise _fail(message)
 
 
+_WHOLE: Final = re.compile(r"[+-]?(?:0[xX][0-9a-fA-F_]+|0[bB][01_]+|0[oO]?[0-7_]+|[1-9][0-9_]*|0)")
+
+
+def _whole_text(text: str) -> int:
+    """Read a text as Go does: ``010`` is octal and anything but a whole number is 0."""
+    text = re.sub(r"\.0+$", "", text)
+    if len(text) >= 40 or _WHOLE.fullmatch(text) is None:
+        return 0
+    try:
+        return int(re.sub(r"^([+-]?)0(?=[0-7_])", r"\g<1>0o", text), 0)
+    except ValueError:  # an underscore out of place
+        return 0
+
+
 def _int(value: object) -> int:
     if isinstance(value, bool):
         return int(value)
@@ -74,15 +90,12 @@ def _int(value: object) -> int:
         return value
     if isinstance(value, float):
         return int(value) if math.isfinite(value) else 0
-    text = shown(value).strip()
-    try:
-        return int(text, 0) if len(text) < 40 else 0
-    except ValueError:
-        try:
-            number = float(text)
-        except ValueError:
-            return 0
-        return int(number) if math.isfinite(number) else 0
+    return _whole_text(value) if isinstance(value, str) else 0
+
+
+def _atoi(value: object) -> int:
+    text = shown(value)
+    return int(text) if re.fullmatch(r"[+-]?[0-9]{1,18}", text) else 0
 
 
 def _float(value: object) -> float:
@@ -95,6 +108,30 @@ def _float(value: object) -> float:
 
 
 # Texts
+
+
+def _json(value: object) -> str:
+    """Write JSON as Go does, with the marks of HTML as escapes."""
+    return re.sub(r"[<>&]", lambda m: f"\\u{ord(m[0]):04x}", to_json(value))
+
+
+def _to_text(value: object) -> str:
+    """Return a value as Go's ``%v`` writes it; charts compare a missing one with ``<nil>``."""
+    return "<nil>" if value is None else shown(value)
+
+
+def _print(*items: object) -> str:
+    """Join values as Go's ``print`` does: with a space between two that are not texts."""
+    out = ""
+    for index, item in enumerate(items):
+        if index and not isinstance(item, str) and not isinstance(items[index - 1], str):
+            out += " "
+        out += _to_text(item)
+    return out
+
+
+def _html(text: str) -> str:
+    return escape(text).replace("&#x27;", "&#39;").replace("&quot;", "&#34;")
 
 
 def _trunc(size: object, text: object) -> str:
@@ -135,6 +172,11 @@ def _words(text: object) -> list[str]:
 def _camel(text: object) -> str:
     value = shown(text)
     return "".join(p[:1].upper() + p[1:] for p in re.split(r"[_\- ]+", value))
+
+
+def _title(text: object) -> str:
+    """Raise the first letter after anything that is not a letter, digit or underscore."""
+    return re.sub(r"(?<!\w)\w", lambda m: m[0].upper(), shown(text))
 
 
 def _quoted(*items: object) -> str:
@@ -230,11 +272,39 @@ def _regex_split(pattern: object, text: object, count: object) -> list[Any]:
 # Numbers
 
 
+_EXACT: Final = Context(prec=800, rounding=ROUND_HALF_UP)
+_PLACES: Final = Decimal(1).scaleb(-16)
+
+
+def _decimal(value: object) -> Decimal:
+    number = _float(value)
+    if not math.isfinite(number):
+        message = f"{shown(value)[:40]!r} is not a number to calculate with"
+        raise _fail(message)
+    return Decimal(repr(number))
+
+
+def _exactly(step: Callable[[Decimal, Decimal], Decimal], *numbers: object) -> float:
+    """Calculate with decimals from left to right, as Sprig does: 0.29 times 100 is 29."""
+    first, *rest = map(_decimal, numbers)
+    for number in rest:
+        first = step(first, number)
+    return float(first)
+
+
+def _quotient(left: Decimal, right: Decimal) -> Decimal:
+    if not right:
+        message = "a number is divided by zero"
+        raise _fail(message)
+    return _EXACT.quantize(_EXACT.divide(left, right), _PLACES)  # what Sprig's library keeps
+
+
 def _round(value: object, places: object, half: object = 0.5) -> float:
     factor = 10.0 ** max(-15, min(_int(places), 15))
     scaled = _float(value) * factor
     whole = math.floor(scaled)
-    return (whole + (1 if scaled - whole >= _float(half) else 0)) / factor
+    # Sprig looks at the part behind the point with its sign, so it rounds -1.5 to -2.
+    return (whole + (1 if math.modf(scaled)[0] >= _float(half) else 0)) / factor
 
 
 def _until(count: object) -> list[Any]:
@@ -377,6 +447,12 @@ def _dig(*items: object) -> object:
 
 
 def _merge_into(target: dict[str, Any], other: dict[str, Any], *, over: bool, depth: int) -> None:
+    """Add ``other`` to ``target`` as Sprig's ``merge`` and ``mergeOverwrite`` do.
+
+    Without ``over`` only what ``target`` lacks or has empty is filled in. With it every key of
+    ``other`` counts, also ``false``, 0 and an empty text
+    (https://masterminds.github.io/sprig/dicts.html).
+    """
     if depth > 80:
         message = "a value is too large"
         raise _fail(message)
@@ -384,7 +460,7 @@ def _merge_into(target: dict[str, Any], other: dict[str, Any], *, over: bool, de
         old = target.get(key)
         if isinstance(old, dict) and isinstance(value, dict) and old is not value:
             _merge_into(old, value, over=over, depth=depth + 1)
-        elif (over and not is_empty(value)) or is_empty(old):
+        elif over or (value is not None and is_empty(old)):
             target[key] = value
 
 
@@ -422,7 +498,7 @@ def _keys(*maps: object) -> list[Any]:
 
 
 def _sorted_text(items: object) -> list[Any]:
-    return sorted(shown(i) for i in _list(items))
+    return sorted(shown(i) for i in _list(items) if i is not None)
 
 
 def _unique(items: object) -> list[Any]:
@@ -447,6 +523,27 @@ def _concat(*lists: object) -> list[Any]:
 def _chunk(size: object, items: object) -> list[Any]:
     step, found = max(1, _int(size)), _list(items)
     return [found[i : i + step] for i in range(0, len(found), step)]
+
+
+# Paths, as Go reads them
+
+
+def _clean(path: object) -> str:
+    return re.sub(r"^//", "/", posixpath.normpath(shown(path) or "."))
+
+
+def _base(path: object) -> str:
+    text = shown(path)
+    return posixpath.basename(text.rstrip("/")) or ("/" if text else ".")
+
+
+def _dir(path: object) -> str:
+    return _clean(posixpath.dirname(shown(path)))
+
+
+def _extension(path: object) -> str:
+    _, dot, after = shown(path).rpartition("/")[2].rpartition(".")
+    return dot + after if dot else ""
 
 
 # Kinds
@@ -600,7 +697,7 @@ FUNCTIONS: Final[dict[str, Callable[..., object]]] = {
     "eq": _equal,
     "ge": lambda a, b: _order(a, b) >= 0,
     "gt": lambda a, b: _order(a, b) > 0,
-    "html": lambda *a: "".join(map(shown, a)),
+    "html": lambda *a: _html(_print(*a)),
     "index": _index,
     "js": lambda *a: json.dumps("".join(map(shown, a)))[1:-1],
     "le": lambda a, b: _order(a, b) <= 0,
@@ -608,11 +705,11 @@ FUNCTIONS: Final[dict[str, Callable[..., object]]] = {
     "lt": lambda a, b: _order(a, b) < 0,
     "ne": lambda a, b: not same(a, b),
     "not": is_empty,
-    "print": lambda *a: "".join(map(shown, a)),
+    "print": _print,
     "printf": lambda f, *a: sprintf(shown(f), a),
-    "println": lambda *a: " ".join(map(shown, a)) + "\n",
+    "println": lambda *a: " ".join(map(_to_text, a)) + "\n",
     "slice": _slice,
-    "urlquery": lambda *a: quote("".join(map(shown, a)), safe=""),
+    "urlquery": lambda *a: quote_plus(_print(*a), safe=""),
     # Texts
     "abbrev": _abbrev,
     "abbrevboth": lambda _, width, text: _abbrev(width, text),
@@ -641,9 +738,9 @@ FUNCTIONS: Final[dict[str, Callable[..., object]]] = {
     "squote": _single,
     "substr": _substr,
     "swapcase": lambda text: shown(text).swapcase(),
-    "title": lambda text: re.sub(r"(?<!\S)\S", lambda m: m[0].upper(), shown(text)),
-    "toString": shown,
-    "toStrings": lambda items: [shown(i) for i in _list(items)],
+    "title": _title,
+    "toString": _to_text,
+    "toStrings": lambda items: [shown(i) for i in _list(items) if i is not None],
     "trim": lambda text: shown(text).strip(),
     "trimAll": lambda marks, text: shown(text).strip(shown(marks)),
     "trimPrefix": lambda part, text: shown(text).removeprefix(shown(part)),
@@ -665,13 +762,13 @@ FUNCTIONS: Final[dict[str, Callable[..., object]]] = {
     # Numbers
     "add": lambda *a: sum(map(_int, a)),
     "add1": lambda a: _int(a) + 1,
-    "add1f": lambda a: _float(a) + 1,
-    "addf": lambda *a: sum(map(_float, a)),
-    "atoi": _int,
+    "add1f": lambda a: _exactly(_EXACT.add, a, 1),
+    "addf": lambda *a: _exactly(_EXACT.add, 0, *a),
+    "atoi": _atoi,
     "biggest": lambda *a: max(map(_int, a)),
     "ceil": lambda a: float(math.ceil(_float(a))),
     "div": _divide,
-    "divf": lambda a, b: _float(a) / _float(b) if _float(b) else 0.0,
+    "divf": lambda a, *b: _exactly(_quotient, a, *b),
     "float64": _float,
     "floor": lambda a: float(math.floor(_float(a))),
     "int": _int,
@@ -682,11 +779,11 @@ FUNCTIONS: Final[dict[str, Callable[..., object]]] = {
     "minf": lambda *a: min(map(_float, a)),
     "mod": _modulo,
     "mul": _multiply,
-    "mulf": lambda *a: math.prod(map(_float, a)),
+    "mulf": lambda a, *b: _exactly(_EXACT.multiply, a, *b),
     "round": _round,
     "seq": _seq,
     "sub": lambda a, b: _int(a) - _int(b),
-    "subf": lambda a, b: _float(a) - _float(b),
+    "subf": lambda a, *b: _exactly(_EXACT.subtract, a, *b),
     "toDecimal": lambda text: int(shown(text), 8) if shown(text).isdigit() else 0,
     "until": _until,
     "untilStep": _until_step,
@@ -749,23 +846,23 @@ FUNCTIONS: Final[dict[str, Callable[..., object]]] = {
     "fromJsonArray": _from_json,
     "fromYaml": _from_yaml,
     "fromYamlArray": _from_yaml_array,
-    "toJson": to_json,
+    "toJson": _json,
     "toPrettyJson": lambda value: to_json(value, indent=2),
     "toRawJson": to_json,
     "toToml": _toml,
     "toYaml": to_yaml,
     "toYamlPretty": to_yaml,
     # Versions, paths and addresses
-    "base": lambda path: posixpath.basename(shown(path).rstrip("/")) or ".",
-    "clean": lambda path: posixpath.normpath(shown(path) or "."),
-    "dir": lambda path: posixpath.dirname(shown(path)) or ".",
-    "ext": lambda path: posixpath.splitext(shown(path))[1],
+    "base": _base,
+    "clean": _clean,
+    "dir": _dir,
+    "ext": _extension,
     "getHostByName": lambda _: "",
     "isAbs": lambda path: shown(path).startswith("/"),
-    "osBase": lambda path: posixpath.basename(shown(path)) or ".",
-    "osClean": lambda path: posixpath.normpath(shown(path) or "."),
-    "osDir": lambda path: posixpath.dirname(shown(path)) or ".",
-    "osExt": lambda path: posixpath.splitext(shown(path))[1],
+    "osBase": _base,
+    "osClean": _clean,
+    "osDir": _dir,
+    "osExt": _extension,
     "osIsAbs": lambda path: shown(path).startswith("/"),
     "semver": _semver,
     "semverCompare": lambda wanted, version: meets(shown(wanted), shown(version)),

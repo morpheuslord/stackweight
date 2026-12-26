@@ -189,6 +189,38 @@ output g object = loadDirectoryFileInfo('data')[0]
             "g": {"relativePath": "data/a.txt", "baseName": "a.txt", "extension": ".txt"},
         }
 
+    def test_yaml_is_read_as_version_1_2(self, tmp_path: Path) -> None:
+        """``on`` and ``no`` are true and false only in YAML 1.1, which Bicep does not read."""
+        text = """output a object = loadYamlContent('c.yaml')
+output b array = filter(loadYamlContent('c.yaml').rows, row => row.on)
+"""
+        data = """on: true
+country: no
+time: 12:30:00
+day: 2024-01-31
+port: 010
+mode: 0o17
+empty:
+rows:
+  - {name: a, on: true}
+  - {name: b, on: false}
+"""
+        directory = write(tmp_path, {"main.bicep": text, "c.yaml": data})
+        found = outputs(directory, "main.bicep")
+        rows = found["a"].pop("rows")
+        assert found == {
+            "a": {
+                "on": True,
+                "country": "no",
+                "time": "12:30:00",
+                "day": "2024-01-31",
+                "port": 10,
+                "mode": 15,
+                "empty": None,
+            },
+            "b": [rows[0]],
+        }
+
     def test_files_outside_the_stack_are_not_read(self, tmp_path: Path) -> None:
         (tmp_path / "secret.txt").write_text("top secret")
         text = f"""
@@ -528,3 +560,50 @@ resource ok '{STORAGE}' = {{
         stack = run(tmp_path, "\x00\x01 this { is not ] bicep ''' \n" * 20)
         assert stack.resources == []
         assert stack.warnings
+
+
+def test_an_existing_resource_asks_for_nothing(tmp_path: Path) -> None:
+    """The template only names it: its size and kind are not gaps a person could fill."""
+    text = """resource disk 'Microsoft.Compute/disks@2024-03-02' existing = {
+  name: 'made-elsewhere'
+}
+resource ip 'Microsoft.Network/publicIPAddresses@2024-05-01' existing = {
+  name: 'made-elsewhere'
+}
+"""
+    stack = parse(write(tmp_path, {"main.bicep": text}), "main.bicep")
+    assert [u for u in stack.unknowns if u.address] == []
+    assert "disk_size_gb" not in only(stack, "azurerm_managed_disk").attributes
+    assert "allocation_method" not in only(stack, "azurerm_public_ip").attributes
+
+
+def test_a_resource_deployed_again_is_still_one(tmp_path: Path) -> None:
+    """Azure knows a resource by its id: the second deployment changes the first one's result."""
+    module = """param name string
+param size int
+param unique string = newGuid()
+resource disk 'Microsoft.Compute/disks@2024-03-02' = {
+  name: name
+  location: 'eastus'
+  sku: { name: 'Premium_LRS' }
+  properties: { diskSizeGB: size, creationData: { createOption: 'Empty' } }
+}
+resource other 'Microsoft.Compute/disks@2024-03-02' = {
+  name: 'disk-${unique}'
+  location: 'eastus'
+  sku: { name: 'Premium_LRS' }
+  properties: { diskSizeGB: 32, creationData: { createOption: 'Empty' } }
+}
+"""
+    main = """module a 'disk.bicep' = { name: 'a', params: { name: 'data', size: 128 } }
+module b 'disk.bicep' = { name: 'b', params: { name: 'data', size: 256 } }
+module c 'disk.bicep' = {
+  name: 'c'
+  scope: resourceGroup('two')
+  params: { name: 'data', size: 64 }
+}
+"""
+    files = {"main.bicep": main, "disk.bicep": module}
+    stack = parse(write(tmp_path, files), "main.bicep")
+    sizes = [r.attributes["disk_size_gb"].value for r in stack.resources]
+    assert sorted(sizes) == [32, 32, 32, 64, 256]

@@ -81,8 +81,8 @@ like ones are taken together; the lines still add up.
 
 Resources are matched even when their address changed. A resource moved to a module, renamed, or
 written again in another framework is the same one when its kind, its name in the cloud, its settings
-and its neighbours say so. The last line then says how many have another address. The order of files
-never matters.
+and its neighbours say so. The last line then says how many have another address. The order of files,
+of blocks such as disks, and of keys never matters.
 
 The load part shows how many users each version holds before a limit is reached, what is full first,
 and which edits helped or made it worse. It needs `--load`, and a count driver named for people, such as

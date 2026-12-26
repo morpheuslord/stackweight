@@ -142,3 +142,26 @@ def test_a_broken_template_is_still_reported(tmp_path: Path) -> None:
     assert warning.origin.file == "azuredeploy.json"
     line = next(i for i, x in enumerate(text.splitlines(), 1) if "[," in x)
     assert warning.origin.line == line
+
+
+def test_a_template_used_as_a_bicep_module_is_not_a_root(tmp_path: Path) -> None:
+    link = {
+        "type": "Microsoft.Resources/deployments",
+        "apiVersion": "2022-09-01",
+        "name": "linked",
+        "properties": {"mode": "Incremental", "templateLink": {"relativePath": "more.json"}},
+    }
+    used = template("[parameters('name')]", parameters={"name": {"type": "string"}})
+    used["resources"].append(link)
+    write(
+        tmp_path,
+        {
+            "main.bicep": "module a './modules/a.json' = { name: 'a', params: { name: 'one' } }\n",
+            "modules/a.json": used,
+            "modules/more.json": template("two"),
+            "other.json": template("three"),
+        },
+    )
+    assert roots(tmp_path) == {"bicep": ["main.bicep"], "arm": ["other.json"]}
+    names = sorted(str(r.name) for r in parse_stack(tmp_path, ParseOptions()).resources)
+    assert len(names) == 3

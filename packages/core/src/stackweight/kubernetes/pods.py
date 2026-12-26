@@ -365,8 +365,10 @@ def _placing(spec: Mapping[str, Any], labels: Mapping[str, JSONValue]) -> Facts:
         for rule in mappings(apart)
         if _selects(rule.get("labelSelector"), labels)
     }
+    # On the node's own network every port of a container is a port of the node.
+    on_node = spec.get("hostNetwork") is True
     ports = any(
-        p.get("hostPort")
+        p.get("hostPort") or (on_node and p.get("containerPort"))
         for c in mappings(spec.get("containers"))
         for p in mappings(c.get("ports"))
     )

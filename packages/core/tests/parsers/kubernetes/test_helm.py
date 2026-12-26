@@ -65,24 +65,49 @@ def write(text: str, values: object = None) -> str:
         ("{{ $x := 1 }}{{ if true }}{{ $x = 2 }}{{ $y := 3 }}{{ end }}{{ $x }}", "2"),
         ("{{ define `n` }}[{{ .a }}]{{ end }}{{ template `n` (dict `a` 1) }}", "[1]"),
         ("{{ define `n` }}x\ny{{ end }}k:{{ include `n` . | nindent 2 }}", "k:\n  x\n  y"),
+        ("{{ define `n` }}{{ .Values.missing }}{{ end }}{{ if include `n` . }}[{{ include `n` . }}]"
+         "{{ end }}{{ tpl `{{ .Values.none }}` . | len }}", "[]0"),
         ("{{ block `n` .Values }}{{ .name }}{{ end }}", "web"),
         ("{{ tpl `{{ .Values.name }}!` . }}", "web!"),
+        ("{{ if ne (toString .Values.missing) `<nil>` }}set{{ else }}not set{{ end }}", "not set"),
+        ("{{ print 1 2 `a` true nil }} {{ toStrings (list 1 nil) }}{{ sortAlpha (list `b` nil) }}",
+         "1 2atrue <nil> [1][b]"),
         ("{{ .Values.list }} {{ .Values.map }}", "[b a c] map[x:1 y:2]"),
         ("{{ printf `%05.1f|%-4s|%4d|%q|%v|%t|%%|%x` 2.25 `a` 7 `q` .Values.list true 255 }}",
          "002.2|a   |   7|\"q\"|[b a c]|true|%|ff"),
+        ("{{ printf `%[2]s-%[1]s` `a` `b` }} {{ printf `%T|% d|%#x|%q` `c` 5 255 (list `a`) }}",
+         'b-a string| 5|0xff|["a"]'),
+        ("{{ title `foo-bar a_b` }} {{ round -1.5 0 }} {{ round 2.5 0 }}", "Foo-Bar A_b -2 3"),
+        ("{{ toJson (dict `a` `<b>`) }}{{ html `<a>` }}{{ urlquery `a b&` }}",
+         '{"a":"\\u003cb\\u003e"}&lt;a&gt;a+b%26'),
+        ("{{ base `/` }} {{ ext `.env` }} {{ dir `//a/b/` }} {{ base `` }} {{ dir `a` }}",
+         "/ .env /a/b . ."),
         ("{{ ternary `a` `b` .Values.on }}{{ coalesce `` nil `c` }}", "ac"),
         ("{{ index .Values.list 1 }}{{ index .Values.deep `a` `b` }}", "ac"),
         ("{{ dig `a` `z` `none` .Values.deep }}", "none"),
         ("{{ list 3 1 2 | join `,` }}{{ sortAlpha .Values.list | first }}", "3,1,2a"),
         ("{{ add 1 2 3 }}{{ sub 5 7 }}{{ div 7 2 }}{{ mod 7 4 }}{{ mul 2 3 }}", "6-2336"),
         ("{{ 1.0 }} {{ 1e3 }} {{ 0x10 }} {{ .Values.ratio }}", "1 1000 16 0.5"),
+        ("{{ range list `42` `42.0` `-7` `010` `0x1F` `1_000` `4.7` `1e3` ` 5` `08` `5m` nil }}"
+         "{{ int . }} {{ end }}", "42 42 -7 8 31 1000 0 0 0 0 0 0 "),
+        ("{{ atoi `010` }} {{ atoi `4.0` }} {{ add `2` 3.9 true }}", "10 0 6"),
+        ("{{ int (mulf 0.29 100) }} {{ floor (divf 0.3 0.1) }} {{ addf 0.1 0.2 }}", "29 3 0.3"),
+        ("{{ subf 5 1 2.5 }} {{ divf 1 3 }} {{ mulf 1.1 1.1 2 }}", "1.5 0.3333333333333333 2.42"),
         ("{{ trunc 3 `abcdef` }}{{ trunc -2 `abcdef` }}{{ trimSuffix `-` `x-` }}", "abcefx"),
         ("{{ `Some Name` | kebabcase }} {{ `a-b_c` | camelcase }}", "some-name ABC"),
         ("{{ regexReplaceAll `a(x*)b` `-ab-axxb-` `${1}W` }}", "-W-xxW-"),
+        ("{{ regexReplaceAll `(?P<n>a)|b` `ab` `<$n$2$1W$$\\1>` }}", "<a$\\1><$\\1>"),
         ("{{ regexMatch `^[a-z]+$` `web` }}{{ regexFind `[0-9]+` `ab12` }}", "true12"),
         ("{{ hasKey .Values.map `x` }}{{ has `a` .Values.list }}", "truetrue"),
         ("{{ $m := merge (dict `a` 1) (dict `a` 2 `b` 3) }}{{ $m.a }}{{ $m.b }}", "13"),
         ("{{ $m := mergeOverwrite (dict `a` 1) (dict `a` 2) }}{{ $m.a }}", "2"),
+        ("{{ mergeOverwrite (dict `on` true `n` 3 `t` `x`) (dict `on` false `n` 0 `t` ``) }}",
+         "map[n:0 on:false t:]"),
+        ("{{ mergeOverwrite (dict `a` (dict `b` 1 `c` 2)) (dict `a` (dict `b` 0) `l` list) }}",
+         "map[a:map[b:0 c:2] l:[]]"),
+        ("{{ mergeOverwrite (dict `a` (dict `b` 1)) (dict `a` dict) (dict `c` nil) }}",
+         "map[a:map[b:1] c:<nil>]"),
+        ("{{ merge (dict `a` 0 `b` false) (dict `a` 1 `b` nil `c` nil) }}", "map[a:1 b:false]"),
         ("{{ kindIs `map` .Values.map }}{{ kindOf .Values.name }}", "truestring"),
         ("{{ `aGk=` | b64dec }}{{ `hi` | b64enc }}", "hiaGk="),
         ("{{ `a` | sha256sum | trunc 8 }}", "ca978112"),
@@ -285,6 +310,48 @@ def test_conditions_tags_aliases_and_globals(tmp_path: Path) -> None:
     }
     found = render(files(tmp_path, texts))
     assert [o.name for o in found.objects] == ["second-blue-prod"]
+
+
+def test_conditions_and_imports_see_the_defaults_of_a_subchart(tmp_path: Path) -> None:
+    """A part that its own values switch off stays off, and its tags are the whole chart's."""
+    inner = "apiVersion: v2\nname: deep\nversion: 1.0.0\n"
+    texts = {
+        "Chart.yaml": ONE
+        + "dependencies:\n"
+        + "- {name: dark, version: 1.0.0, condition: dark.enabled}\n"
+        + "- {name: lit, version: 1.0.0, condition: 'no,lit.enabled', import-values: [size]}\n",
+        "values.yaml": "tags: {extra: false}\nlit: {exports: {size: {cpu: 2}}}\n",
+        "templates/p.yaml": POD % "{{ .Values.cpu }}-{{ .Values.memory }}",
+        "charts/dark/Chart.yaml": inner.replace("deep", "dark"),
+        "charts/dark/values.yaml": "enabled: false\n",
+        "charts/dark/templates/p.yaml": POD % "dark",
+        "charts/lit/Chart.yaml": inner.replace("deep", "lit")
+        + "dependencies: [{name: deep, version: 1.0.0, tags: [extra]}]\n",
+        "charts/lit/values.yaml": "enabled: true\nexports: {size: {cpu: 1, memory: 4}}\n",
+        "charts/lit/templates/p.yaml": POD % "lit",
+        "charts/lit/charts/deep/Chart.yaml": inner,
+        "charts/lit/charts/deep/templates/p.yaml": POD % "deep",
+    }
+    found = render(files(tmp_path, texts))
+    assert sorted(o.name for o in found.objects) == ["2-4", "lit"]
+
+
+def test_null_takes_a_default_away(tmp_path: Path) -> None:
+    """In any values file or setting, for the chart and for the charts below it."""
+    show = POD % "x{{ range $k, $v := .Values }}{{ if ne $k `global` }}-{{ $k }}{{ end }}{{ end }}"
+    texts = {
+        "Chart.yaml": ONE,
+        "values.yaml": "a: 1\nb: 1\nc: 1\nkeep: 1\nsub: {b: 2}\n",
+        "first.yaml": "a: null\nb: 5\n",
+        "second.yaml": "b: null\nsub: {a: null, b: null}\n",
+        "templates/p.yaml": show,
+        "charts/sub/Chart.yaml": "apiVersion: v2\nname: sub\nversion: 1.0.0\n",
+        "charts/sub/values.yaml": "a: 1\nb: 1\nkeep: 1\n",
+        "charts/sub/templates/p.yaml": show,
+    }
+    root = files(tmp_path, texts)
+    given = ChartValues(files=[root / "first.yaml", root / "second.yaml"], settings={"c": None})
+    assert sorted(o.name for o in render(root, given).objects) == ["x-keep", "x-keep-sub"]
 
 
 def test_packed_dependency(tmp_path: Path) -> None:

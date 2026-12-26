@@ -127,6 +127,39 @@ patches:
     assert warning.origin is not None and warning.origin.file == "over/kustomization.yaml"
 
 
+def test_one_port_of_a_service_is_deleted(tmp_path: Path) -> None:
+    """Ports of a Service go by ``port``, not by the ``containerPort`` of a container."""
+    base = BASE | {
+        "base/web.yaml": WEB.replace("ports: [{port: 80}]", "ports: [{port: 80}, {port: 443}]")
+    }
+    over = """\
+resources: [../base]
+patches:
+  - patch: |-
+      apiVersion: v1
+      kind: Service
+      metadata: {name: web}
+      spec: {ports: [{port: 443, $patch: delete}]}
+"""
+    found = build(tmp_path, base | {"over/kustomization.yaml": over})
+    assert one(found, "Service")["spec"]["ports"] == [{"port": 80}]
+
+
+def test_a_pattern_target_picks_several_kinds(tmp_path: Path) -> None:
+    over = """\
+resources: [../base]
+patches:
+  - target: {kind: Deployment|StatefulSet}
+    patch: "[{op: replace, path: /spec/replicas, value: 9}]"
+  - target: {group: "ap+s", version: v1, kind: Deploy}
+    patch: "[{op: replace, path: /spec/replicas, value: 1}]"
+"""
+    found = build(tmp_path, BASE | {"over/kustomization.yaml": over})
+    assert one(found, "Deployment")["spec"]["replicas"] == 9
+    (warning,) = found.warnings
+    assert "fits nothing here: Deploy" in warning.message
+
+
 WEB_LABELS = "{name: web, labels: {app: web}}\nspec:\n  rep"
 
 
@@ -211,6 +244,27 @@ configMapGenerator: [{name: vars, literals: ["M=$(MODE_FROM)-$(OTHER)"]}]
     assert env[1]["value"] == "http://x-web"
     maps = {o.name: o.data["data"] for o in found.objects if o.kind == "ConfigMap"}
     assert maps["x-vars"] == {"M": "MODE-$(OTHER)"}
+
+
+def test_a_replacement_keeps_the_kind_of_value_it_replaces(tmp_path: Path) -> None:
+    """A ConfigMap holds texts: "3" replicas become 3, and a number in an env becomes a text."""
+    over = """\
+resources: [../base]
+configMapGenerator: [{name: sizes, literals: [count=3, cpu=250m, port=80]}]
+replacements:
+  - source: {kind: ConfigMap, name: sizes, fieldPath: data.count}
+    targets:
+      - {select: {kind: Deploy.*}, fieldPaths: [spec.replicas]}
+      - {select: {kind: Deployment}, fieldPaths: [spec.paused], options: {create: true}}
+  - source: {kind: Service, name: web, fieldPath: "spec.ports.[port=80].port"}
+    targets:
+      - select: {kind: Deployment}
+        fieldPaths: ["spec.template.spec.containers.[name=web].env.[name=MODE].value"]
+"""
+    found = build(tmp_path, BASE | {"over/kustomization.yaml": over})
+    spec = one(found, "Deployment")["spec"]
+    assert (spec["replicas"], spec["paused"]) == (3, 3)
+    assert spec["template"]["spec"]["containers"][0]["env"][0]["value"] == "80"
 
 
 def test_bases_that_are_not_here_are_named_and_the_rest_is_built(tmp_path: Path) -> None:

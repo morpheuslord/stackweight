@@ -268,9 +268,10 @@ def _waste(group: PodGroup, pool: PoolRoom, fits: int) -> float:
 
 
 def _size(group: PodGroup, pools: Sequence[PoolRoom]) -> float:
-    """How large a pod is next to the largest node, by its scarcer resource."""
-    cpu = max((p.shape.cpu for p in pools), default=0.0) or 1.0
-    memory = max((p.shape.memory_gib for p in pools), default=0.0) or 1.0
+    """How large a pod is next to the largest node it may use, by its scarcer resource."""
+    own = [pools[index] for index in group.pools] or pools
+    cpu = max((p.shape.cpu for p in own), default=0.0) or 1.0
+    memory = max((p.shape.memory_gib for p in own), default=0.0) or 1.0
     return max(group.cpu / cpu, group.memory_gib / memory)
 
 

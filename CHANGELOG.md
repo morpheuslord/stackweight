@@ -9,6 +9,107 @@ came before it are summed up in its entry.
 
 ## [Unreleased]
 
+### Fixed
+
+Terraform code is read closer to what Terraform itself makes of it:
+
+- Resources inside a module are linked to what the module gets as input: a server to its subnet, a group to its
+  launch template, a node group to its cluster. Before, a group whose template came from outside its module had
+  no price. A link through a table of settings goes to the one row that is meant, no longer to all of them.
+- A map or list in which one value is known only after apply keeps the rest. `merge`, `flatten`, `lookup` and
+  the like no longer turn a whole `for_each` into one placeholder because of a subnet's id.
+- Numbers are counted with Terraform's precision: `ceil(100 * 1.1)` is 110, not 111. New function: `log`.
+- Sets are sets: in a loop over one, the key is the element, not a number.
+- In `.tf.json` files, types, provider names and dependencies are read. Before, a variable with a type was
+  unknown and a resource with a `provider` got the region of the default one.
+- `nullable = false` gives the default for null. `count = "2"`, the types `list` and `map`, and null for a
+  required attribute are read.
+- A provider passed to an alias that a module declares, and OpenTofu's `for_each` in `provider`, give their
+  region. `enabled = false` in OpenTofu's `lifecycle` leaves a block out.
+- An override file replaces blocks that `dynamic` makes, instead of adding to them.
+- Heredocs with quotes inside `${...}` are read, and `~}` strips no further than the end of the line there.
+- `yamldecode` reads `010` as ten and `22:30` as text, as Terraform does.
+- An index after `.*`, a splat inside a splat, a negative index for `element` and references that start with
+  `resource.` are read.
+
+Other fixes:
+
+- Ansible: a value under `[group:vars]` of an INI inventory is read as Ansible reads it. `region="eu-west-1"`
+  kept its quotes, and `count=2` was text.
+- CloudFormation: a nested stack's template was also counted as a stack of its own, so everything in it was
+  counted twice, when the template that nests it is JSON on one line, has more than 600 characters after
+  `TemplateURL`, or takes the location from a parameter, a map or `Fn::Join`.
+- ECS services that run on their cluster's default capacity providers were free in Terraform, where those are
+  set by `aws_ecs_cluster_capacity_providers`. A service's own providers now win over the cluster's.
+- CloudFormation: tasks on `FARGATE_SPOT` were priced as tasks on demand.
+- ElastiCache replication groups with only `ReplicasPerNodeGroup`, or whose shards have different numbers of
+  replicas, were priced without their replicas.
+- Terraform and Ansible: an Auto Scaling group with a mixed instances policy was priced as the type of its
+  launch template instead of the first of its overrides, as it already was from CloudFormation.
+- CloudFormation: the resources of a file that `AWS::Include` puts at the top of a template, named in its
+  `Transform` section, were left out without a warning.
+- CloudFormation: a DynamoDB global table was priced with the read capacity of the replica that comes first, not
+  of the one in its own region, and without the capacity of its indexes.
+- CloudFormation: databases whose engine is written with capitals (`Engine: MySQL`) were not priced.
+- CloudFormation: Bot Control and account takeover prevention of a web ACL, the automatic deployments of an App
+  Runner service, and MSK Connect connectors that scale by themselves were not priced.
+- SAM: a function that its condition leaves out no longer makes the definition of a shared API unknown.
+- ARM and Bicep: a SKU, disk type or machine size in another letter case (`premium_LRS`, `standard`,
+  `Standard_D2S_v5`), which Azure takes, is priced like Azure's own spelling. A disk was priced as
+  another kind, and the charges of a load balancer, a cluster's tier or a storage account were left out.
+- ARM and Bicep: the nodes of an AKS pool and the data disks of a machine are read whatever the case of
+  their property names (`"Count": 5`). A pool counted as one node.
+- ARM and Bicep: a number or flag written as text, as string parameters give it (`"storageSizeGB": "128"`,
+  `"reserved": "true"`), is read as Azure reads it.
+- Bicep: `loadYamlContent` reads YAML 1.2, as Bicep does. A key or value `on`, `off`, `yes` or `no` was
+  taken for true or false, so a condition on it could not be decided and its resource was billed.
+- ARM and Bicep: an `existing` resource no longer lists the size or kind it was made with elsewhere as unknown.
+- ARM and Bicep: an AKS pool with `osDiskSizeGB: 0`, as the published templates have it, gets the default disk
+  of its machine size. It was priced as a disk of 4 GB.
+- ARM and Bicep: the system disk of a machine or scale set that is kept on the host (`diffDiskSettings`) costs
+  nothing. It was priced as a managed disk.
+- Bicep: an ARM template that a Bicep file deploys as a module (`module a 'a.json'`) was read a second time as a
+  template of its own, and its resources counted twice.
+- ARM and Bicep: a resource that two modules or nested templates of one deployment declare under the same name
+  and group is one resource, as in Azure, with the settings of the last. It was priced twice.
+- ARM: a linked template is found when a SAS token in a plain string parameter ends its address.
+- Azure: the data disks of a scale set (`data_disk`, `dataDisks`) are priced, one for each instance. They were
+  left out of the total without a word, in every format.
+- A comparison no longer calls a server changed when only the order of its disk blocks, or of the keys in a JSON
+  text such as a policy, is another one.
+- When the first Terraform deployment of a system moves to another framework, a comparison no longer takes the
+  resources of the next one for those that were there before.
+- `scan` and `push` see a resource that only got another name or moved to a module, and say so. Before, `push` said
+  that nothing changed and recorded nothing, also when the load definition no longer found the resource.
+- `blame` follows a resource through other names, modules and frameworks.
+- **EBS volumes written inside an instance** (`ebs_block_device`), and the data volumes of a launch template,
+  were left out without a word. They are billed now, and so are the IOPS and throughput of root volumes. An
+  `io2` root volume has a price.
+- **Azure SQL** General Purpose and Business Critical storage was 23% too low: Azure bills 30% more than the
+  maximum size, for the log.
+- **Azure load balancers** are charged by the rules in the code: nothing without one, and each rule after the
+  fifth. The figure `rules_beyond_included` is gone. An **AKS** cluster pays for the load balancer it makes, 18.25
+  dollars a month, also when its workloads are not in the stack.
+- **SNS FIFO topics** pay their own rates, for requests and for the payload (`received_bytes_per_month`).
+- **Kinesis** streams pay for data they keep longer than a day, which costs more than the shard itself. Kinesis
+  and Firehose round up each record, not the sum.
+- **EFS** provisioned throughput is billed above what the stored data earns.
+- **OpenSearch** `io1` storage had the price of an IOPS, about half. Extra `gp3` throughput is billed.
+- **FSx for Windows** pays for provisioned SSD IOPS.
+- An ECS service on **Fargate Spot** was shown as priced, at nothing. It is named as not priced now, and a mix
+  pays for its tasks on demand. Public addresses of tasks are billed.
+- RDS databases with **extended support** switched off no longer pay for it.
+- **Dedicated instances** name the 2 dollars an hour that AWS adds once for the region. It is not in the total.
+- An AWS image that is looked up by a **Windows, RHEL or SUSE** name brings its licence.
+
+### Security
+
+- More secrets are hidden in what a scan holds: ARM and Bicep variables and entries of CloudFormation maps whose
+  name says what they are, a password in an address that starts with an encoded sign such as `%24`, and the
+  whole of a password with `&` or `,` in a connection string.
+- A Terraform file of a few lines, whose locals hold each other many times over, no longer takes hours to look
+  through for secrets.
+
 ## [1.0.2] - 2026-12-26
 
 Reads CloudFormation, CDK, Azure Resource Manager, Bicep and Kubernetes. Keeps every scan like a commit,
@@ -721,6 +822,10 @@ simulation of every request gives, and brings the result to pull requests and al
 - Columns in terminal sessions and code line up: wider spaces between words, meant for reading
   text, pushed them apart.
 - The tables of the Access page can be scrolled with the keyboard on a narrow screen.
+- Response times no longer come out as billions of seconds where work with a `variability` below 1 shares an
+  instance with something that is hardly used.
+- An event that stops a busy group with `concurrency` ends with an answer and no longer with an error, and a
+  queue keeps the messages its workers had.
 
 ### Security
 

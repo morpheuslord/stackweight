@@ -18,22 +18,27 @@ class HclFunction:
         name: the Terraform function name.
         impl: the implementation; it raises ``EvalError`` for bad arguments.
         accepts_unknown: when true, the function receives arguments that contain unknowns.
+        accepts_inside: when true, it receives collections with unknowns inside, but no argument
+            that is unknown itself.
     """
 
     name: str
     impl: FunctionImpl
     accepts_unknown: bool = False
+    accepts_inside: bool = False
 
     def __call__(self, *args: HclValue) -> HclValue:
         """Call the implementation."""
         return self.impl(*args)
 
 
-def fn(name: str, *, accepts_unknown: bool = False) -> Callable[[FunctionImpl], HclFunction]:
+def fn(
+    name: str, *, accepts_unknown: bool = False, accepts_inside: bool = False
+) -> Callable[[FunctionImpl], HclFunction]:
     """Decorate an implementation into an ``HclFunction``."""
 
     def wrap(impl: FunctionImpl) -> HclFunction:
-        return HclFunction(name, impl, accepts_unknown)
+        return HclFunction(name, impl, accepts_unknown, accepts_inside)
 
     return wrap
 

@@ -229,6 +229,7 @@ NEVER_SET: Final = {
     ("aws_elasticache_replication_group", "number_cache_clusters"): "an old name in Terraform",
     ("aws_neptune_cluster", "storage_type"): "read-only in CloudFormation",
     ("aws_waf_web_acl", "rule"): "an old name in Terraform for rules",
+    ("aws_elasticsearch_domain", "ebs_options.throughput"): "only OpenSearch domains take gp3",
     ("aws_elasticache_cluster", "replication_group_id"): "members come with the group itself",
 }
 

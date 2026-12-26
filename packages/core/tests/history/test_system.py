@@ -12,7 +12,7 @@ from support.history import assert_adds_up, shop_evaluator, version
 
 from stackweight.catalog.loader import Catalog
 from stackweight.graph.build import StackGraph, build_graph
-from stackweight.history.explain import explain
+from stackweight.history.explain import explain, resource_history
 from stackweight.history.links import find_links
 from stackweight.history.system import (
     BOTH,
@@ -606,3 +606,51 @@ def test_a_node_pool_kept_apart_finds_the_cluster_of_its_own_cloud(tmp_path: Pat
 
 def all_clusters(graph: StackGraph) -> list[Cluster]:
     return find_clusters(graph.resources, graph.edges)
+
+
+def test_another_deployment_that_comes_first_is_not_taken_for_the_one_before(
+    tmp_path: Path,
+) -> None:
+    """Only the first deployment of a framework has no name in its addresses."""
+
+    def disk(size: int, zone: str) -> str:
+        return f"""
+            provider "aws" {{ region = "ap-south-1" }}
+            resource "aws_ebs_volume" "data" {{
+              availability_zone = "{zone}"
+              size              = {size}
+              type              = "gp3"
+            }}
+        """
+
+    template = """
+        Resources:
+          Data:
+            Type: AWS::EC2::Volume
+            Properties: {AvailabilityZone: ap-south-1a, Size: 100, VolumeType: gp3}
+    """
+    files = {"infra/main.tf": disk(100, "ap-south-1a"), "jobs/main.tf": disk(500, "ap-south-1b"),
+             "infra-new/template.yaml": template}  # fmt: skip
+    for name, text in files.items():
+        (tmp_path / name).parent.mkdir()
+        (tmp_path / name).write_text(dedent(text), encoding="utf-8")
+    old, jobs, new = (
+        parse_stack(tmp_path / name, ParseOptions()) for name in ("infra", "jobs", "infra-new")
+    )
+    names = SystemSettings(order=["base", "jobs"])
+    before, after = (
+        assemble([Part("base", "infra", base), Part("jobs", "jobs", jobs)], names, lambda: AT)
+        for base in (old, new)
+    )
+    change = explain(version(before), version(after))
+    assert change.steps == []
+    assert {(r.before_address, r.address, r.status) for r in change.resources} == {
+        ("aws_ebs_volume.data", "cloudformation.aws_ebs_volume.Data", "same"),
+        ("jobs:aws_ebs_volume.data", "aws_ebs_volume.data", "same"),
+    }
+    # Its past is that of the resource it was, not of the one that had its address.
+    versions = [("1", AT, version(before)), ("2", AT, version(after))]
+    assert [v.status for v in resource_history(versions, "aws_ebs_volume.data")] == [
+        "added",
+        "same",
+    ]

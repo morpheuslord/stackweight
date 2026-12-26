@@ -43,6 +43,7 @@ property it is given (with ``_`` in front)."""
 
 
 _RECORD_GROUP: Final = "AWS::Route53::RecordSetGroup"
+_GLOBAL_TABLE: Final = "AWS::DynamoDB::GlobalTable"
 _ZONE_NAMES: Final = ("HostedZoneId", "HostedZoneName")
 
 
@@ -128,6 +129,8 @@ def _declare(stack: Stack, name: str) -> Declared | None:
 
 def _split(item: Declared) -> list[Declared]:
     """Return a record set group as the records it holds, and anything else as it is."""
+    if item.type == _GLOBAL_TABLE:
+        return [_own_replica_first(item)]
     if item.type != _RECORD_GROUP:
         return [item]
     records = item.properties.get("RecordSets")
@@ -142,6 +145,16 @@ def _split(item: Declared) -> list[Declared]:
         for index, record in enumerate(records if isinstance(records, list) else [])
         if isinstance(record, Mapping)
     ]
+
+
+def _own_replica_first(item: Declared) -> Declared:
+    """Put a global table's replica in its own region first: its settings are the table's."""
+    replicas = item.properties.get("Replicas")
+    region = item.region.value
+    if not isinstance(replicas, list) or not isinstance(region, str):
+        return item
+    ordered = sorted(replicas, key=lambda r: as_mapping(r).get("Region") != region)
+    return replace(item, properties={**item.properties, "Replicas": ordered})
 
 
 def _properties(stack: Stack, body: Mapping[str, Any]) -> Mapping[str, Any]:

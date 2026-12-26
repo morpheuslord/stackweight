@@ -7,7 +7,7 @@ Do not edit it by hand.
 
 | Provider | Cost models | Free types | Hidden-cost rules | Expansions |
 |---|---|---|---|---|
-| AWS | 255 | 1250 | 19 | 3 |
+| AWS | 255 | 1250 | 20 | 3 |
 | Azure | 155 | 833 | 7 | 6 |
 | Google Cloud | 91 | 937 | 5 | 2 |
 | Cloudflare | 13 | 90 | 0 | 0 |
@@ -41,7 +41,7 @@ Do not edit it by hand.
 | `aws_appsync_graphql_api` | `operations` (usage), `realtime_updates` (usage), `connection_minutes` (usage) |
 | `aws_athena_capacity_reservation` | `reserved_capacity` (fixed) |
 | `aws_athena_workgroup` | `data_scanned` (usage) |
-| `aws_autoscaling_group` | `instance_hours` (fixed), `root_volumes` (fixed), `cpu_credits` (usage), `detailed_monitoring` (fixed) |
+| `aws_autoscaling_group` | `instance_hours` (fixed), `root_volumes` (fixed), `data_volumes_gp3` (fixed), `data_volumes_gp2` (fixed), `data_volumes_io1` (fixed), `data_volumes_io2` (fixed), `data_volumes_st1` (fixed), `data_volumes_sc1` (fixed), `data_volumes_standard` (fixed), `volume_iops_gp3` (fixed), `volume_iops_io1` (fixed), `volume_iops_io2` (fixed), `volume_iops_io2_tier2` (fixed), `volume_iops_io2_tier3` (fixed), `volume_throughput_gp3` (fixed), `cpu_credits` (usage), `detailed_monitoring` (fixed) |
 | `aws_backup_vault` | `warm_storage` (usage) |
 | `aws_batch_compute_environment` | `fargate_vcpu` (usage), `fargate_memory` (usage), `instance_hours` (usage) |
 | `aws_bedrockagent_agent` |  |
@@ -117,19 +117,19 @@ Do not edit it by hand.
 | `aws_ecrpublic_repository` | `storage` (usage) |
 | `aws_ecs_service` | `fargate_vcpu` (fixed), `fargate_memory` (fixed), `fargate_vcpu_given` (usage), `fargate_memory_given` (usage), `windows_licence` (fixed), `extra_ephemeral_storage` (fixed) |
 | `aws_ecs_task_set` |  |
-| `aws_efs_file_system` | `standard_storage` (usage), `infrequent_access_storage` (usage), `archive_storage` (usage), `provisioned_throughput` (fixed), `elastic_reads` (usage), `elastic_writes` (usage), `infrequent_access_reads` (usage) |
+| `aws_efs_file_system` | `standard_storage` (usage), `infrequent_access_storage` (usage), `archive_storage` (usage), `provisioned_throughput` (usage), `elastic_reads` (usage), `elastic_writes` (usage), `infrequent_access_reads` (usage) |
 | `aws_efs_replication_configuration` | `replica_storage` (usage) |
 | `aws_eip` | `address_hours` (fixed) |
 | `aws_eks_capability` | `capability_hours` (fixed) |
 | `aws_eks_cluster` | `cluster_hours` (fixed), `provisioned_control_plane` (fixed) |
 | `aws_eks_fargate_pod` | `vcpu_hours` (fixed), `memory_hours` (fixed) |
 | `aws_eks_fargate_profile` | `pod_vcpu` (usage), `pod_memory` (usage) |
-| `aws_eks_node_group` | `instance_hours` (fixed), `node_volumes` (fixed), `cpu_credits` (usage) |
+| `aws_eks_node_group` | `instance_hours` (fixed), `node_volumes` (fixed), `data_volumes_gp3` (fixed), `data_volumes_gp2` (fixed), `data_volumes_io1` (fixed), `data_volumes_io2` (fixed), `data_volumes_st1` (fixed), `data_volumes_sc1` (fixed), `data_volumes_standard` (fixed), `volume_iops_gp3` (fixed), `volume_iops_io1` (fixed), `volume_iops_io2` (fixed), `volume_iops_io2_tier2` (fixed), `volume_iops_io2_tier3` (fixed), `volume_throughput_gp3` (fixed), `cpu_credits` (usage) |
 | `aws_elastic_beanstalk_environment` | `instance_hours` (fixed) |
 | `aws_elasticache_cluster` | `node_hours` (fixed), `snapshot_storage` (usage) |
 | `aws_elasticache_replication_group` | `node_hours` (fixed), `snapshot_storage` (usage) |
 | `aws_elasticache_serverless_cache` | `cached_data` (usage), `processing_units` (usage), `snapshot_storage` (usage) |
-| `aws_elasticsearch_domain` | `data_node_hours` (fixed), `master_node_hours` (fixed), `warm_node_hours` (fixed), `managed_storage` (usage), `storage` (fixed), `gp3_extra_iops` (fixed), `provisioned_iops` (fixed) |
+| `aws_elasticsearch_domain` | `data_node_hours` (fixed), `master_node_hours` (fixed), `warm_node_hours` (fixed), `managed_storage` (usage), `storage` (fixed), `gp3_extra_iops` (fixed), `gp3_extra_throughput` (fixed), `provisioned_iops` (fixed) |
 | `aws_elb` | `hours` (fixed), `data_processed` (usage) |
 | `aws_emr_cluster` | `master_ec2` (fixed), `master_emr` (fixed), `core_ec2` (fixed), `core_emr` (fixed) |
 | `aws_emr_instance_group` | `ec2_hours` (fixed), `emr_hours` (fixed) |
@@ -140,7 +140,7 @@ Do not edit it by hand.
 | `aws_fsx_lustre_file_system` | `storage` (fixed), `backups` (usage) |
 | `aws_fsx_ontap_file_system` | `storage` (fixed), `throughput` (fixed), `extra_iops` (fixed), `capacity_pool` (usage), `backups` (usage) |
 | `aws_fsx_openzfs_file_system` | `storage` (fixed), `throughput` (fixed), `extra_iops` (fixed), `backups` (usage) |
-| `aws_fsx_windows_file_system` | `storage` (fixed), `throughput` (fixed), `backups` (usage) |
+| `aws_fsx_windows_file_system` | `storage` (fixed), `throughput` (fixed), `extra_iops` (fixed), `backups` (usage) |
 | `aws_glacier_vault` | `storage` (usage) |
 | `aws_globalaccelerator_accelerator` | `accelerator_hours` (fixed), `transfer_premium` (usage) |
 | `aws_globalaccelerator_custom_routing_accelerator` | `accelerator_hours` (fixed) |
@@ -155,7 +155,7 @@ Do not edit it by hand.
 | `aws_kendra_index` | `index_hours` (fixed) |
 | `aws_keyspaces_table` | `read_requests` (usage), `write_requests` (usage), `read_capacity` (fixed), `write_capacity` (fixed), `storage` (usage), `point_in_time_recovery` (usage) |
 | `aws_kinesis_firehose_delivery_stream` | `data_ingested` (usage), `format_conversion` (usage), `dynamic_partitioning` (usage) |
-| `aws_kinesis_stream` | `shard_hours` (fixed), `payload_units` (usage), `stream_hours` (fixed), `data_in` (usage), `data_out` (usage) |
+| `aws_kinesis_stream` | `shard_hours` (fixed), `extended_retention` (fixed), `long_term_retention` (usage), `on_demand_retention` (usage), `payload_units` (usage), `stream_hours` (fixed), `data_in` (usage), `data_out` (usage) |
 | `aws_kinesis_stream_consumer` | `consumer_shard_hours` (usage), `data_read` (usage) |
 | `aws_kinesis_video_stream` | `data_in` (usage), `data_out` (usage), `storage` (usage) |
 | `aws_kinesisanalyticsv2_application` | `processing_units` (fixed), `running_storage` (fixed), `processing_units_given` (usage) |
@@ -194,7 +194,7 @@ Do not edit it by hand.
 | `aws_networkmanager_site_to_site_vpn_attachment` | `attachment_hours` (fixed), `data_processed` (usage) |
 | `aws_networkmanager_transit_gateway_peering` | `peering_hours` (fixed) |
 | `aws_networkmanager_vpc_attachment` | `attachment_hours` (fixed), `data_processed` (usage) |
-| `aws_opensearch_domain` | `data_node_hours` (fixed), `master_node_hours` (fixed), `warm_node_hours` (fixed), `managed_storage` (usage), `storage` (fixed), `gp3_extra_iops` (fixed), `provisioned_iops` (fixed) |
+| `aws_opensearch_domain` | `data_node_hours` (fixed), `master_node_hours` (fixed), `warm_node_hours` (fixed), `managed_storage` (usage), `storage` (fixed), `gp3_extra_iops` (fixed), `gp3_extra_throughput` (fixed), `provisioned_iops` (fixed) |
 | `aws_opensearchserverless_collection` | `indexing_units` (usage), `search_units` (usage), `storage` (usage) |
 | `aws_opensearchserverless_vpc_endpoint` | `endpoint_hours` (fixed) |
 | `aws_osis_pipeline` | `ingestion_units` (usage) |
@@ -251,7 +251,7 @@ Do not edit it by hand.
 | `aws_sfn_state_machine` | `state_transitions` (usage), `express_requests` (usage), `express_duration` (usage) |
 | `aws_shield_protection` | `protected_transfer` (usage) |
 | `aws_shield_subscription` |  |
-| `aws_sns_topic` | `publish_requests` (usage) |
+| `aws_sns_topic` | `publish_requests` (usage), `fifo_publish_requests` (usage), `fifo_publish_data` (usage) |
 | `aws_spot_fleet_request` |  |
 | `aws_spot_instance_request` |  |
 | `aws_sqs_queue` | `requests` (usage) |
@@ -1612,7 +1612,7 @@ Free types (no charge of their own):
 | `azurerm_kubernetes_cluster_node_pool` | `linux_vm_hours` (fixed), `windows_vm_hours` (fixed), `spot_vm_hours` (fixed), `node_os_disk_months` (fixed) |
 | `azurerm_kubernetes_virtual_pod` | `vcpu_hours` (fixed), `memory_hours` (fixed) |
 | `azurerm_kusto_cluster` | `engine_vm_hours` (fixed), `engine_fee` (fixed) |
-| `azurerm_lb` | `included_rules_hours` (fixed), `data_processed` (usage), `gateway_hours` (fixed), `gateway_data` (usage) |
+| `azurerm_lb` | `included_rules_hours` (fixed), `overage_rules_hours` (fixed), `data_processed` (usage), `gateway_hours` (fixed), `gateway_data` (usage) |
 | `azurerm_linux_function_app` | `executions` (usage), `execution_time` (usage) |
 | `azurerm_linux_virtual_machine` | `vm_hours` (fixed), `spot_vm_hours` (fixed) |
 | `azurerm_linux_virtual_machine_scale_set` | `vm_hours` (fixed), `spot_vm_hours` (fixed) |
@@ -3992,7 +3992,8 @@ Free types (no charge of their own):
 | `aws.cloudwatch_logs` | resource | `aws_lambda_function`, `aws_ecs_task_definition`, `aws_api_gateway_stage`, `aws_flow_log` | CloudWatch Logs charges per GB ingested. Lambda functions, ECS tasks using the awslogs driver, API Gateway access logs and VPC flow logs all send logs there by default. |
 | `aws.cross_az_transfer` | flow | `*` | Data between availability zones in the same region is charged per GB in each direction: once leaving the source zone and once entering the target zone. Traffic to and from regional services and load balancers is not charged this way. When AWS picks the zone (a database or cache in a multi-zone subnet group), the estimate charges the expected share that crosses zones. |
 | `aws.documentdb_extended_support` | resource | `aws_docdb_cluster_instance` | DocumentDB 3.6 left standard support on 30 March 2026. Every vCPU hour of its instances is charged on top, twice as much from the third year. |
-| `aws.ebs_root_volumes` | resource | `aws_instance` | Every instance has an EBS root volume that is charged like any other volume, even when the code never declares it. |
+| `aws.ebs_data_volumes` | resource | `aws_instance` | Volumes written inside an instance (ebs_block_device) are charged like volumes of their own: their size, and the IOPS and throughput above what gp3 includes. Without a type AWS makes gp2. |
+| `aws.ebs_root_volumes` | resource | `aws_instance` | Every instance has an EBS root volume that is charged like any other volume, even when the code never declares it: its size, and the IOPS and throughput above what gp3 includes. |
 | `aws.ebs_snapshots` | resource | `aws_backup_plan`, `aws_dlm_lifecycle_policy` | Backup plans and lifecycle policies keep EBS snapshots, which are charged per GB-month of changed blocks stored. |
 | `aws.eks_auto_mode_fee` | resource | `aws_eks_node_group` | EKS Auto Mode starts and patches the nodes for you, and charges a fee an hour for each of them on top of the price of the instance. |
 | `aws.eks_extended_support` | resource | `aws_eks_cluster` | An EKS cluster on a Kubernetes version past standard support pays the extended support rate on top of the hourly one, six times as much in all. With the upgrade policy STANDARD, AWS upgrades the cluster at that point instead and nothing is added. |
@@ -4003,7 +4004,7 @@ Free types (no charge of their own):
 | `aws.lb_capacity_units` | resource | `aws_lb` | Load balancers charge per capacity unit hour on top of their hourly charge. Each hour is billed on the largest of new connections, active connections, data processed and (for application load balancers) rule evaluations, divided by what one unit covers. The estimate works out each hour of the day's load profile and adds them up, so a sharp evening peak costs more than the monthly average would show. |
 | `aws.nat_data_processing` | flow | `*` | A NAT gateway charges for every GB it processes, in addition to its hourly charge. The amount comes from the data flows that pass through it. |
 | `aws.opensearch_extended_support` | resource | `aws_opensearch_domain`, `aws_elasticsearch_domain` | Search engine versions past the end of standard support pay a rate for each normalized instance hour, and the oldest of them, since 7 November 2026, as much again as the instances themselves cost. |
-| `aws.public_ipv4` | resource | `aws_instance`, `aws_lb`, `aws_elb` | AWS charges by the hour for every public IPv4 address. An instance launched with a public address and each zone node of an internet-facing load balancer hold one. Elastic IPs are priced by their own cost model, so a NAT gateway's address is counted there. |
+| `aws.public_ipv4` | resource | `aws_instance`, `aws_lb`, `aws_elb`, `aws_ecs_service` | AWS charges by the hour for every public IPv4 address. An instance launched with a public address, each Fargate task that gets one and each zone node of an internet-facing load balancer hold one. Elastic IPs are priced by their own cost model, so a NAT gateway's address is counted there. |
 | `aws.rds_extended_support` | resource | `aws_db_instance`, `aws_rds_cluster_instance` | RDS and Aurora charge for every vCPU hour (or capacity unit hour) of an engine major version past the end of standard support. For most engines the rate doubles in the third year. |
 | `aws.rds_managed_secret` | resource | `aws_db_instance`, `aws_rds_cluster` | With manage_master_user_password, RDS keeps the master password in a Secrets Manager secret that it creates and rotates. The secret is charged by the month like any other. |
 | `aws.regional_public_transfer` | flow | `*` | The service at the other end runs in AWS in the same region, so data over public addresses is charged at the regional rate in each direction instead of as internet egress. A private endpoint or peering, where the service offers one, changes this charge. |
@@ -4011,10 +4012,10 @@ Free types (no charge of their own):
 | `azure.aks_automatic_fee` | resource | `azurerm_kubernetes_cluster_node_pool` | AKS Automatic starts and patches the nodes for you, and charges a fee an hour for each of their vCPUs on top of the price of the virtual machine. |
 | `azure.bandwidth_egress` | flow | `*` | Data sent from Azure to the internet is charged per GB in tiers after the first 100 GB each month. The bandwidth pricing page lists no charge for transfer between availability zones in one region, so inter-zone flows add nothing here. |
 | `azure.inter_region_transfer` | flow | `*` | Data sent to another Azure region, to a resource of this stack or to a hosted service that runs there, is charged per GB by the sending region. Data coming in is free. |
-| `azure.lb_overage_rules` | resource | `azurerm_lb_rule`, `azurerm_lb_outbound_rule` | A Standard load balancer includes five load balancing and outbound rules in its hourly price. Each further rule is charged by the hour. |
 | `azure.log_analytics_ingestion` | resource | `azurerm_monitor_diagnostic_setting` | A diagnostic setting that sends logs or metrics to a Log Analytics workspace is charged per GB ingested by the workspace, on top of the resource it watches. |
+| `azure.managed_disk_data` | resource | `azurerm_linux_virtual_machine_scale_set`, `azurerm_windows_virtual_machine_scale_set` | Every instance of a scale set gets a managed disk of its own for each data disk of the model, billed at the size tier that holds it. The first eight are priced. |
 | `azure.managed_disk_os` | resource | `azurerm_linux_virtual_machine`, `azurerm_windows_virtual_machine`, `azurerm_linux_virtual_machine_scale_set`, `azurerm_windows_virtual_machine_scale_set` | Every virtual machine and scale set instance has a managed OS disk, billed at the size tier that holds it, even when the code declares no azurerm_managed_disk. A disk kept on the host itself (diff_disk_settings) is free. |
-| `azure.public_ip` | resource | `azurerm_kubernetes_cluster`, `azurerm_linux_virtual_machine_scale_set`, `azurerm_windows_virtual_machine_scale_set` | Standard public IP addresses are charged by the hour. AKS creates one for the outbound load balancer unless another outbound type is set, and a scale set with a public IP configuration gives every instance its own address. Addresses declared as azurerm_public_ip are priced by their own cost model. |
+| `azure.public_ip` | resource | `azurerm_kubernetes_cluster`, `azurerm_linux_virtual_machine_scale_set`, `azurerm_windows_virtual_machine_scale_set` | Standard public IP addresses are charged by the hour. AKS creates one for the outbound load balancer unless another outbound type is set. That load balancer has an outbound rule, so it is charged by the hour as well. And a scale set with a public IP configuration gives every instance its own address. Addresses declared as azurerm_public_ip are priced by their own cost model. |
 | `gcp.boot_disks` | resource | `google_compute_instance` | Every instance has a boot disk, charged per GiB-month by disk type, even when the code declares no google_compute_disk, and also while the instance is stopped. |
 | `gcp.cloud_logging_ingestion` | resource | `google_container_cluster`, `google_cloud_run_v2_service`, `google_cloud_run_service`, `google_cloud_run_v2_job`, `google_cloudfunctions2_function`, `google_cloudfunctions_function` | Cloud Logging charges per GiB of logs stored above the free allotment each project gets per month. GKE clusters, Cloud Run services and functions write logs by default. The free allotment is shared by the whole project. |
 | `gcp.egress` | flow | `*` | Google Cloud charges per GiB for data sent to the internet, between regions and between zones in the same region. A hosted service in the same region is reached at the inter-zone rate. The rate to another region depends on the pair of regions; the estimate uses the lowest one listed from the sending region and names the others as alternatives. |
@@ -4544,7 +4545,6 @@ component unpriced with reason `price_not_found`; it never produces a wrong pric
 | rule `aws.cloudwatch_logs` | `flow_log_ingestion` | AmazonCloudWatch | `productFamily: Data Payload`; `usagetype_suffix: DataProcessing-Bytes` |
 | rule `aws.cross_az_transfer` | `inter_zone_transfer` | AWSDataTransfer | `productFamily: Data Transfer`; `transferType: IntraRegion`; `usagetype_not_contains: Global`; `usagetype_suffix: DataTransfer-Regional-Bytes` |
 | rule `aws.documentdb_extended_support` | `extended_support_vcpu_hours` | AmazonDocDB | `usagetype_name: ExtendedSupport:${'2028-03-31' <= priced_on ? 'Yr3' : 'Yr1-Yr2'}:DocumentDB3.6:${resource.attrs.instance_class.part('.', 1)}` |
-| rule `aws.ebs_root_volumes` | `root_volume_storage` | AmazonEC2 | `productFamily: Storage`; `volumeApiName: ${resource.attrs.root_block_device[0].volume_type}` |
 | rule `aws.ebs_snapshots` | `snapshot_storage` | AmazonEC2 | `productFamily: Storage Snapshot`; `usagetype_suffix: EBS:SnapshotUsage` |
 | rule `aws.eks_auto_mode_fee` | `auto_mode_hours` | AmazonEKS | `eKSProductType: AutoMode`; `instanceType: ${resource.attrs.instance_types[0]}` |
 | rule `aws.eks_extended_support` | `extended_support_hours` | AmazonEKS | `usagetype_suffix: AmazonEKS-Hours:extendedSupport` |
@@ -4561,6 +4561,7 @@ component unpriced with reason `price_not_found`; it never produces a wrong pric
 | rule `aws.opensearch_extended_support` | `extended_support_normalized_hours` | AmazonES | `usagetype_name: OpenSearchExtendedSupport` |
 | rule `aws.public_ipv4` | `instance_address` | AmazonVPC | `usagetype_suffix: PublicIPv4:InUseAddress` |
 | rule `aws.public_ipv4` | `load_balancer_node_addresses` | AmazonVPC | `usagetype_suffix: PublicIPv4:InUseAddress` |
+| rule `aws.public_ipv4` | `task_addresses` | AmazonVPC | `usagetype_suffix: PublicIPv4:InUseAddress` |
 | rule `aws.rds_extended_support` | `extended_support_vcpu_hours` | AmazonRDS | `usagetype_name: ExtendedSupport:${tables.rds_extended_year_three[resource.attrs.engine + ':' + (resource.attrs.engine.contains('postgres') ? resource.attrs.engine_version.capture('^([0-9]+)') : resource.attrs.engine_version.capture('^([0-9]+[.][0-9]+)'))] <= priced_on ? 'Yr3' : 'Yr1-Yr2'}:${tables.rds_extended_name[resource.attrs.engine + ':' + (resource.attrs.engine.contains('postgres') ? resource.attrs.engine_version.capture('^([0-9]+)') : resource.attrs.engine_version.capture('^([0-9]+[.][0-9]+)'))]}` |
 | rule `aws.rds_extended_support` | `extended_support_acu_hours` | AmazonRDS | `usagetype_name: ExtendedSupport:${tables.rds_extended_year_three[resource.attrs.engine + ':' + (resource.attrs.engine.contains('postgres') ? resource.attrs.engine_version.capture('^([0-9]+)') : resource.attrs.engine_version.capture('^([0-9]+[.][0-9]+)'))] <= priced_on ? 'Yr3' : 'Yr1-Yr2'}:ASv2:${tables.rds_extended_name[resource.attrs.engine + ':' + (resource.attrs.engine.contains('postgres') ? resource.attrs.engine_version.capture('^([0-9]+)') : resource.attrs.engine_version.capture('^([0-9]+[.][0-9]+)'))]}` |
 | rule `aws.rds_managed_secret` | `secret_months` | AWSSecretsManager | `productFamily: Secret` |

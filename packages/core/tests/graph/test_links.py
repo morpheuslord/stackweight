@@ -99,17 +99,23 @@ def test_an_instance_takes_the_root_volume_and_system_of_its_template(
 
 @pytest.mark.parametrize(
     ("providers", "launch_type"),
-    [(["FARGATE", "FARGATE_SPOT"], "FARGATE"), (["FARGATE", "own-machines"], "EC2")],
+    [
+        (["FARGATE", "FARGATE_SPOT"], "FARGATE"),
+        (["FARGATE", "own-machines"], "EC2"),
+        (["FARGATE_SPOT"], None),  # what is not on demand is told by the strategy
+    ],
 )
 def test_a_service_runs_on_its_clusters_default_providers(
-    providers: list[str], launch_type: str
+    providers: list[str], launch_type: str | None
 ) -> None:
     strategy: JSONValue = [{"capacity_provider": p} for p in providers]
     cluster = make_resource("aws_ecs_cluster.c", {"default_capacity_provider_strategy": strategy})
     service = make_resource("aws_ecs_service.s", {"desired_count": 1})
     edges = [ref(service.address, cluster.address, "cluster")]
     graph = build_graph(stack_of([cluster, service], edges), CATALOG)
-    assert graph.resources[service.address].attributes["launch_type"].value == launch_type
+    found = graph.resources[service.address].attributes
+    assert found["launch_type"].value == (launch_type or "EC2")
+    assert ("capacity_provider_strategy" in found) is ("FARGATE_SPOT" in providers)
 
 
 def test_a_forwarding_rule_knows_what_it_points_at() -> None:

@@ -42,7 +42,9 @@ components:
         usagetype_name: "${has(attrs.availability_zone_name) ? 'ArchiveTimedStorage-ByteHrs' : 'ArchiveTimedStorage-ByteHrs'}"
   - id: provisioned_throughput
     unit: MiBps-month
-    quantity: "attrs.provisioned_throughput_in_mibps"
+    # Billed above what the data in the Standard class earns: 50 KiB/s for each GiB.
+    quantity: "!has(usage.stored_bytes) ? double(attrs.provisioned_throughput_in_mibps) : attrs.provisioned_throughput_in_mibps * 21474836480.0 > usage.stored_bytes ? attrs.provisioned_throughput_in_mibps - usage.stored_bytes / 21474836480.0 : 0.0"
+    optional_usage_keys: [stored_bytes]
     when: "attrs.throughput_mode == 'provisioned'"
     filters_checked: 2026-12-25
     price:

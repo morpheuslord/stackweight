@@ -330,6 +330,21 @@ def test_who_answers_a_load_balancer_service(
     assert paid == (extra == CONTROLLER)
 
 
+def test_a_disk_is_made_in_whole_gib(tmp_path: Path) -> None:
+    """25 GB are 23.3 GiB, and the EBS driver asks AWS for a volume of 24."""
+    claim = """---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata: {name: files, namespace: store}
+spec: {storageClassName: gp3, resources: {requests: {storage: 25G}}}
+"""
+    choice = ClusterChoice(service="eks", region="ap-south-1", node_type="m7i.large")
+    result = estimate(graph(manifests(tmp_path, claim), choice), tmp_path)
+    address = "kubernetes.kubernetes_persistent_volume_claim.store/files#disk"
+    (disk,) = [i for i in result.line_items if i.address == address]
+    assert disk.quantity == 24
+
+
 def test_a_disk_needs_a_storage_class_of_the_stack(tmp_path: Path) -> None:
     result = estimate(graph(manifests(tmp_path), ON_AWS), tmp_path)
     assert result.resource_states[CACHE] == "unpriced"

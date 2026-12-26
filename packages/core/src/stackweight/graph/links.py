@@ -34,6 +34,10 @@ _MAX_CHAIN: Final = 4
 """Longest chain followed, such as a node group's template or a replica of a replica."""
 
 
+_LOOKED_UP: Final = frozenset({"aws_ami", "aws_ssm_parameter"})
+"""Types whose data source says something by the name it is looked up by."""
+
+
 def apply_links(
     resources: Mapping[str, Resource], edges: Iterable[Edge], catalog: Catalog
 ) -> dict[str, Resource]:
@@ -52,10 +56,15 @@ def apply_links(
     if not wanted:
         return dict(resources)
     references: dict[tuple[str, str], list[str]] = {}
+    users: dict[tuple[str, str], list[str]] = {}
     for edge in edges:
-        if edge.kind is EdgeKind.REFERENCE and edge.attribute and edge.source in wanted:
+        if edge.kind is not EdgeKind.REFERENCE or not edge.attribute:
+            continue
+        if edge.source in wanted:
             references.setdefault((edge.source, edge.attribute), []).append(edge.target)
-    walk = _Walk(dict(resources), references, catalog, wanted)
+        if edge.target in wanted:
+            users.setdefault((edge.target, edge.attribute), []).append(edge.source)
+    walk = _Walk(dict(resources), references, users, catalog, wanted)
     for address in list(resources):
         walk.fill(address)
     return walk.resources
@@ -67,6 +76,7 @@ class _Walk:
 
     resources: dict[str, Resource]
     references: Mapping[tuple[str, str], list[str]]
+    users: Mapping[tuple[str, str], list[str]]
     catalog: Catalog
     waiting: set[str]
 
@@ -79,9 +89,13 @@ class _Walk:
         for rule in self.catalog.links(resource.type):
             if rule.attribute in resource.attributes or rule.attribute in found:
                 continue
-            for name in _targets(address, rule, self.references):
+            if not resource.attributes.keys().isdisjoint(rule.unless):
+                continue
+            for name in _targets(address, rule, self.users if rule.reverse else self.references):
                 target = self.resources.get(name)
-                if target is None or target.type != rule.target or target.mode != "managed":
+                if target is None or target.type != rule.target:
+                    continue
+                if target.mode != "managed" and target.type not in _LOOKED_UP:
                     continue
                 self.fill(name, depth + 1)
                 value = _value(rule, apply_defaults(self.resources[name], self.catalog))

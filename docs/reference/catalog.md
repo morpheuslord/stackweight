@@ -157,6 +157,9 @@ Three functions cut names apart, next to CEL's own `contains`, `startsWith`, `en
 | `text.part('.', 1)` | One piece of the text cut at the separator, counted from 0, or from the end with a negative number |
 | `text.capture('rhel-?([0-9]+)')` | The first group of a regular expression, or empty text without a match |
 
+`list.total()` adds up a list of numbers: `attrs.disks.map(d, d.size).total()`. An empty list
+gives 0.
+
 What an expression may read depends on where it is:
 
 | Where | Names |
@@ -372,6 +375,10 @@ launch template. `links.yaml` copies such a value along the reference:
 `via` names the attributes whose reference is followed, tried in order, and `value` is CEL over
 the target's attributes. A value the code sets on the resource itself is never replaced. When
 the target sets a block with one unknown argument, the known ones are still copied.
+
+With `reverse: true` the reference goes the other way: `via` names the attributes of the target
+that point at this resource, as `aws_ecs_cluster_capacity_providers` points at its cluster.
+`unless` lists attributes that switch the rule off when the code sets one of them.
 
 ## Expansion rules
 

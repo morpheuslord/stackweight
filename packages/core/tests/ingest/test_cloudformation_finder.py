@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import pytest
@@ -54,6 +55,39 @@ def test_templates_are_roots_unless_nested_or_copied(tmp_path: Path) -> None:
     found = detect_stack(tmp_path)
     assert found.kind == "cloudformation"
     assert found.roots == {"cloudformation": [Path("main.yaml"), Path("other.template")]}
+
+
+def test_a_nested_template_is_no_root_wherever_its_location_is_written(tmp_path: Path) -> None:
+    long = {f"Output{n}": {"Value": "a value of some length"} for n in range(40)}
+    names = {f"Out{n}": {"Fn::GetAtt": ["Net", f"Outputs.Out{n}"]} for n in range(40)}
+    locations = {
+        "Net": "https://b.s3.amazonaws.com/x/net.yaml",
+        "App": {"Ref": "AppTemplate"},
+        "Web": {"Fn::Sub": ["https://${Bucket}/${Name}.yaml", {"Name": "web"}]},
+        "Data": {"Fn::Join": ["/", ["https:/", {"Ref": "Bucket"}, "data.yaml"]]},
+        "Logs": {"Fn::If": ["Live", {"Fn::FindInMap": ["Files", "prod", "logs"]}, "test.yaml"]},
+        "Near": "./near.yaml",
+    }
+    main = {
+        "Parameters": {"Bucket": {"Type": "String"}, "AppTemplate": {"Default": "v2/app.yaml"}},
+        "Mappings": {"Files": {"prod": {"logs": "logs.yaml"}}},
+        "Conditions": {"Live": {"Fn::Equals": ["a", "a"]}},
+        "Resources": {
+            name: {
+                "Type": "AWS::CloudFormation::Stack",
+                "Properties": {"Parameters": names, "TemplateURL": location},
+            }
+            for name, location in locations.items()
+        },
+        "Outputs": long,
+    }
+    nested = ("net", "app", "web", "data", "logs", "test", "near")
+    write(tmp_path, {f"{name}.yaml": TEMPLATE for name in nested})
+    write(tmp_path, {"other/near.yaml": TEMPLATE})
+    for indent in (None, 1):  # on one line, and with the location at the end of a stack
+        write(tmp_path, {"main.json": json.dumps(main, indent=indent)})
+        found = detect_stack(tmp_path)
+        assert found.roots == {"cloudformation": [Path("main.json"), Path("other/near.yaml")]}
 
 
 def test_a_built_sam_template_counts_on_its_own(tmp_path: Path) -> None:

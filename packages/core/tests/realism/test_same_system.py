@@ -128,7 +128,7 @@ def _system(*parts: Part) -> ParsedStack:
     ("versions", "load", "at_rest", "with_load"),
     [
         (SHOP, "aws_realistic", "1254.58", "2637.15"),
-        (SITE, "azure_web", "271.89", "277.62"),
+        (SITE, "azure_web", "253.64", "259.37"),
     ],
     ids=["shop", "site"],
 )

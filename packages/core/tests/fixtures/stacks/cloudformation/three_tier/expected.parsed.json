@@ -5071,14 +5071,18 @@
      "source": "code",
      "value": [
       {
-       "managed_rule_group": [
-        {
-         "name": "AWSManagedRulesCommonRuleSet",
-         "vendor_name": "AWS"
-        }
-       ],
        "name": "common",
-       "priority": 1
+       "priority": 1,
+       "statement": [
+        {
+         "managed_rule_group_statement": [
+          {
+           "name": "AWSManagedRulesCommonRuleSet",
+           "vendor_name": "AWS"
+          }
+         ]
+        }
+       ]
       },
       {
        "name": "rate",

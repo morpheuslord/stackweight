@@ -34,15 +34,18 @@ def resource_history(
     names: list[str | None] = [None] * len(versions)
     here: str | None = address
     later: ParsedStack | None = None
+    home: str | None = None
     for i in range(len(versions) - 1, -1, -1):
         stack = versions[i][2].stack
-        present = {r.address for r in stack.resources}
-        if later is not None and here is not None and here not in present:
+        present = {r.address: r.deployment for r in stack.resources}
+        # The same address in another deployment may be another resource.
+        same = here in present and present[here] == home
+        if later is not None and here is not None and not same:
             back = {b: a for a, b in Both.of(stack, later).names.items()}
             here = back.get(here, here)
         names[i] = here if here in present else None
-        if names[i] is not None:
-            later = stack
+        if here is not None and here in present:
+            later, home = stack, present[here]
     out: list[ResourceVersion] = []
     meters: dict[int, Meter] = {}
     before: tuple[Resource, Decimal | None] | None = None

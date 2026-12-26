@@ -1,6 +1,8 @@
 # azurerm_mssql_database: compute by service tier and vCores or DTUs, the SQL Server licence
 # included in the pay-as-you-go price, and storage. The free Basic, Standard and Premium
-# allowance covers the storage up to the size a DTU tier includes.
+# allowance covers the storage up to the size a DTU tier includes. General Purpose and Business
+# Critical bill the maximum size and 30 percent more for the log; Hyperscale the data, 10 GB at
+# least, and no log.
 # Follows Infracost's cost model for this type (Apache-2.0; see THIRD_PARTY_NOTICES.md).
 type: azurerm_mssql_database
 provider: azure
@@ -109,7 +111,7 @@ components:
         meterName_contains: DTU
   - id: general_purpose_storage
     unit: GB-month
-    quantity: "(has(attrs.max_size_gb) ? double(attrs.max_size_gb) : 32.0)"
+    quantity: "(has(attrs.max_size_gb) ? double(attrs.max_size_gb) : 32.0) * 1.3"
     when: "attrs.sku_name.startsWith('GP_')"
     filters_checked: 2026-12-25
     price:
@@ -119,7 +121,7 @@ components:
         meterName: "General Purpose${has(attrs.zone_redundant) && attrs.zone_redundant ? ' Zone Redundancy' : ''} Data Stored"
   - id: business_critical_storage
     unit: GB-month
-    quantity: "(has(attrs.max_size_gb) ? double(attrs.max_size_gb) : 32.0)"
+    quantity: "(has(attrs.max_size_gb) ? double(attrs.max_size_gb) : 32.0) * 1.3"
     when: "attrs.sku_name.startsWith('BC_')"
     filters_checked: 2026-12-25
     price:
@@ -130,7 +132,7 @@ components:
   - id: hyperscale_storage
     unit: GB-month
     unit_bytes: 1073741824
-    quantity: "usage.stored_bytes / unit_bytes"
+    quantity: "usage.stored_bytes / unit_bytes < 10.0 ? 10.0 : usage.stored_bytes / unit_bytes"
     usage_keys: [stored_bytes]
     when: "attrs.sku_name.startsWith('HS_')"
     filters_checked: 2026-12-25

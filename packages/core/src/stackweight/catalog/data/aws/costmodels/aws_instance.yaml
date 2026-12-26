@@ -48,3 +48,9 @@ components:
         productFamily: CPU Credits
         operatingSystem: "${attrs.operating_system}"
         usagetype_suffix: "CPUCredits:${attrs.instance_type.startsWith('t3a') ? 't3a' : attrs.instance_type.startsWith('t4g') ? 't4g' : attrs.instance_type.startsWith('t8i') ? 't8i' : attrs.instance_type.startsWith('t9g') ? 't9g' : 't3'}"
+gaps:
+  - id: dedicated_region_fee
+    when: "has(attrs.tenancy) && attrs.tenancy == 'dedicated'"
+    reason: >-
+      AWS also charges a fee of 2 dollars an hour, once for each region with dedicated instances
+      (about 1,460 dollars a month); add it once as an outside service with a price of your own

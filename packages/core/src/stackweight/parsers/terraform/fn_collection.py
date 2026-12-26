@@ -1,8 +1,10 @@
 """Collection functions.
 
-Sets are represented as lists. Terraform orders sets of strings lexically and sets of numbers
-numerically, so set results here are sorted the same way; other sets keep first-seen order.
-``length`` accepts lists that contain unknown elements, because their length is known.
+Sets are ``HclSet``, a list whose elements have no index. Terraform orders sets of strings
+lexically and sets of numbers numerically, so set results here are sorted the same way; other
+sets keep first-seen order.
+Functions that only rearrange their arguments accept collections with unknowns inside: the
+rest of the result, its length and its keys are known.
 """
 
 from __future__ import annotations
@@ -10,23 +12,29 @@ from __future__ import annotations
 import itertools
 import json
 import math
+from fractions import Fraction
 
+from stackweight.models.values import Unknown, first_unknown
 from stackweight.parsers.terraform.fn_string import graphemes
 from stackweight.parsers.terraform.fnbase import HclFunction, arity, fn
 from stackweight.parsers.terraform.hclvalues import (
+    ComputedObject,
     EvalError,
+    HclSet,
     HclValue,
     equal,
-    normalise_number,
+    find_unknown,
     to_bool,
     to_json_value,
     to_number,
     to_string,
     type_name,
 )
+from stackweight.parsers.terraform.precise import exact, number
 
 MAX_RANGE_ELEMENTS = 1024
 MAX_PRODUCT_ELEMENTS = 100_000
+_ONE_TEXT = (".id}", ".arn}", ".name}")
 
 
 def as_list(name: str, value: HclValue) -> list[HclValue]:
@@ -58,32 +66,40 @@ def _int(name: str, value: HclValue) -> int:
     return number
 
 
-def set_of(items: list[HclValue]) -> list[HclValue]:
+def set_of(items: list[HclValue]) -> HclSet:
     """Deduplicate ``items`` and order them as Terraform orders a set."""
     seen: dict[str, HclValue] = {}
     for item in items:
         seen.setdefault(json.dumps(to_json_value(item), sort_keys=True), item)
     values = list(seen.values())
     if all(isinstance(v, str) for v in values):
-        return sorted(values, key=str)
+        return HclSet(sorted(values, key=str))
     if all(isinstance(v, int | float) and not isinstance(v, bool) for v in values):
-        return sorted(values, key=to_number)
-    return values
+        return HclSet(sorted(values, key=to_number))
+    return HclSet(values)
 
 
-@fn("alltrue")
+def _decided(name: str, value: HclValue, *, decides: bool) -> bool | Unknown:
+    """Return ``decides`` when any element is that, whatever the unknown ones turn out to be."""
+    items = as_list(name, value)
+    if any(to_bool(v) is decides for v in items if not isinstance(v, Unknown)):
+        return decides
+    return first_unknown(*items) or (not decides)
+
+
+@fn("alltrue", accepts_inside=True)
 def _alltrue(*args: HclValue) -> HclValue:
     arity("alltrue", args, 1)
-    return all(to_bool(v) for v in as_list("alltrue", args[0]))
+    return _decided("alltrue", args[0], decides=False)
 
 
-@fn("anytrue")
+@fn("anytrue", accepts_inside=True)
 def _anytrue(*args: HclValue) -> HclValue:
     arity("anytrue", args, 1)
-    return any(to_bool(v) for v in as_list("anytrue", args[0]))
+    return _decided("anytrue", args[0], decides=True)
 
 
-@fn("chunklist")
+@fn("chunklist", accepts_inside=True)
 def _chunklist(*args: HclValue) -> HclValue:
     arity("chunklist", args, 2)
     items, size = as_list("chunklist", args[0]), _int("chunklist", args[1])
@@ -94,15 +110,19 @@ def _chunklist(*args: HclValue) -> HclValue:
     return [items[i : i + size] for i in range(0, len(items), size)]
 
 
-@fn("coalesce")
+@fn("coalesce", accepts_unknown=True)
 def _coalesce(*args: HclValue) -> HclValue:
     for value in args:
-        if value is not None and value != "":
+        if isinstance(value, Unknown):
             return value
+        if value is not None and value != "":
+            # One type for all of them: a number beside a text becomes a text.
+            text = isinstance(value, bool | int | float) and any(isinstance(v, str) for v in args)
+            return to_string(value) if text else value
     raise EvalError("coalesce: no non-null, non-empty-string arguments")
 
 
-@fn("coalescelist")
+@fn("coalescelist", accepts_inside=True)
 def _coalescelist(*args: HclValue) -> HclValue:
     for value in args:
         if as_list("coalescelist", value):
@@ -116,15 +136,22 @@ def _compact(*args: HclValue) -> HclValue:
     return [v for v in as_list("compact", args[0]) if v is not None and v != ""]
 
 
-@fn("concat")
+@fn("concat", accepts_inside=True)
 def _concat(*args: HclValue) -> HclValue:
     return [item for value in args for item in as_list("concat", value)]
 
 
-@fn("contains")
+@fn("contains", accepts_inside=True)
 def _contains(*args: HclValue) -> HclValue:
     arity("contains", args, 2)
-    return any(equal(item, args[1]) for item in as_list("contains", args[0]))
+    items, wanted = as_list("contains", args[0]), args[1]
+    unknown = find_unknown(wanted)
+    if unknown is not None:
+        return unknown
+    known = [item for item in items if find_unknown(item) is None]
+    if any(equal(item, wanted) for item in known):
+        return True
+    return find_unknown(items) or False
 
 
 @fn("distinct")
@@ -137,14 +164,12 @@ def _distinct(*args: HclValue) -> HclValue:
     return out
 
 
-@fn("element")
+@fn("element", accepts_inside=True)
 def _element(*args: HclValue) -> HclValue:
     arity("element", args, 2)
     items, index = as_list("element", args[0]), _int("element", args[1])
     if not items:
         raise EvalError("element: cannot use element on an empty list")
-    if index < 0:
-        raise EvalError("element: index must not be negative")
     return items[index % len(items)]
 
 
@@ -155,10 +180,17 @@ def _flatten(items: list[HclValue]) -> list[HclValue]:
     return out
 
 
-@fn("flatten")
+def _may_be_list(value: HclValue) -> bool:
+    """Whether an unknown may stand for a list; ids, ARNs and names are always one text."""
+    return isinstance(value, Unknown) and not (value.text or "").endswith(_ONE_TEXT)
+
+
+@fn("flatten", accepts_inside=True)
 def _flatten_fn(*args: HclValue) -> HclValue:
     arity("flatten", args, 1)
-    return _flatten(as_list("flatten", args[0]))
+    items = _flatten(as_list("flatten", args[0]))
+    # How many elements an unknown list adds is not known, so neither is what comes after it.
+    return first_unknown(*(v for v in items if _may_be_list(v))) or items
 
 
 @fn("index")
@@ -170,13 +202,13 @@ def _index(*args: HclValue) -> HclValue:
     raise EvalError("index: item not found")
 
 
-@fn("keys")
+@fn("keys", accepts_inside=True)
 def _keys(*args: HclValue) -> HclValue:
     arity("keys", args, 1)
     return list(sorted(as_map("keys", args[0])))
 
 
-@fn("length", accepts_unknown=True)
+@fn("length", accepts_inside=True)
 def _length(*args: HclValue) -> HclValue:
     arity("length", args, 1)
     value = args[0]
@@ -187,37 +219,45 @@ def _length(*args: HclValue) -> HclValue:
     raise EvalError(f"length: cannot take the length of {type_name(value)}")
 
 
-@fn("lookup")
+@fn("lookup", accepts_inside=True)
 def _lookup(*args: HclValue) -> HclValue:
     arity("lookup", args, 2, 3)
     table, key = as_map("lookup", args[0]), to_string(args[1])
     if key in table:
         return table[key]
+    if isinstance(table, ComputedObject):
+        return table.missing(key)
     if len(args) == 3:
         return args[2]
     raise EvalError(f"lookup: key not found: {key}")
 
 
-@fn("matchkeys")
+@fn("matchkeys", accepts_inside=True)
 def _matchkeys(*args: HclValue) -> HclValue:
     arity("matchkeys", args, 3)
     values, keys = as_list("matchkeys", args[0]), as_list("matchkeys", args[1])
     wanted = as_list("matchkeys", args[2])
+    unknown = find_unknown(args[1]) or find_unknown(args[2])
+    if unknown is not None:
+        return unknown
     if len(values) != len(keys):
         raise EvalError("matchkeys: values and keys must have the same length")
     return [v for v, k in zip(values, keys, strict=True) if any(equal(k, w) for w in wanted)]
 
 
-@fn("merge")
+@fn("merge", accepts_inside=True)
 def _merge(*args: HclValue) -> HclValue:
     out: dict[str, HclValue] = {}
     for value in args:
         if value is not None:
             out.update(as_map("merge", value))
+    computed = [v for v in args if isinstance(v, ComputedObject)]
+    if computed:  # the settings its provider fills in are still in the result
+        return ComputedObject(out, computed[-1].address, computed[-1].missing_reason)
     return out
 
 
-@fn("one")
+@fn("one", accepts_inside=True)
 def _one(*args: HclValue) -> HclValue:
     arity("one", args, 1)
     items = as_list("one", args[0])
@@ -229,9 +269,9 @@ def _one(*args: HclValue) -> HclValue:
 @fn("range")
 def _range(*args: HclValue) -> HclValue:
     arity("range", args, 1, 3)
-    numbers = [to_number(a) for a in args]
-    start, stop = (0, numbers[0]) if len(numbers) == 1 else (numbers[0], numbers[1])
-    step = numbers[2] if len(numbers) == 3 else (1 if stop >= start else -1)
+    numbers = [exact(to_number(a)) for a in args]
+    start, stop = (Fraction(0), numbers[0]) if len(numbers) == 1 else (numbers[0], numbers[1])
+    step = numbers[2] if len(numbers) == 3 else Fraction(1 if stop >= start else -1)
     if step == 0 or (step > 0 and stop < start) or (step < 0 and stop > start):
         raise EvalError("range: step must move from start towards the limit")
     out: list[HclValue] = []
@@ -239,12 +279,12 @@ def _range(*args: HclValue) -> HclValue:
     while (current < stop) if step > 0 else (current > stop):
         if len(out) >= MAX_RANGE_ELEMENTS:
             raise EvalError(f"range: more than {MAX_RANGE_ELEMENTS} elements")
-        out.append(normalise_number(current))
-        current += step
+        out.append(number(current))
+        current = exact(number(current + step))
     return out
 
 
-@fn("reverse")
+@fn("reverse", accepts_inside=True)
 def _reverse(*args: HclValue) -> HclValue:
     arity("reverse", args, 1)
     return list(reversed(as_list("reverse", args[0])))
@@ -258,14 +298,15 @@ def _setintersection(*args: HclValue) -> HclValue:
     return set_of([v for v in first if all(any(equal(v, o) for o in other) for other in rest)])
 
 
-@fn("setproduct")
+@fn("setproduct", accepts_inside=True)
 def _setproduct(*args: HclValue) -> HclValue:
     if len(args) < 2:
         raise EvalError("setproduct: needs at least two sets")
     lists = [as_list("setproduct", a) for a in args]
     if math.prod(len(items) for items in lists) > MAX_PRODUCT_ELEMENTS:
         raise EvalError(f"setproduct: more than {MAX_PRODUCT_ELEMENTS} combinations")
-    return [list(combo) for combo in itertools.product(*lists)]
+    combos: list[HclValue] = [list(combo) for combo in itertools.product(*lists)]
+    return HclSet(combos) if all(isinstance(items, HclSet) for items in lists) else combos
 
 
 @fn("setsubtract")
@@ -280,7 +321,7 @@ def _setunion(*args: HclValue) -> HclValue:
     return set_of([v for a in args for v in as_list("setunion", a)])
 
 
-@fn("slice")
+@fn("slice", accepts_inside=True)
 def _slice(*args: HclValue) -> HclValue:
     arity("slice", args, 3)
     items = as_list("slice", args[0])
@@ -303,7 +344,10 @@ def _sum(*args: HclValue) -> HclValue:
     items = as_list("sum", args[0])
     if not items:
         raise EvalError("sum: cannot sum an empty list")
-    return normalise_number(sum(to_number(v) for v in items))
+    total = to_number(items[0])
+    for item in items[1:]:
+        total = number(exact(total) + exact(to_number(item)))
+    return total
 
 
 @fn("transpose")
@@ -316,17 +360,20 @@ def _transpose(*args: HclValue) -> HclValue:
     return {k: out[k] for k in sorted(out)}
 
 
-@fn("values")
+@fn("values", accepts_inside=True)
 def _values(*args: HclValue) -> HclValue:
     arity("values", args, 1)
     table = as_map("values", args[0])
     return [table[k] for k in sorted(table)]
 
 
-@fn("zipmap")
+@fn("zipmap", accepts_inside=True)
 def _zipmap(*args: HclValue) -> HclValue:
     arity("zipmap", args, 2)
     keys, values = as_list("zipmap", args[0]), as_list("zipmap", args[1])
+    unknown = first_unknown(*keys)
+    if unknown is not None:
+        return unknown
     if len(keys) != len(values):
         raise EvalError("zipmap: keys and values must have the same length")
     return {to_string(k): v for k, v in zip(keys, values, strict=True)}

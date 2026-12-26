@@ -404,14 +404,29 @@ class _Explainer:
         states = [end if flip else start]
         applied: set[str] = set()
         everything = {a for e in edits for a in e.addresses}
+        done: list[list[Edit]] = []
+
+        def walk(group: list[Edit], known: State | None) -> None:
+            nonlocal applied
+            here = applied | {a for e in group for a in e.addresses}
+            if known is None:
+                chosen = everything - here if flip else here
+                known = self._measure(self.both.with_applied(chosen), scenario, definitions)
+            if not self.grouped and 1 < len(group) <= _MOST_FREE and _differ(states[-1], known):
+                # One of these free things decides what others cost, so they are told apart.
+                order = [group[i] for i in self._order(group, [ZERO] * len(group), flip)]
+                self.todo += len(order) - 1
+                for edit in order[:-1]:
+                    walk([edit], None)
+                group = order[-1:]
+            applied = here
+            states.append(known)
+            done.append(group)
+
         for group in groups[:-1]:
-            applied |= {a for e in group for a in e.addresses}
-            chosen = everything - applied if flip else applied
-            states.append(self._measure(self.both.with_applied(chosen), scenario, definitions))
-        states.append(start if flip else end)
-        legs = [
-            Leg("edit", states[i], states[i + 1], edits=group) for i, group in enumerate(groups)
-        ]
+            walk(group, None)
+        walk(groups[-1], start if flip else end)
+        legs = [Leg("edit", states[i], states[i + 1], edits=group) for i, group in enumerate(done)]
         if flip:
             legs = [replace(g, before=g.after, after=g.before) for g in reversed(legs)]
         self.legs.extend(legs)
@@ -671,8 +686,16 @@ class _Explainer:
         return out
 
 
-_STEERS: Final = frozenset({"aws_route", "aws_route_table", "aws_route_table_association"})
-"""Free resources that decide where traffic goes, so an edit to one is looked at by itself."""
+def _differ(before: State, after: State) -> bool:
+    return costs_differ(before, after) or limits_differ(before, after)
+
+
+_STEERS: Final = frozenset(
+    {"aws_route", "aws_route_table", "aws_route_table_association", "aws_launch_template"}
+    | {"aws_launch_configuration", "aws_ecs_task_definition", "google_compute_instance_template"}
+)
+"""Free resources that decide where traffic goes or what others cost, so an edit to one is
+looked at by itself."""
 
 
 def _teams(start: State, end: State) -> Callable[[EditKind, str], object]:

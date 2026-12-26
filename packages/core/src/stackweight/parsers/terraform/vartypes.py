@@ -47,6 +47,8 @@ class TypeConverter:
         match node:
             case Name(name="any"):
                 return value
+            case Name(name="list" | "map" | "set" as kind):  # short for ``list(any)``
+                return self._convert(value, Call(kind, (Name("any"),)))
             case Name(name="string"):
                 return to_string(value)
             case Name(name="number"):
@@ -83,6 +85,8 @@ class TypeConverter:
                 out[name] = self._convert(value[name], inner)
             elif optional:
                 out[name] = self._convert(default, inner)
+            elif name in value:
+                out[name] = None
             else:
                 raise EvalError(f"attribute {name} is required")
         return out

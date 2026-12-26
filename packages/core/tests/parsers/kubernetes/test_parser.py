@@ -61,6 +61,40 @@ def test_what_pods_ask_for() -> None:
     assert asked("kubernetes_deployment.shop/cart") == (0.1, 0.125)
 
 
+def test_a_limit_range_fills_in_what_it_does_not_say(tmp_path: Path) -> None:
+    """The largest amount allowed is the default limit, and that or the smallest the request."""
+    stack = text(
+        tmp_path,
+        """
+apiVersion: v1
+kind: LimitRange
+metadata: {name: bounds}
+spec: {limits: [{type: Container, max: {memory: 2Gi}, min: {cpu: 50m, memory: 64Mi}}]}
+---
+apiVersion: v1
+kind: Pod
+metadata: {name: web}
+spec: {containers: [{name: web, image: web}]}
+""",
+    )
+    found = stack.resource("kubernetes_pod.default/web").attributes
+    assert found["pod_cpu_request"].value == 0.05
+    assert "pod_cpu_limit" not in found
+    assert found["pod_memory_request_gib"].value == found["pod_memory_limit_gib"].value == 2
+
+
+def test_ports_on_the_network_of_the_node_are_taken_once(tmp_path: Path) -> None:
+    pod = """
+apiVersion: v1
+kind: Pod
+metadata: {name: %s}
+spec: {hostNetwork: %s, containers: [{name: web, image: web, ports: [{containerPort: 80}]}]}
+"""
+    stack = text(tmp_path, pod % ("node", "true") + "---" + pod % ("own", "false"))
+    assert stack.resource("kubernetes_pod.default/node").attributes["one_per_node"].value is True
+    assert "one_per_node" not in stack.resource("kubernetes_pod.default/own").attributes
+
+
 def test_who_calls_whom() -> None:
     found = edges(parse(SHOP))
     for source, target in (

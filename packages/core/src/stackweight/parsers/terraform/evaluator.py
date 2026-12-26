@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-from stackweight.models.values import Source, Unknown
+from stackweight.models.values import Source, Unknown, first_unknown
 from stackweight.parsers.terraform import operators
 from stackweight.parsers.terraform.access import (
     get_attr,
@@ -181,6 +181,10 @@ class TerraformEvaluator:
                 return value
             case Name(name=name):
                 return self._name(name, scope)
+            case GetAttr(obj=GetAttr(obj=Name(name="resource"), name=type_), name=attr) if (
+                "resource" not in scope.names
+            ):
+                return self._root_attr(type_, attr, scope, ctx)
             case GetAttr(obj=Name(name=root), name=attr) if root not in scope.names:
                 return ctx.assume(self._root_attr(root, attr, scope, ctx))
             case GetAttr(obj=obj, name=attr):
@@ -347,7 +351,7 @@ class TerraformEvaluator:
         if function is None:
             raise EvalError(f"function not supported: {node.name}")
         if not function.accepts_unknown:
-            unknown = find_unknown(args)
+            unknown = first_unknown(*args) if function.accepts_inside else find_unknown(args)
             if unknown is not None:
                 return unknown
         try:
@@ -363,8 +367,7 @@ class TerraformEvaluator:
                 value = self.eval_node(node.args[0], scope, ctx)
             except EvalError:
                 return False
-            unknown = find_unknown(value)
-            return unknown if unknown is not None else True
+            return value if isinstance(value, Unknown) else True
         if not node.args:
             raise EvalError("try: needs at least one argument")
         errors: list[str] = []
@@ -374,8 +377,7 @@ class TerraformEvaluator:
             except EvalError as exc:
                 errors.append(str(exc))
                 continue
-            unknown = find_unknown(value)
-            return unknown if unknown is not None else value
+            return value
         raise EvalError("try: no argument could be evaluated: " + "; ".join(errors))
 
     def _file_call(

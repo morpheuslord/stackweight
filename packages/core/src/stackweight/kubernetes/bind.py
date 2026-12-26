@@ -641,6 +641,15 @@ class _Binder:
             self.out.edges.append(
                 Edge(source=parent.address, target=address, kind=EdgeKind.DERIVED)
             )
+            if suffix == "load_balancer":  # it is priced on its own, not by the cluster
+                self.out.resources[parent.address] = parent.model_copy(
+                    update={
+                        "attributes": {
+                            **parent.attributes,
+                            "load_balancer_in_stack": _derived(True),
+                        }
+                    }
+                )
 
     def _disks(self, scope: _Scope) -> None:
         classes: dict[str, Mapping[str, Any]] = {}
