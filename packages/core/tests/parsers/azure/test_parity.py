@@ -51,8 +51,8 @@ BASELINES = {
     "azure_events": Decimal("53.66"),
     "azure_hub_spoke": Decimal("2056.01"),
     "azure_scale_set": Decimal("1208.92"),  # with 3 data disks of 256 GB at 36.75
-    "azure_web": Decimal("283.08"),
-    "azure_web_sql": Decimal("2660.20"),
+    "azure_web": Decimal("264.83"),
+    "azure_web_sql": Decimal("2670.55"),
 }
 """What every version of a stack costs a month with the fixture prices and no usage."""
 

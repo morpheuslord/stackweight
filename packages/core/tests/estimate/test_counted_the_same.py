@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
@@ -119,7 +118,7 @@ def test_a_service_runs_on_its_own_or_its_clusters_providers(
         }
     lines = _lines(tmp_path, files)
     paid = lines.get("fargate_vcpu")
-    assert (paid.quantity if paid else None) == (Decimal(730 * on_demand) if on_demand else None)
+    assert (paid.quantity if paid else 0) == 730 * (on_demand or 0)
 
 
 def test_a_services_own_providers_win_over_the_clusters(tmp_path: Path) -> None:

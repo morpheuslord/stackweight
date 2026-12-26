@@ -402,9 +402,9 @@ class _CoreLoader(_LimitedLoader):
 
 
 _CoreLoader.yaml_implicit_resolvers = {}
-for _name, _pattern, _first in _CORE_SCHEMA:
+for _name, _pattern, _starts in _CORE_SCHEMA:
     _CoreLoader.add_implicit_resolver(
-        f"tag:yaml.org,2002:{_name}", re.compile(_pattern), list(_first)
+        f"tag:yaml.org,2002:{_name}", re.compile(_pattern), list(_starts)
     )
 _CoreLoader.add_constructor(
     "tag:yaml.org,2002:int", _checked("a valid whole number", _construct_core_int)

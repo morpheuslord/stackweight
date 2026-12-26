@@ -182,7 +182,7 @@ AZURE_STACK: Final[dict[str, dict[str, Any]]] = {
             {"vm_size": "Standard_D2s_v5", "node_count": 2, "os_disk_size_gb": 128}
         ],
     },
-    "azurerm_lb.b": {"sku": "Standard"},
+    "azurerm_lb.b": {"sku": "Standard", "load_balancing_rules": [{"name": "web"}]},
 }
 AZURE_USAGE: Final[dict[str, dict[str, float]]] = {
     "azurerm_nat_gateway.n": {"bytes_processed_per_month": 100 * GIB},

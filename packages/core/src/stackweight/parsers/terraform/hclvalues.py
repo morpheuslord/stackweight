@@ -202,8 +202,11 @@ def equal(left: HclValue, right: HclValue) -> bool:
     if isinstance(left, bool) != isinstance(right, bool):
         return False
     if isinstance(left, int | float) and isinstance(right, int | float):
-        both_whole = isinstance(left, int) and isinstance(right, int)
-        return left == right if both_whole else exact(left) == exact(right)
+        if isinstance(left, int) and isinstance(right, int):
+            return left == right
+        if not (math.isfinite(left) and math.isfinite(right)):
+            return left == right
+        return exact(left) == exact(right)
     if type_name(left) != type_name(right) or isinstance(left, HclSet) != isinstance(right, HclSet):
         return False
     return left == right

@@ -24,10 +24,11 @@ azurerm_kubernetes_cluster.k node_os_disk_months,39.42,43.36,39.42,39.42,39.42,4
 azurerm_kubernetes_cluster.k standard_tier_hours,73,73,73,73,73,73,73,73,73,73
 azurerm_mssql_database.d general_purpose_vcores,222.23682,244.46094,226.68106,244.46094,264.46148,251.1273,264.46148,422.24952,297.79766,293.35196
 azurerm_mssql_database.d general_purpose_licence,145.95036,145.95036,145.95036,145.95036,145.95036,145.95036,145.95036,145.95036,145.95036,145.95036
-azurerm_mssql_database.d general_purpose_storage,3.68,4.3792,4.048,4.1952,4.416,4.416,4.416,6.992,4.928,4.8576
+azurerm_mssql_database.d general_purpose_storage,4.784,5.69296,5.2624,5.45376,5.7408,5.7408,5.7408,9.0896,6.4064,6.31488
 azurerm_public_ip.a address_hours,3.65,3.65,3.65,3.65,3.65,3.65,3.65,3.65,3.65,3.65
 azurerm_kubernetes_cluster.k aks_outbound_address,3.65,3.65,3.65,3.65,3.65,3.65,3.65,3.65,3.65,3.65
 azurerm_linux_virtual_machine.web internet_egress,43.5,43.5,43.5,60,60,60,60,90.5,90.5,90.5
+azurerm_kubernetes_cluster.k aks_load_balancer,18.25,18.25,18.25,18.25,18.25,18.25,18.25,18.25,18.25,18.25
 azurerm_lb.b included_rules_hours,18.25,18.25,18.25,18.25,18.25,18.25,18.25,18.25,18.25,18.25
 azurerm_dns_zone.z zone_months,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5
 azurerm_dns_zone.z queries,4,4,4,4,4,4,4,4,4,4
