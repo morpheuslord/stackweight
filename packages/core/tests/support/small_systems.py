@@ -262,6 +262,7 @@ def _azure_ansible() -> Files:
                 name: "web-{{ item }}"
                 vm_size: Standard_D2s_v5
                 admin_username: ops
+                public_ip_allocation_method: Disabled
                 tags: {role: web}
                 managed_disk_type: Premium_LRS
                 os_disk_size_gb: 128
