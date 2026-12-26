@@ -125,21 +125,29 @@ class _Scaler:
     coming: int = 0
 
     def begin(self) -> None:
+        """Look for the first time at any moment of a period, as the load knows nothing of it."""
         self.series.append((0.0, self.count))
-        self.world.at(self.period, self.read)
+        self.world.at(self.world.random.random() * self.period, self.read)
 
     def read(self) -> None:
-        value = self.metric()
-        self.world.at(self.world.now + self.delay, lambda: self.decide(value))
+        value, count = self.metric(), self.count
+        self.world.at(self.world.now + self.delay, lambda: self.decide(value, count))
         self.world.at(self.world.now + self.period, self.read)
 
-    def decide(self, value: float) -> None:
-        over = value > self.target * (1.1 if self.pods else 1.0)
+    def decide(self, value: float, count: int) -> None:
+        """Follow a reading of ``count`` instances.
+
+        A HorizontalPodAutoscaler adds up the readings of the pods that had one, and takes those
+        without as idle before it looks at its tolerance (GetResourceReplicas and
+        calcPlainMetricReplicas in replica_calculator.go, Kubernetes 1.34).
+        """
+        there = self.count + self.coming
+        spread_out = count / there if self.pods and value > self.target else 1.0
+        over = value * spread_out > self.target * (1.1 if self.pods else 1.0)
         self.above = self.above + 1 if over else 0
         if self.above < self.readings:
             return
-        there = self.count + self.coming
-        wanted = math.ceil(self.count * value / self.target - 1e-9)
+        wanted = math.ceil((count if self.pods else self.count) * value / self.target - 1e-9)
         if self.pods:  # at most double, or four more, every 15 seconds
             wanted = min(wanted, max(2 * there, there + 4))
         wanted = min(self.most, wanted)
@@ -254,7 +262,8 @@ def autoscaled_pods(rng: random.Random) -> Spike:
     waiting = rng.choice([50, 200])
 
     def setup(world: World, rate: Callable[[float], float], lasts: float, counted: Counted) -> None:
-        scaler = _Scaler(world, start, most, target, 15.0, 30.0, ready, 1, float, lambda: None,
+        # The metrics server and the kubelet behind it each look every 15 seconds.
+        scaler = _Scaler(world, start, most, target, 15.0, 15.0, ready, 1, float, lambda: None,
                          start, pods=True)  # fmt: skip
         _servers(world, rate, lasts, counted, cpu=lambda: Cpu(world, 4, limit * 0.1), cores=limit,
                  work=work, waiting=waiting, scaler=scaler)  # fmt: skip
