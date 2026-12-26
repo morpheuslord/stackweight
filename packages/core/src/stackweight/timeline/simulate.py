@@ -1005,7 +1005,7 @@ class _Simulation:
                     system.factor[p] *= event.capacity
                     if self.fleet[p] * event.capacity >= 1:
                         found = blind(given, event.start, event.end, event.capacity, now, step,
-                                      event.zone)  # fmt: skip
+                                      event.zone, self.fleet[p])  # fmt: skip
                         system.blind[p] = 1 - (1 - system.blind[p]) * (1 - found)
                 if event.start <= now < event.end:
                     system.slower[p] *= event.slower

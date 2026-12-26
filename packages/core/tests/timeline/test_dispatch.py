@@ -7,6 +7,7 @@ The figures are compared with a simulator that plays every request
 from __future__ import annotations
 
 import math
+import random
 from dataclasses import replace
 from itertools import chain, pairwise
 
@@ -352,6 +353,29 @@ def test_a_balancer_that_tries_again_loses_nothing() -> None:
     model = model_for(fleet, fleet.capacity * 0.5, health)
     run = simulate(model, flat(600), happenings=[Happening((0,), 300, 400, 0.75, 1.0)])
     assert max(run.series.errors[0]) < 1e-6
+
+
+@pytest.mark.parametrize(
+    ("zones", "cross_zone", "gone"), [((4,), True, 3), ((8,), True, 2), ((1, 3), False, 3)]
+)
+def test_several_that_die_are_noticed_one_by_one(
+    zones: tuple[int, ...], cross_zone: bool, gone: int
+) -> None:
+    """Each has checks of its own; those not noticed yet get more of what the others got."""
+    rng = random.Random(5)
+    health = Health(every=30, fails_after=2, joins_after=5, timeout=5)
+    named = tuple((str(n), float(count)) for n, count in enumerate(zones))
+    dispatch = Dispatch("test", zones=named, cross_zone=cross_zone, health=health)
+    alive, lost = sum(zones) - gone, 0.0
+    for _ in range(4000):
+        last = 0.0
+        out = sorted(30 * rng.random() + 30 + 5 for _ in range(gone))
+        for left, at in zip(range(gone, 0, -1), out, strict=True):
+            lost += (at - last) * (left / (alive + left) if cross_zone else 1 / 2) / 4000
+            last = at
+    count = sum(zones)
+    found = blind(dispatch, 0, 600, alive / count, 0, 600, "" if cross_zone else "1", count)
+    assert found * 600 == pytest.approx(lost, rel=0.03)
 
 
 def test_a_balancer_opens_to_all_when_too_few_are_healthy() -> None:

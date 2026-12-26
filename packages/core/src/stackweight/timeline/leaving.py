@@ -5,11 +5,16 @@ from __future__ import annotations
 import math
 from collections import deque
 from dataclasses import dataclass, field
+from typing import Final
 
 from stackweight.timeline.dispatch import Dispatch, Health
 from stackweight.timeline.distribution import gamma_share
 
 __all__ = ["Leaving", "blind", "longer_than", "share_of_gone"]
+
+
+_MOST_APART: Final = 20
+"""Dead instances that are noticed one by one; more go in as many parts."""
 
 
 @dataclass(slots=True)
@@ -62,10 +67,13 @@ def blind(
     now: float,
     step: float,
     zone: str = "",
+    count: float = 1.0,
 ) -> float:
     """Return the share of a group's requests that go to instances which are gone.
 
-    Until enough checks have failed, a dead instance gets its share as before.
+    Until enough checks have failed, a dead instance gets its share as before. Each has checks of
+    its own, so several are noticed one after the other, and those that aren't yet share the
+    requests with the ones that work.
 
     Args:
         given: How requests are handed out; None when it is not known, and then nothing fails.
@@ -75,13 +83,25 @@ def blind(
         now: The start of a step, over which this is the average.
         step: Its length.
         zone: The zone that is gone, when it is one.
+        count: The instances there were.
     """
     health = given.health if given is not None else None
     if given is None or health is None or health.retried or not 0 < left < 1 or step <= 0:
         return 0.0
-    until = end if _open(health, left) else min(end, start + health.notices)
-    during = min(until, now + step) - max(start, now)
-    return share_of_gone(given, left, zone) * max(during, 0.0) / step
+    if _open(health, left):
+        during = min(end, now + step) - max(start, now)
+        return share_of_gone(given, left, zone) * max(during, 0.0) / step
+    parts = min(max(round(count * (1 - left)), 1), _MOST_APART)
+    apart = health.every / (parts + 1)
+    begins, ends = start, start + health.notices - health.every / 2 + apart
+    lost = 0.0
+    for n in range(parts):  # as many parts of them as have been noticed
+        during = min(ends, end, now + step) - max(begins, now)
+        if during > 0:
+            still = (1 - left) * (1 - n / parts)
+            lost += during * share_of_gone(given, left / (left + still), zone)
+        begins, ends = ends, ends + apart
+    return lost / step
 
 
 def share_of_gone(given: Dispatch | None, left: float, zone: str = "") -> float:
