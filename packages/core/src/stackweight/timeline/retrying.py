@@ -11,8 +11,13 @@ go on once the cause is gone.
 from __future__ import annotations
 
 import math
+from typing import Final
 
 __all__ = ["Retries"]
+
+_NOBODY: Final = 1e-9
+"""So few callers are none. Shares of what is left never add up to all of it, and after an hour
+without load a rate that small is too close to zero to divide by."""
 
 
 class Retries:
@@ -38,7 +43,8 @@ class Retries:
         back = 1 - math.exp(-step / self.backoff_s) if self.backoff_s > 0 else 1.0
         for k, count in enumerate(waiting):
             coming[k + 1] = count * back / step
-            waiting[k] = count - count * back
+            left = count - count * back
+            waiting[k] = left if left > _NOBODY else 0.0
         return math.fsum(coming)
 
     def failed(self, action: int, share: float, step: float) -> None:
