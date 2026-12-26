@@ -18,6 +18,7 @@ from typing import Final
 from stackweight.timeline.ahead import look_ahead
 from stackweight.timeline.distribution import gamma_share, time_quantiles
 from stackweight.timeline.facts import value_of
+from stackweight.timeline.hits import halves_of
 from stackweight.timeline.model import LoadModel, Pool
 from stackweight.timeline.nodes import ClusterNodes, Share
 from stackweight.timeline.profiles import Curve
@@ -671,7 +672,16 @@ class _Simulation:
         failing = (1 - kept) ** (self.retries + 1)
         if mean > limit:
             mean, spread = limit, 0.0
-        within = (min(q, limit) for q in time_quantiles(mean, spread, _LEVELS))
+        system = self.system
+        halves = None
+        if spread > 0:
+            halves = halves_of(system.seen[i], i, self.model.stations, system.conditions())
+        found = (
+            halves.quantiles(mean, _LEVELS)
+            if halves is not None
+            else time_quantiles(mean, spread, _LEVELS)
+        )
+        within = (min(q, limit) for q in found)
         return base, offered, base * (1 - failing), failing, mean, *within
 
 

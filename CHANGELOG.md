@@ -362,6 +362,8 @@ came before it are summed up in its entry.
   second, and what the second refuses fails the first.
 - `runtime.ready_after` of a node group or node pool says how long its nodes take to start. It was read
   and then not used: every node took the assumed time.
+- Over time, the median and the 95th percentile of requests that ask a cache come from hits and misses
+  taken apart. One curve for both put half of the medians off by 20% or more.
 - Steps that follow a cache miss are taken together. Before, each was a chance of its own, so the median
   of such requests was too high and their 95th percentile too low.
 - An emptied cache comes back although its database refuses most queries: of the many queries for a

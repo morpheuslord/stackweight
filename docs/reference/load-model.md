@@ -129,7 +129,8 @@ Percentiles do not add up, so the whole distribution is combined: each part has 
 transform, their product is inverted numerically (Abate and Whitt's Euler method), and the
 median, 95th and 99th percentile are read from the result. In a simulation, where this would be
 done at every step, a gamma distribution with the same average and variance is used instead, moved
-a third of the way to a lognormal one where times vary more than an exponential one does.
+a third of the way to a lognormal one where times vary more than an exponential one does. Where a cache
+answers some requests, hits and misses each get a curve of their own.
 
 `LoadResult.latency` holds these figures at average and at peak load. A limit over 100% has no
 steady state: the times are `null` and `limited_by` names the limit.
