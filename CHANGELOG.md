@@ -33,6 +33,11 @@ simulation of every request gives, and brings the result to pull requests and al
   and 68 shapes of systems on every platform. Each is compared with a simulation of every request, with
   arithmetic or with a rule that must hold. A quick part runs with every build, all of it weekly and
   before a release (`tools/realism/matrix.py` prints the table).
+- A test matrix of sixty stacks that scale and share their load, written in every format with the value
+  files of their environments. Each is compared with a simulation of every request, in which every
+  autoscaler is written from its platform's documentation or source.
+- `tools/realism/balancers.py` measures HAProxy and NGINX in front of small servers: how they hand out
+  requests, and what happens while a server joins, leaves, warms up or dies.
 - Response times come with a range where something is more than 85% busy (`certain`, `mean_low_ms`,
   `mean_high_ms`, `p95_low_ms`, `p95_high_ms`): eight of ten measurements of ten minutes should fall
   in it. `stackweight load` prints it and the Over time page shows it.

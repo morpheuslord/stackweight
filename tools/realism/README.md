@@ -94,6 +94,46 @@ percentile. When it is more than a few milliseconds, the machine was too busy to
 
 Containers and networks are named `swr-` and a random part, and are removed at the end.
 
+## Real balancers
+
+`balancers.py` puts HAProxy (`haproxy:3.2-alpine`) and NGINX (`nginx:1.29-alpine`), both pinned by
+their digest, in front of three servers with a core each. It measures how they hand out requests: in
+turn, to the one with the fewest, to the better of two, at random and by weights. In other cases the
+third server joins and leaves while load comes, warms up with a slow start, or dies and is found by
+the health checks.
+
+```sh
+cd tools/realism
+PYTHONPATH=../../packages/core/tests uv run python balancers.py --seconds 40 --repeats 2 --json balancers.json
+```
+
+Each figure stands beside two others: what the simulator of the test matrix says
+(`support/fleet.py`), so that the matrix is judged by something real, and what Stackweight says. The
+whole run takes about 25 minutes on a quiet machine. `--only dies` picks cases by their name, and
+`--anyway --seconds 12 --repeats 1 --retries 0` tries it out in a few minutes.
+
+A dead server is noticed later than the number of checks times their interval: each failed check
+waits for its own timeout first, and HAProxy starts to count the interval after it. Without
+`timeout check` that timeout is as long as the interval.
+
+## A real cluster
+
+`cluster.py` runs k3s in one container (`rancher/k3s`, pinned), with the images it needs handed over
+as a file. It applies a Deployment with a CPU limit, a Service and a HorizontalPodAutoscaler, gives
+the same files to `stackweight load`, and then sends a load that rises to four times as much and
+falls again. The pods are followed with one watch. The second case sets `behavior` for both
+directions. At the end it compares the weights of an `HTTPRoute` with who really got the requests,
+and a Service with connections that are kept and with new ones.
+
+```sh
+PYTHONPATH=../../packages/core/tests uv run python cluster.py --json cluster.json
+```
+
+It needs a Docker that runs privileged containers and may lower the OOM score of a process: `runc`
+does that for the first container of every pod. Where the machine doesn't allow it, the pods stay in
+`ContainerCreating` and the tool stops with "the cluster does not become ready". The machine itself
+is not changed: the kubelet makes its control groups below those of its own container.
+
 ## Against a simulator
 
 `simulated.py` needs no Docker. It plays random systems of every shape request by request and
@@ -115,4 +155,11 @@ with `--agreement`.
 
 ```sh
 PYTHONPATH=packages/core/tests uv run python tools/realism/matrix.py --matrix system
+```
+
+Sixty stacks that scale and share their load, in every format, are in
+`packages/core/tests/matrices/scaling`. A few run with every build, all of them with:
+
+```sh
+STACKWEIGHT_MATRIX=1 uv run pytest packages/core/tests/matrices/scaling
 ```
