@@ -155,3 +155,11 @@ def test_every_followed_entry_has_a_case_or_a_reason(form: str) -> None:
     assert not covered & reasons.keys()
     assert covered | reasons.keys() == keys
     assert all(reasons.values())
+
+
+def test_a_ready_function_has_no_free_tier_in_a_template_either(tmp_path: Path) -> None:
+    texts = _texts("lambda-ready", CASES["lambda-ready"])
+    for form in ("terraform", "cloudformation"):
+        links = links_of(tmp_path / form, _files(form, texts))
+        (function,) = links.typed("aws_lambda_function")
+        assert links.attrs(function)["provisioned_concurrency"] is True

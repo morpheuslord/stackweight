@@ -223,6 +223,7 @@ ANYTHING: Final = "*"
 NEVER_SET: Final = {
     ("aws_db_proxy", "target_vcpu"): "taken from the proxy's targets",
     ("aws_ecs_service", "on_fargate"): "taken from the cluster and the launch type",
+    ("aws_lambda_function", "provisioned_concurrency"): "taken from the setting of its versions",
     ("aws_apprunner_service", "min_size"): "taken from the scaling configuration",
     ("aws_directory_service_directory", "desired_number_of_domain_controllers"): "always two",
     ("aws_elasticache_replication_group", "number_cache_clusters"): "an old name in Terraform",
