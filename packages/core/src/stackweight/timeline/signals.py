@@ -282,9 +282,11 @@ class Signals:
         """Return the relative variance by chance of a second of a rule's metric.
 
         The work that comes in a time is a sum over random requests, so its variance is their
-        number times the average square of their work. A count of requests varies by itself alone.
+        number times the average square of their work. A count of requests varies by itself alone,
+        and so do their bytes.
         """
-        if rule.metric == "requests" or (rule.metric == "balancer_use" and rule.rated > 0):
+        counts = rule.metric in ("requests", "network_in", "network_out")
+        if counts or (rule.metric == "balancer_use" and rule.rated > 0):
             came = self._requests(p, offered)
             return 1 / came if came > 0 else 0.0
         if rule.metric in ("queue", "backlog") and self.system.ready[p] > 0:

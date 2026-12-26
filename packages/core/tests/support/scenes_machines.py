@@ -544,7 +544,8 @@ def _azure() -> list[Scene]:
     usual = ((cpu, True, 70.0, 2), (cpu, False, 30.0, 1))
     narrow = ((cpu, True, 60.0, 1), (cpu, False, 50.0, 1))
     day = AzureProfile(6, 10, 6, of(usual).rules, ((7.5 * HOUR, 9.5 * HOUR),))
-    two = (*usual, ("Network In Total", True, 200e6, 3), ("Network In Total", False, 60e6, 1))
+    # A fifth over the usual 192 MB a minute, or chance alone passes it within the hour.
+    two = (*usual, ("Network In Total", True, 230e6, 3), ("Network In Total", False, 60e6, 1))
     body = 1_000_000
 
     def both(fleet_: Fleet, _slow: bool) -> AzureAutoscale:
