@@ -273,6 +273,8 @@ class Scaler:
         }
         for turn in self.agenda.before:
             self._note(turn)
+            if not rule.acts:  # nothing removes what one added when the next has a lower minimum
+                self.ready = min(max(self.ready, self.bounds[0]), self.bounds[1])
         self._turns.extend(self.agenda.turns)
         if self.agenda.before:
             low, high = self.bounds

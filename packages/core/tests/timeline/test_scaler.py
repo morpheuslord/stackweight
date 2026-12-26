@@ -6,8 +6,10 @@ from dataclasses import replace
 
 import pytest
 
+from stackweight.timeline.calendar import agenda_of, clock_of
 from stackweight.timeline.rules import Scaling, Step, hpa_defaults
 from stackweight.timeline.scaler import Hosts, Scaler
+from stackweight.timeline.scaling import Plan
 
 RULE = Scaling(
     name="test",
@@ -166,3 +168,13 @@ def test_half_as_many_more_is_rounded_up() -> None:
         scaler.arrive(n * 60.0, 60.0)
         scaler.observe(n * 60.0 + 60.0, 60.0, 100.0)
     assert scaler.changes[0].after == 5
+
+
+def test_what_a_plan_added_before_the_start_stays_when_the_next_lowers_the_minimum() -> None:
+    """At least 229 from 21:00, at least 87 from 00:15, and no rule that would remove any."""
+    evening = Plan(cron="0 21 * * *", min=229, max=369)
+    night = Plan(cron="15 0 * * *", min=87, max=369)
+    rule = Scaling("scheduled", 94, 369, plans=(evening, night))
+    clock = clock_of("06:00", "UTC")
+    scaler = Scaler(rule, 60, 165, agenda=agenda_of(rule.plans, clock, 0, 3600))
+    assert scaler.ready == 229
