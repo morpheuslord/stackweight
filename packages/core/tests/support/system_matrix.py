@@ -50,7 +50,6 @@ KNOWN: Final[dict[str, str]] = {
     "scaled group, quick metric": "three more instances than played; not explained yet",
     "queue, batches of 10, 85%": "a worker takes ten messages at once; the definition can't say so",
     "queue, workers follow its length": "two runs differ by 45% here; the rest is not explained",
-    "cache emptied, many keys": "a close miss: the refill is a little slower than played",
     "pods of a quarter CPU, short requests, 70%": "the pauses of a CPU limit are approximated",
 }
 """Combinations that miss a target, and why; they may pass by chance."""

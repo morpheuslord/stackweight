@@ -357,6 +357,10 @@ came before it are summed up in its entry.
   overload was a third too high. The range is given for a load that is busy all the time too.
 - A CPU, disk or link that has lost part of its capacity, or its credits, makes the work itself slower,
   not only the queue. A request that comes while a backlog grows is slowed by those after it.
+- An emptied cache comes back although its database refuses most queries: of the many queries for a
+  popular key one gets through. Before, a database at three times what it can do kept it empty.
+- Response times behind a service that refuses requests count those that were answered. Hits of a cache
+  before a full database were taken for as slow as the misses.
 - An emptied cache fills as fast as the database answers (`cold_cache.popularity` says how unevenly
   its keys are asked for). Only the requests that miss a cache need a database connection.
 - Jobs that one event sets off come at the same moment and wait for each other.

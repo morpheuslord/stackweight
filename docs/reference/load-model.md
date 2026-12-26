@@ -300,11 +300,22 @@ until they are down to the usual share, where the cache is full (Che, Tung and W
 chosen so that 95% of the hits are back after `warms_in` at the average load. So the keys asked for
 most are back within seconds and the rare ones take the rest of the time.
 
-A key is back when the answer of the first request that missed it is back. At any moment the cache
-holds what was asked for by the requests that have been answered: the model counts back from now by as
-many misses as still wait for their answer. A database that can't keep up therefore keeps the cache
-empty for longer, and what is refused fills nothing. The first seconds decide how bad it gets, so
-steps are split into parts as short as a tenth of the time the cache has been filling.
+A key is back when the first answer to any request that missed it is back. What is refused fills
+nothing, and what is let in counts from the moment its answer comes:
+
+- Queries that wait in line for a connection, or for a database that takes them one by one, are
+  answered in the order they came. The model counts back from now by as many misses as stand in line.
+- Queries that share a CPU are each as likely as the others to end next, however late they came. In a
+  short time `t` a share of `answers per second * t / queries under way` of them ends.
+
+So a database that can't keep up keeps the cache empty for longer. But it does not stay empty for
+ever: a popular key is asked for again and again, and one query that gets through and is quick is
+enough to bring it back. The first seconds decide how bad it gets, so steps are split into parts as
+short as a tenth of the time the cache has been filling.
+
+Response times are those of the requests that are answered. When the database refuses two queries of
+three, everyone who finds the answer in the cache is still answered at once, so fewer of the answers
+are ones that waited.
 
 The steps with `on_miss` are then taken by more requests, with all that follows for connections and
 response times. Only the requests that take such a step need a connection for it. `events`

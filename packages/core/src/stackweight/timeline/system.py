@@ -20,7 +20,7 @@ from typing import Final
 
 from stackweight.timeline.facts import value_of
 from stackweight.timeline.growing import refused_at_rest
-from stackweight.timeline.model import LoadModel, Pool, Station
+from stackweight.timeline.model import ActionModel, LoadModel, Pool, Station
 from stackweight.timeline.queueing import (
     Moved,
     Server,
@@ -37,7 +37,7 @@ from stackweight.timeline.queueing import (
 from stackweight.timeline.respond import Busy, Conditions, leg_moments, moments
 from stackweight.timeline.sliced import Standstill, standstill
 
-__all__ = ["Outcome", "System"]
+__all__ = ["Missing", "Outcome", "System"]
 
 _QUIET: Final = 0.9
 """Under this utilisation a queue settles within a step, so its state needs no history."""
@@ -101,6 +101,23 @@ class Outcome:
     saturated: list[int] = field(default_factory=list)
 
 
+@dataclass(frozen=True, slots=True)
+class Missing:
+    """The requests that miss a cache.
+
+    Attributes:
+        in_line: How many stand in line before a service or a connection to it.
+        at_work: How many are being answered, side by side.
+        coming: How many a second are let in to wait for an answer.
+        let_in: Requests of any kind that are let in, as a multiple of the average load.
+    """
+
+    in_line: float
+    at_work: float
+    coming: float
+    let_in: float
+
+
 class System:
     """Queues, credits and instances of a model at one moment.
 
@@ -132,6 +149,7 @@ class System:
         door_wobble: The same for the queue before the instances of a pool with limited workers.
         door_scv: How much the wait of those that wait there varies.
         shed: Actions whose requests met a full queue this step.
+        seen: The actions as those of their requests met them that were answered.
     """
 
     def __init__(self, model: LoadModel) -> None:
@@ -160,6 +178,7 @@ class System:
         self.joined = [0.0] * len(pools)
         self.warmth = self._shown = 0.0
         self.actions = model.actions
+        self.seen = list(model.actions)
         self.wobble = [1.0] * len(stations)
         self.door_wobble = [1.0] * len(pools)
         self.door_scv = [1.0] * len(pools)
@@ -254,14 +273,9 @@ class System:
         for a in users:
             flow[a] *= 1 - self._meets(index, a) * (1 - passed)
 
-    def misses(self, offered: Sequence[float]) -> tuple[float, float, float]:
-        """Say what the requests that miss a cache do now.
-
-        Returns:
-            How many wait for their answer, how many a second are let in to wait for one, and
-            how many requests of any kind are let in, as a multiple of the average load.
-        """
-        there = coming = passed = usual = 0.0
+    def misses(self, offered: Sequence[float]) -> Missing:
+        """Say what the requests that miss a cache do now."""
+        line = work = coming = passed = usual = 0.0
         for i, action in enumerate(self.actions):
             legs = [leg for leg in action.legs if leg.on_miss]
             # With a connection pool the requests at the service behind it are counted there.
@@ -277,14 +291,18 @@ class System:
             usual += self.model.actions[i].rate
             passed += let_in
             coming += let_in * share
-            there += let_in * sum(leg.share * leg.base_ms for leg in legs if leg.station < 0) / 1000
+            work += let_in * sum(leg.share * leg.base_ms for leg in legs if leg.station < 0) / 1000
             for s in stations:
                 station = self.model.stations[s]
                 count = self.ready[station.pool] if station.per_instance else 1.0
                 mine = offered[i] * self._visits(s, i)
                 all_of_it = sum(offered[a] * self._visits(s, a) for a in station.work) or mine
-                there += self.level[s] * count * (mine / all_of_it if all_of_it > 0 else 0.0)
-        return there, coming, passed / usual if usual > 0 else 1.0
+                share = count * (mine / all_of_it if all_of_it > 0 else 0.0)
+                # Work on a shared CPU is all under way; connections are given out in order.
+                beside = station.servers if station.order == "in_order" else math.inf
+                work += min(self.level[s], beside) * share
+                line += max(self.level[s] - beside, 0.0) * share
+        return Missing(line, work, coming, passed / usual if usual > 0 else 1.0)
 
     def work_of(self, index: int, action: int) -> float:
         """Return the units one event puts on a station now, with the caches as they are."""
@@ -342,9 +360,40 @@ class System:
         mean, variance = [0.0] * len(flow), [0.0] * len(flow)
         now = self.conditions()
         for i, action in enumerate(self.actions):
-            mean[i], variance[i], self.inside[i], _ = moments(action, i, model.stations, now)
+            seen = self.seen[i] = self._answered(i, action)
+            mean[i], variance[i], self.inside[i], _ = moments(seen, i, model.stations, now)
             self.held[i] = self._held(i)
         return Outcome(flow, kept, mean, variance, saturated)
+
+    def _answered(self, i: int, action: ActionModel) -> ActionModel:
+        """Return an action as those of its requests meet it that are answered.
+
+        When a database refuses two queries of three, the requests that find their answer in the
+        cache are all still answered, so fewer of the answers are ones that waited for it.
+        """
+        tied = [{s for s in (leg.station, leg.connections) if s >= 0} for leg in action.legs]
+        full = {s for each in tied for s in each if self.lost[s] > 0}
+        full = {s for s in full if self._meets(s, i) < 1}
+        if not full:
+            return action
+        # A request that misses takes all the steps that follow a miss.
+        both = list(zip(action.legs, tied, strict=True))
+        after = {s for leg, each in both if leg.on_miss for s in each}
+        legs = []
+        for leg, each in both:
+            share = leg.share
+            for s in full & (each | after if leg.on_miss else each):
+                share *= (1 - self.lost[s]) / (1 - self._meets(s, i) * self.lost[s])
+            legs.append(replace(leg, share=share))
+        return replace(action, legs=legs)
+
+    def leg_times(self, i: int, legs: Sequence[int]) -> list[tuple[float, float]]:
+        """Return the share of an action's answers that had each leg, and its average time."""
+        now, action = self.conditions(), self.seen[i]
+        return [
+            (leg.share, leg_moments(leg, self.model.stations, i, now)[0])
+            for leg in (action.legs[n] for n in legs)
+        ]
 
     def _gone(self, p: int, flow: list[float], kept: list[float]) -> None:
         """Fail what needs a pool that is gone; one with limits does that by its limits."""
