@@ -355,7 +355,7 @@ class Scaler:
     @property
     def wanted(self) -> float:
         """Instances wanted: ready, on their way or waiting for a place."""
-        coming = sum([n for _, _, n in self._launching]) if self._launching else 0.0
+        coming = sum(n for _, _, n in self._launching) if self._launching else 0.0
         return self.ready + coming + self._placeless
 
     @property

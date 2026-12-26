@@ -229,6 +229,7 @@ class System:
         picked: The share of the requests of each pool that its balancer hands out; the others
             follow their client.
         met: What the requests of the last step met.
+        needed: The use of a station with all that a full limit before it has refused.
     """
 
     def __init__(self, model: LoadModel) -> None:
@@ -268,6 +269,7 @@ class System:
         self.bounded: dict[int, tuple[float, float, float, float | None]] = {}
         self.slowed = [1.0] * len(stations)
         self.pressed: dict[int, float] = {}
+        self.needed: dict[int, float] = {}
         self.streams: dict[int, _Stream] = {}
         arrivals = model.clients.arrivals
         self.arrival_scv = 1.0 if arrivals is None else arrivals * arrivals
@@ -433,6 +435,7 @@ class System:
         self.shed.clear()
         self.bounded.clear()
         self.pressed.clear()
+        self.needed.clear()
         self.streams.clear()
         self.came.clear()
         saturated: list[int] = []
@@ -471,14 +474,15 @@ class System:
             self._functions(p, pool, flow, kept, length)
         workers = pool.workers is not None
         pooled = [s for s in pool.stations if model.stations[s].dimension == _CONNECTIONS]
+        held = [s for s in pool.stations if model.stations[s].kind == "held" and s not in pooled]
+        for index in held:  # who finds no room never gets to a queue
+            self._held_limit(index, model.stations[index], flow, kept, length)
         for index in pool.stations:
             station = model.stations[index]
-            if index in pooled:
+            if index in pooled or index in held:
                 continue
             if station.kind == "rate":
                 self._quota(index, station, flow, kept, length)
-            elif station.kind == "held":
-                self._held_limit(index, station, flow, kept)
             elif workers and index == pool.cpu:
                 continue
             elif self._queue(index, station, pool, flow, kept, length):
@@ -760,17 +764,64 @@ class System:
         self._refuse(index, station, flow, kept, share)
 
     def _held_limit(
-        self, index: int, station: Station, flow: list[float], kept: list[float]
+        self,
+        index: int,
+        station: Station,
+        flow: list[float],
+        kept: list[float],
+        length: float | None,
     ) -> None:
-        """Memory, connections and ports are held for as long as the request runs."""
-        held = 0.0
+        """Memory, connections and ports are held for as long as the request runs.
+
+        With short requests that is their rate times their time. Where they wait longer than the
+        step, or a queue behind the limit gets more than it can do, their number changes by those
+        that come less those that end, and a full limit lets in as many as end. By the time alone,
+        which is known only after the step, it would let in nobody and everybody in turn.
+        """
+        stays = comes = 0.0
+        behind: dict[int, float] = {}
         for a, units in station.work.items():
-            held += flow[a] * units * max(1.0, self.inside[a] / self.at_rest[a])
+            each, rest_s = units / self.at_rest[a] * 1000, self.at_rest[a] / 1000
+            time_s, new = max(self.inside[a] / 1000, rest_s), flow[a]
+            if length is not None and new > 0:
+                there, over, fullest = self._behind_a_limit(a, flow)
+                behind[fullest] = max(behind.get(fullest, 0.0), over)
+                if over > 1 or time_s > length:
+                    ends = new / max(over, 1e-9) * length
+                    stays += max(there - ends, -new * length) * each
+                    comes += new * (length + rest_s) * each
+                    continue
+            comes += new * time_s * each
         count = self.ready[station.pool] if station.per_instance else 1.0
         room = self.capacity[index] * count * self._left(station)
+        held = stays + comes
         self.use[index] = held / room if room > 0 else math.inf
         self.used[index] = min(held, room)
-        self._refuse(index, station, flow, kept, 1.0 if held <= room else room / held)
+        share = 1.0 if held <= room or comes <= 0 else min(max(room - stays, 0.0) / comes, 1.0)
+        if share < 1:  # what fills it is never asked for more than it can do from here on
+            for s, over in behind.items():
+                self.needed[s] = max(self.needed.get(s, 0.0), over)
+        self._refuse(index, station, flow, kept, share)
+
+    def _behind_a_limit(self, action: int, flow: Sequence[float]) -> tuple[float, float, int]:
+        """Return how many requests of an action are in its queues, and the use of the fullest.
+
+        The last figure is the station that is the fullest; -1 when there is none.
+        """
+        there = over = 0.0
+        fullest = -1
+        for s in {leg.station for leg in self.actions[action].legs if leg.station >= 0}:
+            station = self.model.stations[s]
+            if station.kind != "queue":
+                continue
+            count = self.ready[station.pool] if station.per_instance else 1.0
+            work, room = self._demand(s, station, flow), self.capacity[s] * self._left(station)
+            use = work / (room * count) if room > 0 else math.inf
+            if use > over:
+                over, fullest = use, s
+            mine = flow[action] * self.work_of(s, action) / work if work > 0 else 1.0
+            there += max(self.level[s], self.crowd[station.pool]) * count * mine
+        return there, over, fullest
 
     # Instances --------------------------------------------------------------------------------
 
@@ -1072,6 +1123,7 @@ class System:
         there = self.capacity[index] * count * self._left(station)
         self.use[index] = visits * mean / there if there > 0 else math.inf
         self.use[index] *= self.pressed.get(index, 1.0)
+        self.use[index] = max(self.use[index], self.needed.get(index, 0.0))
         gaps = self._gaps(users, station, flow, demanded, count)
         sliced = station.order == "sliced" and speed > 0
         if station.order == "shared":

@@ -366,6 +366,9 @@ simulation of every request gives, and brings the result to pull requests and al
 
 - Scaling modules of Ansible are read by the names in their collections, and a Google group manager that names
   its template directly has the price of its machines.
+- A full limit on memory, connections or ports refused nearly every request in one step of a simulation and let
+  all of them in during the next. It lets in as many as end now, and who finds no memory never queues for the
+  CPU. The slow part behind such a limit is named first, with all that it is asked for.
 - Pods are spread over the zones within the skew that the code allows, whatever the order of the nodes.
 - Workers of a queue that an event took away (`capacity: 0`) went on working in the simulation. Their
   messages wait now.

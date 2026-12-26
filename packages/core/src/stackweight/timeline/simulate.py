@@ -709,8 +709,8 @@ class _Simulation:
             *system.inside,
         ]  # fmt: skip
         last = self.last
-        alike = not any(system.older) and not any(system.parts)
-        if last is not None and alike and _same(state, last[0]):
+        whole = not any(system.older) and not any(system.parts)
+        if last is not None and whole and _same(state, last[0]):
             kept = last[1]
             return Outcome(list(kept.served), list(kept.kept), list(kept.mean),
                            list(kept.variance))  # fmt: skip

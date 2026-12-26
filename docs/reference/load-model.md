@@ -22,7 +22,7 @@ A limit behaves in one of three ways:
 |---|---|---|
 | Work that takes turns | CPU, disk, bandwidth, a connection pool, a locked row | It waits; the queue grows |
 | A rate per second | API Gateway, KMS, S3 prefixes, DynamoDB units | The rest is refused |
-| Something held while a request runs | Memory, database connections, NAT ports | The rest is refused |
+| Something held while a request runs | Memory, database connections, NAT ports | The rest is refused, and a full one lets in as many as end |
 
 `evaluate`, `load`, `compare` and the sweep use the same capacities: those of the model. Where there
 are burst credits, the use of a limit is measured against what lasts without them.

@@ -298,13 +298,13 @@ def _distribution(transform: Transform, time: float) -> float:
         return 0.0
     half = _A / (2 * time)
     total = 0.5 * (transform(complex(half, 0)) / half).real
-    partial: list[float] = []
+    sums: list[float] = []
     for k, sign, angle in _EULER_STEPS:
         s = complex(half, angle / time)
         total += sign * (transform(s) / s).real
         if k >= _EULER_TERMS:
-            partial.append(total)
-    value = math.exp(_A / 2) / time * sum(b * p for b, p in zip(_BINOMIAL, partial, strict=True))
+            sums.append(total)
+    value = math.exp(_A / 2) / time * sum(b * p for b, p in zip(_BINOMIAL, sums, strict=True))
     return min(1.0, max(0.0, value))
 
 
