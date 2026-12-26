@@ -750,3 +750,26 @@ def test_a_node_disk_of_0_gb_has_the_default_size(tmp_path: Path) -> None:
     user = only(stack, "azurerm_kubernetes_cluster_node_pool").attributes
     assert "os_disk_size_gb" not in user
     assert user["node_count"].value == 1
+
+
+@pytest.mark.parametrize("many", [False, True])
+def test_a_disk_on_the_host_is_told_from_a_managed_one(tmp_path: Path, many: bool) -> None:
+    """The cost model charges nothing for a system disk kept on the host itself."""
+    profile = {
+        "osProfile": {"linuxConfiguration": {}},
+        "storageProfile": {
+            "osDisk": {"createOption": "FromImage", "diffDiskSettings": {"option": "Local"}}
+        },
+    }
+    kind = "virtualMachineScaleSets" if many else "virtualMachines"
+    machine = {
+        "type": f"Microsoft.Compute/{kind}",
+        "apiVersion": "2024-07-01",
+        "name": "vm",
+        "location": "eastus",
+        "properties": {"virtualMachineProfile": profile} if many else profile,
+    }
+    stack = parse(write(tmp_path, {"main.json": arm([machine])}), "main.json")
+    type_ = "azurerm_linux_virtual_machine" + ("_scale_set" if many else "")
+    disk = only(stack, type_).attributes["os_disk"].value[0]
+    assert disk["diff_disk_settings"] == [{"option": "Local"}]

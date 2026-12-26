@@ -277,6 +277,8 @@ Loads over time and the distribution of requests, found by playing thousands of 
 - ARM and Bicep: an `existing` resource no longer lists the size or kind it was made with elsewhere as unknown.
 - ARM and Bicep: an AKS pool with `osDiskSizeGB: 0`, as the published templates have it, gets the default disk
   of its machine size. It was priced as a disk of 4 GB.
+- ARM and Bicep: the system disk of a machine or scale set that is kept on the host (`diffDiskSettings`) costs
+  nothing. It was priced as a managed disk.
 
 ## [1.0.2] - 2026-12-26
 

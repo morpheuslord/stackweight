@@ -35,6 +35,10 @@ types:
           caching: properties.storageProfile.osDisk.caching
           storage_account_type: properties.storageProfile.osDisk.managedDisk.storageAccountType
           disk_size_gb: properties.storageProfile.osDisk.diskSizeGB
+          diff_disk_settings:
+            object:
+              option: properties.storageProfile.osDisk.diffDiskSettings.option
+              placement: properties.storageProfile.osDisk.diffDiskSettings.placement
       identity: {object: {type: identity.type, identity_ids: _.identityIds}}
       zone: zones.0
       priority: properties.priority
@@ -82,6 +86,10 @@ types:
           caching: properties.virtualMachineProfile.storageProfile.osDisk.caching
           storage_account_type: properties.virtualMachineProfile.storageProfile.osDisk.managedDisk.storageAccountType
           disk_size_gb: properties.virtualMachineProfile.storageProfile.osDisk.diskSizeGB
+          diff_disk_settings:
+            object:
+              option: properties.virtualMachineProfile.storageProfile.osDisk.diffDiskSettings.option
+              placement: properties.virtualMachineProfile.storageProfile.osDisk.diffDiskSettings.placement
       data_disk:
         each: properties.virtualMachineProfile.storageProfile.dataDisks
         object:
