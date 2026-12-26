@@ -29,7 +29,10 @@ _YAML_HEAD: Final = re.compile(r"^[\"']?(AWSTemplateFormatVersion|Resources)[\"'
 _JSON_HEAD: Final = re.compile(r"\"?Resources\"?\s*:\s*\{")
 _CONFLICT: Final = re.compile(r"\A\s*<{7}[^\n]*\n")
 _NAMES_FILES: Final = ("TemplateURL", "Location")
-_FILE_NAME: Final = re.compile(r"([A-Za-z0-9_./-]*[A-Za-z0-9_-]+\.(?:ya?ml|json|template))\b")
+# Tried only where a path starts: a long one that names no template would take minutes otherwise.
+_FILE_NAME: Final = re.compile(
+    r"(?<![A-Za-z0-9_./-])([A-Za-z0-9_./-]*[A-Za-z0-9_-]\.(?:ya?ml|json|template))\b"
+)
 _FILLED: Final = re.compile(r"\$\{([A-Za-z0-9]+)\}")
 _MAX_NESTING: Final = 20
 _ASSEMBLY: Final = re.compile(r'"(?:aws:cloudformation:stack|cdk:cloud-assembly)"')

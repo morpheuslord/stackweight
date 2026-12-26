@@ -762,6 +762,8 @@ simulation of every request gives, and brings the result to pull requests and al
 
 ### Fixed
 
+- CloudFormation: a template with a location of some thousand characters that names no template kept a scan
+  busy for half a minute and longer. It is read at once.
 - Istio, and Google's balancers with `LEAST_REQUEST`, draw each of the two instances they compare from all
   of them, so both can be the same one. With two or three instances response times were shown a tenth too
   low. `two_draws` says it in a definition.

@@ -175,6 +175,14 @@ def test_paths_no_file_system_takes(tmp_path: Path, path: str) -> None:
     assert codes(stack) == ["nested_template_missing"]
 
 
+def test_a_very_long_location_is_read_at_once(tmp_path: Path) -> None:
+    nested = {"Type": "AWS::CloudFormation::Stack", "Properties": {"TemplateURL": "x" * 200_000}}
+    started = time.process_time()
+    stack = parse(tmp_path, json.dumps({"Resources": {"App": nested}}))
+    assert codes(stack) == ["nested_template_missing"]
+    assert time.process_time() - started < 10
+
+
 def test_halves_of_characters(tmp_path: Path) -> None:
     stack = parse(tmp_path, stack_of({"Half": queue("a\ud800b"), "Pair": queue("\ud83d\ude80")}))
     stack.model_dump_json()
