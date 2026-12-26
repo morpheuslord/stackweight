@@ -333,3 +333,11 @@ def test_pods_written_in_terraform(tmp_path: Path) -> None:
     (tmp_path / "main.tf").write_text(text[: text.index('resource "kubernetes_ingress_v1"')])
     alone = read(tmp_path, "kubernetes_deployment")
     assert (alone.name, alone.algorithm) == ("Kubernetes Service", "hash")
+
+
+def test_checks_in_a_playbook_without_an_interval(tmp_path: Path) -> None:
+    text = ANSIBLE.replace("        health_check_interval: 10\n", "")
+    (tmp_path / "site.yml").write_text(text)
+    found = read(tmp_path, "aws_instance")
+    assert found.health is not None
+    assert (found.health.every, found.health.fails_after) == (30, 3)
