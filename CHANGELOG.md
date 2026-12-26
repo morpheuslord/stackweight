@@ -286,6 +286,8 @@ came before it are summed up in its entry.
 
 ### Fixed
 
+- The changes that a load over time offers are the ones it needs: each is left out in turn and played
+  again. The findings name the part that fills the others up, not the ones that wait for it.
 - Servers written one by one are one group in a comparison and in the findings of a load, under the
   name of all of them. A comparison said that a limit was new, or that another part breaks first, when
   one server came or went.

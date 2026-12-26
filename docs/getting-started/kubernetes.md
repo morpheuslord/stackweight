@@ -443,15 +443,19 @@ stackweight load packages/core/tests/fixtures/stacks/kubernetes/shop --prices aw
 
 ```text
 ...
-Breaks first: kubernetes.kubernetes_deployment.shop/web: memory: the limit of 512 MB is reached at 00:00 for 39 min; 1324% of it is needed and the rest is refused.
+Breaks first: kubernetes.kubernetes_deployment.shop/catalogue: CPU is over capacity from 00:01 for 44 min, needing 136% at the worst. Nothing adds instances.
 ...
-  14:35  BREAKS  kubernetes.kubernetes_deployment.shop/catalogue: CPU is over capacity from 14:35 for 4.7 h, needing 200% at the worst. Nothing adds instances.
-                 try: kubernetes.kubernetes_deployment.shop/catalogue: run 6 instances instead of 2, at the same cost per month: holds
+  00:00  BREAKS  kubernetes.kubernetes_deployment.shop/web: memory: the limit of 512 MB is reached at 00:00 for 39 min; 1324% of it is needed and the rest is refused.
+                 because of kubernetes.kubernetes_deployment.shop/catalogue: CPU
+...
+What holds together, at the same cost per month:
+  1. kubernetes.kubernetes_deployment.shop/catalogue: run 6 instances instead of 2, at the same cost per month
 ...
 ```
 
 The two `catalogue` pods are too slow for this day. The requests that wait for them fill the memory of
-`web` and the database's connections, so those limits are reached as well. With six pods nothing breaks.
+`web` and the database's connections, so those limits are reached as well, each with its cause below
+it. With six pods nothing breaks, and nothing else has to change.
 
 The command names what breaks and when, the changes that hold, and what the day costs with the nodes
 each hour had. When pods wait because a pool may not grow, the finding is about the pool, such as

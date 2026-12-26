@@ -233,12 +233,15 @@ def play_profile(
 
 
 def _first(findings: Sequence[Finding]) -> Finding | None:
-    """Return the first thing that breaks: the limit itself before what it causes."""
+    """Return the first thing that breaks: the part itself before what fills up or fails for it."""
     broken = [f for f in findings if f.severity == "breaks"]
     if not broken:
         return None
     limits = [f for f in broken if f.kind != "errors" and f.at_s <= broken[0].at_s + 600]
-    return limits[0] if limits else broken[0]
+    first = limits[0] if limits else broken[0]
+    while first.caused_by is not None and findings[first.caused_by].severity == "breaks":
+        first = findings[first.caused_by]
+    return first
 
 
 def hourly_shape(curve: Curve) -> tuple[float, ...] | None:

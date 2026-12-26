@@ -98,8 +98,12 @@ def _fix(fix: Fix) -> str:
     return text
 
 
-def _finding(finding: Finding) -> list[str]:
+def _finding(finding: Finding, every: Sequence[Finding]) -> list[str]:
     lines = [f"  {clock(finding.at_s):>5}  {_LEVELS[finding.severity]:<6}  {finding.message}"]
+    cause = every[finding.caused_by] if finding.caused_by is not None else None
+    if finding.kind == "full" and cause is not None and cause.address is not None:
+        slow = group_words(cause.address, cause.members)
+        lines.append(f"{'':17}because of {slow}: {cause.label or 'no room for more requests'}")
     for fix in finding.fixes:
         outcome = "holds" if fix.holds else "does not hold"
         lines.append(f"{'':17}try: {_fix(fix)}: {outcome}")
@@ -193,7 +197,7 @@ def timeline_lines(timeline: Timeline, *, assumptions: bool = False) -> list[str
     if timeline.findings:
         lines += ["", "What happens:"]
         for finding in timeline.findings:
-            lines += _finding(finding)
+            lines += _finding(finding, timeline.findings)
     survival = timeline.survival
     if survival is not None:
         total = survival.usd_per_month
