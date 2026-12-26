@@ -43,6 +43,7 @@ _HCL_OPTIONS = SerializationOptions(with_meta=True, with_comments=False, preserv
 # treat objects as blocks except for these attributes, which are maps on every provider.
 _JSON_MAP_ATTRIBUTES = frozenset(
     {"tags", "tags_all", "labels", "metadata", "environment", "variables", "default_tags"}
+    | {"for_each"}
 )
 
 
@@ -138,7 +139,7 @@ def load_tfvars(path: Path) -> dict[str, Any]:
     text = path.read_text(encoding="utf-8-sig")
     if path.name.endswith(".json"):
         data = load_json(text)
-        return {k: _json_value(v) for k, v in data.items() if k != "//"}
+        return {k: _json_literal(v) for k, v in data.items() if k != "//"}
     raw = _read_hcl(text)
     return {k: _normalise(v) for k, v in raw.items() if k not in _META_KEYS}
 
@@ -285,11 +286,51 @@ def _blocks_from_json(data: Any, rel: str) -> list[RawBlock]:  # noqa: ANN401  #
                 RawBlock(
                     kind=kind,
                     labels=tuple(labels),
-                    body=_json_body(body, blocky=blocky),
+                    body=_json_body(body, blocky=blocky) | _json_sources(kind, body),
                     origin=Origin(file=rel),
                 )
             )
     return out
+
+
+def _json_sources(kind: BlockKind, body: dict[str, Any]) -> dict[str, Any]:
+    """Return the arguments whose text is not a template, as HCL expression source.
+
+    JSON syntax writes a type constraint and a reference to a provider or to a resource it
+    depends on without ``${}``. A variable's default is a value as it stands.
+    """
+    out: dict[str, Any] = {}
+    if kind is BlockKind.VARIABLE:
+        if "default" in body:
+            out["default"] = _json_literal(body["default"])
+        names = ("type",)
+    elif kind is BlockKind.MODULE:
+        names = ("providers", "depends_on")
+    else:
+        names = ("provider", "depends_on")
+    out |= {k: _json_source(body[k]) for k in names if k in body}
+    return out
+
+
+def _json_source(value: Any) -> Any:  # noqa: ANN401  # JSON input
+    if isinstance(value, str):
+        return unwrap_expression(value)
+    if isinstance(value, list):
+        return [_json_source(v) for v in value]
+    if isinstance(value, dict):
+        return {k: _json_source(v) for k, v in value.items() if k != "//"}
+    return value
+
+
+def _json_literal(value: Any) -> Any:  # noqa: ANN401  # JSON input
+    """Return a value whose texts hold no templates as HCL source."""
+    if isinstance(value, str):
+        return quote_template(value.replace("${", "$${").replace("%{", "%%{"))
+    if isinstance(value, list):
+        return [_json_literal(v) for v in value]
+    if isinstance(value, dict):
+        return {k: _json_literal(v) for k, v in value.items()}
+    return value
 
 
 def _json_label_walk(
@@ -328,7 +369,10 @@ def _json_body(body: dict[str, Any], *, blocky: bool) -> dict[str, Any]:
 
 def _json_dynamic(label: str, spec: Any) -> dict[str, Any]:  # noqa: ANN401  # JSON input
     spec = spec[0] if isinstance(spec, list) and spec else spec
-    body = _json_body(spec if isinstance(spec, dict) else {}, blocky=True)
+    spec = spec if isinstance(spec, dict) else {}
+    body = _json_body(spec, blocky=True)
+    if "iterator" in spec:
+        body["iterator"] = _json_source(spec["iterator"])
     return {BLOCK_MARKER: True, LABELS_KEY: [label], **body}
 
 
