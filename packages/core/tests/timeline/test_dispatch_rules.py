@@ -349,10 +349,11 @@ def test_an_ingress_of_an_application_load_balancer(cluster: Cluster) -> None:
     notes = (
         "{alb.ingress.kubernetes.io/target-type: ip, "
         "alb.ingress.kubernetes.io/target-group-attributes: "
-        "'load_balancing.algorithm.type=least_outstanding_requests'}"
+        "'deregistration_delay.timeout_seconds=20, "
+        "load_balancing.algorithm.type=least_outstanding_requests'}"
     )
     to_pods = read(API, cluster(DEPLOYMENT, service(), ingress("alb", notes)))
-    assert to_pods.algorithm == "least_requests"
+    assert (to_pods.algorithm, to_pods.drain) == ("least_requests", 20)
 
 
 def test_what_a_service_says_that_cannot_be_followed_is_named(cluster: Cluster) -> None:

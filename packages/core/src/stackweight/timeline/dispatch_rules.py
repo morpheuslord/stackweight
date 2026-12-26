@@ -499,7 +499,7 @@ def _ingress(ingress: str, base: Dispatch, links: Links) -> Dispatch:
 def _alb_ingress(ingress: str, base: Dispatch, said: Mapping[str, Any]) -> Dispatch:
     prefix = "alb.ingress.kubernetes.io/"
     given = dict(
-        pair.split("=", 1)
+        pair.strip().split("=", 1)
         for pair in (text(said.get(f"{prefix}target-group-attributes")) or "").split(",")
         if "=" in pair
     )
