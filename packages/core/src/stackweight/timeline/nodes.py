@@ -30,7 +30,7 @@ from stackweight.timeline.infra import NODE_POOL, Group
 from stackweight.timeline.links import at
 from stackweight.timeline.model import LoadModel, NodeModel, Pool
 from stackweight.timeline.rules import Scaling
-from stackweight.timeline.scaler import Change, Stand
+from stackweight.timeline.stands import Change, Stand
 
 __all__ = ["ClusterNodes", "Share", "with_nodes"]
 
@@ -242,7 +242,8 @@ class ClusterNodes:
     _bills: list[Bill] = field(default_factory=list)
 
     def __post_init__(self) -> None:
-        """Start a bill for every pool."""
+        """Start a bill for every pool, and a list of its changes."""
+        self.changes = self.changes or [[] for _ in self.ready]
         self._bills = [Bill() for _ in self.ready]
 
     @staticmethod
@@ -275,7 +276,6 @@ class ClusterNodes:
                 for w in prepared.workloads
                 if isinstance(found := w.attributes.get("priority"), int | float)
             },
-            changes=[[] for _ in own],
         )
 
     @property

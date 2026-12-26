@@ -14,3 +14,4 @@ lib/definitions/schema.json
 # The engine's answers for the examples that scale, on one line to keep them small.
 lib/mocks/scaling.json
 lib/mocks/fleet.json
+lib/mocks/kinds.json

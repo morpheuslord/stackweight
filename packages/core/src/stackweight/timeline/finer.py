@@ -20,8 +20,8 @@ from typing import TYPE_CHECKING, Any, Final
 from stackweight.timeline.profiles import Curve
 
 if TYPE_CHECKING:
-    from stackweight.timeline.scaler import Stand
     from stackweight.timeline.simulate import Series
+    from stackweight.timeline.stands import Stand
 
 __all__ = ["CALM_S", "MOVING_S", "STILL_S", "Rows", "alike", "join_parts", "rows_of", "spread_out"]
 
@@ -122,7 +122,8 @@ def spread_out(series: Series, counts: Sequence[int]) -> None:
         *series.ready, *series.paid, *series.billed, *series.hosts.values(),
         *series.hosts_billed.values(), *series.credits.values(), *series.surplus.values(),
         *series.capacity.values(), *series.watched.values(), *series.kept.values(),
-        *series.stands.values(), *series.units.values(),
+        *series.stands.values(), *series.units.values(), *series.machines.values(),
+        *series.prepared.values(),
         *(leg for legs in series.beside.values() for leg in legs),
     ]  # fmt: skip
     for row in held:
@@ -190,8 +191,9 @@ def join_parts(series: Series, lengths: Sequence[float], jobs: Collection[int] =
         pick(column, lambda found: found[-1])
     for watched in series.watched.values():
         pick(watched, lambda found: max(found, key=lambda w: (w.asks - w.high, w.seen)))
-    for stands in (*series.stands.values(), *series.units.values()):
-        pick(stands, _busiest)
+    for table_of in (series.stands, series.units, series.machines, series.prepared):
+        for stands in table_of.values():
+            pick(stands, _busiest)
     for legs in series.beside.values():
         for leg in legs:
             pick(leg, lambda found: _together(found, even))

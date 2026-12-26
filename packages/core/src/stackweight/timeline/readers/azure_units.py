@@ -17,12 +17,27 @@ from stackweight.timeline.readers.azure import autoscale_setting
 from stackweight.timeline.readers.units import Reader, Units
 from stackweight.timeline.scaling import NEVER, Scaling, Unread
 
-__all__ = ["AZURE_UNITS"]
+__all__ = ["AZURE_UNITS", "cosmos_scaling"]
 
 _WAF: Final = (
     "a web application firewall also scales by its compute units, and how many requests one takes "
     "depends on the rules; the load only shows its traffic"
 )
+
+
+def cosmos_scaling(address: str, most: float) -> Scaling:
+    """Return the autoscale of a Cosmos DB container: all of ``most`` is there at any moment."""
+    fact = "cosmos.autoscale_least"
+    return Scaling(
+        name="Cosmos DB autoscale",
+        min=most * value_of(fact),
+        max=most,
+        target=100.0,
+        facts=(fact,),
+        source=address,
+        peak_hour=True,
+        at_once=True,
+    )
 
 
 def _event_hubs(address: str, links: Links) -> Units | None:

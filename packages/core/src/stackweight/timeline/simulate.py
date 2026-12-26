@@ -51,11 +51,12 @@ from stackweight.timeline.readers.aws_functions import Kept
 from stackweight.timeline.refill import Refill
 from stackweight.timeline.respond import distribution, moments
 from stackweight.timeline.retrying import Retries
-from stackweight.timeline.scaler import Change, Hosts, Room, Scaler, Stand, Watch
+from stackweight.timeline.scaler import Hosts, Room, Scaler, Watch
 from stackweight.timeline.scaling import Scaling
 from stackweight.timeline.schema import ColdCacheDef
 from stackweight.timeline.signals import Signals
 from stackweight.timeline.spreading import Spreading
+from stackweight.timeline.stands import Change, Stand
 from stackweight.timeline.system import Outcome, System
 
 __all__ = ["Happening", "Run", "Series", "simulate"]
@@ -143,6 +144,8 @@ class Series:
             has to notice that.
         stands: Where the instances of a group are, by pool that scales by rules or is of nodes.
         units: The same for the throughput of tables, by station.
+        machines: The same for the machines under containers, by the address of their group.
+        prepared: The same for the environments a function keeps ready, by pool.
         beside: By action, for each of its parts that shares a CPU: the share of the answered
             requests that had it, and how long it took them in milliseconds.
     """
@@ -183,6 +186,8 @@ class Series:
     beyond_kept: dict[int, list[float]] = field(default_factory=dict)
     stands: dict[int, list[Stand]] = field(default_factory=dict)
     units: dict[int, list[Stand]] = field(default_factory=dict)
+    machines: dict[str, list[Stand]] = field(default_factory=dict)
+    prepared: dict[int, list[Stand]] = field(default_factory=dict)
 
     @property
     def by_action(self) -> list[tuple[list[float], ...]]:
@@ -297,6 +302,7 @@ class Run:
         node_changes: Changes of the nodes of a pool, by pool.
         interrupted: Spot instances that the provider took away, by pool.
         happenings: What goes wrong on the way.
+        machine_changes: Changes of the machines under containers, by the address of their group.
     """
 
     step_s: float
@@ -307,6 +313,7 @@ class Run:
     node_changes: dict[int, list[Change]] = field(default_factory=dict)
     interrupted: dict[int, list[Change]] = field(default_factory=dict)
     happenings: Sequence[Happening] = ()
+    machine_changes: dict[str, list[Change]] = field(default_factory=dict)
 
 
 @dataclass(slots=True)
@@ -403,6 +410,7 @@ class _Simulation:
                 )  # fmt: skip
                 self.scalers[p] = scaler
                 self.system.ready[p] = scaler.ready
+        self.machines = self._machines()
         self.starters = {p: s for p, s in self.scalers.items() if isinstance(s, JobStarter)}
         self.holding = {
             p for p, s in self.scalers.items() if s.rule.idle is not None and s.rule.idle.holds
@@ -494,6 +502,19 @@ class _Simulation:
                 share.ask(-math.inf, pool.instances)
                 return share
         return None
+
+    def _machines(self) -> dict[str, Hosts | ManagedHosts]:
+        """The machines under containers whose number can change, by the address of their group."""
+        out: dict[str, Hosts | ManagedHosts] = {
+            name: hosts for name, hosts in self.managed.items() if hosts.rule.moves
+        }
+        for p, scaler in self.scalers.items():
+            hosts, given = scaler.hosts, self.model.pools[p].group.hosts
+            if given is None or not isinstance(given.group, str) or not isinstance(hosts, Hosts):
+                continue
+            if hosts.most > hosts.fewest:
+                out[given.group] = hosts
+        return out
 
     # One step ---------------------------------------------------------------------------------
 
@@ -1114,6 +1135,10 @@ class _Simulation:
                 series.age[p].append(waiting / rate if rate > 0 else 0.0)
         for s, table in self.tables.items():
             series.units.setdefault(s, []).append(table.stand)
+        for p, keeper in self.keepers.items():
+            series.prepared.setdefault(p, []).append(keeper.stand)
+        for name, machines in self.machines.items():
+            series.machines.setdefault(name, []).append(machines.stand)
         for s, station in enumerate(self.model.stations):
             series.use[s].append(min(system.use[s], 1e6))
             series.lost[s].append(system.lost[s])
@@ -1266,6 +1291,8 @@ def simulate(
         scaler.interrupted.clear()
     for nodes, i in run.node_pools.values():
         nodes.changes[i].clear()
+    for machines in run.machines.values():
+        machines.changes.clear()
     times = [n * step for n in range(count)]
     played: list[int] = []
     n = 0
@@ -1289,6 +1316,7 @@ def simulate(
         {p: nodes.changes[i] for p, (nodes, i) in run.node_pools.items()},
         {p: s.interrupted for p, s in run.scalers.items() if s.interrupted},
         tuple(happenings),
+        {name: machines.changes for name, machines in run.machines.items()},
     )
 
 

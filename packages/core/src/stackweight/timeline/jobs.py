@@ -17,8 +17,9 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 
 from stackweight.timeline.queueing import erlang_b
-from stackweight.timeline.scaler import Change, Scaler, Stand, Watch
+from stackweight.timeline.scaler import Scaler, Watch
 from stackweight.timeline.scaling import Jobs
+from stackweight.timeline.stands import Change, Stand
 
 __all__ = ["JobStarter", "batches"]
 

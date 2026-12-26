@@ -23,36 +23,13 @@ from stackweight.timeline.calendar import Agenda, Turn
 from stackweight.timeline.facts import value_of
 from stackweight.timeline.scaling import Scaling, WarmPool
 from stackweight.timeline.schema import HostsDef
+from stackweight.timeline.stands import Change, Stand
 from stackweight.timeline.tracker import Standing, Tracker
 
-__all__ = ["Change", "Hosts", "Room", "Scaler", "Stand", "Watch"]
+__all__ = ["Hosts", "Room", "Scaler", "Watch"]
 
 _SMALL: Final = 1e-9
 _HOUR: Final = 3600.0
-
-
-@dataclass(frozen=True, slots=True)
-class Change:
-    """One change of the number of instances wanted.
-
-    Attributes:
-        at: When.
-        before: The count before.
-        after: The count after.
-        metric: The reading that led to it; 0 when it was something else.
-        why: The metric's name, or ``plan``, ``forecast``, ``work`` (the first instance for new
-            work) or ``idle``.
-        chance: A reading that is over its target by chance led to it, or its end.
-        label: What the code calls the plan that did it.
-    """
-
-    at: float
-    before: float
-    after: float
-    metric: float
-    why: str = ""
-    chance: bool = False
-    label: str = ""
 
 
 class Watch(NamedTuple):
@@ -71,28 +48,6 @@ class Watch(NamedTuple):
     asks: float
     metric: str
     seen: float
-
-
-class Stand(NamedTuple):
-    """How many instances of a group are where, in one step.
-
-    Attributes:
-        low: The fewest it may have then.
-        high: The most.
-        ready: Those that serve.
-        starting: Those that are paid for and don't serve yet.
-        draining: Those that finish their last requests.
-        waiting: Those that are wanted and have no machine to run on.
-        warm: Those that wait prepared beside the group.
-    """
-
-    low: float
-    high: float
-    ready: float
-    starting: float = 0.0
-    draining: float = 0.0
-    waiting: float = 0.0
-    warm: float = 0.0
 
 
 class Room(Protocol):
@@ -123,6 +78,7 @@ class Hosts:
     launching: deque[tuple[float, float]] = field(default_factory=deque)
     unneeded_since: float | None = None
     fewest: float = 0.0
+    changes: list[Change] = field(default_factory=list)
     _bill: Bill = field(default_factory=Bill)
 
     @staticmethod
@@ -148,6 +104,11 @@ class Hosts:
         """Machines paid for: ready or starting."""
         return self.count + sum(n for _, n in self.launching)
 
+    @property
+    def stand(self) -> Stand:
+        """How many of them are where."""
+        return Stand(self.fewest, self.most, self.count, self.paid - self.count)
+
     def bill(self, now: float) -> tuple[float, float]:
         """Return what is paid for since the last call, as :meth:`Scaler.bill`."""
         self._bill.pay(now, self.paid)
@@ -161,13 +122,17 @@ class Hosts:
             more = min(needed, self.most) - self.paid
             if more > 0:
                 ready = now + value_of("cluster_autoscaler.scan_s") + self.ready_after
+                self.changes.append(Change(now, self.paid, self.paid + more, 0.0, "tasks"))
                 self.launching.append((ready, more))
             self.unneeded_since = None
         elif needed < self.count and not self.launching:
             if self.unneeded_since is None:
                 self.unneeded_since = now
             elif now - self.unneeded_since >= value_of("cluster_autoscaler.unneeded_s"):
-                self.count = max(needed, self.fewest)
+                left = max(needed, self.fewest)
+                if left < self.count:
+                    self.changes.append(Change(now, self.count, left, 0.0, "idle"))
+                self.count = left
                 self.unneeded_since = None
         else:
             self.unneeded_since = None

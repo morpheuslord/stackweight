@@ -20,23 +20,27 @@ from stackweight.load.targets import resolve_target
 from stackweight.pricing.source import PriceSource
 from stackweight.timeline.cost import has_count, per_instance
 from stackweight.timeline.infra import Group, read_group
-from stackweight.timeline.links import Links, LoadGraph
+from stackweight.timeline.links import Links, LoadGraph, at, number
+from stackweight.timeline.listed import listed
+from stackweight.timeline.names import base_of
+from stackweight.timeline.readers.azure_apps import plan_of
+from stackweight.timeline.readers.azure_units import cosmos_scaling
 from stackweight.timeline.rules import scaling_of, table_scaling
-from stackweight.timeline.scales import Scales, Trigger, triggers_of, unit_of
+from stackweight.timeline.scales import PREPARED, Scales, Trigger, triggers_of, unit_of
 from stackweight.timeline.scaling import Scaling
 from stackweight.timeline.schema import RuntimeDef
 
 __all__ = ["scales_of"]
 
-_BY_ITSELF: Final = (
-    "aws_lambda_function",
-    "google_cloud_run",
-    "google_cloudfunctions",
-    "azurerm_linux_function_app",
-    "azurerm_windows_function_app",
-    "aws_rds_cluster",
-)
 _TABLES: Final = {"ReadCapacityUnits": "read units", "WriteCapacityUnits": "write units"}
+"""The two figures of a table, by the name that a policy gives them."""
+_TASKS: Final = Trigger(kind="room", text="tasks without a place")
+_MEMBERS: Final = frozenset(
+    {"aws_docdb_cluster_instance", "aws_neptune_cluster_instance", "aws_rds_cluster_instance"}
+)
+"""Databases of a cluster, written one by one: their number, or their size, changes together."""
+_CLUSTER: Final = "aws_rds_cluster"
+"""Its size limits hold for all of its databases."""
 _ASSUMED: Final = (
     "its autoscaler is assumed: EKS runs none by itself, and the code shows none between min_size "
     "and max_size"
@@ -98,51 +102,109 @@ class _Reader:
     def one(self, address: str) -> list[Scales]:
         """Return how one resource scales; a table has a figure for reads and one for writes."""
         kind = self.graph.resources[address].type
-        if kind == "aws_rds_cluster_instance" and self.links.used_by(address, "aws_rds_cluster"):
-            return []  # its cluster says how it grows
-        if kind == "aws_dynamodb_table":
-            return self._table(address)
+        if kind.startswith("aws_dynamodb_table") or kind == "aws_keyspaces_table":
+            return self._table(address, "Keyspaces" if "keyspaces" in kind else "DynamoDB")
+        if kind.startswith("azurerm_cosmosdb_"):
+            return self._container(address)
         given = self.runtime.get(address, ())
-        asked = any(entry.scaling is not None for entry in given)
-        if not asked and not kind.startswith(_BY_ITSELF) and not self._has_rule(address):
+        asked = any(entry.scaling is not None or entry.hosts is not None for entry in given)
+        if not asked and not self._may_scale(address):
             return []
         group = read_group(address, self.links, self.prices, given)
-        found = self._group(address, group)
-        return [found] if found is not None else []
+        members: list[str] = []
+        if kind in _MEMBERS:
+            if group.elastic is not None and kind.startswith(_CLUSTER):
+                return []  # its cluster says how it grows
+            base = base_of(address)
+            members = sorted(a for a in self.graph.resources if base_of(a) == base)
+            if members[0] != address:
+                return []
+            group.instances = float(len(members))
+        found = self._group(base_of(address) if len(members) > 1 else address, group)
+        if found is not None and len(members) > 1:
+            found = found.model_copy(update={"members": members})
+        return [s for s in (found, self._kept(address, group), self._machines(group)) if s]
 
-    def _has_rule(self, address: str) -> bool:
-        return scaling_of(address, self.links) is not None
+    def _may_scale(self, address: str) -> bool:
+        """Whether something in the code or its kind makes this resource change its size."""
+        resource = self.graph.resources[address]
+        if resource.type == _CLUSTER:
+            return True
+        if any(e.state == "followed" for e in listed(resource.provider, resource.type)):
+            return True
+        plan = plan_of(address, self.links)  # an app has the instances of the plan it runs on
+        return any(scaling_of(a, self.links) is not None for a in (address, plan) if a)
 
     def _group(self, address: str, group: Group) -> Scales | None:
         rule, elastic, unit = group.scaling, group.elastic, unit_of(group)
         if rule is not None and (rule.moves or rule.unread) and (rule.max > 0 or rule.idle):
             fit = self.workloads.get(address)
             now = fit.pods if fit is not None else group.instances
-            found = _by_rules(address, unit, rule, now, fit.runs_on if fit is not None else ())
+            count = None if rule.jobs is not None else now  # as many Jobs as there are messages
+            found = _by_rules(address, unit, rule, count, fit.runs_on if fit is not None else ())
             usd = self.monthly.get(address)
             if usd and has_count(group.type) and group.instances > 0:
                 each = usd / Decimal(repr(group.instances))
                 found = found.model_copy(update={"usd_per_month": Decimal(f"{each:.6g}")})
             return found
-        if elastic is None or elastic.kind == "on_demand":
+        if elastic is None or elastic.kind == "on_demand" or elastic.high <= elastic.low:
             return None
         follows = Trigger(kind="load", text="follows the load by itself")
+        low = 0.0 if elastic.pauses_after is not None else elastic.low
         return Scales(
-            address=address, unit=unit, by="the platform", low=elastic.low,
-            high=_most(elastic.high), triggers=[follows], to_zero=elastic.low <= 0,
+            address=address, unit=unit, by="the platform", low=low,
+            high=_most(elastic.high), triggers=[follows], to_zero=low <= 0,
         )  # fmt: skip
 
-    def _table(self, address: str) -> list[Scales]:
+    def _kept(self, address: str, group: Group) -> Scales | None:
+        """Return how the environments change that a function keeps ready."""
+        kept = group.elastic.kept if group.elastic is not None else None
+        if kept is None or kept.scaling is None or not kept.scaling.moves:
+            return None
+        found = _by_rules(address, PREPARED, kept.scaling, kept.count, metric="prepared")
+        usd = sum((self.monthly.get(a, Decimal(0)) for a in kept.paid_by), Decimal(0))
+        if usd > 0 and kept.count > 0:
+            each = usd / Decimal(repr(kept.count))
+            found = found.model_copy(update={"usd_per_month": Decimal(f"{each:.6g}")})
+        return found
+
+    def _machines(self, group: Group) -> Scales | None:
+        """Return how the machines under a service's containers change."""
+        managed, given = group.managed, group.hosts
+        if managed is not None and managed.moves:
+            where, by = managed.group, "capacity provider"
+            now, low, high = managed.count, managed.fewest, managed.most
+        elif given is not None and isinstance(given.group, str) and (given.max or 0) > given.count:
+            where, by = given.group, "room for tasks"
+            now, low, high = given.count, given.count, given.max or given.count
+        else:
+            return None
+        usd = self.monthly.get(where, Decimal(0)) / Decimal(repr(now)) if now > 0 else Decimal(0)
+        return Scales(
+            address=where, unit="instances", by=by, now=now, low=low, high=_most(high),
+            triggers=[_TASKS], usd_per_month=Decimal(f"{usd:.6g}") if usd > 0 else None,
+        )  # fmt: skip
+
+    def _table(self, address: str, service: str) -> list[Scales]:
         attrs = self.links.attrs(address)
+        own = at(attrs, "capacity_specification") if service == "Keyspaces" else attrs
+        end = "_units" if service == "Keyspaces" else ""
         out: list[Scales] = []
         for dimension, unit in _TABLES.items():
-            rule = table_scaling(address, self.links, dimension)
+            rule = table_scaling(address, self.links, dimension, service)
             if rule is None:
                 continue
-            now = attrs.get("read_capacity" if "Read" in dimension else "write_capacity")
-            count = float(now) if isinstance(now, int | float) else None
+            count = number(at(own, f"{unit.split()[0]}_capacity{end}"))
             out.append(_by_rules(address, unit, rule, count, metric="throughput"))
         return out
+
+    def _container(self, address: str) -> list[Scales]:
+        """Return the throughput of a Cosmos DB container that follows the load."""
+        settings = at(self.links.attrs(address), "autoscale_settings")
+        most = number(at(settings, "max_throughput"))
+        if most is None:
+            return []
+        return [_by_rules(address, "RU/s", cosmos_scaling(address, most), None)]
 
     def nodes(self) -> list[Scales]:
         """Return the node pools whose size follows from the pods."""
@@ -197,10 +259,13 @@ def scales_of(
         excluded: Addresses switched off.
     """
     reader = _Reader(graph, prices, runtime, clusters, items)
-    found = {s.address: s for s in reader.nodes()}
-    out = list(found.values())
+    found = {(s.address, s.unit): s for s in reader.nodes()}
+    nodes = {address for address, _ in found}
     for address, resource in graph.resources.items():
-        if address in excluded or address in found or resource.mode != "managed":
+        if address in excluded or address in nodes or resource.mode != "managed":
             continue
-        out += reader.one(address)
-    return sorted(out, key=lambda s: (s.address, s.unit))
+        for scales in reader.one(address):
+            # A capacity provider changes a group whose own code only has the bounds.
+            if scales.triggers or (scales.address, scales.unit) not in found:
+                found[scales.address, scales.unit] = scales
+    return sorted(found.values(), key=lambda s: (s.address, s.unit))

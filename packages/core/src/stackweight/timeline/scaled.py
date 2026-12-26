@@ -17,14 +17,15 @@ from typing import Final
 
 from stackweight.timeline.infra import NODE_POOL
 from stackweight.timeline.model import LoadModel, Pool, Station
-from stackweight.timeline.scaler import Change, Stand
 from stackweight.timeline.scales import (
+    PREPARED,
     Phase,
     ScaleEvent,
     ScaleReason,
     ScaleTrack,
     amount,
     figure,
+    kept_key,
     named,
     one_of,
     step_reached,
@@ -32,6 +33,7 @@ from stackweight.timeline.scales import (
 )
 from stackweight.timeline.scaling import Scaling
 from stackweight.timeline.simulate import Happening, Run
+from stackweight.timeline.stands import Change, Stand
 
 __all__ = ["tracks_of", "with_prices"]
 
@@ -42,13 +44,18 @@ _SWING: Final = 0.2
 """The share of its highest count by which a platform's own count has to turn to be told."""
 _TOLD_APART: Final = 40
 """The steps in which the highest count of a part that changes in small ones is told."""
-_READS: Final = {"db_read_per_s": "read units", "db_write_per_s": "write units"}
+_THROUGHPUT: Final = {
+    "db_read_per_s": "read units",
+    "db_write_per_s": "write units",
+    "request_units_per_s": "RU/s",
+}
 _REASONS: Final[Mapping[str, ScaleReason]] = {
     "plan": "plan",
     "forecast": "forecast",
     "work": "work",
     "idle": "idle",
     "room": "room",
+    "tasks": "room",
     "interrupt": "interrupt",
 }
 
@@ -66,6 +73,8 @@ class _Track:
     stands: Sequence[Stand]
     rule: Scaling | None = None
     outages: list[Happening] = field(default_factory=list)
+    called: str = ""
+    """What its metric is called, where that is not its usual name."""
 
     def failed(self, n: int) -> float:
         """Return the share of the instances that don't work at a step."""
@@ -133,15 +142,16 @@ class _Track:
         some = figure(abs(change.after - change.before))
         if reason != "rule":
             label = f" ({change.label})" if change.label else ""
+            what = "tasks" if change.why == "tasks" else "pods"
             return (
                 {
                     "plan": f"by the clock{label}",
                     "forecast": "ahead of the expected load",
                     "work": "work came in",
                     "idle": f"{one_of(self.unit)} not needed for a while"
-                    if self.unit == "nodes"
+                    if self.unit == "nodes" or self.rule is None
                     else "nothing to do for a while",
-                    "room": "pods had no place",
+                    "room": f"{what} had no place",
                     "interrupt": f"the provider took {some} back; new ones start",
                 }[reason],
                 None,
@@ -149,12 +159,13 @@ class _Track:
             )
         adds = change.after > change.before
         rule = self._rule(change)
-        read = f"{named(change.why)} {amount(change.why, change.metric)}"
+        metric = self.called or change.why
+        read = f"{named(metric)} {amount(metric, change.metric)}"
         target = step_reached(rule, change.metric, adds=adds) if rule is not None else None
         if target is None:
             return read, change.metric, None
-        limit = amount(change.why, target)
-        if amount(change.why, change.metric) == limit:  # it passed the limit by less than a digit
+        limit = amount(metric, target)
+        if amount(metric, change.metric) == limit:  # it passed the limit by less than a digit
             read = read.replace(figure(change.metric), f"{change.metric:,.1f}")
         if adds and change.metric < target:  # one reading passed it, by chance
             return f"{read}, some readings over {limit}", change.metric, target
@@ -252,10 +263,13 @@ def _platform_track(run: Run, pool: Pool, p: int, members: list[str]) -> ScaleTr
     if elastic is None or elastic.kind == "on_demand":
         return None
     count = _stepped(series.ready[p], 0.5 if elastic.kind == "acu" else 1.0)
+    if elastic.pauses_after is not None:  # a paused database costs nothing, but its size is kept
+        count = [c if paid > 0 else 0.0 for c, paid in zip(count, series.paid[p], strict=True)]
     if elastic.kind == "function":
         # What is started for each request stays for the next ones, so whole environments count.
         count = _stepped([use * elastic.high for use in series.occupied[p]], 1.0)
-    low = 0.0 if elastic.kind == "function" else elastic.low
+    to_none = elastic.kind == "function" or elastic.pauses_after is not None
+    low = 0.0 if to_none else elastic.low
     unit = unit_of(pool.group)
     read = _Track(run, unit, [Stand(low, elastic.high, c) for c in count])
     return ScaleTrack(
@@ -265,48 +279,115 @@ def _platform_track(run: Run, pool: Pool, p: int, members: list[str]) -> ScaleTr
     )  # fmt: skip
 
 
-def _table_track(run: Run, station: Station, s: int, pool: Pool) -> ScaleTrack:
-    """Return the track of a table's throughput, which its rule changes a little every minute."""
-    rule, stands = station.autoscale, run.series.units[s]
-    unit = _READS.get(station.dimension, "units")
+def _table_track(run: Run, station: Station, s: int, pool: Pool) -> ScaleTrack | None:
+    """Return the track of a table's throughput, which changes a little every minute."""
+    rule, stands = station.autoscale, run.series.units.get(s)
+    if rule is None:
+        return None
+    if stands is None:  # all of it is there at any moment, and what is used is paid for
+        stands = [Stand(rule.min, rule.max, there) for there in run.series.capacity[s]]
+    unit = _THROUGHPUT.get(station.dimension, "units")
     count = _stepped([stand.ready for stand in stands], 1.0)
     read = _Track(run, unit, [Stand(t.low, t.high, c) for t, c in zip(stands, count, strict=True)])
     high = max((stand.high for stand in stands), default=0.0)
-    kept = f"throughput in use kept at {figure(rule.target)}%" if rule and rule.target else "rules"
+    reason: ScaleReason = "load" if rule.at_once else "rule"
+    text = f"throughput in use kept at {figure(rule.target)}%" if rule.target else "rules"
+    if rule.at_once:
+        text = "follows the load by itself, and an hour costs its highest"
     return ScaleTrack(
-        address=pool.address, members=pool.several, unit=unit,
-        by=rule.name if rule is not None else "", phases=read.rows(),
-        events=_moves(run, count, high, "rule", kept),
+        address=pool.address, members=pool.several, unit=unit, by=rule.name,
+        phases=read.rows(), events=_moves(run, count, high, reason, text),
     )  # fmt: skip
+
+
+def _jobs_track(run: Run, pool: Pool, rule: Scaling, stands: Sequence[Stand]) -> ScaleTrack:
+    """Return the track of Jobs, which come and go with every look at the queue.
+
+    The simulation counts them on average, so whole ones are told: those there are at most.
+    """
+    unit = unit_of(pool.group)
+    # As many on average may be one Job more or less at a moment.
+    there = _stepped([s.ready + s.starting + s.waiting for s in stands], 1.0)
+    told: list[Stand] = []
+    for stand, every in zip(stands, there, strict=True):
+        starts, waits = float(round(stand.starting)), float(round(stand.waiting))
+        ready = max(every - starts - waits, 0.0)
+        told.append(stand._replace(ready=ready, starting=starts, waiting=waits))
+    each = rule.target or 1.0
+    text = f"a Job for {'each message' if each <= 1 else f'{figure(each)} messages'}"
+    return ScaleTrack(
+        address=pool.address, members=pool.several, unit=unit, by=rule.name,
+        phases=_Track(run, unit, told, rule).rows(),
+        events=_moves(run, there, rule.max, "rule", text),
+    )  # fmt: skip
+
+
+def _group_track(run: Run, pool: Pool, p: int, rule: Scaling) -> ScaleTrack:
+    """Return the track of a group that scales by rules, or of nodes."""
+    stands = run.series.stands[p]
+    if rule.jobs is not None:
+        return _jobs_track(run, pool, rule, stands)
+    outages = [h for h in run.happenings if p in h.pools and h.capacity < 1]
+    read = _Track(run, unit_of(pool.group), stands, rule, outages)
+    nodes = pool.group.type == NODE_POOL
+    changes = run.node_changes.get(p, []) if nodes else run.changes.get(p, [])
+    events = [read.event(c) for c in (*changes, *run.interrupted.get(p, ()))] + read.broken()
+    events.sort(key=lambda e: e.at_s)
+    return ScaleTrack(
+        address=pool.address, members=pool.several, unit=read.unit, by=rule.name,
+        phases=read.rows(), events=events[:_MOST_EVENTS],
+    )  # fmt: skip
+
+
+def _prepared_track(run: Run, pool: Pool, p: int) -> ScaleTrack | None:
+    """Return the track of the environments that a function keeps ready."""
+    kept = pool.group.elastic.kept if pool.group.elastic is not None else None
+    if kept is None or kept.scaling is None or p not in run.series.prepared:
+        return None
+    read = _Track(run, PREPARED, run.series.prepared[p], kept.scaling, called="prepared")
+    return ScaleTrack(
+        address=pool.address, members=pool.several, unit=PREPARED, by=kept.scaling.name,
+        phases=read.rows(), events=[read.event(c) for c in run.changes.get(p, [])[:_MOST_EVENTS]],
+    )  # fmt: skip
+
+
+def _with_payers(model: LoadModel, run: Run, tracks: dict[int, ScaleTrack]) -> None:
+    """Show a plan that apps run on with the app that needs most, whose instances it has."""
+    most: dict[str, tuple[float, int]] = {}
+    for p in tracks:
+        payer = model.pools[p].group.payer
+        if payer is not None:
+            most[payer] = max(most.get(payer, (0.0, p)), (max(run.series.paid[p]), p))
+    for payer, (_, p) in most.items():
+        track = tracks[p]
+        members = [*(track.members or [track.address]), payer]
+        tracks[p] = track.model_copy(update={"members": members})
 
 
 def tracks_of(model: LoadModel, run: Run) -> list[ScaleTrack]:
     """Return how every part that can scale did during a run."""
-    out: list[ScaleTrack] = []
+    groups: dict[int, ScaleTrack] = {}
+    others: list[ScaleTrack | None] = []
     for p, pool in enumerate(model.pools):
         rule = pool.group.scaling
-        stands = run.series.stands.get(p)
-        if stands is None or rule is None:
-            found = _platform_track(run, pool, p, pool.several)
-            if found is not None:
-                out.append(found)
-            continue
-        outages = [h for h in run.happenings if p in h.pools and h.capacity < 1]
-        read = _Track(run, unit_of(pool.group), stands, rule, outages)
-        nodes = pool.group.type == NODE_POOL
-        changes = run.node_changes.get(p, []) if nodes else run.changes.get(p, [])
-        events = [read.event(c) for c in (*changes, *run.interrupted.get(p, ()))] + read.broken()
-        events.sort(key=lambda e: e.at_s)
-        out.append(
+        if p in run.series.stands and rule is not None:
+            groups[p] = _group_track(run, pool, p, rule)
+        elif (found := _platform_track(run, pool, p, pool.several)) is not None:
+            groups[p] = found
+        others.append(_prepared_track(run, pool, p))
+    _with_payers(model, run, groups)
+    for address, stands in run.series.machines.items():
+        read = _Track(run, "instances", stands)
+        changes = run.machine_changes.get(address, [])[:_MOST_EVENTS]
+        others.append(
             ScaleTrack(
-                address=pool.address, members=pool.several, unit=read.unit, by=rule.name,
-                phases=read.rows(), events=events[:_MOST_EVENTS],
+                address=address, unit="instances", by="room for tasks", phases=read.rows(),
+                events=[read.event(c) for c in changes],
             )
         )  # fmt: skip
     for s, station in enumerate(model.stations):
-        if s in run.series.units:
-            out.append(_table_track(run, station, s, model.pools[station.pool]))
-    return out
+        others.append(_table_track(run, station, s, model.pools[station.pool]))
+    return [*groups.values(), *(t for t in others if t is not None)]
 
 
 def with_prices(tracks: Sequence[ScaleTrack], hourly: Mapping[str, Decimal]) -> list[ScaleTrack]:
@@ -318,7 +399,9 @@ def with_prices(tracks: Sequence[ScaleTrack], hourly: Mapping[str, Decimal]) -> 
     """
     out: list[ScaleTrack] = []
     for track in tracks:
-        each = hourly.get(track.address) if not track.unit.endswith(" units") else None
+        # What a function runs is priced by use. What it keeps ready has a price of its own.
+        each = hourly.get(kept_key(track.address) if track.unit == PREPARED else track.address)
+        each = None if track.unit in _THROUGHPUT.values() else each
         if each is None:
             out.append(track)
             continue

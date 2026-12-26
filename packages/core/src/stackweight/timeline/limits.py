@@ -13,9 +13,9 @@ from stackweight.timeline.infra import Burst
 from stackweight.timeline.links import at, number
 from stackweight.timeline.model import Growth, Pool, Station
 from stackweight.timeline.queueing import Order
+from stackweight.timeline.readers.azure_units import cosmos_scaling
 from stackweight.timeline.readers.units import Units
 from stackweight.timeline.rules import table_scaling
-from stackweight.timeline.scaling import Scaling
 
 __all__ = ["Limits"]
 
@@ -394,13 +394,8 @@ class Limits(Grouping):
             station = Station(index, name, "rate", given, unit="RU/s")
             station.per_instance, station.source = False, "provisioned throughput"
             if most is not None:
-                least = most * value_of("cosmos.autoscale_least")
-                facts = ("cosmos.autoscale_least",)
-                station.autoscale = Scaling(
-                    "Cosmos DB autoscale", least, most, target=100.0, facts=facts, source=address,
-                    peak_hour=True, at_once=True,
-                )  # fmt: skip
-                self.facts.update(facts)
+                station.autoscale = cosmos_scaling(address, most)
+                self.facts.update(station.autoscale.facts)
         for action, amount in calls.items():
             station.add(action, amount * units, amount)
         self.facts.update((f"cosmos.{kind}_ru_1kb", f"cosmos.{kind}_ru_100kb"))

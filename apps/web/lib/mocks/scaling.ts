@@ -1,7 +1,8 @@
 /**
- * MOCK FIXTURE. Two examples whose parts scale, each played through a day: a shop with every
- * kind (servers, pods and nodes, tasks, a function, databases and a table), and a platform of
- * 200 parts. The JSON files hold what the real engine answers for them
+ * MOCK FIXTURE. Three examples whose parts scale, each played through a day: a shop with the
+ * usual kinds (servers, pods and nodes, tasks, a function, databases and a table), one with the
+ * others (machines under tasks, prepared functions, Jobs, app plans, units, database nodes) and a
+ * platform of 200 parts. The JSON files hold what the real engine answers for them
  * (`python tools/web/mock_scaling.py`), and load on first use.
  */
 import { toEvaluation, toGraph } from "../api/adapters";
@@ -125,6 +126,17 @@ const EXAMPLES: Example[] = [
       at: "2026-12-26T09:00:00Z",
     },
     async () => (await import("./scaling.json")).default,
+  ),
+  example(
+    "scaling-kinds",
+    {
+      summary: "AWS, Azure, Google Cloud and Kubernetes, the less usual things that scale",
+      parts: 23,
+      monthly: 752,
+      peak: 2.4,
+      at: "2026-12-26T08:30:00Z",
+    },
+    async () => (await import("./kinds.json")).default,
   ),
   example(
     "scaling-fleet",

@@ -1,10 +1,12 @@
 """Write the examples that scale for the web app's mock mode, from the engine's own results.
 
 ``scaling.json`` is the shop of the core tests in which every kind of thing scales, played
-through its day. ``fleet.json`` is a platform of 200 parts, of which 20 groups scale. Prices are
-the official ones the tests keep. Run it after a change to the engine's results:
+through its day. ``kinds.json`` is one with the less usual kinds: machines under tasks, prepared
+functions, Jobs, app plans, units and database nodes. ``fleet.json`` is a platform of 200 parts, of
+which 20 groups scale, and takes some minutes. Prices are the official ones the tests keep. Run it
+after a change to the engine's results, with the names of the files when not all have to be new:
 
-``python tools/web/mock_scaling.py``
+``python tools/web/mock_scaling.py kinds.json``
 """
 
 from __future__ import annotations
@@ -36,6 +38,7 @@ from stackweight_server.services.evaluation import drawn_graph, graph_view  # no
 from tools.web.mock_shop import SNAPSHOT_ID  # noqa: E402
 
 SHOP: Final = CORE_TESTS / "fixtures" / "systems" / "scaling_shop"
+KINDS: Final = SHOP.with_name("scaling_kinds")
 SERVICES: Final = (
     "accounts", "adverts", "basket", "catalog", "chat", "checkout", "delivery", "feed", "images",
     "invoices", "likes", "login", "media", "offers", "orders", "payments", "photos", "ratings",
@@ -186,8 +189,13 @@ def _write(name: str, built: dict[str, object]) -> None:
 
 
 def main() -> int:
-    """Write both files."""
-    _write("scaling.json", build(SHOP, (SHOP / "load.yaml").read_text(encoding="utf-8")))
+    """Write the files that are asked for, or all three."""
+    asked = sys.argv[1:] or ["scaling.json", "kinds.json", "fleet.json"]
+    for name, folder in (("scaling.json", SHOP), ("kinds.json", KINDS)):
+        if name in asked:
+            _write(name, build(folder, (folder / "load.yaml").read_text(encoding="utf-8")))
+    if "fleet.json" not in asked:
+        return 0
     with tempfile.TemporaryDirectory() as name:
         _write("fleet.json", build(*fleet(Path(name))))
     return 0

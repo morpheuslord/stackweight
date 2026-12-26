@@ -18,6 +18,7 @@ from stackweight.timeline.scaling import Forecast, Plan, Scaling, Step, StepIn
 
 __all__ = [
     "PHASE",
+    "PREPARED",
     "Phase",
     "ScaleEvent",
     "ScaleReason",
@@ -26,6 +27,7 @@ __all__ = [
     "Trigger",
     "amount",
     "figure",
+    "kept_key",
     "named",
     "one_of",
     "triggers_of",
@@ -49,6 +51,8 @@ PHASE: Final = (
 
 _METRICS: Final[dict[str, tuple[str, str]]] = {
     "cpu": ("CPU", "%"),
+    "prepared": ("prepared environments in use", "%"),
+    "use": ("the fullest limit", "%"),
     "throughput": ("throughput in use", "%"),
     "memory": ("memory", "%"),
     "places": ("requests in progress", "%"),
@@ -74,6 +78,21 @@ _UNITS: Final[dict[str, str]] = {
     "acu": "ACUs",
     "on_demand": "units",
 }
+_UNIT_OF: Final[dict[str, str]] = {
+    "aws_ecs_service": "tasks",
+    "aws_elasticache_replication_group": "shards",
+    "azurerm_api_management": "gateway units",
+    "azurerm_container_app": "replicas",
+    "azurerm_eventhub_namespace": "throughput units",
+    "azurerm_mssql_database": "vCores",
+    "azurerm_servicebus_namespace": "messaging units",
+    "google_alloydb_instance": "nodes",
+    "google_bigtable_instance": "nodes",
+    "google_spanner_instance": "nodes",
+    "google_sql_database_instance": "nodes",
+    "kubernetes_scaled_job": "Jobs",
+}
+"""The word for one of them, for types whose instances have a name of their own."""
 _NODE_TYPES: Final = frozenset(
     {
         NODE_POOL,
@@ -90,6 +109,8 @@ _DAYS: Final[dict[str, str]] = {
     "6,0": "on weekends",
     "sat,sun": "on weekends",
 }
+PREPARED: Final = "prepared environments"
+"""What a function keeps ready before requests come."""
 _ODD: Final = {"nodes": "node", "pods": "pod", "tasks": "task", "replicas": "replica"}
 
 
@@ -213,18 +234,21 @@ def unit_of(group: Group) -> str:
     """Return the word for what a group has several of."""
     if group.type in _NODE_TYPES:
         return "nodes"
+    if group.type in _UNIT_OF:
+        return _UNIT_OF[group.type]
     if group.type in WORKLOAD_TYPES:
         return "pods"
-    if group.type == "aws_ecs_service":
-        return "tasks"
-    if group.type == "azurerm_container_app":
-        return "replicas"
     return _UNITS[group.elastic.kind] if group.elastic is not None else "instances"
 
 
 def one_of(unit: str) -> str:
     """Return the word for one of them."""
     return _ODD.get(unit, unit.removesuffix("s"))
+
+
+def kept_key(address: str) -> str:
+    """Return the name under which the price of a prepared environment of a function is kept."""
+    return f"{address} ({PREPARED})"
 
 
 def figure(value: float) -> str:
@@ -294,6 +318,12 @@ def triggers_of(rule: Scaling, metric: str | None = None) -> list[Trigger]:
         metric: What its rules follow, for a part whose metric has another name than a group's.
     """
     out: list[Trigger] = []
+    if rule.at_once:
+        return [Trigger(kind="load", text="follows the load by itself", source=rule.source)]
+    if rule.jobs is not None:
+        each = rule.target or 1.0
+        text = f"a Job for {'each message' if each <= 1 else f'{figure(each)} messages'}"
+        return [Trigger(kind="rule", text=text, metric="queue", target=each, source=rule.source)]
     for one in rule.rules if rule.combine == "most" else (rule,):
         if one.target is not None or one.steps:
             called = metric or one.metric
@@ -307,7 +337,7 @@ def triggers_of(rule: Scaling, metric: str | None = None) -> list[Trigger]:
     out += [Trigger(kind="plan", text=_plan_words(p, rule), source=p.source) for p in rule.plans]
     if rule.idle is not None:
         out.append(Trigger(kind="idle", text="to none without work", source=rule.source))
-    return out
+    return list({t.text: t for t in reversed(out)}.values())[::-1]  # two may follow one figure
 
 
 def step_reached(rule: Scaling, value: float, *, adds: bool) -> float | None:

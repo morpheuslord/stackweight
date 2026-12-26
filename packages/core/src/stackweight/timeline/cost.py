@@ -35,6 +35,7 @@ from stackweight.timeline.links import at
 from stackweight.timeline.links import number as as_number
 from stackweight.timeline.model import LoadModel, Pool, Station
 from stackweight.timeline.result import CostSeries
+from stackweight.timeline.scales import kept_key
 from stackweight.timeline.simulate import Run
 
 __all__ = [
@@ -284,7 +285,8 @@ class _Reader:
             self.out.usage.setdefault(address, {})["provisioned_duration_share"] = share
         if kept.paid_by:
             kind = self.graph.resources[kept.paid_by[0]].type
-            self._instances(kind, kept.paid_by[0], kept.paid_by, kept.count, count)
+            of = kept_key(pool.address)
+            self._instances(kind, kept.paid_by[0], kept.paid_by, kept.count, count, of)
 
     def _peaks(self, paid: Sequence[float]) -> list[float]:
         """Return what is paid when an hour costs the most units that ran in it."""
