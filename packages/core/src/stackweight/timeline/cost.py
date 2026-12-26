@@ -43,6 +43,9 @@ _COUNTS: Final[Mapping[str, tuple[str, ...]]] = {
     "aws_autoscaling_group": ("desired_capacity",),
     "aws_ecs_service": ("desired_count",),
     "aws_eks_node_group": ("scaling_config", "desired_size"),
+    "aws_lambda_provisioned_concurrency_config": ("provisioned_concurrent_executions",),
+    "aws_sagemaker_endpoint_configuration": ("production_variants", "initial_instance_count"),
+    "aws_spot_fleet_request": ("target_capacity",),
     "azurerm_linux_virtual_machine_scale_set": ("instances",),
     "azurerm_windows_virtual_machine_scale_set": ("instances",),
     "azurerm_orchestrated_virtual_machine_scale_set": ("instances",),
@@ -174,7 +177,9 @@ class _Reader:
         group, paid = pool.group, self.run.series.paid[p]
         coded = group.instances * len(pool.members)
         if group.elastic is None and (group.scaling is not None or pool.instances != coded):
-            self._instances(group.type, pool.label, pool.members, coded, paid)
+            members = [a for a in group.paid_by if a in self.graph.resources] or pool.members
+            kind = self.graph.resources[members[0]].type
+            self._instances(kind, pool.label, members, coded, paid)
         elif group.elastic is not None and group.elastic.kind == "acu":
             average, shape = self.mean(paid), self.by_hour(paid)
             self.out.shown[pool.label] = average
@@ -182,6 +187,7 @@ class _Reader:
                 hours = average * HOURS_PER_MONTH / len(pool.members)
                 self.out.usage[address] = {"acu_hours_per_month": hours}
                 self.out.paid[address] = shape
+        self._kept(p, pool)
         hosts = self.run.series.hosts.get(p)
         if hosts is None or group.hosts is None or group.hosts.group is None:
             return
@@ -189,6 +195,23 @@ class _Reader:
         if members:
             kind = self.graph.resources[members[0]].type
             self._instances(kind, members[0], members, group.hosts.count, hosts)
+
+    def _kept(self, p: int, pool: Pool) -> None:
+        """Read what a function keeps ready: its number, and how much work it takes on."""
+        kept = pool.group.elastic.kept if pool.group.elastic is not None else None
+        if kept is None:
+            return
+        count, beyond = self.run.series.kept[p], self.run.series.beyond_kept[p]
+        flows = [self.run.series.attempts[i] for i, a in enumerate(self.model.actions)
+                 if a.handler == p]  # fmt: skip
+        each = [math.fsum(flow[n] for flow in flows) for n in range(self.count)]
+        total = math.fsum(each)
+        share = math.fsum(f * (1 - b) for f, b in zip(each, beyond, strict=False)) / (total or 1.0)
+        for address in pool.members:
+            self.out.usage.setdefault(address, {})["provisioned_duration_share"] = share
+        if kept.paid_by:
+            kind = self.graph.resources[kept.paid_by[0]].type
+            self._instances(kind, kept.paid_by[0], kept.paid_by, kept.count, count)
 
     def _station(self, s: int, station: Station) -> None:
         series, members = self.run.series, self.model.pools[station.pool].members

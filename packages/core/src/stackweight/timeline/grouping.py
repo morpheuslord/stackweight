@@ -33,7 +33,8 @@ __all__ = ["MACHINES", "Grouping", "base_of"]
 MACHINES: Final = re.compile(
     r"^(aws_(instance|autoscaling_group|db_instance|rds_cluster|rds_cluster_instance|ecs_service"
     r"|elasticache_\w+|eks_node_group|opensearch_domain|redshift_cluster|msk_cluster"
-    r"|launch_template)"
+    r"|launch_template|spot_fleet_request|sagemaker_endpoint|elastic_beanstalk_environment"
+    r"|neptune_cluster_instance|docdb_cluster_instance)"
     r"|azurerm_(linux|windows|orchestrated)_virtual_machine\w*|azurerm_service_plan"
     r"|azurerm_(linux|windows)_web_app|azurerm_\w*(postgresql|mysql|mssql|mariadb|redis)\w*"
     r"|azurerm_kubernetes_cluster_node_pool|azurerm_container_app"
@@ -314,6 +315,13 @@ class Grouping:
             self.gaps.append((label, "scaling", f"{part.what}{of} is not followed: {part.why}"))
         if group.elastic is not None:
             self.facts.update(group.elastic.facts)
+            kept = group.elastic.kept
+            if kept is not None:
+                rule = kept.scaling
+                self.facts.update(rule.facts if rule is not None else ())
+                for part in (*kept.unread, *(rule.unread if rule is not None else ())):
+                    of = f" ({part.source})" if part.source not in (None, *addresses) else ""
+                    self.gaps.append((label, "scaling", f"{part.what}{of}: {part.why}"))
 
     def _dispatch(self, addresses: list[str], count: float) -> Dispatch | None:
         """Return how requests reach a group, from the code and the definition."""

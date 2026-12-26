@@ -40,11 +40,15 @@ def note_unfollowed(model: LoadModel, clock: Clock, lasts: float) -> None:
     """
     for p, pool in enumerate(model.pools):
         found = [(pool.address, reason) for reason in pool.group.left_out]
-        rule = pool.group.scaling or Scaling("", 0.0, 0.0)
+        elastic = pool.group.elastic
+        kept = elastic.kept.scaling if elastic is not None and elastic.kept is not None else None
+        rule = pool.group.scaling or kept or Scaling("", 0.0, 0.0)
         for own in _rules(rule):
             # A rule that never adds or removes, such as one that only carries plans.
             acts = own.target is not None or own.steps or own.in_steps or own.under > 0
             reason = unseen(model, p, own) if acts else None
+            if rule is kept and acts and own.metric != "places":
+                reason = "provisioned concurrency is only followed by its own utilisation"
             if reason is not None:
                 name = own.measures or own.metric.replace("_", " ")
                 stays = own.in_select != "off" and own.points_in < NEVER and not own.alone

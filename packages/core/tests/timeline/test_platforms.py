@@ -58,6 +58,7 @@ def finding(timeline: Timeline, kind: str) -> Finding:
     return next(f for f in timeline.findings if f.kind == kind)
 
 
+@pytest.mark.follows("aws_lambda_function: environments on demand")
 def test_a_function_is_throttled_at_the_account_quota() -> None:
     request = "request: {at: aws_lambda_function.f, steps: [{do: compute, time: 500ms}]}"
     timeline = play([resource("aws_lambda_function.f")], 500, request, "spike:to=5")

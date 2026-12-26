@@ -9,6 +9,7 @@ reason, so nobody takes a size that stays for one that was worked out.
 from __future__ import annotations
 
 import importlib.resources
+import re
 from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass, fields
 from datetime import date
@@ -24,6 +25,19 @@ __all__ = ["ITSELF", "Listed", "listed", "note_listed", "scaling_list"]
 
 ITSELF: Final = "itself"
 """What scales a resource when no other resource has to ask for it."""
+
+_NAMES: Final = (
+    "arn",
+    "cluster_id",
+    "cluster_identifier",
+    "cluster_name",
+    "function_name",
+    "id",
+    "name",
+    "replication_group_id",
+    "table_name",
+)
+"""Attributes with a name that a scalable target may give in its id."""
 
 type State = Literal["followed", "named"]
 
@@ -42,6 +56,7 @@ class Listed:
         read: The day it was read.
         when: Paths of settings, with dots between blocks; it scales when one of them is set. A
             path may end in ``=value`` to ask for that value.
+        loaded: Name it only where the load reaches it, even when the code asks for it.
         dimension: A part of the scalable dimension that the resource in ``by`` must have.
         least: The path of its fewest units, in it or in what is named in ``by``.
         most: The same for its most units.
@@ -56,6 +71,7 @@ class Listed:
     source: str
     read: date
     when: tuple[str, ...] = ()
+    loaded: bool = False
     dimension: str | None = None
     least: str | None = None
     most: str | None = None
@@ -126,14 +142,14 @@ def _set(attrs: Mapping[str, Any], path: str) -> bool:
 def _askers(entry: Listed, address: str, links: Links) -> Iterator[str]:
     """Yield the resources that make this part of ``address`` scale."""
     own = links.attrs(address)
-    names = {n for key in ("name", "id", "arn") if (n := text(own.get(key))) is not None}
+    names = {n for key in _NAMES if (n := text(own.get(key))) is not None}
     for kind in entry.by:
         if kind == ITSELF:
             continue
         near = {*links.users_of(address, kind), *links.used_by(address, kind)}
         # A scalable target names what it scales in text: ``service/shop/web``.
         for known, found in links.by_text(kind, "resource_id").items():
-            if names.intersection((known, known.rsplit("/", 1)[-1])):
+            if names.intersection((known, re.split("[/:]", known)[-1])):
                 near.update(found)
         for asker in sorted(near):
             dimension = text(links.attrs(asker).get("scalable_dimension")) or ""
@@ -161,7 +177,7 @@ def _missing(entry: Listed, address: str, links: Links, loaded: bool) -> str | N
     own = links.attrs(address)
     askers = list(_askers(entry, address, links))
     asked = bool(askers) or any(_set(own, path) for path in entry.when)
-    if not (asked if entry.is_asked_for else loaded):
+    if not (asked if entry.is_asked_for else loaded) or (entry.loaded and not loaded):
         return None
     of = f" ({askers[0]})" if askers else ""
     told = _range(entry, [own, *(links.attrs(a) for a in askers)])

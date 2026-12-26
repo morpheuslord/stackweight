@@ -70,7 +70,7 @@ def test_a_named_part_gives_its_gap_under_load(entry: Listed) -> None:
 @pytest.mark.parametrize("entry", NAMED, ids=lambda e: e.key)
 def test_without_load_only_what_the_code_asks_for_is_named(entry: Listed) -> None:
     gaps = [g for g in note_listed(links_with(entry), [], {}) if entry.why in g[2]]
-    assert len(gaps) == int(entry.is_asked_for)
+    assert len(gaps) == int(entry.is_asked_for and not entry.loaded)
 
 
 def _followed(tree: ast.AST) -> Iterator[str]:
@@ -122,18 +122,18 @@ actions:
     request: {at: aws_instance.web, steps: [{do: compute, time: 5ms}]}
 """
     target = {
-        "scalable_dimension": "sagemaker:variant:DesiredInstanceCount",
-        "resource_id": "endpoint/model/variant/main",
+        "scalable_dimension": "elasticache:replication-group:Replicas",
+        "resource_id": "replication-group/main",
         "min_capacity": 2,
-        "max_capacity": 9,
+        "max_capacity": 5,
     }
     items = [
         resource("aws_instance.web", attrs={"instance_type": "m6i.large"}),
-        resource("aws_sagemaker_endpoint.model", attrs={"name": "endpoint/model/variant/main"}),
-        resource("aws_appautoscaling_target.model", attrs=target),
+        resource("aws_elasticache_replication_group.main", attrs={"replication_group_id": "main"}),
+        resource("aws_appautoscaling_target.it", attrs=target),
     ]
     model, _ = model_from(text, items)
-    said = [g for g in model.gaps if g[0] == "aws_sagemaker_endpoint.model"]
+    said = [g for g in model.gaps if g[0] == "aws_elasticache_replication_group.main"]
     assert len(said) == 1
-    assert "aws_appautoscaling_target.model" in said[0][2]
-    assert said[0][2].endswith("The code allows between 2 and 9 instances.")
+    assert "aws_appautoscaling_target.it" in said[0][2]
+    assert said[0][2].endswith("The code allows between 2 and 5 replicas for each shard.")

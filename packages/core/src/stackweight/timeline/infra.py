@@ -29,6 +29,8 @@ from stackweight.timeline.facts import (
 )
 from stackweight.timeline.links import Links, at, number, text
 from stackweight.timeline.readers.aws import group_weight
+from stackweight.timeline.readers.aws_functions import Kept, QueuePace, kept_ready, queue_pace
+from stackweight.timeline.readers.aws_groups import service_group
 from stackweight.timeline.rules import Scaling, scaling_of
 from stackweight.timeline.schema import HostsDef, RuntimeDef
 from stackweight.timeline.settings import with_settings
@@ -74,6 +76,8 @@ class Elastic:
         doubling_s: Or the time its capacity takes to double.
         hard_limit: What the ceiling is, shown when it is hit.
         facts: Ids of the facts it rests on.
+        kept: Environments of a function that are prepared before requests come.
+        queue: How fast the runs that read a queue grow.
     """
 
     kind: Literal["function", "container", "acu", "on_demand"]
@@ -84,6 +88,8 @@ class Elastic:
     doubling_s: float | None = None
     hard_limit: str = "maximum"
     facts: tuple[str, ...] = ()
+    kept: Kept | None = None
+    queue: QueuePace | None = None
 
 
 @dataclass(slots=True)
@@ -118,6 +124,7 @@ class Group:
         facts: Ids of the facts used.
         notes: What a reader should know about how it was read.
         left_out: What a definition says about its scaling that its platform has no place for.
+        paid_by: The resources whose price its instances are, when they are other ones.
     """
 
     address: str
@@ -148,6 +155,7 @@ class Group:
     facts: list[str] = field(default_factory=list)
     notes: list[str] = field(default_factory=list)
     left_out: list[str] = field(default_factory=list)
+    paid_by: tuple[str, ...] = ()
 
 
 _TEMPLATES: Final[Mapping[str, tuple[str, ...]]] = {
@@ -218,8 +226,8 @@ def _count(address: str, links: Links) -> float:
 
 
 def _bare_name(machine: str) -> str:
-    """Return an EC2 size from an RDS or ElastiCache class (``db.t3.medium``)."""
-    return re.sub(r"^(db|cache)\.", "", machine)
+    """Return an EC2 size from the class of an RDS, ElastiCache or SageMaker one."""
+    return re.sub(r"^(db|cache|ml)\.", "", machine)
 
 
 def _aws_size(group: Group, links: Links) -> None:
@@ -404,6 +412,7 @@ def _serverless(group: Group, links: Links) -> None:
         high = (
             reserved if limited and reserved is not None else value_of("lambda.account_concurrency")
         )
+        kept, pace = kept_ready(group.address, links), queue_pace(group.address, links)
         group.elastic = Elastic(
             "function",
             0.0,
@@ -415,7 +424,11 @@ def _serverless(group: Group, links: Links) -> None:
                 "lambda.scale_per_10s",
                 "lambda.rps_per_concurrency",
                 "lambda.cold_share",
+                *(kept.facts if kept is not None else ()),
+                *pace.facts,
             ),
+            kept=kept,
+            queue=pace,
         )
         group.concurrency = 1.0
         group.batch, group.batch_together = _messages_at_once(group.address, links), True
@@ -501,6 +514,11 @@ def _read(address: str, links: Links, prices: PriceSource, stored: float) -> Gro
     group = Group(address, resource.type, resource.provider)
     group.machine = _machine(address, links)
     group.instances = max(_count(address, links), 0.0) or 1.0
+    service = service_group(address, links) if resource.provider == "aws" else None
+    if service is not None:
+        group.machine = service.machine or group.machine
+        group.instances = service.instances or group.instances
+        group.paid_by = service.paid_by
     if group.machine is not None:
         spec = spec_of(group.machine, resource.provider, links.graph.region_of(address), prices)
         if spec is not None:
@@ -523,10 +541,21 @@ def _read(address: str, links: Links, prices: PriceSource, stored: float) -> Gro
         group.ready_after = value_of("azure.vm_ready_s")
     else:
         group.ready_after = value_of("mig.instance_ready_s")
+    if service is not None and service.ready:
+        group.ready_after = value_of(service.ready)
     _serverless(group, links)
     _storage(group, links, stored)
     group.scaling = scaling_of(address, links)
+    if group.scaling is not None and group.elastic is not None:
+        # One figure can't be both the size of an instance and their number.
+        group.left_out.append(
+            f"{group.scaling.name} is left out: its instances grow by themselves, and their number "
+            "stays here"
+        )
+        group.scaling = None
     if group.scaling is not None:
+        if service is not None:
+            group.facts.append(service.ready or "ec2.instance_ready_s")
         ready = {
             "aws_autoscaling_group": "ec2.instance_ready_s",
             "azurerm_linux_virtual_machine_scale_set": "azure.vm_ready_s",

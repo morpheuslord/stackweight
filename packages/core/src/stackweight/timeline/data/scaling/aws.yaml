@@ -1,47 +1,137 @@
 # What changes its size by itself at AWS. The fields are those of stackweight.timeline.listed.Listed.
+- type: aws_rds_cluster_instance
+  what: readers
+  state: followed
+  by: aws_appautoscaling_target
+  why: >-
+    target tracking on their CPU or connections and scheduled actions change their number; the writer
+    stays, and new readers have its class
+  source: https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/Aurora.Integrating.AutoScaling.html
+  read: 2026-12-26
 - type: aws_rds_cluster
-  what: Aurora replica auto scaling
+  what: the readers behind the cluster's own address
   state: named
+  loaded: true
   by: aws_appautoscaling_target
   dimension: rds:cluster:ReadReplicaCount
   least: min_capacity
   most: max_capacity
   unit: readers
-  why: it adds readers, and the load doesn't say which statements they may answer
+  why: >-
+    the load goes to the cluster, which doesn't say what the writer gets and what its readers; send
+    reads to the instances that are readers, and their number follows the load
   source: https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/Aurora.Integrating.AutoScaling.html
   read: 2026-12-26
-- type: aws_lambda_function
-  what: scaling of provisioned concurrency
-  state: named
+- type: aws_neptune_cluster_instance
+  what: readers
+  state: followed
   by: aws_appautoscaling_target
-  dimension: lambda:function:ProvisionedConcurrency
+  why: target tracking on their CPU and scheduled actions change their number; the writer stays
+  source: https://docs.aws.amazon.com/neptune/latest/userguide/manage-console-autoscaling.html
+  read: 2026-12-26
+- type: aws_neptune_cluster
+  what: the readers behind the cluster's own address
+  state: named
+  loaded: true
+  by: aws_appautoscaling_target
+  dimension: neptune:cluster:ReadReplicaCount
   least: min_capacity
   most: max_capacity
-  unit: environments
-  why: it changes how many environments are kept ready, which the load takes as they start
-  source: https://docs.aws.amazon.com/autoscaling/application/userguide/services-that-can-integrate-lambda.html
+  unit: readers
+  why: >-
+    the load goes to the cluster, which doesn't say what the writer gets and what its readers; send
+    reads to the instances that are readers, and their number follows the load
+  source: https://docs.aws.amazon.com/neptune/latest/userguide/manage-console-autoscaling.html
+  read: 2026-12-26
+- type: aws_lambda_function
+  what: provisioned concurrency
+  state: followed
+  by: [aws_lambda_provisioned_concurrency_config, aws_appautoscaling_target]
+  why: >-
+    target tracking on its use and scheduled actions change it, about a minute and a half after they
+    decide; requests that find none free start on demand, with a cold start
+  source: https://docs.aws.amazon.com/lambda/latest/dg/provisioned-concurrency.html
+  read: 2026-12-26
+- type: aws_lambda_function
+  what: runs that read a queue
+  state: followed
+  by: aws_lambda_event_source_mapping
+  why: >-
+    five at once and 300 more a minute up to 1,250, up to its maximum concurrency, or ten for each
+    event poller of provisioned mode
+  source: https://docs.aws.amazon.com/lambda/latest/dg/services-sqs-scaling.html
+  read: 2026-12-26
+- type: aws_lambda_function
+  what: environments on demand
+  state: followed
+  why: up to 1,000 more every ten seconds, to the account's or the reserved concurrency
+  source: https://docs.aws.amazon.com/lambda/latest/dg/lambda-concurrency.html
   read: 2026-12-26
 - type: aws_elasticache_replication_group
-  what: ElastiCache auto scaling
+  what: shards
+  state: followed
+  by: aws_appautoscaling_target
+  why: >-
+    target tracking on the engine's CPU or memory and scheduled actions change their number, a fifth
+    at the least when it grows
+  source: https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/AutoScaling-Scaling-Policies-Target.html
+  read: 2026-12-26
+- type: aws_elasticache_replication_group
+  what: replicas of each shard
   state: named
   by: aws_appautoscaling_target
-  dimension: elasticache:replication-group
+  dimension: elasticache:replication-group:Replicas
   least: min_capacity
   most: max_capacity
-  unit: shards or replicas
-  why: it adds shards or replicas over many minutes; the cache here keeps its size
+  unit: replicas for each shard
+  why: the load doesn't say which reads go to a replica and not to the primary
+  source: https://docs.aws.amazon.com/autoscaling/application/userguide/services-that-can-integrate-elasticache.html
+  read: 2026-12-26
+- type: aws_elasticache_cluster
+  what: nodes of a Memcached cluster
+  state: named
+  by: aws_appautoscaling_target
+  dimension: elasticache:cache-cluster:Nodes
+  least: min_capacity
+  most: max_capacity
+  unit: nodes
+  why: a new node starts empty, and how many keys move to it depends on the client
   source: https://docs.aws.amazon.com/autoscaling/application/userguide/services-that-can-integrate-elasticache.html
   read: 2026-12-26
 - type: aws_sagemaker_endpoint
-  what: SageMaker auto scaling
+  what: instances of a variant
+  state: followed
+  by: aws_appautoscaling_target
+  why: >-
+    target tracking on its invocations for each instance and minute, step policies and scheduled
+    actions change their number
+  source: https://docs.aws.amazon.com/sagemaker/latest/dg/endpoint-auto-scaling-policy.html
+  read: 2026-12-26
+- type: aws_sagemaker_endpoint
+  what: provisioned concurrency of a serverless endpoint
   state: named
   by: aws_appautoscaling_target
-  dimension: sagemaker:variant
+  dimension: sagemaker:variant:DesiredProvisionedConcurrency
   least: min_capacity
   most: max_capacity
-  unit: instances
-  why: the load has no model endpoints
+  unit: environments
+  why: the load has no model of an endpoint without instances
   source: https://docs.aws.amazon.com/autoscaling/application/userguide/services-that-can-integrate-sagemaker.html
+  read: 2026-12-26
+- type: aws_spot_fleet_request
+  what: instances
+  state: followed
+  by: aws_appautoscaling_target
+  why: target tracking, step policies and scheduled actions change its target capacity
+  source: https://docs.aws.amazon.com/autoscaling/application/userguide/services-that-can-integrate-ec2.html
+  read: 2026-12-26
+- type: aws_elastic_beanstalk_environment
+  what: instances
+  state: followed
+  why: >-
+    its trigger adds and removes instances between MinSize and MaxSize; without settings on its
+    outgoing traffic, one at a time, with six minutes between two changes
+  source: https://docs.aws.amazon.com/elasticbeanstalk/latest/dg/command-options-general.html
   read: 2026-12-26
 - type: aws_msk_cluster
   what: broker storage

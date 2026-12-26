@@ -23,6 +23,7 @@ from stackweight.timeline.readers.aws import (
     aws_target,
     table_scaling,
 )
+from stackweight.timeline.readers.aws_groups import SERVICES, service_scaling
 from stackweight.timeline.readers.azure import automatic_plan, autoscale_setting, container_app
 from stackweight.timeline.readers.google import managed_instance_group
 from stackweight.timeline.readers.kubernetes import autoscaled, hpa_defaults, resized
@@ -71,7 +72,7 @@ def scaling_of(address: str, links: Links) -> Scaling | None:
         return container_app(address, links)
     if kind in WORKLOAD_TYPES:
         return autoscaled(address, links)
-    return None
+    return service_scaling(address, links) if kind in SERVICES else None
 
 
 def beside(address: str, links: Links) -> list[Unread]:

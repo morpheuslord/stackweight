@@ -8,7 +8,7 @@ alarm that runs it.
 from __future__ import annotations
 
 import re
-from collections.abc import Iterator, Mapping
+from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from typing import Any, Final
 
@@ -36,7 +36,15 @@ from stackweight.timeline.scaling import (
     WarmPool,
 )
 
-__all__ = ["application", "auto_scaling_group", "aws_target", "group_weight", "table_scaling"]
+__all__ = [
+    "Triggered",
+    "application",
+    "auto_scaling_group",
+    "aws_target",
+    "group_weight",
+    "table_scaling",
+    "triggered",
+]
 
 AWS_FACTS: Final = (
     "aws.alarm_points_out",
@@ -227,61 +235,68 @@ def _alarmed(owner: _Owner, policy: str, moves: _Moves, links: Links) -> Iterato
         why = "no alarm in the code runs it, so nothing says when it acts"
         owner.skip("a step or simple scaling policy", why, policy)
     for alarm in alarms:
-        own = links.attrs(alarm)
-        limit = number(own.get("threshold"))
-        found = metric_of(own, owner.monitored)
-        what = "the alarm that runs a scaling policy"
-        if limit is None:
-            why = unknown_why(own.get("threshold")) or "it has no fixed threshold"
-            owner.skip(what, f"its threshold is not known: {why}", alarm)
-            continue
-        if isinstance(found, str):
-            owner.skip(what, found, alarm)
-            continue
-        compares = text(own.get("comparison_operator")) or "GreaterThanOrEqualToThreshold"
-        limit *= found.factor
-        scaled = replace(
-            moves,
-            steps=tuple(
-                (
-                    a * found.factor if a is not None else None,
-                    b * found.factor if b is not None else None,
-                    n,
-                )
-                for a, b, n in moves.steps
-            ),
-        )
-        points = whole(own.get("datapoints_to_alarm")) or whole(own.get("evaluation_periods")) or 1
-        base = replace(
-            owner.rule(found, policy), name=f"{owner.name} step scaling", alone=True, warm_up=0.0
-        )
-        if compares.startswith("Greater"):
-            steps = scaled.out(limit, owner.weight)
-            if steps:
-                yield replace(
-                    base,
-                    steps=steps,
-                    points_out=points,
-                    points_in=NEVER,
-                    cooldown_out=moves.waits,
-                    warm_up=owner.warm_up,
-                )
-                continue
-        elif compares.startswith("Less"):
-            into = scaled.into(limit, owner.weight)
-            if into:
-                yield replace(
-                    base,
-                    steps=NO_STEP,
-                    in_steps=into,
-                    under=max(s.under for s in into),
-                    remove=max((s.remove for s in into), default=0.0) or 1.0,
-                    points_in=points,
-                    cooldown_in=moves.waits,
-                )
-                continue
-        why = "it adds instances when its metric is low, or removes them when it is high"
-        owner.skip(what, f"{why} ({compares})", alarm)
+        found = _on_alarm(owner, links.attrs(alarm), alarm, moves, policy)
+        if found is not None:
+            yield found
+
+
+def _on_alarm(
+    owner: _Owner, own: Mapping[str, Any], alarm: str, moves: _Moves, policy: str
+) -> Scaling | None:
+    """Return the rule of one alarm that runs a policy."""
+    limit = number(own.get("threshold"))
+    found = metric_of(own, owner.monitored)
+    what = "the alarm that runs a scaling policy"
+    if limit is None:
+        why = unknown_why(own.get("threshold")) or "it has no fixed threshold"
+        owner.skip(what, f"its threshold is not known: {why}", alarm)
+        return None
+    if isinstance(found, str):
+        owner.skip(what, found, alarm)
+        return None
+    compares = text(own.get("comparison_operator")) or "GreaterThanOrEqualToThreshold"
+    limit *= found.factor
+    scaled = replace(
+        moves,
+        steps=tuple(
+            (
+                a * found.factor if a is not None else None,
+                b * found.factor if b is not None else None,
+                n,
+            )
+            for a, b, n in moves.steps
+        ),
+    )
+    points = whole(own.get("datapoints_to_alarm")) or whole(own.get("evaluation_periods")) or 1
+    base = replace(
+        owner.rule(found, policy), name=f"{owner.name} step scaling", alone=True, warm_up=0.0
+    )
+    if compares.startswith("Greater"):
+        steps = scaled.out(limit, owner.weight)
+        if steps:
+            return replace(
+                base,
+                steps=steps,
+                points_out=points,
+                points_in=NEVER,
+                cooldown_out=moves.waits,
+                warm_up=owner.warm_up,
+            )
+    elif compares.startswith("Less"):
+        into = scaled.into(limit, owner.weight)
+        if into:
+            return replace(
+                base,
+                steps=NO_STEP,
+                in_steps=into,
+                under=max(s.under for s in into),
+                remove=max((s.remove for s in into), default=0.0) or 1.0,
+                points_in=points,
+                cooldown_in=moves.waits,
+            )
+    why = "it adds instances when its metric is low, or removes them when it is high"
+    owner.skip(what, f"{why} ({compares})", alarm)
+    return None
 
 
 def _paired(rules: list[Scaling]) -> list[Scaling]:
@@ -315,6 +330,47 @@ def _paired(rules: list[Scaling]) -> list[Scaling]:
             )
         )
     return [*out, *into]
+
+
+@dataclass(frozen=True, slots=True)
+class Triggered:
+    """An alarm that changes a group by a number of instances, as another service writes it.
+
+    Attributes:
+        alarm: The settings of the alarm, named as those of ``aws_cloudwatch_metric_alarm``.
+        change: Instances added, or removed when it is negative.
+    """
+
+    alarm: Mapping[str, Any]
+    change: float
+
+
+def triggered(
+    base: Scaling,
+    alarms: Sequence[Triggered],
+    *,
+    monitored: float,
+    cooldown: float,
+    source: str,
+) -> Scaling | None:
+    """Return the scaling of a group whose alarms are written down in ``source`` itself.
+
+    Args:
+        base: The group's name, bounds and shares.
+        alarms: The alarms.
+        monitored: Seconds between the data points that its instances publish.
+        cooldown: Seconds a change waits for the one before.
+        source: The resource.
+    """
+    warm = value_of("asg.default_cooldown_s")
+    owner = _Owner(base.name, base.min, base.max, monitored, warm, cooldown)
+    rules: list[Scaling] = []
+    for given in alarms:
+        moves = _Moves("ChangeInCapacity", ((0.0, 0.0, given.change),), waits=cooldown)
+        found = _on_alarm(owner, given.alarm, source, moves, source)
+        if found is not None:
+            rules.append(found)
+    return joined(base, _paired(rules), [], owner.unread)
 
 
 def _predicted(owner: _Owner, config: object, source: str) -> Scaling | None:
@@ -514,6 +570,13 @@ def _follows_tasks(owner: _Owner, address: str, links: Links) -> None:
 
 # Application Auto Scaling -------------------------------------------------------------------------
 
+_NAMED_FIRST: Final = ("function", "endpoint")
+"""Ids of scalable targets that go on after the name: an alias, a variant."""
+_COOLDOWNS: Final[Mapping[str, str | None]] = {
+    "elasticache": "elasticache.cooldown_s",
+    "lambda": None,
+}
+"""What target tracking waits after a change when the policy doesn't say, where it isn't 300 s."""
 _SCHEDULE: Final = re.compile(r"(at|cron|rate)\((.*)\)")
 
 
@@ -579,14 +642,22 @@ def _actions(target: str, links: Links, owner: _Owner) -> Iterator[Plan]:
             yield checked
 
 
-def _targets(address: str, links: Links, dimension: str) -> Iterator[tuple[str, float, float]]:
+def _is_named(resource_id: str, name: str) -> bool:
+    """Whether a target's id names a resource: ``service/shop/web``, ``function:web:live``."""
+    parts = re.split("[/:]", resource_id)
+    return name in (parts[1:2] if parts[0] in _NAMED_FIRST else parts[-1:])
+
+
+def _targets(
+    address: str, links: Links, dimension: str, near: Sequence[str] = (), name_in: str = "name"
+) -> Iterator[tuple[str, float, float]]:
     """Yield the scalable targets of a resource in a dimension, with their bounds."""
-    name = text(links.attrs(address).get("name"))
+    name = text(links.attrs(address).get(name_in))
     kind = "aws_appautoscaling_target"
-    listed = set(links.users_of(address, kind))
+    listed = {t for a in (address, *near) for t in links.users_of(a, kind)}
     if name is not None:
         for known, targets in links.by_text(kind, "resource_id").items():
-            if known.endswith(f"/{name}"):
+            if _is_named(known, name):
                 listed.update(targets)
     for target in sorted(listed):
         own = links.attrs(target)
@@ -604,11 +675,30 @@ def _policies(target: str, links: Links) -> list[str]:
     return [p for p in found if text(links.attrs(p).get("scalable_dimension")) in (None, dimension)]
 
 
-def application(address: str, links: Links, name: str, dimension: str) -> Scaling | None:
-    """Return the scaling by Application Auto Scaling: a scalable target and what names it."""
-    for target, low, high in _targets(address, links, dimension):
-        cool = value_of("ecs.cooldown_s")
-        owner = _Owner(name, low, high, cooldown=cool, waits=cool, facts=("ecs.cooldown_s",))
+def application(
+    address: str,
+    links: Links,
+    name: str,
+    dimension: str,
+    *,
+    near: Sequence[str] = (),
+    name_in: str = "name",
+) -> Scaling | None:
+    """Return the scaling by Application Auto Scaling: a scalable target and what names it.
+
+    Args:
+        address: What is scaled.
+        links: The graph's references.
+        name: What to call it in results.
+        dimension: A part of the scalable dimension.
+        near: Resources a target may refer to in its place, such as a function's alias.
+        name_in: The attribute with the name that the target's id has.
+    """
+    for target, low, high in _targets(address, links, dimension, near, name_in):
+        fact = _COOLDOWNS.get(dimension.split(":")[0], "ecs.cooldown_s")
+        cool = value_of(fact) if fact is not None else 0.0
+        facts = (fact,) if fact is not None else ()
+        owner = _Owner(name, low, high, cooldown=cool, waits=cool, facts=facts)
         rules: list[Scaling] = []
         for policy in _policies(target, links):
             own = links.attrs(policy)

@@ -109,6 +109,8 @@ class Signals:
         system, name = self.system, rule.metric
         if name in _OF_INSTANCES and system.speed[p] <= 0:
             return None
+        if name == "cpu" and "EngineCPU" in rule.measures:
+            return self._engine(p)
         if name in ("cpu", "memory"):
             return self._cpu(p) if name == "cpu" else self._memory(p)
         if name == "balancer_use":
@@ -152,6 +154,13 @@ class Signals:
             return None
         # A CPU cannot be more than fully used, which is why one reading adds only so many.
         return min(system.used[cpu] / (system.capacity[cpu] * system.ready[p]), 1.0)
+
+    def _engine(self, p: int) -> float | None:
+        """Return the use of the one core that works on a cache's commands, in percent."""
+        cpu, system = self.model.pools[p].cpu, self.system
+        if cpu is None:
+            return None
+        return min(system.used[cpu] / (1000.0 * system.ready[p]), 1.0) * 100
 
     def _cpu(self, p: int) -> float | None:
         pool, used = self.model.pools[p], self._share_of_cpu(p)

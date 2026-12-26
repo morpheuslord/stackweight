@@ -582,7 +582,7 @@ class Scaler:
         adding = [t for t in reading if t.pressing and self._has_waited(now, t.rule)]
         if adding:
             first = max(adding, key=lambda t: t.wish)
-            after = min(max(first.wish, current), high)
+            after = min(max(first.wish, current + _least(first.rule, current)), high)
             after = self._paced(now, current, after, first.rule)
             if self.rule.window_out:
                 after = min(after, max(current, min(n for _, n in self._asked)))
@@ -664,6 +664,11 @@ class Scaler:
 
 def _followed(rule: Scaling) -> tuple[Scaling, ...]:
     return rule.rules if rule.combine == "most" else (rule,)
+
+
+def _least(rule: Scaling, current: float) -> float:
+    """Return the instances that adding any means at the least, where a provider sets that."""
+    return float(math.ceil(current * rule.least_out - 1e-6)) if rule.least_out else 0.0
 
 
 def _counts_from(rule: Scaling, due: float, begun: float) -> float:

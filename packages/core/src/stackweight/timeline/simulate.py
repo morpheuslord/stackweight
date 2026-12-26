@@ -34,6 +34,7 @@ from stackweight.timeline.model import LoadModel, Pool
 from stackweight.timeline.nodes import ClusterNodes, Share
 from stackweight.timeline.parts import Division, Shown, Split, parts_of, shown
 from stackweight.timeline.profiles import Curve
+from stackweight.timeline.readers.aws_functions import Kept
 from stackweight.timeline.refill import Refill
 from stackweight.timeline.respond import distribution, moments
 from stackweight.timeline.retrying import Retries
@@ -101,6 +102,8 @@ class Series:
         worker_use: Share of the workers or of the runs at once that the load needs, by pool.
         occupied: Share of them that is taken, by the same pools.
         cold: Share of requests that start a new environment, by pool.
+        kept: Environments that are prepared ahead and paid for, by pool of a function.
+        beyond_kept: Share of its requests that they don't take, by the same pools.
         wobble: How much of the queue at each station is chance.
         door_wobble: The same of the queue for a place, by pool.
         watched: What the scaling of a group made of each step, by pool that has one.
@@ -145,6 +148,8 @@ class Series:
     uneven: dict[int, list[float]] = field(default_factory=dict)
     why: dict[int, str] = field(default_factory=dict)
     blind: dict[int, list[float]] = field(default_factory=dict)
+    kept: dict[int, list[float]] = field(default_factory=dict)
+    beyond_kept: dict[int, list[float]] = field(default_factory=dict)
 
     @property
     def by_action(self) -> list[tuple[list[float], ...]]:
@@ -204,7 +209,15 @@ class Series:
             split={i: Split() for found in parts_of(model).values() for i in found},
             uneven={p: [] for p in handed},
             blind={p: [] for p in handed},
+            kept={p: [] for p in _keepers(model)},
+            beyond_kept={p: [] for p in _keepers(model)},
         )
+
+
+def _keepers(model: LoadModel) -> dict[int, Kept]:
+    """Return what functions keep ready, by pool."""
+    each = ((p, pool.group.elastic) for p, pool in enumerate(model.pools))
+    return {p: e.kept for p, e in each if e is not None and e.kept is not None}
 
 
 def _side_by_side(model: LoadModel) -> dict[int, list[int]]:
@@ -375,6 +388,17 @@ class _Simulation:
             elif station.source == "on_demand":
                 quota = value_of("dynamodb.table_quota")
                 self.on_demand[s] = _OnDemand(station.capacity, quota)
+        self.keepers: dict[int, Scaler] = {}
+        for p, kept in _keepers(model).items():
+            rule = kept.scaling
+            if rule is not None and rule.moves:
+                start = min(max(kept.count, rule.min), rule.max)
+                ready_after = value_of("lambda.provisioned_ready_s")
+                # All of what was asked for has to be there before any of it serves.
+                ready_after += (rule.max - rule.min) / value_of("lambda.provisioned_per_min") * 60
+                keeper = Scaler(rule, ready_after, start, agenda=timing.agenda(rule),
+                                repeats=timing.repeats)  # fmt: skip
+                self.keepers[p], self.system.kept[p] = keeper, keeper.ready
         self.elastic_paid = [p.instances for p in model.pools]
         self.kept_warm: dict[int, deque[tuple[float, float]]] = {}
         self.failing = [0.0] * len(model.actions)
@@ -440,6 +464,9 @@ class _Simulation:
         for s, scaler in self.tables.items():
             scaler.arrive(now, step)
             system.capacity[s] = scaler.ready
+        for p, scaler in self.keepers.items():
+            scaler.arrive(now, step)
+            system.kept[p] = scaler.ready
         self._prepare(now, attempts, step)
         asked = [a + o / step for a, o in zip(attempts, self.signals.owed, strict=True)]
         offered = self._at_the_door(asked, step)
@@ -459,6 +486,10 @@ class _Simulation:
             rules = scaler.rules
             metrics = [self.signals.of(p, r, scaler.warm(r), outcome, asked) for r in rules]
             scaler.observe(end, step, metrics, [self.signals.uneven(p, r, offered) for r in rules])
+        for p, scaler in self.keepers.items():
+            scaler.observe(end, step, [
+                self._kept_in_use(p) if r.metric == "places" else None for r in scaler.rules
+            ])  # fmt: skip
         for s, scaler in self.tables.items():
             used = system.used[s] / system.capacity[s] * 100 if system.capacity[s] else 0.0
             wanted = system.use[s] * 100
@@ -472,6 +503,18 @@ class _Simulation:
                 self.trying.failed(i, self.failing[i], step)
         if series is not None:
             self._record(series, base, asked, outcome)
+
+    def _kept_in_use(self, p: int) -> float | None:
+        """Return how many percent of the prepared environments work; None when nothing comes.
+
+        Lambda publishes no figure then, so its alarms don't act and the number stays.
+        """
+        system = self.system
+        if system.kept[p] <= 0 or system.occupied[p] <= 0:
+            return None
+        elastic = self.model.pools[p].group.elastic
+        busy = system.occupied[p] * (elastic.high if elastic is not None else 0.0)
+        return min(busy * (1 - system.beyond_kept[p]) / system.kept[p], 1.0) * 100
 
     def _at_the_door(self, offered: list[float], step: float) -> list[float]:
         """Return what gets to the groups: nothing to one without a single instance.
@@ -566,8 +609,8 @@ class _Simulation:
         system = self.system
         state = [
             step, system.warmth, *offered, *system.ready, *system.factor, *system.slower,
-            *system.capacity, *system.blind, *system.credits, *system.level, *system.crowd,
-            *system.inside,
+            *system.capacity, *system.kept, *system.blind, *system.credits, *system.level,
+            *system.crowd, *system.inside,
         ]  # fmt: skip
         last = self.last
         alike = not any(system.older) and not any(system.parts)
@@ -841,6 +884,10 @@ class _Simulation:
                 series.occupied[p].append(system.occupied[p])
             if p in series.cold:
                 series.cold[p].append(system.cold[p][0])
+            if p in series.kept:
+                keeper = self.keepers.get(p)
+                series.kept[p].append(keeper.paid if keeper is not None else system.kept[p])
+                series.beyond_kept[p].append(system.beyond_kept[p])
             if p in series.age:
                 waiting = self.signals.waiting(p)
                 here = [i for i, a in enumerate(self.model.actions) if a.handler == p]
@@ -979,7 +1026,7 @@ def simulate(
             run.advance((n - steps) * quiet, quiet, table[0], None)
     run.happenings, run.cold_cache = events, cold
     series = Series.of(model)
-    for scaler in [*run.scalers.values(), *run.tables.values()]:
+    for scaler in [*run.scalers.values(), *run.keepers.values(), *run.tables.values()]:
         scaler.changes.clear()
     times = [n * step for n in range(count)]
     for n in range(count):
@@ -991,7 +1038,7 @@ def simulate(
         step,
         times,
         series,
-        {p: s.changes for p, s in run.scalers.items()},
+        {p: s.changes for p, s in (*run.scalers.items(), *run.keepers.items())},
         {s: t.changes for s, t in run.tables.items()},
     )
 
@@ -1011,7 +1058,8 @@ def _wait_for_the_first(series: Series, p: int, here: Sequence[int], step: float
 
 
 def _rules_of(model: LoadModel) -> list[Scaling]:
-    groups = (p.group.scaling for p in model.pools)
+    kept = (k.scaling for k in _keepers(model).values())
+    groups = (*(p.group.scaling for p in model.pools), *kept)
     return [r for r in (*groups, *(s.autoscale for s in model.stations)) if r is not None]
 
 
