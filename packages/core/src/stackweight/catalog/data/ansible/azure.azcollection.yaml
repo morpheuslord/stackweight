@@ -26,6 +26,7 @@ modules:
   azure.azcollection.azure_rm_virtualnetwork:
     docs: https://docs.ansible.com/ansible/latest/collections/azure/azcollection/azure_rm_virtualnetwork_module.html
     type: azurerm_virtual_network
+    aliases: {address_prefixes_cidr: [address_prefixes]}
     name_from: [name]
     attributes:
       name: name
@@ -41,20 +42,24 @@ modules:
   azure.azcollection.azure_rm_subnet:
     docs: https://docs.ansible.com/ansible/latest/collections/azure/azcollection/azure_rm_subnet_module.html
     type: azurerm_subnet
+    aliases:
+      virtual_network_name: [virtual_network]
+      address_prefix_cidr: [address_prefix]
+      address_prefixes_cidr: [address_prefixes]
+      security_group: [security_group_name]
     name_from: [name]
     attributes:
       name: name
       resource_group_name: resource_group
-      virtual_network_name: [virtual_network_name, virtual_network]
+      virtual_network_name: virtual_network_name
       address_prefixes: "{{ [args.address_prefix_cidr] if args.address_prefix_cidr is defined else args.address_prefixes_cidr | default(omit) }}"
     skip_when: {state: [absent]}
     placement:
-      network: [virtual_network_name, virtual_network]
+      network: [virtual_network_name]
       region_via: virtual_network_name
     references:
       - {arg: resource_group, type: azurerm_resource_group, attribute: resource_group_name}
       - {arg: virtual_network_name, type: azurerm_virtual_network}
-      - {arg: virtual_network, type: azurerm_virtual_network, attribute: virtual_network_name}
       - {arg: security_group, type: azurerm_network_security_group, attribute: network_security_group}
   azure.azcollection.azure_rm_securitygroup:
     docs: https://docs.ansible.com/ansible/latest/collections/azure/azcollection/azure_rm_securitygroup_module.html
@@ -78,8 +83,10 @@ modules:
     attributes:
       name: name
       resource_group_name: resource_group
-      allocation_method: allocation_method
-      sku: sku
+      # The module starts both with a capital, however they are written.
+      allocation_method: "{{ args.allocation_method | capitalize if args.allocation_method is defined else omit }}"
+      sku: "{{ args.sku | capitalize if args.sku is defined else omit }}"
+      ip_version: "{{ {'ipv6': 'IPv6'}.get(args.version | lower, 'IPv4') if args.version is defined else omit }}"
       location: location
     skip_when: {state: [absent]}
     placement:
@@ -90,6 +97,7 @@ modules:
   azure.azcollection.azure_rm_storageaccount:
     docs: https://docs.ansible.com/ansible/latest/collections/azure/azcollection/azure_rm_storageaccount_module.html
     type: azurerm_storage_account
+    aliases: {account_type: [type], resource_group: [resource_group_name]}
     name_from: [name]
     attributes:
       name: name
@@ -98,6 +106,7 @@ modules:
       account_replication_type: "{{ args.account_type.split('_')[1] if args.account_type is defined else omit }}"
       account_kind: kind
       access_tier: access_tier
+      is_hns_enabled: is_hns_enabled
       location: location
     skip_when: {state: [absent]}
     placement:
@@ -112,8 +121,9 @@ modules:
     attributes:
       name: name
       resource_group_name: resource_group
-      sku_name: "{{ {'Burstable': 'B_', 'GeneralPurpose': 'GP_', 'MemoryOptimized': 'MO_'}[args.sku.tier] ~ args.sku.name if args.sku is defined and args.sku.tier is defined else (args.sku.name if args.sku is defined else omit) }}"
-      high_availability: "{{ [{'mode': args.high_availability.mode}] if args.high_availability is defined and args.high_availability.mode | default('Disabled') != 'Disabled' else omit }}"
+      # Terraform writes the tier in front of the size: GP_Standard_D2s_v3.
+      sku_name: "{{ ({'B': 'B_', 'D': 'GP_', 'E': 'MO_'}.get(args.sku.name[9:10], '') if args.sku.name.startswith('Standard_') else '') ~ args.sku.name if args.sku is defined and args.sku.name is defined else omit }}"
+      high_availability: "{{ [args.high_availability] if args.high_availability is defined and args.high_availability.mode | default('Disabled') != 'Disabled' else omit }}"
       storage_mb: "{{ args.storage.storage_size_gb * 1024 if args.storage is defined and args.storage.storage_size_gb is defined else omit }}"
       version: version
       administrator_login: administrator_login
@@ -157,7 +167,7 @@ modules:
       name: name
       resource_group_name: resource_group
       sku: sku
-      frontend_ip_configuration: frontend_ip_configurations
+      frontend_ip_configuration: {shape: frontends, arg: frontend_ip_configurations}
       load_balancing_rules: load_balancing_rules
       location: location
     skip_when: {state: [absent]}
@@ -166,12 +176,19 @@ modules:
       region_via: resource_group_name
     references:
       - {arg: resource_group, type: azurerm_resource_group, attribute: resource_group_name}
+      - {arg: "frontend_ip_configurations.*.public_ip_address", type: azurerm_public_ip, attribute: frontend_ip_configuration}
   azure.azcollection.azure_rm_virtualmachine:
     docs: https://docs.ansible.com/ansible/latest/collections/azure/azcollection/azure_rm_virtualmachine_module.html
     type: azurerm_linux_virtual_machine
     type_choice:
       arg: os_type
-      values: {Windows: azurerm_windows_virtual_machine}
+      values: {Windows: azurerm_windows_virtual_machine, windows: azurerm_windows_virtual_machine}
+    aliases:
+      virtual_network_name: [virtual_network]
+      subnet_name: [subnet]
+      network_interface_names: [network_interfaces]
+      public_ip_allocation_method: [public_ip_allocation]
+      os_disk_caching: [disk_caching]
     name_from: [name]
     attributes:
       name: name
@@ -179,7 +196,8 @@ modules:
       size: vm_size
       admin_username: admin_username
       source_image_reference: image
-      os_disk: "{{ [{'storage_account_type': args.managed_disk_type | default('Standard_LRS'), 'disk_size_gb': args.os_disk_size_gb | default(none)}] }}"
+      priority: "{{ args.priority if args.priority is defined and args.priority != 'None' else omit }}"
+      os_disk: "{{ [{'storage_account_type': args.managed_disk_type | default('Standard_LRS'), 'caching': args.os_disk_caching | default('ReadOnly'), 'disk_size_gb': args.os_disk_size_gb | default(none)}] }}"
       zone: "{{ args.zones | first if args.zones is defined and args.zones else omit }}"
       location: location
     skip_when: {state: [absent]}
@@ -193,10 +211,35 @@ modules:
       - {arg: resource_group, type: azurerm_resource_group, attribute: resource_group_name}
       - {arg: virtual_network_name, type: azurerm_virtual_network}
       - {arg: subnet_name, type: azurerm_subnet}
+    children:
+      - type: azurerm_managed_disk
+        each: data_disks
+        when: "{{ item.managed_disk_id is not defined }}" # one that exists already is attached
+        link: virtual_machine_id
+        attributes:
+          name: name
+          storage_account_type: "{{ item.managed_disk_type | default('Standard_LRS') }}"
+          disk_size_gb: disk_size_gb
+          create_option: "{{ item.create_option | default('Empty') }}"
+      # Without a network interface to use, the module makes one with a public address.
+      - type: azurerm_public_ip
+        when: "{{ args.network_interface_names is not defined and args.public_ip_allocation_method | default('Static') != 'Disabled' }}"
+        inherit_placement: false
+        attributes:
+          allocation_method: "{{ args.public_ip_allocation_method | default('Static') }}"
+          sku: {value: Standard}
   azure.azcollection.azure_rm_virtualmachinescaleset:
     docs: https://docs.ansible.com/ansible/latest/collections/azure/azcollection/azure_rm_virtualmachinescaleset_module.html
     type: azurerm_linux_virtual_machine_scale_set
-    type_choice: {arg: os_type, values: {Windows: azurerm_windows_virtual_machine_scale_set}}
+    type_choice:
+      arg: os_type
+      values:
+        Windows: azurerm_windows_virtual_machine_scale_set
+        windows: azurerm_windows_virtual_machine_scale_set
+    aliases:
+      virtual_network_name: [virtual_network]
+      subnet_name: [subnet]
+      os_disk_caching: [disk_caching]
     name_from: [name]
     attributes:
       name: name
@@ -204,9 +247,10 @@ modules:
       location: location
       sku: vm_size
       instances: capacity
+      admin_username: admin_username
       os_disk: "{{ [{'storage_account_type': args.managed_disk_type | default('Standard_LRS'), 'caching': args.os_disk_caching | default('ReadOnly'), 'disk_size_gb': args.os_disk_size_gb | default(none)}] }}"
       zones: zones
-      priority: priority
+      priority: "{{ args.priority if args.priority is defined and args.priority != 'None' else omit }}"
     skip_when: {state: [absent]}
     placement:
       region: [location]

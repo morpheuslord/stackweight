@@ -126,3 +126,114 @@ def test_functions_queues_and_node_groups(tmp_path: Path) -> None:
     assert values(one(stack, "aws_sqs_queue"))["receive_wait_time_seconds"] == 20
     nodes = values(one(stack, "aws_eks_node_group"))
     assert nodes["scaling_config"] == [{"min_size": 1, "max_size": 2, "desired_size": 1}]
+
+
+def test_azure_virtual_machine_with_what_the_module_makes(tmp_path: Path) -> None:
+    tasks = """\
+    - azure.azcollection.azure_rm_resourcegroup: {name: rg, location: westeurope}
+    - azure.azcollection.azure_rm_virtualmachine:
+        resource_group: rg
+        name: vm
+        vm_size: Standard_D2s_v5
+        disk_caching: ReadWrite
+        priority: Spot
+        data_disks:
+          - {lun: 0, disk_size_gb: '{{ size }}', managed_disk_type: Premium_LRS}
+          - {lun: 1, managed_disk_id: /subscriptions/x}
+          - {lun: 2, disk_size_gb: 64}
+%s"""
+    stack = parse(tmp_path, tasks % "")
+    server = values(one(stack, "azurerm_linux_virtual_machine"))
+    assert server["os_disk"][0]["caching"] == "ReadWrite" and server["priority"] == "Spot"
+    disks = [r for r in stack.resources if r.type == "azurerm_managed_disk"]
+    sizes = [(values(d)["storage_account_type"], values(d)["disk_size_gb"]) for d in disks]
+    assert sizes == [("Premium_LRS", 40), ("Standard_LRS", 64)]
+    address = one(stack, "azurerm_public_ip")
+    assert values(address) == {"allocation_method": "Static", "sku": "Standard"}
+    assert {r.placement.region.value for r in (*disks, address)} == {"westeurope"}
+    for given in ("network_interfaces: [nic]", "public_ip_allocation: Disabled"):
+        types = {r.type for r in parse(tmp_path, tasks % f"        {given}\n").resources}
+        assert "azurerm_public_ip" not in types
+
+
+def test_azure_names_as_the_modules_write_them(tmp_path: Path) -> None:
+    tasks = """\
+    - azure.azcollection.azure_rm_virtualnetwork:
+        {resource_group: rg, name: net, address_prefixes: [10.0.0.0/16]}
+    - azure.azcollection.azure_rm_subnet:
+        {resource_group: rg, name: sub, virtual_network: net, address_prefix: 10.0.1.0/24}
+    - azure.azcollection.azure_rm_publicipaddress:
+        {resource_group: rg, name: ip, sku: standard, allocation_method: static, version: ipv4}
+    - azure.azcollection.azure_rm_loadbalancer:
+        resource_group: rg
+        name: lb
+        sku: Standard
+        frontend_ip_configurations: [{name: f, public_ip_address: ip}]
+"""
+    stack = parse(tmp_path, tasks)
+    assert values(one(stack, "azurerm_virtual_network"))["address_space"] == ["10.0.0.0/16"]
+    assert values(one(stack, "azurerm_subnet"))["address_prefixes"] == ["10.0.1.0/24"]
+    address = one(stack, "azurerm_public_ip")
+    got = values(address)
+    assert (got["sku"], got["allocation_method"], got["ip_version"]) == (
+        "Standard",
+        "Static",
+        "IPv4",
+    )
+    balancer = one(stack, "azurerm_lb")
+    assert address.address in [e.target for e in stack.edges if e.source == balancer.address]
+
+
+@pytest.mark.parametrize(
+    ("size", "expected"),
+    [
+        ("Standard_B1ms", "B_Standard_B1ms"),
+        ("Standard_D2ds_v5", "GP_Standard_D2ds_v5"),
+        ("Standard_E4ds_v5", "MO_Standard_E4ds_v5"),
+        ("GP_Standard_D2s_v3", "GP_Standard_D2s_v3"),
+    ],
+)
+def test_azure_postgresql_size_and_standby(tmp_path: Path, size: str, expected: str) -> None:
+    tasks = f"""\
+    - azure.azcollection.azure_rm_postgresqlflexibleserver:
+        name: pg
+        resource_group: rg
+        sku: {{name: {size}, tier: GeneralPurpose}}
+        high_availability: {{mode: %s}}
+"""
+    kind = "azurerm_postgresql_flexible_server"
+    got = values(one(parse(tmp_path, tasks % "ZoneRedundant"), kind))
+    assert got["sku_name"] == expected
+    assert got["high_availability"] == [{"mode": "ZoneRedundant"}]
+    got = values(one(parse(tmp_path, tasks % "Disabled"), kind))
+    assert "high_availability" not in got
+
+
+def test_google_instance_with_disks_gpu_and_public_address(tmp_path: Path) -> None:
+    tasks = """\
+    - google.cloud.gcp_compute_instance:
+        name: vm
+        zone: us-central1-a
+        machine_type: n1-standard-2
+        disks:
+          - {boot: true, initialize_params: {source_image: debian, disk_size_gb: 10}}
+          - {initialize_params: {disk_size_gb: '{{ size }}', disk_type: pd-ssd, disk_name: data}}
+          - {source: {selfLink: projects/p/zones/z/disks/there}}
+          - {type: SCRATCH, interface: NVME, initialize_params: {disk_type: local-ssd}}
+        guest_accelerators: [{accelerator_type: nvidia-tesla-t4, accelerator_count: 2}]
+        scheduling: {preemptible: true}
+        network_interfaces: [{access_configs: [{name: External NAT, type: ONE_TO_ONE_NAT}]}]
+"""
+    stack = parse(tmp_path, tasks)
+    server = values(one(stack, "google_compute_instance"))
+    assert server["guest_accelerator"] == [{"type": "nvidia-tesla-t4", "count": 2}]
+    assert server["scheduling"] == [{"preemptible": True}]
+    assert server["scratch_disk"] == [{"interface": "NVME"}]
+    assert server["network_interface"][0]["access_config"][0]["type"] == "ONE_TO_ONE_NAT"
+    disk = one(stack, "google_compute_disk")
+    got = values(disk)
+    assert (got["name"], got["size"], got["type"]) == ("data", 40, "pd-ssd")
+    assert (disk.placement.zone.value, disk.placement.region.value) == (
+        "us-central1-a",
+        "us-central1",
+    )

@@ -224,6 +224,11 @@ Loads over time and the distribution of requests, found by playing thousands of 
   detailed monitoring, tenancy and CPU credits; the provisioned IOPS and throughput of `rds_instance`; the
   address that `ec2_vpc_nat_gateway` makes by itself; Aurora clusters (`rds_cluster`) and their instances; and
   the other names the modules take for their arguments (`class`, `username`, `subnet_id`).
+- Ansible on Azure: the compute of `azure_rm_postgresqlflexibleserver` had no price, and its standby was not
+  seen. The data disks of a virtual machine count, and so does the public address the module makes for one
+  without a network interface. A load balancer links to its public address.
+- Ansible on Google Cloud: the disks, local SSDs, GPUs and public address of `gcp_compute_instance` count, and
+  so does `preemptible`.
 
 ## [1.0.2] - 2026-12-26
 

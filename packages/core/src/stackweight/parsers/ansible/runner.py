@@ -54,6 +54,7 @@ class TaskOutcome:
         unknowns: Unknown records.
         names: Cloud names by address.
         references: Arguments naming other resources.
+        children: Resources that belong to another one of the task, and which.
         registered: The value bound by ``register``, if any.
         facts: Variables set by ``set_fact``.
         args: Rendered arguments of each item that ran.
@@ -66,6 +67,7 @@ class TaskOutcome:
     unknowns: list[UnknownRecord] = field(default_factory=list)
     names: dict[str, str] = field(default_factory=dict)
     references: list[PendingReference] = field(default_factory=list)
+    children: dict[str, str] = field(default_factory=dict)
     registered: Rendered | None = None
     facts: dict[str, Rendered] = field(default_factory=dict)
     args: list[dict[str, Rendered]] = field(default_factory=list)
@@ -267,6 +269,7 @@ class TaskRunner:
         outcome.unknowns.extend(mapped.unknowns)
         outcome.names.update(mapped.names)
         outcome.references.extend(mapped.references)
+        outcome.children.update(mapped.children)
         for resource in resources:
             if when is not None:
                 outcome.unknowns.append(_record(resource.address, "when", when))

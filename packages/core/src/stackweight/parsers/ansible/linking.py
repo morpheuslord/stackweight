@@ -9,7 +9,8 @@ Two static signals link resources:
 
 Placement then follows the edges: a subnet or network that resolves to a resource becomes
 its address (source ``derived``), and a resource without a zone, network or region takes
-them from its subnet, network or the resource its mapping names in ``region_via``.
+them from its subnet, network or the resource its mapping names in ``region_via``. What a task
+makes besides its resource is in the region of that resource.
 """
 
 from __future__ import annotations
@@ -49,10 +50,15 @@ class Linker:
         resources: Mapping[str, Resource],
         names: Mapping[str, str],
         region_via: Mapping[str, str],
+        children: Mapping[str, str] | None = None,
     ) -> None:
-        """Link ``resources``, whose cloud names and ``region_via`` attributes are given."""
+        """Link ``resources``, whose cloud names and ``region_via`` attributes are given.
+
+        ``children`` names the resource that a resource made besides it belongs to.
+        """
         self.resources = dict(resources)
         self.region_via = region_via
+        self.children = children or {}
         self.by_name: dict[str, list[str]] = {}
         for address, name in sorted(names.items()):
             self.by_name.setdefault(name, []).append(address)
@@ -177,8 +183,15 @@ class Linker:
             )
 
     def _region_via(self, address: str, placement: Placement) -> None:
+        if placement.region.reason not in _NOT_SET:
+            return
+        parent = self.resources.get(self.children.get(address, ""))
+        if parent is not None and not parent.placement.region.is_unknown:
+            region = parent.placement.region
+            placement.region = region.model_copy(update={"source": Source.DERIVED})
+            return
         attribute = self.region_via.get(address)
-        if attribute is None or placement.region.reason not in _NOT_SET:
+        if attribute is None:
             return
         for (source, target, attr), _edge in self.edges.items():
             region = self.resources[target].placement.region

@@ -164,6 +164,7 @@ class _Run:
         self.names: dict[str, str] = {}
         self.references: list[PendingReference] = []
         self.region_via: dict[str, str] = {}
+        self.children: dict[str, str] = {}
         self.warnings: list[StackWarning] = list(project.warnings)
         self.config_tasks = 0
         self.stems: dict[str, str] = {}
@@ -296,6 +297,7 @@ class _Run:
         self.unknowns.extend(outcome.unknowns)
         self.names.update(outcome.names)
         self.references.extend(outcome.references)
+        self.children.update(outcome.children)
         if outcome.kind == "config":
             self.config_tasks += 1
         if outcome.unmapped:
@@ -427,7 +429,7 @@ class _Run:
     # assembly
 
     def assemble(self, created_at: datetime, root_dir: Path) -> ParsedStack:
-        linker = Linker(self.resources, self.names, self.region_via)
+        linker = Linker(self.resources, self.names, self.region_via, self.children)
         edges = linker.link(self.references)
         for missing in linker.missing:
             source = self.resources.get(missing.source)

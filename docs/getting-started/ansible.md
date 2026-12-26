@@ -221,7 +221,7 @@ covered collection that has no mapping is reported with the warning
 | `azure.azcollection.azure_rm_subnet` | `azurerm_subnet` |
 | `azure.azcollection.azure_rm_securitygroup` | `azurerm_network_security_group` |
 | `azure.azcollection.azure_rm_publicipaddress` | `azurerm_public_ip` |
-| `azure.azcollection.azure_rm_virtualmachine` | `azurerm_linux_virtual_machine`, or `azurerm_windows_virtual_machine` when `os_type` is `Windows` |
+| `azure.azcollection.azure_rm_virtualmachine` | `azurerm_linux_virtual_machine`, or `azurerm_windows_virtual_machine` when `os_type` is `Windows`; plus one `azurerm_managed_disk` per new data disk, and the `azurerm_public_ip` the module makes when it is given no network interface |
 | `azure.azcollection.azure_rm_storageaccount` | `azurerm_storage_account` |
 | `azure.azcollection.azure_rm_mysqlflexibleserver` | `azurerm_mysql_flexible_server` |
 | `azure.azcollection.azure_rm_postgresqlflexibleserver` | `azurerm_postgresql_flexible_server` |
@@ -235,7 +235,7 @@ covered collection that has no mapping is reported with the warning
 | `google.cloud.gcp_compute_network` | `google_compute_network` |
 | `google.cloud.gcp_compute_subnetwork` | `google_compute_subnetwork` |
 | `google.cloud.gcp_compute_address` | `google_compute_address` |
-| `google.cloud.gcp_compute_instance` | `google_compute_instance` |
+| `google.cloud.gcp_compute_instance` | `google_compute_instance`, plus one `google_compute_disk` per new disk next to the boot disk |
 | `google.cloud.gcp_compute_instance_template` | `google_compute_instance_template` |
 | `google.cloud.gcp_compute_instance_group_manager` | `google_compute_instance_group_manager` |
 | `google.cloud.gcp_compute_autoscaler` | `google_compute_autoscaler` |

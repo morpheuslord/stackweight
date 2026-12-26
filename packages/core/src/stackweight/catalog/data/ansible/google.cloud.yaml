@@ -43,6 +43,7 @@ modules:
       name: name
       region: region
       address_type: address_type
+      purpose: purpose
     skip_when: {state: [absent]}
     placement:
       region: [region]
@@ -56,13 +57,26 @@ modules:
       zone: zone
       # Terraform's shape: boot_disk[0].initialize_params[0].{size,type,image}.
       boot_disk: "{{ [{'initialize_params': [{'size': (args.disks | selectattr('boot', 'defined') | selectattr('boot') | list | first).initialize_params.disk_size_gb | default(none), 'type': (args.disks | selectattr('boot', 'defined') | selectattr('boot') | list | first).initialize_params.disk_type | default(none), 'image': (args.disks | selectattr('boot', 'defined') | selectattr('boot') | list | first).initialize_params.source_image | default(none)}]}] if args.disks is defined and (args.disks | selectattr('boot', 'defined') | selectattr('boot') | list) else omit }}"
-      network_interface: network_interfaces
+      network_interface: {shape: network_interfaces, arg: network_interfaces}
+      scratch_disk: {shape: scratch_disks, arg: disks}
+      guest_accelerator: {shape: accelerators, arg: guest_accelerators}
+      scheduling: {shape: block, arg: scheduling}
+      desired_status: status
     skip_when: {state: [absent]}
     placement:
       zone: [zone]
       network: [network_interfaces.0.network]
       subnet: [network_interfaces.0.subnetwork]
       region_from_zone: true
+    children:
+      - type: google_compute_disk # one the module makes next to the boot disk
+        each: disks
+        when: "{{ item.initialize_params is defined and not (item.boot | default(false)) and item.type | default('PERSISTENT') | upper != 'SCRATCH' }}"
+        link: instance
+        attributes:
+          name: initialize_params.disk_name
+          size: initialize_params.disk_size_gb
+          type: "{{ item.initialize_params.disk_type | default('pd-standard') }}"
   google.cloud.gcp_sql_instance:
     docs: https://docs.ansible.com/ansible/latest/collections/google/cloud/gcp_sql_instance_module.html
     type: google_sql_database_instance
@@ -71,6 +85,7 @@ modules:
       name: name
       region: region
       database_version: database_version
+      instance_type: instance_type
       settings: "{{ [args.settings] if args.settings is defined else omit }}"
     skip_when: {state: [absent]}
     placement:
@@ -90,11 +105,13 @@ modules:
   google.cloud.gcp_container_cluster:
     docs: https://docs.ansible.com/ansible/latest/collections/google/cloud/gcp_container_cluster_module.html
     type: google_container_cluster
+    aliases: {location: [zone], locations: [nodeLocations]}
     name_from: [name]
     attributes:
       name: name
       location: location
       initial_node_count: initial_node_count
+      node_locations: locations
       network: network
       subnetwork: subnetwork
       node_config: "{{ [args.node_config] if args.node_config is defined else omit }}"
@@ -107,6 +124,7 @@ modules:
   google.cloud.gcp_container_node_pool:
     docs: https://docs.ansible.com/ansible/latest/collections/google/cloud/gcp_container_node_pool_module.html
     type: google_container_node_pool
+    aliases: {location: [region, zone]}
     name_from: [name]
     attributes:
       name: name

@@ -62,8 +62,8 @@ class MappedTask:
         names: The cloud name of each resource, by address, for reference matching.
         references: Arguments naming other resources.
         skipped: The task's ``state`` removes the resource (``absent``).
-        children: Addresses of the resources made from a child mapping (a load balancer's
-            listeners), which the task's registered result does not describe.
+        children: The resources made from a child mapping (a load balancer's listeners), which
+            the task's registered result does not describe, with the one each belongs to.
     """
 
     resources: list[Resource] = field(default_factory=list)
@@ -71,7 +71,7 @@ class MappedTask:
     names: dict[str, str] = field(default_factory=dict)
     references: list[PendingReference] = field(default_factory=list)
     skipped: bool = False
-    children: set[str] = field(default_factory=set)
+    children: dict[str, str] = field(default_factory=dict)
 
 
 class TaskBuild:
@@ -245,7 +245,7 @@ class TaskBuild:
             value = getattr(own, key)
             if value.reason != "not set":
                 setattr(placement, key, value)
-        self.out.children.add(address)
+        self.out.children[address] = parent.address
         self.out.resources.append(
             Resource(
                 address=address,
