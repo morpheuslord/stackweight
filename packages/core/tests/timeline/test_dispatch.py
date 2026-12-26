@@ -331,7 +331,7 @@ def test_an_instance_that_nobody_missed_is_back_at_once() -> None:
     run = simulate(model_for(fleet, fleet.capacity * 0.6, health), flat(900),
                    happenings=[Happening((0,), 300, 360, 0.75, 1.0)])  # fmt: skip
     errors, ready = run.series.errors[0], run.series.ready[0]
-    assert average(errors, 300, 360) == pytest.approx(0.25)
+    assert average(errors, 300, 360) == pytest.approx(0.25, abs=0.002)
     assert max(errors[36:]) == 0
     assert (ready[35], ready[36]) == (3, 4)
 
@@ -370,7 +370,7 @@ def test_a_small_zone_that_is_gone_takes_its_whole_share() -> None:
     happening = Happening((0,), 300, 600, 0.75, 1.0, zone="1")
     run = simulate(model, flat(1200), happenings=[happening])
     errors, busiest = run.series.errors[0], run.series.uneven[0]
-    assert average(errors, 300, 340) == pytest.approx(0.5)
+    assert average(errors, 300, 340) == pytest.approx(0.5, abs=0.002)
     assert busiest[70] == pytest.approx(1), "the other zone alone until five checks were good"
     assert busiest[-1] == pytest.approx(busiest[0]) == pytest.approx(2)
 
@@ -438,6 +438,18 @@ def test_those_cut_off_took_as_long_as_before() -> None:
     more = Plan(cron="0 12 * * *", min=3.0, max=3.0, count=3.0)
     model.pools[0].group.scaling = Scaling("plan", 1, 3, plans=(less, more))
     run = simulate(model, flat(400))
+    failed = sum(run.series.errors[0]) * 10 * rate
+    assert failed == pytest.approx(sum(lost) / len(lost), rel=0.2)
+
+
+def test_requests_on_an_instance_that_dies_fail() -> None:
+    fleet = Fleet((4,), cpus=16, work=8.0, algorithm="round_robin",
+                  events=(Dies(300, 600, 0, 1, 0.0),))  # fmt: skip
+    rate = fleet.capacity * 0.5
+    lost = [len(play(fleet, rate, 340, seed=seed).failed) for seed in range(12)]
+    health = Health(every=0.0, fails_after=1, joins_after=1)
+    happening = Happening((0,), 300, 600, 0.75, 1.0)
+    run = simulate(model_for(fleet, rate, health), flat(600), happenings=[happening])
     failed = sum(run.series.errors[0]) * 10 * rate
     assert failed == pytest.approx(sum(lost) / len(lost), rel=0.2)
 

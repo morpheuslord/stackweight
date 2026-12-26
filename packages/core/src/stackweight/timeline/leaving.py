@@ -9,7 +9,7 @@ from dataclasses import dataclass, field
 from stackweight.timeline.dispatch import Dispatch, Health
 from stackweight.timeline.distribution import gamma_share
 
-__all__ = ["Leaving", "blind", "longer_than"]
+__all__ = ["Leaving", "blind", "longer_than", "share_of_gone"]
 
 
 @dataclass(slots=True)
@@ -79,12 +79,23 @@ def blind(
     health = given.health if given is not None else None
     if given is None or health is None or health.retried or not 0 < left < 1 or step <= 0:
         return 0.0
-    share = 1 - left
-    if zone and not given.cross_zone:  # each zone gets as much, whatever stands in it
-        share = 1 / max(sum(count > 0 for _, count in given.zones), 1)
     until = end if _open(health, left) else min(end, start + health.notices)
     during = min(until, now + step) - max(start, now)
-    return share * max(during, 0.0) / step
+    return share_of_gone(given, left, zone) * max(during, 0.0) / step
+
+
+def share_of_gone(given: Dispatch | None, left: float, zone: str = "") -> float:
+    """Return the share of a group's requests that instances got which are gone.
+
+    Args:
+        given: How requests are handed out; None when it is not known.
+        left: The share of the instances that still works.
+        zone: The zone that is gone, when it is one.
+    """
+    if zone and given is not None and not given.cross_zone:
+        # Each zone gets as much, whatever stands in it.
+        return 1 / max(sum(count > 0 for _, count in given.zones), 1)
+    return 1 - left
 
 
 def _open(health: Health, left: float) -> bool:

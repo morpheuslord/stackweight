@@ -207,8 +207,8 @@ through a Service is the same: new pods stay idle until callers connect again.
 Requests that take longer fail.
 
 **Failing.** An event that takes instances away is noticed after `fails_after` checks, half a period
-earlier on average. Until then their share of the requests fails, unless the balancer tries another
-instance. Then the others take over. When the instances are back, they get requests after
+earlier on average. Until then their share of the requests fails, and so does what they were working
+on, unless the balancer tries another instance. Then the others take over. When the instances are back, they get requests after
 `joins_after` good checks.
 
 ### Messages taken in batches

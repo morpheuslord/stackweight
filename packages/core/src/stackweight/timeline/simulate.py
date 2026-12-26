@@ -42,7 +42,7 @@ from stackweight.timeline.finer import (
 )
 from stackweight.timeline.hits import halves_of
 from stackweight.timeline.jobs import JobStarter
-from stackweight.timeline.leaving import Leaving, blind, longer_than
+from stackweight.timeline.leaving import Leaving, blind, longer_than, share_of_gone
 from stackweight.timeline.model import Growth, LoadModel, Pool
 from stackweight.timeline.nodes import ClusterNodes, Share
 from stackweight.timeline.parts import Division, Shown, Split, parts_of, shown
@@ -914,17 +914,28 @@ class _Simulation:
     def _cut_off(self, outcome: Outcome, step: float) -> None:
         """Fail the requests that take longer than an instance waits for them when it leaves.
 
-        They came over a longer time than one step, and only those at the leaving instances fail.
-        They have come before, so what the others take now that must do more says nothing of them.
+        One that is gone at once waits for none. They came over a longer time than one step, and
+        only those at the leaving instances fail. They have come before, so what the others take now
+        that must do more says nothing of them.
         """
         means, variances = self.took or (outcome.mean, outcome.variance)
         self.took = list(outcome.mean), list(outcome.variance)
-        for p, left in self.left.items():
+        going = [
+            (p, left / (self.fleet[p] + left), self.leaving[p].drain)
+            for p, left in self.left.items()
+        ]
+        for event in self.happenings:
+            if event.capacity < 1 and self.at <= event.start < self.at + step:
+                for p in event.pools:
+                    given = self.model.pools[p].group.dispatch
+                    health = given.health if given is not None else None
+                    if health is not None and not health.retried:
+                        going.append((p, share_of_gone(given, event.capacity, event.zone), 0.0))
+        for p, part, drain in going:
             for i, action in enumerate(self.model.actions):
                 if action.handler != p or not action.external:
                     continue
-                seconds = longer_than(means[i] / 1000, variances[i] / 1e6, self.leaving[p].drain)
-                part = left / (self.fleet[p] + left)
+                seconds = longer_than(means[i] / 1000, variances[i] / 1e6, drain)
                 if seconds > 0:
                     more, before = self.cut.get(i, (0.0, 0.0))
                     self.cut[i] = (more + part * seconds, max(part, before))
