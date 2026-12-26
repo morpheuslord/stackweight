@@ -434,6 +434,8 @@ class _Simulation:
         self.cut: dict[int, tuple[float, float]] = {}
         """Seconds' worth of an action's requests that still have to fail, and at most which share
         of them at a time."""
+        self.took: tuple[list[float], list[float]] | None = None
+        """The response times of the last step and their variances, by action."""
         self.tables: dict[int, Scaler] = {}
         self.instant: dict[int, Scaling] = {}
         self.on_demand: dict[int, _OnDemand] = {}
@@ -913,14 +915,15 @@ class _Simulation:
         """Fail the requests that take longer than an instance waits for them when it leaves.
 
         They came over a longer time than one step, and only those at the leaving instances fail.
+        They have come before, so what the others take now that must do more says nothing of them.
         """
+        means, variances = self.took or (outcome.mean, outcome.variance)
+        self.took = list(outcome.mean), list(outcome.variance)
         for p, left in self.left.items():
             for i, action in enumerate(self.model.actions):
                 if action.handler != p or not action.external:
                     continue
-                seconds = longer_than(
-                    outcome.mean[i] / 1000, outcome.variance[i] / 1e6, self.leaving[p].drain
-                )
+                seconds = longer_than(means[i] / 1000, variances[i] / 1e6, self.leaving[p].drain)
                 part = left / (self.fleet[p] + left)
                 if seconds > 0:
                     more, before = self.cut.get(i, (0.0, 0.0))

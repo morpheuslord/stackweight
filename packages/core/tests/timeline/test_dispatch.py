@@ -22,7 +22,7 @@ from stackweight.timeline.handed import Hand, compared, of_servers, picked, regu
 from stackweight.timeline.leaving import Leaving, blind, longer_than
 from stackweight.timeline.profiles import Curve
 from stackweight.timeline.queueing import erlang_c
-from stackweight.timeline.scaling import Scaling, Step
+from stackweight.timeline.scaling import Plan, Scaling, Step
 from stackweight.timeline.simulate import Happening, Run, simulate
 from stackweight.timeline.spreading import Spreading, at_rest, busiest_over
 from stackweight.timeline.steady import handed_out, limits_at, steady_state
@@ -414,6 +414,20 @@ def test_instances_that_leave_are_paid_until_they_are_drained() -> None:
     down = next(n for n in range(30, 70) if ready[n] < ready[29])
     assert paid[down] > ready[down], "still there while their last requests end"
     assert paid[-1] == ready[-1]
+
+
+def test_those_cut_off_took_as_long_as_before() -> None:
+    """Two of three go and the last is too busy, which the requests of the two never meet."""
+    fleet = Fleet((3,), cpus=16, work=2.0, algorithm="round_robin", events=(Leaves(300, 2, 2.0),))
+    rate = fleet.capacity * 0.5
+    lost = [len(play(fleet, rate, 320, seed=seed).failed) for seed in range(12)]
+    model = model_for(fleet, rate, drain=2.0)
+    less = Plan(cron="5 0 * * *", min=1.0, max=1.0, count=1.0)
+    more = Plan(cron="0 12 * * *", min=3.0, max=3.0, count=3.0)
+    model.pools[0].group.scaling = Scaling("plan", 1, 3, plans=(less, more))
+    run = simulate(model, flat(400))
+    failed = sum(run.series.errors[0]) * 10 * rate
+    assert failed == pytest.approx(sum(lost) / len(lost), rel=0.2)
 
 
 def test_requests_longer_than_the_drain_are_cut_off() -> None:
