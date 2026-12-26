@@ -34,7 +34,7 @@ from stackweight.scenario.model import Scenario
 from stackweight.timeline.schema import LoadProfileDef
 from stackweight.timeline.steady import steady_latency, steady_state
 from support import shapes, spikes
-from support.comparing import compare, compare_spike, counted, counted_spike, evaluator
+from support.comparing import average_run, compare, compare_spike, counted, counted_spike, evaluator
 from support.estimating import resource
 from support.kubernetes import STACKS, prices
 from support.matrix import Case, Check, close, rules, within
@@ -44,15 +44,7 @@ from support.scenarios import make_stack
 from support.shape_simulator import Counted, Places, Program, World
 
 _LIMIT: Final = 0.15
-KNOWN: Final[dict[str, str]] = {
-    "event loops with rare heavy requests, 60% full": "waits in order behind work this uneven on "
-    "several CPUs are shorter than the approximation says",
-    "scaled group, quick metric": "three more instances than played; not explained yet",
-    "queue, batches of 10, 85%": "a worker takes ten messages at once; the definition can't say so",
-    "queue, workers follow its length": "two runs differ by 45% here; the rest is not explained",
-    "cache emptied, many keys": "a close miss: the refill is a little slower than played",
-    "pods of a quarter CPU, short requests, 70%": "the pauses of a CPU limit are approximated",
-}
+KNOWN: Final[dict[str, str]] = {}
 """Combinations that miss a target, and why; they may pass by chance."""
 _FROM: Final = 700_000
 """The first seed of the systems picked here; no other test uses these."""
@@ -107,10 +99,12 @@ def spike(kind: str, fits: Callable[[dict[str, Any]], bool], runs: int) -> list[
                  "as played" if found.spike["same"] else "not as played", "as played",
                  "simulator"),
            close("share that fails", found.errors or 0.0, 0.0, 0.02, "simulator")]  # fmt: skip
-    tops = [max(r[1]) for r in data["runs"]]
+    curve = average_run(data)
+    tops = [r[1][curve.index(max(curve))] for r in data["runs"]]
     noise = 2 * statistics.stdev(tops) / len(tops) ** 0.5 / statistics.fmean(tops)
     if "worst" in found.spike:
         out.append(_off("worst average", found.spike["worst"], noise))
+    if "clear" in found.spike:
         out.append(close("back to normal, s", found.spike["clear"], 0.0, 90, "simulator"))
     if "instances" in found.spike:
         most = statistics.fmean(r[2] for r in data["runs"])
@@ -371,7 +365,9 @@ def cases(requests: int = 40_000, runs: int = 4) -> list[Case]:
         add(name, "simulator", shape, kind, use, fits)
 
     def jump(name: str, kind: str, fits: Callable[[Any], bool]) -> None:
-        out.append(Case(name, "simulator", partial(spike, kind, fits, runs)))
+        # Workers at 97% load need a dozen runs until the average is known to a tenth.
+        enough = max(runs, 12) if kind == "backlog" else runs
+        out.append(Case(name, "simulator", partial(spike, kind, fits, enough)))
 
     one = Network({"a": Group("aws_instance.a")}, (Step(0.01, "a"),))
     four = Network({"a": Group("aws_instance.a", 1, 4.0)}, (Step(0.03, "a"), Step(0.02)))

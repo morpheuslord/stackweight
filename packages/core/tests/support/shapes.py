@@ -673,6 +673,7 @@ def workers(rng: random.Random) -> Shape:
                     "target": "aws_instance.w",
                     "vcpus": count,
                     "concurrency": count,
+                    "batch": batch,
                     "variability": round(math.sqrt(spread), 3),
                 }
             ],

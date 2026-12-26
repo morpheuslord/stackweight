@@ -33,12 +33,14 @@ from itertools import pairwise
 from operator import mul
 from typing import Final, Literal, NamedTuple
 
+from stackweight.timeline.batches import batches
 from stackweight.timeline.growing import idles, reaches, spread_out, wobbles, wobbles_within
 from stackweight.timeline.uneven import finished
 
 __all__ = [
     "Moved",
     "Order",
+    "Rest",
     "Wait",
     "Workers",
     "crowd_behind",
@@ -279,6 +281,7 @@ def settle(
     full_rate: float,
     step: float,
     room: float = math.inf,
+    wobbled: float = 0.0,
 ) -> Moved:
     """Move the number of requests in the system over one time step.
 
@@ -295,7 +298,7 @@ def settle(
         full_rate: Requests per second finished when all servers are busy.
         step: Length of the step in seconds.
         room: The most requests the system holds.
-
+        wobbled: How much of the queue was chance when the step started (:class:`Moved`).
     """
     if full_rate <= 0:
         there = present + step * arriving
@@ -355,8 +358,15 @@ def settle(
         there, busy, lost = moved((low + high) / 2)
         if busy >= 0.999:  # what is left of a long step is all rounding below that
             there = max(0.0, total - step * full_rate * busy)
-    if there > settled:  # a backlog, on top of the queue that is always there
-        return Moved(there, busy, lost, settled / there)
+    if there > settled:
+        # A queue that shrinks: how much it varies is known from how it came to be. Its mean square
+        # grows by the variance of what comes and goes, and falls with the drift.
+        square = present * present * (1 + wobbled * wobbled)
+        square += step * ((arriving - full_rate) * (present + there) + varies)
+        chance = math.sqrt(max(square / (there * there) - 1, 0.0))
+        if limited and there > _CROWDED * room:
+            chance = min(chance, wobbles_within(min(there, room), room))
+        return Moved(there, busy, lost, min(max(chance, settled / there), 1.0))
     wobble = wobbles(drift(there))
     if limited and there > _CROWDED * room:
         wobble = min(wobble, wobbles_within(min(there, room), room))
@@ -533,33 +543,62 @@ def _queue_inside(
     return rates, tuple(there[k] / whole[k] for k in range(1, places + 1))
 
 
+class _Crowd(NamedTuple):
+    """What :meth:`Workers.at` finds for requests that come or are taken several at once.
+
+    Attributes:
+        present: Requests in all.
+        inside: Requests at a worker that are being worked on.
+        taken: The chance to wait.
+        scv: How much the wait of those that wait varies.
+        others: Others in the batch of a request, on average over the requests, and squared.
+        waits: The average wait of a request, and squared, in units of the work on one.
+    """
+
+    present: float
+    inside: float
+    taken: float
+    scv: float
+    others: tuple[float, float] = (0.0, 0.0)
+    waits: tuple[float, float] = (0.0, 0.0)
+
+
 @lru_cache(maxsize=16384)
-def _together_at(
-    rates: tuple[float, ...], together: int, step: int
-) -> tuple[float, float, float, float]:
-    """Return what :meth:`Workers.at` does when ``together`` requests come at once.
+def _crowd(rates: tuple[float, ...], together: int, batch: int, step: int) -> _Crowd:
+    """Return the state when ``together`` requests come, or ``batch`` are taken, at once.
 
     As many requests pass from ``n`` or fewer to more than ``n`` as the other way, so the chance
-    of ``n`` follows from those before it: ``p(n) * rate(n) = batches * (p(n - 1) + ... + p(n -
+    of ``n`` follows from those before it: ``p(n) * rate(n) = groups * (p(n - 1) + ... + p(n -
     together))``. That is exact for exponential times.
     """
     places = len(rates)
+    if batch > 1:
+        busy = batches(places, batch).busy
+        rates = _between(rates, busy)
+    else:
+        busy = tuple(float(n) for n in range(places + 1))
+    followed = len(rates)
     use = min(step / _GRID, 1 - 0.5 / _GRID)
-    batches = use * rates[-1] / together
+    groups = use * rates[-1] / together
     chances = [1.0]
     window = 1.0
-    follow = places + 6 * together
+    follow = followed + 6 * together
     for n in range(1, follow + 1):
-        chance = batches * window / rates[min(n, places) - 1]
+        chance = groups * window / rates[min(n, followed) - 1]
         chances.append(chance)
         window += chance - (chances[n - together] if n >= together else 0.0)
     # From here on the chances fall by the same factor each time.
     ratio = min(chances[-1] / chances[-2], 1 - 1e-9) if chances[-2] > 0 else 0.0
     beyond = chances[-1] * ratio / (1 - ratio)
     total = math.fsum(chances) + beyond
-    whole = math.fsum(n * p for n, p in enumerate(chances))
-    whole += beyond * (follow + 1 / (1 - ratio))
-    inside = math.fsum(min(n, places) * p for n, p in enumerate(chances)) + places * beyond
+    fall = 1 / (1 - ratio)
+    whole = math.fsum(n * p for n, p in enumerate(chances)) + beyond * (follow + fall)
+    inside = math.fsum(busy[min(n, followed)] * p for n, p in enumerate(chances))
+    present, inside = whole / total, (inside + places * beyond) / total
+    if batch > 1:
+        return _crowd_in_batches(
+            present, inside, [p / total for p in chances], ratio, places, together, batch
+        )
     # Of the requests that come together the last ones wait, the first perhaps not.
     waits = math.fsum(
         p * min(max(n + together - places, 0), together) for n, p in enumerate(chances)
@@ -571,7 +610,6 @@ def _together_at(
         if high > 0:
             first += p * (_upto(high, 1) - _upto(low, 1))
             second += p * (_upto(high, 2) - _upto(low, 2))
-    fall = 1 / (1 - ratio)
     middle = follow - places + (together + 1) / 2
     first += beyond * together * (middle + fall)
     second += beyond * together * ((middle + fall) ** 2 + ratio * fall * fall + together**2 / 12)
@@ -579,7 +617,55 @@ def _together_at(
     scv = 1.0
     if first > 0:
         scv = max((second + first) * counted / (first * first) - 1, 0.05)
-    return whole / total, inside / total, (waits / together + beyond) / total, scv
+    return _Crowd(present, inside, (waits / together + beyond) / total, scv)
+
+
+def _between(rates: tuple[float, ...], busy: Sequence[float]) -> tuple[float, ...]:
+    """Return the rate with 1, 2, ... requests there, of which ``busy`` are worked on."""
+    out = []
+    for count in busy[1:]:
+        low = min(int(count), len(rates) - 1)
+        before = rates[low - 1] if low else 0.0
+        out.append(before + (count - low) * (rates[low] - before))
+    return tuple(out)
+
+
+def _crowd_in_batches(
+    present: float,
+    inside: float,
+    chances: list[float],
+    ratio: float,
+    places: int,
+    together: int,
+    batch: int,
+) -> _Crowd:
+    """Return the waits when workers take several requests at once and do them in turn."""
+    found = batches(places, batch)
+    last = len(found.full) - 1
+    varies = found.square[last] - found.wait[last] ** 2
+    taken = first = second = 0.0
+    others = others_square = 0.0
+    arriving = 0.0
+    seen = list(enumerate(chances))
+    chance = chances[-1]
+    while (chance := chance * ratio) > 1e-9 and len(seen) < 20_000:
+        seen.append((len(seen), chance))
+    for n, p in seen:
+        here = min(n, last)
+        arriving += p * found.busy[here]
+        others += p * found.others[here]
+        others_square += p * found.others_square[here]
+        for k in range(n, n + together):
+            here, more = min(k, last), max(k - last, 0)
+            wait = found.wait[here] + more / places
+            taken += p * found.full[here]
+            first += p * wait
+            second += p * (wait * wait + varies + more / places**2 if more else found.square[here])
+    taken, first, second = taken / together, first / together, second / together
+    scv = max(second * taken / (first * first) - 1, 0.05) if first > 0 else 1.0
+    each = max(arriving, 1e-12)
+    return _Crowd(present, inside, min(taken, 1.0), scv, (others / each, others_square / each),
+                  (first, second))  # fmt: skip
 
 
 def _upto(n: int, power: int) -> float:
@@ -639,6 +725,18 @@ def _rounded(value: float) -> float:
     return float(math.exp(round(math.log(value) * 100) / 100))
 
 
+class Rest(NamedTuple):
+    """Waiting until all requests of a batch are finished.
+
+    Attributes:
+        mean: Seconds after a request's own work, on average.
+        scv: How much the whole wait of those that wait varies, before and after the own work.
+    """
+
+    mean: float
+    scv: float
+
+
 @dataclass(frozen=True, slots=True)
 class Workers:
     """A server that takes only so many requests at once.
@@ -651,10 +749,12 @@ class Workers:
     Attributes:
         rates: Requests finished per second with 1, 2, ... requests inside.
         together: Requests that come at the same moment, as when one upload sets off ten jobs.
+        batch: Most requests a worker takes at once, to work on them one after the other.
     """
 
     rates: tuple[float, ...]
     together: int = 1
+    batch: int = 1
 
     @staticmethod
     def of(
@@ -706,8 +806,8 @@ class Workers:
         use = min(use, _NEARLY_FULL)
         if use <= 0:
             return 0.0, 0.0, 0.0
-        if self.together > 1:
-            return _together_at(self.rates, self.together, round(use * _GRID) or 1)[:3]
+        if self.together > 1 or self.batch > 1:
+            return self._crowd(use)[:3]
         arriving = use * self.full_rate
         weight = total = 1.0
         inside = 0.0
@@ -725,9 +825,33 @@ class Workers:
 
     def wait_scv(self, use: float) -> float:
         """Return how much the wait of those that wait varies; 1 for an exponential time."""
-        if self.together <= 1 or use <= 0:
+        if (self.together <= 1 and self.batch <= 1) or use <= 0:
             return 1.0
-        return _together_at(self.rates, self.together, round(use * _GRID) or 1)[3]
+        return self._crowd(use).scv
+
+    def _crowd(self, use: float) -> _Crowd:
+        # A single worker is as busy whether it takes one or ten.
+        return _crowd(self.rates, self.together, self.batch, round(use * _GRID) or 1)
+
+    def rest_of_batch(self, use: float, sure: float = 0.0, waiting: float = 0.0) -> Rest:
+        """Return what waiting for the others of a batch adds to a wait.
+
+        Args:
+            use: A share of :attr:`full_rate`.
+            sure: How much of the queue is there for certain.
+            waiting: The requests that wait, which such a queue takes batches from.
+        """
+        if self.batch <= 1 or use <= 0:
+            return Rest(0.0, 1.0)
+        found = self._crowd(use)
+        (wait, square), (others, others_square) = found.waits, found.others
+        line = max(wait - others / 2, 0.0)
+        square += line * others + others / 3 + others_square * 2 / 3
+        whole = wait + others / 2
+        scv = max(square * found.taken / (whole * whole) - 1, 0.05) if whole > 0 else 1.0
+        most = max(min(float(self.batch), waiting) - 1, 0.0)
+        each = len(self.rates) / self.full_rate
+        return Rest(((1 - sure) * others + sure * most) / 2 * each, scv)
 
     def holding(self, present: float, wobble: float | None) -> tuple[float, float]:
         """Return who is inside a queue that is not settled.

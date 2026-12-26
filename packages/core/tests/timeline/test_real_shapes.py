@@ -30,6 +30,8 @@ def played(kind: str, requests: int = 8000) -> list[Compared]:
         ("pods", 0.12),
         ("replicas", 0.08),
         ("limited", 0.02),
+        ("chain", 0.05),
+        ("between", 0.08),
     ],
 )
 def test_a_shape_answers_as_fast_and_breaks_where_it_was_played(kind: str, average: float) -> None:
@@ -61,3 +63,19 @@ def test_a_spike_ends_the_same_way(kind: str) -> None:
     found = [compare_spike(counted_spike(kind, seed, runs=1)) for seed in list(SEEDS)[:2]]
     assert all(c.spike["same"] for c in found), "both fail requests, or neither does"
     assert all(abs(c.errors or 0.0) <= 0.03 for c in found)
+
+
+@pytest.mark.agreement
+def test_pods_wait_for_their_nodes_as_played() -> None:
+    found = [compare_spike(counted_spike("nodes", seed, runs=1)) for seed in SEEDS]
+    assert all(c.spike["same"] for c in found), "both fail requests, or neither does"
+    assert all(abs(c.errors or 0.0) <= 0.03 for c in found)
+    assert statistics.median(abs(c.spike["nodes"]) for c in found) <= 1
+
+
+@pytest.mark.parametrize("seed", [610037, 610005])
+def test_pods_that_join_full_ones_have_a_queue_of_their_own(seed: int) -> None:
+    """The first pods stay full and refuse; the new ones fill up from empty."""
+    found = compare_spike(counted_spike("autoscaled_pods", seed, runs=1))
+    assert abs(found.spike["worst"]) <= 0.10
+    assert abs(found.errors or 0.0) <= 0.02

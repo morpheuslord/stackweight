@@ -8,12 +8,23 @@ time (:func:`moments`, used at every step of a simulation) and its whole distrib
 
 from __future__ import annotations
 
-from collections.abc import Sequence
-from dataclasses import dataclass
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, field
 
-from stackweight.timeline.distribution import Delayed, Fixed, Gamma, Mixed, Part, Sum, slowest
+from stackweight.timeline.awaiting import Reply
+from stackweight.timeline.distribution import (
+    Delayed,
+    Fixed,
+    Gamma,
+    Mixed,
+    Part,
+    Sum,
+    Transform,
+    slowest,
+)
 from stackweight.timeline.model import ActionModel, Leg, Station
 from stackweight.timeline.sharing import Shared, delay_variance
+from stackweight.timeline.sliced import Pauses
 
 __all__ = ["Busy", "Conditions", "distribution", "leg_moments", "leg_time", "moments"]
 
@@ -33,6 +44,9 @@ class Busy:
         certain: The part of ``stretch`` that everyone meets, because the crowd is there for sure.
         wait_scv: How much the wait of those that wait varies; 1 for an exponential time.
         residual_ms: The work a request found in service still needs, on average.
+        wait_shape: The transform of the wait of those that wait, over its average; None when
+            only the two figures above are known.
+        pauses: How a container with a CPU limit stands still, for its CPU.
     """
 
     use: float = 0.0
@@ -43,6 +57,8 @@ class Busy:
     certain: float = 0.0
     wait_scv: float = 1.0
     residual_ms: float = 0.0
+    wait_shape: Transform | None = None
+    pauses: Pauses | None = None
 
     @property
     def mean_ms(self) -> float:
@@ -62,6 +78,7 @@ class Conditions:
         cold: The share of requests that start a new environment and how long it takes, by
             pool.
         door: How much the wait for a worker varies, by pool; 1 for an exponential time.
+        replies: How long the actions take that others wait for.
     """
 
     busy: Sequence[Busy]
@@ -69,12 +86,19 @@ class Conditions:
     slower: Sequence[float]
     cold: Sequence[tuple[float, float]]
     door: Sequence[float] = ()
+    replies: Mapping[int, Reply] = field(default_factory=dict)
 
 
 def leg_time(
     leg: Leg, stations: Sequence[Station], action: int, at: Conditions
 ) -> tuple[float, float, Part]:
     """Return a leg's average, its variance and its distribution, when a request takes it."""
+    if (reply := at.replies.get(leg.awaits)) is not None:
+        mean, variance = leg_moments(leg, stations, action, at)
+        if leg.visits != 1:
+            return mean, variance, Gamma(mean, variance)
+        whole = distribution(reply.action, leg.awaits, stations, at)
+        return mean, variance, Sum((Fixed(max(mean - reply.mean, 0.0)), whole))
     base = leg.base_ms * (at.slower[leg.pool] if leg.pool >= 0 else 1.0)
     own_variance = leg.spread * base * base
     if leg.station < 0:
@@ -90,7 +114,13 @@ def leg_time(
             busy.residual_ms or own / visits, busy.certain,
         )  # fmt: skip
         return *leg_moments(leg, stations, action, at), part
-    wait = Delayed(busy.chance, busy.wait_ms, busy.wait_scv)
+    if busy.pauses is not None:
+        own = station.work.get(action, 0.0)
+        held: Part = busy.pauses.part(base, own, leg.spread, visits)
+        if busy.backlog_ms > 0:
+            held = Sum((held, Fixed(visits * busy.backlog_ms)))
+        return *leg_moments(leg, stations, action, at), held
+    wait = Delayed(busy.chance, busy.wait_ms, busy.wait_scv, busy.wait_shape)
     base += visits * busy.backlog_ms
     mean = base + visits * wait.mean
     variance = own_variance + visits * wait.variance
@@ -113,6 +143,9 @@ def leg_moments(
 
     A simulation asks for them for every leg at every step.
     """
+    if (reply := at.replies.get(leg.awaits)) is not None:
+        waited = max(leg.base_ms + leg.visits * (reply.mean - reply.rest), 0.0)
+        return waited, leg.visits * reply.variance
     base = leg.base_ms * (at.slower[leg.pool] if leg.pool >= 0 else 1.0)
     own_variance = leg.spread * base * base
     if leg.station < 0:
@@ -131,6 +164,9 @@ def leg_moments(
             busy.residual_ms or own / visits, busy.certain,
         ) / (1 + leg.spread)  # fmt: skip
         return mean, leg.spread * mean * mean + delay
+    if busy.pauses is not None:
+        held = busy.pauses.part(base, station.work.get(action, 0.0), leg.spread, visits)
+        return held.mean + visits * busy.backlog_ms, held.variance
     if_waiting = busy.wait_ms
     wait = chance * if_waiting
     wait_variance = (1 + busy.wait_scv) * chance * if_waiting * if_waiting - wait**2
@@ -163,6 +199,34 @@ def _groups(legs: Sequence[Leg]) -> list[list[int]]:
     return out
 
 
+def _by_misses(legs: Sequence[Leg]) -> list[int]:
+    """Return the positions of the legs that follow a miss, those that fewest requests take last.
+
+    A request that misses takes all of them: the call, the service and its database. So they are
+    not chances of their own. When their shares differ, those who take the rarer one are among
+    those who take the others. Legs that run side by side with another one are left out.
+    """
+    grouped = {leg.beside for leg in legs}
+    found = [
+        n for n, leg in enumerate(legs)
+        if leg.on_miss and leg.share < 1 and leg.beside < 0 and n not in grouped and not leg.in_path
+    ]  # fmt: skip
+    return sorted(found, key=lambda n: -legs[n].share) if len(found) > 1 else []
+
+
+def _missed(
+    legs: Sequence[Leg], order: Sequence[int], times: Sequence[tuple[float, float]]
+) -> tuple[float, float]:
+    """Return the average and the variance of all that follows a miss, over all requests."""
+    mean = variance = 0.0
+    for n in range(len(order) - 1, -1, -1):
+        above = legs[order[n - 1]].share if n else 1.0
+        own_mean, own_variance = times[n]
+        share = legs[order[n]].share / above if above > 0 else 0.0
+        mean, variance = _shared(share, own_mean + mean, own_variance + variance)
+    return mean, variance
+
+
 def moments(
     action: ActionModel, i: int, stations: Sequence[Station], at: Conditions
 ) -> tuple[float, float, float, float]:
@@ -174,8 +238,13 @@ def moments(
     """
     inside = inside_variance = path = path_variance = 0.0
     beside = any(leg.beside >= 0 for leg in action.legs)
+    if order := _by_misses(action.legs):
+        each = [leg_moments(action.legs[n], stations, i, at) for n in order]
+        inside, inside_variance = _missed(action.legs, order, each)
     if beside:
         for group in _groups(action.legs):
+            if group[0] in order:
+                continue
             times = [leg_time(action.legs[p], stations, i, at) for p in group]
             shares = [action.legs[p].share for p in group]
             if len(group) == 1:
@@ -188,7 +257,9 @@ def moments(
             else:
                 inside, inside_variance = inside + mean, inside_variance + variance
     else:
-        for leg in action.legs:
+        for n, leg in enumerate(action.legs):
+            if n in order:
+                continue
             mean, variance = leg_moments(leg, stations, i, at)
             if leg.share < 1:
                 mean, variance = _shared(leg.share, mean, variance)
@@ -221,7 +292,17 @@ def _shared(share: float, mean: float, variance: float) -> tuple[float, float]:
 def distribution(action: ActionModel, i: int, stations: Sequence[Station], at: Conditions) -> Part:
     """Return the distribution of an action's response time."""
     parts: list[Part] = []
+    order = _by_misses(action.legs)
+    follows: Part | None = None
+    for n in range(len(order) - 1, -1, -1):
+        leg, above = action.legs[order[n]], action.legs[order[n - 1]].share if n else 1.0
+        own = leg_time(leg, stations, i, at)[2]
+        follows = Mixed(leg.share / above, own if follows is None else Sum((own, follows)))
+    if follows is not None:
+        parts.append(follows)
     for group in _groups(action.legs):
+        if group[0] in order:
+            continue
         found: list[Part] = []
         for position in group:
             leg = action.legs[position]

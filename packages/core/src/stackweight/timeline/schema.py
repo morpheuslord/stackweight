@@ -364,6 +364,24 @@ class HostsDef(_Model):
     group: Target | None = None
 
 
+class BatchDef(_Model):
+    """Messages that a worker takes from a queue at once and works on one after the other.
+
+    Attributes:
+        size: Most messages it takes.
+        done: ``each``: a message is finished when its own work is; ``together``: when the whole
+            batch is, as when a worker deletes all of them at the end.
+    """
+
+    size: int = Field(ge=1, le=10_000)
+    done: Literal["each", "together"] = "each"
+
+    @model_validator(mode="before")
+    @classmethod
+    def _only_a_size(cls, value: Any) -> Any:  # noqa: ANN401
+        return {"size": value} if isinstance(value, int) else value
+
+
 class RuntimeDef(_Model):
     """How the resources a target matches do their work.
 
@@ -374,6 +392,8 @@ class RuntimeDef(_Model):
         memory: Memory of one instance.
         concurrency: Requests one instance works on at once (worker processes times threads).
             Unlimited when not given.
+        batch: Messages each of these takes from a queue at once, to work on them one after the
+            other; one of them when ``concurrency`` is not given.
         variability: Spread of the time one piece of work takes: the standard deviation over
             the average. 0 is always the same, 1 is the default.
         order: ``shared``: work in progress shares the CPU (the default for CPU time);
@@ -399,6 +419,7 @@ class RuntimeDef(_Model):
     vcpus: float | None = Field(default=None, gt=0, le=10_000)
     memory: Bytes | None = None
     concurrency: float | None = Field(default=None, gt=0, le=1_000_000)
+    batch: BatchDef | None = None
     variability: float | None = Field(default=None, ge=0, le=20)
     order: Literal["shared", "in_order"] | None = None
     ready_after: Seconds | None = None

@@ -73,10 +73,10 @@ def test_a_day_costs_the_month_it_is_part_of(day: Evaluation) -> None:
     assert float(cost.total_usd) == pytest.approx(float(cost.usd_per_month) * 24 / 730, rel=1e-4)
     average = cost.average_instances["aws_autoscaling_group.api"]
     assert 2 < average < 3
-    # What the third instance adds, over the estimate with two all day.
+    # What the third instance adds, over the estimate with two all day: 73 USD and its 8 GB volume.
     assert cost.steady_usd_per_month is not None
     more = cost.usd_per_month - cost.steady_usd_per_month
-    assert float(more) == pytest.approx((average - 2) * 73, rel=0.01)
+    assert float(more) == pytest.approx((average - 2) * 73.728, rel=0.01)
     assert timeline.summary.holds
     assert timeline.survival is None
 
@@ -103,7 +103,9 @@ def test_series_are_complete_and_small(spike: Evaluation) -> None:
     group = next(p for p in timeline.pools if p.address == "aws_autoscaling_group.api")
     assert group.scales_by == "Auto Scaling group"
     assert max(group.serving) == 6
-    assert group.changes[0][1:3] == (2, 3)
+    # Over the five minutes from 30:00 on the CPU is 90.1% busy: 2 * 90.1 / 50, rounded up.
+    assert group.changes[0][1:3] == (2, 4)
+    assert group.changes[0][3] == pytest.approx(90.1, abs=0.5)
     assert Timeline.model_validate_json(timeline.model_dump_json()) == timeline
 
 

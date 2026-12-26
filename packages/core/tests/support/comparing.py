@@ -9,8 +9,11 @@ from __future__ import annotations
 
 import random
 import statistics
+import tempfile
 from collections.abc import Sequence
 from dataclasses import dataclass, field
+from functools import cache
+from pathlib import Path
 from typing import Any, Final
 
 from stackweight.benchmarks.source import LibraryBenchmarks
@@ -23,13 +26,16 @@ from stackweight.timeline.profiles import Curve
 from stackweight.timeline.schema import LoadProfileDef
 from stackweight.timeline.simulate import simulate
 from stackweight.timeline.steady import limits_at, steady_latency, steady_state
-from support import shapes, spikes
+from support import linked, node_spikes, shapes, spikes
 from support.estimating import MemoryPrices
+from support.kubernetes import prices
 from support.modelled import model_from
-from support.scenarios import make_stack
 from support.shape_simulator import Counted
 
+NODE_SIZES: Final = node_spikes.SIZES
+
 __all__ = [
+    "NODE_SIZES",
     "Compared",
     "compare",
     "compare_spike",
@@ -43,6 +49,8 @@ FIGURES: Final = ("average", "median", "95th", "99th")
 _OVER: Final = 1.35
 _HOLDS_BACK: Final = ("pool", "workers", "functions", "limited")
 """Shapes that refuse or queue what is too much, so an overload shows what they can do."""
+_LINKED: Final = tuple(linked.SHAPES)
+"""Shapes that do so when their first service takes only so many requests at once."""
 _BUCKET: Final = 30
 _IS_FULL: Final = 0.97
 _FAILS: Final = 0.001
@@ -89,6 +97,10 @@ def _by_kind(run: Counted) -> dict[int, tuple[float, ...]]:
     return {kind: _figures(times) for kind, times in found.items()}
 
 
+def _holds_back(kind: str, use: dict[str, float]) -> bool:
+    return kind in _HOLDS_BACK or (kind in _LINKED and "workers" in use)
+
+
 def counted(
     kind: str, seed: int, requests: int, use: float | None = None, runs: int = 2
 ) -> dict[str, Any]:
@@ -97,7 +109,7 @@ def counted(
     """
     shape = shapes.draw(kind, seed)
     over = shape.play(_OVER * shape.full, requests, seed)
-    full = over.throughput if kind in _HOLDS_BACK else shape.full
+    full = over.throughput if _holds_back(kind, over.use) else shape.full
     use = random.Random(seed).uniform(0.3, 0.93) if use is None else use
     played = [shape.play(use * full, requests, seed + n + 1) for n in range(runs)]
     return {
@@ -113,7 +125,7 @@ def counted(
 def _broken(kind: str, data: dict[str, Any]) -> tuple[float, str]:
     """Return the most a system carried and the limit that was full."""
     throughput, use, _ = data["over"]
-    if kind in _HOLDS_BACK:
+    if _holds_back(kind, use):
         # A full CPU or database fills the connections and the workers before it with requests
         # that wait, never the other way round. So what is full furthest behind is the cause.
         inner = {name: used for name, used in use.items() if name not in ("workers", "pool")}
@@ -192,11 +204,21 @@ def counted_spike(kind: str, seed: int, runs: int = 2) -> dict[str, Any]:
                 sums[bucket] += took
                 counts[bucket] += 1
         means = [a / b if b else 0.0 for a, b in zip(sums, counts, strict=True)]
-        out.append((run.failed / run.offered, means, max(n for _, n in run.series["instances"])))
+        most = [max(n for _, n in run.series[name]) for name in ("instances", "nodes")
+                if name in run.series]  # fmt: skip
+        out.append((run.failed / run.offered, means, *most))
     return {"kind": kind, "seed": seed, "runs": out}
 
 
 _EVALUATOR: list[Evaluator] = []
+
+
+@cache
+def _sized() -> Evaluator:
+    """Return an evaluator with the price list that says how big the nodes of a cluster are."""
+    with tempfile.TemporaryDirectory() as folder:
+        source = prices(Path(folder))
+    return Evaluator(Catalog.load_builtin(), source, LibraryBenchmarks.load_builtin())
 
 
 def evaluator() -> Evaluator:
@@ -213,15 +235,20 @@ def _until_normal(means: Sequence[float], over: float) -> float:
     return (late[-1] + 1) * _BUCKET if late else 0.0
 
 
+def average_run(data: dict[str, Any]) -> list[float]:
+    """Return the average time of each half minute over all runs."""
+    return [statistics.fmean(moment) for moment in zip(*(r[1] for r in data["runs"]), strict=True)]
+
+
 def compare_spike(data: dict[str, Any]) -> Compared:
     """Compare the model with what :func:`counted_spike` returned."""
     spike = spikes.draw(data["kind"], data["seed"])
     profile = LoadProfileDef.model_validate(spike.profile)
     scenario = Scenario(name="x", load_inputs=LoadInputs(load_profile=profile))
     timeline = (
-        evaluator()
+        (_sized() if spike.nodes else evaluator())
         .evaluate(
-            make_stack(spike.resources),
+            spike.stack,
             scenario,
             compile_definitions(spike.text),
             with_sweep=False,
@@ -240,15 +267,22 @@ def compare_spike(data: dict[str, Any]) -> Compared:
     means = [statistics.mean(buckets[n]) for n in sorted(buckets)]
     pool = next((p for p in timeline.pools if p.address.partition("[")[0] == spike.pool), None)
     counted_failed = statistics.mean(r[0] for r in data["runs"])
-    worst = statistics.mean(max(r[1]) for r in data["runs"])
+    # The model gives the average over all that could happen, so its worst moment is compared with
+    # that of the average run. The worst of a single run has luck in it: at 97% load twice as much.
+    worst = max(average_run(data))
     over = max(1.0 + 3 * float(spike.known.get("work", 0.1)), 0.2 * worst)
     clear = statistics.mean(_until_normal(r[1], over) for r in data["runs"])
     out = Compared(errors=failed - counted_failed)
     out.spike = {"same": float((failed > _FAILS) == (counted_failed > _FAILS))}
+    if worst > over:
+        out.spike["worst"] = max(means) / worst - 1
     if worst > 2 * over:
-        out.spike |= {"worst": max(means) / worst - 1, "clear": _until_normal(means, over) - clear}
+        out.spike["clear"] = _until_normal(means, over) - clear
     if pool is not None and data["kind"] != "flushed":
         out.spike["instances"] = max(pool.serving) - statistics.mean(r[2] for r in data["runs"])
+    if spike.nodes and pool is not None:
+        there = next(p for p in timeline.pools if p.address == spike.nodes)
+        out.spike["nodes"] = max(there.serving) - statistics.mean(r[3] for r in data["runs"])
     if len(data["runs"]) > 1:
         one, two = (max(r[1]) for r in data["runs"][:2])
         out.chance = abs(one / max(two, 1e-9) - 1)

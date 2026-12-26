@@ -11,6 +11,9 @@ came before it are summed up in its entry.
 
 ### Added
 
+- `runtime.batch`: workers that take several messages from a queue at once and work on them one after
+  the other, finished one by one or all together. A message then waits behind the others of its batch,
+  which the load model counts. The batch size of a Lambda event source mapping is read from the code.
 - Alerts for a project: the price goes up by an amount or a percentage, passes a budget, the system
   holds too few users, another part breaks first, prices are old, or a scan failed. Sent by mail, to
   Slack and to signed webhooks, once for each cause and once when it is over, with tries again, a log
@@ -308,6 +311,36 @@ came before it are summed up in its entry.
   the server had none.
 - Messages count properly ("1 resource"), name a file once, and a subnet that the code does not say is
   told as that. An alert that is over reads "No longer: ..." or "This has ended: ...".
+- A service that an event slows down, or that has no CPU credits left, slows down what waits for it
+  through a connection pool or with limited workers. Before, these answered as fast as ever until the
+  service was full. Nodes and machines that containers wait for join on time, not a step late.
+- When instances join a group with a backlog, the queues of the old and the new ones are followed apart.
+  Before, they were taken as one that could hold more than its limit, so for a moment too many requests
+  failed and answers took longer than a full queue allows.
+- Autoscalers that follow the CPU of a few instances add one by chance, as real ones do when a short
+  reading passes the target although the average doesn't.
+- Autoscaling over time follows its own clock and no longer that of the simulation's steps: readings come
+  every `period`, are used the moment they arrive, and instances serve from the step closest to when they
+  are ready. Before, a group grew up to two steps late and pods were read every 20 s instead of 15. The
+  length of a queue leaves out the messages that are being worked on, an instance that came late in a
+  period counts for the part it was there, and a pod that waited for a node starts when it has one.
+- `tools/realism` reads what one request costs without the queues of the run that measures it, and lets
+  only the work that varies vary. Its predictions for a single API server were 8 to 12% too long, of
+  which 4 to 5% are left.
+- The Over time table and the steady response times give the same 95th percentile for containers with a CPU
+  limit and for lines behind heavy requests. Over time worked with the average and the variance alone.
+- The range near the limit holds for requests that take long. Ten minutes that see a hundred requests see one
+  queue and not a hundred independent ones, and it is mostly shorter than the average. A queue that
+  has grown by chance stays uncertain while it shrinks, and long requests take their time to settle
+  below 90% load too. For a week with 11 s of CPU time a request the range held 67% of ten-minute
+  measurements, now 78 to 81%.
+- Percentiles of containers with a CPU limit follow what the limit does: most requests are not stopped,
+  a few stand still for several periods, and long requests are stopped more often than short ones.
+  Medians were up to 60% too high and the slowest 1% up to a quarter too fast. The average delay
+  counts work that is still running when a period ends, and the CPUs of the machine.
+- Quick requests in a line for several CPUs (`order: in_order`) no longer wait as if every rare heavy
+  request held all of them. With one request in a hundred that takes fifty times as long, on four CPUs
+  at 60%, the wait was 70% too long. Medians and high percentiles behind such work follow too.
 - Burstable databases (T3, T4g, Aurora too) and EKS nodes pay for the CPU time a load takes above their
   baseline, as machines do. A `db.t4g.medium` that uses one of its two vCPUs is $32.85 a month more
   in Mumbai. The T8i and T9g families are known.
@@ -379,6 +412,19 @@ came before it are summed up in its entry.
   overload was a third too high. The range is given for a load that is busy all the time too.
 - A CPU, disk or link that has lost part of its capacity, or its credits, makes the work itself slower,
   not only the queue. A request that comes while a backlog grows is slowed by those after it.
+- A request that waits for another action (`then` with `wait: true`) takes as long as that action takes
+  now, with its queues, instead of its time at rest. What the first refuses no longer reaches the
+  second, and what the second refuses fails the first.
+- `runtime.ready_after` of a node group or node pool says how long its nodes take to start. It was read
+  and then not used: every node took the assumed time.
+- Over time, the median and the 95th percentile of requests that ask a cache come from hits and misses
+  taken apart. One curve for both put half of the medians off by 20% or more.
+- Steps that follow a cache miss are taken together. Before, each was a chance of its own, so the median
+  of such requests was too high and their 95th percentile too low.
+- An emptied cache comes back although its database refuses most queries: of the many queries for a
+  popular key one gets through. Before, a database at three times what it can do kept it empty.
+- Response times behind a service that refuses requests count those that were answered. Hits of a cache
+  before a full database were taken for as slow as the misses.
 - An emptied cache fills as fast as the database answers (`cold_cache.popularity` says how unevenly
   its keys are asked for). Only the requests that miss a cache need a database connection.
 - Jobs that one event sets off come at the same moment and wait for each other.

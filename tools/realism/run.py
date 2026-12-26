@@ -22,12 +22,14 @@ import time
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import asdict, dataclass, field, replace
 from datetime import UTC, datetime
+from functools import partial
 from pathlib import Path
 
 import yaml
 from app import SPREAD
 from containers import Priority, Stack
 from loadgen import Sample, run
+from pace import Pace, Sampler, paces
 from quiet import Noise, Watch, settle
 
 from stackweight.benchmarks.source import LibraryBenchmarks
@@ -39,6 +41,7 @@ from stackweight.models.values import AttrValue, Source
 from stackweight.pricing.snapshot_source import SnapshotPriceSource
 from stackweight.scenario.evaluator import Evaluation, Evaluator
 from stackweight.scenario.model import Scenario
+from stackweight.timeline.result import Timeline
 
 
 @dataclass(frozen=True)
@@ -76,6 +79,9 @@ JOBS_EACH = 5
 """Jobs waiting for each worker above which more workers are started."""
 LOOKS_EVERY_S = 5.0
 """How often the queue is looked at for that."""
+
+LEAST_SPREAD = 0.05
+"""Standard deviation over the average of what is the same for every request."""
 
 LONGEST_S = 300.0
 """The longest run."""
@@ -141,6 +147,8 @@ class Result:
     ratio_apart: float = 0.0
     rows: list[Row] = field(default_factory=list)
     burst: dict[str, float] = field(default_factory=dict)
+    runs: dict[str, list[dict[str, float]]] = field(default_factory=dict)
+    """Every run that counted, by what it was; a median can't say which run was odd."""
     disturbed: list[str] = field(default_factory=list)
     """Runs that counted although something disturbed the machine, and what it was."""
 
@@ -153,8 +161,11 @@ class Runner:
         self.stack, self.case, self.watch = stack, case, watch
         self.warm, self.repeats, self.retries = options.warm, options.repeats, options.retries
         self.disturbed: list[str] = []
+        self.kept: dict[str, list[dict[str, float]]] = {}
         self.idle_ms = (0.0, 0.0)
         """CPU time a second that the API and the database use with nothing to do."""
+        self.paces: dict[str, list[Pace]] = {}
+        """What a request cost on each machine in the last run, one stretch after the other."""
 
     def play(self, rate: float, seconds: float, seed: int) -> Sample:
         """Send a steady load and count what comes after the warm-up."""
@@ -187,7 +198,9 @@ class Runner:
         """
         (asked, missed), begun = self.stack.missed(), time.monotonic()
         before = self.stack.cpu_ms("api"), self.stack.cpu_ms("db")
-        sample = play()
+        machines = {name: partial(self.stack.cpu_ms, name) for name in ("api", "db")}
+        with Sampler(machines) as sampler:
+            sample = play()
         after = self.stack.cpu_ms("api"), self.stack.cpu_ms("db")
         asked_now, missed_now = self.stack.missed()
         lasted = time.monotonic() - begun
@@ -196,6 +209,11 @@ class Runner:
             for i in range(2)
         )
         cached = self.case.path == "/cached"
+        for name, idle in zip(machines, self.idle_ms, strict=True):
+            seen = [(t - sample.begun, used[name]) for t, used in sampler.seen]
+            queried = cached and name == "db"
+            answered = [t for t, missed_it in sample.answered if missed_it or not queried]
+            self.paces[name] = paces(seen, answered, idle, sample.whole)
         share = (missed_now - missed) / max(asked_now - asked, 1) if cached else 1.0
         return sample, {"missed": share, "api_ms": api, "db_ms": db / max(share, 1e-3)}
 
@@ -206,6 +224,8 @@ class Runner:
         kept: list[dict[str, float]] = []
         spare = self.retries
         for n in range(self.repeats + self.retries):
+            # The database may still work for callers of the last run that have given up.
+            rest(self.stack)
             own = self._own_s()
             self.watch.begin()
             seen = once(n)
@@ -218,14 +238,23 @@ class Runner:
             kept.append(seen)
             if len(kept) == self.repeats:
                 break
+        self.kept[what] = kept
         # Close to the edge of the range some runs have one and others don't.
         found = {key: [f[key] for f in kept if key in f] for one in kept for key in one}
         middle = {key: statistics.median(values) for key, values in found.items()}
-        apart = {
-            key: statistics.stdev(values) / middle[key] if len(values) > 1 and middle[key] else 0.0
-            for key, values in found.items()
-        }
-        return middle, apart
+        return middle, {key: spread(values) for key, values in found.items()}
+
+
+def spread(values: Sequence[float]) -> float:
+    """Return how far runs are apart: their standard deviation over their middle.
+
+    A run whose own costs leave no room for its load has no predicted time; it is endless.
+    """
+    if len(values) < 2 or not (middle := statistics.median(values)):
+        return 0.0
+    if not all(map(math.isfinite, values)):
+        return float("inf")
+    return statistics.stdev(values) / middle
 
 
 def lasting(seconds: float, share: float) -> float:
@@ -243,6 +272,79 @@ def costs_now(case: Case, cost: Cost, seen: Mapping[str, float]) -> Cost:
     return replace(cost, api_ms=seen["api_ms"], db_ms=db, missed=seen["missed"])
 
 
+def over_time(
+    case: Case,
+    cost: Cost,
+    rate: float,
+    load: dict[str, object],
+    found: Mapping[str, Sequence[Pace]],
+    predictor: Predictor,
+) -> Timeline:
+    """Predict a load over time on machines that are now faster and now slower.
+
+    Args:
+        case: The system.
+        cost: What a request costs on average over the run.
+        rate: Requests a second that the load is a multiple of.
+        load: The load over time.
+        found: What a request cost on each machine during the run.
+        predictor: Who is asked.
+    """
+    events: list[dict[str, object]] = []
+    best: dict[str, float] = {}
+    for name, average in (("api", cost.api_ms), ("db", cost.db_ms)):
+        seen = found.get(name, [])
+        if average <= 0 or len(seen) < 2:
+            continue
+        best[name] = min(p.ms for p in seen)
+        for n, pace in enumerate(seen):
+            begin = 0.0 if n == 0 else pace.begin
+            end = pace.end if n + 1 < len(seen) else LONGEST_S * 2
+            events.append({"target": f"aws_instance.{name}", "at": begin, "lasts": end - begin,
+                           "capacity": best[name] / pace.ms})  # fmt: skip
+    fast = replace(cost, api_ms=best.get("api", cost.api_ms), db_ms=best.get("db", cost.db_ms))
+    asked = predictor.ask(definition(case, fast, rate), {**load, "events": events})
+    return given(asked.timeline)
+
+
+def together(timeline: Timeline, skip: float) -> dict[str, float]:
+    """Return the average, the median and the 95th percentile of all requests after ``skip``."""
+    action = timeline.actions[0]
+    points = [
+        (offered, mean, (p50, p95, p99))
+        for t, offered, mean, p50, p95, p99 in zip(
+            timeline.times_s, action.offered_per_s, action.mean_ms, action.p50_ms, action.p95_ms,
+            action.p99_ms, strict=True,
+        )
+        if t >= skip
+    ]  # fmt: skip
+    count = sum(offered for offered, _, _ in points)
+
+    def until(level: float) -> float:
+        low, high = 0.0, 4 * max(p99 for _, _, (_, _, p99) in points)
+        for _ in range(40):
+            middle = (low + high) / 2
+            under = sum(offered * _under(middle, levels) for offered, _, levels in points) / count
+            low, high = (middle, high) if under < level else (low, middle)
+        return high
+
+    mean = sum(offered * mean for offered, mean, _ in points) / count
+    return {"mean": mean, "p50": until(0.5), "p95": until(0.95)}
+
+
+def _under(time_ms: float, levels: tuple[float, float, float]) -> float:
+    """Return the share of requests under a time, from three percentiles.
+
+    Between them, what is left falls off like an exponential.
+    """
+    p50, p95, p99 = levels
+    if time_ms <= p50:
+        return 0.5 * time_ms / p50
+    if time_ms <= p95:
+        return 1 - 0.5 * 0.1 ** ((time_ms - p50) / max(p95 - p50, 1e-9))
+    return 1 - 0.05 * 0.2 ** ((time_ms - p95) / max(p99 - p95, 1e-9))
+
+
 def rest(stack: Stack) -> None:
     """Wait until the containers have nothing left to do, a minute at the most."""
     for _ in range(60):
@@ -254,12 +356,10 @@ def rest(stack: Stack) -> None:
     raise RuntimeError("the system does not come to rest")
 
 
-def cost_of(runner: Runner, seconds: float) -> Cost:
-    """Measure what one request costs, at a load that leaves most of the time idle."""
+def cost_of(runner: Runner, seconds: float, predictor: Predictor) -> Cost:
+    """Measure what one request costs, at a load that leaves some of the time idle."""
     stack, case = runner.stack, runner.case
     runner.play(case.low_rate, 2, 1)
-    if case.cache_mb:  # fill the cache first; what is measured is a cache in use
-        runner.play(case.low_rate, seconds * 6, 3)
     rest(stack)
 
     before = stack.cpu_ms("api"), stack.cpu_ms("db")
@@ -285,9 +385,30 @@ def cost_of(runner: Runner, seconds: float) -> Cost:
     if case.path == "/cached":
         # Hits are most of the requests; the middle one shows the CPU time and the way.
         return Cost(api, db, max(0.0, sample.quantile((1 - share) / 2) - api), share)
-    # The median hardly sees the few requests that queued behind another one.
-    typical = sample.quantile(0.5) if case.path == "/slow" else sample.quantile(0.5) / 0.92
-    return Cost(api, db, max(0.0, typical - api - db), 1.0, ready)
+    cost = Cost(api, db, 0.0, 1.0, ready)
+    if case.workers:
+        return replace(cost, wait_ms=max(0.0, sample.quantile(0.5) / 0.92 - api))
+    return replace(
+        cost, wait_ms=waited(case, cost, sample.offered, sample.quantile(0.5), predictor)
+    )
+
+
+def waited(case: Case, cost: Cost, rate: float, median: float, predictor: Predictor) -> float:
+    """Return the time of a request that is neither CPU time nor a queue, in milliseconds.
+
+    Also at a low load some requests queue behind another one: with 15 ms of CPU time and 30
+    requests a second the database is half full. So the wait is what the median has on top of the
+    CPU times, their variation and the queues they make.
+    """
+    wait = max(median - cost.api_ms - cost.db_ms, 0.0)
+    for _ in range(12):
+        found = predictor.latency(definition(case, replace(cost, wait_ms=wait), rate))["p50"]
+        if found is None:
+            raise RuntimeError(f"{case.path} is full at {rate} requests a second")
+        before, wait = wait, max(wait + median - found, 0.0)
+        if abs(wait - before) < 0.01:
+            break
+    return wait
 
 
 def definition(
@@ -306,10 +427,15 @@ def definition(
         return _queue_definition(case, cost, rate, grows=grows)
     steps: list[dict[str, object]] = [{"do": "compute", "time": f"{cost.api_ms:.4f}ms"}]
     way = cost.wait_ms
+    # Only the work that is asked for varies, not what every request needs besides.
+    burnt = float(case.env.get("CPU_MS", "0")) if case.path in ("/cpu", "/page", "/cached") else 0.0
+    varies = (
+        max(SPREAD * min(burnt / cost.api_ms, 1.0), LEAST_SPREAD) if cost.api_ms > 0 else SPREAD
+    )
     query = {"do": "compute", "to": "aws_instance.db", "time": f"{cost.db_ms:.4f}ms"}
     if case.path == "/slow":  # its wait is the query, which holds a connection
         way = 1.0
-        held = f"{cost.db_ms + cost.wait_ms - way:.4f}ms"
+        held = f"{max(cost.db_ms + cost.wait_ms - way, 0.0):.4f}ms"
         steps.append({"do": "db_read", "to": "aws_instance.db", "wait": held})
     elif case.path == "/cached":
         steps.append({**query, "share": cost.missed if missed is None else missed, "on_miss": True})
@@ -323,12 +449,13 @@ def definition(
             "target": "aws_instance.api",
             "vcpus": min(case.api_cpus, 1.0),
             "order": "in_order",
-            "variability": SPREAD,
+            "variability": round(varies, 3),
             "connections": [{"to": "aws_instance.db", "per_instance": case.pool}],
         },
         {"target": "aws_instance.db", "vcpus": case.db_cpus, "variability": SPREAD},
     ]
-    return _document(rate, request, runtime, 0.3)
+    # A query that sleeps always takes as long; the way through the kernel does not.
+    return _document(rate, request, runtime, LEAST_SPREAD if case.path == "/slow" else 0.3)
 
 
 def _queue_definition(case: Case, cost: Cost, rate: float, *, grows: bool) -> str:
@@ -453,6 +580,7 @@ def figures(sample: Sample, waited: float) -> dict[str, float]:
         "p50": sample.quantile(0.5),
         "p95": sample.quantile(0.95),
         "per_s": sample.per_s,
+        "missed_per_s": sample.missed_within / sample.seconds,
         "offered": sample.offered,
         "waited": waited,
         "generator_late": sample.late_ms,
@@ -473,7 +601,7 @@ def measure(
         case.api_cpus, case.db_cpus, env, parent, workers=case.workers, cache_mb=case.cache_mb
     ) as stack:
         runner = Runner(stack, case, watch, options)
-        cost = cost_of(runner, options.seconds * 2)
+        cost = cost_of(runner, options.seconds * 2, predictor)
         print(f"{case.name}: {cost}", file=sys.stderr)  # noqa: T201
         if growing:
             limit, capacity = full_at(predictor.ask(definition(case, cost, 1.0)), 1.0)
@@ -484,7 +612,7 @@ def measure(
     if growing:
         # Each run starts with the first workers again.
         result.burst = growth(case, cost, result.predicted_per_s, predictor, options, parent)
-    result.disturbed = runner.disturbed
+    result.disturbed, result.runs = runner.disturbed, runner.kept
     return result
 
 
@@ -499,6 +627,10 @@ def _steps(
     def flood(n: int) -> dict[str, float]:
         found = runner.steady(capacity * 1.4, options.seconds * 0.7, 50 + n)
         then = definition(case, costs_now(case, cost, found), 1.0)
+        if case.path == "/cached":
+            # What the cache answers never waits for the database, so with a load that is too much
+            # more is answered than the database allows for: count what it does itself.
+            found["per_s"] = found["missed_per_s"] / found["missed"]
         found["full_at"] = full_at(predictor.ask(then), 1.0)[1]
         found["ratio"] = found["full_at"] / found["per_s"]
         return found
@@ -518,12 +650,19 @@ def _steps(
             load = given(asked.load)
             entry = load.latency[0]
             found["share"] = found["offered"] / full_at(asked, found["offered"])[1]
-            for key, value in (
-                ("mean", entry.mean_ms),
-                ("p50", entry.p50_ms),
-                ("p95", entry.p95_ms),
-            ):
-                found[f"predicted_{key}"] = value or float("inf")
+            steady_ms = {"mean": entry.mean_ms, "p50": entry.p50_ms, "p95": entry.p95_ms}
+            whole = lasting(options.seconds, share) + options.warm
+            flat: dict[str, object] = {
+                "kind": "points", "points": [(0, 1.0), (whole, 1.0)],
+                "step": max(1.0, math.ceil(whole / 250)),
+            }  # fmt: skip
+            followed = together(
+                over_time(case, now, found["offered"], flat, runner.paces, predictor), options.warm
+            )
+            for key, value in steady_ms.items():
+                # At one speed, as the tables of the app say it, and at the speeds of the run.
+                found[f"steady_{key}"] = value or float("inf")
+                found[f"predicted_{key}"] = followed[key]
                 found[f"ratio_{key}"] = found[f"predicted_{key}"] / found[key]
             low, high = entry.p95_low_ms, entry.p95_high_ms
             if low is not None and high is not None:
@@ -643,7 +782,7 @@ def burst(runner: Runner, cost: Cost, capacity: float, predictor: Predictor) -> 
             lambda: runner.play_changing(rate, capacity * top, whole, 200 + n, 1.0)
         )
         now = costs_now(case, cost, spent)
-        timeline = given(predictor.ask(definition(case, now, usual), profile).timeline)
+        timeline = over_time(case, now, usual, profile, runner.paces, predictor)
         means = timeline.actions[0].mean_ms
         late = 3 * (now.api_ms + now.db_ms + now.wait_ms) + 200
         return {

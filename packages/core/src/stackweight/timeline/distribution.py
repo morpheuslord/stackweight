@@ -27,6 +27,7 @@ __all__ = [
     "Mixed",
     "Part",
     "Sum",
+    "Transform",
     "fitted_percentile",
     "gamma_quantile",
     "gamma_quantiles",
@@ -144,12 +145,13 @@ class Delayed:
     """A wait: none, or an exponential time (:class:`~stackweight.timeline.queueing.Wait`).
 
     With another ``spread`` (squared coefficient of variation) those that wait do so for a gamma
-    time.
+    time. When more is known about it, ``shape`` is the transform of that time over its average.
     """
 
     chance: float
     mean_if_waiting: float
     spread: float = 1.0
+    shape: Transform | None = None
 
     @property
     def mean(self) -> float:
@@ -170,6 +172,8 @@ class Delayed:
     def transform(self) -> Transform | None:
         """Return the transform of the mixture."""
         chance, mean, none = self.chance, self.mean_if_waiting, 1 - self.chance
+        if (shape := self.shape) is not None and mean > 0:
+            return lambda s: none + chance * shape(s * mean)
         if self.spread == 1.0 or mean <= 0:
             return lambda s: none + chance / (1 + s * mean)
         waited = Gamma(mean, self.spread * mean * mean).transform()

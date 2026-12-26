@@ -20,6 +20,7 @@ from stackweight.timeline.queueing import (
     settle,
     wait_scv,
 )
+from stackweight.timeline.system import _alike
 from stackweight.timeline.uneven import finished, phases
 
 
@@ -256,3 +257,26 @@ def test_a_queue_that_fills_fast_refuses_nothing_before_it_is_full() -> None:
         moved = settle(partial(in_system, 1), present, 60.0, 20.0, step, 400.0)
         assert moved.refused < 0.6
         present = moved.present
+
+
+def test_a_queue_that_shrinks_is_as_uncertain_as_it_was() -> None:
+    """It was long by chance, so half an hour later nobody knows its length any better."""
+    before = in_system(1, 0.97)
+    moved = settle(partial(in_system, 1), before, 0.8, 1.0, 20.0, wobbled=1.0)
+    assert in_system(1, 0.8) < moved.present < before
+    assert moved.wobble is not None
+    assert moved.wobble > 0.9
+    # What an overload has left is there for sure.
+    left = settle(partial(in_system, 1), 1000.0, 0.8, 1.0, 20.0, wobbled=0.05)
+    assert left.wobble is not None
+    assert left.wobble < 0.1
+
+
+def test_queues_of_about_the_same_length_are_followed_as_one() -> None:
+    """A group that adds an instance every few seconds would otherwise have hundreds."""
+    each = [(1.0, 100.0 + n) for n in range(400)]
+    found = _alike(each, 25.0)
+    assert len(found) == 16
+    assert sum(count for count, _ in found) == 400
+    waiting = sum(count * present for count, present in found)
+    assert waiting == pytest.approx(sum(count * present for count, present in each))

@@ -58,6 +58,16 @@ Coffman, Muntz and Trotter (1970) for one CPU, carried over to several and to ot
 `order: in_order` changes a group to first come, first served, which fits a program with one
 event loop.
 
+Served in order, work of very different sizes waits less on several CPUs than the formula above says.
+While a heavy request runs on one of four CPUs, the quick ones still have three. Everybody waits only
+when several heavy requests run at the same moment. So the work is split into quick and heavy requests,
+and the chances of every number of waiting requests are worked out together with the number of CPUs
+that heavy ones hold (the M/H2/c queue, solved with Neuts' matrix-geometric method, 1981). The average,
+the square and the cube of the wait come from it. For work that varies less than an exponential time
+the result is made shorter: with a short line by the time until the first of the CPUs is free, with
+a long one by `(1 + Cs²) / 2`. With one CPU the whole distribution is that of Pollaczek and Khinchine.
+Beyond 12 CPUs the gain is taken to be that of 12.
+
 ### A CPU limit
 
 A container with a limit of half a CPU is not half as fast. Linux lets it run at full speed, on as
@@ -66,8 +76,17 @@ many CPUs as it has threads, until it has used 50 ms of CPU time within
 begin. At a low load a request is not slowed at all; a burst stops dead. This applies to pods with
 a CPU limit and to ECS tasks with a CPU size. What one period cannot do is carried to the next
 (Lindley's recursion); Spitzer's identity (1956) gives the chance and the average of what is
-carried, and from that follow how many requests stand still and for how long. Work that runs through
-many periods is never delayed more than by a CPU as slow as the limit, which is the upper bound.
+carried. One period is then followed from its start: when its CPU time is used up, how long nothing
+runs after that, and how much work stands still. Requests that all start again when a period begins
+share the CPUs of the machine, which are taken to be four (`container.machine_vcpus`) or twice the
+limit.
+
+A request is held up in three ways. It may arrive while nothing runs and wait for the next period. It may
+be longer than the CPU time of a period, and then it is stopped also when nobody else is there: 120 ms of
+work take three periods with half a CPU. And others may use the CPU time with it, so that it is stopped
+more often, the longer it is and the more there are. So most requests are not held up by others at all,
+and a few stand still for many periods; the percentiles come from the three together. Work that runs
+through many periods is never delayed more than by a CPU as slow as the limit, which is the upper bound.
 
 It takes for granted that requests run in parallel, on threads or processes. A program with one
 event loop can't use more than one CPU at a time: set `order: in_order` for it.
@@ -106,6 +125,23 @@ Three things are added to the textbook network:
 Instances that take their work from a queue serve one line together, because whoever is free takes
 the next message. Requests that a balancer hands out wait at the instance they were given to.
 
+### Messages taken in batches
+
+A worker that takes ten messages at once (`runtime.batch`) works on them one after the other. Those at
+the end of its batch wait although another worker may have nothing to do, so with the same number of
+messages there fewer workers are busy. The messages still come and go one by one, so the queue stays a
+birth and death process; what changes is how many workers are busy with `n` messages there. That comes
+from a chain over the messages there, the busy workers and the messages in line, with the sizes of the
+batches that come out of it. What each worker has left is not followed one by one: it is taken from
+those sizes, so that the wait by Little's law and the wait from what is ahead of a message agree. Up to
+8 workers and batches of 16 are followed. For more workers the figures go with the square root of
+their number (Halfin and Whitt, 1981); larger batches behave almost the same below 95% load.
+
+With 4 workers and batches of 10 at 85% load a message takes about 16% longer on average than with one
+message at a time. At low load most batches hold one message and nothing changes. The most the workers
+carry stays the same. When a batch is finished only as a whole (`done: together`, and always for a
+Lambda function), each message also waits for those after it.
+
 A limit on requests at once is the first to be full when its places run out with the queues there
 are, more than 3% before anything the requests wait for is full itself. Otherwise that thing is
 what fills the places, and it is named.
@@ -122,13 +158,15 @@ gets its share of what the database can do.
 
 An action's response time is the sum of its parts: the way to the handler, the wait for a place,
 CPU work, each call with its wait, and the queueing at each busy limit. Steps with `alongside`
-take the slowest of the group. A part with a `share` counts for that part of the requests.
+take the slowest of the group. A part with a `share` counts for that part of the requests. Steps with
+`on_miss` go together: a request that misses takes all of them, one that finds its answer none.
 
 Percentiles do not add up, so the whole distribution is combined: each part has a known Laplace
 transform, their product is inverted numerically (Abate and Whitt's Euler method), and the
 median, 95th and 99th percentile are read from the result. In a simulation, where this would be
 done at every step, a gamma distribution with the same average and variance is used instead, moved
-a third of the way to a lognormal one where times vary more than an exponential one does.
+a third of the way to a lognormal one where times vary more than an exponential one does. Where a cache
+answers some requests, hits and misses each get a curve of their own.
 
 `LoadResult.latency` holds these figures at average and at peak load. A limit over 100% has no
 steady state: the times are `null` and `limited_by` names the limit.
@@ -138,15 +176,24 @@ steady state: the times are `null` and `limited_by` names the limit.
 Close to full, a queue lives from chance. Two measurements of the same system at 95% can differ by
 half. Where something on an action's way is more than 85% busy, the result therefore says
 `certain: false` and gives a low and a high end as well. Eight of ten measurements of ten minutes
-should fall between them. The width has two parts for the time spent queueing, and one for all of it:
+should fall between them. Four things make a measurement differ from the figure:
 
-- chance: a relative standard deviation of `2 sqrt((Ca² + Cs²) / 2) / ((1 - p) sqrt(n))` for `n`
-  requests at one instance (Whitt, 1989, "Planning queueing simulations");
+- chance over a long time: a relative standard deviation of `2 sqrt((Ca² + Cs²) / 2) / ((1 - p) sqrt(n))`
+  for `n` requests at one instance (Whitt, 1989, "Planning queueing simulations"), which grows with
+  requests of very different sizes;
+- chance over a short time: requests that share a queue are not independent. When ten minutes hold few
+  requests, they all meet about the same queue, and the measurement varies as much as
+  [the part of the queue that is chance](#a-queue-that-is-nearly-full). In between, the variation
+  falls as the queue is replaced by others. Several instances with a queue each even it out;
 - the model's own error against simulated systems this busy: 8%, or 20% while a backlog grows;
 - counting: the 95th percentile of `n` requests has a relative standard deviation of `sqrt(19 / n) / 3`
-  and their average one of `1 / sqrt(n)`, which matters when only a few requests come in ten minutes.
+  and their average one of `1 / sqrt(n)`.
 
-The first is never more than [the part of the queue that is chance](#a-queue-that-is-nearly-full).
+The time spent queueing is taken to vary like a gamma time with these together, so a range of few
+requests is not even: most measurements are shorter than the figure, a few much longer. The 95th
+percentile of all moments contains the longest queues, which most measurements of ten minutes never
+meet. For those it is a third of it in a line served in order, and three quarters on a shared CPU. A
+point of a chart that stands for several steps has the lowest and the highest end of them.
 
 It was checked on 60 random systems at 85% to 96% busy: 86% of the averages and 83% of the 95th
 percentiles of single runs were inside. The range does not cover what the definition gets wrong:
@@ -165,6 +212,15 @@ then deletes them. Topics and
 event buses that deliver by themselves count only what is sent to them. Without `wait: true` the
 sender's response time has none of it. With it, the time of the work is added: `times` / `batch` runs one
 after the other, for the `share` of events that hand any over.
+
+Work that somebody waits for is a call, however many deployments and clouds are between the two. So:
+
+- its time is the one it takes now, with every queue it meets, and not the one it takes at rest;
+- what the sender refuses never asks for it, and what the sender tries again asks again;
+- when it fails, the sender's request fails, and a full queue refuses instead of waiting for ever;
+- with a limit on requests at once at the sender, never more than those are at the services behind it.
+
+It gives the same figures as the same work written as steps of one request.
 
 Work that one event hands over comes all at once. Ten jobs from one upload wait for each other even when
 the workers are idle most of the time. With `n` jobs at a time the number `j` in the system has the
@@ -245,8 +301,8 @@ comes too late, and the overload lasts long after the load is back to normal.
 
 ### Autoscaling
 
-A rule reads the average metric once per period (the length of a queue at that moment), sees it
-`delay` seconds later, and acts after `points_out` readings over the target. New instances serve `ready_after` seconds after their
+A rule reads the average metric once per period (for a queue the messages in line at that moment,
+without those being worked on), sees it `delay` seconds later, and acts after `points_out` readings over the target. New instances serve `ready_after` seconds after their
 launch and are paid for from the launch. For target tracking the wanted count is
 `instances * metric / target`, rounded up. A CPU cannot be more than 100% busy, so with a target of 50% one
 decision at most doubles a group, however large the load is. That is why spikes outrun it.
@@ -266,9 +322,17 @@ decision at most doubles a group, however large the load is. That is why spikes 
 | DynamoDB | Provisioned, with or without auto scaling, or on-demand | 5 minutes of unused capacity saved; auto scaling after 2 minutes; on-demand serves twice its last peak at once |
 | Cosmos DB containers | `throughput` or the autoscale maximum | Reads and writes draw on the same request units, sized by the item; no saved capacity. A container that uses its database's throughput is a gap |
 
-When instances join a group that has a backlog, new requests are shared by all of them, but
-requests that already wait stay where they are, as behind a load balancer. Work from a queue is
-taken by whoever is free.
+When instances join a group that has a backlog, every one gets as many of the new requests, but
+requests that already wait stay where they are, as behind a load balancer. So the first ones stay
+full and may go on refusing while the new ones have room: their queues are followed apart until both
+are as long. Work from a queue is taken by whoever is free.
+
+**Chance adds instances too.** With few requests the CPU use of a quarter of a minute is not that of the
+hour: its relative variance is `(1 + Cs²)` over the number of requests in it. Two pods that need 48% on
+average, with a target of 50%, pass 55% in one reading of thirty. That adds a pod, and because the
+highest reading of the last five minutes decides when pods go, it stays. So an instance is added when a
+reading over the target is more likely than not in the time the rule looks back, and one is only taken
+away when the highest reading to expect in that time allows it.
 
 Not modelled: scheduled actions, predictive scaling, spot interruptions, Karpenter or cluster
 autoscaler choices between machine types, connections per target of a network load balancer,
@@ -300,11 +364,22 @@ until they are down to the usual share, where the cache is full (Che, Tung and W
 chosen so that 95% of the hits are back after `warms_in` at the average load. So the keys asked for
 most are back within seconds and the rare ones take the rest of the time.
 
-A key is back when the answer of the first request that missed it is back. At any moment the cache
-holds what was asked for by the requests that have been answered: the model counts back from now by as
-many misses as still wait for their answer. A database that can't keep up therefore keeps the cache
-empty for longer, and what is refused fills nothing. The first seconds decide how bad it gets, so
-steps are split into parts as short as a tenth of the time the cache has been filling.
+A key is back when the first answer to any request that missed it is back. What is refused fills
+nothing, and what is let in counts from the moment its answer comes:
+
+- Queries that wait in line for a connection, or for a database that takes them one by one, are
+  answered in the order they came. The model counts back from now by as many misses as stand in line.
+- Queries that share a CPU are each as likely as the others to end next, however late they came. In a
+  short time `t` a share of `answers per second * t / queries under way` of them ends.
+
+So a database that can't keep up keeps the cache empty for longer. But it does not stay empty for
+ever: a popular key is asked for again and again, and one query that gets through and is quick is
+enough to bring it back. The first seconds decide how bad it gets, so steps are split into parts as
+short as a tenth of the time the cache has been filling.
+
+Response times are those of the requests that are answered. When the database refuses two queries of
+three, everyone who finds the answer in the cache is still answered at once, so fewer of the answers
+are ones that waited.
 
 The steps with `on_miss` are then taken by more requests, with all that follows for connections and
 response times. Only the requests that take such a step need a connection for it. `events`
@@ -429,6 +504,7 @@ result lists the ones it used under `assumptions`.
 | `cluster_autoscaler.scan_s` | How often it looks for pods without a node | 10 s | [documented](https://docs.aws.amazon.com/eks/latest/best-practices/cas.html), read 2026-12-25 |
 | `cluster_autoscaler.unneeded_s` | How long a node must be unneeded before it is removed | 600 s | [documented](https://learn.microsoft.com/en-us/azure/aks/cluster-autoscaler), read 2026-12-25 |
 | `container.cpu_period_ms` | Time in which a container may use its CPU limit before it is paused | 100 ms | [documented](https://docs.kernel.org/6.16/scheduler/sched-bwc.html), read 2026-12-25. the Linux kernel's default period |
+| `container.machine_vcpus` | CPUs of the machine under a container with a CPU limit | 4 vCPUs | assumed. small machines for containers have 2 to 8; twice the limit when that is more |
 | `cosmos.read_ru_100kb` | Request units to read an item of 100 KB | 10 RU | [documented](https://learn.microsoft.com/en-us/azure/cosmos-db/key-value-store-cost), read 2026-12-25. without indexing, at session consistency or weaker |
 | `cosmos.read_ru_1kb` | Request units to read an item of 1 KB | 1 RU | [documented](https://learn.microsoft.com/en-us/azure/cosmos-db/key-value-store-cost), read 2026-12-25. without indexing, at session consistency or weaker |
 | `cosmos.write_ru_100kb` | Request units to write an item of 100 KB | 50 RU | [documented](https://learn.microsoft.com/en-us/azure/cosmos-db/key-value-store-cost), read 2026-12-25. without indexing, at session consistency or weaker |

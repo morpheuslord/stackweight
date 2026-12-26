@@ -13,15 +13,18 @@ import math
 from collections import deque
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
+from itertools import accumulate
 from typing import Final
 
 from stackweight.timeline.ahead import look_ahead
-from stackweight.timeline.distribution import gamma_share, time_quantiles
+from stackweight.timeline.distribution import gamma_share, percentiles, time_quantiles
 from stackweight.timeline.facts import value_of
+from stackweight.timeline.hits import halves_of
 from stackweight.timeline.model import LoadModel, Pool
 from stackweight.timeline.nodes import ClusterNodes, Share
 from stackweight.timeline.profiles import Curve
 from stackweight.timeline.refill import Refill
+from stackweight.timeline.respond import distribution
 from stackweight.timeline.retrying import Retries
 from stackweight.timeline.scaler import Change, Hosts, Room, Scaler
 from stackweight.timeline.schema import ColdCacheDef
@@ -77,6 +80,8 @@ class Series:
         cold: Share of requests that start a new environment, by pool.
         wobble: How much of the queue at each station is chance.
         door_wobble: The same of the queue for a place, by pool.
+        beside: By action, for each of its parts that shares a CPU: the share of the answered
+            requests that had it, and how long it took them in milliseconds.
     """
 
     offered: list[list[float]]
@@ -102,6 +107,7 @@ class Series:
     cold: dict[int, list[float]]
     wobble: list[list[float]]
     door_wobble: list[list[float]]
+    beside: dict[int, list[list[tuple[float, float]]]]
 
     @property
     def by_action(self) -> list[tuple[list[float], ...]]:
@@ -149,7 +155,28 @@ class Series:
             cold={p: [] for p in elastic},
             wobble=per(stations),
             door_wobble=per(pools),
+            beside={i: [[] for _ in legs] for i, legs in _side_by_side(model).items()},
         )
+
+
+def _side_by_side(model: LoadModel) -> dict[int, list[int]]:
+    """Return the legs of each action whose work shares a CPU with that of the others.
+
+    Those of a pool with limited workers are left out: its crowd stays outside.
+    """
+    out: dict[int, list[int]] = {}
+    for i, action in enumerate(model.actions):
+        if not action.external or action.handler < 0:
+            continue
+        if model.pools[action.handler].workers is None:
+            legs = [
+                n for n, leg in enumerate(action.legs)
+                if leg.station >= 0 and model.stations[leg.station].order != "in_order"
+                and model.stations[leg.station].kind == "queue"
+            ]  # fmt: skip
+            if legs:
+                out[i] = legs
+    return out
 
 
 def _changes(model: LoadModel, station: int) -> bool:
@@ -266,6 +293,8 @@ class _Simulation:
         self.last: tuple[list[float], Outcome] | None = None
         self.recorded: list[tuple[tuple[float, ...], tuple[float, ...]] | None]
         self.recorded = [None] * len(model.actions)
+        self.beside = _side_by_side(model)
+        self.shapes: dict[tuple[int, int, int], list[float]] = {}
 
     def _room(self, p: int, pool: Pool) -> Room | None:
         """Return the machines a pool's instances need: its own, or a cluster's nodes."""
@@ -291,15 +320,15 @@ class _Simulation:
         ]
         self._starved(attempts)
         for scaler in self.scalers.values():
-            scaler.arrive(now)
+            scaler.arrive(now, step)
         for p, scaler in self.scalers.items():
             self.fleet[p] = scaler.ready
         for p, (nodes, i) in self.node_pools.items():
-            nodes.arrive(now)
+            nodes.arrive(now + step / 2)
             system.ready[p] = float(nodes.ready[i])
             system.worker_use[p] = nodes.pressure(i)
         for s, scaler in self.tables.items():
-            scaler.arrive(now)
+            scaler.arrive(now, step)
             system.capacity[s] = scaler.ready
         self._prepare(now, attempts, step)
         offered = [a + o / step for a, o in zip(attempts, self.owed, strict=True)]
@@ -312,7 +341,8 @@ class _Simulation:
             outcome = self._step(offered, step)
         self._owe(offered, step)
         for p, scaler in self.scalers.items():
-            scaler.observe(end, step, self._metric(p, scaler, outcome, offered))
+            metric = self._metric(p, scaler, outcome, offered)
+            scaler.observe(end, step, metric, self._uneven(p, scaler, offered))
         for s, scaler in self.tables.items():
             used = system.used[s] / system.capacity[s] * 100 if system.capacity[s] else 0.0
             wanted = system.use[s] * 100
@@ -341,15 +371,16 @@ class _Simulation:
         while ends - since > 1e-6 * step:
             part = max((refill.done + refill.late) * _FINER, step / _FINEST)
             part = min(part, ends - since)
-            system.warmth = refill.cold(since, part)
+            system.warmth = refill.cold(part)
             if system.warmth < 1e-3:
                 system.warmth = 0.0
                 if since == ends - step:  # as good as new
                     part = step
             each.append((part / step, system.step(offered, part)))
             since += part
-            waiting, missed, let_in = system.misses(attempts)
-            refill.let_in(since, part * let_in, part * missed, waiting)
+            found = system.misses(attempts)
+            refill.let_in(since, part * found.let_in, part * found.coming,
+                          found.in_line, found.at_work)  # fmt: skip
         return each[0][1] if len(each) == 1 else _joined(each)
 
     def _step(self, offered: list[float], step: float) -> Outcome:
@@ -364,7 +395,7 @@ class _Simulation:
             *system.capacity, *system.credits, *system.level, *system.crowd, *system.inside,
         ]  # fmt: skip
         last = self.last
-        if last is not None and _same(state, last[0]):
+        if last is not None and not any(system.older) and _same(state, last[0]):
             kept = last[1]
             return Outcome(list(kept.served), list(kept.kept), list(kept.mean),
                            list(kept.variance))  # fmt: skip
@@ -546,7 +577,22 @@ class _Simulation:
             return arriving / max(warm, 1e-9)
         if name == "concurrency":
             return sum(outcome.served[i] * system.inside[i] / 1000 for i in here) / max(ready, 1e-9)
-        return self._waiting(p) / max(ready, 1e-9)
+        waiting = self._waiting(p)
+        if pool.workers is not None:  # a queue doesn't count the messages that are worked on
+            waiting -= system.occupied[p] * pool.workers * ready
+        return max(waiting, 0.0) / max(ready, 1e-9)
+
+    def _uneven(self, p: int, scaler: Scaler, offered: Sequence[float]) -> float:
+        """Return the relative variance by chance of a second of the CPU's use.
+
+        The work that comes in a time is a sum over random requests, so its variance is their
+        number times the average square of their work.
+        """
+        cpu = self.model.pools[p].cpu
+        if cpu is None or scaler.rule.metric != "cpu" or self.system.use[cpu] >= 1:
+            return 0.0
+        visits, _, spread = self.model.stations[cpu].mixed(list(offered))
+        return (1 + spread) / visits if visits > 0 else 0.0
 
     def _waiting(self, p: int) -> float:
         """Return the events waiting for a pool."""
@@ -586,6 +632,10 @@ class _Simulation:
                 last = self.recorded[i] = (asked, self._figures(i, *asked))
             for column, value in zip(columns, last[1], strict=True):
                 column.append(value)
+        for i, parts in self.beside.items():
+            times = system.leg_times(i, parts)
+            for leg, each in zip(series.beside[i], times, strict=True):
+                leg.append(each)
         for p, pool in enumerate(self.model.pools):
             scaler = self.scalers.get(p)
             series.ready[p].append(system.ready[p])
@@ -637,12 +687,39 @@ class _Simulation:
         """Return an action's figures of one step, in the order of :attr:`Series.by_action`."""
         limit = self.system.patience_s * 1000
         if not self.model.actions[i].external:
-            return base, offered, served, 0.0, mean, *time_quantiles(mean, spread, _LEVELS)
+            return base, offered, served, 0.0, mean, *self._levels(i, mean, spread)
         failing = (1 - kept) ** (self.retries + 1)
         if mean > limit:
             mean, spread = limit, 0.0
-        within = (min(q, limit) for q in time_quantiles(mean, spread, _LEVELS))
+        within = (min(q, limit) for q in self._levels(i, mean, spread))
         return base, offered, base * (1 - failing), failing, mean, *within
+
+    def _levels(self, i: int, mean: float, spread: float) -> list[float]:
+        """Return the percentiles of a time with this average and variance.
+
+        The two say enough of most times. Not of a few long waits among many short times, behind a
+        heavy request or at a CPU limit. There the whole distribution is worked out for some of the
+        moments, and those like them are taken to be off by as much.
+        """
+        found = time_quantiles(mean, spread, _LEVELS)
+        if spread <= 0:
+            return found
+        system, action = self.system, self.system.seen[i]
+        if not any(
+            leg.station >= 0
+            and (system.busy[leg.station].pauses or system.busy[leg.station].wait_shape)
+            for leg in action.legs
+        ):
+            halves = halves_of(action, i, self.model.stations, system.conditions())
+            return found if halves is None else halves.quantiles(mean, _LEVELS)
+        like = (i, round(10 * math.log(mean)), round(10 * math.log(spread)))
+        off = self.shapes.get(like)
+        if off is None:
+            whole = distribution(action, i, self.model.stations, system.conditions())
+            known = time_quantiles(whole.mean, whole.variance, _LEVELS)
+            real = percentiles(whole, _LEVELS)
+            off = self.shapes[like] = [a / max(b, 1e-9) for a, b in zip(real, known, strict=True)]
+        return list(accumulate((a * b for a, b in zip(found, off, strict=True)), max))
 
 
 def simulate(
