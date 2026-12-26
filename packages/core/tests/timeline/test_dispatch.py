@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import replace
+from itertools import pairwise
 
 import pytest
 from hypothesis import given, settings
@@ -39,6 +40,7 @@ CASES = {
     "few places, in turn": Fleet((4,), places=8, pause=0.15, algorithm="round_robin"),
     "few places, fewest requests": Fleet((4,), places=8, pause=0.15, algorithm="least"),
     "a CPU limit, fewest requests": Fleet((3,), cpus=8, limit=1.0, work=0.1, algorithm="least"),
+    "a CPU limit, in turn": Fleet((3,), cpus=8, limit=2.0, work=0.1, algorithm="round_robin"),
     "a zone with one, a zone with three": Fleet(
         (3, 1), algorithm="round_robin", balancers=2, cross_zone=False
     ),
@@ -62,6 +64,17 @@ def test_response_times_agree_with_the_simulator(name: str, load: float) -> None
     found = times_of(fleet, rate)
     assert found.mean_ms == pytest.approx(mean * 1000, rel=0.15)
     assert found.p95_ms == pytest.approx(high * 1000, rel=0.15)
+
+
+@pytest.mark.parametrize("name", [name for name, fleet in CASES.items() if not fleet.clients])
+def test_response_times_rise_without_jumps(name: str) -> None:
+    """Clients that stay are left out: how even they are depends on the rate, and so the limit."""
+    fleet = CASES[name]
+    full = breaks_at(fleet)
+    slack = [0.3 * 0.9**n for n in range(24)]  # each a tenth closer to full than the last
+    found = [times_of(fleet, full * (1 - x)).mean_ms or 0.0 for x in slack]
+    for before, after in pairwise(found):
+        assert before < after < 1.13 * before
 
 
 @pytest.mark.parametrize("servers", [1, 2, 8, 32])

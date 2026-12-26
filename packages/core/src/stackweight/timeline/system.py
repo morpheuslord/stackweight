@@ -937,11 +937,9 @@ class System:
             level = partial(_level_handed, level, cpus, rates, hand)
             against = compared(rates, hand, min(demanded, 0.999))
         elif hand is not None and gaps < 1:
-            shared = station.order == "shared"
-            against = regular(gaps, spread, servers, min(demanded, 0.999), shared=shared)
-            if sliced:  # its formula takes arrivals at random
-                against = against._replace(waiting=against.waiting * (gaps + spread) / (1 + spread))
-            level = partial(_level_in_turn, level, cpus, gaps, spread, against)
+            even = partial(_evenly, gaps, spread, servers, station.order == "shared", sliced)
+            against = even(min(demanded, 0.999))
+            level = partial(_level_in_turn, level, cpus, even, against)
         over = False
         room = _room(pool, servers)
         refused, wobble = 0.0, None
@@ -2049,11 +2047,20 @@ def _level_handed(
     return busy + (level(use) - busy) * compared(rates, hand, use).waiting
 
 
+def _evenly(
+    gaps: float, spread: float, servers: int, shared: bool, sliced: bool, use: float
+) -> Regular:
+    """Compare the queue of an instance that gets its requests in turn with one at random."""
+    found = regular(gaps, spread, servers, use, shared=shared)
+    if sliced:  # its formula takes arrivals at random
+        return found._replace(waiting=found.waiting * (gaps + spread) / (1 + spread))
+    return found
+
+
 def _level_in_turn(
     level: Callable[[float], float],
     servers: float,
-    gaps: float,
-    spread: float,
+    even: Callable[[float], Regular],
     now: Regular,
     use: float,
 ) -> float:
@@ -2066,8 +2073,7 @@ def _level_in_turn(
     if use < _QUIET:
         return busy + waiting * now.waiting
     # A queue that has grown is as long as one at a higher use, whose gaps matter less.
-    later = regular(gaps, spread, max(round(servers), 1), use, shared=False).waiting
-    return busy + waiting * max(now.waiting, later)
+    return busy + waiting * max(now.waiting, even(use).waiting)
 
 
 def _in_turn(gaps: float, hand: Hand, use: float) -> float:
