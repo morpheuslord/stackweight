@@ -87,13 +87,13 @@ export function CodeTab({ projectId, from, to }: { projectId: string; from: Side
 function File({ file }: { file: CodeFile }) {
   return (
     <section className="hx-file">
-      <h3>
+      <h2>
         <span>
           {file.path}
           {NEW[file.status]}
         </span>
         <Delta value={file.usd ?? 0} className={file.usd === null ? "hidden" : ""} />
-      </h3>
+      </h2>
       {file.hunks.map((h, i) => {
         let before = h.before_start;
         let after = h.after_start;

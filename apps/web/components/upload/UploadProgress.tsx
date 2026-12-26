@@ -18,7 +18,9 @@ export function UploadProgress({ progress }: { progress: Progress }) {
   return (
     <div className="rounded-control border border-line bg-surface px-4 py-3">
       <div className="flex items-baseline justify-between gap-3 text-caption">
-        <code className="truncate text-ink">{progress.file_name}</code>
+        <code className="truncate text-ink" title={progress.file_name}>
+          {progress.file_name}
+        </code>
         <span className="tnum shrink-0 text-ink-3">
           {(progress.uploaded_bytes / MB).toFixed(1)} of {(progress.size_bytes / MB).toFixed(1)} MB,
           Scan {progress.scan_number}

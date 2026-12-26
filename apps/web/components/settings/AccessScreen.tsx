@@ -7,7 +7,7 @@ import { QueryState } from "@/components/ui/QueryState";
 import { SheetFoot } from "@/components/ui/TitleBlock";
 import { useAudit, useGrants } from "@/lib/api/hooks/access";
 import { useProject } from "@/lib/api/hooks/projects";
-import { ago } from "@/lib/format";
+import { ago, withArticle } from "@/lib/format";
 import { useSettle } from "@/lib/motion";
 import { now } from "@/lib/now";
 import { AddAccess } from "./AddAccess";
@@ -48,63 +48,71 @@ export function AccessScreen({ org, slug }: { org: string; slug: string }) {
       <QueryState query={project} what="the project">
         {p && !allowed ? (
           <Note className="max-w-2xl">
-            You need maintainer access to manage who can use {p.name} and its agent keys. You are a{" "}
-            {p.my_role}. Ask a maintainer, or an organisation owner or admin.
+            You need maintainer access to manage who can use {p.name} and its agent keys. You are{" "}
+            {withArticle(p.my_role)}. Ask a maintainer, or an organisation owner or admin.
           </Note>
         ) : null}
         {p && allowed ? (
           <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_280px]">
-            <div className="flex min-w-0 flex-col gap-5">
-              <section aria-labelledby="access-heading" className="sheet" data-settle>
-                <header className="flex flex-wrap items-center gap-2.5 border-b border-line px-[18px] py-3.5">
-                  <h2 id="access-heading" className="text-h3 font-semibold">
-                    Who can use this project
-                  </h2>
-                  <span className="crumb-pill">{grants.data?.length ?? 0}</span>
-                  <span className="flex-1" />
-                  <p className="text-caption text-ink-3">
-                    viewer reads · editor changes scenarios · maintainer also manages access
-                  </p>
-                </header>
-                <div className="border-b border-line px-[18px] py-4">
-                  <AddAccess projectId={p.id} />
-                </div>
-                <QueryState query={grants} what="access grants">
-                  <GrantsTable projectId={p.id} grants={grants.data ?? []} />
-                </QueryState>
-              </section>
+            <section aria-labelledby="access-heading" className="sheet min-w-0" data-settle>
+              <header className="flex flex-wrap items-center gap-2.5 border-b border-line px-[18px] py-3.5">
+                <h2 id="access-heading" className="text-h3 font-semibold">
+                  Who can use this project
+                </h2>
+                <span className="crumb-pill">{grants.data?.length ?? 0}</span>
+                <span className="flex-1" />
+                <p className="text-caption text-ink-3">
+                  viewer reads · editor changes scenarios · maintainer also manages access
+                </p>
+              </header>
+              <div className="border-b border-line px-[18px] py-4">
+                <AddAccess projectId={p.id} />
+              </div>
+              <QueryState query={grants} what="access grants">
+                <GrantsTable projectId={p.id} grants={grants.data ?? []} />
+              </QueryState>
+            </section>
+            <div className="min-w-0 xl:col-span-2">
               <AgentKeys projectId={p.id} projectName={p.name} />
-              <section aria-labelledby="changes-heading" className="sheet" data-settle>
-                <header className="flex items-center gap-2.5 border-b border-line px-[18px] py-3.5">
-                  <h2 id="changes-heading" className="text-h3 font-semibold">
-                    Recent changes
-                  </h2>
-                  <span className="flex-1" />
-                  <span className="text-caption text-ink-3">From the audit log</span>
-                </header>
-                {audit.data?.length === 0 ? (
-                  <p className="px-[18px] py-4 text-caption text-ink-3">
-                    No changes recorded yet. Grants and agent key changes appear here.
-                  </p>
-                ) : null}
-                <ul className="flex flex-col">
-                  {(audit.data ?? []).map((a) => (
-                    <li
-                      key={a.id}
-                      className="flex items-baseline justify-between gap-3 border-t border-line px-[18px] py-2.5 first:border-t-0"
-                    >
-                      <span className="text-caption">
-                        <code className="text-ink">{a.action}</code> {a.target}
-                      </span>
-                      <span className="text-caption text-ink-3">
-                        {a.actor}, {ago(a.at, now())}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              </section>
             </div>
-            <aside aria-label="Roles" className="sheet p-5 xl:sticky xl:top-[110px]" data-settle>
+            <section
+              aria-labelledby="changes-heading"
+              className="sheet min-w-0 xl:col-span-2"
+              data-settle
+            >
+              <header className="flex items-center gap-2.5 border-b border-line px-[18px] py-3.5">
+                <h2 id="changes-heading" className="text-h3 font-semibold">
+                  Recent changes
+                </h2>
+                <span className="flex-1" />
+                <span className="text-caption text-ink-3">From the audit log</span>
+              </header>
+              {audit.data?.length === 0 ? (
+                <p className="px-[18px] py-4 text-caption text-ink-3">
+                  No changes recorded yet. Grants and agent key changes appear here.
+                </p>
+              ) : null}
+              <ul className="flex flex-col">
+                {(audit.data ?? []).map((a) => (
+                  <li
+                    key={a.id}
+                    className="flex items-baseline justify-between gap-3 border-t border-line px-[18px] py-2.5 first:border-t-0"
+                  >
+                    <span className="text-caption">
+                      <code className="text-ink">{a.action}</code> {a.target}
+                    </span>
+                    <span className="text-caption text-ink-3">
+                      {a.actor}, {ago(a.at, now())}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+            <aside
+              aria-label="Roles"
+              className="sheet p-5 xl:col-start-2 xl:row-start-1"
+              data-settle
+            >
               <h2 className="text-h3 font-semibold">What each role can do</h2>
               <dl className="mt-3 flex flex-col gap-3">
                 {ROLES.map((r) => (

@@ -41,7 +41,7 @@ export function DriverForm({ drivers, onField, onAdd }: DriverFormProps) {
             <th scope="col" className="pb-1 font-medium">
               Value
             </th>
-            <th scope="col" className="pb-1 font-medium">
+            <th scope="col" className="pb-1 font-medium max-sm:hidden">
               Per, every
             </th>
           </tr>
@@ -51,6 +51,12 @@ export function DriverForm({ drivers, onField, onAdd }: DriverFormProps) {
             <tr key={d.name} className="border-t border-line">
               <th scope="row" className="py-1.5 pr-2 text-left font-mono font-normal text-ink">
                 {d.name}
+                {/* A phone has no room for a column of its own. */}
+                {d.kind === "rate" ? (
+                  <span className="block font-sans text-ink-3 sm:hidden">
+                    {rateBasis(d.per, d.every)}
+                  </span>
+                ) : null}
               </th>
               <td className="py-1.5 pr-2">
                 <Select
@@ -59,13 +65,13 @@ export function DriverForm({ drivers, onField, onAdd }: DriverFormProps) {
                   onChange={(e) => {
                     onField(d.name, "kind", e.target.value);
                   }}
-                  className="h-8 text-caption"
+                  className="h-8 min-w-[78px] text-caption"
                 >
                   <option value="count">count</option>
                   <option value="rate">rate</option>
                 </Select>
               </td>
-              <td className="w-[110px] py-1.5 pr-2">
+              <td className="w-[92px] py-1.5 sm:w-[110px] sm:pr-2">
                 <NumberField
                   aria-label={`${d.name} value`}
                   value={d.value}
@@ -75,7 +81,7 @@ export function DriverForm({ drivers, onField, onAdd }: DriverFormProps) {
                   className="h-8 text-body"
                 />
               </td>
-              <td className="py-1.5 text-ink-2">
+              <td className="py-1.5 text-ink-2 max-sm:hidden">
                 {d.kind === "rate" ? rateBasis(d.per, d.every) : "n/a"}
               </td>
             </tr>

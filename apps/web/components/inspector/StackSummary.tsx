@@ -3,6 +3,7 @@
 import { ChevronRight } from "lucide-react";
 import { forwardRef } from "react";
 import { BandSwatch } from "@/components/ui/BandSwatch";
+import { ScrollBox } from "@/components/ui/ScrollBox";
 import { useClassSuggestion } from "@/lib/api/hooks/scans";
 import type { Evaluation, GraphView, ScenarioInput } from "@/lib/api/types";
 import { CLASS_ATTRIBUTES } from "@/lib/diagram/classes";
@@ -130,7 +131,7 @@ function SummaryBlock({
               />
               The figures behind this: {d.caption.toLowerCase()}
             </summary>
-            <div className="mt-2 overflow-x-auto">
+            <ScrollBox label={d.caption} className="mt-2">
               <table className="w-full font-mono text-[11px] text-ink-2">
                 <caption className="sr-only">{d.caption}</caption>
                 <thead>
@@ -154,7 +155,7 @@ function SummaryBlock({
                   ))}
                 </tbody>
               </table>
-            </div>
+            </ScrollBox>
           </details>
         ) : null,
       )}

@@ -53,8 +53,9 @@ export function PreviewTrace({ actions, action, onAction, lines, scanLabel }: Pr
       </ol>
       {warnings.length ? (
         <p className="mt-2 rounded-control bg-band-mid-weak px-3 py-2 text-caption text-ink">
-          {warnings.length === 1 ? "One operation" : `${String(warnings.length)} operations`} in
-          this action reach no resource in the scan. Their demand shows as unserved.
+          {warnings.length === 1
+            ? "One operation in this action reaches no resource in the scan. Its demand shows as unserved."
+            : `${String(warnings.length)} operations in this action reach no resource in the scan. Their demand shows as unserved.`}
         </p>
       ) : null}
     </section>

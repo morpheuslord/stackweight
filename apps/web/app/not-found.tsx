@@ -8,7 +8,7 @@ export default function NotFound() {
         This page does not exist, or you do not have access to it. Projects you cannot open also
         show as not found.
       </p>
-      <Link href="/atlas-team/projects" className="link font-medium">
+      <Link href="/" className="link font-medium">
         Go to projects
       </Link>
     </main>

@@ -29,7 +29,7 @@ export function Switch({
       onClick={() => {
         onChange(!checked);
       }}
-      className="group inline-flex items-center gap-2 rounded-control text-control text-ink disabled:cursor-not-allowed disabled:opacity-50"
+      className="group inline-flex min-h-6 items-center gap-2 rounded-control text-left text-control text-ink disabled:cursor-not-allowed disabled:opacity-50"
     >
       <span
         aria-hidden

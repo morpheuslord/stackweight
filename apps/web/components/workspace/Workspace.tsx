@@ -61,7 +61,7 @@ function StatusBar({
   charts?: ReactNode;
 }) {
   return (
-    <footer className="flex h-[30px] shrink-0 items-center gap-4 overflow-hidden border-t border-line bg-surface px-4 text-caption whitespace-nowrap text-ink-3 max-sm:gap-2">
+    <footer className="flex h-[30px] shrink-0 items-center gap-4 overflow-hidden max-sm:h-auto max-sm:min-h-[30px] max-sm:flex-wrap max-sm:gap-x-2 max-sm:gap-y-0 border-t border-line bg-surface px-4 text-caption whitespace-nowrap text-ink-3 max-sm:gap-2">
       <span>
         {plural(resources, "resource")}
         {workedOut ? (

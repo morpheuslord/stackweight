@@ -10,6 +10,7 @@ import { Note } from "@/components/ui/Note";
 import { Panel } from "@/components/ui/Panel";
 import { QueryState } from "@/components/ui/QueryState";
 import { Tabs, panelId, tabId } from "@/components/ui/Tabs";
+import { ScrollBox } from "@/components/ui/ScrollBox";
 import { useRefreshPricing } from "@/lib/api/hooks/admin";
 import { usePriceCoverage, usePriceLibrary, usePriceSearch } from "@/lib/api/hooks/prices";
 import {
@@ -201,7 +202,7 @@ function ProviderPulls({ p, onPull }: { p: ProviderLibrary; onPull: (p: PricePro
           onClick={pull}
           pending={refresh.isPending}
           disabled={Boolean(p.running) || !p.configured}
-          aria-label={`Pull ${name} prices now`}
+          aria-label={`Pull now: ${name} prices`}
         >
           <RefreshCw aria-hidden size={13} />
           Pull now
@@ -226,7 +227,7 @@ function SnapshotsTable({ providers }: { providers: ProviderLibrary[] }) {
       </p>
     );
   return (
-    <div className="relative overflow-x-auto rounded-panel border border-line bg-surface">
+    <ScrollBox label="Kept price snapshots" className="rounded-panel border border-line bg-surface">
       <table className="w-full min-w-[820px] text-left text-caption">
         <caption className="sr-only">Kept price snapshots, newest first</caption>
         <thead>
@@ -272,7 +273,7 @@ function SnapshotsTable({ providers }: { providers: ProviderLibrary[] }) {
           ))}
         </tbody>
       </table>
-    </div>
+    </ScrollBox>
   );
 }
 
@@ -662,7 +663,10 @@ function SearchSection({
             >
               {search.data ? (
                 <div className="flex flex-col gap-3">
-                  <div className="relative overflow-x-auto rounded-panel border border-line bg-surface">
+                  <ScrollBox
+                    label="Price rows found"
+                    className="rounded-panel border border-line bg-surface"
+                  >
                     <table className="w-full min-w-[900px] text-left text-caption">
                       <caption className="sr-only">Price rows found</caption>
                       <thead>
@@ -693,7 +697,7 @@ function SearchSection({
                         ))}
                       </tbody>
                     </table>
-                  </div>
+                  </ScrollBox>
                   <div className="flex flex-wrap items-center gap-3 text-caption text-ink-3">
                     <span role="status">
                       Page {cursors.length + 1}, {search.data.rows.length} rows, in{" "}

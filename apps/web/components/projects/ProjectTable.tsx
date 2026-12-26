@@ -55,7 +55,7 @@ export function ProjectTable({ org, projects }: { org: string; projects: Project
                   router.push(href);
                 }}
               >
-                <td className="!h-[72px]">
+                <td className="!h-[72px] !py-2.5">
                   <div className="flex items-center gap-2">
                     <Link
                       href={href}
@@ -65,7 +65,7 @@ export function ProjectTable({ org, projects }: { org: string; projects: Project
                     </Link>
                     <span className="crumb-pill">{p.my_role}</span>
                   </div>
-                  <p className="mono mt-0.5 whitespace-nowrap text-ink-3">{p.summary}</p>
+                  <p className="mono mt-0.5 max-w-[290px] text-ink-3">{p.summary}</p>
                 </td>
                 {p.latest_scan || b ? (
                   <>
@@ -144,7 +144,7 @@ export function ProjectTable({ org, projects }: { org: string; projects: Project
                                 </span>
                               ) : null}
                             </p>
-                            <p className="text-caption whitespace-nowrap text-ink-3">{fb.detail}</p>
+                            <p className="text-caption text-ink-3">{fb.detail}</p>
                           </div>
                         </div>
                       ) : b ? (

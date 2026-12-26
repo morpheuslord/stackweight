@@ -63,7 +63,7 @@ export function GeneralPanel({ org }: { org: OrgDetail }) {
       <h2 id="general-heading" className="sr-only">
         General
       </h2>
-      <Field label="Name" className="w-[320px]">
+      <Field label="Name" className="w-[320px] max-w-full">
         {({ id }) => (
           <Input
             id={id}

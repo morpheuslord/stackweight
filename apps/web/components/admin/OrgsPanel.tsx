@@ -1,6 +1,7 @@
 "use client";
 
 import { QueryState } from "@/components/ui/QueryState";
+import { ScrollBox } from "@/components/ui/ScrollBox";
 import { useInstanceOrgs } from "@/lib/api/hooks/admin";
 import { shortDate } from "@/lib/format";
 
@@ -20,7 +21,7 @@ export function OrgsPanel() {
         what="organisations"
         empty={orgs.data && orgs.data.length === 0 ? "No organisations yet." : null}
       >
-        <div className="relative overflow-x-auto rounded-panel border border-line bg-surface">
+        <ScrollBox label="Organisations" className="rounded-panel border border-line bg-surface">
           <table className="w-full min-w-[640px] text-left">
             <caption className="sr-only">Organisations on this instance</caption>
             <thead>
@@ -57,7 +58,7 @@ export function OrgsPanel() {
               ))}
             </tbody>
           </table>
-        </div>
+        </ScrollBox>
       </QueryState>
     </div>
   );

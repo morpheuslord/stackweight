@@ -50,7 +50,7 @@ export function ChartsToggle({ open, onToggle }: { open: boolean; onToggle: () =
       aria-expanded={open}
       aria-controls="charts-body"
       aria-label={open ? "Hide charts" : "Show charts"}
-      className="-mr-2 inline-flex h-[22px] items-center gap-1.5 rounded-chip border border-transparent px-2 text-caption text-ink-2 hover:border-line hover:text-ink focus-visible:shadow-[var(--ring)] focus-visible:outline-none aria-expanded:border-line-2 aria-expanded:bg-surface-3 aria-expanded:text-ink"
+      className="-mr-2 inline-flex h-6 items-center gap-1.5 rounded-chip border border-transparent px-2 text-caption text-ink-2 hover:border-line hover:text-ink focus-visible:shadow-[var(--ring)] focus-visible:outline-none aria-expanded:border-line-2 aria-expanded:bg-surface-3 aria-expanded:text-ink"
     >
       <ChartColumn aria-hidden size={13} />
       Charts

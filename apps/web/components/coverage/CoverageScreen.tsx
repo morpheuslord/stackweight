@@ -375,11 +375,11 @@ function Row({
   return (
     <li className="flex flex-wrap items-start gap-x-6 gap-y-3 px-[18px] py-4">
       <div className="min-w-[260px] flex-1">
-        <p className="font-mono text-[13px] font-medium">{nameOf(item)}</p>
+        <p className="font-mono text-[13px] font-medium [overflow-wrap:anywhere]">{nameOf(item)}</p>
         {titleRepeatsName(item) ? null : (
           <p className="mt-0.5 text-control font-medium">{item.title}</p>
         )}
-        <p className="mt-0.5 max-w-[72ch] text-caption text-ink-3">{item.detail}</p>
+        <p className="mt-0.5 max-w-[72ch] text-caption break-words text-ink-3">{item.detail}</p>
         {item.rescan_hint ? (
           <p className="code mt-2 inline-block text-[11.5px] whitespace-normal">
             {item.rescan_hint}

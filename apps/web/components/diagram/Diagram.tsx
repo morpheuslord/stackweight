@@ -532,7 +532,7 @@ function DiagramInner({
               </div>
               <span className="flex-1" />
               {freeHidden && mode !== "flat" ? (
-                <span className="mb-5 rounded-chip bg-canvas px-1 font-mono text-[10px] text-ink-3 max-sm:hidden">
+                <span className="mb-5 rounded-chip bg-canvas px-1 text-right font-mono text-[10px] text-ink-3 max-sm:hidden">
                   {freeHidden} free resources hidden
                 </span>
               ) : null}

@@ -174,7 +174,7 @@ export function PriceTab({
         <div key={g.title}>
           <div className="hx-group">
             <div>
-              <h3>{g.title}</h3>
+              <h2>{g.title}</h2>
               <p>{g.note}</p>
             </div>
             <Delta value={g.usd} className={g.rows[0]?.step?.kind === "priced" ? "open" : ""} />

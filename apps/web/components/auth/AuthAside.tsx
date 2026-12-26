@@ -39,8 +39,8 @@ export function AuthAside() {
           <RangeRule low={771} expected={897} high={1184} className="w-[220px]" />
         </div>
       </div>
-      <SectionDrawing className="pointer-events-none absolute right-10 bottom-[60px] hidden h-auto w-[min(820px,58vw)] xl:block" />
-      <div className="absolute right-12 bottom-6 left-12 hidden items-center gap-4 lg:flex">
+      <SectionDrawing className="pointer-events-none absolute right-10 bottom-[60px] hidden h-auto w-[min(820px,58vw,calc((100dvh-490px)*1.6))] xl:block" />
+      <div className="absolute right-12 bottom-6 left-12 hidden items-center gap-4 xl:flex">
         <div className="legend">
           <span>
             <span className="swatch fill-low" /> under 60%

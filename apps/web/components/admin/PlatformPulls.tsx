@@ -4,6 +4,7 @@ import { RefreshCw } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/Button";
 import { ErrorNote } from "@/components/ui/ErrorNote";
+import { ScrollBox } from "@/components/ui/ScrollBox";
 import { useRefreshPricing } from "@/lib/api/hooks/admin";
 import type { PriceProvider, ProviderLibrary } from "@/lib/api/prices-source";
 import { ago } from "@/lib/format";
@@ -60,7 +61,7 @@ function PlatformRow({ p, onPull }: { p: ProviderLibrary; onPull: (p: PriceProvi
           size="sm"
           pending={refresh.isPending}
           disabled={Boolean(p.running)}
-          aria-label={`Pull ${p.label} prices now`}
+          aria-label={`Pull now: ${p.label} prices`}
           onClick={() => {
             refresh.mutate(
               { providers: [p.provider], force: false },
@@ -110,7 +111,10 @@ export function PlatformPulls({
           known value and is listed here.
         </p>
       </div>
-      <div className="relative overflow-x-auto rounded-panel border border-line bg-surface">
+      <ScrollBox
+        label="Prices of edge, hosting and data platforms"
+        className="rounded-panel border border-line bg-surface"
+      >
         <table className="w-full min-w-[820px] text-left text-caption">
           <caption className="sr-only">Prices of edge, hosting and data platforms</caption>
           <thead>
@@ -128,7 +132,7 @@ export function PlatformPulls({
             ))}
           </tbody>
         </table>
-      </div>
+      </ScrollBox>
     </section>
   );
 }

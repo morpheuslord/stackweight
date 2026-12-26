@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { Field, Select } from "@/components/ui/Field";
 import { QueryState } from "@/components/ui/QueryState";
+import { ScrollBox } from "@/components/ui/ScrollBox";
 import { useMembers, useOrgAudit, useOrgAuditActions } from "@/lib/api/hooks/org";
 import { displayName } from "@/lib/api/people";
 import type { AuditFilter, Member, ServerAuditEvent } from "@/lib/api/types";
@@ -268,7 +269,7 @@ export function AuditPanel({ orgId }: { orgId: string }) {
         what="the audit log"
         empty={events.length === 0 ? "No events match these filters." : null}
       >
-        <div className="sheet relative overflow-x-auto">
+        <ScrollBox label="Audit events" className="sheet">
           <table className="sw-table compact min-w-[820px]">
             <caption className="sr-only">Audit events, newest first</caption>
             <thead>
@@ -312,7 +313,7 @@ export function AuditPanel({ orgId }: { orgId: string }) {
               })}
             </tbody>
           </table>
-        </div>
+        </ScrollBox>
       </QueryState>
       <nav aria-label="Audit log pages" className="flex items-center gap-2">
         <Button

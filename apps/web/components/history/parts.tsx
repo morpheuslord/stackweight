@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { Children, type ReactNode } from "react";
 import type { StepKind } from "@/lib/api/types";
 import { cn } from "@/lib/cn";
 import { delta } from "@/lib/history/format";
@@ -41,6 +41,14 @@ export function Mark({ kind, hidden = false }: { kind: MarkKind; hidden?: boolea
   );
 }
 
+/** The words of a tag, for the tooltip of one that is cut short. */
+function textOf(children: ReactNode): string | undefined {
+  const parts = Children.toArray(children);
+  return parts.every((p) => typeof p === "string" || typeof p === "number")
+    ? parts.join("")
+    : undefined;
+}
+
 export function Tag({
   children,
   tone,
@@ -51,7 +59,7 @@ export function Tag({
   title?: string;
 }) {
   return (
-    <span className={cn("hx-tag", tone)} title={title}>
+    <span className={cn("hx-tag", tone)} title={title ?? textOf(children)}>
       {children}
     </span>
   );

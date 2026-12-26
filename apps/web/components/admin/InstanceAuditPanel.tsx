@@ -5,6 +5,7 @@ import { actorOf } from "@/components/org/AuditPanel";
 import { Button } from "@/components/ui/Button";
 import { Field, Select } from "@/components/ui/Field";
 import { QueryState } from "@/components/ui/QueryState";
+import { ScrollBox } from "@/components/ui/ScrollBox";
 import { useInstanceAudit } from "@/lib/api/hooks/admin";
 
 const PAGE = 50;
@@ -70,7 +71,7 @@ export function InstanceAuditPanel() {
         what="the instance audit log"
         empty={events.length === 0 ? "No events of this kind yet." : null}
       >
-        <div className="sheet relative overflow-x-auto">
+        <ScrollBox label="Instance events" className="sheet">
           <table className="sw-table compact min-w-[760px]">
             <caption className="sr-only">Instance events, newest first</caption>
             <thead>
@@ -102,7 +103,7 @@ export function InstanceAuditPanel() {
               })}
             </tbody>
           </table>
-        </div>
+        </ScrollBox>
       </QueryState>
       <nav aria-label="Instance audit pages" className="flex items-center gap-2">
         <Button

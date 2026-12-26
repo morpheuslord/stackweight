@@ -14,10 +14,10 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
     <div className="grid min-h-dvh bg-paper lg:grid-cols-[minmax(0,1fr)_560px]">
       <AuthAside />
       <div className="relative flex flex-col items-center justify-start bg-paper px-5 pt-2 pb-24 lg:justify-center lg:bg-surface lg:px-0 lg:py-20">
-        <div className="absolute top-[22px] right-6 hidden items-center gap-2 lg:flex">
+        <header className="absolute top-[22px] right-6 hidden items-center gap-2 lg:flex">
           <MockBadge />
           <ThemeToggle />
-        </div>
+        </header>
         <main
           id="main"
           className="crop sheet w-full max-w-[400px] px-[22px] pt-7 pb-[22px] sm:px-9 sm:pt-9 sm:pb-7"
@@ -25,7 +25,9 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
           <CropMarks className="max-lg:hidden" />
           {children}
         </main>
-        <ServerLine />
+        <footer>
+          <ServerLine />
+        </footer>
       </div>
     </div>
   );

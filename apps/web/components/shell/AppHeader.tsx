@@ -27,7 +27,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useParams, usePathname, useRouter } from "next/navigation";
-import { useMemo } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { ScanMenu } from "@/components/project/ScanActions";
 import { Kbd } from "@/components/ui/Kbd";
 import { Logo } from "@/components/ui/Logo";
@@ -140,6 +140,16 @@ export function AppHeader() {
 
   useShellCommands(org, projectBase, me.data?.is_superadmin === true);
 
+  // On a phone the tabs are wider than the screen: bring the one you are on into view.
+  const strip = useRef<HTMLElement>(null);
+  const hasTabs = tabs.length > 0;
+  const counts = tabs.map((t) => t.count).join();
+  useEffect(() => {
+    const nav = strip.current;
+    const on = nav?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (nav && on) nav.scrollLeft = on.offsetLeft - (nav.clientWidth - on.offsetWidth) / 2;
+  }, [pathname, hasTabs, counts]);
+
   return (
     <>
       <header className="sticky top-0 z-30 border-b border-line bg-surface">
@@ -167,7 +177,8 @@ export function AppHeader() {
                 <Link
                   href={projectBase}
                   aria-current={pathname === projectBase ? "page" : undefined}
-                  className="truncate rounded-[3px] text-ink-2 no-underline hover:text-ink"
+                  title={p?.name ?? params.project}
+                  className="truncate rounded-[3px] py-0.5 text-ink-2 no-underline hover:text-ink"
                 >
                   {p?.name ?? params.project}
                 </Link>
@@ -193,7 +204,7 @@ export function AppHeader() {
             {!params.project && pathname.startsWith("/admin") ? (
               <>
                 <Slash />
-                <span className="font-medium text-ink" aria-current="page">
+                <span className="truncate font-medium text-ink" aria-current="page">
                   Instance administration
                 </span>
               </>
@@ -227,8 +238,9 @@ export function AppHeader() {
           <ThemeToggle />
           <UserMenu me={me.data} org={org} />
         </div>
-        {tabs.length ? (
+        {hasTabs ? (
           <nav
+            ref={strip}
             aria-label={projectBase ? "Project" : "Organisation"}
             className="flex h-[42px] items-stretch gap-0.5 relative overflow-x-auto border-t border-line px-[18px]"
           >
@@ -322,7 +334,11 @@ function ScanCrumb({ org, project, scan }: { org: string; project: string; scan:
   const short = scan.replace(/^scan_/, "");
   return (
     <>
-      <span className="max-w-[28ch] min-w-[7ch] truncate font-medium text-ink" aria-current="page">
+      <span
+        className="max-w-[28ch] min-w-[7ch] truncate font-medium text-ink"
+        aria-current="page"
+        title={s?.label}
+      >
         {s ? s.label : `Scan ${short.length > 8 ? short.slice(0, 8) : short}`}
       </span>
       {s ? (

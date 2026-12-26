@@ -489,7 +489,7 @@
     padding: 14px 20px 6px;
     border-top: 1px solid var(--line);
   }
-  .hx-group h3 {
+  .hx-group h2 {
     font-weight: 600;
     font-size: 13.5px;
     font-stretch: 100%;
@@ -852,7 +852,7 @@
   }
 
   /* ---------- code ---------- */
-  .hx-file > h3 {
+  .hx-file > h2 {
     font: 500 13px var(--font-mono);
     letter-spacing: 0;
     padding: 11px 18px;
@@ -864,7 +864,7 @@
     gap: 10px;
     overflow-wrap: anywhere;
   }
-  .hx-file:first-of-type > h3 {
+  .hx-file:first-of-type > h2 {
     border-top: 0;
   }
   .hx-line {
@@ -1854,6 +1854,7 @@
     }
     .hx-res .now {
       grid-column: 3;
+      grid-row: 1;
       align-self: start;
     }
     .hx-res .diff {

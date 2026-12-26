@@ -129,7 +129,7 @@ function Row({
         <span className="sr-only">Was </span>
         {r.status === "added" ? "none" : dollars(r.before_usd)}
       </span>
-      <span className="num">
+      <span className="num now">
         <span className="sr-only">Now </span>
         <b className="font-semibold">{r.status === "removed" ? "gone" : dollars(r.after_usd)}</b>
       </span>

@@ -13,7 +13,7 @@ import { UploadDropzone } from "@/components/upload/UploadDropzone";
 import { usePricingStatus } from "@/lib/api/hooks/admin";
 import { useBranches, useHistory } from "@/lib/api/hooks/history";
 import { useProject, useScans, useUploadProgress } from "@/lib/api/hooks/projects";
-import { ago } from "@/lib/format";
+import { ago, withArticle } from "@/lib/format";
 import { useSettle } from "@/lib/motion";
 import { now } from "@/lib/now";
 import { downloadingNote } from "@/lib/prices";
@@ -47,8 +47,8 @@ export function ProjectHome({ org, slug }: { org: string; slug: string }) {
               title={p.name}
               lede={
                 p.latest_scan
-                  ? `Baseline scenario at scan ${String(p.latest_scan.number)}. You are a ${p.my_role}.`
-                  : `No scans yet. Upload a stack or run the agent. You are a ${p.my_role}.`
+                  ? `Baseline scenario at scan ${String(p.latest_scan.number)}. You are ${withArticle(p.my_role)}.`
+                  : `No scans yet. Upload a stack or run the agent. You are ${withArticle(p.my_role)}.`
               }
               actions={
                 <>

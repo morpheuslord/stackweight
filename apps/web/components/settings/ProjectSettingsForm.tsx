@@ -8,6 +8,7 @@ import { Field, Input, Select } from "@/components/ui/Field";
 import { Switch } from "@/components/ui/Switch";
 import { useRenameProject, useUpdateProjectSettings } from "@/lib/api/hooks/projects";
 import type { Commitment, Project, ProjectSettings } from "@/lib/api/types";
+import { withArticle } from "@/lib/format";
 import { PLATFORMS, PROVIDER_NAMES, type ProviderName } from "@/lib/providers";
 
 type Provider = Commitment["provider"];
@@ -365,7 +366,7 @@ export function ProjectSettingsForm({ org, project }: { org: string; project: Pr
     >
       {canEdit ? null : (
         <p className="text-caption text-ink-3">
-          Only maintainers can change these settings. You are a {project.my_role}.
+          Only maintainers can change these settings. You are {withArticle(project.my_role)}.
         </p>
       )}
       <fieldset className="sheet flex flex-col gap-4 overflow-hidden px-[18px] pb-[18px] [&>*:not(legend)]:clear-both">

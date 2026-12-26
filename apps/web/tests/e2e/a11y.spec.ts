@@ -10,7 +10,7 @@ for (const path of PAGES) {
       await page.goto(path);
       await page.waitForLoadState("networkidle");
       const result = await new AxeBuilder({ page })
-        .withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"])
+        .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
         .analyze();
       const serious = result.violations.filter(
         (v) => v.impact === "serious" || v.impact === "critical",
