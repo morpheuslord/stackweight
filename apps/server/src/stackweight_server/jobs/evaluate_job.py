@@ -7,6 +7,10 @@ the sweep after an interactive evaluation.
 A baseline's result is also written into the history (:mod:`stackweight_server.history.noting`):
 its first one is what the history shows for the scan, and a later one that moved the total of a
 branch's newest scan becomes an event. The comparison with the scan before is queued next.
+
+The first evaluation uses the load, prices and settings the scan was made with, because others
+may have arrived while it waited. When one of these moved on and people watch the scan, it is
+evaluated again with the present ones, which the history shows as an event.
 """
 
 from __future__ import annotations
@@ -16,10 +20,14 @@ import time
 import uuid
 
 import structlog
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from stackweight_server.alerts.watch import look_quietly
-from stackweight_server.db.models import Scan
+from stackweight_server.db.models import Project, Scan, ScenarioRecord
 from stackweight_server.db.models.enums import ScanStatus
+from stackweight_server.evaluation.around import Around, around_now
+from stackweight_server.evaluation.inputs import definition_version
 from stackweight_server.evaluation.progress import ProgressTarget
 from stackweight_server.evaluation.store import EvaluationInputError, Evaluations, spec_of
 from stackweight_server.history.noting import note
@@ -34,6 +42,31 @@ _log = structlog.get_logger(__name__)
 
 EVALUATION_FAILED = "The estimate could not be computed."
 DONE = "The estimate is ready."
+
+
+async def _made_with(
+    db: AsyncSession, scan: Scan, scenario: ScenarioRecord, *, watched: bool
+) -> Around | None:
+    """Return what a scan was made with, while the history has no evaluation of it yet.
+
+    A scan that nobody watches keeps it until there were prices for it as well.
+    """
+    if not scenario.is_baseline:
+        return None
+    if scan.recorded_evaluation_id is not None and (watched or scan.total_usd is not None):
+        return None
+    kept = await db.scalar(select(Scan.made_with).where(Scan.id == scan.id))
+    return Around.model_validate(kept) if kept is not None else None
+
+
+async def _present(db: AsyncSession, scan: Scan, scenario: ScenarioRecord) -> Around | None:
+    """Return what the scan would be worked out with at this moment."""
+    project = await db.get(Project, scan.project_id)
+    if project is None:  # pragma: no cover - the scan's project cascades on delete
+        return None
+    await db.refresh(project)
+    version = await definition_version(db, project, scenario.definition_set_version_id)
+    return await around_now(db, project, version.id if version is not None else None)
 
 
 async def run_evaluate(rt: JobRuntime, scenario_id: uuid.UUID, *, with_sweep: bool) -> None:
@@ -67,7 +100,11 @@ async def run_evaluate(rt: JobRuntime, scenario_id: uuid.UUID, *, with_sweep: bo
             if finishes_scan
             else None
         )
+        due: list[uuid.UUID] = []
+        moved_on = False
         try:
+            watched = await HistoryRepository(db).watched(scan.project_id)
+            around = await _made_with(db, scan, scenario, watched=scan.id in watched)
             result = await Evaluations(
                 db, rt.evaluator, observe=observe, events=rt.events
             ).evaluate(
@@ -76,10 +113,10 @@ async def run_evaluate(rt: JobRuntime, scenario_id: uuid.UUID, *, with_sweep: bo
                 scenario_id=scenario.id,
                 with_sweep=with_sweep,
                 progress=progress,
+                around=around,
             )
             if finishes_scan:
                 await ScanRepository(db).set_status(scan.id, ScanStatus.DONE)
-            due: list[uuid.UUID] = []
             if scenario.is_baseline and result.record is not None:
                 watched = await HistoryRepository(db).watched(scan.project_id)
                 due = await note(
@@ -92,7 +129,11 @@ async def run_evaluate(rt: JobRuntime, scenario_id: uuid.UUID, *, with_sweep: bo
                     watched=scan.id in watched,
                     load_version=result.load_version,
                 )
+            if around is not None and scan.id in watched:
+                moved_on = await _present(db, scan, scenario) != around
             await db.commit()
+            if moved_on:
+                await asyncio.to_thread(rt.queue.evaluate_scenario, scenario.id, with_sweep=True)
             for scan_id in due:
                 await asyncio.to_thread(rt.queue.compare_scan, scan_id)
             outcome = "done"

@@ -25,6 +25,7 @@ from stackweight.load.definitions import (
     compile_definitions,
     validate_against_graph,
 )
+from stackweight.load.unread import unread_usage
 from stackweight.models.parsed_stack import ParsedStack
 from stackweight_server.db.models import DefinitionSet, DefinitionSetVersion
 from stackweight_server.jobs.runtime import builtin_catalog
@@ -85,7 +86,7 @@ def _compile(source: str) -> CompiledDefinitions | list[Diagnostic]:
 def _graph_diagnostics(defs: CompiledDefinitions, stack: ParsedStack) -> list[Diagnostic]:
     catalog = builtin_catalog()
     graph = with_services(build_graph(stack, catalog), defs.doc.services, catalog)
-    return validate_against_graph(defs, graph)
+    return [*validate_against_graph(defs, graph), *unread_usage(defs, graph, catalog)]
 
 
 @dataclass(frozen=True, slots=True)

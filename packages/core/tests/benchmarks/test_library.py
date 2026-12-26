@@ -95,9 +95,30 @@ def test_cli_validate_reports_library_issues(tmp_path: Path) -> None:
         encoding="utf-8",
     )
     r = CliRunner().invoke(app, ["benchmarks", "validate", "--dir", str(tmp_path)])
+    assert r.exit_code == 0, r.stderr
+    said = {message for _, message in library_issues(LibraryBenchmarks.load_dir(tmp_path).entries)}
+    assert said == {
+        "user_measured entries belong to a project, not the library",
+        "source.url is required in the library",
+    }
+
+
+def test_a_folder_of_ones_own_still_needs_a_source_for_other_figures(tmp_path: Path) -> None:
+    (tmp_path / "a.yaml").write_text(
+        """
+- id: x.read
+  match: {provider: aws, type: aws_db_instance}
+  dimension: db_write_per_s
+  capacity: 10
+  unit: ops/s
+  method: vendor_documented
+  source: {title: "A page", retrieved: 2026-12-01}
+""",
+        encoding="utf-8",
+    )
+    r = CliRunner().invoke(app, ["benchmarks", "validate", "--dir", str(tmp_path)])
     assert r.exit_code == 1
-    assert "x.run: user_measured entries belong to a project" in r.stderr
-    assert "2 problem(s) found" in r.stderr
+    assert "vendor_documented needs source.url" in r.stderr
 
 
 def test_cli_validate_reports_load_errors(tmp_path: Path) -> None:

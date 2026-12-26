@@ -256,15 +256,14 @@ others may read (`chmod 644 aws.jsonl.gz`):
 ```sh
 docker compose run --rm --no-deps -v "$PWD/aws.jsonl.gz:/prices.jsonl.gz:ro" \
   pricing-worker stackweight-server pricing import /prices.jsonl.gz
-docker compose restart scheduler
 ```
 
 ```text
 Activated aws snapshot 01a2ae0b-53cf-7d67-96fd-0db6fc404c67 with 403634 rows; removed 0 older snapshots.
+The newest scans are worked out again with these prices.
 ```
 
-One AWS region takes about 40 seconds. The restarted scheduler has the baselines of done scans
-evaluated again with the new prices; an import in the web app does that by itself.
+One AWS region takes about 40 seconds.
 
 A file with far fewer rows than the active prices is refused, so that a broken download cannot replace
 good prices:

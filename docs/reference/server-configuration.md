@@ -232,8 +232,9 @@ stackweight-server openapi export [--out FILE] [--check]
 `pricing import` loads a snapshot file written by the core package and makes it the
 provider's active prices. `pricing refresh` downloads prices in the current process, so run
 it where internet access is allowed: in the `pricing-worker` container. `PROVIDER` is `aws`, `azure`,
-`gcp`, `cloudflare`, `vercel`, `netlify`, `supabase`, `neon`, `mongodbatlas` or `upstash`. Neither has
-older estimates worked out again, as the web app does; restart the scheduler for that. `openapi export` prints or writes the API description.
+`gcp`, `cloudflare`, `vercel`, `netlify`, `supabase`, `neon`, `mongodbatlas` or `upstash`. Both then
+queue what a price pull in the web app does: the newest scan of each open branch and the live one are
+worked out again with the new prices. `openapi export` prints or writes the API description.
 `reset-password` asks for a new password for an account and ends its sessions, or with
 `--link` prints a one-time reset link (valid 30 minutes) to pass on, for servers without
 mail. `mail test` sends a test message through the configured mail provider and prints the

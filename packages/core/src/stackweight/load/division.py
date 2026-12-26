@@ -32,6 +32,7 @@ from stackweight.estimate.derived import (
     REQUEST_BILLED_TYPES,
     SERVING_KEY,
 )
+from stackweight.estimate.model import LineItem
 from stackweight.graph.outside import DECLARED_PRICE, OUTSIDE_TYPE
 from stackweight.load.definitions import CompiledDefinitions
 from stackweight.load.operations import CONCURRENCY_OPERATIONS, Dimension, Operation, amount_kind
@@ -46,6 +47,7 @@ __all__ = [
     "GROWTH_KEY",
     "DivisionMatrix",
     "UsageGraph",
+    "cost_weights",
     "counted",
     "definition_usage",
     "division_costs",
@@ -67,6 +69,10 @@ CALLS_DIMENSION: Final = "calls_per_s"
 """Load figure: every counted operation a resource handles, added up."""
 FUNCTION_BYTES_DIMENSION: Final = "function_bytes_per_s"
 """Load figure: bytes that pass between a hosting platform's network and its functions."""
+
+
+_TIME_KEYS: Final = frozenset({DURATION_KEY, SERVING_KEY, "avg_duration_ms"})
+"""Usage figures of work time, which follow how long each action keeps a resource busy."""
 
 
 class UsageGraph(Protocol):
@@ -121,24 +127,64 @@ def division_matrix(routing: RoutingResult) -> DivisionMatrix:
 
 
 def division_costs(
-    matrix: DivisionMatrix, cost_by_address: Mapping[str, Decimal]
+    matrix: DivisionMatrix, costs: Mapping[str, Sequence[tuple[Decimal, Mapping[str, float]]]]
 ) -> DivisionMatrix:
-    """Return ``matrix`` with ``usd_per_month`` filled from each resource's monthly cost.
+    """Return ``matrix`` with ``usd_per_month`` filled from the parts of each resource's cost.
 
-    A resource's cost is divided among actions by their share of its operations; a resource
-    with no cost entry counts as zero.
+    Args:
+        matrix: The operations per action and resource.
+        costs: By address, the parts of its monthly cost, each with what the actions cause of
+            it (see :func:`cost_weights`). A part no action causes more than another, or that
+            nothing is known about, has no weights: it is divided by the actions' shares of the
+            resource's operations. A resource with no entry counts as zero.
     """
     columns = list(zip(*matrix.ops_per_s, strict=True)) if matrix.ops_per_s else []
     usd: list[list[Decimal]] = [[Decimal(0)] * len(matrix.resources) for _ in matrix.actions]
     for j, address in enumerate(matrix.resources):
-        cost = cost_by_address.get(address, Decimal(0))
         column: Sequence[float] = columns[j] if columns else ()
-        total = sum(column)
-        if total <= 0 or cost == 0:
-            continue
-        for i, ops in enumerate(column):
-            usd[i][j] = cost * Decimal(repr(ops / total))
+        for cost, weights in costs.get(address, ()):
+            shares = [weights.get(action, 0.0) for action in matrix.actions]
+            if sum(shares) <= 0:
+                shares = list(column)
+            total = sum(shares)
+            if total <= 0 or cost == 0:
+                continue
+            for i, share in enumerate(shares):
+                usd[i][j] += cost * Decimal(repr(share / total))
     return matrix.model_copy(update={"usd_per_month": usd})
+
+
+def cost_weights(
+    item: LineItem, resource_type: str, routing: RoutingResult, catalog: Catalog
+) -> Mapping[str, float]:
+    """Return how much of a line item each action causes, in any unit; empty when not known.
+
+    Traffic follows the bytes each action moves between the two ends, and a usage figure the
+    load gives follows the demand it is made from. Two actions on one function or bucket then
+    each pay for what they do, not half each.
+    """
+    if item.flow is not None:
+        return routing.flow_bytes.get((item.flow.source, item.flow.target), {})
+    read = {k.removeprefix("usage.") for k in item.input_sources if k.startswith("usage.")}
+    if not read.isdisjoint(_TIME_KEYS):
+        worked = routing.demand.get((item.address, Dimension.FUNCTION_MS_PER_S))
+        if worked is not None:
+            return worked.by_action
+        for op in (Operation.FUNCTION_INVOCATION, Operation.API_REQUEST):
+            if busy := routing.busy_ms.get((item.address, op)):
+                return busy
+        return {}
+    if len(read) != 1:
+        return {}
+    (key,) = read
+    named = [m.dimension for m in catalog.usage_mappings(resource_type) if m.usage_key == key]
+    if len(named) != 1:
+        return {}
+    (dimension,) = named
+    demand = routing.demand.get((item.address, dimension))
+    if demand is not None:
+        return demand.by_action
+    return routing.op_rates.get((item.address, dimension.removesuffix("_per_s")), {})
 
 
 def load_figures(routing: RoutingResult) -> dict[str, dict[str, float]]:

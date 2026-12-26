@@ -85,6 +85,32 @@ def system(tmp: Path, parts: Mapping[str, str], **settings: Any) -> ParsedStack:
     return assemble(read_parts, SystemSettings(**settings), lambda: datetime.now(UTC))
 
 
+def price_rows(hourly: Mapping[str, str]) -> Iterator[PriceRow]:
+    """Yield the price list for these prices an hour."""
+    for name, price in hourly.items():
+        yield PriceRow(
+            provider="aws",
+            service="AmazonEC2",
+            sku=f"SKU-{name}",
+            region="us-east-1",
+            unit="Hrs",
+            usd_per_unit=Decimal(price),
+            term="on_demand",
+            attributes={
+                "productFamily": "Compute Instance",
+                "instanceType": name,
+                "operatingSystem": "Linux",
+                "tenancy": "Shared",
+                "preInstalledSw": "NA",
+                "capacitystatus": "Used",
+                "licenseModel": "No License required",
+                "vcpu": CPUS.get(name, "2"),
+                "memory": "4 GiB",
+            },
+            effective_from=date(2026, 12, 1),
+        )
+
+
 class _Prices:
     provider = "aws"
 
@@ -92,28 +118,7 @@ class _Prices:
         self.hourly = hourly
 
     def fetch(self, services: set[str], regions: set[str] | None) -> Iterator[PriceRow]:
-        for name, price in self.hourly.items():
-            yield PriceRow(
-                provider="aws",
-                service="AmazonEC2",
-                sku=f"SKU-{name}",
-                region="us-east-1",
-                unit="Hrs",
-                usd_per_unit=Decimal(price),
-                term="on_demand",
-                attributes={
-                    "productFamily": "Compute Instance",
-                    "instanceType": name,
-                    "operatingSystem": "Linux",
-                    "tenancy": "Shared",
-                    "preInstalledSw": "NA",
-                    "capacitystatus": "Used",
-                    "licenseModel": "No License required",
-                    "vcpu": CPUS.get(name, "2"),
-                    "memory": "4 GiB",
-                },
-                effective_from=date(2026, 12, 1),
-            )
+        yield from price_rows(self.hourly)
 
 
 def set_prices(app: FastAPI, hourly: Mapping[str, str] = HOURLY) -> None:

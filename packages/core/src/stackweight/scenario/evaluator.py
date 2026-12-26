@@ -36,6 +36,7 @@ from stackweight.kubernetes.fitting import Fitter
 from stackweight.load.capacity import Utilisation
 from stackweight.load.definitions import CompiledDefinitions
 from stackweight.load.division import (
+    cost_weights,
     definition_usage,
     division_costs,
     usage_from_load,
@@ -340,7 +341,16 @@ class Evaluator:
                 timeline = self._timeline(
                     graph, definitions, scenario, excluded, usage, context, estimate, load, memo
                 )
-            costs = cost_by_address(estimate.line_items)
+            costs: dict[str, list[tuple[Decimal, Mapping[str, float]]]] = {}
+            for item in estimate.line_items:
+                if item.monthly_usd is not None:
+                    owner = graph.resources.get(item.address)
+                    weights = (
+                        cost_weights(item, owner.type, load.routing, self._catalog)
+                        if owner is not None
+                        else {}
+                    )
+                    costs.setdefault(item.address, []).append((item.monthly_usd, weights))
             division = division_costs(load.division, costs)
             unpriced = {i.address for i in estimate.line_items if not i.priced}
             requests = request_costs(load.requests, division, load.routing, unpriced)

@@ -206,6 +206,16 @@ came before it are summed up in its entry.
 - `stackweight define` asks what the code can't tell, such as how many users there are or what a cluster is
   made of, and writes the load file. It asks only about what is new and leaves the rest of the file as it is.
   See [Fill in what the code can't tell](https://morpheuslord.github.io/stackweight/getting-started/define/).
+- `--region` for `parse`, `estimate`, `evaluate`, `load` and `compare` says the region that the code leaves
+  open, as in `provider "aws" {}`. `load` and `compare` take `--cluster`, `parse` and `compare` take
+  `--with`, and `compare --with-after` names what only the later version has.
+- The Terraform functions `startswith`, `endswith`, `strcontains`, `sensitive` and `nonsensitive` are read.
+  What `sensitive` marks is never kept.
+- A value that nothing takes is named: a `--var` that no variable or parameter has, a usage figure that no
+  charge reads (with the key that was meant), and a `--cluster` for a folder without Kubernetes objects.
+- `stackweight benchmarks import` reads the results of pgbench, sysbench, k6 and JMeter into a file for
+  `--benchmarks`. What you measured there goes before the shipped library, as in a project on a server, so no
+  copy of the library is needed, and `benchmarks validate --dir` accepts it.
 - `stackweight login`, `logout` and `whoami`: sign in to one or more servers in the browser, with a short
   code from a machine without one, or with a key. Keys stay in the operating system's keyring.
   See [Sign in from a terminal](https://morpheuslord.github.io/stackweight/getting-started/sign-in/).
@@ -272,6 +282,39 @@ came before it are summed up in its entry.
 
 ### Fixed
 
+- A region given to a variable in a scenario (`variable_fills`) reaches the resources of a provider block that
+  reads it.
+- A comparison with a size, class or setting that has no known price says so and is no saving any more:
+  the headline reads "cost not known", the step says what left the total, and a `--fail-if` limit on
+  the cost is passed. Changing two servers to a type without a price read as $146 saved.
+- Differences are written as "302.92 USD more", "0.66 USD less" or "at the same cost", nothing has a sign,
+  one resource "differs", and the users a system holds are whole users everywhere.
+- What a fix adds to the bill leaves out the traffic, the logs and the requests: more servers share
+  them. Four more servers of the photo shop were $6,190 a month instead of $303.
+- An action pays for the data, the requests and the work time that it causes. Two actions on one function
+  shared everything by their number of calls, so one that sends nothing paid for the other's
+  traffic between clouds. `load --follow` also shows work on another machine (`compute` with `to`).
+- EKS, AKS and GKE clusters of one name in separate folders keep their own node pools. All of them were
+  put on the first cluster.
+- Coverage counts a priced resource for the share of its charges that have a price, so a total that
+  leaves something out never reads 100%. `coverage.charges_without_price` and
+  `coverage.partly_priced` are in the JSON and the API, and the Coverage page says it.
+- `estimate`, `evaluate`, `load` and `compare` name a service that no price file holds, with the option that
+  fetches it, and print what Terraform, CloudFormation, CDK, ARM and Bicep files leave out, as they
+  did for Kubernetes. A CDK app without `cdk.out` ends with exit code 1, not with a total of 0.00.
+- `clients.backoff` in a load definition counts: callers wait that long, on average, before they try
+  again. It was read and left aside.
+- The region filled in for the cluster that Kubernetes files run on counts in the web app and the API
+  too. Its nodes stayed without a price.
+- `stackweight-server pricing import` and `pricing refresh` have the newest scans worked out again with
+  the new prices, as a pull in the web app does. That took a restart of the scheduler.
+- Every scan is worked out with the load version, prices, discounts and settings of the moment it was
+  made, also when many arrive before the first is read. Several scans pushed at once all took the
+  newest load definition. What changed while the newest scan waited follows as an event.
+- Comparing two scans looks at each with the discounts, commitments and settings of its time, and names
+  a new discount as what moved the price. It said that a price was known for the first time.
+- `GET /scans/{id}/copies` puts the load of the live system on a test copy, as the command line does.
+  The copy had neither its traffic in the total nor the users it holds.
 - Every table says how many charges have no price although the rest of their resource has one, and
   `stackweight evaluate` lists them, as `estimate` does. It said that everything had a price.
 - AWS prices in every region. All 36 regions with a public price list were checked against

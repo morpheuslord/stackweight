@@ -10,6 +10,7 @@ from typing import Any
 from stackweight.cli.estimate_table import money
 from stackweight.estimate.model import Estimate
 from stackweight.history.model import Capacity
+from stackweight.history.plain import whole_users
 from stackweight.history.words import FRAMEWORK_NAMES, number
 from stackweight.models.parsed_stack import Deployment, ParsedStack
 
@@ -79,7 +80,7 @@ def system_lines(
         line = f"Copy{of} {_what(d)}: {money(estimate.totals.total_usd)} USD per month{load}"
         found = holds.get(d.name) if holds is not None else None
         if found is not None and found.holds_users is not None:
-            line += f"; holds {number(int(found.holds_users))} users"
+            line += f"; holds {number(whole_users(found.holds_users))} users"
         lines.append(f"{line} (not in the total)")
     return lines
 

@@ -7,8 +7,9 @@ A problem with any of them ends the command with :data:`EXIT_ERROR`.
 
 from __future__ import annotations
 
+import shlex
 import zipfile
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from enum import StrEnum
 from pathlib import Path
 from typing import Annotated, Final, NamedTuple
@@ -19,7 +20,8 @@ from pydantic import ValidationError
 from stackweight.catalog.loader import Catalog
 from stackweight.cli.parse_cmd import parse_path
 from stackweight.errors import StackweightError
-from stackweight.estimate.model import UsageMap
+from stackweight.estimate.model import Estimate, UnpricedReason, UsageMap
+from stackweight.estimate.usage_keys import unknown_keys
 from stackweight.graph.build import StackGraph
 from stackweight.history.system import (
     Part,
@@ -28,8 +30,9 @@ from stackweight.history.system import (
     assemble,
     suggest_copies,
 )
-from stackweight.models.parsed_stack import ParsedStack
+from stackweight.models.parsed_stack import ParsedStack, StackWarning
 from stackweight.parsers.base import ParseOptions
+from stackweight.parsers.regions import apply_default_regions, without_region
 from stackweight.pricing.snapshot_source import SnapshotPriceSource
 from stackweight.providers import PRICED_PROVIDERS
 
@@ -39,19 +42,34 @@ __all__ = [
     "CopyNames",
     "InputFailure",
     "OutputFormat",
+    "Regions",
     "SystemFlags",
     "load_catalog",
     "load_stack",
     "load_system",
     "read_text",
     "warn_about_gaps",
+    "warn_about_services",
+    "with_others",
+    "with_regions",
     "write_output",
 ]
 
 EXIT_ERROR: Final = 1
 """Exit code when an input cannot be used or the output cannot be written."""
-_KUBERNETES_WARNINGS: Final = ("kubernetes", "kustomize", "helm")
-_LISTED_AS_NOT_PRICED: Final = "kubernetes_custom_resource"
+_NO_GAP: Final = frozenset(
+    {
+        "ansible_inventory_line",
+        "ansible_task_skipped",
+        "archive_entry_skipped",
+        "azure_compiled_used",
+        "deployment_looks_like_a_copy",
+        "kubernetes_custom_resource",
+        "unsupported_provider",
+        "unsupported_resource_type",
+    }
+)
+"""Warnings that are told in another way, or about something no figure depends on."""
 _SHOWN_WARNINGS: Final = 5
 
 
@@ -126,11 +144,60 @@ CopyNames = Annotated[
 ]
 
 
+Regions = Annotated[
+    list[str] | None,
+    typer.Option(
+        "--region",
+        help=(
+            "Region of the resources whose code does not say it, such as those of an empty "
+            "provider block: eu-west-1, or with the cloud in front when several need one "
+            "(aws=eu-west-1). Repeat for each cloud."
+        ),
+        metavar="[CLOUD=]REGION",
+    ),
+]
+
+
 class SystemFlags(NamedTuple):
     """What the options say about the deployments of a system."""
 
     also: Sequence[str] = ()
     copies: Sequence[str] = ()
+    regions: Sequence[str] = ()
+
+
+def with_regions(stack: ParsedStack, given: Sequence[str]) -> ParsedStack:
+    """Return a stack with the regions of ``--region`` where its code says none.
+
+    Raises:
+        InputFailure: A region fits no cloud, or it is not clear which one.
+    """
+    if not given:
+        return stack
+    needed = without_region(stack)
+    regions: dict[str, str] = {}
+    for text in given:
+        cloud, mark, region = text.rpartition("=")
+        if mark and cloud not in PRICED_PROVIDERS:
+            raise InputFailure(f"--region {text}: {cloud} is not one of aws, azure and gcp")
+        if not mark:
+            if len(needed) > 1:
+                names = ", ".join(f"{c}=..." for c in needed)
+                raise InputFailure(f"--region {text}: say of which cloud: {names}")
+            cloud = needed[0] if needed else ""
+        if cloud not in needed:
+            typer.echo(
+                f"warning: --region {text} changes nothing: the code says every region"
+                + (f" of {cloud}" if cloud else ""),
+                err=True,
+            )
+            continue
+        regions[cloud] = region
+    filled = apply_default_regions(stack, regions.items(), "given with --region")
+    if without_region(filled):
+        return filled
+    asked = [u for u in filled.unknowns if u.attribute != "placement.region"]
+    return filled.model_copy(update={"unknowns": asked})
 
 
 def _also(text: str) -> tuple[str | None, Path]:
@@ -139,6 +206,28 @@ def _also(text: str) -> tuple[str | None, Path]:
     if mark and name and not Path(text).exists():
         return name, Path(rest)
     return None, Path(text)
+
+
+def with_others(
+    stack: ParsedStack,
+    also: Sequence[str],
+    settings: SystemSettings,
+    read: Callable[[Path], ParsedStack],
+) -> ParsedStack:
+    """Put the deployments of ``--with`` next to the first one, each read by ``read``.
+
+    Raises:
+        InputFailure: One of them is not there.
+    """
+    if not also:
+        return stack
+    parts = [Part(None, ".", stack)]
+    for text in also:
+        name, where = _also(text)
+        if not where.exists():
+            raise InputFailure(f"--with {text}: there is no {where}")
+        parts.append(Part(name, where.resolve().name, read(where)))
+    return assemble(parts, settings, lambda: stack.created_at)
 
 
 def load_system(
@@ -166,15 +255,9 @@ def load_system(
     stack = load_stack(path, options, parse_flags_given)
     settings = SystemSettings(roles=dict.fromkeys(flags.copies, "copy"))
     if flags.also:
-        at = stack.created_at
-        parts = [Part(None, ".", stack)]
-        for text in flags.also:
-            name, where = _also(text)
-            if not where.exists():
-                raise InputFailure(f"--with {text}: there is no {where}")
-            read = load_stack(where, options, parse_flags_given)
-            parts.append(Part(name, where.resolve().name, read))
-        stack = assemble(parts, settings, lambda: at)
+        stack = with_others(
+            stack, flags.also, settings, lambda p: load_stack(p, options, parse_flags_given)
+        )
     elif flags.copies:
         stack = arrange(stack, settings)
     names = [d.name for d in stack.deployments]
@@ -182,6 +265,7 @@ def load_system(
         if name not in names and not missing_ok:
             known = ", ".join(names) or "none"
             raise InputFailure(f"--copy {name}: no deployment has that name (there are: {known})")
+    stack = with_regions(stack, flags.regions)
     if names and all(d.role == "copy" for d in stack.deployments):
         raise InputFailure("every deployment is a copy, so there is no live system to price")
     for found in suggest_copies(stack, settings) if tell_copies else ():
@@ -193,22 +277,30 @@ def load_system(
     return stack
 
 
+def _said(warning: StackWarning) -> str:
+    origin = warning.origin
+    if origin is None:
+        return warning.message
+    where = f"{origin.file}:{origin.line}" if origin.line else origin.file
+    return f"{where}: {warning.message}"
+
+
 def _show_left_out(stack: ParsedStack) -> None:
-    """Name what Kubernetes files leave out of the figures: a base, a chart, a broken file."""
-    found = [
-        w
-        for w in stack.warnings
-        if w.code.startswith(_KUBERNETES_WARNINGS) and w.code != _LISTED_AS_NOT_PRICED
-    ]
+    """Name what the code leaves out of the figures: a broken file, a stack never built.
+
+    Raises:
+        InputFailure: When nothing was found and a warning says why, since a total of nothing
+            would read as a system that is free.
+    """
+    found = [w for w in stack.warnings if w.code not in _NO_GAP]
+    if found and not any(r.mode == "managed" for r in stack.resources):
+        more = f" (and {len(found) - 1} more)" if len(found) > 1 else ""
+        raise InputFailure(f"no resources found. {_said(found[0])}{more}")
     for warning in found[:_SHOWN_WARNINGS]:
-        origin = warning.origin
-        where = ""
-        if origin is not None:
-            where = f"{origin.file}:{origin.line}: " if origin.line else f"{origin.file}: "
-        typer.echo(f"warning: {where}{warning.message}", err=True)
+        typer.echo(f"warning: {_said(warning)}", err=True)
     if len(found) > _SHOWN_WARNINGS:
-        more = len(found) - _SHOWN_WARNINGS
-        typer.echo(f"warning: and {more} more; stackweight parse lists them all", err=True)
+        more = str(len(found) - _SHOWN_WARNINGS)
+        typer.echo(f"warning: and {more} more; stackweight parse writes them all down", err=True)
 
 
 def read_text(path: Path) -> str:
@@ -241,9 +333,9 @@ def load_catalog(directory: Path | None) -> Catalog:
 
 
 def warn_about_gaps(
-    graphs: Sequence[StackGraph], prices: SnapshotPriceSource, usage: UsageMap
+    graphs: Sequence[StackGraph], prices: SnapshotPriceSource, usage: UsageMap, catalog: Catalog
 ) -> None:
-    """Warn about providers without a price snapshot and usage that matches no resource."""
+    """Warn about providers without a price snapshot and usage that changes nothing."""
     providers = {r.provider for g in graphs for r in g.resources.values() if r.mode != "data"}
     # A platform that publishes no prices has no snapshot to give.
     for provider in sorted((providers & set(PRICED_PROVIDERS)) - set(prices.providers)):
@@ -253,6 +345,34 @@ def warn_about_gaps(
         )
     for address in sorted(set(usage).difference(*(g.resources for g in graphs))):
         typer.echo(f"warning: usage for {address} matches no resource", err=True)
+    for address, resource in ((a, r) for g in graphs for a, r in g.resources.items()):
+        for _, said in unknown_keys(address, usage.get(address, {}), resource, catalog):
+            typer.echo(f"warning: {said}", err=True)
+
+
+def warn_about_services(
+    estimates: Sequence[Estimate], graphs: Sequence[StackGraph], prices: SnapshotPriceSource
+) -> None:
+    """Name each service whose charges have no price because no price file holds the service."""
+    missing: dict[tuple[str, str], int] = {}
+    prefix = f"{UnpricedReason.PRICE_NOT_FOUND.value}: "
+    provider_of = {a: r.provider for g in graphs for a, r in g.resources.items()}
+    for item in (i for e in estimates for i in e.line_items if not i.priced):
+        provider = provider_of.get(item.address, "")
+        detail = (item.reason or "").removeprefix(prefix)
+        service = detail.split(" {", 1)[0]
+        if detail in (item.reason, service) or provider not in prices.providers:
+            continue
+        if not prices.has_service(provider, service):
+            missing[provider, service] = missing.get((provider, service), 0) + 1
+    for (provider, service), count in sorted(missing.items()):
+        named = shlex.quote(service)
+        typer.echo(
+            f"warning: the {provider} price file has no prices of {service}, so "
+            f"{'1 charge is' if count == 1 else f'{count} charges are'} not in the total; add "
+            f"--service {named} to stackweight prices fetch {provider}",
+            err=True,
+        )
 
 
 def write_output(text: str, out: Path | None, summary: str) -> None:

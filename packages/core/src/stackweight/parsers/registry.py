@@ -39,7 +39,12 @@ from stackweight.hiding.stack import without_secrets
 from stackweight.history.system import SystemSettings, with_roots
 from stackweight.ingest.archive import ExtractionResult
 from stackweight.ingest.inventory import StackInventory, detect_stack
-from stackweight.kubernetes.choice import ClusterChoice, with_cluster_choice
+from stackweight.kubernetes.choice import (
+    ClusterChoice,
+    folder_of,
+    scope_of,
+    with_cluster_choice,
+)
 from stackweight.kubernetes.repeats import repeated_workloads
 from stackweight.models.graph import Edge
 from stackweight.models.parsed_stack import (
@@ -54,7 +59,14 @@ from stackweight.models.resource import Resource
 from stackweight.models.values import AttrValue, JSONValue
 from stackweight.parsers.ansible.parser import AnsibleParser
 from stackweight.parsers.ansible.templating import AFTER_APPLY
-from stackweight.parsers.base import GroupParser, ParseOptions, RootParse, RootParser
+from stackweight.parsers.base import (
+    UNUSED_VALUE,
+    GroupParser,
+    ParseOptions,
+    RootParse,
+    RootParser,
+    unused_value,
+)
 from stackweight.parsers.errors import StackNotFound
 from stackweight.parsers.terraform.parser import TerraformParser
 from stackweight.version import __version__
@@ -95,6 +107,25 @@ _SKIP_MESSAGES = {
 
 def _utc_now() -> datetime:
     return datetime.now(UTC)
+
+
+def _clusters_nowhere(
+    stack: ParsedStack, inventory: StackInventory, options: ParseOptions
+) -> list[StackWarning]:
+    """Warn about a cluster given for a folder that holds no Kubernetes objects."""
+    known = {r.as_posix() for r in inventory.roots.get("kubernetes", ())}
+    objects = (r for r in stack.resources if r.provider == "kubernetes")
+    known |= {folder_of(scope_of(r)) for r in objects} - {""}
+    there = ", ".join(sorted(known)) or "none"
+    return [
+        StackWarning(
+            code="cluster_for_no_folder",
+            message=f"no folder {folder} holds Kubernetes objects, so the cluster given for it "
+            f"is not used (there are: {there})",
+        )
+        for folder in options.clusters
+        if folder and folder not in known
+    ]
 
 
 def _cluster_choices(
@@ -202,12 +233,15 @@ class StackParser:
                 own_options = _values_options if framework == "kubernetes" else _framework_options
                 own = own_options(base, roots, options, allow_external_var_files, warnings)
                 parts.extend(self._framework_parts(framework, base, roots, own))
-        parts = _really_unused(parts, several_formats=len(inventory.roots) > 1)
+        parts = _really_unused(parts, options)
         merged = _merge(inventory, parts, warnings, created_at)
         merged = without_secrets(merged, [s for part in parts for s in part.secrets])
-        repeats = repeated_workloads(merged.resources)
-        if repeats:
-            merged = merged.model_copy(update={"warnings": [*merged.warnings, *repeats]})
+        late = [
+            *repeated_workloads(merged.resources),
+            *_clusters_nowhere(merged, inventory, options),
+        ]
+        if late:
+            merged = merged.model_copy(update={"warnings": [*merged.warnings, *late]})
         merged = with_roots(merged, inventory.roots, settings or SystemSettings())
         return with_cluster_choice(merged, _cluster_choices(inventory, options))
 
@@ -376,28 +410,30 @@ def _usable_files(
     return kept
 
 
-def _really_unused(parts: list[RootParse], *, several_formats: bool) -> list[RootParse]:
-    """Keep the warning about a value for no parameter only when no root of the stack has one.
+def _really_unused(parts: list[RootParse], options: ParseOptions) -> list[RootParse]:
+    """Keep the warning about a value that nothing takes only when no root of the stack has it.
 
-    With several formats it is left out: the value may be a variable of Terraform or Ansible,
-    which do not say which names they know.
+    Playbooks take no ``--var``, so a stack of nothing else takes none of the values. A chart
+    does not say which values it knows, so nothing is said when the stack holds one.
     """
 
     def unused(part: RootParse) -> set[str]:
-        return {w.message for w in part.stack.warnings if w.code == "unknown_parameter"}
+        return {w.message for w in part.stack.warnings if w.code == UNUSED_VALUE}
 
-    everywhere = set.intersection(*map(unused, parts)) if parts and not several_formats else set()
+    kinds = [set(p.stack.frameworks) for p in parts]
+    everywhere = {unused_value(name) for name in options.var_overrides}
+    if any("kubernetes" in kind for kind in kinds):
+        everywhere = set()
+    for part, kind in zip(parts, kinds, strict=True):
+        if kind != {"ansible"}:
+            everywhere &= unused(part)
     out = []
-    for part in parts:
-        if unused(part) - everywhere:
-            kept = [
-                w
-                for w in part.stack.warnings
-                if w.code != "unknown_parameter" or w.message in everywhere
-            ]
-            stack = part.stack.model_copy(update={"warnings": kept})
-            part = RootParse(stack, part.files_parsed, part.secrets)
-        out.append(part)
+    for at, part in enumerate(parts):
+        kept = [w for w in part.stack.warnings if w.code != UNUSED_VALUE]
+        if at == 0:
+            kept += [StackWarning(code=UNUSED_VALUE, message=m) for m in sorted(everywhere)]
+        stack = part.stack.model_copy(update={"warnings": kept})
+        out.append(RootParse(stack, part.files_parsed, part.secrets))
     return out
 
 

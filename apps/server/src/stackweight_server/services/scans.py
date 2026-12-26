@@ -51,7 +51,12 @@ from stackweight_server.repositories.history import HistoryRepository
 from stackweight_server.repositories.scans import ScanRepository
 from stackweight_server.repositories.summaries import ScanFigures, SummaryRepository
 from stackweight_server.services.context import ServiceContext
-from stackweight_server.services.ingest import FrameworkChanged, accept_stack, flag_unknown_types
+from stackweight_server.services.ingest import (
+    FrameworkChanged,
+    accept_stack,
+    flag_unknown_types,
+    keep_made_with,
+)
 from stackweight_server.services.pushes import (
     PushTarget,
     limit_submissions,
@@ -172,6 +177,7 @@ class ScanService:
                 message=(wanted.message or "").strip() or None,
             )
             scan.stats = {"upload_bytes": size}
+            await keep_made_with(self.ctx.db, scan)
             kept = upload_path(settings, scan.id)
             await asyncio.to_thread(part.replace, kept)
             await self.ctx.audit(
@@ -525,6 +531,7 @@ class ScanService:
                 message=(name or "").strip() or f"Edit of scan #{parent.number}",
             )
             scan.stats = {"upload_bytes": size}
+            await keep_made_with(self.ctx.db, scan)
             target = upload_path(settings, scan.id)
             await asyncio.to_thread(part.replace, target)
             await self.ctx.audit(

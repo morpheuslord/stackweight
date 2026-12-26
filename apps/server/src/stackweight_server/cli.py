@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Annotated
 
 import typer
+from dramatiq.errors import DramatiqError
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from stackweight.pricing.snapshot_file import SnapshotCorrupt
@@ -194,6 +195,27 @@ def _report(result: SnapshotResult) -> None:
     )
 
 
+def _price_again(settings: Settings, provider: str) -> None:
+    """Have the scans people watch worked out with the new prices, as after a pull in the app.
+
+    The prices are in use either way, so a Redis that can't be reached is no failure.
+    """
+    from redis.exceptions import RedisError
+
+    from stackweight_server.jobs.broker import JobQueue, create_broker
+
+    try:
+        JobQueue(create_broker(settings)).reprice_baselines(provider)
+    except (RedisError, OSError, DramatiqError) as exc:
+        typer.echo(
+            f"The estimates were not queued to be worked out again ({type(exc).__name__}). "
+            "Check REDIS_URL, then run this again or restart the scheduler.",
+            err=True,
+        )
+        return
+    typer.echo("The newest scans are worked out again with these prices.")
+
+
 @pricing_app.command("import")
 def pricing_import(
     path: Annotated[
@@ -205,10 +227,12 @@ def pricing_import(
     settings = _settings()
     service = SnapshotService(settings.database_url_sync, keep=settings.pricing_keep_snapshots)
     try:
-        _report(service.import_file(path, force=force))
+        result = service.import_file(path, force=force)
     except (SnapshotCorrupt, SnapshotRejected) as exc:
         typer.echo(f"The snapshot was not imported: {exc}", err=True)
         raise typer.Exit(code=1) from exc
+    _report(result)
+    _price_again(settings, result.provider)
 
 
 @pricing_app.command("refresh")
@@ -223,10 +247,13 @@ def pricing_refresh(
         names = ", ".join(PRICED_PROVIDERS)
         raise typer.BadParameter(f"Use one of {names}.", param_hint="PROVIDER")
     try:
-        _report(refresh_provider(_settings(), provider, force=force))
+        settings = _settings()
+        result = refresh_provider(settings, provider, force=force)
     except (SnapshotRejected, PricingNotConfigured) as exc:
         typer.echo(f"The prices were not refreshed: {exc}", err=True)
         raise typer.Exit(code=1) from exc
+    _report(result)
+    _price_again(settings, result.provider)
 
 
 mail_app = typer.Typer(help="Outgoing mail.", no_args_is_help=True)

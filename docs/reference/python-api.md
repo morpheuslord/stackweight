@@ -344,7 +344,10 @@ returns an `Estimate`. `usage` maps a resource address to monthly usage figures 
 - `range_usd` is the total with usage-driven items at the low and high multipliers.
   `display` holds the total and range in the display currency with the note
   `converted at <rate> on <date>`; USD figures are unchanged.
-- `coverage.score` is `(priced + priced_with_assumptions + free) / (total - excluded)`.
+- `coverage.score` is `(priced + priced_with_assumptions + free) / (total - excluded)`. A priced
+  resource with charges that have no price counts for the share of its charges that do, so a total
+  that leaves something out never has a score of 1. `coverage.partly_priced` counts those resources
+  and `coverage.charges_without_price` their charges.
 
 ## Load engine
 

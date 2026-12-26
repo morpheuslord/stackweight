@@ -114,6 +114,8 @@ def test_without_cdk_out_it_says_what_to_run(tmp_path: Path) -> None:
     stack = parse(tmp_path, {"app/cdk.json": '{"app": "python3 app.py"}', "app/app.py": "x"})
     (warning,) = stack.warnings
     assert warning.code == "cdk_not_synthesised"
+    assert warning.origin is not None
+    assert warning.origin.file == "app/cdk.json"
     assert "cdk synth" in warning.message
     assert "cdk.out" in warning.message
 

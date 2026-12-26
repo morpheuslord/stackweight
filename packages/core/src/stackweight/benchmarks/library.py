@@ -16,13 +16,22 @@ from stackweight.load.operations import DIMENSION_UNITS
 __all__ = ["library_issues", "sources_markdown"]
 
 
-def library_issues(entries: Sequence[BenchmarkEntry]) -> list[tuple[str, str]]:
-    """Return ``(entry id, message)`` for every entry that may not ship in the library."""
+def library_issues(
+    entries: Sequence[BenchmarkEntry], *, shipped: bool = True
+) -> list[tuple[str, str]]:
+    """Return ``(entry id, message)`` for every entry that is not as it should be.
+
+    Args:
+        entries: The entries to check.
+        shipped: Whether they are the library that ships. A folder of one's own may hold one's
+            own measurements, whose source is the run and has no address.
+    """
     issues: list[tuple[str, str]] = []
     for entry in entries:
-        if entry.method == "user_measured":
+        measured = entry.method == "user_measured"
+        if measured and shipped:
             issues.append((entry.id, "user_measured entries belong to a project, not the library"))
-        if entry.source.url is None:
+        if entry.source.url is None and (shipped or not measured):
             issues.append((entry.id, "source.url is required in the library"))
         expected = DIMENSION_UNITS[entry.dimension]
         if entry.unit != expected:

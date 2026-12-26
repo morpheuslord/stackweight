@@ -72,6 +72,9 @@ async def test_a_copy_leaves_the_total_and_gets_its_own(repo: Repo) -> None:
         Decimal("7.3"),
         1,
     )
+    # The load names the live server; the copy's own server takes it, as on the command line.
+    assert copy["capacity"]["holds_users"] > 0
+    assert copy["capacity"]["users"] == 100
     # The new total is an event, and the scan shows the role at once.
     rows = (await repo.get("history"))["rows"]
     assert (rows[0]["kind"], Decimal(rows[0]["delta_usd"])) == ("settings", Decimal("-7.3"))

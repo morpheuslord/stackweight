@@ -36,6 +36,7 @@ from stackweight.history.measure import (
     State,
     costs_differ,
     limits_differ,
+    lost_prices,
     minus,
     moves_between,
     state_of,
@@ -53,9 +54,10 @@ from stackweight.history.model import (
     ResourceChange,
     Step,
 )
+from stackweight.history.plain import whole_users
 from stackweight.history.system import live_stack, short_names
 from stackweight.history.version import Leg, Version
-from stackweight.history.words import FRAMEWORK_NAMES, labels_of, money
+from stackweight.history.words import FRAMEWORK_NAMES, join, labels_of, money
 from stackweight.load.definitions import CompiledDefinitions
 from stackweight.load.rename import (
     address_renamer,
@@ -75,6 +77,8 @@ _MOST_LOAD_KEYS: Final = 8
 _MOST_FREE: Final = 12
 """Edits of things that cost nothing looked at one by one, when they do move something."""
 ZERO: Final = Decimal(0)
+
+PRICING: Final = "Discounts, commitments or credits changed"
 
 type ProgressFn = Callable[[int, int], None]
 
@@ -306,7 +310,15 @@ class _Explainer:
         definitions: CompiledDefinitions | None,
         target: CompiledDefinitions | None,
     ) -> tuple[State, CompiledDefinitions | None]:
-        """Apply the changed keys of the load definition, then the scenario's own settings."""
+        """Apply new discounts, changed keys of the load definition, then other settings."""
+        if scenario.pricing != self.new.scenario.pricing:
+            agreed = scenario.model_copy(update={"pricing": self.new.scenario.pricing})
+            there = self._measure(start, agreed, definitions)
+            changes = scenario_changes(scenario, agreed)
+            leg = Leg("price", here, there, title=PRICING, why=said_load(changes),
+                      attributes=changes)  # fmt: skip
+            self.legs.append(leg)
+            here, scenario = there, agreed
         for title, why, step, changes in self._load_changes(definitions, target):
             there = self._measure(start, scenario, step)
             leg = Leg("load", here, there, title=title, why=why, attributes=changes)
@@ -471,6 +483,8 @@ class _Explainer:
         for leg in self.legs:
             writer.leg(leg)
         delta = minus(last.total, first.total)
+        without = {a.partition("#")[0] for a, _ in lost_prices(first, last)}
+        lost = [self.labels.get(a, a) for a in sorted(without)]
         resources = self._resources(first, last, writer.on)
         deployments = self._deployments(first, last)
         scene = self._scene(first, last, writer.fixes, users)
@@ -489,7 +503,8 @@ class _Explainer:
                 only_before=len(self.both.matching.removed),
                 only_after=len(self.both.matching.added),
             ),
-            summary=_summary(writer.steps, scene, deployments),
+            summary=_summary(writer.steps, scene, deployments, lost),
+            lost_price=lost,
             grouped=self.grouped,
         )
 
@@ -687,7 +702,10 @@ def _capacity(
 
 
 def _summary(
-    steps: list[Step], scene: LoadScene | None, deployments: list[DeploymentChange]
+    steps: list[Step],
+    scene: LoadScene | None,
+    deployments: list[DeploymentChange],
+    lost: Sequence[str],
 ) -> str:
     """Return a few sentences: the largest rise and saving, and what the system holds now."""
     out = [
@@ -701,7 +719,7 @@ def _summary(
     if not steps:
         return " ".join([*out, "Nothing else differs." if out else _NOTHING])
     code = [s for s in steps if s.kind in ("add", "remove", "change") and s.usd]
-    pool = code or [s for s in steps if s.usd]
+    pool = [s for s in code or [s for s in steps if s.usd] if not s.lost_price]
     rises = [s for s in pool if s.usd is not None and s.usd > 0]
     savings = [s for s in pool if s.usd is not None and s.usd < 0]
     if rises:
@@ -710,7 +728,13 @@ def _summary(
     if savings:
         most = min(savings, key=lambda s: s.usd or ZERO)
         out.append(f"The largest saving is {most.label} ({money(most.usd, signed=True)}).")
-    if not rises and not savings:
+    if lost:
+        what = "has no known price" if len(lost) == 1 else "have no known price"
+        out.append(
+            f"{join(lost[:3])}{f' and {len(lost) - 3} more' if len(lost) > 3 else ''} {what} any "
+            "more, so the new total leaves out what they cost."
+        )
+    elif not rises and not savings:
         out.append("The price is the same.")
     first = [s for s in steps if s.kind == "priced" and s.usd]
     if first:
@@ -719,10 +743,12 @@ def _summary(
             "new spending: this release prices it for the first time."
         )
     if scene is not None:
-        was, now = scene.before.holds_users, scene.after.holds_users
-        if was is not None and now is not None and round(was) != round(now):
-            way = "up" if now > was else "down"
-            out.append(f"The system now holds up to {now:,.0f} users, {way} from {was:,.0f}.")
+        held = scene.before.holds_users, scene.after.holds_users
+        if held[0] is not None and held[1] is not None:
+            was, now = whole_users(held[0]), whole_users(held[1])
+            if was != now:
+                way = "up" if now > was else "down"
+                out.append(f"The system now holds up to {now:,} users, {way} from {was:,}.")
     return " ".join(out)
 
 

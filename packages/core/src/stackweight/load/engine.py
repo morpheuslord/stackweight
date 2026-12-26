@@ -43,6 +43,7 @@ from stackweight.load.routing import Router, RoutingResult
 from stackweight.load.schema import Diagnostic
 from stackweight.load.sweep import LoadBasis
 from stackweight.load.trace import TraceNode, TraceStore
+from stackweight.load.unread import unread_usage
 from stackweight.pricing.source import PriceSource
 from stackweight.progress import StepCallback
 from stackweight.timeline.build import build_model
@@ -312,7 +313,10 @@ class LoadEngine:
                 at_scale, utils, on_pair=on_pair if on_step is not None else None
             )
             ranked = fill_saturation(ranked, scales)
-        diagnostics = list(validate_against_graph(defs, graph))
+        diagnostics = [
+            *validate_against_graph(defs, graph),
+            *unread_usage(defs, graph, self._catalog),
+        ]
         diagnostics += [d for d in routed.diagnostics if d not in diagnostics]
         profile = inputs.time_profile or defs.doc.time_profile
         usage = with_definition_usage(usage_from_load(routed, graph, self._catalog), defs, graph)

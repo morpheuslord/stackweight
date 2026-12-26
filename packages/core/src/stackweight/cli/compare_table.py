@@ -12,12 +12,18 @@ from stackweight.history.words import money
 __all__ = ["render_change"]
 
 
+def _signed(usd: Decimal) -> str:
+    """Return a difference to the cent, with no sign on nothing."""
+    text = f"{usd:+.2f}"
+    return "0.00" if Decimal(text) == 0 else text
+
+
 def _exact(change: Change) -> list[str]:
     shown, rest = biggest(change.steps, len(change.steps))
     rows = [("A MONTH", "WHAT", "WHY", "WHERE")]
     rows += [
         (
-            "not priced" if s.usd is None else f"{s.usd:+.2f}",
+            "not priced" if s.usd is None else _signed(s.usd),
             f"{s.title} [{s.deployment}]" if s.deployment else s.title,
             s.why,
             f"{s.file}:{s.line}" if s.file and s.line else s.file or "",
@@ -26,8 +32,8 @@ def _exact(change: Change) -> list[str]:
     ]
     if rest:
         small = sum((s.usd for s in rest if s.usd is not None), Decimal(0))
-        rows.append((f"{small:+.2f}", smaller(len(rest)), "", ""))
-    rows.append((f"{change.delta_usd:+.2f}", "together", "", ""))
+        rows.append((_signed(small), smaller(len(rest)), "", ""))
+    rows.append((_signed(change.delta_usd), "together", "", ""))
     return columns(rows, frozenset({0}))
 
 
@@ -73,7 +79,8 @@ def render_change(change: Change) -> str:
     lines += _resources(change)
     move = change.match
     if move.renamed:
-        lines += ["", f"{move.matched} resources matched, {move.renamed} under another address."]
+        what = "1 resource" if move.matched == 1 else f"{move.matched} resources"
+        lines += ["", f"{what} matched, {move.renamed} under another address."]
     if change.after.unpriced:
         lines += ["", "With a part that has no price: " + ", ".join(change.after.unpriced)]
     return "\n".join(lines) + "\n"

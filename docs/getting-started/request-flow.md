@@ -33,15 +33,15 @@ uv run stackweight load $SHOP --prices aws.jsonl.gz --prices azure.jsonl.gz \
 ```
 
 ```text
-Share photo: 13.9 a second at the peak, $2,485 a month
+Share photo: 13.9 a second at the peak, $2,638 a month
 WHERE                                       WHAT                                                         CALLS  PER S    TIME  WAITED FOR  FULL  A MONTH
-api [base]                                  works 25 ms on it                                                1   13.9   25 ms  yes          50%      $45
-  media [base]                              stores a file of 2 MB                                            1   13.9   50 ms  yes           4%      $14
+api [base]                                  works 25 ms on it                                                1   13.9   25 ms  yes          50%    $5.93
+  media [base]                              stores a file of 2 MB                                            1   13.9   50 ms  yes           4%      $63
   shop-primary [base]                       writes 1 KB to it                                                1   13.9    5 ms  yes            -      $13
   events [base]                             sends a message of 1 KB                                          1   13.9   10 ms  yes            -      $15
     resize [photos]                         works 600 ms on it                                               1   13.9  600 ms  no            1%     $138
-      media [base]                          fetches a file of 2 MB                                           1   13.9   30 ms  no            4%      $14
-      media [base]                          small sizes: stores a file of 80 KB                              3   41.7  150 ms  no            4%      $42
+      media [base]                          fetches a file of 2 MB                                           1   13.9   30 ms  no            4%      $50
+      media [base]                          small sizes: stores a file of 80 KB                              3   41.7  150 ms  no            4%     $149
       AWS ap-south-1 to Azure centralindia  assumed from the distance: about 120 km from Mumbai to Pune      1   13.9  4.1 ms  no             -   $2,086
         photos [archive]                    archive: stores a file of 2 MB                                   1   13.9   50 ms  no             -     $119
 The answer takes 90 ms when nothing queues.
@@ -69,7 +69,7 @@ uv run stackweight load $SHOP --prices aws.jsonl.gz --prices azure.jsonl.gz \
 ```
 
 ```text
-Share photo at 40 times today's rate: 556 a second at the peak, $98,726 a month
+Share photo at 40 times today's rate: 556 a second at the peak, $104,992 a month
 ...
 Over its limit: api
 ...

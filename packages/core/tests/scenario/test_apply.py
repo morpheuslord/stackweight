@@ -190,3 +190,18 @@ def test_one_answer_sets_the_region_of_the_whole_stack(catalog: Catalog, tmp_pat
     graph, _ = apply_scenario(stack, s, catalog)
     regions = {r.placement.region.value for r in graph.resources.values()}
     assert regions == {"eu-west-3"}
+
+
+def test_a_variable_reaches_the_region_of_a_provider_block(
+    catalog: Catalog, tmp_path: Path
+) -> None:
+    text = """
+        variable "region" {}
+        provider "aws" { region = var.region }
+        resource "aws_s3_bucket" "media" {}
+    """
+    (tmp_path / "main.tf").write_text(text, encoding="utf-8")
+    stack = parse_stack(tmp_path, ParseOptions())
+    s = Scenario(name="s", variable_fills={"region": "eu-west-3"})
+    graph, _ = apply_scenario(stack, s, catalog)
+    assert graph.resources["aws_s3_bucket.media"].placement.region.value == "eu-west-3"

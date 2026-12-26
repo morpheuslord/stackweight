@@ -204,3 +204,20 @@ def test_kubernetes_objects_are_no_unknown_type() -> None:
     """They have no cost model, because the nodes and pods of their cluster carry the cost."""
     known = known_types(builtin_catalog())
     assert {"kubernetes_cluster", "kubernetes_deployment", "helm_release"} <= known
+
+
+def test_the_region_of_a_described_cluster_is_its_own_setting(tmp_path: Path) -> None:
+    """The cluster that Kubernetes files run on has a region the person fills in."""
+    (tmp_path / "app.yaml").write_text(
+        "apiVersion: apps/v1\nkind: Deployment\nmetadata: {name: web}\nspec:\n"
+        "  template: {spec: {containers: [{name: web, image: nginx}]}}\n"
+    )
+    stack = parse_stack(tmp_path, ParseOptions())
+    address = "kubernetes.kubernetes_cluster.cluster"
+    fills = {"cloud": "aws", "node_type": "m6i.large", "region": "eu-west-1"}
+    core, ignored = to_core_scenario(
+        stack, ScenarioSpec(attribute_fills={address: fills}), PricingAdjustments()
+    )
+    assert (core.attribute_fills, ignored) == ({address: fills}, [])
+    graph, _ = apply_scenario(stack, core, builtin_catalog())
+    assert f"{address}#nodes" in graph.resources

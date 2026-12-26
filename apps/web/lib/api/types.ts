@@ -201,8 +201,15 @@ export interface Coverage {
   excluded: number;
   unpriced: number;
   total: number;
-  /** (priced + priced_with_assumptions + free) / (total - excluded) */
+  /**
+   * How much of the stack is priced: the priced and free resources over all but the excluded.
+   * A resource with charges that have no price counts for the share of them that do.
+   */
   score: number;
+  /** Resources counted as priced that have a charge without a price. */
+  partly_priced: number;
+  /** Those charges, which the total leaves out. */
+  charges_without_price: number;
 }
 
 export interface HiddenCost {

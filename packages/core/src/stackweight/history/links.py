@@ -126,6 +126,7 @@ _RECORDS: Final = frozenset(
     | {"azurerm_dns_a_record", "azurerm_dns_cname_record"}
 )
 _HOST: Final = re.compile(r"\b((?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.){1,8}[a-z]{2,24})\b", re.I)
+_CLOUDS: Final = frozenset({"aws", "azure", "gcp"})
 _MAX_TEXT: Final = 20_000
 
 
@@ -364,13 +365,39 @@ class _Finder:
             for key, text in _texts(value.value, attribute):
                 if len(text) < 3 or text.isdigit():
                     continue
-                for wanted in _mentioned(text, key):
-                    found = self.index.other(resource, wanted)
-                    if found is not None:
-                        self.link(
-                            resource, found, attribute, f"names the {_noun(found)} {wanted.value}"
-                        )
+                for wanted in _mentioned(text):
+                    self._named(resource, attribute, wanted)
+                for wanted in self._hinted(resource, attribute, key, text):
+                    self._named(resource, attribute, wanted)
                 self._hosts(resource, attribute, text)
+
+    def _named(self, resource: Resource, attribute: str, wanted: Identity) -> None:
+        found = self.index.other(resource, wanted)
+        if found is not None:
+            said = f"names the {_noun(found)} {wanted.value}"
+            self.link(resource, found, attribute, said)
+
+    def _hinted(
+        self, resource: Resource, attribute: str, key: str, text: str
+    ) -> Iterator[Identity]:
+        """Yield what a plain name can stand for in a setting such as ``cluster_name``.
+
+        One name can belong to a cluster on each cloud. Something of this name in the same
+        deployment is what the code means, whichever kind it is. A resource's own argument
+        names something of its own cloud; what a program is told in a variable can be anywhere.
+        """
+        wanted = list(_hints(text, key))
+        named = [r for w in wanted for r, _ in self.index.by_name.get((w.family, w.value), ())]
+        if any(r.deployment == resource.deployment for r in named):
+            return
+        own = key == attribute and resource.provider in _CLOUDS
+        for identity in wanted:
+            found = self.index.other(resource, identity)
+            if found is None or (
+                own and found.provider in _CLOUDS and found.provider != resource.provider
+            ):
+                continue
+            yield identity
 
     def _hosts(self, resource: Resource, attribute: str, text: str) -> None:
         if not self.index.hosts or "." not in text or resource.type in _RECORDS:
@@ -417,8 +444,8 @@ def _noun(resource: Resource) -> str:
     return next((i.noun for i in identities(resource, common=True)), "resource")
 
 
-def _mentioned(text: str, key: str) -> Iterator[Identity]:
-    """Yield the identities a text names."""
+def _mentioned(text: str) -> Iterator[Identity]:
+    """Yield the identities a text names in full: an ARN, a queue's address, a host name."""
     if "arn:aws" in text:
         for service, region, _, rest in _ARN.findall(text):
             known = _ARN_FAMILIES.get(service)
@@ -443,6 +470,10 @@ def _mentioned(text: str, key: str) -> Iterator[Identity]:
             for region, name in pattern.findall(text):
                 plain = name.partition(":")[0] if family == "ecr" else name
                 yield Identity(family, plain, "region", region, family)
+
+
+def _hints(text: str, key: str) -> Iterator[Identity]:
+    """Yield what a text that is only a name may name, going by the setting it is in."""
     if " " not in text and "${" not in text and "://" not in text and len(text) >= 4:
         for hint, families in _HINTS:
             if hint.search(key):

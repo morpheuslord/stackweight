@@ -36,6 +36,7 @@ __all__ = [
     "State",
     "costs_differ",
     "limits_differ",
+    "lost_prices",
     "minus",
     "moves_between",
     "state_of",
@@ -85,6 +86,7 @@ class State:
         lines: The same per address and component.
         unpriced: Addresses with a part that has no price, and why.
         partly: Those of ``unpriced`` whose code is priced; what they send or use is not.
+        gaps: The parts without a price, and why.
         resources: The graph's resources, those of services and derived nodes included.
         limits: How full each limit is, by address and limit.
         load: The whole load result.
@@ -104,6 +106,15 @@ class State:
     peak: float = 1.0
     coverage: float = 1.0
     snapshots: Mapping[str, str] = field(default_factory=dict)
+    gaps: dict[LineKey, str] = field(default_factory=dict)
+
+
+def lost_prices(before: State, after: State) -> dict[LineKey, str]:
+    """Return the parts that had a price before and are still there without one, and why.
+
+    What they cost now is not known. Their old cost leaving the total is not a saving.
+    """
+    return {k: why for k, why in after.gaps.items() if k in before.lines and k not in after.lines}
 
 
 def _component(item: LineItem) -> str:
@@ -123,6 +134,7 @@ def _state(
 ) -> State:
     costs: dict[str, Decimal] = {}
     lines: dict[LineKey, Line] = {}
+    gaps: dict[LineKey, str] = {}
     unpriced: dict[str, str] = {
         address: estimate.resource_reasons.get(address, "")
         for address, state in estimate.resource_states.items()
@@ -132,6 +144,7 @@ def _state(
     for item in estimate.line_items:
         if item.monthly_usd is None:
             unpriced.setdefault(item.address, item.reason or "")
+            gaps.setdefault((item.address, _component(item)), item.reason or "")
             continue
         costs[item.address] = EXACT.add(costs.get(item.address, ZERO), item.monthly_usd)
         key = (item.address, _component(item))
@@ -171,6 +184,7 @@ def _state(
         peak=peak,
         coverage=estimate.coverage.score,
         snapshots=dict(estimate.snapshot_ids),
+        gaps=gaps,
     )
 
 

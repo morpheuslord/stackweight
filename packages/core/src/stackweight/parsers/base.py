@@ -5,13 +5,21 @@ from __future__ import annotations
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Protocol, runtime_checkable
+from typing import Final, Protocol, runtime_checkable
 
 from pydantic import BaseModel, ConfigDict, Field
 
 from stackweight.kubernetes.choice import ClusterChoice
 from stackweight.models.parsed_stack import ParsedStack
 from stackweight.models.values import JSONValue
+
+UNUSED_VALUE: Final = "unknown_parameter"
+"""Code of the warning about a value given for a name that the code does not have."""
+
+
+def unused_value(name: str) -> str:
+    """Return what to say about a value for ``name``, the same words for every format."""
+    return f"nothing in the code takes a value for {name}, so the one given is not used"
 
 
 class ParseOptions(BaseModel):

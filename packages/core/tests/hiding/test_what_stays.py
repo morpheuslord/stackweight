@@ -161,3 +161,26 @@ def test_two_hidden_names_are_not_taken_for_the_same_thing(tmp_path: Path) -> No
         "***-events",
     ]
     assert not stack.links and not stack.overlaps
+
+
+def test_what_the_code_marks_sensitive_is_hidden_and_the_rest_is_read(tmp_path: Path) -> None:
+    stack = _parsed(
+        tmp_path,
+        {
+            "main.tf": f"""
+                locals {{
+                  token = sensitive("{WORD}")
+                  big   = startswith("prod-eu", "prod") && endswith("prod-eu", "eu")
+                }}
+                resource "aws_instance" "a" {{
+                  instance_type = nonsensitive(sensitive(local.big ? "m6i.large" : "t3.micro"))
+                  tags = {{ Owner = local.token, Copy = "x-{WORD}", Has = strcontains("abc", "b") }}
+                }}
+            """,
+        },
+    )
+    attributes = stack.resources[0].attributes
+    assert attributes["instance_type"].value == "m6i.large"
+    tags = attributes["tags"].value
+    assert isinstance(tags, dict)
+    assert tags["Has"] is True

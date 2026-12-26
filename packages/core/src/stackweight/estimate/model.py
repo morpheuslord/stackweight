@@ -183,13 +183,19 @@ class Coverage(_Model):
     Attributes:
         counts: Resources per state; every state is present.
         unpriced_reasons: Unpriced resources per :class:`UnpricedReason` value.
-        score: ``(priced + priced_with_assumptions + free) / (total - excluded)``; 1.0 when
-            every resource is excluded or there are none.
+        score: How much of the stack is priced, from 0 to 1: the resources that are priced or
+            free over all that are not excluded. A resource with charges that have no price
+            counts for the share of its charges that do. 1.0 when every resource is excluded or
+            there are none.
+        partly_priced: Resources counted as priced that have a charge without a price.
+        charges_without_price: Those charges, which the total leaves out.
     """
 
     counts: dict[ResourceState, int]
     unpriced_reasons: dict[str, int]
     score: float
+    partly_priced: int = 0
+    charges_without_price: int = 0
 
 
 class Totals(_Model):

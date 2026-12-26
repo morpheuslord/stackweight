@@ -20,7 +20,12 @@ from typing import Annotated, NamedTuple
 
 import typer
 
-from stackweight.benchmarks.source import BenchmarkLoadError, LibraryBenchmarks
+from stackweight.benchmarks.source import (
+    BenchmarkLoadError,
+    BenchmarkSource,
+    LibraryBenchmarks,
+    benchmarks_in,
+)
 from stackweight.cli.estimate_table import money
 from stackweight.cli.evaluate_table import DEFAULT_TOP, render_evaluation
 from stackweight.cli.parse_cmd import (
@@ -38,11 +43,13 @@ from stackweight.cli.stack_inputs import (
     CopyNames,
     InputFailure,
     OutputFormat,
+    Regions,
     SystemFlags,
     load_catalog,
     load_system,
     read_text,
     warn_about_gaps,
+    warn_about_services,
     write_output,
 )
 from stackweight.cli.system_table import system_lines, with_copies
@@ -160,17 +167,15 @@ def read_definitions(path: Path) -> CompiledDefinitions:
     return compiled
 
 
-def read_benchmarks(directory: Path | None) -> LibraryBenchmarks:
-    """Return the shipped benchmark library, or the one in ``directory``.
+def read_benchmarks(directory: Path | None) -> BenchmarkSource:
+    """Return the shipped benchmark library, or the figures in ``directory``.
 
     Raises:
         InputFailure: When it has problems.
     """
     try:
         return (
-            LibraryBenchmarks.load_dir(directory)
-            if directory is not None
-            else LibraryBenchmarks.load_builtin()
+            benchmarks_in(directory) if directory is not None else LibraryBenchmarks.load_builtin()
         )
     except BenchmarkLoadError as exc:
         listed = "; ".join(f"{where}: {message}" for where, message in exc.issues[:5])
@@ -245,7 +250,7 @@ def run_evaluation(
         services = definitions.doc.services
         graph, _ = apply_scenario(live_stack(stack), scenario, catalog, services)
         graphs = [graph, *(build_graph(copy_stack(stack, n), catalog) for n in copies(stack))]
-        warn_about_gaps(graphs, prices, usage)
+        warn_about_gaps(graphs, prices, usage, catalog)
         evaluator = Evaluator(catalog, prices, benchmarks)
         with ProgressLine(quiet=quiet) as line:
             evaluation = evaluator.evaluate(
@@ -257,6 +262,8 @@ def run_evaluation(
                 progress=line if line.enabled else None,
             )
         others = list(evaluate_copies(evaluator, stack, scenario, definitions, usage))
+        found = [evaluation.estimate, *(c.evaluation.estimate for c in others)]
+        warn_about_services(found, graphs, prices)
     except StackweightError as exc:
         raise InputFailure(str(exc)) from None
     return Evaluated(scenario, evaluation, stack, definitions, others)
@@ -329,7 +336,8 @@ def evaluate_cmd(
         Path | None,
         typer.Option(
             "--benchmarks",
-            help="Benchmark directory to use instead of the library shipped with the package.",
+            help="Directory with your own benchmarks. What you measured goes before the shipped "
+            "library; other figures replace it.",
             metavar="DIR",
             exists=True,
             file_okay=False,
@@ -383,6 +391,7 @@ def evaluate_cmd(
     workspace: Workspace = "default",
     extra_var: ExtraVars = None,
     cluster: ClusterSettings = None,
+    region: Regions = None,
     also: Also = None,
     copy: CopyNames = None,
     quiet: Quiet = False,
@@ -402,7 +411,7 @@ def evaluate_cmd(
             month=month,
             profile=profile,
             profile_csv=profile_csv,
-            system=SystemFlags(also or (), copy or ()),
+            system=SystemFlags(also or (), copy or (), region or ()),
         )
     except InputFailure as exc:
         typer.echo(f"error: {exc}", err=True)

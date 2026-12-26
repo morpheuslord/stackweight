@@ -10,6 +10,8 @@ import pytest
 from support.fixture_snapshot import PHOTO_SHOP
 from support.history import assert_adds_up, shop_evaluator, version
 
+from stackweight.catalog.loader import Catalog
+from stackweight.graph.build import StackGraph, build_graph
 from stackweight.history.explain import explain
 from stackweight.history.links import find_links
 from stackweight.history.system import (
@@ -25,6 +27,7 @@ from stackweight.history.system import (
     short_names,
     suggest_copies,
 )
+from stackweight.kubernetes.pools import Cluster, find_clusters
 from stackweight.models.parsed_stack import ParsedStack
 from stackweight.models.values import AttrValue, Source
 from stackweight.parsers.base import ParseOptions
@@ -531,3 +534,75 @@ def test_a_name_without_its_deployment_means_the_first_that_has_it() -> None:
     assert turned["aws_s3_bucket.media"] == "staging:aws_s3_bucket.media"
     copy = SystemSettings(order=["staging"], roles={"staging": "copy"})
     assert short_names(arrange(stack, copy))["aws_s3_bucket.media"] == "infra:aws_s3_bucket.media"
+
+
+SHOP_CLUSTERS = {
+    "eks": """
+provider "aws" { region = "eu-west-1" }
+resource "aws_eks_cluster" "main" { name = "shop" }
+resource "aws_eks_node_group" "workers" {
+  cluster_name   = aws_eks_cluster.main.name
+  instance_types = ["m6i.large"]
+}
+""",
+    "aks": """
+provider "azurerm" {
+  features {}
+}
+resource "azurerm_kubernetes_cluster" "main" {
+  name     = "shop"
+  location = "westeurope"
+  default_node_pool {
+    name       = "system"
+    node_count = 1
+    vm_size    = "Standard_D2s_v5"
+  }
+}
+""",
+    "gke": """
+resource "google_container_cluster" "main" {
+  name                     = "shop"
+  location                 = "europe-west1"
+  remove_default_node_pool = true
+}
+resource "google_container_node_pool" "workers" {
+  cluster  = google_container_cluster.main.name
+  location = "europe-west1"
+}
+""",
+}
+
+
+def test_clusters_of_one_name_on_three_clouds_keep_their_own_nodes(tmp_path: Path) -> None:
+    for name, text in SHOP_CLUSTERS.items():
+        (tmp_path / name).mkdir()
+        (tmp_path / name / "main.tf").write_text(text)
+    stack = parse_stack(tmp_path, ParseOptions())
+    assert stack.links == []
+    graph = build_graph(stack, Catalog.load_builtin())
+    found = {c.address: [p.address for p in c.pools] for c in all_clusters(graph)}
+    assert found == {
+        "aks:azurerm_kubernetes_cluster.main": ["aks:azurerm_kubernetes_cluster.main"],
+        "eks:aws_eks_cluster.main": ["eks:aws_eks_node_group.workers"],
+        "gke:google_container_cluster.main": ["gke:google_container_node_pool.workers"],
+    }
+
+
+def test_a_node_pool_kept_apart_finds_the_cluster_of_its_own_cloud(tmp_path: Path) -> None:
+    pool = 'provider "aws" { region = "eu-west-1" }\nresource "aws_eks_node_group" "more" {\n'
+    texts = {
+        "aks": SHOP_CLUSTERS["aks"],
+        "eks": SHOP_CLUSTERS["eks"].partition('resource "aws_eks_node_group"')[0],
+        "pools": pool + '  cluster_name = "shop"\n}\n',
+    }
+    for name, text in texts.items():
+        (tmp_path / name).mkdir()
+        (tmp_path / name / "main.tf").write_text(text)
+    stack = parse_stack(tmp_path, ParseOptions())
+    assert [(k.source, k.target) for k in stack.links] == [
+        ("pools:aws_eks_node_group.more", "eks:aws_eks_cluster.main")
+    ]
+
+
+def all_clusters(graph: StackGraph) -> list[Cluster]:
+    return find_clusters(graph.resources, graph.edges)

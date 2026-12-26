@@ -14,6 +14,7 @@ from decimal import Decimal
 from typing import Final
 
 from stackweight.history.model import Capacity, Change, LoadScene, Step
+from stackweight.history.plain import whole_users
 from stackweight.history.words import money, number
 
 __all__ = ["biggest", "change_markdown", "escape", "headline", "load_sentence", "smaller"]
@@ -52,6 +53,13 @@ def escape(text: str) -> str:
 def headline(change: Change) -> str:
     """Return the difference and both totals in one line."""
     before, after = change.before.total_usd, change.after.total_usd
+    if change.lost_price:
+        some = len(change.lost_price)
+        what = "1 resource has" if some == 1 else f"{some} resources have"
+        return (
+            f"cost not known: {what} no price any more "
+            f"({money(before)} before, {money(after)} without)"
+        )
     if change.delta_usd == 0:
         return f"no change, {money(after)} a month"
     share = f", {abs(change.delta_usd) / before:.0%}" if before > 0 else ""
@@ -61,7 +69,7 @@ def headline(change: Change) -> str:
 
 
 def _users(value: float | None) -> str:
-    return "not known" if value is None else number(int(value))
+    return "not known" if value is None else number(whole_users(value))
 
 
 def _first(side: Capacity) -> str:
@@ -85,8 +93,12 @@ def load_sentence(scene: LoadScene) -> list[str]:
         out.append(
             f"Still holds {now} users." if now == was else f"Holds {now} users, {was} before."
         )
+    elif after.holds_users is None:
+        out.append(
+            f"How many users it holds is not known now, {_users(before.holds_users)} before."
+        )
     else:
-        out.append(f"Holds {_users(after.holds_users)} users, {_users(before.holds_users)} before.")
+        out.append(f"Holds {_users(after.holds_users)} users, not known before.")
     out.append(_first(after))
     if after.hours_over:
         out.append(f"Over that limit {number(after.hours_over)} hours of the day.")
@@ -179,9 +191,11 @@ def change_markdown(change: Change, *, title: str = "Cost and load") -> str:
     lines += _why(change)
     lines += _load(change)
     listed = _resources(change)
-    lines += _folded(f"{len(listed)} resources differ", listed)
+    differ = "1 resource differs" if len(listed) == 1 else f"{len(listed)} resources differ"
+    lines += _folded(differ, listed)
     unpriced = [f"- {escape(label)}" for label in change.after.unpriced]
-    lines += _folded(f"{len(unpriced)} resources have a part with no known price", unpriced)
+    have = "1 resource has" if len(unpriced) == 1 else f"{len(unpriced)} resources have"
+    lines += _folded(f"{have} a part with no known price", unpriced)
     if change.grouped:
         lines += ["", "Some rows stand for several edits; together they add up exactly."]
     return "\n".join(lines) + "\n"

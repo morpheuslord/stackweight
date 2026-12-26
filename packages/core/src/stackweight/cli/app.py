@@ -20,7 +20,7 @@ type Target = Callable[..., None] | typer.Typer
 
 
 def _parse() -> Target:
-    from stackweight.cli.parse_cmd import parse_cmd
+    from stackweight.cli.parse_stack import parse_cmd
 
     return parse_cmd
 
@@ -323,7 +323,7 @@ COMMANDS: Final[dict[str, tuple[Callable[[], Target], str]]] = {
     ),
     "schema": (_schema, "Work with the published ParsedStack and definition file schemas."),
     "catalog": (_catalog, "Check and report on the cost catalog."),
-    "benchmarks": (_benchmarks, "Check the benchmark library."),
+    "benchmarks": (_benchmarks, "Check benchmarks and import your own."),
     "prices": (_prices, "Fetch, import and check price snapshot files."),
     "agent": (
         _agent,

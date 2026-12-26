@@ -39,8 +39,8 @@ __all__ = ["Failure", "Flags", "Reading", "Switch", "read_system", "renamed", "s
 
 _BROKEN: Final = frozenset(
     {"hcl_syntax", "bicep_syntax", "json_syntax", "unreadable_file", "azure_template_not_read"}
-    | {"template_unreadable", "cdk_manifest_unreadable", "kubernetes_document"}
-    | {"ansible_yaml_error", "ansible_file_unreadable"}
+    | {"template_unreadable", "cdk_manifest_unreadable", "cdk_not_synthesised"}
+    | {"kubernetes_document", "ansible_yaml_error", "ansible_file_unreadable"}
 )
 """Warnings that mean a part of the code was not read, so what was read is not the system."""
 _PREFIXES: Final = re.compile(

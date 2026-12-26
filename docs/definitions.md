@@ -132,7 +132,7 @@ A count driver named `peak_factor` sets how much higher peak load is than averag
 never scaled. Without it the peak factor is 1, unless the scenario sets one.
 
 A count driver named for people (`users`, or a name that ends in `users`, `customers`, `visitors`,
-`players`, `members` or `people`) is the one behind sentences such as "holds up to 106,667 users". When no
+`players`, `members` or `people`) is the one behind sentences such as "holds up to 106,666 users". When no
 name says so and there is only one count driver, it is that one.
 
 The drivers panel in the workspace overrides driver values per scenario, and so does `driver_values` in a
@@ -470,8 +470,9 @@ From the steps Stackweight works out:
   inside a zone, across zones or regions, through a NAT gateway, or out to the internet.
 - **the load**: every step counts on the resource it uses, and is compared with its capacity.
 - **the cost of one request**: each resource's monthly cost is divided among the actions that
-  use it, so the evaluation gives a cost per month and per million requests for the path, the
-  handler and each step.
+  use it. Traffic goes by the bytes each one moves, requests and work time by what each one
+  causes, and what is there anyway (an instance, a disk) by their calls. The evaluation gives a
+  cost per month and per million requests for the path, the handler and each step.
 
 Sizes and waits that are assumed are marked in the result. An operation can be in `ops` or
 in the request, not both; use `ops` for anything the steps do not cover, such as `log_bytes`.
@@ -798,15 +799,13 @@ goals: {p95: 400ms, errors: 1%, queue_age: 5m}
 | --- | --- | --- |
 | `clients.timeout` | How long callers wait before they give up | 60 seconds |
 | `clients.retries` | How often they try again after a failure, up to 20 | 0 |
+| `clients.backoff` | How long they wait before a retry, on average. A longer wait spreads the retries of a short outage and lets the system recover; it doesn't lower the load while the failures go on | `1s` |
 | `clients.abandoned_work` | `true` when the application goes on working for callers that have gone. An overload then [doesn't end by itself](reference/load-model.md#retries-timeouts-and-what-a-full-queue-does) | `false` |
 | `clients.arrivals` | Spread of the gaps between requests: the standard deviation over the average. 1 is random, 0 a metronome | 1 |
 | `clients.waits` | The same for the waits for other services | 0.5 |
 | `goals.p95` | The response time 95% of the requests of every action stay within | no goal |
 | `goals.errors` | The largest share of requests that may fail | 1% |
 | `goals.queue_age` | The longest a message may wait | 15 minutes |
-
-`clients.backoff`, the average wait before a retry, is accepted but has no effect yet: a failed request is
-tried again in the next step of the simulation.
 
 A missed `p95` or `queue_age` is reported as `SLOWS`. It does not make
 [`load --check`](getting-started/load.md#what-to-know) fail.

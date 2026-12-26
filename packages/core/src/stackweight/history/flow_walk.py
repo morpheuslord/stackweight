@@ -137,17 +137,20 @@ class Walker:
         take(left, handler.addresses, handler.costs)
         puts: dict[str, Node] = {}
         for step in request.steps:
-            if step.do == "compute":
+            if step.do == "compute" and set(step.targets) <= set(handler.addresses):
                 handler.costs.update(shares[id(step)])
                 continue
             each = calls * step.share * step.times
             alone = step.time_ms - step.distance_ms
+            said = f"works {number(step.time_ms)} ms on it" if step.do == "compute" else _said(step)
             node = self._add(
-                handler, action, step.targets or [step.target], each, _said(step), waits, alone,
+                handler, action, step.targets or [step.target], each, said, waits, alone,
                 step.distance_ms, moved=step.send_bytes + step.receive_bytes,
                 measured="wait" not in step.assumed,
             )  # fmt: skip
             node.costs.update(shares[id(step)])
+            if step.do == "compute":  # work is no call, so no part of the cost is set apart for it
+                take(left, node.addresses, node.costs)
             puts |= dict.fromkeys(node.addresses, node)
         self._hand_over(action, calls, handler, puts, left, waits)
         self._rest(action, calls, handler, left, waits)
@@ -294,6 +297,9 @@ class Walker:
                 mine = self.ops.get(action, {}).get(item.address, 0.0)
                 if weight <= 0 or every <= 0:
                     continue
+                sent = self.load.routing.flow_bytes.get((item.flow.source, item.flow.target), {})
+                if (moved := sum(sent.values())) > 0:
+                    mine, every = sent.get(action, 0.0), moved
                 usd = item.monthly_usd * Decimal(repr(mine / every))
                 for crossing, here, there in ways:
                     end = next((n for n in (here, there) if item.address in n.costs), None)

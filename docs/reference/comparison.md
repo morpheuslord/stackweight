@@ -14,7 +14,7 @@ jq '{delta_usd, summary, steps: [.steps[] | {title, why, usd}]}' change.json
 ```json
 {
   "delta_usd": "78.8140000000000000000000",
-  "summary": "The largest rise is api-3 (+$79). The system now holds up to 160,000 users, up from 106,667.",
+  "summary": "The largest rise is api-3 (+$79). The system now holds up to 160,000 users, up from 106,666.",
   "steps": [
     {
       "title": "api-3 added",

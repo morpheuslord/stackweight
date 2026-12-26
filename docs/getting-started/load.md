@@ -796,6 +796,7 @@ Scenario: baseline
 Total: 338.10 USD per month
 Range: 326.43 to 357.56 USD per month
 Coverage: 97% of resources (7 priced, 3 with assumptions, 26 free, 1 not priced, 0 excluded)
+Not in the total: 1 charge has no price, on resources that are priced otherwise
 Could save 8.00 USD per month: CloudFront Pro flat-rate plan for aws_cloudfront_distribution.media (15.00 instead of 23.00; not in the total)
 
 Bottlenecks (10 of 11, by peak use):
@@ -991,7 +992,7 @@ Results of four tools can be read:
 | k6 | Summary as JSON (`--summary-export` or `handleSummary`) | `api_request_per_s` |
 | JMeter | Results as CSV (`.jtl`), or a saved Summary or Aggregate Report | `api_request_per_s` |
 
-There are three ways to import them. No command of the command line does it.
+There are three ways to import them.
 
 **In the web app**, open the project's Benchmarks screen, choose the tool, say what was tested and paste
 the output: see [Benchmarks](web.md#benchmarks). The figures are used by the project's next
@@ -1000,37 +1001,20 @@ evaluations.
 **Over HTTP**, send the file to `POST /projects/{project_id}/benchmarks/import`: see the
 [HTTP API](../reference/api.md#benchmarks).
 
-**For the command line**, make a folder with a copy of the shipped library and your figures, and give it
-with `--benchmarks`. `--benchmarks DIR` reads every `*.yaml` file under `DIR` *instead of* the library, so
-the copy is needed. This script does both. Save it as `import_benchmark.py`:
+**On the command line**, add them to a file in a folder of your own:
 
-```python
-"""Add a pgbench run to a copy of the capacity library."""
-
-import shutil
-import sys
-from datetime import date
-from pathlib import Path
-
-import yaml
-
-import stackweight.benchmarks
-from stackweight.benchmarks.importers import parse_pgbench
-
-output, library = Path(sys.argv[1]), Path(sys.argv[2])
-shipped = Path(stackweight.benchmarks.__file__).parent / "data"
-shutil.copytree(shipped, library, dirs_exist_ok=True)
-
-tested = {"provider": "aws", "type": "aws_db_instance", "instance_class": "db.t4g.medium"}
-entries = parse_pgbench(output.read_text(), tested, date(2026, 12, 20))
-rows = [entry.model_dump(mode="json", exclude_none=True) for entry in entries]
-(library / "measured.yaml").write_text(yaml.safe_dump(rows, sort_keys=False))
-print(f"added {len(rows)} entries to {library / 'measured.yaml'}")
+```sh
+stackweight benchmarks import pgbench pgbench.txt --out capacities/measured.yaml \
+  --match provider=aws --match type=aws_db_instance --match instance_class=db.t4g.medium
 ```
 
-`tested` says what the figure is for: the provider, the resource type, and any attributes that must be
-the same, here the size. The date is that of the run. For the other tools use `parse_sysbench`,
-`parse_k6_summary` or `parse_jmeter_csv` in the same way.
+`--match` says what the figure is for: the provider, the resource type, and any attributes that must be
+the same, here the size. `--date` gives the day of the run when it wasn't today. Run it again for another
+tool or another size; the same run imported twice replaces itself.
+
+Give the folder with `--benchmarks`. What you measured goes before the shipped library, as in a project on
+a server, and everything else still comes from the library. Entries that are not measurements replace the
+whole library.
 
 A capacity is only used when the load has that operation. `load.yaml` has none yet, so add a write to the
 steps of the page:
@@ -1040,12 +1024,10 @@ steps of the page:
 ```
 
 ```sh
-python import_benchmark.py pgbench.txt capacities
 stackweight load infra --prices aws.jsonl.gz --definitions load.yaml --benchmarks capacities
 ```
 
 ```text
-added 2 entries to capacities/measured.yaml
 ...
 Limits (4 of 4, the first to be full on top):
 RESOURCE              LIMIT           AVERAGE   PEAK  HOLDS UNTIL
@@ -1057,8 +1039,7 @@ aws_instance.api      bandwidth          0.2%   0.6%         469x
 ```
 
 A file in the folder that can't be read stops the command and names the file and the line of the list.
-`stackweight benchmarks validate --dir` checks a folder against the rules for the shipped library. Those
-want an address for every source, so it refuses your own measurements although `--benchmarks` takes them.
+`stackweight benchmarks validate --dir capacities` checks the folder without a stack.
 
 A figure measured in a load test says what the whole machine takes for that mix of requests. The
 [CPU time of a request](#where-the-times-come-from) says more: it also gives response times, and it
@@ -1076,7 +1057,7 @@ stays right when you change the machine's size.
 | The database is not among the limits | Give its CPU time as a `compute` step with `to:`, or [a measurement](#your-own-measurements) |
 | `warning: definitions services.mail.price: no price is given, so its cost shows as unknown` | A service without a price. Nothing is wrong, but the total leaves it out: see [Services](../definitions.md#services) |
 | `Not known, so not part of the simulation` | No capacity is known for this. Give a `limits` figure for a service, or a measurement |
-| Kubernetes workloads have no price or no nodes | The stack declares no cluster, and `load` and `compare` have no `--cluster` option. Write the stack to a file with `stackweight parse ./manifests --cluster ... --out stack.json` and give them that file: see [Say what the pods run on](kubernetes.md#say-what-the-pods-run-on) |
+| Kubernetes workloads have no price or no nodes | The stack declares no cluster. Give it with `--cluster`: see [Say what the pods run on](kubernetes.md#say-what-the-pods-run-on) |
 | The total looks too low | `stackweight estimate` lists what is not priced and which figure is missing |
 
 Every option and exit code is in the command-line reference: [`load`](../reference/cli.md#stackweight-load),

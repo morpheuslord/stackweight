@@ -525,6 +525,8 @@ export function toEstimate(e: ServerEstimate, notes: UnpricedNote[] = []): Estim
       ...counts,
       total: STATES.reduce((n, s) => n + counts[s], 0),
       score: e.coverage.score,
+      partly_priced: e.coverage.partly_priced,
+      charges_without_price: e.coverage.charges_without_price,
     },
     hidden,
     unpriced_notes: notes,

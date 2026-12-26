@@ -173,4 +173,6 @@ def test_a_misspelt_value_is_named_once_when_no_root_knows_it(tmp_path: Path) ->
     root = upload(tmp_path, {**files, "modules/address.bicep": ADDRESS})
     values = {"size": "m", "sizee": "l"}
     stack = parse_stack(root, ParseOptions(var_overrides=values))
-    assert warnings(stack) == ["no template has a parameter sizee; its value is unused"]
+    assert warnings(stack) == [
+        "nothing in the code takes a value for sizee, so the one given is not used"
+    ]

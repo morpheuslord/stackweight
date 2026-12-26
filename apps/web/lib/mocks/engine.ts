@@ -461,6 +461,8 @@ function estimateMock(
       score:
         (counts.priced + counts.priced_with_assumptions + counts.free) /
         Math.max(1, total - counts.excluded),
+      partly_priced: 0,
+      charges_without_price: 0,
     },
     hidden,
     unpriced_notes: [

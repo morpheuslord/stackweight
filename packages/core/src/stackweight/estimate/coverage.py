@@ -4,9 +4,10 @@ from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
 from decimal import Decimal
+from typing import Final
 
 from stackweight.estimate.components import PricedComponent
-from stackweight.estimate.model import Coverage, ResourceState, Totals
+from stackweight.estimate.model import Coverage, LineItem, ResourceState, Totals
 
 __all__ = ["compute_coverage", "compute_totals", "reason_code"]
 
@@ -16,16 +17,34 @@ def reason_code(reason: str) -> str:
     return reason.split(":", 1)[0].strip()
 
 
-def compute_coverage(states: Mapping[str, ResourceState], reasons: Mapping[str, str]) -> Coverage:
+_COVERED: Final = frozenset(
+    {ResourceState.PRICED, ResourceState.PRICED_WITH_ASSUMPTIONS, ResourceState.FREE}
+)
+
+
+def compute_coverage(
+    states: Mapping[str, ResourceState],
+    reasons: Mapping[str, str],
+    items: Iterable[LineItem] = (),
+) -> Coverage:
     """Count resources per state and compute the coverage score.
 
     The score is ``(priced + priced_with_assumptions + free) / (total - excluded)``, and 1.0
-    when nothing is left after exclusions.
+    when nothing is left after exclusions. A priced resource whose traffic or addresses have no
+    price counts for the share of its charges that have one, so a total that leaves something
+    out never reads as complete.
 
     Args:
         states: State per resource address.
         reasons: Reason per resource address; unpriced reasons are counted by their code.
+        items: The line items, for the charges without a price.
     """
+    charges: dict[str, list[int]] = {}
+    for item in items:
+        if states.get(item.address) in _COVERED:
+            seen = charges.setdefault(item.address, [0, 0])
+            seen[0] += 1
+            seen[1] += not item.priced
     counts = dict.fromkeys(ResourceState, 0)
     unpriced: dict[str, int] = {}
     for address, state in states.items():
@@ -33,14 +52,17 @@ def compute_coverage(states: Mapping[str, ResourceState], reasons: Mapping[str, 
         if state is ResourceState.UNPRICED:
             code = reason_code(reasons.get(address, "unknown"))
             unpriced[code] = unpriced.get(code, 0) + 1
-    covered = (
-        counts[ResourceState.PRICED]
-        + counts[ResourceState.PRICED_WITH_ASSUMPTIONS]
-        + counts[ResourceState.FREE]
-    )
+    covered = sum(counts[state] for state in _COVERED)
+    missing = [(total, without) for total, without in charges.values() if without]
     considered = len(states) - counts[ResourceState.EXCLUDED]
-    score = covered / considered if considered else 1.0
-    return Coverage(counts=counts, unpriced_reasons=dict(sorted(unpriced.items())), score=score)
+    lost = sum(without / total for total, without in missing)
+    return Coverage(
+        counts=counts,
+        unpriced_reasons=dict(sorted(unpriced.items())),
+        score=(covered - lost) / considered if considered else 1.0,
+        partly_priced=len(missing),
+        charges_without_price=sum(without for _, without in missing),
+    )
 
 
 def compute_totals(components: Iterable[PricedComponent]) -> Totals:

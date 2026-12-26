@@ -113,7 +113,7 @@ def test_code_and_load_together_keep_their_own_steps() -> None:
     assert {s.kind for s in change.steps} == {"load", "change", "remove", "follow"}
     kinds = [s.kind for s in change.steps]
     assert kinds.index("remove") > max(i for i, k in enumerate(kinds) if k == "load")
-    assert "holds up to 126,956 users, down from 169,275" in change.summary
+    assert "holds up to 126,956 users, down from 169,274" in change.summary
 
 
 def test_reading_a_comparison_backwards_turns_every_step_round() -> None:

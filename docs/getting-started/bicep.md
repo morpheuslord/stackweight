@@ -283,7 +283,7 @@ Requests: 814,240, 0 failed (0.0%)
 Breaks first: nothing breaks
 
 ...
-Cost of this time: 1.04 USD, 0.00 USD more than at the usual load
+Cost of this time: 1.04 USD, the same cost as at the usual load
 Without a profile: 146.42 USD per month
 ...
 ```

@@ -78,7 +78,7 @@ from stackweight.graph.outside import DECLARED_PRICE, OUTSIDE_TYPE
 from stackweight.kubernetes.fitting import NODE_FEES, FitGraph, Fitted, Fitter, with_costs
 from stackweight.kubernetes.flows import through_nodes
 from stackweight.kubernetes.states import CLUSTER, COST_STATE
-from stackweight.models.resource import Resource
+from stackweight.models.resource import NOT_SET, Resource
 from stackweight.models.values import AttrValue, Source, Unknown
 from stackweight.pricing.declared import DeclaredPrices
 from stackweight.pricing.source import PriceSource
@@ -201,7 +201,7 @@ class EstimateEngine:
             resource_states=bill.states,
             resource_reasons=bill.reasons,
             totals=totals,
-            coverage=compute_coverage(bill.states, bill.reasons),
+            coverage=compute_coverage(bill.states, bill.reasons, line_items),
             range_usd=usd_range,
             snapshot_ids=dict(sorted(snapshot_ids.items())),
             display=display,
@@ -440,8 +440,8 @@ class EstimateEngine:
         month_hours: int,
     ) -> list[PricedComponent]:
         resource, attrs = facts.resource, facts.attrs
-        region = _placement(facts.region, resource.placement.region)
-        zone = _placement(facts.zone, resource.placement.zone)
+        region = _placement(facts.region, resource.placement.region, "region")
+        zone = _placement(facts.zone, resource.placement.zone, "availability zone")
         plan = outcomes.group(model)
         base: dict[str, Any] = {
             "attrs": attrs,
@@ -534,11 +534,13 @@ def _present(
     return sources
 
 
-def _placement(value: str | None, attr: AttrValue) -> object:
+def _placement(value: str | None, attr: AttrValue, what: str) -> object:
     if value is not None:
         return value
     plain = plain_value(attr)
-    return plain if plain is not None else Unknown.of("not set")
+    if plain is None or (isinstance(plain, Unknown) and plain.reason_text() == NOT_SET):
+        return Unknown.of(f"the code does not say its {what}")
+    return plain
 
 
 def _not_text(value: object) -> Unknown:

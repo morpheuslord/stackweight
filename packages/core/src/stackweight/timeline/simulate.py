@@ -21,6 +21,7 @@ from stackweight.timeline.facts import value_of
 from stackweight.timeline.model import LoadModel, Pool
 from stackweight.timeline.nodes import ClusterNodes, Share
 from stackweight.timeline.profiles import Curve
+from stackweight.timeline.retrying import Retries
 from stackweight.timeline.scaler import Change, Hosts, Room, Scaler
 from stackweight.timeline.schema import ColdCacheDef
 from stackweight.timeline.system import Outcome, System
@@ -247,6 +248,7 @@ class _Simulation:
         self.failing = [0.0] * len(model.actions)
         self.owed = [0.0] * len(model.actions)
         self.retries = model.clients.retries
+        self.trying = Retries(len(model.actions), self.retries, model.clients.backoff)
         self.last: tuple[list[float], Outcome] | None = None
         self.recorded: list[tuple[tuple[float, ...], tuple[float, ...]] | None]
         self.recorded = [None] * len(model.actions)
@@ -270,7 +272,7 @@ class _Simulation:
         model, system = self.model, self.system
         base = [a.rate * m for a, m in zip(model.actions, multipliers, strict=True)]
         attempts = [
-            rate * self._tries(self.failing[i]) if model.actions[i].external else rate
+            self.trying.attempts(i, rate, step) if model.actions[i].external else rate
             for i, rate in enumerate(base)
         ]
         self._starved(attempts)
@@ -302,6 +304,7 @@ class _Simulation:
         for i, action in enumerate(model.actions):
             if action.external:
                 self.failing[i] = 1 - outcome.kept[i]
+                self.trying.failed(i, self.failing[i], step)
         if series is not None:
             self._record(series, base, offered, outcome)
 
@@ -328,12 +331,6 @@ class _Simulation:
                     list(outcome.variance)),
         )  # fmt: skip
         return outcome
-
-    def _tries(self, failing: float) -> float:
-        """Return how many attempts one request makes when this share of them fails."""
-        if failing <= 0 or self.retries == 0:
-            return 1.0
-        return sum(failing**k for k in range(self.retries + 1))
 
     def _starved(self, attempts: list[float]) -> None:
         """Slow work from a queue down when the requests that fill the queue fail."""

@@ -3748,6 +3748,8 @@ export interface components {
          *         match: How resources were paired.
          *         summary: Two or three plain sentences: the largest rise, the largest saving, and what
          *             the system now holds.
+         *         lost_price: Labels of what had a price before and has none now. The later total leaves
+         *             their cost out, so the difference says nothing about the bill.
          *         grouped: Whether steps stand for several edits, because there were too many to price one
          *             by one. They still add up exactly.
          */
@@ -3777,6 +3779,11 @@ export interface components {
             match: components["schemas"]["Move"];
             /** Summary */
             summary: string;
+            /**
+             * Lost Price
+             * @default []
+             */
+            lost_price: string[];
             /**
              * Grouped
              * @default false
@@ -4259,8 +4266,12 @@ export interface components {
          *     Attributes:
          *         counts: Resources per state; every state is present.
          *         unpriced_reasons: Unpriced resources per :class:`UnpricedReason` value.
-         *         score: ``(priced + priced_with_assumptions + free) / (total - excluded)``; 1.0 when
-         *             every resource is excluded or there are none.
+         *         score: How much of the stack is priced, from 0 to 1: the resources that are priced or
+         *             free over all that are not excluded. A resource with charges that have no price
+         *             counts for the share of its charges that do. 1.0 when every resource is excluded or
+         *             there are none.
+         *         partly_priced: Resources counted as priced that have a charge without a price.
+         *         charges_without_price: Those charges, which the total leaves out.
          */
         Coverage: {
             /** Counts */
@@ -4273,6 +4284,16 @@ export interface components {
             };
             /** Score */
             score: number;
+            /**
+             * Partly Priced
+             * @default 0
+             */
+            partly_priced: number;
+            /**
+             * Charges Without Price
+             * @default 0
+             */
+            charges_without_price: number;
         };
         /**
          * CoverageCountOut
@@ -8176,6 +8197,7 @@ export interface components {
          *             and ``api_request`` calls take at each resource that handles them, per
          *             ``(address, op)``: each action's rate times its ``latency_ms``, rounded up to
          *             whole milliseconds per call as serverless platforms bill them.
+         *         busy_ms: Each action's part of ``call_ms``.
          *         request_units: Request units per second at average load per ``(address, op)`` for
          *             ``db_read`` and ``db_write``, counted the way DynamoDB counts them from each
          *             relation's item size (``bytes_each`` or the default) and ``consistency``.
@@ -8184,6 +8206,8 @@ export interface components {
          *         hops: The amount each relation moves from one end to the next, by operation and
          *             action, including where it enters from and leaves to ``internet``; the diagram's
          *             load flow draws these.
+         *         flow_bytes: Bytes per second at average load each action moves, per ``(source,
+         *             target)`` of the data flows; what a flow costs is divided among actions by it.
          *         diagnostics: Warnings found while routing.
          *         peak_factor: The peak factor used.
          */
@@ -8209,11 +8233,17 @@ export interface components {
             call_ms?: {
                 [key: string]: unknown;
             };
+            busy_ms?: {
+                [key: string]: unknown;
+            };
             /**
              * Hops
              * @default []
              */
             hops: components["schemas"]["Hop"][];
+            flow_bytes?: {
+                [key: string]: unknown;
+            };
             /**
              * Diagnostics
              * @default []
@@ -8973,6 +9003,8 @@ export interface components {
          *         line: The line in that file.
          *         deployment: The deployment it belongs to.
          *         count: How many resources the step stands for, when like ones are shown as one.
+         *         lost_price: Part of it has no known price any more. ``usd`` is then what left the
+         *             total, not a saving: nobody knows what it costs now.
          */
         Step: {
             /** Id */
@@ -9005,6 +9037,11 @@ export interface components {
              * @default 1
              */
             count: number;
+            /**
+             * Lost Price
+             * @default false
+             */
+            lost_price: boolean;
         };
         /** @enum {string} */
         StepKind: "add" | "remove" | "change" | "follow" | "load" | "price" | "priced";
