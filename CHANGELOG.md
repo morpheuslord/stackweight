@@ -100,6 +100,7 @@ Terraform code is read closer to what Terraform itself makes of it:
 - **SNS FIFO topics** pay their own rates, for requests and for the payload (`received_bytes_per_month`).
 - **Kinesis** streams pay for data they keep longer than a day, which costs more than the shard itself. Kinesis
   and Firehose round up each record, not the sum.
+- **EFS** provisioned throughput is billed above what the stored data earns.
 
 ## [1.0.2] - 2026-12-26
 

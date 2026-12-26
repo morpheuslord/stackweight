@@ -348,6 +348,30 @@ resource "aws_kinesis_firehose_delivery_stream" "f" {
             }
         },
     ),
+    # 100 MiB/s, of which 200 GB of data earn 10: 90 at 6.00. A figure of nothing takes nothing off,
+    # and more data than the throughput needs makes it free.
+    "efs_throughput_above_what_the_data_earns": Case(
+        AWS
+        + """
+resource "aws_efs_file_system" "f" {
+  throughput_mode                 = "provisioned"
+  provisioned_throughput_in_mibps = 100
+}
+resource "aws_efs_file_system" "big" {
+  throughput_mode                 = "provisioned"
+  provisioned_throughput_in_mibps = 10
+}
+""",
+        {
+            ("aws_efs_file_system.f", "standard_storage"): "60.00",
+            ("aws_efs_file_system.f", "provisioned_throughput"): "540.00",
+            ("aws_efs_file_system.big", "standard_storage"): "300.00",
+        },
+        {
+            "aws_efs_file_system.f": {"stored_bytes": 200 * GIB},
+            "aws_efs_file_system.big": {"stored_bytes": 1000 * GIB},
+        },
+    ),
 }
 
 

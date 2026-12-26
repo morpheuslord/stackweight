@@ -117,7 +117,7 @@ Do not edit it by hand.
 | `aws_ecrpublic_repository` | `storage` (usage) |
 | `aws_ecs_service` | `fargate_vcpu` (fixed), `fargate_memory` (fixed), `fargate_vcpu_given` (usage), `fargate_memory_given` (usage), `windows_licence` (fixed), `extra_ephemeral_storage` (fixed) |
 | `aws_ecs_task_set` |  |
-| `aws_efs_file_system` | `standard_storage` (usage), `infrequent_access_storage` (usage), `archive_storage` (usage), `provisioned_throughput` (fixed), `elastic_reads` (usage), `elastic_writes` (usage), `infrequent_access_reads` (usage) |
+| `aws_efs_file_system` | `standard_storage` (usage), `infrequent_access_storage` (usage), `archive_storage` (usage), `provisioned_throughput` (usage), `elastic_reads` (usage), `elastic_writes` (usage), `infrequent_access_reads` (usage) |
 | `aws_efs_replication_configuration` | `replica_storage` (usage) |
 | `aws_eip` | `address_hours` (fixed) |
 | `aws_eks_capability` | `capability_hours` (fixed) |
