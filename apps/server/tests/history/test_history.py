@@ -193,8 +193,13 @@ async def test_an_earlier_load_brought_back_is_the_one_in_force(repo: Repo) -> N
     """Its evaluation is older than the one it takes over from, and stored under v1."""
     await repo.commit(code(server()))
     await _save_load(repo, LOAD, "First load")
+    first = await _in_the_list(repo)
     await _save_load(repo, BUSIER, "Four times the users")
+    busier = await _in_the_list(repo)
     await _save_load(repo, LOAD, "Back to the first load")
+    # The list of projects has the figures of the load in force too, not of the newest text.
+    back = await _in_the_list(repo)
+    assert back["top_bottleneck"] == first["top_bottleneck"] != busier["top_bottleneck"]
     rows = (await repo.get("history"))["rows"]
     assert [(r["title"], r["detail"]) for r in rows[:3]] == [
         ("Load definition v3", "Back to the first load"),
