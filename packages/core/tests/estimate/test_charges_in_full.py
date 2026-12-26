@@ -433,6 +433,27 @@ resource "aws_opensearch_domain" "large" {
             ("aws_opensearch_domain.large", "gp3_extra_throughput"): "12.80",
         },
     ),
+    # 1,000 GB at 0.23, 32 MB/s at 4.50, and the 2,000 IOPS above 3 a GB at 0.024
+    "fsx_windows_iops": Case(
+        AWS
+        + """
+resource "aws_fsx_windows_file_system" "f" {
+  storage_capacity    = 1000
+  throughput_capacity = 32
+  deployment_type     = "MULTI_AZ_1"
+  subnet_ids          = ["subnet-1", "subnet-2"]
+  disk_iops_configuration {
+    mode = "USER_PROVISIONED"
+    iops = 5000
+  }
+}
+""",
+        {
+            ("aws_fsx_windows_file_system.f", "storage"): "230.00",
+            ("aws_fsx_windows_file_system.f", "throughput"): "144.00",
+            ("aws_fsx_windows_file_system.f", "extra_iops"): "48.00",
+        },
+    ),
 }
 
 

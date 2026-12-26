@@ -102,6 +102,7 @@ Terraform code is read closer to what Terraform itself makes of it:
   and Firehose round up each record, not the sum.
 - **EFS** provisioned throughput is billed above what the stored data earns.
 - **OpenSearch** `io1` storage had the price of an IOPS, about half. Extra `gp3` throughput is billed.
+- **FSx for Windows** pays for provisioned SSD IOPS.
 
 ## [1.0.2] - 2026-12-26
 

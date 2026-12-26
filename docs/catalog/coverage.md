@@ -140,7 +140,7 @@ Do not edit it by hand.
 | `aws_fsx_lustre_file_system` | `storage` (fixed), `backups` (usage) |
 | `aws_fsx_ontap_file_system` | `storage` (fixed), `throughput` (fixed), `extra_iops` (fixed), `capacity_pool` (usage), `backups` (usage) |
 | `aws_fsx_openzfs_file_system` | `storage` (fixed), `throughput` (fixed), `extra_iops` (fixed), `backups` (usage) |
-| `aws_fsx_windows_file_system` | `storage` (fixed), `throughput` (fixed), `backups` (usage) |
+| `aws_fsx_windows_file_system` | `storage` (fixed), `throughput` (fixed), `extra_iops` (fixed), `backups` (usage) |
 | `aws_glacier_vault` | `storage` (usage) |
 | `aws_globalaccelerator_accelerator` | `accelerator_hours` (fixed), `transfer_premium` (usage) |
 | `aws_globalaccelerator_custom_routing_accelerator` | `accelerator_hours` (fixed) |
