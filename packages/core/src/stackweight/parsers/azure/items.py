@@ -129,6 +129,7 @@ def collect(deployment: Deployment, out: Collected) -> None:
                 f"a module or nested template was not read: {'; '.join(sorted(nested.reasons))}",
                 deployment.template.file,
                 instance.declared.line,
+                f"module {instance.name}",
             )
 
 

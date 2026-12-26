@@ -63,3 +63,8 @@ export function capitalise(s: Sentence): Sentence {
   if (head && typeof head !== "string") return [head, ...rest];
   return s;
 }
+
+/** What a total leaves out, each by its name: "module network and 3 × digitalocean_droplet". */
+export function leftOutNames(items: { what: string; count: number }[]): string {
+  return plain(listOf(items.map((x) => [x.count > 1 ? `${String(x.count)} × ${x.what}` : x.what])));
+}

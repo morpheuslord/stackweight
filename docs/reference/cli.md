@@ -171,7 +171,7 @@ vault-encrypted files, unmapped cloud modules and types, and skipped archive ent
 var can fill are marked `fillable`.
 
 Output: the JSON file, and a line such as
-`wrote out.json: 31 resources, 5 unknowns, 1 warnings` on standard output. The unknowns and warnings
+`wrote out.json: 31 resources, 5 unknowns, 1 warning` on standard output. The unknowns and warnings
 themselves are in the file. With [jq](https://jqlang.org/):
 
 ```sh
@@ -242,7 +242,7 @@ Output: `wrote FILE: N PROVIDER price rows` on standard output.
 | Exit code | When |
 |---|---|
 | 0 | The snapshot was written |
-| 1 | The price list could not be read (the HTTP status or error is printed), the GCP key is missing, nothing matched the services and regions given, or the file could not be written. No file is left behind |
+| 1 | The price list could not be read (the HTTP status or error is printed), the GCP key is missing, nothing matched the services and regions given, a region does not exist (the nearest name is offered), or the file could not be written. No file is left behind |
 | 2 | Usage error: unknown provider, `--out` missing, or `--service` missing for `aws`, `azure` or `gcp` |
 
 ## `stackweight prices check-pages`

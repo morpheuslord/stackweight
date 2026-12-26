@@ -13,12 +13,12 @@ sign.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import replace
 from decimal import Decimal
 from typing import Final, Literal
 
-from stackweight.history.capacity import capacity_of, users_of
+from stackweight.history.capacity import capacity_of, members_of, users_of
 from stackweight.history.definition_diff import (
     changed_units,
     only_unit,
@@ -29,7 +29,7 @@ from stackweight.history.definition_diff import (
     yaml_changes,
 )
 from stackweight.history.describe import Writer, own_addresses
-from stackweight.history.edits import Both, Edit, dependencies, find_edits
+from stackweight.history.edits import Both, Edit, EditKind, dependencies, find_edits
 from stackweight.history.life import resource_history
 from stackweight.history.measure import (
     Meter,
@@ -54,10 +54,10 @@ from stackweight.history.model import (
     ResourceChange,
     Step,
 )
-from stackweight.history.plain import whole_users
+from stackweight.history.plain import few, whole_users
 from stackweight.history.system import live_stack, short_names
 from stackweight.history.version import Leg, Version
-from stackweight.history.words import FRAMEWORK_NAMES, join, labels_of, money
+from stackweight.history.words import FRAMEWORK_NAMES, labels_of, money
 from stackweight.load.definitions import CompiledDefinitions
 from stackweight.load.rename import (
     address_renamer,
@@ -67,7 +67,9 @@ from stackweight.load.rename import (
 )
 from stackweight.load.schema import DefinitionError
 from stackweight.models.parsed_stack import Framework, ParsedStack
+from stackweight.pricing.missing import MissingPrices
 from stackweight.scenario.model import Scenario
+from stackweight.timeline.names import base_of
 
 __all__ = ["MOST_EDITS", "Version", "explain", "resource_history"]
 
@@ -161,7 +163,9 @@ def _renamed_state(state: State, names: Mapping[str, str]) -> State:
         unpriced={rename(a): v for a, v in state.unpriced.items()},
         partly=frozenset(rename(a) for a in state.partly),
         limits={
-            (rename(a), limit): v.model_copy(update={"address": rename(a)})
+            (rename(a), limit): v.model_copy(
+                update={"address": rename(a), "members": [rename(m) for m in v.members]}
+            )
             for (a, limit), v in state.limits.items()
         },
     )
@@ -370,15 +374,23 @@ class _Explainer:
     ) -> None:
         catalog = self.new.evaluator.catalog
 
+        # The parts of which some limit takes another amount than before, each member by name.
+        refilled = {
+            name
+            for limit_key in start.limits.keys() | end.limits.keys()
+            if (old.capacity if (old := start.limits.get(limit_key)) else None)
+            != (new.capacity if (new := end.limits.get(limit_key)) else None)
+            for limit in (old, new)
+            if limit is not None
+            for name in (limit.address, *limit.members)
+        }
+
         def moved(address: str) -> bool:
             return start.costs.get(address, ZERO) != end.costs.get(address, ZERO) or any(
-                limit_key[0] in (address, address.rpartition("[")[0])
-                and (old.capacity if (old := start.limits.get(limit_key)) else None)
-                != (new.capacity if (new := end.limits.get(limit_key)) else None)
-                for limit_key in start.limits.keys() | end.limits.keys()
+                at in (address, address.rpartition("[")[0]) for at in refilled
             )
 
-        edits = find_edits(self.both, catalog, moved)
+        edits = find_edits(self.both, catalog, moved, _teams(start, end))
         if not edits:
             if costs_differ(start, end) or limits_differ(start, end):
                 self.legs.append(Leg("edit", start, end, title="Written differently"))
@@ -485,6 +497,7 @@ class _Explainer:
         delta = minus(last.total, first.total)
         without = {a.partition("#")[0] for a, _ in lost_prices(first, last)}
         lost = [self.labels.get(a, a) for a in sorted(without)]
+        unknown = self._not_known(first, last, without)
         resources = self._resources(first, last, writer.on)
         deployments = self._deployments(first, last)
         scene = self._scene(first, last, writer.fixes, users)
@@ -503,10 +516,40 @@ class _Explainer:
                 only_before=len(self.both.matching.removed),
                 only_after=len(self.both.matching.added),
             ),
-            summary=_summary(writer.steps, scene, deployments, lost),
+            summary=_summary(writer.steps, scene, deployments, lost, unknown),
             lost_price=lost,
+            not_known=unknown,
+            missing_prices=self._missing_prices(first, last),
             grouped=self.grouped,
         )
+
+    def _not_known(self, first: State, last: State, lost: Collection[str]) -> list[str]:
+        """Name what differs and has no price, so that the difference lacks it.
+
+        What is priced but for a part, such as a server whose log volume nobody gave, is named only
+        when that part is all that differs.
+        """
+        edited = {a for leg in self.legs for e in leg.edits for a in e.addresses}
+        old, new = (s.unpriced.keys() - s.partly for s in (first, last))
+        found = (old ^ new) | (edited & (old | new))
+        if not found and not minus(last.total, first.total):
+            found = {address for address, _ in first.gaps.keys() ^ last.gaps.keys()}
+        found = {a.partition("#")[0] for a in found}
+        names = [self.labels.get(a, a) for a in sorted(found - set(lost))]
+        return list(dict.fromkeys([*names, *(x for x in last.left_out if x not in first.left_out)]))
+
+    def _missing_prices(self, first: State, last: State) -> list[MissingPrices]:
+        """Return the services without prices of either side, the later side's count first."""
+        found: dict[tuple[str, str | None], MissingPrices] = {}
+        for state, version in ((last, self.new), (first, self.old)):
+            reasons = [
+                (state.resources[a].provider, why)
+                for (a, _), why in state.gaps.items()
+                if a in state.resources
+            ]
+            for item in version.evaluator.missing_prices(reasons):
+                found.setdefault((item.provider, item.service), item)
+        return list(found.values())
 
     def _users(self) -> tuple[float | None, float | None]:
         new = users_of(self.new.definitions, self.new.scenario.load_inputs)
@@ -622,6 +665,29 @@ _STEERS: Final = frozenset({"aws_route", "aws_route_table", "aws_route_table_ass
 """Free resources that decide where traffic goes, so an edit to one is looked at by itself."""
 
 
+def _teams(start: State, end: State) -> Callable[[EditKind, str], object]:
+    """Return what tells the servers apart that share one job, on either side.
+
+    Servers written one by one that share the work are one group, like those of one block with a
+    count. The same change made to all of them is then one edit, applied to all at once: half way
+    through, a group of unlike servers would show limits that neither version has.
+    """
+    old, new = (
+        {member: u.address for u in state.limits.values() for member in members_of(u)}
+        for state in (start, end)
+    )
+
+    def team(kind: EditKind, address: str) -> object:
+        base = base_of(address)
+        # A side without any limit of it says nothing: its size may not be known there.
+        before, after = old.get(base), new.get(base)
+        if kind != "change":
+            return (after if kind == "add" else before) or base
+        return (before, after) if before or after else base
+
+    return team
+
+
 def _heavier(start: State, end: State, before: ParsedStack, after: ParsedStack) -> bool:
     """Whether the walk goes from the later version to the earlier one.
 
@@ -668,6 +734,7 @@ def _side(state: State, stack: ParsedStack) -> ChangeSide:
         resources=sum(r.mode == "managed" for r in live.resources),
         unpriced=[labels.get(a, a) for a in sorted(state.unpriced)],
         partly_priced=[labels.get(a, a) for a in sorted(state.partly)],
+        left_out=list(state.left_out),
         frameworks=frameworks,
     )
 
@@ -709,6 +776,7 @@ def _summary(
     scene: LoadScene | None,
     deployments: list[DeploymentChange],
     lost: Sequence[str],
+    unknown: Sequence[str],
 ) -> str:
     """Return a few sentences: the largest rise and saving, and what the system holds now."""
     out = [
@@ -719,7 +787,7 @@ def _summary(
         and d.framework_after is not None
         and d.framework_before != d.framework_after
     ]
-    if not steps:
+    if not steps and not unknown:
         return " ".join([*out, "Nothing else differs." if out else _NOTHING])
     code = [s for s in steps if s.kind in ("add", "remove", "change") and s.usd]
     pool = [s for s in code or [s for s in steps if s.usd] if not s.lost_price]
@@ -733,11 +801,13 @@ def _summary(
         out.append(f"The largest saving is {most.label} ({money(most.usd, signed=True)}).")
     if lost:
         what = "has no known price" if len(lost) == 1 else "have no known price"
-        out.append(
-            f"{join(lost[:3])}{f' and {len(lost) - 3} more' if len(lost) > 3 else ''} {what} any "
-            "more, so the new total leaves out what they cost."
-        )
-    elif not rises and not savings:
+        out.append(f"{few(lost)} {what} any more, so the new total leaves out what they cost.")
+    if unknown:
+        what = "has no known price" if len(unknown) == 1 else "have no known price"
+        moved = rises or savings or lost
+        so = "the difference leaves out" if moved else "nobody can say"
+        out.append(f"{few(unknown)} {what}, so {so} what that costs.")
+    elif not rises and not savings and not lost:
         out.append("The price is the same.")
     first = [s for s in steps if s.kind == "priced" and s.usd]
     if first:

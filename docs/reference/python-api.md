@@ -347,7 +347,9 @@ returns an `Estimate`. `usage` maps a resource address to monthly usage figures 
 - `coverage.score` is `(priced + priced_with_assumptions + free) / (total - excluded)`. A priced
   resource with charges that have no price counts for the share of its charges that do, so a total
   that leaves something out never has a score of 1. `coverage.partly_priced` counts those resources
-  and `coverage.charges_without_price` their charges.
+  and `coverage.charges_without_price` their charges. `coverage.left_out` lists what the code asks
+  for that is no resource of the graph (a missing module, an unknown type): `what`, `count`,
+  `reason`, `file` and `line`. Each counts as one resource without a price.
 
 ## Load engine
 

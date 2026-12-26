@@ -404,12 +404,37 @@ class Reader:
 _RANK: Final = {"breaks": 0, "slows": 1, "costs": 2, "risk": 3}
 
 
+def _filled_by(
+    reader: Reader, problems: Sequence[Problem], touched: Sequence[set[int]], n: int
+) -> int | None:
+    """Return the slow part whose waiting requests fill the limit of problem ``n``, if one does.
+
+    What requests hold while they run (memory, connections) fills up when something they wait
+    for falls behind, and in a short while: it can be full a step or two before the queue itself
+    is over capacity. So the part that falls behind is the cause, also when it is told later.
+    """
+    f = problems[n]
+    if f.station is None or f.kind != "full":
+        return None
+    for m, other in enumerate(problems):
+        if other.station is None or other.kind != "overloaded" or not touched[m] & touched[n]:
+            continue
+        soon = other.steps[0] <= f.steps[0] + reader.gap
+        if soon and other.steps[-1] >= f.steps[0]:
+            return m
+    return None
+
+
 def causes(reader: Reader, problems: Sequence[Problem]) -> list[int | None]:
-    """Return the position of the earlier problem that led to each one, if one did."""
+    """Return the position of the problem that led to each one, if one did."""
     touched = [reader.touched(p) for p in problems]
+    filled = [_filled_by(reader, problems, touched, n) for n in range(len(problems))]
     out: list[int | None] = []
     for n, f in enumerate(problems):
-        cause: int | None = None
+        cause = filled[n]
+        if cause is not None:
+            out.append(cause)
+            continue
         for m, other in enumerate(problems):
             # What callers see is never the cause of a full limit, and a risk causes nothing.
             if m == n or other.actions or other.severity == "risk":
@@ -420,6 +445,8 @@ def causes(reader: Reader, problems: Sequence[Problem]) -> list[int | None]:
                 continue
             if other.station == f.station and other.pool == f.pool:
                 continue
+            if filled[m] is not None:
+                continue  # it is full because of another part, which is the one to name
             if other.steps[-1] + reader.gap >= f.steps[0] and touched[m] & touched[n]:
                 cause = m
                 break
@@ -450,7 +477,8 @@ def find_problems(
                 severity=f.severity,
                 at_s=run.times[f.steps[0]],
                 lasts_s=len(f.steps) * run.step_s,
-                address=model.pools[pool].label if pool is not None else None,
+                address=model.pools[pool].address if pool is not None else None,
+                members=model.pools[pool].several if pool is not None else [],
                 limit=station.dimension if station is not None else None,
                 label=station.label if station is not None else None,
                 message=reader.message(f),

@@ -304,6 +304,7 @@ def _only(stack: ParsedStack, name: str) -> ParsedStack:
             "unknowns": [u for u in stack.unknowns if u.address is None or u.address in kept],
             "outputs": [o for o in stack.outputs if o.deployment in (None, name)],
             "states": [s for s in stack.states if s.deployment in (None, name)],
+            "warnings": [w for w in stack.warnings if w.deployment in (None, name)],
             "deployments": own,
             "stack_kind": own[0].framework if own else stack.stack_kind,
             "frameworks": [own[0].framework] if own else stack.frameworks,
@@ -406,6 +407,7 @@ def _belonging(stack: ParsedStack, name: str) -> ParsedStack:
             "resources": mark(stack.resources),
             "outputs": mark(stack.outputs),
             "states": mark(stack.states),
+            "warnings": mark(stack.warnings),
         }
     )
 
@@ -496,6 +498,7 @@ def with_roots(
             "deployments": deployments,
             "outputs": [o.model_copy(update={"deployment": None}) for o in stack.outputs],
             "states": [s.model_copy(update={"deployment": None}) for s in stack.states],
+            "warnings": [w.model_copy(update={"deployment": None}) for w in stack.warnings],
         }
         return arrange(stack.model_copy(update=alone), settings)
     by_root = {(f, root): n for (f, root, _), n in zip(found, names, strict=True)}
@@ -516,10 +519,25 @@ def with_roots(
                     else _placed(s, by_root)
                     for s in stack.states
                 ],
+                "warnings": [_of_deployment(w, deployments) for w in stack.warnings],
             }
         ),
         settings,
     )
+
+
+def _of_deployment(warning: StackWarning, deployments: Sequence[Deployment]) -> StackWarning:
+    """Say which deployment a warning is about: the innermost root that holds its file."""
+    if warning.origin is None:
+        return warning
+    file = PurePosixPath(warning.origin.file)
+    holding = [d for d in deployments if d.root == "." or file.is_relative_to(d.root)]
+    if not holding:
+        return warning
+    depth = {d.name: 0 if d.root == "." else len(PurePosixPath(d.root).parts) for d in holding}
+    # Two frameworks can share a folder: the longest root wins, then the first one.
+    owner = max(holding, key=lambda d: depth[d.name])
+    return warning.model_copy(update={"deployment": owner.name})
 
 
 def _placed[M: BaseModel](item: M, by_root: Mapping[tuple[Framework, str], str]) -> M:
@@ -714,6 +732,7 @@ def live_stack(stack: ParsedStack) -> ParsedStack:
                 e for e in edges if e.source in kept and e.target in kept and e.source != e.target
             ),
             "unknowns": [u for u in stack.unknowns if u.address is None or u.address in kept],
+            "warnings": [w for w in stack.warnings if w.deployment not in gone],
             "deployments": [d for d in stack.deployments if d.name not in gone],
             "overlaps": [],
             "links": [

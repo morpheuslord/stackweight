@@ -4,6 +4,14 @@ collection: amazon.aws
 provider: aws
 docs: https://docs.ansible.com/ansible/latest/collections/amazon/aws/index.html
 module_defaults_groups: [aws]
+free: # no price of their own, and nothing in the graph to show for them
+  [
+    ec2_eni, ec2_key, ec2_launch_template, ec2_metadata_facts, ec2_placement_group, ec2_tag,
+    ec2_vpc_dhcp_option, ec2_vpc_egress_igw, ec2_vpc_nacl, ec2_vpc_peering, iam_access_key,
+    iam_group, iam_instance_profile, iam_managed_policy, iam_mfa_device, iam_password_policy,
+    iam_policy, iam_role, iam_user, lambda_alias, lambda_execute, lambda_layer, lambda_policy,
+    rds_cluster_param_group, rds_instance_param_group, rds_option_group, route53, s3_object,
+  ]
 modules:
   amazon.aws.ec2_instance:
     docs: https://docs.ansible.com/ansible/latest/collections/amazon/aws/ec2_instance_module.html

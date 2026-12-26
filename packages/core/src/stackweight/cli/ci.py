@@ -76,7 +76,9 @@ def figures_of_look(look: Look) -> Figures:
         cost_before=_cost(before, priced=look.priced),
         users_before=before.holds_users if before is not None else None,
         first=look.session.tip is None,
-        unpriced=[*after.unpriced, *after.partly_priced] if after is not None else (),
+        unpriced=[*after.unpriced, *after.partly_priced, *(x.name for x in after.left_out)]
+        if after is not None
+        else (),
     )
 
 

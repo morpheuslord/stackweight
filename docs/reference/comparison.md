@@ -29,7 +29,7 @@ jq '{delta_usd, summary, steps: [.steps[] | {title, why, usd}]}' change.json
 
 | Field | Meaning |
 | --- | --- |
-| `before`, `after` | The two versions: `total_usd`, `coverage` (the share of the resources that have a price, 0 to 1), `resources`, `unpriced` (names of what has no price, or a part without one), `partly_priced` (those of them that miss only a part) and `frameworks` |
+| `before`, `after` | The two versions: `total_usd`, `coverage` (the share of the resources that have a price, 0 to 1), `resources`, `unpriced` (names of what has no price, or a part without one), `partly_priced` (those of them that miss only a part), `left_out` (names of what the code asks for that was not read or is not known) and `frameworks` |
 | `delta_usd` | `after` less `before` |
 | `same_inputs` | True when both sides were priced with the later side's prices and load, so only edits in the code are left |
 | `steps` | The causes, in the order they were applied. Their `usd` add up to `delta_usd` exactly |
@@ -39,6 +39,8 @@ jq '{delta_usd, summary, steps: [.steps[] | {title, why, usd}]}' change.json
 | `match` | How resources were paired: `matched`, `renamed` (matched under another address), `only_before`, `only_after` |
 | `summary` | Two or three plain sentences |
 | `lost_price` | Names of what had a price before and has none now. The later total leaves their cost out, so `delta_usd` says nothing about the bill unless this list is empty |
+| `not_known` | Names of what differs and has no known price. `delta_usd` leaves it out, so a difference of 0 says nothing unless this list is empty |
+| `missing_prices` | The services that no price file holds: `provider`, `service` (`null` when there is no file of the provider), `charges` and `fetch`, the command that gets them |
 | `grouped` | True when a step may stand for several edits, because there were too many to price one by one |
 
 ### Step
@@ -74,7 +76,7 @@ One scenario, looked at on both sides. `name`, then `before` and `after`, each w
 | `hours_over` | Hours of the day over a limit, when the load has a `time_profile` |
 
 A limit has `address`, `label`, `dimension`, `title`, `used` (1 is full, and it can be more), `demand`,
-`capacity` and `unit`.
+`capacity`, `unit` and `members`, the resources when several share the work.
 
 `fixes` says what each edit did to the load: the `step` it belongs to, `title`, `why`, `address`,
 `label`, `helps`, the limits that moved in `before` and `after`, `holds_before`, `holds_after` and `usd`.

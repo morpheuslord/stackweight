@@ -79,7 +79,7 @@ def add_shared(item: Statement, out: DeploymentTemplate, file: str, warn: Warn) 
         case "import" if item.text:
             if ":" in item.text:
                 message = f"{item.text} comes from a registry; what it exports is not known"
-                warn("azure_module_not_in_stack", message, file, item.line)
+                warn("azure_import_not_in_stack", message, file, item.line)
                 missing = Failure(f"{item.text} is not in the stack")
                 out.variables.update(dict.fromkeys(item.names, missing))
                 return

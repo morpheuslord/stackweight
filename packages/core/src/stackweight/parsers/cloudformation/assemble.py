@@ -237,5 +237,7 @@ def _type_warnings(group: Group, builder: TemplateBuilder) -> list[StackWarning]
         else:
             code, what = "unmapped_type", "shown, but this version cannot price it"
         message = f"{many} of type {kind}: {what}"
-        out.append(StackWarning(code=code, message=message, origin=first[kind]))
+        out.append(
+            StackWarning(code=code, message=message, origin=first[kind], what=kind, count=count)
+        )
     return out

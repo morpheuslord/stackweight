@@ -140,6 +140,8 @@ def headline(change: Change, since_usd: Decimal | None = None) -> str:
     if not out:
         out = [f"{s.title}, not priced" for s in change.steps if s.usd is None]
     if not out:
+        out = [f"{name}, not priced" for name in change.not_known]
+    if not out:
         return "Edited, same price" if change.steps else "Nothing changed"
     return ", ".join(out[:MOST_IN_HEADLINE])
 

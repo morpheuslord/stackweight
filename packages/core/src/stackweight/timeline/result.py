@@ -150,7 +150,9 @@ class LimitSeries(_Model):
     """How much of one limit is used over time.
 
     Attributes:
-        address: The resource, or the group it stands for.
+        address: The resource, or the group it stands for: the first of them when they are
+            written one by one.
+        members: The resources, when there are several.
         limit: What is limited, as in the steady ``limits``.
         label: The same in words.
         use: Demand as a share of what the limit sustains with the instances serving then;
@@ -161,6 +163,7 @@ class LimitSeries(_Model):
     """
 
     address: str
+    members: list[str] = []
     limit: str
     label: str
     use: list[float]
@@ -173,7 +176,9 @@ class PoolSeries(_Model):
     """The instances of one group over time.
 
     Attributes:
-        address: The resource, or the group it stands for.
+        address: The resource, or the group it stands for: the first of them when they are
+            written one by one.
+        members: The resources, when there are several.
         scales_by: The rule that changes the count, or None when nothing does.
         serving: Instances that serve requests.
         paid: Instances paid for, those still starting included.
@@ -186,6 +191,7 @@ class PoolSeries(_Model):
     """
 
     address: str
+    members: list[str] = []
     scales_by: str | None = None
     serving: list[float]
     paid: list[float]
@@ -231,6 +237,7 @@ class Finding(_Model):
         at_s: When it starts.
         lasts_s: How long it lasts in all.
         address: Where.
+        members: The resources, when there are several.
         limit: The limit, as in ``limits``.
         label: The limit in words.
         message: What happens and why.
@@ -246,6 +253,7 @@ class Finding(_Model):
     at_s: float
     lasts_s: float
     address: str | None = None
+    members: list[str] = []
     limit: str | None = None
     label: str | None = None
     message: str
@@ -480,7 +488,8 @@ def series_of(model: LoadModel, run: Run, curve: Curve, kind: str) -> Timeline:
         saved, capacity = series.credits.get(s), series.capacity.get(s)
         limits.append(
             LimitSeries(
-                address=model.pools[station.pool].label,
+                address=model.pools[station.pool].address,
+                members=model.pools[station.pool].several,
                 limit=station.dimension,
                 label=station.label,
                 use=_pack(series.use[s], size, max),
@@ -550,7 +559,8 @@ def _pool(model: LoadModel, run: Run, p: int, size: int) -> PoolSeries:
     rule, elastic = pool.group.scaling, pool.group.elastic
     named = rule.name if rule is not None else (elastic.hard_limit if elastic else None)
     return PoolSeries(
-        address=pool.label,
+        address=pool.address,
+        members=pool.several,
         scales_by=named,
         serving=_pack(series.ready[p], size, min),
         paid=_pack(series.paid[p], size, max),

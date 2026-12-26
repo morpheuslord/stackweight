@@ -81,11 +81,5 @@
   ],
   "tool_version": "test",
   "unknowns": [],
-  "warnings": [
-    {
-      "code": "unsupported_provider",
-      "message": "resources of type random_id are not part of the graph: provider not supported",
-      "origin": null
-    }
-  ]
+  "warnings": []
 }

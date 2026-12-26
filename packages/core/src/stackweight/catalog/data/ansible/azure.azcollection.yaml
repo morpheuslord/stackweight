@@ -4,6 +4,14 @@ collection: azure.azcollection
 provider: azure
 docs: https://docs.ansible.com/ansible/latest/collections/azure/azcollection/index.html
 module_defaults_groups: [azure]
+free: # no price of their own, and nothing in the graph to show for them
+  [
+    azure_rm_adapplication, azure_rm_adgroup, azure_rm_adserviceprincipal, azure_rm_aduser,
+    azure_rm_availabilityset, azure_rm_networkinterface, azure_rm_postgresqlflexibledatabase,
+    azure_rm_postgresqlflexiblefirewallrule, azure_rm_proximityplacementgroup,
+    azure_rm_roleassignment, azure_rm_roledefinition, azure_rm_route, azure_rm_routetable,
+    azure_rm_storageblob, azure_rm_virtualnetworkpeering,
+  ]
 modules:
   azure.azcollection.azure_rm_resourcegroup:
     docs: https://docs.ansible.com/ansible/latest/collections/azure/azcollection/azure_rm_resourcegroup_module.html

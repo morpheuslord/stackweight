@@ -16,6 +16,7 @@ from pydantic import BaseModel, ConfigDict, PlainSerializer
 from stackweight.models.parsed_stack import Framework
 from stackweight.models.resource import ProviderName
 from stackweight.models.values import JSONValue
+from stackweight.pricing.missing import MissingPrices
 
 __all__ = [
     "AttributeChange",
@@ -123,14 +124,16 @@ class Limit(_Model):
     """How full one limit of one part is at the peak.
 
     Attributes:
-        address: The part.
-        label: Its short name.
+        address: The part. For several that share the work, their group, or the first of them when
+            they are written one by one.
+        label: Its short name, for people.
         dimension: The limit, such as ``writes_per_s``.
         title: The limit in words, such as "writes per second".
         used: Share of the capacity in use; 1.0 is full.
         demand: What is asked of it.
         capacity: What it can take.
         unit: The unit of both.
+        members: The resources, when the part is several.
     """
 
     address: str
@@ -141,6 +144,7 @@ class Limit(_Model):
     demand: float | None = None
     capacity: float | None = None
     unit: str = ""
+    members: list[str] = []
 
 
 class Capacity(_Model):
@@ -235,6 +239,8 @@ class ChangeSide(_Model):
     """Labels of what has no price, and of what has a part without one."""
     partly_priced: list[str] = []
     """Those of ``unpriced`` that have a price for all but a part of what they do."""
+    left_out: list[str] = []
+    """What the code asks for that was not read or is not known, so that no figure holds it."""
     frameworks: list[Framework] = []
 
 
@@ -256,6 +262,9 @@ class Change(_Model):
             the system now holds.
         lost_price: Labels of what had a price before and has none now. The later total leaves
             their cost out, so the difference says nothing about the bill.
+        not_known: Labels of what differs and has no known price, before or after. ``delta_usd``
+            leaves it out.
+        missing_prices: The services that no price file holds, on either side, and how to get them.
         grouped: Whether steps stand for several edits, because there were too many to price one
             by one. They still add up exactly.
     """
@@ -271,6 +280,8 @@ class Change(_Model):
     match: Move
     summary: str
     lost_price: list[str] = []
+    not_known: list[str] = []
+    missing_prices: list[MissingPrices] = []
     grouped: bool = False
 
 

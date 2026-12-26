@@ -122,6 +122,7 @@ export function timelineMock(e: Evaluation, p: LoadProfile | null | undefined): 
             at_s: times[first] ?? 0,
             lasts_s: hours,
             address: db,
+            members: [],
             limit: "writes",
             label: "writes per second of db primary",
             message: `db primary is asked for ${String(Math.round(need * 100))}% of the writes it can take, so requests wait and then fail.`,
@@ -137,6 +138,7 @@ export function timelineMock(e: Evaluation, p: LoadProfile | null | undefined): 
             at_s: times[Math.min(POINTS - 1, first + 1)] ?? 0,
             lasts_s: Math.max(0, hours - step),
             address: null,
+            members: [],
             limit: null,
             label: null,
             message: `Up to ${String(Math.round(Math.max(...lost) * 100))}% of the requests fail.`,
@@ -179,6 +181,7 @@ export function timelineMock(e: Evaluation, p: LoadProfile | null | undefined): 
     actions,
     limits: limits.map(([address, limit, label, u]) => ({
       address,
+      members: [],
       limit,
       label,
       use: m.map((x) => round(x * u)),

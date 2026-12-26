@@ -26,6 +26,7 @@ from stackweight.cli.stack_inputs import (
     with_regions,
 )
 from stackweight.errors import StackweightError
+from stackweight.history.plain import count_word
 from stackweight.history.system import SystemSettings
 
 __all__ = ["parse_cmd"]
@@ -63,6 +64,7 @@ def parse_cmd(
         typer.echo(f"error: cannot write {out}: {exc.strerror}", err=True)
         raise typer.Exit(code=EXIT_STACK_ERROR) from None
     typer.echo(
-        f"wrote {out}: {len(stack.resources)} resources, {len(stack.unknowns)} unknowns, "
-        f"{len(stack.warnings)} warnings"
+        f"wrote {out}: {count_word(len(stack.resources), 'resource')}, "
+        f"{count_word(len(stack.unknowns), 'unknown')}, "
+        f"{count_word(len(stack.warnings), 'warning')}"
     )

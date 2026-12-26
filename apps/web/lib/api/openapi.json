@@ -15022,6 +15022,22 @@
             "title": "Lost Price",
             "default": []
           },
+          "not_known": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Not Known",
+            "default": []
+          },
+          "missing_prices": {
+            "items": {
+              "$ref": "#/components/schemas/MissingPrices"
+            },
+            "type": "array",
+            "title": "Missing Prices",
+            "default": []
+          },
           "grouped": {
             "type": "boolean",
             "title": "Grouped",
@@ -15040,7 +15056,7 @@
           "summary"
         ],
         "title": "Change",
-        "description": "Everything that differs between two versions of a system.\n\nAttributes:\n    before: The version compared from.\n    after: The version compared to.\n    delta_usd: ``after`` minus ``before``; the sum of the steps' ``usd``.\n    same_inputs: Whether both sides were priced with the same prices and load, so only edits\n        in the code are left.\n    steps: The causes, in the order they were applied.\n    resources: The resources that differ.\n    deployments: The deployments of either side.\n    scenes: The load of both sides under each scenario; empty without a load definition.\n    match: How resources were paired.\n    summary: Two or three plain sentences: the largest rise, the largest saving, and what\n        the system now holds.\n    lost_price: Labels of what had a price before and has none now. The later total leaves\n        their cost out, so the difference says nothing about the bill.\n    grouped: Whether steps stand for several edits, because there were too many to price one\n        by one. They still add up exactly."
+        "description": "Everything that differs between two versions of a system.\n\nAttributes:\n    before: The version compared from.\n    after: The version compared to.\n    delta_usd: ``after`` minus ``before``; the sum of the steps' ``usd``.\n    same_inputs: Whether both sides were priced with the same prices and load, so only edits\n        in the code are left.\n    steps: The causes, in the order they were applied.\n    resources: The resources that differ.\n    deployments: The deployments of either side.\n    scenes: The load of both sides under each scenario; empty without a load definition.\n    match: How resources were paired.\n    summary: Two or three plain sentences: the largest rise, the largest saving, and what\n        the system now holds.\n    lost_price: Labels of what had a price before and has none now. The later total leaves\n        their cost out, so the difference says nothing about the bill.\n    not_known: Labels of what differs and has no known price, before or after. ``delta_usd``\n        leaves it out.\n    missing_prices: The services that no price file holds, on either side, and how to get them.\n    grouped: Whether steps stand for several edits, because there were too many to price one\n        by one. They still add up exactly."
       },
       "ChangeCode": {
         "properties": {
@@ -15166,6 +15182,14 @@
             },
             "type": "array",
             "title": "Partly Priced",
+            "default": []
+          },
+          "left_out": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Left Out",
             "default": []
           },
           "frameworks": {
@@ -16100,6 +16124,14 @@
             "type": "integer",
             "title": "Charges Without Price",
             "default": 0
+          },
+          "left_out": {
+            "items": {
+              "$ref": "#/components/schemas/LeftOut"
+            },
+            "type": "array",
+            "title": "Left Out",
+            "default": []
           }
         },
         "additionalProperties": false,
@@ -16110,7 +16142,7 @@
           "score"
         ],
         "title": "Coverage",
-        "description": "How much of the stack is priced.\n\nAttributes:\n    counts: Resources per state; every state is present.\n    unpriced_reasons: Unpriced resources per :class:`UnpricedReason` value.\n    score: How much of the stack is priced, from 0 to 1: the resources that are priced or\n        free over all that are not excluded. A resource with charges that have no price\n        counts for the share of its charges that do. 1.0 when every resource is excluded or\n        there are none.\n    partly_priced: Resources counted as priced that have a charge without a price.\n    charges_without_price: Those charges, which the total leaves out."
+        "description": "How much of the stack is priced.\n\nAttributes:\n    counts: Resources per state; every state is present.\n    unpriced_reasons: Unpriced resources per :class:`UnpricedReason` value.\n    score: How much of the stack is priced, from 0 to 1: the resources that are priced or\n        free over all that are not excluded. A resource with charges that have no price\n        counts for the share of its charges that do. 1.0 when every resource is excluded or\n        there are none.\n    partly_priced: Resources counted as priced that have a charge without a price.\n    charges_without_price: Those charges, which the total leaves out.\n    left_out: What the code asks for that is no resource of the stack: a module or template\n        that is not there, a file that cannot be read, a type nobody here knows. Each counts\n        as one thing without a price."
       },
       "CoverageCountOut": {
         "properties": {
@@ -18474,6 +18506,14 @@
             "title": "Partly Priced",
             "default": []
           },
+          "left_out": {
+            "items": {
+              "$ref": "#/components/schemas/LeftOut"
+            },
+            "type": "array",
+            "title": "Left Out",
+            "default": []
+          },
           "without_prices": {
             "items": {
               "$ref": "#/components/schemas/ProviderName"
@@ -18512,7 +18552,7 @@
           "total_usd"
         ],
         "title": "Figures",
-        "description": "The total, what it holds, and what is missing from both.\n\nAttributes:\n    total_usd: The monthly total of the live system.\n    holds_users: Users it holds before its first limit is reached; ``None`` also when\n        ``unsized`` names a server.\n    needs_users: Users the load definition asks for.\n    first: The limit that is reached first.\n    unsized: Short names of the servers that do some of the work and whose size is not known.\n    unpriced: Short names of what has no price at all.\n    partly_priced: Short names of what has a part without a price.\n    without_prices: Clouds in the system with no price list at all.\n    with_prices: Clouds in the system with one.\n    deployments: Each live deployment, in order.\n    crossings: What goes from one cloud to another, the most first."
+        "description": "The total, what it holds, and what is missing from both.\n\nAttributes:\n    total_usd: The monthly total of the live system.\n    holds_users: Users it holds before its first limit is reached; ``None`` also when\n        ``unsized`` names a server.\n    needs_users: Users the load definition asks for.\n    first: The limit that is reached first.\n    unsized: Short names of the servers that do some of the work and whose size is not known.\n    unpriced: Short names of what has no price at all.\n    partly_priced: Short names of what has a part without a price.\n    left_out: What the code asks for that was not read or is not known, so that no figure here\n        holds it.\n    without_prices: Clouds in the system with no price list at all.\n    with_prices: Clouds in the system with one.\n    deployments: Each live deployment, in order.\n    crossings: What goes from one cloud to another, the most first."
       },
       "Finding": {
         "properties": {
@@ -20015,6 +20055,54 @@
         "title": "LatencyPart",
         "description": "One part of an action's average response time.\n\nAttributes:\n    name: What it is.\n    work_ms: What it takes when nothing else is running.\n    queue_ms: What queueing adds.\n    share: The part of requests that take it."
       },
+      "LeftOut": {
+        "properties": {
+          "what": {
+            "type": "string",
+            "title": "What"
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Count",
+            "default": 1
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason"
+          },
+          "file": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "File"
+          },
+          "line": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Line"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "what",
+          "reason"
+        ],
+        "title": "LeftOut",
+        "description": "One thing the code asks for that is not in the total.\n\nAttributes:\n    what: Its short name, such as ``module network`` or ``digitalocean_droplet``.\n    count: How many of them there are.\n    reason: Why it is missing and what to do about it.\n    file: The file that asks for it, when that is known.\n    line: The line in that file."
+      },
       "Level": {
         "type": "number",
         "maximum": 10000.0,
@@ -20098,6 +20186,14 @@
             "type": "string",
             "title": "Unit",
             "default": ""
+          },
+          "members": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Members",
+            "default": []
           }
         },
         "additionalProperties": false,
@@ -20110,13 +20206,21 @@
           "used"
         ],
         "title": "Limit",
-        "description": "How full one limit of one part is at the peak.\n\nAttributes:\n    address: The part.\n    label: Its short name.\n    dimension: The limit, such as ``writes_per_s``.\n    title: The limit in words, such as \"writes per second\".\n    used: Share of the capacity in use; 1.0 is full.\n    demand: What is asked of it.\n    capacity: What it can take.\n    unit: The unit of both."
+        "description": "How full one limit of one part is at the peak.\n\nAttributes:\n    address: The part. For several that share the work, their group, or the first of them when\n        they are written one by one.\n    label: Its short name, for people.\n    dimension: The limit, such as ``writes_per_s``.\n    title: The limit in words, such as \"writes per second\".\n    used: Share of the capacity in use; 1.0 is full.\n    demand: What is asked of it.\n    capacity: What it can take.\n    unit: The unit of both.\n    members: The resources, when the part is several."
       },
       "LimitSeries": {
         "properties": {
           "address": {
             "type": "string",
             "title": "Address"
+          },
+          "members": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Members",
+            "default": []
           },
           "limit": {
             "type": "string",
@@ -20179,7 +20283,7 @@
           "lost"
         ],
         "title": "LimitSeries",
-        "description": "How much of one limit is used over time.\n\nAttributes:\n    address: The resource, or the group it stands for.\n    limit: What is limited, as in the steady ``limits``.\n    label: The same in words.\n    use: Demand as a share of what the limit sustains with the instances serving then;\n        above 1 the rest waits or is refused.\n    lost: Share of the arriving work that was refused or given up.\n    credits: Share of the burst credits left, for limits that have some.\n    capacity: The capacity, for tables whose throughput scales."
+        "description": "How much of one limit is used over time.\n\nAttributes:\n    address: The resource, or the group it stands for: the first of them when they are\n        written one by one.\n    members: The resources, when there are several.\n    limit: What is limited, as in the steady ``limits``.\n    label: The same in words.\n    use: Demand as a share of what the limit sustains with the instances serving then;\n        above 1 the rest waits or is refused.\n    lost: Share of the arriving work that was refused or given up.\n    credits: Share of the burst credits left, for limits that have some.\n    capacity: The capacity, for tables whose throughput scales."
       },
       "LimitUse": {
         "properties": {
@@ -20230,6 +20334,14 @@
             "type": "boolean",
             "title": "Account Wide",
             "default": false
+          },
+          "members": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Members",
+            "default": []
           }
         },
         "additionalProperties": false,
@@ -20246,7 +20358,7 @@
           "source"
         ],
         "title": "LimitUse",
-        "description": "One limit of the system and how much of it a load uses.\n\nAttributes:\n    address: The resource, or the group it stands for.\n    limit: What is limited, such as ``cpu_ms_per_s`` or ``ports to service.mail``.\n    label: The same in words.\n    use_average: The share used at average load.\n    use_peak: The share used at peak load.\n    holds_until: The multiple of average load at which it is full, with every instance\n        its scaling may add. None when it is beyond 1,000 times.\n    capacity: What it takes, in ``unit``, with the instances there are.\n    unit: The unit.\n    source: Where the capacity comes from.\n    account_wide: Whether the limit belongs to the account, not to this resource alone."
+        "description": "One limit of the system and how much of it a load uses.\n\nAttributes:\n    address: The resource. For several that share the work, the address of their group, or of\n        the first when they are written one by one.\n    members: The resources, when there are several.\n    limit: What is limited, such as ``cpu_ms_per_s`` or ``ports to service.mail``.\n    label: The same in words.\n    use_average: The share used at average load.\n    use_peak: The share used at peak load.\n    holds_until: The multiple of average load at which it is full, with every instance\n        its scaling may add. None when it is beyond 1,000 times.\n    capacity: What it takes, in ``unit``, with the instances there are.\n    unit: The unit.\n    source: Where the capacity comes from.\n    account_wide: Whether the limit belongs to the account, not to this resource alone."
       },
       "LineItem": {
         "properties": {
@@ -20545,6 +20657,14 @@
             ],
             "title": "Address"
           },
+          "members": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Members",
+            "default": []
+          },
           "limit": {
             "anyOf": [
               {
@@ -20619,7 +20739,7 @@
           "unit"
         ],
         "title": "Finding",
-        "description": "Something that goes wrong, or nearly, and when.\n\nAttributes:\n    kind: What sort of problem it is.\n    severity: ``breaks`` (requests fail or a queue grows without end), ``slows`` (a goal\n        for time is missed), ``costs`` (an extra charge) or ``risk`` (nothing breaks, but\n        a real system may).\n    at_s: When it starts.\n    lasts_s: How long it lasts in all.\n    address: Where.\n    limit: The limit, as in ``limits``.\n    label: The limit in words.\n    message: What happens and why.\n    worst: The worst figure reached, in ``unit``.\n    unit: Its unit.\n    actions: The actions it touches.\n    caused_by: The position in ``findings`` of the problem that led to it, if one did.\n    fixes: Changes that were tried."
+        "description": "Something that goes wrong, or nearly, and when.\n\nAttributes:\n    kind: What sort of problem it is.\n    severity: ``breaks`` (requests fail or a queue grows without end), ``slows`` (a goal\n        for time is missed), ``costs`` (an extra charge) or ``risk`` (nothing breaks, but\n        a real system may).\n    at_s: When it starts.\n    lasts_s: How long it lasts in all.\n    address: Where.\n    members: The resources, when there are several.\n    limit: The limit, as in ``limits``.\n    label: The limit in words.\n    message: What happens and why.\n    worst: The worst figure reached, in ``unit``.\n    unit: Its unit.\n    actions: The actions it touches.\n    caused_by: The position in ``findings`` of the problem that led to it, if one did.\n    fixes: Changes that were tried."
       },
       "LoadFix": {
         "properties": {
@@ -21998,6 +22118,43 @@
         "title": "MfaChallengeOut",
         "description": "The password was right and a second factor is needed."
       },
+      "MissingPrices": {
+        "properties": {
+          "provider": {
+            "type": "string",
+            "title": "Provider"
+          },
+          "service": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Service"
+          },
+          "charges": {
+            "type": "integer",
+            "title": "Charges"
+          },
+          "fetch": {
+            "type": "string",
+            "title": "Fetch"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "provider",
+          "service",
+          "charges",
+          "fetch"
+        ],
+        "title": "MissingPrices",
+        "description": "A service that the price file of its provider does not hold.\n\nAttributes:\n    provider: The provider.\n    service: The service, as the provider's price list names it; ``None`` when there is no\n        price file of the provider at all.\n    charges: How many charges have no price because of it.\n    fetch: The command that gets the prices."
+      },
       "ModelProvider": {
         "type": "string",
         "enum": [
@@ -23006,6 +23163,14 @@
             "type": "string",
             "title": "Address"
           },
+          "members": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Members",
+            "default": []
+          },
           "scales_by": {
             "anyOf": [
               {
@@ -23134,7 +23299,7 @@
           "paid"
         ],
         "title": "PoolSeries",
-        "description": "The instances of one group over time.\n\nAttributes:\n    address: The resource, or the group it stands for.\n    scales_by: The rule that changes the count, or None when nothing does.\n    serving: Instances that serve requests.\n    paid: Instances paid for, those still starting included.\n    hosts: Machines behind its containers.\n    in_use: Share of the workers, or of the runs allowed at once, that are taken.\n    waiting: Events waiting, for work from a queue.\n    oldest_s: How long the oldest of them waits.\n    cold_share: Share of requests that start a new environment.\n    changes: Times at which the wanted count changed: ``[time, before, after, metric]``."
+        "description": "The instances of one group over time.\n\nAttributes:\n    address: The resource, or the group it stands for: the first of them when they are\n        written one by one.\n    members: The resources, when there are several.\n    scales_by: The rule that changes the count, or None when nothing does.\n    serving: Instances that serve requests.\n    paid: Instances paid for, those still starting included.\n    hosts: Machines behind its containers.\n    in_use: Share of the workers, or of the runs allowed at once, that are taken.\n    waiting: Events waiting, for work from a queue.\n    oldest_s: How long the oldest of them waits.\n    cold_share: Share of requests that start a new environment.\n    changes: Times at which the wanted count changed: ``[time, before, after, metric]``."
       },
       "PreviewOut": {
         "properties": {
@@ -26725,6 +26890,33 @@
                 "type": "null"
               }
             ]
+          },
+          "what": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "What"
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Count"
+          },
+          "deployment": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deployment"
           }
         },
         "additionalProperties": false,
@@ -26734,7 +26926,7 @@
           "message"
         ],
         "title": "StackWarning",
-        "description": "A problem that did not stop the parse, such as a syntax error in one file."
+        "description": "A problem that did not stop the parse, such as a syntax error in one file.\n\nAttributes:\n    code: What sort of problem it is.\n    message: What happened and what to do about it.\n    origin: Where in the code.\n    what: The short name of the thing it is about, such as ``module network``.\n    count: How many of them there are.\n    deployment: The deployment it is about, when the stack has several."
       },
       "StateStore": {
         "properties": {

@@ -35,6 +35,7 @@ from stackweight.cli.stack_inputs import (
     InputFailure,
     Regions,
     SystemFlags,
+    Unused,
     load_catalog,
     load_system,
     write_output,
@@ -189,16 +190,19 @@ def compare_cmd(
         old_load = read_definitions(load) if load is not None else None
         new_load = read_definitions(load_after) if load_after is not None else old_load
         kept = also or []
+        unused = Unused()
         stacks = [
             load_system(
                 p,
                 options,
                 flags_given,
                 SystemFlags(parts, copy or (), region or ()),
+                unused=unused,
                 missing_ok=True,
             )
             for p, parts in ((before, kept), (after, _replaced(kept, also_after or [])))
         ]
+        unused.tell()
         evaluator = Evaluator(shipped, SnapshotPriceSource.load(prices), library)
         later = (
             Evaluator(shipped, SnapshotPriceSource.load(prices_after), library)
@@ -215,6 +219,8 @@ def compare_cmd(
     except (InputFailure, StackweightError) as exc:
         typer.echo(f"error: {exc}", err=True)
         raise typer.Exit(code=getattr(exc, "exit_code", EXIT_ERROR)) from None
+    for missing in change.missing_prices:
+        typer.echo(f"warning: {missing.said}", err=True)
     write_output(_render(change, output_format, title), out, headline(change))
     end_if_broken(gates, figures_of(change))
 

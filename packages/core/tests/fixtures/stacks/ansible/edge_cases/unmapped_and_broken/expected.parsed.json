@@ -98,14 +98,6 @@
       }
     },
     {
-      "code": "ansible_module_not_mapped",
-      "message": "module amazon.aws.ec2_key is not mapped to a resource type; counted as a configuration task",
-      "origin": {
-        "file": "site.yml",
-        "line": 6
-      }
-    },
-    {
       "code": "ansible_task_skipped",
       "message": "task has no single module: ['ansible.builtin.copy', 'ansible.builtin.debug', 'name']",
       "origin": {

@@ -21,6 +21,7 @@ from stackweight.history.system import live_stack
 from stackweight.history.words import labels_of
 from stackweight.load.definitions import CompiledDefinitions
 from stackweight.load.engine import LoadResult
+from stackweight.models.left_out import LeftOut
 from stackweight.models.parsed_stack import ParsedStack
 from stackweight.models.resource import ProviderName, Resource
 from stackweight.providers import OUTSIDE, PRICED_PROVIDERS
@@ -81,6 +82,8 @@ class Figures(_Model):
         unsized: Short names of the servers that do some of the work and whose size is not known.
         unpriced: Short names of what has no price at all.
         partly_priced: Short names of what has a part without a price.
+        left_out: What the code asks for that was not read or is not known, so that no figure here
+            holds it.
         without_prices: Clouds in the system with no price list at all.
         with_prices: Clouds in the system with one.
         deployments: Each live deployment, in order.
@@ -94,6 +97,7 @@ class Figures(_Model):
     unsized: list[str] = []
     unpriced: list[str] = []
     partly_priced: list[str] = []
+    left_out: list[LeftOut] = []
     without_prices: list[ProviderName] = []
     with_prices: list[ProviderName] = []
     deployments: list[DeploymentFigures] = []
@@ -271,6 +275,7 @@ def figures(
         unsized=[labels[a] for a in unsized(load) if a in labels],
         unpriced=sorted(labels[a] for a in bare if a in labels),
         partly_priced=sorted(labels[a] for a in gaps - bare if a in labels),
+        left_out=estimate.coverage.left_out,
         without_prices=[p for p in listed if p not in priced],
         with_prices=[p for p in listed if p in priced],
         deployments=[

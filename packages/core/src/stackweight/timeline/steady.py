@@ -17,6 +17,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from stackweight.timeline.certainty import busiest, counted_from, limits_of, on_way
 from stackweight.timeline.distribution import percentiles
 from stackweight.timeline.model import LoadModel
+from stackweight.timeline.names import group_words
 from stackweight.timeline.respond import distribution, leg_moments
 from stackweight.timeline.system import System
 
@@ -105,7 +106,9 @@ class LimitUse(_Model):
     """One limit of the system and how much of it a load uses.
 
     Attributes:
-        address: The resource, or the group it stands for.
+        address: The resource. For several that share the work, the address of their group, or of
+            the first when they are written one by one.
+        members: The resources, when there are several.
         limit: What is limited, such as ``cpu_ms_per_s`` or ``ports to service.mail``.
         label: The same in words.
         use_average: The share used at average load.
@@ -128,6 +131,12 @@ class LimitUse(_Model):
     unit: str
     source: str
     account_wide: bool = False
+    members: list[str] = []
+
+    @property
+    def where(self) -> str:
+        """The address as people read it: ``aws_instance.a and 2 like it``."""
+        return group_words(self.address, self.members)
 
 
 @dataclass(slots=True)
@@ -339,7 +348,8 @@ def limits_at(model: LoadModel, average: Settled, peak: Settled) -> list[LimitUs
         count = pool.instances if station.per_instance else 1.0
         out.append(
             LimitUse(
-                address=pool.label,
+                address=pool.address,
+                members=pool.several,
                 limit=station.dimension,
                 label=station.label,
                 use_average=min(use_low, 1e9),
@@ -372,7 +382,8 @@ def limits_at(model: LoadModel, average: Settled, peak: Settled) -> list[LimitUs
                 until = max(until, connections[p])
         out.append(
             LimitUse(
-                address=pool.label,
+                address=pool.address,
+                members=pool.several,
                 limit="concurrency",
                 label=elastic.hard_limit if function and elastic else "requests at once",
                 use_average=low.occupied[p],

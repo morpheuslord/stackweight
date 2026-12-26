@@ -8,6 +8,7 @@ snapshot files and describes them. ``stackweight estimate --prices`` reads the s
 
 from __future__ import annotations
 
+import difflib
 import os
 from collections.abc import Iterator
 from enum import StrEnum
@@ -19,6 +20,7 @@ import httpx
 import typer
 
 from stackweight.catalog import Catalog
+from stackweight.graph.distance import known_regions
 from stackweight.pricing.errors import PricingError
 from stackweight.pricing.fetchers.aws import AwsBulkFetcher
 from stackweight.pricing.fetchers.azure import AzureRetailFetcher
@@ -90,6 +92,29 @@ def make_fetcher(provider: str, client: httpx.Client) -> PriceFetcher:
     return PageFetcher(provider, Catalog.load_builtin().price_pages(provider), client)
 
 
+def _in_regions(rows: Iterator[PriceRow], provider: str, asked: set[str]) -> Iterator[PriceRow]:
+    """Pass the rows on, and stop at the end when a region that was asked for is misspelt.
+
+    Some prices hold outside any region and are read whatever was asked, so there are rows for a
+    region that does not exist as well.
+
+    Raises:
+        PricingError: A region has no prices and is none that this version knows.
+    """
+    seen: set[str] = set()
+    for row in rows:
+        seen.add(row.region)
+        yield row
+    known = known_regions(provider)
+    for region in sorted(asked - seen) if seen and known else ():
+        if region in known:
+            typer.echo(f"warning: these services have no prices of their own in {region}", err=True)
+            continue
+        close = difflib.get_close_matches(region.lower(), known, n=1)
+        hint = f"; did you mean {close[0]}?" if close else ""
+        raise PricingError(f"{provider} has no prices in a region called {region}{hint}")
+
+
 def _write(rows: Iterator[PriceRow], out: Path, provider: str, source: str) -> SnapshotHeader:
     try:
         header = write_snapshot(rows, out, provider=provider, source=source)
@@ -136,6 +161,8 @@ def fetch_cmd(
         with build_client() as client:
             fetcher = make_fetcher(name, client)
             rows = fetcher.fetch(services, set(region) if region else None)
+            if region:
+                rows = _in_regions(rows, name, set(region))
             header = _write(rows, out, name, SOURCES.get(name, PAGES_SOURCE))
     except PricingError as exc:
         raise _fail(str(exc)) from None

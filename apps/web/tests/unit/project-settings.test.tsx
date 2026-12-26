@@ -259,19 +259,13 @@ describe("project settings form", () => {
 });
 
 describe("project card", () => {
-  it("shows the default regions and only US dollars", async () => {
+  it("shows the default regions and says where another currency is set", async () => {
     renderWithClient(<ProjectSettingsScreen org="atlas-team" slug="dating-app" />);
     const form = await screen.findByRole("form", { name: "Project settings" });
     expect(within(form).getByLabelText("AWS region")).toHaveValue("ap-south-1");
     expect(within(form).getByLabelText("Google Cloud region")).toHaveValue("");
-    const currency = within(form).getByLabelText("Display currency");
-    expect(currency).toBeDisabled();
-    expect(
-      within(currency)
-        .getAllByRole("option")
-        .map((o) => o.textContent),
-    ).toEqual(["USD, US dollar"]);
-    expect(within(form).getByText("USD only for now.")).toBeInTheDocument();
+    expect(within(form).queryByLabelText("Display currency")).toBeNull();
+    expect(within(form).getByText(/its rate in the organisation's settings/)).toBeInTheDocument();
     expect(within(form).getByLabelText("Slug")).toHaveAttribute("readonly");
   });
 
