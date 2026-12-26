@@ -31,6 +31,8 @@ Terraform code is read closer to what Terraform itself makes of it:
 - `yamldecode` reads `010` as ten and `22:30` as text, as Terraform does.
 - An index after `.*`, a splat inside a splat, a negative index for `element` and references that start with
   `resource.` are read.
+- Ansible: a value under `[group:vars]` of an INI inventory is read as Ansible reads it. `region="eu-west-1"`
+  kept its quotes, and `count=2` was text.
 
 ## [1.0.2] - 2026-12-26
 

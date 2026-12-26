@@ -2,8 +2,9 @@
 
 The INI reader follows Ansible's format strictly: ``[group]`` sections list hosts with
 optional ``key=value`` variables, ``[group:children]`` lists child groups and
-``[group:vars]`` sets group variables. Lines it cannot read become warnings. Host ranges
-such as ``web[01:03]`` expand, up to :data:`MAX_HOST_RANGE` hosts per line.
+``[group:vars]`` sets group variables. A value is a Python literal when it reads as one, in both
+places: ``count=3`` is a number and ``zones=['a', 'b']`` a list. Lines it cannot read become
+warnings. Host ranges such as ``web[01:03]`` expand, up to :data:`MAX_HOST_RANGE` hosts per line.
 """
 
 from __future__ import annotations
@@ -116,7 +117,7 @@ class InventoryBuilder:
             if not sep or not key.strip():
                 self.warn(file, number, f"expected key=value in [{section}:vars]")
                 return
-            self.group(section).vars[key.strip()] = value.strip()
+            self.group(section).vars[key.strip()] = _ini_value(value.strip())
             return
         variables: dict[str, Any] = {}
         for token in tokens[1:]:
@@ -207,7 +208,7 @@ def _bounded(low: int, high: int, step: int) -> range:
 
 
 def _ini_value(text: str) -> Any:  # noqa: ANN401
-    """Read a host variable as Ansible does: a Python literal when it is one, else text."""
+    """Read a variable of a host or a group as Ansible does: a Python literal, or else text."""
     if len(text) > 4096:
         return text
     try:
