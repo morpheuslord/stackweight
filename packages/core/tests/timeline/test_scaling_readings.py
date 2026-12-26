@@ -63,15 +63,20 @@ def test_pods_that_start_hold_back_a_small_step_up() -> None:
 
 
 def test_a_new_pod_counts_after_one_window_of_its_cpu() -> None:
-    scaler = Scaler(HPA, ready_after=15.0, ready=2)
-    counted = []
+    """Asked for after 15 s and ready after 35, two pods fill the window from 45 s to 60 s."""
+    scaler = Scaler(HPA, ready_after=20.0, ready=2)
+    for n in range(20):
+        scaler.arrive(n * 5.0, 5.0)
+        scaler.observe(n * 5.0 + 5.0, 5.0, 100.0)
+    assert [(c.at, c.after) for c in scaler.changes] == [(15.0, 4), (60.0, 8)]
+
+
+def test_a_window_holds_what_was_asked_since_it_began() -> None:
+    """At 45 s, the last 30 s hold what was asked at 30 s and 45 s, and no longer at 15 s."""
+    scaler = Scaler(replace(HPA, window_out=30.0), ready_after=0.0, ready=2)
     for n in range(6):
-        now = n * 15.0
-        scaler.arrive(now, 15.0)
-        counted.append((scaler.ready, scaler.warm()))
-        scaler.observe(now + 15.0, 15.0, 100.0 if n == 0 else 50.0)
-    assert (4, 2) in counted
-    assert counted[-1] == (4, 4)
+        scaler.observe(n * 15.0 + 15.0, 15.0, 50.0 if n == 0 else 100.0)
+    assert (scaler.changes[0].at, scaler.changes[0].after) == (45.0, 4)
 
 
 def test_a_step_adds_to_the_instances_whose_warm_up_is_over() -> None:

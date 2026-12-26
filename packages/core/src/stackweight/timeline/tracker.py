@@ -87,6 +87,7 @@ class Tracker:
     _sum: float = 0.0
     _seconds: float = 0.0
     _counted: float = 0.0
+    _at_first: float = math.inf
     _moved: bool = False
     _pending: deque[tuple[float, float, float, float]] = field(default_factory=deque)
     _calm: float = 0.0
@@ -147,6 +148,8 @@ class Tracker:
         while left > _SMALL:
             part = min(left, rule.period - self._seconds)
             left -= part
+            if self._sum == self._seconds == 0:
+                self._at_first = count
             # An instance that came late in the period has worked only for a part of it.
             # What a table consumed stays the same when it is made smaller too. And AWS removes no
             # more because of the seconds in which there were more: that would be a swing.
@@ -167,7 +170,9 @@ class Tracker:
             if rule.window > rule.period:
                 value = self._over_window(value, count)
             wobble = math.sqrt(uneven / max(rule.period, rule.window))
-            self._pending.append((now - left + rule.delay, value, wobble, count))
+            # A pod counts once a whole window of its CPU is there: it served when this one began.
+            told = min(count, self._at_first) if rule.settles and rule.metric == "cpu" else count
+            self._pending.append((now - left + rule.delay, value, wobble, told))
             self._sum = self._seconds = self._counted = 0.0
             self._moved = False
 
@@ -229,7 +234,7 @@ class Tracker:
             while self._wishes and self._wishes[-1][1] <= self.wish:
                 self._wishes.pop()
             self._wishes.append((now, self.wish))
-            while self._wishes[0][0] <= now - rule.window_in:
+            while self._wishes[0][0] <= now - rule.window_in + 1e-6:
                 self._wishes.popleft()
 
     @property

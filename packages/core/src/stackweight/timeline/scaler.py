@@ -290,7 +290,8 @@ class Scaler:
         starts = self.ready_after
         return [
             Tracker(r, self.whole, phase=self.phase,
-                    practised=self._counts_from(r, starts, 0.0) > starts)
+                    practised=self._counts_from(r, starts, 0.0) > starts
+                    or (r.settles > 0 and r.metric == "cpu"))
             for r in _followed(rule)
         ]  # fmt: skip
 
@@ -641,9 +642,13 @@ class Scaler:
         return (due - self.admits if rule.in_service else begun) + rule.warm_up
 
     def _counts_from(self, rule: Scaling, due: float, begun: float) -> float:
-        """Return when the figures of such an instance count."""
+        """Return from when a period with such an instance counts it.
+
+        The window that a new pod's CPU has to fill is one of those periods and not one before it.
+        """
         warm = self._warm_at(rule, due, begun) if rule.warm_up else due
-        settled = due + rule.settles if rule.settles and rule.metric == "cpu" else -math.inf
+        waits = max(rule.settles - rule.period, 0.0)
+        settled = due + waits if rule.settles and rule.metric == "cpu" else -math.inf
         return max(warm if warm > due else -math.inf, settled)
 
     @property
@@ -698,7 +703,7 @@ class Scaler:
         if self.rule.window_out:
             most = max((t.wish for t in asked), default=current)
             self._asked.append((now, most))
-            while self._asked[0][0] <= now - self.rule.window_out:
+            while self._asked[0][0] <= now - self.rule.window_out + 1e-6:
                 self._asked.popleft()
         adding = [t for t in reading if t.pressing and self._has_waited(now, t.rule)]
         if adding:
