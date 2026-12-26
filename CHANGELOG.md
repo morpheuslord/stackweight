@@ -47,6 +47,7 @@ Terraform code is read closer to what Terraform itself makes of it:
   `Transform` section, were left out without a warning.
 - CloudFormation: a DynamoDB global table was priced with the read capacity of the replica that comes first, not
   of the one in its own region, and without the capacity of its indexes.
+- CloudFormation: databases whose engine is written with capitals (`Engine: MySQL`) were not priced.
 - SAM: a function that its condition leaves out no longer makes the definition of a shared API unknown.
 
 ## [1.0.2] - 2026-12-26

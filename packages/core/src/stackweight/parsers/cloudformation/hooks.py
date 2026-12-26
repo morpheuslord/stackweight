@@ -210,8 +210,10 @@ def apprunner_source(properties: Properties) -> Any:  # noqa: ANN401
 
 
 def rds_engine(properties: Properties) -> Any:  # noqa: ANN401
-    """The engine; ``aurora`` alone is the old name of Aurora MySQL."""
+    """The engine in small letters, as AWS keeps it; ``aurora`` alone is the old Aurora MySQL."""
     found = properties.get("Engine")
+    if isinstance(found, str):
+        found = found.lower()
     return "aurora-mysql" if found == "aurora" else found
 
 

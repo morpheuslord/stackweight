@@ -223,3 +223,14 @@ Resources:
         {"name": "a", "write_capacity": 40},
         {"name": "b", "write_capacity": 40, "read_capacity": 30},
     ]
+
+
+@pytest.mark.parametrize(
+    ("written", "engine"),
+    [("MySQL", "mysql"), ("aurora", "aurora-mysql"), ("postgres", "postgres")],
+)
+def test_an_engine_is_the_same_in_capitals(tmp_path: Path, written: str, engine: str) -> None:
+    own = f"{{Engine: {written}, DBInstanceClass: db.m6i.large}}"
+    text = f"Resources:\n  D: {{Type: AWS::RDS::DBInstance, Properties: {own}}}\n"
+    (database,) = parse(tmp_path, {"template.yaml": text}).resources
+    assert database.attributes["engine"].value == engine
