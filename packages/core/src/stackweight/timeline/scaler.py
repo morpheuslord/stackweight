@@ -12,6 +12,8 @@ from __future__ import annotations
 import math
 from collections import deque
 from dataclasses import dataclass, field
+from functools import lru_cache
+from statistics import NormalDist
 from typing import Final, Protocol
 
 from stackweight.timeline.facts import value_of
@@ -21,6 +23,8 @@ from stackweight.timeline.schema import HostsDef
 __all__ = ["Change", "Hosts", "Room", "Scaler"]
 
 _SMALL: Final = 1e-9
+_NORMAL: Final = NormalDist()
+_LIKELY: Final = math.log(0.5)
 
 
 @dataclass(frozen=True, slots=True)
@@ -130,7 +134,8 @@ class Scaler:
     _sum: float = 0.0
     _seconds: float = 0.0
     _counted: float = 0.0
-    _pending: deque[tuple[float, float]] = field(default_factory=deque)
+    _pending: deque[tuple[float, float, float]] = field(default_factory=deque)
+    _calm: deque[tuple[float, float]] = field(default_factory=deque)
     _over: int = 0
     _under: int = 0
     _last_out: float = -math.inf
@@ -170,11 +175,17 @@ class Scaler:
             self._placeless -= fits
             self._launching.append((now + self.ready_after, fits))
 
-    def observe(self, now: float, step: float, metric: float) -> None:
+    def observe(self, now: float, step: float, metric: float, uneven: float = 0.0) -> None:
         """Take the metric of the step that ends at ``now`` into account.
 
         Readings are due once a period, whatever the length of a step, and are used the moment
         they come in, not at the end of the step.
+
+        Args:
+            now: When the step ends.
+            step: Its length.
+            metric: The average of the metric.
+            uneven: The relative variance of the metric over one second, by chance.
         """
         left, before = step, metric if self._before is None else self._before
         self._before = metric
@@ -194,14 +205,36 @@ class Scaler:
             if self.rule.metric == "queue":
                 # The length of a queue is read off at that moment; the others are averages.
                 value = metric + (before - metric) * left / step
-            self._pending.append((now - left + self.rule.delay, value))
+            wobble = math.sqrt(uneven / self.rule.period)
+            self._pending.append((now - left + self.rule.delay, value, wobble))
             self._sum = self._seconds = self._counted = 0.0
         while self._pending and self._pending[0][0] <= now + _SMALL:
             self._decide(*self._pending.popleft())
         if self.hosts is not None:
             self.hosts.ask(now, self.wanted)
 
-    def _decide(self, now: float, value: float) -> None:
+    def _by_chance(self, now: float, value: float, wobble: float) -> bool:
+        """Whether a reading has probably been over the target by chance, though the average isn't.
+
+        A few pods that need 50% of their CPU on average need 55% in one quarter of a minute out of
+        thirty. One such reading adds a pod, and it stays as long as the rule remembers.
+        """
+        rule = self.rule
+        limit = rule.steps[0].above if rule.target is None else rule.target * (1 + rule.tolerance)
+        if wobble <= 0 or not 0 < value < limit:
+            return False
+        over = 1 - _NORMAL.cdf((limit / value - 1) / wobble)
+        self._calm.append((now, math.log1p(-min(over**rule.points_out, 0.999))))
+        while self._calm[0][0] <= now - self._remembers * rule.period:
+            self._calm.popleft()
+        return math.fsum(x for _, x in self._calm) <= _LIKELY
+
+    @property
+    def _remembers(self) -> int:
+        """How many readings have to be low before instances are removed."""
+        return max(round(self.rule.window_in / self.rule.period), self.rule.points_in)
+
+    def _decide(self, now: float, value: float, wobble: float = 0.0) -> None:
         rule = self.rule
         if rule.target is None:
             high = value >= rule.steps[0].above
@@ -212,12 +245,15 @@ class Scaler:
         self._over = self._over + 1 if high else 0
         self._under = self._under + 1 if low else 0
         wish = self._wish(now, value)
+        chance = self._by_chance(now, value, wobble)
+        if chance:
+            wish = max(wish, self._one_over(now))
         if rule.window_in:
             self._wishes.append((now, wish))
             while self._wishes and self._wishes[0][0] < now - rule.window_in:
                 self._wishes.popleft()
         current = self.wanted
-        if self._over >= rule.points_out and now - self._last_out >= rule.cooldown_out:
+        if (self._over >= rule.points_out or chance) and now - self._last_out >= rule.cooldown_out:
             after = min(max(wish, current), rule.max)
             if rule.burst_out is not None:
                 count, share = rule.burst_out
@@ -228,16 +264,31 @@ class Scaler:
                 self._last_out = self._last_change = now
                 self.changes.append(Change(now, current, after, value))
                 self._over = 0
+                self._calm.clear()
             return
         ready_to_shrink = self._under >= rule.points_in and self.wanted <= self.ready
         if not ready_to_shrink or now - self._last_change < rule.cooldown_in or self._cold:
             return
         floor = max((w for _, w in self._wishes), default=wish) if rule.window_in else wish
+        if wobble > 0 and rule.target is not None:
+            # Fewer would do for the average, but the highest reading would add some again.
+            most = self.warm(now) * value / rule.target * (1 + wobble * _highest(self._remembers))
+            most /= 1 + rule.tolerance
+            floor = max(floor, math.ceil(most - 1e-6) if self.whole else most)
         after = max(min(floor, current), rule.min)
         if after < current - _SMALL:
             self.ready = after
             self._last_change = now
+            self._calm.clear()
             self.changes.append(Change(now, current, after, value))
+
+    def _one_over(self, now: float) -> float:
+        """Return the count that a reading just over the target asks for."""
+        rule = self.rule
+        if rule.target is None:
+            return self._wish(now, rule.steps[0].above)
+        base = self.warm(now) * (1 + rule.tolerance)
+        return math.floor(base + 1e-6) + 1 if self.whole else base
 
     def _wish(self, now: float, value: float) -> float:
         """Return the count this reading asks for."""
@@ -271,3 +322,9 @@ class Scaler:
         self._placeless += count
         self.hosts.ask(now, self.wanted)
         self._place(now)
+
+
+@lru_cache(maxsize=256)
+def _highest(readings: int) -> float:
+    """Return where the highest of some random readings is, in standard deviations (median)."""
+    return _NORMAL.inv_cdf(0.5 ** (1 / max(readings, 1)))

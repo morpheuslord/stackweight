@@ -312,7 +312,8 @@ class _Simulation:
             outcome = self._step(offered, step)
         self._owe(offered, step)
         for p, scaler in self.scalers.items():
-            scaler.observe(end, step, self._metric(p, scaler, outcome, offered))
+            metric = self._metric(p, scaler, outcome, offered)
+            scaler.observe(end, step, metric, self._uneven(p, scaler, offered))
         for s, scaler in self.tables.items():
             used = system.used[s] / system.capacity[s] * 100 if system.capacity[s] else 0.0
             wanted = system.use[s] * 100
@@ -550,6 +551,18 @@ class _Simulation:
         if pool.workers is not None:  # a queue doesn't count the messages that are worked on
             waiting -= system.occupied[p] * pool.workers * ready
         return max(waiting, 0.0) / max(ready, 1e-9)
+
+    def _uneven(self, p: int, scaler: Scaler, offered: Sequence[float]) -> float:
+        """Return the relative variance by chance of a second of the CPU's use.
+
+        The work that comes in a time is a sum over random requests, so its variance is their
+        number times the average square of their work.
+        """
+        cpu = self.model.pools[p].cpu
+        if cpu is None or scaler.rule.metric != "cpu" or self.system.use[cpu] >= 1:
+            return 0.0
+        visits, _, spread = self.model.stations[cpu].mixed(list(offered))
+        return (1 + spread) / visits if visits > 0 else 0.0
 
     def _waiting(self, p: int) -> float:
         """Return the events waiting for a pool."""

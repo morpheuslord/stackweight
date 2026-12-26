@@ -283,9 +283,17 @@ decision at most doubles a group, however large the load is. That is why spikes 
 | DynamoDB | Provisioned, with or without auto scaling, or on-demand | 5 minutes of unused capacity saved; auto scaling after 2 minutes; on-demand serves twice its last peak at once |
 | Cosmos DB containers | `throughput` or the autoscale maximum | Reads and writes draw on the same request units, sized by the item; no saved capacity. A container that uses its database's throughput is a gap |
 
-When instances join a group that has a backlog, new requests are shared by all of them, but
-requests that already wait stay where they are, as behind a load balancer. Work from a queue is
-taken by whoever is free.
+When instances join a group that has a backlog, every one gets as many of the new requests, but
+requests that already wait stay where they are, as behind a load balancer. So the first ones stay
+full and may go on refusing while the new ones have room: their queues are followed apart until both
+are as long. Work from a queue is taken by whoever is free.
+
+**Chance adds instances too.** With few requests the CPU use of a quarter of a minute is not that of the
+hour: its relative variance is `(1 + Cs²)` over the number of requests in it. Two pods that need 48% on
+average, with a target of 50%, pass 55% in one reading of thirty. That adds a pod, and because the
+highest reading of the last five minutes decides when pods go, it stays. So an instance is added when a
+reading over the target is more likely than not in the time the rule looks back, and one is only taken
+away when the highest reading to expect in that time allows it.
 
 Not modelled: scheduled actions, predictive scaling, spot interruptions, Karpenter or cluster
 autoscaler choices between machine types, connections per target of a network load balancer,

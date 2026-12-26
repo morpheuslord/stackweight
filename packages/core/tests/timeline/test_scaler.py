@@ -133,3 +133,26 @@ def test_the_length_of_a_queue_is_read_at_that_moment() -> None:
     scaler.observe(20.0, 10.0, 40.0)
     # Half-way from 0 to 40 at 15 s: twice the target.
     assert [(c.at, c.metric, c.after) for c in scaler.changes] == [(15.0, 20.0, 4.0)]
+
+
+def test_a_few_uneven_requests_push_a_reading_over_the_target() -> None:
+    """Pods that need 48% on average, with a target of 50% and 10% to spare."""
+    rule = replace(hpa_defaults(2, 20), target=50.0, delay=0.0)
+    even, uneven, busy = (Scaler(rule, 10.0, 2) for _ in range(3))
+    for n in range(40):
+        for scaler, wobble in ((even, 0.0), (uneven, 0.12), (busy, 0.001)):
+            scaler.arrive(n * 15.0, 15.0)
+            # A second's use varies by this much; over 15 s it is 9% for the uneven ones.
+            scaler.observe(n * 15.0 + 15.0, 15.0, 96.0 / scaler.ready, wobble)
+    assert (even.ready, busy.ready) == (2, 2)
+    assert uneven.ready == 3, "one of twenty readings is over 55% more often than not"
+    assert len(uneven.changes) == 1, "and it stays, because the highest of five minutes counts"
+
+
+def test_chance_does_not_hide_a_load_that_is_gone() -> None:
+    rule = replace(hpa_defaults(2, 20), target=50.0, delay=0.0)
+    scaler = Scaler(rule, 10.0, 10)
+    for n in range(40):
+        scaler.arrive(n * 15.0, 15.0)
+        scaler.observe(n * 15.0 + 15.0, 15.0, 100.0 / scaler.ready, 0.12)
+    assert scaler.ready == 3

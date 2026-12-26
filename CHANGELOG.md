@@ -289,6 +289,11 @@ came before it are summed up in its entry.
 
 ### Fixed
 
+- When instances join a group with a backlog, the queues of the old and the new ones are followed apart.
+  Before, they were taken as one that could hold more than its limit, so for a moment too many requests
+  failed and answers took longer than a full queue allows.
+- Autoscalers that follow the CPU of a few instances add one by chance, as real ones do when a short
+  reading passes the target although the average doesn't.
 - Autoscaling over time follows its own clock and no longer that of the simulation's steps: readings come
   every `period`, are used the moment they arrive, and instances serve from the step closest to when they
   are ready. Before, a group grew up to two steps late and pods were read every 20 s instead of 15. The

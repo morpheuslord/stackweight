@@ -73,10 +73,10 @@ def test_a_day_costs_the_month_it_is_part_of(day: Evaluation) -> None:
     assert float(cost.total_usd) == pytest.approx(float(cost.usd_per_month) * 24 / 730, rel=1e-4)
     average = cost.average_instances["aws_autoscaling_group.api"]
     assert 2 < average < 3
-    # What the third instance adds, over the estimate with two all day.
+    # What the third instance adds, over the estimate with two all day: 73 USD and its 8 GB volume.
     assert cost.steady_usd_per_month is not None
     more = cost.usd_per_month - cost.steady_usd_per_month
-    assert float(more) == pytest.approx((average - 2) * 73, rel=0.01)
+    assert float(more) == pytest.approx((average - 2) * 73.728, rel=0.01)
     assert timeline.summary.holds
     assert timeline.survival is None
 
