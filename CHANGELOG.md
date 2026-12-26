@@ -33,6 +33,9 @@ Terraform code is read closer to what Terraform itself makes of it:
   `resource.` are read.
 - Ansible: a value under `[group:vars]` of an INI inventory is read as Ansible reads it. `region="eu-west-1"`
   kept its quotes, and `count=2` was text.
+- CloudFormation: a nested stack's template was also counted as a stack of its own, so everything in it was
+  counted twice, when the template that nests it is JSON on one line, has more than 600 characters after
+  `TemplateURL`, or takes the location from a parameter, a map or `Fn::Join`.
 
 ## [1.0.2] - 2026-12-26
 
