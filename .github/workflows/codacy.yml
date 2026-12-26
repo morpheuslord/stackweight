@@ -22,7 +22,7 @@ permissions:
 jobs:
   analyse:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     permissions:
       contents: read
       security-events: write
@@ -37,7 +37,7 @@ jobs:
           persist-credentials: false
       - name: Run ${{ matrix.tool }} through the Codacy analysis CLI
         id: scan
-        # Its script and images come over the network, which fails now and then: tried once more below.
+        # Its script and images come over the network, which fails now and then: tried twice more below.
         continue-on-error: true
         uses: codacy/codacy-analysis-cli-action@562ee3e92b8e92df8b67e0a5ff8aa8e261919c08 # v4.4.7
         with:
@@ -50,8 +50,31 @@ jobs:
           # Report everything; the build is not failed on findings.
           max-allowed-issues: 2147483647
           upload: false
-      - name: Run ${{ matrix.tool }} once more if that failed
+      # An outage of a minute fails a second try that comes at once, so each one waits first. The last
+      # try is allowed to fail the job.
+      - name: Wait a minute if that failed
         if: steps.scan.outcome == 'failure'
+        run: sleep 60
+      - name: Run ${{ matrix.tool }} once more if that failed
+        id: again
+        if: steps.scan.outcome == 'failure'
+        continue-on-error: true
+        uses: codacy/codacy-analysis-cli-action@562ee3e92b8e92df8b67e0a5ff8aa8e261919c08 # v4.4.7
+        with:
+          project-token: ${{ secrets.CODACY_PROJECT_TOKEN }}
+          tool: ${{ matrix.tool }}
+          verbose: true
+          output: results.sarif
+          format: sarif
+          gh-code-scanning-compat: true
+          # Report everything; the build is not failed on findings.
+          max-allowed-issues: 2147483647
+          upload: false
+      - name: Wait three minutes if that failed too
+        if: steps.again.outcome == 'failure'
+        run: sleep 180
+      - name: Run ${{ matrix.tool }} a last time if that failed too
+        if: steps.again.outcome == 'failure'
         uses: codacy/codacy-analysis-cli-action@562ee3e92b8e92df8b67e0a5ff8aa8e261919c08 # v4.4.7
         with:
           project-token: ${{ secrets.CODACY_PROJECT_TOKEN }}
