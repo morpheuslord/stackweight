@@ -114,7 +114,7 @@ modules:
       location: location
       node_count: initial_node_count
       node_config: "{{ [args.config] if args.config is defined else omit }}"
-      autoscaling: "{{ [args.autoscaling] if args.autoscaling is defined else omit }}"
+      autoscaling: "{{ [args.autoscaling] if args.autoscaling is defined and args.autoscaling.enabled | default(true) else omit }}"
     skip_when: {state: [absent]}
     placement:
       zone: [location]
@@ -192,3 +192,41 @@ modules:
       region: [region]
     references:
       - {arg: target, type: google_compute_region_instance_group_manager, attribute: target}
+  google.cloud.gcp_cloudrunv2_service:
+    docs: https://docs.ansible.com/ansible/latest/collections/google/cloud/gcp_cloudrunv2_service_module.html
+    type: google_cloud_run_v2_service
+    name_from: [name]
+    attributes:
+      name: name
+      location: location
+      scaling: {shape: nested_blocks, arg: scaling}
+      template: {shape: nested_blocks, arg: template}
+    skip_when: {state: [absent]}
+    placement:
+      region: [location]
+  google.cloud.gcp_cloudrunv2_worker_pool:
+    docs: https://docs.ansible.com/ansible/latest/collections/google/cloud/gcp_cloudrunv2_worker_pool_module.html
+    type: google_cloud_run_v2_worker_pool
+    name_from: [name]
+    attributes:
+      name: name
+      location: location
+      scaling: {shape: nested_blocks, arg: scaling}
+      template: {shape: nested_blocks, arg: template}
+    skip_when: {state: [absent]}
+    placement:
+      region: [location]
+  google.cloud.gcp_vertexai_index_endpoint_deployed_index:
+    docs: https://docs.ansible.com/ansible/latest/collections/google/cloud/gcp_vertexai_index_endpoint_deployed_index_module.html
+    type: google_vertex_ai_index_endpoint_deployed_index
+    name_from: [deployed_index_id]
+    attributes:
+      deployed_index_id: deployed_index_id
+      index: index
+      index_endpoint: index_endpoint
+      region: region
+      dedicated_resources: {shape: nested_blocks, arg: dedicated_resources}
+      automatic_resources: {shape: nested_blocks, arg: automatic_resources}
+    skip_when: {state: [absent]}
+    placement:
+      region: [region]

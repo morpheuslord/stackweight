@@ -1,10 +1,12 @@
 """Nested arguments of modules, checked against the collections' own documentation.
 
 The names were read on 26 December 2026 in ``plugins/modules`` of
-https://github.com/ansible-collections/community.aws (autoscaling_policy),
+https://github.com/ansible-collections/community.aws (autoscaling_policy,
+application_autoscaling_policy),
 https://github.com/ansible-collections/amazon.aws (cloudwatch_metric_alarm),
-https://github.com/ansible-collections/azure (azure_rm_autoscale) and
-https://github.com/ansible-collections/google.cloud (gcp_compute_autoscaler).
+https://github.com/ansible-collections/azure (azure_rm_autoscale, azure_rm_aks) and
+https://github.com/ansible-collections/google.cloud (gcp_compute_autoscaler,
+gcp_cloudrunv2_service).
 """
 
 from __future__ import annotations
@@ -125,3 +127,63 @@ def test_an_alarm_with_several_metrics() -> None:
 def test_what_is_not_known_stays_so() -> None:
     assert SHAPES["target_tracking"](Unknown.of("later")) is None
     assert SHAPES["alarm_metrics"](None) is None
+
+
+def test_an_application_scaling_policy_has_the_names_of_the_api() -> None:
+    steps = {
+        "AdjustmentType": "ChangeInCapacity",
+        "Cooldown": 120,
+        "StepAdjustments": [{"MetricIntervalLowerBound": 0, "ScalingAdjustment": 2}],
+    }
+    assert SHAPES["application_scaling"](steps) == [
+        {
+            "adjustment_type": "ChangeInCapacity",
+            "cooldown": 120,
+            "step_adjustment": [{"metric_interval_lower_bound": 0, "scaling_adjustment": 2}],
+        }
+    ]
+    custom = {"MetricName": "Depth", "Dimensions": [{"Name": "Queue", "Value": "jobs"}]}
+    assert SHAPES["application_scaling"](
+        {"TargetValue": 60, "CustomizedMetricSpecification": custom}
+    ) == [
+        {
+            "target_value": 60,
+            "customized_metric_specification": [
+                {"metric_name": "Depth", "dimensions": [{"name": "Queue", "value": "jobs"}]}
+            ],
+        }
+    ]
+
+
+def test_the_default_pool_is_the_first_of_the_system() -> None:
+    pools = [
+        {"name": "web", "count": 3, "mode": "User"},
+        {"name": "base", "count": 2, "mode": "System"},
+    ]
+    web, base = (
+        {"name": "web", "node_count": 3, "mode": "User"},
+        {"name": "base", "node_count": 2, "mode": "System"},
+    )
+    assert SHAPES["default_node_pool"](pools) == [base]
+    assert SHAPES["more_node_pools"](pools) == [web]
+    assert SHAPES["default_node_pool"](pools[:1]) == [web]
+    assert SHAPES["default_node_pool"]([]) is None
+
+
+def test_settings_inside_settings_are_blocks_and_limits_a_map() -> None:
+    given = {
+        "scaling": {"max_instance_count": 9, "min_instance_count": None},
+        "containers": [{"image": "it:1", "resources": {"limits": {"cpu": "2"}}}],
+    }
+    assert SHAPES["nested_blocks"](given) == [
+        {
+            "scaling": [{"max_instance_count": 9}],
+            "containers": [{"image": "it:1", "resources": [{"limits": {"cpu": "2"}}]}],
+        }
+    ]
+
+
+def test_containers_that_are_not_known_are_no_text() -> None:
+    assert SHAPES["containers_text"]([{"name": "it"}]) == '[{"name": "it"}]'
+    given = [{"name": "it", "image": Unknown.of("later")}]
+    assert SHAPES["containers_text"](given) is given

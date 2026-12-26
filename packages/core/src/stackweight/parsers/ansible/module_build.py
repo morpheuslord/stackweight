@@ -195,22 +195,21 @@ class TaskBuild:
     def _children(
         self, child: Child, parent: Resource, prefix: str, position: list[int | str]
     ) -> None:
-        items = get_path(self.args, child.each)
+        items, raw_items = self._resolve(child.each, self.args, self.raw, None, None)
         if items is _ABSENT or items is None:
             return
         if isinstance(items, Unknown) or not isinstance(items, list):
             unknown = (
-                items if isinstance(items, Unknown) else Unknown.of(f"{child.each} is not a list")
+                items if isinstance(items, Unknown) else Unknown.of(f"{_said(child)} is not a list")
             )
             address = f"{prefix}.{child.type}{_suffix([*position, '*'])}"
             self._child(child, parent, address, None, None)
-            self.out.unknowns.append(
-                self._record(address, "count", unknown, get_path(self.raw, child.each))
-            )
+            self.out.unknowns.append(self._record(address, "count", unknown, raw_items))
             return
-        raw_items = get_path(self.raw, child.each)
+        plain = isinstance(child.each, str) and not is_template(child.each)
+        given = raw_items if plain and isinstance(raw_items, list) else []
         for k, value in enumerate(items):
-            raw_item = raw_items[k] if isinstance(raw_items, list) and k < len(raw_items) else value
+            raw_item = given[k] if k < len(given) else value
             address = f"{prefix}.{child.type}{_suffix([*position, k])}"
             self._child(child, parent, address, value, raw_item)
 
@@ -281,7 +280,7 @@ class TaskBuild:
         if isinstance(spec, Constant):
             return spec.value, None
         if isinstance(spec, Shape):
-            given = get_path(args, spec.arg)
+            given = dict(args) if spec.arg == "." else get_path(args, spec.arg)
             if given is _ABSENT or given == OMIT:
                 return _ABSENT, None
             found = given if isinstance(given, Unknown) else SHAPES[spec.shape](given)
@@ -436,6 +435,10 @@ def get_all(value: object, path: str) -> list[Any]:
 def is_absent(value: object) -> bool:
     """Whether :func:`get_path` found nothing."""
     return value is _ABSENT
+
+
+def _said(child: Child) -> str:
+    return child.each.arg if isinstance(child.each, Shape) else str(child.each)
 
 
 def _suffix(index: Sequence[int | str]) -> str:

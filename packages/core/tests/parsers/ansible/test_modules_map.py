@@ -354,6 +354,39 @@ def test_children_from_list_arguments(runner: TaskRunner) -> None:
     assert out.references[-1].values == ["subnet-a"]
 
 
+def test_children_from_a_shape_or_a_template(runner: TaskRunner) -> None:
+    pools = [
+        {"name": "web", "count": 3, "vm_size": "Standard_D4s_v5"},
+        {"name": "more", "count": 1},
+    ]
+    t = task("azure.azcollection.azure_rm_aks", {"name": "k", "agent_pool_profiles": pools})
+    cluster, more = runner.run(t, {}, address_prefix="ansible.s.k").resources
+    assert cluster.attributes["default_node_pool"].value == [
+        {"name": "web", "node_count": 3, "vm_size": "Standard_D4s_v5"}
+    ]
+    assert more.attributes["node_count"].value == 1
+    t = task("azure.azcollection.azure_rm_aks", {"name": "k", "agent_pool_profiles": "{{ later }}"})
+    out = runner.run(t, {}, address_prefix="ansible.s.k")
+    assert out.resources[1].address == "ansible.s.k.azurerm_kubernetes_cluster_node_pool[*]"
+    assert out.unknowns[-1].attribute == "count" and out.unknowns[-1].variable == "later"
+    scaled = {"policy_name": "p", "resource_id": "table/t", "minimum_tasks": 1, "maximum_tasks": 5}
+    policy = "community.aws.application_autoscaling_policy"
+    out = runner.run(task(policy, scaled), {}, address_prefix="ansible.s.p")
+    assert out.resources[1].attributes["max_capacity"].value == 5
+    second = {"policy_name": "q", "resource_id": "table/t"}  # the target is there already
+    out = runner.run(task(policy, second), {}, address_prefix="ansible.s.q")
+    assert [r.type for r in out.resources] == ["aws_appautoscaling_policy"]
+
+
+def test_a_pool_of_google_that_does_not_scale(runner: TaskRunner) -> None:
+    bounds = {"min_node_count": 1, "max_node_count": 9}
+    module = "google.cloud.gcp_container_node_pool"
+    for enabled, scales in ((True, True), (False, False)):
+        args = {"name": "p", "autoscaling": {"enabled": enabled, **bounds}}
+        out = runner.run(task(module, args), {}, address_prefix="ansible.s.p")
+        assert ("autoscaling" in out.resources[0].attributes) is scales
+
+
 def test_type_choice_and_zone_to_region(runner: TaskRunner) -> None:
     vm = "azure.azcollection.azure_rm_virtualmachine"
     out = runner.run(task(vm, {"name": "w", "os_type": "Windows", "location": "westeurope"}), {})

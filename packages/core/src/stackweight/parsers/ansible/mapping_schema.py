@@ -45,7 +45,7 @@ class Constant(BaseModel):
 
 
 class Shape(BaseModel):
-    """A nested argument rewritten by a function of :mod:`.shapes`."""
+    """A nested argument, or all of them (``.``), rewritten by a function of :mod:`.shapes`."""
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
@@ -92,14 +92,15 @@ class TypeChoice(BaseModel):
 class Child(BaseModel):
     """One extra resource for each item of a list argument.
 
-    A child takes its parent's placement unless ``inherit_placement`` is false; it then
-    takes only the parent's region.
+    ``each`` is a path, or a template or shape that gives the list. A child takes its parent's
+    placement unless ``inherit_placement`` is false; it then takes
+    only the parent's region.
     """
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     type: str
-    each: str
+    each: AttrSpec
     link: str | None = None
     inherit_placement: bool = True
     attributes: dict[str, AttrSpec] = Field(default_factory=dict)

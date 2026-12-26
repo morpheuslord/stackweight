@@ -44,7 +44,10 @@ simulation of every request gives, and brings the result to pull requests and al
   a vector search index on Vertex AI their CPU.
 - Disks that grow by themselves on Azure and Google Cloud cost the size they grow to for `stored_bytes`: PostgreSQL
   and MySQL flexible servers and Cloud SQL, by the steps each provider documents.
-- Ansible: `azure_rm_mysqlflexibleserver`.
+- Ansible: `azure_rm_mysqlflexibleserver`, `azure_rm_aks`, `azure_rm_aksagentpool`, `azure_rm_containerapp`,
+  `azure_rm_appgateway`, `dynamodb_table`, `ecs_cluster`, `ecs_service`, `ecs_taskdefinition`,
+  `application_autoscaling_policy`, `lambda_event`, and Google Cloud's Cloud Run services, worker pools and
+  deployed vector indexes. They scale as the same stack does in Terraform.
 - Findings about scaling: requests that come while a group is at zero, a metric that doesn't show that the
   group is full, and rules that keep adding and removing instances. A maximum that is too low is found for
   every metric, and by the hour where it changes.
@@ -410,6 +413,9 @@ simulation of every request gives, and brings the result to pull requests and al
   AWS gives such functions no free tier, so it is left to the other functions.
 - The queue rule of a Container App counted only the messages that wait. It counts those in work too, as KEDA does
   unless `queueLengthStrategy` says otherwise. Custom rules of the types `http` and `tcp` are read.
+- A SageMaker endpoint in CloudFormation that names its configuration with `!GetAtt` lost its instances, the size
+  of an Azure scale set with flexible orchestration was not read, and a GKE node pool in Ansible with
+  `autoscaling: {enabled: false}` was scaled all the same.
 - A PostgreSQL flexible server from Ansible had no price for its machine, and none for its standby.
 - Scaling modules of Ansible are read by the names in their collections, and a Google group manager that names
   its template directly has the price of its machines.

@@ -9,10 +9,13 @@ Parts that are not known stay so on their own; everything around them is kept.
 
 from __future__ import annotations
 
+import json
+import re
 from collections.abc import Callable, Mapping
 from typing import Any, Final
 
 from stackweight.models.values import Unknown
+from stackweight.parsers.ansible.templating import find_unknown
 
 __all__ = ["SHAPES"]
 
@@ -33,6 +36,143 @@ def _renamed(block: Block, names: Mapping[str, str]) -> dict[str, Any]:
 def as_block(value: object) -> object:
     """A mapping as a nested block of the same names."""
     return _blocks(value) or None
+
+
+_FREE_KEYS: Final = frozenset({"limits", "requests", "labels", "annotations", "tags"})
+"""Arguments with keys of the user's own: a map, not a block."""
+
+
+def nested_blocks(value: object) -> object:
+    """Settings with the names of Terraform at every depth, each mapping in them as a block."""
+
+    def inside(given: object) -> object:
+        if isinstance(given, Mapping):
+            return {
+                key: held if key in _FREE_KEYS else [inside(held)]
+                if isinstance(held, Mapping)
+                else inside(held)
+                for key, held in given.items()
+                if held is not None
+            }  # fmt: skip
+        return [inside(v) for v in given] if isinstance(given, list) else given
+
+    return [inside(block) for block in _blocks(value)] or None
+
+
+_CAPITAL: Final = re.compile(r"(?<=[a-z0-9])(?=[A-Z])")
+
+
+def application_scaling(value: object) -> object:
+    """The configuration of an Application Auto Scaling policy, which has the names of the API."""
+
+    def inside(given: object) -> object:
+        if isinstance(given, Mapping):
+            return [renamed(given)]
+        return (
+            [renamed(v) if isinstance(v, Mapping) else v for v in given]
+            if isinstance(given, list)
+            else given
+        )
+
+    def renamed(block: Block) -> dict[str, Any]:
+        found = {
+            _CAPITAL.sub("_", key).lower(): inside(held)
+            for key, held in block.items()
+            if held is not None
+        }
+        if "step_adjustments" in found:
+            found["step_adjustment"] = found.pop("step_adjustments")
+        return found
+
+    return [renamed(block) for block in _blocks(value)] or None
+
+
+def containers_text(value: object) -> object:
+    """The containers of a task as the JSON text that Terraform keeps."""
+    if not isinstance(value, list):
+        return value
+    return value if find_unknown(value) is not None else json.dumps(value)
+
+
+_POOL_NAMES: Final[Mapping[str, str]] = {
+    "name": "name",
+    "vm_size": "vm_size",
+    "count": "node_count",
+    "enable_auto_scaling": "auto_scaling_enabled",
+    "min_count": "min_count",
+    "max_count": "max_count",
+    "max_pods": "max_pods",
+    "mode": "mode",
+    "os_type": "os_type",
+    "os_disk_size_gb": "os_disk_size_gb",
+    "scale_set_priority": "priority",
+    "spot_max_price": "spot_max_price",
+    "availability_zones": "zones",
+    "vnet_subnet_id": "vnet_subnet_id",
+}
+
+
+def _pools(value: object) -> tuple[list[dict[str, Any]], int]:
+    """Return the pools of a cluster of Azure, and which of them Terraform calls the default."""
+    pools = [_renamed(pool, _POOL_NAMES) for pool in _blocks(value)]
+    system = (i for i, p in enumerate(pools) if str(p.get("mode", "")).lower() == "system")
+    return pools, next(system, 0)
+
+
+def default_node_pool(value: object) -> object:
+    """The first system pool of a cluster of Azure."""
+    pools, first = _pools(value)
+    return pools[first : first + 1] or None
+
+
+def more_node_pools(value: object) -> object:
+    """The other pools of a cluster of Azure."""
+    pools, first = _pools(value)
+    return pools[:first] + pools[first + 1 :]
+
+
+_SCALE_RULES: Final[Mapping[str, tuple[str, Mapping[str, str]]]] = {
+    "http": ("http_scale_rule", {"metadata.concurrentRequests": "concurrent_requests"}),
+    "tcp": ("tcp_scale_rule", {"metadata.concurrentConnections": "concurrent_requests"}),
+    "azure_queue": (
+        "azure_queue_scale_rule",
+        {"queue_name": "queue_name", "queue_length": "queue_length"},
+    ),
+    "custom": ("custom_scale_rule", {"type": "custom_rule_type", "metadata": "metadata"}),
+}
+"""The block of Terraform for each kind of rule of a container app, and its arguments."""
+
+
+def container_app(value: object) -> object:
+    """The template of a container app: its containers, replicas and scale rules."""
+    app = next(iter(_blocks(value)), {})
+    scale = next(iter(_blocks(app.get("scale"))), {})
+    names = {
+        "min_replicas": "min_replicas",
+        "max_replicas": "max_replicas",
+        "cooldown_period": "cooldown_period_in_seconds",
+        "polling_interval": "polling_interval_in_seconds",
+    }
+    found = _renamed(scale, names)
+    found["container"] = [
+        {
+            **_renamed(c, {k: k for k in ("name", "image", "env")}),
+            **_renamed(
+                next(iter(_blocks(c.get("resources"))), {}), {"cpu": "cpu", "memory": "memory"}
+            ),
+        }
+        for c in _blocks(app.get("containers"))
+    ]
+    for rule in _blocks(scale.get("rules")):
+        for kind, (block, arguments) in _SCALE_RULES.items():
+            for own in _blocks(rule.get(kind)):
+                metadata = own.get("metadata")
+                inside = metadata if isinstance(metadata, Mapping) else {}
+                flat = {**own, **{f"metadata.{k}": v for k, v in inside.items()}}
+                found.setdefault(block, []).append(
+                    {**_renamed(rule, {"name": "name"}), **_renamed(flat, arguments)}
+                )
+    return [found]
 
 
 def mixed_instances(value: object) -> object:
@@ -214,10 +354,16 @@ def template_disks(value: object) -> object:
 
 SHAPES: Final[Mapping[str, Callable[[object], object]]] = {
     "alarm_metrics": alarm_metrics,
+    "application_scaling": application_scaling,
     "autoscale_profiles": autoscale_profiles,
     "autoscaling_policy": autoscaling_policy,
     "block": as_block,
+    "container_app": container_app,
+    "containers_text": containers_text,
+    "default_node_pool": default_node_pool,
     "mixed_instances": mixed_instances,
+    "more_node_pools": more_node_pools,
+    "nested_blocks": nested_blocks,
     "scaling_steps": scaling_steps,
     "target_tracking": target_tracking,
     "template_disks": template_disks,

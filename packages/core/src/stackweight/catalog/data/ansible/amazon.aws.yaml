@@ -330,3 +330,21 @@ modules:
     skip_when: {state: [absent]}
     placement:
       region: [region, aws_region, ec2_region]
+  amazon.aws.lambda_event:
+    docs: https://docs.ansible.com/ansible/latest/collections/amazon/aws/lambda_event_module.html
+    type: aws_lambda_event_source_mapping
+    attributes:
+      function_name: [lambda_function_arn, function_arn, function_name]
+      event_source_arn: source_params.source_arn
+      enabled: source_params.enabled
+      batch_size: source_params.batch_size
+      starting_position: source_params.starting_position
+      function_response_types: source_params.function_response_types
+      maximum_batching_window_in_seconds: source_params.maximum_batching_window_in_seconds
+    skip_when: {state: [absent]}
+    placement:
+      region: [region, aws_region, ec2_region]
+    references:
+      - {arg: function_name, type: aws_lambda_function}
+      - {arg: lambda_function_arn, type: aws_lambda_function, attribute: function_name}
+      - {arg: function_arn, type: aws_lambda_function, attribute: function_name}

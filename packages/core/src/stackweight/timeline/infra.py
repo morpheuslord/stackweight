@@ -216,6 +216,7 @@ _INSTANCE_COUNTS: Final[Mapping[str, tuple[tuple[str, ...], ...]]] = {
 }
 _MACHINE_PATHS: Final[Mapping[str, tuple[tuple[str, ...], ...]]] = {
     "aws_eks_node_group": (("instance_types",),),
+    "azurerm_orchestrated_virtual_machine_scale_set": (("sku_name",),),
     "google_container_node_pool": (("node_config", "machine_type"),),
     "google_vertex_ai_index_endpoint_deployed_index": (
         ("dedicated_resources", "machine_spec", "machine_type"),
