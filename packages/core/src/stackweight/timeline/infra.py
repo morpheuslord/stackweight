@@ -641,6 +641,12 @@ def _in_units(group: Group, links: Links) -> bool:
     return True
 
 
+def _one_by_one(group: Group, links: Links) -> bool:
+    """Whether a cache works on its commands with one core, as Redis and Valkey do."""
+    kinds = ("aws_elasticache_cluster", "aws_elasticache_replication_group")
+    return group.type in kinds and links.attrs(group.address).get("engine") != "memcached"
+
+
 def _read(address: str, links: Links, prices: PriceSource, stored: float) -> Group:
     resource = links.graph.resources[address]
     group = Group(address, resource.type, resource.provider)
@@ -659,6 +665,8 @@ def _read(address: str, links: Links, prices: PriceSource, stored: float) -> Gro
             group.bandwidth = spec.network_gbps * 1e9 / 8 if spec.network_gbps else None
         if resource.provider == "aws":
             _aws_size(group, links)
+            if _one_by_one(group, links):
+                group.vcpus = min(group.vcpus or 1.0, 1.0)
         elif resource.provider == "azure":
             group.cpu_credits = BURSTABLE_AZURE.get(group.machine)
     if group.type == "aws_ecs_service":

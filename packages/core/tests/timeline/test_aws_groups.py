@@ -233,6 +233,14 @@ def test_shards_come_a_fifth_at_a_time_at_the_least(tmp_path: Path) -> None:
     assert only(play(tmp_path, CACHE, at, 1100, "ramp:to=0.76,rise=1s,at=60")).changes
 
 
+def test_a_shard_does_no_more_than_its_one_core(tmp_path: Path) -> None:
+    """The nodes have two CPUs. Ten shards need 12 cores for 2,400 commands of 5 ms a second."""
+    at = "aws_elasticache_replication_group.main"
+    code = CACHE.split('resource "aws_appautoscaling')[0]
+    found = play(tmp_path, code, at, 2400, "steady")
+    assert found.summary.error_rate == pytest.approx(1 - 10 / 12, rel=0.02)
+
+
 ENDPOINT = """
 resource "aws_sagemaker_endpoint_configuration" "model" {
   name = "model"
