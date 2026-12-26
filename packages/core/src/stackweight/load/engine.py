@@ -52,7 +52,9 @@ from stackweight.timeline.model import LoadModel, Pool
 from stackweight.timeline.sizes import Sizes, sizes_of
 from stackweight.timeline.steady import (
     ActionLatency,
+    HandedOut,
     LimitUse,
+    handed_out,
     limits_at,
     steady_latency,
     steady_state,
@@ -101,6 +103,7 @@ class LoadResult(BaseModel):
         latency: How long each action takes at average and at peak load, queueing included
             (see :mod:`stackweight.timeline.steady`).
         limits: Every limit the load meets, the one that is full first at the top.
+        balancing: How the requests of each group behind a balancer reach its instances.
     """
 
     model_config = ConfigDict(extra="forbid", frozen=True)
@@ -119,6 +122,7 @@ class LoadResult(BaseModel):
     time_of_day: list[TimeOfDayPoint] | None = None
     latency: list[ActionLatency] = []
     limits: list[LimitUse] = []
+    balancing: list[HandedOut] = []
 
     def usage_map(self) -> UsageMap:
         """Return ``usage`` typed as the estimate engine's usage map."""
@@ -398,6 +402,7 @@ class LoadEngine:
             time_of_day=time_of_day(utils, profile) if profile is not None else None,
             latency=latency,
             limits=limits,
+            balancing=handed_out(model),
         )
 
     @staticmethod

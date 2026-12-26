@@ -13,12 +13,14 @@ from stackweight.scenario.evaluator import Evaluation
 from stackweight.timeline.findings import clock, span
 from stackweight.timeline.names import group_words
 from stackweight.timeline.result import CostSeries, Finding, Fix, Timeline
-from stackweight.timeline.steady import ActionLatency
+from stackweight.timeline.steady import ActionLatency, HandedOut
 
 __all__ = ["render_load", "timeline_lines"]
 
 _ROWS: Final = 13
 """Rows of the table over time."""
+_UNLIKE: Final = 1.05
+"""Instances whose shares differ by less are as good as alike."""
 _LEVELS: Final = {"breaks": "BREAKS", "slows": "SLOWS", "costs": "COSTS", "risk": "RISK"}
 
 
@@ -85,6 +87,32 @@ def _limits(load: LoadResult, top: int) -> list[str]:
         "Holds until: the multiple of the average load at which it is full, with every",
         "instance its scaling may add.",
     ]
+
+
+_HANDS: Final = {
+    "random": "any instance at random",
+    "round_robin": "each instance in turn",
+    "least_requests": "the instance with the fewest requests",
+    "two_choices": "the better of two instances",
+    "hash": "always the same instance for a client",
+}
+
+
+def _handed(entry: HandedOut) -> list[str]:
+    source = f" ({entry.source})" if entry.source is not None else ""
+    text = f"  {entry.where}: {entry.by}{source}, {_HANDS.get(entry.algorithm, entry.algorithm)}"
+    if entry.sticky_s and entry.algorithm != "hash":
+        text += f"; a client stays for {span(entry.sticky_s)}"
+    if entry.busiest > _UNLIKE:
+        text += f"; the busiest instance gets {entry.busiest:.2g} times the average"
+    return [text, *(f"    not followed: {what}" for what in entry.unread)]
+
+
+def _balancing(load: LoadResult) -> list[str]:
+    """Return who hands out the requests of each group with several instances to choose from."""
+    if not load.balancing:
+        return []
+    return ["", "Requests go to:", *(line for b in load.balancing for line in _handed(b))]
 
 
 def _fix(fix: Fix) -> str:
@@ -239,6 +267,7 @@ def render_load(
     lines = [f"Scenario: {scenario}", *system]
     if evaluation.load is not None:
         lines += ["", *_latency(evaluation.load), "", *_limits(evaluation.load, top)]
+        lines += _balancing(evaluation.load)
         warnings = [d for d in evaluation.load.diagnostics if d.level == "warning"]
         lines += [f"Load warning: {d.path}: {d.message}" for d in warnings]
     if evaluation.timeline is not None:
