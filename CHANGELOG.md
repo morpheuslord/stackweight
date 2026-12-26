@@ -286,6 +286,13 @@ came before it are summed up in its entry.
 
 ### Fixed
 
+- The Over time table and the steady response times give the same 95th percentile for containers with a CPU
+  limit and for lines behind heavy requests. Over time worked with the average and the variance alone.
+- The range near the limit holds for requests that take long. Ten minutes that see a hundred requests see one
+  queue and not a hundred independent ones, and it is mostly shorter than the average. A queue that
+  has grown by chance stays uncertain while it shrinks, and long requests take their time to settle
+  below 90% load too. For a week with 11 s of CPU time a request the range held 67% of ten-minute
+  measurements, now 78 to 81%.
 - Percentiles of containers with a CPU limit follow what the limit does: most requests are not stopped,
   a few stand still for several periods, and long requests are stopped more often than short ones.
   Medians were up to 60% too high and the slowest 1% up to a quarter too fast. The average delay

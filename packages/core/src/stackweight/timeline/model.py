@@ -90,7 +90,7 @@ class Station:
         each = units / visits if visits > 0 else units
         self.square[action] = self.square.get(action, 0.0) + max(visits, 1e-12) * each * each
 
-    def mixed(self, rates: list[float]) -> tuple[float, float, float]:
+    def mixed(self, rates: Sequence[float]) -> tuple[float, float, float]:
         """Return the visits a second, the average work of one and its squared variation.
 
         Pieces of very different size on one station vary more than each kind does by

@@ -156,15 +156,24 @@ steady state: the times are `null` and `limited_by` names the limit.
 Close to full, a queue lives from chance. Two measurements of the same system at 95% can differ by
 half. Where something on an action's way is more than 85% busy, the result therefore says
 `certain: false` and gives a low and a high end as well. Eight of ten measurements of ten minutes
-should fall between them. The width has two parts for the time spent queueing, and one for all of it:
+should fall between them. Four things make a measurement differ from the figure:
 
-- chance: a relative standard deviation of `2 sqrt((Ca² + Cs²) / 2) / ((1 - p) sqrt(n))` for `n`
-  requests at one instance (Whitt, 1989, "Planning queueing simulations");
+- chance over a long time: a relative standard deviation of `2 sqrt((Ca² + Cs²) / 2) / ((1 - p) sqrt(n))`
+  for `n` requests at one instance (Whitt, 1989, "Planning queueing simulations"), which grows with
+  requests of very different sizes;
+- chance over a short time: requests that share a queue are not independent. When ten minutes hold few
+  requests, they all meet about the same queue, and the measurement varies as much as
+  [the part of the queue that is chance](#a-queue-that-is-nearly-full). In between, the variation
+  falls as the queue is replaced by others. Several instances with a queue each even it out;
 - the model's own error against simulated systems this busy: 8%, or 20% while a backlog grows;
 - counting: the 95th percentile of `n` requests has a relative standard deviation of `sqrt(19 / n) / 3`
-  and their average one of `1 / sqrt(n)`, which matters when only a few requests come in ten minutes.
+  and their average one of `1 / sqrt(n)`.
 
-The first is never more than [the part of the queue that is chance](#a-queue-that-is-nearly-full).
+The time spent queueing is taken to vary like a gamma time with these together, so a range of few
+requests is not even: most measurements are shorter than the figure, a few much longer. The 95th
+percentile of all moments contains the longest queues, which most measurements of ten minutes never
+meet. For those it is a third of it in a line served in order, and three quarters on a shared CPU. A
+point of a chart that stands for several steps has the lowest and the highest end of them.
 
 It was checked on 60 random systems at 85% to 96% busy: 86% of the averages and 83% of the 95th
 percentiles of single runs were inside. The range does not cover what the definition gets wrong:

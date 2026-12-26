@@ -444,7 +444,7 @@ def _ranges(model: LoadModel, series: Series, i: int) -> tuple[list[float], list
         )
         if crowded is not None:
             few = counted_from(series.served[i][n], 0.95)
-            low[n], high[n] = limits_of(time, idle, crowded, counted=few)
+            low[n], high[n] = limits_of(time, idle, crowded, counted=few, tail=True)
             changed = True
     return (low, high) if changed else None
 
@@ -466,7 +466,8 @@ def series_of(model: LoadModel, run: Run, curve: Curve, kind: str) -> Timeline:
             p50_ms=_pack(series.p50[i], size, max),
             p95_ms=_pack(series.p95[i], size, max),
             p99_ms=_pack(series.p99[i], size, max),
-            p95_low_ms=_pack(ends[0], size, max) if (ends := ranges[i]) else None,
+            # A measurement may fall on any of the steps behind a point.
+            p95_low_ms=_pack(ends[0], size, min) if (ends := ranges[i]) else None,
             p95_high_ms=_pack(ends[1], size, max) if ends else None,
         )
         for i, a in enumerate(model.actions)

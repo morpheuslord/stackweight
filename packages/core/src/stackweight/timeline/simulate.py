@@ -13,15 +13,17 @@ import math
 from collections import deque
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
+from itertools import accumulate
 from typing import Final
 
 from stackweight.timeline.ahead import look_ahead
-from stackweight.timeline.distribution import gamma_share, time_quantiles
+from stackweight.timeline.distribution import gamma_share, percentiles, time_quantiles
 from stackweight.timeline.facts import value_of
 from stackweight.timeline.model import LoadModel, Pool
 from stackweight.timeline.nodes import ClusterNodes, Share
 from stackweight.timeline.profiles import Curve
 from stackweight.timeline.refill import Refill
+from stackweight.timeline.respond import distribution
 from stackweight.timeline.retrying import Retries
 from stackweight.timeline.scaler import Change, Hosts, Room, Scaler
 from stackweight.timeline.schema import ColdCacheDef
@@ -266,6 +268,7 @@ class _Simulation:
         self.last: tuple[list[float], Outcome] | None = None
         self.recorded: list[tuple[tuple[float, ...], tuple[float, ...]] | None]
         self.recorded = [None] * len(model.actions)
+        self.shapes: dict[tuple[int, int, int], list[float]] = {}
 
     def _room(self, p: int, pool: Pool) -> Room | None:
         """Return the machines a pool's instances need: its own, or a cluster's nodes."""
@@ -637,12 +640,36 @@ class _Simulation:
         """Return an action's figures of one step, in the order of :attr:`Series.by_action`."""
         limit = self.system.patience_s * 1000
         if not self.model.actions[i].external:
-            return base, offered, served, 0.0, mean, *time_quantiles(mean, spread, _LEVELS)
+            return base, offered, served, 0.0, mean, *self._levels(i, mean, spread)
         failing = (1 - kept) ** (self.retries + 1)
         if mean > limit:
             mean, spread = limit, 0.0
-        within = (min(q, limit) for q in time_quantiles(mean, spread, _LEVELS))
+        within = (min(q, limit) for q in self._levels(i, mean, spread))
         return base, offered, base * (1 - failing), failing, mean, *within
+
+    def _levels(self, i: int, mean: float, spread: float) -> list[float]:
+        """Return the percentiles of a time with this average and variance.
+
+        The two say enough of most times. Not of a few long waits among many short times, behind a
+        heavy request or at a CPU limit. There the whole distribution is worked out for some of the
+        moments, and those like them are taken to be off by as much.
+        """
+        found = time_quantiles(mean, spread, _LEVELS)
+        system, action = self.system, self.system.actions[i]
+        if spread <= 0 or not any(
+            leg.station >= 0
+            and (system.busy[leg.station].pauses or system.busy[leg.station].wait_shape)
+            for leg in action.legs
+        ):
+            return found
+        like = (i, round(10 * math.log(mean)), round(10 * math.log(spread)))
+        off = self.shapes.get(like)
+        if off is None:
+            whole = distribution(action, i, self.model.stations, system.conditions())
+            known = time_quantiles(whole.mean, whole.variance, _LEVELS)
+            real = percentiles(whole, _LEVELS)
+            off = self.shapes[like] = [a / max(b, 1e-9) for a, b in zip(real, known, strict=True)]
+        return list(accumulate((a * b for a, b in zip(found, off, strict=True)), max))
 
 
 def simulate(

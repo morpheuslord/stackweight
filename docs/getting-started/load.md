@@ -422,9 +422,9 @@ ACTION        LOAD     PER S  IDLE  MEAN   P50   P95    P99   P95 RANGE
 place_order   average   4.63  48.0  55.9  44.4   138    207
 send_receipt  average   4.63   331   339   314   630    807
 view_page     average  92.59  22.0  26.6  19.1  75.6    119
-place_order   peak     9.259  48.0   174  94.2   599  1,128  521 to 689
+place_order   peak     9.259  48.0   174  94.2   599  1,128  535 to 663
 send_receipt  peak     9.259   331   453   400   930  1,286
-view_page     peak     185.2  22.0  98.5  48.2   359    685  312 to 413
+view_page     peak     185.2  22.0  98.5  48.2   359    685  321 to 398
 Range: over 85% busy, chance decides. 8 of 10 measurements of ten minutes
 should be in it.
 
@@ -470,7 +470,7 @@ After the same two tables comes this:
 
 ```text
 Profile: spike, 1.8 h in steps of 4 s, peak 5x the average at 00:32
-Requests: 983,500, 25,813 failed (2.6%)
+Requests: 983,500, 25,818 failed (2.6%)
 Breaks first: aws_autoscaling_group.api: CPU is over capacity from 00:31 for 7 min, needing 204% at the worst. Scaling reacts 5 min later and a new instance needs another 2 min to serve.
 
 Over time (averages of requests, the worst of the rest):
@@ -484,7 +484,7 @@ TIME   PER S  SERVED  FAILED  P95 MS  FULLEST LIMIT                     USE  aws
 00:51  305.6   303.7    0.0%     151  aws_db_instance.main CPU        63.9%                        3 min                                    6
 01:00  305.6   303.7    0.0%     151  aws_db_instance.main CPU        63.9%                        4 min                                    6
 01:08  236.7     238    0.0%     151  aws_db_instance.main CPU        63.9%                        5 min                                    6
-01:17  61.14   66.48    0.0%     111  aws_db_instance.main CPU        13.4%                        4 min                                    6
+01:17  61.14   66.45    0.0%     111  aws_db_instance.main CPU        13.4%                        4 min                                    6
 01:25  61.11   61.11    0.0%     118  aws_autoscaling_group.api CPU   27.1%                          1 s                                    6
 01:34  61.11   61.11    0.0%     118  aws_autoscaling_group.api CPU   27.1%                          1 s                                    2
 01:43  61.11   61.11    0.0%     118  aws_autoscaling_group.api CPU   27.1%                          1 s                                    2

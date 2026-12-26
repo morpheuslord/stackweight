@@ -41,7 +41,8 @@ from stackweight.timeline.unlike import Line, Mix, line_for, longer, split
 __all__ = ["Outcome", "System"]
 
 _QUIET: Final = 0.9
-"""Under this utilisation a queue settles within a step, so its state needs no history."""
+"""Under this utilisation a queue of short requests settles within a step (:func:`_settles`), so its
+state needs no history."""
 _SHEDS: Final = 0.05
 """A queue that refuses this much is full most of the time, not by chance."""
 _LONGEST_MS: Final = 1e9
@@ -640,14 +641,18 @@ class System:
         if length is None:
             over = demanded >= 1
             present, share_used = (0.0 if over else level(demanded)), min(demanded, 1.0)
-        elif demanded < _QUIET and self.level[index] <= level(_QUIET):
+        elif (
+            demanded < _QUIET
+            and _settles(demanded, full * length, spreads)
+            and self.level[index] <= level(_QUIET)
+        ):
             present, share_used = level(demanded), demanded
             if room < math.inf:
                 waits = erlang_c(servers, demanded)
                 refused = arriving * refused_at_rest(waits, demanded, room - servers)
         else:
             present, share_used, refused, wobble = settle(
-                level, self.level[index], arriving, full, length, room
+                level, self.level[index], arriving, full, length, room, self.wobble[index]
             )
         if together > 1 and wobble is None:
             wobble = 1.0  # what came together is no backlog
@@ -739,7 +744,13 @@ class System:
         demanded = arriving / full if full > 0 else math.inf
         over = length is None and demanded >= 1
         present, used, refused, wobble = self._level(
-            inside, demanded, self.level[index], arriving, length, _room(pool, station.servers)
+            inside,
+            demanded,
+            self.level[index],
+            arriving,
+            length,
+            _room(pool, station.servers),
+            self.wobble[index],
         )
         dropped = 0.0
         if length is not None and not pool.backlog_only:
@@ -790,18 +801,25 @@ class System:
         arriving: float,
         length: float | None,
         room: float,
+        wobbled: float,
     ) -> Moved:
         """Move the requests in and before a closed network."""
         if length is None:
             return Moved(0.0, 1.0) if demanded >= 1 else Moved(inside.at(demanded)[0], demanded)
-        if demanded < _QUIET and before <= inside.at(_QUIET)[0]:
+        if (
+            demanded < _QUIET
+            and _settles(demanded, inside.full_rate * length)
+            and before <= inside.at(_QUIET)[0]
+        ):
             present, _, taken = inside.at(demanded)
             if room == math.inf:
                 return Moved(present, demanded)
             waiting = max(room - len(inside.rates), 0.0)
             lost = arriving * refused_at_rest(taken, demanded, waiting)
             return Moved(present, demanded, lost)
-        return settle(lambda x: inside.at(x)[0], before, arriving, inside.full_rate, length, room)
+        return settle(
+            lambda x: inside.at(x)[0], before, arriving, inside.full_rate, length, room, wobbled
+        )
 
     def _at_once(self, users: Sequence[int], flow: Sequence[float]) -> int:
         """Return how many requests come at the same moment, on average over the requests."""
@@ -1058,7 +1076,13 @@ class System:
         self.worker_use[p] = demanded
         over = length is None and demanded >= 1
         present, used, refused, wobble = self._level(
-            inside, demanded, self.crowd[p] * together, arriving, length, _room(pool, places)
+            inside,
+            demanded,
+            self.crowd[p] * together,
+            arriving,
+            length,
+            _room(pool, places),
+            self.door_wobble[p],
         )
         dropped = 0.0
         finished = used * full
@@ -1187,7 +1211,7 @@ class System:
         if cpu is None:
             return (self.arrival_scv + 1) / 2, False
         station = self.model.stations[cpu]
-        _, _, spread = station.mixed(list(flow))
+        _, _, spread = station.mixed(flow)
         return (self.arrival_scv + spread) / 2, station.order == "in_order"
 
     def _behind(
@@ -1484,6 +1508,18 @@ def _sliced_level(limit: float, work: float, spread: float, use: float) -> float
     found = _standstill(limit, work, spread, use)
     # The formula stops short of a full limit; from there on the queue grows as any other.
     return use * limit * (1 + found.delay / work) if use < 0.999 else math.inf
+
+
+def _settles(use: float, finished: float, spread: float = 1.0) -> bool:
+    """Return whether a queue forgets how long it was within a step.
+
+    Args:
+        use: Share of its servers in use.
+        finished: Requests it finishes in that time when they are all busy.
+        spread: ``(Ca² + Cs²) / 2``.
+    """
+    slack = 1 - use
+    return finished * slack * slack >= spread
 
 
 def _level_in_line(servers: int, mix: Mix, spread: float, use: float) -> float:

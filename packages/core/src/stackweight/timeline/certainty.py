@@ -8,7 +8,10 @@ The range has two parts:
 
 - chance: the average over a time of ``n`` requests at a use of ``p`` has a relative standard
   deviation of about ``2 / ((1 - p) * sqrt(n))`` for random arrivals and work (Whitt, 1989,
-  "Planning queueing simulations"), more for uneven work;
+  "Planning queueing simulations"), more for uneven work. That is so when the time is long enough
+  for many queues to come and go. Requests that share one queue are not independent, and in a short
+  time there is only that queue: then the measurement varies as much as the queue itself, which is
+  nearly always shorter than its average and now and then much longer;
 - the model: how far it was off against simulated systems this busy
   (``tools/realism/simulated.py``).
 
@@ -22,7 +25,10 @@ from __future__ import annotations
 import math
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
+from functools import lru_cache
 from typing import TYPE_CHECKING, Final
+
+from stackweight.timeline.distribution import gamma_quantile
 
 if TYPE_CHECKING:
     from stackweight.timeline.model import LoadModel
@@ -58,21 +64,72 @@ class Crowded:
         spread: How uneven arrivals and work are, ``(Ca² + Cs²) / 2``.
         wobble: How much of its queue is chance, the standard deviation over the average: 1 for a
             queue that has settled, less for one that grows because there is too much work.
+        count: How many of them share the requests, each with a queue of its own.
+        varies: Squared variation of the time in one and the same queue: that of the work of a
+            request on a shared CPU, nothing in a line.
     """
 
     use: float
     per_s: float
     spread: float = 1.0
     wobble: float = 1.0
+    count: float = 1.0
+    varies: float = 0.0
 
     def deviation(self, window_s: float = WINDOW_S) -> float:
         """Return the relative standard deviation of the time spent queueing."""
-        # A window shorter than a busy period shows a part of it, not many times the average.
-        if self.use >= 1:
-            return math.hypot(self.wobble, _OVERLOAD)
+        return math.hypot(self._chance(window_s), _OVERLOAD if self.use >= 1 else _MODEL)
+
+    def _chance(self, window_s: float) -> float:
+        """Return what of it is chance: the average of the queue over a while differs."""
+        apart = self.wobble / math.sqrt(max(self.count, 1.0))
+        if self.use >= 1 or self.wobble <= 0:
+            return apart
         requests = max(self.per_s * self.use * window_s, 1.0)
-        chance = 2 * math.sqrt(self.spread / requests) / (1 - self.use)
-        return math.hypot(min(chance, self.wobble), _MODEL)
+        settled = 2 * math.sqrt(self.spread / requests) / (1 - self.use)
+        # How often the queue is replaced by another one meanwhile, from the two extremes: over a
+        # long time it varies as Whitt says, at one moment as much as the queue.
+        fades = 2 * (self.wobble / settled) ** 2
+        if fades < 1e-3:
+            return apart
+        return apart * math.sqrt(2 * (fades - 1 + math.exp(-fades))) / fades
+
+    def ends(
+        self, window_s: float = WINDOW_S, counted: float = 0.0, *, tail: bool = False
+    ) -> tuple[float, float]:
+        """Return what eight of ten measurements are between, over the time spent queueing.
+
+        Args:
+            window_s: The length of a measurement.
+            counted: The relative standard deviation :func:`counted_from` gives.
+            tail: Whether it is that of the 95th percentile. That of all moments has the longest
+                queues in it, which most measurements never meet.
+        """
+        # The queue and the few requests that are counted in it differ independently.
+        deviation = math.hypot(self.deviation(window_s), counted)
+        shorter = 1.0
+        if tail:
+            shorter -= min(self._chance(window_s), 1.0) ** 2 * (1 - _in_one_queue(self.varies))
+        low, high = (gamma_quantile(1.0, deviation**2, level) for level in (0.1, 0.9))
+        return shorter * low, shorter * high
+
+
+@lru_cache(maxsize=256)
+def _in_one_queue(varies: float) -> float:
+    """Return the 95th percentile of the time in a queue of average length, over that in any queue.
+
+    The queue has an exponential length, and a request's time is its work times that length.
+    """
+    varies = round(min(varies, 4.0), 1)
+    if varies <= 0:
+        return -1 / math.log(0.05)
+    work = [gamma_quantile(1.0, varies, (n + 0.5) / 200) for n in range(200)]
+    low, high = 0.0, 100.0
+    for _ in range(40):
+        middle = (low + high) / 2
+        longer = sum(math.exp(-middle / max(size, 1e-9)) for size in work) / len(work)
+        low, high = (middle, high) if longer > 0.05 else (low, middle)
+    return min(gamma_quantile(1.0, varies, 0.95) / low, 1.0)
 
 
 def busiest(found: Iterable[Crowded]) -> Crowded | None:
@@ -111,14 +168,23 @@ def on_way(
             continue
         visits = sum(rates[a] * n for a, n in station.visits.items()) or rates[action]
         count = ready[station.pool] if station.per_instance else 1.0
-        out.append(Crowded(use[s], visits / use[s] / max(count, 1e-9), (1 + station.spread) / 2,
-                           wobble[s] if wobble is not None else 1.0))  # fmt: skip
+        uneven = station.mixed(rates)[2]
+        out.append(Crowded(use[s], visits / use[s] / max(count, 1e-9), (1 + uneven) / 2,
+                           wobble[s] if wobble is not None else 1.0, count,
+                           station.spread if station.order != "in_order" else 0.0))  # fmt: skip
     if handler >= 0 and model.pools[handler].workers is not None:
         taken = worker_use[handler]
         if taken >= CERTAIN_BELOW:
             here = sum(r for r, a in zip(rates, model.actions, strict=True) if a.handler == handler)
             chance = door_wobble[handler] if door_wobble is not None else 1.0
-            out.append(Crowded(taken, here / taken / max(ready[handler], 1e-9), wobble=chance))
+            out.append(
+                Crowded(
+                    taken,
+                    here / taken / max(ready[handler], 1e-9),
+                    wobble=chance,
+                    count=ready[handler],
+                )
+            )
     return out
 
 
@@ -140,6 +206,8 @@ def limits_of(
     crowded: Crowded,
     window_s: float = WINDOW_S,
     counted: float = 0.0,
+    *,
+    tail: bool = False,
 ) -> tuple[float, float]:
     """Return the low and the high end of a response time.
 
@@ -149,10 +217,12 @@ def limits_of(
         crowded: What it waits for.
         window_s: The length of the measurement it is for.
         counted: The relative standard deviation :func:`counted_from` gives.
+        tail: Whether it is a 95th percentile and not an average.
     """
     fixed = min(idle, value)
     queued = value - fixed
-    factor = math.exp(_EIGHT_OF_TEN * crowded.deviation(window_s))
-    few = _EIGHT_OF_TEN * counted * value
-    down = math.hypot(queued - queued / factor, few)
-    return max(value - down, 0.0), value + math.hypot(queued * factor - queued, few)
+    least, most = crowded.ends(window_s, counted, tail=tail)
+    few = _EIGHT_OF_TEN * counted * fixed
+    low = value - math.hypot(max(queued - queued * least, 0.0), few)
+    high = value + math.hypot(max(queued * most - queued, 0.0), few)
+    return max(low, 0.0), high

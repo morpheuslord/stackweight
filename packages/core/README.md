@@ -96,7 +96,7 @@ uv run stackweight load $FIXTURES/stacks/terraform/aws_autoscaled \
 It prints response times, every limit, and this, shortened here:
 
 ```text
-Requests: 983,500, 25,813 failed (2.6%)
+Requests: 983,500, 25,818 failed (2.6%)
 Breaks first: aws_autoscaling_group.api: CPU is over capacity from 00:31 for 7 min, needing 204% at the worst. Scaling reacts 5 min later and a new instance needs another 2 min to serve.
 
 What holds together, 283.96 USD more per month:
