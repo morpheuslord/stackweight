@@ -1009,6 +1009,8 @@ result lists the ones it used under `assumptions`.
 | `lambda.sqs_max` | Most runs at once for one queue | 1250 runs at once | [documented](https://docs.aws.amazon.com/lambda/latest/dg/services-sqs-scaling.html), read 2026-12-25 |
 | `lambda.sqs_start` | Runs at once when a queue starts to be read | 5 runs at once | [documented](https://docs.aws.amazon.com/lambda/latest/dg/services-sqs-scaling.html), read 2026-12-25 |
 | `mesh.two_choices` | A mesh's proxy looks at two pods and takes the better one | 2 pods | assumed. Envoy's least request policy, Istio's default, picks the best of two; Linkerd's EWMA too |
+| `mig.crowded_growth` | Instances it adds at most, of those whose CPU it knows, when they are close to full | 50 % | [documented](https://docs.cloud.google.com/compute/docs/autoscaler/scaling-cpu), read 2026-12-25 |
+| `mig.crowded_percent` | CPU use that it takes to be close to full | 95 % | [assumed](https://docs.cloud.google.com/compute/docs/autoscaler/scaling-cpu), read 2026-12-25. Google says close to 100% and gives no figure |
 | `mig.initialization_s` | Time a new instance is left out of the autoscaler's sums | 60 s | [documented](https://docs.cloud.google.com/compute/docs/autoscaler/scaling-cpu), read 2026-12-25 |
 | `mig.instance_ready_s` | Time a new instance takes to serve requests | 60 s | [assumed](https://docs.cloud.google.com/compute/docs/autoscaler/scaling-cpu), read 2026-12-25. the default initialization period is used; set ready_after for your image |
 | `mig.max_utilization` | CPU use a backend service calls full when it sets no max_utilization | 0.8 share | assumed. the default of the Terraform provider |

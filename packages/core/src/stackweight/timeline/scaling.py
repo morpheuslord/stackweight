@@ -314,9 +314,9 @@ class Scaling:
     window_in: float = 0.0
     scale_in_ratio: float = 1.0
     burst_out: tuple[float, float] | None = None
+    crowded: tuple[float, float] | None = None
     facts: tuple[str, ...] = ()
     source: str | None = None
-    crowded: tuple[float, float] | None = None
     measures: str = ""
     also: tuple[Scaling, ...] = ()
     combine: Literal["most", "first"] = "most"
