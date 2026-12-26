@@ -12,7 +12,7 @@ from typing import Any, Final
 
 from stackweight.parsers.azure.context import NEW_GUID
 from stackweight.parsers.azure.identity import resource_id
-from stackweight.parsers.azure.items import Item
+from stackweight.parsers.azure.items import Item, read
 
 __all__ = ["ATTACHED_DISK", "default_pool", "with_inline"]
 
@@ -69,7 +69,7 @@ def _is_certain(item: Item) -> bool:
 def _parts(item: Item) -> Iterator[Item]:
     for kind in _LISTS.get(item.kind, ()):
         for position, body in _members(item.get("properties", kind)):
-            yield item.part(kind, body.get("name"), body, position)
+            yield item.part(kind, read(body, "name"), body, position)
     special = _SPECIAL.get(item.kind)
     if special is not None:
         yield from special(item)
@@ -88,7 +88,7 @@ def _members(value: Any) -> Iterator[tuple[int, Mapping[str, Any]]]:  # noqa: AN
 def default_pool(item: Item) -> int | None:
     """Return the position of the pool that Terraform calls the default one."""
     pools = list(_members(item.get("properties", "agentPoolProfiles")))
-    system = [i for i, p in pools if str(p.get("mode", "")).lower() == "system"]
+    system = [i for i, p in pools if str(read(p, "mode") or "").lower() == "system"]
     return system[0] if system else (pools[0][0] if pools else None)
 
 
@@ -96,7 +96,7 @@ def _node_pools(item: Item) -> Iterator[Item]:
     first = default_pool(item)
     for position, body in _members(item.get("properties", "agentPoolProfiles")):
         if position != first:
-            yield item.part("agentPools", body.get("name"), {"properties": body}, position)
+            yield item.part("agentPools", read(body, "name"), {"properties": body}, position)
 
 
 # Data disks
@@ -104,10 +104,10 @@ def _node_pools(item: Item) -> Iterator[Item]:
 
 def _data_disks(item: Item) -> Iterator[Item]:
     for position, disk in _members(item.get("properties", "storageProfile", "dataDisks")):
-        managed = disk.get("managedDisk")
+        managed = read(disk, "managedDisk")
         managed = managed if isinstance(managed, Mapping) else {}
-        link = item.part(ATTACHED_DISK, disk.get("name"), disk, position)
-        if managed.get("id") is None and "vhd" not in disk:
+        link = item.part(ATTACHED_DISK, read(disk, "name"), disk, position)
+        if read(managed, "id") is None and read(disk, "vhd") is None:
             made = _made_disk(item, disk, managed, position)
             link.body = {**disk, "managedDisk": {**managed, "id": made.id}}
             yield made
@@ -119,21 +119,21 @@ def _made_disk(
 ) -> Item:
     """The managed disk that a virtual machine creates for a data disk."""
     deployment = item.deployment
-    lun = disk.get("lun")
+    lun = read(disk, "lun")
     default = f"{item.short_name}_DataDisk_{lun if isinstance(lun, int) else position}"
-    name = disk.get("name")
+    name = read(disk, "name")
     text = deployment.engine.evaluator.text(name) if name is not None else default
     made = item.part("disks", name, {}, position)
     made.id = resource_id(deployment.place.id, "Microsoft.Compute/disks", text)
     made.type, made.name, made.parent = "Microsoft.Compute/disks", text, None
-    size = disk.get("diskSizeGB")
+    size = read(disk, "diskSizeGB")
     made.body = {
         "location": item.get("location"),
         "zones": item.get("zones"),
-        "sku": {"name": managed.get("storageAccountType")},
+        "sku": {"name": read(managed, "storageAccountType")},
         "properties": {
             "diskSizeGB": size,
-            "creationData": {"createOption": disk.get("createOption", "Empty")},
+            "creationData": {"createOption": read(disk, "createOption") or "Empty"},
         },
     }
     made.traces = _moved(item, position)
@@ -157,9 +157,9 @@ def _moved(item: Item, position: int) -> dict[str, dict[str, bool]]:
 def _endpoints(item: Item) -> Iterator[Item]:
     """The endpoints of a profile, each of the kind that its own type names."""
     for position, body in _members(item.get("properties", "endpoints")):
-        kind = str(body.get("type") or "").rpartition("/")[2]
+        kind = str(read(body, "type") or "").rpartition("/")[2]
         if kind:
-            yield item.part(kind, body.get("name"), body, position)
+            yield item.part(kind, read(body, "name"), body, position)
 
 
 _SPECIAL: Final[Mapping[str, Callable[[Item], Iterator[Item]]]] = {

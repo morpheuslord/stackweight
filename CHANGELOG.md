@@ -247,6 +247,29 @@ Loads over time and the distribution of requests, found by playing thousands of 
   not met. Its `vars` count, and so do the defaults of `vars_prompt` and a list of names in `vars_files`. A
   cloud module in a handler gets a warning.
 - Ansible: the inventory and the roles are also found next to a folder of playbooks, without an `ansible.cfg`.
+- CloudFormation: a nested stack's template was also counted as a stack of its own, so everything in it was
+  counted twice, when the template that nests it is JSON on one line, has more than 600 characters after
+  `TemplateURL`, or takes the location from a parameter, a map or `Fn::Join`.
+- ECS services that run on their cluster's default capacity providers were free in Terraform, where those are
+  set by `aws_ecs_cluster_capacity_providers`. A service's own providers now win over the cluster's.
+- CloudFormation: tasks on `FARGATE_SPOT` were priced as tasks on demand.
+- ElastiCache replication groups with only `ReplicasPerNodeGroup`, or whose shards have different numbers of
+  replicas, were priced without their replicas.
+- Terraform and Ansible: an Auto Scaling group with a mixed instances policy was priced as the type of its
+  launch template instead of the first of its overrides, as it already was from CloudFormation.
+- CloudFormation: the resources of a file that `AWS::Include` puts at the top of a template, named in its
+  `Transform` section, were left out without a warning.
+- CloudFormation: a DynamoDB global table was priced with the read capacity of the replica that comes first, not
+  of the one in its own region, and without the capacity of its indexes.
+- CloudFormation: databases whose engine is written with capitals (`Engine: MySQL`) were not priced.
+- CloudFormation: Bot Control and account takeover prevention of a web ACL, the automatic deployments of an App
+  Runner service, and MSK Connect connectors that scale by themselves were not priced.
+- SAM: a function that its condition leaves out no longer makes the definition of a shared API unknown.
+- ARM and Bicep: a SKU, disk type or machine size in another letter case (`premium_LRS`, `standard`,
+  `Standard_D2S_v5`), which Azure takes, is priced like Azure's own spelling. A disk was priced as
+  another kind, and the charges of a load balancer, a cluster's tier or a storage account were left out.
+- ARM and Bicep: the nodes of an AKS pool and the data disks of a machine are read whatever the case of
+  their property names (`"Count": 5`). A pool counted as one node.
 
 ## [1.0.2] - 2026-12-26
 

@@ -14,7 +14,7 @@ from typing import Any, Final
 from stackweight.parsers.azure.blanks import Blank, EvalError, has_token
 from stackweight.parsers.azure.evaluator import failed
 from stackweight.parsers.azure.inline import default_pool
-from stackweight.parsers.azure.items import Item
+from stackweight.parsers.azure.items import Item, read
 from stackweight.parsers.azure.roles import ROLES
 
 __all__ = ["FactFunction", "Facts"]
@@ -130,10 +130,10 @@ def _os_of(facts: Facts, item: Item, base: tuple[str, ...]) -> str:
         return told.capitalize()
     image = item.get(*base, "storageProfile", "imageReference")
     if isinstance(image, Mapping):
-        words = " ".join(_lower(image.get(k)) for k in ("publisher", "offer", "sku"))
+        words = " ".join(_lower(read(image, k)) for k in ("publisher", "offer", "sku"))
         if any(w in words for w in ("windows", "sqlserver", "visualstudio", "sharepoint")):
             return "Windows"
-        if isinstance(image.get("publisher"), str):
+        if isinstance(read(image, "publisher"), str):
             return "Linux"
     if item.get(*base, "licenseType") is not None:
         licence = _lower(item.get(*base, "licenseType"))
@@ -170,8 +170,9 @@ def _node_pool(_facts: Facts, item: Item) -> None:
 
 def _pool(_item: Item, body: Mapping[str, Any]) -> dict[str, Any]:
     """Azure counts nodes in ``count``; an autoscaled pool may give only the smallest number."""
-    count = body.get("count")
-    return {**body, "count": body.get("minCount") if count is None else count}
+    count = read(body, "count")
+    kept = {k: v for k, v in body.items() if k.lower() != "count"}
+    return {**kept, "count": read(body, "minCount") if count is None else count}
 
 
 # App Service
@@ -230,8 +231,8 @@ def _site(facts: Facts, item: Item) -> None:
     settings: dict[str, Any] = {}
     listed = item.get("properties", "siteConfig", "appSettings")
     for entry in listed if isinstance(listed, list) else []:
-        if isinstance(entry, Mapping) and isinstance(entry.get("name"), str):
-            settings[entry["name"]] = entry.get("value")
+        if isinstance(entry, Mapping) and isinstance(read(entry, "name"), str):
+            settings[read(entry, "name")] = read(entry, "value")
     settings.update(facts.settings.get(item.id.lower(), {}))
     _set(item, "settings", settings or (listed if isinstance(listed, Blank) else None))
 
@@ -364,7 +365,7 @@ def _diagnostics(_facts: Facts, item: Item) -> None:
 
 
 def _enabled(entry: Any) -> bool:  # noqa: ANN401
-    return not isinstance(entry, Mapping) or entry.get("enabled") is not False
+    return not isinstance(entry, Mapping) or read(entry, "enabled") is not False
 
 
 # Networks
@@ -524,10 +525,10 @@ def _event_subscription(_facts: Facts, item: Item) -> None:
             target = item.get("properties", name, "destination")
         if not isinstance(target, Mapping):
             continue
-        fact = _TARGETS.get(_lower(target.get("endpointType")))
-        inner = target.get("properties")
+        fact = _TARGETS.get(_lower(read(target, "endpointType")))
+        inner = read(target, "properties")
         if fact is not None and isinstance(inner, Mapping):
-            _set(item, fact, inner.get("resourceId"))
+            _set(item, fact, read(inner, "resourceId"))
 
 
 # Analytics
@@ -588,8 +589,8 @@ def _hdinsight(_facts: Facts, item: Item) -> None:
     names = {"headnode": "head", "workernode": "worker", "zookeepernode": "zookeeper"}
     roles = item.get("properties", "computeProfile", "roles")
     for role in roles if isinstance(roles, list) else []:
-        if isinstance(role, Mapping) and _lower(role.get("name")) in names:
-            _set(item, names[_lower(role.get("name"))], dict(role))
+        if isinstance(role, Mapping) and _lower(read(role, "name")) in names:
+            _set(item, names[_lower(read(role, "name"))], dict(role))
 
 
 @_facts("microsoft.machinelearningservices/workspaces/computes")

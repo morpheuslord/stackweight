@@ -171,3 +171,38 @@ def test_a_shared_value_is_not_changed_for_others(tmp_path: Path) -> None:
     stack = parse(write(tmp_path, {"main.json": template}), "main.json")
     assert only(stack, "azurerm_lb").attributes["sku"].value == "Standard"
     assert only(stack, "azurerm_search_service").attributes["sku"].value == "standard"
+
+
+def test_property_names_are_read_in_any_case(tmp_path: Path) -> None:
+    pools = [
+        {"Name": "user", "Count": 3, "VmSize": "Standard_D4s_v5", "Mode": "User"},
+        {"Name": "main", "COUNT": 5, "VmSize": "Standard_D2s_v5", "Mode": "System"},
+    ]
+    disk = {"Lun": 0, "DiskSizeGB": 256, "ManagedDisk": {"StorageAccountType": "Premium_LRS"}}
+    base = {"apiVersion": "2024-01-01", "location": "eastus"}
+    cluster = "Microsoft.ContainerService/managedClusters"
+    machine = "Microsoft.Compute/virtualMachines"
+    template = arm(
+        [
+            {**base, "type": cluster, "name": "aks", "Properties": {"AgentPoolProfiles": pools}},
+            {
+                **base,
+                "type": machine,
+                "name": "vm",
+                "properties": {
+                    "storageProfile": {
+                        "imageReference": {"Publisher": "MicrosoftWindowsServer"},
+                        "DataDisks": [disk],
+                    }
+                },
+            },
+        ]
+    )
+    stack = parse(write(tmp_path, {"main.json": template}), "main.json")
+    main = only(stack, "azurerm_kubernetes_cluster").attributes["default_node_pool"].value[0]
+    assert (main["name"], main["node_count"], main["vm_size"]) == ("main", 5, "Standard_D2s_v5")
+    user = only(stack, "azurerm_kubernetes_cluster_node_pool")
+    assert (user.name, user.attributes["node_count"].value) == ("aks/user", 3)
+    made = only(stack, "azurerm_managed_disk").attributes
+    assert (made["disk_size_gb"].value, made["storage_account_type"].value) == (256, "Premium_LRS")
+    assert only(stack, "azurerm_windows_virtual_machine").name == "vm"

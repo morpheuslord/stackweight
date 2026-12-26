@@ -15,9 +15,15 @@ from stackweight.parsers.azure.evaluator import MISSING, get_member
 from stackweight.parsers.azure.identity import child_id
 from stackweight.parsers.azure.instances import Instance, Runtime, nested_deployment
 
-__all__ = ["Collected", "Item", "collect"]
+__all__ = ["Collected", "Item", "collect", "read"]
 
 _UNFIT: Final = re.compile(r"[{}\[\]\s\"'#*]+")
+
+
+def read(body: Mapping[str, Any], name: str) -> Any:  # noqa: ANN401
+    """Return a property, whatever the case of its name as Azure does, or ``None``."""
+    value = get_member(body, name)
+    return None if value is MISSING else value
 
 
 @dataclass(slots=True, eq=False)
