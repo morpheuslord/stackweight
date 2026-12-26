@@ -696,8 +696,25 @@ class System:
             if self.actions[j].handler == p or any(
                 j in stations[s].work for s in self.model.pools[p].stations
             ):
-                flow[j] = offered[j] * runs.own + sum(flow[i] * n for i, n in runs.by)
+                flow[j] = offered[j] * runs.own + sum(
+                    flow[i] * n * self._through(i, flow, j) for i, n in runs.by
+                )
                 self.came[j] = flow[j]
+
+    def _through(self, i: int, flow: Sequence[float], until: int = -1) -> float:
+        """Return the share of an action's requests that had an answer from all it waited for.
+
+        With ``until`` only from those it waits for before that one, which it then asks.
+        """
+        out = 1.0
+        for leg in self.actions[i].legs:
+            if leg.awaits >= 0 and leg.awaits == until:
+                break
+            came = self.came.get(leg.awaits, 0.0)
+            if came > 0:
+                passed = flow[leg.awaits] / came * self._through(leg.awaits, flow)
+                out *= 1 - min(leg.share, 1.0) * (1 - passed)
+        return out
 
     def _hear(self, action: ActionModel, i: int, flow: list[float], kept: list[float]) -> None:
         """Pass on to an action what became of the work it waited for."""

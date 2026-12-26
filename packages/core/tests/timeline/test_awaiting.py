@@ -90,6 +90,30 @@ def test_what_is_refused_at_the_door_never_asks_the_next_service() -> None:
     assert series.mean[score_at][-1] <= 10 * 10 * 1.01
 
 
+@pytest.mark.parametrize("by", ["steps", "then"])
+@pytest.mark.parametrize("names", [("a", "b", "c"), ("c", "b", "a"), ("b", "c", "a")])
+def test_what_one_service_refuses_never_asks_the_next(names: tuple[str, ...], by: str) -> None:
+    """The first service does 100 a second of 150, so the second gets 100, whatever their names."""
+    front, first, second = (f"aws_instance.{n}" for n in names)
+    page: dict[str, Any] = {"rate": "150", "request": {"at": front, "steps": [cpu(1)]}}
+    actions = {"page": page}
+    if by == "steps":
+        page["request"]["steps"] += [cpu(10, to=first), cpu(5, to=second)]
+    else:
+        page["then"] = [{"action": f"at_{n}", "wait": True} for n in names[1:]]
+        for name, at, ms in ((names[1], first, 10), (names[2], second, 5)):
+            actions[f"at_{name}"] = {"runs_on": at, "request": {"steps": [cpu(ms)]}}
+    runtime = [{"target": a, "vcpus": 1, "queue_limit": 50} for a in (front, first, second)]
+    machines = [m for n in names for m in machines_named(n, 1)]
+    found = model_from(yaml.safe_dump(document(actions, runtime)), machines)[0]
+    series = simulate(found, Curve(60.0, [1.0] * 60, False)).series
+    use = {found.pools[s.pool].label: series.use[n][-1] for n, s in enumerate(found.stations)
+           if s.dimension == "cpu_ms_per_s"}  # fmt: skip
+    assert use[f"{second}[0]"] == pytest.approx(0.5, abs=0.01)
+    page_at = next(i for i, a in enumerate(found.actions) if a.name == "page")
+    assert series.errors[page_at][-1] == pytest.approx(1 / 3, abs=0.01)
+
+
 def test_a_request_that_misses_takes_all_that_follows() -> None:
     """Four in ten miss, and then take three steps; a hit takes none, so the median is a hit's."""
     after = {"share": 0.4, "on_miss": True}

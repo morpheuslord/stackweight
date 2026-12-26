@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Iterable, Mapping
+from itertools import pairwise
 from typing import Final
 
 from stackweight.benchmarks.model import CapacityFigure
@@ -30,6 +31,9 @@ from stackweight.timeline.rules import beside
 from stackweight.timeline.schema import RuntimeDef
 
 __all__ = ["MACHINES", "Grouping", "base_of"]
+
+type _Key = tuple[str, str]
+"""The base of a group's addresses, and its type."""
 
 MACHINES: Final = re.compile(
     r"^(aws_(instance|autoscaling_group|db_instance|rds_cluster|rds_cluster_instance|ecs_service"
@@ -189,7 +193,6 @@ class Grouping:
             key = (shared, "") if shared is not None else (base_of(address), resource.type)
             members.setdefault(key, []).append(address)
         handled: dict[str, list[str]] = {}
-        rank: dict[str, int] = {}
         for action in self.names:
             route = [a for a in routes.get(action, []) if a in loaded]
             doc = self.defs.doc.actions[action]
@@ -201,17 +204,8 @@ class Grouping:
             else:
                 at = self._ends(route, action)
             handled[action] = at
-            before = [a for a in route if a not in at]
-            for i, address in enumerate(before):
-                rank[address] = max(rank.get(address, 0), i)
-            for address in at:
-                rank[address] = max(rank.get(address, 0), len(before))
-            for address, actions in loaded.items():
-                if action in actions and address not in before and address not in at:
-                    rank[address] = max(rank.get(address, 0), len(before) + 1)
         self._join_alike(members, handled)
-        keys = sorted(members, key=lambda k: (max(rank.get(a, 0) for a in members[k]), k))
-        for key in keys:
+        for key in self._as_asked(members, loaded, routes, handled):
             self._add_pool(key[0], members[key])
         # A handler that no operation touches (all its work is waiting) still needs a pool.
         for at in handled.values():
@@ -222,6 +216,49 @@ class Grouping:
                     )
         self._note_shared_plans()
         return handled
+
+    def _as_asked(
+        self,
+        members: Mapping[_Key, list[str]],
+        loaded: Mapping[str, set[str]],
+        routes: Mapping[str, list[str]],
+        handled: Mapping[str, list[str]],
+    ) -> list[_Key]:
+        """Order the groups as requests come to them.
+
+        What one group refuses never asks for the next, so whoever asks stands before those it
+        asks, and the first it asks before the second, with everything the first one asks itself.
+        Names don't matter, except between groups that no request connects.
+        """
+        key_of = {address: key for key, found in members.items() for address in found}
+        after: dict[_Key, dict[_Key, None]] = {key: {} for key in sorted(members)}
+        for action, at in handled.items():
+            plan = self.defs.plans.get(action)
+            asks: list[str] = []
+            if plan is not None:
+                asks += [a for step in plan.steps for a in self.matched(step.target)]
+                asks += [a for work in plan.awaits for a in handled.get(work.action, ())]
+            asks += [a for a in sorted(loaded) if action in loaded[a]]
+            before = [a for a in routes.get(action, []) if a not in at]
+            layers = [*([a] for a in before), at, [a for a in asks if a not in {*before, *at}]]
+            keys = [[key_of[a] for a in layer if a in key_of] for layer in layers]
+            for asking, asked in pairwise([layer for layer in keys if layer]):
+                for key in asking:
+                    after[key].update((other, None) for other in asked if other != key)
+        first = after.keys() - {key for asked in after.values() for key in asked}
+        ended: dict[_Key, None] = {}
+        begun: set[_Key] = set()
+        # Those that nobody asks begin; the others are left only where groups ask each other.
+        stack = [(key, False) for key in sorted(after, key=lambda k: (k in first, k))]
+        while stack:
+            key, done = stack.pop()
+            if done:
+                ended[key] = None
+            elif key not in begun:
+                begun.add(key)
+                stack.append((key, True))
+                stack.extend((other, False) for other in after[key])
+        return list(reversed(ended))
 
     def _note_shared_plans(self) -> None:
         """Say so where several apps under load run on the instances of one plan."""
