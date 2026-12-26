@@ -284,3 +284,33 @@ def test_each_overlay_is_a_root_with_its_own_addresses(tmp_path: Path) -> None:
     }
     web = stack.resource("kubernetes.env/prod:kubernetes_deployment.default/web")
     assert web.source_ref is not None and web.source_ref.file == "base/web.yaml"
+
+
+def test_a_wrong_kind_of_value_in_an_overlay(tmp_path: Path) -> None:
+    app = """\
+apiVersion: apps/v1
+kind: StatefulSet
+metadata: {name: db}
+spec:
+  template: {spec: {containers: [{name: {a: 5}, image: db}]}}
+  volumeClaimTemplates: [{metadata: {name: d}, spec: {accessModes: 1.5}}]
+"""
+    patch = """\
+apiVersion: apps/v1
+kind: StatefulSet
+metadata: {name: db}
+spec: {template: {spec: {containers: [{name: x, image: new, $patch: {a: 5}}]}}}
+"""
+    root = """\
+resources: [app.yaml]
+patches: [{path: p.yaml}]
+helmCharts: 5
+replacements: [{source: {kind: StatefulSet}, targets: 5}]
+"""
+    files = {"over/kustomization.yaml": root, "over/app.yaml": app, "over/p.yaml": patch}
+    template = one(build(tmp_path, files), "StatefulSet")["spec"]["template"]
+    assert template["spec"]["containers"][0]["image"] == "new"
+    assert [r.type for r in parse_stack(tmp_path, ParseOptions()).resources] == [
+        "kubernetes_cluster",
+        "kubernetes_stateful_set",
+    ]

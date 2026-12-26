@@ -10,11 +10,13 @@ import re
 from collections.abc import Callable
 from dataclasses import dataclass
 
+from stackweight.characters import character
 from stackweight.parsers.terraform.syntax import Node, Template, TemplateFor, TemplateIf
 from stackweight.parsers.terraform.textscan import UnbalancedBraces, matching_brace
 
 type ExpressionParser = Callable[[str], Node]
 
+_HEX = frozenset("0123456789abcdefABCDEF")
 _ESCAPES = {"n": "\n", "r": "\r", "t": "\t", '"': '"', "\\": "\\"}
 
 
@@ -81,9 +83,10 @@ class TemplateParser:
         code = self.raw[i + 1]
         if code in _ESCAPES:
             return _ESCAPES[code], i + 2
-        width = {"u": 4, "U": 8}.get(code)
-        if width:
-            return chr(int(self.raw[i + 2 : i + 2 + width], 16)), i + 2 + width
+        width = {"u": 4, "U": 8}.get(code, 0)
+        digits = self.raw[i + 2 : i + 2 + width]
+        if width and len(digits) == width and _HEX.issuperset(digits):
+            return character(int(digits, 16)), i + 2 + width
         return self.raw[i : i + 2], i + 2
 
     def _literal(self, text: str) -> None:

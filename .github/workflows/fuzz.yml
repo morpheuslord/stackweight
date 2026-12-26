@@ -42,10 +42,11 @@ jobs:
         run: uv pip install --require-hashes -r tools/ci/atheris.txt
       - name: Run fuzz target
         run: |
-          mkdir -p crashes
+          # What earlier crashes were found with (fuzz/README.md); new finds go to the first folder.
+          mkdir -p crashes corpus "fuzz/seeds/${{ matrix.target }}"
           uv run --frozen python "fuzz/fuzz_${{ matrix.target }}.py" \
             -max_total_time="$SECONDS_PER_TARGET" -rss_limit_mb=2048 \
-            -artifact_prefix=crashes/
+            -artifact_prefix=crashes/ corpus "fuzz/seeds/${{ matrix.target }}"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with:

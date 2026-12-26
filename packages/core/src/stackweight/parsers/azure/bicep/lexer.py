@@ -11,6 +11,8 @@ import re
 from dataclasses import dataclass
 from typing import Final
 
+from stackweight.characters import character
+
 __all__ = ["BicepSyntaxError", "Token", "tokenize"]
 
 _MAX_NESTING: Final = 40
@@ -175,7 +177,7 @@ class _Lexer:
             if match is None or int(match[1], 16) > 0x10FFFF:
                 raise self.error("an escape in a string is not valid")
             self.at = match.end()
-            return chr(int(match[1], 16))
+            return character(int(match[1], 16))
         if char not in _ESCAPES:
             raise self.error("an escape in a string is not valid")
         self.at += 2

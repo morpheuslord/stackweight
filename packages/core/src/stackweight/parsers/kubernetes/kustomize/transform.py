@@ -10,6 +10,7 @@ import re
 from collections.abc import Callable, Iterable, Iterator, Mapping
 from typing import Any, Final
 
+from stackweight.kubernetes.pods import as_list, mapping
 from stackweight.parsers.kubernetes.kustomize.data import child
 from stackweight.parsers.kubernetes.kustomize.entries import Entry
 from stackweight.parsers.kubernetes.objects import CLUSTER_KINDS
@@ -79,7 +80,7 @@ def _peers(spec: dict[str, Any]) -> Iterator[dict[str, Any]]:
     """Yield the labels by which a network policy names the pods on the other side."""
     for rules, side in ((spec.get("ingress"), "from"), (spec.get("egress"), "to")):
         for rule in rules if isinstance(rules, list) else []:
-            for peer in (rule.get(side) if isinstance(rule, dict) else None) or []:
+            for peer in as_list(mapping(rule).get(side)):
                 chosen = peer.get("podSelector") if isinstance(peer, dict) else None
                 if isinstance(chosen, dict) and isinstance(chosen.get("matchLabels"), dict):
                     yield chosen["matchLabels"]
@@ -120,7 +121,7 @@ def add_labels(
             for found in _label_selectors(template.get("spec")):
                 found.update(labels)
         if entry.kind == "StatefulSet" and spec is not None:
-            for claim in spec.get("volumeClaimTemplates") or []:
+            for claim in as_list(spec.get("volumeClaimTemplates")):
                 if isinstance(claim, dict):
                     _set(child(claim, "metadata"), "labels", labels)
 

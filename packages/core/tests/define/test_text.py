@@ -4,6 +4,7 @@ import pytest
 import yaml
 
 from stackweight.define.text import LoadText, LoadTextError, flow_text
+from stackweight.yamlsafe import YamlLoadError
 
 FILE = """\
 # Ours.
@@ -118,3 +119,15 @@ def test_what_needs_quotes_gets_them() -> None:
     assert flow_text({"a": "yes", "b": "50ms", "c": "base:x[*]", "d": 2.0, "e": True}) == (
         '{a: "yes", b: 50ms, c: "base:x[*]", d: 2, e: true}'
     )
+
+
+def test_an_escape_for_no_character_is_refused_with_its_line() -> None:
+    for escape in (r"\U00110000", r"\uD800"):
+        with pytest.raises(YamlLoadError, match=r"escape.* at line 2"):
+            LoadText(f'version: 1\nnote: "{escape}"\n')
+
+
+def test_a_character_written_in_two_halves_stays_as_it_was_written() -> None:
+    file = LoadText('version: 1\nnote: "\\uD83D\\uDE00"\n')
+    file.set(("version",), 2)
+    assert file.text == 'version: 2\nnote: "\\uD83D\\uDE00"\n'

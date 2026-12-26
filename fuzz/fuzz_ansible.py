@@ -13,17 +13,35 @@ with atheris.instrument_imports():
 PARSER = AnsibleParser()
 
 
+PLAYBOOK = """- hosts: all
+  tasks:
+    - import_tasks: tasks.yml
+    - name: one
+      amazon.aws.ec2_instance:
+        name: "{{ name }}"
+        instance_type: "{{ size | default('t3.micro') }}"
+        region: us-east-1
+      loop: "{{ many | default([1]) }}"
+"""
+
+
 def TestOneInput(data: bytes) -> None:
-    """Parse arbitrary text as a playbook and as a group_vars file."""
+    """Parse arbitrary text as a playbook, or as a file that one uses."""
     provider = atheris.FuzzedDataProvider(data)
-    playbook = provider.ConsumeUnicodeNoSurrogates(4096)
-    variables = provider.ConsumeUnicodeNoSurrogates(1024)
+    kind = provider.ConsumeIntInRange(0, 3)
+    text = provider.ConsumeUnicodeNoSurrogates(4096)
+    files = [
+        {"site.yml": text},
+        {"site.yml": PLAYBOOK, "group_vars/all.yml": text},
+        {"site.yml": PLAYBOOK, "tasks.yml": text},
+        {"site.yml": PLAYBOOK, "inventory.ini": text},
+    ][kind]
     with tempfile.TemporaryDirectory() as tmp:
-        root = Path(tmp)
-        (root / "site.yml").write_text(playbook, encoding="utf-8")
-        (root / "group_vars").mkdir()
-        (root / "group_vars" / "all.yml").write_text(variables, encoding="utf-8")
-        PARSER.parse(root, ParseOptions())
+        for name, content in files.items():
+            path = Path(tmp) / name
+            path.parent.mkdir(exist_ok=True)
+            path.write_text(content, encoding="utf-8")
+        PARSER.parse(Path(tmp), ParseOptions()).model_dump_json()
 
 
 def main() -> None:

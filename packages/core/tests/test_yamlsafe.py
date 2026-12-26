@@ -1,4 +1,6 @@
 import contextlib
+from collections.abc import Callable
+from datetime import date
 from itertools import pairwise
 from pathlib import Path
 
@@ -274,13 +276,15 @@ def test_safe_loader_is_not_modified() -> None:
 
 # --- properties -----------------------------------------------------------------------------
 
+# U+FFFD stands for the character 0: test_nothing_read_holds_the_character_that_databases_refuse.
+_text = st.text(st.characters(exclude_categories=["Cs"], exclude_characters="\0"))
 _json = st.recursive(
     st.none()
     | st.booleans()
     | st.integers()
     | st.floats(allow_nan=False, allow_infinity=False)
-    | st.text(),
-    lambda inner: st.lists(inner, max_size=4) | st.dictionaries(st.text(), inner, max_size=4),
+    | _text,
+    lambda inner: st.lists(inner, max_size=4) | st.dictionaries(_text, inner, max_size=4),
     max_leaves=20,
 )
 
@@ -367,3 +371,69 @@ def test_compose_keeps_the_limits() -> None:
 def test_compose_raises_only_yaml_load_error(text: str) -> None:
     with contextlib.suppress(YamlLoadError):
         compose_yaml(text)
+
+
+READERS = [load_yaml, load_yaml_all, compose_yaml]
+
+
+@pytest.mark.parametrize("read", READERS)
+@pytest.mark.parametrize("escape", [r"\U00110000", r"\UFFFFFFFF", r"\uD800", r"\uDE00\uD83D"])
+def test_an_escape_for_no_character_is_refused_with_its_line(
+    read: Callable[[str], object], escape: str
+) -> None:
+    with pytest.raises(YamlLoadError, match=r"escape.* at line 2"):
+        read(f'a: 1\nb: "x{escape}"\n')
+
+
+def test_two_halves_of_a_character_are_joined() -> None:
+    text = r'{"a": "\uD83D\uDE00", "b": "\\uD800", "c": 1}'
+    whole = {"a": "\U0001f600", "b": r"\uD800", "c": 1}
+    assert load_yaml(text) == whole
+    assert load_yaml_all(text) == [whole]
+    node = compose_yaml(text)
+    assert isinstance(node, MappingNode)
+    assert node.value[0][1].value == "\U0001f600"
+    # Without double quotes it is text like any other.
+    assert load_yaml(r"a: \uD800") == load_yaml(r"a: '\uD800'") == {"a": r"\uD800"}
+
+
+def test_nothing_read_holds_the_character_that_databases_refuse() -> None:
+    for escape in (r"\0", r"\x00", r"\u0000", r"\U00000000"):
+        assert load_yaml(f'a: "x{escape}y"') == {"a": "x\ufffdy"}
+
+
+@pytest.mark.parametrize("read", READERS)
+def test_half_a_character_in_the_text_itself_is_refused(read: Callable[[str], object]) -> None:
+    with pytest.raises(YamlLoadError, match="character 4"):
+        read("a: \ud800")
+
+
+@pytest.mark.parametrize(
+    ("value", "problem"),
+    [
+        ("2026-13-45", "not a valid date"),
+        ("2026-02-28T10:00:00+99:99", "not a valid date"),
+        ("!!timestamp x", "not a valid date"),
+        ("!!int x", "not a valid whole number"),
+        ('!!int "-"', "not a valid whole number"),
+        ("1" * 5000, "not a valid whole number"),
+        ("0x" + "f" * 5000, "a number that is too long"),
+        ("!!float x", "not a valid number"),
+        ("!!bool x", "not true or false"),
+    ],
+)
+def test_a_value_that_is_not_what_it_looks_like_is_refused(value: str, problem: str) -> None:
+    with pytest.raises(YamlLoadError, match=f"{problem} at line 2, column 4"):
+        load_yaml(f"a: 1\nb: {value}\n")
+
+
+def test_a_version_that_is_too_long_is_refused() -> None:
+    with pytest.raises(YamlLoadError, match=r"version .* at line 1"):
+        load_yaml(f"%YAML 1.{'1' * 5000}\n--- a\n")
+
+
+def test_values_of_every_kind_are_still_read() -> None:
+    text = "[2026-02-28, 0x1F, 0b11, 017, 1_000, 1:30, .5, 1e3, .inf, yes, !!int '7', !!float '1']"
+    assert load_yaml(text) == [
+        date(2026, 2, 28), 31, 3, 15, 1000, 90, 0.5, "1e3", float("inf"), True, 7, 1.0,
+    ]  # fmt: skip

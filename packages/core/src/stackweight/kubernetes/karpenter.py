@@ -17,7 +17,7 @@ from collections.abc import Iterable, Mapping
 from typing import Any, Final
 
 from stackweight.catalog.activation import plain_attributes
-from stackweight.kubernetes.pods import mapping, mappings, text_map
+from stackweight.kubernetes.pods import as_list, mapping, mappings, text_map
 from stackweight.kubernetes.pools import CLUSTER_TYPES, MACHINE_RULES, Cluster
 from stackweight.models.resource import Resource
 from stackweight.models.values import AttrValue, JSONValue, Source
@@ -66,7 +66,7 @@ def _values(rules: Iterable[Mapping[str, Any]], key: str) -> list[str] | None:
     """Return the values the rules allow for ``key``; ``None`` when they do not limit it."""
     for rule in rules:
         if rule.get("key") == key and rule.get("operator") == "In":
-            return [str(v) for v in rule.get("values") or []]
+            return [str(v) for v in as_list(rule.get("values"))]
     return None
 
 
@@ -87,9 +87,9 @@ def _group(
     may_spot = capacity is None or "spot" in capacity
     labels = {str(k): str(v) for k, v in text_map(attributes.get("node_labels")).items()}
     for rule in rules:
-        values = rule.get("values") or []
+        values = as_list(rule.get("values"))
         if rule.get("operator") == "In" and len(values) == 1:
-            labels.setdefault(str(rule["key"]), str(values[0]))
+            labels.setdefault(str(rule.get("key")), str(values[0]))
     labels["karpenter.sh/nodepool"] = name
     count = attributes.get("replicas")
     fixed = isinstance(count, int | float)

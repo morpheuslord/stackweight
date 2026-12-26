@@ -103,7 +103,7 @@ def test_template_language(text: str, expected: str) -> None:
         {"a": [1, 2.5, "3", True, None, "true", "", " x ", "a: b", "# c", "- d"]},
         {"text": "one\ntwo\n", "strip": "one\ntwo", "keep": "a\n\n", "odd": "  x\ny"},
         {"nested": [{"a": [{"b": 1}, [1, [2]]]}, {}, []], "k: y": {"on": "off"}},
-        {"tpl": '{{ include "x" . }}', "win": "a\\b\t", "nul": "\x00", "date": "2024-01-01"},
+        {"tpl": '{{ include "x" . }}', "win": "a\\b\t", "bell": "\x07", "date": "2024-01-01"},
         [],
         "plain",
     ],
