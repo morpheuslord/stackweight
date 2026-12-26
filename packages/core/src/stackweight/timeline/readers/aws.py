@@ -583,20 +583,12 @@ def _targets(address: str, links: Links, dimension: str) -> Iterator[tuple[str, 
     """Yield the scalable targets of a resource in a dimension, with their bounds."""
     name = text(links.attrs(address).get("name"))
     kind = "aws_appautoscaling_target"
-    listed = links.users_of(address, kind)
+    listed = set(links.users_of(address, kind))
     if name is not None:
-        end = f"/{name}"
-        listed = sorted(
-            {
-                *listed,
-                *(
-                    t
-                    for t in links.typed(kind)
-                    if (text(links.attrs(t).get("resource_id")) or "").endswith(end)
-                ),
-            }
-        )
-    for target in listed:
+        for known, targets in links.by_text(kind, "resource_id").items():
+            if known.endswith(f"/{name}"):
+                listed.update(targets)
+    for target in sorted(listed):
         own = links.attrs(target)
         found = bounds(own.get("min_capacity"), own.get("max_capacity"))
         if found is not None and dimension in (text(own.get("scalable_dimension")) or ""):

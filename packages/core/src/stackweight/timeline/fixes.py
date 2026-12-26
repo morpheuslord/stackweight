@@ -136,7 +136,7 @@ def _more_instances(model: LoadModel, run: Run, p: int, problem: Problem) -> lis
     options: list[Tried] = []
     if elastic is not None:
         return [_raise_elastic(p, model, max(needed / max(elastic.high, 1e-9), 1.05))]
-    if rule is not None:
+    if rule is not None and rule.acts:
         share = rule.target / 100 if rule.target and rule.metric == "cpu" else _ROOM
         most = float(math.ceil(needed / min(share, 0.9)))
         paid = run.series.paid[p]

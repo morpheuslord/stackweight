@@ -126,9 +126,8 @@ def by_reference_or_name(
 
     Code that writes the name out instead of a reference (often from a variable) is found by it.
     """
-    found = links.users_of(address, kind)
-    wanted = {n for n in names if n}
-    if wanted:
-        named = (a for a in links.typed(kind) if text(links.attrs(a).get(attribute)) in wanted)
-        found = sorted({*found, *named})
-    return [a for a in found if links.graph.resources[a].type == kind]
+    found = set(links.users_of(address, kind))
+    for name in names:
+        if name:
+            found.update(links.by_text(kind, attribute).get(name, ()))
+    return sorted(a for a in found if links.graph.resources[a].type == kind)

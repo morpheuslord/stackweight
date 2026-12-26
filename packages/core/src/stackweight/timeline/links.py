@@ -74,6 +74,7 @@ class Links:
         self._into: dict[str, list[tuple[str, str]]] = {}
         self._attrs: dict[str, dict[str, Any]] = {}
         self._types: dict[str, list[str]] | None = None
+        self._named: dict[tuple[str, str], dict[str, list[str]]] = {}
         for edge in graph.edges:
             if edge.kind is not EdgeKind.REFERENCE:
                 continue
@@ -98,6 +99,17 @@ class Links:
                 kind = self.graph.resources[address].type
                 self._types.setdefault(kind, []).append(address)
         return self._types.get(type_, [])
+
+    def by_text(self, type_: str, attribute: str) -> Mapping[str, list[str]]:
+        """Return the resources of a type by the text that an attribute of theirs holds."""
+        found = self._named.get((type_, attribute))
+        if found is None:
+            found = self._named[type_, attribute] = {}
+            for address in self.typed(type_):
+                value = text(self.attrs(address).get(attribute))
+                if value is not None:
+                    found.setdefault(value, []).append(address)
+        return found
 
     def _typed(
         self, pairs: list[tuple[str, str]], types: tuple[str, ...], attribute: str | None
