@@ -245,7 +245,9 @@ that fired. The list reads these figures for every project in one query.
 
 | Method and path | Permission | Purpose |
 | --- | --- | --- |
-| `POST /projects/{project_id}/scans/upload` | `scan.create` | Upload a zip archive; answers 202 with the queued scan. `branch`, `message`, `parent` and `new_history` say where it goes |
+| `POST /projects/{project_id}/scans/upload` | `scan.create` | Upload a zip archive; answers 202 with the queued scan. `branch`, `message`, `parent` and `new_history` say where it goes, `environment` what its code is read for |
+| `POST /projects/{project_id}/scans/environments` | `scan.create` | The environments a zip archive can be read for: `[{name, files}]`, production first. The body is the same as for an upload. Nothing of it is kept |
+| `GET /scans/{scan_id}/environments` | `scan.read` | `environment`, the one the scan was read for (or `null`), and `environments`: for each one and each deployment its `files`, its `status` (`picked`, `default` when the code uses it by itself, `unused`) and in `sets` the counts and scaling settings its values would change |
 | `POST /projects/{project_id}/scans/agent` | agent key with `scan.submit` | Push a version, as a gzip bundle or a gzip `ParsedStack`; answers 202 with the scan and its `web_url` |
 | `POST /projects/{project_id}/scans/preview` | `scan.read` | What a push would cost and hold, without saving it. The body is the same gzip bundle; its `stack`, `load_yaml`, `branch` and `parent` are used. Answers `before` (the scan it would follow, or `null`) and `after`, each with the total, the users it holds, what has no price, each deployment and what crosses from one cloud to another. `?change=true` adds `change`, [why they differ](comparison.md). Counts towards the hourly limit on comparisons |
 | `GET /scans/{scan_id}/content` | `scan.read` | What a scan holds: its `stack` and the `load_yaml` it was worked out with. `stackweight pull` uses it. There is no code in it |
@@ -253,7 +255,7 @@ that fired. The list reads these figures for every project in one query.
 | `GET,PATCH,DELETE /scans/{scan_id}` | `scan.read` / `scan.update` / `scan.delete` | One scan. Each scan has `number` (its number in the project, never reused), `name`, `display_name` (the name or `Scan #N`) and `parent_scan_id` (the scan it was edited from). `GET` also returns `web_url`, the scan's page in the web app. `PATCH` takes `{name}` (`null` or blank removes it). `DELETE` also removes the kept upload; the user who uploaded a scan may delete it while holding `scan.create`. Renames and deletes are audited |
 | `GET /scans/{scan_id}/files` | `scan.create` | The files of an uploaded scan that the parser reads, from its kept archive: `available`, `unavailable_reason` (`agent` or `not_kept`), `keeps_uploads`, `editable_limit_bytes` and `files` (`path`, `size`, `editable`) |
 | `GET /scans/{scan_id}/files/content?path=` | `scan.create` | One editable file as text; 404 for no such file, 422 for an unsafe path or a file too large or not UTF-8 |
-| `POST /scans/{scan_id}/revisions` | `scan.create` | Save edited files as a new scan: `{changes: [{path, content}], deleted: [path], name}`. Answers 202 with the new queued scan, whose `parent_scan_id` is this scan; it is parsed and evaluated like an upload. 409 when the scan's files are not kept or it came from the agent, 413 past the upload limit, 422 for an unsafe path, a file type the parsers do not read, a file over 1 MiB, or no change. Audited as `scan.revised` |
+| `POST /scans/{scan_id}/revisions` | `scan.create` | Save edited files as a new scan: `{changes: [{path, content}], deleted: [path], name, environment}`. `environment` reads the same files for another one (`""` for none; the scan's own when left out), and is enough without any edit. Answers 202 with the new queued scan, whose `parent_scan_id` is this scan; it is parsed and evaluated like an upload. 409 when the scan's files are not kept or it came from the agent, 413 past the upload limit, 422 for an unsafe path, a file type the parsers do not read, a file over 1 MiB, or no change. Audited as `scan.revised` |
 | `GET /scans/{scan_id}/events` | `scan.read` | Progress as server-sent events |
 | `GET /scans/{scan_id}/graph` | `scan.read` | Resources, edges, containment groups and security group hulls for the diagram, with the services the load definitions name (`definition_set_version_id`, or the project's definitions) |
 | `GET /scans/{scan_id}/access` | `scan.read` | Who can reach each resource, what each role may do through its policies, and the findings worth a look; takes `definition_set_version_id` too |
@@ -267,7 +269,9 @@ and deletes the archive afterwards unless the project keeps uploads.
 
 An upload becomes the next scan of `main`. Query parameters or form fields change that: `branch`
 (a branch that exists), `message` (up to 500 characters), `parent` (the scan it follows, see
-`not_latest` below) and `new_history=true` (start `branch` anew, with nothing before it).
+`not_latest` below), `new_history=true` (start `branch` anew, with nothing before it) and
+`environment` (such as `prod`: its value files, overlays and parameters are used). A scan for an
+environment that the code does not have fails and names those there are.
 
 ```sh
 curl -sS -b cookies.txt -H "X-CSRF-Token: $CSRF" \

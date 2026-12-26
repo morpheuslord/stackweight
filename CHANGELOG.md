@@ -17,6 +17,16 @@ simulation of every request gives, and brings the result to pull requests and al
 
 ### Added
 
+- Environments. `--env prod` on every command that reads code picks the values of one environment in all
+  formats at once: `.tfvars` files, Terraform workspaces, Helm values, overlays, parameter files and
+  parameters with allowed values, sections of `samconfig.toml`, CDK stages and Ansible inventories. A project
+  remembers it, and each deployment can have its own. `stackweight compare --env-a staging --env-b prod`
+  compares two environments of the same code. The upload form lists them, and a scan can be read again for
+  another one. See [Production, staging and the
+  rest](https://morpheuslord.github.io/stackweight/getting-started/environments/).
+- Value files that are not in use are named, with what they would change about the number of instances and
+  about scaling. A finding that says "Nothing adds instances" names the file that would.
+- `--values` and `-f` are other names for `--var-file`.
 - `runtime.batch`: workers that take several messages from a queue at once and work on them one after
   the other, finished one by one or all together. A message then waits behind the others of its batch,
   which the load model counts. The batch size of a Lambda event source mapping is read from the code.
@@ -295,6 +305,7 @@ simulation of every request gives, and brings the result to pull requests and al
 
 ### Fixed
 
+- An upload keeps inventories without an ending under `inventories/` and `environments/`, which it left out.
 - A YAML file with a date that does not exist, such as `2026-13-45`, a number or `true` that is none, or
   an escape for no character stopped the scan with an error. The file is now named with the line and
   the rest is read; a load definition gets the same message. Such escapes in Terraform, Azure and JSON
