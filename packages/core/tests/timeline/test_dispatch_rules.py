@@ -184,6 +184,30 @@ def test_a_google_backend_service(settings: dict[str, Any], algorithm: str) -> N
     assert found.zones == (("a", 1.0), ("b", 1.0), ("c", 1.0))
 
 
+@pytest.mark.parametrize(
+    ("affinity", "algorithm", "sticky"),
+    [("CLIENT_IP_NO_DESTINATION", "hash", 600), ("CLIENT_IP_PROTO", "hash", 600),
+     ("CLIENT_IP_PORT_PROTO", "random", 0), ("NONE", "random", 0)],
+)  # fmt: skip
+def test_a_google_network_load_balancer(affinity: str, algorithm: str, sticky: float) -> None:
+    """A client stays unless its port is a part of what is hashed."""
+    group = "google_compute_region_instance_group_manager.web"
+    service = "google_compute_region_backend_service.web"
+    attrs = {
+        "protocol": "TCP",
+        "load_balancing_scheme": "INTERNAL",
+        "session_affinity": affinity,
+    }
+    links = links_of(
+        resource(group, attrs={"target_size": 3}),
+        resource(service, attrs=attrs),
+        uses=[(service, group)],
+    )
+    found = read(group, links, 3)
+    assert (found.name, found.algorithm) == ("Google network load balancer", algorithm)
+    assert found.sticky == sticky
+
+
 SET = "azurerm_linux_virtual_machine_scale_set.web"
 
 

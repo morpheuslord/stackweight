@@ -318,7 +318,8 @@ def _google(members: Sequence[str], links: Links, count: float) -> Dispatch | No
     name = "Google load balancer"
     if passes and regional:  # packets are passed on by a hash of the connection
         name, algorithm = "Google network load balancer", "random"
-    sticks = affinity not in ("NONE", "CLIENT_IP_NO_DESTINATION") or algorithm == "hash"
+    # The port of a client is another one for each connection, so with it nobody stays.
+    sticks = affinity not in ("NONE", "CLIENT_IP_PORT_PROTO") or algorithm == "hash"
     if sticks and affinity not in ("GENERATED_COOKIE", "STRONG_COOKIE_AFFINITY"):
         algorithm = "hash"
     check = next(iter(links.used_by(service, "google_compute_health_check",
