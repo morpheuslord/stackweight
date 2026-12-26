@@ -294,6 +294,7 @@ came before it are summed up in its entry.
   text, in `coverage.left_out` of the JSON and the API, in the web app, in `scan`, `push` and
   `compare`, and counts against the coverage, which no longer says 100% for them.
 - An `--extra-var` that no playbook reads gives a warning.
+- The cost of a load over time is left out when nothing that costs money has a price. It read "0.00 USD".
 - A comparison names every resource and service without a price: the headline reads "cost not known",
   and a total that others moved says what it does not count. A new bucket without a price file read as
   "No change in cost".

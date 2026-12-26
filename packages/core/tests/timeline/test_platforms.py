@@ -28,7 +28,8 @@ CATALOG, LIBRARY = Catalog.load_builtin(), LibraryBenchmarks.load_builtin()
 
 
 def play(
-    items: list[Resource] | ParsedStack, rate: float, request: str, profile: str, extra: str = ""
+    items: list[Resource] | ParsedStack, rate: float, request: str, profile: str, extra: str = "",
+    prices: MemoryPrices | None = None,
 ) -> Timeline:  # fmt: skip
     """Simulate one action, ``go``, at ``rate`` a second."""
     text = f"""
@@ -42,7 +43,7 @@ actions:
 """
     stack = items if isinstance(items, ParsedStack) else make_stack(items)
     scenario = Scenario(name="x", load_inputs=LoadInputs(load_profile=parse_profile(profile)))
-    evaluation = Evaluator(CATALOG, MemoryPrices(), LIBRARY).evaluate(
+    evaluation = Evaluator(CATALOG, prices or MemoryPrices(), LIBRARY).evaluate(
         stack, scenario, compile_definitions(text), with_sweep=False
     )
     assert evaluation.timeline is not None
@@ -269,3 +270,16 @@ def test_a_scaled_google_group_keeps_how_long_each_size_lasts(
     assert sum(shares) == pytest.approx(1)
     assert shares == sorted(shares, reverse=True)
     assert shares[0] > 0.3
+
+
+def test_what_is_free_is_not_the_cost_of_a_server_without_a_price() -> None:
+    """A price file with the CPU credits alone gave a cost of 0.00 USD for the day."""
+    server = resource(
+        "aws_instance.a", attrs={"instance_type": "t3.medium", "operating_system": "Linux"}
+    )
+    credits_only = MemoryPrices().add(
+        "credits", "0.05", unit="vCPU-Hours", productFamily="CPU Credits", operatingSystem="Linux",
+        usagetype="CPUCredits:t3",
+    )  # fmt: skip
+    request = "request: {at: aws_instance.a, steps: [{do: compute, time: 1ms}]}"
+    assert play([server], 5, request, "steady:hold=10m", prices=credits_only).cost is None

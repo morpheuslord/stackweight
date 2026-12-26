@@ -123,13 +123,16 @@ class RunCosting:
         return total
 
     def series(self, model: LoadModel, run: Run, curve: Curve) -> CostSeries | None:
-        """Return the cost over the profile, or None when nothing has a price."""
+        """Return the cost over the profile, or None when nothing that costs money has a price."""
         averages = averages_of(model, run, self._graph)
         shape = hourly_shape(curve)
         context = replace(self._context, time_profile=shape) if shape else self._context
         estimate = self._estimate(averages, context)
-        if not any(i.monthly_usd is not None for i in estimate.line_items):
-            return None
+        items = estimate.line_items
+        if not any(i.monthly_usd for i in items) and (
+            not items or any(i.monthly_usd is None for i in items)
+        ):
+            return None  # what is free is not the price of the rest
         return cost_series(
             estimate.line_items,
             averages,
