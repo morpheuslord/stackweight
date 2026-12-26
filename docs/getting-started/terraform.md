@@ -136,10 +136,12 @@ options, so you need no file in between. Fetch the prices of the region once (se
 $ stackweight prices fetch aws --region eu-west-1 --service AmazonEC2 --service AmazonRDS \
     --service AmazonS3 --service AmazonVPC --service AWSDataTransfer --out aws.jsonl.gz
 $ stackweight estimate shop --prices aws.jsonl.gz --var region=eu-west-1 --var api_count=2
+note: environment=production is not in use. Pick one with --env production.
 RESOURCE              COMPONENT            CATEGORY      QUANTITY  MONTHLY USD
 aws_db_instance.main  instance_hours       fixed         730 hour        50.37
 aws_db_instance.main  storage              fixed     100 GB-month        12.70
 aws_db_instance.main  backup_storage       usage       0 GB-month         0.00
+aws_db_instance.main  cpu_credits          usage      0 vCPU-hour         0.00
 aws_instance.api[0]   instance_hours       fixed         730 hour        13.43
 aws_instance.api[0]   cpu_credits          usage      0 vCPU-hour         0.00
 aws_instance.api[0]   root_volume_storage  hidden     30 GB-month         2.64
@@ -155,11 +157,12 @@ Range: 95.21 to 95.21 USD per month
 Coverage: 90% of resources (0 priced, 3 with assumptions, 6 free, 1 not priced, 0 excluded)
 Not priced:
   aws_s3_bucket.media: unknown_input: usage figure stored_bytes is not set for aws_s3_bucket.media
-Prices: aws aws-20261225T162159Z-b4f332e65f57
+Prices: aws aws-20261225T163441Z-0e861cefaf0d
 ```
 
 These are the AWS list prices of 25 December 2026. The bucket has no price because the code cannot
-say how much is stored in it. [Usage figures](estimate.md#usage-figures) says how to add that.
+say how much is stored in it. [Usage figures](estimate.md#usage-figures) says how to add that. The note is there because the code asks for
+an environment called `production`: see [Production, staging and the rest](environments.md).
 
 ## Give variables their values
 

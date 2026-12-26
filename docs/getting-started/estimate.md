@@ -43,18 +43,19 @@ aws_cloudfront_distribution.media                 data_out                      
 aws_nat_gateway.a                                 hours                                               fixed            730 hour        35.04
 ...
 module.logs.aws_cloudwatch_log_group.this["alb"]  ingestion                                           usage                   -            -
+module.logs.aws_cloudwatch_log_group.this["alb"]  storage                                             usage                   -            -
 module.logs.aws_cloudwatch_log_group.this["api"]  ingestion                                           usage               30 GB        15.00
 ...
 
 Total: 338.10 USD per month
 Range: 326.43 to 357.56 USD per month
-Coverage: 97% of resources (7 priced, 3 with assumptions, 26 free, 1 not priced, 0 excluded)
+Coverage: 97% of resources (6 priced, 4 with assumptions, 26 free, 1 not priced, 0 excluded)
 Not in the total: 1 charge has no price, on resources that are priced otherwise
 Could save 8.00 USD per month: CloudFront Pro flat-rate plan for aws_cloudfront_distribution.media (15.00 instead of 23.00; not in the total)
 Not priced:
   module.logs.aws_cloudwatch_log_group.this["alb"]: unknown_input: usage figure log_bytes_ingested_per_month is not set for module.logs.aws_cloudwatch_log_group.this["alb"]
   aws_db_instance.main (aws.rds_managed_secret): price_not_found: AWSSecretsManager {productFamily=Secret} in eu-west-1
-Prices: aws aws-20261225T100949Z-f31ed8416e6f
+Prices: aws aws-20261226T172446Z-42590db34641
 ```
 
 The `alb` log group has no usage figure in the fixture on purpose, so it shows how a
@@ -174,12 +175,14 @@ An estimate names what is missing, so you need not know this in advance. This is
 [Terraform guide](terraform.md) with a file that holds only S3 prices:
 
 ```text
+note: environment=production is not in use. Pick one with --env production.
 warning: the aws price file has no prices of AmazonEC2, so 6 charges are not in the total; add --service AmazonEC2 to stackweight prices fetch aws
-warning: the aws price file has no prices of AmazonRDS, so 3 charges are not in the total; add --service AmazonRDS to stackweight prices fetch aws
+warning: the aws price file has no prices of AmazonRDS, so 4 charges are not in the total; add --service AmazonRDS to stackweight prices fetch aws
 ...
 Not priced:
   aws_db_instance.main: price_not_found: AmazonRDS {databaseEngine=PostgreSQL, ...} in eu-west-1
   aws_instance.api[0]: price_not_found: AmazonEC2 {capacitystatus=Used, instanceType=t4g.small, ...} in eu-west-1
+...
 ```
 
 `evaluate` and `load` print the same warnings. `compare` doesn't: it names what has no price in its last
@@ -332,6 +335,7 @@ adjustment.aws                                    AWS credit                    
 adjustment.aws                                    adjustment:discount                                 fixed        329.7702 USD       -32.98
 ...
 aws_instance.api[0]                               instance_hours                                      fixed            744 hour        33.48
+...
 aws_instance.api[0]                               adjustment:savings_plan                             fixed            372 hour        -4.52
 ...
 Total: 196.79 USD per month

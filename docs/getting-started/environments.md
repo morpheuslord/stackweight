@@ -64,6 +64,7 @@ aws_autoscaling_group.web  root_volumes    fixed      8 GB-month         0.70
 aws_autoscaling_group.web  cpu_credits     usage     0 vCPU-hour         0.00
 
 Total: 33.55 USD per month
+...
 ```
 
 With one:
@@ -76,6 +77,7 @@ aws_autoscaling_group.web  root_volumes    fixed     24 GB-month         2.11
 aws_autoscaling_group.web  cpu_credits     usage     0 vCPU-hour         0.00
 
 Total: 100.66 USD per month
+...
 ```
 
 `stackweight load` says it where it matters. This is a spike to eight times the load without a name:
@@ -96,6 +98,7 @@ The price is the same. The system now holds up to 1,920,000 users, up from 320,0
 A MONTH  WHAT                  WHY                WHERE
    0.00  web may grow further  max_size: 2 to 12  main.tf:13
    0.00  together
+...
 ```
 
 With two paths, `--env prod` reads both for production. An earlier version that did not have the
