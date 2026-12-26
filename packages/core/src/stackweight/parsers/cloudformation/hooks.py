@@ -233,6 +233,38 @@ def stream_enabled(properties: Properties) -> bool | None:
     return True if properties.get("StreamSpecification") is not None else None
 
 
+def global_table_indexes(properties: Properties) -> Any:  # noqa: ANN401
+    """A global table's indexes: they write at the table's settings, and read at a replica's."""
+    indexes = properties.get("GlobalSecondaryIndexes")
+    if not isinstance(indexes, list):
+        return indexes
+    replicas = _items(properties.get("Replicas"))
+    reads = {
+        str(i.get("IndexName")): i
+        for i in _items(replicas[0].get("GlobalSecondaryIndexes") if replicas else None)
+    }
+    out = []
+    for index in _items(indexes):
+        read = _get(reads.get(str(index.get("IndexName")), {}), "ReadProvisionedThroughputSettings")
+        found = {
+            "name": index.get("IndexName"),
+            "projection_type": _get(index, "Projection.ProjectionType"),
+            "read_capacity": _least(read, "Read"),
+            "write_capacity": _least(index.get("WriteProvisionedThroughputSettings"), "Write"),
+        }
+        out.append({k: v for k, v in found.items() if v is not None})
+    return out or None
+
+
+def _least(settings: Any, side: str) -> Any:  # noqa: ANN401
+    """Return the capacity that is always on: the fixed one, or the least a rule scales to."""
+    if not isinstance(settings, Mapping):
+        return settings
+    fixed = settings.get(f"{side}CapacityUnits")
+    scaled = _get(settings, f"{side}CapacityAutoScalingSettings.MinCapacity")
+    return cast_value(fixed if fixed is not None else scaled, "number")
+
+
 def _node_groups(properties: Properties) -> list[Any]:
     found = properties.get("NodeGroupConfiguration")
     return found if isinstance(found, list) else []
@@ -375,6 +407,7 @@ HOOKS: Final[dict[str, HookFunction]] = {
     "rds_engine": rds_engine,
     "rds_storage_type": rds_storage_type,
     "stream_enabled": stream_enabled,
+    "global_table_indexes": global_table_indexes,
     "node_groups": node_groups,
     "node_group_replicas": node_group_replicas,
     "versioning": versioning,

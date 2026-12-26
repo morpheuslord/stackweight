@@ -191,3 +191,35 @@ resource "aws_elasticache_replication_group" "g" {{
 }}
 """
     assert _lines(tmp_path, {"main.tf": text})["node_hours"].quantity == 730 * 3
+
+
+def test_a_global_table_reads_at_its_own_replicas_capacity(tmp_path: Path) -> None:
+    text = """
+Resources:
+  T:
+    Type: AWS::DynamoDB::GlobalTable
+    Properties:
+      BillingMode: PROVISIONED
+      WriteProvisionedThroughputSettings: &write
+        WriteCapacityAutoScalingSettings: {MinCapacity: 40, MaxCapacity: 80}
+      GlobalSecondaryIndexes:
+        - {IndexName: a, WriteProvisionedThroughputSettings: *write}
+        - {IndexName: b, WriteProvisionedThroughputSettings: *write}
+      Replicas:
+        - Region: us-east-1
+          ReadProvisionedThroughputSettings: {ReadCapacityUnits: 900}
+        - Region: ap-south-1
+          ReadProvisionedThroughputSettings:
+            ReadCapacityAutoScalingSettings: {MinCapacity: 50, MaxCapacity: 80}
+          GlobalSecondaryIndexes:
+            - {IndexName: b, ReadProvisionedThroughputSettings: {ReadCapacityUnits: 30}}
+"""
+    stack = parse(tmp_path, {"template.yaml": text})
+    (table,) = stack.resources
+    found = {k: v.value for k, v in table.attributes.items()}
+    assert (found["read_capacity"], found["write_capacity"]) == (50, 40)
+    assert found["replica"] == [{"region_name": "us-east-1"}]
+    assert found["global_secondary_index"] == [
+        {"name": "a", "write_capacity": 40},
+        {"name": "b", "write_capacity": 40, "read_capacity": 30},
+    ]

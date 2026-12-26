@@ -157,6 +157,7 @@ types:
       name: TableName
       billing_mode: BillingMode
       # Capacity of a global table follows its scaling settings; the least is what is always on.
+      # The replica in the table's own region comes first.
       read_capacity:
         from:
           - Replicas.0.ReadProvisionedThroughputSettings.ReadCapacityUnits
@@ -168,9 +169,7 @@ types:
       table_class: Replicas.0.TableClass
       # The table's own region is taken out again once the region is known.
       replica: {each: Replicas, object: {region_name: Region}}
-      global_secondary_index:
-        each: GlobalSecondaryIndexes
-        object: {name: IndexName, projection_type: Projection.ProjectionType}
+      global_secondary_index: {hook: global_table_indexes, reads: [GlobalSecondaryIndexes, Replicas]}
       point_in_time_recovery:
         object:
           enabled:
