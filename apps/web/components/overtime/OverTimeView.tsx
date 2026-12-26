@@ -493,7 +493,12 @@ function Latency({ evaluation }: { evaluation: Evaluation }) {
         </h2>
         <span className="text-caption text-ink-3">95 of 100 are faster than this</span>
       </div>
-      <div className="relative overflow-x-auto">
+      <div
+        className="relative overflow-x-auto"
+        role="region"
+        aria-label="How long answers take, table"
+        tabIndex={0}
+      >
         <table className="sw-table compact">
           <thead>
             <tr>

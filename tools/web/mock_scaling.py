@@ -42,6 +42,10 @@ SERVICES: Final = (
     "search", "stock",
 )  # fmt: skip
 
+_LONG: Final = 50
+"""Figures that make a list a series over the time."""
+_EXACT: Final = 1000.0
+"""Moments in seconds stay as they are."""
 _HEAD: Final = """
 provider "aws" { region = "us-east-1" }
 resource "aws_vpc" "main" { cidr_block = "10.0.0.0/16" }
@@ -133,7 +137,7 @@ def fleet(folder: Path) -> tuple[Path, str]:
         "version: 1\n\ndrivers:\n  users: {kind: count, value: 200000, unit: users}\n"
         "  calls_per_user: {kind: rate, value: 12, per: users, every: day}\n"
         f"  peak_factor: {{kind: count, value: 3}}\n\nactions:{actions}\n"
-        "load_profile: {kind: day, peak: 3, trough: 0.2, peak_hour: 20, step: 15m}\n"
+        "load_profile: {kind: day, peak: 3, trough: 0.2, peak_hour: 20}\n"
     )
     return folder, load
 
@@ -165,8 +169,19 @@ def build(folder: Path, definitions: str) -> dict[str, object]:
     }
 
 
+def _short(value: object) -> object:
+    """Return the long series of a result with four digits, which is all a chart can show."""
+    if isinstance(value, dict):
+        return {k: _short(v) for k, v in value.items()}
+    if isinstance(value, list):
+        if len(value) >= _LONG and all(isinstance(v, float) for v in value):
+            return [float(f"{v:.4g}") if v < _EXACT else v for v in value]
+        return [_short(v) for v in value]
+    return value
+
+
 def _write(name: str, built: dict[str, object]) -> None:
-    text = json.dumps(built, separators=(",", ":"))
+    text = json.dumps(_short(built), separators=(",", ":"))
     (MOCKS / name).write_text(SNAPSHOT_ID.sub(r"\1-example", text) + "\n", encoding="utf-8")
 
 
