@@ -56,7 +56,7 @@ EXPECTED = {
     ("aws_kinesis_stream.p", "shard_hours"): "51.10",  # 4 x 730 x 0.0175
     ("aws_kinesis_stream.p", "payload_units"): "1.85",  # each record is under 25 KB
     ("aws_kinesis_stream.od", "stream_hours"): "37.74",
-    ("aws_kinesis_stream.od", "data_in"): "10.23",
+    ("aws_kinesis_stream.od", "data_in"): "19.51",  # 1,074 bytes are 2 KB
     ("aws_kinesis_stream.od", "data_out"): "10.34",
     # 100 million records of about 1 KB are billed as 5 KB each: 476.84 GB at 0.034
     ("aws_kinesis_firehose_delivery_stream.f", "data_ingested"): "16.21",

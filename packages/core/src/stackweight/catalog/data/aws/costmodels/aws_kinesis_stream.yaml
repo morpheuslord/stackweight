@@ -74,8 +74,10 @@ components:
   - id: data_in
     unit: GB
     unit_bytes: 1073741824
-    quantity: "usage.received_bytes_per_month / unit_bytes"
+    # Each record is rounded up to 1 KB.
+    quantity: "(has(usage.messages_per_month) && usage.messages_per_month > 0.0 ? usage.messages_per_month * 1024.0 * double(int((usage.received_bytes_per_month / usage.messages_per_month + 1023.0) / 1024.0)) : usage.received_bytes_per_month) / unit_bytes"
     usage_keys: [received_bytes_per_month]
+    optional_usage_keys: [messages_per_month]
     when: "has(attrs.stream_mode_details) && size(attrs.stream_mode_details) > 0 && attrs.stream_mode_details[0].stream_mode == 'ON_DEMAND'"
     filters_checked: 2026-12-24
     price:

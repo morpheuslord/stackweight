@@ -315,7 +315,7 @@ resource "aws_kinesis_stream" "d" {
             ("aws_kinesis_stream.s", "extended_retention"): "58.40",
             ("aws_kinesis_stream.s", "long_term_retention"): "2.30",
             ("aws_kinesis_stream.d", "stream_hours"): "29.20",
-            ("aws_kinesis_stream.d", "data_in"): "8.00",
+            ("aws_kinesis_stream.d", "data_in"): "8.01",  # 104.9 KB each, billed as 105
             ("aws_kinesis_stream.d", "on_demand_retention"): "1.00",
         },
         {
