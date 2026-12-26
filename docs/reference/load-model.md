@@ -153,16 +153,17 @@ the code can't. The result names it for every group (`balancing`, and `stackweig
 | Application load balancer | Algorithm, stickiness, slow start, deregistration delay, health check, cross-zone per target group | Each instance in turn, all zones; checks every 30 s, out after 2 failed ones |
 | Network load balancer | Cross-zone, stickiness by address, health check, delay | Any instance of its own zone, by a hash of the connection |
 | Classic load balancer | Protocol, cross-zone, draining, stickiness policies, health check | The instance with the fewest requests for HTTP, in turn for connections |
-| Google backend service | Locality policy, session affinity, health check, draining | Each instance in turn |
+| Google backend service | Locality policy, session affinity, health check, draining | Each instance in turn; a network load balancer picks by a hash of the connection |
 | Azure Load Balancer | Distribution mode, probe | A hash of the connection |
 | Azure Application Gateway | Cookie affinity, draining, probe, capacity | Each server in turn |
 | Kubernetes Service | Session affinity, readiness probe, grace period, gRPC ports | Any pod at random |
 | ingress-nginx | `load-balance`, `upstream-hash-by`, `affinity` and `service-upstream` annotations | Each pod in turn; another pod is tried when one doesn't answer |
 | Ingress of an application load balancer | Target type, target group attributes | With target type `instance` any pod, with `ip` each in turn |
-| Istio and Linkerd, switched on for the pods | Labels and annotations of the pods | The better of two pods: two different ones for Linkerd, two draws that may give the same pod for Istio |
+| Istio and Linkerd, switched on for the pods | Labels and annotations of the pods, a DestinationRule's `loadBalancer` | The better of two pods: two different ones for Linkerd, two draws that may give the same pod for Istio |
+| Gateway API | The Gateway's class | Each pod in turn with Traefik, HAProxy, Contour and GKE, any pod with others |
 
 What can't be followed is named in the result, with the reason: `externalTrafficPolicy: Local`,
-`trafficDistribution`, an ingress controller that isn't in the table.
+`trafficDistribution`, an ingress or gateway controller that isn't in the table.
 
 **The queue at an instance.** Compared with requests handed out at random:
 
