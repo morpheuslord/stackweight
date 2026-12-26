@@ -156,3 +156,13 @@ def test_chance_does_not_hide_a_load_that_is_gone() -> None:
         scaler.arrive(n * 15.0, 15.0)
         scaler.observe(n * 15.0 + 15.0, 15.0, 100.0 / scaler.ready, 0.12)
     assert scaler.ready == 3
+
+
+def test_half_as_many_more_is_rounded_up() -> None:
+    """A group of three on Google Cloud gets two more, never one and a half."""
+    rule = replace(RULE, delay=0.0, points_out=1, burst_out=(1.0, 0.5))
+    scaler = Scaler(rule, 60.0, 3)
+    for n in range(5):
+        scaler.arrive(n * 60.0, 60.0)
+        scaler.observe(n * 60.0 + 60.0, 60.0, 100.0)
+    assert scaler.changes[0].after == 5

@@ -763,7 +763,8 @@ class Scaler:
             if adds and rule.burst_out is not None:
                 count, share = rule.burst_out
                 periods = max(1.0, 60.0 / rule.period) if rule.period > 15 else 1.0
-                return min(after, current + max(count, current * share) * periods)
+                most = current + max(count, current * share) * periods
+                return min(after, math.ceil(most - 1e-6) if self.whole else most)
             return after
         longest = max(limit.seconds for limit in (*own.out_limits, *own.in_limits))
         while self._events and self._events[0][0] <= now - longest:
