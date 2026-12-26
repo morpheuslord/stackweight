@@ -51,6 +51,7 @@ class Task(BaseModel):
         no_log: Whether the task hides what it does (``no_log``).
         register_as: Variable the task's result is registered as (``register``).
         module_defaults: ``module_defaults`` of the play, blocks and task, merged.
+        tags: Tags of the task and of what it is in; one with ``never`` runs only when asked for.
         role: The role the task belongs to, if any.
         section: Where the task sits in its play.
         origin: File and line of the task.
@@ -73,6 +74,7 @@ class Task(BaseModel):
     register_as: str | None = None
     no_log: bool = False
     module_defaults: Variables = Field(default_factory=dict)
+    tags: frozenset[str] = frozenset()
     role: str | None = None
     section: Section = "tasks"
     origin: Origin
@@ -91,6 +93,7 @@ class RoleRef(BaseModel):
     params: Variables = Field(default_factory=dict)
     vars: Variables = Field(default_factory=dict)
     when: list[Any] = Field(default_factory=list)
+    tags: frozenset[str] = frozenset()
 
 
 class Role(BaseModel):
@@ -124,7 +127,8 @@ class Play(BaseModel):
 
     ``tasks`` holds pre_tasks, tasks and post_tasks in order; the parser runs the roles after
     the pre_tasks, as Ansible does. ``nearby`` holds the variables next to the playbook that was
-    started, when that is not the Ansible root.
+    started, when that is not the Ansible root. ``when`` and ``tags`` are those of the play and of
+    the ``import_playbook`` that brought it in.
     """
 
     model_config = _CONFIG
@@ -132,7 +136,9 @@ class Play(BaseModel):
     name: str | None = None
     hosts: str
     vars: Variables = Field(default_factory=dict)
-    vars_files: list[str] = Field(default_factory=list)
+    vars_files: list[str | list[str]] = Field(default_factory=list)
+    when: list[Any] = Field(default_factory=list)
+    tags: frozenset[str] = frozenset()
     roles: list[RoleRef] = Field(default_factory=list)
     tasks: list[Task] = Field(default_factory=list)
     collections: list[str] = Field(default_factory=list)

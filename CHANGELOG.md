@@ -242,6 +242,10 @@ Loads over time and the distribution of requests, found by playing thousands of 
   module reads them. A database in two zones was priced as one.
 - Ansible: a list or a number between `{% if %}` and `{% endif %}`, or before a line end (`loop: |`), stays one and
   is not text; `default(omit)` leaves out a setting inside a list or a map too, such as the `iops` of a volume.
+- Ansible: what does not run makes nothing: tasks, blocks and roles tagged `never`, those with `check_mode: true`,
+  what comes after `meta: end_play` or `end_role`, and a playbook whose `import_playbook` has a `when` that is
+  not met. Its `vars` count, and so do the defaults of `vars_prompt` and a list of names in `vars_files`. A
+  cloud module in a handler gets a warning.
 - Ansible: the inventory and the roles are also found next to a folder of playbooks, without an `ansible.cfg`.
 
 ## [1.0.2] - 2026-12-26

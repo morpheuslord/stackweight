@@ -205,6 +205,7 @@ def task_variables(
 
 def _magic(inventory: Inventory, host: str, groups: list[str]) -> dict[str, Any]:
     return {
+        "ansible_check_mode": False,
         "inventory_hostname": host,
         "inventory_hostname_short": host.split(".", 1)[0],
         "group_names": sorted(g for g in groups if g not in ("all", "ungrouped")),

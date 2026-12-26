@@ -13,6 +13,7 @@ points at that resource. See :mod:`.linking`.
 
 from __future__ import annotations
 
+import os
 import re
 from collections import ChainMap
 from collections.abc import Callable, Iterable, Iterator, Mapping
@@ -54,6 +55,15 @@ MAX_INCLUDES = 2_000
 
 _SLUG = re.compile(r"[^a-z0-9]+")
 _ROLE_TASKS = frozenset({"include_role", "import_role"})
+_ENDS_PLAY = frozenset({"end_play", "end_host", "end_batch"})
+
+
+class _Ended(Exception):
+    """A ``meta`` task ended its play (``end_play``, ``end_host``) or its role (``end_role``)."""
+
+    def __init__(self, *, role: bool) -> None:
+        super().__init__()
+        self.role = role
 
 
 @dataclass(frozen=True, slots=True)
@@ -65,17 +75,19 @@ class _Around:
     block_vars: Mapping[str, Any] = field(default_factory=dict)
     when: tuple[Any, ...] = ()
     module_defaults: Mapping[str, Any] = field(default_factory=dict)
+    tags: frozenset[str] = frozenset()
     depth: int = 0
 
     def give(self, task: Task) -> Task:
         """Return ``task`` with what it takes from around it."""
-        if not (self.params or self.block_vars or self.when or self.module_defaults):
+        if not (self.params or self.block_vars or self.when or self.module_defaults or self.tags):
             return task
         return task.model_copy(
             update={
                 "include_params": {**self.params, **task.include_params},
                 "block_vars": {**self.block_vars, **task.block_vars},
                 "when": [*self.when, *task.when],
+                "tags": self.tags | task.tags,
                 "module_defaults": {**self.module_defaults, **task.module_defaults},
             }
         )
@@ -206,12 +218,15 @@ class _Run:
         ]
         inside = [task for use in uses for task in use.role.tasks]
         ctx.shown = [*uses, *self._imported([*inside, *play.tasks], set())]
-        plain = _Around()
-        self._tasks(ctx, sections["pre_tasks"], plain)
-        for use in uses:
-            self._role(ctx, use, _Around(module_defaults=play.module_defaults))
-        self._tasks(ctx, sections["tasks"], plain)
-        self._tasks(ctx, sections["post_tasks"], plain)
+        plain = _Around(when=tuple(play.when), tags=play.tags)
+        try:
+            self._tasks(ctx, sections["pre_tasks"], plain)
+            for use in uses:
+                self._role(ctx, use, replace(plain, module_defaults=play.module_defaults))
+            self._tasks(ctx, sections["tasks"], plain)
+            self._tasks(ctx, sections["post_tasks"], plain)
+        except _Ended:
+            return
 
     def _imported(self, tasks: Iterable[Task], seen: set[str]) -> Iterator[RoleUse]:
         """Yield the roles that tasks import, whose variables the whole play sees."""
@@ -229,18 +244,18 @@ class _Run:
     def _vars_files(self, play: Play, host: str) -> list[Mapping[str, Any]]:
         loaded: list[Mapping[str, Any]] = []
         probe = Task(module="ansible.builtin.debug", origin=play.origin)
+        here = Path(play.origin.file).parent
         for entry in play.vars_files:
-            name: Rendered = entry
-            if is_template(entry):
-                variables = task_variables(self.project, play, probe, host, self.extra_vars)
-                name = self.templar.render(entry, variables)
-                if isinstance(name, str):
-                    name = (Path(play.origin.file).parent / name).as_posix()
-            data = (
-                load_vars_file(self.project, self.stack_root, name)
-                if isinstance(name, str)
-                else None
+            variables = task_variables(
+                self.project, play, probe, host, self.extra_vars, vars_files=loaded
             )
+            data = None
+            for written in entry if isinstance(entry, list) else [entry]:  # the first there is
+                name = self.templar.render(written, variables)
+                for path in (here / name, here / "vars" / name) if isinstance(name, str) else ():
+                    if data is None:
+                        place = os.path.normpath(path).replace(os.sep, "/")
+                        data = load_vars_file(self.project, self.stack_root, place)
             if data is None:
                 self._warn(
                     "ansible_vars_file_missing", f"vars file {entry} was not read", play.origin
@@ -263,13 +278,20 @@ class _Run:
         for needed in use.dependencies(self.project):
             self._role(ctx, needed, replace(around, depth=around.depth + 1))
         when = (*around.when, *use.conditions())
-        self._tasks(ctx, use.role.tasks, replace(around, use=use, when=when))
+        tags = around.tags.union(*(u.ref.tags for u in (*use.chain, use)))
+        try:
+            self._tasks(ctx, use.role.tasks, replace(around, use=use, when=when, tags=tags))
+        except _Ended as ended:
+            if not ended.role:
+                raise
 
     def _tasks(self, ctx: _PlayContext, tasks: Iterable[Task], around: _Around) -> None:
         for task in tasks:
             self._task(ctx, around.give(task), around)
 
     def _task(self, ctx: _PlayContext, task: Task, around: _Around) -> None:
+        if "never" in task.tags and "always" not in task.tags:
+            return  # runs only when its tags are asked for
         variables = task_variables(
             self.project,
             ctx.play,
@@ -286,6 +308,8 @@ class _Run:
         if short in _ROLE_TASKS or task.included is not None:
             self._include(ctx, task, variables, around)
             return
+        if short == "meta":
+            self._meta(task, variables, around)
         name = self._slug(ctx.stem, task)
         prefix = f"{ADDRESS_PREFIX}{ctx.stem}.{name}"
         outcome = self.runner.run(task, variables, address_prefix=prefix, name=name)
@@ -315,6 +339,15 @@ class _Run:
         ctx.facts.set.update(hidden_variables(outcome.facts))
         if task.register_as and outcome.registered is not None:
             ctx.facts.set[task.register_as] = outcome.registered
+
+    def _meta(self, task: Task, variables: Mapping[str, Any], around: _Around) -> None:
+        """End the play or the role when a task is sure to say so."""
+        what = str(task.args.get("_raw_params", ""))
+        ends_role = what == "end_role" and around.use is not None
+        if not ends_role and what not in _ENDS_PLAY:
+            return
+        if any(once.when is None for once in self.runner.passes(task, variables)):
+            raise _Ended(role=ends_role)
 
     def _slug(self, stem: str, task: Task) -> str:
         base = slug(task.name or task.module.rsplit(".", 1)[-1])
@@ -371,6 +404,7 @@ class _Run:
             block_vars=block_vars,
             when=when,
             module_defaults=task.module_defaults,
+            tags=task.tags if task.module.endswith("import_role") else frozenset(),
             depth=around.depth + 1,
         )
 

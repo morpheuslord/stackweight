@@ -76,6 +76,8 @@ class TaskContext:
     when: tuple[Any, ...] = ()
     block_vars: Mapping[str, Any] = field(default_factory=dict)
     module_defaults: Mapping[str, Any] = field(default_factory=dict)
+    tags: frozenset[str] = frozenset()
+    check_mode: object = None
     depth: int = 0
 
 
@@ -158,6 +160,8 @@ class TaskFlattener:
                 base=ctx.base,
                 role=ctx.role,
                 collections=ctx.collections,
+                tags=ctx.tags,
+                check_mode=ctx.check_mode,
                 depth=ctx.depth + 1,
             )
             return [task.model_copy(update={"included": self.flatten(items, own)})]
@@ -167,7 +171,9 @@ class TaskFlattener:
             base=ctx.base,
             role=ctx.role,
             collections=ctx.collections,
-            when=(*ctx.when, *task.when),
+            when=tuple(task.when),
+            tags=task.tags,
+            check_mode=ctx.check_mode,
             block_vars={**ctx.block_vars, **task.vars},
             module_defaults=ctx.module_defaults,
             depth=ctx.depth + 1,
@@ -200,6 +206,8 @@ class TaskFlattener:
         control = item.get("loop_control")
         control = control if isinstance(control, dict) else {}
         defaults = {**ctx.module_defaults, **_mapping(item.get("module_defaults"))}
+        # In check mode a module says what it would do, and does not do it.
+        only_checks = str(item.get("check_mode", ctx.check_mode)).lower() in ("true", "yes", "on")
         return Task(
             name=str(item["name"]) if item.get("name") is not None else None,
             module=fqcn,
@@ -208,7 +216,8 @@ class TaskFlattener:
             loop_kind=loop_kind,
             loop_var=str(control.get("loop_var") or "item"),
             index_var=str(control["index_var"]) if control.get("index_var") else None,
-            when=[*ctx.when, *_conditions(item.get("when"))],
+            when=[*ctx.when, *_conditions(item.get("when")), *([False] if only_checks else [])],
+            tags=ctx.tags | read_tags(item.get("tags")),
             vars=_mapping(item.get("vars")),
             block_vars=dict(ctx.block_vars),
             register_as=str(item["register"]) if item.get("register") else None,
@@ -262,6 +271,8 @@ def _inherit(ctx: TaskContext, block: dict[str, Any]) -> TaskContext:
         role=ctx.role,
         collections=(*_strings(block.get("collections")), *ctx.collections),
         when=(*ctx.when, *_conditions(block.get("when"))),
+        tags=ctx.tags | read_tags(block.get("tags")),
+        check_mode=block.get("check_mode", ctx.check_mode),
         block_vars={**ctx.block_vars, **_mapping(block.get("vars"))},
         module_defaults={**ctx.module_defaults, **_mapping(block.get("module_defaults"))},
         depth=ctx.depth,
@@ -286,6 +297,11 @@ def _conditions(value: object) -> list[Any]:
     if isinstance(value, list):
         return list(value)
     return [value]
+
+
+def read_tags(value: object) -> frozenset[str]:
+    """Return the names in a ``tags`` keyword: a list, or text with commas."""
+    return frozenset(tag.strip() for text in _strings(value) for tag in text.split(","))
 
 
 def _strings(value: object) -> tuple[str, ...]:

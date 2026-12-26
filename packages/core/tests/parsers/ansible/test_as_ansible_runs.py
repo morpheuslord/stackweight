@@ -85,6 +85,7 @@ def test_a_folder_of_group_vars_hides_the_file_of_the_same_name(tmp_path: Path) 
 
 TASKS = "- hosts: localhost\n  tasks:\n"
 MAKES = "- {" + BUCKET + "}\n"
+LATE = "- amazon.aws.s3_bucket: {name: z}\n"
 
 
 def test_the_variables_of_a_role_are_seen_by_the_whole_play(tmp_path: Path) -> None:
@@ -356,3 +357,84 @@ def test_the_inventory_and_roles_next_to_the_folder_of_the_playbooks(tmp_path: P
     parse(tmp_path, files)
     stack = AnsibleParser().parse_root_with_files(tmp_path / "playbooks", tmp_path, options).stack
     assert buckets(stack) == ["default"]
+
+
+@pytest.mark.parametrize(
+    ("tasks", "expected"),
+    [
+        ("- {amazon.aws.s3_bucket: {name: a}, tags: never}", []),
+        ("- {amazon.aws.s3_bucket: {name: a}, tags: [never, always]}", ["a"]),
+        ("- {amazon.aws.s3_bucket: {name: a}, tags: 'infra, more'}", ["a"]),
+        ("- {tags: [never], block: [{amazon.aws.s3_bucket: {name: a}}]}", []),
+        ("- {amazon.aws.s3_bucket: {name: a}, check_mode: true}", []),
+        ("- {check_mode: yes, block: [{amazon.aws.s3_bucket: {name: a}}]}", []),
+        (
+            "- {check_mode: yes, block: [{amazon.aws.s3_bucket: {name: a}, check_mode: no}]}",
+            ["a"],
+        ),
+        ("- {amazon.aws.s3_bucket: {name: a}, when: not ansible_check_mode}", ["a"]),
+        ("- meta: end_play\n- {amazon.aws.s3_bucket: {name: a}}", []),
+        ("- {meta: end_host, when: env == 'dev'}\n- {amazon.aws.s3_bucket: {name: a}}", ["a"]),
+        ("- {meta: end_play, when: other}\n- {amazon.aws.s3_bucket: {name: a}}", ["a"]),
+        ("- meta: flush_handlers\n- {amazon.aws.s3_bucket: {name: a}}", ["a"]),
+    ],
+)
+def test_what_does_not_run_makes_nothing(tmp_path: Path, tasks: str, expected: list[str]) -> None:
+    site = "- hosts: localhost\n  vars: {env: prod}\n  tasks:\n" + "".join(
+        f"    {line}\n" for line in tasks.splitlines()
+    )
+    assert buckets(parse(tmp_path, {"site.yml": site})) == expected
+
+
+def test_a_role_that_ends_and_roles_that_never_run(tmp_path: Path) -> None:
+    files = {
+        "site.yml": (
+            "- hosts: localhost\n  roles: [{role: named, v: a}, {role: named, v: b, tags: never}]\n"
+            "  tasks:\n    - {import_role: {name: named}, vars: {v: c}, tags: never}\n"
+            "    - {include_role: {name: named}, vars: {v: d}}\n    - meta: end_play\n"
+            "- hosts: localhost\n  tasks:\n    - amazon.aws.s3_bucket: {name: next}\n"
+        ),
+        "roles/named/tasks/main.yml": f"{MAKES}- meta: end_role\n{LATE}",
+    }
+    assert sorted(map(str, buckets(parse(tmp_path, files)))) == ["a", "d", "next"]
+
+
+def test_an_imported_playbook_takes_conditions_and_variables(tmp_path: Path) -> None:
+    files = {
+        "site.yml": (
+            "- {import_playbook: more.yml, when: big | bool, vars: {v: given}}\n"
+            "- {import_playbook: other.yml, tags: [never]}\n"
+        ),
+        "more.yml": f"- hosts: localhost\n  vars: {{v: own}}\n  tasks:\n    - {BUCKET}\n",
+        "other.yml": "- hosts: localhost\n  tasks:\n    - amazon.aws.s3_bucket: {name: other}\n",
+    }
+    assert buckets(parse(tmp_path, files, big="yes")) == ["given"]
+    assert buckets(parse(tmp_path, files, big="no")) == []
+
+
+def test_prompts_and_lists_of_variable_files(tmp_path: Path) -> None:
+    files = {
+        "site.yml": (
+            "- hosts: localhost\n  vars_prompt:\n    - {name: env, default: prod}\n"
+            "    - {name: asked, prompt: which}\n"
+            "  vars_files: [first.yml, ['none.yml', '{{ kind }}-{{ env }}.yml', first.yml]]\n"
+            "  tasks:\n    - " + BUCKET + "\n"
+        ),
+        "first.yml": "{kind: web, v: first}\n",
+        "vars/web-prod.yml": "v: second\n",
+    }
+    stack = parse(tmp_path, files)
+    assert buckets(stack) == ["second"] and stack.warnings == []
+
+
+def test_a_cloud_module_in_a_handler_is_told(tmp_path: Path) -> None:
+    files = {
+        "site.yml": (
+            "- hosts: localhost\n  roles: [named]\n  handlers:\n"
+            "    - {name: h, amazon.aws.s3_bucket: {name: a}}\n    - {name: i, service: name=x}\n"
+        ),
+        "roles/named/handlers/main.yml": "- amazon.aws.ec2_instance: {name: b}\n",
+    }
+    stack = parse(tmp_path, files)
+    assert stack.resources == []
+    assert [w.what for w in stack.warnings] == ["amazon.aws.ec2_instance", "amazon.aws.s3_bucket"]

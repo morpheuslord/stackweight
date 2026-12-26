@@ -170,7 +170,9 @@ scenario or a load definition.
   `group/aws`), roles with their dependencies, `include_role` and `import_role` (with
   `tasks_from`, `vars_from`, `defaults_from` and `public`), and `import_tasks` and
   `include_tasks` with a plain file name. A loop on an include runs it once for each item.
-- Tasks with `state: absent` remove something, so they make no resource.
+- Tasks with `state: absent` remove something, so they make no resource. Tasks tagged `never`, tasks with
+  `check_mode: true` and what comes after `meta: end_play` do not run, so they make none either.
+- Handlers and `rescue` sections are not run. A cloud module in a handler gets a warning.
 - Files encrypted with Ansible Vault are not read; values that depend on them stay unknown.
 - Variables with a secret's name, such as `db_password`, are shown as `***`, and so is the
   environment of a task with `no_log`. See

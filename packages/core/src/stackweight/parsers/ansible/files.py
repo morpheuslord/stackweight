@@ -51,6 +51,12 @@ class FileReader:
             StackWarning(code=code, message=message, origin=origin, what=what)
         )
 
+    def missing(self, message: str, origin: Origin, what: str) -> None:
+        """Record tasks that are in no figure."""
+        self.project.warnings.append(
+            StackWarning(code="ansible_tasks_missing", message=message, origin=origin, what=what)
+        )
+
     def load(self, path: Path) -> Any:  # noqa: ANN401
         """Load ``path`` as YAML, or return ``None`` with a warning."""
         resolved = self.inside(path)

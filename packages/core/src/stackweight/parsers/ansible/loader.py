@@ -24,9 +24,10 @@ from stackweight.parsers.ansible.models import (
     RoleRef,
     Section,
     Task,
+    with_text_names,
 )
 from stackweight.parsers.ansible.roles import FROM_FILES, role_key
-from stackweight.parsers.ansible.tasks import TaskContext, TaskFlattener
+from stackweight.parsers.ansible.tasks import TaskContext, TaskFlattener, read_tags
 from stackweight.parsers.ansible.templating import is_template
 from stackweight.yamlsafe import MAX_YAML_BYTES
 
@@ -223,12 +224,14 @@ class _ProjectLoader:
         for item in data:
             target = next((item[k] for k in _IMPORT_PLAYBOOK if k in item), None)
             if target is not None:
-                plays.extend(self._import(path, str(target), depth, seen))
+                plays.extend(self._import(path, str(target), depth, seen, item))
                 continue
             plays.append(self._play(path, rel, item))
         return plays
 
-    def _import(self, path: Path, target: str, depth: int, seen: set[Path]) -> list[Play]:
+    def _import(
+        self, path: Path, target: str, depth: int, seen: set[Path], item: dict[str, Any]
+    ) -> list[Play]:
         rel = self.reader.rel(path)
         if "{{" in target:
             self.reader.warn(
@@ -249,7 +252,13 @@ class _ProjectLoader:
         if not _is_playbook(data):
             self.reader.warn("ansible_import_skipped", f"import {target} is not a playbook", rel)
             return []
-        return self._plays(resolved, data, depth + 1, seen | {resolved})
+        plays = self._plays(resolved, data, depth + 1, seen | {resolved})
+        given = item["vars"] if isinstance(item.get("vars"), dict) else {}
+        for play in plays:
+            play.vars = {**play.vars, **with_text_names(given)}
+            play.when = [*_as_list(item.get("when")), *play.when]
+            play.tags |= read_tags(item.get("tags"))
+        return plays
 
     def _play(self, path: Path, rel: str, item: dict[str, Any]) -> Play:
         line = getattr(item, "line", None)
@@ -268,21 +277,30 @@ class _ProjectLoader:
                 base=os.path.dirname(rel),
                 collections=collections,
                 module_defaults=defaults,
+                check_mode=item.get("check_mode"),
             )
             tasks.extend(self.flattener.flatten(item.get(section), ctx))
+            if section == "tasks":
+                self._handlers(item.get("handlers"), ctx)
         roles = [r for r in (_role_ref(e) for e in _listed(item.get("roles"))) if r is not None]
         for ref in roles:
             self._role(ref.name, path.parent)
         self._task_roles(tasks, path.parent)
-        vars_files = [
-            str(f) if "{{" in str(f) else _join(rel, str(f))
-            for f in _as_list(item.get("vars_files"))
-        ]
+        prompts = {
+            str(asked["name"]): asked["default"]
+            for asked in _listed(item.get("vars_prompt"))
+            if isinstance(asked, dict) and "name" in asked and asked.get("default") is not None
+        }
+        given = item["vars"] if isinstance(item.get("vars"), dict) else {}
         return Play(
             name=str(item["name"]) if item.get("name") else None,
             hosts=str(hosts),
-            vars=dict(item["vars"]) if isinstance(item.get("vars"), dict) else {},
-            vars_files=vars_files,
+            vars={**given, **prompts},
+            vars_files=[
+                [str(f) for f in names] if isinstance(names, list) else str(names)
+                for names in _as_list(item.get("vars_files"))
+            ],
+            tags=read_tags(item.get("tags")),
             roles=roles,
             tasks=tasks,
             collections=list(collections),
@@ -291,6 +309,13 @@ class _ProjectLoader:
         )
 
     # roles and includes
+
+    def _handlers(self, items: object, ctx: TaskContext) -> None:
+        """Tell of cloud modules in handlers, which run only after a change and are not read."""
+        for task in self.flattener.flatten(items, ctx):
+            if task.module in self.flattener.known:
+                message = f"handlers are not run, so what {task.module} makes is not counted"
+                self.reader.missing(message, task.origin, task.module)
 
     def _task_roles(self, tasks: Iterable[Task], base: Path) -> None:
         """Load the roles that tasks include or import."""
@@ -337,6 +362,10 @@ class _ProjectLoader:
                 ctx = TaskContext(file=rel, section="roles", base=home, role=key)
                 role.tasks = self.flattener.flatten(data, ctx)
                 break
+        for main in ("main.yml", "main.yaml"):
+            rel = f"{role.path}/handlers/{main}"
+            ctx = TaskContext(file=rel, section="roles", base=f"{role.path}/tasks", role=key)
+            self._handlers(self.reader.load(directory / "handlers" / main), ctx)
         for dep in role.dependencies:
             self._role(dep.name, base)
         self._task_roles(role.tasks, base)
@@ -426,12 +455,12 @@ def _role_ref(entry: object) -> RoleRef | None:
         return None
     params = {str(k): v for k, v in entry.items() if k not in _ROLE_KEYWORDS}
     own = entry.get("vars")
-    when = entry.get("when")
     return RoleRef(
         name=name,
         params=params,
         vars=own if isinstance(own, dict) else {},
-        when=when if isinstance(when, list) else [when] if when is not None else [],
+        when=_as_list(entry.get("when")),
+        tags=read_tags(entry.get("tags")),
     )
 
 
@@ -443,7 +472,3 @@ def _as_list(value: object) -> list[Any]:
     if value is None:
         return []
     return value if isinstance(value, list) else [value]
-
-
-def _join(including: str, name: str) -> str:
-    return os.path.normpath(Path(including).parent / name).replace(os.sep, "/")
