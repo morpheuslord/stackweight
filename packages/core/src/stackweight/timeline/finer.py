@@ -5,25 +5,36 @@ reading, and what waits meanwhile decides how long answers take. So where a grou
 is longer than two minutes, and while its load or its count moves none is much longer than the
 time between two looks at a metric. The figures of a step are then those of its parts: averages
 for rates and times, the most for what is paid at once.
+
+The other way round, a few steps are played as one while nothing is near a limit and the load
+hardly changes. What lies between two of them is then on the line that joins them.
 """
 
 from __future__ import annotations
 
 import math
-from collections.abc import Callable, Sequence
-from typing import TYPE_CHECKING, Final
+from collections.abc import Callable, Iterator, Sequence
+from itertools import accumulate
+from typing import TYPE_CHECKING, Any, Final
 
 from stackweight.timeline.profiles import Curve
 
 if TYPE_CHECKING:
     from stackweight.timeline.simulate import Series
 
-__all__ = ["CALM_S", "MOVING_S", "Rows", "join_parts", "rows_of"]
+__all__ = ["CALM_S", "MOVING_S", "STILL_S", "Rows", "alike", "join_parts", "rows_of", "spread_out"]
 
 CALM_S: Final = 120.0
 """The longest part while nothing changes: that of a week without a step of its own."""
 MOVING_S: Final = 20.0
 """The longest one while the load or the count of a group moves."""
+STILL_S: Final = 300.0
+"""The longest that steps make together where no group scales either."""
+_ALIKE: Final = 0.02
+"""How far the load of such steps may be apart. A queue at 85% that gets 1% more is 7% longer; the
+line between two points is within 0.2% of it."""
+_FAR: Final = 0.05
+"""Steps whose load is further apart than this are not joined by a line."""
 
 type Rows = tuple[tuple[float, ...], ...]
 """The multipliers of one step: for each of its parts, one figure per action."""
@@ -37,6 +48,77 @@ def rows_of(curves: Sequence[Curve], n: int) -> Rows:
         for c in curves
     ]
     return tuple(zip(*columns, strict=True)) or ((),) * most
+
+
+def alike(rows: Sequence[Rows], n: int, most: int) -> int:
+    """Return how many steps from ``n`` on have about the same load, ``most`` at the most."""
+    first, count = rows[n][0], 1
+    while count < most and n + count < len(rows):
+        for part in rows[n + count]:
+            for a, b in zip(part, first, strict=True):
+                if abs(a - b) > _ALIKE * b:
+                    return count
+        count += 1
+    return count
+
+
+def _smooth(series: Series) -> Iterator[list[float]]:
+    """Yield the figures that change little by little with the load."""
+    for columns in series.by_action:
+        yield from columns
+    for split in series.split.values():
+        yield split.kept
+        yield split.variance
+    for rows in (series.use, series.lost, series.wobble, series.door_wobble):
+        yield from rows
+    for table in (
+        series.waiting, series.age, series.worker_use, series.occupied, series.cold,
+        series.uneven, series.blind,
+    ):  # fmt: skip
+        yield from table.values()
+
+
+def spread_out(series: Series, counts: Sequence[int]) -> None:
+    """Give every step its figures where some were played together.
+
+    Args:
+        series: The figures, one of each for every play.
+        counts: How many steps each of them was.
+    """
+    ends = list(accumulate(counts))
+    middles = [end - (count + 1) / 2 for end, count in zip(ends, counts, strict=True)]
+    linked = [
+        all(abs(c[k] - c[k + 1]) <= _FAR * max(c[k], c[k + 1]) for c in series.offered)
+        and all(c[k] == c[k + 1] for c in series.ready)
+        for k in range(len(counts) - 1)
+    ]
+    # Which two plays a step lies between, and how far it is from the first to the second.
+    between: list[tuple[int, int, float]] = []
+    for k, count in enumerate(counts):
+        for n in range(ends[k] - count, ends[k]):
+            near = (k - 1, k + 1) if n < middles[k] else (k + 1, k - 1)
+            other = next(
+                (m for m in near if 0 <= m < len(counts) and linked[min(k, m)]), k
+            )  # the line goes on past the first and the last
+            if n == middles[k] or other == k:
+                between.append((k, k, 0.0))
+            else:
+                between.append((k, other, (n - middles[k]) / (middles[other] - middles[k])))
+    for column in _smooth(series):
+        column[:] = [
+            column[a] if share == 0 else column[a] + share * (column[b] - column[a])
+            for a, b, share in between
+        ]
+    for used in series.surplus.values():
+        used[:] = [x / count for x, count in zip(used, counts, strict=True)]
+    held: list[list[Any]] = [
+        *series.ready, *series.paid, *series.billed, *series.hosts.values(),
+        *series.hosts_billed.values(), *series.credits.values(), *series.surplus.values(),
+        *series.capacity.values(), *series.watched.values(),
+        *(leg for legs in series.beside.values() for leg in legs),
+    ]  # fmt: skip
+    for row in held:
+        row[:] = [row[a] for a, _, _ in between]
 
 
 def join_parts(series: Series, lengths: Sequence[float]) -> None:

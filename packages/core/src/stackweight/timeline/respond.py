@@ -9,7 +9,7 @@ time (:func:`moments`, used at every step of a simulation) and its whole distrib
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field
 
 from stackweight.timeline.awaiting import Reply
 from stackweight.timeline.distribution import (
@@ -102,7 +102,8 @@ def _at_each(leg: Leg, at: Conditions) -> list[tuple[float, Conditions]]:
     for share, busy in at.busy[leg.station].apart:
         there = list(at.busy)
         there[leg.station] = busy
-        out.append((share, replace(at, busy=there)))
+        here = Conditions(there, at.workers, at.slower, at.cold, at.door, at.replies, at.views)
+        out.append((share, here))
     return out
 
 
@@ -204,8 +205,10 @@ def leg_moments(
 
 def _either(each: Sequence[tuple[float, float, float]]) -> tuple[float, float]:
     """Return the average and the variance of one of several times, given with their shares."""
-    mean = sum(share * own for share, own, _ in each)
-    square = sum(share * (variance + own * own) for share, own, variance in each)
+    mean = square = 0.0
+    for share, own, variance in each:
+        mean += share * own
+        square += share * (variance + own * own)
     return mean, max(square - mean * mean, 0.0)
 
 

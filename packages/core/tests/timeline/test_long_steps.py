@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+from dataclasses import replace
 from typing import Any
 
 import pytest
@@ -10,14 +11,16 @@ from hypothesis import given
 from hypothesis import strategies as st
 from support.dispatch_simulator import Fleet
 from support.dispatched import model_for
+from support.large import quickest
 
+import stackweight.timeline.simulate as simulation
 from stackweight.timeline.finer import rows_of
 from stackweight.timeline.model import LoadModel
 from stackweight.timeline.profiles import Curve, curve_of
 from stackweight.timeline.rules import hpa_defaults
 from stackweight.timeline.scaling import Scaling
 from stackweight.timeline.schema import ShapeDef
-from stackweight.timeline.simulate import Run, simulate
+from stackweight.timeline.simulate import Happening, Run, simulate
 
 HOUR = 3600.0
 POINTS = [(0, 1), (2, 1), (2.2, 4), (5, 4), (5.2, 1), (8, 1)]
@@ -91,3 +94,61 @@ def test_the_parts_of_a_step_average_to_it(step: float, levels: list[float]) -> 
             rows = rows_of([one], n)
             assert math.fsum(r[0] for r in rows) / len(rows) == pytest.approx(value, abs=1e-9)
     assert both.duration_s == pytest.approx(curve.duration_s)
+
+
+# Steps that are played together ----------------------------------------------------------------
+
+
+def fleet_of(kind: str) -> Fleet:
+    if kind == "zones":
+        return Fleet((3, 1), algorithm="round_robin", cross_zone=False, balancers=2)
+    if kind == "staying":
+        return Fleet((4,), algorithm="round_robin", session=300.0, clients=200)
+    return Fleet((4,), algorithm="round_robin")
+
+
+@pytest.mark.parametrize("scales", [False, True])
+@pytest.mark.parametrize("kind", ["in turn", "zones", "staying"])
+def test_steps_played_together_give_the_figures_of_each(
+    kind: str, scales: bool, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    fleet = fleet_of(kind)
+    model = model_for(fleet, fleet.capacity * 0.35)
+    if scales:
+        model.pools[0].group.scaling = replace(hpa_defaults(2, 20), target=50.0)
+        model.pools[0].group.ready_after = 20.0
+    day = curve_of(ShapeDef.model_validate({"kind": "day", "peak": 2, "step": 60}))
+    quick = simulate(model, day).series
+    monkeypatch.setattr(simulation, "_AT_EASE", 0.0)
+    each = simulate(model, day).series
+    for n, (fast, slow) in enumerate(zip(quick.by_action[0], each.by_action[0], strict=True)):
+        assert len(fast) == len(slow) == 1440
+        assert math.fsum(fast) == pytest.approx(math.fsum(slow), rel=0.005, abs=0.01)
+        if not scales:
+            # Percentiles at unlike instances are worked out for some moments, not for all.
+            assert fast == pytest.approx(slow, rel=0.005 if n < 5 else 0.05, abs=0.003)
+    assert math.fsum(quick.billed[0]) == pytest.approx(math.fsum(each.billed[0]), rel=0.005)
+    assert max(quick.p95[0]) == pytest.approx(max(each.p95[0]), rel=0.005 if not scales else 0.02)
+
+
+def test_what_happens_at_once_is_not_played_together() -> None:
+    fleet = fleet_of("in turn")
+    model = model_for(fleet, fleet.capacity * 0.3)
+    load = Curve(60, [1.0] * 100 + [1.5] * 3 + [1.0] * 100, repeats=False)
+    run = simulate(model, load, happenings=[Happening((0,), 1800, 1860, 0.5, 1.0)])
+    cpu = model.pools[0].cpu
+    assert cpu is not None
+    use = run.series.use[cpu]
+    assert [round(u, 3) for u in use[28:33]] == [0.3, 0.3, 0.6, 0.3, 0.3]
+    assert [round(u, 3) for u in use[98:105]] == [0.3, 0.3, 0.45, 0.45, 0.45, 0.3, 0.3]
+
+
+@pytest.mark.perf
+@pytest.mark.no_cover
+@pytest.mark.parametrize(("kind", "most"), [("in turn", 0.3), ("zones", 0.8), ("staying", 0.7)])
+def test_a_day_of_unlike_instances_is_quick(kind: str, most: float) -> None:
+    fleet = fleet_of(kind)
+    model = model_for(fleet, fleet.capacity * 0.35)
+    day = curve_of(ShapeDef.model_validate({"kind": "day", "step": 60}))
+    took, _ = quickest(lambda: simulate(model, day), runs=5)
+    assert took < most

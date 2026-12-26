@@ -275,6 +275,46 @@ class Moved(NamedTuple):
     wobble: float | None = None
 
 
+def _crossing(over: Callable[[float], float]) -> tuple[float, float]:
+    """Return two uses very close to each other where a rising function goes through zero.
+
+    A queue is about as long as ``1 / (1 - use)``, so the function is nearly straight over that.
+    Each new point comes from a curve through the last three where that is safe to do, else from
+    the middle by magnitude (the method of Chandrupatla).
+    """
+    new, other = 1 / (1 - _NEARLY_FULL), 1.0
+    at_new, at_other = over(_NEARLY_FULL), over(0.0)
+    if at_other > 0 or at_new <= 0:
+        found = 0.0 if at_other > 0 else _NEARLY_FULL
+        return found, found
+    last, at_last = other, at_other
+    part = -1.0
+    for _ in range(80):
+        point = math.sqrt(new * other) if part < 0 else new + part * (other - new)
+        value = over(1 - 1 / point)
+        if (value > 0) == (at_new > 0):
+            last, at_last = new, at_new
+        else:
+            last, at_last, other, at_other = other, at_other, new, at_new
+        new, at_new = point, value
+        apart = abs(other - new)
+        if apart < 1e-7 * min(new, other):
+            break
+        least = 0.4e-7 * min(new, other) / apart
+        part = -1.0
+        if at_last in (at_other, at_new):  # as long as it gets
+            continue
+        # Where the newest lies between the other two, and what the function is there.
+        x, y = (new - other) / (last - other), (at_new - at_other) / (at_last - at_other)
+        if 1 - math.sqrt(max(1 - x, 0.0)) < y < math.sqrt(max(x, 0.0)):
+            part = at_new / (at_other - at_new) * at_last / (at_other - at_last)
+            part += ((last - new) / (other - new) * at_new / (at_last - at_new)
+                     * at_other / (at_last - at_other))  # fmt: skip
+            part = min(max(part, least), 1 - least)
+    low, high = min(new, other), max(new, other)
+    return 1 - 1 / low, 1 - 1 / high
+
+
 def settle(
     level: Callable[[float], float],
     present: float,
@@ -336,16 +376,12 @@ def settle(
         idle = slower * idle / (1 - idle * (1 - slower)) if idle < 1 else 1.0
         return there, 1 - idle, min(lost, arriving)
 
-    low, high = 0.0, _NEARLY_FULL
-    for _ in range(50):
-        middle = (low + high) / 2
-        there, busy, lost = moved(middle)
-        if there + step * (full_rate * busy + lost) > total:
-            high = middle
-        else:
-            low = middle
-        if high - low < 1e-7 * (1 - low):
-            break
+    def over(use: float) -> float:
+        """Return what would have been there and finished at a use, beyond what there was."""
+        there, busy, lost = moved(use)
+        return there + step * (full_rate * busy + lost) - total
+
+    low, high = _crossing(over)
     if limited:
         # Close to its limit a queue refuses a lot more for being a little longer. What the search
         # leaves over goes into the queue as far as it reaches, and only the rest is refused.

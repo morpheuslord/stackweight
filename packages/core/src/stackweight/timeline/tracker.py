@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import math
 from collections import deque
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field
 from functools import lru_cache
 from statistics import NormalDist
 from typing import Final
@@ -147,10 +147,10 @@ class Tracker:
         rule = self.rule
         if rule.looks_again and not rule.whole_group and group.ready > 0:
             # It adds up the figures of single instances. Who came since then has none yet.
-            group = replace(group, counted=count)
+            group = Standing(count, group.ready, group.wanted)
         elif rule.target is not None and value < rule.target:
             # What was removed since then has not made the others any busier in it.
-            group = replace(group, counted=max(count, group.counted))
+            group = Standing(max(count, group.counted), group.ready, group.wanted)
         out, into = self._averaged(value)
         if rule.average_out > rule.period:
             wobble *= math.sqrt(rule.period / rule.average_out)
@@ -164,8 +164,11 @@ class Tracker:
         if self.by_chance:
             self.wish = max(self.wish, self._one_over(group))
         if rule.window_in:
+            # Only a wish that no later one is above can become the highest of the window.
+            while self._wishes and self._wishes[-1][1] <= self.wish:
+                self._wishes.pop()
             self._wishes.append((now, self.wish))
-            while self._wishes and self._wishes[0][0] <= now - rule.window_in:
+            while self._wishes[0][0] <= now - rule.window_in:
                 self._wishes.popleft()
 
     def _averaged(self, value: float) -> tuple[float | None, float | None]:
@@ -225,7 +228,7 @@ class Tracker:
     def fewest(self, group: Standing) -> float:
         """Return the count that would still do."""
         rule = self.rule
-        floor = max((w for _, w in self._wishes), default=self.wish)
+        floor = self._wishes[0][1] if self._wishes else self.wish
         if self._wobble > 0 and rule.target is not None:
             # Fewer would do for the average, but the highest reading would add some again.
             most = 1 + self._wobble * _highest(self._remembers)
@@ -267,7 +270,7 @@ class Tracker:
         if not 0 < value < limit:
             return False
         # Sums of work of any size lean to the high side, so more of them are far above the average.
-        over = 1 - gamma_share(1.0, wobble * wobble, limit / value)
+        over = _tail(wobble, limit / value)
         # Averages of windows that overlap are not one chance each.
         apart = min(rule.period / rule.average_out, 1.0) if rule.average_out else 1.0
         self._calm -= apart * math.log1p(-min(over**rule.points_out, 0.999))
@@ -331,3 +334,9 @@ class Tracker:
 def _highest(readings: int) -> float:
     """Return where the highest of some random readings is, in standard deviations (median)."""
     return _NORMAL.inv_cdf(0.5 ** (1 / max(readings, 1)))
+
+
+@lru_cache(maxsize=4096)
+def _tail(deviation: float, limit: float) -> float:
+    """Return the chance that a gamma figure that is 1 on average is over a limit."""
+    return 1 - gamma_share(1.0, deviation * deviation, limit)

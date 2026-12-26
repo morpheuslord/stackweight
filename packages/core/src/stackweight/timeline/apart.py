@@ -9,7 +9,9 @@ is worked out for a part, and :func:`merge` puts the parts together again.
 
 from __future__ import annotations
 
+import math
 from collections.abc import Mapping, Sequence
+from copy import copy
 from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, Any, Final
 
@@ -31,6 +33,8 @@ _TOTALS: Final = frozenset({"used", "surplus", "ready", "ahead"})
 _WORST: Final = frozenset({"use", "worker_use", "slowed"})
 """A group is as full as its fullest part, because that one fails first."""
 _BY_LOAD: Final = frozenset({"lost"})
+_SHARED: Final = frozenset({"level", "credits"})
+"""What the parts have together of a limit that is one for the whole group."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -59,28 +63,26 @@ class Part:
         load: See :class:`Share`.
         stations: The state of the group's stations there, by name and station.
         pool: The rest of the state, by name.
+        zone: The zone whose balancer it is behind; empty when all zones share one.
+        age: Its place among those that joined: 0 for the instances that were there at the start.
     """
 
     key: str
     load: float
     stations: dict[str, dict[int, Any]] = field(default_factory=dict)
     pool: dict[str, Any] = field(default_factory=dict)
+    zone: str = field(init=False)
+    age: int = field(init=False)
+
+    def __post_init__(self) -> None:
+        """Read what the key says."""
+        self.zone, _, joined = self.key.partition("#")[0].partition("/")
+        self.age = int(joined) if joined else 0
 
     @property
     def count(self) -> float:
         """How many instances it has."""
         return float(self.pool["ready"])
-
-    @property
-    def zone(self) -> str:
-        """The zone whose balancer it is behind; empty when all zones share one."""
-        return self.key.partition("#")[0].partition("/")[0]
-
-    @property
-    def age(self) -> int:
-        """Its place among those that joined: 0 for the instances that were there at the start."""
-        joined = self.key.partition("#")[0].partition("/")[2]
-        return int(joined) if joined else 0
 
     @staticmethod
     def of(system: System, p: int, key: str) -> Part:
@@ -93,19 +95,21 @@ class Part:
 
     def enter(self, system: System, p: int) -> None:
         """Let the group be these instances alone."""
-        for name in _BY_STATION:
+        for name, own in self.stations.items():
             there = getattr(system, name)
-            for s, value in self.stations[name].items():
+            for s, value in own.items():
                 there[s] = value
         for name, value in self.pool.items():
             getattr(system, name)[p] = value
 
     def leave(self, system: System, p: int) -> None:
         """Keep the state the group has now."""
+        places = system.model.pools[p].stations
         for name in _BY_STATION:
             there = getattr(system, name)
-            self.stations[name] = {s: there[s] for s in system.model.pools[p].stations}
-        self.pool = {name: getattr(system, name)[p] for name in _BY_POOL}
+            self.stations[name] = {s: there[s] for s in places}
+        for name in _BY_POOL:
+            self.pool[name] = getattr(system, name)[p]
 
     def resize(self, system: System, count: float, fresh: Mapping[int, float]) -> None:
         """Change how many instances it has; what waits is spread over them."""
@@ -161,61 +165,61 @@ def divide(
     return out
 
 
-def _joined(name: str, values: Sequence[Any], counts: Sequence[float], loads: Sequence[float],
-            ) -> float:  # fmt: skip
-    if name in _TOTALS:
-        return float(sum(values))
-    if name in _WORST:
-        return float(max(values))
-    weights = loads if name in _BY_LOAD else counts
-    total = sum(weights)
-    return float(sum(w * v for w, v in zip(weights, values, strict=True)) / max(total, 1e-12))
-
-
-def _average(parts: Sequence[tuple[float, Busy]]) -> Busy:
+def _average(shares: Sequence[float], found: Sequence[Busy]) -> Busy:
     """Return the state that has the average wait of all."""
-    chance = sum(load * busy.chance for load, busy in parts)
-    fullest = max((busy for _, busy in parts), key=lambda busy: busy.use)
-
-    def mean(name: str) -> float:
-        return float(sum(load * getattr(busy, name) for load, busy in parts))
-
-    wait = sum(load * busy.chance * busy.wait_ms for load, busy in parts)
-    return replace(
-        fullest,
-        chance=chance,
-        wait_ms=wait / chance if chance > 0 else 0.0,
-        backlog_ms=mean("backlog_ms"),
-        stretch=mean("stretch"),
-        certain=mean("certain"),
-        apart=tuple(parts),
-    )
+    fullest = found[0]
+    chance = wait = backlog = stretch = certain = 0.0
+    for share, busy in zip(shares, found, strict=True):
+        if busy.use > fullest.use:
+            fullest = busy
+        chance += share * busy.chance
+        wait += share * busy.chance * busy.wait_ms
+        backlog += share * busy.backlog_ms
+        stretch += share * busy.stretch
+        certain += share * busy.certain
+    whole = copy(fullest)
+    whole.chance, whole.wait_ms = chance, wait / chance if chance > 0 else 0.0
+    whole.backlog_ms, whole.stretch, whole.certain = backlog, stretch, certain
+    whole.apart = tuple(zip(shares, found, strict=True))
+    return whole
 
 
 def merge(system: System, p: int, parts: Sequence[Part]) -> None:
     """Give a group the state that its parts have together."""
-    counts, loads = [part.count for part in parts], [part.load for part in parts]
+    loads, counts = [part.load for part in parts], [part.count for part in parts]
+    by_load, by_count = (
+        [n / max(sum(weights), 1e-12) for n in weights] for weights in (loads, counts)
+    )
+    stations = system.model.stations
     for name in _BY_STATION:
-        there = getattr(system, name)
-        for s in system.model.pools[p].stations:
-            values = [part.stations[name][s] for part in parts]
+        there, rows = getattr(system, name), [part.stations[name] for part in parts]
+        for s in rows[0]:
+            values = [row[s] for row in rows]
             if name == "busy":
-                there[s] = _average(list(zip(loads, values, strict=True)))
-            elif not system.model.stations[s].per_instance and name in ("level", "credits"):
-                there[s] = float(sum(values))
+                there[s] = _average(loads, values)
+            elif name in _TOTALS or (name in _SHARED and not stations[s].per_instance):
+                there[s] = sum(values)
+            elif name in _WORST:
+                there[s] = max(values)
             else:
-                there[s] = _joined(name, values, counts, loads)
+                there[s] = math.sumprod(by_load if name in _BY_LOAD else by_count, values)
     for name in _BY_POOL:
-        values = [part.pool[name] for part in parts]
+        there, values = getattr(system, name), [part.pool[name] for part in parts]
         if name == "older":
-            system.older[p] = []
+            there[p] = []
         elif name == "waiting":
-            chance = sum(n * w[0] for n, w in zip(loads, values, strict=True))
-            wait = sum(n * w[0] * w[1] for n, w in zip(loads, values, strict=True))
-            later = sum(n * w[2] for n, w in zip(loads, values, strict=True))
-            system.waiting[p] = (chance, wait / chance if chance > 0 else 0.0, later)
+            chance = wait = later = 0.0
+            for share, (own, each, behind) in zip(loads, values, strict=True):
+                chance += share * own
+                wait += share * own * each
+                later += share * behind
+            there[p] = (chance, wait / chance if chance > 0 else 0.0, later)
+        elif name in _TOTALS:
+            there[p] = sum(values)
+        elif name in _WORST:
+            there[p] = max(values)
         else:
-            getattr(system, name)[p] = _joined(name, values, counts, loads)
+            there[p] = math.sumprod(by_count, values)
 
 
 def views(at: Conditions, p: int, parts: Sequence[Part]) -> list[tuple[float, Conditions]]:
@@ -229,5 +233,6 @@ def views(at: Conditions, p: int, parts: Sequence[Part]) -> list[tuple[float, Co
         if door:
             door[p] = part.pool["door_scv"]
         rest = {q: other for q, other in at.views.items() if q != p}
-        out.append((part.load, replace(at, busy=busy, workers=workers, door=door, views=rest)))
+        here = Conditions(busy, workers, at.slower, at.cold, door, at.replies, rest)
+        out.append((part.load, here))
     return out

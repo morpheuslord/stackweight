@@ -216,6 +216,9 @@ class System:
         beside: While one kind of a pool's instances is looked at: the events a second of each
             action that go to the others.
         among: And how many instances its balancer chooses from; 0 for all there are.
+        picked: The share of the requests of each pool that its balancer hands out; the others
+            follow their client.
+        met: What the requests of the last step met.
     """
 
     def __init__(self, model: LoadModel) -> None:
@@ -263,11 +266,17 @@ class System:
         self.inside = [0.0] * len(model.actions)
         self.asked = asked(model.actions)
         self.order = awaited_first(model.actions)
+        self.picked = [
+            picked(model.rate_at(p), pool.group.dispatch.clients, pool.group.dispatch.sticky)
+            if pool.group.dispatch is not None
+            else 1.0
+            for p, pool in enumerate(pools)
+        ]
         self.replies: dict[int, Reply] = {}
         self.within = [reached(model, i, closed=True) for i in range(len(model.actions))]
         self.runs = {j: n for found in self.within for j, n in found.items()}
         self.came: dict[int, float] = {}
-        idle = self.conditions()
+        idle = self.met = self.conditions()
         found = {}
         for i in self.order:
             action = model.actions[i]
@@ -429,7 +438,7 @@ class System:
             else:
                 saturated += self._serve(p, flow, kept, length)
         mean, variance = [0.0] * len(flow), [0.0] * len(flow)
-        now = self.conditions()
+        now = self.met = self.conditions()
         for i in self.order:
             action = self.actions[i]
             if self.asked:
@@ -483,13 +492,16 @@ class System:
         whole = [s for s in self.model.pools[p].stations if not self.model.stations[s].per_instance]
         limits = [self.capacity[s] for s in whole]
         saturated: set[int] = set()
+        zones: dict[str, float] = {}
+        for part in self.parts[p]:
+            zones[part.zone] = zones.get(part.zone, 0.0) + part.count
         for part in self.parts[p]:
             part.enter(self, p)
             for s, limit in zip(whole, limits, strict=True):
                 self.capacity[s] = limit * max(part.load, 1e-9)
             own, good = [x * part.load for x in came], list(before)
             self.beside = [x * (1 - part.load) for x in came]
-            self.among = sum(other.count for other in self.parts[p] if other.zone == part.zone)
+            self.among = zones[part.zone]
             saturated.update(self._serve(p, own, good, length))
             part.leave(self, p)
             for i, x in enumerate(own):
@@ -547,7 +559,7 @@ class System:
 
     def leg_times(self, i: int, legs: Sequence[int]) -> list[tuple[float, float]]:
         """Return the share of an action's answers that had each leg, and its average time."""
-        now, action = self.conditions(), self.seen[i]
+        now, action = self.met, self.seen[i]
         return [
             (leg.share, leg_moments(leg, self.model.stations, i, now)[0])
             for leg in (action.legs[n] for n in legs)
@@ -687,7 +699,7 @@ class System:
             return None
         share = 1.0
         if given.sticky > 0:  # the requests of a client follow it, so they come at random
-            share = picked(self.model.rate_at(p), given.clients, given.sticky)
+            share = self.picked[p]
             if share < _FEW_PICKED:
                 return None
         nodes = given.balancers

@@ -339,6 +339,8 @@ class Scaler:
     def _planned(self) -> tuple[float, float]:
         """The bounds of the code and its plans, without what a forecast adds to the maximum."""
         low, high = self._low, self._high
+        if not self._active and self.rule.idle is None:
+            return min(low, high), high
         profile = self._profile
         if profile is not None:
             plan = self.agenda.plans[profile]
@@ -353,7 +355,8 @@ class Scaler:
     @property
     def wanted(self) -> float:
         """Instances wanted: ready, on their way or waiting for a place."""
-        return self.ready + sum(n for _, _, n in self._launching) + self._placeless
+        coming = sum([n for _, _, n in self._launching]) if self._launching else 0.0
+        return self.ready + coming + self._placeless
 
     @property
     def paid(self) -> float:
@@ -383,6 +386,8 @@ class Scaler:
     def warm(self, rule: Scaling | None = None) -> float:
         """Return the ready instances whose figures count in the metric of a rule."""
         rule = self.rule if rule is None else rule
+        if not self._cold:
+            return self.ready
         cold = sum(
             n for due, begun, n in self._cold if self._counts_from(rule, due, begun) > self._now
         )
