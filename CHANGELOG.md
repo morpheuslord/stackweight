@@ -214,6 +214,8 @@ Loads over time and the distribution of requests, found by playing thousands of 
   API Gateway, ECR, Secrets Manager and others) was charged as traffic between zones.
 - Data that a NAT gateway takes in from another region was processed at the price of that region instead of
   the gateway's own.
+- AWS: a network load balancer with cross-zone load balancing pays for the data it sends to other zones, and a
+  function in a VPC for its data to a database or cache in another zone. Both were left out.
 
 ### Security
 

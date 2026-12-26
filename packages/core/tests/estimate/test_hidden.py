@@ -810,6 +810,54 @@ def test_builtin_cross_az_skips_every_service_of_a_whole_region(service):
     assert [i for i in out if i.rule_id == "aws.cross_az_transfer"] == []
 
 
+@pytest.mark.parametrize(
+    ("kind", "spreads", "share"),
+    [("network", True, 0.5), ("network", None, None), ("application", None, None)],
+)
+def test_builtin_cross_az_charges_a_network_load_balancer_that_spreads(kind, spreads, share):
+    """https://aws.amazon.com/blogs/networking-and-content-delivery/exploring-data-transfer-costs-for-aws-network-load-balancers/"""
+    from stackweight.catalog.loader import Catalog
+
+    zones = ["us-east-1a", "us-east-1b"]
+    balancer = {"load_balancer_type": kind}
+    if spreads is not None:
+        balancer["enable_cross_zone_load_balancing"] = spreads
+    items = [
+        res("aws_lb.edge", balancer),
+        res("aws_instance.a", zone=zones[0]),
+        res("aws_instance.b", zone=zones[1]),
+    ]
+    flows = [
+        Flow(source="aws_lb.edge", target="aws_instance.a", bytes_per_month=GIB),
+        Flow(source="aws_instance.a", target="aws_lb.edge", bytes_per_month=GIB),
+    ]
+    out = hidden_line_items(SimpleGraph(items), {}, flows, Catalog.load_builtin(), MemoryPrices())
+    cross = [i for i in out if i.rule_id == "aws.cross_az_transfer"]
+    assert [i.quantity for i in cross] == ([] if share is None else [2 * share] * 2)
+
+
+@pytest.mark.parametrize(
+    ("network", "other", "charged"),
+    [
+        ([{"subnet_ids": ["a"]}], "aws_db_instance.other", True),
+        ([{"subnet_ids": ["a"]}], "aws_instance.other", False),
+        (None, "aws_db_instance.other", False),
+    ],
+)
+def test_builtin_cross_az_charges_a_function_in_a_network_for_its_database(network, other, charged):
+    """https://aws.amazon.com/lambda/pricing/: VPC traffic is charged as on the EC2 page."""
+    from stackweight.catalog.loader import Catalog
+
+    attrs = {"vpc_config": network} if network else {}
+    items = [
+        res("aws_lambda_function.f", attrs, zone="us-east-1a"),
+        res(other, zone="us-east-1b"),
+    ]
+    flows = [Flow(source=other, target="aws_lambda_function.f", bytes_per_month=GIB)]
+    out = hidden_line_items(SimpleGraph(items), {}, flows, Catalog.load_builtin(), MemoryPrices())
+    assert any(i.rule_id == "aws.cross_az_transfer" for i in out) is charged
+
+
 def test_a_gateway_charges_at_the_price_of_its_own_region():
     """Data from Ireland through a gateway in Virginia is processed at Virginia's price."""
     from stackweight.catalog.loader import Catalog

@@ -68,11 +68,13 @@
   # Regional services without zones (S3, SQS, DynamoDB, Kinesis, API Gateway and the like,
   # Lambda outside a VPC) are never one end of a charged transfer, and since April 2022 neither
   # are VPC endpoints and transit gateways. An application or classic load balancer is not
-  # charged between zones; a network load balancer keeps traffic in the client's zone.
+  # charged between zones; a network load balancer keeps traffic in the client's zone unless
+  # cross-zone load balancing is on. A function in a VPC pays for the way to a database or
+  # cache in another zone; calling the function itself is free.
   unless: >-
     (flow.source_type + ' ' + flow.target_type).matches('(^| )aws_(s3|cloudfront|cloudwatch|sqs|sns|dynamodb|kinesis|sfn|scheduler|pipes|api_gateway|apigatewayv2|appsync|athena|ecr|ecrpublic|secretsmanager|ssm|kms|cognito|ses|sesv2|dsql|keyspaces|timestreamwrite|opensearchserverless|iot|prometheus|xray|bedrock|bedrockagent|bedrockagentcore|apprunner|vpc_endpoint|ec2_transit_gateway|vpclattice|globalaccelerator)(_| |$)')
-    || flow.source_type in ['aws_lambda_function', 'aws_lb', 'aws_elb']
-    || flow.target_type in ['aws_lambda_function', 'aws_lb', 'aws_elb']
+    || ((flow.source_type in ['aws_lb', 'aws_elb'] || flow.target_type in ['aws_lb', 'aws_elb']) && !flow.balancer_spreads)
+    || ((flow.source_type == 'aws_lambda_function' || flow.target_type == 'aws_lambda_function') && !(flow.function_in_network && (flow.source_type + ' ' + flow.target_type).matches('aws_(db|rds|elasticache|memorydb|docdb|neptune|redshift|opensearch|elasticsearch|msk|mq|dax)_')))
   when: "flow.crosses_zone && !flow.leaves_provider && !flow.crosses_region && flow.source_type.startsWith('aws_')"
   components:
     - id: inter_zone_transfer
@@ -89,7 +91,8 @@
   explanation: >-
     Data between availability zones in the same region is charged per GB in each direction:
     once leaving the source zone and once entering the target zone. Traffic to and from
-    regional services and load balancers is not charged this way. When AWS picks the zone
+    regional services and application load balancers is not charged this way, and a network load
+    balancer only with cross-zone load balancing. When AWS picks the zone
     (a database or cache in a multi-zone subnet group), the estimate charges the expected
     share that crosses zones.
   reference: https://aws.amazon.com/ec2/pricing/on-demand/#Data_Transfer_within_the_same_AWS_Region

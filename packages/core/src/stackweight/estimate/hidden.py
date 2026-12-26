@@ -13,7 +13,9 @@ not a resource in the stack, such as ``internet``), ``source_attrs`` (the sendin
 attributes as plain values), ``crosses_zone`` (both ends are resources
 that may be in different zones; unknown when either zone is not known), ``cross_zone_share``
 (the expected share of the bytes that cross zones) and ``leaves_provider`` (the target is
-outside the stack or with another provider). Hosted platforms run in the large clouds, so
+outside the stack or with another provider). ``balancer_spreads`` is whether one end is a
+network load balancer that hands requests to targets in every zone, ``function_in_network``
+whether one end is a function in a VPC. Hosted platforms run in the large clouds, so
 ``source_cloud``, ``target_cloud`` and ``target_region`` say where each end really runs
 (:mod:`stackweight.graph.hosting`), ``same_cloud`` whether that is one cloud, ``same_region``
 whether both are known to be in one region of it, and ``crosses_region`` whether they are
@@ -315,6 +317,16 @@ def _flow_facts(flow: Flow, graph: EstimateGraph, catalog: Catalog, memo: Pricin
         "crosses_zone": crosses,
         "cross_zone_share": share,
         "leaves_provider": leaves,
+        "balancer_spreads": any(
+            end is not None and _spreads(end, memo.facts_of(end, graph).attrs)
+            for end in (source, target)
+        ),
+        "function_in_network": any(
+            end is not None
+            and end.type == "aws_lambda_function"
+            and bool(memo.facts_of(end, graph).attrs.get("vpc_config"))
+            for end in (source, target)
+        ),
         **where,
     }
     by_provider: dict[str, Resource] = {}
@@ -368,6 +380,19 @@ def _flow_rules(
             elif (priced := outcomes.price(component, request, prices)) is not None:
                 out.append(priced)
     return out
+
+
+def _spreads(balancer: Resource, attrs: Mapping[str, Any]) -> bool:
+    """Whether a load balancer whose traffic between zones is charged sends it to every zone.
+
+    An application or classic load balancer does so for free. A network or gateway load
+    balancer stays in the zone until its cross-zone load balancing is switched on.
+    """
+    return (
+        balancer.type == "aws_lb"
+        and attrs.get("load_balancer_type") in ("network", "gateway")
+        and attrs.get("enable_cross_zone_load_balancing") is True
+    )
 
 
 def _zone_crossing(
