@@ -35,6 +35,7 @@ from stackweight.cli.stack_inputs import (
     InputFailure,
     Regions,
     SystemFlags,
+    Unused,
     load_catalog,
     load_system,
     write_output,
@@ -189,16 +190,19 @@ def compare_cmd(
         old_load = read_definitions(load) if load is not None else None
         new_load = read_definitions(load_after) if load_after is not None else old_load
         kept = also or []
+        unused = Unused()
         stacks = [
             load_system(
                 p,
                 options,
                 flags_given,
                 SystemFlags(parts, copy or (), region or ()),
+                unused=unused,
                 missing_ok=True,
             )
             for p, parts in ((before, kept), (after, _replaced(kept, also_after or [])))
         ]
+        unused.tell()
         evaluator = Evaluator(shipped, SnapshotPriceSource.load(prices), library)
         later = (
             Evaluator(shipped, SnapshotPriceSource.load(prices_after), library)

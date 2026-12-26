@@ -286,6 +286,8 @@ came before it are summed up in its entry.
 
 ### Fixed
 
+- `compare` says once, and only when neither version reads it, that `--region` or a `--var` is not
+  used.
 - Messages count properly ("1 resource"), name a file once, and a subnet that the code does not say is
   told as that. An alert that is over reads "No longer: ..." or "This has ended: ...".
 - A total names everything it leaves out: a module, nested template, role or task file that is not

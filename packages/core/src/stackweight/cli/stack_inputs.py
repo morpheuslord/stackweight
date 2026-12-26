@@ -32,7 +32,7 @@ from stackweight.history.system import (
 )
 from stackweight.models.left_out import leaves_out
 from stackweight.models.parsed_stack import ParsedStack, StackWarning
-from stackweight.parsers.base import ParseOptions
+from stackweight.parsers.base import UNUSED_VALUE, ParseOptions
 from stackweight.parsers.regions import apply_default_regions, without_region
 from stackweight.pricing.snapshot_source import SnapshotPriceSource
 from stackweight.providers import PRICED_PROVIDERS
@@ -45,6 +45,7 @@ __all__ = [
     "OutputFormat",
     "Regions",
     "SystemFlags",
+    "Unused",
     "load_catalog",
     "load_stack",
     "load_system",
@@ -83,7 +84,9 @@ class InputFailure(Exception):
     """Ends the command with exit code 1 after the message is printed."""
 
 
-def load_stack(path: Path, options: ParseOptions, parse_flags_given: bool) -> ParsedStack:
+def load_stack(
+    path: Path, options: ParseOptions, parse_flags_given: bool, unused: Unused | None = None
+) -> ParsedStack:
     """Parse a stack directory or zip archive, or read a ParsedStack JSON file.
 
     Args:
@@ -91,6 +94,7 @@ def load_stack(path: Path, options: ParseOptions, parse_flags_given: bool) -> Pa
         options: Parse options, used only when the stack is parsed here.
         parse_flags_given: Whether the user gave parse options; a warning says they are
             ignored for a file that is already parsed.
+        unused: Collects the options it has no use for; they are told at once without.
 
     Raises:
         InputFailure: When the stack cannot be read or parsed.
@@ -100,7 +104,7 @@ def load_stack(path: Path, options: ParseOptions, parse_flags_given: bool) -> Pa
             stack = parse_path(path, options)
         except (StackweightError, NotADirectoryError) as exc:
             raise InputFailure(str(exc)) from None
-        _show_left_out(stack)
+        _show_left_out(stack, unused)
         return stack
     if parse_flags_given:
         typer.echo(
@@ -116,7 +120,7 @@ def load_stack(path: Path, options: ParseOptions, parse_flags_given: bool) -> Pa
         raise InputFailure(msg) from None
     except OSError as exc:
         raise InputFailure(f"cannot read {path}: {exc.strerror}") from None
-    _show_left_out(stack)
+    _show_left_out(stack, unused)
     return stack
 
 
@@ -159,6 +163,33 @@ Regions = Annotated[
 ]
 
 
+class Unused:
+    """Options that one version of a system has no use for.
+
+    A comparison reads two versions with the same options. One that only the other version needs is
+    not worth a word; one that neither needs is.
+    """
+
+    def __init__(self) -> None:
+        """Start with nothing."""
+        self._versions: list[list[str]] = []
+
+    def next_version(self) -> None:
+        """Begin with another version."""
+        self._versions.append([])
+
+    def add(self, message: str) -> None:
+        """Keep what would be said of this version by itself."""
+        self._versions[-1].append(message)
+
+    def tell(self) -> None:
+        """Print what holds for every version."""
+        first, *others = self._versions or [[]]
+        for message in dict.fromkeys(first):
+            if all(message in other for other in others):
+                typer.echo(f"warning: {message}", err=True)
+
+
 class SystemFlags(NamedTuple):
     """What the options say about the deployments of a system."""
 
@@ -167,8 +198,12 @@ class SystemFlags(NamedTuple):
     regions: Sequence[str] = ()
 
 
-def with_regions(stack: ParsedStack, given: Sequence[str]) -> ParsedStack:
+def with_regions(
+    stack: ParsedStack, given: Sequence[str], unused: Unused | None = None
+) -> ParsedStack:
     """Return a stack with the regions of ``--region`` where its code says none.
+
+    A region that nothing needs gives a warning, or goes to ``unused``.
 
     Raises:
         InputFailure: A region fits no cloud, or it is not clear which one.
@@ -187,11 +222,12 @@ def with_regions(stack: ParsedStack, given: Sequence[str]) -> ParsedStack:
                 raise InputFailure(f"--region {text}: say of which cloud: {names}")
             cloud = needed[0] if needed else ""
         if cloud not in needed:
-            typer.echo(
-                f"warning: --region {text} changes nothing: the code says every region"
-                + (f" of {cloud}" if cloud else ""),
-                err=True,
-            )
+            said = f"--region {text} changes nothing: the code says every region"
+            said += f" of {cloud}" if cloud else ""
+            if unused is not None:
+                unused.add(said)
+            else:
+                typer.echo(f"warning: {said}", err=True)
             continue
         regions[cloud] = region
     filled = apply_default_regions(stack, regions.items(), "given with --region")
@@ -237,6 +273,7 @@ def load_system(
     parse_flags_given: bool,
     flags: SystemFlags,
     *,
+    unused: Unused | None = None,
     missing_ok: bool = False,
     tell_copies: bool = True,
 ) -> ParsedStack:
@@ -247,17 +284,20 @@ def load_system(
         options: Parse options, for each of them.
         parse_flags_given: Whether the user gave parse options.
         flags: The other deployments, and which ones are copies.
+        unused: Collects the options it has no use for; they are told at once without.
         missing_ok: A copy that is not there is no error: another version may have it.
         tell_copies: Say which deployments look like copies.
 
     Raises:
         InputFailure: When one cannot be read, or a copy names no deployment.
     """
-    stack = load_stack(path, options, parse_flags_given)
+    if unused is not None:
+        unused.next_version()
+    stack = load_stack(path, options, parse_flags_given, unused)
     settings = SystemSettings(roles=dict.fromkeys(flags.copies, "copy"))
     if flags.also:
         stack = with_others(
-            stack, flags.also, settings, lambda p: load_stack(p, options, parse_flags_given)
+            stack, flags.also, settings, lambda p: load_stack(p, options, parse_flags_given, unused)
         )
     elif flags.copies:
         stack = arrange(stack, settings)
@@ -266,7 +306,7 @@ def load_system(
         if name not in names and not missing_ok:
             known = ", ".join(names) or "none"
             raise InputFailure(f"--copy {name}: no deployment has that name (there are: {known})")
-    stack = with_regions(stack, flags.regions)
+    stack = with_regions(stack, flags.regions, unused)
     if names and all(d.role == "copy" for d in stack.deployments):
         raise InputFailure("every deployment is a copy, so there is no live system to price")
     for found in suggest_copies(stack, settings) if tell_copies else ():
@@ -287,7 +327,7 @@ def _said(warning: StackWarning) -> str:
     return f"{where}: {warning.message.removeprefix(f'{origin.file}: ')}"
 
 
-def _show_left_out(stack: ParsedStack) -> None:
+def _show_left_out(stack: ParsedStack, unused: Unused | None = None) -> None:
     """Name what the code leaves out of the figures: a broken file, a stack never built.
 
     Raises:
@@ -299,6 +339,10 @@ def _show_left_out(stack: ParsedStack) -> None:
     if found and not any(r.mode == "managed" for r in stack.resources):
         more = f" (and {len(found) - 1} more)" if len(found) > 1 else ""
         raise InputFailure(f"no resources found. {_said(found[0])}{more}")
+    if unused is not None:
+        for warning in (w for w in found if w.code == UNUSED_VALUE):
+            unused.add(_said(warning))
+        found = [w for w in found if w.code != UNUSED_VALUE]
     for warning in found[:_SHOWN_WARNINGS]:
         typer.echo(f"warning: {_said(warning)}", err=True)
     if len(found) > _SHOWN_WARNINGS:

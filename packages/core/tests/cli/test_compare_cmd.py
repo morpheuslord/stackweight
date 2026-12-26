@@ -222,3 +222,24 @@ def test_the_same_change_to_every_server_is_one_line(prices: list[str], tmp_path
     assert len(lines) == 1
     assert "a server and 3 like it" in lines[0]
     assert result.stdout.count("helps") + result.stdout.count("makes it worse") <= 1
+
+
+def test_an_option_that_one_version_uses_is_not_called_unused(
+    prices: list[str], tmp_path: Path
+) -> None:
+    code = '{}resource "aws_instance" "api" {{\n  ami = "ami-1"\n  instance_type = {}\n}}\n'
+    open_, fixed = tmp_path / "open", tmp_path / "fixed"
+    for at, head, size in (
+        (open_, 'provider "aws" {}\nvariable "size" {}\n', "var.size"),
+        (fixed, 'provider "aws" { region = "ap-south-1" }\n', '"m6i.large"'),
+    ):
+        at.mkdir()
+        (at / "main.tf").write_text(code.format(head, size), encoding="utf-8")
+    given = ("--region", "ap-south-1", "--var", "size=m6i.large", "--var", "sise=1")
+    result = run("compare", open_, fixed, *prices, *given)
+    assert "changes nothing" not in result.stderr
+    assert "a value for size" not in result.stderr
+    assert result.stderr.count("a value for sise") == 1
+    assert "$0" not in result.stdout.splitlines()[0]
+    again = run("compare", fixed, fixed, *prices, "--region", "ap-south-1")
+    assert again.stderr.count("--region ap-south-1 changes nothing") == 1
