@@ -101,6 +101,7 @@ def pool(timeline: Timeline | None, address: str) -> PoolSeries:
     return next(p for p in timeline.pools if p.address == address)
 
 
+@pytest.mark.follows("aws_eks_node_group: nodes")
 @pytest.mark.parametrize("cloud", NODES)
 def test_nodes_grow_and_shrink_with_the_pods(tmp_path: Path, cloud: str) -> None:
     timeline = play(tmp_path, cloud).timeline

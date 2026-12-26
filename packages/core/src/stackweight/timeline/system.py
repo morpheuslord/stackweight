@@ -47,6 +47,7 @@ from stackweight.timeline.queueing import (
     settle,
     wait_scv,
 )
+from stackweight.timeline.readers.aws_functions import usual_pace
 from stackweight.timeline.respond import Busy, Conditions, leg_moments, moments
 from stackweight.timeline.sliced import Pauses, Standstill, standstill
 from stackweight.timeline.spreading import at_rest, by_chance, evens_out
@@ -203,6 +204,8 @@ class System:
         lost: Share of the arriving work refused or given up this step, by station.
         cold: Share of requests that start a new environment, and its time, by pool.
         used: Units a second each station finished this step, in all.
+        kept: Environments of a function that are ready before requests come, by pool.
+        beyond_kept: Share of its requests that need another one, by pool.
         warmth: How cold the caches are: 0 is as usual, 1 is empty.
         crowd: Requests in and before the instances of a pool with limited workers, each.
         held_at_rest: How long an event holds each connection pool when nothing queues, by action.
@@ -248,6 +251,10 @@ class System:
         self.lost = [0.0] * len(stations)
         self.used = [0.0] * len(stations)
         self.cold = [(0.0, p.group.cold_start_ms) for p in pools]
+        elastics = [p.group.elastic for p in pools]
+        self.kept = [e.kept.count if e is not None and e.kept is not None else 0.0
+                     for e in elastics]  # fmt: skip
+        self.beyond_kept = [1.0] * len(pools)
         self.busy = [Busy() for _ in stations]
         self.waiting = [(0.0, 0.0, 0.0)] * len(pools)
         self.crowd = [0.0] * len(pools)
@@ -2202,20 +2209,19 @@ class System:
         elastic = pool.group.elastic
         if elastic is None:
             return
+        pace = elastic.queue or usual_pace()
         here = [i for i, a in enumerate(self.actions) if a.handler == p]
         users = here or sorted({a for s in pool.stations for a in self.model.stations[s].work})
         need = sum(flow[i] * self.inside[i] / 1000 for i in users if i in here)
         need += sum(flow[i] * self.at_rest[i] / 1000 for i in users if i not in here)
         high = max(elastic.high * self.factor[p], 1e-9)
-        before = self.ready[p]
+        prepared = min(self.kept[p], high)  # whether requests come or not
+        before = max(self.ready[p], prepared)
         room = high
         if length is not None and elastic.grow is not None:
             if pool.backlog_only and any(self.actions[i].queues for i in here):
-                high = min(high, value_of("lambda.sqs_max"))
-                start = value_of("lambda.sqs_start")
-                room = min(
-                    high, max(before, start) + length * value_of("lambda.sqs_add_per_min") / 60
-                )
+                high = min(high, pace.most)
+                room = min(high, max(before, pace.start) + length * pace.per_min / 60)
             else:
                 room = min(
                     high, before + max(elastic.grow * length, value_of("lambda.scale_per_10s"))
@@ -2227,8 +2233,8 @@ class System:
             share = min(share, 1 - _refused(high, need))
         requests = sum(flow[i] for i in users)
         new = max(0.0, min(need, room) - before)
-        steady = value_of("lambda.cold_share")
-        cold = steady
+        over = self.beyond_kept[p] = _beyond(prepared, need, requests)
+        cold = steady = value_of("lambda.cold_share") * over
         if length is not None and requests > 0:
             cold = min(1.0, steady + new / (requests * length))
         self.cold[p] = (cold, pool.group.cold_start_ms)
@@ -2392,6 +2398,20 @@ def _level_at_once(crowd: Workers, spread: float, use: float) -> float:
     """Return the average number of requests in a system to which several come at once."""
     present, inside, _ = crowd.at(use)
     return inside + (present - inside) * spread
+
+
+def _beyond(kept: float, need: float, requests: float) -> float:
+    """Return the share of a function's requests that its prepared environments don't take.
+
+    A request goes to one of them when one is free, so those that find all of them taken are the
+    refused ones of Erlang's loss formula. Each takes ten requests a second at the most.
+    """
+    if kept < 1:
+        return 1.0
+    if need <= 0 or requests <= 0:
+        return 0.0
+    most = kept * value_of("lambda.rps_per_concurrency")
+    return max(_refused(kept, need), 1 - most / requests, 0.0)
 
 
 def _refused(room: float, need: float) -> float:

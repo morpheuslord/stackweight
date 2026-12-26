@@ -195,7 +195,11 @@ types:
     type: aws_spot_fleet_request
     attributes:
       target_capacity: {from: SpotFleetRequestConfigData.TargetCapacity, as: number}
+      on_demand_target_capacity: {from: SpotFleetRequestConfigData.OnDemandTargetCapacity, as: number}
       iam_fleet_role: SpotFleetRequestConfigData.IamFleetRole
+      launch_specification:
+        each: SpotFleetRequestConfigData.LaunchSpecifications
+        object: {instance_type: InstanceType, ami: ImageId}
   AWS::ElasticLoadBalancingV2::LoadBalancer:
     docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-elasticloadbalancingv2-loadbalancer.html
     type: aws_lb

@@ -73,6 +73,7 @@ from stackweight.estimate.settle import (
     discount_components,
     display_total,
 )
+from stackweight.estimate.storage_growth import grown_disks
 from stackweight.expr import ExpressionError
 from stackweight.graph.outside import DECLARED_PRICE, OUTSIDE_TYPE
 from stackweight.kubernetes.fitting import NODE_FEES, FitGraph, Fitted, Fitter, with_costs
@@ -249,6 +250,7 @@ class EstimateEngine:
         month_hours = adjustments.month_hours
         derived = derive_usage(graph, usage, context, memo.targets_in(graph))
         given, usage, assumed = usage, derived.usage, assumed_keys(derived.assumed)
+        graph = with_resources(graph, grown_disks(graph, usage))
         fitter = self._fitter(graph, excluded, memo)
         fitted = fitter.fit(usage, context.time_profile) if fitter is not None else None
         if fitted is not None:

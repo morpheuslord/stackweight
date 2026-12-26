@@ -439,7 +439,9 @@ A rule reads the average metric once per period (for a queue the messages in lin
 without those being worked on), sees it `delay` seconds later, and acts after `points_out` readings over the target. New instances serve `ready_after` seconds after their
 launch and are paid for from the launch. For target tracking the wanted count is
 `instances * metric / target`, rounded up. An alarm of AWS that stays on acts again every minute, and its
-cooldown or the warm-up says whether that adds anything. Nobody lines up the periods of a metric with the
+cooldown or the warm-up says whether that adds anything. While the cooldown of Application Auto Scaling
+lasts, what was added counts as part of what is asked for next, so only a larger change goes through. A
+SageMaker endpoint and an ElastiCache cluster take the next change when the last one is done. Nobody lines up the periods of a metric with the
 load, so a limit that is passed is taken to be passed in the middle of one. A CPU cannot be more than 100% busy, so with a target of 50% one
 decision at most doubles a group, however large the load is. That is why spikes outrun it.
 
@@ -481,10 +483,19 @@ Whose figures a reading is of matters while a group grows:
 | Managed instance group | Autoscaler | The signal that asks for most machines, initialization period, 10 minutes before removing |
 | Scale set, App Service plan | Autoscale setting | Rules on a time window, cooldown; the profile that holds at the time |
 | Container Apps | Scale rules, fewest and most replicas | As KEDA: every 15 s, double or 4 more at a time, 5 minutes before removing |
-| Lambda | Reserved concurrency | 1,000 more environments per 10 s; 1,000 at once per account; pollers of a queue grow by 300 a minute. Close to the limit some requests are refused by chance (Erlang's loss formula), which matters for small limits |
+| Lambda | Reserved concurrency, the `scaling_config` and `provisioned_poller_config` of a queue's event source mapping | 1,000 more environments per 10 s; 1,000 at once per account; runs that read a queue grow by 300 a minute up to 1,250 or its maximum concurrency, in provisioned mode by 1,000 a minute with ten for each poller. Close to the limit some requests are refused by chance (Erlang's loss formula), which matters for small limits |
+| Lambda provisioned concurrency | Its number, target tracking and scheduled actions | Prepared environments start nothing. The same formula says how many requests find none free: those start on demand, with a cold start and at the price of running on demand. A change takes a minute and a half to begin. Without requests the alarm has no figure, so nothing is removed |
+| Machines under ECS tasks | The capacity provider of the service or its cluster, with managed scaling | Once a minute the machines that all tasks need, over the target capacity. No more within the warm-up, two at first when there is none, and empty ones go after 15 minutes, half of them a minute at the most. How many tasks fit comes from the CPU and memory of the task and the machine |
+| Aurora and Neptune readers | Scalable target and policies of the cluster | Send reads to the instances that are readers. One instance is the writer: the one called writer or primary, else the first in line by `promotion_tier`. A writer written in the same resource as the readers is counted, and the gaps say that its writes are spread too |
+| ElastiCache shards | Scalable target and policies on `NodeGroups` | The CPU of the engine is that of one core. A fifth of the shards at the least is added at a time; some go when the metric is under 75% of the target |
+| SageMaker endpoint | The first production variant, its target and policies | Invocations of a minute for each instance, or steps |
+| Spot Fleet | Target capacity, target and policies | As an Auto Scaling group of spot instances |
+| Elastic Beanstalk | `aws:autoscaling:asg` and `aws:autoscaling:trigger` | The trigger's two alarms, on outgoing traffic when it says nothing, and six minutes between two changes |
+| App Runner | Fewest and most instances, requests at once | One more when those there are full. Memory is paid for all of them and CPU for those at work |
+| Kinesis stream on demand | Its mode and region | It takes twice its highest load at once. A new highest load counts after 15 minutes. A record uses a thousandth of a MB/s at the least |
 | Cloud Run, Azure Functions | Most and fewest instances, concurrency | Follows the requests in progress; idle instances stay for a while |
-| Aurora Serverless | Least and most ACUs | Capacity takes about 2.5 minutes to double |
-| DynamoDB | Provisioned, with or without auto scaling, or on-demand | 5 minutes of unused capacity saved; auto scaling after 2 minutes; on-demand serves twice its last peak at once |
+| Aurora, DocumentDB and Neptune Serverless | Least and most units of capacity | Capacity takes about 2.5 minutes to double, as measured for Aurora |
+| DynamoDB and Keyspaces | Provisioned, with or without auto scaling, or on-demand | 5 minutes of unused capacity saved; auto scaling after 2 minutes; on-demand serves twice its last peak at once |
 | Cosmos DB containers | `throughput` or the autoscale maximum | Reads and writes draw on the same request units, sized by the item; no saved capacity. A container that uses its database's throughput is a gap |
 
 #### What is read of the rules
@@ -515,10 +526,18 @@ requests at once, `histogram_quantile(0.95, ..._duration_seconds_bucket)` a resp
 What can't be followed is listed under the gaps of the result as `scaling`, with the resource and the
 reason, and no other rule takes its place. That is so for metrics the load doesn't give, sums of
 several metrics other than a backlog per instance, a formula of KEDA, a VerticalPodAutoscaler
-that changes requests, automatic scaling of App Service, the machines that an ECS capacity
-provider adds (give them as `runtime.hosts`), and the scaling of Aurora readers, ElastiCache and
-Lambda's provisioned concurrency. Two autoscalers for one workload are named too: the controller
+that changes requests, and automatic scaling of App Service. Two autoscalers for one workload are named too: the controller
 then scales nothing.
+
+Services whose load a definition can't describe are named the same way, with the fewest and most
+units that the code allows: replicas of a cache and nodes of Memcached, the indexes of a DynamoDB table,
+EMR, Glue, Batch, Airflow, Flink, MSK Connect, DMS, Redshift, OpenSearch Serverless and Ingestion,
+ElastiCache Serverless, and Lambda's managed instances. Their price stays the one of the code or of the usage
+figures.
+
+Disks that grow by themselves cost what they have grown to. An RDS instance with `max_allocated_storage` gets
+10 GiB or a tenth more whenever a tenth or less is free, and MSK brokers whenever their use
+reaches the target of their policy. Give `stored_bytes` under `usage`, for MSK that of all brokers together.
 
 A PodDisruptionBudget and a Deployment's rollout settings don't limit an autoscaler, so they change
 nothing here.
@@ -714,6 +733,9 @@ result lists the ones it used under `assumptions`.
 | `app.arrival_cv` | Spread of the gaps between requests | 1 ratio | assumed. many independent clients give random (Poisson) arrivals |
 | `app.service_cv` | Spread of CPU time and query time around their average | 1 ratio | assumed. exponential times are the usual starting point; measure yours and set variability |
 | `app.wait_cv` | Spread of the waits a definition gives (standard deviation over mean) | 0.5 ratio | assumed. answers from a network service vary; 0 would make every percentile the average |
+| `apprunner.max_concurrency` | Requests one App Runner instance takes at once, by default | 100 requests at once | [documented](https://docs.aws.amazon.com/apprunner/latest/api/API_CreateAutoScalingConfiguration.html), read 2026-12-26 |
+| `apprunner.max_size` | Most instances of an App Runner service, by default | 25 instances | [documented](https://docs.aws.amazon.com/apprunner/latest/api/API_CreateAutoScalingConfiguration.html), read 2026-12-26 |
+| `apprunner.min_size` | Instances App Runner keeps, by default | 1 instances | [documented](https://docs.aws.amazon.com/apprunner/latest/api/API_CreateAutoScalingConfiguration.html), read 2026-12-26 |
 | `appservice.snat_ports` | Outbound ports an App Service instance starts with, per destination | 128 ports | [documented](https://learn.microsoft.com/en-us/azure/app-service/troubleshoot-intermittent-outbound-connection-errors), read 2026-12-25 |
 | `appservice.snat_reclaim_s` | Time before the port of a closed connection can be used again | 240 s | [documented](https://learn.microsoft.com/en-us/azure/app-service/troubleshoot-intermittent-outbound-connection-errors), read 2026-12-25 |
 | `asg.default_cooldown_s` | Warm-up of a new instance when the group sets none (its default cooldown) | 300 s | [documented](https://docs.aws.amazon.com/autoscaling/ec2/userguide/ec2-auto-scaling-scaling-cooldowns.html), read 2026-12-25 |
@@ -724,6 +746,7 @@ result lists the ones it used under `assumptions`.
 | `asg.warm_running_ready_s` | Time a running instance of a warm pool takes to serve | 15 s | [assumed](https://docs.aws.amazon.com/autoscaling/ec2/userguide/ec2-auto-scaling-warm-pools.html), read 2026-12-26. AWS gives no figure; it only has to pass the checks of the load balancer |
 | `asg.warm_stopped_ready_s` | Time a stopped instance of a warm pool takes to serve | 45 s | [assumed](https://docs.aws.amazon.com/autoscaling/ec2/userguide/ec2-auto-scaling-warm-pools.html), read 2026-12-26. AWS gives no figure; it starts again without its first setup; set ready_after |
 | `aurora.doubling_s` | Time capacity takes to double under load | 147 s | [derived](https://aws.amazon.com/blogs/database/aurora-serverless-faster-performance-enhanced-scaling-and-still-scales-down-to-zero/), read 2026-12-25. AWS measured 22 minutes from 0.5 to 256 ACUs, which is nine doublings |
+| `aurora.replica_ready_s` | Time a new database reader takes to serve | 600 s | [assumed](https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/Aurora.Integrating.AutoScaling.html), read 2026-12-26. AWS gives no figure; the storage is shared, so nothing is copied; set ready_after |
 | `aurora.step_acu` | Smallest change of capacity | 0.5 ACU | [documented](https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-serverless-v2.how-it-works.html), read 2026-12-25 |
 | `aurora.vcpu_per_acu` | CPU that comes with one ACU (about 2 GiB of memory) | 0.25 vCPU | [assumed](https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-serverless-v2.how-it-works.html), read 2026-12-25. AWS says only 'corresponding CPU'; memory-optimised classes have 8 GiB per vCPU |
 | `aws.alarm_points_in` | Periods under the target before capacity is removed | 15 periods | [documented](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/AutoScaling.html), read 2026-12-25. stated for DynamoDB; EC2 and ECS document only that they scale in more gradually |
@@ -742,6 +765,7 @@ result lists the ones it used under `assumptions`.
 | `azure.lb_hash` | Azure Load Balancer: a hash of the connection picks | 5 fields | [documented](https://learn.microsoft.com/azure/load-balancer/distribution-mode-concepts), read 2026-12-26 |
 | `azure.metric_delay_s` | Time before autoscale sees a one-minute metric | 60 s | assumed. Microsoft gives no figure; the minute has to be over and written down |
 | `azure.vm_ready_s` | Time a new scale set instance takes to serve | 180 s | assumed. not published; set ready_after for your image |
+| `beanstalk.cooldown_s` | Default cooldown of an Elastic Beanstalk environment | 360 s | [documented](https://docs.aws.amazon.com/elasticbeanstalk/latest/dg/command-options-general.html), read 2026-12-26 |
 | `cache.popularity` | How unevenly the keys of a cache are asked for (Zipf's law) | 0.8 exponent | assumed. Breslau and others (1999) found 0.64 to 0.83 in the requests of six web proxies; set cold_cache.popularity for yours |
 | `clb.check_joins` | Good ones until an instance is back | 10 checks | [documented](https://docs.aws.amazon.com/elasticloadbalancing/latest/classic/elb-healthchecks.html), read 2026-12-26 |
 | `clb.least_requests` | Classic load balancer: HTTP requests go to the instance with fewest, connections go round | 1 instance | [documented](https://docs.aws.amazon.com/elasticloadbalancing/latest/userguide/how-elastic-load-balancing-works.html), read 2026-12-26 |
@@ -771,10 +795,18 @@ result lists the ones it used under `assumptions`.
 | `ec2.instance_ready_s` | Time a new instance takes to serve requests | 120 s | [derived](https://docs.aws.amazon.com/eks/latest/best-practices/cas.html), read 2026-12-25. the page's own example of a node launch; set ready_after for your image |
 | `ec2.network_burst_s` | How long an instance keeps its burst bandwidth | 300 s | [derived](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ec2-instance-network-bandwidth.html), read 2026-12-25. the page says 5 to 60 minutes depending on the size; the shortest is used |
 | `ecs.cooldown_s` | Default cooldown of an ECS service's policies | 300 s | [documented](https://docs.aws.amazon.com/autoscaling/application/userguide/target-tracking-scaling-policy-overview.html), read 2026-12-25 |
+| `ecs.managed_in_s` | Time with fewer machines needed before a capacity provider removes some | 900 s | [documented](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/managed-scaling-behavior.html), read 2026-12-26 |
+| `ecs.managed_period_s` | Time between two looks of a capacity provider at the machines its tasks need | 60 s | [documented](https://aws.amazon.com/blogs/containers/deep-dive-on-amazon-ecs-cluster-auto-scaling/), read 2026-12-26. the page gives one figure a minute; one of them over the target is taken to be enough |
+| `ecs.managed_warm_up_s` | Time after a new machine before a capacity provider adds more, by default | 300 s | [documented](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/managed-scaling-behavior.html), read 2026-12-26 |
+| `ecs.registered_memory` | Memory of a Linux instance that tasks may have | 0.975 share | [derived](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/memory-management.html), read 2026-12-25. the page's own example: 7,985 MiB of the 8,192 of an m4.large |
 | `ecs.task_ready_s` | Time a new ECS task takes to run | 23 s | [derived](https://aws.amazon.com/about-aws/whats-new/2026/06/amazon-ecs-faster-autoscaling/), read 2026-12-25. 386 s in all less 363 s to trigger, in the test AWS published; a large image or a slow health check takes longer |
 | `efs.baseline_mib_per_tib` | Bursting mode's baseline (at least 1 MiB/s) | 50 MiB/s per TiB | [documented](https://docs.aws.amazon.com/efs/latest/ug/performance.html), read 2026-12-25 |
 | `efs.burst_mib_per_tib` | Bursting mode's burst (at least 100 MiB/s) | 100 MiB/s per TiB | [documented](https://docs.aws.amazon.com/efs/latest/ug/performance.html), read 2026-12-25 |
 | `efs.credits_tib` | Most burst credits of a file system under 1 TiB | 2.1 TiB | [documented](https://docs.aws.amazon.com/efs/latest/ug/performance.html), read 2026-12-25 |
+| `elasticache.cooldown_s` | Default cooldown of an ElastiCache cluster's policies | 600 s | [documented](https://docs.aws.amazon.com/autoscaling/application/userguide/target-tracking-scaling-policy-overview.html), read 2026-12-26 |
+| `elasticache.least_out` | Shards added at the least, as a share of those there | 0.2 share | [documented](https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/AutoScaling-Scaling-Policies-Target.html), read 2026-12-26 |
+| `elasticache.scale_in_ratio` | How far under the target the metric must be before shards are removed | 0.75 x target | [documented](https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/AutoScaling-Scaling-Policies-Target.html), read 2026-12-26 |
+| `elasticache.shard_ready_s` | Time until a new shard has its share of the keys | 900 s | [assumed](https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/AutoScaling.html), read 2026-12-26. AWS gives no figure, only that it may take noticeable time; it depends on what the cluster stores; set ready_after |
 | `functions.http_instances_per_s` | How fast Azure Functions adds instances for HTTP triggers | 1 instances/s | [documented](https://learn.microsoft.com/en-us/azure/azure-functions/event-driven-scaling), read 2026-12-25 |
 | `gcp.check_count` | Checks in a row until a backend is out, or in | 2 checks | [documented](https://docs.cloud.google.com/load-balancing/docs/health-check-concepts), read 2026-12-26 |
 | `gcp.check_s` | Time between two health checks, and for each | 5 s | [documented](https://docs.cloud.google.com/load-balancing/docs/health-check-concepts), read 2026-12-26 |
@@ -797,12 +829,29 @@ result lists the ones it used under `assumptions`.
 | `ingress_nginx.round_robin` | ingress-nginx: round robin unless set to ewma | 1 turn each | [documented](https://github.com/kubernetes/ingress-nginx/blob/main/docs/user-guide/nginx-configuration/configmap.md), read 2026-12-26 |
 | `keda.cooldown_s` | Time without work before the last pod goes | 300 s | [documented](https://learn.microsoft.com/en-us/azure/container-apps/scale-app), read 2026-12-26. the page gives KEDA's defaults for Container Apps |
 | `keda.poll_s` | How often KEDA looks at a trigger while there are no pods | 30 s | [documented](https://learn.microsoft.com/en-us/azure/container-apps/scale-app), read 2026-12-26. the page gives KEDA's defaults for Container Apps |
+| `keyspaces.on_demand_growth` | How far over its last peak an on-demand Keyspaces table can go at once | 2 x previous peak | [documented](https://docs.aws.amazon.com/keyspaces/latest/devguide/ReadWriteCapacityMode.OnDemand.html), read 2026-12-26 |
+| `keyspaces.on_demand_reads` | First throughput of an on-demand Keyspaces table | 12000 reads/s | [documented](https://docs.aws.amazon.com/keyspaces/latest/devguide/ReadWriteCapacityMode.OnDemand.html), read 2026-12-26 |
+| `keyspaces.on_demand_window_s` | Time before a new peak of a Keyspaces table counts as the previous one | 1800 s | [documented](https://docs.aws.amazon.com/keyspaces/latest/devguide/ReadWriteCapacityMode.OnDemand.html), read 2026-12-26 |
+| `keyspaces.on_demand_writes` | First throughput of an on-demand Keyspaces table | 4000 writes/s | [documented](https://docs.aws.amazon.com/keyspaces/latest/devguide/ReadWriteCapacityMode.OnDemand.html), read 2026-12-26 |
+| `keyspaces.table_quota` | Default quota per Keyspaces table, reads or writes | 40000 units/s | [documented](https://docs.aws.amazon.com/keyspaces/latest/devguide/quotas.html), read 2026-12-26 |
+| `kinesis.on_demand_first` | Writes a new stream on demand takes | 4 MB/s | [documented](https://docs.aws.amazon.com/streams/latest/dev/service-sizes-and-limits.html), read 2026-12-26 |
+| `kinesis.on_demand_growth` | A stream on demand takes this many times its highest load of 30 days | 2 x peak | [documented](https://docs.aws.amazon.com/streams/latest/dev/how-do-i-size-a-stream.html), read 2026-12-26 |
+| `kinesis.on_demand_quota` | Most writes to a stream on demand in most regions | 200 MB/s | [documented](https://docs.aws.amazon.com/streams/latest/dev/service-sizes-and-limits.html), read 2026-12-26 |
+| `kinesis.on_demand_quota_large` | The same in N. Virginia, Oregon and Ireland | 10000 MB/s | [documented](https://docs.aws.amazon.com/streams/latest/dev/service-sizes-and-limits.html), read 2026-12-26 |
+| `kinesis.on_demand_window_s` | Time until a new highest load counts: the load may double within it | 900 s | [documented](https://docs.aws.amazon.com/streams/latest/dev/how-do-i-size-a-stream.html), read 2026-12-26 |
+| `kinesis.shard_records` | Records a shard takes beside its 1 MB/s; small records reach this first | 1000 records/s per MB/s | [documented](https://docs.aws.amazon.com/streams/latest/dev/service-sizes-and-limits.html), read 2026-12-26. given for one shard; a stream on demand is made of the same shards |
 | `kube_proxy.affinity_s` | Time a client stays with ClientIP affinity | 10800 s | [assumed](https://kubernetes.io/docs/reference/networking/virtual-ips/), read 2026-12-25. the default of the Service API |
 | `kube_proxy.random` | A Service picks a pod at random for each connection | 1 pod | [documented](https://kubernetes.io/docs/reference/networking/virtual-ips/), read 2026-12-26 |
 | `lambda.account_concurrency` | Function runs at once in an account and region, by default | 1000 requests at once | [documented](https://docs.aws.amazon.com/lambda/latest/dg/lambda-concurrency.html), read 2026-12-25 |
 | `lambda.cold_share` | Requests that start a new environment while the load is steady | 0.005 share | [assumed](https://docs.aws.amazon.com/lambda/latest/dg/lambda-runtime-environment.html), read 2026-12-25. the page says cold starts are typically under 1% of invocations; half of that is assumed |
 | `lambda.cold_start_ms` | Time a new environment takes to start | 500 ms | [assumed](https://docs.aws.amazon.com/lambda/latest/dg/lambda-runtime-environment.html), read 2026-12-25. the page gives a range, under 100 ms to over 1 second; set cold_start for your runtime and package size |
+| `lambda.pollers_add_per_min` | How fast provisioned mode adds runs at once | 1000 runs per minute | [documented](https://docs.aws.amazon.com/lambda/latest/dg/services-sqs-scaling.html), read 2026-12-26 |
+| `lambda.pollers_max` | Event pollers of provisioned mode at the most, by default | 200 pollers | [documented](https://docs.aws.amazon.com/lambda/latest/api/API_ProvisionedPollerConfig.html), read 2026-12-26 |
+| `lambda.pollers_min` | Event pollers of provisioned mode at the least, by default | 2 pollers | [documented](https://docs.aws.amazon.com/lambda/latest/api/API_ProvisionedPollerConfig.html), read 2026-12-26 |
+| `lambda.provisioned_per_min` | How fast provisioned concurrency is prepared; none of it serves before all of it is there | 6000 environments per minute | [documented](https://docs.aws.amazon.com/lambda/latest/dg/lambda-concurrency.html), read 2026-12-26 |
+| `lambda.provisioned_ready_s` | Time before Lambda starts to prepare provisioned concurrency | 90 s | [derived](https://docs.aws.amazon.com/lambda/latest/dg/lambda-concurrency.html), read 2026-12-25. the page says a minute or two; the middle of it |
 | `lambda.rps_per_concurrency` | Requests a second allowed per unit of concurrency | 10 requests/s per unit | [documented](https://docs.aws.amazon.com/lambda/latest/dg/lambda-concurrency.html), read 2026-12-25 |
+| `lambda.runs_per_poller` | Runs at once that one event poller of provisioned mode handles | 10 runs at once | [documented](https://docs.aws.amazon.com/lambda/latest/dg/services-sqs-scaling.html), read 2026-12-26 |
 | `lambda.scale_per_10s` | How fast one function can add environments | 1000 environments per 10 s | [documented](https://docs.aws.amazon.com/lambda/latest/dg/lambda-concurrency.html), read 2026-12-25 |
 | `lambda.sqs_add_per_min` | How fast a queue's readers grow | 300 runs per minute | [documented](https://docs.aws.amazon.com/lambda/latest/dg/services-sqs-scaling.html), read 2026-12-25 |
 | `lambda.sqs_max` | Most runs at once for one queue | 1250 runs at once | [documented](https://docs.aws.amazon.com/lambda/latest/dg/services-sqs-scaling.html), read 2026-12-25 |
@@ -822,8 +871,10 @@ result lists the ones it used under `assumptions`.
 | `run.idle_s` | How long an idle instance may be kept | 900 s | [documented](https://docs.cloud.google.com/run/docs/about-instance-autoscaling), read 2026-12-25 |
 | `run.max_instances` | Default most instances per project and region | 100 instances | [documented](https://docs.cloud.google.com/run/quotas), read 2026-12-25 |
 | `run.target` | CPU and concurrency Cloud Run aims for per instance | 0.6 share | [documented](https://docs.cloud.google.com/run/docs/about-instance-autoscaling), read 2026-12-25 |
+| `sagemaker.instance_ready_s` | Time a new instance of a model endpoint takes to serve | 300 s | [assumed](https://docs.aws.amazon.com/sagemaker/latest/dg/endpoint-auto-scaling-policy.html), read 2026-12-26. AWS gives no figure; a large model or container takes longer; set ready_after |
 | `sc1.baseline_mib_per_tib` | Baseline of an sc1 volume | 12 MiB/s per TiB | [documented](https://docs.aws.amazon.com/ebs/latest/userguide/hdd-vols.html), read 2026-12-25 |
 | `sc1.burst_mib_per_tib` | Burst of an sc1 volume (250 at most) | 80 MiB/s per TiB | [documented](https://docs.aws.amazon.com/ebs/latest/userguide/hdd-vols.html), read 2026-12-25 |
+| `serverless_database.doubling_s` | Time capacity of DocumentDB and Neptune Serverless takes to double under load | 147 s | [assumed](https://docs.aws.amazon.com/documentdb/latest/devguide/docdb-serverless-how-it-works.html), read 2026-12-26. AWS gives no figure, only that larger instances grow in larger steps, as Aurora's do; Aurora's measured figure is used |
 | `st1.baseline_mib_per_tib` | Baseline of an st1 volume | 40 MiB/s per TiB | [documented](https://docs.aws.amazon.com/ebs/latest/userguide/hdd-vols.html), read 2026-12-25 |
 | `st1.burst_mib_per_tib` | Burst of an st1 volume (500 at most) | 250 MiB/s per TiB | [documented](https://docs.aws.amazon.com/ebs/latest/userguide/hdd-vols.html), read 2026-12-25 |
 <!-- facts: end -->

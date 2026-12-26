@@ -10,13 +10,12 @@ result can name them.
 from __future__ import annotations
 
 import math
-from collections.abc import Mapping
 from dataclasses import replace
 from typing import Any, Final
 
 from stackweight.kubernetes.describe import WORKLOAD_TYPES
 from stackweight.timeline.facts import value_of
-from stackweight.timeline.links import Links, text
+from stackweight.timeline.links import Links
 from stackweight.timeline.readers.aws import (
     AWS_FACTS,
     application,
@@ -24,6 +23,7 @@ from stackweight.timeline.readers.aws import (
     aws_target,
     table_scaling,
 )
+from stackweight.timeline.readers.aws_groups import SERVICES, service_scaling
 from stackweight.timeline.readers.azure import (
     AZURE_FACTS,
     automatic_plan,
@@ -53,23 +53,6 @@ _AZURE: Final = frozenset(
         "azurerm_service_plan",
     }
 )
-_OTHERS: Final[Mapping[str, tuple[str, str]]] = {
-    "rds:cluster:ReadReplicaCount": (
-        "Aurora replica auto scaling",
-        "it adds readers, and the load doesn't say which statements they may answer",
-    ),
-    "lambda:function:ProvisionedConcurrency": (
-        "scaling of provisioned concurrency",
-        "it changes how many environments are kept ready, which the load takes as they start",
-    ),
-    "elasticache:replication-group": (
-        "ElastiCache auto scaling",
-        "it adds shards or replicas over many minutes; the cache here keeps its size",
-    ),
-    "sagemaker:variant": ("SageMaker auto scaling", "the load has no model endpoints"),
-    "kafka:broker-storage": ("MSK storage scaling", "it changes disks, not what brokers can do"),
-}
-"""Scalable dimensions of Application Auto Scaling that no group here follows."""
 
 
 def scaling_of(address: str, links: Links) -> Scaling | None:
@@ -94,7 +77,7 @@ def scaling_of(address: str, links: Links) -> Scaling | None:
         return container_app(address, links)
     if kind in WORKLOAD_TYPES:
         return autoscaled(address, links)
-    return None
+    return service_scaling(address, links) if kind in SERVICES else None
 
 
 def beside(address: str, links: Links) -> list[Unread]:
@@ -105,15 +88,10 @@ def beside(address: str, links: Links) -> list[Unread]:
         links: The graph's references.
     """
     kind = links.graph.resources[address].type
-    if kind in WORKLOAD_TYPES:
-        attrs = links.attrs(address)
-        return [] if "scaled_by" in attrs else list(resized(attrs))
-    return [
-        Unread(what, why, target)
-        for target in links.users_of(address, "aws_appautoscaling_target")
-        for name, (what, why) in _OTHERS.items()
-        if name in (text(links.attrs(target).get("scalable_dimension")) or "")
-    ]
+    if kind not in WORKLOAD_TYPES:
+        return []  # the rest is in the list of what scales: stackweight.timeline.listed
+    attrs = links.attrs(address)
+    return [] if "scaled_by" in attrs else list(resized(attrs))
 
 
 def _generic(provider: str, kind: str, low: float, high: float) -> Scaling:
@@ -161,6 +139,7 @@ def _generic(provider: str, kind: str, low: float, high: float) -> Scaling:
         target=60.0,
         cooldown_out=cool,
         cooldown_in=cool,
+        last_counts=True,
         facts=(*AWS_FACTS, "ecs.cooldown_s"),
     )
 

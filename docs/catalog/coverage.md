@@ -164,7 +164,7 @@ Do not edit it by hand.
 | `aws_kms_replica_external_key` | `key_months` (fixed), `requests` (usage) |
 | `aws_kms_replica_key` | `key_months` (fixed), `requests` (usage) |
 | `aws_lambda_capacity_provider` |  |
-| `aws_lambda_function` | `requests` (usage), `duration_x86` (usage), `duration_arm` (usage), `ephemeral_storage` (usage) |
+| `aws_lambda_function` | `requests` (usage), `duration_x86` (usage), `duration_arm` (usage), `provisioned_duration_x86` (usage), `provisioned_duration_arm` (usage), `ephemeral_storage` (usage) |
 | `aws_lambda_provisioned_concurrency_config` | `provisioned_concurrency` (fixed) |
 | `aws_launch_configuration` | `instance_hours` (usage) |
 | `aws_launch_template` | `instance_hours` (usage) |

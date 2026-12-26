@@ -199,6 +199,30 @@ def test_an_alarm_that_stays_on_acts_each_minute_after_its_cooldown() -> None:
     assert [c.at for c in scaler.changes][:3] == [180.0, 240.0, 300.0]
 
 
+def test_a_larger_breach_adds_the_rest_within_a_cooldown() -> None:
+    """The example of Application Auto Scaling's page: a step of 3 after one of 2 adds 1."""
+    steps = (Step(60, add=2), Step(80, add=3))
+    rule = Scaling(
+        "ecs", 2, 20, steps=steps, period=60, points_out=1, points_in=99, cooldown_out=300,
+        last_counts=True,
+    )  # fmt: skip
+    scaler = Scaler(rule, ready_after=30.0, ready=4)
+    for n, value in enumerate((70.0, 70.0, 90.0, 90.0, 90.0, 90.0, 90.0)):
+        scaler.arrive(n * 60.0, 60.0)
+        scaler.observe((n + 1) * 60.0, 60.0, value)
+    # What was added at 60 s stops counting at 360 s, and the step of 3 adds the 2 again.
+    assert [(c.at, c.after) for c in scaler.changes] == [(60, 6), (180, 7), (360, 9)]
+
+
+def test_a_service_takes_one_change_at_a_time() -> None:
+    rule = Scaling("endpoint", 1, 20, target=50.0, period=60, points_out=1, one_at_a_time=True)
+    scaler = Scaler(rule, ready_after=170.0, ready=2)
+    for n in range(4):
+        scaler.arrive(n * 60.0, 60.0)
+        scaler.observe((n + 1) * 60.0, 60.0, 100.0)
+    assert [c.at for c in scaler.changes][:2] == [60, 240]
+
+
 def test_an_alarm_counts_who_joined_within_a_step() -> None:
     """Two that join 20 s into a long step serve when its next reading is used, not one step on."""
     rule = Scaling("alarm", 2, 20, target=50.0, period=60, points_out=1, points_in=99)

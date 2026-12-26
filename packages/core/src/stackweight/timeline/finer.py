@@ -79,7 +79,7 @@ def _smooth(series: Series) -> Iterator[list[float]]:
         yield from rows
     for table in (
         series.waiting, series.age, series.worker_use, series.occupied, series.cold,
-        series.uneven, series.blind,
+        series.uneven, series.blind, series.beyond_kept,
     ):  # fmt: skip
         yield from table.values()
 
@@ -120,7 +120,7 @@ def spread_out(series: Series, counts: Sequence[int]) -> None:
     held: list[list[Any]] = [
         *series.ready, *series.paid, *series.billed, *series.hosts.values(),
         *series.hosts_billed.values(), *series.credits.values(), *series.surplus.values(),
-        *series.capacity.values(), *series.watched.values(),
+        *series.capacity.values(), *series.watched.values(), *series.kept.values(),
         *(leg for legs in series.beside.values() for leg in legs),
     ]  # fmt: skip
     for row in held:
@@ -170,7 +170,7 @@ def join_parts(series: Series, lengths: Sequence[float]) -> None:
             average(column)
     for table in (
         series.waiting, series.age, series.worker_use, series.occupied, series.cold,
-        series.uneven, series.blind, series.hosts_billed,
+        series.uneven, series.blind, series.hosts_billed, series.kept, series.beyond_kept,
     ):  # fmt: skip
         for column in table.values():
             average(column)

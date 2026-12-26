@@ -1,6 +1,7 @@
 # aws_lambda_function: requests, compute in GB-seconds by architecture, and ephemeral storage
 # above the 512 MB every function gets free. Log ingestion is priced by the hidden-cost rule
-# aws.cloudwatch_logs.
+# aws.cloudwatch_logs. Run time on provisioned concurrency has a lower price of its own; a load
+# played over time says how much of it runs there.
 # Follows Infracost's cost model for this type (Apache-2.0; see THIRD_PARTY_NOTICES.md).
 type: aws_lambda_function
 provider: aws
@@ -19,8 +20,9 @@ components:
         group: AWS-Lambda-Requests
   - id: duration_x86
     unit: GB-second
-    quantity: "usage.invocations_per_month * usage.avg_duration_ms / 1000.0 * (attrs.memory_size / 1024.0)"
+    quantity: "usage.invocations_per_month * usage.avg_duration_ms / 1000.0 * (attrs.memory_size / 1024.0) * (1.0 - (has(usage.provisioned_duration_share) ? usage.provisioned_duration_share : 0.0))"
     usage_keys: [invocations_per_month, avg_duration_ms]
+    optional_usage_keys: [provisioned_duration_share]
     when: "!has(attrs.architectures) || attrs.architectures[0] != 'arm64'"
     filters_checked: 2026-12-25
     price:
@@ -29,14 +31,37 @@ components:
         usagetype_name: Lambda-GB-Second
   - id: duration_arm
     unit: GB-second
-    quantity: "usage.invocations_per_month * usage.avg_duration_ms / 1000.0 * (attrs.memory_size / 1024.0)"
+    quantity: "usage.invocations_per_month * usage.avg_duration_ms / 1000.0 * (attrs.memory_size / 1024.0) * (1.0 - (has(usage.provisioned_duration_share) ? usage.provisioned_duration_share : 0.0))"
     usage_keys: [invocations_per_month, avg_duration_ms]
+    optional_usage_keys: [provisioned_duration_share]
     when: "has(attrs.architectures) && attrs.architectures[0] == 'arm64'"
     filters_checked: 2026-12-25
     price:
       service: AWSLambda
       filters:
         usagetype_name: Lambda-GB-Second-ARM
+  - id: provisioned_duration_x86
+    unit: GB-second
+    quantity: "usage.invocations_per_month * usage.avg_duration_ms / 1000.0 * (attrs.memory_size / 1024.0) * (has(usage.provisioned_duration_share) ? usage.provisioned_duration_share : 0.0)"
+    usage_keys: [invocations_per_month, avg_duration_ms]
+    optional_usage_keys: [provisioned_duration_share]
+    when: "has(usage.provisioned_duration_share) && usage.provisioned_duration_share > 0.0 && (!has(attrs.architectures) || attrs.architectures[0] != 'arm64')"
+    filters_checked: 2026-12-26
+    price:
+      service: AWSLambda
+      filters:
+        usagetype_name: Lambda-Provisioned-GB-Second
+  - id: provisioned_duration_arm
+    unit: GB-second
+    quantity: "usage.invocations_per_month * usage.avg_duration_ms / 1000.0 * (attrs.memory_size / 1024.0) * (has(usage.provisioned_duration_share) ? usage.provisioned_duration_share : 0.0)"
+    usage_keys: [invocations_per_month, avg_duration_ms]
+    optional_usage_keys: [provisioned_duration_share]
+    when: "has(usage.provisioned_duration_share) && usage.provisioned_duration_share > 0.0 && has(attrs.architectures) && attrs.architectures[0] == 'arm64'"
+    filters_checked: 2026-12-26
+    price:
+      service: AWSLambda
+      filters:
+        usagetype_name: Lambda-Provisioned-GB-Second-ARM
   - id: ephemeral_storage
     unit: GB-second
     quantity: "usage.invocations_per_month * usage.avg_duration_ms / 1000.0 * ((attrs.ephemeral_storage[0].size - 512) / 1024.0)"

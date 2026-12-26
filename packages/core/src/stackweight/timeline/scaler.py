@@ -262,6 +262,7 @@ class Scaler:
     _last_active: float | None = None
     _asked: deque[tuple[float, float]] = field(default_factory=deque)
     _events: deque[tuple[float, float]] = field(default_factory=deque)
+    _added: deque[tuple[float, float]] = field(default_factory=deque)
     _pool: _Pool | None = None
     _bill: Bill = field(default_factory=Bill)
     _diaries: dict[int, _Diary] = field(default_factory=dict)
@@ -494,6 +495,7 @@ class Scaler:
         self._pay(now)
         if count > current:
             self._launch(now, count - current)
+            self._added.append((now, count - current))
         else:
             self._remove(now, current - count)
         self.changes.append(Change(now, current, count, metric, why, chance))
@@ -646,9 +648,14 @@ class Scaler:
             )
         asked = rule.target is not None and rule.cooldown_out > 0 and not rule.warm_up
         if asked and not rule.looks_again:
-            # Application Auto Scaling goes by the count that is asked for. What it added last is
-            # left out for as long as the cooldown lasts, and nothing more is added before that.
             counted = max(counted, self.wanted)
+        if rule.last_counts and rule.cooldown_out > 0:
+            # Application Auto Scaling goes by the count that is asked for, without what it added
+            # last while the cooldown lasts: "the previous increase is considered part of" the next.
+            begin = now - rule.cooldown_out + _SMALL
+            while self._added and self._added[0][0] <= begin:
+                self._added.popleft()
+            counted = max(self.wanted - math.fsum(n for _, n in self._added), 0.0)
         return Standing(counted, ready, self.wanted)
 
     def _decide(self, now: float, reading: Sequence[Tracker]) -> None:
@@ -664,7 +671,8 @@ class Scaler:
         adding = [t for t in reading if t.pressing and self._has_waited(now, t.rule)]
         if adding:
             first = max(adding, key=lambda t: t.wish)
-            after = min(max(first.wish, current), high)
+            least = _least(first.rule, current) if first.wish > current + _SMALL else 0.0
+            after = min(max(first.wish, current + least), high)
             after = self._paced(now, current, after, first.rule)
             if self.rule.window_out:
                 after = min(after, max(current, min(n for _, n in self._asked)))
@@ -691,6 +699,10 @@ class Scaler:
                 tracker.acted()
 
     def _has_waited(self, now: float, rule: Scaling) -> bool:
+        if rule.one_at_a_time and any(due > now + _SMALL for due, _, _ in self._launching):
+            return False
+        if rule.last_counts and rule.cooldown_out > 0:
+            return True  # it only asks for more when what it added was not enough
         last = self._last_change if rule.cooldown_all else self._last_out
         return now - last >= rule.cooldown_out - _SMALL
 
@@ -760,3 +772,8 @@ class Scaler:
 
 def _followed(rule: Scaling) -> tuple[Scaling, ...]:
     return rule.rules if rule.combine == "most" else (rule,)
+
+
+def _least(rule: Scaling, current: float) -> float:
+    """Return the instances that adding any means at the least, where a provider sets that."""
+    return float(math.ceil(current * rule.least_out - 1e-6)) if rule.least_out else 0.0

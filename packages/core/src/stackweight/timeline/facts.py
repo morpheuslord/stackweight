@@ -101,6 +101,7 @@ def _assumed(
 _LAMBDA: Final = f"{_AWS}/lambda/latest/dg/lambda-concurrency.html"
 _LAMBDA_ENV: Final = f"{_AWS}/lambda/latest/dg/lambda-runtime-environment.html"
 _LAMBDA_SQS: Final = f"{_AWS}/lambda/latest/dg/services-sqs-scaling.html"
+_LAMBDA_POLLERS: Final = f"{_AWS}/lambda/latest/api/API_ProvisionedPollerConfig.html"
 _DDB_BURST: Final = f"{_AWS}/amazondynamodb/latest/developerguide/burst-adaptive-capacity.html"
 _DDB_OD: Final = f"{_AWS}/amazondynamodb/latest/developerguide/on-demand-capacity-mode.html"
 _DDB_AS: Final = f"{_AWS}/amazondynamodb/latest/developerguide/AutoScaling.html"
@@ -115,6 +116,24 @@ _ASG_TT: Final = f"{_AWS}/autoscaling/ec2/userguide/as-scaling-target-tracking.h
 _AAS_TT: Final = (
     f"{_AWS}/autoscaling/application/userguide/target-tracking-scaling-policy-overview.html"
 )
+_KINESIS_QUOTA: Final = f"{_AWS}/streams/latest/dev/service-sizes-and-limits.html"
+_KINESIS_MODE: Final = f"{_AWS}/streams/latest/dev/how-do-i-size-a-stream.html"
+_KEYSPACES_OD: Final = f"{_AWS}/keyspaces/latest/devguide/ReadWriteCapacityMode.OnDemand.html"
+_KEYSPACES_QUOTA: Final = f"{_AWS}/keyspaces/latest/devguide/quotas.html"
+_APPRUNNER: Final = f"{_AWS}/apprunner/latest/api/API_CreateAutoScalingConfiguration.html"
+_ECS_CAS: Final = (
+    "https://aws.amazon.com/blogs/containers/deep-dive-on-amazon-ecs-cluster-auto-scaling/"
+)
+_ECS_MANAGED: Final = f"{_AWS}/AmazonECS/latest/developerguide/managed-scaling-behavior.html"
+_ECS_MEMORY: Final = f"{_AWS}/AmazonECS/latest/developerguide/memory-management.html"
+_DOCDB_SERVERLESS: Final = f"{_AWS}/documentdb/latest/devguide/docdb-serverless-how-it-works.html"
+_CACHE_AS: Final = f"{_AWS}/AmazonElastiCache/latest/dg/AutoScaling.html"
+_CACHE_TT: Final = f"{_AWS}/AmazonElastiCache/latest/dg/AutoScaling-Scaling-Policies-Target.html"
+_AURORA_REPLICAS: Final = (
+    f"{_AWS}/AmazonRDS/latest/AuroraUserGuide/Aurora.Integrating.AutoScaling.html"
+)
+_SAGEMAKER_AS: Final = f"{_AWS}/sagemaker/latest/dg/endpoint-auto-scaling-policy.html"
+_BEANSTALK: Final = f"{_AWS}/elasticbeanstalk/latest/dg/command-options-general.html"
 _ASG_WARM: Final = f"{_AWS}/autoscaling/ec2/userguide/ec2-auto-scaling-warm-pools.html"
 _ASG_FORECAST: Final = (
     f"{_AWS}/autoscaling/ec2/APIReference/API_PredictiveScalingConfiguration.html"
@@ -240,6 +259,168 @@ _ALL: Final[tuple[Fact, ...]] = (
         "the page says cold starts are typically under 1% of invocations; half of that is assumed",
         _LAMBDA_ENV,
     ),
+    _derived(
+        "lambda.provisioned_ready_s",
+        90,
+        "s",
+        "Time before Lambda starts to prepare provisioned concurrency",
+        _LAMBDA,
+        "the page says a minute or two; the middle of it",
+    ),
+    _doc(
+        "lambda.provisioned_per_min",
+        6000,
+        "environments per minute",
+        "How fast provisioned concurrency is prepared; none of it serves before all of it is there",
+        _LAMBDA,
+        read=_SCALING,
+    ),
+    _doc(
+        "lambda.runs_per_poller",
+        10,
+        "runs at once",
+        "Runs at once that one event poller of provisioned mode handles",
+        _LAMBDA_SQS,
+        read=_SCALING,
+    ),
+    _doc(
+        "lambda.pollers_add_per_min",
+        1000,
+        "runs per minute",
+        "How fast provisioned mode adds runs at once",
+        _LAMBDA_SQS,
+        read=_SCALING,
+    ),
+    _doc(
+        "lambda.pollers_min",
+        2,
+        "pollers",
+        "Event pollers of provisioned mode at the least, by default",
+        _LAMBDA_POLLERS,
+        read=_SCALING,
+    ),
+    _doc(
+        "lambda.pollers_max",
+        200,
+        "pollers",
+        "Event pollers of provisioned mode at the most, by default",
+        _LAMBDA_POLLERS,
+        read=_SCALING,
+    ),
+    # Kinesis streams and Keyspaces tables on demand
+    _doc(
+        "keyspaces.on_demand_writes",
+        4000,
+        "writes/s",
+        "First throughput of an on-demand Keyspaces table",
+        _KEYSPACES_OD,
+        read=_SCALING,
+    ),
+    _doc(
+        "keyspaces.on_demand_reads",
+        12000,
+        "reads/s",
+        "First throughput of an on-demand Keyspaces table",
+        _KEYSPACES_OD,
+        read=_SCALING,
+    ),
+    _doc(
+        "keyspaces.on_demand_growth",
+        2,
+        "x previous peak",
+        "How far over its last peak an on-demand Keyspaces table can go at once",
+        _KEYSPACES_OD,
+        read=_SCALING,
+    ),
+    _doc(
+        "keyspaces.on_demand_window_s",
+        1800,
+        "s",
+        "Time before a new peak of a Keyspaces table counts as the previous one",
+        _KEYSPACES_OD,
+        read=_SCALING,
+    ),
+    _doc(
+        "keyspaces.table_quota",
+        40000,
+        "units/s",
+        "Default quota per Keyspaces table, reads or writes",
+        _KEYSPACES_QUOTA,
+        read=_SCALING,
+    ),
+    _doc(
+        "kinesis.on_demand_first",
+        4,
+        "MB/s",
+        "Writes a new stream on demand takes",
+        _KINESIS_QUOTA,
+        read=_SCALING,
+    ),
+    _doc(
+        "kinesis.on_demand_growth",
+        2,
+        "x peak",
+        "A stream on demand takes this many times its highest load of 30 days",
+        _KINESIS_MODE,
+        read=_SCALING,
+    ),
+    _doc(
+        "kinesis.on_demand_window_s",
+        900,
+        "s",
+        "Time until a new highest load counts: the load may double within it",
+        _KINESIS_MODE,
+        read=_SCALING,
+    ),
+    _doc(
+        "kinesis.on_demand_quota",
+        200,
+        "MB/s",
+        "Most writes to a stream on demand in most regions",
+        _KINESIS_QUOTA,
+        read=_SCALING,
+    ),
+    _doc(
+        "kinesis.on_demand_quota_large",
+        10_000,
+        "MB/s",
+        "The same in N. Virginia, Oregon and Ireland",
+        _KINESIS_QUOTA,
+        read=_SCALING,
+    ),
+    _doc(
+        "kinesis.shard_records",
+        1000,
+        "records/s per MB/s",
+        "Records a shard takes beside its 1 MB/s; small records reach this first",
+        _KINESIS_QUOTA,
+        "given for one shard; a stream on demand is made of the same shards",
+        read=_SCALING,
+    ),
+    _doc(
+        "apprunner.max_concurrency",
+        100,
+        "requests at once",
+        "Requests one App Runner instance takes at once, by default",
+        _APPRUNNER,
+        read=_SCALING,
+    ),
+    _doc(
+        "apprunner.min_size",
+        1,
+        "instances",
+        "Instances App Runner keeps, by default",
+        _APPRUNNER,
+        read=_SCALING,
+    ),
+    _doc(
+        "apprunner.max_size",
+        25,
+        "instances",
+        "Most instances of an App Runner service, by default",
+        _APPRUNNER,
+        read=_SCALING,
+    ),
     # EC2 Auto Scaling, ECS and Application Auto Scaling
     _doc(
         "asg.default_cooldown_s",
@@ -287,6 +468,99 @@ _ALL: Final[tuple[Fact, ...]] = (
         "AWS gives no figure; it only has to pass the checks of the load balancer",
         _ASG_WARM,
         _SCALING,
+    ),
+    _doc(
+        "elasticache.cooldown_s",
+        600,
+        "s",
+        "Default cooldown of an ElastiCache cluster's policies",
+        _AAS_TT,
+        read=_SCALING,
+    ),
+    _doc(
+        "elasticache.scale_in_ratio",
+        0.75,
+        "x target",
+        "How far under the target the metric must be before shards are removed",
+        _CACHE_TT,
+        read=_SCALING,
+    ),
+    _doc(
+        "elasticache.least_out",
+        0.2,
+        "share",
+        "Shards added at the least, as a share of those there",
+        _CACHE_TT,
+        read=_SCALING,
+    ),
+    _assumed(
+        "elasticache.shard_ready_s",
+        900,
+        "s",
+        "Time until a new shard has its share of the keys",
+        "AWS gives no figure, only that it may take noticeable time; it depends on what the "
+        "cluster stores; set ready_after",
+        _CACHE_AS,
+        _SCALING,
+    ),
+    _assumed(
+        "aurora.replica_ready_s",
+        600,
+        "s",
+        "Time a new database reader takes to serve",
+        "AWS gives no figure; the storage is shared, so nothing is copied; set ready_after",
+        _AURORA_REPLICAS,
+        _SCALING,
+    ),
+    _assumed(
+        "sagemaker.instance_ready_s",
+        300,
+        "s",
+        "Time a new instance of a model endpoint takes to serve",
+        "AWS gives no figure; a large model or container takes longer; set ready_after",
+        _SAGEMAKER_AS,
+        _SCALING,
+    ),
+    _doc(
+        "beanstalk.cooldown_s",
+        360,
+        "s",
+        "Default cooldown of an Elastic Beanstalk environment",
+        _BEANSTALK,
+        read=_SCALING,
+    ),
+    _doc(
+        "ecs.managed_period_s",
+        60,
+        "s",
+        "Time between two looks of a capacity provider at the machines its tasks need",
+        _ECS_CAS,
+        "the page gives one figure a minute; one of them over the target is taken to be enough",
+        read=_SCALING,
+    ),
+    _doc(
+        "ecs.managed_in_s",
+        900,
+        "s",
+        "Time with fewer machines needed before a capacity provider removes some",
+        _ECS_MANAGED,
+        read=_SCALING,
+    ),
+    _doc(
+        "ecs.managed_warm_up_s",
+        300,
+        "s",
+        "Time after a new machine before a capacity provider adds more, by default",
+        _ECS_MANAGED,
+        read=_SCALING,
+    ),
+    _derived(
+        "ecs.registered_memory",
+        0.975,
+        "share",
+        "Memory of a Linux instance that tasks may have",
+        _ECS_MEMORY,
+        "the page's own example: 7,985 MiB of the 8,192 of an m4.large",
     ),
     _doc("ecs.cooldown_s", 300, "s", "Default cooldown of an ECS service's policies", _AAS_TT),
     _derived(
@@ -485,6 +759,16 @@ _ALL: Final[tuple[Fact, ...]] = (
         "CPU that comes with one ACU (about 2 GiB of memory)",
         "AWS says only 'corresponding CPU'; memory-optimised classes have 8 GiB per vCPU",
         _AURORA,
+    ),
+    _assumed(
+        "serverless_database.doubling_s",
+        147,
+        "s",
+        "Time capacity of DocumentDB and Neptune Serverless takes to double under load",
+        "AWS gives no figure, only that larger instances grow in larger steps, as Aurora's do; "
+        "Aurora's measured figure is used",
+        _DOCDB_SERVERLESS,
+        _SCALING,
     ),
     # Kubernetes
     _assumed(

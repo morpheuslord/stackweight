@@ -463,6 +463,8 @@ def _most_instances(model: LoadModel) -> list[float]:
         if pool.group.hosts is not None:
             hosts = pool.group.hosts
             most = min(most, (hosts.max or hosts.count) * hosts.per_host)
+        if pool.group.managed is not None:
+            most = min(most, pool.group.managed.most * pool.group.managed.per_host)
         out.append(elastic.high if elastic is not None and elastic.kind != "function" else most)
     return out
 

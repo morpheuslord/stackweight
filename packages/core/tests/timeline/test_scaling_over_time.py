@@ -15,7 +15,7 @@ from support.modelled import model_from
 from timeline.conftest import DEFINITIONS, Evaluate
 
 from stackweight.timeline.calendar import MONDAY
-from stackweight.timeline.profiles import Curve
+from stackweight.timeline.profiles import Curve, parse_profile
 from stackweight.timeline.result import PoolSeries, Timeline
 from stackweight.timeline.rules import hpa_defaults
 from stackweight.timeline.scaling import Idle, Scaling
@@ -53,6 +53,7 @@ def at(timeline: Timeline, values: list[float], hour: float) -> float:
     return values[max(n for n, t in enumerate(timeline.times_s) if t <= hour * HOUR)]
 
 
+@pytest.mark.follows("aws_autoscaling_group: instances")
 def test_a_schedule_changes_the_count_and_the_cost_of_its_hours(evaluate: Evaluate) -> None:
     timeline = played(
         evaluate,
@@ -72,6 +73,16 @@ def test_a_schedule_changes_the_count_and_the_cost_of_its_hours(evaluate: Evalua
     assert float(extra) == pytest.approx(float(3 * INSTANCE), rel=2e-3)
     # The average: five for ten hours, two for the rest and the minutes until the alarm takes back.
     assert 3.25 <= cost.average_instances[GROUP] <= 3.4
+
+
+@pytest.mark.follows("aws_lb: capacity of the balancer")
+def test_a_balancer_needs_time_for_a_large_load_that_multiplies(evaluate: Evaluate) -> None:
+    for to, warned in (("8", False), ("25", True)):
+        timeline = evaluate(parse_profile(f"ramp:to={to},rise=1m,at=30m")).timeline
+        assert timeline is not None
+        found = [f for f in timeline.findings if f.kind == "sharp_rise"]
+        assert bool(found) == warned
+        assert all(f.address == "aws_lb.web" for f in found)
 
 
 def test_a_schedule_goes_by_its_time_zone_and_the_profiles_start(evaluate: Evaluate) -> None:

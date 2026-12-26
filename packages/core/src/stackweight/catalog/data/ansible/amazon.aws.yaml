@@ -177,6 +177,7 @@ modules:
       engine: engine
       engine_version: engine_version
       allocated_storage: allocated_storage
+      max_allocated_storage: max_allocated_storage
       storage_type: storage_type
       multi_az: multi_az
       db_subnet_group_name: db_subnet_group_name

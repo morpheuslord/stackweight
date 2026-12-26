@@ -1,0 +1,479 @@
+# What changes its size by itself at AWS. The fields are those of stackweight.timeline.listed.Listed.
+- type: aws_rds_cluster_instance
+  what: readers
+  state: followed
+  by: aws_appautoscaling_target
+  why: >-
+    target tracking on their CPU or connections and scheduled actions change their number; the writer
+    stays, and new readers have its class
+  source: https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/Aurora.Integrating.AutoScaling.html
+  read: 2026-12-26
+- type: aws_rds_cluster
+  what: the readers behind the cluster's own address
+  state: named
+  loaded: true
+  by: aws_appautoscaling_target
+  dimension: rds:cluster:ReadReplicaCount
+  least: min_capacity
+  most: max_capacity
+  unit: readers
+  why: >-
+    the load goes to the cluster, which doesn't say what the writer gets and what its readers; send
+    reads to the instances that are readers, and their number follows the load
+  source: https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/Aurora.Integrating.AutoScaling.html
+  read: 2026-12-26
+- type: aws_neptune_cluster_instance
+  what: readers
+  state: followed
+  by: aws_appautoscaling_target
+  why: target tracking on their CPU and scheduled actions change their number; the writer stays
+  source: https://docs.aws.amazon.com/neptune/latest/userguide/manage-console-autoscaling.html
+  read: 2026-12-26
+- type: aws_neptune_cluster
+  what: the readers behind the cluster's own address
+  state: named
+  loaded: true
+  by: aws_appautoscaling_target
+  dimension: neptune:cluster:ReadReplicaCount
+  least: min_capacity
+  most: max_capacity
+  unit: readers
+  why: >-
+    the load goes to the cluster, which doesn't say what the writer gets and what its readers; send
+    reads to the instances that are readers, and their number follows the load
+  source: https://docs.aws.amazon.com/neptune/latest/userguide/manage-console-autoscaling.html
+  read: 2026-12-26
+- type: aws_lambda_function
+  what: provisioned concurrency
+  state: followed
+  by: [aws_lambda_provisioned_concurrency_config, aws_appautoscaling_target]
+  why: >-
+    target tracking on its use and scheduled actions change it, about a minute and a half after they
+    decide; requests that find none free start on demand, with a cold start
+  source: https://docs.aws.amazon.com/lambda/latest/dg/provisioned-concurrency.html
+  read: 2026-12-26
+- type: aws_lambda_function
+  what: runs that read a queue
+  state: followed
+  by: aws_lambda_event_source_mapping
+  why: >-
+    five at once and 300 more a minute up to 1,250, up to its maximum concurrency, or ten for each
+    event poller of provisioned mode
+  source: https://docs.aws.amazon.com/lambda/latest/dg/services-sqs-scaling.html
+  read: 2026-12-26
+- type: aws_lambda_function
+  what: environments on demand
+  state: followed
+  why: up to 1,000 more every ten seconds, to the account's or the reserved concurrency
+  source: https://docs.aws.amazon.com/lambda/latest/dg/lambda-concurrency.html
+  read: 2026-12-26
+- type: aws_elasticache_replication_group
+  what: shards
+  state: followed
+  by: aws_appautoscaling_target
+  why: >-
+    target tracking on the engine's CPU or memory and scheduled actions change their number, a fifth
+    at the least when it grows
+  source: https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/AutoScaling-Scaling-Policies-Target.html
+  read: 2026-12-26
+- type: aws_elasticache_replication_group
+  what: replicas of each shard
+  state: named
+  by: aws_appautoscaling_target
+  dimension: elasticache:replication-group:Replicas
+  least: min_capacity
+  most: max_capacity
+  unit: replicas for each shard
+  why: the load doesn't say which reads go to a replica and not to the primary
+  source: https://docs.aws.amazon.com/autoscaling/application/userguide/services-that-can-integrate-elasticache.html
+  read: 2026-12-26
+- type: aws_elasticache_cluster
+  what: nodes of a Memcached cluster
+  state: named
+  by: aws_appautoscaling_target
+  dimension: elasticache:cache-cluster:Nodes
+  least: min_capacity
+  most: max_capacity
+  unit: nodes
+  why: a new node starts empty, and how many keys move to it depends on the client
+  source: https://docs.aws.amazon.com/autoscaling/application/userguide/services-that-can-integrate-elasticache.html
+  read: 2026-12-26
+- type: aws_sagemaker_endpoint
+  what: instances of a variant
+  state: followed
+  by: aws_appautoscaling_target
+  why: >-
+    target tracking on its invocations for each instance and minute, step policies and scheduled
+    actions change their number
+  source: https://docs.aws.amazon.com/sagemaker/latest/dg/endpoint-auto-scaling-policy.html
+  read: 2026-12-26
+- type: aws_sagemaker_endpoint
+  what: provisioned concurrency of a serverless endpoint
+  state: named
+  by: aws_appautoscaling_target
+  dimension: sagemaker:variant:DesiredProvisionedConcurrency
+  least: min_capacity
+  most: max_capacity
+  unit: environments
+  why: the load has no model of an endpoint without instances
+  source: https://docs.aws.amazon.com/autoscaling/application/userguide/services-that-can-integrate-sagemaker.html
+  read: 2026-12-26
+- type: aws_spot_fleet_request
+  what: instances
+  state: followed
+  by: aws_appautoscaling_target
+  why: target tracking, step policies and scheduled actions change its target capacity
+  source: https://docs.aws.amazon.com/autoscaling/application/userguide/services-that-can-integrate-ec2.html
+  read: 2026-12-26
+- type: aws_elastic_beanstalk_environment
+  what: instances
+  state: followed
+  why: >-
+    its trigger adds and removes instances between MinSize and MaxSize; without settings on its
+    outgoing traffic, one at a time, with six minutes between two changes
+  source: https://docs.aws.amazon.com/elasticbeanstalk/latest/dg/command-options-general.html
+  read: 2026-12-26
+- type: aws_msk_cluster
+  what: broker storage
+  state: followed
+  by: aws_appautoscaling_target
+  why: >-
+    it grows by 10 GiB or a tenth when its use reaches the policy's target; the cost has the size it
+    grew to
+  source: https://docs.aws.amazon.com/msk/latest/developerguide/msk-autoexpand-details.html
+  read: 2026-12-26
+- type: aws_autoscaling_group
+  what: instances
+  state: followed
+  why: >-
+    every policy of the group (target tracking, steps, simple, predictive), scheduled actions, warm
+    pools and spot instances that are taken away
+  source: https://docs.aws.amazon.com/autoscaling/ec2/userguide/as-scaling-target-tracking.html
+  read: 2026-12-26
+- type: aws_ecs_service
+  what: tasks
+  state: followed
+  by: aws_appautoscaling_target
+  why: >-
+    target tracking, step policies and scheduled actions change their number, on Fargate or on machines
+  source: https://docs.aws.amazon.com/autoscaling/application/userguide/services-that-can-integrate-ecs.html
+  read: 2026-12-26
+- type: aws_ecs_capacity_provider
+  what: machines under tasks
+  state: followed
+  when: auto_scaling_group_provider.managed_scaling.status=ENABLED
+  why: >-
+    managed scaling starts what the tasks need for its target capacity, no more within the warm-up, and
+    removes empty ones after a quarter of an hour
+  source: https://docs.aws.amazon.com/AmazonECS/latest/developerguide/managed-scaling-behavior.html
+  read: 2026-12-26
+- type: aws_eks_node_group
+  what: nodes
+  state: followed
+  why: >-
+    the cluster autoscaler or Karpenter adds nodes for pods without room, within the bounds of the group
+  source: https://docs.aws.amazon.com/eks/latest/best-practices/cas.html
+  read: 2026-12-26
+- type: aws_rds_cluster_instance
+  what: serverless capacity
+  state: followed
+  why: >-
+    it doubles about every two and a half minutes, as AWS measured, within the bounds of its cluster
+  source: https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-serverless-v2.how-it-works.html
+  read: 2026-12-26
+- type: aws_docdb_cluster_instance
+  what: serverless capacity
+  state: followed
+  why: AWS gives no speed; that of Aurora is assumed, within the bounds of its cluster
+  source: https://docs.aws.amazon.com/documentdb/latest/devguide/docdb-serverless-how-it-works.html
+  read: 2026-12-26
+- type: aws_neptune_cluster_instance
+  what: serverless capacity
+  state: followed
+  why: AWS gives no speed; that of Aurora is assumed, within the bounds of its cluster
+  source: https://docs.aws.amazon.com/neptune/latest/userguide/neptune-serverless-capacity-scaling.html
+  read: 2026-12-26
+- type: aws_db_instance
+  what: storage
+  state: followed
+  when: max_allocated_storage
+  why: >-
+    it grows by 10 GiB or a tenth when a tenth or less is free, up to max_allocated_storage; the cost
+    has the size it grew to
+  source: https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_PIOPS.Autoscaling.html
+  read: 2026-12-26
+- type: aws_dynamodb_table
+  what: provisioned throughput
+  state: followed
+  by: aws_appautoscaling_target
+  why: >-
+    target tracking and scheduled actions change it, with five minutes of unused capacity saved for
+    bursts
+  source: https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/AutoScaling.html
+  read: 2026-12-26
+- type: aws_dynamodb_table
+  what: throughput on demand
+  state: followed
+  when: billing_mode=PAY_PER_REQUEST
+  why: it takes twice its highest load at once and learns a new one in half an hour
+  source: https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/on-demand-capacity-mode.html
+  read: 2026-12-26
+- type: aws_dynamodb_table
+  what: throughput of its indexes
+  state: named
+  by: aws_appautoscaling_target
+  dimension: "dynamodb:index:"
+  least: min_capacity
+  most: max_capacity
+  unit: units
+  why: >-
+    the load doesn't say which reads go to an index, so an index keeps the capacity in the code
+  source: https://docs.aws.amazon.com/autoscaling/application/userguide/services-that-can-integrate-dynamodb.html
+  read: 2026-12-26
+- type: aws_keyspaces_table
+  what: throughput
+  state: followed
+  why: >-
+    provisioned: target tracking and scheduled actions; on demand: twice its highest load at once
+  source: https://docs.aws.amazon.com/keyspaces/latest/devguide/autoscaling.html
+  read: 2026-12-26
+- type: aws_kinesis_stream
+  what: capacity on demand
+  state: followed
+  when: stream_mode_details.stream_mode=ON_DEMAND
+  why: >-
+    it takes twice its highest load at once and has grown for a new one after a quarter of an hour
+  source: https://docs.aws.amazon.com/streams/latest/dev/how-do-i-size-a-stream.html
+  read: 2026-12-26
+- type: aws_apprunner_service
+  what: instances
+  state: followed
+  why: one more whenever those there have as many requests as they take at once
+  source: https://docs.aws.amazon.com/apprunner/latest/api/API_CreateAutoScalingConfiguration.html
+  read: 2026-12-26
+- type: aws_lb
+  what: capacity of the balancer
+  state: followed
+  why: >-
+    a load that more than doubles in five minutes is a finding, because the balancer needs time to grow;
+    its price follows the load
+  source: https://aws.amazon.com/blogs/networking-and-content-delivery/using-load-balancer-capacity-unit-reservation-to-prepare-for-sharp-increases-in-traffic/
+  read: 2026-12-26
+- type: aws_nat_gateway
+  what: bandwidth
+  state: named
+  why: it starts at 5 Gbps and grows to 100, and AWS says nothing about how fast
+  source: https://docs.aws.amazon.com/vpc/latest/userguide/nat-gateway-basics.html
+  read: 2026-12-26
+- type: aws_efs_file_system
+  what: elastic throughput
+  state: named
+  loaded: true
+  when: throughput_mode=elastic
+  why: it takes what comes, up to a limit that depends on the region, and is paid by the byte
+  source: https://docs.aws.amazon.com/efs/latest/ug/performance.html
+  read: 2026-12-26
+- type: aws_elasticache_serverless_cache
+  what: capacity
+  state: named
+  least: cache_usage_limits.ecpu_per_second.minimum
+  most: cache_usage_limits.ecpu_per_second.maximum
+  unit: processing units a second
+  why: >-
+    it takes 30,000 processing units a second when empty and may double every two or three minutes; the
+    load counts reads and writes and not those units
+  source: https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/Scaling-serverless.html
+  read: 2026-12-26
+- type: aws_opensearchserverless_collection
+  what: capacity units
+  state: named
+  why: AWS says that they follow the work of indexing and searching, and not how
+  source: https://docs.aws.amazon.com/opensearch-service/latest/developerguide/serverless-scaling.html
+  read: 2026-12-26
+- type: aws_redshift_cluster
+  what: concurrency scaling clusters
+  state: named
+  why: >-
+    a queue whose mode is auto sends queries that would wait to another cluster, and the load has no
+    queries of a warehouse
+  source: https://docs.aws.amazon.com/redshift/latest/dg/concurrency-scaling.html
+  read: 2026-12-26
+- type: aws_redshiftserverless_workgroup
+  what: capacity
+  state: named
+  when: [max_capacity, base_capacity]
+  least: base_capacity
+  most: max_capacity
+  unit: RPUs
+  why: >-
+    it follows the size of the queries, which the load does not have; the price is that of the hours in
+    the usage figures
+  source: https://docs.aws.amazon.com/redshift/latest/mgmt/serverless-capacity.html
+  read: 2026-12-26
+- type: aws_emr_cluster
+  what: a cluster with managed scaling
+  state: named
+  by: aws_emr_managed_scaling_policy
+  when: managed_scaling_policy
+  least: [compute_limits.minimum_capacity_units, managed_scaling_policy.compute_limits.minimum_capacity_units]
+  most: [compute_limits.maximum_capacity_units, managed_scaling_policy.compute_limits.maximum_capacity_units]
+  unit: units
+  why: >-
+    it follows the jobs on the cluster, which the load does not have; the price is that of the instances
+    in the code
+  source: https://docs.aws.amazon.com/emr/latest/ManagementGuide/emr-managed-scaling.html
+  read: 2026-12-26
+- type: aws_emrserverless_application
+  what: workers
+  state: named
+  when: maximum_capacity
+  why: >-
+    they follow the jobs, which the load does not have; the price is that of the hours in the usage
+    figures
+  source: https://docs.aws.amazon.com/emr/latest/EMR-Serverless-UserGuide/pre-init-capacity.html
+  read: 2026-12-26
+- type: aws_mwaa_environment
+  what: workers
+  state: named
+  when: max_workers
+  least: min_workers
+  most: max_workers
+  unit: workers
+  why: they follow the tasks that run and wait, which the load does not have
+  source: https://docs.aws.amazon.com/mwaa/latest/userguide/mwaa-autoscaling.html
+  read: 2026-12-26
+- type: aws_batch_compute_environment
+  what: vCPUs
+  state: named
+  when: compute_resources.max_vcpus
+  least: compute_resources.min_vcpus
+  most: compute_resources.max_vcpus
+  unit: vCPUs
+  why: they follow the jobs in its queues, which the load does not have
+  source: https://docs.aws.amazon.com/batch/latest/APIReference/API_ComputeResource.html
+  read: 2026-12-26
+- type: aws_glue_job
+  what: workers
+  state: named
+  when: [default_arguments.--enable-auto-scaling=true, default_arguments.enable_auto_scaling=true]
+  most: number_of_workers
+  unit: workers
+  why: >-
+    they follow the stages of the job, which the load does not have; the price is that of the number in
+    the code
+  source: https://docs.aws.amazon.com/glue/latest/dg/auto-scaling-legacy.html
+  read: 2026-12-26
+- type: aws_kinesisanalyticsv2_application
+  what: parallelism
+  state: named
+  when: application_configuration.flink_application_configuration.parallelism_configuration.auto_scaling_enabled=true
+  why: >-
+    it doubles after 15 minutes over 75% of its CPU and halves after six hours under 10%, and the load
+    has no use of its CPU
+  source: https://docs.aws.amazon.com/managed-flink/latest/java/how-scaling-auto.html
+  read: 2026-12-26
+- type: aws_mskconnect_connector
+  what: workers
+  state: named
+  when: [capacity.autoscaling, capacity.auto_scaling]
+  least: [capacity.autoscaling.min_worker_count, capacity.auto_scaling.min_worker_count]
+  most: [capacity.autoscaling.max_worker_count, capacity.auto_scaling.max_worker_count]
+  unit: workers
+  why: they follow their CPU, which the load does not have
+  source: https://docs.aws.amazon.com/MSKC/latest/mskc/API_AutoScaling.html
+  read: 2026-12-26
+- type: aws_msk_serverless_cluster
+  what: capacity
+  state: named
+  why: AWS says that it scales by itself, and not how
+  source: https://docs.aws.amazon.com/msk/latest/developerguide/serverless.html
+  read: 2026-12-26
+- type: aws_osis_pipeline
+  what: capacity units
+  state: named
+  when: max_units
+  least: min_units
+  most: max_units
+  unit: units
+  why: they follow the work of the pipeline, and AWS gives no figure for one unit
+  source: https://docs.aws.amazon.com/opensearch-service/latest/developerguide/ingestion-scaling.html
+  read: 2026-12-26
+- type: aws_dms_replication_config
+  what: capacity units
+  state: named
+  when: compute_config.max_capacity_units
+  least: compute_config.min_capacity_units
+  most: compute_config.max_capacity_units
+  unit: units
+  why: they follow the data that is moved, which the load does not have
+  source: https://docs.aws.amazon.com/dms/latest/userguide/CHAP_Serverless.Components.html
+  read: 2026-12-26
+- type: aws_lambda_capacity_provider
+  what: machines of managed instances
+  state: named
+  when: capacity_provider_scaling_config
+  most: [capacity_provider_scaling_config.max_vcpu_count, capacity_provider_scaling_config.max_v_cpu_count]
+  unit: vCPUs
+  why: the functions on it share instances that Lambda chooses
+  source: https://docs.aws.amazon.com/lambda/latest/api/API_CapacityProviderScalingConfig.html
+  read: 2026-12-26
+- type: aws_appautoscaling_target
+  what: an AppStream fleet
+  state: named
+  when: service_namespace=appstream
+  least: min_capacity
+  most: max_capacity
+  unit: instances
+  why: the load has no model of what it scales
+  source: https://docs.aws.amazon.com/autoscaling/application/userguide/integrated-services-list.html
+  read: 2026-12-26
+- type: aws_appautoscaling_target
+  what: a pool of WorkSpaces
+  state: named
+  when: service_namespace=workspaces
+  least: min_capacity
+  most: max_capacity
+  unit: units
+  why: the load has no model of what it scales
+  source: https://docs.aws.amazon.com/autoscaling/application/userguide/integrated-services-list.html
+  read: 2026-12-26
+- type: aws_appautoscaling_target
+  what: a Comprehend endpoint
+  state: named
+  when: service_namespace=comprehend
+  least: min_capacity
+  most: max_capacity
+  unit: units
+  why: the load has no model of what it scales
+  source: https://docs.aws.amazon.com/autoscaling/application/userguide/integrated-services-list.html
+  read: 2026-12-26
+- type: aws_appautoscaling_target
+  what: an EMR instance group
+  state: named
+  when: service_namespace=elasticmapreduce
+  least: min_capacity
+  most: max_capacity
+  unit: instances
+  why: the load has no model of what it scales
+  source: https://docs.aws.amazon.com/autoscaling/application/userguide/integrated-services-list.html
+  read: 2026-12-26
+- type: aws_appautoscaling_target
+  what: a resource of your own
+  state: named
+  when: service_namespace=custom-resource
+  least: min_capacity
+  most: max_capacity
+  unit: units
+  why: the load has no model of what it scales
+  source: https://docs.aws.amazon.com/autoscaling/application/userguide/integrated-services-list.html
+  read: 2026-12-26
+- type: aws_appautoscaling_target
+  what: a SageMaker inference component
+  state: named
+  when: scalable_dimension=sagemaker:inference-component:DesiredCopyCount
+  least: min_capacity
+  most: max_capacity
+  unit: copies
+  why: the load has no model of what it scales
+  source: https://docs.aws.amazon.com/autoscaling/application/userguide/services-that-can-integrate-sagemaker.html
+  read: 2026-12-26

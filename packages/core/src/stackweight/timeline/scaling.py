@@ -226,6 +226,10 @@ class Scaling:
             0 when the balancer goes by the use of the CPU; ``target`` is then a share of
             ``rated_cpu``.
         rated_cpu: For ``balancer_use`` by CPU: the CPU use the balancer calls full, in percent.
+        least_out: Instances added at the least, as a share of those there.
+        last_counts: While ``cooldown_out`` lasts, what was added counts as part of what it asks for
+            next, so only a larger change follows (Application Auto Scaling).
+        one_at_a_time: The service takes no change while the last one is under way.
         cooldown_all: Adding also has to wait ``cooldown_out`` after a removal (Azure).
         in_service: The warm-up begins when an instance is in service and not at its launch: at
             AWS once it runs and is registered, before a balancer has checked it.
@@ -280,10 +284,13 @@ class Scaling:
     rated: float = 0.0
     rated_cpu: float = 100.0
     cooldown_all: bool = False
+    last_counts: bool = False
+    one_at_a_time: bool = False
     in_service: bool = False
     average_out: float = 0.0
     average_in: float = 0.0
     steady: bool = False
+    least_out: float = 0.0
 
     @property
     def acts(self) -> bool:
