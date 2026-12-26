@@ -13,6 +13,10 @@ types:
   - kubernetes_kubeadm_configuration
   - kubernetes_gateway_class
   - kubernetes_http_route
+  - kubernetes_virtual_service
+  - kubernetes_destination_rule
+  - kubernetes_traffic_split
+  - kubernetes_canary
   - kubernetes_config_map
   - kubernetes_config_map_v1_data
   - kubernetes_secret

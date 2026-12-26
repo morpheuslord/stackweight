@@ -161,10 +161,12 @@ modules:
           port: Port
           protocol: Protocol
           default_action: DefaultActions
+          rule: Rules
         # A forward action names its target group; a TargetGroupArn read from a registered
         # result links through the after-apply value of default_action instead.
         references:
           - {arg: "DefaultActions.*.TargetGroupName", type: aws_lb_target_group, attribute: default_action}
+          - {arg: "Rules.*.Actions.*.TargetGroupName", type: aws_lb_target_group, attribute: rule}
   amazon.aws.rds_instance:
     docs: https://docs.ansible.com/ansible/latest/collections/amazon/aws/rds_instance_module.html
     type: aws_db_instance

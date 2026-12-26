@@ -1,0 +1,12 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Resources:
+  Get:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: a.b
+      Runtime: python3.13
+      CodeUri: .
+      Events:
+        A: {Type: HttpApi, Properties: {Path: '/items/{id}', Method: get}}
+        B: {Type: Api, Properties: {Path: /old, Method: post}}

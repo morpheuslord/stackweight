@@ -140,6 +140,14 @@ class _Addresses:
             found = self.by_id.get(text)
         return found
 
+    def rest(self, id_: str) -> str:
+        """Return what an id says after the id of the resource that :meth:`find` gives."""
+        parts = id_.rstrip("/").split("/")
+        for end in range(len(parts), 0, -2):
+            if "/".join(parts[:end]).lower() in self.by_id:
+                return "/".join(parts[end:])
+        return ""
+
 
 class _Finisher:
     """Rewrites evaluated values as the mapping engine takes them."""
@@ -172,7 +180,10 @@ class _Finisher:
         if value[:1] == "/" and _ID.match(value):
             address = self.addresses.find(value)
             if address is not None:
-                return after_apply(address)
+                made = after_apply(address)
+                # A part of it, such as one pool of a gateway, keeps its name behind the id.
+                part = self.addresses.rest(value)
+                return made.with_text(f"{made.text}/{part}") if part else made
         if not has_token(value):
             return value
         blanks = self.blanks.within(value)

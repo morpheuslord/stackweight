@@ -23,6 +23,14 @@ from stackweight.kubernetes.pods import (
     text_map,
 )
 from stackweight.kubernetes.quantities import cores, gibibytes, parse_quantity
+from stackweight.kubernetes.routes import (
+    describe_destination,
+    describe_flagger,
+    describe_split,
+    describe_virtual_service,
+    rollout_strategy,
+    route_rules,
+)
 from stackweight.models.values import JSONValue, Unknown
 
 __all__ = [
@@ -87,6 +95,11 @@ _TYPES: Final[Mapping[tuple[str, str], str]] = {
     ("gateway.networking.k8s.io", "GRPCRoute"): "kubernetes_http_route",
     ("gateway.networking.k8s.io", "TCPRoute"): "kubernetes_http_route",
     ("gateway.networking.k8s.io", "TLSRoute"): "kubernetes_http_route",
+    ("policy.linkerd.io", "HTTPRoute"): "kubernetes_http_route",
+    ("networking.istio.io", "VirtualService"): "kubernetes_virtual_service",
+    ("networking.istio.io", "DestinationRule"): "kubernetes_destination_rule",
+    ("split.smi-spec.io", "TrafficSplit"): "kubernetes_traffic_split",
+    ("flagger.app", "Canary"): "kubernetes_canary",
     ("helm.sh", "Chart"): "helm_chart",
     ("keda.sh", "ScaledObject"): "kubernetes_scaled_object",
     ("karpenter.sh", "NodePool"): "kubernetes_node_pool",
@@ -190,6 +203,8 @@ _CONFIGURATION_KINDS: Final = frozenset(
 
 _KEPT_ANNOTATIONS: Final = (
     "alb.ingress.kubernetes.io/",
+    "nginx.ingress.kubernetes.io/canary",
+    "nginx.ingress.kubernetes.io/mirror-target",
     "service.beta.kubernetes.io/",
     "networking.gke.io/",
     "cloud.google.com/",
@@ -338,6 +353,8 @@ def _workload(type_: str, data: Mapping[str, Any], defaults: ContainerDefaults |
         out["replicas"] = replicas
         if by_default:
             out["replicas_by_default"] = True
+    if type_ == "kubernetes_rollout":
+        out.update(rollout_strategy(spec))
     if type_ == "kubernetes_stateful_set":
         claims: list[JSONValue] = [
             describe_claim(c, "data") for c in mappings(spec.get("volumeClaimTemplates"))
@@ -428,6 +445,8 @@ def _ingress(data: Mapping[str, Any]) -> Facts:
                 item["host"] = host
             if isinstance(path.get("path"), str):
                 item["path"] = path["path"]
+            if path.get("pathType") == "Exact":
+                item["path_type"] = "Exact"
             rules.append(dict(item))
     out: Facts = {"rules": rules}
     if isinstance(chosen, str | Unknown):
@@ -460,7 +479,7 @@ def _route(data: Mapping[str, Any]) -> Facts:
                     if isinstance(backend.get(key), str | int):
                         item2[key] = backend[key]
                 rules.append(item2)
-    return {"parents": parents, "rules": rules}
+    return {"parents": parents, "rules": rules, **route_rules(spec)}
 
 
 def _metric(kind: str, value: float | None, name: str | None = None) -> dict[str, JSONValue]:
@@ -726,6 +745,10 @@ _DESCRIBE: Final[Mapping[str, Callable[[Mapping[str, Any]], Facts]]] = {
     "kubernetes_gateway": _gateway,
     "kubernetes_gateway_class": _class("controllerName"),
     "kubernetes_http_route": _route,
+    "kubernetes_virtual_service": describe_virtual_service,
+    "kubernetes_destination_rule": describe_destination,
+    "kubernetes_traffic_split": describe_split,
+    "kubernetes_canary": describe_flagger,
     "kubernetes_horizontal_pod_autoscaler": _autoscaler,
     "kubernetes_scaled_object": _scaled_object,
     "kubernetes_persistent_volume_claim": _claim,
