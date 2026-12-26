@@ -65,6 +65,8 @@ Terraform code is read closer to what Terraform itself makes of it:
   of its machine size. It was priced as a disk of 4 GB.
 - ARM and Bicep: the system disk of a machine or scale set that is kept on the host (`diffDiskSettings`) costs
   nothing. It was priced as a managed disk.
+- Bicep: an ARM template that a Bicep file deploys as a module (`module a 'a.json'`) was read a second time as a
+  template of its own, and its resources counted twice.
 - Azure: the data disks of a scale set (`data_disk`, `dataDisks`) are priced, one for each instance. They were
   left out of the total without a word, in every format.
 

@@ -34,24 +34,46 @@ _LINKED_FOLDERS: Final = frozenset(
 def find_bicep(tree: Tree) -> list[Path]:
     """Return the Bicep files that deploy something and that no other one uses.
 
-    The JSON a file compiles to is claimed, so it is not read a second time as a template.
+    The JSON a file compiles to is claimed, so it is not read a second time as a template. So
+    are the ARM templates that a file deploys as modules, with those they link to.
     """
     texts = {p: _without_comments(t) for p in tree.files(".bicep") if (t := tree.text(p))}
     used = {p: _targets(p, _USES.findall(t)) & texts.keys() for p, t in texts.items()}
     roots = _unused(used)
     found = [p for p in roots if _DEPLOYS.search(texts[p])]
     tree.claim(_compiled(tree, texts.keys()))
+    modules = {t for p, text in texts.items() for t in _targets(p, _USES.findall(text))}
+    tree.claim(_json_modules(tree, modules))
     return found
 
 
 def find_arm(tree: Tree) -> list[Path]:
     """Return the ARM templates that no other template links to."""
+    return _unused(_links(_templates(tree)))
+
+
+def _templates(tree: Tree) -> dict[Path, str]:
     texts: dict[Path, str] = {}
     for path in tree.files(".json", ".jsonc"):
         text = tree.text(path)
         if text and _SCHEMA.search(text) and _is_template(text):
             texts[path] = text
-    return _unused(_links(texts))
+    return texts
+
+
+def _json_modules(tree: Tree, modules: set[Path]) -> set[Path]:
+    """Return the JSON templates among ``modules`` and everything they link to."""
+    found = {m for m in modules if m.suffix.lower() in (".json", ".jsonc")}
+    if not found:
+        return found
+    links = _links(_templates(tree))
+    pending = list(found)
+    while pending:
+        for target in links.get(pending.pop(), ()):
+            if target not in found:
+                found.add(target)
+                pending.append(target)
+    return found
 
 
 def _without_comments(text: str) -> str:
