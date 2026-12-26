@@ -34,7 +34,7 @@ from typing import Any, Final, Self
 
 import yaml
 from app import SPREAD
-from containers import HERE, PACKAGES, Priority, _run_docker, docker
+from containers import HERE, PACKAGES, Priority, _run_docker, _usage_file, docker
 from loadgen import Sample, run
 from quiet import Watch, settle
 from support.autoscalers import DOWN, UP, Behaviour, PodAutoscaler, PodMetric
@@ -79,6 +79,10 @@ https://github.com/containerd/containerd/blob/main/docs/cri/config.md"""
 CPU_MS: Final = 10
 LIMIT, REQUEST = 0.3, 0.2
 """CPUs a pod may use and asks for: eight of them fit beside k3s on three cores."""
+SLOT_S: Final = 10
+"""Seconds whose requests are looked at together."""
+CHANCES: Final = 12
+"""Runs of the simulator. Two real runs differ as much as two of these."""
 TARGET: Final = 60
 READY_S: Final = 4.0
 """Time from the wish for a pod to its first request, used until it has been measured."""
@@ -136,7 +140,7 @@ spec:
   metrics:
     - type: Resource
       resource: {{name: cpu, target: {{type: Utilization, averageUtilization: {target}}}}}
-{behavior}"""
+{metrics}{behavior}"""
 _ROUTE: Final = """
 apiVersion: gateway.networking.k8s.io/v1
 kind: Gateway
@@ -177,6 +181,7 @@ class Case:
         name: Its name in the results.
         points: ``(seconds, multiple of the usual load)``.
         behavior: The ``behavior`` of the autoscaler, as it is written in the file.
+        metrics: More metrics of the autoscaler, as they are written in the file.
         up: The same for the simulator.
         down: The same for the simulator.
     """
@@ -184,6 +189,7 @@ class Case:
     name: str
     points: tuple[tuple[float, float], ...]
     behavior: str = ""
+    metrics: str = ""
     up: Behaviour = UP
     down: Behaviour = DOWN
 
@@ -200,19 +206,31 @@ class Case:
         return self.points[-1][1]
 
 
-CASES: Final = (
-    Case("HPA, as it comes", ((0, 1), (60, 1), (65, 4), (240, 4), (245, 1), (630, 1))),
-    Case(
-        "HPA, one pod every 30 s, both ways", ((0, 1), (45, 1), (50, 4), (270, 4), (275, 1),
-                                               (420, 1)),
-        """  behavior:
+_ONE_IN_30_S: Final = """  behavior:
     scaleUp: {policies: [{type: Pods, value: 1, periodSeconds: 30}]}
     scaleDown:
       stabilizationWindowSeconds: 30
       policies: [{type: Pods, value: 1, periodSeconds: 30}]
-""",
-        Behaviour((("Pods", 1, 30),)), Behaviour((("Pods", 1, 30),), 30.0),
-    ),
+"""
+_SLOW_UP: Final = Behaviour((("Pods", 1, 30),))
+_SLOW_DOWN: Final = Behaviour((("Pods", 1, 30),), 30.0)
+_MEMORY: Final = """    - type: Resource
+      resource: {name: memory, target: {type: AverageValue, averageValue: 200Mi}}
+"""
+CASES: Final = (
+    Case("HPA as it comes, too much for two pods",
+         ((0, 1), (40, 1), (45, 4.5), (120, 4.5), (125, 1), (480, 1))),
+    Case("HPA, one pod every 30 s, two pods 85% full",
+         ((0, 1), (40, 1), (45, 3.2), (165, 3.2), (170, 1), (310, 1)),
+         _ONE_IN_30_S, up=_SLOW_UP, down=_SLOW_DOWN),
+    Case("HPA, one pod every 30 s, two pods just full",
+         ((0, 1), (40, 1), (45, 4), (185, 4), (190, 1), (330, 1)),
+         _ONE_IN_30_S, up=_SLOW_UP, down=_SLOW_DOWN),
+    Case("HPA on CPU and memory",
+         ((0, 1), (40, 1), (45, 3.2), (150, 3.2), (155, 1), (270, 1)),
+         _ONE_IN_30_S.replace("scaleUp: {policies: [{type: Pods, value: 1, periodSeconds: 30}]}",
+                              "scaleUp: {policies: [{type: Pods, value: 2, periodSeconds: 30}]}"),
+         _MEMORY, Behaviour((("Pods", 2, 30),)), _SLOW_DOWN),
 )  # fmt: skip
 USUAL_USE: Final = 0.4
 """CPU of the two first pods at the usual load, as a share of what they ask for."""
@@ -337,6 +355,56 @@ class Cluster:
         return used
 
 
+class Use(threading.Thread):
+    """Reads the CPU time of the pods once a second, from outside, which costs them nothing."""
+
+    def __init__(self, cluster: Cluster) -> None:
+        """Start reading."""
+        super().__init__(daemon=True)
+        folder = _usage_file(cluster.id).parent
+        # With control groups of version 2 a container's own processes are in a group beside those
+        # that it makes.
+        self.top = folder.parent if folder.name == "init" else folder
+        uids = "jsonpath={.items[*].metadata.uid}"
+        self.others = set(cluster.kubectl("-n", "kube-system", "get", "pods", "-o", uids).split())
+        self.seen: list[tuple[float, dict[str, float]]] = []
+        self.ended = threading.Event()
+        self.start()
+
+    def run(self) -> None:
+        """Note the CPU milliseconds that each pod has used."""
+        while not self.ended.wait(1.0):
+            now: dict[str, float] = {}
+            for folder in self.top.glob("kubepods*/**/pod*"):
+                whole = folder / "cpuacct.usage"
+                try:
+                    now[folder.name.removeprefix("pod")] = (
+                        float(whole.read_text()) / 1e6 if whole.is_file()
+                        else float((folder / "cpu.stat").read_text().split()[1]) / 1000
+                    )  # fmt: skip
+                except OSError:
+                    continue  # it has just gone
+            ours = {uid: ms for uid, ms in now.items() if uid not in self.others}
+            self.seen.append((time.perf_counter(), ours))
+
+    def stop(self) -> None:
+        """End it."""
+        self.ended.set()
+        self.join()
+
+    def between(self, begin: float, end: float) -> float:
+        """Return the CPUs that the pods used between two moments."""
+        look = [one for one in self.seen if begin <= one[0] <= end + 1]
+        if len(look) < 2:
+            return math.nan
+        used = math.fsum(
+            max(ms - before.get(uid, 0.0), 0.0)
+            for (_, before), (_, after) in pairwise(look)
+            for uid, ms in after.items()
+        )
+        return used / (look[-1][0] - look[0][0]) / 1000
+
+
 class Pods(threading.Thread):
     """Follows a Deployment as the cluster reports it: one watch, no polling."""
 
@@ -375,6 +443,39 @@ class Pods(threading.Thread):
 
 
 @dataclass
+class Slot:
+    """Ten seconds of a run. Times are in milliseconds.
+
+    Attributes:
+        begin: Seconds since the start.
+        per_s: Requests a second that were sent.
+        mean: Their average response time.
+        median: What half of them stayed under.
+        p95: What 95% of them stayed under.
+        cpus: The CPUs that the pods used, where that was measured.
+    """
+
+    begin: float
+    per_s: float
+    mean: float
+    median: float
+    p95: float
+    cpus: float = math.nan
+
+
+def slots(started: Sequence[float], took: Sequence[float], lasts: float) -> list[Slot]:
+    """Look at the requests of every ten seconds, by the moment they were sent."""
+    parts: dict[int, list[float]] = {n: [] for n in range(math.ceil(lasts / SLOT_S))}
+    for due, ms in zip(started, took, strict=True):
+        parts.setdefault(int(due / SLOT_S), []).append(ms)
+    return [
+        Slot(n * SLOT_S, len(p) / SLOT_S, statistics.fmean(p), statistics.median(p),
+             sorted(p)[int(0.95 * len(p))])
+        for n, p in sorted(parts.items()) if p
+    ]  # fmt: skip
+
+
+@dataclass
 class Told:
     """What one teller says about a case: the real cluster, the simulator or Stackweight."""
 
@@ -384,6 +485,7 @@ class Told:
     p95: float = math.nan
     failed: float = 0.0
     worst: float = math.nan
+    slots: list[Slot] = field(default_factory=list)
 
 
 @dataclass
@@ -405,7 +507,8 @@ def objects(case: Case) -> str:
     """Return the files of a case: what the cluster gets and what Stackweight reads."""
     web = _POD.format(name="web", replicas=2, cpu_ms=CPU_MS, request=round(1000 * REQUEST),
                       limit=round(1000 * LIMIT), port=f", nodePort: {SERVICE_PORT}")  # fmt: skip
-    return f"{web}---{_SCALER.format(target=TARGET, behavior=case.behavior)}"
+    scaler = _SCALER.format(target=TARGET, behavior=case.behavior, metrics=case.metrics)
+    return f"{web}---{scaler}"
 
 
 def definition(case: Case, rate: float, cost: tuple[float, float], ready_s: float) -> str:
@@ -416,10 +519,13 @@ def definition(case: Case, rate: float, cost: tuple[float, float], ready_s: floa
             "version": 1,
             "drivers": {"rate": {"kind": "count", "value": rate}},
             "services": {"network": {"kind": "api", "description": "The way and the client"}},
-            "actions": {"request": {"rate": "drivers.rate", "request": {"at": at, "steps": [
+            "actions": {"request": {"rate": "drivers.rate", "request": {
+                "at": at, "memory": "1MiB", "steps": [
                 {"do": "compute", "time": f"{cost[0]:.4f}ms"},
                 {"do": "call", "to": "service.network", "wait": f"{cost[1]:.4f}ms"}]}}},
-            "runtime": [{"target": at, "order": "in_order", "concurrency": 1,
+            # An event loop does one thing at a time. While a request waits for the network it takes
+            # the next, so nothing limits how many are there at once.
+            "runtime": [{"target": at, "order": "in_order",
                          "variability": round(_varies(cost[0]), 3), "ready_after": ready_s}],
             "clients": {"timeout": "20s", "waits": 0.3},
             "load_profile": {"kind": "points", "points": [list(p) for p in case.points],
@@ -431,14 +537,6 @@ def definition(case: Case, rate: float, cost: tuple[float, float], ready_s: floa
 
 def _varies(cost_ms: float) -> float:
     return SPREAD * min(CPU_MS / cost_ms, 1.0)
-
-
-def _worst(started: Sequence[float], took: Sequence[float]) -> float:
-    """Return the worst average of ten seconds, in milliseconds."""
-    parts: dict[int, list[float]] = {}
-    for due, ms in zip(started, took, strict=True):
-        parts.setdefault(int(due / 10), []).append(ms)
-    return max(statistics.fmean(p) for p in parts.values()) if parts else math.nan
 
 
 def predict(case: Case, text: str) -> Told:
@@ -462,15 +560,21 @@ def predict(case: Case, text: str) -> Told:
     pool = next((p for p in timeline["pools"] if p["address"].endswith("shop/web")), None)
     served = action["served_per_s"]
     whole = sum(served)
-    by_ten: dict[int, list[float]] = {}
-    for t, mean in zip(times, action["mean_ms"], strict=True):
-        by_ten.setdefault(int(t / 10), []).append(mean)
+    by_slot: dict[int, list[tuple[float, ...]]] = {}
+    for t, *one in zip(times, action["offered_per_s"], action["mean_ms"], action["p50_ms"],
+                       action["p95_ms"], strict=True):  # fmt: skip
+        by_slot.setdefault(int(t / SLOT_S), []).append(tuple(one))
+    seen = [
+        Slot(n * SLOT_S, *(statistics.fmean(column) for column in zip(*rows, strict=True)))
+        for n, rows in sorted(by_slot.items())
+    ]
     return Told(
         _changes(list(zip(times, pool["serving"], strict=True))) if pool else [(0.0, 2.0)],
         sum(s * m for s, m in zip(served, action["mean_ms"], strict=True)) / whole,
         sum(s * p for s, p in zip(served, action["p95_ms"], strict=True)) / whole,
         timeline["summary"]["error_rate"],
-        max(statistics.fmean(v) for v in by_ten.values()),
+        max(s.mean for s in seen),
+        seen,
     )
 
 
@@ -499,7 +603,8 @@ def simulate(case: Case, rate: float, cost: tuple[float, float], ready_s: float,
     world = World(seed)
     fleet = Fleet(world, count=2, cores=1, quota=LIMIT, host_cores=1, work=cost[0] / 1000,
                   wait=cost[1] / 1000, waiting=100_000, ready_after=ready_s,
-                  spread=_varies(cost[0]), balancer=Balancer(drain=10.0))  # fmt: skip
+                  spread=_varies(cost[0]), balancer=Balancer(drain=10.0),
+                  in_order=True)  # fmt: skip
     PodAutoscaler(fleet, 2, 8, (PodMetric("cpu", TARGET, REQUEST),), case.up, case.down).begin()
     counted = Counted(begun=0.0)
     most = rate * max(m for _, m in case.points)
@@ -507,8 +612,9 @@ def simulate(case: Case, rate: float, cost: tuple[float, float], ready_s: float,
                    lambda: world.start(fleet.request(counted)))  # fmt: skip
     world.run(case.lasts)
     took = [1000 * t for t in counted.times]
+    seen = slots(counted.started, took, case.lasts)
     return Told(fleet.served.counts, statistics.fmean(took), 1000 * counted.quantile(0.95),
-                counted.failed / counted.offered, _worst(counted.started, took))  # fmt: skip
+                counted.failed / counted.offered, max(s.mean for s in seen), seen)  # fmt: skip
 
 
 def measure(case: Case, cluster: Cluster, options: argparse.Namespace, watch: Watch) -> Result:
@@ -525,39 +631,47 @@ def measure(case: Case, cluster: Cluster, options: argparse.Namespace, watch: Wa
     send(lambda _: 5.0, 5.0, 5, 1)
     # What the pods use without a request, their probes included, is no part of a request's cost.
     before, begun = cluster.cpu_ms("web"), time.monotonic()
-    time.sleep(10)
+    time.sleep(8)
     idle = (cluster.cpu_ms("web") - before) / (time.monotonic() - begun)
     before, begun = cluster.cpu_ms("web"), time.monotonic()
-    low = send(lambda _: 8.0, 8.0, 20, 2)
+    low = send(lambda _: 8.0, 8.0, 12, 2)
+    # Their work varies by half of its average. With 150 requests the cost would be known to 4%,
+    # and two pods can be 98 or 102% full of it.
+    many = send(lambda _: 36.0, 36.0, 32, 3)
     used = cluster.cpu_ms("web") - before - idle * (time.monotonic() - begun)
-    cost = used / max(low.sent, 1)
+    cost = used / max(low.sent + many.sent, 1)
     wait = max(low.quantile(0.5) - 0.92 * cost, 0.1)
     ready_s = _starts(cluster)
     rate = USUAL_USE * 2 * REQUEST * 1000 / cost
     result = Result(case.name, rate, cost, wait, ready_s)
     # Both say what will happen before the load is sent.
     costs = (cost, wait)
-    result.simulated = [simulate(case, rate, costs, ready_s, seed) for seed in range(4)]
+    result.simulated = [simulate(case, rate, costs, ready_s, seed) for seed in range(CHANCES)]
     result.predicted = predict(case, definition(case, rate, costs, ready_s))
     for n in range(options.repeats):
         cluster.apply(parts[-1])
         # The autoscaler needs a first reading of both pods.
-        send(lambda _: rate, rate, 45, 50 + n)
-        pods = Pods(cluster)
+        send(lambda _: rate, rate, 35, 50 + n)
+        pods, use = Pods(cluster), Use(cluster)
         watch.begin()
         sample = send(lambda t: rate * case.level(t), rate * max(m for _, m in case.points),
                       case.lasts, 100 + n)  # fmt: skip
         pods.stop()
+        use.stop()
         noise = watch.end(0.0, sample.late_ms)
         if noise.stolen > 0.01 or sample.late_ms > 5:
             result.disturbed.append(
                 f"run {n}: {noise.stolen:.2f} CPUs stolen, generator {sample.late_ms:.0f} ms late"
             )
         seen = [(max(at - sample.begun, 0.0), float(ready)) for at, _, ready in pods.seen]
+        found = slots(sample.started, sample.took, case.lasts)
+        for slot in found:
+            at = sample.begun + slot.begin
+            slot.cpus = use.between(at, at + SLOT_S)
         result.measured.append(
             Told(_changes(seen), sample.mean, sample.quantile(0.95),
                  sample.failed / max(len(sample.took) + sample.failed, 1),
-                 _worst(sample.started, sample.took))
+                 max(s.mean for s in found), found)
         )  # fmt: skip
         cluster.kubectl("-n", "shop", "delete", "hpa", "web")
         cluster.kubectl("-n", "shop", "scale", "deployment/web", "--replicas=2")
@@ -651,31 +765,73 @@ def _at(pods: Sequence[tuple[float, float]], t: float) -> float:
     return next((n for when, n in reversed(pods) if when <= t), pods[0][1])
 
 
+def _between(every: Sequence[Slot], begin: float, end: float) -> Slot:
+    """Return the average of some slots, by their requests."""
+    here = [s for s in every if begin <= s.begin < end]
+    sent = math.fsum(s.per_s for s in here)
+    if not sent:
+        return Slot(begin, 0.0, math.nan, math.nan, math.nan)
+    columns = [math.fsum(s.per_s * getattr(s, name) for s in here) / sent
+               for name in ("mean", "median", "p95", "cpus")]  # fmt: skip
+    return Slot(begin, sent / len(here), *columns)
+
+
+def _by_time(r: Result, case: Case, width: int = 30) -> list[str]:
+    """Return the table that puts pods, CPU use and response times side by side over time."""
+    lines = [
+        "| Seconds | Requests a second | Pods measured | Pods said | CPU use, % of the limits "
+        "| Average measured, ms | said | by chance | 95% measured, ms | said | by chance |",
+        "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
+    ]
+    said = r.predicted or r.simulated[0]
+    for begin in range(0, int(case.lasts), width):
+        end = min(begin + width, case.lasts)
+        real = [_between(m.slots, begin, end) for m in r.measured]
+        told = _between(said.slots, begin, end)
+        played = [_between(m.slots, begin, end) for m in r.simulated]
+        middle = (begin + end) / 2
+        pods = [_at(m.pods, middle) for m in r.measured]
+        chance = {
+            name: f"{min(getattr(p, name) for p in played):.0f} to "
+                  f"{max(getattr(p, name) for p in played):.0f}"
+            for name in ("mean", "p95")
+        }  # fmt: skip
+
+        def each(values: Sequence[float]) -> str:
+            return " / ".join(f"{v:.0f}" for v in values)
+
+        lines.append(
+            f"| {begin} to {end:.0f} | {each([s.per_s for s in real])} | {each(pods)} "
+            f"| {_at(said.pods, middle):.0f} "
+            f"| {each([100 * s.cpus / n / LIMIT for s, n in zip(real, pods, strict=True)])} "
+            f"| {each([s.mean for s in real])} | {told.mean:.0f} | {chance['mean']} "
+            f"| {each([s.p95 for s in real])} | {told.p95:.0f} | {chance['p95']} |"
+        )
+    return lines
+
+
 def markdown(results: Sequence[Result], other: Sequence[tuple[str, float, float]]) -> str:
-    """Return the tables: pods over time, then the figures."""
+    """Return the tables: what happened over time, then the figures of the whole run."""
     lines: list[str] = []
     for r in results:
         case = next(c for c in CASES if c.name == r.case)
-        lines += [f"{r.case}: {r.rate:.0f} requests a second, {r.cost_ms:.1f} ms of CPU each, "
-                  f"a pod is ready after {r.ready_s:.1f} s", "",
-                  "| Second | Load | Pods measured | Simulator | Stackweight |",
-                  "| --- | --- | --- | --- | --- |"]  # fmt: skip
-        told = r.predicted.pods if r.predicted else [(0.0, math.nan)]
-        for t in range(0, int(case.lasts) + 1, 30):
-            real = " / ".join(f"{_at(m.pods, t):.0f}" for m in r.measured)
-            played = statistics.fmean(_at(s.pods, t) for s in r.simulated)
-            lines.append(f"| {t} | {case.level(t):.1f} | {real} | {played:.1f} "
-                         f"| {_at(told, t):.1f} |")  # fmt: skip
-        lines += [
-            "",
-            "| Figure | Measured | Simulator | Stackweight |",
-            "| --- | --- | --- | --- |",
-        ]
-        for name, unit in (("mean", "ms"), ("p95", "ms"), ("worst", "ms"), ("failed", "%")):
-            many = 100 if unit == "%" else 1
-            real_ = statistics.median(getattr(m, name) for m in r.measured) * many
-            sim = statistics.fmean(getattr(s, name) for s in r.simulated) * many
-            said = getattr(r.predicted, name) * many if r.predicted else math.nan
+        lines += [f"{r.case}: {r.rate:.1f} requests a second as usual, {r.cost_ms:.2f} ms of CPU "
+                  f"each, a pod is ready after {r.ready_s:.1f} s", "",
+                  *_by_time(r, case), "",
+                  "| Whole run | Measured | Simulator | Stackweight |",
+                  "| --- | --- | --- | --- |"]  # fmt: skip
+        rows: tuple[tuple[str, str, Callable[[Told], float]], ...] = (
+            ("Average", "ms", lambda one: one.mean),
+            # Not of all requests together: Stackweight has the percentiles of each moment.
+            ("95% of ten seconds, on average", "ms",
+             lambda one: _between(one.slots, 0.0, math.inf).p95),
+            ("Worst ten seconds, average", "ms", lambda one: one.worst),
+            ("Failed", "%", lambda one: 100 * one.failed),
+        )  # fmt: skip
+        for name, unit, figure in rows:
+            real_ = statistics.median(figure(m) for m in r.measured)
+            sim = statistics.fmean(figure(s) for s in r.simulated)
+            said = figure(r.predicted) if r.predicted else math.nan
             lines.append(f"| {name} | {real_:.1f} {unit} | {sim:.1f} {unit} | {said:.1f} {unit} |")
         lines += ["", *(f"Disturbed: {what}" for what in r.disturbed), ""]
     if other:

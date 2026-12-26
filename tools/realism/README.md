@@ -104,13 +104,30 @@ the health checks.
 
 ```sh
 cd tools/realism
-PYTHONPATH=../../packages/core/tests uv run python balancers.py --seconds 40 --repeats 2 --json balancers.json
+PYTHONPATH=../../packages/core/tests uv run python balancers.py --repeats 4 --raw balancers.json
+PYTHONPATH=../../packages/core/tests uv run python balancers.py --judge balancers.json
 ```
 
-Each figure stands beside two others: what the simulator of the test matrix says
-(`support/fleet.py`), so that the matrix is judged by something real, and what Stackweight says. The
-whole run takes about 25 minutes on a quiet machine. `--only dies` picks cases by their name, and
-`--anyway --seconds 12 --repeats 1 --retries 0` tries it out in a few minutes.
+The first command only measures and keeps every request, the second needs no Docker and puts three
+columns beside each other: what was measured, what the simulator of the test matrix says
+(`support/fleet.py`), so that the matrix is judged by something real, and what Stackweight says.
+Without `--raw` both are done at once. The whole campaign takes about 50 minutes on a quiet machine.
+`--only dies` picks cases by their name, `--use 0.9` plays another load, and `--anyway --seconds 12
+--repeats 1 --retries 0` tries it out in a few minutes.
+
+Every run is compared by itself. The CPU time of a request comes from the control groups of the
+servers in that run, over the requests that HAProxy counted for them, because a virtual machine
+changes its speed. The simulator gets requests at the very moments of the run and draws only their
+work anew, 24 times. So what is left of chance is the work, and the column of the measurement says
+how large that is: `± 4%` is the standard error of the average over the runs.
+
+Who got how many requests, and since when a server counts as gone, is read from HAProxy's own
+counters ten times a second. NGINX has none, so there the CPU time of the servers says it.
+
+`balance random` of HAProxy draws from a ring on which a server has 16 places for each unit of its
+weight, so with the usual weight of 1 the servers' parts of the ring differ by about a fifth. The rig gives
+them the largest weight to measure the method and not the ring. `random(2)` may draw the same server
+twice (`two_draws`), `random two` of NGINX doesn't (`two_choices`).
 
 A dead server is noticed later than the number of checks times their interval: each failed check
 waits for its own timeout first, and HAProxy starts to count the interval after it. Without
@@ -120,14 +137,36 @@ waits for its own timeout first, and HAProxy starts to count the interval after 
 
 `cluster.py` runs k3s in one container (`rancher/k3s`, pinned), with the images it needs handed over
 as a file. It applies a Deployment with a CPU limit, a Service and a HorizontalPodAutoscaler, gives
-the same files to `stackweight load`, and then sends a load that rises to four times as much and
-falls again. The pods are followed with one watch. The second case sets `behavior` for both
-directions. At the end it compares the weights of an `HTTPRoute` with who really got the requests,
-and a Service with connections that are kept and with new ones.
+the same files to `stackweight load`, and then sends a load that rises and falls again. The pods are
+followed with one watch, and their CPU time is read once a second from their control groups.
+
+| Case | What it shows |
+| --- | --- |
+| HPA as it comes | The default `behavior`: up at once, down after five minutes. The burst asks for 1.2 times what two pods can do |
+| HPA, one pod every 30 s, two pods 85% full | `behavior` in both directions, and response times below 90% load all the way |
+| HPA, one pod every 30 s, two pods just full | The same with a burst that asks for as much as two pods can do |
+| HPA on CPU and memory | Two metrics, of which the one that asks for more counts |
+
+At the end it compares the weights of an `HTTPRoute` with who really got the requests, and a Service
+with connections that are kept and with new ones.
 
 ```sh
 PYTHONPATH=../../packages/core/tests uv run python cluster.py --json cluster.json
 ```
+
+How to read the tables:
+
+- Everything is compared over time, 30 seconds to a row, not only as one average. Half a minute with too
+  few pods puts seconds on every request that comes then, and that decides the average of the whole run.
+- Beside what Stackweight says stands what the simulator of the test matrix gives in twelve runs, lowest to
+  highest. That is how far two runs of the same thing are apart by chance. Below 90% use it is a few
+  milliseconds. Where the load is about what the pods can do it is anything from 60 ms to over a second, so
+  one real run can't tell there whether an average is right. It can tell whether it is possible.
+- The cost of a request is measured on some 1,250 requests before the run. Their work varies by half of its
+  average, as real requests do, so 150 of them would leave the cost unsure by 4%, which is the difference
+  between two pods that cope and two that don't.
+- The pods run one event loop each. The definition says `order: in_order` and no `concurrency`: a request
+  that waits for the network does not keep the loop from the next one.
 
 It needs a Docker that runs privileged containers. A container in a container may often not lower its OOM
 score, which the kubelet asks for with the first container of every pod, so containerd is told not to try

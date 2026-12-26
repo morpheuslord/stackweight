@@ -23,6 +23,7 @@ class Sample:
         started: When each finished request was due, in seconds from the start.
         took: How long each took, in milliseconds.
         failed: Requests with an error or no answer in time.
+        failed_at: When each of them was due.
         late_ms: How late the generator itself started requests, at the 99th percentile; a run
             with more than a few milliseconds measured the generator, not the server.
         seconds: The length of the run.
@@ -36,6 +37,7 @@ class Sample:
     started: list[float] = field(default_factory=list)
     took: list[float] = field(default_factory=list)
     failed: int = 0
+    failed_at: list[float] = field(default_factory=list)
     late_ms: float = 0.0
     seconds: float = 0.0
     within: int = 0
@@ -98,6 +100,21 @@ class _Client:
             writer.close()
 
 
+def due_times(
+    seed: int, rate: Callable[[float], float], most: float, seconds: float
+) -> list[float]:
+    """Return when requests are due at ``rate(t)`` a second, at most ``most``.
+
+    The same seed gives the same moments, so that a simulator can be given those of a run.
+    """
+    rng, due, out = random.Random(seed), 0.0, []  # noqa: S311  # nosec B311
+    while due < seconds:
+        due += rng.expovariate(most)
+        if rng.random() * most <= rate(due):
+            out.append(due)
+    return out
+
+
 async def run(
     host: str,
     port: int,
@@ -118,7 +135,7 @@ async def run(
     a connection, not for a request, so clients that keep theirs stay with their pods. ``name`` is
     the host name that is asked for.
     """
-    rng, sample = random.Random(seed), Sample()  # noqa: S311  # nosec B311
+    moments, sample = due_times(seed, rate, most, seconds), Sample()
     client = _Client(host, port, path, fresh=fresh, name=name)
     late: list[float] = []
     tasks: set[asyncio.Task[None]] = set()
@@ -131,6 +148,7 @@ async def run(
         except (OSError, TimeoutError, asyncio.IncompleteReadError):
             if due >= skip:
                 sample.failed += 1
+                sample.failed_at.append(due)
             return
         now = time.perf_counter() - begin
         if skip <= now <= seconds:
@@ -140,11 +158,7 @@ async def run(
             sample.started.append(due)
             sample.took.append((now - due) * 1000)
 
-    due = 0.0
-    while due < seconds:
-        due += rng.expovariate(most)
-        if rng.random() * most > rate(due):
-            continue
+    for due in moments:
         wait = due - (time.perf_counter() - begin)
         if wait > 0:
             await asyncio.sleep(wait)

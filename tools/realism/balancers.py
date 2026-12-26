@@ -9,7 +9,8 @@ definition as a user would write it, and of the simulator that the test matrix t
     cd tools/realism
     PYTHONPATH=../../packages/core/tests uv run python balancers.py --json balancers.json
 
-See ``README.md``.
+Each run is compared with what its own requests cost, because a virtual machine changes its speed,
+and the simulator gets requests at the same moments. See ``README.md``.
 """
 
 from __future__ import annotations
@@ -20,6 +21,7 @@ import json
 import math
 import os
 import shutil
+import signal
 import socket
 import statistics
 import sys
@@ -36,7 +38,7 @@ from typing import Any, Final, Self
 import yaml
 from app import SPREAD
 from containers import HERE, PACKAGES, Priority, _run_docker, _usage_file, docker
-from loadgen import Sample, run
+from loadgen import Sample, due_times, run
 from quiet import Watch, settle
 from run import Predictor, given
 from support.fleet import Balancer, Fleet
@@ -56,6 +58,15 @@ JOINS_S, LEAVES_S, WHOLE_S = 15.0, 40.0, 55.0
 """When the third server joins, leaves or dies in a changing case, and how long that is played."""
 CHECKS_S, FAILS = 2, 3
 """Seconds between two health checks, and how many have to fail."""
+SEEDS: Final = 24
+"""How often the simulator plays a run; only the work of the requests is another one each time."""
+WINDOWS: Final[dict[str, tuple[tuple[int, int], ...]]] = {
+    "stays": (),
+    "joins": ((5, 15), (15, 20), (20, 40), (40, 45), (45, 55)),
+    "warms up": ((5, 15), (15, 20), (20, 25), (25, 30), (30, 35), (35, 55)),
+    "dies": ((5, 15), (15, 25), (25, 55)),
+}
+"""Parts of a run in which a change happens that are looked at one by one, in seconds."""
 
 
 @dataclass(frozen=True)
@@ -95,21 +106,38 @@ CASES: Final = (
     Case("HAProxy, fewest requests", "haproxy", "balance leastconn", "least_requests",
          _of("least_requests")),
     Case("HAProxy, better of two", "haproxy", "balance random(2)", "two_choices",
-         _of("two_choices")),
+         _of("two_draws")),
     Case("HAProxy, at random", "haproxy", "balance random(1)", "random", _of("random")),
     Case("NGINX, in turn", "nginx", "", "round_robin", _of("round_robin")),
     Case("NGINX, fewest requests", "nginx", "least_conn;", "least_requests", _of("least_requests")),
     Case("NGINX, better of two", "nginx", "random two least_conn;", "two_choices",
          _of("two_choices")),
+    Case("NGINX, weights 2, 1 and 1", "nginx", "", "round_robin",
+         _of("round_robin", weights={"a": 2, "b": 1, "c": 1}), 0.6, (2, 1, 1)),
     Case("HAProxy, weights 2, 1 and 1", "haproxy", "balance roundrobin", "round_robin",
          _of("round_robin", weights={"a": 2, "b": 1, "c": 1}), 0.6, (2, 1, 1)),
     Case("HAProxy, one joins and leaves", "haproxy", "balance roundrobin", "round_robin",
-         _of("round_robin"), 0.95, third="joins"),
+         _of("round_robin"), 0.85, third="joins"),
     Case("HAProxy, one warms up", "haproxy", "balance roundrobin", "round_robin",
-         _of("round_robin", slow_start="20s"), 0.95, third="warms up"),
+         _of("round_robin", slow_start="20s"), 0.85, third="warms up"),
     Case("HAProxy, one dies", "haproxy", "balance roundrobin", "round_robin",
          _of("round_robin", health=_HEALTH), 0.55, third="dies"),
 )  # fmt: skip
+
+
+@dataclass(frozen=True)
+class Look:
+    """What HAProxy says at one moment.
+
+    Attributes:
+        at: On the clock of :func:`time.perf_counter`.
+        up: Whether it gives each server requests.
+        sent: Requests each server got so far.
+    """
+
+    at: float
+    up: tuple[bool, ...]
+    sent: tuple[int, ...]
 
 
 class Farm:
@@ -123,6 +151,7 @@ class Farm:
         self.servers: list[str] = []
         self.folder = Path(tempfile.mkdtemp(prefix="swr-"))
         self._usage: list[Path] = []
+        self._third = 0
 
     def _address(self, name: str) -> str:
         form = f'{{{{(index .NetworkSettings.Networks "{self.id}").IPAddress}}}}'
@@ -148,6 +177,7 @@ class Farm:
                 )  # fmt: skip
             self.servers = [self._address(f"api{n}") for n in range(SERVERS)]
             self._usage = [_usage_file(f"{self.id}-api{n}") for n in range(SERVERS)]
+            self._third = int(docker("inspect", "-f", "{{.State.Pid}}", f"{self.id}-api2"))
             self._balancer()
             self.host = self._address("front")
             self._answers()
@@ -189,8 +219,11 @@ class Farm:
     def _haproxy(self) -> str:
         slow = " slowstart 20s" if self.case.third == "warms up" else ""
         check = f" check inter {CHECKS_S}s fall {FAILS} rise 1{slow}"
+        # A server gets 16 places on the ring that "balance random" draws from for each unit of its
+        # weight (lb_chash.c); with few of them the servers' parts of it differ by a tenth and more.
+        many = 256 // max(self.case.weights)
         lines = "\n".join(
-            f"  server s{n} {address}:8000 weight {10 * weight}{check}"
+            f"  server s{n} {address}:8000 weight {weight * many}{check}"
             for n, (address, weight) in enumerate(zip(self.servers, self.case.weights, strict=True))
         )
         return f"""global
@@ -261,8 +294,18 @@ http {{
             raise RuntimeError(f"HAProxy says: {said}")
 
     def kill(self) -> None:
-        """Take the power from the third server."""
-        docker("kill", f"{self.id}-api2")
+        """Take the power from the third server, at once."""
+        os.kill(self._third, signal.SIGKILL)
+
+    def counts(self) -> Look | None:
+        """Read what HAProxy counted; NGINX has no such page."""
+        if self.case.program != "haproxy":
+            return None
+        head, *rows = self.tell("show stat -1 4 -1").splitlines()
+        names = head.lstrip("# ").split(",")
+        rows = [dict(zip(names, row.split(","), strict=False)) for row in rows if row]
+        return Look(time.perf_counter(), tuple(r["status"].startswith("UP") for r in rows),
+                    tuple(int(r["stot"]) for r in rows))  # fmt: skip
 
     def cpu_ms(self) -> list[float]:
         """Return the CPU time that each server has used, in milliseconds."""
@@ -278,19 +321,89 @@ http {{
         return out
 
 
+type Figures = dict[str, float]
+
+
 @dataclass
 class Result:
-    """What one case gave: the real thing, the simulator, Stackweight."""
+    """What one case gave.
+
+    Attributes:
+        case: Its name.
+        use: The load as a share of what the servers there do.
+        runs: For every run what was ``measured``, what the simulator says for its requests
+            (``simulated``) and what Stackweight says for its load (``predicted``).
+        disturbed: Runs that count although something disturbed the machine.
+    """
 
     case: str
-    rate: float
-    cost_ms: float
-    wait_ms: float
-    measured: dict[str, float] = field(default_factory=dict)
-    simulated: dict[str, float] = field(default_factory=dict)
-    predicted: dict[str, float] = field(default_factory=dict)
-    runs: list[dict[str, float]] = field(default_factory=list)
+    use: float
+    runs: list[dict[str, Figures]] = field(default_factory=list)
     disturbed: list[str] = field(default_factory=list)
+
+    def of(self, who: str, name: str) -> float:
+        """Return the average of a figure over the runs."""
+        return statistics.fmean(run[who].get(name, float("nan")) for run in self.runs)
+
+    def chance(self, name: str) -> float:
+        """Return how far off the average of a measured figure may be: its standard error."""
+        seen = [run["measured"][name] for run in self.runs]
+        return statistics.stdev(seen) / math.sqrt(len(seen)) if len(seen) > 1 else float("nan")
+
+
+@dataclass(frozen=True)
+class Played:
+    """One run of the real thing.
+
+    Attributes:
+        sample: Its requests.
+        looks: What HAProxy said meanwhile, on the clock of the run; empty for NGINX.
+        acts: When something happened to the third server, on that clock.
+        used: CPU milliseconds of each server; none for one that has died.
+    """
+
+    sample: Sample
+    looks: list[Look]
+    acts: list[float]
+    used: list[float]
+
+    def shares(self, begin: float, end: float) -> list[float] | None:
+        """Return the shares of the requests that the servers got in a part of the run."""
+        if not self.looks:
+            return None
+        first, last = (min(self.looks, key=lambda x, t=t: abs(x.at - t)) for t in (begin, end))
+        got = [b - a for a, b in zip(first.sent, last.sent, strict=True)]
+        return [n / max(sum(got), 1) for n in got]
+
+    @property
+    def cost_ms(self) -> float:
+        """The CPU time of a request, at the servers whose time can still be read."""
+        there = [n for n, used in enumerate(self.used) if not math.isnan(used)]
+        got = self.sample.sent
+        if self.looks:
+            got = sum(self.looks[-1].sent[n] - self.looks[0].sent[n] for n in there)
+        return math.fsum(self.used[n] for n in there) / max(got, 1)
+
+
+@dataclass(frozen=True)
+class Run:
+    """A run and what it was asked to be.
+
+    Attributes:
+        played: What happened.
+        rate: Requests a second that were asked for.
+        seed: That of the moments at which they were due.
+        wait_ms: Time of a request that is no work of a server.
+        seconds: Its length.
+        skip: The part of it at the start that doesn't count.
+    """
+
+    played: Played
+    rate: float
+    seed: int
+    wait_ms: float
+    seconds: float
+    skip: float
 
 
 def _whole(used: Sequence[float]) -> float:
@@ -298,25 +411,44 @@ def _whole(used: Sequence[float]) -> float:
     return math.fsum(u for u in used if not math.isnan(u))
 
 
-def _figures(sample: Sample, taken: Sequence[float]) -> dict[str, float]:
-    whole = _whole(taken)
-    return {
+def _parts(case: Case, started: Sequence[float], took: Sequence[float],
+           failed: Sequence[float]) -> Figures:  # fmt: skip
+    """Return the average time and the failures in each part of a run."""
+    out: Figures = {}
+    for begin, end in WINDOWS[case.third]:
+        here = [ms for at, ms in zip(started, took, strict=True) if begin <= at < end]
+        lost = sum(begin <= at < end for at in failed)
+        out[f"mean {begin}-{end} s"] = statistics.fmean(here) if here else float("nan")
+        if case.third == "dies":
+            out[f"failed {begin}-{end} s"] = lost / max(len(here) + lost, 1)
+    return out
+
+
+def _figures(case: Case, played: Played, rate: float, skip: float) -> Figures:
+    sample = played.sample
+    whole = _whole(played.used)
+    shares = played.shares(skip, played.looks[-1].at if played.looks else 0.0) or [
+        used / whole for used in played.used
+    ]
+    out = {
         "mean": sample.mean,
         "p95": sample.quantile(0.95),
         "failed": sample.failed / max(len(sample.took) + sample.failed, 1),
-        "first": taken[0] / whole,
-        "third": 0.0 if math.isnan(taken[2]) else taken[2] / whole,
-        "worst": _worst(sample.started, sample.took),
+        "first": shares[0],
+        "third": shares[2],
         "late": sample.late_ms,
-    }
-
-
-def _worst(started: Sequence[float], took: Sequence[float]) -> float:
-    """Return the worst average of three seconds, in milliseconds."""
-    parts: dict[int, list[float]] = {}
-    for due, ms in zip(started, took, strict=True):
-        parts.setdefault(int(due / 3), []).append(ms)
-    return max(statistics.fmean(p) for p in parts.values()) if parts else float("nan")
+    } | _parts(case, sample.started, sample.took, sample.failed_at)
+    for begin, end in WINDOWS[case.third]:
+        if (part := played.shares(begin, end)) is not None:
+            out[f"third {begin}-{end} s"] = part[2]
+    if case.third == "dies":
+        died = played.acts[0]
+        out["unnoticed s"] = next(
+            (look.at - died for look in played.looks if look.at > died and not look.up[2]),
+            float("nan"),
+        )
+        out["failing s"] = sample.failed / (rate / SERVERS)
+    return out
 
 
 def _acts(case: Case, farm: Farm) -> list[tuple[float, Callable[[], None]]]:
@@ -329,21 +461,46 @@ def _acts(case: Case, farm: Farm) -> list[tuple[float, Callable[[], None]]]:
     return []
 
 
-def play(farm: Farm, rate: float, seconds: float, seed: int, skip: float) -> dict[str, float]:
+def play(farm: Farm, rate: float, seconds: float, seed: int, skip: float) -> Played:
     """Send a steady load while the case happens to the third server."""
     if farm.case.third in ("joins", "warms up"):
         farm.third("maint")
         time.sleep(1)
     before = farm.cpu_ms()
-    timers = [threading.Timer(when, act) for when, act in _acts(farm.case, farm)]
-    for timer in timers:
-        timer.start()
+    looks = [look for look in (farm.counts(),) if look is not None]
+    done = threading.Event()
+    acts: list[float] = []
+
+    def follow() -> None:
+        while looks and not done.wait(0.1):
+            look = farm.counts()
+            if look is not None:
+                looks.append(look)
+
+    def doing(act: Callable[[], None]) -> Callable[[], None]:
+        def do() -> None:
+            act()
+            acts.append(time.perf_counter())
+
+        return do
+
+    timers = [threading.Timer(when, doing(act)) for when, act in _acts(farm.case, farm)]
+    follower = threading.Thread(target=follow, daemon=True)
+    for one in (follower, *timers):
+        one.start()
     sample = asyncio.run(run(farm.host, 8000, "/cpu", lambda _: rate, rate, seconds, skip=skip,
                              seed=seed, timeout=20))  # fmt: skip
     for timer in timers:
         timer.join()
+    done.set()
+    follower.join()
     used = [b - a for a, b in zip(before, farm.cpu_ms(), strict=True)]
-    return _figures(sample, used) | {"cost_ms": _whole(used) / sample.sent}
+    return Played(
+        sample,
+        [Look(look.at - sample.begun, look.up, look.sent) for look in looks],
+        [at - sample.begun for at in acts],
+        used,
+    )
 
 
 def measure_cost(farm: Farm) -> tuple[float, float]:
@@ -359,16 +516,17 @@ def _varies(cost_ms: float) -> float:
     return SPREAD * min(CPU_MS / cost_ms, 1.0)
 
 
-def simulate(case: Case, rate: float, cost: tuple[float, float], seconds: float,
-             skip: float) -> dict[str, float]:  # fmt: skip
-    """Play the case with the simulator of the test matrix."""
+def simulate(case: Case, moments: Sequence[float], acts: Sequence[float],
+             cost: tuple[float, float], seconds: float, skip: float) -> Figures:  # fmt: skip
+    """Play the case with the simulator of the test matrix, with requests at the same moments."""
     every = []
-    for seed in range(6):
+    for seed in range(SEEDS):
         world = World(seed)
+        dies = case.third == "dies"
         balancer = Balancer(
             case.how if len(set(case.weights)) == 1 else "random",
-            checks_every=CHECKS_S if case.third == "dies" else 0.0, fails_after=FAILS,
-            timeout=0.5 if case.third == "dies" else 0.0,
+            checks_every=CHECKS_S if dies else 0.0, fails_after=FAILS,
+            timeout=0.5 if dies else 0.0, twice="HAProxy" in case.name,
             slow_start=20.0 if case.third == "warms up" else 0.0,
         )  # fmt: skip
         starts = SERVERS - (case.third in ("joins", "warms up"))
@@ -377,26 +535,41 @@ def simulate(case: Case, rate: float, cost: tuple[float, float], seconds: float,
                       balancer=balancer)  # fmt: skip
         if len(set(case.weights)) > 1:
             _weighted(fleet, case.weights)
-        if starts < SERVERS:
-            world.at(JOINS_S, lambda f=fleet: f.launch(1))  # type: ignore[misc]
-        if case.third == "joins":
-            world.at(LEAVES_S, lambda f=fleet: f.remove(1))  # type: ignore[misc]
-        if case.third == "dies":
-            world.at(JOINS_S, lambda f=fleet: f.lose(f.known[-1:]))  # type: ignore[misc]
+        looks: list[Look] = []
+        _changes(case, world, fleet, acts)
+        for n in range(round(seconds * 10) + 1):
+            world.at(n / 10, lambda f=fleet, x=looks: x.append(_seen(f)))  # type: ignore[misc]
         counted = Counted(begun=skip)
-        world.arrivals(lambda _: rate, rate, seconds,
-                       lambda f=fleet, c=counted: f.world.start(f.request(c)))  # fmt: skip
+        for due in moments:
+            world.at(due, lambda f=fleet, c=counted: f.world.start(f.request(c)))  # type: ignore[misc]
         world.run(seconds + 30)
-        taken = [m.taken for m in fleet.machines]
-        every.append({
-            "mean": 1000 * counted.mean,
-            "p95": 1000 * counted.quantile(0.95),
-            "failed": counted.failed / counted.offered,
-            "first": taken[0] / sum(taken),
-            "third": taken[2] / sum(taken),
-            "worst": _worst(counted.started, [1000 * t for t in counted.times]),
-        })  # fmt: skip
+        failed = [at for at in fleet.served.failed_at if at >= skip]
+        counted.failed = len(failed)
+        sample = Sample(
+            started=counted.started, took=[1000 * t for t in counted.times], failed=len(failed),
+            failed_at=failed, sent=len(moments),
+        )  # fmt: skip
+        taken = [float(n) for n in looks[-1].sent]
+        rate = len(moments) / seconds
+        every.append(_figures(case, Played(sample, looks, list(acts), taken), rate, skip))
     return {key: statistics.fmean(e[key] for e in every) for key in every[0]}
+
+
+def _changes(case: Case, world: World, fleet: Fleet, acts: Sequence[float]) -> None:
+    """Let happen to the third server what happened to the real one, at the same moment."""
+    if case.third in ("joins", "warms up"):
+        world.at(acts[0], lambda: fleet.launch(1))
+    if case.third == "joins":
+        world.at(acts[1], lambda: fleet.remove(1))
+    if case.third == "dies":
+        world.at(acts[0], lambda: fleet.lose(fleet.known[-1:]))
+
+
+def _seen(fleet: Fleet) -> Look:
+    """Return what HAProxy would say."""
+    three = [*fleet.machines, *[None] * (SERVERS - len(fleet.machines))]
+    return Look(fleet.world.now, tuple(m in fleet.known for m in three),
+                tuple(0 if m is None else m.taken for m in three))  # fmt: skip
 
 
 def _weighted(fleet: Fleet, weights: Sequence[int]) -> None:
@@ -444,28 +617,72 @@ def definition(case: Case, rate: float, cost: tuple[float, float], seconds: floa
 
 
 def predict(case: Case, rate: float, cost: tuple[float, float], seconds: float, skip: float,
-            predictor: Predictor) -> dict[str, float]:  # fmt: skip
+            predictor: Predictor) -> Figures:  # fmt: skip
     """Ask Stackweight."""
     timeline = given(predictor.ask(definition(case, rate, cost, seconds)).timeline)
-    action = timeline.actions[0]
-    rows = [r for r in zip(timeline.times_s, action.offered_per_s, action.error_rate,
-                           action.mean_ms, action.p95_ms, strict=True) if r[0] >= skip]  # fmt: skip
-    came = sum(o for _, o, *_ in rows)
-    served = [(t, o * (1 - e), m, p) for t, o, e, m, p in rows]
-    parts: dict[int, list[tuple[float, float]]] = {}
-    for t, s, m, _ in served:
-        parts.setdefault(int(t / 3), []).append((s, m))
-    return {
-        "mean": sum(s * m for _, s, m, _ in served) / sum(s for _, s, *_ in served),
-        "p95": sum(s * p for _, s, _, p in served) / sum(s for _, s, *_ in served),
-        "failed": sum(o * e for _, o, e, *_ in rows) / came,
-        "worst": max(sum(s * m for s, m in p) / sum(s for s, _ in p) for p in parts.values()),
+    action, ones = timeline.actions[0], [1.0] * len(timeline.times_s)
+    # A group that never changes isn't shown.
+    pool = timeline.pools[0] if timeline.pools else None
+    most = pool.busiest or ones if pool is not None else ones
+    serving = pool.serving if pool is not None else [SERVERS * one for one in ones]
+    rows = list(zip(timeline.times_s, action.offered_per_s, action.error_rate, action.mean_ms,
+                    action.p95_ms, serving, most, strict=True))  # fmt: skip
+
+    def over(begin: float, end: float) -> Figures:
+        here = [r for r in rows if begin <= r[0] < end]
+        came = math.fsum(o for _, o, *_ in here)
+        good = [(o * (1 - e), m, p) for _, o, e, m, p, *_ in here]
+        served = math.fsum(s for s, *_ in good)
+        # The busiest instance has ``most`` times an average share. While one is new it is one of
+        # the others, and the new one gets what they leave.
+        new = [o * max(1 - (n - 1) * busy / n, 0.0) if n > SERVERS - 1 else 0.0
+               for _, o, _, _, _, n, busy in here]  # fmt: skip
+        return {
+            "mean": math.fsum(s * m for s, m, _ in good) / served,
+            "p95": math.fsum(s * p for s, _, p in good) / served,
+            "failed": math.fsum(o * e for _, o, e, *_ in here) / came,
+            "third": math.fsum(new) / came,
+        }
+
+    out = over(skip, math.inf)
+    if len(set(case.weights)) > 1:
+        out |= {"first": most[-1] / SERVERS, "third": (1 - most[-1] / SERVERS) / 2}
+    if case.third == "stays" and len(set(case.weights)) == 1:
+        out["first"] = most[-1] / SERVERS
+    if case.third == "dies":
+        out.pop("third")
+        out["failing s"] = SERVERS * math.fsum(r[2] for r in rows) * (rows[1][0] - rows[0][0])
+        out["unnoticed s"] = out["failing s"]
+    for begin, end in WINDOWS[case.third]:
+        part = over(begin, end)
+        for name in ("mean", "failed") if case.third == "dies" else ("mean", "third"):
+            out[f"{name} {begin}-{end} s"] = part[name]
+    return out
+
+
+def _judge(case: Case, one: Run, predictor: Predictor) -> dict[str, Figures]:
+    """Put a run beside what the two others say for what its requests cost."""
+    played, seconds, skip = one.played, one.seconds, one.skip
+    cost = (played.cost_ms, one.wait_ms)
+    moments = due_times(one.seed, lambda _: one.rate, one.rate, seconds)
+    sent = len([t for t in moments if t >= skip]) / (seconds - skip)
+    acts = played.acts
+    out = {
+        "measured": _figures(case, played, sent, skip)
+        | {"cost_ms": cost[0], "wait_ms": one.wait_ms, "rate": sent},
+        "simulated": simulate(case, moments, acts, cost, seconds, skip),
+        "predicted": {},
     }
+    try:
+        out["predicted"] = predict(case, sent, cost, seconds, skip, predictor)
+    except DefinitionError as exc:  # a definition that this version does not know yet
+        print(f"{case.name}: {exc}", file=sys.stderr)  # noqa: T201
+    return out
 
 
 def _session(
     case: Case, farm: Farm, plays: Sequence[int], options: argparse.Namespace, watch: Watch,
-    result: Result,
+    result: Result, runs: list[Run],
 ) -> None:  # fmt: skip
     """Play a case on one farm until there are enough runs that nothing disturbed."""
     seconds, skip = _length(case, options)
@@ -473,21 +690,24 @@ def _session(
     there = 2 if case.third in ("joins", "warms up") else SERVERS
     # The server with the largest weight is the first to be full.
     equal = min(there, sum(case.weights) / max(case.weights))
-    rate = case.use * equal * 1000 / cost
+    rate = result.use * equal * 1000 / cost
     for n in plays:
         begun = time.monotonic()
-        own = sum(os.times()[:4]) + _whole(farm.cpu_ms()) / 1000
+        own = sum(os.times()[:4])
         watch.begin()
-        seen = play(farm, rate, seconds, 100 + n, skip)
-        used = sum(os.times()[:4]) + _whole(farm.cpu_ms()) / 1000 - own
+        played = play(farm, rate, seconds, 100 + n, skip)
+        # A server that has died used as much for each of its requests as the others.
+        died = sum(math.isnan(used) for used in played.used)
+        lost = died * (played.looks[-1].sent[2] - played.looks[0].sent[2]) if died else 0
+        used = sum(os.times()[:4]) - own + (_whole(played.used) + lost * played.cost_ms) / 1000
         # The balancer's own CPU time counts as part of the measurement: a tenth of a CPU.
-        noise = watch.end(max(used, 0.0) + 0.1 * (time.monotonic() - begun), seen["late"])
+        noise = watch.end(used + 0.1 * (time.monotonic() - begun), played.sample.late_ms)
         if noise.reasons and n < options.retries:
             continue
         if noise.reasons:
             result.disturbed.append(f"run {n}: {', '.join(noise.reasons)}")
-        result.runs.append(seen | {"rate": rate, "wait_ms": wait})
-        if len(result.runs) == options.repeats:
+        runs.append(Run(played, rate, 100 + n, wait, seconds, skip))
+        if len(runs) == options.repeats:
             return
 
 
@@ -497,54 +717,76 @@ def _length(case: Case, options: argparse.Namespace) -> tuple[float, float]:
     return seconds, min(options.warm, seconds / 4)
 
 
-def measure(case: Case, options: argparse.Namespace, parent: str | None, watch: Watch,
-            predictor: Predictor) -> Result:  # fmt: skip
-    """Run one case."""
-    result = Result(case.name, 0.0, 0.0, 0.0)
+def measure(case: Case, options: argparse.Namespace, parent: str | None,
+            watch: Watch) -> tuple[Result, list[Run]]:  # fmt: skip
+    """Run one case; what the others say of it can wait until the machine is free again."""
+    result = Result(case.name, options.use or case.use)
+    runs: list[Run] = []
     plays = range(options.repeats + options.retries)
     # A server that has died is gone, so each run of that case needs new ones.
     for part in [[n] for n in plays] if case.third == "dies" else [list(plays)]:
-        if len(result.runs) < options.repeats:
+        if len(runs) < options.repeats:
             with Farm(case, parent) as farm:
-                _session(case, farm, part, options, watch, result)
-    middle = {k: statistics.median(r[k] for r in result.runs) for k in result.runs[0]}
-    # What a request cost in the runs, not before them: a virtual machine changes its speed.
-    now = (middle["cost_ms"], middle["wait_ms"])
-    result.rate, result.cost_ms, result.wait_ms = middle["rate"], *now
-    result.measured = middle
-    seconds, skip = _length(case, options)
-    result.simulated = simulate(case, middle["rate"], now, seconds, skip)
-    try:
-        result.predicted = predict(case, middle["rate"], now, seconds, skip, predictor)
-    except DefinitionError as exc:  # a definition that this version does not know yet
-        print(f"{case.name}: {exc}", file=sys.stderr)  # noqa: T201
-    return result
+                _session(case, farm, part, options, watch, result, runs)
+    return result, runs
 
 
 def markdown(results: Sequence[Result]) -> str:
     """Return one table: what was measured, and how far off the two others are."""
-    lines = ["| Balancer | Requests/s | Figure | Measured | Simulator | Stackweight |",
+    lines = ["| Balancer | Load | Figure | Measured | Simulator | Stackweight |",
              "| --- | --- | --- | --- | --- | --- |"]  # fmt: skip
     for r in results:
-        # What a dead container used can't be read any more.
-        names = ("mean", "p95", "worst", "failed", *(() if r.case.endswith("dies")
-                                                     else ("first", "third")))  # fmt: skip
-        for name in names:
-            real = r.measured[name]
+        for name in r.runs[0]["measured"]:
+            if name in ("late", "cost_ms", "wait_ms", "rate"):
+                continue
+            real, chance = r.of("measured", name), r.chance(name)
+            times = name.startswith(("mean", "p95"))
             cells = []
-            for other in (r.simulated, r.predicted):
-                value = other.get(name)
-                if value is None:
+            for who in ("simulated", "predicted"):
+                value = r.of(who, name)
+                if math.isnan(value):
                     cells.append("-")
-                elif name in ("mean", "p95", "worst"):
+                elif times:
                     cells.append(f"{value:.1f} ms ({value / real - 1:+.0%})")
                 else:
-                    cells.append(f"{value:.1%}")
-            unit = f"{real:.1f} ms" if name in ("mean", "p95", "worst") else f"{real:.1%}"
-            lines.append(f"| {r.case} | {r.rate:.0f} | {name} | {unit} | {' | '.join(cells)} |")
+                    cells.append(f"{value:.1f} s" if name.endswith("g s") or name == "unnoticed s"
+                                 else f"{value:.1%}")  # fmt: skip
+            unit = (
+                f"{real:.1f} ms (± {chance / real:.0%})" if times
+                else f"{real:.1f} s (± {chance:.1f})" if name in ("failing s", "unnoticed s")
+                else f"{real:.1%}"
+            )  # fmt: skip
+            lines.append(f"| {r.case} | {r.use:.0%} | {name} | {unit} | {' | '.join(cells)} |")
     noisy = [f"- {r.case}, {what}" for r in results for what in r.disturbed]
     return "\n".join([*lines, *(["", "Disturbed, so not to be trusted:", "", *noisy]
                                if noisy else [])]) + "\n"  # fmt: skip
+
+
+def store(measured: Sequence[tuple[Result, list[Run]]], path: Path) -> None:
+    """Write down every request of the runs, so that they can be judged again later."""
+    text = json.dumps([
+        {"case": r.case, "use": r.use, "disturbed": r.disturbed, "runs": [asdict(x) for x in runs]}
+        for r, runs in measured
+    ])  # fmt: skip
+    path.write_text(text + "\n", encoding="utf-8")
+
+
+def stored(paths: Sequence[Path]) -> list[tuple[Result, list[Run]]]:
+    """Read what :func:`store` wrote."""
+    out = []
+    for path in paths:
+        for one in json.loads(path.read_text(encoding="utf-8")):
+            runs = []
+            for x in one["runs"]:
+                played = x.pop("played")
+                played["sample"] = Sample(**played["sample"])
+                played["looks"] = [
+                    Look(look["at"], tuple(look["up"]), tuple(look["sent"]))
+                    for look in played["looks"]
+                ]
+                runs.append(Run(Played(**played), **x))
+            out.append((Result(one["case"], one["use"], [], one["disturbed"]), runs))
+    return out
 
 
 def main() -> None:
@@ -552,27 +794,48 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.partition("\n")[0] if __doc__ else "")
     parser.add_argument("--seconds", type=float, default=60, help="length of a steady run")
     parser.add_argument("--warm", type=float, default=5, help="seconds at its start left out")
-    parser.add_argument("--repeats", type=int, default=3, help="runs per case; the median counts")
+    parser.add_argument("--repeats", type=int, default=3, help="runs per case; the average counts")
     parser.add_argument("--retries", type=int, default=1, help="disturbed runs to play again")
     parser.add_argument("--only", default="", help="only the cases with this in their name")
+    parser.add_argument("--use", type=float, default=0.0, help="the load, when not the case's own")
     parser.add_argument("--anyway", action="store_true", help="measure on a busy machine as well")
-    parser.add_argument("--json", type=Path, help="also write everything measured to this file")
+    parser.add_argument("--raw", type=Path, help="only measure, and write every request here")
+    parser.add_argument("--judge", type=Path, nargs="+", help="don't measure, read such files")
+    parser.add_argument("--json", type=Path, help="also write all figures to this file")
     options = parser.parse_args()
+    measured = stored(options.judge) if options.judge else _measured(parser, options)
+    if options.raw and not options.judge:
+        return
+    predictor, results = Predictor(), []
+    cases = {case.name: case for case in CASES}
+    for result, runs in measured:
+        result.runs = [_judge(cases[result.case], one, predictor) for one in runs]
+        results.append(result)
+    if options.json:
+        text = json.dumps([asdict(r) for r in results], indent=2)
+        options.json.write_text(text + "\n", encoding="utf-8")
+    print(markdown(results))  # noqa: T201
+
+
+def _measured(
+    parser: argparse.ArgumentParser, options: argparse.Namespace
+) -> list[tuple[Result, list[Run]]]:
+    # The servers have the other cores for themselves.
+    os.sched_setaffinity(0, {0})
     watch = Watch()
     calm = settle(watch)
     if calm.reasons and not options.anyway:
         parser.exit(2, f"This machine is too busy to measure on: {', '.join(calm.reasons)}.\n")
-    predictor, priority, results = Predictor(), Priority(), []
+    priority, measured = Priority(), []
     try:
         for case in CASES:
             if options.only in case.name:
-                results.append(measure(case, options, priority.parent, watch, predictor))
-                if options.json:
-                    text = json.dumps([asdict(r) for r in results], indent=2)
-                    options.json.write_text(text + "\n", encoding="utf-8")
+                measured.append(measure(case, options, priority.parent, watch))
+                if options.raw:
+                    store(measured, options.raw)
     finally:
         priority.leave()
-    print(markdown(results))  # noqa: T201
+    return measured
 
 
 if __name__ == "__main__":
