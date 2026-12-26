@@ -15,6 +15,20 @@
     }
   ],
   "edges": [],
+  "environments": [
+    {
+      "deployment": null,
+      "files": [
+        "group_vars/prod.yml",
+        "vars/prod.yml"
+      ],
+      "name": "prod",
+      "sets": [],
+      "setting": "env",
+      "status": "default",
+      "unread": null
+    }
+  ],
   "frameworks": [
     "ansible"
   ],

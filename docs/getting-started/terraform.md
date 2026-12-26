@@ -171,7 +171,8 @@ A variable gets its value from the last of these that has one, in Terraform's ow
 5. `--var name=value`.
 
 `TF_VAR_` environment variables are not read. The files in the stack's directory are found by
-themselves. Any other file, such as one per environment, is named with `--var-file`. Save this as
+themselves. Any other file, such as one per environment, is named with `--var-file`, or with
+`--env production` ([Production, staging and the rest](environments.md)). Save this as
 `shop/production.tfvars`:
 
 ```hcl

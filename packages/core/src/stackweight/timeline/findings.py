@@ -19,7 +19,19 @@ from stackweight.timeline.model import LoadModel, Station
 from stackweight.timeline.result import Finding, FindingKind, Fix, Severity
 from stackweight.timeline.simulate import Run
 
-__all__ = ["Problem", "Reader", "amount", "causes", "clock", "find_problems", "span"]
+__all__ = [
+    "NOTHING_ADDS",
+    "Problem",
+    "Reader",
+    "amount",
+    "causes",
+    "clock",
+    "find_problems",
+    "span",
+]
+
+NOTHING_ADDS: Final = "Nothing adds instances."
+"""What a finding says of a group whose code has no rule to add any."""
 
 _JOIN_S: Final = 900.0
 """Two stretches of one problem closer than this are one finding."""
@@ -479,7 +491,7 @@ class Reader:
     def _scaling_note(self, p: int, f: Problem) -> str:
         rule = self.model.pools[p].group.scaling
         if rule is None:
-            return " Nothing adds instances."
+            return f" {NOTHING_ADDS}"
         if not rule.acts:
             return (
                 f" Its {rule.name} is not followed here: {rule.unread[0].why}."

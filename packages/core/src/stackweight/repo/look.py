@@ -234,6 +234,7 @@ def as_json(out: Look) -> dict[str, Any]:
                 "platform": d.platform,
                 "role": d.role,
                 "kept_from": d.kept_from,
+                "environment": d.environment,
                 "new": out.deltas[d.name].new,
                 "added": out.deltas[d.name].added,
                 "changed": out.deltas[d.name].changed,
@@ -241,6 +242,7 @@ def as_json(out: Look) -> dict[str, Any]:
             }
             for d in (stack.deployments if stack is not None else ())
         ],
+        "environments": [e.model_dump(mode="json") for e in stack.environments] if stack else [],
         "resources": out.resources if stack is not None else 0,
         "gone": out.reading.gone,
         "switched": [

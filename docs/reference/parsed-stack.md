@@ -100,6 +100,7 @@ Up to version 1.0.1 only Kubernetes Secrets, `NoEcho` and secure parameters were
 | `created_at` | UTC timestamp | When it was produced |
 | `resources` | list of Resource | Every resource instance |
 | `edges` | list of Edge | Relationships between resources |
+| `environments` | list of Environment | The environments the code has values for: `name`, `files` (names only), `deployment`, `status` (`picked`, `default`, `unused`), `setting` (the variable or parameter that takes the name), `unread` (why its values cannot be read) and `sets` (the counts and scaling settings its values would change). Left out when there are none. A deployment that was read for one has `environment` |
 | `unknowns` | list of UnknownRecord | Values that could not be determined |
 | `inventory` | InventoryStats | `files_total`, `files_parsed`, `files_skipped`, and `config_tasks`, the Ansible tasks that create nothing in a cloud |
 | `warnings` | list of StackWarning | Problems that did not stop the parse: `code`, `message` and `origin`, the file and line when known. The guide of each format lists its codes |

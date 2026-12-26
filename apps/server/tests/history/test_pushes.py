@@ -4,6 +4,7 @@ import asyncio
 import json
 import uuid
 from decimal import Decimal
+from pathlib import Path
 
 from fastapi import FastAPI
 from server_support.actors import client_for, services
@@ -210,6 +211,14 @@ async def test_a_system_of_several_deployments_is_one_scan(repo: Repo) -> None:
     scan = await repo.commit(stack)
     assert [d["name"] for d in scan["deployments"]] == ["base", "photos"]
     assert scan["counts"]["resources"] == 2
+
+
+async def test_a_push_keeps_the_environment_it_was_read_for(repo: Repo, tmp_path: Path) -> None:
+    stack = read(tmp_path, code(server()))
+    base = stack.deployments[0].model_copy(update={"environment": "staging"})
+    scan = await repo.commit(stack.model_copy(update={"deployments": [base]}))
+    shown = await repo.get(f"/api/v1/scans/{scan['id']}")
+    assert shown["environment"] == shown["deployments"][0]["environment"] == "staging"
 
 
 async def _upload(repo: Repo, text: str, name: str = "main.tf", **kwargs: object) -> object:

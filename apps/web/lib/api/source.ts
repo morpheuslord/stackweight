@@ -12,16 +12,17 @@ import { createHttpSource } from "./http-source";
 import { mockSource } from "./mock-source";
 import type {
   AgentKey,
-  ClassSuggestion,
   AgentKeyScope,
   AuditEvent,
   AuditFilter,
   AuthConfig,
+  ClassSuggestion,
   Comparison,
   CreatedAgentKey,
   DefinitionSet,
   Diagnostic,
   Evaluation,
+  FoundEnvironment,
   Grant,
   GraphView,
   Invite,
@@ -35,13 +36,14 @@ import type {
   OrgRole,
   OrgUpdate,
   Project,
-  ProjectSettings,
   ProjectRole,
-  Scenario,
-  ScenarioInput,
+  ProjectSettings,
+  ScanEnvironments,
   ScanFiles,
   ScanRevision,
   ScanSummary,
+  Scenario,
+  ScenarioInput,
   ServerAuditEvent,
   Session,
   Sweep,
@@ -65,6 +67,8 @@ export interface UploadPlace {
   message?: string;
   /** Start a history of its own instead of following the branch's latest scan. */
   newHistory?: boolean;
+  /** The environment to read the code for, such as "prod". */
+  environment?: string;
 }
 
 export interface ApiSource {
@@ -140,6 +144,10 @@ export interface ApiSource {
   scanFile(scanId: string, path: string): Promise<string>;
   /** Saves edited files as a new scan linked to this one, parsed and evaluated anew. */
   reviseScan(scanId: string, revision: ScanRevision): Promise<ScanSummary>;
+  /** The environments the scan's code has values for, and the one it was read for. */
+  scanEnvironments(scanId: string): Promise<ScanEnvironments>;
+  /** The environments a zip can be read for. Nothing of it is kept. */
+  uploadEnvironments(projectId: string, file: File): Promise<FoundEnvironment[]>;
   uploadProgress(projectId: string): Promise<UploadProgress | null>;
   /** Uploads a zip and reports byte progress, then the scan's stage events, until done. */
   upload(

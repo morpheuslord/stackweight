@@ -508,6 +508,30 @@
    "to": "cloudformation.aws_wafv2_web_acl.Firewall"
   }
  ],
+ "environments": [
+  {
+   "deployment": null,
+   "files": [
+    "web-app.yaml"
+   ],
+   "name": "production",
+   "sets": [],
+   "setting": "Environment",
+   "status": "default",
+   "unread": null
+  },
+  {
+   "deployment": null,
+   "files": [
+    "web-app.yaml"
+   ],
+   "name": "staging",
+   "sets": [],
+   "setting": "Environment",
+   "status": "unused",
+   "unread": null
+  }
+ ],
  "frameworks": [
   "cloudformation"
  ],

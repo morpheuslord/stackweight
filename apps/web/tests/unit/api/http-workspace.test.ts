@@ -5,6 +5,7 @@ import { ApiError, ScenarioConflictError } from "@/lib/api/errors";
 import {
   applyScanEvent,
   createWorkspaceSource,
+  placeQuery,
   PROGRESS_STREAM_DELAY_MS,
   progressToken,
   type UploadTransport,
@@ -164,6 +165,19 @@ describe("uploads", () => {
       "waiting",
     ]);
     expect(new URL(raw.mock.calls.at(-1)?.[0].url ?? "").pathname).toBe("/api/v1/scans/s9/events");
+  });
+
+  it("asks for a zip's environments, and names the one that was picked", async () => {
+    const found = [{ name: "prod", files: ["prod.tfvars"] }];
+    const transport = vi.fn<UploadTransport>(() => Promise.resolve({ status: 200, body: found }));
+    const { api } = source({}, { upload: transport });
+    expect(await api.uploadEnvironments("prj-1", file)).toEqual(found);
+    const [url, sent, headers] = transport.mock.calls[0] ?? [];
+    expect(url).toBe(`${BASE}/api/v1/projects/prj-1/scans/environments`);
+    expect(sent).toBe(file);
+    expect(headers).toMatchObject({ "Content-Type": "application/zip", "X-CSRF-Token": "tok" });
+    expect(placeQuery({ environment: "prod" })).toBe("?environment=prod");
+    expect(placeQuery({ environment: "" })).toBe("");
   });
 
   it("throws the server's problem when the upload is refused", async () => {

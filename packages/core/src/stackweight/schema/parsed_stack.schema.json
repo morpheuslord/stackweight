@@ -43,7 +43,7 @@
     },
     "Deployment": {
       "additionalProperties": false,
-      "description": "One part of the system that is deployed by itself: a root of one framework.\n\nAttributes:\n    name: Its name in the system, unique in the stack, such as ``base`` or ``photos``.\n    root: The directory or file it is read from, relative to the stack.\n    framework: What it is written in.\n    providers: The clouds and platforms its resources are on, the largest first.\n    platform: The service a Kubernetes deployment runs on (``eks``, ``aks``, ``gke`` or\n        ``self_managed``), when it is known.\n    role: ``live`` for a part of the live system, ``copy`` for a test or staging copy of it. A\n        copy has a total and a load of its own and is never added to the live one.\n    copy_of: The deployment a copy stands for, when it is one deployment and not the system.\n    kept_from: The version this deployment was carried over from, because it could not be read\n        this time.",
+      "description": "One part of the system that is deployed by itself: a root of one framework.\n\nAttributes:\n    name: Its name in the system, unique in the stack, such as ``base`` or ``photos``.\n    root: The directory or file it is read from, relative to the stack.\n    framework: What it is written in.\n    providers: The clouds and platforms its resources are on, the largest first.\n    platform: The service a Kubernetes deployment runs on (``eks``, ``aks``, ``gke`` or\n        ``self_managed``), when it is known.\n    role: ``live`` for a part of the live system, ``copy`` for a test or staging copy of it. A\n        copy has a total and a load of its own and is never added to the live one.\n    copy_of: The deployment a copy stands for, when it is one deployment and not the system.\n    kept_from: The version this deployment was carried over from, because it could not be read\n        this time.\n    environment: The environment it was read for, when a person picked one.",
       "properties": {
         "copy_of": {
           "anyOf": [
@@ -56,6 +56,17 @@
           ],
           "default": null,
           "title": "Copy Of"
+        },
+        "environment": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Environment"
         },
         "framework": {
           "$ref": "#/$defs/Framework"
@@ -208,6 +219,81 @@
       ],
       "title": "EdgeKind",
       "type": "string"
+    },
+    "Environment": {
+      "additionalProperties": false,
+      "description": "One environment a deployment can be read for, and the values behind it.\n\nAttributes:\n    name: Its name, as the code writes it.\n    files: The files behind it. Names only; what they hold is never kept here.\n    deployment: The deployment, when the stack has several; ``None`` also for files that no\n        deployment reads.\n    status: ``picked`` by a person, ``default`` when the code itself uses it, or ``unused``.\n    setting: The variable or parameter that takes its name, when there is one.\n    unread: Why its values can't be read, when they can't.\n    sets: What its values change about counts and scaling, for one that is not in use.",
+      "properties": {
+        "deployment": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Deployment"
+        },
+        "files": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Files",
+          "type": "array"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "sets": {
+          "items": {
+            "$ref": "#/$defs/ValueSet"
+          },
+          "title": "Sets",
+          "type": "array"
+        },
+        "setting": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Setting"
+        },
+        "status": {
+          "default": "unused",
+          "enum": [
+            "picked",
+            "default",
+            "unused"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "unread": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Unread"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "title": "Environment",
+      "type": "object"
     },
     "Framework": {
       "enum": [
@@ -706,6 +792,69 @@
       ],
       "title": "UnknownRecord",
       "type": "object"
+    },
+    "ValueSet": {
+      "additionalProperties": false,
+      "description": "A setting of the system's size that an environment's values change.\n\nAttributes:\n    address: The resource, or what a value file adds.\n    attribute: The setting, such as ``max_size``; ``count`` for the number of instances and\n        ``None`` for a resource that is only there with these values.\n    value: What the values make it.\n    now: What it is as the stack was read; ``None`` when that is not known.\n    scales: The resource whose number of instances it is about, when that is another one.",
+      "properties": {
+        "address": {
+          "title": "Address",
+          "type": "string"
+        },
+        "attribute": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Attribute"
+        },
+        "now": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Now"
+        },
+        "scales": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Scales"
+        },
+        "value": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Value"
+        }
+      },
+      "required": [
+        "address"
+      ],
+      "title": "ValueSet",
+      "type": "object"
     }
   },
   "$id": "https://github.com/morpheuslord/stackweight/schemas/parsed_stack.schema.json",
@@ -730,6 +879,13 @@
         "$ref": "#/$defs/Edge"
       },
       "title": "Edges",
+      "type": "array"
+    },
+    "environments": {
+      "items": {
+        "$ref": "#/$defs/Environment"
+      },
+      "title": "Environments",
       "type": "array"
     },
     "frameworks": {

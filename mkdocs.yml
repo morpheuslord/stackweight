@@ -57,6 +57,7 @@ nav:
       - Estimate Kubernetes: getting-started/kubernetes.md
       - Estimate monthly cost: getting-started/estimate.md
       - Evaluate load and bottlenecks: getting-started/load.md
+      - Production, staging and the rest: getting-started/environments.md
       - Several deployments, one system: getting-started/deployments.md
       - Compare two versions: getting-started/compare.md
       - Follow a request: getting-started/request-flow.md

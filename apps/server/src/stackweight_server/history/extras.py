@@ -14,7 +14,7 @@ from pydantic import ValidationError
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from stackweight.models.parsed_stack import Deployment
+from stackweight.models.parsed_stack import Deployment, Environment
 from stackweight_server.db.models import (
     AgentKey,
     Branch,
@@ -57,6 +57,15 @@ class ScanExtras:
             return []
         try:
             return [Deployment.model_validate(d) for d in raw]
+        except ValidationError:
+            return []
+
+    @staticmethod
+    def environments(scan: Scan) -> list[Environment]:
+        """Return the environments the scan's code has values for."""
+        raw = (scan.system or {}).get("environments")
+        try:
+            return [Environment.model_validate(e) for e in raw] if isinstance(raw, list) else []
         except ValidationError:
             return []
 

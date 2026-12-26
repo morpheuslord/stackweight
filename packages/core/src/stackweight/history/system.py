@@ -304,6 +304,7 @@ def _only(stack: ParsedStack, name: str) -> ParsedStack:
             "unknowns": [u for u in stack.unknowns if u.address is None or u.address in kept],
             "outputs": [o for o in stack.outputs if o.deployment in (None, name)],
             "states": [s for s in stack.states if s.deployment in (None, name)],
+            "environments": [e for e in stack.environments if e.deployment in (None, name)],
             "warnings": [w for w in stack.warnings if w.deployment in (None, name)],
             "deployments": own,
             "stack_kind": own[0].framework if own else stack.stack_kind,
@@ -342,7 +343,13 @@ def assemble(
     names = _names(roots, settings)
     deployments = _order(
         [
-            Deployment(name=n, root=r.root, framework=r.framework, kept_from=p.kept_from)
+            Deployment(
+                name=n,
+                root=r.root,
+                framework=r.framework,
+                kept_from=p.kept_from,
+                environment=p.stack.deployments[0].environment if p.stack.deployments else None,
+            )
             for n, r, p in zip(names, roots, flat, strict=True)
         ],
         settings,
@@ -407,6 +414,7 @@ def _belonging(stack: ParsedStack, name: str) -> ParsedStack:
             "resources": mark(stack.resources),
             "outputs": mark(stack.outputs),
             "states": mark(stack.states),
+            "environments": mark(stack.environments),
             "warnings": mark(stack.warnings),
         }
     )
@@ -436,6 +444,7 @@ def _joined(stacks: list[ParsedStack], deployments: list[Deployment], at: dateti
         ),
         outputs=[o for s in stacks for o in s.outputs],
         states=[x for s in stacks for x in s.states],
+        environments=[e for s in stacks for e in s.environments],
         inventory=inventory,
         warnings=sorted(warnings.values(), key=lambda w: (w.code, w.message)),
     )
@@ -481,8 +490,14 @@ def with_roots(
                     and r.mode == "managed")  # fmt: skip
     listed = [_Root(None, root, f, sizes[i]) for i, (f, root, _) in enumerate(found)]
     names = _names(listed, settings)
+    picked = {e.deployment: e.name for e in stack.environments if e.status == "picked"}
     deployments = [
-        Deployment(name=n, root=r.root, framework=r.framework)
+        Deployment(
+            name=n,
+            root=r.root,
+            framework=r.framework,
+            environment=picked.get(f"{r.framework}:{r.root}"),
+        )
         for n, r in zip(names, listed, strict=True)
     ]
 
@@ -498,6 +513,7 @@ def with_roots(
             "deployments": deployments,
             "outputs": [o.model_copy(update={"deployment": None}) for o in stack.outputs],
             "states": [s.model_copy(update={"deployment": None}) for s in stack.states],
+            "environments": [e.model_copy(update={"deployment": None}) for e in stack.environments],
             "warnings": [w.model_copy(update={"deployment": None}) for w in stack.warnings],
         }
         return arrange(stack.model_copy(update=alone), settings)
@@ -513,6 +529,7 @@ def with_roots(
                     for r in stack.resources
                 ],
                 "outputs": [_placed(o, by_root) for o in stack.outputs],
+                "environments": [_placed(e, by_root) for e in stack.environments],
                 "states": [
                     s.model_copy(update={"deployment": named(s.read_by)})
                     if s.read_by
@@ -733,6 +750,7 @@ def live_stack(stack: ParsedStack) -> ParsedStack:
             ),
             "unknowns": [u for u in stack.unknowns if u.address is None or u.address in kept],
             "warnings": [w for w in stack.warnings if w.deployment not in gone],
+            "environments": [e for e in stack.environments if e.deployment not in gone],
             "deployments": [d for d in stack.deployments if d.name not in gone],
             "overlaps": [],
             "links": [

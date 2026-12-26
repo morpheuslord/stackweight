@@ -17,7 +17,8 @@ import typer
 from pydantic import ValidationError
 
 from stackweight.catalog.loader import Catalog
-from stackweight.cli.parse_cmd import parse_path
+from stackweight.cli.parse_cmd import parse_other, parse_path
+from stackweight.environments.words import unused_words
 from stackweight.errors import StackweightError
 from stackweight.estimate.model import Estimate, UsageMap
 from stackweight.estimate.usage_keys import unknown_keys
@@ -85,7 +86,12 @@ class InputFailure(Exception):
 
 
 def load_stack(
-    path: Path, options: ParseOptions, parse_flags_given: bool, unused: Unused | None = None
+    path: Path,
+    options: ParseOptions,
+    parse_flags_given: bool,
+    unused: Unused | None = None,
+    *,
+    other: bool = False,
 ) -> ParsedStack:
     """Parse a stack directory or zip archive, or read a ParsedStack JSON file.
 
@@ -95,21 +101,22 @@ def load_stack(
         parse_flags_given: Whether the user gave parse options; a warning says they are
             ignored for a file that is already parsed.
         unused: Collects the options it has no use for; they are told at once without.
+        other: It may not have the environment that was picked, and is read without it then.
 
     Raises:
         InputFailure: When the stack cannot be read or parsed.
     """
     if path.is_dir() or zipfile.is_zipfile(path):
         try:
-            stack = parse_path(path, options)
+            stack = (parse_other if other else parse_path)(path, options)
         except (StackweightError, NotADirectoryError) as exc:
             raise InputFailure(str(exc)) from None
         _show_left_out(stack, unused)
         return stack
     if parse_flags_given:
         typer.echo(
-            "warning: --var-file, --var, --workspace, --extra-var and --cluster apply only when "
-            "parsing; "
+            "warning: --env, --var-file, --var, --workspace, --extra-var and --cluster apply only "
+            "when parsing; "
             f"{path.name} is already parsed",
             err=True,
         )
@@ -275,6 +282,7 @@ def load_system(
     *,
     unused: Unused | None = None,
     missing_ok: bool = False,
+    environment_ok: bool = False,
     tell_copies: bool = True,
 ) -> ParsedStack:
     """Read every deployment of a system and put them together.
@@ -286,6 +294,7 @@ def load_system(
         flags: The other deployments, and which ones are copies.
         unused: Collects the options it has no use for; they are told at once without.
         missing_ok: A copy that is not there is no error: another version may have it.
+        environment_ok: The same for an environment it was asked for.
         tell_copies: Say which deployments look like copies.
 
     Raises:
@@ -293,11 +302,14 @@ def load_system(
     """
     if unused is not None:
         unused.next_version()
-    stack = load_stack(path, options, parse_flags_given, unused)
+    stack = load_stack(path, options, parse_flags_given, unused, other=environment_ok)
     settings = SystemSettings(roles=dict.fromkeys(flags.copies, "copy"))
     if flags.also:
         stack = with_others(
-            stack, flags.also, settings, lambda p: load_stack(p, options, parse_flags_given, unused)
+            stack,
+            flags.also,
+            settings,
+            lambda p: load_stack(p, options, parse_flags_given, unused, other=True),
         )
     elif flags.copies:
         stack = arrange(stack, settings)
@@ -309,6 +321,9 @@ def load_system(
     stack = with_regions(stack, flags.regions, unused)
     if names and all(d.role == "copy" for d in stack.deployments):
         raise InputFailure("every deployment is a copy, so there is no live system to price")
+    if unused is None:
+        for line in unused_words(stack):
+            typer.echo(f"note: {line}", err=True)
     for found in suggest_copies(stack, settings) if tell_copies else ():
         typer.echo(
             f"note: {found.name} counts as part of the live system. {found.reason}. If it is a "

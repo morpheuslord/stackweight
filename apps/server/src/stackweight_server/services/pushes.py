@@ -39,17 +39,27 @@ DEFAULT_SET_NAME = "Load"
 """The definition set made for a project's first pushed load definition."""
 
 
-_FIELD_LIMITS: Final = {"branch": 100, "message": 500, "parent": 200, "new_history": 5}
+_FIELD_LIMITS: Final = {
+    "branch": 100,
+    "message": 500,
+    "parent": 200,
+    "new_history": 5,
+    "environment": 100,
+}
 
 
 @dataclass(frozen=True, slots=True)
 class PushTarget:
-    """Where the caller wants a scan to go. The defaults put it next on ``main``."""
+    """Where the caller wants a scan to go. The defaults put it next on ``main``.
+
+    ``environment`` is the one to read its code for.
+    """
 
     branch: str | None = None
     message: str | None = None
     parent: str | None = None
     new_history: bool = False
+    environment: str | None = None
 
 
 def with_fields(target: PushTarget, fields: Mapping[str, str]) -> PushTarget:
@@ -70,6 +80,7 @@ def with_fields(target: PushTarget, fields: Mapping[str, str]) -> PushTarget:
         parent=target.parent or fields.get("parent") or None,
         new_history=target.new_history
         or fields.get("new_history", "").lower() in ("true", "1", "on"),
+        environment=(target.environment or fields.get("environment") or "").strip() or None,
     )
 
 

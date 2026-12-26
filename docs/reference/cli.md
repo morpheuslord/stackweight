@@ -106,7 +106,7 @@ Exit code 0 on success, 1 when a schema file cannot be read, 2 for a malformed o
 ## `stackweight parse`
 
 ```text
-stackweight parse PATH --out FILE [--var-file F]... [--var KEY=VALUE]... [--workspace W] [--extra-var KEY=VALUE]... [--cluster [ROOT:]KEY=VALUE,...]... [--region [CLOUD=]REGION]... [--with [NAME=]PATH]...
+stackweight parse PATH --out FILE [--env NAME] [--var-file F]... [--var KEY=VALUE]... [--workspace W] [--extra-var KEY=VALUE]... [--cluster [ROOT:]KEY=VALUE,...]... [--region [CLOUD=]REGION]... [--with [NAME=]PATH]...
 ```
 
 Parses a stack and writes the result as [`ParsedStack`](parsed-stack.md) JSON. The stack may hold
@@ -131,7 +131,8 @@ Kustomize overlays by Stackweight's own readers, and a CDK app is read from the 
 |---|---|---|
 | `PATH` | yes | A stack directory or a `.zip` archive. A zip is checked and extracted into a temporary directory that is removed afterwards. A Kustomize overlay's own directory is read with the bases it names beside it |
 | `--out FILE` | yes | File to write the JSON to. Its directory must exist; an existing file is replaced |
-| `--var-file F` | no | Terraform variable file (`.tfvars`, `.tfvars.json`), a parameter file for CloudFormation, SAM and CDK (`.json`, `.yaml`, `samconfig.toml`) or for ARM and Bicep (`.json`, `.bicepparam`), or a Helm values file (`.yaml`, `.yml`). A path that exists from the current directory is used as given; otherwise it is looked up from each root inside the stack (Helm values files from the stack itself) and must stay inside it. Repeat for several files, applied in order |
+| `--env NAME` | no | The environment to read the code for, such as `prod`: its value files, overlay, parameters, `samconfig.toml` section or inventory, in every format at once. An unknown name ends the command. See [Production, staging and the rest](../getting-started/environments.md) |
+| `--var-file F`, `--values F`, `-f F` | no | Goes over the files of `--env`. Terraform variable file (`.tfvars`, `.tfvars.json`), a parameter file for CloudFormation, SAM and CDK (`.json`, `.yaml`, `samconfig.toml`) or for ARM and Bicep (`.json`, `.bicepparam`), or a Helm values file (`.yaml`, `.yml`). A path that exists from the current directory is used as given; otherwise it is looked up from each root inside the stack (Helm values files from the stack itself) and must stay inside it. Repeat for several files, applied in order |
 | `--var KEY=VALUE` | no | Terraform variable, template parameter or Helm value (`image.tag=1.2`) that wins over every file. `AWS::Region`, `AWS::AccountId` and `AWS::StackName` can be given too, and for ARM and Bicep `location`, which also sets where the resource group is. In a stack of several formats, each takes the names it knows. A value starting with `[` or `{` is read as JSON; anything else is a string |
 | `--workspace W` | no | Value of `terraform.workspace`; default `default` |
 | `--extra-var KEY=VALUE` | no | Ansible extra var that wins over every other Ansible variable. Values are read the same way as `--var` |
@@ -188,7 +189,7 @@ jq -r '.warnings[] | "\(.code): \(.message)"' out.json
 ## `stackweight access`
 
 ```text
-stackweight access PATH [--format table|json] [--out FILE] [--fail-on-findings] [--catalog DIRECTORY] [--var-file F]... [--var KEY=VALUE]... [--workspace W] [--extra-var KEY=VALUE]... [--cluster [ROOT:]KEY=VALUE,...]...
+stackweight access PATH [--format table|json] [--out FILE] [--fail-on-findings] [--catalog DIRECTORY] [--env NAME] [--var-file F]... [--var KEY=VALUE]... [--workspace W] [--extra-var KEY=VALUE]... [--cluster [ROOT:]KEY=VALUE,...]...
 ```
 
 Shows who can reach each resource and what each role may do, from the security groups,
@@ -202,7 +203,7 @@ account. A rule that cannot be read is shown as not known, never as open or clos
 | `--out FILE` | no | Write to this file instead of standard output |
 | `--fail-on-findings` | no | Exit with 1 when a warning was found, for use in CI |
 | `--catalog DIRECTORY` | no | Catalog directory to use instead of the one shipped with the package |
-| `--var-file`, `--var`, `--workspace`, `--extra-var`, `--cluster` | no | As for `stackweight parse`. Ignored, with a warning, when `PATH` is a `ParsedStack` file |
+| `--env`, `--var-file`, `--var`, `--workspace`, `--extra-var`, `--cluster` | no | As for `stackweight parse`. Ignored, with a warning, when `PATH` is a `ParsedStack` file |
 
 The table has three parts: who can reach each resource (anyone on the internet, only Cloudflare or
 CloudFront, named addresses, only its own network, nobody, or not known) and where that is allowed;
@@ -295,7 +296,7 @@ header (the others are still described), 2 when a file does not exist.
 ## `stackweight estimate`
 
 ```text
-stackweight estimate PATH --prices FILE... [--usage FILE] [--adjustments FILE] [--format table|json] [--out FILE] [--catalog DIRECTORY] [--var-file F]... [--var KEY=VALUE]... [--workspace W] [--extra-var KEY=VALUE]... [--cluster [ROOT:]KEY=VALUE,...]... [--region [CLOUD=]REGION]... [--with [NAME=]PATH]... [--copy NAME]... [--quiet]
+stackweight estimate PATH --prices FILE... [--usage FILE] [--adjustments FILE] [--format table|json] [--out FILE] [--catalog DIRECTORY] [--env NAME] [--var-file F]... [--var KEY=VALUE]... [--workspace W] [--extra-var KEY=VALUE]... [--cluster [ROOT:]KEY=VALUE,...]... [--region [CLOUD=]REGION]... [--with [NAME=]PATH]... [--copy NAME]... [--quiet]
 ```
 
 Estimates the monthly cost of a stack. A directory or zip is parsed first, as
@@ -313,7 +314,7 @@ cost](../getting-started/estimate.md) for a walk-through.
 | `--format` | no | `table` (default) or `json`. JSON has sorted keys and is the same, byte for byte, for the same inputs |
 | `--out FILE` | no | Write the output to `FILE`; standard output then gets `wrote FILE: total X USD per month` |
 | `--catalog DIRECTORY` | no | Use this catalog directory instead of the shipped one. It must pass `catalog validate` |
-| `--var-file`, `--var`, `--workspace`, `--extra-var`, `--cluster` | no | As for `stackweight parse`. Ignored, with a warning, when `PATH` is a `ParsedStack` file |
+| `--env`, `--var-file`, `--var`, `--workspace`, `--extra-var`, `--cluster` | no | As for `stackweight parse`. Ignored, with a warning, when `PATH` is a `ParsedStack` file |
 | `--quiet`, `-q` | no | Do not show the progress line (see [Progress line](#progress-line)) |
 | `--region [CLOUD=]REGION` | no | Region of the resources whose code does not say it. As for `stackweight parse`, and also for a `ParsedStack` file |
 | `--with [NAME=]PATH` | no | Another deployment of the same system, kept somewhere else. Repeat for more. See [Several deployments](../getting-started/deployments.md) |
@@ -341,7 +342,7 @@ of those. When a warning is the reason that nothing was found, it is the error, 
 ## `stackweight evaluate`
 
 ```text
-stackweight evaluate PATH --prices FILE... --definitions FILE [--scenario FILE] [--usage FILE] [--adjustments FILE] [--benchmarks DIR] [--month N] [--profile SPEC | --csv FILE] [--sweep] [--top N] [--format table|json] [--out FILE] [--catalog DIRECTORY] [--var-file F]... [--var KEY=VALUE]... [--workspace W] [--extra-var KEY=VALUE]... [--cluster [ROOT:]KEY=VALUE,...]... [--region [CLOUD=]REGION]... [--with [NAME=]PATH]... [--copy NAME]... [--quiet]
+stackweight evaluate PATH --prices FILE... --definitions FILE [--scenario FILE] [--usage FILE] [--adjustments FILE] [--benchmarks DIR] [--month N] [--profile SPEC | --csv FILE] [--sweep] [--top N] [--format table|json] [--out FILE] [--catalog DIRECTORY] [--env NAME] [--var-file F]... [--var KEY=VALUE]... [--workspace W] [--extra-var KEY=VALUE]... [--cluster [ROOT:]KEY=VALUE,...]... [--region [CLOUD=]REGION]... [--with [NAME=]PATH]... [--copy NAME]... [--quiet]
 ```
 
 Evaluates cost, load and bottlenecks of a stack under one scenario. The stack is read as
@@ -366,7 +367,7 @@ library's capacities, then the stack is priced with the usage the load produced.
 | `--format` | no | `table` (default) or `json`. JSON is the canonical evaluation without its wall time: sorted keys, the same byte for byte for the same inputs |
 | `--out FILE` | no | Write the output to `FILE`; standard output then gets `wrote FILE: total X USD per month, top bottleneck ADDRESS DIMENSION at P%` |
 | `--catalog DIRECTORY` | no | As for `estimate` |
-| `--var-file`, `--var`, `--workspace`, `--extra-var`, `--cluster` | no | As for `stackweight parse`. Ignored, with a warning, when `PATH` is a `ParsedStack` file |
+| `--env`, `--var-file`, `--var`, `--workspace`, `--extra-var`, `--cluster` | no | As for `stackweight parse`. Ignored, with a warning, when `PATH` is a `ParsedStack` file |
 | `--quiet`, `-q` | no | Do not show the progress line (see [Progress line](#progress-line)) |
 | `--region [CLOUD=]REGION` | no | Region of the resources whose code does not say it. As for `stackweight parse`, and also for a `ParsedStack` file |
 | `--with [NAME=]PATH` | no | Another deployment of the same system, kept somewhere else. Repeat for more. See [Several deployments](../getting-started/deployments.md) |
@@ -391,7 +392,7 @@ Warnings on standard error: definition warnings as `warning: definitions PATH: M
 ## `stackweight load`
 
 ```text
-stackweight load PATH --definitions FILE [--prices FILE]... [--profile SPEC | --csv FILE] [--scenario FILE] [--benchmarks DIR] [--top N] [--assumptions] [--check] [--follow ACTION] [--times N] [--format table|json] [--out FILE] [--catalog DIRECTORY] [--var-file F]... [--var KEY=VALUE]... [--workspace W] [--extra-var KEY=VALUE]... [--cluster [ROOT:]KEY=VALUE,...]... [--region [CLOUD=]REGION]... [--with [NAME=]PATH]... [--copy NAME]... [--quiet]
+stackweight load PATH --definitions FILE [--prices FILE]... [--profile SPEC | --csv FILE] [--scenario FILE] [--benchmarks DIR] [--top N] [--assumptions] [--check] [--follow ACTION] [--times N] [--format table|json] [--out FILE] [--catalog DIRECTORY] [--env NAME] [--var-file F]... [--var KEY=VALUE]... [--workspace W] [--extra-var KEY=VALUE]... [--cluster [ROOT:]KEY=VALUE,...]... [--region [CLOUD=]REGION]... [--with [NAME=]PATH]... [--copy NAME]... [--quiet]
 ```
 
 Shows the response time of each action, how far each limit goes, and, with a load profile, what
@@ -412,7 +413,7 @@ walk-through and [the load model](load-model.md) for how it works.
 | `--assumptions` | no | List every figure the simulation used with its source, not only the assumed ones |
 | `--check` | no | Exit with code 3 when something breaks or a goal is missed, over the profile or, without one, at the peak |
 | `--format` | no | `table` (default) or `json` with `latency`, `limits` and `timeline` ([the result](load-model.md#the-result)) |
-| `--out`, `--catalog`, `--var-file`, `--var`, `--workspace`, `--extra-var`, `--cluster`, `--region`, `--quiet` | no | As for `evaluate` |
+| `--out`, `--catalog`, `--env`, `--var-file`, `--var`, `--workspace`, `--extra-var`, `--cluster`, `--region`, `--quiet` | no | As for `evaluate` |
 | `--with [NAME=]PATH` | no | Another deployment of the same system, kept somewhere else. Repeat for more. See [Several deployments](../getting-started/deployments.md) |
 | `--copy NAME` | no | A deployment that is a test or staging copy: it is left out of the total and gets its own. Repeat for more |
 | `--follow ACTION` | no | Follow one action through every deployment and cloud, hop by hop, instead of the other tables; see [Follow a request](../getting-started/request-flow.md). JSON gets a `flow` entry |
@@ -445,7 +446,7 @@ is `dumb`) and is cleared before the result is printed, so standard output stays
 ## `stackweight compare`
 
 ```text
-stackweight compare BEFORE AFTER --prices FILE... [--prices-after FILE]... [--load FILE] [--load-after FILE] [--scenario FILE] [--benchmarks DIR] [--with [NAME=]PATH]... [--with-after [NAME=]PATH]... [--copy NAME]... [--format table|json|markdown] [--title TEXT] [--out FILE] [--fail-if LIMIT]... [--catalog DIRECTORY] [--var-file F]... [--var KEY=VALUE]... [--workspace W] [--extra-var KEY=VALUE]... [--cluster [ROOT:]KEY=VALUE,...]... [--region [CLOUD=]REGION]... [--quiet]
+stackweight compare BEFORE [AFTER] [--env-a NAME] [--env-b NAME] --prices FILE... [--prices-after FILE]... [--load FILE] [--load-after FILE] [--scenario FILE] [--benchmarks DIR] [--with [NAME=]PATH]... [--with-after [NAME=]PATH]... [--copy NAME]... [--format table|json|markdown] [--title TEXT] [--out FILE] [--fail-if LIMIT]... [--catalog DIRECTORY] [--env NAME] [--var-file F]... [--var KEY=VALUE]... [--workspace W] [--extra-var KEY=VALUE]... [--cluster [ROOT:]KEY=VALUE,...]... [--region [CLOUD=]REGION]... [--quiet]
 ```
 
 Shows what changed between two versions of a system and why its cost and load moved. See
@@ -453,7 +454,8 @@ Shows what changed between two versions of a system and why its cost and load mo
 
 | Argument or option | Required | Meaning |
 |---|---|---|
-| `BEFORE`, `AFTER` | yes | The two versions, each a directory, a `.zip` archive or a `ParsedStack` JSON file |
+| `BEFORE`, `AFTER` | yes | The two versions, each a directory, a `.zip` archive or a `ParsedStack` JSON file. Without `AFTER`, `--env-a` and `--env-b` compare two environments of `BEFORE` |
+| `--env-a NAME`, `--env-b NAME` | no | The environment to read the earlier and the later version for. `--env` gives both; a version that does not have it is read as it is |
 | `--prices FILE` | yes | Price snapshot file, one per provider |
 | `--prices-after FILE` | no | Price snapshot files of the later version, to see what price changes did. Give all its providers |
 | `--load FILE` | no | Load definition file. Without one, usage is not known and no load is shown |
@@ -466,7 +468,7 @@ Shows what changed between two versions of a system and why its cost and load mo
 | `--format` | no | `table` (default), `json` ([the fields](comparison.md)) or `markdown`, a comment for a pull request |
 | `--title TEXT` | no | Heading of the Markdown (default `Cost and load`) |
 | `--fail-if LIMIT` | no | End with exit code 5 when a limit is passed: `cost` or `users`, then `>`, `>=`, `<` or `<=`, then an amount. With a sign it is a change against the version before (`cost>+10%`, `cost>+50`, `users<-5%`), without one the figure itself (`cost>2500`, `users<1000`). A figure that is not known fails its limit. Repeat for more |
-| `--out`, `--catalog`, `--var-file`, `--var`, `--workspace`, `--extra-var`, `--cluster`, `--region`, `--quiet` | no | As for `evaluate`; used for both versions |
+| `--out`, `--catalog`, `--env`, `--var-file`, `--var`, `--workspace`, `--extra-var`, `--cluster`, `--region`, `--quiet` | no | As for `evaluate`; used for both versions |
 
 | Exit code | When |
 |---|---|
@@ -478,7 +480,7 @@ Shows what changed between two versions of a system and why its cost and load mo
 ## `stackweight define`
 
 ```text
-stackweight define [PATH] [--load FILE] [--set KEY=VALUE]... [--yes] [--edit] [--list] [--copy NAME]... [--live NAME]... [--owner ADDRESS=DEPLOYMENT]... [--with [NAME=]PATH]... [--var-file F]... [--var KEY=VALUE]... [--workspace W] [--extra-var KEY=VALUE]... [--cluster [ROOT:]KEY=VALUE,...]... [-C DIR]
+stackweight define [PATH] [--load FILE] [--set KEY=VALUE]... [--yes] [--edit] [--list] [--copy NAME]... [--live NAME]... [--owner ADDRESS=DEPLOYMENT]... [--with [NAME=]PATH]... [--env NAME] [--var-file F]... [--var KEY=VALUE]... [--workspace W] [--extra-var KEY=VALUE]... [--cluster [ROOT:]KEY=VALUE,...]... [-C DIR]
 ```
 
 Compares the code with the load file, asks about what neither of them says, and adds the answers to the
@@ -499,7 +501,7 @@ writes a load file for the other commands.
 | `--copy NAME` | This deployment is a test or staging copy. Repeat for more |
 | `--live NAME` | This deployment is part of the live system. Repeat for more |
 | `--owner ADDRESS=DEPLOYMENT` | Which deployment counts a thing that two of them declare, or `both`. Only in a project. Repeat for more |
-| `--with`, `--var-file`, `--var`, `--workspace`, `--extra-var`, `--cluster` | As for `stackweight evaluate` |
+| `--with`, `--env`, `--var-file`, `--var`, `--workspace`, `--extra-var`, `--cluster` | As for `stackweight evaluate` |
 | `-C DIR` | Work as if started in this folder |
 
 Exit code 0 when the file is complete; 1 when the stack or the file cannot be read or an answer does not
@@ -508,7 +510,7 @@ fit; 2 when something is missing and there is no terminal to ask on.
 ## `stackweight scan` and `push`
 
 ```text
-stackweight scan [PATHS]... [--with NAME=PATH]... [--prices FILE]... [--var-file F]... [--var KEY=VALUE]... [--workspace W] [--extra-var KEY=VALUE]... [--cluster [ROOT:]KEY=VALUE,...]... [--offline] [--ci] [--fail-if LIMIT]... [--markdown FILE] [--comment] [--json] [--quiet] [-C DIR]
+stackweight scan [PATHS]... [--with NAME=PATH]... [--prices FILE]... [--env NAME] [--var-file F]... [--var KEY=VALUE]... [--workspace W] [--extra-var KEY=VALUE]... [--cluster [ROOT:]KEY=VALUE,...]... [--offline] [--ci] [--fail-if LIMIT]... [--markdown FILE] [--comment] [--json] [--quiet] [-C DIR]
 stackweight push [-m MESSAGE] [--commit | --new-scan] [--branch NAME] [--keep NAME]... [--with-code] [the options of scan but --comment]
 ```
 
@@ -525,6 +527,7 @@ The project is the folder with `.stackweight` in it, here or above. The first `s
 | `--prices FILE` | Price snapshot file, one per provider. Remembered. Without any, the server works out the costs |
 | `--var-file`, `--var`, `--extra-var`, `--cluster` | As for `stackweight parse`. Files and clusters are remembered |
 | `--workspace W` | Value of `terraform.workspace`. Remembered |
+| `--env [DEPLOYMENT=]NAME` | The environment to read the code for. With a deployment's name or folder in front, for that one alone. Remembered; repeat for several deployments |
 | `--offline` | Don't ask the server for anything. A push is kept and sent with the next one |
 | `--json` | Print the answer as JSON |
 | `--quiet`, `-q` | Do not show the progress line |
@@ -793,7 +796,7 @@ in the `swk_<id>_<secret>` format, or no keyring is usable.
 ## `stackweight agent scan`
 
 ```text
-stackweight agent scan PATH [--project ID] [--var-file F]... [--var KEY=VALUE]... [--workspace W] [--extra-var KEY=VALUE]... [--cluster [ROOT:]KEY=VALUE,...]... [--dry-run] [--out FILE] [--url URL] [--ca-bundle FILE] [--allow-http] [--wait] [--quiet]
+stackweight agent scan PATH [--project ID] [--env NAME] [--var-file F]... [--var KEY=VALUE]... [--workspace W] [--extra-var KEY=VALUE]... [--cluster [ROOT:]KEY=VALUE,...]... [--dry-run] [--out FILE] [--url URL] [--ca-bundle FILE] [--allow-http] [--wait] [--quiet]
 ```
 
 Parses the stack as `stackweight parse` does and submits the `ParsedStack` as a new scan of
@@ -803,7 +806,7 @@ the project. Only the parsed result is sent, never file contents.
 |---|---|---|
 | `PATH` | yes | A stack directory or a `.zip` archive |
 | `--project ID` | no | Project id; overrides the environment and the configuration file |
-| `--var-file`, `--var`, `--workspace`, `--extra-var`, `--cluster` | no | As for `stackweight parse` |
+| `--env`, `--var-file`, `--var`, `--workspace`, `--extra-var`, `--cluster` | no | As for `stackweight parse` |
 | `--dry-run` | no | Parse only. Nothing is sent and no URL or key is needed |
 | `--out FILE` | no | Also write the `ParsedStack` JSON that is sent (or would be) to `FILE` |
 | `--url`, `--ca-bundle`, `--allow-http` | no | As for `agent login`, for this run only |

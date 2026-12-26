@@ -50,11 +50,15 @@ ALLOWED_SUFFIXES: frozenset[str] = frozenset(
         ".bicepparam",
         ".tpl",
         ".toml",
+        ".hcl",
+        ".gotmpl",
     }
 )
 """File name endings the parsers read. Matched case-insensitively."""
 
-EXTENSIONLESS_DIRS: frozenset[str] = frozenset({"inventory", "group_vars", "host_vars"})
+EXTENSIONLESS_DIRS: frozenset[str] = frozenset(
+    {"inventory", "inventories", "environments", "group_vars", "host_vars"}
+)
 """Directories under which files without an extension are kept (Ansible inventories and vars)."""
 EXTENSIONLESS_NAMES: frozenset[str] = frozenset({"Kustomization"})
 """Files without an extension that are kept anywhere."""

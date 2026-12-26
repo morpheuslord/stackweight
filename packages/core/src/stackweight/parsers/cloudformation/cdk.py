@@ -20,6 +20,8 @@ from pathlib import Path
 from typing import Any, Final
 
 from stackweight.characters import load_json
+from stackweight.environments.cloudformation import stage_of
+from stackweight.environments.names import matches
 from stackweight.ingest.tree import MAX_TEMPLATE_BYTES
 from stackweight.models.parsed_stack import ParsedStack
 from stackweight.models.values import AttrValue, Origin, Source
@@ -104,7 +106,8 @@ class CdkParser:
                 origin = Origin(file=(directory / "cdk.json").relative_to(base).as_posix())
                 group.warn("cdk_not_synthesised", f"{what} has no cdk.out: {SYNTH_HELP}", origin)
                 continue
-            for artifact in _stacks(group, assembly, 0):
+            picked = options.picked_for("cdk", directory, base)
+            for artifact in _stacks(group, assembly, 0, picked.stage if picked else None):
                 stack = _open(group, artifact, prefix, options)
                 if stack is not None and group.add(stack):
                     opened.append(stack)
@@ -140,14 +143,27 @@ def _json(group: Group, path: Path) -> Any:  # noqa: ANN401
     return None
 
 
-def _stacks(group: Group, assembly: Path, depth: int) -> list[_Artifact]:
-    """Return the stacks of an assembly and of the stages inside it, in name order."""
+def _other_stage(name: str, artifact: Mapping[str, Any], wanted: str | None) -> bool:
+    """Whether an artifact belongs to another environment than the one that is read."""
+    stage = stage_of(name, artifact) if wanted is not None else None
+    return stage is not None and wanted is not None and not matches(stage, wanted)
+
+
+def _stacks(group: Group, assembly: Path, depth: int, wanted: str | None = None) -> list[_Artifact]:
+    """Return the stacks of an assembly and of the stages inside it, in name order.
+
+    Those of other environments than ``wanted`` are left out.
+    """
     path = group.files.local(assembly / _MANIFEST)
     if path is None or depth > _MAX_STAGES:
         return []
     manifest = as_mapping(_json(group, path))
     file = path.relative_to(group.files.root).as_posix()
-    artifacts = [as_mapping(a) for _, a in sorted(as_mapping(manifest.get("artifacts")).items())]
+    artifacts = [
+        as_mapping(a)
+        for name, a in sorted(as_mapping(manifest.get("artifacts")).items())
+        if not _other_stage(name, as_mapping(a), wanted)
+    ]
     assets = _assets(group, assembly, artifacts)
     out: list[_Artifact] = []
     for artifact in artifacts:
@@ -155,7 +171,7 @@ def _stacks(group: Group, assembly: Path, depth: int) -> list[_Artifact]:
         if artifact.get("type") == "cdk:cloud-assembly":
             inner = properties.get("directoryName")
             if isinstance(inner, str) and inner not in ("", "."):
-                out += _stacks(group, assembly / inner, depth + 1)
+                out += _stacks(group, assembly / inner, depth + 1, wanted)
             continue
         template = properties.get("templateFile")
         if artifact.get("type") != "aws:cloudformation:stack" or not isinstance(template, str):

@@ -415,6 +415,7 @@ _SETTINGS: Final = {
     "author": "Who scans made here are by",
     "load": "Where the load definition is, instead of .stackweight/load",
     "workspace": "The Terraform workspace",
+    "environment": "The environment the code is read for, such as prod",
     "prices": "Price snapshot files, separated by commas",
     "var_files": "Files with values, separated by commas",
     "ignore": "Folders that are no part of the system, separated by commas",
