@@ -154,6 +154,11 @@ class ModuleMapper:
         if found is None:
             return None
         collection, spec = found
-        raw = raw_args or task.args
-        build = TaskBuild(self.templar, task, collection.provider, spec, rendered_args, raw)
+        args, raw = rendered_args, raw_args or task.args
+        for argument, others in spec.aliases.items():
+            for other in others:
+                if other in args and argument not in args:
+                    args = {**args, argument: args[other]}
+                    raw = {**raw, argument: raw.get(other)}
+        build = TaskBuild(self.templar, task, collection.provider, spec, args, raw)
         return build.run(address_prefix, name, list(index), loop_item)

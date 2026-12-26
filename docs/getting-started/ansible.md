@@ -179,16 +179,17 @@ covered collection that has no mapping is reported with the warning
 
 | Module | Resource type |
 | --- | --- |
-| `amazon.aws.ec2_instance` | `aws_instance` (`exact_count` or `count` gives one per instance; the first volume is the root volume; `name` is the `Name` tag) |
+| `amazon.aws.ec2_instance` | `aws_instance` (`exact_count` or `count` gives one per instance; the root volume is the one at `/dev/xvda` or `/dev/sda1`, or else the first; `name` is the `Name` tag) |
 | `amazon.aws.ec2_vpc_net` | `aws_vpc` |
 | `amazon.aws.ec2_vpc_subnet` | `aws_subnet` |
 | `amazon.aws.ec2_vpc_igw` | `aws_internet_gateway` |
 | `amazon.aws.ec2_eip` | `aws_eip` |
-| `amazon.aws.ec2_vpc_nat_gateway` | `aws_nat_gateway` |
+| `amazon.aws.ec2_vpc_nat_gateway` | `aws_nat_gateway`, plus the `aws_eip` the module makes when it is given no address |
 | `amazon.aws.ec2_vpc_route_table` | `aws_route_table`, plus one `aws_route_table_association` per subnet |
 | `amazon.aws.ec2_security_group` | `aws_security_group` |
 | `amazon.aws.elb_application_lb` | `aws_lb`, plus one `aws_lb_listener` per listener (a listener has no zone or subnet of its own) |
-| `amazon.aws.rds_instance` | `aws_db_instance` (`source_db_instance_identifier` makes a read replica of that instance) |
+| `amazon.aws.rds_instance` | `aws_db_instance` (`source_db_instance_identifier` makes a read replica of that instance), or `aws_rds_cluster_instance` for an Aurora engine |
+| `amazon.aws.rds_cluster` | `aws_rds_cluster` |
 | `amazon.aws.rds_subnet_group` | `aws_db_subnet_group` |
 | `amazon.aws.s3_bucket` | `aws_s3_bucket` |
 | `amazon.aws.lambda` | `aws_lambda_function` |

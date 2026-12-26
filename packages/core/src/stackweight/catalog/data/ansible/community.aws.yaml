@@ -114,12 +114,17 @@ modules:
   community.aws.sqs_queue:
     docs: https://docs.ansible.com/ansible/latest/collections/community/aws/sqs_queue_module.html
     type: aws_sqs_queue
+    aliases:
+      visibility_timeout: [default_visibility_timeout]
+      receive_message_wait_time_seconds: [receive_message_wait_time]
+      delay_seconds: [delivery_delay]
+      tags: [resource_tags]
     name_from: [name]
     attributes:
       name: name
       fifo_queue: "{{ args.queue_type | default('standard') == 'fifo' }}"
       visibility_timeout_seconds: visibility_timeout
-      receive_wait_time_seconds: receive_message_wait_time
+      receive_wait_time_seconds: receive_message_wait_time_seconds
       message_retention_seconds: message_retention_period
       delay_seconds: delay_seconds
       max_message_size: maximum_message_size
@@ -145,6 +150,7 @@ modules:
   community.aws.eks_nodegroup:
     docs: https://docs.ansible.com/ansible/latest/collections/community/aws/eks_nodegroup_module.html
     type: aws_eks_node_group
+    aliases: {tags: [resource_tags]}
     name_from: [name]
     attributes:
       node_group_name: name
@@ -155,7 +161,8 @@ modules:
       ami_type: ami_type
       capacity_type: capacity_type
       disk_size: disk_size
-      scaling_config: "{{ [args.scaling_config] if args.scaling_config is defined else omit }}"
+      # Without a word, the module asks for one node.
+      scaling_config: "{{ [args.scaling_config | default({'min_size': 1, 'max_size': 2, 'desired_size': 1})] }}"
     skip_when: {state: [absent]}
     placement:
       region: [region, aws_region, ec2_region]

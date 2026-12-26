@@ -195,6 +195,10 @@ class TaskBuild:
     def _children(
         self, child: Child, parent: Resource, prefix: str, position: list[int | str]
     ) -> None:
+        if child.each is None:
+            address = f"{prefix}.{child.type}{_suffix(position)}"
+            self._child(child, parent, address, None, None)
+            return
         items, raw_items = self._resolve(child.each, self.args, self.raw, None, None)
         if items is _ABSENT or items is None:
             return
@@ -216,6 +220,13 @@ class TaskBuild:
     def _child(
         self, child: Child, parent: Resource, address: str, item: Rendered | None, raw_item: object
     ) -> None:
+        if child.when is not None:
+            wanted = self.templar.render(child.when, {"args": dict(self.args), "item": item})
+            if wanted is False:
+                return
+            if isinstance(wanted, Unknown):
+                parent = parent.model_copy(update={"conditional": True})
+                self.out.unknowns.append(self._record(address, "when", wanted, None))
         values: Mapping[str, Rendered] = item if isinstance(item, dict) else {}
         raw_values: Mapping[str, Any] = raw_item if isinstance(raw_item, dict) else {}
         attributes = self._attributes(address, child.attributes, values, raw_values, item, raw_item)

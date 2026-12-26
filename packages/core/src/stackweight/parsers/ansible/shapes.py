@@ -175,6 +175,68 @@ def container_app(value: object) -> object:
     return [found]
 
 
+_ROOT_DEVICES: Final = frozenset({"/dev/sda1", "/dev/sda", "/dev/xvda"})
+_DATA_DEVICE: Final = re.compile(r"/dev/(sd|xvd)[b-z][a-z]?[0-9]*")
+"""What AWS keeps for the root volume, and what it recommends for others."""
+
+
+def _volumes(value: object) -> tuple[Block | None, list[Block]]:
+    """The root volume of an instance and its other ones, by the names of their devices."""
+    kept = [v for v in _blocks(value) if isinstance(v.get("ebs"), Mapping)]
+    names = [str(v.get("device_name", "")) for v in kept]
+    at = next((n for n, name in enumerate(names) if name in _ROOT_DEVICES), None)
+    if at is None and names and not _DATA_DEVICE.fullmatch(names[0]):
+        at = 0
+    return (None if at is None else kept[at]["ebs"]), [v for n, v in enumerate(kept) if n != at]
+
+
+def root_volume(value: object) -> object:
+    """The root volume of an instance."""
+    root, _ = _volumes(value)
+    return None if root is None else [root]
+
+
+def data_volumes(value: object) -> object:
+    """The volumes of an instance next to its root volume."""
+    _, others = _volumes(value)
+    return [{**_renamed(v, {"device_name": "device_name"}), **v["ebs"]} for v in others] or None
+
+
+def as_list(value: object) -> object:
+    """A value as a list of one; a list stays."""
+    return value if isinstance(value, list | Unknown) else [value]
+
+
+def frontends(value: object) -> object:
+    """The addresses of an Azure load balancer."""
+    names = {k: k for k in ("name", "private_ip_address", "zones")}
+    names |= {"public_ip_address": "public_ip_address_id", "subnet": "subnet_id"}
+    return [_renamed(block, names) for block in _blocks(value)] or None
+
+
+def network_interfaces(value: object) -> object:
+    """The interfaces of a Google Cloud instance, with the public addresses they ask for."""
+    out: list[dict[str, Any]] = []
+    for block in _blocks(value):
+        found = {k: v for k, v in block.items() if k != "access_configs"}
+        if block.get("access_configs") is not None:
+            found["access_config"] = _blocks(block["access_configs"])
+        out.append(found)
+    return out or None
+
+
+def accelerators(value: object) -> object:
+    """The GPUs of a Google Cloud instance."""
+    names = {"accelerator_type": "type", "accelerator_count": "count"}
+    return [_renamed(block, names) for block in _blocks(value)] or None
+
+
+def scratch_disks(value: object) -> object:
+    """The local SSDs of a Google Cloud instance."""
+    local = [d for d in _blocks(value) if str(d.get("type", "")).upper() == "SCRATCH"]
+    return [_renamed(d, {"interface": "interface"}) for d in local] or None
+
+
 def mixed_instances(value: object) -> object:
     """The mix of machine types, on-demand and spot capacity of an Auto Scaling group."""
     policy = next(iter(_blocks(value)), {})
@@ -356,14 +418,21 @@ SHAPES: Final[Mapping[str, Callable[[object], object]]] = {
     "alarm_metrics": alarm_metrics,
     "application_scaling": application_scaling,
     "autoscale_profiles": autoscale_profiles,
+    "accelerators": accelerators,
     "autoscaling_policy": autoscaling_policy,
     "block": as_block,
     "container_app": container_app,
     "containers_text": containers_text,
     "default_node_pool": default_node_pool,
-    "mixed_instances": mixed_instances,
     "more_node_pools": more_node_pools,
     "nested_blocks": nested_blocks,
+    "data_volumes": data_volumes,
+    "frontends": frontends,
+    "list": as_list,
+    "mixed_instances": mixed_instances,
+    "network_interfaces": network_interfaces,
+    "root_volume": root_volume,
+    "scratch_disks": scratch_disks,
     "scaling_steps": scaling_steps,
     "target_tracking": target_tracking,
     "template_disks": template_disks,

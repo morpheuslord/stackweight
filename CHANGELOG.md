@@ -220,6 +220,10 @@ Loads over time and the distribution of requests, found by playing thousands of 
   `include_role` or `include_tasks` runs it for each item; a role that is not to run leaves out the roles it
   depends on, which take its parameters; `tasks_from`, `vars_from`, `defaults_from` and `public` count; the
   variables of a play's roles are seen by the whole play; `set_fact` can build a list in a loop.
+- Ansible on AWS: every volume of `ec2_instance` counts, not only the first, and so do its public address,
+  detailed monitoring, tenancy and CPU credits; the provisioned IOPS and throughput of `rds_instance`; the
+  address that `ec2_vpc_nat_gateway` makes by itself; Aurora clusters (`rds_cluster`) and their instances; and
+  the other names the modules take for their arguments (`class`, `username`, `subnet_id`).
 
 ## [1.0.2] - 2026-12-26
 

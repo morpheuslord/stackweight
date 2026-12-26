@@ -90,17 +90,19 @@ class TypeChoice(BaseModel):
 
 
 class Child(BaseModel):
-    """One extra resource for each item of a list argument.
+    """One extra resource for each item of a list argument, or one when there is no ``each``.
 
-    ``each`` is a path, or a template or shape that gives the list. A child takes its parent's
-    placement unless ``inherit_placement`` is false; it then takes
+    ``each`` is a path, or a template or shape that gives the list. ``when`` is a template over
+    the task's ``args`` and the ``item``: a public address that a module makes unless it is given
+    one. A child takes its parent's placement unless ``inherit_placement`` is false; it then takes
     only the parent's region.
     """
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     type: str
-    each: AttrSpec
+    each: AttrSpec | None = None
+    when: str | None = None
     link: str | None = None
     inherit_placement: bool = True
     attributes: dict[str, AttrSpec] = Field(default_factory=dict)
@@ -109,7 +111,10 @@ class Child(BaseModel):
 
 
 class ModuleMapping(BaseModel):
-    """How one module's arguments become canonical resources."""
+    """How one module's arguments become canonical resources.
+
+    ``aliases`` gives the other names a module takes for its arguments, by the name used here.
+    """
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
@@ -117,6 +122,7 @@ class ModuleMapping(BaseModel):
     type: str
     mode: Literal["managed", "data"] = "managed"
     type_choice: TypeChoice | None = None
+    aliases: dict[str, list[str]] = Field(default_factory=dict)
     name_from: list[str] = Field(default_factory=list)
     attributes: dict[str, AttrSpec] = Field(default_factory=dict)
     count_from: list[str] = Field(default_factory=list)

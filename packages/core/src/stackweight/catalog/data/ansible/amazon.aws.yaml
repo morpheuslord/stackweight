@@ -16,23 +16,30 @@ modules:
   amazon.aws.ec2_instance:
     docs: https://docs.ansible.com/ansible/latest/collections/amazon/aws/ec2_instance_module.html
     type: aws_instance
+    aliases: {vpc_subnet_id: [subnet_id], tags: [resource_tags]}
     name_from: [name]
     attributes:
       instance_type: instance_type
       ami: [image_id, image.id]
-      subnet_id: vpc_subnet_id
+      subnet_id: [vpc_subnet_id, network.subnet_id, network_interfaces.0.subnet_id]
+      associate_public_ip_address: [network.assign_public_ip, network_interfaces.0.assign_public_ip]
+      monitoring: detailed_monitoring
+      tenancy: [placement.tenancy, tenancy]
+      credit_specification: "{{ [{'cpu_credits': args.cpu_credit_specification}] if args.cpu_credit_specification is defined else omit }}"
       vpc_security_group_ids: [security_groups, security_group]
       # The module's name argument is the instance's Name tag.
       tags: "{{ ({'Name': args.name} if args.name is defined else {}) | combine(args.tags | default({})) or omit }}"
       ebs_optimized: ebs_optimized
       user_data: user_data
-      root_block_device: "{{ [args.volumes[0].ebs] if args.volumes is defined and args.volumes and args.volumes[0].ebs is defined else omit }}"
+      # The root volume is the one on the device AWS keeps for it, or else the first.
+      root_block_device: {shape: root_volume, arg: volumes}
+      ebs_block_device: {shape: data_volumes, arg: volumes}
     count_from: [exact_count, count]
     skip_when: {state: [absent, terminated]}
     placement:
       region: [region, aws_region, ec2_region]
       zone: [availability_zone]
-      subnet: [vpc_subnet_id]
+      subnet: [vpc_subnet_id, network.subnet_id, network_interfaces.0.subnet_id]
       region_from_zone: true
     references:
       - {arg: vpc_subnet_id, type: aws_subnet, attribute: subnet_id}
@@ -41,6 +48,7 @@ modules:
   amazon.aws.ec2_vpc_net:
     docs: https://docs.ansible.com/ansible/latest/collections/amazon/aws/ec2_vpc_net_module.html
     type: aws_vpc
+    aliases: {tags: [resource_tags]}
     name_from: [name]
     attributes:
       cidr_block: "{{ args.cidr_block if args.cidr_block is string else args.cidr_block | first }}"
@@ -53,6 +61,7 @@ modules:
   amazon.aws.ec2_vpc_subnet:
     docs: https://docs.ansible.com/ansible/latest/collections/amazon/aws/ec2_vpc_subnet_module.html
     type: aws_subnet
+    aliases: {tags: [resource_tags]}
     name_from: [tags.Name]
     attributes:
       vpc_id: vpc_id
@@ -83,6 +92,7 @@ modules:
   amazon.aws.ec2_vpc_nat_gateway:
     docs: https://docs.ansible.com/ansible/latest/collections/amazon/aws/ec2_vpc_nat_gateway_module.html
     type: aws_nat_gateway
+    aliases: {tags: [resource_tags]}
     attributes:
       subnet_id: subnet_id
       allocation_id: allocation_id
@@ -94,6 +104,13 @@ modules:
       subnet: [subnet_id]
     references:
       - {arg: subnet_id, type: aws_subnet}
+    children:
+      # Without an address of its own to use, the module makes one.
+      - type: aws_eip
+        when: "{{ args.allocation_id is not defined and args.eip_address is not defined and args.nat_gateway_id is not defined and args.connectivity_type | default('public') == 'public' }}"
+        inherit_placement: false
+        attributes:
+          domain: {value: vpc}
   amazon.aws.ec2_vpc_igw:
     docs: https://docs.ansible.com/ansible/latest/collections/amazon/aws/ec2_vpc_igw_module.html
     type: aws_internet_gateway
@@ -128,6 +145,7 @@ modules:
   amazon.aws.ec2_eip:
     docs: https://docs.ansible.com/ansible/latest/collections/amazon/aws/ec2_eip_module.html
     type: aws_eip
+    aliases: {tags: [resource_tags]}
     attributes:
       domain: "{{ 'vpc' if args.in_vpc | default(true) else 'standard' }}"
       instance: device_id
@@ -137,6 +155,7 @@ modules:
   amazon.aws.elb_application_lb:
     docs: https://docs.ansible.com/ansible/latest/collections/amazon/aws/elb_application_lb_module.html
     type: aws_lb
+    aliases: {tags: [resource_tags]}
     name_from: [name]
     attributes:
       name: name
@@ -170,15 +189,33 @@ modules:
   amazon.aws.rds_instance:
     docs: https://docs.ansible.com/ansible/latest/collections/amazon/aws/rds_instance_module.html
     type: aws_db_instance
-    name_from: [db_instance_identifier, id]
+    type_choice: # an instance of an Aurora cluster
+      arg: engine
+      values:
+        aurora: aws_rds_cluster_instance
+        aurora-mysql: aws_rds_cluster_instance
+        aurora-postgresql: aws_rds_cluster_instance
+    aliases:
+      db_instance_identifier: [id, instance_id]
+      db_instance_class: [class, instance_type]
+      db_cluster_identifier: [cluster_id]
+      db_subnet_group_name: [subnet_group]
+      master_username: [username]
+      availability_zone: [az, zone]
+      tags: [resource_tags]
+    name_from: [db_instance_identifier]
     attributes:
-      identifier: [db_instance_identifier, id]
+      identifier: db_instance_identifier
+      cluster_identifier: db_cluster_identifier
       instance_class: db_instance_class
       engine: engine
       engine_version: engine_version
       allocated_storage: allocated_storage
       max_allocated_storage: max_allocated_storage
       storage_type: storage_type
+      iops: iops
+      storage_throughput: storage_throughput
+      license_model: license_model
       multi_az: multi_az
       db_subnet_group_name: db_subnet_group_name
       vpc_security_group_ids: vpc_security_group_ids
@@ -198,6 +235,42 @@ modules:
       - {arg: db_subnet_group_name, type: aws_db_subnet_group}
       - {arg: vpc_security_group_ids, type: aws_security_group}
       - {arg: source_db_instance_identifier, type: aws_db_instance, attribute: replicate_source_db}
+      - {arg: db_cluster_identifier, type: aws_rds_cluster, attribute: cluster_identifier}
+  amazon.aws.rds_cluster:
+    docs: https://docs.ansible.com/ansible/latest/collections/amazon/aws/rds_cluster_module.html
+    type: aws_rds_cluster
+    aliases:
+      db_cluster_identifier: [cluster_id, id, cluster_name]
+      master_username: [username]
+      database_name: [db_name]
+      availability_zones: [zones, az]
+      tags: [resource_tags]
+    name_from: [db_cluster_identifier]
+    attributes:
+      cluster_identifier: db_cluster_identifier
+      engine: engine
+      engine_version: engine_version
+      engine_mode: engine_mode
+      database_name: database_name
+      db_cluster_instance_class: db_cluster_instance_class
+      allocated_storage: allocated_storage
+      storage_type: storage_type
+      iops: iops
+      serverlessv2_scaling_configuration: {shape: block, arg: serverless_v2_scaling_configuration}
+      availability_zones: availability_zones
+      db_subnet_group_name: db_subnet_group_name
+      vpc_security_group_ids: vpc_security_group_ids
+      master_username: master_username
+      manage_master_user_password: manage_master_user_password
+      backup_retention_period: backup_retention_period
+      backtrack_window: backtrack_window
+      tags: tags
+    skip_when: {state: [absent]}
+    placement:
+      region: [region, aws_region, ec2_region]
+    references:
+      - {arg: db_subnet_group_name, type: aws_db_subnet_group}
+      - {arg: vpc_security_group_ids, type: aws_security_group}
   amazon.aws.rds_subnet_group:
     docs: https://docs.ansible.com/ansible/latest/collections/amazon/aws/rds_subnet_group_module.html
     type: aws_db_subnet_group
@@ -214,6 +287,7 @@ modules:
   amazon.aws.s3_bucket:
     docs: https://docs.ansible.com/ansible/latest/collections/amazon/aws/s3_bucket_module.html
     type: aws_s3_bucket
+    aliases: {tags: [resource_tags]}
     name_from: [name]
     attributes:
       bucket: name
@@ -224,6 +298,7 @@ modules:
   amazon.aws.lambda:
     docs: https://docs.ansible.com/ansible/latest/collections/amazon/aws/lambda_module.html
     type: aws_lambda_function
+    aliases: {architecture: [architectures], tags: [resource_tags]}
     name_from: [name]
     attributes:
       function_name: name
@@ -232,7 +307,7 @@ modules:
       role: role
       memory_size: memory_size
       timeout: timeout
-      architectures: architecture
+      architectures: {shape: list, arg: architecture}
       # The addresses of outside services are read from the environment.
       environment: "{{ [{'variables': args.environment_variables}] if args.environment_variables is defined and args.environment_variables else omit }}"
       vpc_config: "{{ [{'subnet_ids': args.vpc_subnet_ids, 'security_group_ids': args.vpc_security_group_ids | default([])}] if args.vpc_subnet_ids is defined and args.vpc_subnet_ids else omit }}"
@@ -246,6 +321,7 @@ modules:
   amazon.aws.cloudwatchlogs_log_group:
     docs: https://docs.ansible.com/ansible/latest/collections/amazon/aws/cloudwatchlogs_log_group_module.html
     type: aws_cloudwatch_log_group
+    aliases: {tags: [resource_tags]}
     name_from: [log_group_name]
     attributes:
       name: log_group_name
@@ -267,6 +343,7 @@ modules:
   amazon.aws.ec2_launch_template:
     docs: https://docs.ansible.com/ansible/latest/collections/amazon/aws/ec2_launch_template_module.html
     type: aws_launch_template
+    aliases: {tags: [resource_tags]}
     name_from: [template_name, name]
     attributes:
       name: [template_name, name]
