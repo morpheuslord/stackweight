@@ -228,20 +228,27 @@ class Grouping:
 
         What one group refuses never asks for the next, so whoever asks stands before those it
         asks, and the first it asks before the second, with everything the first one asks itself.
-        Names don't matter, except between groups that no request connects.
+        Groups that no request connects stand in the order of their actions in the definition, and
+        only those of one action by their names.
         """
         key_of = {address: key for key, found in members.items() for address in found}
         after: dict[_Key, dict[_Key, None]] = {key: {} for key in sorted(members)}
+        written = {action: n for n, action in enumerate(self.defs.doc.actions)}
+        turn: dict[_Key, int] = {}
         for action, at in handled.items():
             plan = self.defs.plans.get(action)
             asks: list[str] = []
             if plan is not None:
                 asks += [a for step in plan.steps for a in self.matched(step.target)]
                 asks += [a for work in plan.awaits for a in handled.get(work.action, ())]
+            asks += [a for h in self.defs.handoffs if h.source == action
+                     for a in handled.get(h.target, ())]  # fmt: skip
             asks += [a for a in sorted(loaded) if action in loaded[a]]
             before = [a for a in routes.get(action, []) if a not in at]
             layers = [*([a] for a in before), at, [a for a in asks if a not in {*before, *at}]]
             keys = [[key_of[a] for a in layer if a in key_of] for layer in layers]
+            for key in (key for layer in keys for key in layer):
+                turn[key] = min(turn.get(key, len(written)), written[action])
             for asking, asked in pairwise([layer for layer in keys if layer]):
                 for key in asking:
                     after[key].update((other, None) for other in asked if other != key)
@@ -249,7 +256,8 @@ class Grouping:
         ended: dict[_Key, None] = {}
         begun: set[_Key] = set()
         # Those that nobody asks begin; the others are left only where groups ask each other.
-        stack = [(key, False) for key in sorted(after, key=lambda k: (k in first, k))]
+        by_turn = sorted(after, key=lambda k: (k in first, turn.get(k, len(written)), k))
+        stack = [(key, False) for key in by_turn]
         while stack:
             key, done = stack.pop()
             if done:

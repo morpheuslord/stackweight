@@ -114,6 +114,24 @@ def test_what_one_service_refuses_never_asks_the_next(names: tuple[str, ...], by
     assert series.errors[page_at][-1] == pytest.approx(1 / 3, abs=0.01)
 
 
+@pytest.mark.parametrize("names", [("a", "b"), ("b", "a")])
+def test_who_hands_work_over_stands_before_who_does_it(names: tuple[str, str]) -> None:
+    """Of two that ask for the same nodes at once the first one gets the room, whatever its name."""
+    front, worker = (f"aws_instance.{n}" for n in names)
+    actions = {
+        names[1]: {"runs_on": worker, "request": {"steps": [cpu(5)]}},
+        names[0]: {
+            "rate": "10",
+            "request": {"at": front, "steps": [cpu(1)]},
+            "then": [{"action": names[1]}],
+        },
+    }
+    runtime = [{"target": a, "vcpus": 1} for a in (front, worker)]
+    machines = [m for n in names for m in machines_named(n, 1)]
+    found = model_from(yaml.safe_dump(document(actions, runtime)), machines)[0]
+    assert [pool.label.partition("[")[0] for pool in found.pools] == [front, worker]
+
+
 def test_a_request_that_misses_takes_all_that_follows() -> None:
     """Four in ten miss, and then take three steps; a hit takes none, so the median is a hit's."""
     after = {"share": 0.4, "on_miss": True}

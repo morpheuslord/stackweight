@@ -178,6 +178,8 @@ Loads over time and the distribution of requests, found by playing thousands of 
 - A HorizontalPodAutoscaler counts a new pod with the first full window of its CPU, 15 seconds earlier.
 - A container with a CPU limit that works, asks another service and works again was held up for twice as long
   as it should be. Each part of the work now waits for itself only.
+- Pods of two workloads that ask for room on the same nodes at once get it in the order in which requests come
+  to them, and no longer by the names of their actions.
 
 ### Security
 
