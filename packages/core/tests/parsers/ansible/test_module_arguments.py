@@ -276,3 +276,29 @@ def test_module_defaults_for_a_group_in_full(tmp_path: Path) -> None:
     stack = AnsibleParser().parse(tmp_path, ParseOptions())
     assert one(stack, "aws_s3_bucket").placement.region.value == "eu-west-1"
     assert one(stack, "aws_sqs_queue").placement.region.value == "eu-west-2"
+
+
+def test_arguments_written_as_text_are_what_the_module_makes_of_them(tmp_path: Path) -> None:
+    tasks = """\
+    - amazon.aws.rds_instance: >-
+        id=db engine=postgres engine_version=16 class=db.t4g.medium allocated_storage=100
+        storage_type=gp3 multi_az=yes backup_retention_period=0
+    - amazon.aws.ec2_instance:
+        instance_type: t3.micro
+        detailed_monitoring: 'off'
+        volumes: [{device_name: /dev/xvda, ebs: {volume_size: '30', iops: 'many'}}]
+    - amazon.aws.cloudwatch_metric_alarm: {name: a, threshold: '0.5', period: "{{ '60' }}"}
+    - amazon.aws.ec2_eip: {in_vpc: 1}
+    - community.aws.eks_cluster: {name: k, version: 1.35}
+"""
+    stack = parse(tmp_path, tasks)
+    got = values(one(stack, "aws_db_instance"))
+    assert (got["allocated_storage"], got["multi_az"]) == (100, True)
+    assert (got["engine_version"], got["backup_retention_period"]) == ("16", 0)
+    got = values(one(stack, "aws_instance"))
+    assert got["monitoring"] is False
+    assert got["root_block_device"] == [{"volume_size": 30, "iops": "many"}]
+    got = values(one(stack, "aws_cloudwatch_metric_alarm"))
+    assert (got["threshold"], got["period"]) == (0.5, 60)
+    assert values(one(stack, "aws_eip"))["domain"] == "vpc"
+    assert values(one(stack, "aws_eks_cluster"))["version"] == "1.35"

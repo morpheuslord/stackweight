@@ -15,6 +15,8 @@ modules:
     docs: https://docs.ansible.com/ansible/latest/collections/community/aws/elb_target_group_module.html
     type: aws_lb_target_group
     name_from: [name]
+    numbers: [port, deregistration_delay_timeout]
+    flags: [stickiness_enabled]
     attributes:
       name: name
       protocol: protocol
@@ -39,6 +41,7 @@ modules:
   community.aws.cloudfront_distribution:
     docs: https://docs.ansible.com/ansible/latest/collections/community/aws/cloudfront_distribution_module.html
     type: aws_cloudfront_distribution
+    flags: [enabled]
     attributes:
       enabled: enabled
       origin: origins
@@ -77,6 +80,8 @@ modules:
     docs: https://docs.ansible.com/ansible/latest/collections/community/aws/elasticache_module.html
     type: aws_elasticache_cluster
     name_from: [name]
+    numbers: [num_nodes, cache_port]
+    texts: [cache_engine_version]
     attributes:
       cluster_id: name
       # The module's own defaults: memcached, cache.t2.small, one node.
@@ -120,6 +125,14 @@ modules:
       delay_seconds: [delivery_delay]
       tags: [resource_tags]
     name_from: [name]
+    numbers:
+      [
+        visibility_timeout,
+        receive_message_wait_time_seconds,
+        message_retention_period,
+        delay_seconds,
+        maximum_message_size,
+      ]
     attributes:
       name: name
       fifo_queue: "{{ args.queue_type | default('standard') == 'fifo' }}"
@@ -138,6 +151,7 @@ modules:
     docs: https://docs.ansible.com/ansible/latest/collections/community/aws/eks_cluster_module.html
     type: aws_eks_cluster
     name_from: [name]
+    texts: [version]
     attributes:
       name: name
       version: version
@@ -152,6 +166,13 @@ modules:
     type: aws_eks_node_group
     aliases: {tags: [resource_tags]}
     name_from: [name]
+    numbers:
+      [
+        disk_size,
+        scaling_config.min_size,
+        scaling_config.max_size,
+        scaling_config.desired_size,
+      ]
     attributes:
       node_group_name: name
       cluster_name: cluster_name
@@ -173,6 +194,13 @@ modules:
     docs: https://docs.ansible.com/ansible/latest/collections/community/aws/ec2_launch_template_module.html
     type: aws_launch_template
     name_from: [template_name]
+    numbers:
+      [
+        "block_device_mappings.*.ebs.volume_size",
+        "block_device_mappings.*.ebs.iops",
+        "block_device_mappings.*.ebs.throughput",
+      ]
+    flags: [monitoring.enabled]
     attributes:
       name: template_name
       instance_type: instance_type
@@ -190,6 +218,14 @@ modules:
     docs: https://docs.ansible.com/ansible/latest/collections/community/aws/autoscaling_policy_module.html
     type: aws_autoscaling_policy
     name_from: [name]
+    numbers:
+      [
+        scaling_adjustment,
+        min_adjustment_step,
+        cooldown,
+        estimated_instance_warmup,
+        target_tracking_config.target_value,
+      ]
     attributes:
       name: name
       autoscaling_group_name: asg_name
@@ -212,6 +248,7 @@ modules:
     docs: https://docs.ansible.com/ansible/latest/collections/community/aws/autoscaling_scheduled_action_module.html
     type: aws_autoscaling_schedule
     name_from: [scheduled_action_name]
+    numbers: [min_size, max_size, desired_capacity]
     attributes:
       scheduled_action_name: scheduled_action_name
       autoscaling_group_name: autoscaling_group_name

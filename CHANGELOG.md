@@ -238,6 +238,8 @@ Loads over time and the distribution of requests, found by playing thousands of 
 - Ansible: the root volume of an `ec2_launch_template` was read as 8 GB of gp3 whatever it said, and a size
   written as text (`storage_size_gb: "64"`) was repeated, not multiplied. `module_defaults` may name a group
   in full (`group/amazon.aws.aws`).
+- Ansible: sizes and switches written as text, as `multi_az=yes` and `allocated_storage=100` are, count as the
+  module reads them. A database in two zones was priced as one.
 
 ## [1.0.2] - 2026-12-26
 

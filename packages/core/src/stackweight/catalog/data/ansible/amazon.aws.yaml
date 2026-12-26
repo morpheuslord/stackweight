@@ -18,6 +18,14 @@ modules:
     type: aws_instance
     aliases: {vpc_subnet_id: [subnet_id], tags: [resource_tags]}
     name_from: [name]
+    numbers: ["volumes.*.ebs.volume_size", "volumes.*.ebs.iops", "volumes.*.ebs.throughput"]
+    flags:
+      [
+        ebs_optimized,
+        detailed_monitoring,
+        network.assign_public_ip,
+        "network_interfaces.*.assign_public_ip",
+      ]
     attributes:
       instance_type: instance_type
       ami: [image_id, image.id]
@@ -50,6 +58,7 @@ modules:
     type: aws_vpc
     aliases: {tags: [resource_tags]}
     name_from: [name]
+    flags: [dns_support, dns_hostnames]
     attributes:
       cidr_block: "{{ args.cidr_block if args.cidr_block is string else args.cidr_block | first }}"
       enable_dns_hostnames: dns_hostnames
@@ -63,6 +72,7 @@ modules:
     type: aws_subnet
     aliases: {tags: [resource_tags]}
     name_from: [tags.Name]
+    flags: [map_public]
     attributes:
       vpc_id: vpc_id
       cidr_block: cidr
@@ -146,6 +156,7 @@ modules:
     docs: https://docs.ansible.com/ansible/latest/collections/amazon/aws/ec2_eip_module.html
     type: aws_eip
     aliases: {tags: [resource_tags]}
+    flags: [in_vpc]
     attributes:
       domain: "{{ 'vpc' if args.in_vpc | default(true) else 'standard' }}"
       instance: device_id
@@ -204,6 +215,16 @@ modules:
       availability_zone: [az, zone]
       tags: [resource_tags]
     name_from: [db_instance_identifier]
+    numbers:
+      [
+        allocated_storage,
+        max_allocated_storage,
+        iops,
+        storage_throughput,
+        backup_retention_period,
+      ]
+    flags: [multi_az, manage_master_user_password]
+    texts: [engine_version]
     attributes:
       identifier: db_instance_identifier
       cluster_identifier: db_cluster_identifier
@@ -246,6 +267,17 @@ modules:
       availability_zones: [zones, az]
       tags: [resource_tags]
     name_from: [db_cluster_identifier]
+    numbers:
+      [
+        allocated_storage,
+        iops,
+        backup_retention_period,
+        backtrack_window,
+        serverless_v2_scaling_configuration.min_capacity,
+        serverless_v2_scaling_configuration.max_capacity,
+      ]
+    flags: [manage_master_user_password]
+    texts: [engine_version]
     attributes:
       cluster_identifier: db_cluster_identifier
       engine: engine
@@ -300,6 +332,7 @@ modules:
     type: aws_lambda_function
     aliases: {architecture: [architectures], tags: [resource_tags]}
     name_from: [name]
+    numbers: [memory_size, timeout]
     attributes:
       function_name: name
       runtime: runtime
@@ -323,6 +356,7 @@ modules:
     type: aws_cloudwatch_log_group
     aliases: {tags: [resource_tags]}
     name_from: [log_group_name]
+    numbers: [retention]
     attributes:
       name: log_group_name
       retention_in_days: retention
@@ -345,6 +379,13 @@ modules:
     type: aws_launch_template
     aliases: {tags: [resource_tags]}
     name_from: [template_name, name]
+    numbers:
+      [
+        "block_device_mappings.*.ebs.volume_size",
+        "block_device_mappings.*.ebs.iops",
+        "block_device_mappings.*.ebs.throughput",
+      ]
+    flags: [monitoring.enabled]
     attributes:
       name: [template_name, name]
       instance_type: instance_type
@@ -362,6 +403,7 @@ modules:
     docs: https://docs.ansible.com/ansible/latest/collections/amazon/aws/autoscaling_group_module.html
     type: aws_autoscaling_group
     name_from: [name, group_name]
+    numbers: [min_size, max_size, desired_capacity, default_cooldown]
     attributes:
       name: [name, group_name]
       min_size: min_size
@@ -389,6 +431,7 @@ modules:
     docs: https://docs.ansible.com/ansible/latest/collections/amazon/aws/cloudwatch_metric_alarm_module.html
     type: aws_cloudwatch_metric_alarm
     name_from: [name]
+    numbers: [threshold, period, evaluation_periods, datapoints_to_alarm]
     attributes:
       alarm_name: name
       metric_name: [metric_name, metric]

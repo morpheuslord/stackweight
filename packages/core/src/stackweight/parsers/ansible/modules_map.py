@@ -23,6 +23,10 @@ from stackweight.parsers.ansible.module_build import (
     MappedTask,
     PendingReference,
     TaskBuild,
+    as_flag,
+    as_number,
+    as_text,
+    converted,
     get_path,
     is_absent,
 )
@@ -155,11 +159,15 @@ class ModuleMapper:
         if found is None:
             return None
         collection, spec = found
-        args, raw = rendered_args, raw_args or task.args
+        args, raw = dict(rendered_args), raw_args or task.args
         for argument, others in spec.aliases.items():
             for other in others:
                 if other in args and argument not in args:
-                    args = {**args, argument: args[other]}
+                    args[argument] = args[other]
                     raw = {**raw, argument: raw.get(other)}
+        kinds = ((spec.numbers, as_number), (spec.flags, as_flag), (spec.texts, as_text))
+        for paths, read in kinds:
+            for path in paths:
+                args = converted(args, path.split("."), read)
         build = TaskBuild(self.templar, task, collection.provider, spec, args, raw)
         return build.run(address_prefix, name, list(index), loop_item)

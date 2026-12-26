@@ -17,6 +17,7 @@ modules:
     docs: https://docs.ansible.com/ansible/latest/collections/google/cloud/gcp_compute_network_module.html
     type: google_compute_network
     name_from: [name]
+    flags: [auto_create_subnetworks]
     attributes:
       name: name
       auto_create_subnetworks: auto_create_subnetworks
@@ -51,6 +52,8 @@ modules:
     docs: https://docs.ansible.com/ansible/latest/collections/google/cloud/gcp_compute_instance_module.html
     type: google_compute_instance
     name_from: [name]
+    numbers: ["disks.*.initialize_params.disk_size_gb", "guest_accelerators.*.accelerator_count"]
+    flags: ["disks.*.boot", scheduling.preemptible]
     attributes:
       name: name
       machine_type: machine_type
@@ -107,6 +110,8 @@ modules:
     type: google_container_cluster
     aliases: {location: [zone], locations: [nodeLocations]}
     name_from: [name]
+    numbers: [initial_node_count, node_config.disk_size_gb, node_config.local_ssd_count]
+    flags: [node_config.preemptible]
     attributes:
       name: name
       location: location
@@ -126,6 +131,15 @@ modules:
     type: google_container_node_pool
     aliases: {location: [region, zone]}
     name_from: [name]
+    numbers:
+      [
+        initial_node_count,
+        config.disk_size_gb,
+        config.local_ssd_count,
+        autoscaling.min_node_count,
+        autoscaling.max_node_count,
+      ]
+    flags: [config.preemptible, autoscaling.enabled]
     attributes:
       name: name
       cluster: cluster
@@ -152,6 +166,7 @@ modules:
     docs: https://docs.ansible.com/ansible/latest/collections/google/cloud/gcp_compute_instance_group_manager_module.html
     type: google_compute_instance_group_manager
     name_from: [name]
+    numbers: [target_size]
     attributes:
       name: name
       base_instance_name: base_instance_name
@@ -184,6 +199,7 @@ modules:
     docs: https://docs.ansible.com/ansible/latest/collections/google/cloud/gcp_compute_region_instance_group_manager_module.html
     type: google_compute_region_instance_group_manager
     name_from: [name]
+    numbers: [target_size]
     attributes:
       name: name
       base_instance_name: base_instance_name

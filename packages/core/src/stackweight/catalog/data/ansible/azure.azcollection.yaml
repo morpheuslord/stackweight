@@ -99,6 +99,7 @@ modules:
     type: azurerm_storage_account
     aliases: {account_type: [type], resource_group: [resource_group_name]}
     name_from: [name]
+    flags: [is_hns_enabled]
     attributes:
       name: name
       resource_group_name: resource_group
@@ -118,6 +119,8 @@ modules:
     docs: https://docs.ansible.com/ansible/latest/collections/azure/azcollection/azure_rm_postgresqlflexibleserver_module.html
     type: azurerm_postgresql_flexible_server
     name_from: [name]
+    numbers: [storage.storage_size_gb, backup.backup_retention_days]
+    texts: [version]
     attributes:
       name: name
       resource_group_name: resource_group
@@ -190,6 +193,7 @@ modules:
       public_ip_allocation_method: [public_ip_allocation]
       os_disk_caching: [disk_caching]
     name_from: [name]
+    numbers: [os_disk_size_gb, "data_disks.*.disk_size_gb"]
     attributes:
       name: name
       resource_group_name: resource_group
@@ -241,6 +245,7 @@ modules:
       subnet_name: [subnet]
       os_disk_caching: [disk_caching]
     name_from: [name]
+    numbers: [capacity, os_disk_size_gb]
     attributes:
       name: name
       resource_group_name: resource_group
@@ -266,6 +271,7 @@ modules:
     docs: https://docs.ansible.com/ansible/latest/collections/azure/azcollection/azure_rm_autoscale_module.html
     type: azurerm_monitor_autoscale_setting
     name_from: [name]
+    flags: [enabled]
     attributes:
       name: name
       resource_group_name: resource_group

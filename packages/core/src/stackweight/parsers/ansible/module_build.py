@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import re
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any, Final
 
@@ -398,6 +398,49 @@ class TaskBuild:
             variable=match.group(1) if match else None,
             depends_on_vars=undefined,
         )
+
+
+_WHOLE = re.compile(r"-?\d+")
+_DECIMAL = re.compile(r"-?\d+\.\d+")
+
+
+def as_number(value: Rendered) -> Rendered:
+    """Text that is a number as that number; anything else stays."""
+    if isinstance(value, str):
+        text = value.strip()
+        if _WHOLE.fullmatch(text) and len(text) < 20:
+            return int(text)
+        if _DECIMAL.fullmatch(text) and len(text) < 40:
+            return float(text)
+    return value
+
+
+def as_flag(value: Rendered) -> Rendered:
+    """Text or a number that a module reads as true or false as such; anything else stays."""
+    if isinstance(value, bool) or not isinstance(value, str | int):
+        return value
+    text = str(value).strip().lower()
+    known = {**dict.fromkeys(("yes", "on", "true", "1", "y", "t"), True)}
+    known |= dict.fromkeys(("no", "off", "false", "0", "n", "f"), False)
+    return known.get(text, value)
+
+
+def as_text(value: Rendered) -> Rendered:
+    """A number as text, such as a version; anything else stays."""
+    number = isinstance(value, int | float) and not isinstance(value, bool)
+    return str(value) if number else value
+
+
+def converted(value: Any, path: Sequence[str], read: Callable[[Rendered], Rendered]) -> Any:  # noqa: ANN401
+    """Return ``value`` with what is at ``path`` read anew; ``*`` takes every item of a list."""
+    if not path:
+        return read(value)
+    head, *rest = path
+    if head == "*":
+        return [converted(v, rest, read) for v in value] if isinstance(value, list) else value
+    if not isinstance(value, dict) or head not in value:
+        return value
+    return {**value, head: converted(value[head], rest, read)}
 
 
 def get_path(value: object, path: str) -> Any:  # noqa: ANN401

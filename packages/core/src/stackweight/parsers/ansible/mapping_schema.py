@@ -114,6 +114,9 @@ class ModuleMapping(BaseModel):
     """How one module's arguments become canonical resources.
 
     ``aliases`` gives the other names a module takes for its arguments, by the name used here.
+    ``numbers`` and ``flags`` are the arguments that a module turns into a number or a truth value
+    when they are written as text (``multi_az=yes``), and ``texts`` those it keeps as text when
+    they are written as a number (``version: 1.35``); ``*`` stands for every item of a list.
     """
 
     model_config = ConfigDict(extra="forbid", frozen=True)
@@ -123,6 +126,9 @@ class ModuleMapping(BaseModel):
     mode: Literal["managed", "data"] = "managed"
     type_choice: TypeChoice | None = None
     aliases: dict[str, list[str]] = Field(default_factory=dict)
+    numbers: list[str] = Field(default_factory=list)
+    flags: list[str] = Field(default_factory=list)
+    texts: list[str] = Field(default_factory=list)
     name_from: list[str] = Field(default_factory=list)
     attributes: dict[str, AttrSpec] = Field(default_factory=dict)
     count_from: list[str] = Field(default_factory=list)
