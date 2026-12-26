@@ -23,6 +23,7 @@ __all__ = [
     "autoscaler",
     "http_scaled_object",
     "interceptor_route",
+    "scaled_job",
     "scaled_object",
     "trigger_metric",
     "vertical_autoscaler",
@@ -397,6 +398,33 @@ def scaled_object(data: Mapping[str, Any]) -> Facts:
     if paused is not None:
         out["paused"] = True
         out["paused_replicas"] = paused
+    return out
+
+
+def scaled_job(spec: Mapping[str, Any]) -> Facts:
+    """KEDA: starts Jobs for messages, one for so many, instead of keeping pods for them."""
+    most, least = _count(spec.get("maxReplicaCount"), 100), _count(spec.get("minReplicaCount"), 0)
+    if isinstance(most, int) and isinstance(least, int):
+        least = min(least, most)
+    way = mapping(spec.get("scalingStrategy"))
+    out: Facts = {
+        "min_replicas": least,
+        "max_replicas": most,
+        "replicas": least,
+        "scaling_metrics": _triggers(spec),
+    }
+    poll = parse_quantity(spec.get("pollingInterval"))
+    if poll is not None:
+        out["scaling_poll"] = poll
+    jobs: dict[str, JSONValue] = {"strategy": str(way.get("strategy") or "default")}
+    for name, key in (
+        ("deduction", "customScalingQueueLengthDeduction"),
+        ("running_share", "customScalingRunningJobPercentage"),
+    ):
+        value = parse_quantity(way.get(key))
+        if value is not None:
+            jobs[name] = value
+    out["scaling_jobs"] = jobs
     return out
 
 

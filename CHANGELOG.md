@@ -41,6 +41,10 @@ simulation of every request gives, and brings the result to pull requests and al
   consumers have taken where KEDA does (`scaleOnInFlight`, `queueLengthStrategy`, `lagStrategy`,
   `excludeUnacknowledged`). Also read: `useCachedMetrics`, `paused-scale-in` and `paused-scale-out`, the range of
   a Prometheus query, and the HTTP add-on's `InterceptorRoute`.
+- Knative Services scale as their autoscaler does it: by requests at once or a second, over a minute or in a
+  burst over six seconds, down to none, with the settings of the service and of `config-autoscaler`.
+- KEDA's `ScaledJob` starts a Job for so many messages at every look, with each of its strategies. The pods and
+  the messages that wait follow from how long the work takes.
 - Ansible: `autoscaling_group`, `ec2_launch_template`, `autoscaling_policy`,
   `autoscaling_scheduled_action`, `cloudwatch_metric_alarm`, `azure_rm_virtualmachinescaleset`,
   `azure_rm_autoscale` and Google Cloud's instance template, group manager and autoscaler make

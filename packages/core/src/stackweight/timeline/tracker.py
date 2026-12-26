@@ -76,7 +76,7 @@ class Tracker:
     _sum: float = 0.0
     _seconds: float = 0.0
     _counted: float = 0.0
-    _pending: deque[tuple[float, float, float]] = field(default_factory=deque)
+    _pending: deque[tuple[float, float, float, float]] = field(default_factory=deque)
     _calm: deque[tuple[float, float]] = field(default_factory=deque)
     _wishes: deque[tuple[float, float]] = field(default_factory=deque)
     _parts: deque[float] = field(default_factory=deque)
@@ -133,7 +133,7 @@ class Tracker:
             if rule.window > rule.period:
                 value = self._over_window(value, count)
             wobble = math.sqrt(uneven / max(rule.period, rule.window))
-            self._pending.append((now - left + rule.delay, value, wobble))
+            self._pending.append((now - left + rule.delay, value, wobble, count))
             self._sum = self._seconds = self._counted = 0.0
 
     def _over_window(self, value: float, count: float) -> float:
@@ -149,8 +149,11 @@ class Tracker:
 
     def read(self, group: Standing) -> None:
         """Use the next reading."""
-        now, value, wobble = self._pending.popleft()
+        now, value, wobble, count = self._pending.popleft()
         rule = self.rule
+        if 0 < group.counted < count and not self.is_shared:
+            # Some have left since it was taken, in the same step: the others have their work.
+            value *= count / group.counted
         self.value, self._wobble = value, wobble
         high, low = self._sides(value)
         self.over = self.over + 1 if high else 0

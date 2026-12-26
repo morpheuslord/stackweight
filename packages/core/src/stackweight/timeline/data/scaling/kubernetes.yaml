@@ -1,0 +1,12 @@
+- type: kubernetes_knative_service
+  what: pods, by requests
+  state: followed
+  why: every two seconds by the requests of the last minute, or of six seconds in a burst; none after a minute without any
+  source: https://github.com/knative/serving/blob/main/pkg/autoscaler/scaling/autoscaler.go
+  read: 2026-12-26
+- type: kubernetes_scaled_job
+  what: Jobs for messages
+  state: followed
+  why: at every look one Job for so many messages, by its strategy; a Job ends with its messages
+  source: https://github.com/kedacore/keda/blob/main/pkg/scaling/executor/scale_jobs.go
+  read: 2026-12-26

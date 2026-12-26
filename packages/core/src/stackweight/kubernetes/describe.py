@@ -12,6 +12,7 @@ from collections.abc import Callable, Mapping
 from typing import Any, Final
 
 from stackweight.kubernetes.hosts import hosts_in
+from stackweight.kubernetes.knative import KNATIVE, autoscaler_settings, knative_service
 from stackweight.kubernetes.pods import (
     ContainerDefaults,
     Facts,
@@ -35,6 +36,7 @@ from stackweight.kubernetes.scalers import (
     autoscaler,
     http_scaled_object,
     interceptor_route,
+    scaled_job,
     scaled_object,
     vertical_autoscaler,
 )
@@ -69,6 +71,7 @@ _TYPES: Final[Mapping[tuple[str, str], str]] = {
     ("apps", "DaemonSet"): "kubernetes_daemonset",
     ("apps", "ReplicaSet"): "kubernetes_replica_set",
     ("argoproj.io", "Rollout"): "kubernetes_rollout",
+    ("serving.knative.dev", "Service"): KNATIVE,
     ("batch", "Job"): "kubernetes_job",
     ("batch", "CronJob"): "kubernetes_cron_job",
     ("", "Pod"): "kubernetes_pod",
@@ -110,6 +113,7 @@ _TYPES: Final[Mapping[tuple[str, str], str]] = {
     ("helm.sh", "Chart"): "helm_chart",
     ("autoscaling.k8s.io", "VerticalPodAutoscaler"): "kubernetes_vertical_pod_autoscaler",
     ("keda.sh", "ScaledObject"): "kubernetes_scaled_object",
+    ("keda.sh", "ScaledJob"): "kubernetes_scaled_job",
     ("http.keda.sh", "HTTPScaledObject"): "kubernetes_http_scaled_object",
     ("http.keda.sh", "InterceptorRoute"): "kubernetes_interceptor_route",
     ("karpenter.sh", "NodePool"): "kubernetes_node_pool",
@@ -238,7 +242,9 @@ _POD_PATHS: Final[Mapping[str, tuple[str, ...]]] = {
     "kubernetes_replica_set": ("spec", "template"),
     "kubernetes_replication_controller": ("spec", "template"),
     "kubernetes_rollout": ("spec", "template"),
+    KNATIVE: ("spec", "template"),
     "kubernetes_job": ("spec", "template"),
+    "kubernetes_scaled_job": ("spec", "jobTargetRef", "template"),
     "kubernetes_cron_job": ("spec", "jobTemplate", "spec", "template"),
     "kubernetes_pod": (),
 }
@@ -377,6 +383,10 @@ def _workload(type_: str, data: Mapping[str, Any], defaults: ContainerDefaults |
             out["replicas_by_default"] = True
     if type_ == "kubernetes_rollout":
         out.update(rollout_strategy(spec))
+    if type_ == "kubernetes_scaled_job":
+        out.update(scaled_job(spec))
+    if type_ == KNATIVE:
+        out.update(knative_service(spec))
     if type_ == "kubernetes_stateful_set":
         claims: list[JSONValue] = [
             describe_claim(c, "data") for c in mappings(spec.get("volumeClaimTemplates"))
@@ -565,7 +575,7 @@ def _config_map(data: Mapping[str, Any]) -> Facts:
     hosts = hosts_in((str(k), v) for k, v in values.items() if isinstance(v, str))
     if hosts:
         out["connections"] = list(hosts)
-    return out
+    return {**out, **(autoscaler_settings(data) or {})}
 
 
 def _quota(data: Mapping[str, Any]) -> Facts:

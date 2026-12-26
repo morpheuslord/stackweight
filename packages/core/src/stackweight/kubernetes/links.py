@@ -14,6 +14,7 @@ from typing import Any, Final
 
 from stackweight.kubernetes.describe import WORKLOAD_TYPES
 from stackweight.kubernetes.hosts import host_of
+from stackweight.kubernetes.knative import KNATIVE
 from stackweight.models.graph import Edge, EdgeKind
 
 __all__ = ["KIND_TYPES", "SCALER_TYPES", "Item", "Names", "link", "service_names"]
@@ -84,10 +85,11 @@ class Names:
     def service(self, host: str, namespace: str) -> str | None:
         """Return the Service a host name reaches from ``namespace``, if it is in the stack."""
         parts = host.removesuffix(".cluster.local").removesuffix(".svc").split(".")
-        if len(parts) == 1:
-            return self.named("kubernetes_service", namespace, parts[0])
-        if len(parts) == 2:
-            return self.named("kubernetes_service", parts[1], parts[0])
+        if len(parts) <= 2:
+            space = parts[1] if len(parts) == 2 else namespace
+            return self.named("kubernetes_service", space, parts[0]) or self.named(
+                KNATIVE, space, parts[0]
+            )
         if len(parts) == 3:  # one pod behind a headless Service
             return self.named("kubernetes_service", parts[2], parts[1])
         return None

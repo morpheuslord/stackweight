@@ -42,6 +42,7 @@ from stackweight.kubernetes.cloud import (
 )
 from stackweight.kubernetes.describe import CHART_TYPES, CUSTOM, WORKLOAD_TYPES
 from stackweight.kubernetes.karpenter import NODE_POOL, karpenter_groups, picks_nodes
+from stackweight.kubernetes.knative import KNATIVE, scaled
 from stackweight.kubernetes.links import KIND_TYPES, SCALER_TYPES, Item, link
 from stackweight.kubernetes.machine_groups import clusters_in
 from stackweight.kubernetes.pods import mappings
@@ -400,6 +401,7 @@ class _Binder:
                 copied["scaling_metrics"] = _derived(routed)
                 copied["scaling_holds"] = _derived(True)
             self.out.resources[target] = with_attributes(workload, copied)
+        self._own_scaling(scope)
         for address in scope.members:
             rollout = self.out.resources[address]
             name = _value(rollout, "workload_ref")
@@ -407,6 +409,29 @@ class _Binder:
                 self._hand_over(
                     rollout, by_name.get(("kubernetes_deployment", _name(rollout)[0], name))
                 )
+
+    def _own_scaling(self, scope: _Scope) -> None:
+        """Mark what scales by its own object: Knative Services and KEDA's ScaledJobs.
+
+        A Knative Service gets the scaling its annotations and its cluster ask for.
+        """
+        members = [self.out.resources[a] for a in scope.members]
+        cluster = next((found for r in members if isinstance(
+            found := _value(r, "autoscaler"), Mapping)), {})  # fmt: skip
+        for service in members:
+            if service.type == "kubernetes_scaled_job":
+                own = {"scaled_by": _derived(service.address)}
+                self.out.resources[service.address] = with_attributes(service, own)
+            if service.type != KNATIVE:
+                continue
+            made = scaled(plain_attributes(service.attributes), cluster)
+            added = {
+                k: AttrValue(value=v, source=Source.CODE)
+                for k, v in made.items()
+                if not isinstance(v, Unknown)
+            }
+            added["scaled_by"] = _derived(service.address)
+            self.out.resources[service.address] = with_attributes(service, added)
 
     def _routed(
         self,

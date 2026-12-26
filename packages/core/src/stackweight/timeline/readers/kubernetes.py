@@ -9,15 +9,16 @@ from __future__ import annotations
 
 from collections.abc import Iterator, Mapping
 from dataclasses import replace
-from typing import Any, Final
+from typing import Any, Final, Literal
 
 from stackweight.kubernetes.metrics import follows
-from stackweight.kubernetes.pods import mappings
+from stackweight.kubernetes.pods import mapping, mappings
 from stackweight.kubernetes.scalers import EVERY_CONTAINER
 from stackweight.timeline.facts import value_of
 from stackweight.timeline.links import Links, at, number, text
+from stackweight.timeline.readers.knative import knative_scaling
 from stackweight.timeline.readers.parts import joined
-from stackweight.timeline.scaling import Idle, Limit, Plan, Scaling, Select, Unread
+from stackweight.timeline.scaling import Idle, Jobs, Limit, Plan, Scaling, Select, Unread
 
 __all__ = ["autoscaled", "hpa_defaults", "resized"]
 
@@ -219,6 +220,10 @@ def autoscaled(address: str, links: Links) -> Scaling | None:
     high = number(attrs.get("max_replicas"))
     if "scaled_by" not in attrs:
         return None
+    if "scaling_jobs" in attrs:
+        return _jobs(attrs, list(resized(attrs)))
+    if "scaling_knative" in attrs:
+        return knative_scaling(attrs, list(resized(attrs)))
     source = text(attrs.get("scaled_by"))
     fewest = number(attrs.get("min_replicas"))
     unread: list[Unread] = list(resized(attrs))
@@ -264,6 +269,63 @@ def autoscaled(address: str, links: Links) -> Scaling | None:
     if high <= base.min and idle is None and not plans:
         return None if len(unread) == 0 else joined(base, (), (), unread)
     return joined(replace(base, idle=idle), rules, plans, unread)
+
+
+def _jobs(attrs: Mapping[str, Any], unread: list[Unread]) -> Scaling | None:
+    """Return how KEDA starts Jobs for messages."""
+    source, given = text(attrs.get("scaled_by")), mapping(attrs.get("scaling_jobs"))
+    low, high = number(attrs.get("min_replicas")), number(attrs.get("max_replicas"))
+    if low is None or high is None:
+        why = "its fewest or its most Jobs are not known"
+        return joined(Scaling("KEDA jobs", 1, 1, source=source), (), (),
+                      [*unread, Unread("the scaling of Jobs", why, source)])  # fmt: skip
+    poll = number(attrs.get("scaling_poll"))
+    base = Scaling(
+        name="KEDA jobs",
+        min=min(low, high),
+        max=high,
+        period=poll if poll is not None else value_of("keda.poll_s"),
+        facts=("keda.poll_s",) if poll is None else (),
+        source=source,
+        whole_group=True,
+    )
+    rules: list[Scaling] = []
+    for metric in mappings(attrs.get("scaling_metrics")):
+        found = follows(metric, attrs)
+        name = str(metric.get("name") or metric.get("kind"))
+        if isinstance(found, str):
+            unread.append(Unread("a trigger of the Jobs", found, source))
+        elif found.metric not in ("queue", "backlog"):
+            why = f"{name} doesn't count messages, and a Job here is started for messages"
+            unread.append(Unread("a trigger of the Jobs", why, source))
+        elif rules:
+            why = f"{name} is beside another one, and the load has one queue for them"
+            unread.append(Unread("a trigger of the Jobs", why, source))
+        else:
+            wakes = number(metric.get("activation")) or 0.0
+            strategy = _STRATEGIES.get(str(given.get("strategy")), "default")
+            running = number(given.get("running_share"))
+            if strategy == "custom" and running is None:
+                strategy = "default"  # as KEDA does without a percentage that it can read
+            jobs = Jobs(
+                strategy,
+                number(given.get("deduction")) or 0.0,
+                running if running is not None else 1.0,
+                max(found.target, 1.0),
+            )
+            idle = Idle(0.0, wakes, base.period, holds=True)
+            rules.append(replace(base, metric=found.metric, target=found.target, jobs=jobs,
+                                 idle=idle, measures=name))  # fmt: skip
+    found_all = joined(base, rules, (), unread)
+    return replace(found_all, idle=rules[0].idle) if found_all and rules else found_all
+
+
+_STRATEGIES: Final[Mapping[str, Literal["default", "accurate", "custom", "eager"]]] = {
+    "default": "default",
+    "accurate": "accurate",
+    "custom": "custom",
+    "eager": "eager",
+}
 
 
 def _is(links: Links, address: str | None, kinds: tuple[str, ...]) -> bool:

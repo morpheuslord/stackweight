@@ -769,8 +769,13 @@ result lists the ones it used under `assumptions`.
 | `hpa.tolerance` | Difference from the target it ignores | 0.1 share | [documented](https://kubernetes.io/docs/concepts/workloads/autoscaling/horizontal-pod-autoscale/), read 2026-12-25 |
 | `ingress.replicas` | Pods of the ingress controller | 2 pods | assumed. the stack's code doesn't show them; set balancers under balancing |
 | `ingress_nginx.round_robin` | ingress-nginx: round robin unless set to ewma | 1 turn each | [documented](https://github.com/kubernetes/ingress-nginx/blob/main/docs/user-guide/nginx-configuration/configmap.md), read 2026-12-26 |
-| `keda.cooldown_s` | Time without work before the last pod goes | 300 s | [documented](https://learn.microsoft.com/en-us/azure/container-apps/scale-app), read 2026-12-26. the page gives KEDA's defaults for Container Apps |
-| `keda.poll_s` | How often KEDA looks at a trigger while there are no pods | 30 s | [documented](https://learn.microsoft.com/en-us/azure/container-apps/scale-app), read 2026-12-26. the page gives KEDA's defaults for Container Apps |
+| `keda.cooldown_s` | Time without work before the last pod goes | 300 s | [documented](https://github.com/kedacore/keda-docs/blob/main/content/docs/2.18/reference/scaledobject-spec.md), read 2026-12-26 |
+| `keda.http_stream_s` | How often KEDA's HTTP add-on tells KEDA whether requests wait | 0.2 s | [documented](https://github.com/kedacore/http-add-on/blob/main/scaler/config.go), read 2026-12-26 |
+| `keda.poll_s` | How often KEDA looks at a trigger while there are no pods | 30 s | [documented](https://github.com/kedacore/keda-docs/blob/main/content/docs/2.18/reference/scaledobject-spec.md), read 2026-12-26 |
+| `knative.panic_window_s` | The same in a burst: when these ask for twice the pods there are | 6 s | [documented](https://github.com/knative/serving/blob/main/config/core/configmaps/autoscaler.yaml), read 2026-12-26 |
+| `knative.target` | Share of its target or of containerConcurrency that a pod gets on average | 70 % | [documented](https://github.com/knative/serving/blob/main/config/core/configmaps/autoscaler.yaml), read 2026-12-26 |
+| `knative.tick_s` | How often Knative's autoscaler decides | 2 s | [documented](https://github.com/knative/serving/blob/main/config/core/configmaps/autoscaler.yaml), read 2026-12-26 |
+| `knative.window_s` | The time whose average it goes by | 60 s | [documented](https://github.com/knative/serving/blob/main/config/core/configmaps/autoscaler.yaml), read 2026-12-26 |
 | `kube_proxy.affinity_s` | Time a client stays with ClientIP affinity | 10800 s | [assumed](https://kubernetes.io/docs/reference/networking/virtual-ips/), read 2026-12-25. the default of the Service API |
 | `kube_proxy.random` | A Service picks a pod at random for each connection | 1 pod | [documented](https://kubernetes.io/docs/reference/networking/virtual-ips/), read 2026-12-26 |
 | `lambda.account_concurrency` | Function runs at once in an account and region, by default | 1000 requests at once | [documented](https://docs.aws.amazon.com/lambda/latest/dg/lambda-concurrency.html), read 2026-12-25 |
