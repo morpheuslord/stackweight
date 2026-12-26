@@ -29,7 +29,7 @@ from stackweight.timeline.readers.azure import (
     autoscale_setting,
     container_app,
 )
-from stackweight.timeline.readers.google import managed_instance_group
+from stackweight.timeline.readers.google import managed_instance_group, mig_defaults
 from stackweight.timeline.readers.kubernetes import autoscaled, hpa_defaults, resized
 from stackweight.timeline.scaling import NEVER, Scaling, Step, Unread
 from stackweight.timeline.schema import ScalingDef
@@ -99,16 +99,7 @@ def _generic(provider: str, kind: str, low: float, high: float) -> Scaling:
     if kind in WORKLOAD_TYPES:
         return hpa_defaults(low, high)
     if provider == "gcp":
-        return Scaling(
-            name="autoscaler",
-            min=low,
-            max=high,
-            target=60.0,
-            warm_up=value_of("mig.initialization_s"),
-            window_in=value_of("mig.stabilization_s"),
-            burst_out=(1.0, 0.5),
-            facts=("mig.initialization_s", "mig.stabilization_s"),
-        )
+        return replace(mig_defaults(low, high), name="autoscaler", target=60.0)
     if provider == "azure":
         return Scaling(
             name="autoscale setting",

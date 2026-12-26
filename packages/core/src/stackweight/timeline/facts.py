@@ -1342,6 +1342,21 @@ _ALL: Final[tuple[Fact, ...]] = (
         "It keeps enough instances for the peak of this window",
         _MIG_CPU,
     ),
+    _doc(
+        "mig.crowded_growth",
+        50,
+        "%",
+        "Instances it adds at most, of those whose CPU it knows, when they are close to full",
+        _MIG_CPU,
+    ),
+    _assumed(
+        "mig.crowded_percent",
+        95,
+        "%",
+        "CPU use that it takes to be close to full",
+        "Google says close to 100% and gives no figure",
+        _MIG_CPU,
+    ),
     _assumed(
         "mig.max_utilization",
         0.8,

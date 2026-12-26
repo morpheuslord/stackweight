@@ -50,8 +50,13 @@ def mig_defaults(low: float, high: float) -> Scaling:
         period=60.0,
         warm_up=value_of("mig.initialization_s"),
         window_in=value_of("mig.stabilization_s"),
-        burst_out=(1.0, 0.5),
-        facts=("mig.initialization_s", "mig.stabilization_s"),
+        crowded=(value_of("mig.crowded_percent"), value_of("mig.crowded_growth") / 100),
+        facts=(
+            "mig.initialization_s",
+            "mig.stabilization_s",
+            "mig.crowded_percent",
+            "mig.crowded_growth",
+        ),
     )
 
 

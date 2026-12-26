@@ -422,6 +422,8 @@ def _highest(readings: int) -> float:
     """Return where the highest of some random readings is, in standard deviations (median)."""
     return _NORMAL.inv_cdf(0.5 ** (1 / max(readings, 1)))
 
+        if rule.crowded is not None and rule.metric == "cpu" and value > rule.crowded[0]:
+            wish = min(wish, group.counted * (1 + rule.crowded[1]))
 
 @lru_cache(maxsize=4096)
 def _tail(deviation: float, limit: float) -> float:

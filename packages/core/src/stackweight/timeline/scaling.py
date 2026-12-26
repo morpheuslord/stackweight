@@ -235,7 +235,7 @@ class Scaling:
         tolerance: Relative difference from the target that is ignored.
         window_in: Scale in only to the highest count wanted in this many seconds.
         scale_in_ratio: The metric must be under this share of the target to scale in.
-        burst_out: Most instances added per period: a count, and a share of those running.
+        burst_out: Most instances added per period: a count, and a share of those asked for.
         facts: Ids of the facts it rests on.
         source: The resource the rule comes from.
         measures: What the code calls the metric, when it is not one of ours by name.
@@ -244,6 +244,8 @@ class Scaling:
             only when no rule needs them (AWS, the HPA, Azure's rules to add); ``first``: only
             this rule counts.
         plans: Bounds or counts that change by the clock.
+        crowded: Where the CPUs are fuller than the first figure, a reading asks for at most this
+            share more than the instances it is about (Google Cloud).
         out_limits: What may be added in a time, instead of ``burst_out``.
         in_limits: What may be removed in a time.
         out_select: Which of ``out_limits`` counts.
@@ -312,6 +314,7 @@ class Scaling:
     burst_out: tuple[float, float] | None = None
     facts: tuple[str, ...] = ()
     source: str | None = None
+    crowded: tuple[float, float] | None = None
     measures: str = ""
     also: tuple[Scaling, ...] = ()
     combine: Literal["most", "first"] = "most"

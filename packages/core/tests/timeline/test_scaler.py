@@ -7,6 +7,7 @@ from dataclasses import replace
 import pytest
 
 from stackweight.timeline.calendar import agenda_of, clock_of
+from stackweight.timeline.readers.google import mig_defaults
 from stackweight.timeline.rules import Scaling, Step, hpa_defaults
 from stackweight.timeline.scaler import Hosts, Scaler
 from stackweight.timeline.scaling import Plan
@@ -160,14 +161,20 @@ def test_chance_does_not_hide_a_load_that_is_gone() -> None:
     assert scaler.ready == 3
 
 
-def test_half_as_many_more_is_rounded_up() -> None:
-    """A group of three on Google Cloud gets two more, never one and a half."""
-    rule = replace(RULE, delay=0.0, points_out=1, burst_out=(1.0, 0.5))
-    scaler = Scaler(rule, 60.0, 3)
-    for n in range(5):
+def test_half_as_many_more_goes_by_the_machines_it_knows() -> None:
+    """Three full machines on Google Cloud get two more, and no others while those two start."""
+    rule = replace(mig_defaults(3, 40), target=50.0)
+    scaler = Scaler(rule, 150.0, 3)
+    for n in range(8):
         scaler.arrive(n * 60.0, 60.0)
         scaler.observe(n * 60.0 + 60.0, 60.0, 100.0)
-    assert scaler.changes[0].after == 5
+    assert [(c.at, c.after) for c in scaler.changes] == [(60.0, 5), (240.0, 8), (420.0, 12)]
+
+
+def test_a_group_that_is_not_full_gets_all_it_needs() -> None:
+    scaler = Scaler(replace(mig_defaults(3, 40), target=45.0), 60.0, 3)
+    scaler.observe(60.0, 60.0, 90.0)
+    assert scaler.wanted == 6
 
 
 def test_what_a_plan_added_before_the_start_stays_when_the_next_lowers_the_minimum() -> None:
