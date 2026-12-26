@@ -9,13 +9,14 @@ from __future__ import annotations
 
 import math
 import time
-from collections.abc import Callable, Generator, Iterator, Mapping
+from collections.abc import Callable, Generator, Iterable, Iterator, Mapping
 from dataclasses import dataclass, field
 from functools import wraps
 from itertools import islice
 from typing import Any, NoReturn
 
 from jinja2.exceptions import SecurityError
+from jinja2.nativetypes import NativeCodeGenerator
 from jinja2.runtime import StrictUndefined, Undefined
 from jinja2.sandbox import ImmutableSandboxedEnvironment
 from jinja2.utils import missing
@@ -184,16 +185,27 @@ def _lookup(*args: object, **_kwargs: object) -> UnknownValue:
     return UnknownValue(Unknown.of(f"lookup not evaluated: {name}"))
 
 
+class _ValueGenerator(NativeCodeGenerator):
+    """Generates templates that give their constants as they are: ``{{ [1, 2] }}`` is a list."""
+
+    @staticmethod
+    def _output_const_repr(group: Iterable[Any]) -> str:
+        held = [value for value in group if value is not None]
+        return repr(held[0] if len(held) == 1 else "".join(map(str, held)))
+
+
 class SandboxEnvironment(ImmutableSandboxedEnvironment):
     """Jinja's immutable sandbox with Stackweight's limits and filter set."""
 
+    # Templates give values, not only text: a list between ``{% if %}`` and ``{% endif %}``.
+    code_generator_class = _ValueGenerator
     intercepted_binops = frozenset({"*", "**", "+", "%"})
 
     def __init__(self) -> None:
         """Set up the globals and the filter allowlist."""
         # The optimiser folds constants at compile time, outside the limits below; keep it off.
         super().__init__(
-            undefined=MissingValue, autoescape=False, keep_trailing_newline=True, optimized=False
+            undefined=MissingValue, autoescape=False, trim_blocks=True, optimized=False
         )
         self.deadline = math.inf
         self.globals.clear()
@@ -221,6 +233,19 @@ class SandboxEnvironment(ImmutableSandboxedEnvironment):
         self.tests.update(dict.fromkeys(("changed", "change"), _changed))
         for named in (self.filters, self.tests):
             named.update({f"ansible.builtin.{k}": v for k, v in named.items()})
+
+    def concat(self, nodes: Iterable[Any]) -> Any:  # noqa: ANN401
+        """Join what a template gave as Ansible does: one value as itself, several as text."""
+        found: list[Any] = []
+        size = 0
+        for node in nodes:
+            self.tick()
+            if node is None:
+                continue
+            found.append(node)
+            size += len(node) if isinstance(node, str) else 1
+            limit_size(size)
+        return found[0] if len(found) == 1 else concat_checked(found)
 
     def tick(self) -> None:
         """End the render when its time budget is spent."""
@@ -309,15 +334,17 @@ class SandboxEnvironment(ImmutableSandboxedEnvironment):
         if isinstance(owner, str | bytes) and getattr(obj, "__name__", "") not in _STR_METHODS:
             msg = f"template blocked: str.{getattr(obj, '__name__', '?')} not allowed"
             raise TemplateBlocked(msg)
-        for arg in (*args, *kwargs.values()):
+        # Jinja hands a function in a loop or a block the variables of it, which are no arguments.
+        given = {k: v for k, v in kwargs.items() if k not in ("_loop_vars", "_block_vars")}
+        for arg in (*args, *given.values()):
             if obj is not dict or not isinstance(arg, list):
                 raise_if_unknown(arg)
-            if isinstance(arg, int) and abs(arg) > MAX_RENDER_CHARS:
+            if isinstance(owner, str) and isinstance(arg, int) and abs(arg) > MAX_RENDER_CHARS:
                 msg = "template blocked: number argument too large"
                 raise TemplateBlocked(msg)
         try:
             if isinstance(owner, str) and obj.__name__ == "replace":
-                return checked_replace(owner, *args, **kwargs)
+                return checked_replace(owner, *args, **given)
             if isinstance(owner, str) and obj.__name__ == "join":
                 return checked_join(args[0] if args else (), owner)
         except FilterBlocked as exc:
@@ -344,7 +371,8 @@ class SandboxEnvironment(ImmutableSandboxedEnvironment):
 
 
 def concat_checked(parts: list[Any]) -> str:
-    """Join the parts of a ``~`` expression, refusing results over the size limit."""
+    """Join the parts of a text or a ``~`` expression, refusing results over the size limit."""
+    raise_if_unknown(parts)
     texts: list[str] = []
     size = 0
     for part in parts:

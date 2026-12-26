@@ -45,7 +45,7 @@
             "file": "site.yml",
             "line": 17
           },
-          "reason": "template blocked: macro not allowed; template blocked: number argument too large; template blocked: value larger than 1048576",
+          "reason": "template blocked: macro not allowed; template blocked: range longer than 10000; template blocked: value larger than 1048576",
           "source": "unknown",
           "value": {
             "big": null,
@@ -245,7 +245,7 @@
       "attribute": "tags",
       "depends_on_vars": [],
       "fillable": false,
-      "reason": "template blocked: macro not allowed; template blocked: number argument too large; template blocked: value larger than 1048576",
+      "reason": "template blocked: macro not allowed; template blocked: range longer than 10000; template blocked: value larger than 1048576",
       "variable": null
     },
     {

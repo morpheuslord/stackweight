@@ -127,6 +127,15 @@ def test_combine_filter(t: Templar) -> None:
         ("{% if x %}on{% else %}off{% endif %}", "on"),
         ("{% for i in [1, 2] %}{{ i }}{% endfor %}", "12"),
         ("{# comment #}done", "done"),
+        ("{% if x %}{{ [1, 2] }}{% else %}{{ [3] }}{% endif %}", [1, 2]),
+        ("{% set z = [1] + [2] %}{{ z }}", [1, 2]),
+        ("{{ [1, 2] }}\n", [1, 2]),
+        ("{{ 'a' }}\n", "a\n"),
+        ("{% if x %}\n{{ 1 }} b\n{% endif %}\nc\n\n", "1 b\nc\n\n"),
+        ("{% set z %}{{ 1 }}{{ 2 }}{% endset %}{{ z }}", "12"),
+        ("a{{ None }}b", "ab"),
+        ("{% for i in ['a-b'] %}{{ i.replace('-', '.') }}{{ '-'.join('c') }}{% endfor %}", "a.bc"),
+        ("{{ {'a': 2000000}.get('a', 3000000) }}", 2000000),
         ("{{ 'y' | bool }}", False),
         ("{{ [1, 2] | product(['a', 'b']) }}", [[1, "a"], [1, "b"], [2, "a"], [2, "b"]]),
         ("{{ ['a', 'b'] | product(repeat=2) | map('join') }}", ["aa", "ab", "ba", "bb"]),
@@ -165,6 +174,12 @@ def test_combine_filter(t: Templar) -> None:
 )
 def test_filters_and_expressions(t: Templar, source: str, expected: object) -> None:
     assert t.render(source, {"x": True}) == expected
+
+
+def test_an_unknown_part_makes_text_unknown(t: Templar) -> None:
+    held = {"l": [1, Unknown.of("b"), Unknown.of("a")]}
+    assert reasons(t.render("all of {{ l }}", held)) == {"a", "b"}
+    assert t.render("{% if true %}{{ l }}{% endif %}", held) == held["l"]
 
 
 def test_what_filters_and_tests_refuse(t: Templar) -> None:

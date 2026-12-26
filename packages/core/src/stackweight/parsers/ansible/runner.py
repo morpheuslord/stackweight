@@ -25,11 +25,11 @@ from stackweight.parsers.ansible.modules_map import (
     PendingReference,
 )
 from stackweight.parsers.ansible.templating import (
-    OMIT,
     Rendered,
     TaskResult,
     Templar,
     find_unknown,
+    without_omitted,
 )
 
 type TaskKind = Literal["resource", "config", "control", "skipped"]
@@ -234,10 +234,10 @@ class TaskRunner:
         return merged
 
     def _args(self, task: Task, scope: Mapping[str, Any]) -> dict[str, Rendered]:
-        rendered = self.templar.render(self._raw_args(task), scope)
+        rendered = without_omitted(self.templar.render(self._raw_args(task), scope))
         if not isinstance(rendered, dict):  # pragma: no cover - a dict renders to a dict
             return {}
-        return {k: v for k, v in rendered.items() if v != OMIT}
+        return dict(rendered)
 
     def _collect(
         self,

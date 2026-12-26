@@ -57,6 +57,7 @@ __all__ = [
     "is_template",
     "strip_unknown",
     "to_jinja",
+    "without_omitted",
 ]
 
 type Rendered = JSONValue | Unknown | list[Rendered] | dict[str, Rendered]
@@ -111,9 +112,9 @@ class Templar:
     def render(self, value: object, variables: Mapping[str, Any]) -> Rendered:
         """Render ``value``, templating every string inside it.
 
-        A string that is exactly one ``{{ expression }}`` returns the expression's native
-        value; any other template renders to text. Variables are templated when read, so a
-        variable may refer to others.
+        A template that gives one value returns that value: ``{{ expression }}``, or the one
+        expression that a condition leaves. Any other template renders to text. Variables are
+        templated when read, so a variable may refer to others.
 
         Args:
             value: Plain data as loaded from YAML.
@@ -265,15 +266,9 @@ class _Scope(Mapping[str, Any]):
             if native:
                 for _ in template.root_render_func(context):
                     pass
-                return _from_native(context.vars.get(_RESULT))
-            out: list[str] = []
-            size = 0
-            for chunk in template.root_render_func(context):
-                self.env.tick()
-                size += len(chunk)
-                limit_size(size)
-                out.append(chunk)
-            return "".join(out)
+                return _with_newlines(_from_native(context.vars.get(_RESULT)), source)
+            found = _from_native(self.env.concat(template.root_render_func(context)))
+            return _with_newlines(found, source)
         except UnknownUsed as exc:
             return exc.unknown
         except TemplateBlocked as exc:
@@ -287,6 +282,27 @@ class _Scope(Mapping[str, Any]):
         # Boundary: any other failure inside a template becomes an Unknown, not a crash.
         except Exception as exc:  # pylint: disable=broad-exception-caught
             return Unknown.of(f"template error: {type(exc).__name__}")
+
+
+def _with_newlines(value: Rendered, source: str) -> Rendered:
+    """Give text the line ends its template has at the end, which Jinja takes away."""
+    if not isinstance(value, str):
+        return value
+    lost = _line_ends(source) - _line_ends(value)
+    return value + "\n" * lost if lost > 0 else value
+
+
+def _line_ends(text: str) -> int:
+    return len(text) - len(text.rstrip("\n"))
+
+
+def without_omitted(value: Rendered) -> Rendered:
+    """Leave out every part that is Ansible's ``omit``, however deep it is."""
+    if isinstance(value, dict):
+        return {k: without_omitted(v) for k, v in value.items() if v != OMIT}
+    if isinstance(value, list):
+        return [without_omitted(v) for v in value if v != OMIT]
+    return value
 
 
 def _template_error(exc: TemplateError) -> Unknown:

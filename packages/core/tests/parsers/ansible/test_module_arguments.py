@@ -302,3 +302,17 @@ def test_arguments_written_as_text_are_what_the_module_makes_of_them(tmp_path: P
     assert (got["threshold"], got["period"]) == (0.5, 60)
     assert values(one(stack, "aws_eip"))["domain"] == "vpc"
     assert values(one(stack, "aws_eks_cluster"))["version"] == "1.35"
+
+
+def test_what_is_omitted_inside_a_setting_is_left_out(tmp_path: Path) -> None:
+    tasks = """\
+    - amazon.aws.ec2_instance:
+        instance_type: t3.micro
+        volumes:
+          - device_name: /dev/xvda
+            ebs: {volume_size: 30, iops: '{{ iops | default(omit) }}'}
+          - '{{ omit }}'
+"""
+    got = values(one(parse(tmp_path, tasks), "aws_instance"))
+    assert got["root_block_device"] == [{"volume_size": 30}]
+    assert "ebs_block_device" not in got

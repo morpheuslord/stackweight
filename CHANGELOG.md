@@ -240,6 +240,8 @@ Loads over time and the distribution of requests, found by playing thousands of 
   in full (`group/amazon.aws.aws`).
 - Ansible: sizes and switches written as text, as `multi_az=yes` and `allocated_storage=100` are, count as the
   module reads them. A database in two zones was priced as one.
+- Ansible: a list or a number between `{% if %}` and `{% endif %}`, or before a line end (`loop: |`), stays one and
+  is not text; `default(omit)` leaves out a setting inside a list or a map too, such as the `iops` of a volume.
 - Ansible: the inventory and the roles are also found next to a folder of playbooks, without an `ansible.cfg`.
 
 ## [1.0.2] - 2026-12-26
