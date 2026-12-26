@@ -99,8 +99,11 @@ def _of(algorithm: str, **more: Any) -> dict[str, Any]:  # noqa: ANN401
     return {"algorithm": algorithm, "balancers": 1, **more}
 
 
-_HEALTH: Final = {"every": f"{CHECKS_S}s", "fails_after": FAILS, "joins_after": 1,
-                  "timeout": "500ms"}  # fmt: skip
+TIMEOUT_S: Final = 0.5
+"""Seconds a check waits. HAProxy counts its interval from the end of a check, so those that fail
+are this much further apart."""
+_HEALTH: Final = {"every": f"{CHECKS_S + TIMEOUT_S}s", "fails_after": FAILS, "joins_after": 1,
+                  "timeout": f"{TIMEOUT_S}s"}  # fmt: skip
 CASES: Final = (
     Case("HAProxy, in turn", "haproxy", "balance roundrobin", "round_robin", _of("round_robin")),
     Case("HAProxy, fewest requests", "haproxy", "balance leastconn", "least_requests",
@@ -526,7 +529,7 @@ def simulate(case: Case, moments: Sequence[float], acts: Sequence[float],
         balancer = Balancer(
             case.how if len(set(case.weights)) == 1 else "random",
             checks_every=CHECKS_S if dies else 0.0, fails_after=FAILS,
-            timeout=0.5 if dies else 0.0, twice="HAProxy" in case.name,
+            timeout=TIMEOUT_S if dies else 0.0, twice="HAProxy" in case.name,
             slow_start=20.0 if case.third == "warms up" else 0.0,
         )  # fmt: skip
         starts = SERVERS - (case.third in ("joins", "warms up"))
@@ -616,6 +619,33 @@ def definition(case: Case, rate: float, cost: tuple[float, float], seconds: floa
     )  # fmt: skip
 
 
+def _together(parts: Sequence[tuple[float, tuple[float, float, float]]]) -> float:
+    """Return the 95th percentile of requests from times with percentiles of their own.
+
+    That is no average of theirs: a few seconds with long queues hold all of the slowest requests.
+
+    Args:
+        parts: The share of the requests, and what 50, 95 and 99% of them stay under.
+    """
+    known = [math.log(1 - level) for level in (0.5, 0.95, 0.99)]
+
+    def above(limit: float) -> float:
+        total = 0.0
+        for share, times in parts:
+            n = 0 if limit < times[1] else 1
+            wide = max(times[n + 1] - times[n], 1e-9)
+            # Waits fall off exponentially, so the logarithm of what is left goes down evenly.
+            left = known[n] + (known[n + 1] - known[n]) * (limit - times[n]) / wide
+            total += share * math.exp(min(left, 0.0))
+        return total
+
+    low, high = 0.0, max(times[2] for _, times in parts)
+    for _ in range(50):
+        middle = (low + high) / 2
+        low, high = (middle, high) if above(middle) > 0.05 else (low, middle)
+    return high
+
+
 def predict(case: Case, rate: float, cost: tuple[float, float], seconds: float, skip: float,
             predictor: Predictor) -> Figures:  # fmt: skip
     """Ask Stackweight."""
@@ -625,8 +655,9 @@ def predict(case: Case, rate: float, cost: tuple[float, float], seconds: float, 
     pool = timeline.pools[0] if timeline.pools else None
     most = pool.busiest or ones if pool is not None else ones
     serving = pool.serving if pool is not None else [SERVERS * one for one in ones]
+    levels = list(zip(action.p50_ms, action.p95_ms, action.p99_ms, strict=True))
     rows = list(zip(timeline.times_s, action.offered_per_s, action.error_rate, action.mean_ms,
-                    action.p95_ms, serving, most, strict=True))  # fmt: skip
+                    levels, serving, most, strict=True))  # fmt: skip
 
     def over(begin: float, end: float) -> Figures:
         here = [r for r in rows if begin <= r[0] < end]
@@ -639,7 +670,7 @@ def predict(case: Case, rate: float, cost: tuple[float, float], seconds: float, 
                for _, o, _, _, _, n, busy in here]  # fmt: skip
         return {
             "mean": math.fsum(s * m for s, m, _ in good) / served,
-            "p95": math.fsum(s * p for s, _, p in good) / served,
+            "p95": _together([(s / served, p) for s, _, p in good]),
             "failed": math.fsum(o * e for _, o, e, *_ in here) / came,
             "third": math.fsum(new) / came,
         }

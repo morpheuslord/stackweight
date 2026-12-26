@@ -131,7 +131,12 @@ twice (`two_draws`), `random two` of NGINX doesn't (`two_choices`).
 
 A dead server is noticed later than the number of checks times their interval: each failed check
 waits for its own timeout first, and HAProxy starts to count the interval after it. Without
-`timeout check` that timeout is as long as the interval.
+`timeout check` that timeout is as long as the interval. The definition therefore says `every: 2.5s` for an
+interval of 2 s and a timeout of 0.5 s.
+
+The 95th percentile of a run in which something changes is that of all its requests, put together from
+what Stackweight says of every half second. An average of percentiles would be lower: a few seconds with
+long queues hold most of the slowest requests.
 
 ## A real cluster
 
