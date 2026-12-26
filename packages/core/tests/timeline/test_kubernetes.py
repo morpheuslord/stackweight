@@ -178,3 +178,35 @@ def test_nodes_of_unknown_size_are_named(tmp_path: Path) -> None:
     assert max(pool(timeline, FRONTEND).serving) == 30
     gap = next(g for g in timeline.gaps if g[1] == "nodes")
     assert "no published size for x9.unheard" in gap[2]
+
+
+def test_a_node_takes_as_long_as_the_definition_says(tmp_path: Path) -> None:
+    """Without it a machine takes two minutes, the figure of AWS's own example."""
+    source = STACKS / "clouds"
+    shutil.copytree(source / "base", tmp_path / "s" / "k8s" / "base")
+    shutil.copytree(source / "overlays" / "eks", tmp_path / "s" / "k8s" / "overlays" / "eks")
+    shutil.copytree(source / "terraform" / "eks", tmp_path / "s" / "terraform")
+    evaluator = Evaluator(
+        Catalog.load_builtin(), prices(tmp_path, "aws"), LibraryBenchmarks.load_builtin()
+    )
+    stack = parse_stack(tmp_path / "s", ParseOptions())
+    spike = {"kind": "spike", "to": 3, "at": 600, "rise": 60, "hold": 1800, "duration": 3600}
+    starting = []
+    for more in ("", f"runtime: [{{target: {NODES['eks'][1]}, ready_after: 5m}}]\n"):
+        found = evaluator.evaluate(
+            stack,
+            Scenario(
+                name="x", load_inputs=LoadInputs(load_profile=LoadProfileDef.model_validate(spike))
+            ),
+            compile_definitions(VISITS.format(rate=20, at=FRONTEND) + more),
+            with_sweep=False,
+        )
+        nodes = pool(found.timeline, NODES["eks"][1])
+        assert found.timeline is not None
+        step = found.timeline.times_s[1]
+        asked = next(n for n, paid in enumerate(nodes.paid) if paid > nodes.paid[0])
+        there = next(n for n, ready in enumerate(nodes.serving) if ready > nodes.serving[0])
+        starting.append(((there - asked) * step, step))
+    (usual, step), (slow, _) = starting
+    assert usual == pytest.approx(130, abs=1.5 * step)
+    assert slow == pytest.approx(310, abs=1.5 * step)

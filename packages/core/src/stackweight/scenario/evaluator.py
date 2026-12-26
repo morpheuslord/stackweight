@@ -48,6 +48,7 @@ from stackweight.load.fitting import fitted, places
 from stackweight.load.rename import rename_targets
 from stackweight.load.requests import request_costs
 from stackweight.load.sweep import Sweep, run_sweep, sweep_scales
+from stackweight.load.targets import resolve_target
 from stackweight.load.trace import TraceStore
 from stackweight.load.upsize import (
     DEFAULT_TARGET,
@@ -572,7 +573,13 @@ class Evaluator:
         try:
             if fitter is not None and fitter.clusters:
                 highest = busiest(profile, model, hours, peak_factor)
-                model = with_nodes(model, fitter, base, highest)
+                starts = {
+                    address: entry.ready_after
+                    for entry in doc.runtime
+                    if entry.ready_after is not None
+                    for address in resolve_target(entry.target, graph.resources)
+                }
+                model = with_nodes(model, fitter, base, highest, starts)
             return play_profile(
                 profile,
                 model,
