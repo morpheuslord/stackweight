@@ -358,6 +358,7 @@ resource "aws_autoscaling_policy" "ahead" {
             {"infra/main.tf": code.group(ahead + code.tracking("ASGAverageCPUUtilization", 50))},
             definition(ASG, 1.0, work=1.0), 1.0, plateau,
             (machines(_CPU, given=slow, forecast=forecast),), open_rule=True, reading=300.0,
+            repeats=True,
         ),
     ]  # fmt: skip
 

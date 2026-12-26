@@ -101,6 +101,8 @@ class Scene:
         before: Seconds that the opening load is there before the scene begins. The model starts
             from a system that has been running for hours, so a group whose opening load moves it
             has to have moved.
+        repeats: The load is the same every day, which a forecast needs: AWS makes it from the
+            days before.
         runs: Times it is played.
         step: Seconds of a simulated step; 288 of them when not given.
         more: Further checks of the scene's own.
@@ -124,6 +126,7 @@ class Scene:
     starts: str = ""
     timed: bool = True
     before: float = 0.0
+    repeats: bool = False
     runs: int = 3
     step: float | None = None
     more: Callable[[Scene, ParsedStack, Evaluation, list[Stage]], list[Check]] | None = None
@@ -153,7 +156,7 @@ class Scene:
             "points": [list(p) for p in self.points],
             "duration": self.lasts,
             "step": self.step or max(5.0, self.lasts / 288),
-            "repeats": False,
+            "repeats": self.repeats,
         }
         if self.starts:
             profile["starts"] = self.starts

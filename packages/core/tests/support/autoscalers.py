@@ -215,10 +215,16 @@ class AwsGroup:
         self.ready = self.warm[0]
 
     def _warming(self, m: Machine) -> bool:
-        """Whether an instance is starting, or in its warm-up after that."""
-        if m.state in ("pending", "starting"):
-            return True
-        return m.state == "serving" and self.fleet.world.now - (m.joined or 0.0) < self.warm_up
+        """Whether an instance is starting, or in its warm-up after that.
+
+        The warm-up begins when the instance is in service, and it is "when it is fully configured
+        and passes the Amazon EC2 health checks", before the balancer has checked it
+        (https://docs.aws.amazon.com/autoscaling/ec2/userguide/ec2-auto-scaling-lifecycle.html).
+        """
+        if m.runs is None:
+            return m.state in ("pending", "starting")
+        there = m.state in ("starting", "serving")
+        return there and self.fleet.world.now - m.runs < self.warm_up
 
     def _read(self) -> None:
         world = self.fleet.world
