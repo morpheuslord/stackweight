@@ -8,6 +8,7 @@ Terraform's own ``type`` prints a type expression and exists for the console onl
 
 from __future__ import annotations
 
+from stackweight.models.values import Unknown
 from stackweight.parsers.terraform.fn_collection import as_list, as_map, set_of
 from stackweight.parsers.terraform.fnbase import HclFunction, arity, fn
 from stackweight.parsers.terraform.hclvalues import (
@@ -23,11 +24,11 @@ _PRIMITIVES = frozenset({"string", "number", "bool"})
 
 
 def _unify(name: str, values: list[HclValue]) -> list[HclValue]:
-    kinds = {type_name(v) for v in values if v is not None}
+    kinds = {type_name(v) for v in values if v is not None and not isinstance(v, Unknown)}
     if len(kinds) <= 1:
         return values
     if kinds <= _PRIMITIVES:
-        return [None if v is None else to_string(v) for v in values]
+        return [v if v is None or isinstance(v, Unknown) else to_string(v) for v in values]
     raise EvalError(f"{name}: elements must all have the same type")
 
 
@@ -49,7 +50,7 @@ def _tostring(*args: HclValue) -> HclValue:
     return None if args[0] is None else to_string(args[0])
 
 
-@fn("tolist")
+@fn("tolist", accepts_inside=True)
 def _tolist(*args: HclValue) -> HclValue:
     arity("tolist", args, 1)
     return _unify("tolist", as_list("tolist", args[0]))
@@ -61,7 +62,7 @@ def _toset(*args: HclValue) -> HclValue:
     return set_of(_unify("toset", as_list("toset", args[0])))
 
 
-@fn("tomap")
+@fn("tomap", accepts_inside=True)
 def _tomap(*args: HclValue) -> HclValue:
     arity("tomap", args, 1)
     table = as_map("tomap", args[0])

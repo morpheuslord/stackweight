@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import math
 
-from stackweight.models.values import Unknown
+from stackweight.models.values import Unknown, first_unknown
 from stackweight.parsers.terraform.hclvalues import (
     EvalError,
     HclValue,
@@ -34,6 +34,10 @@ def binary(op: str, left: HclValue, right: HclValue) -> HclValue:
     Raises:
         EvalError: for operands of the wrong type or division by zero.
     """
+    if op in ("==", "!=") and (left is None) != (right is None):
+        # A collection is not null, whatever is unknown inside it.
+        found = first_unknown(left, right)
+        return found if found is not None else op == "!="
     unknown = find_unknown([left, right])
     if unknown is not None:
         return unknown

@@ -2,7 +2,8 @@
 
 Each function takes evaluated arguments and returns a value or raises ``EvalError``. Unless a
 function is registered with ``accepts_unknown=True`` the evaluator returns ``Unknown`` before
-calling it when any argument contains an unknown value.
+calling it when any argument contains an unknown value, or, with ``accepts_inside=True``, when
+an argument is unknown itself.
 """
 
 from __future__ import annotations
