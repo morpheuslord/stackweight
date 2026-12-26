@@ -11,6 +11,10 @@ came before it are summed up in its entry.
 
 ### Fixed
 
+- Two scans could not be compared on the server when a provider in them had no price list, such as Google
+  Cloud without an API key. They are compared now, with that provider's parts named as not priced.
+- What a free allowance or a plan's credit takes off is counted with the kind of cost it covers. A stack
+  whose only traffic was free showed a negative sum under `usage` in `by_category`.
 Terraform code is read closer to what Terraform itself makes of it:
 
 - Resources inside a module are linked to what the module gets as input: a server to its subnet, a group to its
