@@ -248,10 +248,13 @@ def _by_misses(legs: Sequence[Leg]) -> list[int]:
     not chances of their own. When their shares differ, those who take the rarer one are among
     those who take the others. Legs that run side by side with another one are left out.
     """
+    found = [n for n, leg in enumerate(legs) if leg.on_miss]
+    if len(found) < 2:
+        return []
     grouped = {leg.beside for leg in legs}
     found = [
-        n for n, leg in enumerate(legs)
-        if leg.on_miss and leg.share < 1 and leg.beside < 0 and n not in grouped and not leg.in_path
+        n for n in found
+        if legs[n].share < 1 and legs[n].beside < 0 and n not in grouped and not legs[n].in_path
     ]  # fmt: skip
     return sorted(found, key=lambda n: -legs[n].share) if len(found) > 1 else []
 

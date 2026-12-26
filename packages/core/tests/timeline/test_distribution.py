@@ -4,13 +4,17 @@ import math
 import random
 
 import pytest
+from hypothesis import given, settings
+from hypothesis import strategies as st
 
 from stackweight.timeline.distribution import (
     Delayed,
     Fixed,
     Gamma,
     Mixed,
+    Part,
     Sum,
+    _distribution,
     fitted_percentile,
     gamma_quantile,
     gamma_share,
@@ -118,3 +122,38 @@ def test_a_quick_percentile_is_near_the_whole_distribution() -> None:
         exact = percentiles(whole, LEVELS)
         assert quick[1:] == pytest.approx(exact[1:], rel=0.05)
         assert quick[0] == pytest.approx(exact[0], rel=0.3)
+
+
+def halved(part: Part, level: float) -> float:
+    """Return a percentile by looking at every half, as it is defined."""
+    transform = part.transform()
+    assert transform is not None
+    guess = fitted_percentile(part.mean, part.variance, level, part.offset) - part.offset
+    low, high = 0.0, max(guess, 1e-9)
+    while _distribution(transform, high) < level:
+        low, high = high, high * 1.6
+    for _ in range(26):
+        middle = (low + high) / 2
+        if _distribution(transform, middle) >= level:
+            high = middle
+        else:
+            low = middle
+        if high - low <= 1e-4 * high:
+            break
+    return part.offset + high
+
+
+@given(
+    base=st.floats(0.5, 400),
+    spread=st.floats(0.05, 6),
+    chance=st.floats(0.001, 1),
+    wait=st.floats(0.1, 5000),
+    share=st.floats(0.01, 1),
+)
+@settings(max_examples=60, deadline=None)
+def test_the_quick_search_finds_the_same_time_as_looking_at_every_half(
+    base: float, spread: float, chance: float, wait: float, share: float
+) -> None:
+    part = Sum((Gamma(base, spread * base * base), Mixed(share, Delayed(chance, wait))))
+    levels = (0.5, 0.95, 0.99)
+    assert percentiles(part, levels) == [halved(part, level) for level in levels]

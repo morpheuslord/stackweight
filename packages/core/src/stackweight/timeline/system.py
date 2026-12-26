@@ -91,8 +91,7 @@ _SAME_BRANCH: Final = 1.05
 """Parts that at most this many times as many requests have to do belong to the same branch."""
 
 
-@dataclass(frozen=True, slots=True)
-class _Stream:
+class _Stream(NamedTuple):
     """The requests that leave a queue, or come from outside.
 
     Attributes:
@@ -129,6 +128,28 @@ def _side_by_side(streams: Sequence[_Stream]) -> _Stream:
         for values in zip(*((one.came, one.own, one.use) for one in streams), strict=True)
     )
     return _Stream(rate, sum(one.sources for one in streams), came, own, use, first.servers)
+
+
+class _Plan(NamedTuple):
+    """The stations of a pool by how requests come to them, each in the order of the pool.
+
+    Attributes:
+        pooled: Its connection pools.
+        held: Those that a request holds something of.
+        others: Queues and quotas.
+    """
+
+    pooled: list[int]
+    held: list[int]
+    others: list[int]
+
+    @staticmethod
+    def of(model: LoadModel, pool: Pool) -> _Plan:
+        """Sort the stations of a pool."""
+        stations = model.stations
+        pooled = [s for s in pool.stations if stations[s].dimension == _CONNECTIONS]
+        held = [s for s in pool.stations if stations[s].kind == "held" and s not in pooled]
+        return _Plan(pooled, held, [s for s in pool.stations if s not in (*pooled, *held)])
 
 
 class _Place(NamedTuple):
@@ -248,6 +269,9 @@ class System:
             follow their client.
         met: What the requests of the last step met.
         needed: The use of a station with all that a full limit before it has refused.
+        plans: The stations of each pool by how requests come to them.
+        holders: Whether the requests of an action hold a connection, by action.
+        alone: Whether they come one at a time.
     """
 
     def __init__(self, model: LoadModel) -> None:
@@ -293,6 +317,9 @@ class System:
         self.pressed: dict[int, float] = {}
         self.needed: dict[int, float] = {}
         self.streams: dict[int, _Stream] = {}
+        self.plans = [_Plan.of(model, pool) for pool in pools]
+        self.holders = [any(leg.connections >= 0 for leg in a.legs) for a in model.actions]
+        self.alone = [action.together <= 1 for action in model.actions]
         arrivals = model.clients.arrivals
         self.arrival_scv = 1.0 if arrivals is None else arrivals * arrivals
         timeout = model.clients.timeout
@@ -337,10 +364,9 @@ class System:
     def _held(self, i: int) -> dict[int, tuple[float, float]]:
         """Return how long one event holds each connection pool: average and variance."""
         out: dict[int, tuple[float, float]] = {}
-        action = self.actions[i]
-        if not any(leg.connections >= 0 for leg in action.legs):
+        if not self.holders[i]:
             return out
-        now = self.conditions()
+        action, now = self.actions[i], self.conditions()
         for leg in action.legs:
             if leg.connections < 0:
                 continue
@@ -476,11 +502,12 @@ class System:
                 saturated += self._serve(p, flow, kept, length)
         mean, variance = [0.0] * len(flow), [0.0] * len(flow)
         now = self.met = self.conditions()
+        refused = max(self.lost, default=0.0) > 0
         for i in self.order:
             action = self.actions[i]
             if self.asked:
                 self._hear(action, i, flow, kept)
-            seen = self.seen[i] = self._answered(i, action)
+            seen = self.seen[i] = self._answered(i, action) if refused else action
             mean[i], variance[i], self.inside[i], _ = moments(seen, i, model.stations, now)
             if i in self.asked:
                 self.replies[i] = Reply(mean[i], variance[i], self.replies[i].rest, seen)
@@ -496,15 +523,12 @@ class System:
         saturated: list[int] = []
         if pool.group.elastic is not None and pool.group.elastic.kind == "function":
             self._functions(p, pool, flow, kept, length)
-        workers = pool.workers is not None
-        pooled = [s for s in pool.stations if model.stations[s].dimension == _CONNECTIONS]
-        held = [s for s in pool.stations if model.stations[s].kind == "held" and s not in pooled]
-        for index in held:  # who finds no room never gets to a queue
+        workers, plan = pool.workers is not None, self.plans[p]
+        pooled = plan.pooled
+        for index in plan.held:  # who finds no room never gets to a queue
             self._held_limit(index, model.stations[index], flow, kept, length)
-        for index in pool.stations:
+        for index in plan.others:
             station = model.stations[index]
-            if index in pooled or index in held:
-                continue
             if station.kind == "rate":
                 self._quota(index, station, flow, kept, length)
             elif workers and index == pool.cpu:
@@ -1083,9 +1107,11 @@ class System:
         if hand is not None and in_turn and not self.streams and self.arrival_scv == 1.0:
             return _in_turn(1.0, hand, use)  # random requests are random in every part of them
         found: dict[int, tuple[_Stream, float]] = {}
-        outside = _Stream(sum(flow), 1.0, self.arrival_scv)
+        outside: _Stream | None = None
         for a in users:
-            stream = self.streams.get(a, outside)
+            stream = self.streams.get(a)
+            if stream is None:
+                outside = stream = outside or _Stream(sum(flow), 1.0, self.arrival_scv)
             before = found.get(id(stream), (stream, 0.0))[1]
             found[id(stream)] = (stream, before + flow[a] * min(station.visits.get(a, 1.0), 1.0))
         streams: list[tuple[float, float, float]] = []
@@ -1402,7 +1428,7 @@ class System:
 
     def _at_once(self, users: Sequence[int], flow: Sequence[float]) -> int:
         """Return how many requests come at the same moment, on average over the requests."""
-        if all(self.actions[a].together <= 1 for a in users):
+        if all([self.alone[a] for a in users]):
             return 1
         total = sum(flow[a] for a in users)
         if total <= 0:

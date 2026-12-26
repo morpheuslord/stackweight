@@ -26,9 +26,8 @@ from __future__ import annotations
 import cmath
 import math
 from bisect import bisect_right
-from dataclasses import dataclass
 from functools import lru_cache
-from typing import Final
+from typing import Final, NamedTuple
 
 from stackweight.timeline.distribution import Transform, gamma_share
 from stackweight.timeline.queueing import erlang_c
@@ -74,8 +73,7 @@ USES: Final = (
 _NONE: Final = 1e-12
 
 
-@dataclass(frozen=True, slots=True)
-class Standstill:
+class Standstill(NamedTuple):
     """How a container with a CPU limit stands still.
 
     Attributes:
@@ -93,8 +91,7 @@ class Standstill:
     carried: float
 
 
-@dataclass(frozen=True, slots=True)
-class Pauses:
+class Pauses(NamedTuple):
     """What requests of any size meet in such a container. Times are in milliseconds.
 
     Attributes:
@@ -202,8 +199,7 @@ class Pauses:
         return Held(classes, self.share, self.length, self.spread, self.rest, visits)
 
 
-@dataclass(frozen=True, slots=True)
-class Held:
+class Held(NamedTuple):
     """The time of a request in a container with a CPU limit, by the size of its work.
 
     Attributes:

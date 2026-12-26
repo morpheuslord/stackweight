@@ -15,11 +15,10 @@ from __future__ import annotations
 import cmath
 import math
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass
 from functools import lru_cache, partial
 from operator import mul
 from statistics import NormalDist
-from typing import Final, Protocol
+from typing import Final, NamedTuple, Protocol
 
 from stackweight.timeline.roots import between
 
@@ -88,8 +87,7 @@ class Part(Protocol):
         ...
 
 
-@dataclass(frozen=True, slots=True)
-class Fixed:
+class Fixed(NamedTuple):
     """A time that never varies."""
 
     value: float
@@ -114,8 +112,7 @@ class Fixed:
         return None
 
 
-@dataclass(frozen=True, slots=True)
-class Gamma:
+class Gamma(NamedTuple):
     """A gamma time with an average and a variance; exponential when they match."""
 
     average: float
@@ -150,8 +147,7 @@ class Gamma:
         return lambda s: exp(power * log(1 + s * scale))
 
 
-@dataclass(frozen=True, slots=True)
-class Delayed:
+class Delayed(NamedTuple):
     """A wait: none, or an exponential time (:class:`~stackweight.timeline.queueing.Wait`).
 
     With another ``spread`` (squared coefficient of variation) those that wait do so for a gamma
@@ -192,8 +188,7 @@ class Delayed:
         return lambda s: none + chance * waited(s)
 
 
-@dataclass(frozen=True, slots=True)
-class Sum:
+class Sum(NamedTuple):
     """Several parts one after the other."""
 
     parts: tuple[Part, ...]
@@ -229,8 +224,7 @@ class Sum:
         return product
 
 
-@dataclass(frozen=True, slots=True)
-class Mixed:
+class Mixed(NamedTuple):
     """A part that only some requests take."""
 
     share: float
@@ -265,8 +259,7 @@ class Mixed:
         return lambda s: none + share * (inner(s) * exp(-s * offset))
 
 
-@dataclass(frozen=True, slots=True)
-class OneOf:
+class OneOf(NamedTuple):
     """One of several parts, each with the share of requests that take it; they add up to 1."""
 
     parts: tuple[tuple[float, Part], ...]
@@ -342,21 +335,42 @@ def percentiles(part: Part, levels: Sequence[float]) -> list[float]:
     out: list[float] = []
     for level in levels:
         guess = max(fitted_percentile(part.mean, spread, level, part.offset) - part.offset, 1e-9)
-        low, high = 0.0, guess
-        for _ in range(60):
-            if _distribution(transform, high) >= level:
-                break
-            low, high = high, high * 1.6
-        for _ in range(26):
-            middle = (low + high) / 2
-            if _distribution(transform, middle) >= level:
-                high = middle
-            else:
-                low = middle
-            if high - low <= 1e-4 * high:
-                break
-        out.append(part.offset + high)
+        out.append(part.offset + _time_within(transform, level, guess))
     return out
+
+
+def _time_within(transform: Transform, level: float, guess: float) -> float:
+    """Return the time that ``level`` of a part above its offset stays within, by halving.
+
+    Each look at the distribution takes hundreds of steps. So a quicker search comes first, and the
+    halving only looks where that did not tell the side already.
+    """
+    under, over = 0.0, math.inf  # the closest times known to be too short, and long enough
+
+    def beyond(time: float) -> float:
+        nonlocal under, over
+        found = _distribution(transform, time) - level
+        if found >= 0:
+            over = min(over, time)
+        else:
+            under = max(under, time)
+        return found
+
+    low, high = 0.0, guess
+    for _ in range(60):
+        if beyond(high) >= 0:
+            break
+        low, high = high, high * 1.6
+    between(beyond, low or high / 2, high, 2e-5)
+    for _ in range(26):
+        middle = (low + high) / 2
+        if middle >= over or (middle > under and beyond(middle) >= 0):
+            high = middle
+        else:
+            low = middle
+        if high - low <= 1e-4 * high:
+            break
+    return high
 
 
 def _lower_gamma(shape: float, x: float, close: float = 1e-12) -> float:

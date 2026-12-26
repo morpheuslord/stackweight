@@ -366,7 +366,8 @@ class Scaler:
     def paid(self) -> float:
         """Instances paid for: wanted, still finishing their requests, or waiting in a pool."""
         beside = self._pool.paid if self._pool is not None else 0.0
-        return self.wanted + sum(n for _, n in self._leaving) + beside
+        leaving = sum(n for _, n in self._leaving) if self._leaving else 0
+        return self.wanted + leaving + beside
 
     def bill(self, now: float) -> tuple[float, float]:
         """Return what is paid for since the last call: the most at a moment, and the sum.
@@ -381,7 +382,9 @@ class Scaler:
         """Pay for the instances there are until a moment."""
         begin = self._bill.until
         beside = self._pool.paid if self._pool is not None else 0.0
-        gone = math.fsum(max(min(ends, now) - begin, 0.0) * n for ends, n in self._leaving)
+        gone = 0.0
+        if self._leaving:
+            gone = math.fsum(max(min(ends, now) - begin, 0.0) * n for ends, n in self._leaving)
         self._bill.most = max(self._bill.most, self.paid)
         if self._bill.pay(now, self.wanted + beside, gone):
             while self._leaving and self._leaving[0][0] <= now:
@@ -675,7 +678,7 @@ class Scaler:
         Who joins at that very moment does not count yet, as nobody has seen it.
         """
         joined = [x for x in self._launching if x[0] < now - _SMALL]
-        ready = self.ready + sum(n for _, _, n in joined)
+        ready = self.ready + sum([n for _, _, n in joined])
         # Before the first instance serves, what waits is counted as if one had it.
         counted = min(self.wanted, 1.0)
         if self.ready > 0:

@@ -19,7 +19,7 @@ import cmath
 import math
 from dataclasses import dataclass
 from functools import lru_cache
-from typing import Final
+from typing import Final, NamedTuple
 
 from stackweight.timeline.distribution import Transform, gamma_quantile, gamma_share
 
@@ -103,8 +103,7 @@ def _spare(chance: float, servers: int) -> float:
     return float(chance ** (1 / (math.sqrt(2 * (servers + 1)) - 1)))
 
 
-@dataclass(frozen=True, slots=True)
-class Shared:
+class Shared(NamedTuple):
     """The time of work on a shared CPU, by size of the work.
 
     Attributes:

@@ -314,6 +314,11 @@ def _side_by_side(model: LoadModel) -> dict[int, list[int]]:
     return out
 
 
+def _at_work(model: LoadModel) -> list[set[int]]:
+    """Return the actions that each pool works on."""
+    return [{a for s in pool.stations for a in model.stations[s].work} for pool in model.pools]
+
+
 def _changes(model: LoadModel, station: int) -> bool:
     found = model.stations[station]
     return found.autoscale is not None or found.grows is not None
@@ -535,6 +540,10 @@ class _Simulation:
             for found in parts_of(model).values()
         ]
         self.division = Division(model)
+        self.works_on = [
+            [i for i, a in enumerate(model.actions) if a.handler == p or i in at_work]
+            for p, at_work in enumerate(_at_work(model))
+        ]
         self.shapes: dict[tuple[int, int, int], list[float]] = {}
 
     def _room(self, p: int, pool: Pool) -> Room | None:
@@ -977,11 +986,7 @@ class _Simulation:
 
     def _arriving(self, p: int, offered: Sequence[float]) -> float:
         """Return the events a second that a pool handles or works on."""
-        at_work = {a for s in self.model.pools[p].stations for a in self.model.stations[s].work}
-        return sum(
-            rate for i, rate in enumerate(offered)
-            if self.model.actions[i].handler == p or i in at_work
-        )  # fmt: skip
+        return sum([offered[i] for i in self.works_on[p]])
 
     def _cut_off(self, outcome: Outcome, step: float) -> None:
         """Fail the requests that take longer than an instance waits for them when it leaves.
