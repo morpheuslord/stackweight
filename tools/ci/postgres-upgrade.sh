@@ -29,6 +29,7 @@ project=stackweight-postgres-upgrade
 postgres_16="$(sed -n 's/^ *image: \(postgres:16-.*\)$/\1/p' "$root/deploy/compose/compose.yaml")"
 email=upgrade@example.com
 password="upgrade-$(LC_ALL=C tr -dc 'A-Za-z0-9' </dev/urandom | head -c 24)"
+fernet_key="$(head -c 32 /dev/urandom | base64 | tr '+/' '-_')"
 
 say() { printf '\n== %s: %s\n' "$setup" "$*"; }
 fail() {
@@ -110,7 +111,7 @@ STACKWEIGHT_VERSION=postgres-upgrade-$version
 POSTGRES_DIR=./data/postgres
 POSTGRES_PASSWORD=$(printf '%s' "$password" | tr -dc 'A-Za-z0-9')
 REDIS_PASSWORD=$(printf '%s' "$password" | tr -dc 'A-Za-z0-9')
-SECRET_KEY_ENCRYPTION=MDEyMzQ1Njc4OTAxMjM0NTY3ODkwMTIzNDU2Nzg5MDE=
+SECRET_KEY_ENCRYPTION=$fernet_key
 CLOUDFLARE_TUNNEL_TOKEN=unused
 ENV
   done

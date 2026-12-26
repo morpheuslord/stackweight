@@ -133,7 +133,7 @@ files. Bringing the data along is one extra start. It makes a backup, loads it i
 checks that every table has as many rows as before. Your old data is only read, so you can
 [go back](#roll-back).
 
-It needs free disk space of about 1.3 times the size of the old database, plus 1 GB. Without it, or when
+It needs free disk space of about 1.5 times the size of the old database, plus 1 GB. Without it, or when
 anything else goes wrong, it stops, says why, and has changed nothing.
 
 #### With Docker Compose

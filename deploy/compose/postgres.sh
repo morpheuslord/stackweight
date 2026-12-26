@@ -57,7 +57,7 @@ serve() {
   chmod 644 /tmp/hba.conf
   as_postgres pg_ctl --pgdata="$1" --wait --timeout=600 --silent --log=/tmp/server.log \
     --options="-c listen_addresses='' -c unix_socket_directories=/tmp -c hba_file=/tmp/hba.conf \
-      -c maintenance_work_mem=256MB -c max_wal_size=4GB" start || {
+      -c maintenance_work_mem=256MB" start || {
     cat /tmp/server.log >&2
     return 1
   }
@@ -94,7 +94,7 @@ Go back to the version you had, start it, stop it again with \"docker compose st
   rm -rf "${work:?}/copy" "${work:?}/old-state"
 
   size="$(du -sk "$old" | cut -f1)"
-  need=$((size * 13 / 10 + 1048576))
+  need=$((size * 3 / 2 + 1048576))
   free="$(df -Pk "$new" | awk 'NR == 2 { print $4 }')"
   [ "$free" -ge "$need" ] ||
     fail "The upgrade needs $((need / 1048576 + 1)) GB of free disk space for the new data, and there are $((free / 1048576)) GB."
