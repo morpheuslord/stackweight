@@ -615,6 +615,13 @@ class Scaler:
         settled = due + rule.settles if rule.settles and rule.metric == "cpu" else -math.inf
         return max(warm if warm > due else -math.inf, settled)
 
+    @property
+    def is_moving(self) -> bool:
+        """Whether instances start, or a rule is about to add some."""
+        if self._launching or abs(self.wanted - self.ready) > _SMALL:
+            return True
+        return self.wanted < self.bounds[1] and any(t.over > 0 for t in self._followed)
+
     def _is_cold(self, joined: tuple[float, float, float]) -> bool:
         due, begun, _ = joined
         return any(self._counts_from(r, due, begun) > self._now for r in (self.rule, *self.rules))

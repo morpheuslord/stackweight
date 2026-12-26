@@ -28,6 +28,7 @@ from stackweight.timeline.distribution import (
     time_quantiles,
 )
 from stackweight.timeline.facts import value_of
+from stackweight.timeline.finer import CALM_S, MOVING_S, Rows, join_parts, rows_of
 from stackweight.timeline.hits import halves_of
 from stackweight.timeline.leaving import Leaving, blind, longer_than
 from stackweight.timeline.model import LoadModel, Pool
@@ -52,6 +53,8 @@ _SETTLE_STEPS: Final = 600
 _LEARNS: Final = 3
 """Times a profile is played before the one that counts when a group forecasts its load. A day in
 which the group was too small teaches less than there was to do, the next one more."""
+_TURNS: Final = 0.05
+"""By how much the load has to change within a part for it to be played in shorter ones."""
 _FINER: Final = 0.1
 """While a cache fills, a step is at most this part of how far it has filled."""
 _FINEST: Final = 40
@@ -393,6 +396,7 @@ class _Simulation:
         self.retries = model.clients.retries
         self.trying = Retries(len(model.actions), self.retries, model.clients.backoff)
         self.last: tuple[list[float], Outcome] | None = None
+        self.before: tuple[float, ...] = ()
         self.recorded: list[tuple[tuple[float, ...], tuple[float, ...]] | None]
         self.recorded = [None] * len(model.actions)
         self.beside = _side_by_side(model)
@@ -415,6 +419,32 @@ class _Simulation:
         return None
 
     # One step ---------------------------------------------------------------------------------
+
+    def play(self, now: float, step: float, rows: Rows, series: Series | None) -> None:
+        """Play a step, in parts where a group scales and the step is long.
+
+        Args:
+            now: When it starts.
+            step: Its length.
+            rows: The multipliers within it, each for an equal part.
+            series: Where its figures go.
+        """
+        groups = [*self.scalers.values(), *self.tables.values()]
+        each, at = step / len(rows), 0
+        lengths: list[float] = []
+        calm, quick = (max(1, int(most / each + 1e-6)) for most in (CALM_S, MOVING_S))
+        while at < len(rows):
+            part = rows[at : at + calm] if groups else rows
+            if groups and (any(s.is_moving for s in groups) or _turns(self.before, part)):
+                part = part[:quick]
+            count = len(part)
+            row = part[0] if count == 1 else [math.fsum(c) / count for c in zip(*part, strict=True)]
+            self.advance(now + at * each, count * each, row, series)
+            lengths.append(count * each)
+            at += count
+            self.before = part[-1]
+        if series is not None and len(lengths) > 1:
+            join_parts(series, lengths)
 
     def advance(
         self, now: float, step: float, multipliers: Sequence[float], series: Series | None
@@ -972,6 +1002,13 @@ class _Simulation:
         return list(accumulate((a * b for a, b in zip(found, off, strict=True)), max))
 
 
+def _turns(before: Sequence[float], rows: Rows) -> bool:
+    """Whether the load of a part is another one than before."""
+    return bool(before) and any(
+        abs(a - b) > _TURNS * max(a, b) for row in rows for a, b in zip(row, before, strict=True)
+    )
+
+
 def _unlike(parts: Sequence[Part]) -> tuple[float, str]:
     """Return the load of the busiest instance over the average one, and why it has more."""
     count = sum(part.count for part in parts)
@@ -1022,24 +1059,25 @@ def simulate(
     table = [list(row) for row in zip(*(c.values for c in curves), strict=True)] if curves else []
     if not table:
         table = [[] for _ in range(count)]
+    rows = [rows_of(curves, n) for n in range(count)]
     _credits_at_rest(run, table if curve.repeats else table[:1])
     events, cold = run.happenings, run.cold_cache
     run.happenings, run.cold_cache = (), None
     if turns:
         for n in range(-before * count, 0):
-            run.advance(n * step, step, table[n % count], None)
+            run.play(n * step, step, rows[n % count], None)
     else:
         quiet = max(step, _SETTLE_S / _SETTLE_STEPS)
         steps = round(_SETTLE_S / quiet)
         for n in range(steps):
-            run.advance((n - steps) * quiet, quiet, table[0], None)
+            run.advance((n - steps) * quiet, quiet, rows[0][0], None)
     run.happenings, run.cold_cache = events, cold
     series = Series.of(model)
     for scaler in [*run.scalers.values(), *run.tables.values()]:
         scaler.changes.clear()
     times = [n * step for n in range(count)]
     for n in range(count):
-        run.advance(times[n], step, table[n], series)
+        run.play(times[n], step, rows[n], series)
     for p in run.holding:
         _wait_for_the_first(series, p, run.signals.here[p], step)
     look_ahead(model, series, step)
