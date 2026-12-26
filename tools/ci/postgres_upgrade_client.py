@@ -85,5 +85,4 @@ def read(session: Session) -> None:
 
 
 if __name__ == "__main__":
-    action, email, password = sys.argv[1:]
-    {"make": make, "read": read}[action](Session(email, password))
+    {"make": make, "read": read}[sys.argv[1]](Session(sys.argv[2], sys.argv[3]))
