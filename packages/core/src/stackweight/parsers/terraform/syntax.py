@@ -3,6 +3,9 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import Literal as OneOf
+
+type SplatTakes = OneOf["all", "names", "none"]
 
 
 @dataclass(frozen=True, slots=True)
@@ -42,10 +45,18 @@ class SplatItem:
 
 @dataclass(frozen=True, slots=True)
 class Splat:
-    """``source[*]<body>``: ``body`` is applied to each element (``SplatItem``)."""
+    """``source[*]<body>``: ``body`` is applied to each element (``SplatItem``).
+
+    Attributes:
+        source: what is iterated.
+        body: what is read from each element.
+        takes: which steps written after it still belong to ``body``: all of them for ``[*]``,
+            only ``.name`` for the older ``.*``, none for a splat in parentheses.
+    """
 
     source: Node
     body: Node
+    takes: SplatTakes = "all"
 
 
 @dataclass(frozen=True, slots=True)
