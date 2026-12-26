@@ -135,7 +135,7 @@ def load_tfvars(path: Path) -> dict[str, Any]:
         LarkError: when an HCL tfvars file has a syntax error.
         ValueError: when a JSON tfvars file is not valid JSON.
     """
-    text = path.read_text(encoding="utf-8")
+    text = path.read_text(encoding="utf-8-sig")
     if path.name.endswith(".json"):
         data = load_json(text)
         return {k: _json_value(v) for k, v in data.items() if k != "//"}
@@ -161,7 +161,7 @@ def _is_config_file(name: str) -> bool:
 
 def _load_file(file: Path, rel: str, config: ModuleConfig) -> list[RawBlock] | None:
     try:
-        text = file.read_text(encoding="utf-8")
+        text = file.read_text(encoding="utf-8-sig")
     except (UnicodeDecodeError, OSError) as exc:
         config.warnings.append(
             StackWarning(code="unreadable_file", message=str(exc), origin=Origin(file=rel))

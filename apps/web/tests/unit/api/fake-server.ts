@@ -61,6 +61,9 @@ export const USER = {
   totp_enabled: false,
 };
 
+/** GET /auth/me: the user, and whether a second factor has to be set up first. */
+export const ME = { ...USER, mfa_enrolment_required: false };
+
 export const SESSION = { user: USER, csrf_token: "tok", mfa_enrolment_required: false };
 
 export const ORG = { id: "org-1", slug: "atlas", name: "Atlas", role: "owner" };

@@ -18,6 +18,7 @@ once per breakage and logs how the processes ended.
 
 from __future__ import annotations
 
+import functools
 import logging
 import multiprocessing
 import os
@@ -77,6 +78,30 @@ def init_worker(settings: Settings) -> None:
         collect_rarely()
 
 
+def sendable[**P, T](call: Callable[P, T]) -> Callable[P, T]:
+    """Make sure an error raised in a pool process can reach the API process.
+
+    An exception crosses over as its class and arguments. When the class cannot be made from
+    them again, Python takes the whole pool for broken and stops every process, along with the
+    evaluations of everybody else. Such an error is sent as a plain :class:`RuntimeError`.
+    """
+
+    @functools.wraps(call)
+    def run(*args: P.args, **kwargs: P.kwargs) -> T:
+        try:
+            return call(*args, **kwargs)
+        except Exception as exc:
+            try:
+                type(exc)(*exc.args)
+            except Exception:  # whatever keeps it from being made again
+                msg = f"{type(exc).__name__}: {exc}"
+                raise RuntimeError(msg) from exc
+            raise
+
+    return run
+
+
+@sendable
 def evaluate_in_worker(
     stack: ParsedStack,
     spec: ScenarioSpec,
@@ -107,6 +132,7 @@ def evaluate_in_worker(
     )
 
 
+@sendable
 def suggest_in_worker(
     stack: ParsedStack,
     spec: ScenarioSpec,
@@ -130,6 +156,7 @@ def suggest_in_worker(
     )
 
 
+@sendable
 def explain_in_worker(before: RecordedVersion, after: RecordedVersion, same_inputs: bool) -> Change:
     """Compare two versions with this process's evaluator.
 

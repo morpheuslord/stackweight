@@ -8,7 +8,7 @@ from concurrent.futures import ProcessPoolExecutor
 from concurrent.futures.process import BrokenProcessPool
 
 import pytest
-from server_support.crash import answer, crash
+from server_support.crash import answer, crash, misfit, refuse
 
 from stackweight_server.evaluation.store import EngineStopped, Evaluations
 from stackweight_server.evaluation.worker import EvaluationPool, exit_description
@@ -40,6 +40,18 @@ def test_recover_replaces_a_broken_executor_once(
     assert not pool.broken
     assert "exited with code 137" in caplog.text
     assert pool.submit(answer, 2).result(timeout=60) == 2
+
+
+def test_an_error_of_one_evaluation_leaves_the_pool_alone(pool: EvaluationPool) -> None:
+    before = pool.current
+    # Python cannot make a DefinitionError again from its message, so it goes over as text.
+    with pytest.raises(RuntimeError, match=r"DefinitionError: driver_values\.x: no such driver"):
+        pool.submit(misfit).result(timeout=60)
+    with pytest.raises(ValueError, match="no"):
+        pool.submit(refuse).result(timeout=60)
+    assert pool.submit(answer, 4).result(timeout=60) == 4
+    assert pool.current is before
+    assert not pool.broken
 
 
 def test_exit_description() -> None:

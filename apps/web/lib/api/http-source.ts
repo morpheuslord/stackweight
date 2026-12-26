@@ -295,6 +295,7 @@ export function createHttpSource(client: ApiClient, options: WorkspaceOptions = 
     me: async (): Promise<Me> => {
       const user = await unwrap(client.GET("/api/v1/auth/me"));
       let list: Org[] = [];
+      // A session that began while a second factor was missing may only set one up.
       let enrolmentRequired = false;
       try {
         list = await orgs();
@@ -311,7 +312,7 @@ export function createHttpSource(client: ApiClient, options: WorkspaceOptions = 
         name,
         initials: initialsOf(name),
         orgs: list,
-        mfa_enrolment_required: enrolmentRequired,
+        mfa_enrolment_required: enrolmentRequired || user.mfa_enrolment_required,
       };
     },
     changePassword: (currentPassword, newPassword) =>

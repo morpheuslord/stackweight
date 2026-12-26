@@ -201,3 +201,26 @@ async def test_org_require_mfa_blocks_unenrolled_user(app: FastAPI) -> None:
             json={"current_password": PASSWORD, "new_password": "another long secret"},
         )
         assert allowed.status_code == 200
+
+
+async def test_an_org_that_starts_to_require_mfa_leads_signed_in_users_to_the_set_up(
+    app: FastAPI,
+) -> None:
+    user = await make_user(app, "ada@example.com", password=PASSWORD)
+    async with services(app).sessionmaker() as db:
+        orgs = OrgRepository(db)
+        org = await orgs.add("Easy", "easy", {})
+        await orgs.add_member(org.id, user.id, OrgRole.OWNER)
+        await db.commit()
+        easy = org.id
+    async with client_for(app) as http:
+        login = await _login(http, "ada@example.com")
+        http.headers["X-CSRF-Token"] = login.json()["csrf_token"]
+        assert (await http.get("/api/v1/auth/me")).json()["mfa_enrolment_required"] is False
+        changed = await http.patch(f"/api/v1/orgs/{easy}", json={"settings": {"require_mfa": True}})
+        assert changed.status_code == 200, changed.text
+        assert (await http.get("/api/v1/auth/me")).json()["mfa_enrolment_required"] is True
+        assert (await http.get(f"/api/v1/orgs/{easy}")).status_code == 403
+        await _enrol(app, http)
+        assert (await http.get("/api/v1/auth/me")).json()["mfa_enrolment_required"] is False
+        assert (await http.get(f"/api/v1/orgs/{easy}")).status_code == 200

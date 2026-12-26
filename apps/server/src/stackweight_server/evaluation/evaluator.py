@@ -29,6 +29,7 @@ from stackweight.benchmarks.source import BenchmarkSource, LayeredBenchmarks, Li
 from stackweight.catalog import Catalog
 from stackweight.estimate.adjustments import PricingAdjustments
 from stackweight.estimate.model import Estimate, ResourceState
+from stackweight.expr.errors import ExpressionError
 from stackweight.history.copies import copy_definitions
 from stackweight.history.model import Change
 from stackweight.history.system import copy_stack
@@ -62,6 +63,10 @@ NO_DEFINITIONS = (
 NO_LOAD_FOR_CLASSES = (
     "The project has no load definitions, so there is no load to compare classes against."
 )
+
+
+MISFITS = (ScenarioError, DefinitionError, ExpressionError)
+"""What the engines raise when a scenario, a definition and a stack do not fit together."""
 
 
 class EvaluationInputError(Exception):
@@ -218,6 +223,27 @@ def _ignored_note(ignored: Sequence[str]) -> list[str]:
     return [f"Changes for addresses this scan does not hold were ignored: {shown}{more}."]
 
 
+def _with_known_drivers(
+    scenario: ScenarioSpec, definitions: CompiledDefinitions | None
+) -> tuple[ScenarioSpec, list[str]]:
+    """Drop the values of drivers that the load definition does not have, and note them.
+
+    A stored scenario may name a driver that a later version of the definition renamed or
+    removed, and the definitions page sends drivers that were not saved yet.
+    """
+    if definitions is None:
+        return scenario, []
+    given = scenario.load_inputs.driver_values
+    stray = sorted(given.keys() - definitions.doc.drivers.keys())
+    if not stray:
+        return scenario, []
+    kept = {name: value for name, value in given.items() if name not in stray}
+    inputs = scenario.load_inputs.model_copy(update={"driver_values": kept})
+    shown = ", ".join(stray[:10]) + (f" and {len(stray) - 10} more" if len(stray) > 10 else "")
+    note = f"Values for drivers the load definition does not have were ignored: {shown}."
+    return scenario.model_copy(update={"load_inputs": inputs}), [note]
+
+
 class CoreScenarioEvaluator:
     """The core evaluator facade behind the server's protocol.
 
@@ -264,12 +290,13 @@ class CoreScenarioEvaluator:
                 does not compile.
         """
         stack = apply_default_regions(stack, inputs.default_regions)
-        core, ignored = to_core_scenario(stack, scenario, adjustments)
         definitions = (
             compiled_definitions(inputs.definitions_source)
             if inputs.definitions_source is not None
             else None
         )
+        scenario, driver_notes = _with_known_drivers(scenario, definitions)
+        core, ignored = to_core_scenario(stack, scenario, adjustments)
         if inputs.copy_name:
             if definitions is not None:
                 definitions = copy_definitions(stack, inputs.copy_name, definitions)
@@ -294,12 +321,12 @@ class CoreScenarioEvaluator:
                 progress=progress,
                 on_partial_sweep=sink,
             )
-        except ScenarioError as exc:
+        except MISFITS as exc:
             raise EvaluationInputError(str(exc)) from exc
         finally:
             if prices is not self._prices and isinstance(prices, DatedPrices):
                 prices.close()
-        notes = _ignored_note(ignored)
+        notes = _ignored_note(ignored) + driver_notes
         if definitions is None:
             notes.append(NO_DEFINITIONS)
         return EvaluationOutput(
@@ -355,14 +382,14 @@ class CoreScenarioEvaluator:
         if prices is not self._prices or library is not self._library:
             evaluator = Evaluator(self._catalog, prices, library)
         stack = apply_default_regions(version.stack, version.inputs.default_regions)
-        # Scans are compared under the baseline of each, as the command line does it.
-        scenario, _ = to_core_scenario(
-            stack, version.scenario, version.adjustments, name="baseline"
-        )
         source, output = version.inputs.definitions_source, version.output
+        definitions = compiled_definitions(source) if source is not None else None
+        # Scans are compared under the baseline of each, as the command line does it.
+        spec, _ = _with_known_drivers(version.scenario, definitions)
+        scenario, _ = to_core_scenario(stack, spec, version.adjustments, name="baseline")
         side = engine.Version(
             stack=stack,
-            definitions=compiled_definitions(source) if source is not None else None,
+            definitions=definitions,
             scenario=scenario,
             evaluator=evaluator,
             evaluation=engine.stored(output.estimate, output.load) if output is not None else None,
@@ -397,7 +424,7 @@ class CoreScenarioEvaluator:
                 lost_prices=(old[2], new[2]),
                 progress=progress,
             )
-        except (ScenarioError, DefinitionError) as exc:
+        except MISFITS as exc:
             raise EvaluationInputError(str(exc)) from exc
         finally:
             for _, prices, _ in (old, new):
@@ -428,12 +455,13 @@ def _suggest(
     dimension: str | None,
     target: float,
 ) -> ClassSuggestion:
+    scenario, _ = _with_known_drivers(scenario, definitions)
     core, _ = to_core_scenario(stack, scenario, adjustments)
     try:
         return evaluator.suggest_class(
             stack, core, definitions, address, dimension=dimension, target=target
         )
-    except ScenarioError as exc:
+    except MISFITS as exc:
         raise EvaluationInputError(str(exc)) from exc
 
 
