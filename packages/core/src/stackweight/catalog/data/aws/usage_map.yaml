@@ -436,6 +436,14 @@
   dimension: cpu_ms_per_s
   usage_key: cpu_ms_per_s
   factor: 1
+- type: aws_db_instance
+  dimension: cpu_ms_per_s
+  usage_key: cpu_ms_per_s
+  factor: 1
+- type: aws_rds_cluster_instance
+  dimension: cpu_ms_per_s
+  usage_key: cpu_ms_per_s
+  factor: 1
 - type: aws_autoscaling_group
   dimension: cpu_ms_per_s
   usage_key: cpu_ms_per_s

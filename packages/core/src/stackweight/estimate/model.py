@@ -15,6 +15,7 @@ from typing import Annotated, Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 from stackweight.kubernetes.model import ClusterFit
+from stackweight.models.left_out import LeftOut
 from stackweight.models.values import Source, Unknown
 from stackweight.pricing.money import Amount
 
@@ -189,6 +190,9 @@ class Coverage(_Model):
             there are none.
         partly_priced: Resources counted as priced that have a charge without a price.
         charges_without_price: Those charges, which the total leaves out.
+        left_out: What the code asks for that is no resource of the stack: a module or template
+            that is not there, a file that cannot be read, a type nobody here knows. Each counts
+            as one thing without a price.
     """
 
     counts: dict[ResourceState, int]
@@ -196,6 +200,7 @@ class Coverage(_Model):
     score: float
     partly_priced: int = 0
     charges_without_price: int = 0
+    left_out: list[LeftOut] = []
 
 
 class Totals(_Model):

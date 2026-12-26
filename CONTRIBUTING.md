@@ -140,6 +140,8 @@ Documentation: `NO_MKDOCS_2_WARNING=1 uv run --group docs mkdocs build --strict`
 - Keep pull requests focused and describe what changed and how you tested it.
 - CI must pass: lint, type checks, tests with coverage floors, and the security scans.
 - A maintainer reviews every pull request before it is merged.
+- Changes to code go to `main` through a pull request, the maintainer's own too, and only when every
+  check on it is green. Small corrections to the docs may go there directly.
 
 ## Code of conduct
 

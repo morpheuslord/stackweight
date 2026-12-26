@@ -61,6 +61,32 @@ def test_fetch_failure_exits_1_and_writes_nothing(tmp_path: Path) -> None:
 
 
 @respx.mock
+def test_a_misspelt_region_is_no_success(tmp_path: Path) -> None:
+    """The prices outside any region are there whatever was asked for."""
+    s3 = "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonS3"
+    index = {
+        "regions": {
+            "aws-other": {"currentVersionUrl": "/offers/v1.0/aws/AmazonS3/1/aws-other/index.json"}
+        }
+    }
+    respx.get(f"{s3}/current/region_index.json").mock(return_value=httpx.Response(200, json=index))
+    respx.get(f"{s3}/1/aws-other/index.csv").mock(
+        return_value=httpx.Response(
+            200, content=(RECORDED / "aws/AmazonEC2-us-east-1.csv").read_bytes()
+        )
+    )
+    out = tmp_path / "aws.jsonl.gz"
+    given = ("fetch", "aws", "--service", "AmazonS3", "--out", str(out), "--region")
+    result = run(*given, "eu-wst-1")
+    assert result.exit_code == 1
+    assert "aws has no prices in a region called eu-wst-1; did you mean eu-west-1?" in result.output
+    assert list(tmp_path.iterdir()) == []
+    result = run(*given, "eu-west-1")
+    assert result.exit_code == 0
+    assert "these services have no prices of their own in eu-west-1" in result.output
+
+
+@respx.mock
 def test_fetch_with_no_rows_exits_1(tmp_path: Path) -> None:
     respx.get(f"{AWS}/current/region_index.json").mock(
         return_value=httpx.Response(200, content=(RECORDED / "aws/region_index.json").read_bytes())
@@ -165,7 +191,7 @@ def test_verify_good_and_bad(tmp_path: Path) -> None:
     result = run("verify", str(good))
     assert result.exit_code == 0, result.output
     assert "provider aws" in result.output
-    assert "23 rows" in result.output
+    assert "24 rows" in result.output
     assert "regions: eu-west-1" in result.output
     assert "AmazonEC2" in result.output
     bad = tmp_path / "bad.jsonl.gz"

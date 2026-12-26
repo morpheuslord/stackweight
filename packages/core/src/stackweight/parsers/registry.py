@@ -57,6 +57,7 @@ from stackweight.models.parsed_stack import (
 )
 from stackweight.models.resource import Resource, with_region_code
 from stackweight.models.values import AttrValue, JSONValue
+from stackweight.parsers.ansible.files import walk_files
 from stackweight.parsers.ansible.parser import AnsibleParser
 from stackweight.parsers.ansible.templating import AFTER_APPLY
 from stackweight.parsers.base import (
@@ -70,6 +71,7 @@ from stackweight.parsers.base import (
 from stackweight.parsers.errors import StackNotFound
 from stackweight.parsers.terraform.parser import TerraformParser
 from stackweight.version import __version__
+from stackweight.yamlsafe import MAX_YAML_BYTES
 
 ANSIBLE_PREFIX = "ansible."
 """Every Ansible address starts with this."""
@@ -239,6 +241,7 @@ class StackParser:
         late = [
             *repeated_workloads(merged.resources),
             *_clusters_nowhere(merged, inventory, options),
+            *_unused_extra_vars(base, inventory, options),
         ]
         if late:
             merged = merged.model_copy(update={"warnings": [*merged.warnings, *late]})
@@ -435,6 +438,26 @@ def _really_unused(parts: list[RootParse], options: ParseOptions) -> list[RootPa
         stack = part.stack.model_copy(update={"warnings": kept})
         out.append(RootParse(stack, part.files_parsed, part.secrets))
     return out
+
+
+def _unused_extra_vars(
+    base: Path, inventory: StackInventory, options: ParseOptions
+) -> list[StackWarning]:
+    """Warn about each extra var whose name no file of the playbooks has in it.
+
+    Playbooks declare no variables, so a name that is written nowhere is the only sure sign of a
+    slip of the pen.
+    """
+    left = {n: re.compile(rf"(?<![\w]){re.escape(n)}(?![\w])") for n in options.extra_vars}
+    for root in inventory.ansible_roots if left else ():
+        for path in walk_files(base / root, skip={".git"}):
+            if not left:
+                break
+            if path.is_symlink() or path.stat().st_size > MAX_YAML_BYTES:
+                continue
+            text = path.read_text(encoding="utf-8", errors="ignore")
+            left = {n: word for n, word in left.items() if not word.search(text)}
+    return [StackWarning(code=UNUSED_VALUE, message=unused_value(name)) for name in left]
 
 
 def _framework_options(

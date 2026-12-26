@@ -18,6 +18,7 @@ from stackweight.catalog.schema import (
     FreeTypes,
     HiddenRule,
 )
+from stackweight.models.left_out import LeftOut
 from stackweight.models.resource import Placement, Resource
 from stackweight.models.values import AttrValue, Source
 from stackweight.pricing.matcher import filters_match
@@ -71,6 +72,10 @@ class SimpleGraph:
     @property
     def resources(self) -> dict[str, Resource]:
         return {r.address: r for r in self.items}
+
+    @property
+    def left_out(self) -> list[LeftOut]:
+        return []
 
     def zone_of(self, address: str) -> str | None:
         value = self.resources[address].placement.zone

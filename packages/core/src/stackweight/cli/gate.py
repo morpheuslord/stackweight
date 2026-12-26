@@ -206,7 +206,7 @@ def figures_of(change: Change) -> Figures:
         if change.before.coverage > 0 or change.before.resources == 0
         else None,
         users_before=scene.before.holds_users if scene is not None else None,
-        unpriced=change.after.unpriced,
+        unpriced=[*change.after.unpriced, *change.after.left_out],
     )
 
 

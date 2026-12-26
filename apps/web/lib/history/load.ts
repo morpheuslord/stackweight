@@ -20,27 +20,36 @@ export interface LimitPair {
   after: Limit | null;
 }
 
+const bare = (address: string) => address.replace(/\[[^\]]*\]$/, "");
+
+/** The resources a limit is about, without their index: servers that share a job are one part. */
+const partsOf = (l: Pick<Limit, "address" | "members">): string[] =>
+  (l.members?.length ? l.members : [l.address]).map(bare);
+
+/** Whether two limits are the same one, of a group that may have got or lost a member. */
+function sameLimit(a: Limit, b: Limit): boolean {
+  const parts = new Set(partsOf(a));
+  return a.dimension === b.dimension && partsOf(b).some((p) => parts.has(p));
+}
+
 /** Both sides of every limit, the fullest on either side first. */
 export function limitPairs(scene: Pick<LoadScene, "before" | "after">): LimitPair[] {
-  const out = new Map<string, LimitPair>();
-  for (const [side, cap] of [
-    ["before", scene.before],
-    ["after", scene.after],
-  ] as const)
-    for (const l of cap.limits) {
-      const key = keyOf(l);
-      const have = out.get(key) ?? {
-        key,
-        label: l.label,
-        title: l.title,
-        address: l.address,
-        before: null,
-        after: null,
-      };
-      out.set(key, { ...have, [side]: l });
-    }
+  const pair = (shown: Limit, before: Limit | null, after: Limit | null): LimitPair => ({
+    key: `${before ? keyOf(before) : ""} ${after ? keyOf(after) : ""}`,
+    label: shown.label,
+    title: shown.title,
+    address: shown.address,
+    before,
+    after,
+  });
+  const out = scene.before.limits.flatMap((l) => {
+    const now = scene.after.limits.filter((x) => sameLimit(l, x));
+    return now.length ? now.map((x) => pair(x, l, x)) : [pair(l, l, null)];
+  });
+  for (const l of scene.after.limits)
+    if (!scene.before.limits.some((x) => sameLimit(x, l))) out.push(pair(l, null, l));
   const top = (p: LimitPair) => Math.max(p.before?.used ?? 0, p.after?.used ?? 0);
-  return [...out.values()].sort((a, b) => top(b) - top(a));
+  return out.sort((a, b) => top(b) - top(a));
 }
 
 export interface Stair {
@@ -53,8 +62,8 @@ export interface Stair {
 export function stairs(scene: LoadScene): Stair[] {
   const now = new Map(scene.before.limits.map((l) => [keyOf(l), l]));
   return scene.fixes.map((fix) => {
-    const kept = new Set(fix.after.map(keyOf));
-    for (const l of fix.before) if (!kept.has(keyOf(l))) now.delete(keyOf(l));
+    for (const l of [...fix.before, ...fix.after])
+      for (const [key, was] of now) if (sameLimit(was, l)) now.delete(key);
     for (const l of fix.after) now.set(keyOf(l), l);
     const worst = [...now.values()].sort((a, b) => b.used - a.used)[0] ?? null;
     return { fix, worst };
@@ -68,11 +77,13 @@ export function covers(limit: string, address: string): boolean {
   return limit === address || (address.startsWith(group) && !address.includes("#"));
 }
 
+/** Whether a limit belongs to a resource, by itself or as one of the group it is about. */
+export const isAbout = (l: Pick<Limit, "address" | "members">, address: string): boolean =>
+  covers(l.address, address) || (l.members ?? []).some((m) => covers(m, address));
+
 /** The fullest limit of one resource. */
 export function limitFor(cap: Capacity, address: string): Limit | null {
-  return (
-    cap.limits.filter((l) => covers(l.address, address)).sort((a, b) => b.used - a.used)[0] ?? null
-  );
+  return cap.limits.filter((l) => isAbout(l, address)).sort((a, b) => b.used - a.used)[0] ?? null;
 }
 
 const hour = (h: number) => `${String(h % 24).padStart(2, "0")}:00`;

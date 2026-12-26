@@ -142,3 +142,140 @@ def test_an_action_followed_through_the_system(prices: list[str]) -> None:
     wrong = run("load", *given, "--follow", "nothing")
     assert wrong.exit_code == 1
     assert "there are: view_photo, share_photo, resize_photo" in " ".join(wrong.stderr.split())
+
+
+def test_what_has_no_price_is_not_called_no_change(prices: list[str], tmp_path: Path) -> None:
+    server = (
+        'provider "aws" { region = "ap-south-1" }\n'
+        'resource "aws_instance" "api" {\n  ami = "ami-1"\n  instance_type = "m6i.large"\n}\n'
+    )
+    stream = 'resource "aws_kinesis_stream" "events" {\n  name = "events"\n  shard_count = 2\n}\n'
+    for name, code in (("before", server), ("after", server + stream)):
+        (tmp_path / name).mkdir()
+        (tmp_path / name / "main.tf").write_text(code, encoding="utf-8")
+    result = run("compare", tmp_path / "before", tmp_path / "after", *prices)
+    first, second, *rest = result.stdout.splitlines()
+    assert first.startswith("cost not known: events has no known price ($")
+    assert second == "events has no known price, so nobody can say what that costs."
+    assert not any("no change" in line or "0.00  together" in line for line in rest)
+    assert (
+        "the aws price file has no prices of AmazonKinesis, so 1 charge is not in the total; "
+        "add --service AmazonKinesis to stackweight prices fetch aws"
+    ) in result.stderr
+    found = json.loads(
+        run("compare", tmp_path / "before", tmp_path / "after", *prices, "--format", "json").stdout
+    )
+    assert found["not_known"] == ["events"]
+    assert found["missing_prices"] == [
+        {
+            "provider": "aws",
+            "service": "AmazonKinesis",
+            "charges": 1,
+            "fetch": "stackweight prices fetch aws --service AmazonKinesis",
+        }
+    ]
+    markdown = run(
+        "compare", tmp_path / "before", tmp_path / "after", *prices, "--format", "markdown"
+    )
+    assert markdown.stdout.startswith("### Cost and load: cost not known: events")
+
+
+def _servers(at: Path, sizes: dict[str, str]) -> Path:
+    at.mkdir()
+    blocks = [
+        f'resource "aws_instance" "{name}" {{\n  ami = "ami-1"\n  instance_type = "{size}"\n}}\n'
+        for name, size in sizes.items()
+    ]
+    head = 'provider "aws" { region = "ap-south-1" }\n'
+    (at / "main.tf").write_text(head + "".join(blocks), encoding="utf-8")
+    return at
+
+
+SHARED_WORK = """\
+version: 1
+drivers:
+  users: {kind: count, value: 200000}
+  views: {kind: rate, value: 200, per: users, every: day}
+actions:
+  view:
+    rate: "drivers.views * drivers.users"
+    request:
+      at: "aws_instance.*"
+      reply: 10KB
+      steps:
+        - {do: compute, time: 4ms}
+"""
+
+
+@pytest.mark.parametrize(
+    ("before", "after", "said"),
+    [
+        (
+            ["web", "api"],
+            ["web", "api", "job"],
+            ["job added: helps. api and 2 like it, CPU, 46% to 31%"],
+        ),
+        (
+            ["web", "api", "job"],
+            ["web", "job"],
+            ["api removed: makes it worse. job and 1 like it, CPU, 31% to 46%"],
+        ),
+        (
+            ["web", "api"],
+            ["web", "api", "job", "mail"],
+            ["job and mail added: helps. api and 3 like it, CPU, 46% to 23%"],
+        ),
+    ],
+    ids=["one more", "the first one gone", "two more at once"],
+)
+def test_servers_written_one_by_one_are_one_part(
+    before: list[str], after: list[str], said: list[str], prices: list[str], tmp_path: Path
+) -> None:
+    size = "m6i.large"
+    a = _servers(tmp_path / "a", dict.fromkeys(before, size))
+    b = _servers(tmp_path / "b", dict.fromkeys(after, size))
+    load = tmp_path / "load.yaml"
+    load.write_text(SHARED_WORK, encoding="utf-8")
+    given = ("compare", a, b, *prices, "--load", load)
+    lines = [line.strip() for line in run(*given).stdout.splitlines()]
+    assert [line for line in lines if "helps" in line or "makes it worse" in line] == said
+    scene = json.loads(run(*given, "--format", "json").stdout)["scenes"][0]
+    shown = [*scene["before"]["limits"], *scene["after"]["limits"]]
+    shown += [x for fix in scene["fixes"] for x in (*fix["before"], *fix["after"])]
+    known = {f"aws_instance.{name}" for name in (*before, *after)}
+    assert {x["address"] for x in shown} <= known
+    assert {m for x in shown for m in x["members"]} == known
+
+
+def test_the_same_change_to_every_server_is_one_line(prices: list[str], tmp_path: Path) -> None:
+    names = ["a", "b", "c", "d"]
+    small = _servers(tmp_path / "small", dict.fromkeys(names, "m6i.large"))
+    big = _servers(tmp_path / "big", dict.fromkeys(names, "m6i.xlarge"))
+    load = tmp_path / "load.yaml"
+    load.write_text(SHARED_WORK, encoding="utf-8")
+    result = run("compare", small, big, *prices, "--load", load)
+    lines = [line for line in result.stdout.splitlines() if "instance_type:" in line]
+    assert len(lines) == 1
+    assert "a server and 3 like it" in lines[0]
+    assert result.stdout.count("helps") + result.stdout.count("makes it worse") <= 1
+
+
+def test_an_option_that_one_version_uses_is_not_called_unused(
+    prices: list[str], tmp_path: Path
+) -> None:
+    code = '{}resource "aws_instance" "api" {{\n  ami = "ami-1"\n  instance_type = {}\n}}\n'
+    open_, fixed = tmp_path / "open", tmp_path / "fixed"
+    for at, head, size in (
+        (open_, 'provider "aws" {}\nvariable "size" {}\n', "var.size"),
+        (fixed, 'provider "aws" { region = "ap-south-1" }\n', '"m6i.large"'),
+    ):
+        at.mkdir()
+        (at / "main.tf").write_text(code.format(head, size), encoding="utf-8")
+    given = ("--region", "ap-south-1", "--var", "size=m6i.large", "--var", "sise=1")
+    result = run("compare", open_, fixed, *prices, *given)
+    assert "changes nothing" not in result.stderr
+    assert "a value for size" not in result.stderr
+    assert result.stderr.count("a value for sise") == 1
+    assert "$0" not in result.stdout.splitlines()[0]
+    again = run("compare", fixed, fixed, *prices, "--region", "ap-south-1")
+    assert again.stderr.count("--region ap-south-1 changes nothing") == 1

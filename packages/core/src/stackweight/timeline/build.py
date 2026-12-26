@@ -21,10 +21,10 @@ from stackweight.load.routing import RoutingResult
 from stackweight.load.targets_schema import Target
 from stackweight.pricing.source import PriceSource
 from stackweight.timeline.facts import value_of
-from stackweight.timeline.grouping import base_of
 from stackweight.timeline.limits import Limits
 from stackweight.timeline.links import LoadGraph
 from stackweight.timeline.model import ActionModel, Leg, LoadModel, Station
+from stackweight.timeline.names import base_of
 
 __all__ = ["build_model"]
 

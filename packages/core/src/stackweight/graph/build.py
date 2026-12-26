@@ -41,6 +41,7 @@ from stackweight.graph.outside import outside_hosts
 from stackweight.graph.platforms import complete_platform
 from stackweight.kubernetes.bind import bind_clusters
 from stackweight.models.graph import Edge, EdgeKind
+from stackweight.models.left_out import LeftOut, left_out
 from stackweight.models.parsed_stack import ParsedStack
 from stackweight.models.resource import Resource, with_region_code
 from stackweight.models.values import AttrValue, JSONValue, Source
@@ -61,6 +62,8 @@ class StackGraph(BaseModel):
             no zone.
         gateways: The NAT gateways a resource's traffic to the internet goes through, for
             the resources that use one.
+        left_out: What the code asks for that is no resource here, since it was not read or is
+            not known; no figure holds it.
     """
 
     model_config = ConfigDict(extra="forbid")
@@ -69,6 +72,7 @@ class StackGraph(BaseModel):
     edges: list[Edge]
     zonal_types: list[str] = []
     gateways: dict[str, list[str]] = {}
+    left_out: list[LeftOut] = []
 
     def neighbours(self, address: str, kind: EdgeKind | None = None) -> list[str]:
         """Return the addresses joined to ``address`` by an edge in either direction.
@@ -166,6 +170,7 @@ def build_graph(stack: ParsedStack, catalog: Catalog) -> StackGraph:
         edges=[unique[k] for k in sorted(unique)],
         zonal_types=zonal,
         gateways=gateways,
+        left_out=left_out(stack.warnings),
     )
 
 

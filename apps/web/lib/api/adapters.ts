@@ -527,6 +527,7 @@ export function toEstimate(e: ServerEstimate, notes: UnpricedNote[] = []): Estim
       score: e.coverage.score,
       partly_priced: e.coverage.partly_priced,
       charges_without_price: e.coverage.charges_without_price,
+      left_out: e.coverage.left_out,
     },
     hidden,
     unpriced_notes: notes,

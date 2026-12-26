@@ -357,8 +357,8 @@ def test_unreadable_tasks_and_files_warn(tmp_path: Path) -> None:
         "ansible_task_skipped",
         "ansible_task_skipped",
         "ansible_task_skipped",
-        "ansible_task_skipped",
-        "ansible_task_skipped",
+        "ansible_tasks_missing",
+        "ansible_tasks_missing",
         "ansible_yaml_error",
     ]
 

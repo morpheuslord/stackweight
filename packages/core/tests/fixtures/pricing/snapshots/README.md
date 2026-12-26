@@ -48,3 +48,7 @@ GKE clusters, Autopilot pods and forwarding rules. `test_kubernetes_clouds.py` r
 `photo_shop_aws.rows.jsonl` and `photo_shop_azure.rows.jsonl` hold made-up prices for the
 `systems/photo_shop` example: one system of four deployments on two clouds, used by the guides
 on deployments, comparing and the request flow.
+
+`aws_burst.rows.jsonl` holds real on-demand rows from the ap-south-1 offer files of 2026-12-24: what a vCPU
+hour above the baseline costs on burstable machines and databases of every engine, and the hours of a few of
+them.

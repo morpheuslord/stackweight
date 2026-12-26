@@ -40,11 +40,11 @@ components:
     unit: vCPU-hour
     quantity: "usage.cpu_credit_vcpu_hours_per_month"
     usage_keys: [cpu_credit_vcpu_hours_per_month]
-    when: "(attrs.instance_type.startsWith('t3') || attrs.instance_type.startsWith('t4g')) && !(has(attrs.credit_specification) && size(attrs.credit_specification) > 0 && has(attrs.credit_specification[0].cpu_credits) && attrs.credit_specification[0].cpu_credits == 'standard')"
+    when: "attrs.instance_type.matches('^t(3a?|4g|8i|9g)[.]') && !(has(attrs.credit_specification) && size(attrs.credit_specification) > 0 && has(attrs.credit_specification[0].cpu_credits) && attrs.credit_specification[0].cpu_credits == 'standard')"
     filters_checked: 2026-12-25
     price:
       service: AmazonEC2
       filters:
         productFamily: CPU Credits
         operatingSystem: "${attrs.operating_system}"
-        usagetype_suffix: "CPUCredits:${attrs.instance_type.startsWith('t3a') ? 't3a' : (attrs.instance_type.startsWith('t4g') ? 't4g' : 't3')}"
+        usagetype_suffix: "CPUCredits:${attrs.instance_type.startsWith('t3a') ? 't3a' : attrs.instance_type.startsWith('t4g') ? 't4g' : attrs.instance_type.startsWith('t8i') ? 't8i' : attrs.instance_type.startsWith('t9g') ? 't9g' : 't3'}"

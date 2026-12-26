@@ -45,7 +45,7 @@ from stackweight.estimate.automatic import automatic_discounts
 from stackweight.estimate.commitments import commitment_components
 from stackweight.estimate.components import ComponentRequest, Outcomes, PricedComponent
 from stackweight.estimate.coverage import compute_coverage, compute_totals
-from stackweight.estimate.derived import UsageContext, derive_usage
+from stackweight.estimate.derived import CREDITS_KEY, UsageContext, derive_usage, node_credits
 from stackweight.estimate.hidden import hidden_components, resource_hidden_components
 from stackweight.estimate.inputs import (
     EstimateGraph,
@@ -201,7 +201,7 @@ class EstimateEngine:
             resource_states=bill.states,
             resource_reasons=bill.reasons,
             totals=totals,
-            coverage=compute_coverage(bill.states, bill.reasons, line_items),
+            coverage=compute_coverage(bill.states, bill.reasons, line_items, graph.left_out),
             range_usd=usd_range,
             snapshot_ids=dict(sorted(snapshot_ids.items())),
             display=display,
@@ -248,7 +248,7 @@ class EstimateEngine:
         """Price every resource and settle what the account as a whole pays."""
         month_hours = adjustments.month_hours
         derived = derive_usage(graph, usage, context, memo.targets_in(graph))
-        usage, assumed = derived.usage, assumed_keys(derived.assumed)
+        given, usage, assumed = usage, derived.usage, assumed_keys(derived.assumed)
         fitter = self._fitter(graph, excluded, memo)
         fitted = fitter.fit(usage, context.time_profile) if fitter is not None else None
         if fitted is not None:
@@ -256,6 +256,11 @@ class EstimateEngine:
             flows = through_nodes(flows, graph.resources, fitted.hosts)
             for address, counts in fitted.figures.items():
                 usage[address] = {**usage.get(address, {}), **counts}
+                usage[address].pop("cpu_ms_per_s", None)
+            for address, hours in node_credits(graph, fitted.figures, month_hours).items():
+                if CREDITS_KEY not in given.get(address, {}):
+                    usage[address][CREDITS_KEY] = hours
+                    assumed[address] = assumed.get(address, _NONE_ASSUMED) - {CREDITS_KEY}
         components: list[PricedComponent] = []
         states: dict[str, ResourceState] = {}
         reasons: dict[str, str] = {}

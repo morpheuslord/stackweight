@@ -208,20 +208,22 @@ class Runner:
         for n in range(self.repeats + self.retries):
             own = self._own_s()
             self.watch.begin()
-            found = once(n)
-            noise = self.watch.end(self._own_s() - own, found.get("generator_late", 0.0))
+            seen = once(n)
+            noise = self.watch.end(self._own_s() - own, seen.get("generator_late", 0.0))
             if noise.reasons and spare > 0:
                 spare -= 1
                 continue
             if noise.reasons:
                 self.disturbed.append(f"{what}: {', '.join(noise.reasons)}")
-            kept.append(found)
+            kept.append(seen)
             if len(kept) == self.repeats:
                 break
-        middle = {key: statistics.median(f[key] for f in kept) for key in kept[0]}
+        # Close to the edge of the range some runs have one and others don't.
+        found = {key: [f[key] for f in kept if key in f] for one in kept for key in one}
+        middle = {key: statistics.median(values) for key, values in found.items()}
         apart = {
-            key: statistics.stdev(f[key] for f in kept) / value if len(kept) > 1 and value else 0.0
-            for key, value in middle.items()
+            key: statistics.stdev(values) / middle[key] if len(values) > 1 and middle[key] else 0.0
+            for key, values in found.items()
         }
         return middle, apart
 
@@ -714,6 +716,7 @@ def main() -> None:
     parser.add_argument("--retries", type=int, default=3, help="disturbed runs to play again")
     parser.add_argument("--anyway", action="store_true", help="measure on a busy machine as well")
     parser.add_argument("--only", help="run only cases with this in their endpoint or name")
+    parser.add_argument("--skip", type=int, default=0, help="cases at the start to leave out")
     parser.add_argument("--json", type=Path, help="also write everything measured to this file")
     parser.add_argument("--shares", type=float, nargs="+", default=[0.3, 0.5, 0.7, 0.8, 0.9])
     options = parser.parse_args()
@@ -725,7 +728,7 @@ def main() -> None:
     priority = Priority()
     results: list[Result] = []
     try:
-        for case in CASES:
+        for case in CASES[options.skip :]:
             if options.only is None or options.only in f"{case.path} {case.name}":
                 results.append(measure(case, predictor, options, priority.parent, watch))
                 keep(options.json, results, calm)  # a later case may fail

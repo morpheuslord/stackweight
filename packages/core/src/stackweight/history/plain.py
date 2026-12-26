@@ -6,14 +6,14 @@ Apart from the words for resources, so that commands which only list things load
 from __future__ import annotations
 
 import math
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Mapping, Sequence
 from decimal import Decimal
 from typing import TYPE_CHECKING, Final
 
 if TYPE_CHECKING:
     from stackweight.models.parsed_stack import Framework
 
-__all__ = ["FRAMEWORK_NAMES", "count_word", "join", "money", "number", "whole_users"]
+__all__ = ["FRAMEWORK_NAMES", "count_word", "few", "join", "money", "number", "whole_users"]
 
 FRAMEWORK_NAMES: Final[Mapping[Framework, str]] = {
     "terraform": "Terraform",
@@ -52,6 +52,11 @@ def join(parts: Iterable[str]) -> str:
     if len(listed) < 2:
         return "".join(listed)
     return f"{', '.join(listed[:-1])} and {listed[-1]}"
+
+
+def few(names: Sequence[str]) -> str:
+    """Join the first three names and count the rest: ``a, b, c and 4 more``."""
+    return join(names if len(names) <= 3 else [*names[:3], f"{len(names) - 3} more"])
 
 
 def count_word(count: int, noun: str) -> str:

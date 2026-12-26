@@ -39,10 +39,11 @@ except that stored data grows from the figure given.
 - **Machines behind a Cloud NAT.** The gateway's hourly price counts the virtual machines that
   use it. With no ``vm_count``, the stack's machines without an address of their own are
   counted, groups and node pools by their size.
-- **Burstable machines.** A T3 or T4g instance in unlimited mode pays for the vCPU hours above
-  its baseline, on average over a day. With no ``cpu_credit_vcpu_hours_per_month`` they come
-  from the CPU time the load needs. Without a load it is assumed to stay within the baseline, so
-  the charge is nothing and marked as assumed: give the figure for a machine that runs hot.
+- **Burstable machines.** A machine, a database or a Kubernetes node of a T3, T3a, T4g, T8i or T9g
+  size in unlimited mode pays for the vCPU hours above its baseline, on average over a day.
+  With no ``cpu_credit_vcpu_hours_per_month`` they come from the CPU time the load needs. Without
+  a load it is assumed to stay within the baseline, so the charge is nothing and marked as
+  assumed: give the figure for a machine that runs hot.
 - **Viewer geography.** When the definitions or the scenario say where viewers are
   (:attr:`UsageContext.viewers`), each CDN distribution gets ``viewer_share_home`` (the share
   served by the edge geography near its region) and ``viewer_share_<geography>`` for each
@@ -67,7 +68,7 @@ from stackweight.graph.listener_rules import LISTENER_RULES
 from stackweight.models.resource import Resource
 from stackweight.models.values import Unknown
 from stackweight.pricing.edge import VIEWER_GEOGRAPHIES, edge_geography
-from stackweight.timeline.facts import BURSTABLE_AWS, BurstableSize
+from stackweight.timeline.facts import BURSTABLE_AWS, UNLIMITED_AWS, BurstableSize
 from stackweight.units import HOURS_PER_MONTH
 
 __all__ = [
@@ -128,8 +129,6 @@ _BYTES_KEY: Final = "bytes_processed_per_month"
 VM_COUNT_KEY: Final = "vm_count"
 CREDITS_KEY: Final = "cpu_credit_vcpu_hours_per_month"
 CPU_KEY: Final = "cpu_ms_per_s"
-_BURSTABLE: Final = ("t3", "t4g")
-"""AWS instance families that can burst beyond their baseline for a charge."""
 _MACHINE_GROUPS: Final = frozenset(
     {
         "google_compute_instance_group_manager",
@@ -162,6 +161,7 @@ EDGE_TYPES: Final = frozenset({"aws_cloudfront_distribution"})
 LOG_TYPES: Final = frozenset({"aws_cloudwatch_log_group"})
 """Log stores whose archived size follows ingestion and retention."""
 _DB_INSTANCE: Final = "aws_db_instance"
+_DATABASES: Final = frozenset({"aws_db_instance", "aws_rds_cluster_instance"})
 _DB_CLUSTER: Final = "aws_rds_cluster"
 
 LOG_COMPRESSION_RATIO: Final = 0.15
@@ -239,6 +239,12 @@ class UsageTargets:
 
     def _add(self, address: str, resource: Resource, region: str | None) -> None:
         kind = resource.type
+        if kind in _DATABASES and resource.derived_from is None:
+            self.servers.append(address)
+            self._add_burstable(address, str(_attr(resource, "instance_class"))[3:], 1.0)
+        elif kind == "aws_eks_node_group":
+            # Its CPU time is known once the pods have a node; see :func:`node_credits`.
+            self._add_burstable(address, _node_machine(resource), 1.0)
         if kind in LOG_TYPES:
             self.logs.append((address, resource))
         elif kind in (_DB_INSTANCE, _DB_CLUSTER):
@@ -249,11 +255,14 @@ class UsageTargets:
         elif kind in ("aws_instance", "aws_autoscaling_group"):
             self.servers.append(address)
             size = str(_attr(resource, "instance_type"))
-            if size.startswith(_BURSTABLE) and size in BURSTABLE_AWS:
-                self.burstable.append((address, BURSTABLE_AWS[size], _machines(resource)))
+            self._add_burstable(address, size, _machines(resource))
         elif kind in EDGE_TYPES and region is not None:
             self.edges.append((address, region))
         self.machines += _private_machines(resource)
+
+    def _add_burstable(self, address: str, size: str, machines: float) -> None:
+        if size.startswith(UNLIMITED_AWS) and size in BURSTABLE_AWS:
+            self.burstable.append((address, BURSTABLE_AWS[size], machines))
 
 
 def derive_usage(
@@ -469,15 +478,45 @@ def _surplus_credits(
             figures[CREDITS_KEY] = 0.0
             assumed.add((address, CREDITS_KEY))
             continue
-        # One credit is one vCPU for a minute, and the credits earned are the baseline.
-        lasting = machines * size.earned_per_hour / 60
-        most = lasting / size.baseline
-        figures[CREDITS_KEY] = max(0.0, min(used / 1000, most) - lasting) * context.month_hours
+        figures[CREDITS_KEY] = _above(size, machines, used) * context.month_hours
     # No price reads the CPU time itself. Left in, it would have a server priced again at every
     # point of a sweep, though its charges stay the same.
     for address in targets.servers:
         if address in usage:
             usage[address].pop(CPU_KEY, None)
+
+
+def _above(size: BurstableSize, machines: float, used_ms: float) -> float:
+    """Return the vCPUs used above the baseline when a load asks ``used_ms`` of CPU a second."""
+    # One credit is one vCPU for a minute, and the credits earned are the baseline.
+    lasting = machines * size.earned_per_hour / 60
+    return max(0.0, min(used_ms / 1000, lasting / size.baseline) - lasting)
+
+
+def _node_machine(resource: Resource) -> str:
+    """Return the size of the machines of an EKS node group."""
+    sizes = _attr(resource, "instance_types")
+    return str(sizes[0]) if isinstance(sizes, list) and sizes else ""
+
+
+def node_credits(
+    graph: EstimateGraph, figures: Mapping[str, Mapping[str, float]], month_hours: float
+) -> dict[str, float]:
+    """Return the vCPU hours above the baseline of nodes, from the pods that run on them.
+
+    Args:
+        graph: The stack, with as many nodes as its pods need.
+        figures: Nodes and their CPU time, by address of the node group.
+        month_hours: Hours in the month.
+    """
+    out: dict[str, float] = {}
+    for address, found in figures.items():
+        resource = graph.resources[address]
+        size = BURSTABLE_AWS.get(_node_machine(resource))
+        used = found.get(CPU_KEY)
+        if resource.type == "aws_eks_node_group" and size is not None and used is not None:
+            out[address] = _above(size, found["nodes"], used) * month_hours
+    return out
 
 
 def _private_machines(resource: Resource) -> float:

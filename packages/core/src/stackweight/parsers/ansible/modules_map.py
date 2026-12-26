@@ -45,6 +45,27 @@ MAPPING_DIR: Final = Path(__file__).parents[2] / "catalog" / "data" / "ansible"
 """Where the built-in mapping files live."""
 
 
+_OTHER_CLOUDS: Final = (
+    "cloudscale_ch.cloud.",
+    "community.digitalocean.",
+    "community.general.linode",
+    "community.general.scaleway_",
+    "community.vmware.",
+    "digitalocean.cloud.",
+    "hetzner.hcloud.",
+    "ibm.cloudcollection.",
+    "kubernetes.core.helm",
+    "kubernetes.core.k8s",
+    "linode.cloud.",
+    "ngine_io.",
+    "openstack.cloud.",
+    "oracle.oci.",
+    "ovirt.ovirt.",
+    "vultr.cloud.",
+)
+"""What the modules of clouds without a mapping file start with."""
+
+
 class ModuleMapper:
     """Maps tasks of known cloud modules to canonical resources."""
 
@@ -91,9 +112,18 @@ class ModuleMapper:
                 names.extend(f"group/{g}" for g in collection.module_defaults_groups)
         return names
 
-    def in_mapped_collection(self, module: str) -> bool:
-        """Whether ``module`` belongs to a collection with a mapping file."""
-        return any(module.startswith(c.collection + ".") for c in self.collections)
+    def may_cost(self, module: str) -> bool:
+        """Whether a module without a mapping can make something with a price.
+
+        One of a cloud can, unless it only reads or its collection's file lists it as free.
+        """
+        collection, _, short = module.rpartition(".")
+        if short.endswith(("_info", "_facts")):
+            return False
+        for known in self.collections:
+            if known.collection == collection:
+                return short not in known.free
+        return module.startswith(_OTHER_CLOUDS)
 
     def map_task(
         self,

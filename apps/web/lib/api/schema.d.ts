@@ -3750,6 +3750,9 @@ export interface components {
          *             the system now holds.
          *         lost_price: Labels of what had a price before and has none now. The later total leaves
          *             their cost out, so the difference says nothing about the bill.
+         *         not_known: Labels of what differs and has no known price, before or after. ``delta_usd``
+         *             leaves it out.
+         *         missing_prices: The services that no price file holds, on either side, and how to get them.
          *         grouped: Whether steps stand for several edits, because there were too many to price one
          *             by one. They still add up exactly.
          */
@@ -3784,6 +3787,16 @@ export interface components {
              * @default []
              */
             lost_price: string[];
+            /**
+             * Not Known
+             * @default []
+             */
+            not_known: string[];
+            /**
+             * Missing Prices
+             * @default []
+             */
+            missing_prices: components["schemas"]["MissingPrices"][];
             /**
              * Grouped
              * @default false
@@ -3857,6 +3870,11 @@ export interface components {
              * @default []
              */
             partly_priced: string[];
+            /**
+             * Left Out
+             * @default []
+             */
+            left_out: string[];
             /**
              * Frameworks
              * @default []
@@ -4282,6 +4300,9 @@ export interface components {
          *             there are none.
          *         partly_priced: Resources counted as priced that have a charge without a price.
          *         charges_without_price: Those charges, which the total leaves out.
+         *         left_out: What the code asks for that is no resource of the stack: a module or template
+         *             that is not there, a file that cannot be read, a type nobody here knows. Each counts
+         *             as one thing without a price.
          */
         Coverage: {
             /** Counts */
@@ -4304,6 +4325,11 @@ export interface components {
              * @default 0
              */
             charges_without_price: number;
+            /**
+             * Left Out
+             * @default []
+             */
+            left_out: components["schemas"]["LeftOut"][];
         };
         /**
          * CoverageCountOut
@@ -5348,6 +5374,8 @@ export interface components {
          *         unsized: Short names of the servers that do some of the work and whose size is not known.
          *         unpriced: Short names of what has no price at all.
          *         partly_priced: Short names of what has a part without a price.
+         *         left_out: What the code asks for that was not read or is not known, so that no figure here
+         *             holds it.
          *         without_prices: Clouds in the system with no price list at all.
          *         with_prices: Clouds in the system with one.
          *         deployments: Each live deployment, in order.
@@ -5375,6 +5403,11 @@ export interface components {
              * @default []
              */
             partly_priced: string[];
+            /**
+             * Left Out
+             * @default []
+             */
+            left_out: components["schemas"]["LeftOut"][];
             /**
              * Without Prices
              * @default []
@@ -6043,6 +6076,32 @@ export interface components {
             /** Share */
             share: number;
         };
+        /**
+         * LeftOut
+         * @description One thing the code asks for that is not in the total.
+         *
+         *     Attributes:
+         *         what: Its short name, such as ``module network`` or ``digitalocean_droplet``.
+         *         count: How many of them there are.
+         *         reason: Why it is missing and what to do about it.
+         *         file: The file that asks for it, when that is known.
+         *         line: The line in that file.
+         */
+        LeftOut: {
+            /** What */
+            what: string;
+            /**
+             * Count
+             * @default 1
+             */
+            count: number;
+            /** Reason */
+            reason: string;
+            /** File */
+            file?: string | null;
+            /** Line */
+            line?: number | null;
+        };
         Level: number;
         /**
          * LibraryOut
@@ -6061,14 +6120,16 @@ export interface components {
          * @description How full one limit of one part is at the peak.
          *
          *     Attributes:
-         *         address: The part.
-         *         label: Its short name.
+         *         address: The part. For several that share the work, their group, or the first of them when
+         *             they are written one by one.
+         *         label: Its short name, for people.
          *         dimension: The limit, such as ``writes_per_s``.
          *         title: The limit in words, such as "writes per second".
          *         used: Share of the capacity in use; 1.0 is full.
          *         demand: What is asked of it.
          *         capacity: What it can take.
          *         unit: The unit of both.
+         *         members: The resources, when the part is several.
          */
         Limit: {
             /** Address */
@@ -6090,13 +6151,20 @@ export interface components {
              * @default
              */
             unit: string;
+            /**
+             * Members
+             * @default []
+             */
+            members: string[];
         };
         /**
          * LimitSeries
          * @description How much of one limit is used over time.
          *
          *     Attributes:
-         *         address: The resource, or the group it stands for.
+         *         address: The resource, or the group it stands for: the first of them when they are
+         *             written one by one.
+         *         members: The resources, when there are several.
          *         limit: What is limited, as in the steady ``limits``.
          *         label: The same in words.
          *         use: Demand as a share of what the limit sustains with the instances serving then;
@@ -6108,6 +6176,11 @@ export interface components {
         LimitSeries: {
             /** Address */
             address: string;
+            /**
+             * Members
+             * @default []
+             */
+            members: string[];
             /** Limit */
             limit: string;
             /** Label */
@@ -6126,7 +6199,9 @@ export interface components {
          * @description One limit of the system and how much of it a load uses.
          *
          *     Attributes:
-         *         address: The resource, or the group it stands for.
+         *         address: The resource. For several that share the work, the address of their group, or of
+         *             the first when they are written one by one.
+         *         members: The resources, when there are several.
          *         limit: What is limited, such as ``cpu_ms_per_s`` or ``ports to service.mail``.
          *         label: The same in words.
          *         use_average: The share used at average load.
@@ -6162,6 +6237,11 @@ export interface components {
              * @default false
              */
             account_wide: boolean;
+            /**
+             * Members
+             * @default []
+             */
+            members: string[];
         };
         /**
          * LineItem
@@ -6276,6 +6356,7 @@ export interface components {
          *         at_s: When it starts.
          *         lasts_s: How long it lasts in all.
          *         address: Where.
+         *         members: The resources, when there are several.
          *         limit: The limit, as in ``limits``.
          *         label: The limit in words.
          *         message: What happens and why.
@@ -6294,6 +6375,11 @@ export interface components {
             lasts_s: number;
             /** Address */
             address?: string | null;
+            /**
+             * Members
+             * @default []
+             */
+            members: string[];
             /** Limit */
             limit?: string | null;
             /** Label */
@@ -6867,6 +6953,27 @@ export interface components {
             /** Mfa Token */
             mfa_token: string;
         };
+        /**
+         * MissingPrices
+         * @description A service that the price file of its provider does not hold.
+         *
+         *     Attributes:
+         *         provider: The provider.
+         *         service: The service, as the provider's price list names it; ``None`` when there is no
+         *             price file of the provider at all.
+         *         charges: How many charges have no price because of it.
+         *         fetch: The command that gets the prices.
+         */
+        MissingPrices: {
+            /** Provider */
+            provider: string;
+            /** Service */
+            service: string | null;
+            /** Charges */
+            charges: number;
+            /** Fetch */
+            fetch: string;
+        };
         /** @enum {string} */
         ModelProvider: "openrouter" | "anthropic" | "openai" | "ollama";
         Money: string;
@@ -7324,7 +7431,9 @@ export interface components {
          * @description The instances of one group over time.
          *
          *     Attributes:
-         *         address: The resource, or the group it stands for.
+         *         address: The resource, or the group it stands for: the first of them when they are
+         *             written one by one.
+         *         members: The resources, when there are several.
          *         scales_by: The rule that changes the count, or None when nothing does.
          *         serving: Instances that serve requests.
          *         paid: Instances paid for, those still starting included.
@@ -7338,6 +7447,11 @@ export interface components {
         PoolSeries: {
             /** Address */
             address: string;
+            /**
+             * Members
+             * @default []
+             */
+            members: string[];
             /** Scales By */
             scales_by?: string | null;
             /** Serving */
@@ -8971,6 +9085,14 @@ export interface components {
         /**
          * StackWarning
          * @description A problem that did not stop the parse, such as a syntax error in one file.
+         *
+         *     Attributes:
+         *         code: What sort of problem it is.
+         *         message: What happened and what to do about it.
+         *         origin: Where in the code.
+         *         what: The short name of the thing it is about, such as ``module network``.
+         *         count: How many of them there are.
+         *         deployment: The deployment it is about, when the stack has several.
          */
         StackWarning: {
             /** Code */
@@ -8978,6 +9100,12 @@ export interface components {
             /** Message */
             message: string;
             origin?: components["schemas"]["Origin"] | null;
+            /** What */
+            what?: string | null;
+            /** Count */
+            count?: number;
+            /** Deployment */
+            deployment?: string | null;
         };
         /**
          * StateStore

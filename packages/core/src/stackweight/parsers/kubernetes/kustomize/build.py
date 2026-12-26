@@ -83,6 +83,10 @@ class _Overlay:
     def warn(self, message: str, file: Path, line: int | None = None) -> None:
         self.out.warn("kustomize", message, file.as_posix(), line)
 
+    def lose(self, message: str, file: Path, line: int | None = None) -> None:
+        """Warn about something that is in no figure now."""
+        self.out.warn("kustomize_left_out", message, file.as_posix(), line)
+
     # Files
 
     def text(self, path: Path) -> str | None:
@@ -134,13 +138,13 @@ class _Overlay:
         file, data, line = found
         self.builds += 1
         if len(chain) > _MAX_DEPTH or self.builds > _MAX_BUILDS:
-            self.warn("the bases are nested too deeply; the rest is left out", file, line)
+            self.lose("the bases are nested too deeply; the rest is left out", file, line)
             return under
         entries = under
         for name in [*_listed(data.get("resources")), *_listed(data.get("bases"))]:
             entries += self._resource(name, directory, (*chain, directory), file, line)
             if len(entries) > MAX_OBJECTS:
-                self.warn(f"more than {MAX_OBJECTS} objects; the rest is left out", file, line)
+                self.lose(f"more than {MAX_OBJECTS} objects; the rest is left out", file, line)
                 del entries[MAX_OBJECTS:]
                 break
         entries += self._charts(data, directory, file, line)
@@ -150,7 +154,7 @@ class _Overlay:
             if path is None:
                 continue
             if path in (*chain, directory):
-                self.warn(f"component {name} uses itself; left out", file, line)
+                self.lose(f"component {name} uses itself; left out", file, line)
             else:
                 entries = self.build(path, (*chain, directory), entries)
         self._change(entries, data, directory, file, line)
@@ -163,10 +167,10 @@ class _Overlay:
         self, name: object, directory: Path, file: Path, line: int, what: str
     ) -> Path | None:
         if not isinstance(name, str):
-            self.warn(f"a {what} is not a path; left out", file, line)
+            self.lose(f"a {what} is not a path; left out", file, line)
             return None
         if _is_remote(name):
-            self.warn(
+            self.lose(
                 f"{what} {name} is not in the stack and is not fetched; what it adds is not "
                 "counted. Copy it into the stack to include it",
                 file,
@@ -175,7 +179,7 @@ class _Overlay:
             return None
         path = self._path(directory, name)
         if path is None:
-            self.warn(f"{what} {name} is outside the stack; left out", file, line)
+            self.lose(f"{what} {name} is outside the stack; left out", file, line)
         return path
 
     def _resource(
@@ -189,14 +193,14 @@ class _Overlay:
         if path is None:
             return []
         if path in chain:
-            self.warn(f"{name} uses itself; left out", file, line)
+            self.lose(f"{name} uses itself; left out", file, line)
             return []
         entries = self.entries(path) if path.suffix else None
         if entries is not None:
             return entries
         if any(self.tree.text(path / n) is not None for n in KUSTOMIZATION_NAMES):
             return self.build(path, chain, [])
-        self.warn(f"{name} is not a manifest or a kustomization; left out", file, line)
+        self.lose(f"{name} is not a manifest or a kustomization; left out", file, line)
         return []
 
     def _charts(self, data: dict[str, Any], directory: Path, file: Path, line: int) -> list[Entry]:
@@ -206,7 +210,7 @@ class _Overlay:
             path = self._path(directory, place)
             if path is None or self.tree.text(path / "Chart.yaml") is None:
                 source = f" from {item['repo']}" if item.get("repo") else ""
-                self.warn(
+                self.lose(
                     f"the chart {item['name']}{source} is not in {place}, so what it runs is not "
                     "counted; pull it there to include it",
                     file,

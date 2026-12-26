@@ -338,6 +338,17 @@ class PgPriceSource:
             )
         return points
 
+    def has_service(self, provider: str, service: str | None) -> bool:
+        """Return whether the active snapshot has any price of ``service``, or is there at all."""
+        snapshot = self.snapshot_id(provider)
+        if snapshot == NO_SNAPSHOT or service is None:
+            return snapshot != NO_SNAPSHOT
+        found = self._execute(
+            sql.SQL("SELECT 1 FROM prices WHERE snapshot_id = %s AND service = %s LIMIT 1"),
+            [snapshot, service],
+        )
+        return bool(found)
+
     def attribute_values(
         self,
         provider: str,

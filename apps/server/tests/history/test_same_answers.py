@@ -62,3 +62,11 @@ async def test_estimate_evaluate_load_compare_scan_and_the_api(
 
     assert {k: Decimal(v) for k, v in totals.items()} == dict.fromkeys(totals, Decimal("21.9"))
     assert holds == dict.fromkeys(holds, pytest.approx(holds["evaluate"]))
+
+
+async def test_scans_are_compared_under_the_baseline_as_the_command_does(repo: Repo) -> None:
+    """The comment on a pull request names what the load was worked out for."""
+    await repo.commit(code(server()), load_yaml=LOAD)
+    await repo.commit(code(server(size="t3.small")), load_yaml=LOAD)
+    change = await repo.get("changes?from=1&to=2")
+    assert [s["name"] for s in change["scenes"]] == ["baseline"]

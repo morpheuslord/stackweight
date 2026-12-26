@@ -12,6 +12,7 @@ const COVERAGE = {
   score: 0.82,
   partly_priced: 4,
   charges_without_price: 5,
+  left_out: [],
 };
 
 describe("CoverageScore", () => {
@@ -21,6 +22,15 @@ describe("CoverageScore", () => {
     expect(
       screen.getByText("5 charges on 4 priced resources without a price, not in the total"),
     ).toBeTruthy();
+  });
+
+  it("names what the code asks for that is no resource", () => {
+    const left_out = [
+      { what: "module network", count: 1, reason: "module source outside stack: ../network" },
+      { what: "digitalocean_droplet", count: 3, reason: "this version does not read it" },
+    ];
+    render(<CoverageScore coverage={{ ...COVERAGE, left_out }} />);
+    expect(screen.getByText("Left out: module network and 3 × digitalocean_droplet")).toBeTruthy();
   });
 
   it("says nothing of them when there are none", () => {

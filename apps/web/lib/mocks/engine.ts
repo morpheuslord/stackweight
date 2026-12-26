@@ -463,6 +463,7 @@ function estimateMock(
         Math.max(1, total - counts.excluded),
       partly_priced: 0,
       charges_without_price: 0,
+      left_out: [],
     },
     hidden,
     unpriced_notes: [

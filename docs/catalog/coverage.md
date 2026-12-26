@@ -79,7 +79,7 @@ Do not edit it by hand.
 | `aws_datasync_task` | `data_copied` (usage) |
 | `aws_dax_cluster` | `node_hours` (fixed) |
 | `aws_db_cluster_snapshot` | `storage` (usage) |
-| `aws_db_instance` | `instance_hours` (fixed), `licensed_instance_hours` (fixed), `storage` (fixed), `provisioned_iops` (fixed), `gp3_extra_iops` (fixed), `gp3_extra_throughput` (fixed), `database_insights` (fixed), `backup_storage` (usage) |
+| `aws_db_instance` | `instance_hours` (fixed), `licensed_instance_hours` (fixed), `storage` (fixed), `provisioned_iops` (fixed), `gp3_extra_iops` (fixed), `gp3_extra_throughput` (fixed), `cpu_credits` (usage), `database_insights` (fixed), `backup_storage` (usage) |
 | `aws_db_instance_automated_backups_replication` | `storage` (usage) |
 | `aws_db_proxy` | `proxy_vcpu_hours` (fixed) |
 | `aws_db_proxy_endpoint` | `endpoint_hours` (fixed) |
@@ -124,7 +124,7 @@ Do not edit it by hand.
 | `aws_eks_cluster` | `cluster_hours` (fixed), `provisioned_control_plane` (fixed) |
 | `aws_eks_fargate_pod` | `vcpu_hours` (fixed), `memory_hours` (fixed) |
 | `aws_eks_fargate_profile` | `pod_vcpu` (usage), `pod_memory` (usage) |
-| `aws_eks_node_group` | `instance_hours` (fixed), `node_volumes` (fixed) |
+| `aws_eks_node_group` | `instance_hours` (fixed), `node_volumes` (fixed), `cpu_credits` (usage) |
 | `aws_elastic_beanstalk_environment` | `instance_hours` (fixed) |
 | `aws_elasticache_cluster` | `node_hours` (fixed), `snapshot_storage` (usage) |
 | `aws_elasticache_replication_group` | `node_hours` (fixed), `snapshot_storage` (usage) |
@@ -203,7 +203,7 @@ Do not edit it by hand.
 | `aws_prometheus_scraper` | `collector_hours` (fixed), `samples_collected` (usage) |
 | `aws_prometheus_workspace` | `samples_ingested` (usage), `storage` (usage), `query_samples` (usage) |
 | `aws_rds_cluster` | `storage` (usage), `io_requests` (usage), `storage_io_optimized` (usage), `backtrack` (usage), `multi_az_cluster_instances` (fixed), `multi_az_cluster_storage` (fixed), `multi_az_cluster_iops` (fixed), `backup_storage` (usage) |
-| `aws_rds_cluster_instance` | `instance_hours` (fixed), `serverless_capacity` (usage), `database_insights` (fixed) |
+| `aws_rds_cluster_instance` | `instance_hours` (fixed), `serverless_capacity` (usage), `cpu_credits` (usage), `database_insights` (fixed) |
 | `aws_rds_export_task` | `exported` (usage) |
 | `aws_rds_global_cluster` | `replicated_writes` (usage) |
 | `aws_redshift_cluster` | `node_hours` (fixed), `managed_storage` (usage) |

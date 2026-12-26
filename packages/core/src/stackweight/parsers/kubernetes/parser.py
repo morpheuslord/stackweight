@@ -119,7 +119,7 @@ def _shortened(warnings: list[StackWarning]) -> list[StackWarning]:
     for code, count in counts.items():
         if count > _MAX_WARNINGS:
             message = f"{count - _MAX_WARNINGS} more warnings like the last one of this kind"
-            kept.append(StackWarning(code=code, message=message))
+            kept.append(StackWarning(code=code, message=message, count=count - _MAX_WARNINGS))
     return kept
 
 

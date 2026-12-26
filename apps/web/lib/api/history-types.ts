@@ -181,6 +181,8 @@ export interface ResourceChange {
 
 export interface Limit {
   address: string;
+  /** The resources, when several share the work. `address` is then their group or the first. */
+  members?: string[];
   label: string;
   dimension: string;
   /** The limit in words, such as "writes per second". */
@@ -244,7 +246,16 @@ export interface ChangeSide {
   unpriced: string[];
   /** Those of `unpriced` that are priced but for a part. */
   partly_priced?: string[];
+  /** What the code asks for that was not read or is not known, so no figure holds it. */
+  left_out?: string[];
   frameworks: Framework[];
+}
+
+export interface MissingPrices {
+  provider: string;
+  /** Null when there is no price list of the provider at all. */
+  service: string | null;
+  charges: number;
 }
 
 export interface Change {
@@ -259,6 +270,10 @@ export interface Change {
   scenes: LoadScene[];
   match: { matched: number; renamed: number; only_before: number; only_after: number };
   summary: string;
+  /** What differs and has no known price; `delta_usd` leaves it out. */
+  not_known?: string[];
+  /** The services that no price list holds, on either side. */
+  missing_prices?: MissingPrices[];
   /** Some steps stand for several edits, because there were too many to price one by one. */
   grouped: boolean;
 }

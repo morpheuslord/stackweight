@@ -131,16 +131,19 @@ class TaskFlattener:
     def _include(self, task: Task, ctx: TaskContext, line: int | None) -> list[Task]:
         name = task.args.get("file", task.args.get("_raw_params"))
         if not isinstance(name, str) or "{{" in name:
-            self._warn(ctx.file, line, "task include with a templated file name not followed")
+            message = f"task include with a templated file name not followed: {name}"
+            self._lost(ctx.file, line, message, "an included task file")
             return []
         if task.loop is not None:
             self._warn(ctx.file, line, "loop on a task include ignored; tasks read once")
         if ctx.depth >= MAX_INCLUDE_DEPTH:
-            self._warn(ctx.file, line, f"task includes nested more than {MAX_INCLUDE_DEPTH}")
+            message = f"task includes nested more than {MAX_INCLUDE_DEPTH}"
+            self._lost(ctx.file, line, message, f"task file {name}")
             return []
         found = self.include(ctx.file, name)
         if found is None:
-            self._warn(ctx.file, line, f"included task file not read: {name}")
+            message = f"included task file not read, so its tasks are not counted: {name}"
+            self._lost(ctx.file, line, message, f"task file {name}")
             return []
         file, items = found
         inner = TaskContext(
@@ -219,6 +222,13 @@ class TaskFlattener:
         if module in _BUILTIN or module in _FREE_FORM:
             return f"ansible.builtin.{module}"
         return module
+
+    def _lost(self, file: str, line: int | None, message: str, what: str) -> None:
+        """Warn about tasks that are in no figure."""
+        origin = Origin(file=file, line=line)
+        self.warnings.append(
+            StackWarning(code="ansible_tasks_missing", message=message, origin=origin, what=what)
+        )
 
     def _warn(self, file: str, line: int | None, message: str) -> None:
         self.warnings.append(

@@ -286,6 +286,31 @@ came before it are summed up in its entry.
 
 ### Fixed
 
+- A total names everything it leaves out: a module, nested template, role or task file that is not
+  there, a file that cannot be read, a provider or type this version does not know. Each is in the
+  text, in `coverage.left_out` of the JSON and the API, in the web app, in `scan`, `push` and
+  `compare`, and counts against the coverage, which no longer says 100% for them.
+- An `--extra-var` that no playbook reads gives a warning.
+- A comparison names every resource and service without a price: the headline reads "cost not known",
+  and a total that others moved says what it does not count. A new bucket without a price file read as
+  "No change in cost".
+- Servers written one by one are one group in a comparison and in the findings of a load, under the
+  name of all of them. A comparison said that a limit was new, or that another part breaks first, when
+  one server came or went.
+- The changes that a load over time offers are the ones it needs: each is left out in turn and played
+  again. The findings name the part that fills the others up, not the ones that wait for it.
+- `compare` says once, and only when neither version reads it, that `--region` or a `--var` is not
+  used.
+- `prices fetch --region` stops at a name that is no region and offers the one that is nearest. It
+  wrote a file without prices. A region that has no prices of its own gives a warning.
+- A comparison on the server names its load "baseline", as the command line does.
+- The project's settings say that another currency is set in the organisation's settings. They said that
+  the server had none.
+- Messages count properly ("1 resource"), name a file once, and a subnet that the code does not say is
+  told as that. An alert that is over reads "No longer: ..." or "This has ended: ...".
+- Burstable databases (T3, T4g, Aurora too) and EKS nodes pay for the CPU time a load takes above their
+  baseline, as machines do. A `db.t4g.medium` that uses one of its two vCPUs is $32.85 a month more
+  in Mumbai. The T8i and T9g families are known.
 - Losing a zone takes servers away: the others answer at their usual speed and share the work, and what
   is needed is said as a share of what is left. All of them worked at half speed instead. An event on
   one server of a group leaves the others alone.

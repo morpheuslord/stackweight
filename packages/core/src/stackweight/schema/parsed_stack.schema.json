@@ -542,11 +542,27 @@
     },
     "StackWarning": {
       "additionalProperties": false,
-      "description": "A problem that did not stop the parse, such as a syntax error in one file.",
+      "description": "A problem that did not stop the parse, such as a syntax error in one file.\n\nAttributes:\n    code: What sort of problem it is.\n    message: What happened and what to do about it.\n    origin: Where in the code.\n    what: The short name of the thing it is about, such as ``module network``.\n    count: How many of them there are.\n    deployment: The deployment it is about, when the stack has several.",
       "properties": {
         "code": {
           "title": "Code",
           "type": "string"
+        },
+        "count": {
+          "minimum": 1,
+          "title": "Count",
+          "type": "integer"
+        },
+        "deployment": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Deployment"
         },
         "message": {
           "title": "Message",
@@ -562,6 +578,17 @@
             }
           ],
           "default": null
+        },
+        "what": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "What"
         }
       },
       "required": [

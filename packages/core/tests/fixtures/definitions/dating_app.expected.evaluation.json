@@ -75,8 +75,9 @@
         "priced_with_assumptions": 4,
         "unpriced": 3
       },
+      "left_out": [],
       "partly_priced": 5,
-      "score": 0.8606821106821106,
+      "score": 0.8620334620334621,
       "unpriced_reasons": {
         "unknown_input": 3
       }
@@ -99,7 +100,7 @@
         "quantity": "1024",
         "reason": null,
         "rule_id": "aws.free.cloudfront_data_out",
-        "snapshot_id": "aws-20261201T000000Z-f31ed8416e6f",
+        "snapshot_id": "aws-20261201T000000Z-42590db34641",
         "tier_pool": null,
         "unit": "GB",
         "unit_price_usd": "-0.06000000000000"
@@ -120,7 +121,7 @@
         "quantity": "10000000",
         "reason": null,
         "rule_id": "aws.free.cloudfront_requests",
-        "snapshot_id": "aws-20261201T000000Z-f31ed8416e6f",
+        "snapshot_id": "aws-20261201T000000Z-42590db34641",
         "tier_pool": null,
         "unit": "request",
         "unit_price_usd": "-0.0000012"
@@ -144,7 +145,7 @@
         "quantity": "626564.0258789062",
         "reason": null,
         "rule_id": null,
-        "snapshot_id": "aws-20261201T000000Z-f31ed8416e6f",
+        "snapshot_id": "aws-20261201T000000Z-42590db34641",
         "tier_pool": null,
         "unit": "GB",
         "unit_price_usd": "0.06171602574611872159812659153"
@@ -168,7 +169,7 @@
         "quantity": "1314000000",
         "reason": null,
         "rule_id": null,
-        "snapshot_id": "aws-20261201T000000Z-f31ed8416e6f",
+        "snapshot_id": "aws-20261201T000000Z-42590db34641",
         "tier_pool": null,
         "unit": "request",
         "unit_price_usd": "0.0000012"
@@ -193,7 +194,7 @@
         "quantity": "730",
         "reason": null,
         "rule_id": null,
-        "snapshot_id": "aws-20261201T000000Z-f31ed8416e6f",
+        "snapshot_id": "aws-20261201T000000Z-42590db34641",
         "tier_pool": null,
         "unit": "hour",
         "unit_price_usd": "0.1440"
@@ -219,7 +220,7 @@
         "quantity": "100",
         "reason": null,
         "rule_id": null,
-        "snapshot_id": "aws-20261201T000000Z-f31ed8416e6f",
+        "snapshot_id": "aws-20261201T000000Z-42590db34641",
         "tier_pool": null,
         "unit": "GB-month",
         "unit_price_usd": "0.2600"
@@ -244,10 +245,35 @@
         "quantity": "1441.95556640625",
         "reason": null,
         "rule_id": null,
-        "snapshot_id": "aws-20261201T000000Z-f31ed8416e6f",
+        "snapshot_id": "aws-20261201T000000Z-42590db34641",
         "tier_pool": null,
         "unit": "GB-month",
         "unit_price_usd": "0.0950"
+      },
+      {
+        "address": "aws_db_instance.main",
+        "alternatives": [],
+        "category": "usage",
+        "component_id": "cpu_credits",
+        "flow": null,
+        "input_sources": {
+          "engine": "code",
+          "instance_class": "variable",
+          "usage.cpu_credit_vcpu_hours_per_month": "assumed"
+        },
+        "label": null,
+        "monthly_usd": "0",
+        "price_skus": [
+          "FIXTURE-RDS-CPUCREDITS-T3-POSTGRESQL"
+        ],
+        "priced": true,
+        "quantity": "0",
+        "reason": null,
+        "rule_id": null,
+        "snapshot_id": "aws-20261201T000000Z-42590db34641",
+        "tier_pool": null,
+        "unit": "vCPU-hour",
+        "unit_price_usd": "0.0750"
       },
       {
         "address": "aws_db_instance.main",
@@ -286,7 +312,7 @@
         "quantity": "730",
         "reason": null,
         "rule_id": null,
-        "snapshot_id": "aws-20261201T000000Z-f31ed8416e6f",
+        "snapshot_id": "aws-20261201T000000Z-42590db34641",
         "tier_pool": null,
         "unit": "hour",
         "unit_price_usd": "0.0050"
@@ -311,7 +337,7 @@
         "quantity": "730",
         "reason": null,
         "rule_id": null,
-        "snapshot_id": "aws-20261201T000000Z-f31ed8416e6f",
+        "snapshot_id": "aws-20261201T000000Z-42590db34641",
         "tier_pool": null,
         "unit": "hour",
         "unit_price_usd": "0.0450"
@@ -336,7 +362,7 @@
         "quantity": "1168",
         "reason": null,
         "rule_id": null,
-        "snapshot_id": "aws-20261201T000000Z-f31ed8416e6f",
+        "snapshot_id": "aws-20261201T000000Z-42590db34641",
         "tier_pool": null,
         "unit": "vCPU-hour",
         "unit_price_usd": "0.0500"
@@ -387,7 +413,7 @@
         "quantity": "30",
         "reason": null,
         "rule_id": "aws.ebs_root_volumes",
-        "snapshot_id": "aws-20261201T000000Z-f31ed8416e6f",
+        "snapshot_id": "aws-20261201T000000Z-42590db34641",
         "tier_pool": null,
         "unit": "GB-month",
         "unit_price_usd": "0.0880"
@@ -466,7 +492,7 @@
         "quantity": "730",
         "reason": null,
         "rule_id": null,
-        "snapshot_id": "aws-20261201T000000Z-f31ed8416e6f",
+        "snapshot_id": "aws-20261201T000000Z-42590db34641",
         "tier_pool": null,
         "unit": "hour",
         "unit_price_usd": "0.0450"
@@ -491,7 +517,7 @@
         "quantity": "1168",
         "reason": null,
         "rule_id": null,
-        "snapshot_id": "aws-20261201T000000Z-f31ed8416e6f",
+        "snapshot_id": "aws-20261201T000000Z-42590db34641",
         "tier_pool": null,
         "unit": "vCPU-hour",
         "unit_price_usd": "0.0500"
@@ -569,7 +595,7 @@
         "quantity": "30",
         "reason": null,
         "rule_id": "aws.ebs_root_volumes",
-        "snapshot_id": "aws-20261201T000000Z-f31ed8416e6f",
+        "snapshot_id": "aws-20261201T000000Z-42590db34641",
         "tier_pool": null,
         "unit": "GB-month",
         "unit_price_usd": "0.0880"
@@ -648,7 +674,7 @@
         "quantity": "730",
         "reason": null,
         "rule_id": null,
-        "snapshot_id": "aws-20261201T000000Z-f31ed8416e6f",
+        "snapshot_id": "aws-20261201T000000Z-42590db34641",
         "tier_pool": null,
         "unit": "hour",
         "unit_price_usd": "0.0450"
@@ -673,7 +699,7 @@
         "quantity": "1168",
         "reason": null,
         "rule_id": null,
-        "snapshot_id": "aws-20261201T000000Z-f31ed8416e6f",
+        "snapshot_id": "aws-20261201T000000Z-42590db34641",
         "tier_pool": null,
         "unit": "vCPU-hour",
         "unit_price_usd": "0.0500"
@@ -724,7 +750,7 @@
         "quantity": "30",
         "reason": null,
         "rule_id": "aws.ebs_root_volumes",
-        "snapshot_id": "aws-20261201T000000Z-f31ed8416e6f",
+        "snapshot_id": "aws-20261201T000000Z-42590db34641",
         "tier_pool": null,
         "unit": "GB-month",
         "unit_price_usd": "0.0880"
@@ -801,7 +827,7 @@
         "quantity": "730",
         "reason": null,
         "rule_id": null,
-        "snapshot_id": "aws-20261201T000000Z-f31ed8416e6f",
+        "snapshot_id": "aws-20261201T000000Z-42590db34641",
         "tier_pool": null,
         "unit": "hour",
         "unit_price_usd": "0.0250"
@@ -852,7 +878,7 @@
         "quantity": "1460",
         "reason": null,
         "rule_id": "aws.public_ipv4",
-        "snapshot_id": "aws-20261201T000000Z-f31ed8416e6f",
+        "snapshot_id": "aws-20261201T000000Z-42590db34641",
         "tier_pool": null,
         "unit": "hour",
         "unit_price_usd": "0.0050"
@@ -873,7 +899,7 @@
         "quantity": "730",
         "reason": null,
         "rule_id": null,
-        "snapshot_id": "aws-20261201T000000Z-f31ed8416e6f",
+        "snapshot_id": "aws-20261201T000000Z-42590db34641",
         "tier_pool": null,
         "unit": "hour",
         "unit_price_usd": "0.0480"
@@ -896,7 +922,7 @@
         "quantity": "65700000",
         "reason": null,
         "rule_id": null,
-        "snapshot_id": "aws-20261201T000000Z-f31ed8416e6f",
+        "snapshot_id": "aws-20261201T000000Z-42590db34641",
         "tier_pool": null,
         "unit": "request",
         "unit_price_usd": "4E-7"
@@ -919,7 +945,7 @@
         "quantity": "1314000000",
         "reason": null,
         "rule_id": null,
-        "snapshot_id": "aws-20261201T000000Z-f31ed8416e6f",
+        "snapshot_id": "aws-20261201T000000Z-42590db34641",
         "tier_pool": null,
         "unit": "request",
         "unit_price_usd": "0.000005"
@@ -1106,7 +1132,7 @@
       "module.logs.aws_cloudwatch_log_group.this[\"api\"]": "unpriced"
     },
     "snapshot_ids": {
-      "aws": "aws-20261201T000000Z-f31ed8416e6f"
+      "aws": "aws-20261201T000000Z-42590db34641"
     },
     "totals": {
       "by_category": {
@@ -1128,7 +1154,7 @@
     },
     "viewers": null
   },
-  "input_hash": "ce601b8a1941669b95e26082de81df901646fab87f5a283e9369d7afac04b681",
+  "input_hash": "a3bbb66123203390f4a6b6f817f14c07a763b2073ecdc729424fc4d0b539c4c3",
   "load": {
     "bottlenecks": [
       {
@@ -1419,6 +1445,7 @@
         "holds_until": 0.20930232558139536,
         "label": "query capacity",
         "limit": "queries",
+        "members": [],
         "source": "fixture-only.aws.db.writes.t3-medium-newer",
         "unit": "share of capacity",
         "use_average": 4.777777777777778,
@@ -1431,6 +1458,11 @@
         "holds_until": 0.3,
         "label": "CPU",
         "limit": "cpu_ms_per_s",
+        "members": [
+          "aws_instance.api[0]",
+          "aws_instance.api[1]",
+          "aws_instance.api[2]"
+        ],
         "source": "vCPUs of one instance",
         "unit": "ms/s",
         "use_average": 3.3333333333333335,
@@ -1443,6 +1475,7 @@
         "holds_until": 0.9999999999999998,
         "label": "query capacity",
         "limit": "queries",
+        "members": [],
         "source": "fixture-only.aws.db.writes.t3-medium-newer",
         "unit": "share of capacity",
         "use_average": 1.0000000000000002,
@@ -1455,6 +1488,11 @@
         "holds_until": 23.7799310064935,
         "label": "bandwidth",
         "limit": "network_bps",
+        "members": [
+          "aws_instance.api[0]",
+          "aws_instance.api[1]",
+          "aws_instance.api[2]"
+        ],
         "source": "published bandwidth",
         "unit": "B/s",
         "use_average": 0.04205226666666668,
@@ -1467,6 +1505,7 @@
         "holds_until": 111.48148148148145,
         "label": "writes per second",
         "limit": "object_put_per_s",
+        "members": [],
         "source": "fixture-only.aws.s3.puts",
         "unit": "per second",
         "use_average": 0.008970099667774088,

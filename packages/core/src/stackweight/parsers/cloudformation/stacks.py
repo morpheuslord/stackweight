@@ -141,9 +141,11 @@ class Group:
         self._templates: dict[Path, Template | TemplateError] = {}
         self._exports: list[tuple[str | Unknown, Stack, str]] | None = None
 
-    def warn(self, code: str, message: str, origin: Origin | None = None) -> None:
-        """Add a warning."""
-        self.warnings.append(StackWarning(code=code, message=message, origin=origin))
+    def warn(
+        self, code: str, message: str, origin: Origin | None = None, what: str | None = None
+    ) -> None:
+        """Add a warning; ``what`` is the short name of the thing it is about."""
+        self.warnings.append(StackWarning(code=code, message=message, origin=origin, what=what))
 
     def template(self, path: Path) -> Template | None:
         """Load a template once; a problem gives one warning naming the file and line."""
@@ -395,7 +397,8 @@ class Stack:
             depth += 1
             if ancestor.template is template or depth > MAX_NESTING:
                 why = "nests itself" if depth <= MAX_NESTING else f"is over {MAX_NESTING} deep"
-                self.group.warn("nested_template_skipped", f"nested stack {name} {why}", origin)
+                message = f"nested stack {name} {why}"
+                self.group.warn("nested_template_skipped", message, origin, f"nested stack {name}")
                 return
             ancestor = ancestor.parent
         parameters = _given(properties.get("Parameters"))
@@ -449,6 +452,7 @@ class Stack:
             f"the template of nested stack {name}{shown} is not in the upload, so its resources "
             "are not counted; add the file and scan again",
             self.origin(name),
+            f"nested stack {name}",
         )
         return None
 
@@ -481,6 +485,7 @@ class Stack:
                 "stack_set_targets",
                 f"stack set {name} names no accounts and regions, so its stacks are not counted",
                 self.origin(name),
+                f"stack set {name}",
             )
         for account, region, values in targets[:_MAX_TARGETS]:
             label = f'{name}["{account}/{region}"]' if account else f'{name}["{region}"]'

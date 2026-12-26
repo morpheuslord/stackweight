@@ -19,6 +19,7 @@ from stackweight.load.schema import PEAK_FACTOR_DRIVER, DefinitionDoc
 from stackweight.models.parsed_stack import ParsedStack
 from stackweight.scenario.evaluator import Evaluation
 from stackweight.scenario.model import Scenario
+from stackweight.timeline.names import base_of, group_words
 from stackweight.timeline.steady import LimitUse
 
 __all__ = [
@@ -27,6 +28,8 @@ __all__ = [
     "fix_of",
     "full_at_peak",
     "holds_users",
+    "limit_of",
+    "members_of",
     "people_driver",
     "unsized",
     "users_of",
@@ -81,16 +84,18 @@ def _ranked(state: State) -> list[tuple[float, LimitUse]]:
     return sorted(found, key=lambda f: (-f[0], f[1].address, f[1].limit))
 
 
-def _limit(use: float, limit: LimitUse, labels: Mapping[str, str]) -> Limit:
+def limit_of(use: float, limit: LimitUse, labels: Mapping[str, str]) -> Limit:
+    """Return a limit as the history shows it, ``use`` of it taken at the peak."""
     return Limit(
         address=limit.address,
-        label=label_for(limit.address, labels),
+        label=group_words(limit.address, limit.members, label_for(limit.address, labels)),
         dimension=limit.limit,
         title=limit.label,
         used=use,
         demand=use * limit.capacity,
         capacity=limit.capacity,
         unit=limit.unit,
+        members=limit.members,
     )
 
 
@@ -149,7 +154,7 @@ def capacity_of(
         labels: Short names by address.
     """
     ranked = _ranked(state)
-    limits = [_limit(use, limit, labels) for use, limit in ranked if use >= _SMALL]
+    limits = [limit_of(use, limit, labels) for use, limit in ranked if use >= _SMALL]
     first = ranked[0] if ranked and ranked[0][0] > 0 else None
     hours: float | None = None
     if profile is not None and first is not None:
@@ -158,7 +163,7 @@ def capacity_of(
     return Capacity(
         users=users or 0.0,
         holds_users=holds_users(state, users),
-        first=_limit(*first, labels) if first is not None else None,
+        first=limit_of(*first, labels) if first is not None else None,
         limits=limits,
         hours_over=hours,
     )
@@ -199,6 +204,32 @@ def _still_there(address: str, state: State) -> bool:
     return address in state.resources or f"{address}[0]" in state.resources
 
 
+def members_of(limit: LimitUse) -> set[str]:
+    """Return the resources a limit is about, without their index."""
+    return {base_of(m) for m in limit.members or [limit.address]}
+
+
+def _pairs(before: State, after: State) -> list[tuple[LimitUse | None, LimitUse | None]]:
+    """Pair the limits of two states by the resources they belong to.
+
+    Servers that are alike work as one group, and an edit can change who is in it: the group of
+    ``a`` and ``b`` is the group of ``a``, ``b`` and ``c`` once ``c`` is there. A group that falls
+    apart is paired with each part, since that is what became of its members.
+    """
+    now: dict[tuple[str, str], list[LimitUse]] = {}
+    for limit in after.limits.values():
+        for member in members_of(limit):
+            now.setdefault((member, limit.limit), []).append(limit)
+    out: list[tuple[LimitUse | None, LimitUse | None]] = []
+    met: set[int] = set()
+    for old in before.limits.values():
+        found = {id(n): n for m in sorted(members_of(old)) for n in now.get((m, old.limit), ())}
+        met |= found.keys()
+        out += [(old, new) for new in found.values()] or [(old, None)]
+    out += [(None, new) for new in after.limits.values() if id(new) not in met]
+    return out
+
+
 def fix_of(
     before: State,
     after: State,
@@ -211,8 +242,7 @@ def fix_of(
 ) -> LoadFix | None:
     """Return what one change did to the load, or None when no limit moved."""
     moved: list[tuple[float, float, LimitUse]] = []
-    for key in before.limits.keys() | after.limits.keys():
-        old, new = before.limits.get(key), after.limits.get(key)
+    for old, new in _pairs(before, after):
         a = full_at_peak(old, before.peak) if old is not None else 0.0
         b = full_at_peak(new, after.peak) if new is not None else 0.0
         if new is None and old is not None and _still_there(old.address, after):
@@ -233,16 +263,16 @@ def fix_of(
     else:
         chosen = moved[0]
         helps = chosen[1] < chosen[0]
-    pairs = list(moved)
+    label = limit_of(chosen[1], chosen[2], labels).label
     return LoadFix(
         step=step,
         title=title,
         why=why,
         address=chosen[2].address,
-        label=label_for(chosen[2].address, labels),
+        label=label,
         helps=helps,
-        before=[_limit(a, limit, labels) for a, _, limit in pairs],
-        after=[_limit(b, limit, labels) for _, b, limit in pairs],
+        before=[limit_of(a, limit, labels) for a, _, limit in moved],
+        after=[limit_of(b, limit, labels) for _, b, limit in moved],
         holds_before=held[0],
         holds_after=held[1],
         usd=usd,

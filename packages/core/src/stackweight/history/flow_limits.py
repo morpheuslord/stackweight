@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections import defaultdict
 from collections.abc import Mapping, Sequence
 
-from stackweight.history.capacity import full_at_peak, label_for
+from stackweight.history.capacity import full_at_peak, limit_of
 from stackweight.history.flow_walk import ops_by_action
 from stackweight.history.model import Limit
 from stackweight.load.engine import LoadResult
@@ -28,7 +28,8 @@ class Limits:
         self.labels = labels
         self.by_address: dict[str, list[LimitUse]] = defaultdict(list)
         for limit in load.limits:
-            self.by_address[limit.address].append(limit)
+            for name in {limit.address, *limit.members}:
+                self.by_address[name].append(limit)
         self.members: dict[str, list[str]] = defaultdict(list)
         self.actions: dict[tuple[str, str], dict[str, float]] = {}
         for (address, dimension), demand in load.routing.demand.items():
@@ -56,20 +57,10 @@ class Limits:
         if not found:
             return None
         used, own, limit = max(found, key=lambda f: (f[0], f[2].limit))
-        shown = Limit(
-            address=limit.address,
-            label=label_for(limit.address, self.labels),
-            dimension=limit.limit,
-            title=limit.label,
-            used=used,
-            demand=used * limit.capacity,
-            capacity=limit.capacity,
-            unit=limit.unit,
-        )
-        return shown, used, own
+        return limit_of(used, limit, self.labels), used, own
 
     def _share(self, limit: LimitUse, action: str) -> float:
-        members = {limit.address, *self.members.get(stem(limit.address), ())}
+        members = {limit.address, *limit.members, *self.members.get(stem(limit.address), ())}
         mine = every = 0.0
         for address in members:
             by_action = self.actions.get((address, limit.limit), {})

@@ -7,7 +7,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any, Final
 
-from sqlalchemy import ColumnElement, func, literal_column, select
+from sqlalchemy import ColumnElement, Integer, Text, cast, func, literal, literal_column, select
 from sqlalchemy.dialects.postgresql import JSONB, distinct_on
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -55,11 +55,23 @@ class ScanFigures:
     top_util_peak: str | None
     top_saturation_scale: str | None
     unpriced: str | None = None
-    """Unpriced resources, as the stored coverage counts hold it."""
+    """What the total leaves out: see :func:`without_price`."""
 
 
 def _hidden_items() -> ColumnElement[Any]:
     return func.jsonb_path_query_array(EvaluationRecord.estimate, _HIDDEN_ITEMS, type_=JSONB)
+
+
+def without_price() -> ColumnElement[str | None]:
+    """Return how many things the total of an evaluation leaves out, as text.
+
+    These are the resources without a price, and what the code asks for that was not read or is
+    not known. Evaluations stored before the latter was kept have none.
+    """
+    coverage = EvaluationRecord.coverage
+    left_out = func.coalesce(coverage["left_out"], cast(literal("[]"), JSONB))
+    unpriced = cast(coverage[("counts", "unpriced")].astext, Integer)
+    return cast(unpriced + func.jsonb_array_length(left_out), Text)
 
 
 class SummaryRepository:
@@ -103,7 +115,7 @@ class SummaryRepository:
             ev.range_usd[1].astext,
             ev.totals[("by_category", "hidden")].astext,
             ev.coverage["score"].astext,
-            ev.coverage[("counts", "unpriced")].astext,
+            without_price(),
             ev.coverage[("counts", "priced_with_assumptions")].astext,
             ev.top_bottleneck["address"].astext,
             ev.top_bottleneck["dimension"].astext,
@@ -167,7 +179,7 @@ class SummaryRepository:
                 ev.top_bottleneck["dimension"].astext,
                 ev.top_bottleneck["util_peak"].astext,
                 ev.top_bottleneck["saturation_scale"].astext,
-                ev.coverage[("counts", "unpriced")].astext,
+                without_price(),
             )
             .join(ScenarioRecord, ScenarioRecord.id == ev.scenario_id)
             .where(ScenarioRecord.scan_id.in_(scan_ids), ScenarioRecord.is_baseline.is_(True))

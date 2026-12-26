@@ -114,8 +114,10 @@ class SnapshotPriceSource:
         """The providers that have a snapshot, sorted."""
         return tuple(self.headers)
 
-    def has_service(self, provider: str, service: str) -> bool:
-        """Return whether ``provider``'s file holds any price of ``service``."""
+    def has_service(self, provider: str, service: str | None) -> bool:
+        """Return whether ``provider``'s file holds any price of ``service``, or is there."""
+        if service is None:
+            return provider in self._ids
         return any(key[:2] == (provider, service) for key in self._rows)
 
     def find(self, query: PriceQuery) -> list[PricePoint]:

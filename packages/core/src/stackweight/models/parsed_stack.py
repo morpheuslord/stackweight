@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 from datetime import datetime
-from typing import Final, Literal
+from typing import Annotated, Any, Final, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -56,14 +56,41 @@ class InventoryStats(BaseModel):
     config_tasks: int = 0
 
 
+def _is_none(value: object) -> bool:
+    return value is None
+
+
+def _is_one(value: object) -> bool:
+    return value == 1
+
+
+def _can_miss(schema: dict[str, Any]) -> None:
+    """Drop the default, so that a reader of the JSON knows that the field can be missing."""
+    schema.pop("default")
+
+
 class StackWarning(BaseModel):
-    """A problem that did not stop the parse, such as a syntax error in one file."""
+    """A problem that did not stop the parse, such as a syntax error in one file.
+
+    Attributes:
+        code: What sort of problem it is.
+        message: What happened and what to do about it.
+        origin: Where in the code.
+        what: The short name of the thing it is about, such as ``module network``.
+        count: How many of them there are.
+        deployment: The deployment it is about, when the stack has several.
+    """
 
     model_config = ConfigDict(extra="forbid")
 
     code: str
     message: str
     origin: Origin | None = None
+    what: Annotated[str | None, Field(exclude_if=_is_none, json_schema_extra=_can_miss)] = None
+    count: Annotated[int, Field(ge=1, exclude_if=_is_one, json_schema_extra=_can_miss)] = 1
+    deployment: Annotated[str | None, Field(exclude_if=_is_none, json_schema_extra=_can_miss)] = (
+        None
+    )
 
 
 class Deployment(BaseModel):

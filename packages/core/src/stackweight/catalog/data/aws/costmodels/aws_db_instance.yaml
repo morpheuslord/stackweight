@@ -1,5 +1,6 @@
 # aws_db_instance: instance hours, storage, provisioned IOPS and throughput, Database Insights
-# and backup storage beyond the free allowance. A Multi-AZ deployment is priced with the Multi-
+# and backup storage beyond the free allowance. A T3 or T4g instance pays for the CPU time a
+# load takes above its baseline; RDS always runs them in unlimited mode. A Multi-AZ deployment is priced with the Multi-
 # AZ rates, which include the standby; the expansion rule aws.rds_multi_az_standby draws the
 # standby without pricing it. gp3 volumes include 3,000 IOPS and 125 MiB/s, or 12,000 and 500
 # once large enough to be striped. Oracle, SQL Server and Db2 instances are priced by edition
@@ -16,6 +17,7 @@ references:
   - https://aws.amazon.com/rds/oracle/pricing/
   - https://aws.amazon.com/rds/sqlserver/pricing/
   - https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/CHAP_Storage.html
+  - https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Concepts.DBInstanceClass.Types.html
 tables:
   engine:
     "postgres": "PostgreSQL"
@@ -132,6 +134,18 @@ components:
         databaseEngine: "${tables.engine[attrs.engine]}"
         deploymentOption: "${attrs.multi_az ? (attrs.engine.startsWith('sqlserver') ? 'Multi-AZ (SQL Server Mirror)' : 'Multi-AZ') : 'Single-AZ'}"
         usagetype_suffix: GP3-Throughput
+  - id: cpu_credits
+    unit: vCPU-hour
+    quantity: "usage.cpu_credit_vcpu_hours_per_month"
+    usage_keys: [cpu_credit_vcpu_hours_per_month]
+    when: "attrs.engine in tables.engine && (attrs.instance_class.startsWith('db.t3.') || attrs.instance_class.startsWith('db.t4g.'))"
+    filters_checked: 2026-12-26
+    price:
+      service: AmazonRDS
+      filters:
+        productFamily: CPU Credits
+        databaseEngine: "${tables.engine[attrs.engine]}"
+        usagetype_suffix: "CPUCredits:${attrs.instance_class.startsWith('db.t3.') ? 'db.t3' : 'db.t4g'}"
   - id: database_insights
     unit: vCPU-hour
     quantity: "month_hours * spec.vcpu * (attrs.multi_az ? 2 : 1)"
