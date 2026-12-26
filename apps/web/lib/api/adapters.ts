@@ -38,6 +38,7 @@ import type {
   UnpricedNote,
 } from "./types";
 import { withoutPrice } from "../coverage";
+import { dimensionName } from "../dimensions";
 import { toLoad } from "./load-adapter";
 import { STACK_KIND_LABELS } from "@/lib/stack-kinds";
 
@@ -107,7 +108,7 @@ export function saturationText(top: ServerTop): string {
     const shown = scale >= 10 ? Math.round(scale) : Math.round(scale * 100) / 100;
     return `${String(shown)}× load`;
   }
-  return top.dimension ?? "peak load";
+  return top.dimension ? dimensionName(top.dimension) : "peak load";
 }
 
 /** What stands for the branch of a scan whose branch was deleted. */

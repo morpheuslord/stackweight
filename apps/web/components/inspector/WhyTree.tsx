@@ -37,7 +37,7 @@ export function WhyTree({ node, depth = 0 }: { node: TraceNode; depth?: number }
           onClick={() => {
             setOpen((o) => !o);
           }}
-          className="flex min-h-6 w-full items-start gap-1 rounded py-[3px] text-left hover:bg-white/5"
+          className="flex min-h-6 w-full items-start gap-1 rounded py-[3px] text-left hover:bg-surface-3"
         >
           <ChevronRight
             aria-hidden
@@ -50,7 +50,7 @@ export function WhyTree({ node, depth = 0 }: { node: TraceNode; depth?: number }
         <span className="block py-[3px] pl-4">{body}</span>
       )}
       {hasChildren && open ? (
-        <ul className="ml-3 border-l border-white/10 pl-2">
+        <ul className="ml-3 border-l border-line-2 pl-2">
           {node.children.map((c, i) => (
             <WhyTree key={`${c.label}-${String(i)}`} node={c} depth={depth + 1} />
           ))}

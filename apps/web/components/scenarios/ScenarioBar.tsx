@@ -20,6 +20,7 @@ import { Ring } from "@/components/ui/Ring";
 import type { Bottleneck, Evaluation, GraphView, Scenario } from "@/lib/api/types";
 import { cn } from "@/lib/cn";
 import { withoutPrice } from "@/lib/coverage";
+import { dimensionName } from "@/lib/dimensions";
 import { costTotal, count, inCurrency, percent } from "@/lib/format";
 import { bandOf } from "@/lib/lenses/bands";
 import { percentDone, type CalcProgress } from "@/lib/progress";
@@ -172,16 +173,16 @@ export function ScenarioBar(p: ScenarioBarProps) {
             <BandSwatch band={band} className="size-5" />
             <span className="min-w-0">
               <span className="block text-[14.5px] leading-tight font-semibold">
-                {firstLabel} {first.dimension},{" "}
+                {firstLabel} {dimensionName(first.dimension)},{" "}
                 <span className={cn("fig", `t-${band}`)}>
-                  {first.utilisation === null ? "unbounded" : percent(first.utilisation)}
+                  {first.utilisation === null ? "over its limit" : percent(first.utilisation)}
                 </span>
               </span>
               <span className="block text-micro text-ink-3">{saturation(first)}</span>
             </span>
           </span>
         ) : (
-          <span className="block text-caption text-ink-2">None assessable</span>
+          <span className="block text-caption text-ink-2">No limit known</span>
         )}
       </div>
       <div className="flex flex-wrap items-center gap-1.5">

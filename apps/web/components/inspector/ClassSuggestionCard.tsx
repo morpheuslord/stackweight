@@ -5,6 +5,7 @@ import { BandSwatch } from "@/components/ui/BandSwatch";
 import { Button } from "@/components/ui/Button";
 import { Meter } from "@/components/ui/Meter";
 import type { ClassSuggestion } from "@/lib/api/types";
+import { dimensionName } from "@/lib/dimensions";
 import { count, money, percent } from "@/lib/format";
 import { bandOf } from "@/lib/lenses/bands";
 
@@ -53,7 +54,7 @@ function DeltaCell({ delta }: { delta: number | null }) {
 
 /** Bigger classes with their capacity, resulting utilisation and cost, cheapest fit marked. */
 export function ClassTable({ suggestion, id }: { suggestion: ClassSuggestion; id?: string }) {
-  const dimension = suggestion.dimension ?? "load";
+  const dimension = suggestion.dimension ? dimensionName(suggestion.dimension) : "load";
   return (
     <table id={id} className="mt-3 w-full text-control">
       <caption className="sr-only">
@@ -143,7 +144,7 @@ export function ClassSuggestionCard({ suggestion, canApply, onApply }: ClassSugg
   const [open, setOpen] = useState(false);
   const tableId = useId();
   const s = suggestion.suggested;
-  const dimension = suggestion.dimension ?? "load";
+  const dimension = suggestion.dimension ? dimensionName(suggestion.dimension) : "load";
   const attribute = suggestion.attribute;
   const compare = suggestion.options.length ? (
     <button
@@ -173,7 +174,7 @@ export function ClassSuggestionCard({ suggestion, canApply, onApply }: ClassSugg
             <CostDelta delta={s.delta} />
           </div>
           <div className="mt-2.5 flex items-center gap-2.5">
-            <span className="w-[76px] shrink-0 truncate font-mono text-[11.5px] text-ink-3">
+            <span className="w-[76px] shrink-0 text-caption leading-tight text-ink-3">
               {dimension}
             </span>
             <div className="min-w-0 flex-1">

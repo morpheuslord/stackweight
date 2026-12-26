@@ -351,7 +351,7 @@ describe("server answers", () => {
         util_peak: 0.2,
         saturation_scale: null,
       }),
-    ).toBe("cpu_ms_per_s");
+    ).toBe("CPU");
     expect(
       saturationText({ address: "a", dimension: null, util_peak: 0.2, saturation_scale: 12.4 }),
     ).toBe("12× load");

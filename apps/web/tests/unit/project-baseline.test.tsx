@@ -106,7 +106,7 @@ describe("project list baseline from the server", () => {
     });
     expect(b?.range).toEqual({ low: 110.5, high: 110.5 });
     expect(b?.hidden_monthly).toBe(0);
-    expect(b?.first_bottleneck?.detail).toBe("load at no capacity limit");
+    expect(b?.first_bottleneck?.detail).toBe("load over its limit");
   });
 
   it("bands the top bottleneck by its utilisation", () => {

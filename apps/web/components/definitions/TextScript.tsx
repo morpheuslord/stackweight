@@ -34,7 +34,7 @@ export function TextScript({ value, onChange, diagnostics }: TextScriptProps) {
       <div
         ref={gutter}
         aria-hidden
-        className="w-11 shrink-0 overflow-hidden border-r border-white/10 py-3 pr-2 text-right text-code-muted select-none"
+        className="w-11 shrink-0 overflow-hidden border-r border-line-2 py-3 pr-2 text-right text-code-muted select-none"
       >
         {lines.map((_, i) => (
           <div
@@ -60,7 +60,7 @@ export function TextScript({ value, onChange, diagnostics }: TextScriptProps) {
                 data-diagnostic={d?.severity}
                 className={cn(
                   lineClass,
-                  d && "bg-white/5 underline decoration-wavy underline-offset-4",
+                  d && "bg-surface-3 underline decoration-wavy underline-offset-4",
                   d?.severity === "error"
                     ? "decoration-[var(--band-high)]"
                     : "decoration-[var(--band-mid)]",

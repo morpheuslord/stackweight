@@ -9,6 +9,7 @@ import { useClassSuggestion } from "@/lib/api/hooks/scans";
 import type { Evaluation, GraphView, JSONValue, ScenarioInput } from "@/lib/api/types";
 import { CLASS_ATTRIBUTES } from "@/lib/diagram/classes";
 import { serviceTag } from "@/lib/diagram/tag";
+import { dimensionName } from "@/lib/dimensions";
 import { costTotal, count, percent } from "@/lib/format";
 import { bandOf } from "@/lib/lenses/bands";
 import type { LensId } from "@/lib/lenses/types";
@@ -348,7 +349,7 @@ const ResourceInspector = forwardRef<HTMLHeadingElement, InspectorProps>(functio
                   </div>
                 ) : null}
               </div>
-              <Section title="Load at peak, by dimension">
+              <Section title="Load at peak, limit by limit">
                 <LoadTable
                   dimensions={dims}
                   selected={active?.dimension ?? null}
@@ -356,7 +357,7 @@ const ResourceInspector = forwardRef<HTMLHeadingElement, InspectorProps>(functio
                 />
                 {active?.capacity !== null && active?.benchmark ? (
                   <p className="mt-2 text-caption text-ink-3">
-                    Capacity for {active.dimension} from {active.benchmark.label}.
+                    Capacity for {dimensionName(active.dimension)} from {active.benchmark.label}.
                   </p>
                 ) : null}
               </Section>
@@ -436,9 +437,9 @@ const ResourceInspector = forwardRef<HTMLHeadingElement, InspectorProps>(functio
         ) : null}
         {tab === "why" ? (
           active?.trace ? (
-            <Section title={`Why ${active.dimension} is at this level`}>
+            <Section title={`Where the figure for ${dimensionName(active.dimension)} comes from`}>
               <ul
-                aria-label={`Derivation of ${active.dimension}`}
+                aria-label={`Derivation of ${dimensionName(active.dimension)}`}
                 className="code font-mono text-[11.5px] leading-relaxed whitespace-normal"
               >
                 <WhyTree node={active.trace} />

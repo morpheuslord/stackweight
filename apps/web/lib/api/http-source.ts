@@ -5,6 +5,7 @@
  * lists). Scans and the workspace come from http-workspace.ts, definition sets and catalog
  * options from http-definitions.ts.
  */
+import { dimensionName } from "../dimensions";
 import { SSO_LABEL } from "../env";
 import { unwrap, type ApiClient } from "./client";
 import { ApiError } from "./errors";
@@ -57,7 +58,7 @@ export function toBaseline(b: BaselineSummaryOut | null | undefined): Project["b
     first_bottleneck: top
       ? {
           label: top.address,
-          detail: `${top.dimension ?? "load"} at ${util === null ? "no capacity limit" : `${String(Math.round(util * 100))}% at peak`}`,
+          detail: `${top.dimension ? dimensionName(top.dimension) : "load"} ${util === null ? "over its limit" : `at ${String(Math.round(util * 100))}% at peak`}`,
           util,
         }
       : null,

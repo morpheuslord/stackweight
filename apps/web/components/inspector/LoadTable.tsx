@@ -1,5 +1,6 @@
 import { Meter } from "@/components/ui/Meter";
 import type { DimensionLoad } from "@/lib/api/types";
+import { dimensionName } from "@/lib/dimensions";
 import { count, percent } from "@/lib/format";
 import { bandOf } from "@/lib/lenses/bands";
 
@@ -13,11 +14,11 @@ interface LoadTableProps {
 export function LoadTable({ dimensions, selected, onSelect }: LoadTableProps) {
   return (
     <table className="w-full text-control">
-      <caption className="sr-only">Load at peak by dimension</caption>
+      <caption className="sr-only">Load at peak, limit by limit</caption>
       <thead>
         <tr className="text-left text-caption text-ink-3">
           <th scope="col" className="py-1 font-medium">
-            Dimension
+            Limit
           </th>
           <th scope="col" className="py-1 text-right font-medium">
             Peak
@@ -43,9 +44,9 @@ export function LoadTable({ dimensions, selected, onSelect }: LoadTableProps) {
                   onSelect(d.dimension);
                 }}
                 aria-pressed={selected === d.dimension}
-                className="text-left font-mono text-[12.5px] text-ink underline-offset-4 hover:underline"
+                className="text-left text-ink underline-offset-4 hover:underline"
               >
-                {d.dimension}
+                {dimensionName(d.dimension)}
               </button>
             </th>
             <td className="fig py-2.5 text-right">{count(d.demand_peak)}</td>
@@ -55,14 +56,14 @@ export function LoadTable({ dimensions, selected, onSelect }: LoadTableProps) {
             <td className="py-2.5 pl-3">
               {d.utilisation === null ? (
                 <span className="text-ink-3" title={d.reason ?? undefined}>
-                  not assessable
+                  limit not known
                 </span>
               ) : (
                 <Meter
                   value={d.utilisation}
                   band={bandOf(d.utilisation)}
                   label={percent(d.utilisation)}
-                  name={`${d.dimension} used at peak`}
+                  name={`${dimensionName(d.dimension)} used at peak`}
                 />
               )}
             </td>
