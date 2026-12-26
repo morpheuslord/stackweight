@@ -80,6 +80,11 @@ Terraform code is read closer to what Terraform itself makes of it:
 - A Terraform file of a few lines, whose locals hold each other many times over, no longer takes hours to look
   through for secrets.
 
+### Fixed
+
+- A comparison no longer calls a server changed when only the order of its disk blocks, or of the keys in a JSON
+  text such as a policy, is another one.
+
 ## [1.0.2] - 2026-12-26
 
 Reads CloudFormation, CDK, Azure Resource Manager, Bicep and Kubernetes. Keeps every scan like a commit,

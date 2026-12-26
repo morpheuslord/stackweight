@@ -18,6 +18,7 @@ from support.history import (
 from stackweight.estimate.model import ResourceState
 from stackweight.history.explain import explain, resource_history
 from stackweight.history.model import Change, Step
+from stackweight.models.parsed_stack import ParsedStack
 
 DB = "aws_db_instance.primary"
 LOGS = "aws_cloudwatch_log_group.api"
@@ -145,6 +146,34 @@ def test_the_order_of_files_does_not_matter() -> None:
     one = explain(version(shop(), shop_load()), version(after, shop_load()))
     two = explain(version(shop(), shop_load()), version(turned, shop_load()))
     assert one == two
+
+
+def test_the_order_of_blocks_does_not_matter() -> None:
+    def disks(*blocks: tuple[str, int]) -> ParsedStack:
+        listed = [{"device_name": name, "volume_size": size} for name, size in blocks]
+        return changed(shop(), "aws_instance.api[0]", ebs_block_device=listed)
+
+    before = version(disks(("/dev/sdf", 100), ("/dev/sdg", 8), ("/dev/sdh", 20)))
+    turned = explain(before, version(disks(("/dev/sdh", 20), ("/dev/sdf", 100), ("/dev/sdg", 8))))
+    assert turned.steps == []
+    assert turned.resources == []
+    grown = explain(before, version(disks(("/dev/sdg", 8), ("/dev/sdh", 50), ("/dev/sdf", 100))))
+    (step,) = grown.steps
+    assert [(a.name, a.before, a.after) for a in step.attributes] == [
+        ("ebs_block_device[1].volume_size", 20, 50)
+    ]
+
+
+def test_the_order_of_keys_in_a_json_text_does_not_matter() -> None:
+    def policy(text: str) -> ParsedStack:
+        return changed(shop(), "aws_sqs_queue.jobs", policy=text)
+
+    before = version(policy('{"Version": "1", "Statement": [{"Effect": "Allow", "Action": "a"}]}'))
+    turned = policy('{"Statement":[{"Action":"a","Effect":"Allow"}],"Version":"1"}')
+    assert explain(before, version(turned)).resources == []
+    other = policy('{"Statement":[{"Action":"b","Effect":"Allow"}],"Version":"1"}')
+    (resource,) = explain(before, version(other)).resources
+    assert [a.name for a in resource.attributes] == ["policy"]
 
 
 def test_a_rename_is_not_an_edit() -> None:
