@@ -17,16 +17,19 @@ from pydantic import BaseModel, ConfigDict, Field
 from stackweight.timeline.awaiting import reached
 from stackweight.timeline.certainty import busiest, counted_from, limits_of, on_way
 from stackweight.timeline.distribution import percentiles, time_quantiles
-from stackweight.timeline.model import LoadModel
+from stackweight.timeline.model import LoadModel, Pool
 from stackweight.timeline.names import group_words
 from stackweight.timeline.respond import distribution, leg_moments
+from stackweight.timeline.spreading import busiest_over
 from stackweight.timeline.system import System
 
 __all__ = [
     "ActionLatency",
+    "HandedOut",
     "LatencyPart",
     "LimitUse",
     "Settled",
+    "handed_out",
     "limits_at",
     "steady_latency",
     "steady_state",
@@ -140,6 +143,43 @@ class LimitUse(_Model):
         return group_words(self.address, self.members)
 
 
+class HandedOut(_Model):
+    """How the requests of one group reach its instances.
+
+    Attributes:
+        address: The group.
+        members: The resources, when there are several.
+        by: What hands them out.
+        algorithm: ``random``, ``round_robin``, ``least_requests``, ``two_choices`` or ``hash``.
+        source: The resource it was read from; None when the definition says it.
+        zones: Instances by zone, where they are known.
+        cross_zone: Whether the share of a zone goes to all instances.
+        sticky_s: How long a client stays with its instance; 0 when it doesn't.
+        notices_s: How long an instance that is gone still gets requests, on average.
+        drain_s: How long an instance that leaves keeps the requests it has.
+        busiest: The work of the busiest instance over that of an average one.
+        unread: What the code says about it that can't be followed, each with the reason.
+    """
+
+    address: str
+    members: list[str] = []
+    by: str
+    algorithm: str
+    source: str | None = None
+    zones: dict[str, float] = {}
+    cross_zone: bool = True
+    sticky_s: float = 0.0
+    notices_s: float | None = None
+    drain_s: float = 0.0
+    busiest: float = 1.0
+    unread: list[str] = []
+
+    @property
+    def where(self) -> str:
+        """The address as people read it."""
+        return group_words(self.address, self.members)
+
+
 @dataclass(slots=True)
 class Settled:
     """The steady state of a model at some rates.
@@ -170,6 +210,7 @@ def steady_state(
     system = System(model)
     if instances is not None:
         system.ready = [max(n, 1e-9) for n in instances]
+    system.split_at_rest()
     outcome = system.step(rates, None)
     # Waiting for a worker or a connection depends on how long the others hold theirs, which
     # depends on the waits behind them; a few passes settle it.
@@ -274,6 +315,32 @@ def steady_latency(
     return out
 
 
+def handed_out(model: LoadModel) -> list[HandedOut]:
+    """Return how the requests of every group with a balancer reach its instances."""
+    out: list[HandedOut] = []
+    for pool in model.pools:
+        given = pool.group.dispatch
+        if given is None or pool.backlog_only:
+            continue
+        out.append(
+            HandedOut(
+                address=pool.address,
+                members=pool.several,
+                by=given.name,
+                algorithm=given.algorithm,
+                source=given.source,
+                zones={zone: round(count, 3) for zone, count in given.zones},
+                cross_zone=given.cross_zone,
+                sticky_s=given.sticky,
+                notices_s=given.health.notices if given.health is not None else None,
+                drain_s=given.drain,
+                busiest=round(busiest_over(given, pool.instances), 3),
+                unread=[f"{u.what}: {u.why}" for u in given.unread],
+            )
+        )
+    return out
+
+
 def _most_instances(model: LoadModel) -> list[float]:
     out: list[float] = []
     for pool in model.pools:
@@ -284,6 +351,17 @@ def _most_instances(model: LoadModel) -> list[float]:
             most = min(most, (hosts.max or hosts.count) * hosts.per_host)
         out.append(elastic.high if elastic is not None and elastic.kind != "function" else most)
     return out
+
+
+def _grown(pool: Pool, most: float) -> float:
+    """Return how many times its load a group carries with ``most`` instances.
+
+    The busiest instance decides, and with more of them the shares are others.
+    """
+    now, dispatch = max(pool.instances, 1e-9), pool.group.dispatch
+    if dispatch is None:
+        return most / now
+    return most / now * busiest_over(dispatch, now) / busiest_over(dispatch, most)
 
 
 def _taken_until(
@@ -308,7 +386,7 @@ def _taken_until(
         if station.towards >= 0 or station.kind != "queue" or users.isdisjoint(station.work):
             continue
         pool = model.pools[station.pool]
-        grown = most[station.pool] / max(pool.instances, 1e-9) if station.per_instance else 1.0
+        grown = _grown(pool, most[station.pool]) if station.per_instance else 1.0
         if state.use[s] > 0:
             behind = min(behind, grown / state.use[s])
     return min(at_rest, counted) if counted < _FILLED * behind else at_rest
@@ -339,7 +417,7 @@ def limits_at(model: LoadModel, average: Settled, peak: Settled) -> list[LimitUs
             use_low, use_high = min(low.used[s] / places, 1.0), min(high.used[s] / places, 1.0)
         if use_low <= 0 and use_high <= 0:
             continue
-        grown = most[station.pool] / max(pool.instances, 1e-9) if station.per_instance else 1.0
+        grown = _grown(pool, most[station.pool]) if station.per_instance else 1.0
         if station.autoscale is not None:
             grown = max(1.0, station.autoscale.max / station.capacity)
         until = grown / use_low if use_low > 0 else math.inf
@@ -374,7 +452,7 @@ def limits_at(model: LoadModel, average: Settled, peak: Settled) -> list[LimitUs
         if not named or low.worker_use[p] <= 0:
             continue
         function = elastic is not None and elastic.kind == "function"
-        grown = 1.0 if function else most[p] / max(pool.instances, 1e-9)
+        grown = 1.0 if function else _grown(pool, most[p])
         room = elastic.high if function and elastic else (pool.workers or 1) * pool.instances
         # What is full first may be the CPU; this is how far the places for requests go.
         busy = sum(

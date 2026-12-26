@@ -22,6 +22,7 @@ from typing import Final, Protocol
 
 __all__ = [
     "Delayed",
+    "Either",
     "Fixed",
     "Gamma",
     "Mixed",
@@ -253,6 +254,41 @@ class Mixed:
         if offset == 0:
             return lambda s: none + share * inner(s)
         return lambda s: none + share * (inner(s) * exp(-s * offset))
+
+
+@dataclass(frozen=True, slots=True)
+class Either:
+    """One of several times: each request takes one of them.
+
+    Attributes:
+        parts: The share of the requests that take each, and the time.
+    """
+
+    parts: tuple[tuple[float, Part], ...]
+
+    @property
+    def mean(self) -> float:
+        """The average over every request."""
+        return sum(share * part.mean for share, part in self.parts)
+
+    @property
+    def variance(self) -> float:
+        """The variance over every request."""
+        square = sum(share * (part.variance + part.mean**2) for share, part in self.parts)
+        return max(square - self.mean**2, 0.0)
+
+    @property
+    def offset(self) -> float:
+        """The least that any of them can be."""
+        return min(part.offset for _, part in self.parts)
+
+    def transform(self) -> Transform | None:
+        """Return the transform of the mixture."""
+        least, exp = self.offset, cmath.exp
+        terms = [
+            (share, part.transform() or _one, part.offset - least) for share, part in self.parts
+        ]
+        return lambda s: sum(share * inner(s) * exp(-s * late) for share, inner, late in terms)
 
 
 def _one(_s: complex) -> complex:

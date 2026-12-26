@@ -35,6 +35,7 @@ from typing import Final, Literal, NamedTuple
 
 from stackweight.timeline.batches import batches
 from stackweight.timeline.growing import idles, reaches, spread_out, wobbles, wobbles_within
+from stackweight.timeline.handed import SAME, Compared, Hand, Regular, compared
 from stackweight.timeline.uneven import finished
 
 __all__ = [
@@ -750,11 +751,15 @@ class Workers:
         rates: Requests finished per second with 1, 2, ... requests inside.
         together: Requests that come at the same moment, as when one upload sets off ten jobs.
         batch: Most requests a worker takes at once, to work on them one after the other.
+        hand: How requests are handed out to this and the servers like it.
+        even: What the evenness of their arrivals makes of the queue.
     """
 
     rates: tuple[float, ...]
     together: int = 1
     batch: int = 1
+    hand: Hand | None = None
+    even: Regular | None = None
 
     @staticmethod
     def of(
@@ -821,12 +826,27 @@ class Workers:
         outside = weight * use / (1 - use) ** 2
         total += beyond
         inside += workers * beyond
-        return (inside + outside) / total, inside / total, (weight + beyond) / total
+        outside, inside, taken = outside / total, inside / total, (weight + beyond) / total
+        if self.hand is not None and self.hand.looks:
+            against = self.against(use)
+            outside *= against.waiting
+            inside *= against.inside
+            taken *= against.chance
+        elif self.even is not None:
+            outside, taken = outside * self.even.waiting, taken * self.even.chance
+            # Those inside that wait for a CPU or a service are fewer too.
+            working = min(use * self.full_rate / self.rates[0], inside)
+            inside = working + (inside - working) * self.even.waiting
+        return inside + outside, inside, taken
+
+    def against(self, use: float) -> Compared:
+        """Return how its queue compares with that of requests handed out at random."""
+        return SAME if self.hand is None else compared(self.rates, self.hand, use)
 
     def wait_scv(self, use: float) -> float:
         """Return how much the wait of those that wait varies; 1 for an exponential time."""
         if (self.together <= 1 and self.batch <= 1) or use <= 0:
-            return 1.0
+            return self.against(use).scv
         return self._crowd(use).scv
 
     def _crowd(self, use: float) -> _Crowd:

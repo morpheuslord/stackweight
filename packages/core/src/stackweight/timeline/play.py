@@ -11,6 +11,7 @@ from stackweight.load.targets import resolve_target, target_key
 from stackweight.models.resource import Resource
 from stackweight.timeline.findings import find_problems
 from stackweight.timeline.fixes import survive, try_fixes
+from stackweight.timeline.infra import Group
 from stackweight.timeline.model import LoadModel
 from stackweight.timeline.profiles import Curve, ProfileError, curve_of
 from stackweight.timeline.result import CostSeries, EventInfo, Finding, Timeline
@@ -118,31 +119,44 @@ def _happenings(
     shown: list[EventInfo] = []
     missed: list[tuple[str, str, str]] = []
     for event in profile.events:
-        addresses = set(resolve_target(event.target, resources))
+        addresses = set(resources)
+        what = event.zone or ""
+        if event.target is not None:
+            addresses, what = set(resolve_target(event.target, resources)), target_key(event.target)
         pools = tuple(
             p for p, pool in enumerate(model.pools) if not addresses.isdisjoint(pool.members)
         )
+        if event.zone is not None:
+            pools = tuple(p for p in pools if zone_of(model.pools[p].group, event.zone)[0])
         if not pools:
             reason = "this event has no effect: nothing it matches is under load"
-            missed.append((target_key(event.target), "event", reason))
+            if event.zone is not None:
+                reason = "no group under load is known to have instances in this zone"
+            missed.append((what, "event", reason))
             continue
         if 0 < event.capacity < 1 and not any(model.pools[p].stations for p in pools):
             reason = "less capacity has no effect: no limit of it is known"
-            missed.append((target_key(event.target), "event", reason))
+            missed.append((what, "event", reason))
         end = event.at + event.lasts
         for p in pools:  # of a group, an event may hit only some
             members = model.pools[p].members
             hit = len(addresses.intersection(members)) / len(members)
             left = 1 - hit * (1 - event.capacity)
-            out.append(Happening((p,), event.at, end, left, 1 + hit * (event.slower - 1)))
+            zone = ""
+            if event.zone is not None:
+                zone, left = zone_of(model.pools[p].group, event.zone)
+            slower = 1 + hit * (event.slower - 1)
+            out.append(Happening((p,), event.at, end, left, slower, zone))
         labels = [model.pools[p].label for p in pools]
         shown.append(
             EventInfo(
-                label=event.label or labels[0],
+                label=event.label or (f"Zone {event.zone}" if event.zone else labels[0]),
                 at_s=event.at,
                 lasts_s=event.lasts,
                 addresses=labels,
-                capacity=event.capacity,
+                capacity=event.capacity
+                if event.zone is None
+                else min(zone_of(model.pools[p].group, event.zone)[1] for p in pools),
                 slower=event.slower,
             )
         )
@@ -150,6 +164,22 @@ def _happenings(
         cold = profile.cold_cache
         shown.append(EventInfo(label="Empty cache", at_s=cold.at, lasts_s=cold.warms_in))
     return out, shown, missed
+
+
+def zone_of(group: Group, asked: str) -> tuple[str, float]:
+    """Return a group's zone that an event names, and the share of its instances elsewhere.
+
+    ``a`` is the zone ``eu-west-1a`` too, and ``1`` the zone ``westeurope-1``. The name is empty
+    when the group has no such zone.
+    """
+    zones = group.dispatch.zones if group.dispatch is not None else ()
+    total = sum(count for _, count in zones)
+    exact = [z for z in zones if z[0] == asked]
+    ends = [z for z in zones if len(asked) == 1 and z[0].endswith(asked)]
+    for name, count in exact or ends:
+        if total > 0:
+            return name, 1 - count / total
+    return "", 1.0
 
 
 def _coarser(curve: Curve) -> Curve:

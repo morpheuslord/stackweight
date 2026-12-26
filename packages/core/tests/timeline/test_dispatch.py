@@ -1,0 +1,275 @@
+"""How queues, limits and failures depend on how requests are handed out to a group.
+
+The figures are compared with a simulator that plays every request
+(:mod:`support.dispatch_simulator`) and shares no code with the model.
+"""
+
+from __future__ import annotations
+
+import math
+from dataclasses import replace
+
+import pytest
+from hypothesis import given, settings
+from hypothesis import strategies as st
+from support.dispatch_simulator import Dies, Fleet, Joins, Leaves, play, spread
+from support.dispatched import breaks_at, model_for, times_of
+
+from stackweight.timeline.dispatch import Dispatch, Health
+from stackweight.timeline.findings import find_problems
+from stackweight.timeline.handed import Hand, compared, of_servers, regular
+from stackweight.timeline.leaving import Leaving, blind, longer_than
+from stackweight.timeline.profiles import Curve
+from stackweight.timeline.queueing import erlang_c
+from stackweight.timeline.scaling import Scaling, Step
+from stackweight.timeline.simulate import Happening, Run, simulate
+from stackweight.timeline.spreading import Spreading, at_rest, busiest_over
+from stackweight.timeline.steady import handed_out, limits_at, steady_state
+
+CASES = {
+    "round robin on one CPU": Fleet((6,), cpus=1, algorithm="round_robin"),
+    "round robin by three nodes": Fleet((4,), algorithm="round_robin", balancers=3),
+    "round robin, in order": Fleet((3,), cpus=1, shared=False, algorithm="round_robin"),
+    "fewest requests": Fleet((4,), algorithm="least"),
+    "fewest requests, two nodes": Fleet((8,), cpus=1, algorithm="least", balancers=2),
+    "fewest requests, in order": Fleet((3,), cpus=1, shared=False, algorithm="least"),
+    "fewest requests, uneven work": Fleet((4,), shared=False, varies=1.5, algorithm="least"),
+    "better of two": Fleet((10,), cpus=1, algorithm="two"),
+    "better of two, in order": Fleet((5,), shared=False, algorithm="two"),
+    "few places, in turn": Fleet((4,), places=8, pause=0.15, algorithm="round_robin"),
+    "few places, fewest requests": Fleet((4,), places=8, pause=0.15, algorithm="least"),
+    "a CPU limit, fewest requests": Fleet((3,), cpus=8, limit=1.0, work=0.1, algorithm="least"),
+    "a zone with one, a zone with three": Fleet(
+        (3, 1), algorithm="round_robin", balancers=2, cross_zone=False
+    ),
+    "clients that stay": Fleet((4,), algorithm="round_robin", clients=240, session=15.0),
+}
+
+
+@pytest.mark.parametrize("load", [0.6, 0.85])
+@pytest.mark.parametrize("name", CASES)
+def test_response_times_agree_with_the_simulator(name: str, load: float) -> None:
+    fleet = CASES[name]
+    rate = breaks_at(fleet) * load
+    seconds = max((30_000 if load < 0.7 else 60_000) / rate, 60 if fleet.clients else 0)
+    mean, high = spread(play(fleet, rate, seconds, seed=7).between(seconds / 12, math.inf))
+    found = times_of(fleet, rate)
+    assert found.mean_ms == pytest.approx(mean * 1000, rel=0.15)
+    assert found.p95_ms == pytest.approx(high * 1000, rel=0.15)
+
+
+@pytest.mark.parametrize("servers", [1, 2, 8, 32])
+@pytest.mark.parametrize("instances", [2, 3, 10, 40])
+@pytest.mark.parametrize("algorithm", ["least_requests", "two_choices"])
+def test_a_look_never_beats_one_line_nor_loses_to_chance(
+    algorithm: str, instances: int, servers: int
+) -> None:
+    """One line for all servers is the best there is (Kingman); at random is the worst."""
+    for use in (0.3, 0.5, 0.7, 0.8, 0.9, 0.95, 0.99):
+        hand = Hand(algorithm, instances)  # type: ignore[arg-type]
+        found = compared(of_servers(servers), hand, use)
+        random = erlang_c(servers, use) / (servers * (1 - use))
+        line = erlang_c(servers * instances, use) / (servers * instances * (1 - use))
+        assert line * 0.92 <= found.waiting * random + 1e-6 <= random * 1.001 + 1e-6
+        assert 0 <= found.chance <= 1
+        blinder = compared(of_servers(servers), replace(hand, balancers=20), use)
+        assert blinder.waiting >= found.waiting * 0.999
+
+
+def test_two_choices_have_the_known_fixed_point() -> None:
+    """With very many instances the share with k or more requests is ``use ** (2 ** k - 1)``."""
+    use = 0.9
+    queued = sum(use ** (2**k - 1) for k in range(2, 12))  # beyond the one at work
+    found = compared(of_servers(1), Hand("two_choices", 400), use)
+    assert found.waiting * use * use / (1 - use) == pytest.approx(queued, rel=0.02)
+
+
+def test_every_nth_request_of_a_random_stream() -> None:
+    """The gaps are Erlang's, for which the queue with one server is known exactly."""
+    use, turns = 0.8, 2
+    low, high = 0.0, 1 - 1e-12
+    for _ in range(200):  # the root of x = (turns / (turns + (1 - x) / use)) ** turns
+        middle = (low + high) / 2
+        if (turns / (turns + (1 - middle) / use)) ** turns > middle:
+            low = middle
+        else:
+            high = middle
+    exact = low / (1 - low) / (use / (1 - use))
+    found = regular(1 / turns, 1.0, 1, use, shared=False)
+    assert found.waiting * (1 / turns + 1) / 2 == pytest.approx(exact, rel=0.01)
+
+
+# Shares -------------------------------------------------------------------------------------------
+
+
+@settings(max_examples=60, deadline=None)
+@given(
+    zones=st.lists(st.integers(1, 6), min_size=1, max_size=3),
+    counts=st.lists(st.integers(1, 30), min_size=1, max_size=8),
+    sticky=st.sampled_from([0.0, 120.0]),
+    slow=st.sampled_from([0.0, 60.0]),
+    cross=st.booleans(),
+    clients=st.sampled_from([0.0, 40.0]),
+)
+def test_shares_add_up(
+    zones: list[int],
+    counts: list[int],
+    sticky: float,
+    slow: float,
+    cross: bool,
+    clients: float,
+) -> None:
+    named = tuple((f"z{n}", float(count)) for n, count in enumerate(zones))
+    dispatch = Dispatch("test", "round_robin", zones=named, cross_zone=cross, sticky=sticky,
+                        slow_start=slow, clients=clients)  # fmt: skip
+    spreading = Spreading(dispatch, sum(zones))
+    for n, count in enumerate(counts):
+        shares = spreading.step(n * 30.0, 30.0, count)
+        assert sum(s.load for s in shares) == pytest.approx(1)
+        assert sum(s.count for s in shares) == pytest.approx(count)
+        assert all(s.load >= 0 and s.count > 0 for s in shares)
+        assert len({s.key for s in shares}) == len(shares)
+
+
+def test_without_cross_zone_the_small_zone_is_full_first() -> None:
+    """The example of the Elastic Load Balancing guide: two targets and eight get half each."""
+    given_zones = (("a", 2.0), ("b", 8.0))
+    dispatch = Dispatch("test", zones=given_zones, cross_zone=False)
+    each = {s.key: s.load / s.count for s in at_rest(dispatch, 10)}
+    assert each == pytest.approx({"a": 0.25, "b": 0.0625})
+    assert busiest_over(dispatch, 10) == pytest.approx(2.5)
+    fleet = Fleet((3, 1), algorithm="round_robin", cross_zone=False, balancers=2)
+    model = model_for(fleet, 1.0)
+    settled = steady_state(model, [1.0])
+    limit = limits_at(model, settled, settled)[0]
+    assert limit.holds_until == pytest.approx(fleet.capacity / 2, rel=0.01)
+    even = model_for(replace(fleet, cross_zone=True), 1.0)
+    settled = steady_state(even, [1.0])
+    assert limits_at(even, settled, settled)[0].holds_until == pytest.approx(fleet.capacity)
+    told = handed_out(model)[0]
+    assert (told.by, told.busiest, told.zones) == ("the test's balancer", 2.0, {"0": 3, "1": 1})
+
+
+@pytest.mark.parametrize("how", [{"session": 120.0, "clients": 600}, {"slow_start": 200.0}])
+def test_a_new_instance_fills_up_as_in_the_simulator(how: dict[str, float]) -> None:
+    fleet = Fleet((3,), algorithm="round_robin", work=0.02, events=(Joins(100, 1),), **how)
+    played = play(fleet, 60, 460, seed=5)
+    dispatch = Dispatch("test", "round_robin", sticky=fleet.session, slow_start=fleet.slow_start)
+    spreading = Spreading(dispatch, 3)
+    for start in range(0, 460, 20):
+        shares = spreading.step(start, 20, 3 if start < 100 else 4)
+        if start >= 100 and start % 60 == 40:
+            new = sum(s.load for s in shares if s.fresh) if len(shares) > 1 else 0.25
+            assert new == pytest.approx(played.share({3}, start, start + 20), abs=0.04)
+
+
+# Through time -------------------------------------------------------------------------------------
+
+
+def flat(seconds: float, step: float = 10.0) -> Curve:
+    return Curve(step, [1.0] * int(seconds / step), repeats=False)
+
+
+def average(values: list[float], start: float, end: float, step: float = 10.0) -> float:
+    part = values[int(start / step) : int(end / step)]
+    return sum(part) / len(part)
+
+
+def test_dead_instances_get_requests_until_a_check_notices() -> None:
+    health = Health(every=30, fails_after=2, joins_after=5, timeout=5)
+    fleet = Fleet((4,), algorithm="round_robin",
+                  events=(Dies(300, 600, 0, 1, health.notices),))  # fmt: skip
+    rate = fleet.capacity * 0.6
+    played = play(fleet, rate, 900, seed=3)
+    model = model_for(fleet, rate, health)
+    run = simulate(model, flat(900), happenings=[Happening((0,), 300, 600, 0.75, 1.0)])
+    errors = run.series.errors[0]
+    assert average(errors, 300, 350) == pytest.approx(played.errors(300, 350), abs=0.03)
+    assert average(errors, 360, 900) == pytest.approx(0, abs=1e-6)
+    for start, end in ((100, 300), (360, 600), (760, 900)):
+        mean, high = spread(played.between(start, end))
+        assert average(run.series.mean[0], start, end) == pytest.approx(mean * 1000, rel=0.15)
+        assert average(run.series.p95[0], start, end) == pytest.approx(high * 1000, rel=0.15)
+    told = next(f for f in find_problems(model, run) if f.kind == "unnoticed")
+    assert "takes about 50 s to notice" in told.message
+    assert run.series.ready[0][70] == 3, "back only after five good checks"
+
+
+def test_a_balancer_that_tries_again_loses_nothing() -> None:
+    health = Health(every=10, fails_after=3, joins_after=1, retried=True)
+    fleet = Fleet((4,), algorithm="round_robin")
+    model = model_for(fleet, fleet.capacity * 0.5, health)
+    run = simulate(model, flat(600), happenings=[Happening((0,), 300, 400, 0.75, 1.0)])
+    assert max(run.series.errors[0]) < 1e-6
+
+
+def test_a_balancer_opens_to_all_when_too_few_are_healthy() -> None:
+    health = Health(every=10, fails_after=3, joins_after=1, open_below=0.5)
+    dispatch = Dispatch("test", health=health)
+    assert blind(dispatch, 0, 600, 0.75, 300, 10) == 0
+    assert blind(dispatch, 0, 600, 0.25, 300, 10) == pytest.approx(0.75)
+
+
+def test_a_zone_that_is_gone_takes_its_instances() -> None:
+    fleet = Fleet((2, 2), algorithm="round_robin", cross_zone=False, balancers=2)
+    model = model_for(fleet, fleet.capacity * 0.4)
+    run = simulate(model, flat(600), happenings=[Happening((0,), 300, 400, 0.5, 1.0, "0")])
+    cpu = model.pools[0].cpu
+    assert cpu is not None
+    assert run.series.use[cpu][20] == pytest.approx(0.4, rel=0.01)
+    assert run.series.use[cpu][35] == pytest.approx(0.8, rel=0.01)
+    assert run.series.ready[0][35] == 2
+
+
+def scaled(fleet: Fleet, factor: float, **more: object) -> Run:
+    """Run a group whose rule adds two instances at once when its CPU passes 70%."""
+    model = model_for(fleet, fleet.capacity * 0.5, **more)  # type: ignore[arg-type]
+    model.pools[0].group.scaling = Scaling(
+        "steps", 4, 6, steps=(Step(70, add=2),), under=0.0, period=10, cooldown_out=600
+    )
+    model.pools[0].group.ready_after = 30
+    values = [1.0] * 60 + [factor] * 120
+    return simulate(model, Curve(10, values, repeats=False))
+
+
+def test_clients_that_stay_keep_new_instances_idle() -> None:
+    fleet = Fleet((4,), algorithm="round_robin")
+    alone, stays = scaled(fleet, 1.8), scaled(replace(fleet, session=900.0), 1.8)
+    assert alone.series.ready[0][-1] == stays.series.ready[0][-1] == 6
+    assert alone.series.use[0][80] == pytest.approx(0.6, abs=0.02)
+    assert stays.series.use[0][80] > 0.75, "the older ones still have most of the clients"
+    assert stays.series.uneven[0][80] > 1.25
+
+
+def test_new_instances_wait_for_a_good_check() -> None:
+    fleet = Fleet((4,), algorithm="round_robin")
+    checks = Health(every=30, fails_after=2, joins_after=5, new_after=2)
+    plain, checked = scaled(fleet, 1.8), scaled(fleet, 1.8, health=checks)
+    first = [run.series.ready[0].index(6) for run in (plain, checked)]
+    assert first[1] - first[0] == pytest.approx(45 / 10, abs=1)
+
+
+def test_instances_that_leave_are_paid_until_they_are_drained() -> None:
+    leaving = Leaving(300)
+    leaving.leave(100, 2)
+    assert leaving.still(399) == 2
+    assert leaving.still(400) == 0
+    model = model_for(Fleet((4,), algorithm="round_robin"), 80, drain=300.0)
+    model.pools[0].group.scaling = Scaling("target", 2, 6, target=50.0, period=60, points_in=2)
+    model.pools[0].group.ready_after = 0
+    run = simulate(model, Curve(60, [1.0] * 30 + [0.4] * 40, repeats=False))
+    ready, paid = run.series.ready[0], run.series.paid[0]
+    down = next(n for n in range(30, 70) if ready[n] < ready[29])
+    assert paid[down] > ready[down], "still there while their last requests end"
+    assert paid[-1] == ready[-1]
+
+
+def test_requests_longer_than_the_drain_are_cut_off() -> None:
+    """What is lost is the part of the requests in progress that lasts longer than the drain."""
+    fleet = Fleet((4,), cpus=4, work=2.0, algorithm="round_robin", events=(Leaves(200, 2, 1.0),))
+    lost = [len(play(fleet, 3.0, 400, seed=seed).failed) for seed in range(12)]
+    mean = 2.0  # nothing waits here, so a request takes as long as its work
+    expected = 2 * 3.0 / 4 * longer_than(mean, mean * mean, 1.0)
+    assert sum(lost) / len(lost) == pytest.approx(expected, rel=0.35)
+    assert longer_than(2.0, 4.0, 1.0) == pytest.approx(2 * math.exp(-0.5), rel=1e-3)
+    assert longer_than(2.0, 0.0, 3.0) == 0

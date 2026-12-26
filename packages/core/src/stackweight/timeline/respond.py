@@ -9,11 +9,12 @@ time (:func:`moments`, used at every step of a simulation) and its whole distrib
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 from stackweight.timeline.awaiting import Reply
 from stackweight.timeline.distribution import (
     Delayed,
+    Either,
     Fixed,
     Gamma,
     Mixed,
@@ -47,6 +48,8 @@ class Busy:
         wait_shape: The transform of the wait of those that wait, over its average; None when
             only the two figures above are known.
         pauses: How a container with a CPU limit stands still, for its CPU.
+        apart: Where the instances of a group are not alike, the share of the requests that each
+            kind of them gets and its own state; the figures above are the averages.
     """
 
     use: float = 0.0
@@ -59,6 +62,7 @@ class Busy:
     residual_ms: float = 0.0
     wait_shape: Transform | None = None
     pauses: Pauses | None = None
+    apart: tuple[tuple[float, Busy], ...] = ()
 
     @property
     def mean_ms(self) -> float:
@@ -79,6 +83,8 @@ class Conditions:
             pool.
         door: How much the wait for a worker varies, by pool; 1 for an exponential time.
         replies: How long the actions take that others wait for.
+        views: By pool whose instances are not alike: the share of the requests that each kind of
+            them gets, and the conditions there.
     """
 
     busy: Sequence[Busy]
@@ -87,18 +93,34 @@ class Conditions:
     cold: Sequence[tuple[float, float]]
     door: Sequence[float] = ()
     replies: Mapping[int, Reply] = field(default_factory=dict)
+    views: Mapping[int, Sequence[tuple[float, Conditions]]] = field(default_factory=dict)
+
+
+def _at_each(leg: Leg, at: Conditions) -> list[tuple[float, Conditions]]:
+    """Return what a leg meets at each kind of the instances it goes to."""
+    out = []
+    for share, busy in at.busy[leg.station].apart:
+        there = list(at.busy)
+        there[leg.station] = busy
+        out.append((share, replace(at, busy=there)))
+    return out
 
 
 def leg_time(
     leg: Leg, stations: Sequence[Station], action: int, at: Conditions
 ) -> tuple[float, float, Part]:
     """Return a leg's average, its variance and its distribution, when a request takes it."""
+    if leg.awaits < 0 <= leg.station and at.busy[leg.station].apart:
+        whole = Either(
+            tuple((n, leg_time(leg, stations, action, one)[2]) for n, one in _at_each(leg, at))
+        )
+        return *leg_moments(leg, stations, action, at), whole
     if (reply := at.replies.get(leg.awaits)) is not None:
         mean, variance = leg_moments(leg, stations, action, at)
         if leg.visits != 1:
             return mean, variance, Gamma(mean, variance)
-        whole = distribution(reply.action, leg.awaits, stations, at)
-        return mean, variance, Sum((Fixed(max(mean - reply.mean, 0.0)), whole))
+        answer = distribution(reply.action, leg.awaits, stations, at)
+        return mean, variance, Sum((Fixed(max(mean - reply.mean, 0.0)), answer))
     base = leg.base_ms * (at.slower[leg.pool] if leg.pool >= 0 else 1.0)
     own_variance = leg.spread * base * base
     if leg.station < 0:
@@ -143,6 +165,9 @@ def leg_moments(
 
     A simulation asks for them for every leg at every step.
     """
+    if leg.awaits < 0 <= leg.station and at.busy[leg.station].apart:
+        each = [(n, *leg_moments(leg, stations, action, one)) for n, one in _at_each(leg, at)]
+        return _either(each)
     if (reply := at.replies.get(leg.awaits)) is not None:
         waited = max(leg.base_ms + leg.visits * (reply.mean - reply.rest), 0.0)
         return waited, leg.visits * reply.variance
@@ -175,6 +200,13 @@ def leg_moments(
         wait_variance = visits * (wait_variance + wait * wait) - (visits * wait) ** 2
         return mean, own_variance + wait_variance
     return mean, own_variance + visits * wait_variance
+
+
+def _either(each: Sequence[tuple[float, float, float]]) -> tuple[float, float]:
+    """Return the average and the variance of one of several times, given with their shares."""
+    mean = sum(share * own for share, own, _ in each)
+    square = sum(share * (variance + own * own) for share, own, variance in each)
+    return mean, max(square - mean * mean, 0.0)
 
 
 def _own_ms(station: Station, action: int) -> float:
@@ -236,6 +268,10 @@ def moments(
         ``(average, variance, average inside, variance inside)`` in milliseconds. Inside
         leaves out the way to the handler and the wait for a worker.
     """
+    if views := at.views.get(action.handler):
+        found = [(share, moments(action, i, stations, one)) for share, one in views]
+        whole = _either([(share, m, v) for share, (m, v, _, _) in found])
+        return *whole, *_either([(share, m, v) for share, (_, _, m, v) in found])
     inside = inside_variance = path = path_variance = 0.0
     beside = any(leg.beside >= 0 for leg in action.legs)
     if order := _by_misses(action.legs):
@@ -291,6 +327,8 @@ def _shared(share: float, mean: float, variance: float) -> tuple[float, float]:
 
 def distribution(action: ActionModel, i: int, stations: Sequence[Station], at: Conditions) -> Part:
     """Return the distribution of an action's response time."""
+    if views := at.views.get(action.handler):
+        return Either(tuple((n, distribution(action, i, stations, one)) for n, one in views))
     parts: list[Part] = []
     order = _by_misses(action.legs)
     follows: Part | None = None

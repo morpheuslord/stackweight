@@ -172,7 +172,8 @@ def timeline_targets(doc: DefinitionDoc) -> Iterator[tuple[Target, str]]:
         if entry.hosts is not None and entry.hosts.group is not None:
             yield entry.hosts.group, f"{base}.hosts.group"
     for i, event in enumerate(doc.load_profile.events if doc.load_profile is not None else []):
-        yield event.target, f"load_profile.events[{i}].target"
+        if event.target is not None:
+            yield event.target, f"load_profile.events[{i}].target"
 
 
 def _request_targets(

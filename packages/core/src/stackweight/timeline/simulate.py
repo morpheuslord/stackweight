@@ -17,9 +17,11 @@ from itertools import accumulate
 from typing import Final
 
 from stackweight.timeline.ahead import look_ahead
+from stackweight.timeline.apart import Part
 from stackweight.timeline.distribution import gamma_share, percentiles, time_quantiles
 from stackweight.timeline.facts import value_of
 from stackweight.timeline.hits import halves_of
+from stackweight.timeline.leaving import Leaving, blind, longer_than
 from stackweight.timeline.model import LoadModel, Pool
 from stackweight.timeline.nodes import ClusterNodes, Share
 from stackweight.timeline.profiles import Curve
@@ -28,6 +30,7 @@ from stackweight.timeline.respond import distribution
 from stackweight.timeline.retrying import Retries
 from stackweight.timeline.scaler import Change, Hosts, Room, Scaler
 from stackweight.timeline.schema import ColdCacheDef
+from stackweight.timeline.spreading import Spreading
 from stackweight.timeline.system import Outcome, System
 
 __all__ = ["Happening", "Run", "Series", "simulate"]
@@ -43,13 +46,17 @@ _FINEST: Final = 40
 
 @dataclass(frozen=True, slots=True)
 class Happening:
-    """An event of the profile, with its target as pool positions."""
+    """An event of the profile, with its target as pool positions.
+
+    With ``zone`` the instances that are gone are those of that zone.
+    """
 
     pools: tuple[int, ...]
     start: float
     end: float
     capacity: float
     slower: float
+    zone: str = ""
 
 
 @dataclass(slots=True)
@@ -80,6 +87,11 @@ class Series:
         cold: Share of requests that start a new environment, by pool.
         wobble: How much of the queue at each station is chance.
         door_wobble: The same of the queue for a place, by pool.
+        uneven: The load of the busiest instance over that of an average one, by pool where some
+            instances get more than others.
+        why: Why they do at the worst moment: ``zone``, ``new``, ``weights`` or ``clients``.
+        blind: Share of the requests that go to instances which are gone, by pool where a balancer
+            has to notice that.
         beside: By action, for each of its parts that shares a CPU: the share of the answered
             requests that had it, and how long it took them in milliseconds.
     """
@@ -108,6 +120,9 @@ class Series:
     wobble: list[list[float]]
     door_wobble: list[list[float]]
     beside: dict[int, list[list[tuple[float, float]]]]
+    uneven: dict[int, list[float]] = field(default_factory=dict)
+    why: dict[int, str] = field(default_factory=dict)
+    blind: dict[int, list[float]] = field(default_factory=dict)
 
     @property
     def by_action(self) -> list[tuple[list[float], ...]]:
@@ -131,6 +146,7 @@ class Series:
         limited = {p for p in pools if model.pools[p].workers is not None}
         nodes = {n.first + i for n in model.nodes for i in range(n.count)}
         burst = [s for s in stations if model.stations[s].burst is not None]
+        handed = [p for p in pools if model.pools[p].group.dispatch is not None]
         return Series(
             offered=per(actions),
             attempts=per(actions),
@@ -156,6 +172,8 @@ class Series:
             wobble=per(stations),
             door_wobble=per(pools),
             beside={i: [[] for _ in legs] for i, legs in _side_by_side(model).items()},
+            uneven={p: [] for p in handed},
+            blind={p: [] for p in handed},
         )
 
 
@@ -259,6 +277,7 @@ class _Simulation:
         self.cold_cache = cold_cache
         self.refill: Refill | None = None
         self.system = System(model)
+        self.at = 0.0
         self.scalers: dict[int, Scaler] = {}
         self.nodes = [ClusterNodes.of(n, model.pools) for n in model.nodes]
         self.node_pools = {
@@ -269,9 +288,23 @@ class _Simulation:
             hosts: Room | None = self._room(p, pool)
             if rule is not None and p not in self.node_pools:
                 start = min(max(pool.instances, rule.min), rule.max)
-                self.scalers[p] = Scaler(rule, pool.group.ready_after, start, hosts=hosts)
+                joins = pool.group.ready_after + _admitted(pool)
+                self.scalers[p] = Scaler(rule, joins, start, hosts=hosts)
                 self.system.ready[p] = start
         self.fleet = list(self.system.ready)
+        self.spread = {
+            p: Spreading(pool.group.dispatch, self.system.ready[p])
+            for p, pool in enumerate(model.pools)
+            if pool.group.dispatch is not None and not pool.backlog_only
+        }
+        self.system.split_at_rest()
+        self.load = [0.0] * len(model.pools)
+        self.leaving = {
+            p: Leaving(spread.dispatch.drain)
+            for p, spread in self.spread.items()
+            if p in self.scalers
+        }
+        self.left: dict[int, float] = {}
         self.tables: dict[int, Scaler] = {}
         self.on_demand: dict[int, _OnDemand] = {}
         for s, station in enumerate(model.stations):
@@ -313,6 +346,7 @@ class _Simulation:
         self, now: float, step: float, multipliers: Sequence[float], series: Series | None
     ) -> None:
         model, system = self.model, self.system
+        self.at = now
         base = [a.rate * m for a, m in zip(model.actions, multipliers, strict=True)]
         attempts = [
             self.trying.attempts(i, rate, step) if model.actions[i].external else rate
@@ -321,7 +355,11 @@ class _Simulation:
         self._starved(attempts)
         for scaler in self.scalers.values():
             scaler.arrive(now, step)
+        self.left.clear()
         for p, scaler in self.scalers.items():
+            if p in self.leaving and scaler.ready < self.fleet[p]:
+                self.left[p] = self.fleet[p] - scaler.ready
+                self.leaving[p].leave(now, self.left[p])
             self.fleet[p] = scaler.ready
         for p, (nodes, i) in self.node_pools.items():
             nodes.arrive(now + step / 2)
@@ -339,6 +377,8 @@ class _Simulation:
             )
         else:
             outcome = self._step(offered, step)
+        if self.left:
+            self._cut_off(outcome, step)
         self._owe(offered, step)
         for p, scaler in self.scalers.items():
             metric = self._metric(p, scaler, outcome, offered)
@@ -392,10 +432,12 @@ class _Simulation:
         system = self.system
         state = [
             step, system.warmth, *offered, *system.ready, *system.factor, *system.slower,
-            *system.capacity, *system.credits, *system.level, *system.crowd, *system.inside,
+            *system.capacity, *system.blind, *system.credits, *system.level, *system.crowd,
+            *system.inside,
         ]  # fmt: skip
         last = self.last
-        if last is not None and not any(system.older) and _same(state, last[0]):
+        alike = not any(system.older) and not any(system.parts)
+        if last is not None and alike and _same(state, last[0]):
             kept = last[1]
             return Outcome(list(kept.served), list(kept.kept), list(kept.mean),
                            list(kept.variance))  # fmt: skip
@@ -431,6 +473,51 @@ class _Simulation:
                 if action.handler == p:
                     self.owed[i] = offered[i] * step * system.crowd[p]
 
+    def _share_out(
+        self, p: int, ready: float, offered: Sequence[float], now: float, step: float
+    ) -> None:
+        """Change a pool's instances, and give each the share that its balancer gives it."""
+        spreading = self.spread.get(p)
+        if spreading is None:
+            self._resize(p, ready)
+            return
+        gone = {
+            e.zone for e in self.happenings if e.zone and p in e.pools and e.start <= now < e.end
+        }
+        # With the instances of a zone gone, those of the others stay as many as they are.
+        there = self.fleet[p] if gone else ready
+        before, self.load[p] = self.load[p], self._arriving(p, offered)
+        grown = self.load[p] / before if before > 0 else 1.0
+        shares = spreading.step(now, step, there, grown, gone)
+        if len(shares) < 2 and not self.system.parts[p]:
+            self._resize(p, ready)
+            return
+        pool = self.model.pools[p]
+        fresh = {s: self._fresh(p, s) for s in pool.stations
+                 if self.model.stations[s].burst is not None}  # fmt: skip
+        self.system.split(p, shares, fresh)
+
+    def _arriving(self, p: int, offered: Sequence[float]) -> float:
+        """Return the events a second that a pool handles or works on."""
+        at_work = {a for s in self.model.pools[p].stations for a in self.model.stations[s].work}
+        return sum(
+            rate for i, rate in enumerate(offered)
+            if self.model.actions[i].handler == p or i in at_work
+        )  # fmt: skip
+
+    def _cut_off(self, outcome: Outcome, step: float) -> None:
+        """Fail the requests that take longer than an instance waits for them when it leaves."""
+        for p, left in self.left.items():
+            for i, action in enumerate(self.model.actions):
+                if action.handler != p or not action.external:
+                    continue
+                seconds = longer_than(
+                    outcome.mean[i] / 1000, outcome.variance[i] / 1e6, self.leaving[p].drain
+                )
+                share = min(left / (self.fleet[p] + left) * seconds / step, 1.0)
+                outcome.kept[i] *= 1 - share
+                outcome.served[i] *= 1 - share
+
     def _resize(self, p: int, ready: float) -> None:
         """Change a pool's instances; new ones start with their own credits."""
         system = self.system
@@ -458,15 +545,24 @@ class _Simulation:
         system = self.system
         for p in range(len(self.model.pools)):
             system.factor[p] = system.slower[p] = 1.0
+            system.blind[p] = 0.0
         for event in self.happenings:
-            if event.start <= now < event.end:
-                for p in event.pools:
+            for p in event.pools:
+                given = self.model.pools[p].group.dispatch
+                health = given.health if given is not None else None
+                # An instance that is back gets nothing before it has passed its checks.
+                late = health.admits if health is not None and 0 < event.capacity < 1 else 0.0
+                if event.start <= now < event.end + late:
                     system.factor[p] *= event.capacity
+                    if self.fleet[p] * event.capacity >= 1:
+                        found = blind(given, event.start, event.end, event.capacity, now, step)
+                        system.blind[p] = 1 - (1 - system.blind[p]) * (1 - found)
+                if event.start <= now < event.end:
                     system.slower[p] *= event.slower
         for p, pool in enumerate(self.model.pools):
             system.speed[p] = system.factor[p]
             if pool.group.elastic is None and p not in self.node_pools:
-                self._lose(p)
+                self._lose(p, offered, now, step)
         cold = self.cold_cache
         system.warmth = 0.0
         if cold is not None and now >= cold.at:
@@ -486,12 +582,12 @@ class _Simulation:
             elif elastic.kind == "acu":
                 self._acus(p, step)
 
-    def _lose(self, p: int) -> None:
+    def _lose(self, p: int, offered: Sequence[float], now: float, step: float) -> None:
         """Take away the instances an event takes; the last one works slower instead."""
         there = self.fleet[p] * self.system.factor[p]
         serving = min(max(there, 1.0), self.fleet[p])
         self.system.speed[p] = there / serving
-        self._resize(p, serving)
+        self._share_out(p, serving, offered, now, step)
 
     def _containers(self, p: int, now: float, offered: Sequence[float], step: float) -> None:
         """Run as many instances as the requests in progress and their CPU need."""
@@ -636,13 +732,20 @@ class _Simulation:
             times = system.leg_times(i, parts)
             for leg, each in zip(series.beside[i], times, strict=True):
                 leg.append(each)
+        for p, column in series.uneven.items():
+            most, why = _unlike(system.parts[p])
+            if most > max(column, default=1.0):
+                series.why[p] = why
+            column.append(most)
+            series.blind[p].append(system.blind[p])
         for p, pool in enumerate(self.model.pools):
             scaler = self.scalers.get(p)
             series.ready[p].append(system.ready[p])
             series.door_wobble[p].append(system.door_wobble[p])
             elastic = pool.group.elastic
             if scaler is not None:
-                series.paid[p].append(scaler.wanted)
+                still = self.leaving[p].still(self.at) if p in self.leaving else 0.0
+                series.paid[p].append(scaler.wanted + still)
                 if isinstance(scaler.hosts, Hosts):
                     series.hosts[p].append(scaler.hosts.paid)
             elif p in self.node_pools:
@@ -709,7 +812,7 @@ class _Simulation:
             leg.station >= 0
             and (system.busy[leg.station].pauses or system.busy[leg.station].wait_shape)
             for leg in action.legs
-        ):
+        ) and not (action.handler >= 0 and system.parts[action.handler]):
             halves = halves_of(action, i, self.model.stations, system.conditions())
             return found if halves is None else halves.quantiles(mean, _LEVELS)
         like = (i, round(10 * math.log(mean)), round(10 * math.log(spread)))
@@ -720,6 +823,26 @@ class _Simulation:
             real = percentiles(whole, _LEVELS)
             off = self.shapes[like] = [a / max(b, 1e-9) for a, b in zip(real, known, strict=True)]
         return list(accumulate((a * b for a, b in zip(found, off, strict=True)), max))
+
+
+def _unlike(parts: Sequence[Part]) -> tuple[float, str]:
+    """Return the load of the busiest instance over the average one, and why it has more."""
+    count = sum(part.count for part in parts)
+    if not parts or count <= 0:
+        return 1.0, ""
+    busiest = max(parts, key=lambda part: part.load / part.count)
+    most = busiest.load / busiest.count * count
+    if any("/" in part.key for part in parts):
+        return most, "new"
+    if "#" in busiest.key:
+        return most, "clients"
+    return most, "zone"
+
+
+def _admitted(pool: Pool) -> float:
+    """Return the seconds a new instance waits for the checks of its balancer."""
+    given = pool.group.dispatch
+    return given.health.admits_new if given is not None and given.health is not None else 0.0
 
 
 def simulate(
