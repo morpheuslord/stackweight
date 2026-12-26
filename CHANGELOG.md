@@ -286,6 +286,11 @@ came before it are summed up in its entry.
 
 ### Fixed
 
+- Autoscaling over time follows its own clock and no longer that of the simulation's steps: readings come
+  every `period`, are used the moment they arrive, and instances serve from the step closest to when they
+  are ready. Before, a group grew up to two steps late and pods were read every 20 s instead of 15. The
+  length of a queue leaves out the messages that are being worked on, an instance that came late in a
+  period counts for the part it was there, and a pod that waited for a node starts when it has one.
 - Burstable databases (T3, T4g, Aurora too) and EKS nodes pay for the CPU time a load takes above their
   baseline, as machines do. A `db.t4g.medium` that uses one of its two vCPUs is $32.85 a month more
   in Mumbai. The T8i and T9g families are known.

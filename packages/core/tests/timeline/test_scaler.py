@@ -27,7 +27,7 @@ def play(scaler: Scaler, demand: list[float], step: float = 60.0) -> list[float]
     out = []
     for n, wanted in enumerate(demand):
         now = n * step
-        scaler.arrive(now)
+        scaler.arrive(now, step)
         out.append(scaler.ready)
         scaler.observe(now + step, step, min(wanted / scaler.ready, 1.0) * 100)
     return out
@@ -102,3 +102,34 @@ def test_a_quiet_load_changes_nothing(load: float) -> None:
     scaler = Scaler(RULE, 60.0, 2)
     play(scaler, [load] * 30)
     assert scaler.changes == []
+
+
+def test_readings_keep_their_period_when_steps_are_of_another_length() -> None:
+    # A reading every 15 s in steps of 10 s: four a minute, each used 5 s later.
+    rule = replace(RULE, period=15.0, delay=5.0, points_out=4, max=20)
+    scaler = Scaler(rule, ready_after=12.0, ready=2)
+    ready = play(scaler, [2.0] * 9, step=10.0)
+    assert scaler.changes[0].at == 65, "the reading of 60 s"
+    # They start at 77 s, closest to the step from 80 s on.
+    assert ready == [2] * 8 + [4]
+
+
+def test_an_instance_that_came_late_in_the_minute_worked_for_a_part_of_it() -> None:
+    # Two instances were full for the minute and four joined for its last sixth.
+    rule = replace(RULE, delay=0.0, points_out=1)
+    scaler = Scaler(rule, ready_after=300.0, ready=2)
+    for n in range(5):
+        scaler.observe(n * 10 + 10.0, 10.0, 100.0)
+    scaler.ready = 6
+    scaler.observe(60.0, 10.0, 100.0)
+    # Two times 60 s and four times 10 s out of six times 60 s are 44%, which is under the target.
+    assert scaler.changes == []
+
+
+def test_the_length_of_a_queue_is_read_at_that_moment() -> None:
+    rule = replace(RULE, metric="queue", target=10.0, period=15.0, delay=0.0, points_out=1)
+    scaler = Scaler(rule, ready_after=300.0, ready=2)
+    scaler.observe(10.0, 10.0, 0.0)
+    scaler.observe(20.0, 10.0, 40.0)
+    # Half-way from 0 to 40 at 15 s: twice the target.
+    assert [(c.at, c.metric, c.after) for c in scaler.changes] == [(15.0, 20.0, 4.0)]

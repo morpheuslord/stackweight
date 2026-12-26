@@ -291,7 +291,7 @@ class _Simulation:
         ]
         self._starved(attempts)
         for scaler in self.scalers.values():
-            scaler.arrive(now)
+            scaler.arrive(now, step)
         for p, scaler in self.scalers.items():
             self.fleet[p] = scaler.ready
         for p, (nodes, i) in self.node_pools.items():
@@ -299,7 +299,7 @@ class _Simulation:
             system.ready[p] = float(nodes.ready[i])
             system.worker_use[p] = nodes.pressure(i)
         for s, scaler in self.tables.items():
-            scaler.arrive(now)
+            scaler.arrive(now, step)
             system.capacity[s] = scaler.ready
         self._prepare(now, attempts, step)
         offered = [a + o / step for a, o in zip(attempts, self.owed, strict=True)]
@@ -546,7 +546,10 @@ class _Simulation:
             return arriving / max(warm, 1e-9)
         if name == "concurrency":
             return sum(outcome.served[i] * system.inside[i] / 1000 for i in here) / max(ready, 1e-9)
-        return self._waiting(p) / max(ready, 1e-9)
+        waiting = self._waiting(p)
+        if pool.workers is not None:  # a queue doesn't count the messages that are worked on
+            waiting -= system.occupied[p] * pool.workers * ready
+        return max(waiting, 0.0) / max(ready, 1e-9)
 
     def _waiting(self, p: int) -> float:
         """Return the events waiting for a pool."""

@@ -40,9 +40,9 @@ def test_a_message_waits_until_as_many_have_left_as_came_before_it() -> None:
         there = max(0.0, there + a - b)
         waiting.append(there)
     waits, ages = _in_turn(waiting, served, 60.0)
-    # At the end of the fourth step 20 wait. Five leave in the next, 15 of 20 in the one after:
-    # 105 s. At the pace of that moment it would have been four minutes.
-    assert waits[3] == pytest.approx(105.0)
+    # In the middle of the fourth step 35 have come. 25 leave until the end of the fifth, and ten of
+    # 20 in the next: at 330 s. It came at 210 s. At the pace of that moment it would be far longer.
+    assert waits[3] == pytest.approx(120.0)
     assert waits[-1] == 0
     assert ages[3] == pytest.approx(120.0), "the oldest came in the second step"
 

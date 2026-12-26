@@ -125,8 +125,11 @@ class Scaler:
     changes: list[Change] = field(default_factory=list)
     _launching: deque[tuple[float, float]] = field(default_factory=deque)
     _cold: deque[tuple[float, float]] = field(default_factory=deque)
+    _placeless: float = 0.0
+    _before: float | None = None
     _sum: float = 0.0
     _seconds: float = 0.0
+    _counted: float = 0.0
     _pending: deque[tuple[float, float]] = field(default_factory=deque)
     _over: int = 0
     _under: int = 0
@@ -136,8 +139,8 @@ class Scaler:
 
     @property
     def wanted(self) -> float:
-        """Instances wanted: ready or on their way."""
-        return self.ready + sum(n for _, n in self._launching)
+        """Instances wanted: ready, on their way or waiting for a place."""
+        return self.ready + sum(n for _, n in self._launching) + self._placeless
 
     def warm(self, now: float) -> float:
         """Return the ready instances whose figures count in the metric."""
@@ -145,35 +148,56 @@ class Scaler:
             self._cold.popleft()
         return max(self.ready - sum(n for _, n in self._cold), min(self.ready, 1.0))
 
-    def arrive(self, now: float) -> None:
-        """Put the instances that finished starting into service."""
-        room = self.hosts.room(now, self.ready) if self.hosts is not None else math.inf
-        waiting: deque[tuple[float, float]] = deque()
-        while self._launching and self._launching[0][0] <= now:
+    def arrive(self, now: float, step: float = 0.0) -> None:
+        """Put the instances that finish starting in the first half of a step into service.
+
+        Those of the second half serve from the next step on, so on average they come on time.
+        """
+        self._place(now)
+        while self._launching and self._launching[0][0] <= now + step / 2 + _SMALL:
             due, count = self._launching.popleft()
-            fits = max(0.0, min(count, room - self.ready))
-            if fits:
-                self.ready += fits
-                if self.rule.warm_up > self.ready_after:
-                    self._cold.append((due + self.rule.warm_up - self.ready_after, fits))
-            if fits < count:
-                waiting.append((now + self.ready_after, count - fits))
-        waiting.extend(self._launching)
-        self._launching = waiting
+            self.ready += count
+            if self.rule.warm_up > self.ready_after:
+                self._cold.append((due + self.rule.warm_up - self.ready_after, count))
+
+    def _place(self, now: float) -> None:
+        """Start the instances that waited for a machine with room."""
+        if self._placeless <= 0 or self.hosts is None:
+            return
+        running = self.ready + sum(n for _, n in self._launching)
+        fits = max(0.0, min(self._placeless, self.hosts.room(now, running) - running))
+        if fits > 0:
+            self._placeless -= fits
+            self._launching.append((now + self.ready_after, fits))
 
     def observe(self, now: float, step: float, metric: float) -> None:
-        """Take the metric of the step that ends at ``now`` into account."""
-        self._sum += metric * step
-        self._seconds += step
-        if self._seconds + _SMALL >= self.rule.period:
-            readings = max(1, round(self._seconds / self.rule.period))
-            # The length of a queue is read off at that moment; the others are averages.
-            value = metric if self.rule.metric == "queue" else self._sum / self._seconds
-            for _ in range(readings):
-                self._pending.append((now + self.rule.delay, value))
-            self._sum = self._seconds = 0.0
+        """Take the metric of the step that ends at ``now`` into account.
+
+        Readings are due once a period, whatever the length of a step, and are used the moment
+        they come in, not at the end of the step.
+        """
+        left, before = step, metric if self._before is None else self._before
+        self._before = metric
+        count = self.warm(now)
+        while left > _SMALL:
+            part = min(left, self.rule.period - self._seconds)
+            left -= part
+            # An instance that came late in the period has worked only for a part of it.
+            if count > self._counted > 0:
+                self._sum *= self._counted / count
+            self._counted = count
+            self._sum += metric * part
+            self._seconds += part
+            if self._seconds + _SMALL < self.rule.period:
+                break
+            value = self._sum / self._seconds
+            if self.rule.metric == "queue":
+                # The length of a queue is read off at that moment; the others are averages.
+                value = metric + (before - metric) * left / step
+            self._pending.append((now - left + self.rule.delay, value))
+            self._sum = self._seconds = self._counted = 0.0
         while self._pending and self._pending[0][0] <= now + _SMALL:
-            self._decide(now, self._pending.popleft()[1])
+            self._decide(*self._pending.popleft())
         if self.hosts is not None:
             self.hosts.ask(now, self.wanted)
 
@@ -205,7 +229,7 @@ class Scaler:
                 self.changes.append(Change(now, current, after, value))
                 self._over = 0
             return
-        ready_to_shrink = self._under >= rule.points_in and not self._launching
+        ready_to_shrink = self._under >= rule.points_in and self.wanted <= self.ready
         if not ready_to_shrink or now - self._last_change < rule.cooldown_in or self._cold:
             return
         floor = max((w for _, w in self._wishes), default=wish) if rule.window_in else wish
@@ -241,6 +265,9 @@ class Scaler:
         return math.ceil(wish - 1e-6) if self.whole else wish
 
     def _launch(self, now: float, count: float) -> None:
-        self._launching.append((now + self.ready_after, count))
-        if self.hosts is not None:
-            self.hosts.ask(now, self.wanted)
+        if self.hosts is None:
+            self._launching.append((now + self.ready_after, count))
+            return
+        self._placeless += count
+        self.hosts.ask(now, self.wanted)
+        self._place(now)
