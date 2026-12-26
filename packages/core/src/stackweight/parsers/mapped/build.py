@@ -450,6 +450,8 @@ class _One:
 
     def _lookup(self, spec: Lookup, scope: Any) -> Any:  # noqa: ANN401
         value = self._first(spec.source, scope)
+        if value is _ABSENT and self.item.existing:
+            return value  # the code only names it, so there is nothing to settle here
         if value is _ABSENT and spec.default is not None:
             return Documented(spec.default)
         if value is _ABSENT and spec.missing is not None:

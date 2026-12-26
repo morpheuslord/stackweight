@@ -54,6 +54,13 @@ Terraform code is read closer to what Terraform itself makes of it:
 - ARM and Bicep: a SKU, disk type or machine size in another letter case (`premium_LRS`, `standard`,
   `Standard_D2S_v5`), which Azure takes, is priced like Azure's own spelling. A disk was priced as
   another kind, and the charges of a load balancer, a cluster's tier or a storage account were left out.
+- ARM and Bicep: the nodes of an AKS pool and the data disks of a machine are read whatever the case of
+  their property names (`"Count": 5`). A pool counted as one node.
+- ARM and Bicep: a number or flag written as text, as string parameters give it (`"storageSizeGB": "128"`,
+  `"reserved": "true"`), is read as Azure reads it.
+- Bicep: `loadYamlContent` reads YAML 1.2, as Bicep does. A key or value `on`, `off`, `yes` or `no` was
+  taken for true or false, so a condition on it could not be decided and its resource was billed.
+- ARM and Bicep: an `existing` resource no longer lists the size or kind it was made with elsewhere as unknown.
 
 ## [1.0.2] - 2026-12-26
 

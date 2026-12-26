@@ -528,3 +528,18 @@ resource ok '{STORAGE}' = {{
         stack = run(tmp_path, "\x00\x01 this { is not ] bicep ''' \n" * 20)
         assert stack.resources == []
         assert stack.warnings
+
+
+def test_an_existing_resource_asks_for_nothing(tmp_path: Path) -> None:
+    """The template only names it: its size and kind are not gaps a person could fill."""
+    text = """resource disk 'Microsoft.Compute/disks@2024-03-02' existing = {
+  name: 'made-elsewhere'
+}
+resource ip 'Microsoft.Network/publicIPAddresses@2024-05-01' existing = {
+  name: 'made-elsewhere'
+}
+"""
+    stack = parse(write(tmp_path, {"main.bicep": text}), "main.bicep")
+    assert [u for u in stack.unknowns if u.address] == []
+    assert "disk_size_gb" not in only(stack, "azurerm_managed_disk").attributes
+    assert "allocation_method" not in only(stack, "azurerm_public_ip").attributes
