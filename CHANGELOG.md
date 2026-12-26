@@ -210,6 +210,8 @@ Loads over time and the distribution of requests, found by playing thousands of 
   is right when one of them is rarely needed but slow: the average came out up to a fifth too low.
 - A service with a CPU limit and a limit on its requests let the work of the services behind it wait no longer than
   its own CPU does, so response times came out up to a third too short.
+- AWS: data between servers in several zones and a service without zones (Kinesis, Firehose, Step Functions,
+  API Gateway, ECR, Secrets Manager and others) was charged as traffic between zones.
 
 ### Security
 

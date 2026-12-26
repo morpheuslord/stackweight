@@ -779,6 +779,37 @@ def test_builtin_cross_az_skips_regional_services_and_load_balancers():
     ]
 
 
+@pytest.mark.parametrize(
+    "service",
+    [
+        "aws_kinesis_stream",
+        "aws_kinesis_firehose_delivery_stream",
+        "aws_sfn_state_machine",
+        "aws_apigatewayv2_api",
+        "aws_secretsmanager_secret",
+        "aws_ecr_repository",
+        "aws_dsql_cluster",
+        "aws_cognito_user_pool",
+        "aws_vpc_endpoint",
+    ],
+)
+def test_builtin_cross_az_skips_every_service_of_a_whole_region(service):
+    """A service without zones has no end in another zone, and data to an endpoint is free."""
+    from stackweight.catalog.loader import Catalog
+
+    items = [
+        res("aws_instance.a", zone="us-east-1a"),
+        res("aws_instance.b", zone="us-east-1b"),
+        res(f"{service}.s"),
+    ]
+    flows = [
+        Flow(source="aws_instance.a", target=f"{service}.s", bytes_per_month=GIB),
+        Flow(source=f"{service}.s", target="aws_instance.b", bytes_per_month=GIB),
+    ]
+    out = hidden_line_items(SimpleGraph(items), {}, flows, Catalog.load_builtin(), MemoryPrices())
+    assert [i for i in out if i.rule_id == "aws.cross_az_transfer"] == []
+
+
 def test_cross_az_transfer_charges_the_expected_share_when_the_provider_picks_the_zone():
     items = [
         res("aws_instance.a", zone="us-east-1a"),
