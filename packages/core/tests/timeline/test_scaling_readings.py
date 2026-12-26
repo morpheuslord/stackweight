@@ -31,6 +31,18 @@ def read(tracker: Tracker, value: float, counted: float, group: Standing) -> Non
     tracker.read(group)
 
 
+def test_a_load_that_climbs_faster_adds_no_later() -> None:
+    """Around its limit an average of five minutes goes up and down; every reading still ends."""
+    adds = []
+    for top in range(70, 100, 5):
+        scaler = Scaler(AZURE, 60.0, 2, phase=0.5)
+        for now in range(3600):
+            scaler.arrive(now, 1.0)
+            scaler.observe(now + 1.0, 1.0, 55 + (top - 55) * min(now / 1200, 1.0))
+        adds.append(scaler.changes[0].at)
+    assert adds == sorted(adds, reverse=True)
+
+
 # Whose figures they are --------------------------------------------------------------------------
 
 

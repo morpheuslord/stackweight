@@ -81,6 +81,7 @@ class Tracker:
     _sum: float = 0.0
     _seconds: float = 0.0
     _counted: float = 0.0
+    _moved: bool = False
     _pending: deque[tuple[float, float, float, float]] = field(default_factory=deque)
     _calm: float = 0.0
     _wishes: deque[tuple[float, float]] = field(default_factory=deque)
@@ -126,13 +127,14 @@ class Tracker:
         left, before = step, metric if self._before is None else self._before
         self._before = metric
         seen, self._seen = self._seen, self._shows(metric, step)
-        passes = seen <= self._limit < self._seen and self.over == 0
+        passes = seen <= self._limit < self._seen and self.over == 0 and not self._moved
         if passes and self.phase > 0 and step < rule.period and not rule.looks_again:
             # Nobody knows where in a period the metric passes its limit. On average half of the
             # period is over then, wherever the last one began.
             until = self._sum / self._seconds if self._seconds > 0 else before
             self._seconds = rule.period / 2
             self._sum = until * self._seconds
+            self._moved = True  # only once, or a metric around its limit would never be read
         while left > _SMALL:
             part = min(left, rule.period - self._seconds)
             left -= part
@@ -155,6 +157,7 @@ class Tracker:
             wobble = math.sqrt(uneven / max(rule.period, rule.window))
             self._pending.append((now - left + rule.delay, value, wobble, count))
             self._sum = self._seconds = self._counted = 0.0
+            self._moved = False
 
     def _shows(self, metric: float, step: float) -> float:
         """Return what a reading would say at the end of a step, over its window if it has one."""
