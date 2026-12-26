@@ -83,6 +83,18 @@ spec: {containers: [{name: web, image: web}]}
     assert found["pod_memory_request_gib"].value == found["pod_memory_limit_gib"].value == 2
 
 
+def test_ports_on_the_network_of_the_node_are_taken_once(tmp_path: Path) -> None:
+    pod = """
+apiVersion: v1
+kind: Pod
+metadata: {name: %s}
+spec: {hostNetwork: %s, containers: [{name: web, image: web, ports: [{containerPort: 80}]}]}
+"""
+    stack = text(tmp_path, pod % ("node", "true") + "---" + pod % ("own", "false"))
+    assert stack.resource("kubernetes_pod.default/node").attributes["one_per_node"].value is True
+    assert "one_per_node" not in stack.resource("kubernetes_pod.default/own").attributes
+
+
 def test_who_calls_whom() -> None:
     found = edges(parse(SHOP))
     for source, target in (
