@@ -311,6 +311,19 @@ def test_dead_instances_get_requests_until_a_check_notices() -> None:
     assert run.series.ready[0][70] == 3, "back only after five good checks"
 
 
+@pytest.mark.parametrize("event", [(1500, 2820, 0.0, 1.0), (1500, 2820, 1.0, 3.0)])
+def test_nothing_is_wrong_before_an_event(event: tuple[float, float, float, float]) -> None:
+    """Quiet steps are played together, and no line joins them to what comes then."""
+    fleet = Fleet((1,), cpus=1, algorithm="round_robin", pause=0.2)
+    hit = 0 if event[2] < 1 else 1  # the group, or the service it calls
+    curve = Curve(60, [1.0] * 60, repeats=False)
+    run = simulate(model_for(fleet, 6.0), curve, happenings=[Happening((hit,), *event)])
+    times, errors = run.series.mean[0], run.series.errors[0]
+    assert times[:25] == pytest.approx([times[0]] * 25, rel=1e-3)
+    assert max(errors[:25]) == 0
+    assert (errors[25], times[25] > 2 * times[24]) == ((1, False) if hit == 0 else (0, True))
+
+
 def test_a_balancer_that_tries_again_loses_nothing() -> None:
     health = Health(every=10, fails_after=3, joins_after=1, retried=True)
     fleet = Fleet((4,), algorithm="round_robin")

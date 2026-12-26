@@ -85,17 +85,19 @@ def _smooth(series: Series) -> Iterator[list[float]]:
         yield from table.values()
 
 
-def spread_out(series: Series, counts: Sequence[int]) -> None:
+def spread_out(series: Series, counts: Sequence[int], breaks: Collection[int] = ()) -> None:
     """Give every step its figures where some were played together.
 
     Args:
         series: The figures, one of each for every play.
         counts: How many steps each of them was.
+        breaks: Steps in which something goes wrong, which the ones before know nothing of.
     """
     ends = list(accumulate(counts))
     middles = [end - (count + 1) / 2 for end, count in zip(ends, counts, strict=True)]
     linked = [
-        all(abs(c[k] - c[k + 1]) <= _FAR * max(c[k], c[k + 1]) for c in series.offered)
+        ends[k] not in breaks
+        and all(abs(c[k] - c[k + 1]) <= _FAR * max(c[k], c[k + 1]) for c in series.offered)
         and all(c[k] == c[k + 1] for c in series.ready)
         for k in range(len(counts) - 1)
     ]

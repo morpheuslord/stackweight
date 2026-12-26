@@ -552,6 +552,12 @@ class _Simulation:
         """The use of the fullest limit in the last step."""
         return max([0.0, *self.system.use, *self.system.worker_use])
 
+    @property
+    def starts(self) -> list[float]:
+        """When something goes wrong."""
+        cold = [] if self.cold_cache is None else [self.cold_cache.at]
+        return [*(event.start for event in self.happenings), *cold]
+
     def at_ease(self, now: float, step: float, rows: Rows) -> int:
         """Return how many steps from this one on may be played as one: nothing is near a limit."""
         system, groups = self.system, self.scalers or self.tables
@@ -560,10 +566,7 @@ class _Simulation:
             return 1
         if _turns(self.before, rows) or any(s.ready <= 0 for s in self.scalers.values()):
             return 1
-        starts = [event.start for event in self.happenings]
-        if self.cold_cache is not None:
-            starts.append(self.cold_cache.at)
-        most = min([most, *(int((at - now) / step + 1e-6) for at in starts)])
+        most = min([most, *(int((at - now) / step + 1e-6) for at in self.starts)])
         eased = (
             most >= 2
             and self.fullest < _AT_EASE
@@ -1308,7 +1311,7 @@ def simulate(
         played.append(joined)
         n += joined
     if len(played) < count:
-        spread_out(series, played)
+        spread_out(series, played, {int(at / step + 1e-6) for at in run.starts})
     for p in run.holding:
         _wait_for_the_first(series, p, run.signals.here[p], step)
     look_ahead(model, series, step)
