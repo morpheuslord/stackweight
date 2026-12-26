@@ -1046,10 +1046,34 @@ export interface paths {
          * Upload a zip archive
          * @description Store the archive and queue its parse. Follow progress on ``/scans/{id}/events``.
          *
-         *     Once read, it is the next scan on its branch. ``branch``, ``message``, ``parent`` and
-         *     ``new_history`` can also be fields of the form.
+         *     Once read, it is the next scan on its branch. ``environment`` picks the value files, overlay
+         *     or parameters of one environment in every framework of the archive; the scan fails when it has
+         *     none of that name. All of these can also be fields of the form.
          */
         post: operations["upload_api_v1_projects__project_id__scans_upload_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/scans/environments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * List the environments of a zip archive
+         * @description Return the environments the archive has values for, production first (``scan.create``).
+         *
+         *     Nothing is stored. Send the archive to ``/scans/upload`` with one of the names to read it for
+         *     that environment.
+         */
+        post: operations["upload_environments_api_v1_projects__project_id__scans_environments_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1131,6 +1155,29 @@ export interface paths {
          * @description Set the scan's display name (``scan.update``). The change is audited.
          */
         patch: operations["rename_scan_api_v1_scans__scan_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/scans/{scan_id}/environments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List a scan's environments
+         * @description Return which environments the scan's code has values for, and which one is in use.
+         *
+         *     For one that is not in use, ``sets`` lists the counts and scaling settings its values change.
+         *     No other value of a file is ever shown.
+         */
+        get: operations["scan_environments_api_v1_scans__scan_id__environments_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/scans/{scan_id}/files": {
@@ -4579,6 +4626,7 @@ export interface components {
          *         copy_of: The deployment a copy stands for, when it is one deployment and not the system.
          *         kept_from: The version this deployment was carried over from, because it could not be read
          *             this time.
+         *         environment: The environment it was read for, when a person picked one.
          */
         Deployment: {
             /** Name */
@@ -4600,6 +4648,8 @@ export interface components {
             copy_of?: string | null;
             /** Kept From */
             kept_from?: string | null;
+            /** Environment */
+            environment?: string | null;
         };
         /**
          * DeploymentChange
@@ -5087,6 +5137,40 @@ export interface components {
          * @enum {string}
          */
         EdgeKind: "reference" | "network" | "placement" | "security_group" | "data_flow" | "derived";
+        /**
+         * Environment
+         * @description One environment a deployment can be read for, and the values behind it.
+         *
+         *     Attributes:
+         *         name: Its name, as the code writes it.
+         *         files: The files behind it. Names only; what they hold is never kept here.
+         *         deployment: The deployment, when the stack has several; ``None`` also for files that no
+         *             deployment reads.
+         *         status: ``picked`` by a person, ``default`` when the code itself uses it, or ``unused``.
+         *         setting: The variable or parameter that takes its name, when there is one.
+         *         unread: Why its values can't be read, when they can't.
+         *         sets: What its values change about counts and scaling, for one that is not in use.
+         */
+        Environment: {
+            /** Name */
+            name: string;
+            /** Files */
+            files?: string[];
+            /** Deployment */
+            deployment?: string | null;
+            /**
+             * Status
+             * @default unused
+             * @enum {string}
+             */
+            status: "picked" | "default" | "unused";
+            /** Setting */
+            setting?: string | null;
+            /** Unread */
+            unread?: string | null;
+            /** Sets */
+            sets?: components["schemas"]["ValueSet"][];
+        };
         /**
          * Estimate
          * @description The result of one estimate run.
@@ -5616,6 +5700,16 @@ export interface components {
              * @default []
              */
             notes: string[];
+        };
+        /**
+         * FoundEnvironmentOut
+         * @description An environment the code of an upload can be read for.
+         */
+        FoundEnvironmentOut: {
+            /** Name */
+            name: string;
+            /** Files */
+            files: string[];
         };
         /** @enum {string} */
         Framework: "terraform" | "ansible" | "cloudformation" | "cdk" | "arm" | "bicep" | "kubernetes";
@@ -7213,6 +7307,7 @@ export interface components {
          *     ``stack_kind`` is the framework, or ``mixed`` for more than one; ``frameworks`` names them
          *     all. A document of schema version 1.0 has no ``frameworks``. ``links`` are the uses one
          *     deployment makes of another; ``outputs`` and ``states`` are what they were found with.
+         *     ``environments`` are the environments the code has values for, the one in use among them.
          */
         ParsedStack: {
             schema_version: components["schemas"]["SchemaVersion"];
@@ -7246,6 +7341,8 @@ export interface components {
             inventory: components["schemas"]["InventoryStats"];
             /** Warnings */
             warnings: components["schemas"]["StackWarning"][];
+            /** Environments */
+            environments?: components["schemas"]["Environment"][];
         };
         /**
          * PasswordChangeIn
@@ -8410,6 +8507,16 @@ export interface components {
             resources: number;
         };
         /**
+         * ScanEnvironmentsOut
+         * @description The environments the code of a scan has values for.
+         */
+        ScanEnvironmentsOut: {
+            /** Environment */
+            environment: string | null;
+            /** Environments */
+            environments: components["schemas"]["Environment"][];
+        };
+        /**
          * ScanFilesOut
          * @description A scan's source files, or why there are none.
          */
@@ -8481,6 +8588,8 @@ export interface components {
             web_url?: string | null;
             /** Short Id */
             short_id: string | null;
+            /** Environment */
+            environment?: string | null;
             /** Message */
             message: string | null;
             /** Branch */
@@ -8532,6 +8641,8 @@ export interface components {
             deleted?: string[];
             /** Name */
             name?: string | null;
+            /** Environment */
+            environment?: string | null;
         };
         /**
          * ScanSource
@@ -9829,6 +9940,30 @@ export interface components {
             reason?: string | null;
             /** Trace Id */
             trace_id?: string | null;
+        };
+        /**
+         * ValueSet
+         * @description A setting of the system's size that an environment's values change.
+         *
+         *     Attributes:
+         *         address: The resource, or what a value file adds.
+         *         attribute: The setting, such as ``max_size``; ``count`` for the number of instances and
+         *             ``None`` for a resource that is only there with these values.
+         *         value: What the values make it.
+         *         now: What it is as the stack was read; ``None`` when that is not known.
+         *         scales: The resource whose number of instances it is about, when that is another one.
+         */
+        ValueSet: {
+            /** Address */
+            address: string;
+            /** Attribute */
+            attribute?: string | null;
+            /** Value */
+            value?: string | null;
+            /** Now */
+            now?: string | null;
+            /** Scales */
+            scales?: string | null;
         };
         /**
          * WaitingPods
@@ -13253,6 +13388,8 @@ export interface operations {
                 parent?: string | null;
                 /** @description Start a history of its own on a new ``branch``. */
                 new_history?: boolean;
+                /** @description The environment to read the code for, such as prod. */
+                environment?: string | null;
             };
             header?: never;
             path: {
@@ -13270,6 +13407,7 @@ export interface operations {
                     message?: string;
                     parent?: string;
                     new_history?: boolean;
+                    environment?: string;
                 };
             };
         };
@@ -13312,6 +13450,86 @@ export interface operations {
             };
             /** @description ``parent`` is not the branch's newest scan (``not_latest``) */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The archive is too large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not a zip */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    upload_environments_api_v1_projects__project_id__scans_environments_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/zip": string;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FoundEnvironmentOut"][];
+                };
+            };
+            /** @description Not signed in, or the credentials are not valid */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Signed in, but not allowed to do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The object does not exist or you cannot see it */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -13632,6 +13850,64 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ScanOut"];
+                };
+            };
+            /** @description Not signed in, or the credentials are not valid */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Signed in, but not allowed to do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The object does not exist or you cannot see it */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    scan_environments_api_v1_scans__scan_id__environments_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scan_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScanEnvironmentsOut"];
                 };
             };
             /** @description Not signed in, or the credentials are not valid */

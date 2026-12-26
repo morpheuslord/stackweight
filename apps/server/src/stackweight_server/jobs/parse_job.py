@@ -19,6 +19,7 @@ from typing import Final
 import structlog
 from dramatiq.middleware.time_limit import TimeLimitExceeded
 
+from stackweight.environments.reading import UnknownEnvironment, check_found
 from stackweight.errors import StackweightError
 from stackweight.ingest.archive import ArchiveRejected, extract_archive
 from stackweight.parsers.base import ParseOptions
@@ -68,6 +69,7 @@ async def run_parse(rt: JobRuntime, scan_id: uuid.UUID) -> None:
             return
         project = await db.get(Project, scan.project_id)
         retain = ProjectSettings.of(project.settings if project else None).retain_uploads
+        environment = scan.environment
         await ScanRepository(db).set_status(scan_id, ScanStatus.PARSING)
         await db.commit()
     archive = upload_path(rt.settings, scan_id)
@@ -78,7 +80,9 @@ async def run_parse(rt: JobRuntime, scan_id: uuid.UUID) -> None:
         await rt.events.publish(scan_id, ScanEvent(stage="extracting", message="Extracting"))
         extraction = extract_archive(archive, work / "stack")
         await rt.events.publish(scan_id, ScanEvent(stage="parsing", message="Parsing"))
-        stack = apply_extraction(StackParser().parse(extraction.root, ParseOptions()), extraction)
+        options = ParseOptions(environment=environment)
+        stack = apply_extraction(StackParser().parse(extraction.root, options), extraction)
+        check_found(stack)
         await rt.events.publish(
             scan_id, ScanEvent(stage="building_graph", message="Storing the stack")
         )
@@ -97,6 +101,8 @@ async def run_parse(rt: JobRuntime, scan_id: uuid.UUID) -> None:
         await fail_scan(rt, scan_id, ARCHIVE_MESSAGES.get(exc.reason, PARSE_FAILED))
     except FrameworkChanged as exc:
         await fail_scan(rt, scan_id, str(exc))
+    except UnknownEnvironment as exc:
+        await fail_scan(rt, scan_id, f"T{str(exc).removeprefix('t')}.")
     except StackNotFound:
         await fail_scan(rt, scan_id, NO_STACK)
     except TimeLimitExceeded:

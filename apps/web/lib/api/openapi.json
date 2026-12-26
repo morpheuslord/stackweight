@@ -4342,7 +4342,7 @@
           "scans"
         ],
         "summary": "Upload a zip archive",
-        "description": "Store the archive and queue its parse. Follow progress on ``/scans/{id}/events``.\n\nOnce read, it is the next scan on its branch. ``branch``, ``message``, ``parent`` and\n``new_history`` can also be fields of the form.",
+        "description": "Store the archive and queue its parse. Follow progress on ``/scans/{id}/events``.\n\nOnce read, it is the next scan on its branch. ``environment`` picks the value files, overlay\nor parameters of one environment in every framework of the archive; the scan fails when it has\nnone of that name. All of these can also be fields of the form.",
         "operationId": "upload_api_v1_projects__project_id__scans_upload_post",
         "parameters": [
           {
@@ -4423,6 +4423,25 @@
               "title": "New History"
             },
             "description": "Start a history of its own on a new ``branch``."
+          },
+          {
+            "name": "environment",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 100
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The environment to read the code for, such as prod.",
+              "title": "Environment"
+            },
+            "description": "The environment to read the code for, such as prod."
           }
         ],
         "responses": {
@@ -4538,8 +4557,120 @@
                   },
                   "new_history": {
                     "type": "boolean"
+                  },
+                  "environment": {
+                    "type": "string"
                   }
                 }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/projects/{project_id}/scans/environments": {
+      "post": {
+        "tags": [
+          "scans"
+        ],
+        "summary": "List the environments of a zip archive",
+        "description": "Return the environments the archive has values for, production first (``scan.create``).\n\nNothing is stored. Send the archive to ``/scans/upload`` with one of the names to read it for\nthat environment.",
+        "operationId": "upload_environments_api_v1_projects__project_id__scans_environments_post",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Project Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/FoundEnvironmentOut"
+                  },
+                  "title": "Response Upload Environments Api V1 Projects  Project Id  Scans Environments Post"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The archive is too large",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Not a zip",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request is not valid",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the credentials are not valid",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in, but not allowed to do this",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The object does not exist or you cannot see it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/zip": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
               }
             }
           }
@@ -4917,6 +5048,80 @@
         "responses": {
           "204": {
             "description": "Successful Response"
+          },
+          "422": {
+            "description": "The request is not valid",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the credentials are not valid",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in, but not allowed to do this",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The object does not exist or you cannot see it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/scans/{scan_id}/environments": {
+      "get": {
+        "tags": [
+          "scans"
+        ],
+        "summary": "List a scan's environments",
+        "description": "Return which environments the scan's code has values for, and which one is in use.\n\nFor one that is not in use, ``sets`` lists the counts and scaling settings its values change.\nNo other value of a file is ever shown.",
+        "operationId": "scan_environments_api_v1_scans__scan_id__environments_get",
+        "parameters": [
+          {
+            "name": "scan_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Scan Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScanEnvironmentsOut"
+                }
+              }
+            }
           },
           "422": {
             "description": "The request is not valid",
@@ -16736,6 +16941,17 @@
               }
             ],
             "title": "Kept From"
+          },
+          "environment": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Environment"
           }
         },
         "additionalProperties": false,
@@ -16746,7 +16962,7 @@
           "framework"
         ],
         "title": "Deployment",
-        "description": "One part of the system that is deployed by itself: a root of one framework.\n\nAttributes:\n    name: Its name in the system, unique in the stack, such as ``base`` or ``photos``.\n    root: The directory or file it is read from, relative to the stack.\n    framework: What it is written in.\n    providers: The clouds and platforms its resources are on, the largest first.\n    platform: The service a Kubernetes deployment runs on (``eks``, ``aks``, ``gke`` or\n        ``self_managed``), when it is known.\n    role: ``live`` for a part of the live system, ``copy`` for a test or staging copy of it. A\n        copy has a total and a load of its own and is never added to the live one.\n    copy_of: The deployment a copy stands for, when it is one deployment and not the system.\n    kept_from: The version this deployment was carried over from, because it could not be read\n        this time."
+        "description": "One part of the system that is deployed by itself: a root of one framework.\n\nAttributes:\n    name: Its name in the system, unique in the stack, such as ``base`` or ``photos``.\n    root: The directory or file it is read from, relative to the stack.\n    framework: What it is written in.\n    providers: The clouds and platforms its resources are on, the largest first.\n    platform: The service a Kubernetes deployment runs on (``eks``, ``aks``, ``gke`` or\n        ``self_managed``), when it is known.\n    role: ``live`` for a part of the live system, ``copy`` for a test or staging copy of it. A\n        copy has a total and a load of its own and is never added to the live one.\n    copy_of: The deployment a copy stands for, when it is one deployment and not the system.\n    kept_from: The version this deployment was carried over from, because it could not be read\n        this time.\n    environment: The environment it was read for, when a person picked one."
       },
       "DeploymentChange": {
         "properties": {
@@ -17865,6 +18081,78 @@
         ],
         "title": "EdgeKind",
         "description": "Why two resources are connected."
+      },
+      "Environment": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "files": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Files"
+          },
+          "deployment": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deployment"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "picked",
+              "default",
+              "unused"
+            ],
+            "title": "Status",
+            "default": "unused"
+          },
+          "setting": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Setting"
+          },
+          "unread": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unread"
+          },
+          "sets": {
+            "items": {
+              "$ref": "#/components/schemas/ValueSet"
+            },
+            "type": "array",
+            "title": "Sets"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "Environment",
+        "description": "One environment a deployment can be read for, and the values behind it.\n\nAttributes:\n    name: Its name, as the code writes it.\n    files: The files behind it. Names only; what they hold is never kept here.\n    deployment: The deployment, when the stack has several; ``None`` also for files that no\n        deployment reads.\n    status: ``picked`` by a person, ``default`` when the code itself uses it, or ``unused``.\n    setting: The variable or parameter that takes its name, when there is one.\n    unread: Why its values can't be read, when they can't.\n    sets: What its values change about counts and scaling, for one that is not in use."
       },
       "Estimate": {
         "properties": {
@@ -19050,6 +19338,28 @@
         ],
         "title": "FlowOut",
         "description": "One action, followed through every deployment and cloud it touches."
+      },
+      "FoundEnvironmentOut": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "files": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Files"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "files"
+        ],
+        "title": "FoundEnvironmentOut",
+        "description": "An environment the code of an upload can be read for."
       },
       "Framework": {
         "type": "string",
@@ -22706,6 +23016,13 @@
             },
             "type": "array",
             "title": "Warnings"
+          },
+          "environments": {
+            "items": {
+              "$ref": "#/components/schemas/Environment"
+            },
+            "type": "array",
+            "title": "Environments"
           }
         },
         "additionalProperties": false,
@@ -22722,7 +23039,7 @@
           "warnings"
         ],
         "title": "ParsedStack",
-        "description": "The canonical graph of one stack: resources, edges, unknowns and warnings.\n\n``stack_kind`` is the framework, or ``mixed`` for more than one; ``frameworks`` names them\nall. A document of schema version 1.0 has no ``frameworks``. ``links`` are the uses one\ndeployment makes of another; ``outputs`` and ``states`` are what they were found with."
+        "description": "The canonical graph of one stack: resources, edges, unknowns and warnings.\n\n``stack_kind`` is the framework, or ``mixed`` for more than one; ``frameworks`` names them\nall. A document of schema version 1.0 has no ``frameworks``. ``links`` are the uses one\ndeployment makes of another; ``outputs`` and ``states`` are what they were found with.\n``environments`` are the environments the code has values for, the one in use among them."
       },
       "PasswordChangeIn": {
         "properties": {
@@ -25198,6 +25515,35 @@
         "title": "ScanCounts",
         "description": "Resources against the scan before; the first three are null until compared."
       },
+      "ScanEnvironmentsOut": {
+        "properties": {
+          "environment": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Environment"
+          },
+          "environments": {
+            "items": {
+              "$ref": "#/components/schemas/Environment"
+            },
+            "type": "array",
+            "title": "Environments"
+          }
+        },
+        "type": "object",
+        "required": [
+          "environment",
+          "environments"
+        ],
+        "title": "ScanEnvironmentsOut",
+        "description": "The environments the code of a scan has values for."
+      },
       "ScanFilesOut": {
         "properties": {
           "scan_id": {
@@ -25413,6 +25759,17 @@
             ],
             "title": "Short Id"
           },
+          "environment": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Environment"
+          },
           "message": {
             "anyOf": [
               {
@@ -25608,6 +25965,18 @@
               }
             ],
             "title": "Name"
+          },
+          "environment": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Environment"
           }
         },
         "additionalProperties": false,
@@ -28515,6 +28884,65 @@
         ],
         "title": "Utilisation",
         "description": "Demand against capacity for one resource and dimension.\n\nAttributes:\n    address: The resource address.\n    dimension: The capacity dimension.\n    demand: The demand figure from routing.\n    capacity: The capacity found, or None when the pair is not assessable.\n    util_avg: Utilisation at average load; None when not assessable or unbounded.\n    util_peak: Utilisation at peak load; None when not assessable or unbounded.\n    band: ``low``, ``mid``, ``high`` or ``not_assessable``.\n    reason: Why the pair is not assessable, or why utilisation is unbounded.\n    trace_id: The trace node of the peak utilisation, when there is a capacity."
+      },
+      "ValueSet": {
+        "properties": {
+          "address": {
+            "type": "string",
+            "title": "Address"
+          },
+          "attribute": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Attribute"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          },
+          "now": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Now"
+          },
+          "scales": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scales"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "address"
+        ],
+        "title": "ValueSet",
+        "description": "A setting of the system's size that an environment's values change.\n\nAttributes:\n    address: The resource, or what a value file adds.\n    attribute: The setting, such as ``max_size``; ``count`` for the number of instances and\n        ``None`` for a resource that is only there with these values.\n    value: What the values make it.\n    now: What it is as the stack was read; ``None`` when that is not known.\n    scales: The resource whose number of instances it is about, when that is another one."
       },
       "WaitingPods": {
         "properties": {
