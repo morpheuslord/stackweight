@@ -471,6 +471,8 @@ In the web app they are on the scan's Unknowns list.
 | Warning | Meaning |
 | --- | --- |
 | `template_unreadable` | The file is not valid. The message names the file and the line |
+| `declared_twice` | Two resources have the same name. Only the last one is counted |
+| `resource_without_type`, `resource_key_unknown` | A resource has no `Type`, or something beside it that no resource has. Mostly a quote is missing, or the next resource is indented too far. What is named there is not counted |
 | `nested_template_missing` | The template of a nested stack is not in the upload, so its resources are not counted |
 | `included_file_missing` | The same for `AWS::Include` |
 | `parameter_files_ambiguous` | Several parameter files fit. Name one with `--var-file` |

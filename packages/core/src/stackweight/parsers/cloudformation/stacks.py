@@ -81,6 +81,14 @@ _ZONE: Final = re.compile(r"^((?:[a-z]{2,9}-)+\d)[a-z]$")
 _ZONE_KEYS: Final = ("AvailabilityZone", "AvailabilityZones", "PreferredAvailabilityZone")
 
 
+_RESOURCE_KEYS: Final = frozenset(
+    {"Type", "Properties", "Condition", "DependsOn", "Metadata", "CreationPolicy", "UpdatePolicy"}
+    | {"DeletionPolicy", "UpdateReplacePolicy", "Connectors", "IgnoreGlobals", "Description"}
+    | {"Version"}
+)
+"""What stands beside the type of a resource, SAM's own keys among them."""
+
+
 class Addresses(Protocol):
     """Gives the address a resource will get in the graph."""
 
@@ -151,7 +159,16 @@ class Group:
         if path not in self._templates:
             file = path.relative_to(self.files.root).as_posix()
             try:
-                self._templates[path] = load_template(path, self.files.root)
+                read = load_template(path, self.files.root)
+                self._templates[path] = read
+                for name, again in read.twice:
+                    self.warn(
+                        "declared_twice",
+                        f"{file}: {name} is declared twice, and only the last one is counted. "
+                        "Rename or remove one",
+                        Origin(file=file, line=again),
+                        what=name,
+                    )
             except (TemplateError, OSError) as exc:
                 line = exc.line if isinstance(exc, TemplateError) else None
                 error = exc if isinstance(exc, TemplateError) else TemplateError("cannot be read")
@@ -362,7 +379,34 @@ class Stack:
             for name, body in resources.items()
             if isinstance(body, Mapping) and isinstance(body.get("Type"), str)
         }
+        for name in resources.keys() - self.resources.keys():
+            if not name.startswith("Fn::") and ("resource_without_type", name) not in self._warned:
+                self._warned.add(("resource_without_type", name))
+                self.group.warn(
+                    "resource_without_type",
+                    f"{self.template.file}: {name} has no Type, so it is not counted. "
+                    "CloudFormation refuses such a template",
+                    self.origin(name),
+                    what=name,
+                )
+        for name, body in self.resources.items():
+            for key in body:
+                if key not in _RESOURCE_KEYS and not str(key).startswith("Fn::"):
+                    self._odd_key(name, str(key))
         self.outputs = sections["Outputs"]
+
+    def _odd_key(self, name: str, key: str) -> None:
+        """Warn about a key that no resource has: mostly another resource, indented too far."""
+        if ("resource_key_unknown", f"{name}.{key}") in self._warned:
+            return
+        self._warned.add(("resource_key_unknown", f"{name}.{key}"))
+        self.group.warn(
+            "resource_key_unknown",
+            f"{self.template.file}: {name} has {key} beside its Type, which CloudFormation "
+            "refuses. It is not read, so check the indentation and the quotes there",
+            self.origin(name),
+            what=f"{key} in {name}",
+        )
 
     def _included(self, document: Mapping[str, Any]) -> dict[str, Any]:
         """Return the sections of the files that ``AWS::Include`` puts at the template's top."""

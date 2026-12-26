@@ -72,6 +72,8 @@ Terraform code is read closer to what Terraform itself makes of it:
 
 Other fixes:
 
+- Two resources with the same name in Terraform or CloudFormation are told, and so is a CloudFormation resource
+  without a `Type` or with something beside it that no resource has, as when the next one is indented too far.
 - Helm: a syntax error in `Chart.yaml` or a values file is told. Before, the chart was left out, or its values
   were taken as empty, without a word.
 - `.inf`, `.nan` and numbers too large to hold no longer end the scan with an internal error, and neither does an

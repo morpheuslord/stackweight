@@ -8,7 +8,7 @@ that lose text when read as numbers stay text: ``Version: 1.30`` is ``"1.30"``, 
 from __future__ import annotations
 
 import re
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Final
@@ -66,12 +66,14 @@ class Template:
         document: The template as plain data, intrinsic functions in their long form. Values
             may be shared between places (YAML aliases), so nothing may change them.
         lines: One-based line of each entry of a section, by section and name.
+        twice: Each resource name given a second time, with that line; only the last one counts.
     """
 
     file: str
     path: Path
     document: Mapping[str, Any]
     lines: Mapping[tuple[str, str], int] = field(default_factory=dict)
+    twice: Sequence[tuple[str, int]] = ()
 
     def section(self, name: str) -> Mapping[str, Any]:
         """Return a section that holds named entries; empty when absent or malformed."""
@@ -106,12 +108,19 @@ def load_template(path: Path, stack_root: Path) -> Template:
     except UnicodeDecodeError:
         msg = "not UTF-8 text"
         raise TemplateError(msg) from None
-    document, lines = parse_template(text)
-    return Template(file=file, path=path, document=document, lines=lines)
+    twice: list[tuple[str, int]] = []
+    document, lines = parse_template(text, twice)
+    return Template(file=file, path=path, document=document, lines=lines, twice=twice)
 
 
-def parse_template(text: str) -> tuple[dict[str, Any], dict[tuple[str, str], int]]:
+def parse_template(
+    text: str, twice: list[tuple[str, int]] | None = None
+) -> tuple[dict[str, Any], dict[tuple[str, str], int]]:
     """Return a template's data, and the line of each entry of its sections.
+
+    Args:
+        text: The template.
+        twice: Gets each resource name that is given again, with its line.
 
     Raises:
         TemplateError: The text is not a YAML or JSON mapping within the limits.
@@ -122,7 +131,7 @@ def parse_template(text: str) -> tuple[dict[str, Any], dict[tuple[str, str], int
         except (ValueError, RecursionError):
             loaded = None  # a YAML flow mapping, or JSON whose error YAML describes as well
         if isinstance(loaded, dict):
-            return _checked(loaded), _json_lines(text)
+            return _checked(loaded), _json_lines(text, twice)
     try:
         node = compose_yaml(text, max_bytes=MAX_TEMPLATE_BYTES, max_depth=MAX_DEPTH)
     except YamlLoadError as exc:
@@ -132,7 +141,7 @@ def parse_template(text: str) -> tuple[dict[str, Any], dict[tuple[str, str], int
         msg = "not a template: the file holds no mapping"
         raise TemplateError(msg)
     document = _Builder().build(node)
-    return document, _node_lines(node)
+    return document, _node_lines(node, twice)
 
 
 def _checked(document: dict[str, Any]) -> dict[str, Any]:
@@ -219,17 +228,22 @@ def _tagged(tag: str, value: Any) -> Any:  # noqa: ANN401
     return {name if name in _PLAIN_TAGS or "::" in name else f"Fn::{name}": value}
 
 
-def _node_lines(root: MappingNode) -> dict[tuple[str, str], int]:
+def _node_lines(
+    root: MappingNode, twice: list[tuple[str, int]] | None
+) -> dict[tuple[str, str], int]:
     lines: dict[tuple[str, str], int] = {}
     for key, section in root.value:
         if isinstance(section, MappingNode) and key.value in SECTIONS:
             for name, _ in section.value:
                 if isinstance(name, ScalarNode):
+                    again = key.value == "Resources" and (key.value, name.value) in lines
+                    if again and twice is not None:
+                        twice.append((name.value, name.start_mark.line + 1))
                     lines[key.value, name.value] = name.start_mark.line + 1
     return lines
 
 
-def _json_lines(text: str) -> dict[tuple[str, str], int]:
+def _json_lines(text: str, twice: list[tuple[str, int]] | None) -> dict[tuple[str, str], int]:
     """Find the line of each key two levels down, reading the text once."""
     lines: dict[tuple[str, str], int] = {}
     depth, line, section, last = 0, 1, "", ""
@@ -245,6 +259,8 @@ def _json_lines(text: str) -> dict[tuple[str, str], int]:
             if depth == 1:
                 section = last
             elif depth == 2 and section in SECTIONS:
+                if twice is not None and section == "Resources" and (section, last) in lines:
+                    twice.append((last, line))
                 lines.setdefault((section, last), line)
         elif depth <= 2:
             last = mark[1:-1]

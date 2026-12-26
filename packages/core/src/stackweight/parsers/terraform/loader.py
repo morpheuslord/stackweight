@@ -95,6 +95,9 @@ class ModuleConfig(BaseModel):
     warnings: list[StackWarning] = Field(default_factory=list)
 
 
+_NAMED_ONCE = frozenset({BlockKind.RESOURCE, BlockKind.DATA, BlockKind.MODULE})
+
+
 def unwrap_expression(value: str) -> str:
     """Strip the ``${...}`` wrapper python-hcl2 puts around non-template expressions."""
     if value.startswith("${") and value.endswith("}"):
@@ -125,8 +128,29 @@ def load_module(path: Path, root: Path) -> ModuleConfig:
             continue
         config.files.append(rel)
         (overrides if is_override_file(file.name) else primary).extend(blocks)
+    _warn_about_repeats(primary, config.warnings)
     config.blocks = apply_overrides(primary, overrides, config.warnings)
     return config
+
+
+def _warn_about_repeats(blocks: list[RawBlock], warnings: list[StackWarning]) -> None:
+    """Warn about a name declared twice, which Terraform refuses: only one of the two counts."""
+    seen: dict[tuple[BlockKind, tuple[str, ...]], Origin] = {}
+    for block in blocks:
+        if block.kind not in _NAMED_ONCE:
+            continue
+        first = seen.setdefault((block.kind, block.labels), block.origin)
+        if first is not block.origin:
+            name = ".".join(block.labels)
+            what = f"{block.kind.value} {name}"
+            place = first.file if first.line is None else f"{first.file}:{first.line}"
+            message = (
+                f"{what} is declared here and in {place}. Terraform refuses that, and only one "
+                "of them is counted. Rename or remove one"
+            )
+            warnings.append(
+                StackWarning(code="declared_twice", message=message, origin=block.origin, what=what)
+            )
 
 
 def load_tfvars(path: Path) -> dict[str, Any]:
