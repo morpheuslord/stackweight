@@ -61,6 +61,28 @@ def test_what_pods_ask_for() -> None:
     assert asked("kubernetes_deployment.shop/cart") == (0.1, 0.125)
 
 
+def test_a_limit_range_fills_in_what_it_does_not_say(tmp_path: Path) -> None:
+    """The largest amount allowed is the default limit, and that or the smallest the request."""
+    stack = text(
+        tmp_path,
+        """
+apiVersion: v1
+kind: LimitRange
+metadata: {name: bounds}
+spec: {limits: [{type: Container, max: {memory: 2Gi}, min: {cpu: 50m, memory: 64Mi}}]}
+---
+apiVersion: v1
+kind: Pod
+metadata: {name: web}
+spec: {containers: [{name: web, image: web}]}
+""",
+    )
+    found = stack.resource("kubernetes_pod.default/web").attributes
+    assert found["pod_cpu_request"].value == 0.05
+    assert "pod_cpu_limit" not in found
+    assert found["pod_memory_request_gib"].value == found["pod_memory_limit_gib"].value == 2
+
+
 def test_who_calls_whom() -> None:
     found = edges(parse(SHOP))
     for source, target in (
