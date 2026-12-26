@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import time
 from collections.abc import Mapping
 from pathlib import Path
 
@@ -138,3 +139,14 @@ def test_a_linked_terraform_file_is_read_as_terraform_does(tmp_path: Path) -> No
     stack = parse(tmp_path / "stack", {"m/main.tf": module, "main.tf": QUEUE})
     assert [r.address for r in stack.resources] == ["aws_sqs_queue.q", "module.m.aws_sqs_queue.q"]
     assert stack.warnings == []
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["hosts ", "\n", "- \n", "{", '"Type" : ', "Resources", "apiVersion\n", "<<<<<<<", "a: ["],
+)
+def test_looking_at_a_file_takes_time_in_line_with_its_size(tmp_path: Path, text: str) -> None:
+    files = {f"{n}.{end}": text * 200_000 for n, end in enumerate(("yaml", "json", "template"))}
+    started = time.process_time()
+    parse(tmp_path, {"main.tf": QUEUE, **files})
+    assert time.process_time() - started < 20

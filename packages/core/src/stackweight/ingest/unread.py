@@ -34,13 +34,14 @@ _DATA: Final = (".json", ".jsonc")
 _NOT_SOURCE: Final = frozenset({"node_modules", "site-packages", ".venv", "venv", ".terraform"})
 _LOOKS: Final = re.compile(
     r"AWSTemplateFormatVersion|\"(?:aws:cloudformation:stack|cdk:cloud-assembly)\"|[\"']?Type[\"']?\s*:\s*[\"']?AWS::|deploymentTemplate\.json"
-    r"|^(?:-\s+|\s+)(?:hosts|(?:ansible\.builtin\.)?import_playbook)\s*:",
+    r"|^(?:-[ \t]+|[ \t]+)(?:hosts|(?:ansible\.builtin\.)?import_playbook)\s*:",
     re.MULTILINE | re.IGNORECASE,
 )
 _AWS_TYPE: Final = re.compile(r"\bType\b.{0,5}\bAWS::?\w+::\w+")
 _API: Final = re.compile(r"^[ {]*[\"']?apiVersion\b", re.MULTILINE)
 _KIND: Final = re.compile(r"^[ {]*[\"']?kind\b|[\"']kind\b", re.MULTILINE)
-_HOSTS: Final = re.compile(r"^[-\[{ ]*[\"']?hosts\b(?=[\s\S]*\b(?:tasks|roles)\b)", re.MULTILINE)
+_HOSTS: Final = re.compile(r"(?:^|[\s\[{,])[\"']?hosts\b", re.MULTILINE)
+_WORK: Final = re.compile(r"\b(?:tasks|roles)\b")
 _TEMPLATED: Final = re.compile(r"\{\{|\{%")
 _ZEROS: Final = 0.3
 """Share of zero bytes above which text is UTF-16 without a mark."""
@@ -99,7 +100,7 @@ def _sign_of(path: Path, text: str) -> str | None:
     """Return the format a file seems to be written in, however broken it is."""
     if not path.name.endswith((*_DATA, ".yaml", ".yml", ".template")):
         return None
-    if _HOSTS.search(text):
+    if _HOSTS.search(text) and _WORK.search(text):
         return "an Ansible playbook"
     if _TEMPLATED.search(text):
         return None  # another tool fills it in first
