@@ -368,6 +368,10 @@ def _pods(group: Group, links: Links) -> None:
     group.memory = memory * _GIB if memory else group.memory_requested
     group.ready_after = value_of("pod.ready_s")
     group.facts.append("pod.ready_s")
+    soonest = number(attrs.get("ready_no_sooner_s")) or 0.0
+    if soonest > group.ready_after:
+        group.ready_after = soonest
+        group.facts.remove("pod.ready_s")
     # Knative's proxy in the pod lets no more requests in at once.
     group.concurrency = number(attrs.get("container_concurrency"))
 

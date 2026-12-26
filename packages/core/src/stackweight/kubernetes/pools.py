@@ -133,6 +133,8 @@ class NodePool:
         weight: Pools with a higher weight are used first, with ``rules``.
         self_managed: Whether the machines are the person's own to run, not a managed service's.
         idle_after: Seconds without need before one of its nodes goes, where the code says so.
+        at_once: The share of its nodes that may go at once; a negative number is a count.
+        only_empty: Whether a node only goes when no pod is left on it.
         size: The size of one node, for machines that no price list names.
         steady: Whether the nodes the busiest hour needs run all day, as nothing sizes them.
     """
@@ -158,6 +160,8 @@ class NodePool:
     weight: float = 0.0
     self_managed: bool = False
     idle_after: float | None = None
+    at_once: float | None = None
+    only_empty: bool = False
     size: InstanceSpec | None = None
     steady: bool = False
 
@@ -304,6 +308,8 @@ def read_node_group(resource: Resource) -> NodePool:
         memory_limit_gib=_known(attributes.get("memory_limit_gib")),
         weight=_known(attributes.get("pool_weight")) or 0.0,
         idle_after=_known(attributes.get("node_idle_s")),
+        at_once=_known(attributes.get("nodes_at_once")),
+        only_empty=attributes.get("only_empty") is True,
     )
 
 

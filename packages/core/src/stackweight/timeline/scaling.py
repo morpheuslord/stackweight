@@ -272,6 +272,7 @@ class Scaling:
         panic: The rule only counts once it asks for this many times the instances there are, and
             then for ``panic_for`` seconds, in which nothing is removed (Knative's panic mode).
         panic_for: See ``panic``.
+        one_by_one: A new instance only starts when the one before it serves (a StatefulSet).
         jobs: The group's instances are Jobs, each started for messages and gone with them.
     """
 
@@ -321,6 +322,7 @@ class Scaling:
     window: float = 0.0
     panic: float = 0.0
     panic_for: float = 0.0
+    one_by_one: bool = False
     jobs: Jobs | None = None
 
     @property

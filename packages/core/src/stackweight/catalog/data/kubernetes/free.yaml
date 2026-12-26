@@ -36,6 +36,7 @@ types:
   - kubernetes_interceptor_route
   - kubernetes_vertical_pod_autoscaler
   - kubernetes_pod_disruption_budget
+  - kubernetes_machine_autoscaler
   - kubernetes_priority_class
   - kubernetes_runtime_class
   - kubernetes_role

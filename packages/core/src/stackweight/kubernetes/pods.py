@@ -308,6 +308,16 @@ def _serving(spec: Mapping[str, Any], main: Sequence[Mapping[str, Any]]) -> Fact
             slowest = found
     if slowest is not None:
         out["readiness"] = slowest
+    # A pod isn't ready before its probes may ask, and those of readiness wait for the start's.
+    waits = [
+        _whole(mapping(c.get("startupProbe")).get("initialDelaySeconds"), 0)
+        + _whole(mapping(c.get("readinessProbe")).get("initialDelaySeconds"), 0)
+        for c in main
+    ]
+    if max(waits, default=0) > 0:
+        out["ready_no_sooner_s"] = max(waits)
+    if isinstance(spec.get("priorityClassName"), str):
+        out["priority_class"] = spec["priorityClassName"]
     if "terminationGracePeriodSeconds" in spec:
         out["grace_period_s"] = _whole(spec.get("terminationGracePeriodSeconds"), 30)
     return out

@@ -400,7 +400,18 @@ class Scaler:
         fits = max(0.0, min(self._placeless, self.hosts.room(now + ahead, running) - running))
         if fits > 0:
             self._placeless -= fits
-            insort(self._launching, (now + self.ready_after, now, fits))
+            self._begin(now, fits)
+
+    def _begin(self, now: float, count: float) -> None:
+        """Let instances start that have a place: together, or each after the one before it."""
+        if not self.rule.one_by_one:
+            insort(self._launching, (now + self.ready_after, now, count))
+            return
+        due = max(self._launching[-1][0] if self._launching else now, now)
+        while count > _SMALL:
+            begun, due, part = due, due + self.ready_after, min(count, 1.0)
+            count -= part
+            self._launching.append((due, begun, part))
 
     def _launch(self, now: float, count: float) -> None:
         if self.hosts is not None:
@@ -416,7 +427,7 @@ class Scaler:
                 count -= prepared
                 insort(self._launching, (now + self._pool.rule.ready_after, now, prepared))
         if count > 0:
-            insort(self._launching, (now + self.ready_after, now, count))
+            self._begin(now, count)
 
     def _remove(self, now: float, count: float) -> None:
         """Take instances away: those without a place first, then the newest that still start."""

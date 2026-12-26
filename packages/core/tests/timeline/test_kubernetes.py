@@ -108,11 +108,15 @@ def test_nodes_grow_and_shrink_with_the_pods(tmp_path: Path, cloud: str) -> None
     pods, nodes = pool(timeline, FRONTEND), pool(timeline, NODES[cloud][1])
     assert (min(pods.serving), max(pods.serving)) == (4, 30)
     assert nodes.scales_by == "cluster autoscaler"
-    assert min(nodes.serving) == 3
+    # Three would hold the pods of the night. Four stay, because the pods ask for more than half of
+    # what these have, and the autoscaler only takes nodes that are less than half full.
+    assert min(nodes.serving) == 4
     assert max(nodes.serving) == 7
-    busiest = nodes.serving.index(max(nodes.serving))
+    # The day starts with what the evening left: the nodes go once they are half empty.
+    night = nodes.serving.index(4)
+    busiest = nodes.serving.index(7, night)
     assert pods.serving[busiest] >= 25
-    assert nodes.serving[-1] < max(nodes.serving), "nodes nobody needs are given back"
+    assert pods.serving[night] < 12, "nodes nobody needs are given back"
     assert timeline.summary.failed == 0
 
 

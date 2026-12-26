@@ -129,9 +129,9 @@ and a Service with connections that are kept and with new ones.
 PYTHONPATH=../../packages/core/tests uv run python cluster.py --json cluster.json
 ```
 
-@@
-does that for the first container of every pod. Where the machine doesn't allow it, the pods stay in
-`ContainerCreating` and the tool stops with "the cluster does not become ready". The machine itself
+It needs a Docker that runs privileged containers. A container in a container may often not lower its OOM
+score, which the kubelet asks for with the first container of every pod, so containerd is told not to try
+(`restrict_oom_score_adj`). The machine itself
 is not changed: the kubelet makes its control groups below those of its own container.
 
 ## Against a simulator

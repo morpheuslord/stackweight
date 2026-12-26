@@ -726,6 +726,10 @@ def test_durations_of_go(given: object, expected: float | None) -> None:
 
 def test_the_habits_of_a_node_autoscaler() -> None:
     profile = {"scan_interval": "20s", "scale_down_unneeded": "5m"}
-    assert _habits({"auto_scaler_profile": [profile]}, None) == (20, 300)
-    assert _habits({}, None) == (10, 600)
-    assert _habits({}, 30.0) == (10, 30), "a pool of Karpenter has its own"
+    found = _habits({"auto_scaler_profile": [profile]}, None)
+    assert (found.scan, found.keeps, found.pace) == (20, 300, 20)
+    usual = _habits({}, None)
+    assert (usual.scan, usual.keeps, usual.after_add, usual.threshold) == (10, 600, 600, 0.5)
+    told = {"scale-down-unneeded-time": "2m", "scale-down-utilization-threshold": "0.7"}
+    own = _habits({}, None, told)
+    assert (own.keeps, own.threshold, own.at_once(40)) == (120, 0.7, 1)

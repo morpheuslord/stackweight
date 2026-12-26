@@ -234,7 +234,11 @@ def autoscaled(address: str, links: Links) -> Scaling | None:
         return joined(replace(hpa_defaults(count, count), source=source), (), (), unread)
     low = max(fewest if fewest is not None else 1.0, 0.0)
     keda = _is(links, source, _KEDA) or (source or "").startswith(_KEDA)
-    base = replace(hpa_defaults(max(low, 1.0), high), source=source)
+    base = replace(
+        hpa_defaults(max(low, 1.0), high),
+        source=source,
+        one_by_one=attrs.get("one_by_one") is True,
+    )
     if keda:
         base = replace(base, name="KEDA")
     # The add-on's own proxy keeps requests until a pod is there; a Service just refuses them.
@@ -253,6 +257,15 @@ def autoscaled(address: str, links: Links) -> Scaling | None:
             plans.append(found)
         else:
             unread.append(found)
+    room = number(attrs.get("quota_pods"))
+    if room is not None and room < high:
+        why = (
+            f"{text(attrs.get('quota_by'))} lets {room:g} pods of it start while the others of its "
+            f"namespace have their fewest; the autoscaler may ask for {high:g}"
+        )
+        unread.append(Unread("the last pods of the autoscaler", why, source))
+        high = max(room, low, 1.0)
+        base = replace(base, max=high)
     if high < low:
         unread.append(
             Unread("the pod autoscaler", "its most pods are fewer than its fewest", source)
