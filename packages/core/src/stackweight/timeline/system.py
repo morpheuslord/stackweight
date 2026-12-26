@@ -18,6 +18,7 @@ from dataclasses import dataclass, field, replace
 from functools import lru_cache, partial
 from typing import Final
 
+from stackweight.timeline.awaiting import Reply, asked, awaited_first, reached
 from stackweight.timeline.facts import value_of
 from stackweight.timeline.growing import refused_at_rest
 from stackweight.timeline.model import ActionModel, LoadModel, Pool, Station
@@ -150,6 +151,8 @@ class System:
         door_scv: How much the wait of those that wait there varies.
         shed: Actions whose requests met a full queue this step.
         seen: The actions as those of their requests met them that were answered.
+        replies: How long the actions take that others wait for.
+        asked: Where the runs of those actions come from.
     """
 
     def __init__(self, model: LoadModel) -> None:
@@ -191,8 +194,20 @@ class System:
         timeout = model.clients.timeout
         self.patience_s = timeout if timeout is not None else value_of("client.timeout_s")
         self.inside = [0.0] * len(model.actions)
+        self.asked = asked(model.actions)
+        self.order = awaited_first(model.actions)
+        self.replies: dict[int, Reply] = {}
+        self.within = [reached(model, i, closed=True) for i in range(len(model.actions))]
+        self.runs = {j: n for found in self.within for j, n in found.items()}
+        self.came: dict[int, float] = {}
         idle = self.conditions()
-        resting = [moments(a, i, stations, idle) for i, a in enumerate(model.actions)]
+        found = {}
+        for i in self.order:
+            action = model.actions[i]
+            found[i] = mean, variance, _, _ = moments(action, i, stations, idle)
+            if i in self.asked:
+                self.replies[i] = Reply(mean, variance, mean, action)
+        resting = [found[i] for i in range(len(model.actions))]
         self.at_rest = [max(inside, 1e-6) for _, _, inside, _ in resting]
         self.rest_variance = [variance for _, _, _, variance in resting]
         self.inside = list(self.at_rest)
@@ -201,7 +216,9 @@ class System:
 
     def conditions(self) -> Conditions:
         """Return what response times depend on right now."""
-        return Conditions(self.busy, self.waiting, self.slower, self.cold, self.door_scv)
+        return Conditions(
+            self.busy, self.waiting, self.slower, self.cold, self.door_scv, self.replies
+        )
 
     def _held(self, i: int) -> dict[int, tuple[float, float]]:
         """Return how long one event holds each connection pool: average and variance."""
@@ -329,8 +346,11 @@ class System:
         self.bounded.clear()
         self.pressed.clear()
         self.streams.clear()
+        self.came.clear()
         saturated: list[int] = []
         for p, pool in enumerate(model.pools):
+            if self.asked:
+                self._ask(p, offered, flow)
             if self.factor[p] <= 0 and not pool.backlog_only:
                 self._gone(p, flow, kept)
             if pool.group.elastic is not None and pool.group.elastic.kind == "function":
@@ -359,11 +379,37 @@ class System:
                     saturated.append(index)
         mean, variance = [0.0] * len(flow), [0.0] * len(flow)
         now = self.conditions()
-        for i, action in enumerate(self.actions):
+        for i in self.order:
+            action = self.actions[i]
+            if self.asked:
+                self._hear(action, i, flow, kept)
             seen = self.seen[i] = self._answered(i, action)
             mean[i], variance[i], self.inside[i], _ = moments(seen, i, model.stations, now)
+            if i in self.asked:
+                self.replies[i] = Reply(mean[i], variance[i], self.replies[i].rest, seen)
             self.held[i] = self._held(i)
         return Outcome(flow, kept, mean, variance, saturated)
+
+    def _ask(self, p: int, offered: Sequence[float], flow: list[float]) -> None:
+        """Let the callers that got this far ask for the actions that a pool works on."""
+        stations = self.model.stations
+        for j, runs in self.asked.items():
+            if j in self.came:
+                continue
+            if self.actions[j].handler == p or any(
+                j in stations[s].work for s in self.model.pools[p].stations
+            ):
+                flow[j] = offered[j] * runs.own + sum(flow[i] * n for i, n in runs.by)
+                self.came[j] = flow[j]
+
+    def _hear(self, action: ActionModel, i: int, flow: list[float], kept: list[float]) -> None:
+        """Pass on to an action what became of the work it waited for."""
+        for leg in action.legs:
+            came = self.came.get(leg.awaits, 0.0)
+            if came > 0:
+                share = min(leg.share, 1.0)
+                kept[i] *= 1 - share * (1 - kept[leg.awaits])
+                flow[i] *= max(0.0, 1 - share * (1 - flow[leg.awaits] / came))
 
     def _answered(self, i: int, action: ActionModel) -> ActionModel:
         """Return an action as those of its requests meet it that are answered.
@@ -933,6 +979,23 @@ class System:
             if full * own_ms / 1000 / (station.servers * count) > _FILLS:
                 self.pressed[s] = max(self.pressed.get(s, 1.0), demanded)
 
+    def _with_awaited(self, here: Sequence[int]) -> set[int]:
+        """Return some actions and those they wait for whose queues their own workers fill."""
+        return {*here, *(j for i in here for j in self.within[i])}
+
+    def _beyond(self, j: int, handler: int) -> float:
+        """Return the queueing in an awaited action that is no part of its caller's network."""
+        reply, action = self.replies[j], self.actions[j]
+        if not any(j in within for within in self.within):
+            return max(reply.mean - reply.rest, 0.0)
+        out = 0.0
+        for leg in action.legs:
+            if leg.awaits >= 0:
+                out += leg.share * leg.visits * self._beyond(leg.awaits, handler)
+            elif leg.station >= 0 and not self._closed(leg.station, handler):
+                out += leg.share * leg.visits * self.busy[leg.station].mean_ms
+        return out
+
     def _give_up(
         self,
         users: dict[int, float],
@@ -1240,8 +1303,12 @@ class System:
         if total <= 0:
             return {}
         found: dict[int, float] = {}
-        for i in here:
-            for leg in self.actions[i].legs:
+        # Whoever waits for another action waits for the services that one uses.
+        runs = [(i, i, 1.0) for i in here]
+        if connections is None:
+            runs += [(i, j, n) for i in here for j, n in self.within[i].items()]
+        for i, j, times in runs:
+            for leg in self.actions[j].legs:
                 s = leg.station
                 if leg.in_path or s < 0 or s == cpu:
                     continue
@@ -1250,13 +1317,14 @@ class System:
                 station = self.model.stations[s]
                 if station.pool == p or station.kind != "queue" or self.use[s] < 0.05:
                     continue
-                own = self.work_of(s, i) / station.capacity * station.servers * 1000
+                own = times * self.work_of(s, j) / station.capacity * station.servers * 1000
                 found[s] = found.get(s, 0.0) + flow[i] / total * own
+        ours = self._with_awaited(here) if connections is None else here
         out: dict[int, tuple[float, float]] = {}
         for s, own in found.items():
             station = self.model.stations[s]
             count = self.ready[station.pool] if station.per_instance else 1.0
-            rest = sum(flow[a] * units for a, units in station.work.items() if a not in here)
+            rest = sum(flow[a] * units for a, units in station.work.items() if a not in ours)
             # What the actions of other groups need; the other instances are in the network.
             out[s] = (own, min(rest / (station.capacity * count), 0.98))
         return out
@@ -1380,7 +1448,10 @@ class System:
     def _visits_each(self, index: int) -> float:
         """Return how often a request that uses a station does so, on average."""
         users = self.model.stations[index].work
-        return max(sum(self._visits(index, a) for a in users) / len(users), 1e-9) if users else 1.0
+        if not users:
+            return 1.0
+        each = sum(self._visits(index, a) * self.runs.get(a, 1.0) for a in users)
+        return max(each / len(users), 1e-9)
 
     def _share_wait(
         self,
@@ -1420,9 +1491,10 @@ class System:
         total = sum(guesses.values())
         if total <= 0:
             return queued
+        ours = self._with_awaited(here)
         for s, (own, _) in behind.items():
             station = self.model.stations[s]
-            if all(a in here for a in station.work):
+            if all(a in ours for a in station.work):
                 visits = self._visits_each(s)
                 if cpu is None:  # only those that need a connection are counted
                     visits /= max(max(self._meets(s, a) for a in station.work), 1e-9)
@@ -1439,6 +1511,8 @@ class System:
             if leg.in_path or (leg.is_cpu and leg.station == cpu):
                 continue
             base = leg.base_ms * (self.slower[leg.pool] if leg.pool >= 0 else 1.0)
+            if leg.awaits >= 0:
+                base += leg.visits * self._beyond(leg.awaits, action.handler)
             if leg.station >= 0 and not self._closed(leg.station, action.handler):
                 busy = self.busy[leg.station]
                 base += leg.visits * min(busy.mean_ms, self.patience_s * 1000)

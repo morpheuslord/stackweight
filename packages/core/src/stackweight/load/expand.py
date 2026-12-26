@@ -131,11 +131,19 @@ class StepPlan:
 
 @dataclass(frozen=True, slots=True)
 class Awaited:
-    """Work of another action that the request waits for."""
+    """Work of another action that the request waits for.
+
+    Attributes:
+        action: The action.
+        ms: How long it takes in all when nothing queues.
+        share: The part of the requests that wait for it.
+        times: The runs of it, one after the other.
+    """
 
     action: str
     ms: float
     share: float
+    times: float = 1.0
 
 
 @dataclass(frozen=True, slots=True)

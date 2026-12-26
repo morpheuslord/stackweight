@@ -30,6 +30,8 @@ def played(kind: str, requests: int = 8000) -> list[Compared]:
         ("pods", 0.12),
         ("replicas", 0.08),
         ("limited", 0.02),
+        ("chain", 0.05),
+        ("between", 0.08),
     ],
 )
 def test_a_shape_answers_as_fast_and_breaks_where_it_was_played(kind: str, average: float) -> None:
@@ -61,3 +63,11 @@ def test_a_spike_ends_the_same_way(kind: str) -> None:
     found = [compare_spike(counted_spike(kind, seed, runs=1)) for seed in list(SEEDS)[:2]]
     assert all(c.spike["same"] for c in found), "both fail requests, or neither does"
     assert all(abs(c.errors or 0.0) <= 0.03 for c in found)
+
+
+@pytest.mark.agreement
+def test_pods_wait_for_their_nodes_as_played() -> None:
+    found = [compare_spike(counted_spike("nodes", seed, runs=1)) for seed in SEEDS]
+    assert all(c.spike["same"] for c in found), "both fail requests, or neither does"
+    assert all(abs(c.errors or 0.0) <= 0.03 for c in found)
+    assert statistics.median(abs(c.spike["nodes"]) for c in found) <= 1

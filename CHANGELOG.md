@@ -357,6 +357,13 @@ came before it are summed up in its entry.
   overload was a third too high. The range is given for a load that is busy all the time too.
 - A CPU, disk or link that has lost part of its capacity, or its credits, makes the work itself slower,
   not only the queue. A request that comes while a backlog grows is slowed by those after it.
+- A request that waits for another action (`then` with `wait: true`) takes as long as that action takes
+  now, with its queues, instead of its time at rest. What the first refuses no longer reaches the
+  second, and what the second refuses fails the first.
+- `runtime.ready_after` of a node group or node pool says how long its nodes take to start. It was read
+  and then not used: every node took the assumed time.
+- Steps that follow a cache miss are taken together. Before, each was a chance of its own, so the median
+  of such requests was too high and their 95th percentile too low.
 - An emptied cache comes back although its database refuses most queries: of the many queries for a
   popular key one gets through. Before, a database at three times what it can do kept it empty.
 - Response times behind a service that refuses requests count those that were answered. Hits of a cache

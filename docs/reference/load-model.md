@@ -122,7 +122,8 @@ gets its share of what the database can do.
 
 An action's response time is the sum of its parts: the way to the handler, the wait for a place,
 CPU work, each call with its wait, and the queueing at each busy limit. Steps with `alongside`
-take the slowest of the group. A part with a `share` counts for that part of the requests.
+take the slowest of the group. A part with a `share` counts for that part of the requests. Steps with
+`on_miss` go together: a request that misses takes all of them, one that finds its answer none.
 
 Percentiles do not add up, so the whole distribution is combined: each part has a known Laplace
 transform, their product is inverted numerically (Abate and Whitt's Euler method), and the
@@ -165,6 +166,15 @@ then deletes them. Topics and
 event buses that deliver by themselves count only what is sent to them. Without `wait: true` the
 sender's response time has none of it. With it, the time of the work is added: `times` / `batch` runs one
 after the other, for the `share` of events that hand any over.
+
+Work that somebody waits for is a call, however many deployments and clouds are between the two. So:
+
+- its time is the one it takes now, with every queue it meets, and not the one it takes at rest;
+- what the sender refuses never asks for it, and what the sender tries again asks again;
+- when it fails, the sender's request fails, and a full queue refuses instead of waiting for ever;
+- with a limit on requests at once at the sender, never more than those are at the services behind it.
+
+It gives the same figures as the same work written as steps of one request.
 
 Work that one event hands over comes all at once. Ten jobs from one upload wait for each other even when
 the workers are idle most of the time. With `n` jobs at a time the number `j` in the system has the
