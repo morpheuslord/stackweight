@@ -11,6 +11,7 @@ go on once the cause is gone.
 from __future__ import annotations
 
 import math
+from collections.abc import Sequence
 from typing import Final
 
 __all__ = ["Retries"]
@@ -46,6 +47,20 @@ class Retries:
             left = count - count * back
             waiting[k] = left if left > _NOBODY else 0.0
         return math.fsum(coming)
+
+    def share_out(self, members: Sequence[int], shares: Sequence[float]) -> list[float]:
+        """Divide the callers that came back to several actions among these again.
+
+        They are parts of one action, and a new try goes by the balancer's rule like any other.
+
+        Returns:
+            The attempts a second of each member.
+        """
+        for k in range(1, self.most + 1):
+            came = math.fsum(self._coming[i][k] for i in members)
+            for i, share in zip(members, shares, strict=True):
+                self._coming[i][k] = came * share
+        return [math.fsum(self._coming[i]) for i in members]
 
     def failed(self, action: int, share: float, step: float) -> None:
         """Send the callers of the last step's failures to wait for their next try."""

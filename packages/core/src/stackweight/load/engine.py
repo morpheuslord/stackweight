@@ -37,8 +37,15 @@ from stackweight.load.division import (
     with_definition_usage,
 )
 from stackweight.load.drivers import LoadInputs, action_rates, resolve_drivers, resolve_peak_factor
+from stackweight.load.joined import hop_shares
 from stackweight.load.relations import validate_against_graph
-from stackweight.load.requests import HandOffTrace, RequestTrace, handoff_traces, request_traces
+from stackweight.load.requests import (
+    HandOffTrace,
+    HopShare,
+    RequestTrace,
+    handoff_traces,
+    request_traces,
+)
 from stackweight.load.routing import Router, RoutingResult
 from stackweight.load.schema import Diagnostic
 from stackweight.load.sweep import LoadBasis
@@ -101,6 +108,7 @@ class LoadResult(BaseModel):
         latency: How long each action takes at average and at peak load, queueing included
             (see :mod:`stackweight.timeline.steady`).
         limits: Every limit the load meets, the one that is full first at the top.
+        hop_shares: Shares of relations' hops that come from the code's balancers.
     """
 
     model_config = ConfigDict(extra="forbid", frozen=True)
@@ -119,6 +127,7 @@ class LoadResult(BaseModel):
     time_of_day: list[TimeOfDayPoint] | None = None
     latency: list[ActionLatency] = []
     limits: list[LimitUse] = []
+    hop_shares: list[HopShare] = []
 
     def usage_map(self) -> UsageMap:
         """Return ``usage`` typed as the estimate engine's usage map."""
@@ -398,6 +407,7 @@ class LoadEngine:
             time_of_day=time_of_day(utils, profile) if profile is not None else None,
             latency=latency,
             limits=limits,
+            hop_shares=hop_shares(defs),
         )
 
     @staticmethod

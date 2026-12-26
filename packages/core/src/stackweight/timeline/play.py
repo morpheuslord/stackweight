@@ -11,7 +11,7 @@ from stackweight.load.targets import resolve_target, target_key
 from stackweight.models.resource import Resource
 from stackweight.timeline.findings import find_problems
 from stackweight.timeline.fixes import survive, try_fixes
-from stackweight.timeline.model import LoadModel
+from stackweight.timeline.model import ActionModel, LoadModel
 from stackweight.timeline.profiles import Curve, ProfileError, curve_of
 from stackweight.timeline.result import CostSeries, EventInfo, Finding, Timeline
 from stackweight.timeline.result import series_of as lay_out
@@ -70,6 +70,13 @@ def _relative(curve: Curve, total: float, what: str) -> Curve:
     return replace(curve, values=[v / total for v in curve.values], absolute=False)
 
 
+def _asked(model: LoadModel, action: ActionModel) -> float:
+    """Return the requests a second of a whole action, wherever they go."""
+    if action.part is None:
+        return action.rate
+    return sum(a.rate for a in model.actions if a.label == action.label and not a.is_copy)
+
+
 def _curves(
     profile: LoadProfileDef,
     model: LoadModel,
@@ -77,7 +84,7 @@ def _curves(
     peak_factor: float | None,
 ) -> tuple[Curve, dict[int, Curve]]:
     main = curve_of(profile, hours=hours, peak_factor=peak_factor)
-    total = sum(a.rate for a in model.actions if a.external)
+    total = sum(a.rate for a in model.actions if a.external and not a.is_copy)
     main = _relative(main, total, "the definitions have")
     own: dict[int, Curve] = {}
     for i, action in enumerate(model.actions):
@@ -91,7 +98,7 @@ def _curves(
             duration_s=main.duration_s,
             step_s=main.step_s,
         )
-        own[i] = _relative(curve, action.rate, f"{action.name} has")
+        own[i] = _relative(curve, _asked(model, action), f"{action.label} has")
     return main, own
 
 

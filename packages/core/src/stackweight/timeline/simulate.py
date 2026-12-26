@@ -13,6 +13,7 @@ import math
 from collections import deque
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
+from functools import partial
 from itertools import accumulate
 from typing import Final
 
@@ -22,6 +23,7 @@ from stackweight.timeline.facts import value_of
 from stackweight.timeline.hits import halves_of
 from stackweight.timeline.model import LoadModel, Pool
 from stackweight.timeline.nodes import ClusterNodes, Share
+from stackweight.timeline.parts import Division, Shown, Split, parts_of, shown
 from stackweight.timeline.profiles import Curve
 from stackweight.timeline.refill import Refill
 from stackweight.timeline.respond import distribution
@@ -80,6 +82,8 @@ class Series:
         cold: Share of requests that start a new environment, by pool.
         wobble: How much of the queue at each station is chance.
         door_wobble: The same of the queue for a place, by pool.
+        split: What joins the parts of an action that goes to several groups, by position.
+        whole: What :meth:`shown` found, once it was asked.
         beside: By action, for each of its parts that shares a CPU: the share of the answered
             requests that had it, and how long it took them in milliseconds.
     """
@@ -108,6 +112,8 @@ class Series:
     wobble: list[list[float]]
     door_wobble: list[list[float]]
     beside: dict[int, list[list[tuple[float, float]]]]
+    split: dict[int, Split] = field(default_factory=dict)
+    whole: list[Shown] | None = None
 
     @property
     def by_action(self) -> list[tuple[list[float], ...]]:
@@ -117,6 +123,12 @@ class Series:
             *(self.mean, self.p50, self.p95, self.p99),
         )
         return list(zip(*figures, strict=True))
+
+    def shown(self, model: LoadModel) -> list[Shown]:
+        """Return the actions as people know them: one that goes to several groups is one."""
+        if self.whole is None:
+            self.whole = shown(model, self.by_action, self.split)
+        return self.whole
 
     @staticmethod
     def of(model: LoadModel) -> Series:
@@ -156,6 +168,7 @@ class Series:
             wobble=per(stations),
             door_wobble=per(pools),
             beside={i: [[] for _ in legs] for i, legs in _side_by_side(model).items()},
+            split={i: Split() for found in parts_of(model).values() for i in found},
         )
 
 
@@ -294,6 +307,11 @@ class _Simulation:
         self.recorded: list[tuple[tuple[float, ...], tuple[float, ...]] | None]
         self.recorded = [None] * len(model.actions)
         self.beside = _side_by_side(model)
+        self.parts = [
+            tuple(i for i in found if not model.actions[i].is_aside)
+            for found in parts_of(model).values()
+        ]
+        self.division = Division(model)
         self.shapes: dict[tuple[int, int, int], list[float]] = {}
 
     def _room(self, p: int, pool: Pool) -> Room | None:
@@ -314,10 +332,15 @@ class _Simulation:
     ) -> None:
         model, system = self.model, self.system
         base = [a.rate * m for a, m in zip(model.actions, multipliers, strict=True)]
+        if self.division.groups:
+            self.division.divide(base, partial(self._down, now), system.ready)
         attempts = [
-            self.trying.attempts(i, rate, step) if model.actions[i].external else rate
+            self.trying.attempts(i, rate, step)
+            if model.actions[i].external and not model.actions[i].is_copy
+            else rate
             for i, rate in enumerate(base)
         ]
+        self._try_elsewhere(base, attempts)
         self._starved(attempts)
         for scaler in self.scalers.values():
             scaler.arrive(now, step)
@@ -351,11 +374,41 @@ class _Simulation:
             system.capacity[s] = table.capacity(end, system.used[s])
         self._timeouts(outcome)
         for i, action in enumerate(model.actions):
-            if action.external:
+            if action.external and not action.is_copy:
                 self.failing[i] = 1 - outcome.kept[i]
                 self.trying.failed(i, self.failing[i], step)
         if series is not None:
             self._record(series, base, offered, outcome)
+
+    def _down(self, now: float, pool: int, notices: float | None) -> bool:
+        """Return whether callers have left a pool because no instance of it works.
+
+        Args:
+            now: The time.
+            pool: The pool.
+            notices: The seconds that takes, and coming back; by the health check of the pool's
+                balancer when None.
+        """
+        dispatch = self.model.pools[pool].group.dispatch
+        health = dispatch.health if dispatch is not None else None
+        late = back = notices or 0.0
+        if notices is None and health is not None:
+            late, back = health.every * health.fails_after, health.every * health.joins_after
+        return any(
+            event.capacity <= 0
+            and pool in event.pools
+            and event.start + late <= now < event.end + back
+            for event in self.happenings
+        )
+
+    def _try_elsewhere(self, base: Sequence[float], attempts: list[float]) -> None:
+        """Let a new try of an action with several groups go to any of them, by its shares."""
+        for members in self.parts:
+            total = sum(base[i] for i in members)
+            if len(members) > 1 and total > 0:
+                shares = [base[i] / total for i in members]
+                for i, rate in zip(members, self.trying.share_out(members, shares), strict=True):
+                    attempts[i] = rate
 
     def _step_cold(
         self, refill: Refill, since: float, offered: list[float], attempts: list[float], step: float
@@ -632,6 +685,9 @@ class _Simulation:
                 last = self.recorded[i] = (asked, self._figures(i, *asked))
             for column, value in zip(columns, last[1], strict=True):
                 column.append(value)
+        for i, split in series.split.items():
+            split.kept.append(outcome.kept[i])
+            split.variance.append(outcome.variance[i])
         for i, parts in self.beside.items():
             times = system.leg_times(i, parts)
             for leg, each in zip(series.beside[i], times, strict=True):

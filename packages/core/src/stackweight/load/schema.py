@@ -165,8 +165,9 @@ class ActionDef(_Model):
             msg = "an action needs 'ops', 'request' or both"
             raise ValueError(msg)
         if self.request is not None:
-            if (self.request.at is None) == (self.runs_on is None):
-                msg = "a request needs 'at', or the action 'runs_on', and not both"
+            clients = self.request.at is not None or self.request.url is not None
+            if clients == (self.runs_on is not None):
+                msg = "a request needs 'at' or 'url', or the action 'runs_on', and not both"
                 raise ValueError(msg)
             inside = self.request.path or self.request.body or self.request.reply
             if self.runs_on is not None and inside:

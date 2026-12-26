@@ -384,13 +384,23 @@ class _Starts:
         if on:
             return on
         if op == Operation.API_REQUEST or not makes_requests:
-            return {EXTERNAL: 1.0}
+            return self._outside(action)
         home, route = self._home(action)
         if op in _NETWORK_OPS and set(first) & route:
-            return {EXTERNAL: 1.0}  # the client's bytes, also when no load balancer is in front
+            return self._outside(
+                action
+            )  # the client's bytes, also when no load balancer is in front
         if not home or (set(first) & route and not set(first) <= home.keys()):
             return {EXTERNAL: 1.0}
         return home
+
+    def _outside(self, action: str) -> dict[str, float]:
+        """Return where requests come from: clients, or the balancer that makes the copies."""
+        part = self.defs.parts.get(action)
+        if part is None or not part.begins:
+            return {EXTERNAL: 1.0}
+        found = [a for a in self.resolver.resolve(part.begins) if a not in self.resolver.excluded]
+        return {a: 1.0 / len(found) for a in found} if found else {EXTERNAL: 1.0}
 
     def missing(self, action: str) -> str | None:
         """Return what the action runs on or enters at when the stack has no such thing.

@@ -15,6 +15,7 @@ from dataclasses import dataclass, field
 from typing import Any, Literal, Self
 
 from stackweight.kubernetes.fitting import Fitter
+from stackweight.load.parts import Part
 from stackweight.timeline.infra import Burst, Group
 from stackweight.timeline.names import base_of
 from stackweight.timeline.queueing import Order
@@ -217,6 +218,7 @@ class ActionModel:
         feeds: Addresses of the queues it puts messages on.
         together: How many of its events come at the same moment, because one event of another
             action sets them all off.
+        part: What it is of an action whose requests go to several groups.
     """
 
     name: str
@@ -228,6 +230,22 @@ class ActionModel:
     queues: frozenset[str] = frozenset()
     feeds: frozenset[str] = frozenset()
     together: float = 1.0
+    part: Part | None = None
+
+    @property
+    def label(self) -> str:
+        """The action as people know it."""
+        return self.part.action if self.part is not None else self.name
+
+    @property
+    def is_copy(self) -> bool:
+        """Whether nobody waits for its answers, since its requests are copies of others."""
+        return self.part is not None and self.part.mirror
+
+    @property
+    def is_aside(self) -> bool:
+        """Whether its times are not those of the action: a copy, or nobody known answers."""
+        return self.is_copy or (self.part is not None and bool(self.part.missing))
 
 
 @dataclass(frozen=True, slots=True)

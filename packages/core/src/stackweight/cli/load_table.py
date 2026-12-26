@@ -11,7 +11,7 @@ from stackweight.cli.tables import columns, percent, scale
 from stackweight.load.engine import LoadResult
 from stackweight.scenario.evaluator import Evaluation
 from stackweight.timeline.findings import clock, span
-from stackweight.timeline.names import group_words
+from stackweight.timeline.names import base_of, group_words
 from stackweight.timeline.result import CostSeries, Finding, Fix, Timeline
 from stackweight.timeline.steady import ActionLatency
 
@@ -68,6 +68,37 @@ def _latency(load: LoadResult) -> list[str]:
             where = ", ".join(entry.limited_by)
             lines.append(f"no limit: at {entry.load} load {entry.action} waits for {where}")
     return lines
+
+
+def _groups(load: LoadResult) -> list[str]:
+    """Return which group answers what part, for actions that a balancer's rules divide."""
+    rows: list[tuple[str, ...]] = [("ACTION", "LOAD", "HANDLED BY", "SHARE", "MEAN", "P95", "RULE")]
+    for entry in load.latency:
+        trace = next((r for r in load.requests if r.action == entry.action), None)
+        for route in entry.routes:
+            ways = [w for w in (trace.routes if trace is not None else []) if w.rules]
+            same = [w for w in ways if route.to in w.at] or [
+                w for w in ways if base_of(route.to) in map(base_of, w.at)
+            ]
+            rule = same[0].rules[-1] if same else None
+            rows.append(
+                (
+                    entry.action,
+                    entry.load,
+                    route.to + (" (copies)" if route.is_copy else ""),
+                    percent(route.share),
+                    _ms(route.mean_ms),
+                    _ms(route.p95_ms),
+                    f"{rule.source}, {rule.label}" if rule is not None else "",
+                )
+            )
+    if len(rows) == 1:
+        return []
+    return [
+        "",
+        "Which group answers, by the rules in the code:",
+        *columns(rows, frozenset({3, 4, 5})),
+    ]
 
 
 def _limits(load: LoadResult, top: int) -> list[str]:
@@ -238,7 +269,13 @@ def render_load(
     """
     lines = [f"Scenario: {scenario}", *system]
     if evaluation.load is not None:
-        lines += ["", *_latency(evaluation.load), "", *_limits(evaluation.load, top)]
+        lines += [
+            "",
+            *_latency(evaluation.load),
+            *_groups(evaluation.load),
+            "",
+            *_limits(evaluation.load, top),
+        ]
         warnings = [d for d in evaluation.load.diagnostics if d.level == "warning"]
         lines += [f"Load warning: {d.path}: {d.message}" for d in warnings]
     if evaluation.timeline is not None:

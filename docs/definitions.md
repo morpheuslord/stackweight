@@ -395,6 +395,8 @@ actions:
 | Key | Meaning |
 | --- | --- |
 | `path` | A list of what the request passes through first, from the client inwards: a CDN, a load balancer. Leave it out when clients reach the handler directly. |
+| `url` | What is asked for, such as `GET /api/cart` or `https://shop.example.com/checkout`, in place of `at`: the rules in the code say who handles it. See [Requests by url](#requests-by-url). |
+| `headers` | With `url`: header values that a rule may look at, such as `{x-beta: "yes"}`. |
 | `at` | Where it is handled. An action with `runs_on` (a queue worker, a scheduled job) is handled there and has no `at`, `path`, `body` or `reply`. |
 | `body`, `reply` | Bytes from the client, and bytes sent back. |
 | `memory` | Memory the handler holds for one request while it runs. |
@@ -484,6 +486,85 @@ in the request, not both; use `ops` for anything the steps do not cover, such as
 
 The evaluation also checks each step against the stack's own rules: a call that no security
 group lets through, or a queue no role may write to, is listed as a step that would fail.
+
+### Requests by url
+
+The code often says itself which servers answer a request: the listeners and rules of a load balancer,
+the routes of an API, the behaviours of a CDN, an Ingress or an HTTPRoute. Give the request a `url` and
+leave out `path` and `at`, and those rules are followed. This stack has a load balancer that sends 90% of
+the requests to three servers and 10% to one with the next version:
+
+```yaml
+version: 1
+drivers:
+  users: {kind: count, value: 50000}
+  views: {kind: rate, value: 400, per: users, every: day}
+actions:
+  browse:
+    rate: drivers.users * drivers.views
+    request:
+      url: GET /products
+      reply: 20KB
+      steps:
+        - {do: compute, time: 20ms}
+runtime:
+  - {target: {type: aws_instance}, vcpus: 2}
+```
+
+`stackweight load ./infra --definitions load.yaml` prints:
+
+```text
+Response time in ms, steady load:
+ACTION  LOAD     PER S  IDLE  MEAN   P50  P95  P99
+browse  average  231.5  20.0  36.9  20.2  129  231
+browse  peak     231.5  20.0  36.9  20.2  129  231
+
+Which group answers, by the rules in the code:
+ACTION  LOAD     HANDLED BY             SHARE  MEAN   P95  RULE
+browse  average  aws_instance.blue      90.0%  38.6   135  aws_lb_listener.https, default action
+browse  average  aws_instance.green[0]  10.0%  21.1  64.5  aws_lb_listener.https, default action
+browse  peak     aws_instance.blue      90.0%  38.6   135  aws_lb_listener.https, default action
+browse  peak     aws_instance.green[0]  10.0%  21.1  64.5  aws_lb_listener.https, default action
+```
+
+Each group has its own share, queues, scaling and cost. The response time is that of all requests
+together. It is not an average of the groups' percentiles: when 10% of the requests go to a slow group,
+the 95th percentile is the time of a request there.
+
+A `url` is a method, a host and a path. The method is `GET` when you leave it out, and the host can be
+left out when only one balancer could be meant. When several could, nothing is guessed: the evaluation
+names them, and you add the host, or the balancer as `path`:
+
+```yaml
+    request:
+      path: [aws_lb.main]
+      url: GET /products
+```
+
+What is read:
+
+| Platform | From |
+| --- | --- |
+| AWS | Application, Network and Classic Load Balancers, API Gateway routes, CloudFront behaviours and origin groups, weighted and failover records of Route 53, Global Accelerator |
+| Google Cloud | URL maps with path rules, route rules and weights, and backend services, whose shares follow balancing mode, capacity and the number of instances |
+| Azure | Application Gateway, Front Door, Load Balancer, Traffic Manager |
+| Kubernetes | Services, Ingress with canaries of ingress-nginx and weights of the AWS controller, Gateway API routes, Istio virtual services, TrafficSplit, the steps of Argo Rollouts and Flagger |
+
+A few things to know:
+
+- A rule that redirects or answers by itself loads no server. The evaluation says so.
+- A share that goes to a group nothing in the code is registered with is reported as not served.
+- Copies that a rule sends to a second group (a mirror) load that group. Nobody waits for them.
+- A rule that looks at a client's network, a cookie or a regular expression is passed over, with a note.
+- Records that answer by region or latency divide evenly, with a note, because the code does not say
+  where the callers are.
+- A cache in front (a CDN) does not take part of these requests away. Give the rate of the requests that
+  reach the balancer, or count the hits in an action of their own.
+
+The shares count without `url` too. When `at` names several groups and `path` ends with the balancer that
+divides requests among just those, its weights are used. The same goes for a relation's `then` with no
+`split`. A `split` that you write wins. `stackweight define` puts the urls it finds in the rules next to
+the actions it writes.
 
 ## Services
 

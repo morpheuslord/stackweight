@@ -20,6 +20,7 @@ from stackweight.timeline.distribution import time_quantiles
 from stackweight.timeline.facts import FACTS
 from stackweight.timeline.infra import NODE_POOL
 from stackweight.timeline.model import LoadModel
+from stackweight.timeline.parts import Shown
 from stackweight.timeline.profiles import Curve
 from stackweight.timeline.simulate import Run, Series
 from stackweight.timeline.system import System
@@ -130,6 +131,7 @@ class ActionSeries(_Model):
             than 85% busy and chance decides; the same figure elsewhere. None when that never
             happens.
         p95_high_ms: The high end of it.
+        routes: Who gets how many of its requests, when several groups do.
     """
 
     action: str
@@ -144,6 +146,25 @@ class ActionSeries(_Model):
     p99_ms: list[float]
     p95_low_ms: list[float] | None = None
     p95_high_ms: list[float] | None = None
+    routes: list[RouteSeries] = []
+
+
+class RouteSeries(_Model):
+    """The requests of an action that go to one of its groups, over time.
+
+    Attributes:
+        to: What handles them.
+        is_copy: They are copies, whose answers nobody waits for.
+        attempts_per_s: How many come a second, retries included.
+        error_rate: Share of them that fail.
+        p95_ms: 95% of their answers are faster.
+    """
+
+    to: str
+    is_copy: bool = False
+    attempts_per_s: list[float]
+    error_rate: list[float]
+    p95_ms: list[float]
 
 
 class LimitSeries(_Model):
@@ -420,8 +441,76 @@ def assumptions_of(facts: set[str]) -> list[Assumption]:
     ]
 
 
-def _ranges(model: LoadModel, series: Series, i: int) -> tuple[list[float], list[float]] | None:
+def _action(
+    action: Shown,
+    ends: tuple[list[float], list[float]] | None,
+    size: int,
+    routes: list[RouteSeries],
+) -> ActionSeries:
+    offered, attempts, served, errors, mean, p50, p95, p99 = action.figures
+    return ActionSeries(
+        action=action.name,
+        external=action.external,
+        offered_per_s=_pack(offered, size, _mean),
+        attempts_per_s=_pack(attempts, size, _mean),
+        served_per_s=_pack(served, size, _mean),
+        error_rate=_pack(errors, size, max),
+        mean_ms=_pack(mean, size, max),
+        p50_ms=_pack(p50, size, max),
+        p95_ms=_pack(p95, size, max),
+        p99_ms=_pack(p99, size, max),
+        # A measurement may fall on any of the steps behind a point.
+        p95_low_ms=_pack(ends[0], size, min) if ends else None,
+        p95_high_ms=_pack(ends[1], size, max) if ends else None,
+        routes=routes,
+    )
+
+
+def _routes(model: LoadModel, series: Series, action: Shown, size: int) -> list[RouteSeries]:
+    """Return who gets how many of an action's requests, when it is more than one group."""
+    if len(action.members) < 2:
+        return []
+    return [
+        RouteSeries(
+            to=model.pools[handler].label
+            if (handler := model.actions[i].handler) >= 0
+            else model.actions[i].name,
+            is_copy=model.actions[i].is_copy,
+            attempts_per_s=_pack(series.attempts[i], size, _mean),
+            error_rate=_pack([1 - kept for kept in series.split[i].kept], size, max),
+            p95_ms=_pack(series.p95[i], size, max),
+        )
+        for i in action.members
+        if model.actions[i].is_copy or not model.actions[i].is_aside
+    ]
+
+
+def _ranges(
+    model: LoadModel, series: Series, action: Shown
+) -> tuple[list[float], list[float]] | None:
     """Return the low and the high end of an action's 95th percentile at each step."""
+    if len(action.members) == 1:
+        return _range(model, series, action.members[0])
+    each = [(i, _range(model, series, i)) for i in action.members if not model.actions[i].is_aside]
+    if all(found is None for _, found in each):
+        return None
+    p95 = action.figures[6]
+    low, high = list(p95), list(p95)
+    for n, time in enumerate(p95):
+        total = math.fsum(series.served[i][n] for i, _ in each)
+        for i, found in each:
+            own = series.p95[i][n]
+            if found is None or total <= 0 or own <= 0:
+                continue
+            # Each group's own chance moves the mix by the share it has in it.
+            share = series.served[i][n] / total
+            low[n] += share * time * (found[0][n] / own - 1)
+            high[n] += share * time * (found[1][n] / own - 1)
+    return low, high
+
+
+def _range(model: LoadModel, series: Series, i: int) -> tuple[list[float], list[float]] | None:
+    """Return the low and the high end of the 95th percentile of one of the model's actions."""
     times = series.p95[i]
     own = {leg.station for leg in model.actions[i].legs if leg.station >= 0}
     busy = [series.use[s] for s in own]
@@ -461,24 +550,10 @@ def series_of(model: LoadModel, run: Run, curve: Curve, kind: str) -> Timeline:
     """Turn a run into its public form, without findings and cost."""
     series, count = run.series, len(run.times)
     size = max(1, math.ceil(count / MOST_POINTS))
-    ranges = [_ranges(model, series, i) for i in range(len(model.actions))]
+    seen = series.shown(model)
     actions = [
-        ActionSeries(
-            action=a.name,
-            external=a.external,
-            offered_per_s=_pack(series.offered[i], size, _mean),
-            attempts_per_s=_pack(series.attempts[i], size, _mean),
-            served_per_s=_pack(series.served[i], size, _mean),
-            error_rate=_pack(series.errors[i], size, max),
-            mean_ms=_pack(series.mean[i], size, max),
-            p50_ms=_pack(series.p50[i], size, max),
-            p95_ms=_pack(series.p95[i], size, max),
-            p99_ms=_pack(series.p99[i], size, max),
-            # A measurement may fall on any of the steps behind a point.
-            p95_low_ms=_pack(ends[0], size, min) if (ends := ranges[i]) else None,
-            p95_high_ms=_pack(ends[1], size, max) if ends else None,
-        )
-        for i, a in enumerate(model.actions)
+        _action(action, _ranges(model, series, action), size, _routes(model, series, action, size))
+        for action in seen
     ]
     peaks = sorted(((max(u, default=0.0), s) for s, u in enumerate(series.use)), reverse=True)
     limits = []
@@ -502,13 +577,14 @@ def series_of(model: LoadModel, run: Run, curve: Curve, kind: str) -> Timeline:
     pools = [p for p in range(len(model.pools)) if _shown(model, run, p)]
     total, failed = 0.0, 0.0
     worst, slowest = 0.0, None
-    for i, action in enumerate(model.actions):
+    for action in seen:
         if not action.external:
             continue
-        for offered, error in zip(series.offered[i], series.errors[i], strict=True):
+        asked, _, _, errors, _, _, p95, _ = action.figures
+        for offered, error in zip(asked, errors, strict=True):
             total += offered * run.step_s
             failed += offered * error * run.step_s
-        high = max(series.p95[i], default=0.0)
+        high = max(p95, default=0.0)
         if high > worst:
             worst, slowest = high, action.name
     peak = curve.peak

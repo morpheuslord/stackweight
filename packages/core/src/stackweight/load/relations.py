@@ -178,7 +178,7 @@ def timeline_targets(doc: DefinitionDoc) -> Iterator[tuple[Target, str]]:
 def _request_targets(
     defs: CompiledDefinitions, resources: Mapping[str, Resource]
 ) -> Iterator[Diagnostic]:
-    for name, action in defs.doc.actions.items():
+    for name, action in defs.original.actions.items():
         if action.request is None:
             continue
         for target, path in request_targets(name, action.request):
@@ -201,27 +201,29 @@ def validate_against_graph(defs: CompiledDefinitions, graph: ResourceGraph) -> l
     """
     out: list[Diagnostic] = []
     resources = graph.resources
-    for name, action in defs.doc.actions.items():
+    doc = defs.original
+    out += [Diagnostic(level="warning", path=p, message=m) for p, m in defs.fit.notes]
+    for name, action in doc.actions.items():
         if action.runs_on is not None and not resolve_target(action.runs_on, resources):
             message = f"{target_key(action.runs_on)} matches no resource in this scan"
             out.append(Diagnostic(level="warning", path=f"actions.{name}.runs_on", message=message))
-    for name, service in defs.doc.services.items():
+    for name, service in doc.services.items():
         if service.resource is not None and service.resource not in resources:
             message = f"{service.resource} matches no resource in this scan"
             out.append(
                 Diagnostic(level="warning", path=f"services.{name}.resource", message=message)
             )
-    for j, entry in enumerate(defs.doc.usage):
+    for j, entry in enumerate(doc.usage):
         if not resolve_target(entry.target, resources):
             message = f"{target_key(entry.target)} matches no resource in this scan"
             out.append(Diagnostic(level="warning", path=f"usage[{j}].target", message=message))
     out += _request_targets(defs, resources)
-    carriers = [t for n, a in defs.doc.actions.items() for t in handoff_targets(n, a)]
-    for target, path in (*carriers, *timeline_targets(defs.doc)):
+    carriers = [t for n, a in doc.actions.items() for t in handoff_targets(n, a)]
+    for target, path in (*carriers, *timeline_targets(doc)):
         if not resolve_target(target, resources):
             message = f"{target_key(target)} matches no resource in this scan"
             out.append(Diagnostic(level="warning", path=path, message=message))
-    for i, relation in enumerate(defs.doc.relations):
+    for i, relation in enumerate(doc.relations):
         base = f"relations[{i}]"
         for target, path in relation_targets(relation, i):
             if not resolve_target(target, resources):
@@ -244,5 +246,5 @@ def validate_against_graph(defs: CompiledDefinitions, graph: ResourceGraph) -> l
             for address in sorted((weights or {}).keys() - matched):
                 message = f"{address} is not one of the matched targets"
                 out.append(Diagnostic(level="warning", path=f"{path}.weights", message=message))
-    out += cycle_errors(defs.doc.relations, lambda t: resolve_target(t, resources), "targets")
+    out += cycle_errors(doc.relations, lambda t: resolve_target(t, resources), "targets")
     return out

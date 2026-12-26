@@ -219,16 +219,18 @@ def action_rates(
                 f"{result:.3g} events a second is more than any system gets; check the drivers"
             )
             raise _rate_error(name, message)
+        part = defs.parts.get(name)
+        share = part.rate_share if part is not None else 1.0
         names = sorted({ref.split(".", 1)[1] for ref in expression.references})
         children = [drivers[driver][1] for driver in names]
         node = trace.add(
             f"action {name} rate",
-            float(result),
+            float(result) * share,
             "events/s",
-            expression=expression.source,
+            expression=expression.source if share == 1 else f"({expression.source}) * {share:g}",
             children=children,
         )
-        out[name] = (float(result), node)
+        out[name] = (float(result) * share, node)
     return _handed_over(defs, out, trace)
 
 
