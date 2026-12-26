@@ -229,7 +229,8 @@ all:
     assert inv.groups["all"].vars == {"region": "eu-west-1"}
     assert inv.groups["web"].vars == {"tier": "front"}
     assert "empty" in inv.groups
-    assert project.group_vars["web"] == {"from_inventory": 1, "from_playbook": 2}
+    assert project.inventory_vars.group_vars["web"] == {"from_inventory": 1}
+    assert project.group_vars["web"] == {"from_playbook": 2}
     assert "ansible.cfg" in project.files_parsed
 
 

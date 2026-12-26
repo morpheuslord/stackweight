@@ -17,6 +17,7 @@ from stackweight.parsers.ansible.files import FileReader, read_config, walk_file
 from stackweight.parsers.ansible.inventory import InventoryBuilder
 from stackweight.parsers.ansible.models import (
     AnsibleProject,
+    NearbyVars,
     Play,
     Playbook,
     Role,
@@ -98,7 +99,7 @@ class _ProjectLoader:
 
     def run(self) -> None:
         self._inventory()
-        self._vars_dirs(self.root)
+        self._vars_dirs(self.root, self.project)
         playbooks = self._find_playbooks()
         imported = {t for path, data in playbooks.items() for t in self._imports(path, data)}
         ordered = sorted(playbooks, key=self.reader.rel)
@@ -110,6 +111,11 @@ class _ProjectLoader:
             self.reached.add(path)
             book = Playbook(path=self.reader.rel(path))
             book.plays = self._plays(path, playbooks[path], 0, {path})
+            if path.parent != self.root:
+                nearby = NearbyVars()
+                self._vars_dirs(path.parent, nearby)
+                for play in book.plays:
+                    play.nearby = nearby
             self.project.playbooks.append(book)
 
     # inventory and variables
@@ -132,10 +138,10 @@ class _ProjectLoader:
             if resolved.is_dir():
                 for path in walk_files(resolved, skip={"group_vars", "host_vars"}):
                     self._inventory_file(path, builder)
-                self._vars_dirs(resolved)
+                self._vars_dirs(resolved, self.project.inventory_vars)
             elif resolved.is_file():
                 self._inventory_file(resolved, builder)
-                self._vars_dirs(resolved.parent)
+                self._vars_dirs(resolved.parent, self.project.inventory_vars)
         self.project.inventory = builder.finish()
         self.project.warnings.extend(builder.warnings)
 
@@ -152,18 +158,21 @@ class _ProjectLoader:
         self.project.files_parsed.add(self.reader.rel(path))
         builder.read_ini(text, self.reader.rel(path))
 
-    def _vars_dirs(self, directory: Path) -> None:
-        for kind, target in (
-            ("group_vars", self.project.group_vars),
-            ("host_vars", self.project.host_vars),
-        ):
+    def _vars_dirs(self, directory: Path, into: AnsibleProject | NearbyVars) -> None:
+        """Read the variables next to a playbook or an inventory.
+
+        Of a folder and files with one name (``all`` and ``all.yml``), Ansible reads the first.
+        """
+        for kind, target in (("group_vars", into.group_vars), ("host_vars", into.host_vars)):
             folder = directory / kind
             if not folder.is_dir() or self.reader.inside(folder) is None:
                 continue
-            for entry in sorted(folder.iterdir()):
+            read: set[str] = set()
+            for entry in sorted(folder.iterdir(), key=_vars_order):
                 name = entry.name.removesuffix(entry.suffix) if entry.is_file() else entry.name
-                if entry.is_file() and entry.suffix not in _VARS_SUFFIXES:
+                if (entry.is_file() and entry.suffix not in _VARS_SUFFIXES) or name in read:
                     continue
+                read.add(name)
                 files = walk_files(entry, skip=set()) if entry.is_dir() else [entry]
                 merged = target.setdefault(name, {})
                 for path in files:
@@ -356,6 +365,12 @@ def load_vars_file(project: AnsibleProject, stack_root: Path, rel: str) -> dict[
         return None
     project.vars_files[rel] = data
     return data
+
+
+def _vars_order(entry: Path) -> tuple[int, str]:
+    """Sort folders of variables before files, and files by their ending as Ansible tries them."""
+    known = entry.is_file() and entry.suffix in _VARS_SUFFIXES
+    return (_VARS_SUFFIXES.index(entry.suffix) if known else 0, entry.name)
 
 
 def _is_playbook(data: object) -> bool:

@@ -96,11 +96,21 @@ class Role(BaseModel):
     dependencies: list[RoleRef] = Field(default_factory=list)
 
 
+class NearbyVars(BaseModel):
+    """The ``group_vars`` and ``host_vars`` files of one folder, by group and by host."""
+
+    model_config = _CONFIG
+
+    group_vars: dict[str, dict[str, Any]] = Field(default_factory=dict)
+    host_vars: dict[str, dict[str, Any]] = Field(default_factory=dict)
+
+
 class Play(BaseModel):
     """One play.
 
     ``tasks`` holds pre_tasks, tasks and post_tasks in order; the parser runs the roles after
-    the pre_tasks, as Ansible does.
+    the pre_tasks, as Ansible does. ``nearby`` holds the variables next to the playbook that was
+    started, when that is not the Ansible root.
     """
 
     model_config = _CONFIG
@@ -113,6 +123,7 @@ class Play(BaseModel):
     tasks: list[Task] = Field(default_factory=list)
     collections: list[str] = Field(default_factory=list)
     module_defaults: Variables = Field(default_factory=dict)
+    nearby: NearbyVars | None = None
     origin: Origin
 
 
@@ -158,8 +169,9 @@ class AnsibleProject(BaseModel):
         playbooks: Top-level playbooks; playbooks only imported by others are inlined.
         roles: Roles by name.
         inventory: Hosts and groups.
-        group_vars: ``group_vars`` files by group, in load order.
-        host_vars: ``host_vars`` files by host.
+        group_vars: ``group_vars`` files of the root by group.
+        host_vars: ``host_vars`` files of the root by host.
+        inventory_vars: The same files next to the inventory, which those of the root beat.
         limit: The group of hosts plays are limited to, as ``ansible-playbook --limit`` does.
         vars_files: Files a play's ``vars_files`` may name, by path relative to the stack.
         vault_files: Files encrypted whole with Ansible Vault; their variables are unknown.
@@ -175,6 +187,7 @@ class AnsibleProject(BaseModel):
     inventory: Inventory = Field(default_factory=Inventory)
     group_vars: dict[str, dict[str, Any]] = Field(default_factory=dict)
     host_vars: dict[str, dict[str, Any]] = Field(default_factory=dict)
+    inventory_vars: NearbyVars = Field(default_factory=NearbyVars)
     limit: str | None = None
     vars_files: dict[str, dict[str, Any]] = Field(default_factory=dict)
     vault_files: list[str] = Field(default_factory=list)

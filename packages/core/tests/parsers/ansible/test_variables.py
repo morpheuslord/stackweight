@@ -9,6 +9,7 @@ from stackweight.parsers.ansible.models import (
     AnsibleProject,
     Inventory,
     InventoryGroup,
+    NearbyVars,
     Play,
     Role,
     Task,
@@ -100,12 +101,54 @@ def test_group_vars_all_lose_to_parent_group_and_parent_to_child() -> None:
     p.inventory.hosts["web1"] = {}
     assert value(p, play(), task()) == "group_vars web"
     del p.group_vars["web"]
-    assert value(p, play(), task()) == "inventory web"
-    p.inventory.groups["web"].vars = {}
     assert value(p, play(), task()) == "group_vars prod"
     del p.group_vars["prod"]
-    p.inventory.groups["prod"].vars = {}
+    # Every file of group_vars wins over what the inventory itself says of a group.
     assert value(p, play(), task()) == "group_vars all"
+    del p.group_vars["all"]
+    assert value(p, play(), task()) == "inventory web"
+    p.inventory.groups["web"].vars = {}
+    assert value(p, play(), task()) == "inventory prod"
+
+
+def test_files_next_to_the_inventory_lose_to_files_next_to_the_playbook() -> None:
+    p = project()
+    p.inventory_vars = NearbyVars(
+        group_vars={"all": {"v": "beside all"}, "web": {"v": "beside web"}},
+        host_vars={"web1": {"v": "beside host"}},
+    )
+    started = NearbyVars(group_vars={"all": {"v": "nearby all"}, "prod": {"v": "nearby prod"}})
+    here = Play(hosts="web", nearby=started, origin=ORIGIN)
+    assert value(p, here, task()) == "host_vars"
+    p.host_vars = {}
+    assert value(p, here, task()) == "beside host"
+    p.inventory_vars.host_vars = {}
+    p.inventory.hosts["web1"] = {}
+    assert value(p, here, task()) == "nearby prod"
+    assert value(p, play(), task()) == "group_vars web"
+    p.group_vars = {"all": {"v": "group_vars all"}}
+    assert value(p, play(), task()) == "beside web"
+    p.inventory_vars.group_vars.pop("web")
+    assert value(p, here, task()) == "nearby prod"
+    started.group_vars.pop("prod")
+    assert value(p, here, task()) == "nearby all"
+    assert value(p, play(), task()) == "group_vars all"
+    p.group_vars = {}
+    assert value(p, play(), task()) == "beside all"
+
+
+def test_groups_follow_their_longest_way_down_and_their_priority() -> None:
+    p = project()
+    groups = p.inventory.groups
+    groups["all"].children.append("eu")
+    groups["eu"] = InventoryGroup(children=["prod"])
+    groups["db"].hosts.append("web1")
+    # db is right below all, web below prod below eu.
+    assert host_groups(p.inventory, "web1") == ["all", "db", "eu", "prod", "web"]
+    groups["db"].vars["ansible_group_priority"] = "10"
+    assert host_groups(p.inventory, "web1") == ["all", "eu", "db", "prod", "web"]
+    groups["db"].vars["ansible_group_priority"] = "high"
+    assert host_groups(p.inventory, "web1") == ["all", "db", "eu", "prod", "web"]
 
 
 def test_group_vars_lose_to_host_vars() -> None:

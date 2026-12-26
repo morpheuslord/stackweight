@@ -214,6 +214,8 @@ Loads over time and the distribution of requests, found by playing thousands of 
   whole of a password with `&` or `,` in a connection string.
 - A Terraform file of a few lines, whose locals hold each other many times over, no longer takes hours to look
   through for secrets.
+- Ansible: files of `group_vars` win over the group variables of the inventory itself, those next to the
+  playbook over those next to the inventory, and `group_vars` next to a playbook in a folder are read.
 
 ## [1.0.2] - 2026-12-26
 

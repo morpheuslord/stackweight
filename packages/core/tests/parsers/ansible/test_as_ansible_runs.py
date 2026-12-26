@@ -47,3 +47,35 @@ def test_group_variables_of_an_ini_inventory_are_literals(tmp_path: Path) -> Non
     assert server.attributes["instance_type"].value == "big"
     assert server.attributes["tags"].value == {"Name": "plain text"}
     assert server.placement.region.value == "eu-west-1"
+
+
+def test_group_vars_files_win_over_the_groups_of_the_inventory(tmp_path: Path) -> None:
+    files = {"site.yml": PLAY, "inventory/hosts": "[web]\nweb1\n[web:vars]\nv=inventory-web\n"}
+    assert buckets(parse(tmp_path, files)) == ["inventory-web"]
+    files["inventory/group_vars/all.yml"] = "v: beside-all\n"
+    assert buckets(parse(tmp_path, files)) == ["beside-all"]
+    files["group_vars/all.yml"] = "v: files-all\n"
+    assert buckets(parse(tmp_path, files)) == ["files-all"]
+    files["inventory/group_vars/web.yml"] = "v: beside-web\n"
+    assert buckets(parse(tmp_path, files)) == ["beside-web"]
+
+
+def test_group_vars_next_to_a_playbook_in_a_folder(tmp_path: Path) -> None:
+    files = {
+        "playbooks/site.yml": "- import_playbook: more/web.yml\n",
+        "playbooks/more/web.yml": PLAY,
+        "playbooks/group_vars/all.yml": "v: playbooks\n",
+        "playbooks/more/group_vars/all.yml": "v: not-read\n",
+        "inventory": "[web]\nweb1\n",
+    }
+    assert buckets(parse(tmp_path, files)) == ["playbooks"]
+
+
+def test_a_folder_of_group_vars_hides_the_file_of_the_same_name(tmp_path: Path) -> None:
+    files = {
+        "site.yml": PLAY,
+        "group_vars/all.yml": "v: file\n",
+        "group_vars/all/main.yml": "v: folder\n",
+        "inventory": "[web]\nweb1\n",
+    }
+    assert buckets(parse(tmp_path, files)) == ["folder"]

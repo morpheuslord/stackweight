@@ -31,7 +31,11 @@ def _hide_task(task: Task) -> None:
 
 def hide_project(project: AnsibleProject) -> None:
     """Hide the secret variables of a project where they are kept."""
-    for by_name in (project.group_vars, project.host_vars, project.inventory.hosts):
+    plays = [p for book in project.playbooks for p in book.plays]
+    nearby = {id(p.nearby): p.nearby for p in plays if p.nearby is not None}
+    beside = (project.inventory_vars, *nearby.values())
+    files = [by_name for n in beside for by_name in (n.group_vars, n.host_vars)]
+    for by_name in (project.group_vars, project.host_vars, project.inventory.hosts, *files):
         for name, variables in by_name.items():
             by_name[name] = hidden_variables(variables)
     for group in project.inventory.groups.values():
@@ -43,7 +47,7 @@ def hide_project(project: AnsibleProject) -> None:
             ref.params = hidden_variables(ref.params)
         for task in role.tasks:
             _hide_task(task)
-    for play in (p for book in project.playbooks for p in book.plays):
+    for play in plays:
         play.vars = hidden_variables(play.vars)
         for ref in play.roles:
             ref.params = hidden_variables(ref.params)

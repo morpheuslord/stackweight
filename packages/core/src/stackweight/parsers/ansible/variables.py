@@ -1,7 +1,8 @@
 """Ansible variable precedence for one task.
 
-From lowest to highest: role defaults, ``all`` group vars (inventory, then ``group_vars/all``),
-other group vars (parents before children, then by name), host vars (inventory, then
+From lowest to highest: role defaults, group vars in the inventory (``all`` first, parents before
+children, then by priority and name), ``group_vars/all`` (next to the inventory, then next to the
+playbook), the other ``group_vars`` in the same two steps, host vars (inventory, then
 ``host_vars``), play ``vars``, ``vars_files``, role ``vars``, block vars, task vars, facts set
 by earlier tasks (``set_fact`` and registered results), role parameters and extra vars. Magic
 variables (``inventory_hostname``, ``group_names``, ``groups``) sit below everything.
@@ -17,9 +18,17 @@ from collections import ChainMap
 from collections.abc import Mapping, Sequence
 from typing import Any
 
-from stackweight.parsers.ansible.models import AnsibleProject, Inventory, Play, Task
+from stackweight.parsers.ansible.models import (
+    AnsibleProject,
+    Inventory,
+    NearbyVars,
+    Play,
+    Task,
+)
 
 _LOCAL = ("localhost", "127.0.0.1", "::1")
+MAX_GROUP_DEPTH = 100
+"""Deepest a group is looked for below ``all``; a ring of groups would go on for ever."""
 
 
 def resolve_host(project: AnsibleProject, pattern: str) -> str:
@@ -113,17 +122,24 @@ def host_groups(inventory: Inventory, host_or_group: str) -> list[str]:
         pending.extend(parents.get(name, ()))
     found.add("all")
     depth = _depths(inventory)
-    return sorted(found, key=lambda g: (depth.get(g, 1), g))
+    return sorted(found, key=lambda g: (depth.get(g, 1), _priority(inventory, g), g))
+
+
+def _priority(inventory: Inventory, group: str) -> int:
+    held = inventory.groups[group].vars if group in inventory.groups else {}
+    text = str(held.get("ansible_group_priority", 1))
+    return int(text) if text.lstrip("-").isdigit() else 1
 
 
 def _depths(inventory: Inventory) -> dict[str, int]:
+    """How deep each group is below ``all``, by the longest way there."""
     depth = {"all": 0}
     frontier = ["all"]
     while frontier:
         nxt: list[str] = []
         for group in frontier:
-            for child in inventory.groups.get(group, inventory.groups["all"]).children:
-                if child not in depth:
+            for child in inventory.groups[group].children if group in inventory.groups else ():
+                if depth[group] < MAX_GROUP_DEPTH and depth.get(child, 0) <= depth[group]:
                     depth[child] = depth[group] + 1
                     nxt.append(child)
         frontier = nxt
@@ -162,11 +178,14 @@ def task_variables(
     layers: list[Mapping[str, Any]] = [_magic(inventory, host_or_group, groups)]
     if role is not None:
         layers.append(role.defaults)
-    for group in groups:
-        layers.append(inventory.groups[group].vars if group in inventory.groups else {})
-        layers.append(project.group_vars.get(group, {}))
+    layers += [inventory.groups[group].vars for group in groups if group in inventory.groups]
+    beside: list[AnsibleProject | NearbyVars] = [project.inventory_vars, project]
+    if play.nearby is not None:
+        beside.append(play.nearby)
+    for some in (["all"], [g for g in groups if g != "all"]):
+        layers += [files.group_vars.get(group, {}) for files in beside for group in some]
     layers.append(inventory.hosts.get(host_or_group, {}))
-    layers.append(project.host_vars.get(host_or_group, {}))
+    layers += [files.host_vars.get(host_or_group, {}) for files in beside]
     layers.append(play.vars)
     layers.extend(vars_files)
     if role is not None:
