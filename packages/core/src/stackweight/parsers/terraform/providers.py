@@ -3,7 +3,8 @@
 Region rules:
 
 - AWS: the resource's own ``region`` argument, else the region of its provider configuration
-  (the default one, or the alias named by ``provider = aws.<alias>``).
+  (the default one, or the alias named by ``provider = aws.<alias>``, also with a key where the
+  provider block has ``for_each``).
 - Azure: the resource's ``location``; resources without one stay unknown here and the parser
   may derive the location from a resource they reference.
 - GCP: the resource's ``region``, else its ``zone`` or ``location`` (a zone gives its region,
@@ -18,19 +19,21 @@ A provider without a region gives ``Unknown("provider region not set")``.
 
 from __future__ import annotations
 
+import json
 import re
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
 from stackweight.catalog.schema import DataSourceAssumption
-from stackweight.models.values import AttrValue, JSONValue, Origin, Source
+from stackweight.models.values import AttrValue, JSONValue, Origin, Source, Unknown
+from stackweight.parsers.terraform.access import iteration_pairs
 from stackweight.parsers.terraform.evaluator import Evaluation, TerraformEvaluator
 from stackweight.parsers.terraform.grammar import ExpressionSyntaxError, parse_expression
-from stackweight.parsers.terraform.hclvalues import find_unknown, to_json_value
+from stackweight.parsers.terraform.hclvalues import EvalError, find_unknown, to_json_value
 from stackweight.parsers.terraform.loader import RawBlock
 from stackweight.parsers.terraform.scope import Scope
-from stackweight.parsers.terraform.syntax import GetAttr, Name
+from stackweight.parsers.terraform.syntax import GetAttr, Index, Name, Node
 from stackweight.providers import (
     CLOUDS,
     GLOBAL_REGION,
@@ -119,24 +122,29 @@ class ProviderConfigs:
             name = block.labels[0]
             alias = evaluator.evaluate(block.body.get("alias"), scope)
             key = f"{name}.{alias}" if isinstance(alias, str) else name
-            configs[key] = ProviderConfig(
-                region=_optional(block.body, "region", scope, evaluator, block.origin),
-                zone=_optional(block.body, "zone", scope, evaluator, block.origin),
-                tags=_default_tags(block, scope, evaluator),
-            )
+            for instance, inner in _instances(block, scope, evaluator):
+                configs[key + instance] = ProviderConfig(
+                    region=_optional(block.body, "region", inner, evaluator, block.origin),
+                    zone=_optional(block.body, "zone", inner, evaluator, block.origin),
+                    tags=_default_tags(block, inner, evaluator),
+                )
         return cls(configs, evaluator)
 
-    def for_module(self, mapping: Mapping[str, Any] | None) -> ProviderConfigs:
+    def for_module(
+        self, mapping: Mapping[str, Any] | None, scope: Scope | None = None
+    ) -> ProviderConfigs:
         """Return the configurations a child module sees.
 
         Default configurations are inherited; ``providers = { aws = aws.west }`` maps a
-        child's name to one of this module's configurations.
+        child's name to one of this module's configurations. ``scope`` is the call's, for
+        ``aws.by[each.key]``.
         """
         inherited = {k: v for k, v in self.configs.items() if "." not in k}
         for child_name, parent_expr in (mapping or {}).items():
-            parent = _reference_name(parent_expr)
+            parent = self._name_of(parent_expr, scope or Scope())
             if parent is not None and parent in self.configs:
-                inherited[child_name] = self.configs[parent]
+                name = child_name.removeprefix("${").removesuffix("}")  # ``aws.west`` is one too
+                inherited[name] = self.configs[parent]
         return ProviderConfigs(inherited, self.evaluator)
 
     def with_own(self, own: ProviderConfigs) -> ProviderConfigs:
@@ -152,7 +160,7 @@ class ProviderConfigs:
             return AttrValue.unknown(f"not a supported cloud resource: {resource_type}")
         if not PLATFORMS[cloud].regional:
             return AttrValue(value=GLOBAL_REGION, source=Source.DEFAULT)
-        config = self._config(cloud, resource_body)
+        config = self._config(cloud, resource_body, scope)
         if isinstance(config, AttrValue):
             return config
         if cloud == "azure":
@@ -186,7 +194,11 @@ class ProviderConfigs:
         return AttrValue.unknown("provider region not set")
 
     def all_tags(
-        self, resource_type: str, body: Mapping[str, Any], own: Mapping[str, AttrValue]
+        self,
+        resource_type: str,
+        body: Mapping[str, Any],
+        own: Mapping[str, AttrValue],
+        scope: Scope,
     ) -> dict[str, AttrValue]:
         """Return the attribute that holds a resource's own tags and its provider's.
 
@@ -196,7 +208,7 @@ class ProviderConfigs:
         cloud = provider_of(resource_type)
         if cloud is None or cloud not in _ALL_TAGS:
             return {}
-        config = self._config(cloud, body)
+        config = self._config(cloud, body, scope)
         if not isinstance(config, ProviderConfig) or config.tags is None:
             return {}
         given = config.tags
@@ -208,13 +220,29 @@ class ProviderConfigs:
         return {name: given.model_copy(update={"value": values})}
 
     def _config(
-        self, cloud: ProviderName, body: Mapping[str, Any]
+        self, cloud: ProviderName, body: Mapping[str, Any], scope: Scope
     ) -> ProviderConfig | AttrValue | None:
         local = PROVIDER_LOCAL_NAMES[cloud]
-        chosen = _reference_name(body.get("provider")) or local
+        chosen = local
+        if body.get("provider") is not None:
+            name = self._name_of(body["provider"], scope)
+            if name is None:
+                return AttrValue.unknown(f"provider configuration not known: {body['provider']}")
+            chosen = name
         if chosen not in self.configs and chosen != local:
             return AttrValue.unknown(f"provider configuration not found: {chosen}")
         return self.configs.get(chosen)
+
+    def _name_of(self, expr: object, scope: Scope) -> str | None:
+        """Return ``aws``, ``aws.west`` or, for one of several instances, ``aws.by["eu"]``."""
+        node = _parsed(expr)
+        if not isinstance(node, Index):
+            return _name(node)
+        name = _name(node.obj)
+        if name is None or self.evaluator is None:
+            return None
+        key = self.evaluator.evaluate_node(node.key, scope)
+        return f"{name}[{json.dumps(key)}]" if isinstance(key, str) else None
 
     def _own(self, body: Mapping[str, Any], key: str, scope: Scope) -> AttrValue | None:
         if key not in body or self.evaluator is None:
@@ -262,14 +290,35 @@ def _optional(
     return attr_value(evaluator.evaluate_detailed(body[key], scope), origin)
 
 
-def _reference_name(expr: object) -> str | None:
-    """Return ``aws`` or ``aws.west`` for a provider reference expression."""
+def _instances(
+    block: RawBlock, scope: Scope, evaluator: TerraformEvaluator
+) -> list[tuple[str, Scope]]:
+    """Return the key and scope of each configuration a provider block gives.
+
+    OpenTofu makes one for every element of ``for_each``. None are known when that is not.
+    """
+    if "for_each" not in block.body:
+        return [("", scope)]
+    try:
+        pairs = iteration_pairs(evaluator.evaluate(block.body["for_each"], scope))
+    except EvalError:
+        return []
+    if isinstance(pairs, Unknown):
+        return []
+    return [(f"[{json.dumps(k)}]", scope.child(each={"key": k, "value": v})) for k, v in pairs]
+
+
+def _parsed(expr: object) -> Node | None:
     if not isinstance(expr, str):
         return None
     try:
-        node = parse_expression(expr)
+        return parse_expression(expr)
     except ExpressionSyntaxError:
         return None
+
+
+def _name(node: Node | None) -> str | None:
+    """Return ``aws`` or ``aws.west`` for a provider reference expression."""
     if isinstance(node, Name):
         return node.name
     if isinstance(node, GetAttr) and isinstance(node.obj, Name):

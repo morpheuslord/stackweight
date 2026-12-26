@@ -109,7 +109,7 @@ class InstanceBuilder:
         if cloud is None or region is None:
             return out
         if block.kind is not BlockKind.DATA:
-            attrs |= providers.all_tags(type_, inst.body, attrs)
+            attrs |= providers.all_tags(type_, inst.body, attrs, inst.scope)
         out.resource = Resource(
             address=inst.address,
             provider=cloud,

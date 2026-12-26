@@ -332,7 +332,9 @@ class ModuleEvaluator:
             prefix=inst.address,
             call_names=call_names,
             call_stack=[*self.call.call_stack, path],
-            providers=self.providers.for_module(mapping if isinstance(mapping, dict) else None),
+            providers=self.providers.for_module(
+                mapping if isinstance(mapping, dict) else None, inst.scope
+            ),
             inputs=inputs,
             input_targets=self.builder.links.targets(inst, {k: v.value for k, v in inputs.items()}),
         )
