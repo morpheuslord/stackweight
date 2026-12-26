@@ -216,7 +216,22 @@ class Grouping:
                     self._add_pool(
                         base_of(address), [a for a in at if base_of(a) == base_of(address)]
                     )
+        self._note_shared_plans()
         return handled
+
+    def _note_shared_plans(self) -> None:
+        """Say so where several apps under load run on the instances of one plan."""
+        on: dict[str, list[str]] = {}
+        for pool in self.pools:
+            if pool.group.payer is not None:
+                on.setdefault(pool.group.payer, []).append(pool.label)
+        for plan, apps in on.items():
+            for app in apps if len(apps) > 1 else ():
+                others = ", ".join(a for a in apps if a != app)
+                why = (
+                    f"it shares the instances of {plan} with {others}, and is played alone on them"
+                )
+                self.gaps.append((app, "cpu_ms_per_s", why))
 
     def _join_alike(
         self, members: dict[tuple[str, str], list[str]], handled: Mapping[str, list[str]]

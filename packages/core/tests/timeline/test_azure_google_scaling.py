@@ -271,6 +271,18 @@ def test_a_web_app_runs_on_the_instances_of_its_plan(plan: str, app: str, size: 
     assert found.averages.counts[plan] == pytest.approx(average, rel=0.05)
 
 
+def test_apps_that_share_a_plan_are_named() -> None:
+    apps = ["azurerm_linux_web_app.one", "azurerm_linux_web_app.two"]
+    action = work(apps[0])
+    action["request"]["steps"].append({"do": "compute", "time": "1ms", "to": apps[1]})
+    found = play(
+        [resource(PLAN, attrs={"sku_name": "P1v3", "worker_count": 2}), *map(resource, apps)],
+        action, 10, uses={a: (PLAN, "service_plan_id") for a in apps},
+    )  # fmt: skip
+    said = {label for label, _, why in found.model.gaps if "shares the instances" in why}
+    assert said == set(apps)
+
+
 @pytest.mark.follows("azurerm_linux_function_app: instances")
 @pytest.mark.follows("azurerm_windows_function_app: instances")
 @pytest.mark.follows("azurerm_function_app: instances")
