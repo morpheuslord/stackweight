@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import difflib
 import json
 from collections import Counter
 from collections.abc import Sequence
@@ -416,7 +417,9 @@ def _find(stack: ParsedStack, text: str) -> Resource:
         msg = f"{text} could be {listed}"
         raise RefNotFound(msg, hint="Give the whole address.")
     msg = f"there is no resource {text} in the newest scan"
-    raise RefNotFound(msg, hint="Give an address, such as aws_instance.api, or its short name.")
+    close = difflib.get_close_matches(text, [r.address for r in managed], n=3, cutoff=0.5)
+    hint = f"There are: {', '.join(close)}." if close else "Give its address or its short name."
+    raise RefNotFound(msg, hint=hint)
 
 
 def _life(session: Session, start: Commit, address: str) -> list[tuple[Commit, Resource | None]]:

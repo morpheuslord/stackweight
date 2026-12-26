@@ -55,6 +55,7 @@ def test_what_is_not_known_does_not_pass_as_good() -> None:
         "the cost is not known",
         "how many users it holds is not known",
     ]
+    assert "there is no load, or it reaches no limit" in broken(gates, figures(users=None))[-1]
     assert broken(gates[:1], figures(cost_before=None)) != []
 
 

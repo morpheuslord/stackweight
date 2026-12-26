@@ -2,10 +2,12 @@
 
 import json
 import os
+import shutil
 import stat
 from collections.abc import Callable, Iterator
 from pathlib import Path
 
+import certifi
 import httpx
 import keyring
 import pytest
@@ -14,10 +16,12 @@ from keyring.backend import KeyringBackend
 from keyring.backends import fail
 from typer.testing import CliRunner
 
-from stackweight.cli import signin, signin_cmd, signin_flow
+from stackweight.cli import repo_setup, signin, signin_cmd, signin_flow
 from stackweight.cli.agent_config import AgentConfigError
 from stackweight.cli.app import app
 from stackweight.cli.signin import SignedIn, credentials_for, forget, plain_url, remember_key
+from stackweight.repo.errors import BadProject
+from stackweight.repo.project import Project
 
 URL = "https://sw.example.com"
 KEY = "swk_abc123_" + "s" * 32
@@ -340,6 +344,28 @@ def test_the_project_says_which_server_and_plain_http_is_for_this_machine(
     assert "only applies to localhost" in run("login", "http://x.com", "--allow-http").stderr
     assert "which server?" in run("login", "-C", str(tmp_path.parent)).stderr or server.calls
     assert run("login", "http://127.0.0.1:9", "--allow-http").exit_code == 0
+
+
+def test_a_folder_is_connected_the_way_the_server_was_reached_when_signing_in(
+    server: Server, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    authority = tmp_path / "ca.pem"
+    shutil.copy(certifi.where(), authority)
+    assert run("login", URL, "--ca-bundle", str(authority)).exit_code == 0
+    asked: list[Project] = []
+
+    def of(project: Project, _key: str) -> None:
+        asked.append(project)
+        raise BadProject("far enough")
+
+    monkeypatch.setattr(repo_setup.Remote, "of", of)
+    folder = tmp_path / "shop"
+    folder.mkdir()
+    for command in (["remote", URL, "-C", str(folder)], ["clone", "shop", str(tmp_path / "two")]):
+        assert "far enough" in run(*command).stderr
+    assert [p.ca_bundle for p in asked] == [str(authority)] * 2
+    # A path on this machine is nothing for a file that others get with git.
+    assert "ca_bundle" not in (folder / ".stackweight" / "project").read_text()
 
 
 def test_a_name_from_the_server_cannot_drive_the_terminal(server: Server) -> None:

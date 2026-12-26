@@ -428,6 +428,7 @@ def test_blame(shop: Shop) -> None:
     assert rows["timeout"]["scan"] == "#1"
     assert Decimal(rows["memory_size"]["after_usd"]) > Decimal(rows["memory_size"]["before_usd"])
     assert "there is no resource nothing" in shop.run("blame", "nothing", code=1)
+    assert "aws_lambda_function.resize" in shop.run("blame", "aws_lambda_function.resizer", code=1)
 
 
 # -- branches ----------------------------------------------------------------------------------
@@ -489,7 +490,7 @@ def test_undo_brings_the_load_back_too(shop: Shop) -> None:
 
 def test_live_and_tags(shop: Shop) -> None:
     pushed(shop)
-    assert "No scan is marked as live." in shop.run("live")
+    assert "No scan is marked as live. Mark one with stackweight live 1." in shop.run("live")
     assert "#1 is live now." in shop.run("live", "HEAD")
     assert "live" in shop.run("log")
     assert "#1 is live: Start" in shop.run("live")
