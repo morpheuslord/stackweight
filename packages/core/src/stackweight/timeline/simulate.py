@@ -413,17 +413,15 @@ class _Simulation:
         """
         out = list(offered)
         self.failed.clear()
-        for p, pool in enumerate(self.model.pools):
-            here = self.signals.here[p]
-            if not here or pool.group.elastic is not None:
-                continue
-            door = self.signals.doors.setdefault(p, {})
+        for p, door in self.signals.doors.items():
             if self.fleet[p] > 0 and self.system.factor[p] > 0:
-                for i, waiting in door.items():
-                    out[i] += waiting / step
-                door.clear()
+                if door:
+                    for i, waiting in door.items():
+                        out[i] += waiting / step
+                    door.clear()
                 continue
-            for i in here:
+            pool = self.model.pools[p]
+            for i in self.signals.here[p]:
                 out[i] = 0.0
                 if pool.backlog_only:
                     door[i] = door.get(i, 0.0) + offered[i] * step

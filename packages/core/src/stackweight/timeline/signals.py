@@ -75,11 +75,15 @@ class Signals:
         self.model = model
         self.system = system
         self.owed = [0.0] * len(model.actions)
-        self.doors: dict[int, dict[int, float]] = {}
         self.here = [
             [i for i, a in enumerate(model.actions) if a.handler == p]
             for p in range(len(model.pools))
         ]
+        self.doors: dict[int, dict[int, float]] = {
+            p: {}
+            for p, pool in enumerate(model.pools)
+            if self.here[p] and pool.group.elastic is None
+        }
         self.callers = [_callers(model, p) for p in range(len(model.pools))]
 
     def of(
@@ -214,7 +218,7 @@ class Signals:
         elastic = pool.group.elastic
         if elastic is not None and elastic.kind == "function":
             return sum(self.owed[i] for i in self.here[p])
-        outside = sum(self.doors.get(p, {}).values())
+        outside = sum(self.doors[p].values()) if self.doors.get(p) else 0.0
         if pool.workers is not None:
             return outside + system.crowd[p] * system.ready[p]
         inside = max((system.level[s] for s in pool.stations), default=0.0)

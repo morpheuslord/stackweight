@@ -282,6 +282,8 @@ class Scaler:
     @property
     def _followed(self) -> list[Tracker]:
         """The trackers of the rules that count now: those of a profile, or the group's own."""
+        if not self._active:
+            return self._trackers
         profile = self._profile
         rules = self.agenda.plans[profile].rules if profile is not None else None
         if profile is None or rules is None:
@@ -293,6 +295,8 @@ class Scaler:
     @property
     def _profile(self) -> int | None:
         """The plan that takes the place of the group's bounds: with a date first, then the last."""
+        if not self._active:
+            return None
         plans = self.agenda.plans
         found = [i for i in self._active if plans[i].max is not None]
         return max(found, key=lambda i: (bool(plans[i].once), self._active[i]), default=None)
@@ -300,6 +304,8 @@ class Scaler:
     @property
     def _floor(self) -> float:
         """The instances that plans without a maximum ask for now."""
+        if not self._active:
+            return 0.0
         plans = self.agenda.plans
         mins = (plans[i].min or 0.0 for i in self._active if plans[i].max is None)
         return max(mins, default=0.0)
