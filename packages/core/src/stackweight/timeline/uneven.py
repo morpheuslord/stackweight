@@ -43,7 +43,7 @@ def phases(spread: float) -> tuple[tuple[float, ...], tuple[float, ...], bool]:
     return (1 - skip, skip, *([0.0] * (count - 2))), (count - skip,) * count, True
 
 
-def finished(servers: int, time: float, spread: float, returning: Sequence[float]) -> float:
+def finished(servers: float, time: float, spread: float, returning: Sequence[float]) -> float:
     """Return the requests per second that pass a station of a closed network.
 
     Args:

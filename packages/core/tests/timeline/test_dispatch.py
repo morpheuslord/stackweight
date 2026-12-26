@@ -272,6 +272,16 @@ def test_a_wandering_load_makes_requests_wait(use: float, deviation: float, stay
     assert full == pytest.approx(0.999 * 0.4**2 / 0.001, rel=0.05)
 
 
+@pytest.mark.parametrize("load", [0.5, 0.85])
+def test_a_limit_of_part_of_a_cpu_doesnt_slow_a_request_alone(load: float) -> None:
+    """With one place there is never more than one CPU in use, and the limit is 1.5."""
+    fleet = Fleet((2,), cpus=8, limit=1.5, places=1, work=0.05)
+    most = 2 / fleet.work
+    assert breaks_at(fleet) == pytest.approx(most, rel=0.01)
+    mean, _ = spread(play(fleet, most * load, 900, seed=3).between(60, math.inf))
+    assert times_of(fleet, most * load).mean_ms == pytest.approx(mean * 1000, rel=0.15)
+
+
 def test_queues_of_instances_that_take_turns() -> None:
     queues = settled_queues([1.2, 0.8, 0.6], [1, 1, 2], 10.0)
     even = sum(q * n for q, n in zip(queues, [1, 1, 2], strict=True)) / 4

@@ -376,8 +376,11 @@ def settle(
     return Moved(there, busy, lost, wobble)
 
 
-type Server = tuple[int, float]
-"""One station inside a closed network: its servers, and the time a request needs there."""
+type Server = tuple[float, float]
+"""One station inside a closed network: its servers, and the time a request needs there.
+
+A CPU limit need not be whole: two requests that share 1.5 CPUs are slowed, one alone is not.
+"""
 
 _MOST_PLACES: Final = 256
 _MOST_TOGETHER: Final = 96
@@ -386,7 +389,7 @@ _CORRECTED_AT: Final = (1, 2, 3, 4, 6, 8, 12, 16, 24, 32, 48, 64, 96, 128, 192, 
 
 
 def _own_weights(
-    places: int, servers: int, time: float, others: float = 0.0, load: float = 0.0
+    places: int, servers: float, time: float, others: float = 0.0, load: float = 0.0
 ) -> list[float]:
     """Return the weights of 0 to ``places`` requests at one station.
 
@@ -399,7 +402,7 @@ def _own_weights(
         load: The share of the servers that requests from outside need, which come at random.
     """
     own = [1.0]
-    crowded = _crowding(servers, min(load, 0.98)) if load > 0 and servers <= 128 else ()
+    crowded = _crowding(int(servers), min(load, 0.98)) if load > 0 and servers <= 128 else ()
     beyond = 1 / (1 - min(load, 0.98)) if load > 0 else 1.0
     for j in range(1, places + 1):
         slower = crowded[j - 1] if j <= len(crowded) else beyond

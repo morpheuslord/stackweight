@@ -1657,14 +1657,17 @@ class System:
             servers = max(1, -int(-speed // 1000))
             stretch = servers * 1000 / speed
             stations.append((servers, cpu_ms / 1000))
-        if stretch > 1.01:  # part of a CPU: it runs at full speed, then has to pause
-            stations[0] = (stations[0][0], cpu_ms * stretch / 1000)
         rest_ms = 0.0
         if cpu is not None and speed > 0:
             # Work that comes to this CPU without taking one of its places.
             station = self.model.stations[cpu]
             rest_ms = sum(flow[a] * self.work_of(cpu, a) for a in station.work if a not in here)
             rest_ms /= count
+            if stretch > 1.01 and station.order == "sliced" and rest_ms <= 0:
+                # A limit of 1.5 CPUs doesn't slow the only request there is.
+                stations[0] = (speed / 1000, cpu_ms / 1000)
+            elif stretch > 1.01:  # part of a CPU: it runs at full speed, then has to pause
+                stations[0] = (stations[0][0], cpu_ms * stretch / 1000)
         places = int(pool.workers or 1) * together
         spread, in_order = self._worker_spread(cpu, flow)
         arriving = total / count
