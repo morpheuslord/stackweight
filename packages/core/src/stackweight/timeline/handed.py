@@ -30,10 +30,22 @@ from typing import Final, NamedTuple
 
 from stackweight.timeline.dispatch import Algorithm
 
-__all__ = ["SAME", "Compared", "Hand", "Regular", "compared", "of_servers", "regular", "turned"]
+__all__ = [
+    "SAME",
+    "Compared",
+    "Hand",
+    "Regular",
+    "compared",
+    "of_servers",
+    "picked",
+    "regular",
+    "turned",
+]
 
 _STEPS: Final = 40
 """Parts the use is divided into; between them the result is interpolated."""
+_FINE: Final = 2000
+"""And the parts for which the interpolated result is kept."""
 _FULL: Final = 0.999
 _LIKE_ONE: Final = 96
 """Requests of all instances that are followed one by one; more go in blocks."""
@@ -52,11 +64,14 @@ class Hand:
         algorithm: What picks the instance.
         instances: How many there are.
         balancers: Nodes that pick, each on its own.
+        picked: The share of the requests that an instance is picked for; the others go where the
+            client was before.
     """
 
     algorithm: Algorithm
     instances: float
     balancers: int = 1
+    picked: float = 1.0
 
     @property
     def looks(self) -> bool:
@@ -95,6 +110,9 @@ class Regular(NamedTuple):
     chance: float
 
 
+_RANDOM: Final = Regular(1.0, 1.0)
+
+
 @lru_cache(maxsize=256)
 def of_servers(servers: int) -> tuple[float, ...]:
     """Return the rates of 1, 2, ... requests at ``servers`` servers, as shares of the most."""
@@ -118,15 +136,50 @@ def compared(rates: tuple[float, ...], hand: Hand, use: float) -> Compared:
     """
     if not hand.looks or use <= 0:
         return SAME
+    return _at_use(rates, hand, round(min(use, 1.0) * _FINE))
+
+
+@lru_cache(maxsize=65536)
+def _at_use(rates: tuple[float, ...], hand: Hand, fine: int) -> Compared:
     shape = _shape(rates)
-    place = min(use, 1.0) * _STEPS
+    place = fine * _STEPS / _FINE
     low = min(int(place), _STEPS - 1)
     part = place - low
-    first = _between_counts(shape, hand, max(low, 1))
-    if part < 1e-9 or low == 0:
-        return first
-    second = _between_counts(shape, hand, low + 1)
-    return _mixed(first, second, part)
+    found = _between_counts(shape, hand, max(low, 1))
+    if part >= 1e-9 and low > 0:
+        found = _mixed(found, _between_counts(shape, hand, low + 1), part)
+    if hand.picked >= 1:
+        return found
+    return _mixed(SAME, found, _helped(shape, max(low, 1), round(hand.picked, 2)))
+
+
+@lru_cache(maxsize=4096)
+def _helped(shape: tuple[float, ...], step: int, part: float) -> float:
+    """Return how much of a choice's gain is there when only ``part`` of the requests has it.
+
+    That is more than the part: whoever picks the shorter line leaves the longer ones to those
+    that don't, and no line grows long. It is taken from the lines of very many instances, where
+    the picking share has the better of two (Mitzenmacher, 1996).
+    """
+    if part <= 0:
+        return 0.0
+    use = min(step / _STEPS, _FULL)
+    none, some, every = (math.log(max(_line(shape, use, x), _NOTHING)) for x in (0.0, part, 1.0))
+    return min(max((none - some) / (none - every), part), 1.0) if none - every > 1e-9 else part
+
+
+def _line(shape: tuple[float, ...], use: float, part: float) -> float:
+    """Return the requests before the servers of an instance, with very many instances."""
+    share = _fixed_point(shape, use, part)[-1]
+    if part <= 0:
+        return share * use / (1 - use)
+    total = 0.0
+    for _ in range(4000):
+        share *= use * (1 - part + part * share)
+        total += share
+        if share < 1e-9 * total:
+            break
+    return total
 
 
 def _mixed(first: Compared, second: Compared, part: float) -> Compared:
@@ -282,17 +335,23 @@ def _two(
 
 
 @lru_cache(maxsize=4096)
-def _fixed_point(shape: tuple[float, ...], use: float) -> tuple[float, ...]:
-    """Return the share of instances with ``k`` or more requests, for very many of them."""
+def _fixed_point(shape: tuple[float, ...], use: float, part: float = 1.0) -> tuple[float, ...]:
+    """Return the share of instances with ``k`` or more requests, for very many of them.
+
+    ``part`` of the requests go to the better of two instances, the others to any.
+    """
+    if part <= 0:
+        return tuple(_alone(shape, use))
 
     def down(last: float) -> list[float]:
         shares = [last]
-        above = use * last * last  # with one more request than there are places
+        above = use * last * (1 - part + part * last)  # with one more request than there are places
         flow = above
         for rate in reversed(shape):
             flow += rate * (shares[-1] - above)
             above = shares[-1]
-            shares.append(math.sqrt(flow / use))
+            root = math.sqrt((1 - part) ** 2 + 4 * part * flow / use)
+            shares.append(2 * flow / use / (1 - part + root))
             if shares[-1] > 1e6:
                 break
         return shares
@@ -339,7 +398,6 @@ def _by_several(
     return out, beyond, 2 * beyond * beyond / max(out[places], _NOTHING)
 
 
-@lru_cache(maxsize=65536)
 def _found_busy(gaps: float, use: float) -> float:
     """Return the chance that an arrival meets a busy server, one server and even gaps.
 
@@ -371,15 +429,38 @@ def regular(gaps: float, spread: float, servers: int, use: float, *, shared: boo
         shared: Whether they share the requests, which feels the spread half as much.
     """
     if gaps >= 1 or use <= 0:
-        return Regular(1.0, 1.0)
-    use = round(min(use, _FULL), 3) or 0.001
-    gaps = round(gaps, 3)
+        return _RANDOM
+    fine = round(min(use, _FULL) * 1000) or 1
+    return _regular(round(gaps, 3), round(spread, 2), servers, fine, shared)
+
+
+@lru_cache(maxsize=65536)
+def _regular(gaps: float, spread: float, servers: int, fine: int, shared: bool) -> Regular:
+    use = fine / 1000
     found = _found_busy(gaps, use)
     chance = (found / use) ** (servers**0.4)
     waiting = chance * (1 - use) / (1 - found) / ((gaps + 1) / 2)
     uneven = (1 - gaps) ** 2 * (1 / (gaps + 1) - 1 / max(gaps + spread, 1e-6))
     steadier = math.exp(min(2 * (1 - use) / (3 * use) * uneven, 1.0) * (0.5 if shared else 1.0))
     return Regular(waiting * steadier, min(chance, 1.0))
+
+
+def picked(rate: float, clients: float, stays: float) -> float:
+    """Return the share of the requests that an instance is picked for when clients stay.
+
+    That is the first request of each stay. With one request a stay nobody really stays.
+
+    Args:
+        rate: Requests a second.
+        clients: Clients there are at once; 0 when that isn't known, and then each has many.
+        stays: Seconds a client stays with its instance; 0 for every request on its own.
+    """
+    if stays <= 0:
+        return 1.0
+    if clients <= 0 or rate <= 0:
+        return 0.0
+    each = rate * stays / clients
+    return -math.expm1(-each) / each
 
 
 def turned(balancers: int, use: float) -> float:

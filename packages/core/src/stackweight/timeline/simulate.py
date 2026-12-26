@@ -293,7 +293,7 @@ class _Simulation:
                 self.system.ready[p] = start
         self.fleet = list(self.system.ready)
         self.spread = {
-            p: Spreading(pool.group.dispatch, self.system.ready[p])
+            p: Spreading(pool.group.dispatch, self.system.ready[p], model.rate_at(p))
             for p, pool in enumerate(model.pools)
             if pool.group.dispatch is not None and not pool.backlog_only
         }
@@ -815,7 +815,9 @@ class _Simulation:
         ) and not (action.handler >= 0 and system.parts[action.handler]):
             halves = halves_of(action, i, self.model.stations, system.conditions())
             return found if halves is None else halves.quantiles(mean, _LEVELS)
-        like = (i, round(10 * math.log(mean)), round(10 * math.log(spread)))
+        # The more kinds of instances there are, the longer one distribution takes to work out.
+        near = 5 if action.handler >= 0 and system.parts[action.handler] else 10
+        like = (i, round(near * math.log(mean)), round(near * math.log(spread)))
         off = self.shapes.get(like)
         if off is None:
             whole = distribution(action, i, self.model.stations, system.conditions())

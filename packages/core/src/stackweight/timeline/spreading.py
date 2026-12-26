@@ -24,6 +24,7 @@ from typing import Final
 
 from stackweight.timeline.apart import Share
 from stackweight.timeline.dispatch import Dispatch
+from stackweight.timeline.handed import picked
 
 __all__ = ["Spreading", "at_rest", "busiest_over"]
 
@@ -31,6 +32,8 @@ _ALIKE: Final = 0.02
 """Instances whose shares differ by less than this part are taken as alike."""
 _MOST: Final = 3
 """Kinds of instances that are kept apart in a zone; those closest to each other are joined."""
+_BUSY: Final = 0.85
+"""How busy instances are where a difference between them starts to matter."""
 _NORMAL: Final = NormalDist()
 _SMALL: Final = 1e-9
 
@@ -67,11 +70,18 @@ class Spreading:
     Attributes:
         dispatch: How requests are handed out.
         cohorts: The kinds of instances there are now.
+        follow: The share of the requests that go where their client was before.
     """
 
-    def __init__(self, dispatch: Dispatch, ready: float) -> None:
-        """Start with ``ready`` instances that have been there for long."""
+    def __init__(self, dispatch: Dispatch, ready: float, rate: float = 0.0) -> None:
+        """Start with ``ready`` instances that have been there for long.
+
+        ``rate`` is the requests a second that they get at the usual load, where that is known.
+        """
         self.dispatch = dispatch
+        self.follow = 1.0
+        if rate > 0 and dispatch.algorithm != "hash":
+            self.follow = 1 - picked(rate, dispatch.clients, dispatch.sticky)
         self._number = 0
         self.cohorts = self._start(ready)
         self._aim(self.cohorts, 0.0, 0.0, 1.0)
@@ -240,8 +250,10 @@ class Spreading:
 
         Clients that choose by a key fall on the instances at random. Those a balancer hands out
         in turn are spread more evenly, but they leave at random. One that looks at what the
-        instances do gives the next client to one with few, which halves the difference again; how
-        much it really is depends on how long clients stay.
+        instances do gives the next clients to those with fewer requests. An instance with a part
+        more clients has that part over ``1 - use`` more requests (as in M/M/1), and is chosen
+        as much less often by the fewest of all, half as much less by the better of two. So a
+        difference shrinks that many times faster than by clients leaving alone.
         """
         given = self.dispatch
         if given.clients <= 0 or count <= 1:
@@ -251,9 +263,11 @@ class Spreading:
         square = (1 - 1 / count) * count / given.clients
         if given.algorithm not in ("hash", "random"):
             square *= (1 + 1 / count) / 2
-        if given.algorithm in ("least_requests", "two_choices"):
-            square /= 2
-        return math.sqrt(square)
+        if given.algorithm == "least_requests":
+            square /= 1 + (1 - 1 / count) / (1 - _BUSY)
+        elif given.algorithm == "two_choices":
+            square /= 1 + 1 / (2 * (1 - _BUSY))
+        return self.follow * math.sqrt(square)
 
 
 def _uneven(share: Share, deviation: float) -> list[Share]:
@@ -283,15 +297,15 @@ def _uneven(share: Share, deviation: float) -> list[Share]:
     ]
 
 
-def at_rest(dispatch: Dispatch | None, count: float) -> list[Share]:
+def at_rest(dispatch: Dispatch | None, count: float, rate: float = 0.0) -> list[Share]:
     """Return the shares of ``count`` instances that have been there for long."""
     if dispatch is None or count <= 0:
         return [Share("", count, 1.0)]
-    return Spreading(dispatch, count).shares()
+    return Spreading(dispatch, count, rate).shares()
 
 
-def busiest_over(dispatch: Dispatch | None, count: float) -> float:
+def busiest_over(dispatch: Dispatch | None, count: float, rate: float = 0.0) -> float:
     """Return the load of the busiest instance over the average one."""
     if dispatch is None or count <= 0:
         return 1.0
-    return max(s.load / s.count for s in at_rest(dispatch, count)) * count
+    return max(s.load / s.count for s in at_rest(dispatch, count, rate)) * count

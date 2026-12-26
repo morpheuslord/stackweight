@@ -17,7 +17,7 @@ from support.dispatched import breaks_at, model_for, times_of
 
 from stackweight.timeline.dispatch import Dispatch, Health
 from stackweight.timeline.findings import find_problems
-from stackweight.timeline.handed import Hand, compared, of_servers, regular
+from stackweight.timeline.handed import Hand, compared, of_servers, picked, regular
 from stackweight.timeline.leaving import Leaving, blind, longer_than
 from stackweight.timeline.profiles import Curve
 from stackweight.timeline.queueing import erlang_c
@@ -41,6 +41,12 @@ CASES = {
     "a CPU limit, fewest requests": Fleet((3,), cpus=8, limit=1.0, work=0.1, algorithm="least"),
     "a zone with one, a zone with three": Fleet(
         (3, 1), algorithm="round_robin", balancers=2, cross_zone=False
+    ),
+    "two zones that keep to themselves": Fleet(
+        (3, 3), cpus=1, algorithm="least", balancers=2, cross_zone=False
+    ),
+    "clients that stay for a request or two": Fleet(
+        (4,), algorithm="two", clients=600, session=20.0
     ),
     "clients that stay": Fleet((4,), algorithm="round_robin", clients=240, session=15.0),
 }
@@ -82,6 +88,13 @@ def test_two_choices_have_the_known_fixed_point() -> None:
     queued = sum(use ** (2**k - 1) for k in range(2, 12))  # beyond the one at work
     found = compared(of_servers(1), Hand("two_choices", 400), use)
     assert found.waiting * use * use / (1 - use) == pytest.approx(queued, rel=0.02)
+
+
+def test_only_the_first_request_of_a_stay_is_handed_out() -> None:
+    assert picked(10.0, 100.0, 0.0) == 1.0  # nobody stays
+    assert picked(10.0, 0.0, 60.0) == 0.0  # each client sends many
+    assert picked(10.0, 1e9, 60.0) == pytest.approx(1.0)
+    assert picked(10.0, 10.0, 100.0) == pytest.approx(0.01)
 
 
 def test_every_nth_request_of_a_random_stream() -> None:

@@ -29,6 +29,7 @@ from stackweight.timeline.handed import (
     Regular,
     compared,
     of_servers,
+    picked,
     regular,
     turned,
 )
@@ -71,6 +72,8 @@ _FEW_RUNS: Final = 0.3
 """Under this share of the runs a function may have at once, no message waits for one."""
 _FILLS: Final = 0.85
 """A service this busy when all places before it are taken is what fills them."""
+_FEW_PICKED: Final = 0.02
+"""Under this share of requests that a balancer picks an instance for, it makes no difference."""
 _SAME_BRANCH: Final = 1.05
 """Parts that at most this many times as many requests have to do belong to the same branch."""
 
@@ -210,6 +213,7 @@ class System:
             check has noticed yet.
         beside: While one kind of a pool's instances is looked at: the events a second of each
             action that go to the others.
+        among: And how many instances its balancer chooses from; 0 for all there are.
     """
 
     def __init__(self, model: LoadModel) -> None:
@@ -237,6 +241,7 @@ class System:
         self.parts: list[list[Part]] = [[] for _ in pools]
         self.blind = [0.0] * len(pools)
         self.beside: list[float] = []
+        self.among = 0.0
         self.warmth = self._shown = 0.0
         self.actions = model.actions
         self.seen = list(model.actions)
@@ -481,6 +486,7 @@ class System:
                 self.capacity[s] = limit * max(part.load, 1e-9)
             own, good = [x * part.load for x in came], list(before)
             self.beside = [x * (1 - part.load) for x in came]
+            self.among = sum(other.count for other in self.parts[p] if other.zone == part.zone)
             saturated.update(self._serve(p, own, good, length))
             part.leave(self, p)
             for i, x in enumerate(own):
@@ -488,7 +494,7 @@ class System:
                 fine[i] += part.load * good[i]
         for s, limit in zip(whole, limits, strict=True):
             self.capacity[s] = limit
-        self.beside = []
+        self.beside, self.among = [], 0.0
         flow[:], kept[:] = passed, fine
         merge(self, p, self.parts[p])
         return sorted(saturated)
@@ -642,18 +648,29 @@ class System:
     def split_at_rest(self) -> None:
         """Divide the pools whose instances never get the same share."""
         for p, pool in enumerate(self.model.pools):
-            shares = at_rest(pool.group.dispatch, self.ready[p])
+            shares = at_rest(pool.group.dispatch, self.ready[p], self.model.rate_at(p))
             if len(shares) > 1:
                 self.split(p, shares, {})
 
     def _hand(self, p: int) -> Hand | None:
         """Return how requests reach the instances of a pool; None for at random."""
         given = self.model.pools[p].group.dispatch
-        if given is None or self.model.pools[p].backlog_only or self.ready[p] <= 1:
+        instances = self.among or self.ready[p]
+        if given is None or self.model.pools[p].backlog_only or instances <= 1:
             return None
-        if given.algorithm in ("random", "hash") or given.sticky > 0:
-            return None  # a client's requests follow it, so to an instance they come at random
-        return Hand(given.algorithm, self.ready[p], given.balancers)
+        if given.algorithm in ("random", "hash"):
+            return None
+        share = 1.0
+        if given.sticky > 0:  # the requests of a client follow it, so they come at random
+            share = picked(self.model.rate_at(p), given.clients, given.sticky)
+            if share < _FEW_PICKED:
+                return None
+        nodes = given.balancers
+        if not given.cross_zone and len(given.zones) > 1:  # each looks after its own zone
+            nodes = max(round(nodes / len(given.zones)), 1)
+            if not self.parts[p]:
+                instances /= len(given.zones)
+        return Hand(given.algorithm, instances, nodes, share)
 
     def resize(self, p: int, ready: float) -> None:
         """Change how many instances of a pool serve."""
@@ -2055,7 +2072,7 @@ def _level_in_turn(
 
 def _in_turn(gaps: float, hand: Hand, use: float) -> float:
     """Return how uneven the gaps at one instance are when each gets its turn."""
-    kept = turned(hand.balancers, use)
+    kept = turned(hand.balancers, use) * hand.picked**2
     return kept * gaps / max(hand.instances, 1.0) + 1 - kept
 
 

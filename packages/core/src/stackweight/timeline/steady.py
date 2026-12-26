@@ -17,7 +17,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from stackweight.timeline.awaiting import reached
 from stackweight.timeline.certainty import busiest, counted_from, limits_of, on_way
 from stackweight.timeline.distribution import percentiles, time_quantiles
-from stackweight.timeline.model import LoadModel, Pool
+from stackweight.timeline.model import LoadModel
 from stackweight.timeline.names import group_words
 from stackweight.timeline.respond import distribution, leg_moments
 from stackweight.timeline.spreading import busiest_over
@@ -318,7 +318,7 @@ def steady_latency(
 def handed_out(model: LoadModel) -> list[HandedOut]:
     """Return how the requests of every group with a balancer reach its instances."""
     out: list[HandedOut] = []
-    for pool in model.pools:
+    for p, pool in enumerate(model.pools):
         given = pool.group.dispatch
         if given is None or pool.backlog_only:
             continue
@@ -334,7 +334,7 @@ def handed_out(model: LoadModel) -> list[HandedOut]:
                 sticky_s=given.sticky,
                 notices_s=given.health.notices if given.health is not None else None,
                 drain_s=given.drain,
-                busiest=round(busiest_over(given, pool.instances), 3),
+                busiest=round(busiest_over(given, pool.instances, model.rate_at(p)), 3),
                 unread=[f"{u.what}: {u.why}" for u in given.unread],
             )
         )
@@ -353,15 +353,17 @@ def _most_instances(model: LoadModel) -> list[float]:
     return out
 
 
-def _grown(pool: Pool, most: float) -> float:
+def _grown(model: LoadModel, p: int, most: float) -> float:
     """Return how many times its load a group carries with ``most`` instances.
 
     The busiest instance decides, and with more of them the shares are others.
     """
+    pool = model.pools[p]
     now, dispatch = max(pool.instances, 1e-9), pool.group.dispatch
     if dispatch is None:
         return most / now
-    return most / now * busiest_over(dispatch, now) / busiest_over(dispatch, most)
+    rate = model.rate_at(p)
+    return most / now * busiest_over(dispatch, now, rate) / busiest_over(dispatch, most, rate)
 
 
 def _taken_until(
@@ -385,8 +387,7 @@ def _taken_until(
     for s, station in enumerate(model.stations):
         if station.towards >= 0 or station.kind != "queue" or users.isdisjoint(station.work):
             continue
-        pool = model.pools[station.pool]
-        grown = _grown(pool, most[station.pool]) if station.per_instance else 1.0
+        grown = _grown(model, station.pool, most[station.pool]) if station.per_instance else 1.0
         if state.use[s] > 0:
             behind = min(behind, grown / state.use[s])
     return min(at_rest, counted) if counted < _FILLED * behind else at_rest
@@ -417,7 +418,7 @@ def limits_at(model: LoadModel, average: Settled, peak: Settled) -> list[LimitUs
             use_low, use_high = min(low.used[s] / places, 1.0), min(high.used[s] / places, 1.0)
         if use_low <= 0 and use_high <= 0:
             continue
-        grown = _grown(pool, most[station.pool]) if station.per_instance else 1.0
+        grown = _grown(model, station.pool, most[station.pool]) if station.per_instance else 1.0
         if station.autoscale is not None:
             grown = max(1.0, station.autoscale.max / station.capacity)
         until = grown / use_low if use_low > 0 else math.inf
@@ -452,7 +453,7 @@ def limits_at(model: LoadModel, average: Settled, peak: Settled) -> list[LimitUs
         if not named or low.worker_use[p] <= 0:
             continue
         function = elastic is not None and elastic.kind == "function"
-        grown = 1.0 if function else _grown(pool, most[p])
+        grown = 1.0 if function else _grown(model, p, most[p])
         room = elastic.high if function and elastic else (pool.workers or 1) * pool.instances
         # What is full first may be the CPU; this is how far the places for requests go.
         busy = sum(

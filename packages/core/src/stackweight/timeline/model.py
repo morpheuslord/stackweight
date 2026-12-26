@@ -283,3 +283,7 @@ class LoadModel:
     facts: set[str] = field(default_factory=set)
     gaps: list[tuple[str, str, str]] = field(default_factory=list)
     nodes: list[NodeModel] = field(default_factory=list)
+
+    def rate_at(self, pool: int) -> float:
+        """Return the events a second that a pool handles at the average load."""
+        return sum(action.rate for action in self.actions if action.handler == pool)

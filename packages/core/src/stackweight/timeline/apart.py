@@ -70,6 +70,11 @@ class Part:
         """How many instances it has."""
         return float(self.pool["ready"])
 
+    @property
+    def zone(self) -> str:
+        """The zone whose balancer it is behind; empty when all zones share one."""
+        return self.key.partition("#")[0].partition("/")[0]
+
     @staticmethod
     def of(system: System, p: int, key: str) -> Part:
         """Return a copy of a group's whole state."""
