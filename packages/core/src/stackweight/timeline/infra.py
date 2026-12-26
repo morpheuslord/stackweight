@@ -18,6 +18,7 @@ from stackweight.estimate.machine import machine_type_name
 from stackweight.kubernetes.describe import WORKLOAD_TYPES
 from stackweight.kubernetes.quantities import parse_quantity
 from stackweight.pricing.source import InstanceSpec, PriceSource
+from stackweight.timeline.dispatch import Dispatch
 from stackweight.timeline.facts import (
     BURSTABLE_AWS,
     BURSTABLE_AZURE,
@@ -103,6 +104,7 @@ class Group:
         disk_io: Its volume's I/O per second.
         disk_bytes: Its volume's bytes per second.
         scaling: How the number of instances changes.
+        dispatch: How requests are handed out to its instances.
         elastic: How a serverless platform adds capacity.
         sliced: Whether its CPUs are a limit that the kernel enforces in slices of time.
         concurrency: Requests one instance takes at once.
@@ -131,6 +133,7 @@ class Group:
     disk_io: Burst | None = None
     disk_bytes: Burst | None = None
     scaling: Scaling | None = None
+    dispatch: Dispatch | None = None
     elastic: Elastic | None = None
     sliced: bool = False
     concurrency: float | None = None

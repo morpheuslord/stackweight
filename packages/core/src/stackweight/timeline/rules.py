@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import math
 from collections.abc import Mapping
-from dataclasses import dataclass, replace
+from dataclasses import replace
 from typing import Any, Final
 
 from stackweight.kubernetes.describe import WORKLOAD_TYPES
@@ -18,69 +18,10 @@ from stackweight.kubernetes.pods import mappings
 from stackweight.kubernetes.replicas import counts_requests
 from stackweight.timeline.facts import value_of
 from stackweight.timeline.links import Links, at, number, text
+from stackweight.timeline.scaling import Scaling, Step
 from stackweight.timeline.schema import ScalingDef, ScalingMetric
 
 __all__ = ["Scaling", "Step", "scaling_of", "table_scaling", "with_settings"]
-
-
-@dataclass(frozen=True, slots=True)
-class Step:
-    """One step rule: at or above ``above``, add ``add`` instances or ``percent`` of them."""
-
-    above: float
-    add: float = 0.0
-    percent: float = 0.0
-
-
-@dataclass(frozen=True, slots=True)
-class Scaling:
-    """How a group changes its number of instances.
-
-    Attributes:
-        name: The platform's name for it, shown in results.
-        min: Fewest instances.
-        max: Most instances.
-        metric: What it follows; percent for ``cpu`` and ``memory``, else per instance.
-        target: The figure it keeps the metric at; None with step rules.
-        steps: Step rules, lowest first.
-        under: Scale in when the metric is under this, with step rules.
-        remove: Instances removed at a time, with step rules.
-        period: Seconds between readings of the metric; each reading is their average.
-        delay: Seconds before a reading can be used.
-        points_out: Readings above the target before instances are added.
-        points_in: Readings under the target before instances are removed.
-        cooldown_out: Seconds after adding before adding again.
-        cooldown_in: Seconds after a change before removing.
-        warm_up: Seconds a new instance is left out of the metric.
-        tolerance: Relative difference from the target that is ignored.
-        window_in: Scale in only to the highest count wanted in this many seconds.
-        scale_in_ratio: The metric must be under this share of the target to scale in.
-        burst_out: Most instances added per period: a count, and a share of those running.
-        facts: Ids of the facts it rests on.
-        source: The resource the rule comes from.
-    """
-
-    name: str
-    min: float
-    max: float
-    metric: ScalingMetric = "cpu"
-    target: float | None = None
-    steps: tuple[Step, ...] = ()
-    under: float = 0.0
-    remove: float = 1.0
-    period: float = 60.0
-    delay: float = 0.0
-    points_out: int = 1
-    points_in: int = 1
-    cooldown_out: float = 0.0
-    cooldown_in: float = 0.0
-    warm_up: float = 0.0
-    tolerance: float = 0.0
-    window_in: float = 0.0
-    scale_in_ratio: float = 1.0
-    burst_out: tuple[float, float] | None = None
-    facts: tuple[str, ...] = ()
-    source: str | None = None
 
 
 _AWS_FACTS: Final = (
