@@ -99,6 +99,14 @@ export function useScenarioEditor(
   const input = draft && draft.id === scenario?.id ? draft.input : base;
   const debounced = useDebouncedValue(input, EDIT_DEBOUNCE_MS);
   const query = useEvaluation(scanId, scenario?.id, debounced);
+  // The last one that worked stays when an edit cannot be evaluated: without it the sliders
+  // would go too, and with them the way to put the value right.
+  const [worked, setWorked] = useState<{ scanId: string; data: Evaluation }>();
+  if (query.data && (worked?.data !== query.data || worked.scanId !== scanId)) {
+    setWorked({ scanId, data: query.data });
+  }
+  const kept = query.isError && worked?.scanId === scanId ? worked.data : undefined;
+  const data = query.data ?? kept;
   const needSweep = Boolean(
     opts.sweep &&
     query.data &&
@@ -112,10 +120,10 @@ export function useScenarioEditor(
   const evaluation = useMemo(
     () =>
       withSweep(
-        query.data,
+        data,
         needSweep ? { data: sweepData, isError: sweepFailed, partial: sweepPartial } : null,
       ),
-    [query.data, needSweep, sweepData, sweepFailed, sweepPartial],
+    [data, needSweep, sweepData, sweepFailed, sweepPartial],
   );
 
   const update = (fn: (i: ScenarioInput) => ScenarioInput) => {
