@@ -98,6 +98,21 @@ def _float(value: object) -> float:
 # Texts
 
 
+def _to_text(value: object) -> str:
+    """Return a value as Go's ``%v`` writes it; charts compare a missing one with ``<nil>``."""
+    return "<nil>" if value is None else shown(value)
+
+
+def _print(*items: object) -> str:
+    """Join values as Go's ``print`` does: with a space between two that are not texts."""
+    out = ""
+    for index, item in enumerate(items):
+        if index and not isinstance(item, str) and not isinstance(items[index - 1], str):
+            out += " "
+        out += _to_text(item)
+    return out
+
+
 def _trunc(size: object, text: object) -> str:
     value, length = shown(text), _int(size)
     return value[:length] if length >= 0 else value[length:]
@@ -642,9 +657,9 @@ FUNCTIONS: Final[dict[str, Callable[..., object]]] = {
     "lt": lambda a, b: _order(a, b) < 0,
     "ne": lambda a, b: not same(a, b),
     "not": is_empty,
-    "print": lambda *a: "".join(map(shown, a)),
+    "print": _print,
     "printf": lambda f, *a: sprintf(shown(f), a),
-    "println": lambda *a: " ".join(map(shown, a)) + "\n",
+    "println": lambda *a: " ".join(map(_to_text, a)) + "\n",
     "slice": _slice,
     "urlquery": lambda *a: quote("".join(map(shown, a)), safe=""),
     # Texts
@@ -676,8 +691,8 @@ FUNCTIONS: Final[dict[str, Callable[..., object]]] = {
     "substr": _substr,
     "swapcase": lambda text: shown(text).swapcase(),
     "title": lambda text: re.sub(r"(?<!\S)\S", lambda m: m[0].upper(), shown(text)),
-    "toString": shown,
-    "toStrings": lambda items: [shown(i) for i in _list(items)],
+    "toString": _to_text,
+    "toStrings": lambda items: [shown(i) for i in _list(items) if i is not None],
     "trim": lambda text: shown(text).strip(),
     "trimAll": lambda marks, text: shown(text).strip(shown(marks)),
     "trimPrefix": lambda part, text: shown(text).removeprefix(shown(part)),

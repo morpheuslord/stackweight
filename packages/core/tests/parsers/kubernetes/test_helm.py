@@ -67,6 +67,8 @@ def write(text: str, values: object = None) -> str:
         ("{{ define `n` }}x\ny{{ end }}k:{{ include `n` . | nindent 2 }}", "k:\n  x\n  y"),
         ("{{ block `n` .Values }}{{ .name }}{{ end }}", "web"),
         ("{{ tpl `{{ .Values.name }}!` . }}", "web!"),
+        ("{{ if ne (toString .Values.missing) `<nil>` }}set{{ else }}not set{{ end }}", "not set"),
+        ("{{ print 1 2 `a` true nil }} {{ toStrings (list 1 nil) }}", "1 2atrue <nil> [1]"),
         ("{{ .Values.list }} {{ .Values.map }}", "[b a c] map[x:1 y:2]"),
         ("{{ printf `%05.1f|%-4s|%4d|%q|%v|%t|%%|%x` 2.25 `a` 7 `q` .Values.list true 255 }}",
          "002.2|a   |   7|\"q\"|[b a c]|true|%|ff"),
