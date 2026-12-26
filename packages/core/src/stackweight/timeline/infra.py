@@ -116,6 +116,7 @@ class Group:
         hosts: The machines its containers run on.
         facts: Ids of the facts used.
         notes: What a reader should know about how it was read.
+        left_out: What a definition says about its scaling that its platform has no place for.
     """
 
     address: str
@@ -145,6 +146,7 @@ class Group:
     hosts: HostsDef | None = None
     facts: list[str] = field(default_factory=list)
     notes: list[str] = field(default_factory=list)
+    left_out: list[str] = field(default_factory=list)
 
 
 _TEMPLATES: Final[Mapping[str, tuple[str, ...]]] = {
@@ -567,6 +569,10 @@ def read_group(
             low = given.scaling.min if given.scaling.min is not None else group.elastic.low
             high = given.scaling.max if given.scaling.max is not None else group.elastic.high
             group.elastic = replace(group.elastic, low=min(low, high), high=high)
+            group.left_out += [
+                f"{name} is left out: the platform adds capacity by itself, only min and max count"
+                for name in sorted(given.scaling.model_fields_set - {"min", "max"})
+            ]
         else:
             group.scaling = with_settings(
                 group.scaling, given.scaling, group.provider, group.type, group.instances

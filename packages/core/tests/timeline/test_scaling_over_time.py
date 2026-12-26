@@ -14,12 +14,14 @@ from support.estimating import resource
 from support.modelled import model_from
 from timeline.conftest import DEFINITIONS, Evaluate
 
+from stackweight.timeline.calendar import MONDAY
 from stackweight.timeline.profiles import Curve
 from stackweight.timeline.result import PoolSeries, Timeline
 from stackweight.timeline.rules import hpa_defaults
 from stackweight.timeline.scaling import Idle, Scaling
 from stackweight.timeline.schema import LoadProfileDef, ScalingDef
 from stackweight.timeline.simulate import Run, simulate
+from stackweight.timeline.unfollowed import note_unfollowed
 
 GROUP = "aws_autoscaling_group.api"
 WORKER = "aws_instance.worker"
@@ -278,3 +280,22 @@ def test_the_count_changes_no_faster_than_allowed(evaluate: Evaluate) -> None:
     assert len(changes) > 3
     assert all(after - before == 1 for _, before, after, _ in changes)
     assert all(b[0] - a[0] >= 300 for a, b in pairwise(changes))
+
+
+def test_what_a_function_has_no_place_for_is_named() -> None:
+    text = """
+version: 1
+drivers: {rate: {kind: count, value: 20}}
+actions:
+  look:
+    rate: drivers.rate
+    request: {at: aws_lambda_function.f, steps: [{do: compute, time: 20ms}]}
+runtime:
+  - {target: aws_lambda_function.f, scaling: {max: 50, warm_pool: {size: 2, ready_after: 1s}}}
+"""
+    model, _ = model_from(text, [resource("aws_lambda_function.f")])
+    note_unfollowed(model, MONDAY, 3600.0)
+    note_unfollowed(model, MONDAY, 3600.0)
+    said = [why for where, what, why in model.gaps if what == "scaling"]
+    assert len(said) == 1
+    assert said[0].startswith("warm_pool is left out")

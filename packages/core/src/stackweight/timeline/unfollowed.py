@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from stackweight.timeline.calendar import Clock, agenda_of
 from stackweight.timeline.model import LoadModel
-from stackweight.timeline.scaling import Plan, Scaling
+from stackweight.timeline.scaling import NEVER, Plan, Scaling
 from stackweight.timeline.signals import unseen
 
 __all__ = ["note_unfollowed"]
@@ -39,17 +39,17 @@ def note_unfollowed(model: LoadModel, clock: Clock, lasts: float) -> None:
         lasts: Seconds it lasts.
     """
     for p, pool in enumerate(model.pools):
-        rule = pool.group.scaling
-        if rule is None:
-            continue
-        found: list[tuple[str, str]] = []
+        found = [(pool.address, reason) for reason in pool.group.left_out]
+        rule = pool.group.scaling or Scaling("", 0.0, 0.0)
         for own in _rules(rule):
             # A rule that never adds or removes, such as one that only carries plans.
             acts = own.target is not None or own.steps or own.in_steps or own.under > 0
             reason = unseen(model, p, own) if acts else None
             if reason is not None:
                 name = own.measures or own.metric.replace("_", " ")
-                said = f"the rule on {name} can't be followed: {reason}"
+                stays = own.in_select != "off" and own.points_in < NEVER and not own.alone
+                then = ", so nothing is removed either" if stays else ""
+                said = f"the rule on {name} can't be followed{then}: {reason}"
                 found.append((own.source or pool.address, said))
         if rule.plans:
             for u in agenda_of(rule.plans, clock, 0.0, lasts).unread:
