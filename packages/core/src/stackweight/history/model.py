@@ -17,6 +17,7 @@ from stackweight.models.parsed_stack import Framework
 from stackweight.models.resource import ProviderName
 from stackweight.models.values import JSONValue
 from stackweight.pricing.missing import MissingPrices
+from stackweight.timeline.scales import Scales
 
 __all__ = [
     "AttributeChange",
@@ -208,6 +209,27 @@ class TrafficChange(_Model):
     after_per_s: float | None
 
 
+class ScalingChange(_Model):
+    """How one part scales on both sides, where that differs.
+
+    Attributes:
+        address: The part.
+        label: Its short name, for people.
+        text: What differs: ``most 4 to 12 instances``.
+        before: How it scaled; ``None`` when it did not.
+        after: How it scales; ``None`` when it does not any more.
+        usd_at_most: What the change adds to a month in which it always has the most it may have;
+            ``None`` when that is not known, or the part is only on one side.
+    """
+
+    address: str
+    label: str
+    text: str
+    before: Scales | None = None
+    after: Scales | None = None
+    usd_at_most: Money | None = None
+
+
 class DeploymentChange(_Model):
     """One deployment of the system on both sides."""
 
@@ -257,6 +279,7 @@ class Change(_Model):
         resources: The resources that differ.
         deployments: The deployments of either side.
         scenes: The load of both sides under each scenario; empty without a load definition.
+        scaling: The parts that scale in another way, the largest difference first.
         match: How resources were paired.
         summary: Two or three plain sentences: the largest rise, the largest saving, and what
             the system now holds.
@@ -277,6 +300,7 @@ class Change(_Model):
     resources: list[ResourceChange]
     deployments: list[DeploymentChange] = []
     scenes: list[LoadScene] = []
+    scaling: list[ScalingChange] = []
     match: Move
     summary: str
     lost_price: list[str] = []

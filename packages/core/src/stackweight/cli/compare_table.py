@@ -7,6 +7,7 @@ from decimal import Decimal
 from stackweight.cli.tables import columns
 from stackweight.history.markdown import biggest, headline, load_sentence, smaller
 from stackweight.history.model import Change
+from stackweight.history.scaling import scaling_sentence
 from stackweight.history.words import money
 
 __all__ = ["render_change"]
@@ -77,6 +78,8 @@ def render_change(change: Change) -> str:
     if change.grouped:
         lines.append("Some lines stand for several edits; together they add up exactly.")
     lines += _load(change)
+    if change.scaling:
+        lines += ["", "Scaling:", *(f"  {scaling_sentence(c)}" for c in change.scaling)]
     lines += _resources(change)
     move = change.match
     if move.renamed:

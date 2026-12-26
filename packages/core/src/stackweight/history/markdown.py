@@ -15,12 +15,14 @@ from typing import Final
 
 from stackweight.history.model import Capacity, Change, LoadScene, Step
 from stackweight.history.plain import few, whole_users
+from stackweight.history.scaling import scaling_sentence
 from stackweight.history.words import money, number
 
 __all__ = ["biggest", "change_markdown", "escape", "headline", "load_sentence", "smaller"]
 
 _MOST_STEPS: Final = 10
 _MOST_LISTED: Final = 40
+_MOST_SCALING: Final = 5
 _CENT: Final = Decimal("0.005")
 """Less than this shows as nothing, so it is not worth a row of its own."""
 _LONGEST: Final = 300
@@ -161,6 +163,18 @@ def _load(change: Change) -> list[str]:
     return lines
 
 
+def _scaling(change: Change) -> list[str]:
+    if not change.scaling:
+        return []
+    lines = [f"- {escape(scaling_sentence(c))}" for c in change.scaling[:_MOST_SCALING]]
+    more = len(change.scaling) - len(lines)
+    if more > 0:
+        lines.append(f"- and {more} more")
+    if len(lines) == 1:
+        return ["", f"**Scaling.** {lines[0].removeprefix('- ')}"]
+    return ["", "**Scaling.**", "", *lines]
+
+
 def _folded(title: str, lines: Sequence[str]) -> list[str]:
     if not lines:
         return []
@@ -197,6 +211,7 @@ def change_markdown(change: Change, *, title: str = "Cost and load") -> str:
     lines = [f"### {escape(title)}: {headline(change)}", "", escape(change.summary)]
     lines += _why(change)
     lines += _load(change)
+    lines += _scaling(change)
     listed = _resources(change)
     differ = "1 resource differs" if len(listed) == 1 else f"{len(listed)} resources differ"
     lines += _folded(differ, listed)

@@ -10,9 +10,10 @@ between two measures add up to the last digit.
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
 from decimal import Context, Decimal
+from functools import partial
 from typing import Final
 
 from stackweight.estimate.memo import PricingMemo
@@ -26,6 +27,7 @@ from stackweight.models.parsed_stack import ParsedStack
 from stackweight.models.resource import Resource
 from stackweight.scenario.evaluator import Evaluation, Evaluator
 from stackweight.scenario.model import Scenario
+from stackweight.timeline.scales import Scales
 from stackweight.timeline.steady import LimitUse
 
 __all__ = [
@@ -94,6 +96,7 @@ class State:
         coverage: Share of the resources that have a price.
         left_out: Names of what the code asks for that is no resource, so nothing here holds it.
         snapshots: The price list used per provider.
+        scaling: Works out how its parts scale, which only the first and the last system need.
     """
 
     total: Decimal
@@ -109,6 +112,7 @@ class State:
     left_out: tuple[str, ...] = ()
     snapshots: Mapping[str, str] = field(default_factory=dict)
     gaps: dict[LineKey, str] = field(default_factory=dict)
+    scaling: Callable[[], list[Scales]] = list
 
 
 def lost_prices(before: State, after: State) -> dict[LineKey, str]:
@@ -128,7 +132,9 @@ def state_of(
     evaluation: Evaluation, peak: float = 1.0, resources: Mapping[str, Resource] | None = None
 ) -> State:
     """Return the state an evaluation describes."""
-    return _state(evaluation.estimate, evaluation.load, peak, resources or {})
+    found = _state(evaluation.estimate, evaluation.load, peak, resources or {})
+    found.scaling = lambda: evaluation.scaling
+    return found
 
 
 def _state(
@@ -219,7 +225,9 @@ class Meter:
             if definitions is not None
             else 1.0
         )
-        return _state(found.estimate, found.load, peak, found.graph.resources)
+        state = _state(found.estimate, found.load, peak, found.graph.resources)
+        state.scaling = partial(self.evaluator.scaling, found)
+        return state
 
     def _memo_for(self, graph: StackGraph) -> PricingMemo:
         """Return the prices worked out so far that still hold for ``graph``.

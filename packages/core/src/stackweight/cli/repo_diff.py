@@ -31,6 +31,7 @@ from stackweight.history.definition_diff import yaml_changes
 from stackweight.history.figures import Figures
 from stackweight.history.markdown import biggest, change_markdown, smaller
 from stackweight.history.model import Change, Step
+from stackweight.history.scaling import scaling_sentence
 from stackweight.history.words import join, labels_of, money, shown, value_text
 from stackweight.load.rename import definition_data
 from stackweight.models.parsed_stack import ParsedStack
@@ -59,6 +60,7 @@ Prices = Annotated[
 ]
 _SIGNS: Final = {"add": "+", "remove": "-", "follow": FOLLOWS}
 _MOST_STEPS: Final = 20
+_MOST_SCALING: Final = 3
 
 
 # -- showing a comparison ----------------------------------------------------------------------
@@ -131,6 +133,7 @@ def _figures(change: Change, priced: bool) -> list[str]:
             continue
         both = users(a) == users(b)
         lines.append(f"  Holds   {f'{users(b)} users in both' if both else holds_words(a, b)}")
+    lines += [f"  Scales  {scaling_sentence(c)}" for c in change.scaling[:_MOST_SCALING]]
     return lines
 
 

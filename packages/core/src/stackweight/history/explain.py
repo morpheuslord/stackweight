@@ -55,6 +55,7 @@ from stackweight.history.model import (
     Step,
 )
 from stackweight.history.plain import few, whole_users
+from stackweight.history.scaling import scaling_changes
 from stackweight.history.system import live_stack, short_names
 from stackweight.history.version import Leg, Version
 from stackweight.history.words import FRAMEWORK_NAMES, labels_of, money
@@ -510,6 +511,15 @@ class _Explainer:
             resources=resources,
             deployments=deployments,
             scenes=[scene] if scene is not None else [],
+            scaling=scaling_changes(
+                first.scaling(),
+                last.scaling(),
+                self.labels,
+                (
+                    frozenset(self.both.before.resources),
+                    frozenset(self.both.after.resources),
+                ),
+            ),
             match=Move(
                 matched=len(self.both.matching.pairs),
                 renamed=self.both.matching.renamed,
