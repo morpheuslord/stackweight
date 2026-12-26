@@ -400,11 +400,10 @@ class Tracker:
                 return max(current, step.to)
             more = step.add
             if step.percent:
-                there = current if rule.cooldown_all else group.counted
                 more = max(step.least, math.floor(there * step.percent / 100))
             # What the last breach added is a part of what this one asks for, until its
             # instances count. Azure has only its cooldown for that.
-            return max(current, (current if rule.cooldown_all else group.counted) + more)
+            return max(current, there + more)
         less = min((s for s in rule.in_steps if value < s.under), key=lambda s: s.under,
                    default=None)  # fmt: skip
         if less is not None:
@@ -429,3 +428,4 @@ def _highest(readings: int) -> float:
 def _tail(deviation: float, limit: float) -> float:
     """Return the chance that a gamma figure that is 1 on average is over a limit."""
     return 1 - gamma_share(1.0, deviation * deviation, limit)
+        there = current if rule.cooldown_all or rule.simple else group.counted

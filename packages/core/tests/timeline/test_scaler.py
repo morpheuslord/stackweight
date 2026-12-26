@@ -177,6 +177,17 @@ def test_a_group_that_is_not_full_gets_all_it_needs() -> None:
     assert scaler.wanted == 6
 
 
+def test_a_simple_policy_waits_from_the_moment_its_instances_serve() -> None:
+    """Two more each time, 100 s to start and a minute's cooldown, whatever the warm-up."""
+    rule = replace(RULE, target=None, steps=(Step(50, add=2),), delay=0.0, points_out=1,
+                   cooldown_out=60.0, warm_up=600.0, simple=True)  # fmt: skip
+    scaler = Scaler(rule, 100.0, 2)
+    for n in range(8):
+        scaler.arrive(n * 60.0, 60.0)
+        scaler.observe(n * 60.0 + 60.0, 60.0, 100.0)
+    assert [(c.at, c.after) for c in scaler.changes] == [(60.0, 4), (240.0, 6), (420.0, 8)]
+
+
 def test_what_a_plan_added_before_the_start_stays_when_the_next_lowers_the_minimum() -> None:
     """At least 229 from 21:00, at least 87 from 00:15, and no rule that would remove any."""
     evening = Plan(cron="0 21 * * *", min=229, max=369)

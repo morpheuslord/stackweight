@@ -165,6 +165,8 @@ class AwsGroup:
     values: list[list[tuple[float, int]]] = field(default_factory=list)
     """What each rule's alarms have seen: the average, and over how many instances."""
     acted: float = -1e9
+    served: float = -1e9
+    """When what was added last begins to serve."""
     added: list[tuple[float, int]] = field(default_factory=list)
     ready: int = 0
 
@@ -205,6 +207,7 @@ class AwsGroup:
                 self.ready -= quick
                 self.fleet.world.at(self.fleet.world.now + self.fleet.ready_after, self._refill)
             self.fleet.launch(more - quick)
+            self.served = self.fleet.world.now + self.fleet.ready_after
         elif more < 0:
             self.fleet.remove(-more)
         if more:
@@ -265,7 +268,8 @@ class AwsGroup:
                     out = settled + int(grown)
                 if low and max(late) <= rule.under and warming == 0:
                     less = there - rule.remove
-            elif now - self.acted >= rule.cooldown + self.fleet.ready_after * (warming > 0):
+            # Its cooldown starts when the scaling activity is over: what was added runs then.
+            elif now - max(self.acted, self.served) >= rule.cooldown:
                 if high and min(last) > rule.above:
                     out = there + rule.add
                 elif low and max(late) < rule.under:
@@ -276,10 +280,15 @@ class AwsGroup:
         if outs and max(outs) > there:
             self.set(max(there, min(self.most, max(outs))))
             return
-        lower = [n for n in ins if n is not None]
-        tracks = any(isinstance(r, Tracking) for r in self.rules)
-        agreed = len(lower) == len(ins) if tracks else bool(lower)
-        if agreed and lower and not outs and now - self.acted >= self.cooldown_in:
+        # Tracking policies remove when all of them would; "if the step scaling policy initiates a
+        # scale in activity before the target tracking policy is ready to scale in, the scale in
+        # activity will not be blocked" (as-scaling-target-tracking.html, considerations).
+        tracks = [n for r, n in zip(self.rules, ins, strict=True) if isinstance(r, Tracking)]
+        lower = [n for r, n in zip(self.rules, ins, strict=True)
+                 if n is not None and not isinstance(r, Tracking)]  # fmt: skip
+        if tracks and None not in tracks:
+            lower += [n for n in tracks if n is not None]
+        if lower and not outs and now - self.acted >= self.cooldown_in:
             floor = max(self.least, self.forecast(now) if self.forecast else 0)
             self.set(min(there, max(floor, *lower)))
 

@@ -175,6 +175,7 @@ class _Moves:
     steps: tuple[tuple[float | None, float | None, float], ...]
     at_least: float = 1.0
     waits: float = 0.0
+    simple: bool = False
 
     def out(self, limit: float, weight: float) -> tuple[Step, ...]:
         """Return the steps that add instances over ``limit``."""
@@ -213,7 +214,8 @@ def _moves(config: Mapping[str, Any], cooldown: float) -> _Moves | None:
     simple = number(config.get("scaling_adjustment"))
     waits = 0.0
     own = number(config.get("cooldown"))
-    if not steps and simple is not None:
+    single = not steps and simple is not None
+    if single and simple is not None:
         steps = [(0.0, 0.0, simple)]
         waits = own if own is not None else cooldown
     elif own is not None:
@@ -229,7 +231,7 @@ def _moves(config: Mapping[str, Any], cooldown: float) -> _Moves | None:
         ),
         1.0,
     )
-    return _Moves(kind, tuple(steps), least, waits)
+    return _Moves(kind, tuple(steps), least, waits, single)
 
 
 def _alarmed(owner: _Owner, policy: str, moves: _Moves, links: Links) -> Iterator[Scaling]:
@@ -273,8 +275,9 @@ def _on_alarm(
     )
     points = whole(own.get("datapoints_to_alarm")) or whole(own.get("evaluation_periods")) or 1
     base = replace(
-        owner.rule(found, policy), name=f"{owner.name} step scaling", alone=True, warm_up=0.0
-    )
+        owner.rule(found, policy), name=f"{owner.name} step scaling", alone=True, warm_up=0.0,
+        simple=moves.simple,
+    )  # fmt: skip
     if compares.startswith("Greater"):
         steps = scaled.out(limit, owner.weight)
         if steps:

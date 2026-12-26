@@ -728,7 +728,9 @@ class Scaler:
             return False
         if rule.last_counts and rule.cooldown_out > 0:
             return True  # it only asks for more when what it added was not enough
-        last = self._last_change if rule.cooldown_all else self._last_out
+        last = self._last_out
+        if rule.cooldown_all or rule.simple:
+            last = self._changed(rule)
         return now - last >= rule.cooldown_out - _SMALL
 
     def _fewest(self, now: float, reading: Sequence[Tracker]) -> float:
@@ -738,6 +740,11 @@ class Scaler:
         others = [t for t in voters if not t.rule.alone]
         acting = [t for t in alone if t in reading and t.spares]
         if others and all(t.spares for t in others) and any(t in reading for t in others):
+    def _changed(self, rule: Scaling) -> float:
+        """Return when the last change was over, as the cooldown of a rule sees it."""
+        served = self._last_out + self.ready_after if rule.simple else -math.inf
+        return max(self._last_change, served)
+
             acting += others
         if not acting:
             return math.inf
@@ -746,7 +753,7 @@ class Scaler:
             starting = self.wanted > self.ready and not rule.looks_again
             warming = any(self._warm_at(rule, due, begun) > max(due, self._now)
                           for due, begun, _ in self._cold)  # fmt: skip
-            if starting or warming or now - self._last_change < rule.cooldown_in - _SMALL:
+            if starting or warming or now - self._changed(rule) < rule.cooldown_in - _SMALL:
                 return math.inf
         return self._unmoved(max(t.fewest(self._standing(t.rule, now)) for t in acting))
 

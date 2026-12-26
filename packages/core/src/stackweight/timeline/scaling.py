@@ -273,6 +273,8 @@ class Scaling:
             next, so only a larger change follows (Application Auto Scaling).
         one_at_a_time: The service takes no change while the last one is under way.
         cooldown_all: Adding also has to wait ``cooldown_out`` after a removal (Azure).
+        simple: A simple policy of an Auto Scaling group: it changes the count that is asked for,
+            and its cooldown starts once what it added serves.
         in_service: The warm-up begins when an instance is in service and not at its launch: at
             AWS once it runs and is registered, before a balancer has checked it.
         average_out: Seconds whose readings are averaged before they are held against the figure
@@ -339,6 +341,7 @@ class Scaling:
     cooldown_all: bool = False
     last_counts: bool = False
     one_at_a_time: bool = False
+    simple: bool = False
     in_service: bool = False
     average_out: float = 0.0
     average_in: float = 0.0
