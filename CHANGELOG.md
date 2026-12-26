@@ -43,6 +43,7 @@ Terraform code is read closer to what Terraform itself makes of it:
   replicas, were priced without their replicas.
 - Terraform and Ansible: an Auto Scaling group with a mixed instances policy was priced as the type of its
   launch template instead of the first of its overrides, as it already was from CloudFormation.
+- SAM: a function that its condition leaves out no longer makes the definition of a shared API unknown.
 
 ## [1.0.2] - 2026-12-26
 

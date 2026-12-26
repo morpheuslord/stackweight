@@ -100,7 +100,9 @@ class Events:
                 api = self._apis[name] = _Api(given, http=http, implicit=True)
             api.conditions.append(condition)
             integration = {"uri": _invocation(target), "type": "aws_proxy", "httpMethod": "POST"}
-            operation = {"x-amazon-apigateway-integration": integration}
+            operation: Raw = {"x-amazon-apigateway-integration": integration}
+            if isinstance(condition, str):  # a function that is left out has no route
+                operation = {"Fn::If": [condition, operation, {"Ref": "AWS::NoValue"}]}
             api.paths.setdefault(path, {})[_METHODS.get(method, method)] = operation
         for name, api in self._apis.items():
             made = self._http(name, api) if api.http else self._rest(name, api)
