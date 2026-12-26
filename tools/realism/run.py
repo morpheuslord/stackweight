@@ -80,6 +80,9 @@ JOBS_EACH = 5
 LOOKS_EVERY_S = 5.0
 """How often the queue is looked at for that."""
 
+ENOUGH = 1500
+"""Queries a run at half load should see; by chance their average is then off by a few percent."""
+
 LEAST_SPREAD = 0.05
 """Standard deviation over the average of what is the same for every request."""
 
@@ -264,6 +267,12 @@ def lasting(seconds: float, share: float) -> float:
     left. A run of ten seconds at 90% sees a handful of queues and says little.
     """
     return min(LONGEST_S, seconds * max(1.0, 0.25 / (1 - share) ** 2))
+
+
+def long_enough(case: Case, cost: Cost, rate: float, seconds: float) -> float:
+    """Return how long a run at half load has to be until its slowest part was used often enough."""
+    slowest = rate * (cost.missed if case.path == "/cached" else 1.0)
+    return max(seconds, ENOUGH / slowest)
 
 
 def costs_now(case: Case, cost: Cost, seen: Mapping[str, float]) -> Cost:
@@ -638,11 +647,12 @@ def _steps(
     flooded, flooded_apart = runner.repeated("overload", flood)
     result = Result(case.name, cost, limit, flooded["full_at"], flooded["per_s"])
     result.ratio, result.ratio_apart = flooded["ratio"], flooded_apart["ratio"]
+    half = long_enough(case, cost, capacity * 0.5, options.seconds)
     for share in options.shares:
         rate = capacity * share
 
         def steady(n: int, rate: float = rate, share: float = share) -> dict[str, float]:
-            found = runner.steady(rate, lasting(options.seconds, share), 100 + n)
+            found = runner.steady(rate, lasting(half, share), 100 + n)
             # A short run gets a few percent more or less than it asked for, which matters near
             # the limit, so the prediction is for what was sent, at the speed of that moment.
             now = costs_now(case, cost, found)
@@ -651,7 +661,7 @@ def _steps(
             entry = load.latency[0]
             found["share"] = found["offered"] / full_at(asked, found["offered"])[1]
             steady_ms = {"mean": entry.mean_ms, "p50": entry.p50_ms, "p95": entry.p95_ms}
-            whole = lasting(options.seconds, share) + options.warm
+            whole = lasting(half, share) + options.warm
             flat: dict[str, object] = {
                 "kind": "points", "points": [(0, 1.0), (whole, 1.0)],
                 "step": max(1.0, math.ceil(whole / 250)),
