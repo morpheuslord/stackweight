@@ -352,6 +352,34 @@ def test_istio_may_draw_the_same_pod_twice(cluster: Cluster) -> None:
 
 
 @pytest.mark.parametrize(
+    ("policy", "algorithm", "sticky"),
+    [
+        ("{}", "two_draws", 0),
+        ("{simple: ROUND_ROBIN}", "round_robin", 0),
+        ("{simple: RANDOM}", "random", 0),
+        ("{consistentHash: {httpHeaderName: x-user}}", "hash", 600),
+        ("{consistentHash: {httpCookie: {name: u, ttl: 120s}}}", "hash", 120),
+    ],
+)
+def test_a_destination_rule_says_how_istio_picks(
+    cluster: Cluster, policy: str, algorithm: str, sticky: float
+) -> None:
+    meshed = DEPLOYMENT.replace(
+        "metadata: {labels: {app: api}}",
+        "metadata: {labels: {app: api, sidecar.istio.io/inject: 'true'}}",
+    )
+    rule = (
+        "apiVersion: networking.istio.io/v1\nkind: DestinationRule\nmetadata: {name: api}\n"
+        "spec: {host: %s, trafficPolicy: {loadBalancer: %s}}"
+    )
+    for host in ("api", "api.default.svc.cluster.local"):
+        found = read(API, cluster(meshed, service(), rule % (host, policy)))
+        assert (found.name, found.algorithm, found.sticky) == ("Istio", algorithm, sticky)
+    other = read(API, cluster(meshed, service(), rule % ("api.other", policy)))
+    assert other.algorithm == "two_draws"
+
+
+@pytest.mark.parametrize(
     ("notes", "algorithm", "sticky"),
     [
         ("{}", "round_robin", 0),

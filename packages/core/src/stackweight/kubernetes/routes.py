@@ -11,6 +11,7 @@ from collections.abc import Mapping
 from typing import Any, Final
 
 from stackweight.kubernetes.pods import Facts, mapping, mappings, text_map
+from stackweight.kubernetes.quantities import seconds
 from stackweight.models.values import JSONValue
 
 __all__ = [
@@ -182,12 +183,25 @@ def describe_virtual_service(data: Mapping[str, Any]) -> Facts:
 
 
 def describe_destination(data: Mapping[str, Any]) -> Facts:
-    """Istio: the subsets of a service's pods, by their labels."""
+    """Istio: the subsets of a service's pods, by their labels, and how a pod is picked."""
     spec = mapping(data.get("spec"))
     subsets: dict[str, JSONValue] = {
         str(s.get("name")): dict(text_map(s.get("labels"))) for s in mappings(spec.get("subsets"))
     }
-    return {"host": str(spec.get("host") or ""), "subsets": subsets}
+    out: Facts = {"host": str(spec.get("host") or ""), "subsets": subsets}
+    picks = mapping(mapping(spec.get("trafficPolicy")).get("loadBalancer"))
+    by_key = mapping(picks.get("consistentHash"))
+    if by_key:
+        out["algorithm"] = "CONSISTENT_HASH"
+        held = seconds(mapping(by_key.get("httpCookie")).get("ttl"))
+        if held:
+            out["cookie_ttl_s"] = held
+    elif isinstance(picks.get("simple"), str):
+        out["algorithm"] = picks["simple"]
+    slow = seconds(mapping(picks.get("warmup")).get("duration", picks.get("warmupDurationSecs")))
+    if slow:
+        out["slow_start_s"] = slow
+    return out
 
 
 def describe_split(data: Mapping[str, Any]) -> Facts:

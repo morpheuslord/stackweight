@@ -41,6 +41,14 @@ _GCP_POLICIES: Final[Mapping[str, Algorithm]] = {
     "MAGLEV": "hash",
     "WEIGHTED_MAGLEV": "hash",
 }
+_ISTIO_POLICIES: Final[Mapping[str, Algorithm]] = {
+    "LEAST_REQUEST": "two_draws",
+    "LEAST_CONN": "two_draws",
+    "UNSPECIFIED": "two_draws",
+    "ROUND_ROBIN": "round_robin",
+    "RANDOM": "random",
+    "CONSISTENT_HASH": "hash",
+}
 _CHECKS: Final = (
     "alb.check_s", "alb.check_fails", "alb.check_joins", "alb.check_new", "alb.check_timeout_s",
 )  # fmt: skip
@@ -458,11 +466,40 @@ def _pods(members: Sequence[str], links: Links, _count: float) -> Dispatch | Non
             algorithm="two_choices" if mesh == "linkerd" else "two_draws",
             balancers=_replicas(callers, links), facts=(*base.facts, "mesh.two_choices"),
         )  # fmt: skip
-        return meshed
+        return _mesh_policy(chosen, meshed, links) if mesh != "linkerd" else meshed
     ingress = links.senders_to(chosen, "kubernetes_ingress")
     if ingress:
         return _ingress(ingress[0], base, links)
     return _service(chosen, base, callers, links, attrs)
+
+
+def _mesh_policy(service: str, base: Dispatch, links: Links) -> Dispatch:
+    """Return how Istio's proxies pick a pod where a DestinationRule says it."""
+    own = links.attrs(service)
+    space = text(own.get("namespace")) or "default"
+    for rule in links.typed("kubernetes_destination_rule"):
+        said = links.attrs(rule)
+        name, *where = (text(said.get("host")) or "").split(".")
+        there = where[0] if where else text(said.get("namespace")) or "default"
+        if (name, there) != (text(own.get("name")), space):
+            continue
+        policy = text(said.get("algorithm")) or "UNSPECIFIED"
+        algorithm = _ISTIO_POLICIES.get(policy)
+        if algorithm is None:
+            why = "it leaves the choice to the caller; taken at random"
+            missing = Unread(f"the policy {policy}", why, rule)
+            return replace(base, algorithm="random", source=rule, unread=(*base.unread, missing))
+        by_key = algorithm == "hash"
+        return replace(
+            base,
+            algorithm=algorithm,
+            sticky=_stays(number(said.get("cookie_ttl_s"))) if by_key else 0.0,
+            slow_start=(number(said.get("slow_start_s")) or 0.0)
+            if algorithm in ("round_robin", "two_draws") else 0.0,
+            facts=(*base.facts, *(("client.session_s",) if by_key else ())),
+            source=rule,
+        )  # fmt: skip
+    return base
 
 
 def _replicas(callers: Iterable[str], links: Links) -> int:
