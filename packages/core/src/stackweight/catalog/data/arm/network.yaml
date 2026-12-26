@@ -285,6 +285,40 @@ types:
           name: name
           fqdns: properties.backendAddresses.*.fqdn
           ip_addresses: properties.backendAddresses.*.ipAddress
+      http_listener:
+        each: properties.httpListeners
+        object:
+          name: name
+          frontend_port_name: properties.frontendPort.id
+          protocol: properties.protocol
+          host_name: properties.hostName
+          host_names: properties.hostNames
+      request_routing_rule:
+        each: properties.requestRoutingRules
+        object:
+          name: name
+          priority: properties.priority
+          rule_type: properties.ruleType
+          http_listener_name: properties.httpListener.id
+          backend_address_pool_name: properties.backendAddressPool.id
+          url_path_map_name: properties.urlPathMap.id
+          redirect_configuration_name: properties.redirectConfiguration.id
+          load_distribution_policy_name: properties.loadDistributionPolicy.id
+      url_path_map:
+        each: properties.urlPathMaps
+        object:
+          name: name
+          default_backend_address_pool_name: properties.defaultBackendAddressPool.id
+          default_redirect_configuration_name: properties.defaultRedirectConfiguration.id
+          default_load_distribution_policy_name: properties.defaultLoadDistributionPolicy.id
+          path_rule:
+            each: properties.pathRules
+            object:
+              name: name
+              paths: properties.paths
+              backend_address_pool_name: properties.backendAddressPool.id
+              redirect_configuration_name: properties.redirectConfiguration.id
+              load_distribution_policy_name: properties.loadDistributionPolicy.id
       firewall_policy_id: properties.firewallPolicy.id
       waf_configuration:
         object:
@@ -544,21 +578,22 @@ types:
     type: azurerm_traffic_manager_profile
     attributes:
       traffic_routing_method: properties.trafficRoutingMethod
+      dns_config: {object: {relative_name: properties.dnsConfig.relativeName, ttl: properties.dnsConfig.ttl}}
       profile_status: properties.profileStatus
       traffic_view_enabled: {from: properties.trafficViewEnrollmentStatus, values: {Enabled: true, Disabled: false}}
-      monitor_config: {object: {protocol: properties.monitorConfig.protocol, port: properties.monitorConfig.port, interval_in_seconds: properties.monitorConfig.intervalInSeconds}}
+      monitor_config: {object: {protocol: properties.monitorConfig.protocol, port: properties.monitorConfig.port, interval_in_seconds: properties.monitorConfig.intervalInSeconds, timeout_in_seconds: properties.monitorConfig.timeoutInSeconds, tolerated_number_of_failures: properties.monitorConfig.toleratedNumberOfFailures}}
   Microsoft.Network/trafficManagerProfiles/azureEndpoints:
     docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.network/trafficmanagerprofiles/azureendpoints
     type: azurerm_traffic_manager_azure_endpoint
-    attributes: {profile_id: _.parent, target_resource_id: properties.targetResourceId, weight: properties.weight}
+    attributes: {profile_id: _.parent, target_resource_id: properties.targetResourceId, weight: properties.weight, priority: properties.priority}
   Microsoft.Network/trafficManagerProfiles/externalEndpoints:
     docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.network/trafficmanagerprofiles/externalendpoints
     type: azurerm_traffic_manager_external_endpoint
-    attributes: {profile_id: _.parent, target: properties.target, weight: properties.weight}
+    attributes: {profile_id: _.parent, target: properties.target, weight: properties.weight, priority: properties.priority}
   Microsoft.Network/trafficManagerProfiles/nestedEndpoints:
     docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.network/trafficmanagerprofiles/nestedendpoints
     type: azurerm_traffic_manager_nested_endpoint
-    attributes: {profile_id: _.parent, target_resource_id: properties.targetResourceId, weight: properties.weight}
+    attributes: {profile_id: _.parent, target_resource_id: properties.targetResourceId, weight: properties.weight, priority: properties.priority}
   Microsoft.Network/ddosProtectionPlans:
     docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.network/ddosprotectionplans
     type: azurerm_network_ddos_protection_plan
@@ -599,6 +634,7 @@ types:
       cdn_frontdoor_endpoint_id: _.parent
       cdn_frontdoor_origin_group_id: properties.originGroup.id
       patterns_to_match: properties.patternsToMatch
+      cdn_frontdoor_custom_domain_ids: properties.customDomains.*.id
       supported_protocols: properties.supportedProtocols
       forwarding_protocol: properties.forwardingProtocol
   Microsoft.Cdn/profiles/originGroups:
@@ -611,6 +647,9 @@ types:
     attributes:
       cdn_frontdoor_origin_group_id: _.parent
       host_name: properties.hostName
+      enabled: {from: properties.enabledState, values: {Enabled: true, Disabled: false}}
+      priority: properties.priority
+      weight: {from: properties.weight, default: 50}
       http_port: properties.httpPort
       https_port: properties.httpsPort
       private_link: {object: {private_link_target_id: properties.sharedPrivateLinkResource.privateLink.id}}

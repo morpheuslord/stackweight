@@ -111,6 +111,97 @@ function WayIn({
   );
 }
 
+/** The groups that the rules in the code send this request to, with the share of each. */
+function Routes({
+  request,
+  view,
+  answers,
+  onSelect,
+}: {
+  request: RequestPath;
+  view: GraphView;
+  answers: { to: string; mean_ms: number | null; p95_ms: number | null }[];
+  onSelect: (address: string) => void;
+}) {
+  const routes = request.routes ?? [];
+  if (!routes.length) return null;
+  const several = routes.length > 1;
+  return (
+    <table className="mt-4 w-full text-caption">
+      <caption className="mb-1 text-left text-micro font-medium text-ink-3">
+        Where the rules in the code send it
+      </caption>
+      <thead>
+        <tr className="border-b border-line-strong text-left text-micro text-ink-3">
+          <th scope="col" className="py-1.5 pr-2 font-medium">
+            Handled by
+          </th>
+          <th scope="col" className="py-1.5 pr-2 text-right font-medium">
+            Share
+          </th>
+          {several ? (
+            <th scope="col" className="py-1.5 pr-2 text-right font-medium">
+              95% within
+            </th>
+          ) : null}
+          <th scope="col" className="py-1.5 pr-2 text-right font-medium">
+            $/month
+          </th>
+          <th scope="col" className="py-1.5 font-medium">
+            Rule
+          </th>
+        </tr>
+      </thead>
+      <tbody>
+        {routes.map((way) => {
+          const p95 = answers.find((a) => way.at.some((x) => a.to === x || x.startsWith(a.to)));
+          const note = way.is_copy
+            ? "a copy, nobody waits for it"
+            : way.standby
+              ? "only when another group fails"
+              : null;
+          return (
+            <tr
+              key={`${way.at.join()}|${way.missing ?? ""}|${String(way.is_copy)}`}
+              className="border-b border-line align-top"
+            >
+              <th scope="row" className="py-1.5 pr-2 text-left font-normal">
+                {way.answered ? (
+                  <span>{`the balancer itself: ${way.answered}`}</span>
+                ) : way.missing ? (
+                  <span className="font-medium text-warn">{`nothing is registered with ${way.missing}`}</span>
+                ) : (
+                  <Resource
+                    view={view}
+                    addresses={way.at}
+                    onSelect={onSelect}
+                    className="block max-w-full font-medium"
+                  />
+                )}
+                {note ? <span className="block text-ink-3">{note}</span> : null}
+              </th>
+              <td className="tnum py-1.5 pr-2 text-right text-ink">{percent(way.share)}</td>
+              {several ? (
+                <td className="tnum py-1.5 pr-2 text-right text-ink-2">
+                  {p95?.p95_ms != null ? duration(p95.p95_ms) : "-"}
+                </td>
+              ) : null}
+              <td className="tnum py-1.5 pr-2 text-right text-ink">{usd(way.monthly)}</td>
+              <td className="py-1.5 text-ink-2">
+                {way.rules.map((r) => (
+                  <span key={`${r.source}|${r.label}`} className="block" title={r.source}>
+                    {`${r.source}, ${r.label}`}
+                  </span>
+                ))}
+              </td>
+            </tr>
+          );
+        })}
+      </tbody>
+    </table>
+  );
+}
+
 function StepBar({ step, span }: { step: RequestStep; span: number }) {
   const left = (step.starts_ms / span) * 100;
   const width = Math.max(0.6, (step.time_ms / span) * 100);
@@ -207,6 +298,15 @@ function Drawing({
         {peak ? ` ${peak}.` : ""}
       </p>
       <WayIn request={request} view={view} evaluation={evaluation} onSelect={onSelect} />
+      <Routes
+        request={request}
+        view={view}
+        answers={
+          evaluation.load.latency?.find((l) => l.action === request.action && l.load === "average")
+            ?.routes ?? []
+        }
+        onSelect={onSelect}
+      />
       <table className="mt-4 w-full table-fixed text-caption">
         <caption className="sr-only">
           Steps of {humanise(request.action)}, in order, with their time, data and cost

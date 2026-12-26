@@ -53,6 +53,7 @@ class _Builder(Limits):
             doc = self.defs.doc.actions[name]
             action = ActionModel(name, self.rates[name], doc.runs_on is None)
             action.together = self._together(name)
+            action.part = self.defs.parts.get(name)
             action.handler = self.first_pool(handled[name])
             messages = frozenset(
                 a

@@ -1265,7 +1265,7 @@
     },
     "RequestDef": {
       "additionalProperties": false,
-      "description": "What one request does, from the client and back.\n\nAttributes:\n    path: What the request passes through before it is handled, from the client inwards\n        (a CDN, a load balancer). Empty when clients reach the handler directly.\n    at: Where it is handled. Not given for an action with ``runs_on``, which is handled\n        there.\n    body: Bytes the client sends.\n    reply: Bytes sent back to the client.\n    memory: Memory the handler holds for one request while it runs.\n    steps: What the handler does, in order.",
+      "description": "What one request does, from the client and back.\n\nAttributes:\n    path: What the request passes through before it is handled, from the client inwards\n        (a CDN, a load balancer). Empty when clients reach the handler directly.\n    at: Where it is handled. Not given for an action with ``runs_on``, which is handled\n        there.\n    url: What it asks for, such as ``GET /api/cart`` or ``https://shop.example.com/``, in\n        place of ``at``: the rules of the load balancers in the code say what it passes, who\n        handles it and in which shares. With ``path``, the balancer it comes in at.\n    headers: Headers of the request that the rules may look at, with ``url``.\n    body: Bytes the client sends.\n    reply: Bytes sent back to the client.\n    memory: Memory the handler holds for one request while it runs.\n    steps: What the handler does, in order.",
       "properties": {
         "at": {
           "anyOf": [
@@ -1281,6 +1281,14 @@
         "body": {
           "$ref": "#/$defs/Bytes",
           "default": 0.0
+        },
+        "headers": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "maxProperties": 50,
+          "title": "Headers",
+          "type": "object"
         },
         "memory": {
           "anyOf": [
@@ -1313,6 +1321,20 @@
           "minItems": 1,
           "title": "Steps",
           "type": "array"
+        },
+        "url": {
+          "anyOf": [
+            {
+              "maxLength": 2048,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Url"
         }
       },
       "required": [

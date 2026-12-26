@@ -32,6 +32,12 @@ types:
               origin_protocol_policy: CustomOriginConfig.OriginProtocolPolicy
               origin_ssl_protocols: CustomOriginConfig.OriginSSLProtocols
           vpc_origin_config: {object: {vpc_origin_id: VpcOriginConfig.VpcOriginId}}
+      origin_group:
+        each: DistributionConfig.OriginGroups.Items
+        object:
+          origin_id: Id
+          failover_criteria: {object: {status_codes: FailoverCriteria.StatusCodes.Items}}
+          member: {each: Members.Items, object: {origin_id: OriginId}}
       default_cache_behavior:
         object:
           target_origin_id: DistributionConfig.DefaultCacheBehavior.TargetOriginId
@@ -99,7 +105,11 @@ types:
       type: Type
       ttl: {from: TTL, as: number}
       records: ResourceRecords
-      alias: {object: {name: AliasTarget.DNSName, zone_id: AliasTarget.HostedZoneId}}
+      alias:
+        object:
+          name: AliasTarget.DNSName
+          zone_id: AliasTarget.HostedZoneId
+          evaluate_target_health: {from: AliasTarget.EvaluateTargetHealth, as: bool}
       health_check_id: HealthCheckId
       set_identifier: SetIdentifier
       latency_routing_policy: {object: {region: Region}}
@@ -129,6 +139,7 @@ types:
       type: HealthCheckConfig.Type
       fqdn: HealthCheckConfig.FullyQualifiedDomainName
       request_interval: {from: HealthCheckConfig.RequestInterval, as: number}
+      failure_threshold: {from: HealthCheckConfig.FailureThreshold, as: number}
       measure_latency: {from: HealthCheckConfig.MeasureLatency, as: bool}
       tags: {tags: HealthCheckTags}
   AWS::Route53Resolver::ResolverEndpoint:
@@ -212,14 +223,22 @@ types:
   AWS::GlobalAccelerator::Listener:
     docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-globalaccelerator-listener.html
     type: aws_globalaccelerator_listener
-    attributes: {accelerator_arn: AcceleratorArn, protocol: Protocol}
+    attributes:
+      accelerator_arn: AcceleratorArn
+      protocol: Protocol
+      port_range:
+        each: PortRanges
+        object: {from_port: {from: FromPort, as: number}, to_port: {from: ToPort, as: number}}
   AWS::GlobalAccelerator::EndpointGroup:
     docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-globalaccelerator-endpointgroup.html
     type: aws_globalaccelerator_endpoint_group
     attributes:
       listener_arn: ListenerArn
       endpoint_group_region: EndpointGroupRegion
-      endpoint_configuration: {each: EndpointConfigurations, object: {endpoint_id: EndpointId}}
+      traffic_dial_percentage: {from: TrafficDialPercentage, as: number}
+      endpoint_configuration:
+        each: EndpointConfigurations
+        object: {endpoint_id: EndpointId, weight: {from: Weight, as: number}}
   AWS::Shield::Protection:
     docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-shield-protection.html
     type: aws_shield_protection

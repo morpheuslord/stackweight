@@ -1516,6 +1516,11 @@
      "source": "code",
      "value": [
       {
+       "fixed_response": [
+        {
+         "status_code": "404"
+        }
+       ],
        "type": "fixed-response"
       }
      ]

@@ -1,14 +1,16 @@
 """What the system tells about a load definition that nobody has to write down.
 
-Two things are read from the code before the load is worked out:
+Three things are read from the code before the load is worked out:
 
+- who answers a request and in which shares: the rules of the load balancers
+  (:mod:`stackweight.load.routes`);
 - what starts what: an event source that reads a queue, a bucket that notifies a function, a
   topic with subscribers, a schedule. An action that has no rate and runs on what is started
   that way gets its work from the actions that put it there;
 - how far a call goes: a step that uses something in another region or another cloud waits for
   the network as well (:mod:`stackweight.graph.distance`).
 
-:func:`fitted` returns the definition with both filled in. It changes nothing that is written.
+:func:`fitted` returns the definition with all of it filled in. It changes nothing that is written.
 """
 
 from __future__ import annotations
@@ -24,6 +26,7 @@ from stackweight.graph.distance import RoundTrip, round_trip
 from stackweight.load.definitions import CompiledDefinitions, compile_definitions
 from stackweight.load.handoff import Fit, HandOff
 from stackweight.load.operations import Operation
+from stackweight.load.routes import routes_of
 from stackweight.load.schedules import runs_per_second
 from stackweight.load.targets import resolve_target
 from stackweight.models.graph import EdgeKind
@@ -299,6 +302,10 @@ def fitted(defs: CompiledDefinitions, graph: StackGraph) -> CompiledDefinitions:
         defs: The compiled definitions, as written.
         graph: The graph they are used on.
     """
+    routed = routes_of(defs, graph)
+    if routed.routes or routed.weights or routed.notes:
+        fit = Fit(routes=routed.routes, weights=routed.weights, notes=tuple(routed.notes))
+        defs = _with_fit(defs, fit)
     inferred = _inferred(defs, graph)
     delays = _delays(defs, graph)
     clouds = _service_places(defs)
@@ -312,10 +319,12 @@ def fitted(defs: CompiledDefinitions, graph: StackGraph) -> CompiledDefinitions:
             why[handoff.source, handoff.target] = trip.reason
     if not inferred and not delays and not far:
         return defs
-    fit = Fit(delays=delays, inferred=tuple(inferred), far=far, why=why)
-    if fit == defs.fit:
-        return defs
-    data = defs.doc.model_dump_json(exclude_unset=True, by_alias=True)
+    fit = replace(defs.fit, delays=delays, inferred=tuple(inferred), far=far, why=why)
+    return defs if fit == defs.fit else _with_fit(defs, fit)
+
+
+def _with_fit(defs: CompiledDefinitions, fit: Fit) -> CompiledDefinitions:
+    data = defs.original.model_dump_json(exclude_unset=True, by_alias=True)
     return replace(compile_definitions(data, fit=fit), source=defs.source)
 
 

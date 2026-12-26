@@ -45,6 +45,8 @@ from stackweight.load.division import (
 from stackweight.load.drivers import resolve_peak_factor
 from stackweight.load.engine import LoadEngine, LoadResult, stored_bytes
 from stackweight.load.fitting import fitted, places
+from stackweight.load.joined import joined_load
+from stackweight.load.parts import with_part_shapes
 from stackweight.load.rename import rename_targets
 from stackweight.load.requests import request_costs
 from stackweight.load.sweep import Sweep, run_sweep, sweep_scales
@@ -383,6 +385,8 @@ class Evaluator:
                     _stage(step, "sweep"),
                     on_partial_sweep,
                 )
+        if load is not None and definitions is not None:
+            load = joined_load(load, definitions)
         digest = input_hash(whole, scenario, source, estimate.snapshot_ids, usage)
         return Evaluation(
             estimate=estimate,
@@ -428,6 +432,9 @@ class Evaluator:
             load = self._load.evaluate(
                 graph, definitions, scenario.load_inputs, excluded, with_saturation=False
             )
+            joined = joined_load(load, definitions)
+        else:
+            joined = None
         estimate = self._estimate.estimate(
             graph,
             merge_usage(load.usage_map() if load is not None else {}, usage),
@@ -438,7 +445,7 @@ class Evaluator:
             context=usage_context(scenario, definitions, graph, usage),
             offers=False,
         )
-        return Measure(graph, estimate, load)
+        return Measure(graph, estimate, joined)
 
     @property
     def catalog(self) -> Catalog:
@@ -552,9 +559,12 @@ class Evaluator:
         profile = inputs.load_profile or doc.load_profile
         if profile is None:
             return None
-        for name in sorted(profile.per_action.keys() - doc.actions.keys()):
+        for name in sorted(profile.per_action.keys() - definitions.original.actions.keys()):
+            if name in doc.actions:
+                continue
             msg = f"load_profile.per_action.{name}: no action named {name!r}"
             raise ScenarioError(msg)
+        profile = with_part_shapes(profile, definitions.fit.routes)
         model = self._load.model(
             graph,
             definitions,

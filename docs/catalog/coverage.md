@@ -20,7 +20,7 @@ Do not edit it by hand.
 | Redis Cloud | 3 | 13 | 0 | 0 |
 | Snowflake | 2 | 33 | 0 | 0 |
 | Databricks | 3 | 34 | 0 | 0 |
-| Kubernetes | 1 | 41 | 0 | 0 |
+| Kubernetes | 1 | 45 | 0 | 0 |
 | Outside services | 1 | 0 | 0 | 0 |
 
 ## AWS
@@ -3934,6 +3934,7 @@ Free types (no charge of their own):
 - `kubernetes_address_pool`
 - `kubernetes_annotations`
 - `kubernetes_api_service`
+- `kubernetes_canary`
 - `kubernetes_certificate_signing_request`
 - `kubernetes_cluster_role`
 - `kubernetes_cluster_role_binding`
@@ -3941,6 +3942,7 @@ Free types (no charge of their own):
 - `kubernetes_config_map_v1_data`
 - `kubernetes_csi_driver`
 - `kubernetes_default_service_account`
+- `kubernetes_destination_rule`
 - `kubernetes_endpoint_slice`
 - `kubernetes_endpoints`
 - `kubernetes_env`
@@ -3970,8 +3972,10 @@ Free types (no charge of their own):
 - `kubernetes_service_account`
 - `kubernetes_storage_class`
 - `kubernetes_token_request`
+- `kubernetes_traffic_split`
 - `kubernetes_validating_webhook_configuration`
 - `kubernetes_vertical_pod_autoscaler`
+- `kubernetes_virtual_service`
 
 ## Outside services
 

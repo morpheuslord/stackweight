@@ -240,6 +240,7 @@ types:
         object:
           type: Type
           target_group_arn: TargetGroupArn
+          fixed_response: {object: {status_code: FixedResponseConfig.StatusCode}}
           forward:
             object:
               target_group:
@@ -256,6 +257,7 @@ types:
         object:
           type: Type
           target_group_arn: TargetGroupArn
+          fixed_response: {object: {status_code: FixedResponseConfig.StatusCode}}
           forward:
             object:
               target_group:
@@ -267,6 +269,10 @@ types:
           field: Field
           path_pattern: {object: {values: [PathPatternConfig.Values, Values]}}
           host_header: {object: {values: HostHeaderConfig.Values}}
+          http_request_method: {object: {values: HttpRequestMethodConfig.Values}}
+          http_header: {object: {http_header_name: HttpHeaderConfig.HttpHeaderName, values: HttpHeaderConfig.Values}}
+          query_string: {each: QueryStringConfig.Values, object: {key: Key, value: Value}}
+          source_ip: {object: {values: SourceIpConfig.Values}}
   AWS::ElasticLoadBalancing::LoadBalancer:
     docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-properties-ec2-elb.html
     type: aws_elb

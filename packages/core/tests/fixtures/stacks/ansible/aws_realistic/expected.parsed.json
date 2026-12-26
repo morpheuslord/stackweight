@@ -1595,6 +1595,32 @@
             "shop.example.com"
           ]
         },
+        "cache_behaviors": {
+          "origin": {
+            "file": "edge.yml",
+            "line": 48
+          },
+          "reason": null,
+          "source": "code",
+          "value": [
+            {
+              "allowed_methods": {
+                "cached_methods": [
+                  "GET",
+                  "HEAD"
+                ],
+                "items": [
+                  "GET",
+                  "HEAD"
+                ]
+              },
+              "cache_policy_id": "658327ea-f89d-4fab-a63d-7e88639e58f6",
+              "path_pattern": "/media/*",
+              "target_origin_id": "media",
+              "viewer_protocol_policy": "redirect-to-https"
+            }
+          ]
+        },
         "default_cache_behavior": {
           "origin": {
             "file": "edge.yml",

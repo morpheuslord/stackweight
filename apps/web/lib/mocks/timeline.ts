@@ -79,6 +79,7 @@ export function timelineMock(e: Evaluation, p: LoadProfile | null | undefined): 
       attempts_per_s: m.map((x) => round(rate * x, 1)),
       served_per_s: m.map((x, k) => round(rate * x * (1 - (lost[k] ?? 0)), 1)),
       error_rate: lost.map((x) => round(x)),
+      routes: [],
       mean_ms: mean,
       p50_ms: mean.map((x) => round(x * 0.8, 1)),
       p95_ms: mean.map((x) => round(x * 2.6, 1)),
@@ -253,6 +254,7 @@ export function latencyMock(load: Evaluation["load"]): NonNullable<Evaluation["l
           { name: "api", work_ms: idle * 0.4, queue_ms: 0, share: 0.36 },
         ],
         limited_by: full ? ["writes per second of db primary"] : [],
+        routes: [],
         complete: true,
       };
     }),

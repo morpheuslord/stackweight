@@ -51,6 +51,15 @@ simulation of every request gives, and brings the result to pull requests and al
 - Value files that are not in use are named, with what they would change about the number of instances and
   about scaling. A finding that says "Nothing adds instances" names the file that would.
 - `--values` and `-f` are other names for `--var-file`.
+- Requests by url. An action can say `url: GET /api/cart` in place of naming its servers, and the rules
+  in the code say who answers: load balancers, API routes, CDN behaviours, URL maps, Application Gateway,
+  Front Door, weighted and failover records, Ingress, Gateway API, Istio and canary releases. Each group
+  gets its share and has its own queues, scaling and cost; the response time is that of the mix. Mirrored
+  requests load their group, and a group that fails gives its share away only where the platform does
+  that. The Requests view and the load flow show the rule and the share. See [Requests by
+  url](https://morpheuslord.github.io/stackweight/definitions/#requests-by-url).
+- A relation's `then` without a `split`, and an action with several groups in `at`, are divided by the
+  weights of the balancer before them instead of evenly.
 - `runtime.batch`: workers that take several messages from a queue at once and work on them one after
   the other, finished one by one or all together. A message then waits behind the others of its batch,
   which the load model counts. The batch size of a Lambda event source mapping is read from the code.

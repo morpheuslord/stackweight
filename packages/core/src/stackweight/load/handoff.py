@@ -17,6 +17,7 @@ from dataclasses import dataclass, field
 from typing import Final
 
 from stackweight.load.operations import Operation
+from stackweight.load.parts import Part
 from stackweight.load.schema import ActionDef, DefinitionDoc
 from stackweight.load.targets import target_key
 from stackweight.load.targets_schema import SelectorDef, Target
@@ -27,6 +28,7 @@ __all__ = [
     "Call",
     "Fit",
     "HandOff",
+    "HopWeights",
     "chains",
     "declared_handoffs",
     "is_carrier",
@@ -88,6 +90,14 @@ class HandOff:
 
 
 @dataclass(frozen=True, slots=True)
+class HopWeights:
+    """The shares a balancer's rule gives the targets of a relation's hop, by address."""
+
+    weights: Mapping[str, float]
+    source: str
+
+
+@dataclass(frozen=True, slots=True)
 class Fit:
     """What the system tells about a definition: see :mod:`stackweight.load.fitting`.
 
@@ -96,12 +106,19 @@ class Fit:
         inferred: Work the code shows being handed over.
         far: Milliseconds of network between the two ends of a hand-over, by the two actions.
         why: Where each of those figures comes from.
+        routes: Where the requests of an action go, for those the code's rules decide it for.
+        weights: Shares of a relation's hop that the code gives and the definition doesn't, by
+            the relation's position and the hop's (0 for ``to``), with where they come from.
+        notes: What to tell about either, as ``(path, words)``.
     """
 
     delays: Mapping[tuple[str, int], float] = field(default_factory=dict)
     inferred: tuple[HandOff, ...] = ()
     far: Mapping[tuple[str, str], float] = field(default_factory=dict)
     why: Mapping[tuple[str, str], str] = field(default_factory=dict)
+    routes: Mapping[str, tuple[Part, ...]] = field(default_factory=dict)
+    weights: Mapping[tuple[int, int], HopWeights] = field(default_factory=dict)
+    notes: tuple[tuple[str, str], ...] = ()
 
 
 NO_FIT: Final = Fit()

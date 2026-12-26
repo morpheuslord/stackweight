@@ -25,6 +25,7 @@ __all__ = [
     "Fixed",
     "Gamma",
     "Mixed",
+    "OneOf",
     "Part",
     "Sum",
     "Transform",
@@ -253,6 +254,35 @@ class Mixed:
         if offset == 0:
             return lambda s: none + share * inner(s)
         return lambda s: none + share * (inner(s) * exp(-s * offset))
+
+
+@dataclass(frozen=True, slots=True)
+class OneOf:
+    """One of several parts, each with the share of requests that take it; they add up to 1."""
+
+    parts: tuple[tuple[float, Part], ...]
+
+    @property
+    def mean(self) -> float:
+        """The average over every request."""
+        return math.fsum(share * part.mean for share, part in self.parts)
+
+    @property
+    def variance(self) -> float:
+        """The variance over every request."""
+        square = math.fsum(s * (p.variance + p.mean * p.mean) for s, p in self.parts)
+        return max(square - self.mean**2, 0.0)
+
+    @property
+    def offset(self) -> float:
+        """The least of the parts' offsets."""
+        return min(part.offset for _, part in self.parts)
+
+    def transform(self) -> Transform | None:
+        """Return the transform of the mixture above its offset."""
+        first, exp = self.offset, cmath.exp
+        inside = [(s, p.offset - first, p.transform() or _one) for s, p in self.parts]
+        return lambda s: sum(share * exp(-s * over) * f(s) for share, over, f in inside)
 
 
 def _one(_s: complex) -> complex:

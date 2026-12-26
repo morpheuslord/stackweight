@@ -320,17 +320,20 @@ class Reader:
     def _goals(self) -> list[Problem]:
         """Find the moments the callers see, one finding for all actions that suffer at once."""
         goals, found = self.model.goals, list[Problem]()
-        kinds: list[tuple[FindingKind, Severity, str, list[list[float]], float | None]] = [
-            ("errors", "breaks", "share of requests", self.series.errors, goals.errors),
-            ("slow", "slows", "ms", self.series.p95, goals.p95),
+        # By the first group that handles it: an action that goes to several is still one.
+        actions = {a.members[0]: a for a in self.series.shown(self.model) if a.external}
+        kinds: list[tuple[FindingKind, Severity, str, int, float | None]] = [
+            ("errors", "breaks", "share of requests", 3, goals.errors),
+            ("slow", "slows", "ms", 6, goals.p95),
         ]
-        for kind, severity, unit, figures, goal in kinds:
+        for kind, severity, unit, column, goal in kinds:
             if goal is None:
                 continue
+            figures = {i: action.figures[column] for i, action in actions.items()}
             broken = {
                 i: [n for n, value in enumerate(figures[i]) if value > goal]
-                for i, action in enumerate(self.model.actions)
-                if action.external and max(figures[i], default=0.0) > goal
+                for i in actions
+                if max(figures[i], default=0.0) > goal
             }
             steps = sorted({n for each in broken.values() for n in each})
             for part in _runs(steps, self.gap):
@@ -366,7 +369,7 @@ class Reader:
         run, first = self.run, f.steps[0]
         when, long = clock(run.times[first]), span(len(f.steps) * run.step_s)
         if f.kind in ("errors", "slow"):
-            worst = self.model.actions[f.actions[0]].name
+            worst = self.model.actions[f.actions[0]].label
             more = len(f.actions) - 1
             also = f" ({more} other action{'s' if more > 1 else ''} too)" if more else ""
             if f.kind == "errors":
@@ -600,7 +603,7 @@ def find_problems(
                 message=reader.message(f),
                 worst=min(f.worst, 1e9),
                 unit=f.unit,
-                actions=sorted(model.actions[i].name for i in reader.touched(f)),
+                actions=sorted({model.actions[i].label for i in reader.touched(f)}),
                 caused_by=led_by[n],
                 fixes=(fixes or {}).get(n, []),
             )

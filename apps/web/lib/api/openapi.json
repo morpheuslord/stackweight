@@ -12589,6 +12589,14 @@
               }
             ],
             "title": "P95 High Ms"
+          },
+          "routes": {
+            "items": {
+              "$ref": "#/components/schemas/RouteLatency"
+            },
+            "type": "array",
+            "title": "Routes",
+            "default": []
           }
         },
         "additionalProperties": false,
@@ -12604,7 +12612,7 @@
           "p99_ms"
         ],
         "title": "ActionLatency",
-        "description": "How long an action takes at one level of load.\n\nAttributes:\n    action: The action.\n    load: ``average`` or ``peak``.\n    per_s: Events per second at that load.\n    idle_ms: The average when nothing else is running.\n    mean_ms: The average; None when some limit is over 100% and the time grows without\n        end.\n    p50_ms: Half of the requests are faster.\n    p95_ms: 95% are faster.\n    p99_ms: 99% are faster.\n    parts: Where the average comes from, in order.\n    limited_by: The limits over 100%, when there is no steady state.\n    complete: False when the definition does not say how long the action waits for other\n        services, so only CPU work and queueing are counted.\n    certain: False when something on its way is more than 85% busy. Then the times depend on\n        chance, and the ``low`` and ``high`` ones say how far: eight of ten measurements of\n        ten minutes should be between them.\n    mean_low_ms: The low end of the average.\n    mean_high_ms: The high end of it.\n    p95_low_ms: The low end of the 95th percentile.\n    p95_high_ms: The high end of it."
+        "description": "How long an action takes at one level of load.\n\nAttributes:\n    action: The action.\n    load: ``average`` or ``peak``.\n    per_s: Events per second at that load.\n    idle_ms: The average when nothing else is running.\n    mean_ms: The average; None when some limit is over 100% and the time grows without\n        end.\n    p50_ms: Half of the requests are faster.\n    p95_ms: 95% are faster.\n    p99_ms: 99% are faster.\n    parts: Where the average comes from, in order.\n    limited_by: The limits over 100%, when there is no steady state.\n    complete: False when the definition does not say how long the action waits for other\n        services, so only CPU work and queueing are counted.\n    certain: False when something on its way is more than 85% busy. Then the times depend on\n        chance, and the ``low`` and ``high`` ones say how far: eight of ten measurements of\n        ten minutes should be between them.\n    mean_low_ms: The low end of the average.\n    mean_high_ms: The high end of it.\n    p95_low_ms: The low end of the 95th percentile.\n    p95_high_ms: The high end of it.\n    routes: The same by group, when the requests go to several."
       },
       "ActionSeries": {
         "properties": {
@@ -12700,6 +12708,14 @@
               }
             ],
             "title": "P95 High Ms"
+          },
+          "routes": {
+            "items": {
+              "$ref": "#/components/schemas/RouteSeries"
+            },
+            "type": "array",
+            "title": "Routes",
+            "default": []
           }
         },
         "additionalProperties": false,
@@ -12716,7 +12732,7 @@
           "p99_ms"
         ],
         "title": "ActionSeries",
-        "description": "One action over time.\n\nAttributes:\n    action: The action.\n    external: Whether clients wait for it; False for work from a queue or a schedule.\n    offered_per_s: Events a second that clients or jobs start.\n    attempts_per_s: The same with every retry.\n    served_per_s: Events a second that succeed.\n    error_rate: Share of the events that fail after every retry.\n    mean_ms: Average response time.\n    p50_ms: Half of the requests are faster.\n    p95_ms: 95% are faster.\n    p99_ms: 99% are faster.\n    p95_low_ms: The low end of the 95th percentile, where something on the action's way is more\n        than 85% busy and chance decides; the same figure elsewhere. None when that never\n        happens.\n    p95_high_ms: The high end of it."
+        "description": "One action over time.\n\nAttributes:\n    action: The action.\n    external: Whether clients wait for it; False for work from a queue or a schedule.\n    offered_per_s: Events a second that clients or jobs start.\n    attempts_per_s: The same with every retry.\n    served_per_s: Events a second that succeed.\n    error_rate: Share of the events that fail after every retry.\n    mean_ms: Average response time.\n    p50_ms: Half of the requests are faster.\n    p95_ms: 95% are faster.\n    p99_ms: 99% are faster.\n    p95_low_ms: The low end of the 95th percentile, where something on the action's way is more\n        than 85% busy and chance decides; the same figure elsewhere. None when that never\n        happens.\n    p95_high_ms: The high end of it.\n    routes: Who gets how many of its requests, when several groups do."
       },
       "Address": {
         "type": "string",
@@ -20008,6 +20024,39 @@
         "title": "Hop",
         "description": "Traffic moving from one end to another along the relations, summed over relations.\n\n``source`` is ``internet`` where a relation's units start outside the stack; ``target``\nis ``internet`` where a relation with only ``via`` sends them out through the via\nresource. A ``via`` resource is a hop of its own (source to via, then via onwards).\n\nAttributes:\n    source: Where the units come from: an address or ``internet``.\n    target: Where they go: an address or ``internet``.\n    operation: The operation.\n    unit: The operation's unit: ``ops/s``, ``B/s`` or ``ms/s`` for rates, ``MB`` or\n        ``connections`` for concurrency operations.\n    per_s_avg: The amount moving along the hop at average load, in ``unit``.\n    by_action: Each action's share of ``per_s_avg``."
       },
+      "HopShare": {
+        "properties": {
+          "relation": {
+            "type": "integer",
+            "title": "Relation"
+          },
+          "hop": {
+            "type": "integer",
+            "title": "Hop"
+          },
+          "source": {
+            "type": "string",
+            "title": "Source"
+          },
+          "shares": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "type": "object",
+            "title": "Shares"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "relation",
+          "hop",
+          "source",
+          "shares"
+        ],
+        "title": "HopShare",
+        "description": "The shares of a relation's hop that the definition leaves out and a rule gives.\n\nAttributes:\n    relation: The relation's position in ``relations``.\n    hop: The hop's position, 1 for the first ``then``.\n    source: The rule.\n    shares: The share of each address."
+      },
       "InstanceOrgOut": {
         "properties": {
           "id": {
@@ -21908,6 +21957,14 @@
             "type": "array",
             "title": "Limits",
             "default": []
+          },
+          "hop_shares": {
+            "items": {
+              "$ref": "#/components/schemas/HopShare"
+            },
+            "type": "array",
+            "title": "Hop Shares",
+            "default": []
           }
         },
         "additionalProperties": false,
@@ -21922,7 +21979,7 @@
           "diagnostics"
         ],
         "title": "LoadResult",
-        "description": "Everything the load engine produces for one scenario.\n\nAttributes:\n    routing: Demand, flows, edges and unserved demand.\n    utilisation: Demand against capacity per pair.\n    bottlenecks: Assessable pairs ranked by peak utilisation.\n    division: Operations per second per action and resource.\n    usage: Monthly usage per address for the estimate engine.\n    trace: Every trace node, by id.\n    diagnostics: Warnings from validation against the graph and from routing.\n    requests: What one request of each action does, step by step, for actions that have\n        a ``request``.\n    handoffs: Work the actions hand to each other, in the order it moves.\n    places: The cloud and region of what the load uses, when it is in more than one.\n    platforms: What moves between platforms in a month and what it costs, filled by the\n        evaluator once the estimate is known.\n    time_of_day: Hourly series, when the inputs or the definitions carry a time profile.\n    latency: How long each action takes at average and at peak load, queueing included\n        (see :mod:`stackweight.timeline.steady`).\n    limits: Every limit the load meets, the one that is full first at the top."
+        "description": "Everything the load engine produces for one scenario.\n\nAttributes:\n    routing: Demand, flows, edges and unserved demand.\n    utilisation: Demand against capacity per pair.\n    bottlenecks: Assessable pairs ranked by peak utilisation.\n    division: Operations per second per action and resource.\n    usage: Monthly usage per address for the estimate engine.\n    trace: Every trace node, by id.\n    diagnostics: Warnings from validation against the graph and from routing.\n    requests: What one request of each action does, step by step, for actions that have\n        a ``request``.\n    handoffs: Work the actions hand to each other, in the order it moves.\n    places: The cloud and region of what the load uses, when it is in more than one.\n    platforms: What moves between platforms in a month and what it costs, filled by the\n        evaluator once the estimate is known.\n    time_of_day: Hourly series, when the inputs or the definitions carry a time profile.\n    latency: How long each action takes at average and at peak load, queueing included\n        (see :mod:`stackweight.timeline.steady`).\n    limits: Every limit the load meets, the one that is full first at the top.\n    hop_shares: Shares of relations' hops that come from the code's balancers."
       },
       "LoadScene": {
         "properties": {
@@ -24774,6 +24831,13 @@
             },
             "type": "array",
             "title": "Unpriced"
+          },
+          "routes": {
+            "items": {
+              "$ref": "#/components/schemas/RouteTrace"
+            },
+            "type": "array",
+            "title": "Routes"
           }
         },
         "additionalProperties": false,
@@ -24793,7 +24857,7 @@
           "steps"
         ],
         "title": "RequestTrace",
-        "description": "One action's request, from arrival to reply.\n\nAttributes:\n    action: The action.\n    per_s_avg: Requests per second at average load.\n    inside: The work starts inside the stack instead of with a client.\n    path: The addresses it passes through first, one list per hop.\n    at: The addresses that handle it.\n    body_bytes: Bytes the client sends.\n    reply_bytes: Bytes sent back to the client.\n    handler_ms: Average time from arrival to reply at the handler.\n    compute_ms: Average CPU time of it at the handler; the rest is waiting.\n    pulled_bytes: Average bytes the steps bring back per request.\n    pushed_bytes: Average bytes the steps send out per request.\n    steps: The steps in order.\n    path_usd_per_month: The action's part of the cost of what the request passes through.\n    handler_usd_per_month: Its part of the cost of what handles it.\n    usd_per_month: The whole monthly cost of the action, on every resource it uses.\n    usd_per_million: That cost per million requests.\n    unpriced: What the request uses that has a part with no known price, so the costs\n        leave it out."
+        "description": "One action's request, from arrival to reply.\n\nAttributes:\n    action: The action.\n    per_s_avg: Requests per second at average load.\n    inside: The work starts inside the stack instead of with a client.\n    path: The addresses it passes through first, one list per hop.\n    at: The addresses that handle it.\n    body_bytes: Bytes the client sends.\n    reply_bytes: Bytes sent back to the client.\n    handler_ms: Average time from arrival to reply at the handler.\n    compute_ms: Average CPU time of it at the handler; the rest is waiting.\n    pulled_bytes: Average bytes the steps bring back per request.\n    pushed_bytes: Average bytes the steps send out per request.\n    steps: The steps in order.\n    path_usd_per_month: The action's part of the cost of what the request passes through.\n    handler_usd_per_month: Its part of the cost of what handles it.\n    usd_per_month: The whole monthly cost of the action, on every resource it uses.\n    usd_per_million: That cost per million requests.\n    unpriced: What the request uses that has a part with no known price, so the costs\n        leave it out.\n    routes: Where the requests go and which rule sends them there, when the code says it."
       },
       "Resource-Input": {
         "properties": {
@@ -25407,6 +25471,217 @@
         ],
         "title": "RolePermission",
         "description": "What a compute resource may do through its role.\n\nAttributes:\n    holder: The compute resource.\n    role: The role, service account or binding that gives it.\n    effect: ``allow`` or ``deny``.\n    actions: Actions as the policy names them, such as ``s3:GetObject``.\n    targets: Resources of the stack the statement covers.\n    resource: The resource text of the statement when it is not a resource of the stack.\n    known: ``False`` when the policy's text could not be read; ``actions`` is then empty.\n    policy: Where the statement comes from."
+      },
+      "RouteLatency": {
+        "properties": {
+          "to": {
+            "type": "string",
+            "title": "To"
+          },
+          "share": {
+            "type": "number",
+            "title": "Share"
+          },
+          "mean_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mean Ms"
+          },
+          "p95_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "P95 Ms"
+          },
+          "is_copy": {
+            "type": "boolean",
+            "title": "Is Copy",
+            "default": false
+          },
+          "limited_by": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Limited By",
+            "default": []
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "to",
+          "share",
+          "mean_ms",
+          "p95_ms"
+        ],
+        "title": "RouteLatency",
+        "description": "How long the requests take that go to one of an action's groups.\n\nAttributes:\n    to: What handles them.\n    share: The part of the action's requests that goes there.\n    mean_ms: Their average; None when some limit on the way is over 100%.\n    p95_ms: 95% of them are faster.\n    is_copy: They are copies, whose answers nobody waits for.\n    limited_by: The limits over 100%."
+      },
+      "RouteRule": {
+        "properties": {
+          "source": {
+            "type": "string",
+            "title": "Source"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "source",
+          "label"
+        ],
+        "title": "RouteRule",
+        "description": "A rule that sent a request on.\n\nAttributes:\n    source: The resource that has it.\n    label: Which of its rules, such as ``priority 10`` or ``default action``."
+      },
+      "RouteSeries": {
+        "properties": {
+          "to": {
+            "type": "string",
+            "title": "To"
+          },
+          "is_copy": {
+            "type": "boolean",
+            "title": "Is Copy",
+            "default": false
+          },
+          "attempts_per_s": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array",
+            "title": "Attempts Per S"
+          },
+          "error_rate": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array",
+            "title": "Error Rate"
+          },
+          "p95_ms": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array",
+            "title": "P95 Ms"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "to",
+          "attempts_per_s",
+          "error_rate",
+          "p95_ms"
+        ],
+        "title": "RouteSeries",
+        "description": "The requests of an action that go to one of its groups, over time.\n\nAttributes:\n    to: What handles them.\n    is_copy: They are copies, whose answers nobody waits for.\n    attempts_per_s: How many come a second, retries included.\n    error_rate: Share of them that fail.\n    p95_ms: 95% of their answers are faster."
+      },
+      "RouteTrace": {
+        "properties": {
+          "path": {
+            "items": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "type": "array",
+            "title": "Path"
+          },
+          "at": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "At"
+          },
+          "share": {
+            "type": "number",
+            "title": "Share"
+          },
+          "per_s_avg": {
+            "type": "number",
+            "title": "Per S Avg"
+          },
+          "rules": {
+            "items": {
+              "$ref": "#/components/schemas/RouteRule"
+            },
+            "type": "array",
+            "title": "Rules"
+          },
+          "is_copy": {
+            "type": "boolean",
+            "title": "Is Copy",
+            "default": false
+          },
+          "standby": {
+            "type": "boolean",
+            "title": "Standby",
+            "default": false
+          },
+          "answered": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answered"
+          },
+          "missing": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Missing"
+          },
+          "usd_per_month": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Usd Per Month"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "path",
+          "at",
+          "share",
+          "per_s_avg",
+          "rules"
+        ],
+        "title": "RouteTrace",
+        "description": "One way that the requests of an action take, read from the rules in the code.\n\nAttributes:\n    path: The addresses they pass, one list per hop.\n    at: The addresses that handle them.\n    share: The part of the action's requests; for copies, the part that is copied.\n    per_s_avg: Requests per second at average load.\n    rules: What sent them there, from the client inwards.\n    is_copy: They are copies of requests that another group answers.\n    standby: Nothing goes there until another group has no healthy instance.\n    answered: What the last balancer answers by itself, when no server is reached.\n    missing: Where the rule sends them when the code registers nothing there.\n    usd_per_month: Their part of the monthly cost of what they use."
       },
       "RoutingResult": {
         "properties": {

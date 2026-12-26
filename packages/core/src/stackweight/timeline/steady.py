@@ -8,18 +8,20 @@ and at peak load.
 from __future__ import annotations
 
 import math
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Final
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from stackweight.load.parts import STANDBY
 from stackweight.timeline.awaiting import reached
 from stackweight.timeline.certainty import busiest, counted_from, limits_of, on_way
-from stackweight.timeline.distribution import percentiles, time_quantiles
+from stackweight.timeline.distribution import Part, percentiles, time_quantiles
 from stackweight.timeline.infra import NODE_POOL
 from stackweight.timeline.model import LoadModel
 from stackweight.timeline.names import group_words
+from stackweight.timeline.parts import one_of, parts_of
 from stackweight.timeline.respond import distribution, leg_moments
 from stackweight.timeline.system import System
 
@@ -27,6 +29,7 @@ __all__ = [
     "ActionLatency",
     "LatencyPart",
     "LimitUse",
+    "RouteLatency",
     "Settled",
     "limits_at",
     "steady_latency",
@@ -60,6 +63,26 @@ class LatencyPart(_Model):
     share: float
 
 
+class RouteLatency(_Model):
+    """How long the requests take that go to one of an action's groups.
+
+    Attributes:
+        to: What handles them.
+        share: The part of the action's requests that goes there.
+        mean_ms: Their average; None when some limit on the way is over 100%.
+        p95_ms: 95% of them are faster.
+        is_copy: They are copies, whose answers nobody waits for.
+        limited_by: The limits over 100%.
+    """
+
+    to: str
+    share: float
+    mean_ms: float | None
+    p95_ms: float | None
+    is_copy: bool = False
+    limited_by: list[str] = []
+
+
 class ActionLatency(_Model):
     """How long an action takes at one level of load.
 
@@ -84,6 +107,7 @@ class ActionLatency(_Model):
         mean_high_ms: The high end of it.
         p95_low_ms: The low end of the 95th percentile.
         p95_high_ms: The high end of it.
+        routes: The same by group, when the requests go to several.
     """
 
     action: str
@@ -102,6 +126,7 @@ class ActionLatency(_Model):
     mean_high_ms: float | None = None
     p95_low_ms: float | None = None
     p95_high_ms: float | None = None
+    routes: list[RouteLatency] = []
 
 
 class LimitUse(_Model):
@@ -218,6 +243,7 @@ def steady_latency(
     found = settled or steady_state(model, rates)
     at = found.system.conditions()
     out: list[ActionLatency] = []
+    wholes: dict[int, Part] = {}
     for i, action in enumerate(model.actions):
         idle = found.system.at_rest[i]
         base = ActionLatency(
@@ -235,7 +261,7 @@ def steady_latency(
         if not math.isfinite(found.mean[i]):
             out.append(base)
             continue
-        whole = distribution(action, i, model.stations, at)
+        whole = wholes[i] = distribution(action, i, model.stations, at)
         p50, p95, p99 = percentiles(whole, _LEVELS)
         parts: list[LatencyPart] = []
         if action.handler >= 0:
@@ -272,7 +298,92 @@ def steady_latency(
                 low, high = limits_of(value, quiet, crowded, counted=few, tail=level is not None)
                 figures |= {f"{name}_low_ms": low, f"{name}_high_ms": high}
         out.append(base.model_copy(update={**figures, "parts": parts}))
-    return out
+    groups = parts_of(model)
+    if not groups:
+        return out
+    inside = {i: name for name, members in groups.items() for i in members}
+    joined: list[ActionLatency] = []
+    for i, entry in enumerate(out):
+        owner = inside.get(i)
+        if owner is None:
+            joined.append(entry)
+        elif groups[owner][0] == i:
+            joined.append(_joined(model, owner, groups[owner], out, wholes))
+    return joined
+
+
+def _joined(
+    model: LoadModel,
+    name: str,
+    members: Sequence[int],
+    each: Sequence[ActionLatency],
+    wholes: Mapping[int, Part],
+) -> ActionLatency:
+    """Return the response time of an action whose requests go to several groups."""
+    asked = [i for i in members if not model.actions[i].is_aside] or list(members)
+    total = math.fsum(each[i].per_s for i in asked)
+    share = {i: each[i].per_s / total if total > 0 else 1 / len(asked) for i in members}
+    members = [i for i in members if i in asked or model.actions[i].is_copy]
+    routes = [
+        RouteLatency(
+            to=model.pools[h].label if (h := model.actions[i].handler) >= 0 else each[i].action,
+            share=0.0 if share[i] <= 2 * STANDBY else share[i],
+            mean_ms=each[i].mean_ms,
+            p95_ms=each[i].p95_ms,
+            is_copy=model.actions[i].is_copy,
+            limited_by=each[i].limited_by,
+        )
+        for i in members
+    ]
+    used = [i for i in asked if share[i] > 2 * STANDBY] or asked
+    base = ActionLatency(
+        action=name,
+        load=each[asked[0]].load,
+        per_s=total,
+        idle_ms=math.fsum(share[i] * each[i].idle_ms for i in used),
+        mean_ms=None,
+        p50_ms=None,
+        p95_ms=None,
+        p99_ms=None,
+        limited_by=list(dict.fromkeys(x for i in used for x in each[i].limited_by)),
+        complete=all(each[i].complete for i in used),
+        routes=routes,
+    )
+    if any(each[i].mean_ms is None for i in used):
+        return base
+    whole = one_of([(share[i], wholes[i]) for i in used])
+    figures: dict[str, object] = {"mean_ms": whole.mean}
+    figures |= zip(("p50_ms", "p95_ms", "p99_ms"), percentiles(whole, _LEVELS), strict=True)
+    if any(not each[i].certain for i in used):
+        figures["certain"] = False
+        for figure in ("mean", "p95"):
+            now = float(str(figures[f"{figure}_ms"]))
+            ends = [_ends(each[i], figure) for i in used]
+            # Each group's own chance moves the mix by the share it has in it.
+            weights = [share[i] for i in used]
+            low = math.fsum(w * a for w, (a, _) in zip(weights, ends, strict=True))
+            high = math.fsum(w * b for w, (_, b) in zip(weights, ends, strict=True))
+            figures |= {f"{figure}_low_ms": now * low, f"{figure}_high_ms": now * high}
+    parts = [
+        part.model_copy(update={"share": part.share * share[i], "name": _said(part.name, route)})
+        for i, route in zip(members, routes, strict=True)
+        if i in used
+        for part in each[i].parts
+    ]
+    return base.model_copy(update={**figures, "parts": parts})
+
+
+def _said(part: str, route: RouteLatency) -> str:
+    return part if route.to in part else f"{part} ({route.to})"
+
+
+def _ends(entry: ActionLatency, figure: str) -> tuple[float, float]:
+    """Return the low and the high end of a figure over the figure itself."""
+    value = getattr(entry, f"{figure}_ms")
+    low, high = getattr(entry, f"{figure}_low_ms"), getattr(entry, f"{figure}_high_ms")
+    if not value or low is None or high is None:
+        return 1.0, 1.0
+    return low / value, high / value
 
 
 def _most_instances(model: LoadModel) -> list[float]:

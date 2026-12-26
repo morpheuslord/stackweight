@@ -462,6 +462,28 @@ export interface RequestPath {
   per_million: number | null;
   /** What it uses that has a part with no known price: the costs leave it out. */
   unpriced: string[];
+  /** Where the rules in the code send it, when they decide that; absent in older results. */
+  routes?: RequestRoute[];
+}
+
+/** One of the groups that handle an action's requests, and the rules that send them there. */
+export interface RequestRoute {
+  path: string[][];
+  at: string[];
+  /** The part of the requests that goes there, 0 to 1. */
+  share: number;
+  per_second: number;
+  /** What sent the request on, outermost first. */
+  rules: { source: string; label: string }[];
+  /** They are copies, whose answers nobody waits for. */
+  is_copy: boolean;
+  /** It only gets requests when another group fails. */
+  standby: boolean;
+  /** What a balancer answers by itself instead of a group. */
+  answered: string | null;
+  /** Where the requests should go, when nothing in the code is there. */
+  missing: string | null;
+  monthly: number | null;
 }
 
 /** What moves from one platform to another in a month, and what it costs on both sides. */
@@ -494,6 +516,8 @@ export interface LoadResult {
   platforms: PlatformTraffic[];
   /** How long each action takes to answer, at average load and at peak. */
   latency?: Schema<"ActionLatency">[];
+  /** Shares that a relation's hop takes from a balancer's rule. */
+  hop_shares?: Schema<"HopShare">[];
 }
 
 /** The load played over time: what breaks, when, why, and what that time costs. */

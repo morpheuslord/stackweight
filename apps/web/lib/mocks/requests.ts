@@ -68,6 +68,20 @@ export function requestsMock(rates: Record<Action, number>, estimate: Estimate):
       monthly,
       per_million: rate > 0 ? (monthly / (rate * SECONDS_PER_MONTH)) * 1e6 : null,
       unpriced: [],
+      routes: [
+        {
+          path: rest.path,
+          at: rest.at,
+          share: 1,
+          per_second: rate,
+          rules: [{ source: "aws_lb_listener.https", label: "default action" }],
+          is_copy: false,
+          standby: false,
+          answered: null,
+          missing: null,
+          monthly,
+        },
+      ],
       ...rest,
     };
   };

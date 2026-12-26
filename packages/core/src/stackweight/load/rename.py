@@ -91,7 +91,7 @@ def rename_targets(
     if not changed:
         return definitions
     # What it says now, not its source: it may have been renamed before.
-    text = definitions.doc.model_dump_json(exclude_unset=True, by_alias=True)
+    text = definitions.original.model_dump_json(exclude_unset=True, by_alias=True)
     renamed = _renamed(text, changed)
     return definitions if renamed is None else replace(renamed, source=definitions.source)
 

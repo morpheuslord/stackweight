@@ -131,7 +131,19 @@ def _moved(item: Item, position: int) -> dict[str, dict[str, bool]]:
     return {new: item.traces[old] for old, new in moves.items() if old in item.traces}
 
 
+# Traffic Manager endpoints
+
+
+def _endpoints(item: Item) -> Iterator[Item]:
+    """The endpoints of a profile, each of the kind that its own type names."""
+    for position, body in _members(item.get("properties", "endpoints")):
+        kind = str(body.get("type") or "").rpartition("/")[2]
+        if kind:
+            yield item.part(kind, body.get("name"), body, position)
+
+
 _SPECIAL: Final[Mapping[str, Callable[[Item], Iterator[Item]]]] = {
     "microsoft.containerservice/managedclusters": _node_pools,
     "microsoft.compute/virtualmachines": _data_disks,
+    "microsoft.network/trafficmanagerprofiles": _endpoints,
 }

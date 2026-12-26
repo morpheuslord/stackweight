@@ -250,6 +250,58 @@ adds nothing and is said to be unknown.
 The round trip is added only when the step's wait is assumed. A `wait` you give is taken as measured,
 with the way in it. `StepTrace.distance_ms` holds the part that is distance.
 
+## Which group answers
+
+A request with a [`url`](../definitions.md#requests-by-url) is taken through the balancers in the code, from
+the record or balancer with its host name to the group that handles it. Each platform's own order counts:
+
+| Balancer | The rule that is used |
+| --- | --- |
+| Application Load Balancer | The lowest priority number that fits, then the default action |
+| API Gateway | The full path before one with variables, the longest before `{proxy+}`, then `$default` |
+| CloudFront | The first behaviour in the order they are listed, then the default one |
+| URL map | An exact path before the longest prefix; route rules by priority |
+| Application Gateway | The first path rule that fits in the order they are listed, in any capitals |
+| Front Door | The most specific host and path |
+| Ingress | The longest path, then `Exact` before `Prefix` |
+| HTTPRoute | Exact path, longest prefix, method, most headers, most query parameters |
+| Istio | The first rule that fits |
+
+An action whose requests go to several groups is followed as one flow for each group, with the action's
+rate times the group's share. Every group has its own queues, scaling, credits and cost. The action's
+figures are put together again at the end:
+
+- The average is that of all requests. The percentiles are those of the mix: the share of requests
+  within a time is the sum of `share * share within that time` over the groups, and the 95th percentile
+  is the time at which this reaches 95%.
+- A try that fails goes to any of the groups again, by their shares.
+- A mirror's copies load their group. They are in no response time and no error rate.
+
+Compared with requests played one by one through two servers at 5% to 85% use, the median, the 95th and
+the 99th percentile of the mix are within 5%.
+
+**When a group is gone.** What happens to its share is what each platform documents:
+
+- Weighted target groups of an Application Load Balancer and weighted backend services of a URL map keep
+  their shares, so those requests fail. The same goes for `backendRefs` of an HTTPRoute.
+- Backends in one Google backend service, a Load Balancer's pool or a Service give theirs to the others.
+- An origin group of CloudFront tries the second origin at once, for `GET`, `HEAD` and `OPTIONS` only.
+- Front Door, Traffic Manager, Global Accelerator and Route 53 records with health checks move the share
+  to the places that work, by priority and then by weight. When none works, all are used.
+
+A name or an accelerator moves only when its checks have failed often enough: the time between checks
+times the failures it takes, less half a check, and half of the record's TTL, since callers ask again
+at different moments. Without figures in the code these are 30 seconds and 3 failures.
+
+**While groups scale.** A balancer that holds the instances of several groups in one list gives each
+instance the same share, so a group that grows gets more of the requests. Google's backends share by
+their capacity: `max_rate_per_instance` or `max_utilization` times the instances there are, and
+`capacity_scaler`. Weights in a rule do not change with the size of a group.
+
+Revisions of one Cloud Run service or container app, the versions of a Lambda alias and the steps of a
+canary release run the same service, of which the code describes one version. They count as one group,
+and the evaluation says so.
+
 ## Load over time
 
 A [profile](../definitions.md#load-profile) is a series of multipliers of the average load, one
@@ -492,6 +544,7 @@ a one-off event, if they stay all month. It is `null` when it is not known.
 | `complete` | `false` when the definition does not say how long the action waits for others |
 | `certain` | `false` when something on its way is more than 85% busy; see [the range](#a-range-near-the-limit) |
 | `mean_low_ms`, `mean_high_ms`, `p95_low_ms`, `p95_high_ms` | The range then, else `null` |
+| `routes` | When the requests go to several groups: `to`, `share`, `mean_ms`, `p95_ms`, `is_copy`, `limited_by` of each |
 
 `limits`, the first to be full on top:
 
@@ -504,6 +557,11 @@ a one-off event, if they stay all month. It is `null` when it is not known.
 | `capacity`, `unit`, `source` | What it takes now and where the figure comes from |
 | `account_wide` | It belongs to the account, not to this resource |
 
+`requests[].routes` says for each group which rules sent the requests there (`rules[]` with `source` and
+`label`), its `share`, `per_s_avg` and `usd_per_month`, and whether it gets copies (`is_copy`), only
+stands by (`standby`), is the balancer's own answer (`answered`) or is `missing` from the code.
+`hop_shares` lists the shares that a relation took from a rule.
+
 `Evaluation.timeline` is there when the scenario (`load_inputs.load_profile`) or the definitions
 (`load_profile`) have a profile, else `null`. All times are seconds from its start, all series
 have one figure per entry of `times_s` and at most 288 entries. When steps are joined, rates are
@@ -515,7 +573,7 @@ averaged and everything else keeps its worst step.
 | `summary` | `requests`, `failed`, `error_rate`, `worst_p95_ms`, `worst_action`, `first_problem` (a sentence or `null`), `holds` |
 | `events[]` | `label`, `at_s`, `lasts_s`, `addresses`, `capacity`, `slower`: bands to draw on a chart |
 | `times_s` | Start of each point |
-| `actions[]` | `action`, `external`, and series `offered_per_s`, `attempts_per_s`, `served_per_s`, `error_rate`, `mean_ms`, `p50_ms`, `p95_ms`, `p99_ms`, and where the action comes close to a limit `p95_low_ms`, `p95_high_ms` (else `null`) |
+| `actions[]` | `action`, `external`, and series `offered_per_s`, `attempts_per_s`, `served_per_s`, `error_rate`, `mean_ms`, `p50_ms`, `p95_ms`, `p99_ms`, and where the action comes close to a limit `p95_low_ms`, `p95_high_ms` (else `null`); `routes[]` with `to`, `is_copy`, `attempts_per_s`, `error_rate` and `p95_ms` when the requests go to several groups |
 | `limits[]` | `address`, `members`, `limit`, `label`, and series `use`, `lost`, and where they apply `credits` (share left) and `capacity`; the fullest first, those under 5% left out |
 | `pools[]` | `address`, `members`, `scales_by`, series `serving`, `paid`, and where they apply `hosts`, `in_use`, `waiting`, `oldest_s`, `cold_share`; `changes[]` as `[time, before, after, metric]` |
 | `findings[]` | `kind`, `severity` (`breaks`, `slows`, `costs`, `risk`), `at_s`, `lasts_s`, `address`, `members`, `limit`, `label`, `message`, `worst`, `unit`, `actions`, `caused_by` (index in this list), `fixes[]` |

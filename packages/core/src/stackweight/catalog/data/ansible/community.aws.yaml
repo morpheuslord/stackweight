@@ -40,6 +40,7 @@ modules:
       enabled: enabled
       origin: origins
       default_cache_behavior: default_cache_behavior
+      cache_behaviors: cache_behaviors  # in its own shape, so under its own name
       price_class: price_class
       aliases: aliases
     skip_when: {state: [absent]}
