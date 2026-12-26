@@ -68,6 +68,20 @@ def _dict(value: object) -> dict[str, Any]:
     raise _fail(message)
 
 
+_WHOLE: Final = re.compile(r"[+-]?(?:0[xX][0-9a-fA-F_]+|0[bB][01_]+|0[oO]?[0-7_]+|[1-9][0-9_]*|0)")
+
+
+def _whole_text(text: str) -> int:
+    """Read a text as Go does: ``010`` is octal and anything but a whole number is 0."""
+    text = re.sub(r"\.0+$", "", text)
+    if len(text) >= 40 or _WHOLE.fullmatch(text) is None:
+        return 0
+    try:
+        return int(re.sub(r"^([+-]?)0(?=[0-7_])", r"\g<1>0o", text), 0)
+    except ValueError:  # an underscore out of place
+        return 0
+
+
 def _int(value: object) -> int:
     if isinstance(value, bool):
         return int(value)
@@ -75,15 +89,12 @@ def _int(value: object) -> int:
         return value
     if isinstance(value, float):
         return int(value) if math.isfinite(value) else 0
-    text = shown(value).strip()
-    try:
-        return int(text, 0) if len(text) < 40 else 0
-    except ValueError:
-        try:
-            number = float(text)
-        except ValueError:
-            return 0
-        return int(number) if math.isfinite(number) else 0
+    return _whole_text(value) if isinstance(value, str) else 0
+
+
+def _atoi(value: object) -> int:
+    text = shown(value)
+    return int(text) if re.fullmatch(r"[+-]?[0-9]{1,18}", text) else 0
 
 
 def _float(value: object) -> float:
@@ -716,7 +727,7 @@ FUNCTIONS: Final[dict[str, Callable[..., object]]] = {
     "add1": lambda a: _int(a) + 1,
     "add1f": lambda a: _exactly(_EXACT.add, a, 1),
     "addf": lambda *a: _exactly(_EXACT.add, 0, *a),
-    "atoi": _int,
+    "atoi": _atoi,
     "biggest": lambda *a: max(map(_int, a)),
     "ceil": lambda a: float(math.ceil(_float(a))),
     "div": _divide,

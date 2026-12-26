@@ -78,6 +78,9 @@ def write(text: str, values: object = None) -> str:
         ("{{ list 3 1 2 | join `,` }}{{ sortAlpha .Values.list | first }}", "3,1,2a"),
         ("{{ add 1 2 3 }}{{ sub 5 7 }}{{ div 7 2 }}{{ mod 7 4 }}{{ mul 2 3 }}", "6-2336"),
         ("{{ 1.0 }} {{ 1e3 }} {{ 0x10 }} {{ .Values.ratio }}", "1 1000 16 0.5"),
+        ("{{ range list `42` `42.0` `-7` `010` `0x1F` `1_000` `4.7` `1e3` ` 5` `08` `5m` nil }}"
+         "{{ int . }} {{ end }}", "42 42 -7 8 31 1000 0 0 0 0 0 0 "),
+        ("{{ atoi `010` }} {{ atoi `4.0` }} {{ add `2` 3.9 true }}", "10 0 6"),
         ("{{ int (mulf 0.29 100) }} {{ floor (divf 0.3 0.1) }} {{ addf 0.1 0.2 }}", "29 3 0.3"),
         ("{{ subf 5 1 2.5 }} {{ divf 1 3 }} {{ mulf 1.1 1.1 2 }}", "1.5 0.3333333333333333 2.42"),
         ("{{ trunc 3 `abcdef` }}{{ trunc -2 `abcdef` }}{{ trimSuffix `-` `x-` }}", "abcefx"),
