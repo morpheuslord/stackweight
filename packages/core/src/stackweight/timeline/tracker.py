@@ -61,7 +61,8 @@ class Tracker:
         value: The last reading.
         by_chance: The last reading has probably been over the target, though the average isn't.
         blind: The metric can't be told, so the rule adds nothing and lets nobody remove.
-        phase: The share of a period that has passed when it starts.
+        phase: The share of a period that has passed when it starts; 0 when the moments of its
+            readings are known.
     """
 
     rule: Scaling
@@ -120,6 +121,13 @@ class Tracker:
             self._sum = metric * self._seconds
         left, before = step, metric if self._before is None else self._before
         self._before = metric
+        passes = before <= self._limit < metric and self.over == 0
+        if passes and self.phase > 0 and step < rule.period and not rule.looks_again:
+            # Nobody knows where in a period the metric passes its limit. On average half of the
+            # period is over then, wherever the last one began.
+            until = self._sum / self._seconds if self._seconds > 0 else before
+            self._seconds = rule.period / 2
+            self._sum = until * self._seconds
         while left > _SMALL:
             part = min(left, rule.period - self._seconds)
             left -= part
@@ -170,6 +178,14 @@ class Tracker:
             self._wishes.append((now, self.wish))
             while self._wishes[0][0] <= now - rule.window_in:
                 self._wishes.popleft()
+
+    @property
+    def _limit(self) -> float:
+        """The figure over which it asks for more."""
+        rule = self.rule
+        if rule.target is None:
+            return rule.steps[0].above if rule.steps else math.inf
+        return rule.target * (1 + rule.tolerance)
 
     def _averaged(self, value: float) -> tuple[float | None, float | None]:
         """Return a reading as the rule sees it when adding and when removing.
@@ -266,7 +282,7 @@ class Tracker:
         rule = self.rule
         if wobble <= 0 or (rule.target is None and not rule.steps):
             return False
-        limit = rule.steps[0].above if rule.target is None else rule.target * (1 + rule.tolerance)
+        limit = self._limit
         if not 0 < value < limit:
             return False
         # Sums of work of any size lean to the high side, so more of them are far above the average.

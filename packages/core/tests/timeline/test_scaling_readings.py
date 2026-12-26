@@ -165,3 +165,22 @@ def test_a_reading_by_chance_comes_as_often_as_it_is_due() -> None:
 def test_more_chance_never_waits_longer(uneven: float, value: float) -> None:
     calm, wild = by_chance(uneven, value, 200), by_chance(uneven * 1.5, value, 200)
     assert len(wild) >= len(calm)
+
+
+def test_a_limit_is_passed_in_the_middle_of_a_period() -> None:
+    """An alarm that nobody lined up with the load sees half of a period of it, on average."""
+    rule = replace(AZURE, average_out=0.0, average_in=0.0)
+    for quiet in (300, 320, 340, 355):
+        tracker, now = Tracker(rule, phase=0.5), 0.0
+        while now < quiet:
+            now += 5.0
+            tracker.take(now, 5.0, 20.0, 0.0, 2)
+            while tracker.due <= now:
+                tracker.read(Standing(counted=2, ready=2, wanted=2))
+        while tracker.due > now:
+            now += 5.0
+            tracker.take(now, 5.0, 100.0, 0.0, 2)
+        while tracker.due <= now:
+            tracker.read(Standing(counted=2, ready=2, wanted=2))
+        assert now - quiet == 30
+        assert tracker.value == pytest.approx(60)
