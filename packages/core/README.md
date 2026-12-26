@@ -96,11 +96,11 @@ uv run stackweight load $FIXTURES/stacks/terraform/aws_autoscaled \
 It prints response times, every limit, and this, shortened here:
 
 ```text
-Requests: 983,500, 25,827 failed (2.6%)
+Requests: 983,500, 25,813 failed (2.6%)
 Breaks first: aws_autoscaling_group.api: CPU is over capacity from 00:31 for 7 min, needing 204% at the worst. Scaling reacts 5 min later and a new instance needs another 2 min to serve.
 
-What holds together, 298.92 USD more per month:
-  1. aws_instance.worker[0]: run 2 instances instead of 1, 77.74 USD more per month
+What holds together, 283.96 USD more per month:
+  1. aws_instance.worker[0]: run 2 instances instead of 1, 62.78 USD more per month
   2. aws_autoscaling_group.api: keep at least 5 instances ready before the rise (a scheduled action), 221.18 USD more per month
 
 Cost of this time: 4.97 USD, 2.25 USD more than at the usual load
@@ -201,12 +201,15 @@ base: changed. archive, photos, staging: same
 [Scan from your terminal](https://github.com/morpheuslord/stackweight/blob/main/docs/getting-started/agent.md) is the guide. `stackweight define` asks what the code
 can't say, such as how many users there are, and [writes the load file](https://github.com/morpheuslord/stackweight/blob/main/docs/getting-started/define.md) for you.
 
-### In a pipeline
+### In a build, and while it runs
 
-`stackweight scan --ci --fail-if "cost>+10%" --fail-if "users<100000" --markdown comment.md` ends the build when
-a change passes a limit, and writes the reasons for a pull request. `stackweight load --check` does the same when
-something breaks under load. [In a build](https://github.com/morpheuslord/stackweight/blob/main/docs/getting-started/agent.md#in-a-build) has the files for GitHub Actions
-and GitLab.
+- **On a pull request**, `stackweight scan --comment --fail-if "cost>+10%" --fail-if "users<100000"` writes one comment:
+  what the change costs and why, how many users the system then holds, and what would break first. Past a limit the
+  check turns red. [Comment on pull requests](https://github.com/morpheuslord/stackweight/blob/main/docs/getting-started/pull-requests.md) has the files for GitHub Actions
+  and GitLab.
+- **`stackweight load --check`** ends a build when something breaks under load or an answer takes longer than its goal.
+- **[Alerts](https://github.com/morpheuslord/stackweight/blob/main/docs/getting-started/alerts.md)** say by mail, in Slack or to a webhook when a project passes its budget, holds
+  too few users, gets a new weakest part, or when a provider changes a price.
 
 ## What it reads
 
@@ -246,7 +249,7 @@ such as the number of users, and every meter, price and bottleneck follows.
 | ![The history of a project: a line of prices over the scans and one row for each scan.](https://raw.githubusercontent.com/morpheuslord/stackweight/main/docs/assets/screenshots/history-light.png) | ![The deployments of one system, each with its framework, cloud and price.](https://raw.githubusercontent.com/morpheuslord/stackweight/main/docs/assets/screenshots/deployments-light.png) |
 | **History.** Every scan kept as a version, on branches you can compare and merge | **Deployments.** Several frameworks and clouds as one system |
 
-It also has scenarios, an editor for load definitions, an access map, a library of capacity figures with
+It also has scenarios, an editor for load definitions, alerts, an access map, a library of capacity figures with
 their sources, organisations, teams and roles, single sign-on, and an audit log. The pictures show the
 sample project of the app's demo mode. [Use the web app](https://github.com/morpheuslord/stackweight/blob/main/docs/getting-started/web.md) and
 [See what changed between scans](https://github.com/morpheuslord/stackweight/blob/main/docs/getting-started/history.md) explain every screen.

@@ -16,7 +16,8 @@ All of it is under three tabs of a project:
 | **Load** | What does one thing a user does set off, and how did the load definition change? |
 | **History** | What did each scan change? Here are also **Compare**, **Branches** and one resource's past. |
 
-**Agent**, a button on the history, has the commands to send scans from your terminal or from CI.
+**Agent**, a button on the history, has the commands to send scans from your terminal, the files for a build
+and the agent keys. The **Alerts** tab [sends a message](alerts.md) when the price or the load moves too far.
 [Use the web app](web.md) explains the other screens.
 
 ## In five minutes
@@ -255,8 +256,8 @@ The **Load** tab follows one thing a user does, such as sharing a photo, through
 off. Each row is a call: how often it happens, how full that part gets, whether somebody waits for it
 and what it costs a month. It goes across deployments and clouds, with the delay between them.
 
-Choose the action at the top. The sentence under the sliders says whether everything holds, and what is
-over its limit or closest to it. A call with "nobody waits for it" runs in the background.
+Choose the action at the top. The sentences under the sliders say whether everything holds, what is over its
+limit or closest to it, and how long whoever starts it waits, also at the peak. A call with "nobody waits for it" runs in the background.
 
 Move a slider to try another number: how often it happens, or a number behind it, such as how many users
 there are. Everything after it moves too. Nothing is saved, and **Reset the numbers** goes back.

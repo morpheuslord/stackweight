@@ -6,6 +6,8 @@ goes to mail, to Slack or to a program of your own.
 Alerts look at the newest scan of the main branch. What somebody tries out on another branch raises none. For a pull
 request, use [a comment and a limit](pull-requests.md).
 
+![The Alerts page: what is watched, where messages go and what was raised.](../assets/screenshots/alerts-light.png)
+
 ## Set one up
 
 You need to be a maintainer of the project.

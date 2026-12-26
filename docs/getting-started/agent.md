@@ -663,8 +663,8 @@ text and never asks. [Limits](compare.md#in-a-build-with-a-project) are explaine
 
 The job needs an address and a key:
 
-1. In the web app open **Agent setup** and make a key for the project. Allow it to **Read results**: without that
-   there is nothing to compare with.
+1. In the web app open **History**, then **Agent**, and make a key for the project. Allow it to **Read results**: without
+   that there is nothing to compare with.
 2. Keep it as a secret named `STACKWEIGHT_AGENT_KEY`.
 3. Commit `.stackweight/project` and `.stackweight/load`. A build starts without the history and gets the newest scan by
    itself.

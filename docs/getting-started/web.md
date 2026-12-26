@@ -46,7 +46,8 @@ If every price reads "Unknown", the server has no prices yet. An administrator s
 | [One resource](history.md#one-resource-through-all-scans) | `/{org}/p/{project}/resource?address=` | The price and settings of one resource in every scan. |
 | [Scan workspace](#the-scan-workspace) | `/{org}/p/{project}/scans/{scan}` | The diagram, drivers, inspector, scenarios and charts of one scan. |
 | [Files of a scan](#managing-scans) | `/{org}/p/{project}/scans/{scan}/files` | Edit the code of an upload and save it as a new scan. |
-| [Agent](agent.md) | `/{org}/p/{project}/agent` | The commands for the terminal, what is sent and the ways to sign in. |
+| [Agent](agent.md) | `/{org}/p/{project}/agent`, a button on the history | The commands for the terminal, the files for a build, agent keys, what is sent and the ways to sign in. |
+| [Alerts](alerts.md) | `/{org}/p/{project}/alerts` | What to watch, who hears of it, and what was sent. |
 | [Benchmarks](#benchmarks) | `/{org}/p/{project}/benchmarks` | The capacity figures, and your own test results. |
 | [Coverage](#coverage) | `/{org}/p/{project}/coverage` | What has no price and why, and fields to fill the gaps. |
 | [Access](#access-and-agent-keys) | `/{org}/p/{project}/access` | Who can use the project, and its agent keys. |
@@ -131,8 +132,8 @@ scenario you have open:
 - **Fill a gap**: open the coverage figure in the bar and enter a value that is missing.
 
 **Discard changes** goes back. **Save as scenario** keeps the draft beside the baseline, for
-everybody in the project. It is called "Copy of" and the name of the scenario it came from; the name
-can't be changed in the app. In a saved scenario **Save changes** writes your edits into it, and the bin
+everybody in the project. It is called "Copy of" and the name of the scenario it came from; the pencil beside
+it gives it another. In a saved scenario **Save changes** writes your edits into it, and the bin
 deletes it. The baseline itself is never changed. If somebody else saved the same scenario
 meanwhile, you choose whose version stays. Viewers can try everything but not save.
 
@@ -374,8 +375,8 @@ usage figure (requests, bytes stored) is better given in the
 
 The load definition says what your users do and which resource does the work. Without one a project
 has prices but no load. Choose **Load**, then **Edit the load** (or **Describe your load** the first
-time), or **Edit definitions** in a scan. Send a scan first: the editor checks your targets against
-the latest one.
+time), or **Edit definitions** in a scan. The editor checks your targets against the latest scan. In a
+project without one you can already write and save the file; the first scan uses it.
 
 - **Script** is the file itself, in YAML. Mistakes are underlined and listed under it, and nothing can
   be saved while there are errors. [Load definitions](../definitions.md) explains everything it can
@@ -397,6 +398,14 @@ The **History** tab lists them, and from there you compare any two, start and me
 a scan or bring an earlier one back. The **Deployments** and **Load** tabs show the parts of the
 system and what one action sets off. [See what changed between scans](history.md) explains every
 one of these screens.
+
+## Alerts
+
+![The alerts of a project: what is watched, where messages go and what was sent.](../assets/screenshots/alerts-light.png)
+
+The **Alerts** tab watches the price and the load of `main` for you, and sends a message by mail, to Slack or to a
+program of your own. Everybody who can see the project can read what was raised; a maintainer sets it up.
+[Alerts](alerts.md) goes through it.
 
 ## Managing scans
 
@@ -452,7 +461,8 @@ when a test of your own helps. Editors and maintainers import theirs under **Imp
 3. Paste the output or choose a file, and choose **Read output**. It shows the entries it found;
    nothing is stored until you choose **Save**.
 
-The entries are then under **This project**, and the next estimate uses them.
+The entries are then under **This project**, and the next estimate uses them. On the command line,
+`stackweight benchmarks import` [does the same](load.md#your-own-measurements) for a folder of your own.
 
 | Tool | Output to import | Dimensions |
 | --- | --- | --- |

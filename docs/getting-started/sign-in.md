@@ -30,8 +30,8 @@ Signed in as editor.
 
 ## In CI
 
-Nobody is there to type a code, so give the job a project's key. Make one in the web app under **Agent
-setup**, keep it in your CI system's secret store, and set both variables:
+Nobody is there to type a code, so give the job a project's key. Make one in the web app under
+**History**, then **Agent**, keep it in your CI system's secret store, and set both variables:
 
 | Variable | Meaning |
 | --- | --- |

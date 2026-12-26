@@ -11,7 +11,10 @@ to your repository, and never gets any.
 1. The repository is a Stackweight project with a scan of the main branch on your server.
    [Scan from your terminal](agent.md) takes five minutes.
 2. `.stackweight/project` and `.stackweight/load` are in git.
-3. In the web app, open **Agent setup** and make a key for the project that may **Read results**.
+3. In the web app, open the project's **History**, then **Agent**. Under **Agent keys**, choose **New key** and tick
+   **Read results** as well as **Send scans**. The same page has the files below with your server's address in them.
+4. The build can reach your server. A server at home that only your own network sees needs a runner in that
+   network, or a public address.
 
 ## GitHub
 
@@ -123,7 +126,7 @@ already, add the three parts to it.
 
 The example shop, with a third API server:
 
-> ### Cost and load: $76 a month more ($5,086 to $5,162, 1%)
+> ### Cost and load: $76 a month more ($4,633 to $4,709, 2%)
 >
 > Within all 2 limits.
 >
@@ -132,11 +135,13 @@ The example shop, with a third API server:
 > | A month | What | Why | Deployment |
 > | ---: | --- | --- | --- |
 > | +$493 | api-3 added | m6i.large server in ap-south-1 | base |
-> | -$418 | 2 api servers in base send out less data | Internet egress: 13,609 to 9,072 GB a month | base |
-> | +$0.00 | 1 smaller change | | |
+> | -$418 | 2 api servers send out less data | Internet egress: 13,609 to 9,072 GB a month | base |
+> | $0.00 | 1 smaller change | | |
 >
-> **Load, baseline.** Holds 595,862 users, 397,241 before. Would break first: api-1 in base, CPU, 34% full with
-> 200,000 users at the peak.
+> **Load, scenario.** Holds 595,862 users, 397,241 before. Would break first: api, CPU, 34% full with 200,000 users
+> at the peak.
+>
+> - api-3 added: helps. api, CPU, 50% to 34%
 >
 > Compared with scan 1 on main.
 
@@ -170,7 +175,7 @@ The build prints `note: no comment, because` and the reason:
 | `the token may not write here (403)` | GitHub: add `pull-requests: write` to the job. GitLab: the token needs `api` and Reporter |
 | `GITHUB_TOKEN is not set` | Add `GITHUB_TOKEN: ${{ github.token }}` to the `env` of the step |
 | `STACKWEIGHT_COMMENT_TOKEN is not set` | Add the variable, and check that it isn't protected |
-| `this build is not for a pull request` | It runs for a push. Start it on `pull_request` |
+| `this build is not for a pull request` (or `merge request`) | It runs for a push. Start it on `pull_request` |
 | `the pull request comes from a fork` | See above |
 | `the host can't be reached` | It was tried three times. Run the build again |
 
