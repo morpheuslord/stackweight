@@ -31,7 +31,7 @@ from stackweight.timeline.readers.azure import (
 )
 from stackweight.timeline.readers.google import managed_instance_group
 from stackweight.timeline.readers.kubernetes import autoscaled, hpa_defaults, resized
-from stackweight.timeline.scaling import Scaling, Step, Unread
+from stackweight.timeline.scaling import NEVER, Scaling, Step, Unread
 from stackweight.timeline.schema import ScalingDef
 
 __all__ = [
@@ -163,12 +163,15 @@ def with_settings(
     if given.min or given.metric in ("cpu", "memory"):
         changes["idle"] = None  # some always stay, or nothing could start the first one again
     if given.target is not None:
-        changes.update(target=given.target, steps=())
+        changes.update(target=given.target, steps=(), in_steps=(), alone=False)
     if given.steps is not None:
-        steps = [Step(s.above, s.add or 0.0, s.add_percent or 0.0) for s in given.steps]
-        changes.update(target=None, steps=tuple(sorted(steps, key=lambda s: s.above)))
+        steps = (Step(s.above, s.add or 0.0, s.add_percent or 0.0) for s in given.steps)
+        ordered = tuple(sorted(steps, key=lambda s: s.above))
+        changes.update(target=None, steps=ordered, in_steps=())
         changes["under"] = given.scale_in.under if given.scale_in else 0.0
         changes["remove"] = given.scale_in.remove if given.scale_in else 1.0
+        if given.scale_in and base.points_in >= NEVER:  # the code has nothing that removes any
+            changes["points_in"] = _generic(provider, kind, low, high).points_in
     period = given.period
     if period is not None:
         changes["period"] = max(period, 1.0)

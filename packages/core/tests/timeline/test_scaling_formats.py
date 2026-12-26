@@ -8,10 +8,13 @@ from pathlib import Path
 from typing import Any, Final
 
 import pytest
+from support.estimating import MemoryPrices
 from support.scaling_cases import ALL_FORMATS, HELM, links_of, read_scaling
 
+from stackweight.timeline.infra import read_group
 from stackweight.timeline.rules import scaling_of
 from stackweight.timeline.scaling import Limit, Plan, Scaling, Step, StepIn
+from stackweight.timeline.schema import RuntimeDef
 
 
 def _files(case: str, form: str) -> dict[str, str]:
@@ -145,3 +148,20 @@ def test_a_broken_setting_never_stops_the_reading(tmp_path: Path, case: str) -> 
                         assert 0 <= found.min <= found.max
                         assert all(math.isfinite(r.period) and r.period > 0 for r in found.rules)
             whole[key] = before
+
+
+def test_rules_of_a_definition_take_the_place_of_all_steps_in_the_code(tmp_path: Path) -> None:
+    links = links_of(tmp_path, {"terraform": ALL_FORMATS["aws-steps"][1]["terraform"]})
+
+    def given(**scaling: Any) -> Scaling:
+        entry = RuntimeDef(target="aws_autoscaling_group.web", scaling=scaling)
+        found = read_group("aws_autoscaling_group.web", links, MemoryPrices(), [entry]).scaling
+        assert found is not None
+        return found
+
+    more = given(steps=[{"above": 80, "add": 1}], scale_in={"under": 40, "remove": 3})
+    assert (more.steps, more.in_steps) == ((Step(80, add=1),), ())
+    assert (more.under, more.remove, more.alone) == (40, 3, True)
+    track = given(target=50, rules=[{"metric": "requests", "target": 5}])
+    assert not track.in_steps
+    assert not any(rule.alone for rule in track.rules), "both have to agree before any goes"

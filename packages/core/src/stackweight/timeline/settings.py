@@ -98,6 +98,7 @@ def _rule(base: Scaling, given: RuleDef) -> Scaling:
         target=given.target,
         steps=_steps(given.steps or ()),
         in_steps=(),
+        alone=base.alone and given.target is None,
         under=less.under if given.steps else 0.0,
         remove=less.remove,
         whole_group=False,
