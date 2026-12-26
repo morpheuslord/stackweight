@@ -463,3 +463,11 @@ def test_a_list_that_doubles_with_every_variable(tmp_path: Path) -> None:
     stack = parse(tmp_path, {"site.yml": site.replace("{{ v }}", "{{ l39 | length }}")})
     (bucket,) = stack.resources
     assert "template blocked" in str(bucket.attributes["bucket"].reason)
+
+
+def test_an_inventory_that_is_not_utf8_is_told(tmp_path: Path) -> None:
+    (tmp_path / "inventory.ini").write_bytes("[web]\nweb1\n[web:vars]\nv = é\n".encode("latin-1"))
+    stack = parse(tmp_path, {"site.yml": PLAY})
+    (warning,) = [w for w in stack.warnings if w.code == "ansible_file_unreadable"]
+    assert warning.origin is not None
+    assert warning.origin.file == "inventory.ini"

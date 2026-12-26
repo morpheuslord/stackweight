@@ -177,11 +177,19 @@ class _ProjectLoader:
         if path.suffix in _YAML:
             builder.read_yaml(self.reader.load(path), self.reader.rel(path))
             return
-        if path.suffix not in ("", ".ini", ".cfg") or path.stat().st_size > MAX_YAML_BYTES:
+        if path.suffix not in ("", ".ini", ".cfg"):
+            return
+        rel = self.reader.rel(path)
+        if path.stat().st_size > MAX_YAML_BYTES:
+            self.reader.warn("ansible_file_unreadable", f"{rel}: the inventory is too large", rel)
             return
         try:
             text = path.read_text(encoding="utf-8-sig")
         except UnicodeDecodeError:
+            message = (
+                f"{rel}: the inventory is not UTF-8 text, so its groups and values are missing"
+            )
+            self.reader.warn("ansible_file_unreadable", message, rel)
             return
         self.project.files_parsed.add(self.reader.rel(path))
         builder.read_ini(text, self.reader.rel(path))

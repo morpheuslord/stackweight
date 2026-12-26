@@ -74,8 +74,8 @@ Other fixes:
 
 - Terraform: modules that are called from a linked file (`shared.tf -> ../shared.tf`) are read as part of the
   stack that calls them. Before, their folders were read as stacks of their own as well, and counted twice.
-- A Kustomize file of replacements with an error and a Bicep file that can't be imported are told. Before, what
-  they say was left out without a word.
+- A Kustomize file of replacements with an error, a Bicep file that can't be imported and an Ansible inventory that
+  is not UTF-8 text are told. Before, what they say was left out without a word.
 - Command line: a message about a usage, adjustments, scenario, profile or benchmark file names the file. Files
   that begin with a byte order mark, as Excel and Notepad save them, are read. A discount or credit for a cloud
   with a typo in its name, and a catalog or benchmark folder with nothing in it, are refused; before, they changed
