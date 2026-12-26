@@ -59,10 +59,9 @@ def _is_named(item: object, key: str) -> bool:
 
 def _merge_key(field: str, items: list[Any]) -> str | None:
     """Return the key that names the items of a list, or ``None`` when it is replaced."""
-    for key in _KEYS.get(field, ()):
-        if items and all(_is_named(i, key) for i in items):
-            return key
-    return None
+    keys = [k for k in _KEYS.get(field, ()) if items and all(_is_named(i, k) for i in items)]
+    # An item with an order such as "$patch: delete" fits every key; the others tell which it is.
+    return next((k for k in keys if any(k in i for i in items)), keys[0] if keys else None)
 
 
 def _merge_list(old: list[Any], new: list[Any], key: str) -> list[Any]:

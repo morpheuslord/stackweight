@@ -127,6 +127,24 @@ patches:
     assert warning.origin is not None and warning.origin.file == "over/kustomization.yaml"
 
 
+def test_one_port_of_a_service_is_deleted(tmp_path: Path) -> None:
+    """Ports of a Service go by ``port``, not by the ``containerPort`` of a container."""
+    base = BASE | {
+        "base/web.yaml": WEB.replace("ports: [{port: 80}]", "ports: [{port: 80}, {port: 443}]")
+    }
+    over = """\
+resources: [../base]
+patches:
+  - patch: |-
+      apiVersion: v1
+      kind: Service
+      metadata: {name: web}
+      spec: {ports: [{port: 443, $patch: delete}]}
+"""
+    found = build(tmp_path, base | {"over/kustomization.yaml": over})
+    assert one(found, "Service")["spec"]["ports"] == [{"port": 80}]
+
+
 def test_a_pattern_target_picks_several_kinds(tmp_path: Path) -> None:
     over = """\
 resources: [../base]
