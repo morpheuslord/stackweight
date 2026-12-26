@@ -139,8 +139,7 @@ def leg_time(
         )  # fmt: skip
         return *leg_moments(leg, stations, action, at), part
     if busy.pauses is not None:
-        own = station.work.get(action, 0.0)
-        held: Part = busy.pauses.part(base, own, leg.spread, visits)
+        held: Part = busy.pauses.part(base, _units(leg, station, action), leg.spread, visits)
         if busy.backlog_ms > 0:
             held = Sum((held, Fixed(visits * busy.backlog_ms)))
         return *leg_moments(leg, stations, action, at), held
@@ -192,7 +191,7 @@ def leg_moments(
         ) / (1 + leg.spread)  # fmt: skip
         return mean, leg.spread * mean * mean + delay
     if busy.pauses is not None:
-        held = busy.pauses.part(base, station.work.get(action, 0.0), leg.spread, visits)
+        held = busy.pauses.part(base, _units(leg, station, action), leg.spread, visits)
         return held.mean + visits * busy.backlog_ms, held.variance
     if_waiting = busy.wait_ms
     wait = chance * if_waiting
@@ -211,6 +210,13 @@ def _either(each: Sequence[tuple[float, float, float]]) -> tuple[float, float]:
         mean += share * own
         square += share * (variance + own * own)
     return mean, max(square - mean * mean, 0.0)
+
+
+def _units(leg: Leg, station: Station, action: int) -> float:
+    """Return the CPU time that a leg asks for, of all that the request asks this station for."""
+    if leg.is_cpu:
+        return leg.base_ms
+    return station.work.get(action, 0.0) * leg.visits / max(station.visits.get(action, 1.0), 1e-9)
 
 
 def _own_ms(station: Station, action: int) -> float:
