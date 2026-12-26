@@ -23,6 +23,9 @@ A limit behaves in one of three ways:
 | A rate per second | API Gateway, KMS, S3 prefixes, DynamoDB units | The rest is refused |
 | Something held while a request runs | Memory, database connections, NAT ports | The rest is refused |
 
+`evaluate`, `load`, `compare` and the sweep use the same capacities: those of the model. Where there
+are burst credits, the use of a limit is measured against what lasts without them.
+
 Capacities come, in this order, from the definition's `runtime`, the
 [benchmark library](../benchmarks/SOURCES.md), the published size of the machine type, and the
 documented quotas listed [below](#every-figure-used). A limit whose capacity is not known is
@@ -134,11 +137,15 @@ steady state: the times are `null` and `limited_by` names the limit.
 Close to full, a queue lives from chance. Two measurements of the same system at 95% can differ by
 half. Where something on an action's way is more than 85% busy, the result therefore says
 `certain: false` and gives a low and a high end as well. Eight of ten measurements of ten minutes
-should fall between them. The width has two parts, both for the time spent queueing:
+should fall between them. The width has two parts for the time spent queueing, and one for all of it:
 
 - chance: a relative standard deviation of `2 sqrt((Ca² + Cs²) / 2) / ((1 - p) sqrt(n))` for `n`
   requests at one instance (Whitt, 1989, "Planning queueing simulations");
-- the model's own error against simulated systems this busy: 8%, or 20% while a backlog grows.
+- the model's own error against simulated systems this busy: 8%, or 20% while a backlog grows;
+- counting: the 95th percentile of `n` requests has a relative standard deviation of `sqrt(19 / n) / 3`
+  and their average one of `1 / sqrt(n)`, which matters when only a few requests come in ten minutes.
+
+The first is never more than [the part of the queue that is chance](#a-queue-that-is-nearly-full).
 
 It was checked on 60 random systems at 85% to 96% busy: 86% of the averages and 83% of the 95th
 percentiles of single runs were inside. The range does not cover what the definition gets wrong:
@@ -157,6 +164,12 @@ then deletes them. Topics and
 event buses that deliver by themselves count only what is sent to them. Without `wait: true` the
 sender's response time has none of it. With it, the time of the work is added: `times` / `batch` runs one
 after the other, for the `share` of events that hand any over.
+
+Work that one event hands over comes all at once. Ten jobs from one upload wait for each other even when
+the workers are idle most of the time. With `n` jobs at a time the number `j` in the system has the
+chance `p(j) * rate(j) = moments * (p(j - 1) + ... + p(j - n))`, which is exact for exponential times;
+the average and the spread of the wait follow from it. `n` is `times` / `batch`, on average over all
+events the action gets.
 
 `LoadResult.handoffs` lists each one with its rate, and `written: false` for those read from the code.
 
@@ -187,7 +200,7 @@ per step. Each step:
    `L' = L + step * (arriving - full_rate * use(L'))`, where `use(L)` is the inverse of the
    steady-state length. That is the pointwise stationary fluid flow approximation (Wang, Tipper
    and Banerjee, 1996): under capacity it is the formula above, over capacity the queue grows by
-   exactly what is not served.
+   exactly what is not served. [Close to full](#a-queue-that-is-nearly-full) it is corrected.
 5. Autoscalers read their metrics and decide.
 
 When the run is over, each backlog is followed once more. A message that arrives now is served
@@ -196,6 +209,25 @@ had come. On a shared CPU a request ends when the parts of it done at each momen
 
 Profiles that repeat are run through once before anything is recorded, so a day starts in the
 state a day ends in. Others start after hours at their opening level.
+
+A limit that has lost part of its capacity, through an event or because its credits are gone, also
+makes the work itself slower: with half of a CPU left, 10 ms of work take 20.
+
+### A queue that is nearly full
+
+Near 100% a queue needs hours to settle, and what a measurement shows depends on how long the load has
+lasted. Seen from far away such a queue is a random walk that can't go below zero (a reflected Brownian
+motion, Harrison, 1985) with the drift `d = arriving - full_rate` and a variance `v` a second. Three
+things follow from its formulas, without any figure of ours:
+
+- While it grows it idles less than a settled queue of the same length: at exactly 100% `2 / pi` of
+  that, and with more load hardly at all. After `t` seconds at 100% it is `sqrt(2 v t / pi)` long.
+- With room for `K` requests (`queue_limit`) its length is spread like an exponential time cut off at
+  `K`. The density at `K` is what it refuses: at 100% load one request in `K + 1`, with an average
+  length of `K / 2`. Below 90% the share refused is that of the M/M/c/K queue.
+- How much of its length is chance: all of it when it has settled (the standard deviation is the
+  average), three quarters while it grows at 100%, little when it is overloaded or full. The rest is
+  there for everyone, so it moves the response times and doesn't spread them.
 
 ### Retries, timeouts and what a full queue does
 
@@ -255,11 +287,25 @@ does not.
 ### Caches and events
 
 `cold_cache` empties the caches: every relation's `miss_ratio` and every step with `on_miss`
-rises to 100% and falls back, with 95% of the hits back after `warms_in`. The keys asked for most
-are back within seconds and the rare ones take the rest of the time, so the misses fall with the
-square root of the time: `exp(-3 sqrt(t / warms_in))`. That fits keys whose popularity follows
-Zipf's law with an exponent near 0.8. The steps with `on_miss` are then taken by more requests, with
-all that follows for connections and response times. `events`
+rises to 100% and falls back. The popularity of the keys follows Zipf's law: the `k`-th of `N` keys is
+asked for with a chance `p(k)` in proportion to `k ^ -popularity`. After `n` requests the misses are
+
+```text
+misses(n) = sum over k of p(k) * exp(-p(k) * n)
+```
+
+until they are down to the usual share, where the cache is full (Che, Tung and Wang, 2002). `N` is
+chosen so that 95% of the hits are back after `warms_in` at the average load. So the keys asked for
+most are back within seconds and the rare ones take the rest of the time.
+
+A key is back when the answer of the first request that missed it is back. At any moment the cache
+holds what was asked for by the requests that have been answered: the model counts back from now by as
+many misses as still wait for their answer. A database that can't keep up therefore keeps the cache
+empty for longer, and what is refused fills nothing. The first seconds decide how bad it gets, so
+steps are split into parts as short as a tenth of the time the cache has been filling.
+
+The steps with `on_miss` are then taken by more requests, with all that follows for connections and
+response times. Only the requests that take such a step need a connection for it. `events`
 take a share of a resource's capacity away or make it slower for a while.
 
 ## What breaks first, and what would hold
@@ -373,6 +419,7 @@ result lists the ones it used under `assumptions`.
 | `azure.autoscale_window_s` | Shortest window a rule can average over | 300 s | [documented](https://learn.microsoft.com/en-us/azure/templates/microsoft.insights/autoscalesettings), read 2026-12-25 |
 | `azure.cooldown_s` | Wait after a scale action when a rule gives none | 300 s | [assumed](https://learn.microsoft.com/en-us/azure/azure-monitor/autoscale/autoscale-understanding-settings), read 2026-12-25. the page's example uses five minutes |
 | `azure.vm_ready_s` | Time a new scale set instance takes to serve | 180 s | assumed. not published; set ready_after for your image |
+| `cache.popularity` | How unevenly the keys of a cache are asked for (Zipf's law) | 0.8 exponent | assumed. Breslau and others (1999) found 0.64 to 0.83 in the requests of six web proxies; set cold_cache.popularity for yours |
 | `client.timeout_s` | How long a client waits when clients.timeout is unset | 60 s | [assumed](https://docs.aws.amazon.com/elasticloadbalancing/latest/application/application-load-balancers.html), read 2026-12-25. the idle timeout of an application load balancer |
 | `cluster_autoscaler.scan_s` | How often it looks for pods without a node | 10 s | [documented](https://docs.aws.amazon.com/eks/latest/best-practices/cas.html), read 2026-12-25 |
 | `cluster_autoscaler.unneeded_s` | How long a node must be unneeded before it is removed | 600 s | [documented](https://learn.microsoft.com/en-us/azure/aks/cluster-autoscaler), read 2026-12-25 |

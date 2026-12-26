@@ -2,6 +2,7 @@
 
 import itertools
 import math
+from functools import partial
 
 import pytest
 from hypothesis import given, settings
@@ -131,18 +132,18 @@ def test_the_rest_of_a_group_is_at_the_database_too() -> None:
 
 
 def test_an_overloaded_queue_grows_by_what_is_not_served() -> None:
-    present, use = settle(lambda x: in_system(2, x), 0.0, 150.0, 100.0, 60.0)
+    present, use, *_ = settle(lambda x: in_system(2, x), 0.0, 150.0, 100.0, 60.0)
     assert present == pytest.approx(50 * 60, rel=0.01)
     assert use == pytest.approx(1.0, abs=0.01)
 
 
 def test_a_backlog_drains_at_the_spare_rate() -> None:
-    present, _ = settle(lambda x: in_system(2, x), 6000.0, 50.0, 100.0, 60.0)
+    present, *_ = settle(lambda x: in_system(2, x), 6000.0, 50.0, 100.0, 60.0)
     assert present == pytest.approx(3000, rel=0.02)
 
 
 def test_a_long_step_lands_on_the_steady_state() -> None:
-    present, use = settle(lambda x: in_system(4, x), 0.0, 80.0, 100.0, 1e6)
+    present, use, *_ = settle(lambda x: in_system(4, x), 0.0, 80.0, 100.0, 1e6)
     assert use == pytest.approx(0.8, abs=1e-4)
     assert present == pytest.approx(in_system(4, 0.8), rel=1e-2)
 
@@ -151,10 +152,38 @@ def test_a_long_step_lands_on_the_steady_state() -> None:
 def test_nothing_is_created_or_lost(
     present: float, arriving: float, full: float, step: float
 ) -> None:
-    after, use = settle(lambda x: in_system(3, x), present, arriving, full, step)
+    after, use, *_ = settle(lambda x: in_system(3, x), present, arriving, full, step)
     assert after >= 0
     assert 0 <= use <= 1
     assert after + use * full * step == pytest.approx(present + arriving * step, abs=0.1, rel=1e-3)
+
+
+@pytest.mark.parametrize(("seconds", "wanted"), [(100, 11.3), (400, 22.6), (1600, 45.1)])
+def test_a_queue_at_exactly_full_grows_with_the_root_of_the_time(
+    seconds: int, wanted: float
+) -> None:
+    """A reflected random walk: ``sqrt(4 * rate * time / pi)`` requests after some time."""
+    present = 0.0
+    for _ in range(seconds):
+        present, *_ = settle(lambda x: in_system(1, x), present, 1.0, 1.0, 1.0)
+    assert present == pytest.approx(wanted, rel=0.07)
+
+
+def test_a_full_queue_with_room_for_100_is_half_full_and_refuses_one_in_a_hundred() -> None:
+    """M/M/1/K at 100%: every length is as likely as another."""
+    present = refused = 0.0
+    for _ in range(4000):
+        present, _, refused, _ = settle(lambda x: in_system(1, x), present, 1.0, 1.0, 20.0, 100.0)
+    assert present == pytest.approx(50, rel=0.08)
+    assert refused == pytest.approx(1 / 101, rel=0.25)
+
+
+@pytest.mark.parametrize("load", [0.3, 0.7, 0.9])
+@pytest.mark.parametrize("size", [2, 10, 60])
+def test_requests_that_come_together_wait_for_each_other(load: float, size: int) -> None:
+    """With one server the average is known: ``load * (1 + size) / (2 * (1 - load))`` there."""
+    present, _, _ = Workers((1.0,), size).at(load)
+    assert present == pytest.approx(load * (1 + size) / (2 * (1 - load)), rel=4e-3)
 
 
 def test_enough_workers_give_the_plain_queue() -> None:
@@ -194,3 +223,36 @@ def test_more_requests_inside_never_finish_slower(
     assert len(rates) == workers
     assert all(b >= a * (1 - 1e-9) for a, b in itertools.pairwise(rates))
     assert all(math.isfinite(r) for r in rates)
+
+
+@pytest.mark.parametrize("step", [0.5, 2.0, 10.0, 60.0])
+@pytest.mark.parametrize("load", [0.5, 0.97, 1.0, 1.2, 2.5, 5.0])
+@pytest.mark.parametrize("room", [5.0, 50.0, 201.0])
+def test_every_request_is_served_queued_or_refused(room: float, load: float, step: float) -> None:
+    present, arriving = 0.0, load * 20.0
+    for _ in range(400):
+        moved = settle(partial(in_system, 1), present, arriving, 20.0, step, room)
+        assert 0 <= moved.present <= room
+        assert 0 <= moved.refused <= arriving + 1e-9
+        served = moved.use * 20.0
+        left = present + step * (arriving - moved.refused - served)
+        assert moved.present == pytest.approx(left, abs=1e-3 * max(room, step * arriving))
+        present = moved.present
+    if load > 1:  # as many as an M/M/1/K queue refuses once it has settled
+        exact = arriving * (load - 1) * load**room / (load ** (room + 1) - 1)
+        assert moved.refused == pytest.approx(exact, rel=0.03)
+
+
+def test_a_step_that_overfills_a_queue_does_not_empty_it() -> None:
+    """It used to refuse all that came and to leave nothing waiting."""
+    moved = settle(partial(in_system, 1), 201.0, 48.0, 20.0, 10.0, 201.0)
+    assert moved.present == pytest.approx(201.0, rel=0.01)
+    assert moved.refused == pytest.approx(28.0, rel=0.01)
+
+
+def test_a_queue_that_fills_fast_refuses_nothing_before_it_is_full() -> None:
+    present, step = 0.0, 1.0
+    while present < 150:
+        moved = settle(partial(in_system, 1), present, 60.0, 20.0, step, 400.0)
+        assert moved.refused < 0.6
+        present = moved.present

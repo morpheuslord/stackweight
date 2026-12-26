@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import math
 from collections import deque
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Final
 
@@ -21,6 +21,7 @@ from stackweight.timeline.facts import value_of
 from stackweight.timeline.model import LoadModel, Pool
 from stackweight.timeline.nodes import ClusterNodes, Share
 from stackweight.timeline.profiles import Curve
+from stackweight.timeline.refill import Refill
 from stackweight.timeline.retrying import Retries
 from stackweight.timeline.scaler import Change, Hosts, Room, Scaler
 from stackweight.timeline.schema import ColdCacheDef
@@ -31,6 +32,10 @@ __all__ = ["Happening", "Run", "Series", "simulate"]
 _LEVELS: Final = (0.5, 0.95, 0.99)
 _SETTLE_S: Final = 3 * 3600.0
 _SETTLE_STEPS: Final = 600
+_FINER: Final = 0.1
+"""While a cache fills, a step is at most this part of how far it has filled."""
+_FINEST: Final = 40
+"""The most parts one step is split into for that."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -70,6 +75,8 @@ class Series:
         worker_use: Share of the workers or of the runs at once that the load needs, by pool.
         occupied: Share of them that is taken, by the same pools.
         cold: Share of requests that start a new environment, by pool.
+        wobble: How much of the queue at each station is chance.
+        door_wobble: The same of the queue for a place, by pool.
     """
 
     offered: list[list[float]]
@@ -93,6 +100,8 @@ class Series:
     worker_use: dict[int, list[float]]
     occupied: dict[int, list[float]]
     cold: dict[int, list[float]]
+    wobble: list[list[float]]
+    door_wobble: list[list[float]]
 
     @property
     def by_action(self) -> list[tuple[list[float], ...]]:
@@ -138,6 +147,8 @@ class Series:
             worker_use={p: [] for p in elastic | limited | nodes},
             occupied={p: [] for p in elastic | limited},
             cold={p: [] for p in elastic},
+            wobble=per(stations),
+            door_wobble=per(pools),
         )
 
 
@@ -190,20 +201,21 @@ def _same(state: Sequence[float], before: Sequence[float]) -> bool:
     return all(a == b or abs(a - b) <= 1e-10 * abs(b) for a, b in zip(state, before, strict=True))
 
 
-def _still_cold(since: float, step: float, warms_in: float) -> float:
-    """Return how empty a cache is during a step, 1 when nothing is in it.
+def _joined(parts: Sequence[tuple[float, Outcome]]) -> Outcome:
+    """Return the outcome of a step from those of its parts and their shares of it."""
 
-    The keys asked for most come back first, within seconds; the many that are asked for now and
-    then take the rest of the time. For keys whose popularity follows Zipf's law with an exponent
-    near 0.8, as Breslau and others (1999) measured for web pages, the misses fall with the square
-    root of the time, with 95% of the hits back after ``warms_in``.
-    """
+    def average(pick: Callable[[Outcome], list[float]]) -> list[float]:
+        rows = zip(*(pick(o) for _, o in parts), strict=True)
+        return [sum(w * x for (w, _), x in zip(parts, row, strict=True)) for row in rows]
 
-    def area(time: float) -> float:
-        root = 3 * math.sqrt(max(time, 0.0) / warms_in)
-        return -2 / 9 * warms_in * (root + 1) * math.exp(-root)
-
-    return min((area(since + step) - area(since)) / step, 1.0)
+    mean = average(lambda o: o.mean)
+    square = average(lambda o: [v + m * m for v, m in zip(o.variance, o.mean, strict=True)])
+    return Outcome(
+        average(lambda o: o.served),
+        average(lambda o: o.kept),
+        mean,
+        [max(s - m * m, 0.0) for s, m in zip(square, mean, strict=True)],
+    )
 
 
 class _Simulation:
@@ -218,6 +230,7 @@ class _Simulation:
         self.curves = curves
         self.happenings = happenings
         self.cold_cache = cold_cache
+        self.refill: Refill | None = None
         self.system = System(model)
         self.scalers: dict[int, Scaler] = {}
         self.nodes = [ClusterNodes.of(n, model.pools) for n in model.nodes]
@@ -289,9 +302,14 @@ class _Simulation:
             system.capacity[s] = scaler.ready
         self._prepare(now, attempts, step)
         offered = [a + o / step for a, o in zip(attempts, self.owed, strict=True)]
-        outcome = self._step(offered, step)
-        self._owe(offered, step)
         end = now + step
+        if self.refill is not None and self.cold_cache is not None:
+            outcome = self._step_cold(
+                self.refill, now - self.cold_cache.at, offered, attempts, step
+            )
+        else:
+            outcome = self._step(offered, step)
+        self._owe(offered, step)
         for p, scaler in self.scalers.items():
             scaler.observe(end, step, self._metric(p, scaler, outcome, offered))
         for s, scaler in self.tables.items():
@@ -307,6 +325,31 @@ class _Simulation:
                 self.trying.failed(i, self.failing[i], step)
         if series is not None:
             self._record(series, base, offered, outcome)
+
+    def _step_cold(
+        self, refill: Refill, since: float, offered: list[float], attempts: list[float], step: float
+    ) -> Outcome:
+        """Step the system while its cache fills, in parts as short as that is quick.
+
+        The first seconds decide how long the database's queue gets, and the queue how long the
+        cache stays empty.
+        """
+        system = self.system
+        ends = since + step
+        each: list[tuple[float, Outcome]] = []
+        while ends - since > 1e-6 * step:
+            part = max((refill.done + refill.late) * _FINER, step / _FINEST)
+            part = min(part, ends - since)
+            system.warmth = refill.cold(since, part)
+            if system.warmth < 1e-3:
+                system.warmth = 0.0
+                if since == ends - step:  # as good as new
+                    part = step
+            each.append((part / step, system.step(offered, part)))
+            since += part
+            waiting, missed, let_in = system.misses(attempts)
+            refill.let_in(since, part * let_in, part * missed, waiting)
+        return each[0][1] if len(each) == 1 else _joined(each)
 
     def _step(self, offered: list[float], step: float) -> Outcome:
         """Step the system, or repeat the last outcome when nothing has changed since.
@@ -391,9 +434,13 @@ class _Simulation:
         cold = self.cold_cache
         system.warmth = 0.0
         if cold is not None and now >= cold.at:
-            system.warmth = _still_cold(now - cold.at, step, max(cold.warms_in, 1.0))
-            if system.warmth < 1e-3:
-                system.warmth = 0.0
+            if self.refill is None:
+                (asks, usual), share = system.usual_misses(), cold.popularity
+                popularity = share if share is not None else value_of("cache.popularity")
+                if share is None:
+                    self.model.facts.add("cache.popularity")
+                self.refill = Refill(max(cold.warms_in, 1.0), usual, popularity, asks)
+            system.warmth = 1.0  # worked out in small steps by _step_cold
         for p, pool in enumerate(self.model.pools):
             elastic = pool.group.elastic
             if elastic is None:
@@ -530,6 +577,7 @@ class _Simulation:
         for p, pool in enumerate(self.model.pools):
             scaler = self.scalers.get(p)
             series.ready[p].append(system.ready[p])
+            series.door_wobble[p].append(system.door_wobble[p])
             elastic = pool.group.elastic
             if scaler is not None:
                 series.paid[p].append(scaler.wanted)
@@ -559,6 +607,7 @@ class _Simulation:
         for s, station in enumerate(self.model.stations):
             series.use[s].append(min(system.use[s], 1e6))
             series.lost[s].append(system.lost[s])
+            series.wobble[s].append(system.wobble[s])
             if s in series.credits and station.burst is not None:
                 full = station.burst.credits
                 if station.kind == "rate":

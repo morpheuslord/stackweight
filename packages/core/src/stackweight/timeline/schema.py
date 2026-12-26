@@ -201,11 +201,15 @@ class ColdCacheDef(_Model):
 
     Attributes:
         at: When it is emptied.
-        warms_in: How long until about 95% of the usual hits are back.
+        warms_in: How long until about 95% of the usual hits are back, on a quiet day. A database
+            that can't keep up makes it longer; that is worked out.
+        popularity: How unevenly the keys are asked for: the exponent of Zipf's law. 0 asks for
+            all alike; web pages, products and profiles are near 0.8.
     """
 
     at: Seconds = 0.0
     warms_in: Seconds = 900.0
+    popularity: float | None = Field(default=None, ge=0, le=3)
 
 
 class EventDef(_Model):

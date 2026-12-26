@@ -137,3 +137,13 @@ def test_csv_of_plain_minutes_and_repeated_times() -> None:
 def test_a_csv_that_cannot_be_read_names_the_line(text: str, message: str) -> None:
     with pytest.raises(ProfileError, match=message):
         points_from_csv(text)
+
+
+def test_a_day_that_is_described_wins_over_the_hours_of_the_definitions() -> None:
+    hours = [0.5] * 12 + [1.5] * 12
+    told = LoadProfileDef.model_validate({"kind": "day", "peak": 3, "trough": 0.2, "peak_hour": 9})
+    curve = curve_of(told, hours=hours)
+    assert curve.peak == pytest.approx(3, rel=1e-3)
+    assert min(curve.values) == pytest.approx(0.2, rel=0.01)
+    assert curve.values.index(curve.peak) * curve.step_s == pytest.approx(9 * 3600, abs=120)
+    assert curve_of(LoadProfileDef(kind="day"), hours=hours).peak == 1.5

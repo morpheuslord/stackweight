@@ -73,8 +73,9 @@ def sizes(spread: float) -> tuple[Size, ...]:
 
 
 def delay_variance(
-    work: float, stretch: float, chance: float, servers: int, residual: float
-) -> float:
+    work: float, stretch: float, chance: float, servers: int, residual: float,
+    certain: float = 0.0,
+) -> float:  # fmt: skip
     """Return the variance of the delay of one piece of work on a shared CPU.
 
     Args:
@@ -83,12 +84,14 @@ def delay_variance(
         chance: The chance of finding every server busy.
         servers: Servers that share the work.
         residual: The average work still to do of a request found in service.
+        certain: The part of ``stretch`` that is the same for everyone.
     """
-    if stretch <= 0 or work <= 0 or chance <= 0:
+    chances = stretch - certain
+    if chances <= 1e-9 * stretch or work <= 0 or chance <= 0:
         return 0.0
     # The crowd an arrival finds: none, or a geometric number beyond the servers.
-    found = stretch * stretch * (1 + max(0.0, _spare(chance, servers)) - chance) / chance
-    fades = work * (1 + stretch) * chance * chance / (servers * stretch * stretch)
+    found = chances * chances * (1 + max(0.0, _spare(chance, servers)) - chance) / chance
+    fades = work * (1 + stretch) * chance * chance / (servers * chances * chances)
     u = fades / max(residual, 1e-12)
     kept = 1 - u / 3 if u < 1e-3 else 2 * (math.exp(-u) - 1 + u) / (u * u)
     return work * work * found * kept
@@ -119,6 +122,7 @@ class Shared:
         chance: float,
         servers: int,
         residual: float,
+        certain: float = 0.0,
     ) -> Shared:
         """Work out the classes.
 
@@ -130,6 +134,7 @@ class Shared:
             chance: The chance of finding every server busy.
             servers: Servers that share the work.
             residual: The average work still to do of a request found in service.
+            certain: The part of ``stretch`` that is the same for everyone.
         """
         whole = base + own * stretch
         return Shared(
@@ -138,7 +143,7 @@ class Shared:
                     size.share,
                     whole * size.mean,
                     whole * whole * size.variance
-                    + delay_variance(own * size.mean, stretch, chance, servers, residual),
+                    + delay_variance(own * size.mean, stretch, chance, servers, residual, certain),
                 )
                 for size in sizes(spread)
             )

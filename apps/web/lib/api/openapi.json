@@ -15699,12 +15699,25 @@
           "warms_in": {
             "$ref": "#/components/schemas/Seconds-Input",
             "default": 900.0
+          },
+          "popularity": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 3.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Popularity"
           }
         },
         "additionalProperties": false,
         "type": "object",
         "title": "ColdCacheDef",
-        "description": "A cache that starts empty: after a deploy, a flush or a failover.\n\nWhile it is cold, relations with a ``miss_ratio`` miss every time and request steps marked\n``on_miss`` always run; both return to their usual share as the cache fills.\n\nAttributes:\n    at: When it is emptied.\n    warms_in: How long until about 95% of the usual hits are back."
+        "description": "A cache that starts empty: after a deploy, a flush or a failover.\n\nWhile it is cold, relations with a ``miss_ratio`` miss every time and request steps marked\n``on_miss`` always run; both return to their usual share as the cache fills.\n\nAttributes:\n    at: When it is emptied.\n    warms_in: How long until about 95% of the usual hits are back, on a quiet day. A database\n        that can't keep up makes it longer; that is worked out.\n    popularity: How unevenly the keys are asked for: the exponent of Zipf's law. 0 asks for\n        all alike; web pages, products and profiles are near 0.8."
       },
       "ColdCacheDef-Output": {
         "properties": {
@@ -15715,12 +15728,25 @@
           "warms_in": {
             "$ref": "#/components/schemas/Seconds-Output",
             "default": 900.0
+          },
+          "popularity": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 3.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Popularity"
           }
         },
         "additionalProperties": false,
         "type": "object",
         "title": "ColdCacheDef",
-        "description": "A cache that starts empty: after a deploy, a flush or a failover.\n\nWhile it is cold, relations with a ``miss_ratio`` miss every time and request steps marked\n``on_miss`` always run; both return to their usual share as the cache fills.\n\nAttributes:\n    at: When it is emptied.\n    warms_in: How long until about 95% of the usual hits are back."
+        "description": "A cache that starts empty: after a deploy, a flush or a failover.\n\nWhile it is cold, relations with a ``miss_ratio`` miss every time and request steps marked\n``on_miss`` always run; both return to their usual share as the cache fills.\n\nAttributes:\n    at: When it is emptied.\n    warms_in: How long until about 95% of the usual hits are back, on a quiet day. A database\n        that can't keep up makes it longer; that is worked out.\n    popularity: How unevenly the keys are asked for: the exponent of Zipf's law. 0 asks for\n        all alike; web pages, products and profiles are near 0.8."
       },
       "Commitment-Input": {
         "properties": {

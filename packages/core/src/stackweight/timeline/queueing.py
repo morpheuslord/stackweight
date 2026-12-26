@@ -31,11 +31,13 @@ from dataclasses import dataclass
 from functools import lru_cache
 from itertools import pairwise
 from operator import mul
-from typing import Final, Literal
+from typing import Final, Literal, NamedTuple
 
+from stackweight.timeline.growing import idles, reaches, spread_out, wobbles, wobbles_within
 from stackweight.timeline.uneven import finished
 
 __all__ = [
+    "Moved",
     "Order",
     "Wait",
     "Workers",
@@ -55,6 +57,10 @@ type Order = Literal["in_order", "shared", "sliced"]
 _GRID: Final = 2000
 """Utilisation steps the cached formulas are rounded to."""
 _NEARLY_FULL: Final = 1.0 - 1e-9
+_SETTLES: Final = 0.99
+"""From this utilisation on a queue takes so long to settle that it is taken as growing."""
+_CROWDED: Final = 0.05
+"""A queue that is shorter than this part of its room hardly ever fills it."""
 _REMEMBERS: Final = 0.3
 """The time over which a queue remembers its arrivals, in units of its own settling time."""
 
@@ -249,14 +255,38 @@ def in_system(servers: int, utilisation: float, spread: float = 1.0) -> float:
     return servers * use + erlang_c(servers, use) * use / (1 - use) * spread
 
 
+class Moved(NamedTuple):
+    """A queue after one step.
+
+    Attributes:
+        present: Requests in the system at the end.
+        use: Share of the servers in use over the step.
+        refused: Requests refused a second.
+        wobble: How much its length is chance: the standard deviation over the average. The rest
+            is there for sure. None for a queue that is as long as its load makes it.
+    """
+
+    present: float
+    use: float
+    refused: float = 0.0
+    wobble: float | None = None
+
+
 def settle(
-    level: Callable[[float], float], present: float, arriving: float, full_rate: float, step: float
-) -> tuple[float, float]:
+    level: Callable[[float], float],
+    present: float,
+    arriving: float,
+    full_rate: float,
+    step: float,
+    room: float = math.inf,
+) -> Moved:
     """Move the number of requests in the system over one time step.
 
-    Solves ``L' = L + step * (arriving - full_rate * x)`` with ``L' = level(x)``: an implicit
-    step, stable for any length, that lands on the steady state when the queue settles
-    faster than the step.
+    Solves ``L' = L + step * (arriving - refused - full_rate * busy)`` for the length at the
+    end: an implicit step, stable for any length, that lands on the steady state when the queue
+    settles faster than the step. A queue that still grows idles less than a settled one of the
+    same length, and one that is nearly full refuses some of what comes
+    (:mod:`stackweight.timeline.growing`).
 
     Args:
         level: The steady number in the system at a utilisation (:func:`in_system`).
@@ -264,32 +294,73 @@ def settle(
         arriving: Requests arriving per second.
         full_rate: Requests per second finished when all servers are busy.
         step: Length of the step in seconds.
+        room: The most requests the system holds.
 
-    Returns:
-        The requests in the system at the end, and the share of the servers in use over the
-        step.
     """
     if full_rate <= 0:
-        return present + step * arriving, 1.0
+        there = present + step * arriving
+        return Moved(min(there, room), 1.0, max(there - room, 0.0) / step)
     total = present + step * arriving
     if total <= 0:
-        return 0.0, 0.0
-    capacity = step * full_rate
-    if total > capacity and level(_NEARLY_FULL) + capacity <= total:
-        return total - capacity, 1.0
-    low, high = 0.0, min(1.0, total / capacity)
-    for _ in range(40):
+        return Moved(0.0, 0.0)
+    demanded = arriving / full_rate
+    settled = level(demanded) if demanded < _SETTLES else math.inf
+    # How much the queue wobbles, from its length close to full: v = 2 * slack * length.
+    varies = 2 * (1 - _SETTLES) * level(_SETTLES) * full_rate
+    limited = room < math.inf
+    at_rest = 0.0  # how steeply the lengths fall off then, from 0 to the room
+    if limited and settled < math.inf:
+        at_rest = room / max(settled, 1e-12)
+    elif limited:
+        at_rest = 2 * (full_rate - arriving) * room / varies
+
+    def drift(there: float) -> float:
+        if demanded < _SETTLES:
+            return -there / settled / 2 if settled > 0 else -0.5
+        return (arriving - full_rate) * there / varies
+
+    def moved(use: float) -> tuple[float, float, float]:
+        """Return the length at a use, and what leaves and is refused meanwhile."""
+        there = min(level(use), room * (1 - 1e-6)) if limited else level(use)
+        slower = idles(drift(there))
+        lost, idle = 0.0, 1 - use
+        if limited and there > _CROWDED * room:
+            bottom, top = spread_out(there, room)
+            felt = reaches(there, at_rest, room, drift(there))
+            slower += felt * (bottom - slower)
+            lost = felt * varies / 2 * top
+        idle = slower * idle / (1 - idle * (1 - slower)) if idle < 1 else 1.0
+        return there, 1 - idle, min(lost, arriving)
+
+    low, high = 0.0, _NEARLY_FULL
+    for _ in range(50):
         middle = (low + high) / 2
-        if level(middle) + capacity * middle > total:
+        there, busy, lost = moved(middle)
+        if there + step * (full_rate * busy + lost) > total:
             high = middle
         else:
             low = middle
-        if high - low < 1e-6:
+        if high - low < 1e-7 * (1 - low):
             break
-    use = (low + high) / 2
-    if use < 0.999:  # over a long step the difference below would be all rounding
-        return level(use), use
-    return max(0.0, total - capacity * use), use
+    if limited:
+        # Close to its limit a queue refuses a lot more for being a little longer. What the search
+        # leaves over goes into the queue as far as it reaches, and only the rest is refused.
+        there, busy, lost = moved(low)
+        longer = moved(high)[0]
+        left = max(total - there - step * (full_rate * busy + lost), 0.0)
+        joins = min(left, max(min(longer, room) - there, 0.0))
+        there += joins
+        lost += (left - joins) / step
+    else:
+        there, busy, lost = moved((low + high) / 2)
+        if busy >= 0.999:  # what is left of a long step is all rounding below that
+            there = max(0.0, total - step * full_rate * busy)
+    if there > settled:  # a backlog, on top of the queue that is always there
+        return Moved(there, busy, lost, settled / there)
+    wobble = wobbles(drift(there))
+    if limited and there > _CROWDED * room:
+        wobble = min(wobble, wobbles_within(min(there, room), room))
+    return Moved(there, busy, lost, wobble)
 
 
 type Server = tuple[int, float]
@@ -462,6 +533,60 @@ def _queue_inside(
     return rates, tuple(there[k] / whole[k] for k in range(1, places + 1))
 
 
+@lru_cache(maxsize=16384)
+def _together_at(
+    rates: tuple[float, ...], together: int, step: int
+) -> tuple[float, float, float, float]:
+    """Return what :meth:`Workers.at` does when ``together`` requests come at once.
+
+    As many requests pass from ``n`` or fewer to more than ``n`` as the other way, so the chance
+    of ``n`` follows from those before it: ``p(n) * rate(n) = batches * (p(n - 1) + ... + p(n -
+    together))``. That is exact for exponential times.
+    """
+    places = len(rates)
+    use = min(step / _GRID, 1 - 0.5 / _GRID)
+    batches = use * rates[-1] / together
+    chances = [1.0]
+    window = 1.0
+    follow = places + 6 * together
+    for n in range(1, follow + 1):
+        chance = batches * window / rates[min(n, places) - 1]
+        chances.append(chance)
+        window += chance - (chances[n - together] if n >= together else 0.0)
+    # From here on the chances fall by the same factor each time.
+    ratio = min(chances[-1] / chances[-2], 1 - 1e-9) if chances[-2] > 0 else 0.0
+    beyond = chances[-1] * ratio / (1 - ratio)
+    total = math.fsum(chances) + beyond
+    whole = math.fsum(n * p for n, p in enumerate(chances))
+    whole += beyond * (follow + 1 / (1 - ratio))
+    inside = math.fsum(min(n, places) * p for n, p in enumerate(chances)) + places * beyond
+    # Of the requests that come together the last ones wait, the first perhaps not.
+    waits = math.fsum(
+        p * min(max(n + together - places, 0), together) for n, p in enumerate(chances)
+    )
+    # The one with ``k`` places to wait for waits for k ends: (k + k^2) ends squared on average.
+    first = second = 0.0
+    for n, p in enumerate(chances):
+        low, high = max(n - places, 0), n + together - places
+        if high > 0:
+            first += p * (_upto(high, 1) - _upto(low, 1))
+            second += p * (_upto(high, 2) - _upto(low, 2))
+    fall = 1 / (1 - ratio)
+    middle = follow - places + (together + 1) / 2
+    first += beyond * together * (middle + fall)
+    second += beyond * together * ((middle + fall) ** 2 + ratio * fall * fall + together**2 / 12)
+    counted = waits + beyond * together
+    scv = 1.0
+    if first > 0:
+        scv = max((second + first) * counted / (first * first) - 1, 0.05)
+    return whole / total, inside / total, (waits / together + beyond) / total, scv
+
+
+def _upto(n: int, power: int) -> float:
+    """Return the sum of the first ``n`` whole numbers, or of their squares."""
+    return n * (n + 1) / 2 if power == 1 else n * (n + 1) * (2 * n + 1) / 6
+
+
 def crowd_behind(
     places: int,
     stations: Sequence[Server],
@@ -525,9 +650,11 @@ class Workers:
 
     Attributes:
         rates: Requests finished per second with 1, 2, ... requests inside.
+        together: Requests that come at the same moment, as when one upload sets off ten jobs.
     """
 
     rates: tuple[float, ...]
+    together: int = 1
 
     @staticmethod
     def of(
@@ -579,6 +706,8 @@ class Workers:
         use = min(use, _NEARLY_FULL)
         if use <= 0:
             return 0.0, 0.0, 0.0
+        if self.together > 1:
+            return _together_at(self.rates, self.together, round(use * _GRID) or 1)[:3]
         arriving = use * self.full_rate
         weight = total = 1.0
         inside = 0.0
@@ -593,3 +722,35 @@ class Workers:
         total += beyond
         inside += workers * beyond
         return (inside + outside) / total, inside / total, (weight + beyond) / total
+
+    def wait_scv(self, use: float) -> float:
+        """Return how much the wait of those that wait varies; 1 for an exponential time."""
+        if self.together <= 1 or use <= 0:
+            return 1.0
+        return _together_at(self.rates, self.together, round(use * _GRID) or 1)[3]
+
+    def holding(self, present: float, wobble: float | None) -> tuple[float, float]:
+        """Return who is inside a queue that is not settled.
+
+        That is the number of requests, and the chance of finding every worker taken.
+
+        Args:
+            present: Requests in all, inside and out, on average.
+            wobble: How much of that is chance (:class:`Moved`). As much as in a settled queue, and
+                the requests inside are those of a settled queue as long as this one; not at
+                all, and they are as many as there is room for.
+        """
+        low, high = 0.0, _NEARLY_FULL
+        for _ in range(40):
+            middle = (low + high) / 2
+            if self.at(middle)[0] > present:
+                high = middle
+            else:
+                low = middle
+            if high - low < 1e-5 * (1 - low):
+                break
+        _, inside, taken = self.at((low + high) / 2)
+        sure = 0.0 if wobble is None else 1 - wobble
+        places = len(self.rates)
+        there = (1 - sure) * inside + sure * min(present, places)
+        return there, (1 - sure) * taken + sure * float(present >= places)

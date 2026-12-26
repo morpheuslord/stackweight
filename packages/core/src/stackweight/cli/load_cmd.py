@@ -6,7 +6,7 @@ simulation over time: scaling, queues, credits, what breaks first and what would
 snapshots are optional; without one costs and the machine sizes read from it are not known.
 
 Exit codes: 0 on success, 1 when an input cannot be used, 2 for a usage error, and 3 with
-``--check`` when something breaks.
+``--check`` when something breaks or a goal is missed.
 """
 
 from __future__ import annotations
@@ -51,7 +51,37 @@ from stackweight.scenario.evaluator import Evaluation, load_json
 __all__ = ["EXIT_BREAKS", "load_cmd"]
 
 EXIT_BREAKS: Final = 3
-"""Exit code of ``--check`` when the profile breaks something."""
+"""Exit code of ``--check`` when something breaks or a goal is missed."""
+_GOALS: Final = ("slow", "errors", "queue_age")
+"""The findings that say a goal is missed."""
+_FULL: Final = 1.0 + 1e-9
+
+
+def _failures(evaluation: Evaluation, goal_ms: float | None) -> list[str]:
+    """Say what breaks and which goals are missed: over the profile, or at the peak without one."""
+    if evaluation.timeline is not None:
+        found = evaluation.timeline.findings
+        return [f.message for f in found if f.severity == "breaks" or f.kind in _GOALS]
+    load = evaluation.load
+    if load is None:
+        return []
+    out = [
+        f"{u.address}: {u.label} is {u.use_peak:.0%} used at the peak."
+        for u in load.limits
+        if u.use_peak > _FULL
+    ]
+    for entry in load.latency:
+        if entry.load != "peak":
+            continue
+        if entry.limited_by:
+            full = ", ".join(entry.limited_by)
+            out.append(f"{entry.action}: has no response time at the peak, because of {full}.")
+        elif goal_ms is not None and (entry.p95_ms or 0.0) > goal_ms:
+            out.append(
+                f"{entry.action}: 95% of the requests take up to {entry.p95_ms:,.0f} ms at the "
+                f"peak, over the goal of {goal_ms:,.0f} ms."
+            )
+    return out
 
 
 def _summary(evaluation: Evaluation) -> str:
@@ -136,7 +166,11 @@ def load_cmd(
     ] = False,
     check: Annotated[
         bool,
-        typer.Option("--check", help="Exit with code 3 when the profile breaks something."),
+        typer.Option(
+            "--check",
+            help="Exit with code 3 when something breaks or a goal is missed, over the profile or, "
+            "without one, at the peak.",
+        ),
     ] = False,
     follow: Annotated[
         str | None,
@@ -210,5 +244,9 @@ def load_cmd(
             evaluation, found.scenario.name, top, assumptions=assumptions, system=found.lines()
         )
     write_output(text, out, _summary(evaluation))
-    if check and evaluation.timeline is not None and not evaluation.timeline.summary.holds:
-        raise typer.Exit(code=EXIT_BREAKS)
+    if check:
+        failures = _failures(evaluation, found.definitions.doc.goals.p95)
+        for line in failures:
+            typer.echo(f"check: {line}", err=True)
+        if failures:
+            raise typer.Exit(code=EXIT_BREAKS)

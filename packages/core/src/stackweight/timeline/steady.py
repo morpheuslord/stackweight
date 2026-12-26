@@ -14,7 +14,7 @@ from typing import Final
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from stackweight.timeline.certainty import busiest, limits_of, on_way
+from stackweight.timeline.certainty import busiest, counted_from, limits_of, on_way
 from stackweight.timeline.distribution import percentiles
 from stackweight.timeline.model import LoadModel
 from stackweight.timeline.respond import distribution, leg_moments
@@ -250,8 +250,9 @@ def steady_latency(
         crowded = busiest(on_way(model, i, rates, state.use, state.worker_use, state.ready))
         if crowded is not None:
             figures["certain"] = False
-            for name, value in (("mean", whole.mean), ("p95", p95)):
-                low, high = limits_of(value, idle, crowded)
+            for name, value, level in (("mean", whole.mean, None), ("p95", p95, 0.95)):
+                few = counted_from(rates[i], level)
+                low, high = limits_of(value, idle, crowded, counted=few)
                 figures |= {f"{name}_low_ms": low, f"{name}_high_ms": high}
         out.append(base.model_copy(update={**figures, "parts": parts}))
     return out

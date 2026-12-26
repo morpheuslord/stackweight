@@ -30,6 +30,7 @@ class Busy:
             everyone who arrives now, so it moves the response time without spreading it.
         stretch: For shared stations: the average extra time, as a multiple of the
             request's own work.
+        certain: The part of ``stretch`` that everyone meets, because the crowd is there for sure.
         wait_scv: How much the wait of those that wait varies; 1 for an exponential time.
         residual_ms: The work a request found in service still needs, on average.
     """
@@ -39,6 +40,7 @@ class Busy:
     wait_ms: float = 0.0
     backlog_ms: float = 0.0
     stretch: float = 0.0
+    certain: float = 0.0
     wait_scv: float = 1.0
     residual_ms: float = 0.0
 
@@ -59,12 +61,14 @@ class Conditions:
         slower: How many times longer each pool takes to answer.
         cold: The share of requests that start a new environment and how long it takes, by
             pool.
+        door: How much the wait for a worker varies, by pool; 1 for an exponential time.
     """
 
     busy: Sequence[Busy]
     workers: Sequence[tuple[float, float, float]]
     slower: Sequence[float]
     cold: Sequence[tuple[float, float]]
+    door: Sequence[float] = ()
 
 
 def leg_time(
@@ -83,7 +87,7 @@ def leg_time(
         own = base if leg.is_cpu else visits * _own_ms(station, action)
         part = Shared.of(
             base, own, leg.spread, busy.stretch, busy.chance, station.servers,
-            busy.residual_ms or own / visits,
+            busy.residual_ms or own / visits, busy.certain,
         )  # fmt: skip
         return *leg_moments(leg, stations, action, at), part
     wait = Delayed(busy.chance, busy.wait_ms, busy.wait_scv)
@@ -124,7 +128,7 @@ def leg_moments(
         # Longer work has more of the variance: weigh the delay at the size that carries it.
         delay = delay_variance(
             own * (1 + leg.spread), busy.stretch, chance, station.servers,
-            busy.residual_ms or own / visits,
+            busy.residual_ms or own / visits, busy.certain,
         ) / (1 + leg.spread)  # fmt: skip
         return mean, leg.spread * mean * mean + delay
     if_waiting = busy.wait_ms
@@ -199,7 +203,7 @@ def moments(
         chance, wait, backlog = at.workers[action.handler]
         mean += backlog
         if chance > 0:
-            delay = Delayed(chance, wait)
+            delay = Delayed(chance, wait, at.door[action.handler] if at.door else 1.0)
             mean, variance = mean + delay.mean, variance + delay.variance
         share, cold_ms = at.cold[action.handler]
         if share > 0 and cold_ms > 0:
@@ -229,7 +233,7 @@ def distribution(action: ActionModel, i: int, stations: Sequence[Station], at: C
         if backlog > 0:
             parts.append(Fixed(backlog))
         if chance > 0:
-            parts.append(Delayed(chance, wait))
+            parts.append(Delayed(chance, wait, at.door[action.handler] if at.door else 1.0))
         share, cold_ms = at.cold[action.handler]
         if share > 0 and cold_ms > 0:
             parts.append(Mixed(share, Fixed(cold_ms)))

@@ -375,7 +375,7 @@ def flushed(rng: random.Random) -> Spike:
              {"target": "aws_instance.db", "vcpus": db_cores, "order": "shared"}],
         ),
         resources=[*machines_named("api", 1), *machines_named("db", 1)], pool="aws_instance.api",
-        cold={"at": 600, "warms_in": max(warms, 10.0)},
+        cold={"at": 600, "warms_in": max(warms, 10.0), "popularity": skew},
         known={"db": db_cores, "query": query, "keys": keys, "skew": skew, "miss": miss,
                "warms": warms, "load": usual * query / db_cores, "connections": connections},
     )  # fmt: skip

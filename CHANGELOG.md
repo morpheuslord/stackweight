@@ -20,6 +20,10 @@ came before it are summed up in its entry.
   the pull or merge request a GitHub or GitLab build is for, and updates it with every build. Only
   the build's own token is used. See [Comment on pull
   requests](https://morpheuslord.github.io/stackweight/getting-started/pull-requests/).
+- Two test matrices for load, 140 named combinations: twelve ways load changes over time at six levels,
+  and 68 shapes of systems on every platform. Each is compared with a simulation of every request, with
+  arithmetic or with a rule that must hold. A quick part runs with every build, all of it weekly and
+  before a release (`tools/realism/matrix.py` prints the table).
 - Response times come with a range where something is more than 85% busy (`certain`, `mean_low_ms`,
   `mean_high_ms`, `p95_low_ms`, `p95_high_ms`): eight of ten measurements of ten minutes should fall
   in it. `stackweight load` prints it and the Over time page shows it.
@@ -338,6 +342,19 @@ came before it are summed up in its entry.
   nothing.
 - Ansible playbooks that make an EKS cluster and its node groups (`community.aws.eks_cluster`,
   `community.aws.eks_nodegroup`) are read. The nodes were missing and the pods had no cluster.
+- Load over time, close to full: a queue that grows at about 100% load was up to twice as long as
+  played request by request, a full queue refused nobody by chance, and the 95th percentile in an
+  overload was a third too high. The range is given for a load that is busy all the time too.
+- A CPU, disk or link that has lost part of its capacity, or its credits, makes the work itself slower,
+  not only the queue. A request that comes while a backlog grows is slowed by those after it.
+- An emptied cache fills as fast as the database answers (`cold_cache.popularity` says how unevenly
+  its keys are asked for). Only the requests that miss a cache need a database connection.
+- Jobs that one event sets off come at the same moment and wait for each other.
+- `stackweight evaluate` knows the CPU of an Auto Scaling group from its launch template, measures sizes
+  with burst credits against what lasts, uses the sizes under `runtime`, and names the same first
+  limit as `stackweight load`. The scale at which a group is full counts the instances it may add.
+- `load --check` fails when a goal is missed and, without a load profile, looks at the peak.
+- A profile `day` or `week` with its own `peak`, `trough` or `peak_hour` wins over `time_profile`.
 - Every table says how many charges have no price although the rest of their resource has one, and
   `stackweight evaluate` lists them, as `estimate` does. It said that everything had a price.
 - AWS prices in every region. All 36 regions with a public price list were checked against

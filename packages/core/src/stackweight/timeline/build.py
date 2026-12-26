@@ -52,6 +52,7 @@ class _Builder(Limits):
         for i, name in enumerate(self.names):
             doc = self.defs.doc.actions[name]
             action = ActionModel(name, self.rates[name], doc.runs_on is None)
+            action.together = self._together(name)
             action.handler = self.first_pool(handled[name])
             messages = frozenset(
                 a
@@ -77,6 +78,23 @@ class _Builder(Limits):
             pool.backlog_only = bool(here) and not any(a.external for a in here)
         self._outbound(out)
         return out
+
+    def _together(self, name: str) -> float:
+        """Return how many events of an action come at the same moment, on average.
+
+        One event of another action hands over all of its pieces of work at once. Of the events
+        that come with ``n`` others there are ``n`` times as many as of such moments, so the
+        average is that of all events and not of the moments.
+        """
+        came = others = 0.0
+        for h in self.defs.handoffs:
+            if h.target == name and h.source in self.rates:
+                each = max(h.times / h.batch, 1.0)
+                rate = self.rates[h.source] * h.share * h.times / h.batch
+                came += rate
+                others += rate * each
+        alone = max(self.rates[name] - came, 0.0)
+        return (others + alone) / (came + alone) if came > 0 else 1.0
 
     def _waits(self, pool: int, action: int, *, skip_cpu: bool) -> Iterable[tuple[int, Station]]:
         """Yield the stations of ``pool`` where the action's requests take turns."""
@@ -167,7 +185,7 @@ class _Builder(Limits):
                     )
             if n < len(doc_steps) and doc_steps[n].on_miss:
                 for leg in action.legs[begun:]:
-                    leg.on_miss = leg.share < 1
+                    leg.on_miss = leg.share < 1  # the wait for a connection too
             if n and n < len(doc_steps) and doc_steps[n].alongside and previous >= first:
                 action.legs[main].beside = previous
             previous = main
@@ -202,9 +220,12 @@ class _Builder(Limits):
         if index < 0:
             return
         leg.connections = index
-        if not any(other.connections == index for other in action.legs):
+        waiting = next((e for e in action.legs if e.station == index), None)
+        if waiting is None:
             label = self.stations[index].label
-            action.legs.append(Leg(f"waiting for a {label}", 0.0, station=index))
+            action.legs.append(Leg(f"waiting for a {label}", 0.0, station=index, share=leg.share))
+        else:
+            waiting.share = max(waiting.share, leg.share)
 
     def _operation_legs(self, action: ActionModel, i: int) -> None:
         """Build the legs of an action given as a list of operations.

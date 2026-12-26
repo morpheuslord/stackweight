@@ -62,6 +62,8 @@ def _relative(curve: Curve, total: float, what: str) -> Curve:
     """Turn a curve of requests a second into one of multiples of the average load."""
     if not curve.absolute:
         return curve
+    if total <= 0 and curve.peak <= 0:  # nobody comes, and nobody was said to
+        return replace(curve, absolute=False)
     if total <= 0:
         msg = f"the profile gives requests per second, but {what} no requests to share them among"
         raise ProfileError(msg)

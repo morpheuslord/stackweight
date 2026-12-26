@@ -122,6 +122,8 @@ def _joined(points: Sequence[tuple[float, float]]) -> Callable[[float], float]:
 
 
 def _day(shape: ShapeDef, hours: Sequence[float] | None, peak: float) -> Callable[[float], float]:
+    if shape.model_fields_set & {"peak", "trough", "peak_hour"}:
+        hours = None  # a day that is described wins over the hours of the definitions
     hours = shape.hours or hours
     if hours is not None:
         flat = list(hours)

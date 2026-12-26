@@ -631,7 +631,10 @@ Further settings:
   starts from and whether the cost is given per month.
 - `per_action`: a shape of its own for an action, such as a job that runs at night.
 - `cold_cache: {at: 1h, warms_in: 15m}`: a cache that is emptied at `at` (the start when left out) and has
-  95% of its hits back after `warms_in` (15m). Most of the hits are back soon and the last ones take until `warms_in`. Relations with a
+  95% of its hits back after `warms_in` (15m) on a quiet day. Most of the hits are back soon and the
+  last ones take until `warms_in`; a database that can't keep up makes it longer, and that is worked
+  out. `popularity` says how unevenly the keys are asked for, as the exponent of Zipf's law: 0 is all
+  alike, and 0.8 (when left out) fits web pages, products and profiles. Relations with a
   `miss_ratio` and steps with `on_miss` then go to the database every time until it is warm again.
 - `events`: things that go wrong. `target` is what it happens to, `at` when it starts and `lasts` for how
   long (10m when left out). `capacity` is the share that is left, and `slower` how many times longer it

@@ -21,10 +21,6 @@ MONTH = 730
 HOLDS = {"t3.micro": 400, "t3.small": 400, "t3.medium": 800}
 SIZES = ("t3.micro", "t3.small", "t3.medium")
 
-LATE = pytest.mark.xfail(
-    reason="finding 30 of the docs check: a late worker uses the newest load for every scan"
-)
-
 type Push = tuple[str, int, int]
 """A size, the users and the milliseconds a call takes."""
 
@@ -77,7 +73,6 @@ async def test_a_worker_that_keeps_up(repo: Repo, count: int) -> None:
     await _check(repo, ids, ten()[:count])
 
 
-@LATE
 @pytest.mark.parametrize("count", some([2, 5, 10], [5]))
 async def test_a_worker_that_comes_late(repo: Repo, count: int) -> None:
     ids = await _send(repo, ten()[:count])
@@ -85,7 +80,6 @@ async def test_a_worker_that_comes_late(repo: Repo, count: int) -> None:
     await _check(repo, ids, ten()[:count])
 
 
-@LATE
 async def test_the_same_load_again_later(repo: Repo) -> None:
     """The first load comes back in the third push, and the second scan keeps the other one."""
     pushes: list[Push] = [("t3.micro", 100, 5), ("t3.micro", 100, 10), ("t3.small", 100, 5)]
@@ -94,7 +88,6 @@ async def test_the_same_load_again_later(repo: Repo) -> None:
     await _check(repo, ids, pushes)
 
 
-@LATE
 async def test_pushes_on_three_branches_at_once(repo: Repo) -> None:
     first = await _send(repo, [("t3.micro", 100, 5)])
     await run_jobs(repo.app)
@@ -109,7 +102,6 @@ async def test_pushes_on_three_branches_at_once(repo: Repo) -> None:
     await _check(repo, [*first, *ids], [("t3.micro", 100, 5), *pushes])
 
 
-@LATE
 async def test_pushes_that_arrive_together(repo: Repo) -> None:
     """All of them are taken, one after the other, and each keeps its content."""
     pushes = ten()[:6]

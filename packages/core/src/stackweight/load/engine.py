@@ -49,6 +49,7 @@ from stackweight.progress import StepCallback
 from stackweight.timeline.build import build_model
 from stackweight.timeline.empty_cache import with_empty_cache
 from stackweight.timeline.model import LoadModel, Pool
+from stackweight.timeline.sizes import Sizes, sizes_of
 from stackweight.timeline.steady import (
     ActionLatency,
     LimitUse,
@@ -186,6 +187,7 @@ class LoadEngine:
         """
         trace = TraceStore()
         peak = resolve_peak_factor(defs, inputs)
+        sizes = self.sizes(graph, defs, inputs, excluded)
         unit = trace.add("one event per second", 1.0, "events/s")
         routings = {
             action: Router().route(defs, {action: (1.0, unit)}, graph, excluded, peak, trace)
@@ -195,7 +197,7 @@ class LoadEngine:
             {
                 action: (
                     routed,
-                    utilisation(routed, graph, self._benchmarks, self._prices, trace),
+                    utilisation(routed, graph, self._benchmarks, self._prices, trace, sizes),
                     usage_from_load(routed, graph, self._catalog),
                 )
                 for action, routed in routings.items()
@@ -210,24 +212,72 @@ class LoadEngine:
         excluded: frozenset[str],
         trace: TraceStore,
         clusters: ClusterRows | None = None,
+        sizes: Sizes | None = None,
     ) -> tuple[RoutingResult, list[Utilisation]]:
         """Run drivers, routing and utilisation once, adding nodes to ``trace``.
 
-        ``clusters`` is :meth:`clusters` of the same graph, kept by callers that route more
-        than once.
+        ``clusters`` is :meth:`clusters` and ``sizes`` :meth:`sizes` of the same graph, kept by
+        callers that route more than once.
         """
         drivers = resolve_drivers(defs, inputs, trace)
         rates = action_rates(defs, drivers, trace)
         peak = resolve_peak_factor(defs, inputs)
         routed = Router().route(defs, rates, graph, excluded, peak, trace)
-        utils = utilisation(routed, graph, self._benchmarks, self._prices, trace)
+        if sizes is None:
+            sizes = self.sizes(graph, defs, inputs, excluded, routed)
         rows = clusters or self.clusters(graph, excluded)
-        if rows:
-            usage = with_definition_usage(
-                usage_from_load(routed, graph, self._catalog), defs, graph
-            )
-            utils = rows.added(utils, routed, usage, peak, trace)
-        return routed, utils
+        usage = self._usage(graph, defs, routed) if rows else {}
+        return routed, self._utils(graph, routed, trace, sizes, rows, usage, peak)
+
+    def _usage(
+        self, graph: StackGraph, defs: CompiledDefinitions, routed: RoutingResult
+    ) -> dict[str, dict[str, float]]:
+        return with_definition_usage(usage_from_load(routed, graph, self._catalog), defs, graph)
+
+    def _utils(
+        self,
+        graph: StackGraph,
+        routed: RoutingResult,
+        trace: TraceStore,
+        sizes: Sizes,
+        rows: ClusterRows,
+        usage: Mapping[str, Mapping[str, float]],
+        peak: float,
+    ) -> list[Utilisation]:
+        """Compare routed demand with the capacities, the clusters' own rows included."""
+        utils = utilisation(routed, graph, self._benchmarks, self._prices, trace, sizes)
+        return rows.added(utils, routed, usage, peak, trace) if rows else utils
+
+    def sizes(
+        self,
+        graph: StackGraph,
+        defs: CompiledDefinitions,
+        inputs: LoadInputs,
+        excluded: frozenset[str],
+        routed: RoutingResult | None = None,
+    ) -> Sizes:
+        """Return the capacities the load model gives the machines and groups that have work.
+
+        They don't depend on how much work it is.
+        """
+        if routed is None:
+            routed = self._routed(graph, defs, inputs, excluded)
+        rates = self.action_rates(defs, inputs)
+        return sizes_of(build_model(graph, defs, routed, rates, self._benchmarks, self._prices))
+
+    def _routed(
+        self,
+        graph: StackGraph,
+        defs: CompiledDefinitions,
+        inputs: LoadInputs,
+        excluded: frozenset[str],
+        trace: TraceStore | None = None,
+    ) -> RoutingResult:
+        trace = trace if trace is not None else TraceStore()
+        rates = action_rates(defs, resolve_drivers(defs, inputs, trace), trace)
+        return Router().route(
+            defs, rates, graph, excluded, resolve_peak_factor(defs, inputs), trace
+        )
 
     def clusters(self, graph: StackGraph, excluded: frozenset[str]) -> ClusterRows:
         """Return what tells how close the graph's Kubernetes clusters are to their limits."""
@@ -256,12 +306,12 @@ class LoadEngine:
             stored: Bytes each address stores.
         """
         if routed is None:
-            routed, _ = self.route(graph, defs, inputs, excluded, TraceStore())
+            routed = self._routed(graph, defs, inputs, excluded)
         cold: RoutingResult | None = None
         if empty_cache:
             colder = with_empty_cache(defs)
             if colder is not None:
-                cold, _ = self.route(graph, colder, inputs, excluded, TraceStore())
+                cold = self._routed(graph, colder, inputs, excluded)
         rates = self.action_rates(defs, inputs)
         return build_model(
             graph, defs, routed, rates, self._benchmarks, self._prices, cold=cold, stored=stored
@@ -295,7 +345,12 @@ class LoadEngine:
         if on_step is not None:
             on_step("load", 0, 1)
         clusters = self.clusters(graph, excluded)
-        routed, utils = self.route(graph, defs, inputs, excluded, trace, clusters)
+        peak = resolve_peak_factor(defs, inputs)
+        routed = self._routed(graph, defs, inputs, excluded, trace)
+        usage = self._usage(graph, defs, routed)
+        model = self.model(graph, defs, inputs, excluded, routed=routed, stored=stored_bytes(usage))
+        sizes = sizes_of(model)
+        utils = self._utils(graph, routed, trace, sizes, clusters, usage, peak)
         if on_step is not None:
             on_step("load", 1, 1)
         ranked = rank_bottlenecks(utils)
@@ -303,7 +358,7 @@ class LoadEngine:
 
             def at_scale(scale: float) -> list[Utilisation]:
                 scaled = inputs.model_copy(update={"scale": inputs.scale * scale})
-                return self.route(graph, defs, scaled, excluded, TraceStore(), clusters)[1]
+                return self.route(graph, defs, scaled, excluded, TraceStore(), clusters, sizes)[1]
 
             def on_pair(done: int, total: int) -> None:
                 if on_step is not None:
@@ -312,17 +367,19 @@ class LoadEngine:
             scales = saturation_scales(
                 at_scale, utils, on_pair=on_pair if on_step is not None else None
             )
-            ranked = fill_saturation(ranked, scales)
+            grown = {
+                pair: (scale * sizes[pair].grown if pair in sizes else scale, method)
+                for pair, (scale, method) in scales.items()
+            }
+            ranked = fill_saturation(ranked, grown)
         diagnostics = [
             *validate_against_graph(defs, graph),
             *unread_usage(defs, graph, self._catalog),
         ]
         diagnostics += [d for d in routed.diagnostics if d not in diagnostics]
         profile = inputs.time_profile or defs.doc.time_profile
-        usage = with_definition_usage(usage_from_load(routed, graph, self._catalog), defs, graph)
-        peak = resolve_peak_factor(defs, inputs)
         latency, limits = self._waits(
-            self.model(graph, defs, inputs, excluded, routed=routed, stored=stored_bytes(usage)),
+            model,
             peak,
             clusters.pods(usage, 1.0),
             clusters.pods(usage, peak),

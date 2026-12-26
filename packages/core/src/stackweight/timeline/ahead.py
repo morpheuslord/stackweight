@@ -3,7 +3,9 @@
 At each step a simulation knows how many requests wait and how fast they are worked off at that
 moment. Dividing the two is the wait of a new request only if nothing changes until its turn. But a
 backlog is what makes a group grow: by the time the request is served there are more workers, and
-it waited less. Once the whole run is known, :func:`look_ahead` follows each arrival to its end.
+it waited less. On a CPU that all requests share it is the other way round while a backlog grows: a
+request is slowed by those that come after it too. Once the whole run is known, :func:`look_ahead`
+follows each arrival to its end.
 """
 
 from __future__ import annotations
@@ -12,6 +14,8 @@ from bisect import bisect_left
 from collections.abc import Sequence
 from itertools import accumulate
 from typing import TYPE_CHECKING
+
+from stackweight.timeline.facts import value_of
 
 if TYPE_CHECKING:
     from stackweight.timeline.model import LoadModel
@@ -28,6 +32,8 @@ def look_ahead(model: LoadModel, series: Series, step: float) -> None:
         series: The figures of the run; response times and ages are changed in place.
         step: Seconds of a step.
     """
+    timeout = model.clients.timeout
+    patience = (timeout if timeout is not None else value_of("client.timeout_s")) * 1000
     for p, waiting in series.waiting.items():
         here = [i for i, a in enumerate(model.actions) if a.handler == p]
         if not here or not waiting or max(series.age[p]) <= step:
@@ -52,9 +58,9 @@ def look_ahead(model: LoadModel, series: Series, step: float) -> None:
         if model.stations[cpu].order == "in_order" or max(series.mean[i], default=0) <= step * 500:
             continue
         for n, factor in enumerate(_sharing(series.mean[i], step)):
-            if factor < 1:
+            if factor != 1:
                 for figures in (series.mean, series.p50, series.p95, series.p99):
-                    figures[i][n] *= factor
+                    figures[i][n] = min(figures[i][n] * factor, max(patience, figures[i][n]))
 
 
 def _in_turn(
@@ -99,5 +105,5 @@ def _sharing(mean: Sequence[float], step: float) -> list[float]:
             out.append(1.0)
             continue
         took = (k - n - 0.5) * step + step * (begun + 1 - done[k - 1]) / (done[k] - done[k - 1])
-        out.append(min(took * 1000 / m, 1.0))
+        out.append(took * 1000 / m)
     return out
