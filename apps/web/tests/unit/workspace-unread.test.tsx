@@ -4,6 +4,7 @@ import { CoverageScreen } from "@/components/coverage/CoverageScreen";
 import { Workspace } from "@/components/workspace/Workspace";
 import { api } from "@/lib/api/source";
 import type { GraphView, LeftOut } from "@/lib/api/types";
+import { scalingProjects } from "@/lib/mocks/scaling";
 import { evaluation, graph } from "../fixtures";
 import { renderWithClient } from "../render";
 
@@ -113,4 +114,25 @@ it("still says $0 for a stack that was read and is free", async () => {
   }, LONG);
   expect(screen.queryByText(/could be read/)).toBeNull();
   expect(await screen.findByRole("region", { name: /^Infrastructure diagram/ })).toBeVisible();
+});
+
+describe("the number of resources at the foot", () => {
+  it("is the one in the page's head, and tells what was worked out apart", async () => {
+    const project = scalingProjects.find((p) => p.slug === "scaling-shop");
+    const head = project?.latest_scan?.resource_count;
+    renderWithClient(
+      <Workspace org="atlas-team" slug="scaling-shop" scanId={project?.latest_scan?.id ?? ""} />,
+    );
+    const foot = await screen.findByRole("contentinfo", {}, LONG);
+    expect(foot).toHaveTextContent(`${String(head)} resources, 2 more worked out`);
+  });
+
+  it("says nothing of worked-out parts where there are none", async () => {
+    const own = graph.resources.filter((r) => !r.derived);
+    vi.spyOn(api, "graph").mockResolvedValue({ ...graph, resources: own });
+    show("scan_14");
+    const foot = await screen.findByRole("contentinfo", {}, LONG);
+    expect(foot).toHaveTextContent(`${String(own.length)} resources`);
+    expect(foot).not.toHaveTextContent("worked out");
+  });
 });

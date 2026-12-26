@@ -14,3 +14,8 @@ export function withoutPrice(coverage: Coverage): number {
 export function unreadParts(view: GraphView, coverage: Coverage): LeftOut[] | null {
   return view.resources.length === 0 && coverage.left_out.length > 0 ? coverage.left_out : null;
 }
+
+/** A resource that stands in the files, not one worked out from them such as a standby copy. */
+export function inCode(r: GraphView["resources"][number]): boolean {
+  return r.derived === null && !/^(outside|service)\./.test(r.address);
+}

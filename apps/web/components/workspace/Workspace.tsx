@@ -22,12 +22,13 @@ import { cn } from "@/lib/cn";
 import { toSankey, type ChartPalette } from "@/lib/charts/adapters";
 import { useMe } from "@/lib/api/hooks/auth";
 import { useRegisterCommands, type Command } from "@/lib/commands";
-import { unreadParts, withoutPrice } from "@/lib/coverage";
+import { inCode, unreadParts, withoutPrice } from "@/lib/coverage";
 import { serviceTag } from "@/lib/diagram/tag";
 import { withTraffic } from "@/lib/diagram/traffic";
 import { count, percent } from "@/lib/format";
 import { bandOf, resourceBands } from "@/lib/lenses/bands";
 import { LENS_LABEL, LENS_ORDER, type LensId } from "@/lib/lenses/types";
+import { plural } from "@/lib/summary/text";
 import { percentDone, type CalcProgress } from "@/lib/progress";
 import { EvaluationFailed } from "./EvaluationFailed";
 import { NothingRead } from "./NothingRead";
@@ -36,6 +37,7 @@ import { useWorkspace } from "./useWorkspace";
 /** The foot of the workspace: what the scan holds and whether the figures are current. */
 function StatusBar({
   resources,
+  workedOut,
   free,
   unpriced,
   assumed,
@@ -44,7 +46,10 @@ function StatusBar({
   progress,
   charts,
 }: {
+  /** What stands in the files, as the page's head counts it. */
   resources: number;
+  /** What the map has beside them, such as the standby copy of a database. */
+  workedOut: number;
   free: number;
   unpriced: number;
   assumed: number;
@@ -57,7 +62,15 @@ function StatusBar({
 }) {
   return (
     <footer className="flex h-[30px] shrink-0 items-center gap-4 overflow-hidden border-t border-line bg-surface px-4 text-caption whitespace-nowrap text-ink-3 max-sm:gap-2">
-      <span>{count(resources)} resources</span>
+      <span>
+        {plural(resources, "resource")}
+        {workedOut ? (
+          <span
+            className="max-sm:hidden"
+            title="Not in your files, but on the map: parts that follow from them, such as the standby copy of a database, and services outside the stack."
+          >
+            , {count(workedOut)} more worked out
+          </span>
         ) : null}
       </span>
       <span aria-hidden className="max-sm:hidden">
@@ -122,6 +135,7 @@ export function Workspace({ org, slug, scanId }: { org: string; slug: string; sc
         : { option: {}, table: { caption: "", headers: [], rows: [] } },
     [division, view, bands],
   );
+  const own = useMemo(() => (view?.resources ?? []).filter(inCode), [view]);
   const unread = view && evaluation ? unreadParts(view, evaluation.estimate.coverage) : null;
   const divisionOnly = lenses.length === 1 && lenses[0] === "division";
 
@@ -482,11 +496,9 @@ export function Workspace({ org, slug, scanId }: { org: string; slug: string; sc
       ) : null}
       {view && evaluation ? (
         <StatusBar
-          resources={view.resources.length}
-          free={
-            view.resources.filter((r) => evaluation.estimate.resources[r.address]?.monthly === 0)
-              .length
-          }
+          resources={own.length}
+          workedOut={view.resources.length - own.length}
+          free={own.filter((r) => evaluation.estimate.resources[r.address]?.monthly === 0).length}
           unpriced={withoutPrice(evaluation.estimate.coverage)}
           assumed={w.unknowns.data?.items.filter((i) => i.group === "assumption").length ?? 0}
           definitions={

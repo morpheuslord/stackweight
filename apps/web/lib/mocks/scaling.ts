@@ -120,7 +120,7 @@ const EXAMPLES: Example[] = [
     "scaling-shop",
     {
       summary: "Terraform and Kubernetes, every kind of part that scales",
-      parts: 31,
+      parts: 29,
       monthly: 1110,
       peak: 2.4,
       at: "2026-12-26T09:00:00Z",
@@ -142,7 +142,7 @@ const EXAMPLES: Example[] = [
     "scaling-fleet",
     {
       summary: "Terraform, 20 services that scale by themselves",
-      parts: 203,
+      parts: 163,
       monthly: 9183,
       peak: 3,
       at: "2026-12-26T08:00:00Z",

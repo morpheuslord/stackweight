@@ -95,7 +95,7 @@ export const shopProject: Project = {
     source: "agent",
     status: "done",
     stack_kind: "terraform",
-    resource_count: 40,
+    resource_count: 44,
     monthly: 1543,
     unpriced: 1,
     coverage: 0.98,

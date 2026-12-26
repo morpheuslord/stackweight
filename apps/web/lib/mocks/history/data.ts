@@ -246,7 +246,7 @@ export const SCANS: MockScan[] = [
     "41c0e9a",
     "First import",
     [],
-    { coverage: 0.82, count: 22 },
+    { coverage: 0.82, count: 21 },
     "The starting point",
     [],
   ),
@@ -259,7 +259,7 @@ export const SCANS: MockScan[] = [
     "b7d2f16",
     "Add the network and media",
     [11],
-    { coverage: 0.89, count: 36, plus: 14, mod: 1 },
+    { coverage: 0.89, count: 35, plus: 14, mod: 1 },
     "Biggest: media +$110, search replica +$107, cdn +$96",
     [
       s(
@@ -301,7 +301,7 @@ export const SCANS: MockScan[] = [
     "2f90a3c",
     "Drop the search replica, smaller database",
     [12],
-    { coverage: 0.94, count: 31, mod: 1, minus: 5 },
+    { coverage: 0.94, count: 30, mod: 1, minus: 5 },
     "search replica removed −$107, db primary smaller −$71",
     [
       s(
@@ -327,7 +327,7 @@ export const SCANS: MockScan[] = [
     "9ac41d7",
     "Third API server, shorter log retention",
     [13],
-    { coverage: 0.94, count: 33, plus: 2, mod: 1 },
+    { coverage: 0.94, count: 32, plus: 2, mod: 1 },
     "api-3 +$73, logs −$38",
     [
       s(
@@ -354,7 +354,7 @@ export const SCANS: MockScan[] = [
     "e05b7f2",
     "Move old images to infrequent access",
     [14],
-    { coverage: 0.94, count: 33, mod: 1 },
+    { coverage: 0.94, count: 32, mod: 1 },
     "media −$32",
     [
       s(
@@ -377,7 +377,7 @@ export const SCANS: MockScan[] = [
     "77ab0c4",
     "Add Redis for sessions",
     [14],
-    { coverage: 0.94, count: 36, plus: 3 },
+    { coverage: 0.94, count: 35, plus: 3 },
     "session cache +$35, database writes −$18",
     [
       s("e1", "add", "cache", 35, "session cache added", "cache.t4g.small, one node, on demand", {
@@ -403,7 +403,7 @@ export const SCANS: MockScan[] = [
     "c1d88e0",
     "Cache images for a week at the edge",
     [15],
-    { coverage: 0.94, count: 33, mod: 1 },
+    { coverage: 0.94, count: 32, mod: 1 },
     "cdn −$24",
     [
       s("f1", "change", "cdn", -24, "Fewer trips to the origin", "default_ttl: 3600 to 604800", {
@@ -420,7 +420,7 @@ export const SCANS: MockScan[] = [
     "5e3f921",
     "Graviton database, one NAT gateway",
     [16],
-    { coverage: 0.94, count: 34, mod: 3, minus: 2 },
+    { coverage: 0.94, count: 33, mod: 3, minus: 2 },
     "db primary bigger +$87, nat-b removed −$41, traffic moved +$15",
     [
       s(
@@ -455,7 +455,7 @@ export const SCANS: MockScan[] = [
     "d84c06b",
     "Merge add-cache",
     [14, 18],
-    { coverage: 0.97, count: 34, plus: 3, mod: 3, minus: 2 },
+    { coverage: 0.97, count: 33, plus: 3, mod: 3, minus: 2 },
     "db primary +$66, session cache +$35, nat-b −$41",
     EVENTS.flatMap((e) => e.steps),
     { events: ["load4", "pull23", "sw102"] },
@@ -469,7 +469,7 @@ export const SCANS: MockScan[] = [
     "b19e7d4",
     "Add photo resizing and reports",
     [19],
-    { coverage: 0.97, count: 46, plus: 12 },
+    { coverage: 0.97, count: 45, plus: 12 },
     "data between clouds +$70, photo resizer +$61, thumbnails +$38",
     [
       s("m1", "add", "resize", 61, "photo resizer added", "3 runs for each photo, 400 ms at 1 GB", {
@@ -507,7 +507,7 @@ export const SCANS: MockScan[] = [
     "3c7af05",
     "Add the feed service",
     [20],
-    { coverage: 0.97, count: 52, plus: 6 },
+    { coverage: 0.97, count: 51, plus: 6 },
     "feed service +$49, database writes +$5",
     [
       s(
@@ -548,7 +548,7 @@ export const SCANS: MockScan[] = [
     "0f61be8",
     "Move base to CDK",
     [21],
-    { coverage: 0.97, count: 59, plus: 2, mod: 1 },
+    { coverage: 0.97, count: 58, plus: 2, mod: 1 },
     "nat-b back +$26, logs +$9. Both come from CDK's defaults",
     [
       s(
