@@ -448,15 +448,16 @@ Breaks first: kubernetes.kubernetes_deployment.shop/catalogue: CPU is over capac
   00:00  BREAKS  kubernetes.kubernetes_deployment.shop/web: memory: the limit of 512 MB is reached at 00:00 for 31 min; 134% of it is needed and the rest is refused.
                  because of kubernetes.kubernetes_deployment.shop/catalogue: CPU
 ...
-What holds together, 35.16 USD more per month:
-  1. kubernetes.kubernetes_deployment.shop/catalogue: run 6 instances instead of 2, 35.16 USD more per month
+What holds together, 81.98 USD more per month:
+  1. kubernetes.kubernetes_deployment.shop/catalogue: run 6 instances instead of 2, 81.98 USD more per month
 ...
 ```
 
 The two `catalogue` pods are too slow for this day. The requests that wait for them fill the memory of
 `web` and the database's connections, so those limits are reached as well, each with its cause below
 it. With six pods nothing breaks, and nothing else has to change. The money is for the nodes: `web` then
-answers everybody at the busy hours, so it needs more pods as well, and a node stays longer for them.
+answers everybody at the busy hours, so it needs more pods as well, and nodes that are half full stay for
+them.
 
 The command names what breaks and when, the changes that hold, and what the day costs with the nodes
 each hour had. When pods wait because a pool may not grow, the finding is about the pool, such as

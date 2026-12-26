@@ -238,6 +238,10 @@ class ClusterNodes:
     _rooms: dict[str, int] = field(default_factory=dict)
     _bills: list[Bill] = field(default_factory=list)
 
+    def __post_init__(self) -> None:
+        """Start a bill for every pool."""
+        self._bills = [Bill() for _ in self.ready]
+
     @staticmethod
     def of(cluster: NodeModel, pools: Sequence[Pool]) -> ClusterNodes:
         """Start with the nodes the cluster has at average load."""
@@ -261,7 +265,6 @@ class ClusterNodes:
             needed=list(ready),
             launching=[deque() for _ in own],
             unneeded=[None] * len(own),
-            _bills=[Bill() for _ in own],
             added=[-math.inf] * len(own),
             gone=[-math.inf] * len(own),
             first={
@@ -357,7 +360,7 @@ class ClusterNodes:
         """Return how many nodes of pool ``i`` are left when those that may go are gone."""
         habit, there = self.habits[i], self.ready[i]
         may = max(since + habit.keeps, self.added[i] + habit.after_add)
-        if now < may:
+        if now < may or now == -math.inf:  # nothing goes before the simulation begins
             return there
         fitter, number = self.model.fitter, self.model.number
         pace = max(habit.pace, 1.0)

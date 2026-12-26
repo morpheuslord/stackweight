@@ -513,7 +513,7 @@ class _Simulation:
             at += count
             self.before = part[-1]
         if series is not None and len(lengths) > 1:
-            join_parts(series, lengths)
+            join_parts(series, lengths, self.starters)
 
     @property
     def fullest(self) -> float:

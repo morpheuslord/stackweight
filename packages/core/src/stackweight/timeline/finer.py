@@ -13,7 +13,7 @@ hardly changes. What lies between two of them is then on the line that joins the
 from __future__ import annotations
 
 import math
-from collections.abc import Callable, Iterator, Sequence
+from collections.abc import Callable, Collection, Iterator, Sequence
 from itertools import accumulate
 from typing import TYPE_CHECKING, Any, Final
 
@@ -127,12 +127,13 @@ def spread_out(series: Series, counts: Sequence[int]) -> None:
         row[:] = [row[a] for a, _, _ in between]
 
 
-def join_parts(series: Series, lengths: Sequence[float]) -> None:
+def join_parts(series: Series, lengths: Sequence[float], jobs: Collection[int] = ()) -> None:
     """Make one step of the last figures, those of its parts.
 
     Args:
         series: The figures; each list ends with one per part.
         lengths: The length of each part.
+        jobs: The groups of Jobs, whose number is an average from the start.
     """
     count, total = len(lengths), math.fsum(lengths)
     even = [n / total for n in lengths]
@@ -176,7 +177,10 @@ def join_parts(series: Series, lengths: Sequence[float]) -> None:
             average(column)
     for column in series.ready:
         pick(column, longest)
-    for column in (*series.paid, *series.hosts.values()):
+    for p in jobs:
+        average(series.paid[p])
+    paid = (column for p, column in enumerate(series.paid) if p not in jobs)
+    for column in (*paid, *series.hosts.values()):
         pick(column, max)
     for column in series.surplus.values():
         pick(column, math.fsum)
