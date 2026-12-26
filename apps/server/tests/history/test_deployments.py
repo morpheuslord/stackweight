@@ -8,6 +8,32 @@ from server_support.history import BUSIER, LOAD, Repo, code, run_jobs, server, s
 from server_support.scans import queued
 
 BUCKET = 'resource "aws_s3_bucket" "media" {\n  bucket = "shop-media"\n}\n'
+GROUP = """resource "aws_launch_template" "api" {
+  image_id      = "ami-1"
+  instance_type = "t3.micro"
+}
+
+resource "aws_autoscaling_group" "api" {
+  min_size            = 2
+  max_size            = 9
+  vpc_zone_identifier = ["subnet-1"]
+  launch_template {
+    id = aws_launch_template.api.id
+  }
+}
+
+resource "aws_autoscaling_policy" "cpu" {
+  name                   = "cpu"
+  policy_type            = "TargetTrackingScaling"
+  autoscaling_group_name = aws_autoscaling_group.api.name
+  target_tracking_configuration {
+    target_value = 60
+    predefined_metric_specification {
+      predefined_metric_type = "ASGAverageCPUUtilization"
+    }
+  }
+}
+"""
 
 
 async def _three(repo: Repo, **fields: Any) -> dict[str, Any]:
@@ -52,6 +78,16 @@ async def test_every_deployment_has_its_part_of_the_total(repo: Repo) -> None:
     assert [c["deployment"] for c in overlap["choices"]] == ["base", "photos"]
     assert overlap["decided"] is False
     assert (await repo.get(f"/api/v1/scans/{scan['id']}/copies")) == []
+
+
+async def test_each_deployment_says_what_scales_in_it(repo: Repo) -> None:
+    parts = {"base": code(server(), GROUP), "staging": code(server("api2"))}
+    await repo.commit(system(repo.tmp, parts))
+    by_name = {d["name"]: d for d in (await repo.get("deployments"))["deployments"]}
+    (group,) = by_name["base"]["scaling"]
+    assert (group["now"], group["low"], group["high"], group["unit"]) == (2, 2, 9, "instances")
+    assert [(t["metric"], t["target"]) for t in group["triggers"]] == [("cpu", 60)]
+    assert by_name["staging"]["scaling"] == []
 
 
 async def test_a_copy_leaves_the_total_and_gets_its_own(repo: Repo) -> None:

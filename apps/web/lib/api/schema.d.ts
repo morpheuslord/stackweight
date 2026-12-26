@@ -3804,6 +3804,7 @@ export interface components {
          *         resources: The resources that differ.
          *         deployments: The deployments of either side.
          *         scenes: The load of both sides under each scenario; empty without a load definition.
+         *         scaling: The parts that scale in another way, the largest difference first.
          *         match: How resources were paired.
          *         summary: Two or three plain sentences: the largest rise, the largest saving, and what
          *             the system now holds.
@@ -3838,6 +3839,11 @@ export interface components {
              * @default []
              */
             scenes: components["schemas"]["LoadScene"][];
+            /**
+             * Scaling
+             * @default []
+             */
+            scaling: components["schemas"]["ScalingChange"][];
             match: components["schemas"]["Move"];
             /** Summary */
             summary: string;
@@ -4321,6 +4327,7 @@ export interface components {
          *         extra_usd: For a profile that does not repeat, what it costs beyond the same time at
          *             the usual load.
          *         average_instances: Average instances paid for, by group that scales.
+         *         per_instance_hour: What one more instance adds to the cost of an hour, by group.
          *         note: How to read it.
          */
         CostSeries: {
@@ -4342,6 +4349,13 @@ export interface components {
              */
             average_instances: {
                 [key: string]: number;
+            };
+            /**
+             * Per Instance Hour
+             * @default {}
+             */
+            per_instance_hour: {
+                [key: string]: string;
             };
             /** Note */
             note: string;
@@ -4761,6 +4775,11 @@ export interface components {
             total_usd: string | null;
             /** Uses */
             uses: components["schemas"]["DeploymentUse"][];
+            /**
+             * Scaling
+             * @default []
+             */
+            scaling: components["schemas"]["Scales"][];
         };
         /**
          * DeploymentUse
@@ -5273,6 +5292,11 @@ export interface components {
              * @default []
              */
             access: components["schemas"]["PathCheck"][];
+            /**
+             * Scaling
+             * @default []
+             */
+            scaling: components["schemas"]["Scales"][];
             /** Notes */
             notes: string[];
             /** @default not_requested */
@@ -7566,6 +7590,17 @@ export interface components {
          * @enum {string}
          */
         Permission: "org.delete" | "org.owners.manage" | "org.settings.update" | "org.members.manage" | "org.teams.manage" | "org.audit.read" | "org.read" | "project.create" | "project.delete" | "project.settings.update" | "project.access.manage" | "project.read" | "agentkey.manage" | "scan.create" | "scan.delete" | "scan.read" | "scan.update" | "scenario.write" | "definitions.write" | "benchmarks.import" | "history.write" | "scan.submit" | "instance.pricing.refresh" | "instance.settings.update" | "instance.orgs.create" | "instance.users.manage";
+        Phase: [
+            number,
+            number,
+            number | null,
+            number,
+            number,
+            number,
+            number,
+            number,
+            number
+        ];
         /**
          * Placement
          * @description Where a resource runs: region, zone, network and subnet, each with provenance.
@@ -8751,6 +8786,195 @@ export interface components {
         /** @enum {string} */
         SaturationMethod: "linear" | "bisection";
         /**
+         * ScaleEvent
+         * @description One change of a count, or something that took instances away.
+         *
+         *     Attributes:
+         *         at_s: When it is decided.
+         *         before: The count wanted before.
+         *         after: The count wanted after.
+         *         reason: What made it change.
+         *         text: The reason in words: ``CPU 84% over 60%``.
+         *         metric: The metric of a rule.
+         *         value: What it read.
+         *         target: What it is compared with.
+         *         done_s: When the last new instance serves, or the last leaving one is gone; None when the
+         *             load ends before that.
+         *         at_most: Whether the count is now the most it may be.
+         *         usd_per_hour: What the change adds to the cost of an hour; negative for a saving, None
+         *             where one of them has no price of its own.
+         */
+        ScaleEvent: {
+            /** At S */
+            at_s: number;
+            /** Before */
+            before: number;
+            /** After */
+            after: number;
+            reason: components["schemas"]["ScaleReason"];
+            /** Text */
+            text: string;
+            /** Metric */
+            metric?: string | null;
+            /** Value */
+            value?: number | null;
+            /** Target */
+            target?: number | null;
+            /** Done S */
+            done_s?: number | null;
+            /**
+             * At Most
+             * @default false
+             */
+            at_most: boolean;
+            /** Usd Per Hour */
+            usd_per_hour?: string | null;
+        };
+        /** @enum {string} */
+        ScaleReason: "rule" | "plan" | "forecast" | "work" | "idle" | "room" | "load" | "interrupt" | "failure" | "back";
+        /**
+         * ScaleTrack
+         * @description One part that scales, through a played load.
+         *
+         *     Attributes:
+         *         address: The resource, or the group it stands for.
+         *         members: The resources, when there are several.
+         *         unit: What is counted.
+         *         by: What changes the count.
+         *         phases: How many there are from one moment on, a row per change: the time in seconds, the
+         *             fewest and the most (None without a limit), and the counts that are ready, starting,
+         *             draining (finishing their requests), waiting for a place, prepared in a warm pool, and
+         *             there but not working.
+         *         events: The changes, in time order.
+         *         usd_per_hour: What one of them costs an hour, where each has its own price.
+         */
+        ScaleTrack: {
+            /** Address */
+            address: string;
+            /**
+             * Members
+             * @default []
+             */
+            members: string[];
+            /**
+             * Unit
+             * @default instances
+             */
+            unit: string;
+            /** By */
+            by: string;
+            /**
+             * Phases
+             * @default []
+             */
+            phases: components["schemas"]["Phase"][];
+            /**
+             * Events
+             * @default []
+             */
+            events: components["schemas"]["ScaleEvent"][];
+            /** Usd Per Hour */
+            usd_per_hour?: string | null;
+        };
+        /**
+         * Scales
+         * @description How one part scales, at rest.
+         *
+         *     Attributes:
+         *         address: The resource, or the group it stands for.
+         *         members: The resources, when there are several.
+         *         unit: What is counted: ``instances``, ``pods``, ``nodes``, ``tasks`` or another word.
+         *         by: What changes the count, such as ``target tracking`` or ``Karpenter``.
+         *         now: How many there are at the average load, where that is known.
+         *         low: The fewest.
+         *         high: The most; None when nothing limits it.
+         *         triggers: What makes the count change.
+         *         warm: Instances kept prepared beside the running ones.
+         *         spot: The share that the provider may take back.
+         *         to_zero: Whether it goes to none when there is nothing to do.
+         *         runs_on: The node pools its pods run on.
+         *         usd_per_month: What one of them costs a month, where each has its own price.
+         *         unread: What else changes it and can't be followed, each with the reason.
+         */
+        Scales: {
+            /** Address */
+            address: string;
+            /**
+             * Members
+             * @default []
+             */
+            members: string[];
+            /**
+             * Unit
+             * @default instances
+             */
+            unit: string;
+            /** By */
+            by: string;
+            /** Now */
+            now?: number | null;
+            /** Low */
+            low: number;
+            /** High */
+            high?: number | null;
+            /**
+             * Triggers
+             * @default []
+             */
+            triggers: components["schemas"]["Trigger"][];
+            /**
+             * Warm
+             * @default 0
+             */
+            warm: number;
+            /**
+             * Spot
+             * @default 0
+             */
+            spot: number;
+            /**
+             * To Zero
+             * @default false
+             */
+            to_zero: boolean;
+            /**
+             * Runs On
+             * @default []
+             */
+            runs_on: string[];
+            /** Usd Per Month */
+            usd_per_month?: string | null;
+            /**
+             * Unread
+             * @default []
+             */
+            unread: string[];
+        };
+        /**
+         * ScalingChange
+         * @description How one part scales on both sides, where that differs.
+         *
+         *     Attributes:
+         *         address: The part.
+         *         label: Its short name, for people.
+         *         text: What differs: ``most 4 to 12 instances``.
+         *         before: How it scaled; ``None`` when it did not.
+         *         after: How it scales; ``None`` when it does not any more.
+         *         usd_at_most: What the change adds to a month in which it always has the most it may have;
+         *             ``None`` when that is not known, or the part is only on one side.
+         */
+        ScalingChange: {
+            /** Address */
+            address: string;
+            /** Label */
+            label: string;
+            /** Text */
+            text: string;
+            before?: components["schemas"]["Scales"] | null;
+            after?: components["schemas"]["Scales"] | null;
+            usd_at_most?: components["schemas"]["Money"] | null;
+        };
+        /**
          * ScanContentOut
          * @description What a scan holds, as the agent that pushed it sent it.
          */
@@ -9660,6 +9884,11 @@ export interface components {
              * @default []
              */
             access: components["schemas"]["PathCheck"][];
+            /**
+             * Scaling
+             * @default []
+             */
+            scaling: components["schemas"]["Scales"][];
             /** Notes */
             notes: string[];
             /**
@@ -9876,6 +10105,8 @@ export interface components {
          *         cost: The cost over the same time, when prices are known.
          *         assumptions: The figures used that the code does not say.
          *         gaps: ``[address, limit, reason]`` for what could not be assessed.
+         *         scaling: Every part that can scale: where its instances are over the time, and each change
+         *             with its reason and what it costs.
          */
         Timeline: {
             profile: components["schemas"]["ProfileInfo"];
@@ -9911,6 +10142,11 @@ export interface components {
                 string,
                 string
             ][];
+            /**
+             * Scaling
+             * @default []
+             */
+            scaling: components["schemas"]["ScaleTrack"][];
         };
         /**
          * TimelineSummary
@@ -10063,6 +10299,29 @@ export interface components {
             before_per_s: number | null;
             /** After Per S */
             after_per_s: number | null;
+        };
+        /**
+         * Trigger
+         * @description One thing that changes the count.
+         *
+         *     Attributes:
+         *         kind: ``rule`` (a metric), ``plan`` (the clock), ``forecast``, ``room`` (pods without a
+         *             node) or ``load`` (the platform follows the load by itself).
+         *         text: What it is, in a few words: ``CPU over 60%``.
+         *         metric: The metric of a rule.
+         *         target: The figure it is kept at, or the first step above which instances are added.
+         *         source: The resource it comes from.
+         */
+        Trigger: {
+            kind: components["schemas"]["ScaleReason"];
+            /** Text */
+            text: string;
+            /** Metric */
+            metric?: string | null;
+            /** Target */
+            target?: number | null;
+            /** Source */
+            source?: string | null;
         };
         /** @enum {string} */
         Unavailable: "instance_off" | "not_configured" | "org_off" | "agent_key";

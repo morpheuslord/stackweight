@@ -45,6 +45,7 @@ from stackweight.progress import ProgressCallback
 from stackweight.scenario.evaluator import Evaluator
 from stackweight.scenario.model import Scenario, ScenarioError
 from stackweight.timeline.result import Timeline
+from stackweight.timeline.scales import Scales
 from stackweight.version import __version__
 from stackweight_server.evaluation.progress import SweepSink
 from stackweight_server.evaluation.scenario import ScenarioSpec, to_core_scenario
@@ -129,6 +130,7 @@ class EvaluationOutput(BaseModel):
         timeline: The load over time, when the scenario or the definitions have a profile.
         access: Whether the stack's own rules allow each step the load takes, for the steps
             some rule decides.
+        scaling: Every part that can scale, with its bounds and what makes its count change.
         notes: Plain-language notes on what the evaluation could not do.
     """
 
@@ -139,6 +141,7 @@ class EvaluationOutput(BaseModel):
     sweep: Sweep | None = None
     timeline: Timeline | None = None
     access: list[PathCheck] = []
+    scaling: list[Scales] = []
     notes: list[str] = []
 
 
@@ -308,6 +311,7 @@ class CoreScenarioEvaluator:
             sweep=result.sweep,
             timeline=result.timeline,
             access=result.access,
+            scaling=result.scaling,
             notes=notes,
         )
 

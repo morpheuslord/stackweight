@@ -16,6 +16,7 @@ from stackweight.load.engine import LoadResult
 from stackweight.load.sweep import Sweep
 from stackweight.load.upsize import DEFAULT_TARGET, ClassSuggestion
 from stackweight.timeline.result import Timeline
+from stackweight.timeline.scales import Scales
 from stackweight_server.api.v1.deps import Context
 from stackweight_server.api.v1.scans import SSE_HEADERS, sse_body
 from stackweight_server.api.v1.schemas import Name, StrictModel
@@ -105,6 +106,8 @@ class EvaluationOut(BaseModel):
     """The load over time, when the scenario or the load definition has a load profile."""
     access: list[PathCheck] = []
     """Whether the stack's rules allow each step the load takes, where a rule decides."""
+    scaling: list[Scales] = []
+    """Every part that can scale, with its bounds and what makes its count change."""
     notes: list[str]
     sweep_status: SweepStatus = "not_requested"
     unpriced: list[UnpricedNote] = []
@@ -126,6 +129,8 @@ class StoredEvaluationOut(BaseModel):
     """The load over time, when the scenario or the load definition has a load profile."""
     access: list[PathCheck] = []
     """Whether the stack's rules allow each step the load takes, where a rule decides."""
+    scaling: list[Scales] = []
+    """Every part that can scale, with its bounds and what makes its count change."""
     notes: list[str]
     unpriced: list[UnpricedNote] = []
     """Why each unpriced line item (or resource without items) has no price."""

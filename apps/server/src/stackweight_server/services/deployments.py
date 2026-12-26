@@ -13,6 +13,7 @@ from sqlalchemy.dialects.postgresql import insert
 from stackweight.history.measure import minus
 from stackweight.history.measure import total as sum_of
 from stackweight.models.parsed_stack import Deployment, ParsedStack
+from stackweight.timeline.scales import Scales
 from stackweight_server.db.models import DeploymentSettings, Scan
 from stackweight_server.evaluation.cache import OutputCache
 from stackweight_server.evaluation.evaluator import EvaluationOutput
@@ -114,6 +115,16 @@ def _overlaps(
     ]
 
 
+def _scaling(stack: ParsedStack, scales: Sequence[Scales]) -> dict[str, list[Scales]]:
+    """Return the parts that scale by the deployment that declares them."""
+    owners = {r.address: r.deployment for r in stack.resources}
+    alone = stack.deployments[0].name if len(stack.deployments) == 1 else ""
+    out: dict[str, list[Scales]] = {}
+    for one in scales:
+        out.setdefault(owners.get(one.address) or alone, []).append(one)
+    return out
+
+
 class DeploymentService:
     """Deployment endpoints. Every method checks permissions first.
 
@@ -169,6 +180,7 @@ class DeploymentService:
             else []
         )
         totals: dict[str, Decimal | None] = {}
+        scaling: dict[str, list[Scales]] = {}
         shared: Decimal | None = None
         total = total_of(output.estimate) if output is not None else None
         if output is not None:
@@ -177,11 +189,15 @@ class DeploymentService:
             if total is not None:
                 apart = [*own.values(), *(c.usd for c in crossings if c.usd is not None)]
                 shared = minus(total, sum_of(apart))
+            scaling = _scaling(stack, output.scaling)
             copies = await self._copies(scan)
             totals.update({name: total_of(o.estimate) for name, (_, o) in copies.items()})
+            scaling |= {name: o.scaling for name, (_, o) in copies.items()}
         uses = _uses(stack, labels)
         shown = [
-            self._deployment(d, stack, settings, totals, uses, estimated=output is not None)
+            self._deployment(
+                d, stack, settings, totals, uses, scaling, estimated=output is not None
+            )
             for d in stack.deployments
         ]
         return DeploymentsOut(
@@ -204,6 +220,7 @@ class DeploymentService:
         settings: SystemSettingsBody,
         totals: Mapping[str, Decimal | None],
         uses: Mapping[str, list[DeploymentUse]],
+        scaling: Mapping[str, list[Scales]],
         *,
         estimated: bool,
     ) -> DeploymentOut:
@@ -224,6 +241,7 @@ class DeploymentService:
             resources=count,
             total_usd=totals.get(d.name, Decimal(0) if not count and estimated else None),
             uses=uses.get(d.name, []),
+            scaling=scaling.get(d.name, []),
         )
 
     async def _latest(self, scan: Scan) -> EvaluationOutput | None:

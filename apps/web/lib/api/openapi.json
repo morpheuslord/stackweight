@@ -15228,6 +15228,14 @@
             "title": "Scenes",
             "default": []
           },
+          "scaling": {
+            "items": {
+              "$ref": "#/components/schemas/ScalingChange"
+            },
+            "type": "array",
+            "title": "Scaling",
+            "default": []
+          },
           "match": {
             "$ref": "#/components/schemas/Move"
           },
@@ -15277,7 +15285,7 @@
           "summary"
         ],
         "title": "Change",
-        "description": "Everything that differs between two versions of a system.\n\nAttributes:\n    before: The version compared from.\n    after: The version compared to.\n    delta_usd: ``after`` minus ``before``; the sum of the steps' ``usd``.\n    same_inputs: Whether both sides were priced with the same prices and load, so only edits\n        in the code are left.\n    steps: The causes, in the order they were applied.\n    resources: The resources that differ.\n    deployments: The deployments of either side.\n    scenes: The load of both sides under each scenario; empty without a load definition.\n    match: How resources were paired.\n    summary: Two or three plain sentences: the largest rise, the largest saving, and what\n        the system now holds.\n    lost_price: Labels of what had a price before and has none now. The later total leaves\n        their cost out, so the difference says nothing about the bill.\n    not_known: Labels of what differs and has no known price, before or after. ``delta_usd``\n        leaves it out.\n    missing_prices: The services that no price file holds, on either side, and how to get them.\n    grouped: Whether steps stand for several edits, because there were too many to price one\n        by one. They still add up exactly."
+        "description": "Everything that differs between two versions of a system.\n\nAttributes:\n    before: The version compared from.\n    after: The version compared to.\n    delta_usd: ``after`` minus ``before``; the sum of the steps' ``usd``.\n    same_inputs: Whether both sides were priced with the same prices and load, so only edits\n        in the code are left.\n    steps: The causes, in the order they were applied.\n    resources: The resources that differ.\n    deployments: The deployments of either side.\n    scenes: The load of both sides under each scenario; empty without a load definition.\n    scaling: The parts that scale in another way, the largest difference first.\n    match: How resources were paired.\n    summary: Two or three plain sentences: the largest rise, the largest saving, and what\n        the system now holds.\n    lost_price: Labels of what had a price before and has none now. The later total leaves\n        their cost out, so the difference says nothing about the bill.\n    not_known: Labels of what differs and has no known price, before or after. ``delta_usd``\n        leaves it out.\n    missing_prices: The services that no price file holds, on either side, and how to get them.\n    grouped: Whether steps stand for several edits, because there were too many to price one\n        by one. They still add up exactly."
       },
       "ChangeCode": {
         "properties": {
@@ -16295,6 +16303,14 @@
             "title": "Average Instances",
             "default": {}
           },
+          "per_instance_hour": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Per Instance Hour",
+            "default": {}
+          },
           "note": {
             "type": "string",
             "title": "Note"
@@ -16311,7 +16327,7 @@
           "note"
         ],
         "title": "CostSeries",
-        "description": "What the simulated time costs, hour by hour.\n\nAttributes:\n    starts_s: The start of each hour (or of the last, shorter part).\n    usd: The cost of each.\n    total_usd: Their sum.\n    usd_per_month: The monthly cost when the profile repeats all month, from the same\n        prices, tiers and allowances as the estimate.\n    steady_usd_per_month: The estimate without a profile, for comparison.\n    extra_usd: For a profile that does not repeat, what it costs beyond the same time at\n        the usual load.\n    average_instances: Average instances paid for, by group that scales.\n    note: How to read it."
+        "description": "What the simulated time costs, hour by hour.\n\nAttributes:\n    starts_s: The start of each hour (or of the last, shorter part).\n    usd: The cost of each.\n    total_usd: Their sum.\n    usd_per_month: The monthly cost when the profile repeats all month, from the same\n        prices, tiers and allowances as the estimate.\n    steady_usd_per_month: The estimate without a profile, for comparison.\n    extra_usd: For a profile that does not repeat, what it costs beyond the same time at\n        the usual load.\n    average_instances: Average instances paid for, by group that scales.\n    per_instance_hour: What one more instance adds to the cost of an hour, by group.\n    note: How to read it."
       },
       "Coverage": {
         "properties": {
@@ -17232,6 +17248,14 @@
             },
             "type": "array",
             "title": "Uses"
+          },
+          "scaling": {
+            "items": {
+              "$ref": "#/components/schemas/Scales"
+            },
+            "type": "array",
+            "title": "Scaling",
+            "default": []
           }
         },
         "type": "object",
@@ -18350,6 +18374,14 @@
             },
             "type": "array",
             "title": "Access",
+            "default": []
+          },
+          "scaling": {
+            "items": {
+              "$ref": "#/components/schemas/Scales"
+            },
+            "type": "array",
+            "title": "Scaling",
             "default": []
           },
           "notes": {
@@ -23485,6 +23517,47 @@
         "title": "Permission",
         "description": "Every permission the server checks."
       },
+      "Phase": {
+        "prefixItems": [
+          {
+            "type": "number"
+          },
+          {
+            "type": "number"
+          },
+          {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          {
+            "type": "number"
+          },
+          {
+            "type": "number"
+          },
+          {
+            "type": "number"
+          },
+          {
+            "type": "number"
+          },
+          {
+            "type": "number"
+          },
+          {
+            "type": "number"
+          }
+        ],
+        "type": "array",
+        "maxItems": 9,
+        "minItems": 9
+      },
       "Placement-Input": {
         "properties": {
           "region": {
@@ -25928,6 +26001,340 @@
           "bisection"
         ]
       },
+      "ScaleEvent": {
+        "properties": {
+          "at_s": {
+            "type": "number",
+            "title": "At S"
+          },
+          "before": {
+            "type": "number",
+            "title": "Before"
+          },
+          "after": {
+            "type": "number",
+            "title": "After"
+          },
+          "reason": {
+            "$ref": "#/components/schemas/ScaleReason"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "metric": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Metric"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          },
+          "target": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target"
+          },
+          "done_s": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Done S"
+          },
+          "at_most": {
+            "type": "boolean",
+            "title": "At Most",
+            "default": false
+          },
+          "usd_per_hour": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Usd Per Hour"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "at_s",
+          "before",
+          "after",
+          "reason",
+          "text"
+        ],
+        "title": "ScaleEvent",
+        "description": "One change of a count, or something that took instances away.\n\nAttributes:\n    at_s: When it is decided.\n    before: The count wanted before.\n    after: The count wanted after.\n    reason: What made it change.\n    text: The reason in words: ``CPU 84% over 60%``.\n    metric: The metric of a rule.\n    value: What it read.\n    target: What it is compared with.\n    done_s: When the last new instance serves, or the last leaving one is gone; None when the\n        load ends before that.\n    at_most: Whether the count is now the most it may be.\n    usd_per_hour: What the change adds to the cost of an hour; negative for a saving, None\n        where one of them has no price of its own."
+      },
+      "ScaleReason": {
+        "type": "string",
+        "enum": [
+          "rule",
+          "plan",
+          "forecast",
+          "work",
+          "idle",
+          "room",
+          "load",
+          "interrupt",
+          "failure",
+          "back"
+        ]
+      },
+      "ScaleTrack": {
+        "properties": {
+          "address": {
+            "type": "string",
+            "title": "Address"
+          },
+          "members": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Members",
+            "default": []
+          },
+          "unit": {
+            "type": "string",
+            "title": "Unit",
+            "default": "instances"
+          },
+          "by": {
+            "type": "string",
+            "title": "By"
+          },
+          "phases": {
+            "items": {
+              "$ref": "#/components/schemas/Phase"
+            },
+            "type": "array",
+            "title": "Phases",
+            "default": []
+          },
+          "events": {
+            "items": {
+              "$ref": "#/components/schemas/ScaleEvent"
+            },
+            "type": "array",
+            "title": "Events",
+            "default": []
+          },
+          "usd_per_hour": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Usd Per Hour"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "address",
+          "by"
+        ],
+        "title": "ScaleTrack",
+        "description": "One part that scales, through a played load.\n\nAttributes:\n    address: The resource, or the group it stands for.\n    members: The resources, when there are several.\n    unit: What is counted.\n    by: What changes the count.\n    phases: How many there are from one moment on, a row per change: the time in seconds, the\n        fewest and the most (None without a limit), and the counts that are ready, starting,\n        draining (finishing their requests), waiting for a place, prepared in a warm pool, and\n        there but not working.\n    events: The changes, in time order.\n    usd_per_hour: What one of them costs an hour, where each has its own price."
+      },
+      "Scales": {
+        "properties": {
+          "address": {
+            "type": "string",
+            "title": "Address"
+          },
+          "members": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Members",
+            "default": []
+          },
+          "unit": {
+            "type": "string",
+            "title": "Unit",
+            "default": "instances"
+          },
+          "by": {
+            "type": "string",
+            "title": "By"
+          },
+          "now": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Now"
+          },
+          "low": {
+            "type": "number",
+            "title": "Low"
+          },
+          "high": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "High"
+          },
+          "triggers": {
+            "items": {
+              "$ref": "#/components/schemas/Trigger"
+            },
+            "type": "array",
+            "title": "Triggers",
+            "default": []
+          },
+          "warm": {
+            "type": "number",
+            "title": "Warm",
+            "default": 0.0
+          },
+          "spot": {
+            "type": "number",
+            "title": "Spot",
+            "default": 0.0
+          },
+          "to_zero": {
+            "type": "boolean",
+            "title": "To Zero",
+            "default": false
+          },
+          "runs_on": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Runs On",
+            "default": []
+          },
+          "usd_per_month": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Usd Per Month"
+          },
+          "unread": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Unread",
+            "default": []
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "address",
+          "by",
+          "low"
+        ],
+        "title": "Scales",
+        "description": "How one part scales, at rest.\n\nAttributes:\n    address: The resource, or the group it stands for.\n    members: The resources, when there are several.\n    unit: What is counted: ``instances``, ``pods``, ``nodes``, ``tasks`` or another word.\n    by: What changes the count, such as ``target tracking`` or ``Karpenter``.\n    now: How many there are at the average load, where that is known.\n    low: The fewest.\n    high: The most; None when nothing limits it.\n    triggers: What makes the count change.\n    warm: Instances kept prepared beside the running ones.\n    spot: The share that the provider may take back.\n    to_zero: Whether it goes to none when there is nothing to do.\n    runs_on: The node pools its pods run on.\n    usd_per_month: What one of them costs a month, where each has its own price.\n    unread: What else changes it and can't be followed, each with the reason."
+      },
+      "ScalingChange": {
+        "properties": {
+          "address": {
+            "type": "string",
+            "title": "Address"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "before": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Scales"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "after": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Scales"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "usd_at_most": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Money"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "address",
+          "label",
+          "text"
+        ],
+        "title": "ScalingChange",
+        "description": "How one part scales on both sides, where that differs.\n\nAttributes:\n    address: The part.\n    label: Its short name, for people.\n    text: What differs: ``most 4 to 12 instances``.\n    before: How it scaled; ``None`` when it did not.\n    after: How it scales; ``None`` when it does not any more.\n    usd_at_most: What the change adds to a month in which it always has the most it may have;\n        ``None`` when that is not known, or the part is only on one side."
+      },
       "ScanContentOut": {
         "properties": {
           "stack": {
@@ -28133,6 +28540,14 @@
             "title": "Access",
             "default": []
           },
+          "scaling": {
+            "items": {
+              "$ref": "#/components/schemas/Scales"
+            },
+            "type": "array",
+            "title": "Scaling",
+            "default": []
+          },
           "notes": {
             "items": {
               "type": "string"
@@ -28632,6 +29047,14 @@
             },
             "type": "array",
             "title": "Gaps"
+          },
+          "scaling": {
+            "items": {
+              "$ref": "#/components/schemas/ScaleTrack"
+            },
+            "type": "array",
+            "title": "Scaling",
+            "default": []
           }
         },
         "additionalProperties": false,
@@ -28645,7 +29068,7 @@
           "pools"
         ],
         "title": "Timeline",
-        "description": "A load profile played through the stack.\n\nAttributes:\n    profile: The profile.\n    summary: The outcome in a few figures.\n    events: What happens on the way.\n    times_s: The start of each point of every series.\n    actions: Series per action.\n    limits: Series per limit, the fullest first; limits that stay under 5% are left out.\n    pools: Series per group of instances that changes, waits or has workers.\n    findings: What goes wrong, in time order.\n    survival: The changes that would hold, when something breaks.\n    cost: The cost over the same time, when prices are known.\n    assumptions: The figures used that the code does not say.\n    gaps: ``[address, limit, reason]`` for what could not be assessed."
+        "description": "A load profile played through the stack.\n\nAttributes:\n    profile: The profile.\n    summary: The outcome in a few figures.\n    events: What happens on the way.\n    times_s: The start of each point of every series.\n    actions: Series per action.\n    limits: Series per limit, the fullest first; limits that stay under 5% are left out.\n    pools: Series per group of instances that changes, waits or has workers.\n    findings: What goes wrong, in time order.\n    survival: The changes that would hold, when something breaks.\n    cost: The cost over the same time, when prices are known.\n    assumptions: The figures used that the code does not say.\n    gaps: ``[address, limit, reason]`` for what could not be assessed.\n    scaling: Every part that can scale: where its instances are over the time, and each change\n        with its reason and what it costs."
       },
       "TimelineSummary": {
         "properties": {
@@ -29027,6 +29450,58 @@
         ],
         "title": "TrafficChange",
         "description": "What goes from one part to another at the peak, on both sides.\n\nA side is ``None`` when it has no load definition, which is not the same as no traffic."
+      },
+      "Trigger": {
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/ScaleReason"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "metric": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Metric"
+          },
+          "target": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "kind",
+          "text"
+        ],
+        "title": "Trigger",
+        "description": "One thing that changes the count.\n\nAttributes:\n    kind: ``rule`` (a metric), ``plan`` (the clock), ``forecast``, ``room`` (pods without a\n        node) or ``load`` (the platform follows the load by itself).\n    text: What it is, in a few words: ``CPU over 60%``.\n    metric: The metric of a rule.\n    target: The figure it is kept at, or the first step above which instances are added.\n    source: The resource it comes from."
       },
       "Unavailable": {
         "type": "string",
