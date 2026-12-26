@@ -324,7 +324,7 @@ resource "aws_autoscaling_policy" "ahead" {
             "ASG, steps that flap", "60% on two, 40% on three: it goes back and forth",
             {"infra/web.json": code.group_template(code.step_resources(), parameters=False)},
             definition(CFN, 9.6), 9.6, flat,
-            (machines((Steps("cpu", ((55.0, 1.0),), 45),), address=CFN),),
+            (machines((Steps("cpu", ((55.0, 1.0),), 45),), address=CFN),), before=3600,
         ),
         Scene(
             "ASG, simple scaling with a cooldown", "2 at a time, 5 minutes apart",
@@ -582,7 +582,7 @@ def _azure() -> list[Scene]:
             "Scale set, stopped from flapping, ARM",
             "3 are 47% busy; 2 would be 70%, over the rule to add, so 3 stay",
             code.scale_set_arm(narrow), definition(ARM, 11.2), 11.2,
-            ((0.0, 1.0), (5760.0, 1.0)), (sets(of(narrow), at=ARM),), env="prod",
+            ((0.0, 1.0), (5760.0, 1.0)), (sets(of(narrow), at=ARM),), env="prod", before=3600,
         ),
     ]  # fmt: skip
 

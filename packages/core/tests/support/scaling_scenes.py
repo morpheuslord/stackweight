@@ -98,6 +98,9 @@ class Scene:
         open_rule: The platform doesn't document how it removes instances, so both readings count.
         starts: The moment the load begins, for plans by the clock.
         timed: Whether response times are compared.
+        before: Seconds that the opening load is there before the scene begins. The model starts from
+            a system that has been running for hours, so a group whose opening load moves it has to
+            have moved.
         runs: Times it is played.
         step: Seconds of a simulated step; 288 of them when not given.
         more: Further checks of the scene's own.
@@ -120,6 +123,7 @@ class Scene:
     open_rule: bool = False
     starts: str = ""
     timed: bool = True
+    before: float = 0.0
     runs: int = 3
     step: float | None = None
     more: Callable[[Scene, ParsedStack, Evaluation, list[Stage]], list[Check]] | None = None
@@ -180,6 +184,7 @@ def played(scene: Scene, runs: int | None = None) -> Played:
     count = runs or (scene.runs + scene.runs % 2 if scene.open_rule else scene.runs)
     for n in range(count):
         world = World(9000 + n)
+        world.now = -scene.before
         fleets = [p.fleet(world) for p in scene.parts]
         slow = scene.open_rule and n % 2 == 1
         scalers = [
@@ -211,6 +216,8 @@ def played(scene: Scene, runs: int | None = None) -> Played:
             )
 
         most = scene.usual * max(m for _, m in scene.points)
+        if scene.before:
+            world.at(0.0, lambda s=stage: _begins(s))
         world.arrivals(scene.rate, most * 1.0001, scene.lasts, arrives)
         world.run(scene.lasts)
         for fleet, scaler in zip(fleets, scalers, strict=True):
@@ -219,6 +226,15 @@ def played(scene: Scene, runs: int | None = None) -> Played:
             stage.node_paid.append(nodes.finish() if isinstance(nodes, NodeAutoscaler) else 0.0)
         out.append(stage)
     return out
+
+
+def _begins(stage: Stage) -> None:
+    """Forget what was counted before the scene; the instances and their requests stay."""
+    stage.counted.offered = stage.counted.failed = 0
+    for fleet in stage.fleets:
+        served = fleet.served
+        served.counts, served.paid = [(0.0, served.counts[-1][1])], 0.0
+        served.came_at, served.failed_at = [], []
 
 
 def options_for(files: Mapping[str, Any], env: str, root: Path) -> ParseOptions:
