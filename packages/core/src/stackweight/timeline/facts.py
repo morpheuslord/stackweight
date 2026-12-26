@@ -652,14 +652,14 @@ _ALL: Final[tuple[Fact, ...]] = (
     _balancer(
         "nlb.zone_only",
         1,
-        "",
+        "zone",
         "Network load balancer: a node hands connections only to its own zone, by a hash",
         _ELB_WORKS,
     ),
     _balancer(
         "clb.least_requests",
         1,
-        "",
+        "instance",
         "Classic load balancer: HTTP requests go to the instance with fewest, connections go round",
         _ELB_WORKS,
     ),
@@ -677,7 +677,7 @@ _ALL: Final[tuple[Fact, ...]] = (
     _balancer(
         "gcp.round_robin",
         1,
-        "",
+        "turn each",
         "Backend service: round robin unless another policy is set",
         _GCP_BACKEND,
     ),
@@ -703,7 +703,7 @@ _ALL: Final[tuple[Fact, ...]] = (
         _AZ_LB_PROBE,
     ),
     _balancer(
-        "azure.gateway_round_robin", 1, "", "Application Gateway: servers get their turn", _AZ_GW
+        "azure.gateway_round_robin", 1, "turn each", "Application Gateway: servers get their turn", _AZ_GW
     ),
     _balancer(
         "azure.gateway_check_s", 30, "s", "Time between two probes, and for each", _AZ_GW_PROBE
@@ -719,7 +719,7 @@ _ALL: Final[tuple[Fact, ...]] = (
         _AZ_GW_SET,
     ),
     _balancer(
-        "kube_proxy.random", 1, "", "A Service picks a pod at random for each connection", _K8S_VIP
+        "kube_proxy.random", 1, "pod", "A Service picks a pod at random for each connection", _K8S_VIP
     ),
     _assumed(
         "kube_proxy.affinity_s",
@@ -732,7 +732,7 @@ _ALL: Final[tuple[Fact, ...]] = (
     _balancer("pod.probe_s", 10, "s", "Time between two readiness probes", _K8S_PROBES),
     _balancer("pod.grace_s", 30, "s", "Time a pod gets to end its requests", _K8S_END),
     _balancer(
-        "ingress_nginx.round_robin", 1, "", "ingress-nginx: round robin unless set to ewma", _NGINX
+        "ingress_nginx.round_robin", 1, "turn each", "ingress-nginx: round robin unless set to ewma", _NGINX
     ),
     _assumed(
         "ingress.replicas",
@@ -753,7 +753,7 @@ _ALL: Final[tuple[Fact, ...]] = (
         600,
         "s",
         "Time a client keeps coming, when it stays with one instance",
-        "depends on the application; set session under balancing",
+        "depends on the application; set sticky under balancing",
     ),
 )
 

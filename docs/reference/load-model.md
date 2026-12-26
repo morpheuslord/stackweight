@@ -130,7 +130,73 @@ Four things are added to the textbook network:
   goes with half of one plus that.
 
 Instances that take their work from a queue serve one line together, because whoever is free takes
-the next message. Requests that a balancer hands out wait at the instance they were given to.
+the next message. Requests that a balancer hands out wait at the instance they were given to: see
+[how requests are handed out](#how-requests-are-handed-out).
+
+## How requests are handed out
+
+A load balancer, a Kubernetes Service, an ingress or a mesh decides which instance gets a request.
+That changes how long requests wait, which instance is full first, and what happens while instances
+join, leave or fail. It is read from the code, and [`balancing`](../definitions.md#balancing) says what
+the code can't. The result names it for every group (`balancing`, and `stackweight load` under
+"Requests go to").
+
+| What stands before the group | Read | Without a setting |
+| --- | --- | --- |
+| Application load balancer | Algorithm, stickiness, slow start, deregistration delay, health check, cross-zone per target group | Each instance in turn, all zones; checks every 30 s, out after 2 failed ones |
+| Network load balancer | Cross-zone, stickiness by address, health check, delay | Any instance of its own zone, by a hash of the connection |
+| Classic load balancer | Protocol, cross-zone, draining, stickiness policies, health check | The instance with the fewest requests for HTTP, in turn for connections |
+| Google backend service | Locality policy, session affinity, health check, draining | Each instance in turn |
+| Azure Load Balancer | Distribution mode, probe | A hash of the connection |
+| Azure Application Gateway | Cookie affinity, draining, probe, capacity | Each server in turn |
+| Kubernetes Service | Session affinity, readiness probe, grace period, gRPC ports | Any pod at random |
+| ingress-nginx | `load-balance`, `upstream-hash-by`, `affinity` and `service-upstream` annotations | Each pod in turn; another pod is tried when one doesn't answer |
+| Ingress of an application load balancer | Target type, target group attributes | With target type `instance` any pod, with `ip` each in turn |
+| Istio and Linkerd, switched on for the pods | Labels and annotations of the pods | The better of two pods |
+
+What can't be followed is named in the result, with the reason: `externalTrafficPolicy: Local`,
+`trafficDistribution`, an ingress controller that isn't in the table.
+
+**The queue at an instance.** Compared with requests handed out at random:
+
+- *In turn* gives each of `n` instances every `n`-th request, so the gaps are more even: `1/n` as uneven
+  with one node that hands out, more with several. For one server and exponential work the wait then
+  is exact (the root of Kendall's equation for GI/M/1); other work is scaled as Krämer and
+  Langenbach-Belz (1976) do.
+- *The instance with the fewest requests* makes one line of all of them when they are busy. A request
+  that waits does so for `1 / (c * (1 - use^n))` pieces of work with `c` CPUs per instance, because a
+  line as wide as `n` instances grows by one request each with the chance `use^n` (Gupta,
+  Harchol-Balter, Sigman and Whitt, 2007). It is never shorter than one line for all CPUs.
+- *The better of two* leaves `use^(2^k - 1)` of the instances with `k` or more requests when there are
+  many (Vvedenskaya and others, 1996; Mitzenmacher, 1996), and the common line on top when there
+  are few.
+- Several nodes that hand out requests know only their own, which takes some of the gain away.
+
+How often a request waits, and what several nodes lose, was fitted to queues in which every request
+was played.
+
+**Instances that get unequal shares** are followed apart: each kind has queues, burst credits and a
+limit of its own. The response times are those of all requests together, and the group is full when its
+busiest instance is. That is so
+
+- without cross-zone balancing, when zones have different numbers of instances. With three in one zone
+  and one in the other, that one gets half of everything, so the group carries half of what it could;
+- when clients stay with an instance and there are few of them (`clients`): the share of an instance
+  then varies by chance;
+- while new instances get less.
+
+**Joining.** A new instance gets requests when it is ready and has passed its first checks. With slow
+start its share grows evenly. When clients stay, it only gets those that come from then on: with
+clients that stay ten minutes, it has 63% of its share after ten minutes. One gRPC connection per caller
+through a Service is the same: new pods stay idle until callers connect again.
+
+**Leaving.** An instance keeps its requests until the drain time is over, and it is paid for meanwhile.
+Requests that take longer fail.
+
+**Failing.** An event that takes instances away is noticed after `fails_after` checks, half a period
+earlier on average. Until then their share of the requests fails, unless the balancer tries another
+instance. Then the others take over. When the instances are back, they get requests after
+`joins_after` good checks.
 
 ### Messages taken in batches
 
@@ -342,8 +408,7 @@ reading over the target is more likely than not in the time the rule looks back,
 away when the highest reading to expect in that time allows it.
 
 Not modelled: scheduled actions, predictive scaling, spot interruptions, Karpenter or cluster
-autoscaler choices between machine types, connections per target of a network load balancer,
-sending quotas of SES (they differ per account), and the time limit of an API gateway's route.
+autoscaler choices between machine types, sending quotas of SES (they differ per account), and the time limit of an API gateway's route.
 
 ### Credits
 
@@ -391,7 +456,8 @@ are ones that waited.
 The steps with `on_miss` are then taken by more requests, with all that follows for connections and
 response times. Only the requests that take such a step need a connection for it. `events`
 take a share of a resource's capacity away or make it slower for a while. A group loses that share
-of its instances, and what they had goes to the others. The last instance works slower instead. With
+of its instances, and what they had goes to the others once [a check has noticed](#how-requests-are-handed-out).
+With `zone` the instances in that zone are gone. The last instance works slower instead. With
 `capacity: 0` whatever needs the resource fails.
 
 ## What breaks first, and what would hold
@@ -448,6 +514,18 @@ a one-off event, if they stay all month. It is `null` when it is not known.
 | `capacity`, `unit`, `source` | What it takes now and where the figure comes from |
 | `account_wide` | It belongs to the account, not to this resource |
 
+`balancing`, one entry for each group with something that hands out its requests:
+
+| Field | Meaning |
+|---|---|
+| `address`, `members` | The group |
+| `by`, `source` | What hands them out, and the resource it was read from (`null` when the definition says it) |
+| `algorithm` | `random`, `round_robin`, `least_requests`, `two_choices` or `hash` |
+| `zones`, `cross_zone` | Instances by zone, and whether the share of a zone goes to all of them |
+| `sticky_s`, `drain_s`, `notices_s` | How long a client stays, how long an instance that leaves is kept, and how long one that is gone still gets requests |
+| `busiest` | The work of the busiest instance over that of an average one |
+| `unread` | What the code says that can't be followed, with the reason |
+
 `Evaluation.timeline` is there when the scenario (`load_inputs.load_profile`) or the definitions
 (`load_profile`) have a profile, else `null`. All times are seconds from its start, all series
 have one figure per entry of `times_s` and at most 288 entries. When steps are joined, rates are
@@ -461,7 +539,7 @@ averaged and everything else keeps its worst step.
 | `times_s` | Start of each point |
 | `actions[]` | `action`, `external`, and series `offered_per_s`, `attempts_per_s`, `served_per_s`, `error_rate`, `mean_ms`, `p50_ms`, `p95_ms`, `p99_ms`, and where the action comes close to a limit `p95_low_ms`, `p95_high_ms` (else `null`) |
 | `limits[]` | `address`, `members`, `limit`, `label`, and series `use`, `lost`, and where they apply `credits` (share left) and `capacity`; the fullest first, those under 5% left out |
-| `pools[]` | `address`, `members`, `scales_by`, series `serving`, `paid`, and where they apply `hosts`, `in_use`, `waiting`, `oldest_s`, `cold_share`; `changes[]` as `[time, before, after, metric]` |
+| `pools[]` | `address`, `members`, `scales_by`, series `serving`, `paid`, and where they apply `hosts`, `in_use`, `waiting`, `oldest_s`, `cold_share`, `busiest` (the work of the busiest instance over the average); `changes[]` as `[time, before, after, metric]` |
 | `findings[]` | `kind`, `severity` (`breaks`, `slows`, `costs`, `risk`), `at_s`, `lasts_s`, `address`, `members`, `limit`, `label`, `message`, `worst`, `unit`, `actions`, `caused_by` (index in this list), `fixes[]` |
 | `fixes[]` | `do` (a sentence), `setting`, `value`, `instance_class`, `holds`, `then`, `usd_per_month` |
 | `survival` | `steps[]` (as `fixes`; each one is needed), `holds`, `usd_per_month`; `null` when nothing breaks |
@@ -470,7 +548,9 @@ averaged and everything else keeps its worst step.
 | `gaps[]` | `[address, limit, reason]` for what could not be assessed |
 
 The kinds of finding are `overloaded`, `throttled`, `full`, `credits_gone`, `surplus_credits`,
-`at_most_instances`, `slow`, `errors`, `queue_age`, `too_many_connections` and `sharp_rise`.
+`at_most_instances`, `slow`, `errors`, `queue_age`, `too_many_connections` `sharp_rise`,
+`uneven` (some instances have much more work than others) and `unnoticed` (requests go to instances that
+are gone).
 
 Amounts of money are strings, as in the estimate. `stackweight load --format json` writes
 `latency`, `limits` and `timeline`; `stackweight evaluate --format json` writes everything.
@@ -484,8 +564,15 @@ result lists the ones it used under `assumptions`.
 <!-- facts: begin -->
 | Fact | What it is | Value | Basis |
 |---|---|---|---|
+| `alb.check_fails` | Failed ones until a target is out | 2 checks | [documented](https://docs.aws.amazon.com/elasticloadbalancing/latest/application/target-group-health-checks.html), read 2026-12-26 |
+| `alb.check_joins` | Good ones until a target is back in | 5 checks | [documented](https://docs.aws.amazon.com/elasticloadbalancing/latest/application/target-group-health-checks.html), read 2026-12-26 |
+| `alb.check_new` | Good ones a new target needs | 1 check | [documented](https://docs.aws.amazon.com/elasticloadbalancing/latest/application/target-group-health-checks.html), read 2026-12-26 |
+| `alb.check_s` | Time between two health checks of a target | 30 s | [documented](https://docs.aws.amazon.com/elasticloadbalancing/latest/application/target-group-health-checks.html), read 2026-12-26 |
+| `alb.check_timeout_s` | Time a check waits for its answer | 5 s | [documented](https://docs.aws.amazon.com/elasticloadbalancing/latest/application/target-group-health-checks.html), read 2026-12-26 |
+| `alb.drain_s` | Time a target that leaves keeps its requests | 300 s | [documented](https://docs.aws.amazon.com/elasticloadbalancing/latest/application/edit-target-group-attributes.html), read 2026-12-26 |
 | `alb.growth_s` | Time an application load balancer takes to double what it carries | 300 s | [documented](https://aws.amazon.com/blogs/networking-and-content-delivery/using-load-balancer-capacity-unit-reservation-to-prepare-for-sharp-increases-in-traffic/), read 2026-12-25 |
 | `alb.lcu_connections` | New connections in one LCU | 25 new connections/s | [documented](https://aws.amazon.com/elasticloadbalancing/pricing/), read 2026-12-25 |
+| `alb.round_robin` | Application load balancer: requests go round, by each of its nodes, one per zone at least | 1 node per zone | [documented](https://docs.aws.amazon.com/elasticloadbalancing/latest/userguide/how-elastic-load-balancing-works.html), read 2026-12-26 |
 | `apigateway.burst` | Size of the throttle's token bucket | 5000 requests | [documented](https://docs.aws.amazon.com/apigateway/latest/developerguide/limits.html), read 2026-12-25 |
 | `app.arrival_cv` | Spread of the gaps between requests | 1 ratio | assumed. many independent clients give random (Poisson) arrivals |
 | `app.service_cv` | Spread of CPU time and query time around their average | 1 ratio | assumed. exponential times are the usual starting point; measure yours and set variability |
@@ -505,8 +592,18 @@ result lists the ones it used under `assumptions`.
 | `azure.autoscale_run_s` | How often autoscale rules run (30 to 60 seconds, by resource type) | 60 s | [documented](https://learn.microsoft.com/en-us/azure/azure-monitor/autoscale/autoscale-understanding-settings), read 2026-12-25 |
 | `azure.autoscale_window_s` | Shortest window a rule can average over | 300 s | [documented](https://learn.microsoft.com/en-us/azure/templates/microsoft.insights/autoscalesettings), read 2026-12-25 |
 | `azure.cooldown_s` | Wait after a scale action when a rule gives none | 300 s | [assumed](https://learn.microsoft.com/en-us/azure/azure-monitor/autoscale/autoscale-understanding-settings), read 2026-12-25. the page's example uses five minutes |
+| `azure.gateway_check_fails` | Failed ones until a server is out | 3 probes | [documented](https://learn.microsoft.com/azure/application-gateway/application-gateway-probe-overview), read 2026-12-26 |
+| `azure.gateway_check_s` | Time between two probes, and for each | 30 s | [documented](https://learn.microsoft.com/azure/application-gateway/application-gateway-probe-overview), read 2026-12-26 |
+| `azure.gateway_drain_s` | Time a server that leaves keeps its connections | 30 s | [documented](https://learn.microsoft.com/azure/application-gateway/configuration-http-settings), read 2026-12-26 |
+| `azure.gateway_round_robin` | Application Gateway: servers get their turn | 1 turn each | [documented](https://learn.microsoft.com/training/modules/intro-to-azure-application-gateway/3-how-azure-application-gateway-works), read 2026-12-26 |
+| `azure.lb_check_fails` | Failed ones until an instance is out | 2 probes | [assumed](https://learn.microsoft.com/azure/load-balancer/load-balancer-custom-probe-overview), read 2026-12-25. the default of the azurerm provider |
+| `azure.lb_check_s` | Time between two probes, when code sets none | 15 s | [documented](https://learn.microsoft.com/azure/load-balancer/load-balancer-custom-probe-overview), read 2026-12-26 |
+| `azure.lb_hash` | Azure Load Balancer: a hash of the connection picks | 5 fields | [documented](https://learn.microsoft.com/azure/load-balancer/distribution-mode-concepts), read 2026-12-26 |
 | `azure.vm_ready_s` | Time a new scale set instance takes to serve | 180 s | assumed. not published; set ready_after for your image |
 | `cache.popularity` | How unevenly the keys of a cache are asked for (Zipf's law) | 0.8 exponent | assumed. Breslau and others (1999) found 0.64 to 0.83 in the requests of six web proxies; set cold_cache.popularity for yours |
+| `clb.check_joins` | Good ones until an instance is back | 10 checks | [documented](https://docs.aws.amazon.com/elasticloadbalancing/latest/classic/elb-healthchecks.html), read 2026-12-26 |
+| `clb.least_requests` | Classic load balancer: HTTP requests go to the instance with fewest, connections go round | 1 instance | [documented](https://docs.aws.amazon.com/elasticloadbalancing/latest/userguide/how-elastic-load-balancing-works.html), read 2026-12-26 |
+| `client.session_s` | Time a client keeps coming, when it stays with one instance | 600 s | assumed. depends on the application; set session under balancing |
 | `client.timeout_s` | How long a client waits when clients.timeout is unset | 60 s | [assumed](https://docs.aws.amazon.com/elasticloadbalancing/latest/application/application-load-balancers.html), read 2026-12-25. the idle timeout of an application load balancer |
 | `cluster_autoscaler.scan_s` | How often it looks for pods without a node | 10 s | [documented](https://docs.aws.amazon.com/eks/latest/best-practices/cas.html), read 2026-12-25 |
 | `cluster_autoscaler.unneeded_s` | How long a node must be unneeded before it is removed | 600 s | [documented](https://learn.microsoft.com/en-us/azure/aks/cluster-autoscaler), read 2026-12-25 |
@@ -535,6 +632,10 @@ result lists the ones it used under `assumptions`.
 | `efs.burst_mib_per_tib` | Bursting mode's burst (at least 100 MiB/s) | 100 MiB/s per TiB | [documented](https://docs.aws.amazon.com/efs/latest/ug/performance.html), read 2026-12-25 |
 | `efs.credits_tib` | Most burst credits of a file system under 1 TiB | 2.1 TiB | [documented](https://docs.aws.amazon.com/efs/latest/ug/performance.html), read 2026-12-25 |
 | `functions.http_instances_per_s` | How fast Azure Functions adds instances for HTTP triggers | 1 instances/s | [documented](https://learn.microsoft.com/en-us/azure/azure-functions/event-driven-scaling), read 2026-12-25 |
+| `gcp.check_count` | Checks in a row until a backend is out, or in | 2 checks | [documented](https://docs.cloud.google.com/load-balancing/docs/health-check-concepts), read 2026-12-26 |
+| `gcp.check_s` | Time between two health checks, and for each | 5 s | [documented](https://docs.cloud.google.com/load-balancing/docs/health-check-concepts), read 2026-12-26 |
+| `gcp.front_ends` | Google front ends that hand out the requests of one backend service | 8 nodes | assumed. Google doesn't say how many serve one load balancer; with several, turns are less even |
+| `gcp.round_robin` | Backend service: round robin unless another policy is set | 1 turn each | [documented](https://docs.cloud.google.com/compute/docs/reference/v1/backendServices), read 2026-12-26 |
 | `gp2.burst_iops` | What a gp2 volume under 1 TiB bursts to | 3000 IOPS | [documented](https://docs.aws.amazon.com/ebs/latest/userguide/general-purpose.html), read 2026-12-25 |
 | `gp2.credits` | Most credits a gp2 volume holds | 5.4e+06 I/O credits | [documented](https://docs.aws.amazon.com/ebs/latest/userguide/general-purpose.html), read 2026-12-25 |
 | `gp2.iops_per_gib` | Baseline of a gp2 volume (at least 100) | 3 IOPS/GiB | [documented](https://docs.aws.amazon.com/ebs/latest/userguide/general-purpose.html), read 2026-12-25 |
@@ -546,6 +647,10 @@ result lists the ones it used under `assumptions`.
 | `hpa.scale_up_percent` | Or the share of the running pods, whichever is more | 100 % | [documented](https://kubernetes.io/docs/concepts/workloads/autoscaling/horizontal-pod-autoscale/), read 2026-12-25 |
 | `hpa.scale_up_pods` | Pods it may add every 15 seconds | 4 pods | [documented](https://kubernetes.io/docs/concepts/workloads/autoscaling/horizontal-pod-autoscale/), read 2026-12-25 |
 | `hpa.tolerance` | Difference from the target it ignores | 0.1 share | [documented](https://kubernetes.io/docs/concepts/workloads/autoscaling/horizontal-pod-autoscale/), read 2026-12-25 |
+| `ingress.replicas` | Pods of the ingress controller | 2 pods | assumed. the stack's code doesn't show them; set balancers under balancing |
+| `ingress_nginx.round_robin` | ingress-nginx: round robin unless set to ewma | 1 turn each | [documented](https://github.com/kubernetes/ingress-nginx/blob/main/docs/user-guide/nginx-configuration/configmap.md), read 2026-12-26 |
+| `kube_proxy.affinity_s` | Time a client stays with ClientIP affinity | 10800 s | [assumed](https://kubernetes.io/docs/reference/networking/virtual-ips/), read 2026-12-25. the default of the Service API |
+| `kube_proxy.random` | A Service picks a pod at random for each connection | 1 pod | [documented](https://kubernetes.io/docs/reference/networking/virtual-ips/), read 2026-12-26 |
 | `lambda.account_concurrency` | Function runs at once in an account and region, by default | 1000 requests at once | [documented](https://docs.aws.amazon.com/lambda/latest/dg/lambda-concurrency.html), read 2026-12-25 |
 | `lambda.cold_share` | Requests that start a new environment while the load is steady | 0.005 share | [assumed](https://docs.aws.amazon.com/lambda/latest/dg/lambda-runtime-environment.html), read 2026-12-25. the page says cold starts are typically under 1% of invocations; half of that is assumed |
 | `lambda.cold_start_ms` | Time a new environment takes to start | 500 ms | [assumed](https://docs.aws.amazon.com/lambda/latest/dg/lambda-runtime-environment.html), read 2026-12-25. the page gives a range, under 100 ms to over 1 second; set cold_start for your runtime and package size |
@@ -554,10 +659,14 @@ result lists the ones it used under `assumptions`.
 | `lambda.sqs_add_per_min` | How fast a queue's readers grow | 300 runs per minute | [documented](https://docs.aws.amazon.com/lambda/latest/dg/services-sqs-scaling.html), read 2026-12-25 |
 | `lambda.sqs_max` | Most runs at once for one queue | 1250 runs at once | [documented](https://docs.aws.amazon.com/lambda/latest/dg/services-sqs-scaling.html), read 2026-12-25 |
 | `lambda.sqs_start` | Runs at once when a queue starts to be read | 5 runs at once | [documented](https://docs.aws.amazon.com/lambda/latest/dg/services-sqs-scaling.html), read 2026-12-25 |
+| `mesh.two_choices` | A mesh's proxy looks at two pods and takes the better one | 2 pods | assumed. Envoy's least request policy, Istio's default, picks the best of two; Linkerd's EWMA too |
 | `mig.initialization_s` | Time a new instance is left out of the autoscaler's sums | 60 s | [documented](https://docs.cloud.google.com/compute/docs/autoscaler/scaling-cpu), read 2026-12-25 |
 | `mig.instance_ready_s` | Time a new instance takes to serve requests | 60 s | [assumed](https://docs.cloud.google.com/compute/docs/autoscaler/scaling-cpu), read 2026-12-25. the default initialization period is used; set ready_after for your image |
 | `mig.stabilization_s` | It keeps enough instances for the peak of this window | 600 s | [documented](https://docs.cloud.google.com/compute/docs/autoscaler/scaling-cpu), read 2026-12-25 |
 | `nat.connections_per_destination` | Connections at once to one destination, per address of a NAT gateway | 55000 connections | [documented](https://docs.aws.amazon.com/vpc/latest/userguide/nat-gateway-basics.html), read 2026-12-25 |
+| `nlb.zone_only` | Network load balancer: a node hands connections only to its own zone, by a hash | 1 zone | [documented](https://docs.aws.amazon.com/elasticloadbalancing/latest/userguide/how-elastic-load-balancing-works.html), read 2026-12-26 |
+| `pod.grace_s` | Time a pod gets to end its requests | 30 s | [documented](https://kubernetes.io/docs/concepts/workloads/pods/pod-termination/), read 2026-12-26 |
+| `pod.probe_s` | Time between two readiness probes | 10 s | [documented](https://kubernetes.io/docs/concepts/workloads/pods/probes/), read 2026-12-26 |
 | `pod.ready_s` | Time a new pod takes to be ready on a node with room | 30 s | assumed. depends on the image and the readiness probe; set ready_after |
 | `run.cold_start_ms` | Time a new Cloud Run instance takes to start | 2000 ms | assumed. not published; it depends on the image; set cold_start |
 | `run.idle_s` | How long an idle instance may be kept | 900 s | [documented](https://docs.cloud.google.com/run/docs/about-instance-autoscaling), read 2026-12-25 |

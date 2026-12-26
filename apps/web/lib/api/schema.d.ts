@@ -5192,7 +5192,10 @@ export interface components {
          * @description Something that goes wrong for a while.
          *
          *     Attributes:
-         *         target: What it happens to.
+         *         target: What it happens to. With ``zone`` it may be left out: every group with instances
+         *             in that zone loses them.
+         *         zone: The zone that is gone, as the code names it (``eu-west-1a``) or its last letter or
+         *             number.
          *         at: When it starts.
          *         lasts: How long it lasts.
          *         capacity: The share of its capacity that is left (0.5 when one zone of two is gone). A
@@ -5201,7 +5204,9 @@ export interface components {
          *         label: The name shown.
          */
         "EventDef-Input": {
-            target: components["schemas"]["Target"];
+            target?: components["schemas"]["Target"] | null;
+            /** Zone */
+            zone?: string | null;
             at: components["schemas"]["Seconds-Input"];
             /** @default 600 */
             lasts: components["schemas"]["Seconds-Input"];
@@ -5220,7 +5225,10 @@ export interface components {
          * @description Something that goes wrong for a while.
          *
          *     Attributes:
-         *         target: What it happens to.
+         *         target: What it happens to. With ``zone`` it may be left out: every group with instances
+         *             in that zone loses them.
+         *         zone: The zone that is gone, as the code names it (``eu-west-1a``) or its last letter or
+         *             number.
          *         at: When it starts.
          *         lasts: How long it lasts.
          *         capacity: The share of its capacity that is left (0.5 when one zone of two is gone). A
@@ -5229,7 +5237,9 @@ export interface components {
          *         label: The name shown.
          */
         "EventDef-Output": {
-            target: components["schemas"]["Target"];
+            target?: components["schemas"]["Target"] | null;
+            /** Zone */
+            zone?: string | null;
             at: components["schemas"]["Seconds-Output"];
             /** @default 600 */
             lasts: components["schemas"]["Seconds-Output"];
@@ -5455,7 +5465,7 @@ export interface components {
             related: string[];
         };
         /** @enum {string} */
-        FindingKind: "overloaded" | "throttled" | "full" | "credits_gone" | "surplus_credits" | "at_most_instances" | "slow" | "errors" | "queue_age" | "too_many_connections" | "sharp_rise";
+        FindingKind: "overloaded" | "throttled" | "full" | "credits_gone" | "surplus_credits" | "at_most_instances" | "slow" | "errors" | "queue_age" | "too_many_connections" | "sharp_rise" | "uneven" | "unnoticed";
         /**
          * Fix
          * @description One change that was tried by running the simulation again with it.
@@ -5763,6 +5773,73 @@ export interface components {
              * @default
              */
             reason: string;
+        };
+        /**
+         * HandedOut
+         * @description How the requests of one group reach its instances.
+         *
+         *     Attributes:
+         *         address: The group.
+         *         members: The resources, when there are several.
+         *         by: What hands them out.
+         *         algorithm: ``random``, ``round_robin``, ``least_requests``, ``two_choices`` or ``hash``.
+         *         source: The resource it was read from; None when the definition says it.
+         *         zones: Instances by zone, where they are known.
+         *         cross_zone: Whether the share of a zone goes to all instances.
+         *         sticky_s: How long a client stays with its instance; 0 when it doesn't.
+         *         notices_s: How long an instance that is gone still gets requests, on average.
+         *         drain_s: How long an instance that leaves keeps the requests it has.
+         *         busiest: The work of the busiest instance over that of an average one.
+         *         unread: What the code says about it that can't be followed, each with the reason.
+         */
+        HandedOut: {
+            /** Address */
+            address: string;
+            /**
+             * Members
+             * @default []
+             */
+            members: string[];
+            /** By */
+            by: string;
+            /** Algorithm */
+            algorithm: string;
+            /** Source */
+            source?: string | null;
+            /**
+             * Zones
+             * @default {}
+             */
+            zones: {
+                [key: string]: number;
+            };
+            /**
+             * Cross Zone
+             * @default true
+             */
+            cross_zone: boolean;
+            /**
+             * Sticky S
+             * @default 0
+             */
+            sticky_s: number;
+            /** Notices S */
+            notices_s?: number | null;
+            /**
+             * Drain S
+             * @default 0
+             */
+            drain_s: number;
+            /**
+             * Busiest
+             * @default 1
+             */
+            busiest: number;
+            /**
+             * Unread
+             * @default []
+             */
+            unread: string[];
         };
         /**
          * HiddenCostOut
@@ -6677,6 +6754,7 @@ export interface components {
          *         latency: How long each action takes at average and at peak load, queueing included
          *             (see :mod:`stackweight.timeline.steady`).
          *         limits: Every limit the load meets, the one that is full first at the top.
+         *         balancing: How the requests of each group behind a balancer reach its instances.
          */
         LoadResult: {
             routing: components["schemas"]["RoutingResult"];
@@ -6734,6 +6812,11 @@ export interface components {
              * @default []
              */
             limits: components["schemas"]["LimitUse"][];
+            /**
+             * Balancing
+             * @default []
+             */
+            balancing: components["schemas"]["HandedOut"][];
         };
         /**
          * LoadScene
@@ -7442,6 +7525,8 @@ export interface components {
          *         waiting: Events waiting, for work from a queue.
          *         oldest_s: How long the oldest of them waits.
          *         cold_share: Share of requests that start a new environment.
+         *         busiest: The work of its busiest instance over that of an average one, where a balancer
+         *             doesn't share it evenly.
          *         changes: Times at which the wanted count changed: ``[time, before, after, metric]``.
          */
         PoolSeries: {
@@ -7468,6 +7553,8 @@ export interface components {
             oldest_s?: number[] | null;
             /** Cold Share */
             cold_share?: number[] | null;
+            /** Busiest */
+            busiest?: number[] | null;
             /**
              * Changes
              * @default []

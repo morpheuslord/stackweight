@@ -17,6 +17,14 @@ simulation of every request gives, and brings the result to pull requests and al
 
 ### Added
 
+- How a load balancer, a Kubernetes Service, an ingress or a mesh hands out requests is read from the code
+  and played: in turn, to the instance with the fewest requests, to the better of two, at random or by a
+  hash. Zones without cross-zone balancing, clients that stay with an instance, slow start, health checks
+  and draining count too, so the result shows the busiest instance and not only the average one.
+  `Evaluation.load.balancing` and `stackweight load` name it. `runtime.balancing` says what the code can't,
+  and an event with `zone` takes away the instances of a zone. Response times behind a load balancer are
+  shorter than before, because requests in turn queue less than requests at random. See
+  [How requests are handed out](https://morpheuslord.github.io/stackweight/reference/load-model/#how-requests-are-handed-out).
 - `runtime.batch`: workers that take several messages from a queue at once and work on them one after
   the other, finished one by one or all together. A message then waits behind the others of its batch,
   which the load model counts. The batch size of a Lambda event source mapping is read from the code.
