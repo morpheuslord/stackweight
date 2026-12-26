@@ -43,22 +43,27 @@ export function ChipNodeView({ id, data }: NodeProps<CNode>) {
         aria-label={
           free
             ? `Show ${String(data.count)} free resources`
-            : `Expand ${data.label}, ${String(data.count)} resources${scales}`
+            : `Expand ${data.label}, ${String(data.count)} resources${data.monthly ? `, ${money(data.monthly)} a month` : ""}${scales}`
         }
       >
         <span className="flex w-full min-w-0 items-center gap-1.5">
           <Plus aria-hidden size={12} className="shrink-0 text-ink-2" />
           <span className="min-w-0 truncate">
             <span className="font-semibold text-ink">{free ? String(data.count) : data.label}</span>{" "}
-            {free ? "free" : `· ${String(data.count)}`}
+            {free ? "free" : <span aria-hidden>{`· ${String(data.count)}`}</span>}
           </span>
           {!free && data.monthly ? (
-            <span className="type-figure ml-auto shrink-0 font-semibold text-ink-2">
+            <span aria-hidden className="type-figure ml-auto shrink-0 font-semibold text-ink-2">
               {money(data.monthly)}
             </span>
           ) : null}
         </span>
-        {all ? <TogetherRow parts={inside} play={play} /> : null}
+        {/* The name of the button and its title say all of this in words. */}
+        {all ? (
+          <span aria-hidden className="contents">
+            <TogetherRow parts={inside} play={play} />
+          </span>
+        ) : null}
       </button>
       <Handle type="source" position={Position.Bottom} className={HANDLE} isConnectable={false} />
     </>
