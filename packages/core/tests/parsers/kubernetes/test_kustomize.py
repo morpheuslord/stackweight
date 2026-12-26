@@ -127,6 +127,21 @@ patches:
     assert warning.origin is not None and warning.origin.file == "over/kustomization.yaml"
 
 
+def test_a_pattern_target_picks_several_kinds(tmp_path: Path) -> None:
+    over = """\
+resources: [../base]
+patches:
+  - target: {kind: Deployment|StatefulSet}
+    patch: "[{op: replace, path: /spec/replicas, value: 9}]"
+  - target: {group: "ap+s", version: v1, kind: Deploy}
+    patch: "[{op: replace, path: /spec/replicas, value: 1}]"
+"""
+    found = build(tmp_path, BASE | {"over/kustomization.yaml": over})
+    assert one(found, "Deployment")["spec"]["replicas"] == 9
+    (warning,) = found.warnings
+    assert "fits nothing here: Deploy" in warning.message
+
+
 WEB_LABELS = "{name: web, labels: {app: web}}\nspec:\n  rep"
 
 

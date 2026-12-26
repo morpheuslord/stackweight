@@ -138,16 +138,18 @@ class Selector:
 
     Args:
         target: The mapping in the kustomization.
-        exact: Whether names are plain texts and not expressions, as in replacements.
+        exact: Whether all are plain texts and not expressions, as a replacement's source.
     """
 
     def __init__(self, target: Mapping[str, Any], *, exact: bool = False) -> None:
         """Read the selector's fields."""
-        self._plain = {k: target.get(k) for k in ("group", "version", "kind")}
+        self._types = {k: target.get(k) for k in ("group", "version", "kind")}
         self._labels = target.get("labelSelector")
         self._annotations = target.get("annotationSelector")
         self._names = [target.get("namespace"), target.get("name")]
         self._patterns = None if exact else [_pattern(n) for n in self._names]
+        # A patch's target may pick several kinds, as in "Deployment|StatefulSet".
+        self._kinds = {} if exact else {k: _pattern(v) for k, v in self._types.items()}
 
     def _named(self, pair: tuple[str, str]) -> bool:
         if self._patterns is not None:
@@ -159,8 +161,12 @@ class Selector:
     def matches(self, entry: Entry) -> bool:
         """Whether ``entry`` is meant, by the name it has or had."""
         have = {"group": entry.group, "version": entry.version, "kind": entry.kind}
-        if any(v not in (None, "", have[k]) for k, v in self._plain.items()):
-            return False
+        for key, wanted in self._types.items():
+            pattern = self._kinds.get(key)
+            if wanted not in (None, "", have[key]) and not (
+                pattern is not None and pattern.fullmatch(have[key])
+            ):
+                return False
         if not any(self._named(pair) for pair in entry.names()):
             return False
         labels, notes = entry.metadata.get("labels"), entry.metadata.get("annotations")
