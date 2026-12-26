@@ -32,7 +32,8 @@ def binary(op: str, left: HclValue, right: HclValue) -> HclValue:
     :func:`logical` because they may skip their right operand.
 
     Raises:
-        EvalError: for operands of the wrong type or division by zero.
+        EvalError: for operands of the wrong type, division by zero and numbers that are too
+            large.
     """
     unknown = find_unknown([left, right])
     if unknown is not None:
@@ -51,6 +52,14 @@ def binary(op: str, left: HclValue, right: HclValue) -> HclValue:
             return a <= b
         case ">=":
             return a >= b
+    try:
+        return _calculate(op, a, b)
+    except (OverflowError, ValueError) as exc:
+        raise EvalError("the numbers are too large to calculate with") from exc
+
+
+def _calculate(op: str, a: int | float, b: int | float) -> int | float:
+    match op:
         case "+":
             return normalise_number(a + b)
         case "-":
