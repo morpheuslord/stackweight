@@ -258,11 +258,21 @@ class PgPriceSource:
         self, query: sql.SQL | sql.Composed, params: list[object]
     ) -> list[tuple[Any, ...]]:
         with self._lock:
-            if self._conn is None or self._conn.closed or self._conn.broken:
-                self._conn = self._connect()
-            with self._conn.cursor() as cur:
-                cur.execute(query, params)
-                return list(cur.fetchall())
+            kept = self._conn is not None and not self._conn.closed and not self._conn.broken
+            try:
+                return self._fetch(query, params)
+            except psycopg.OperationalError:
+                # PostgreSQL was restarted since the last query, which only the next one notices.
+                if not kept or self._conn is None or not self._conn.broken:
+                    raise
+            return self._fetch(query, params)
+
+    def _fetch(self, query: sql.SQL | sql.Composed, params: list[object]) -> list[tuple[Any, ...]]:
+        if self._conn is None or self._conn.closed or self._conn.broken:
+            self._conn = self._connect()
+        with self._conn.cursor() as cur:
+            cur.execute(query, params)
+            return list(cur.fetchall())
 
     def _stream(
         self, query: sql.SQL | sql.Composed, params: list[object]

@@ -2,6 +2,7 @@ from collections.abc import Iterator
 from datetime import date
 from decimal import Decimal
 
+import psycopg
 import pytest
 
 from stackweight.pricing.fetchers.base import PriceRow
@@ -337,3 +338,36 @@ def test_cache_is_bounded_by_price_points(settings: Settings) -> None:
         assert small._cached_points == 0
     finally:
         small.close()
+
+
+def test_a_restart_of_postgresql_is_not_noticed(settings: Settings) -> None:
+    connections: list[psycopg.Connection[object]] = []
+
+    def connect() -> psycopg.Connection[object]:
+        connections.append(psycopg.connect(settings.database_url_sync, autocommit=True))
+        return connections[-1]
+
+    source = PgPriceSource("", connect=connect, snapshot_ttl_seconds=0)
+    assert source.snapshot_id("aws") == NO_SNAPSHOT
+    with psycopg.connect(settings.database_url_sync, autocommit=True) as other:
+        other.execute("SELECT pg_terminate_backend(%s)", [connections[0].info.backend_pid])
+    assert source.snapshot_id("aws") == NO_SNAPSHOT
+    assert len(connections) == 2
+    source.close()
+
+
+def test_a_database_that_stays_away_is_an_error(settings: Settings) -> None:
+    kept = psycopg.connect(settings.database_url_sync, autocommit=True)
+    first = [kept]
+
+    def connect() -> psycopg.Connection[object]:
+        if first:
+            return first.pop()
+        raise psycopg.OperationalError("connection refused")
+
+    source = PgPriceSource("", connect=connect, snapshot_ttl_seconds=0)
+    source.snapshot_id("aws")
+    with psycopg.connect(settings.database_url_sync, autocommit=True) as other:
+        other.execute("SELECT pg_terminate_backend(%s)", [kept.info.backend_pid])
+    with pytest.raises(psycopg.OperationalError, match="refused"):
+        source.snapshot_id("aws")

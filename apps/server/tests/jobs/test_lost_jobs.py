@@ -17,7 +17,7 @@ from stackweight_server.db.models.enums import ScanSource, ScanStatus
 from stackweight_server.evaluation.store import Evaluations
 from stackweight_server.jobs.broker import MAINTENANCE_CHANCE, JobQueue, create_broker
 from stackweight_server.jobs.evaluate_job import TIMED_OUT, run_evaluate
-from stackweight_server.jobs.lost import MAX_TRIES, STOPPED, Tries, queue_lost
+from stackweight_server.jobs.lost import FORGOTTEN, MAX_TRIES, STOPPED, Tries, queue_lost
 from stackweight_server.jobs.parse_job import run_parse
 from stackweight_server.jobs.runtime import JobRuntime, upload_path
 from stackweight_server.repositories.scans import ScanRepository
@@ -31,9 +31,20 @@ async def _scan(app: FastAPI, scan_id: uuid.UUID) -> Scan:
         return scan
 
 
-async def _aged(app: FastAPI, *scans: uuid.UUID, status: ScanStatus | None = None) -> None:
+def _waiting(queue: JobQueue) -> frozenset[str]:
+    pending = queue.pending()
+    assert pending is not None
+    return pending.waiting
+
+
+async def _aged(
+    app: FastAPI,
+    *scans: uuid.UUID,
+    status: ScanStatus | None = None,
+    age: timedelta = timedelta(minutes=10),
+) -> None:
     """Make scans look as if nothing happened to them for ten minutes."""
-    values: dict[str, object] = {"updated_at": datetime.now(UTC) - timedelta(minutes=10)}
+    values: dict[str, object] = {"updated_at": datetime.now(UTC) - age}
     if status is not None:
         values["status"] = status
     async with services(app).sessionmaker() as db:
@@ -66,11 +77,11 @@ async def test_scans_without_a_message_are_queued_again(
     await _aged(app, done.id, status=ScanStatus.DONE)
     queue = JobQueue(create_broker(settings))
     queue.parse_upload(waiting)
-    assert queue.pending() == {str(waiting)}
+    assert _waiting(queue) == {str(waiting)}
 
     assert await queue_lost(svc.sessionmaker, queue) == 3
-    assert queue.pending() == {str(i) for i in (waiting, reading, lost, baseline.id)}
-    assert str(fresh) not in (queue.pending() or ())
+    assert _waiting(queue) == {str(i) for i in (waiting, reading, lost, baseline.id)}
+    assert str(fresh) not in _waiting(queue)
     # Their messages wait now, and looking again finds nothing.
     await _aged(app, reading, lost, stored.id)
     assert await queue_lost(svc.sessionmaker, queue) == 0
@@ -84,6 +95,26 @@ async def test_a_job_tried_again_later_is_not_lost(app: FastAPI, settings: Setti
     queue = JobQueue(create_broker(settings))
     queue._send("default", "parse_upload", str(scan_id), delay_ms=60_000)
     assert await queue_lost(services(app).sessionmaker, queue) == 0
+
+
+async def test_a_job_that_its_worker_forgot_is_queued_again(
+    app: FastAPI, settings: Settings
+) -> None:
+    world = await build_project_world(app)
+    assert world.project is not None
+    scan_id = await _uploaded(app, world.project.id)
+    queue = JobQueue(create_broker(settings))
+    queue.parse_upload(scan_id)
+    # A worker takes the message, and its connection breaks before it reads the answer.
+    assert len(queue.broker.do_fetch("default", 1)) == 1  # type: ignore[attr-defined]
+    pending = queue.pending()
+    assert pending is not None and pending.taken == {str(scan_id)} and not pending.waiting
+    sessions = services(app).sessionmaker
+    await _aged(app, scan_id, status=ScanStatus.PARSING)
+    assert await queue_lost(sessions, queue) == 0  # it may still be at work
+    await _aged(app, scan_id, age=FORGOTTEN)
+    assert await queue_lost(sessions, queue) == 1
+    assert _waiting(queue) == {str(scan_id)}
 
 
 def test_the_jobs_of_a_dead_worker_are_looked_for_often(settings: Settings) -> None:

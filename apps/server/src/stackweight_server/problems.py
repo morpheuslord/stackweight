@@ -7,6 +7,7 @@ from collections.abc import Mapping
 from http import HTTPStatus
 from typing import Any, Final, Self
 
+import psycopg
 import structlog
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
@@ -298,6 +299,7 @@ def install_problem_handlers(app: FastAPI) -> None:
         RedisConnectionError,
         RedisTimeoutError,
         PoolTimeoutError,
+        psycopg.OperationalError,  # the price source reads without SQLAlchemy
         ConnectionError,
         TimeoutError,
         socket.gaierror,

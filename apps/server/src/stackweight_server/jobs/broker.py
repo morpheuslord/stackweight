@@ -14,6 +14,7 @@ imports the job code (or the price fetchers) to enqueue work.
 from __future__ import annotations
 
 import uuid
+from dataclasses import dataclass
 from typing import Final, cast
 
 import dramatiq
@@ -86,6 +87,20 @@ def create_broker(settings: Settings) -> dramatiq.Broker:
     return broker
 
 
+@dataclass(frozen=True, slots=True)
+class Pending:
+    """What the messages in the queue are about.
+
+    Attributes:
+        waiting: Jobs that no worker has taken yet.
+        taken: Jobs that a worker has taken: it works on them or is about to. A worker whose
+            connection to Redis broke in the moment it took them doesn't know of them any more.
+    """
+
+    waiting: frozenset[str]
+    taken: frozenset[str]
+
+
 class JobQueue:
     """Sends job messages by actor name.
 
@@ -100,21 +115,24 @@ class JobQueue:
             if queue not in broker.get_declared_queues():
                 broker.declare_queue(queue)
 
-    def pending(self) -> frozenset[str] | None:
+    def pending(self) -> Pending | None:
         """Return the first argument of every job that waits, runs or is to be tried again.
 
         ``None`` when the broker cannot tell, which only a broker made for tests can't.
         """
         if not isinstance(self.broker, RedisBroker):
             return None
-        found: set[str] = set()
+        waiting: set[str] = set()
+        taken: set[str] = set()
         for queue in (DEFAULT_QUEUE, dq_name(DEFAULT_QUEUE)):
-            # Every message stays in this hash until the worker is done with it.
-            kept = self.broker.client.hvals(f"{self.broker.namespace}:{queue}.msgs")
-            for raw in cast("list[bytes]", kept):
+            key = f"{self.broker.namespace}:{queue}"
+            # Every message stays in the hash until the worker is done with it.
+            kept = cast("dict[bytes, bytes]", self.broker.client.hgetall(f"{key}.msgs"))
+            line = set(cast("list[bytes]", self.broker.client.lrange(key, 0, -1)))
+            for message_id, raw in kept.items():
                 args = dramatiq.Message.decode(raw).args
-                found.update(str(a) for a in args[:1])
-        return frozenset(found)
+                (waiting if message_id in line else taken).update(str(a) for a in args[:1])
+        return Pending(frozenset(waiting), frozenset(taken))
 
     def _send(self, queue: str, actor: str, *args: object, delay_ms: int | None = None) -> str:
         message: dramatiq.Message[object] = dramatiq.Message(

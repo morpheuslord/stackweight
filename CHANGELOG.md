@@ -11,6 +11,11 @@ came before it are summed up in its entry.
 
 ### Fixed
 
+- A scan that a worker had just taken when Redis went away stayed at "Parsing" for ever. It is taken up again
+  after 21 minutes, the longest that a job may take.
+- The first estimates after PostgreSQL was restarted ended with "Internal server error". The connection is
+  made anew without anybody noticing.
+- A folded box on the map says everything it shows to a screen reader: its cost a month too.
 - A guide on [autoscaling and load distribution](https://morpheuslord.github.io/stackweight/getting-started/scaling/):
   from the code to the number of instances at each hour, what they cost, and which group and zone gets a request.
 - A list or a mapping where a duration or a size belongs, or a number with hundreds of digits, stopped the

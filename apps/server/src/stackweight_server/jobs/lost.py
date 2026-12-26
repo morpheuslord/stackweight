@@ -2,8 +2,9 @@
 
 A scan waits for a message in Redis. The message is gone when Redis was away in the moment
 after the scan was stored, lost its last second, or was down for longer than a job is tried
-again. The scan would then say "Parsing" for ever. :func:`run_watch` runs beside the API and
-once a minute gives every unfinished scan that no message speaks of a new one.
+again. A worker that took messages in the moment Redis went away holds them and doesn't know
+it. The scan would then say "Parsing" for ever. :func:`run_watch` runs beside the API and once
+a minute gives every unfinished scan that no message speaks of a new one.
 
 A job that takes its worker down, usually for want of memory, comes back when the worker does.
 :class:`Tries` counts how often a job began and never ended, so that it isn't started for ever.
@@ -25,13 +26,15 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from stackweight_server.db.models import Scan, ScenarioRecord
 from stackweight_server.db.models.enums import ScanStatus
-from stackweight_server.jobs.broker import JobQueue
+from stackweight_server.jobs.broker import DEFAULT_TIME_LIMIT_MS, JobQueue, Pending
 
 _log = structlog.get_logger(__name__)
 
 WATCH_SECONDS: Final = 60.0
 GRACE: Final = timedelta(seconds=60)
 """How long a scan is left alone after its last change: its message may be on the way."""
+FORGOTTEN: Final = timedelta(milliseconds=2 * DEFAULT_TIME_LIMIT_MS) + GRACE
+"""How long a worker may keep a job without a sign of life: the longest one, behind another."""
 MAX_TRIES: Final = 3
 _TRIES_KEY: Final = "sw:tries:"
 _TRIES_SECONDS: Final = 24 * 3600
@@ -80,6 +83,13 @@ async def _job_of(db: AsyncSession, scan: Scan) -> uuid.UUID | None:
     return (await db.execute(baseline.limit(1))).scalar_one_or_none()
 
 
+def _in_hand(job: uuid.UUID, scan: Scan, pending: Pending) -> bool:
+    """Return whether a job will still be done, or is being done."""
+    if str(job) in pending.waiting:
+        return True
+    return str(job) in pending.taken and scan.updated_at > datetime.now(UTC) - FORGOTTEN
+
+
 async def queue_lost(sessionmaker: async_sessionmaker[AsyncSession], queue: JobQueue) -> int:
     """Queue the next step of each unfinished scan that no message speaks of.
 
@@ -106,7 +116,7 @@ async def queue_lost(sessionmaker: async_sessionmaker[AsyncSession], queue: JobQ
                 .execution_options(populate_existing=True)
             )
             job = await _job_of(db, scan) if scan is not None else None
-            if scan is None or job is None or str(job) in pending:
+            if scan is None or job is None or _in_hand(job, scan, pending):
                 await db.rollback()
                 continue
             status = scan.status
