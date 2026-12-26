@@ -454,6 +454,58 @@ resource "aws_fsx_windows_file_system" "f" {
             ("aws_fsx_windows_file_system.f", "extra_iops"): "48.00",
         },
     ),
+    # Ten tasks: two at least on demand, and one of each four after them: 4 at the full price. The
+    # rest runs on Spot, which has no list price.
+    "fargate_spot_and_addresses": Case(
+        AWS
+        + """
+resource "aws_ecs_cluster" "c" { name = "c" }
+resource "aws_ecs_task_definition" "t" {
+  family                   = "t"
+  cpu                      = "1024"
+  memory                   = "2048"
+  network_mode             = "awsvpc"
+  requires_compatibilities = ["FARGATE"]
+  container_definitions    = "[]"
+}
+resource "aws_ecs_service" "mixed" {
+  name            = "mixed"
+  cluster         = aws_ecs_cluster.c.id
+  task_definition = aws_ecs_task_definition.t.arn
+  desired_count   = 10
+  capacity_provider_strategy {
+    capacity_provider = "FARGATE"
+    base              = 2
+    weight            = 1
+  }
+  capacity_provider_strategy {
+    capacity_provider = "FARGATE_SPOT"
+    weight            = 3
+  }
+  network_configuration {
+    subnets          = ["subnet-1"]
+    assign_public_ip = true
+  }
+}
+resource "aws_ecs_service" "spot" {
+  name            = "spot"
+  cluster         = aws_ecs_cluster.c.id
+  task_definition = aws_ecs_task_definition.t.arn
+  desired_count   = 2
+  capacity_provider_strategy {
+    capacity_provider = "FARGATE_SPOT"
+    weight            = 1
+  }
+}
+""",
+        {
+            ("aws_ecs_service.mixed", "fargate_vcpu"): "118.20",
+            ("aws_ecs_service.mixed", "fargate_memory"): "25.96",
+            ("aws_ecs_service.mixed", "fargate_spot"): None,
+            ("aws_ecs_service.mixed", "task_addresses"): "36.50",
+            ("aws_ecs_service.spot", "fargate_spot"): None,
+        },
+    ),
 }
 
 

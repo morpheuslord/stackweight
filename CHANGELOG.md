@@ -103,6 +103,8 @@ Terraform code is read closer to what Terraform itself makes of it:
 - **EFS** provisioned throughput is billed above what the stored data earns.
 - **OpenSearch** `io1` storage had the price of an IOPS, about half. Extra `gp3` throughput is billed.
 - **FSx for Windows** pays for provisioned SSD IOPS.
+- An ECS service on **Fargate Spot** was shown as priced, at nothing. It is named as not priced now, and a mix
+  pays for its tasks on demand. Public addresses of tasks are billed.
 
 ## [1.0.2] - 2026-12-26
 

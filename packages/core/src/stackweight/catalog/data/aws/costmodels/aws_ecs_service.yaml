@@ -9,59 +9,67 @@ derived_from_infracost: true
 references:
   - https://aws.amazon.com/fargate/pricing/
 components:
+  # With Fargate Spot in the strategy: the base and the weight of FARGATE give the tasks at the
+  # on-demand price; the rest is a gap.
   - id: fargate_vcpu
     unit: vCPU-hour
-    quantity: "month_hours * attrs.desired_count * attrs.task_vcpu"
+    quantity: "month_hours * (!(has(attrs.capacity_provider_strategy) && attrs.capacity_provider_strategy.exists(s, s.capacity_provider == 'FARGATE_SPOT')) ? double(attrs.desired_count) : attrs.desired_count <= attrs.capacity_provider_strategy.filter(s, s.capacity_provider == 'FARGATE').map(s, has(s.base) ? double(s.base) : 0.0).total() ? double(attrs.desired_count) : attrs.capacity_provider_strategy.filter(s, s.capacity_provider == 'FARGATE').map(s, has(s.base) ? double(s.base) : 0.0).total() + (attrs.desired_count > attrs.capacity_provider_strategy.map(s, has(s.base) ? double(s.base) : 0.0).total() && attrs.capacity_provider_strategy.map(s, has(s.weight) ? double(s.weight) : 0.0).total() > 0.0 ? (attrs.desired_count - attrs.capacity_provider_strategy.map(s, has(s.base) ? double(s.base) : 0.0).total()) * attrs.capacity_provider_strategy.filter(s, s.capacity_provider == 'FARGATE').map(s, has(s.weight) ? double(s.weight) : 0.0).total() / attrs.capacity_provider_strategy.map(s, has(s.weight) ? double(s.weight) : 0.0).total() : 0.0)) * attrs.task_vcpu"
     when: "attrs.on_fargate && has(attrs.task_vcpu)"
-    filters_checked: 2026-12-25
+    filters_checked: 2026-12-26
     price:
       service: AmazonECS
       filters:
         usagetype_name: "${attrs.operating_system.startsWith('WINDOWS') ? 'Fargate-Windows-vCPU-Hours:perCPU' : attrs.cpu_architecture == 'ARM64' ? 'Fargate-ARM-vCPU-Hours:perCPU' : 'Fargate-vCPU-Hours:perCPU'}"
   - id: fargate_memory
     unit: GB-hour
-    quantity: "month_hours * attrs.desired_count * attrs.task_memory_gib"
+    quantity: "month_hours * (!(has(attrs.capacity_provider_strategy) && attrs.capacity_provider_strategy.exists(s, s.capacity_provider == 'FARGATE_SPOT')) ? double(attrs.desired_count) : attrs.desired_count <= attrs.capacity_provider_strategy.filter(s, s.capacity_provider == 'FARGATE').map(s, has(s.base) ? double(s.base) : 0.0).total() ? double(attrs.desired_count) : attrs.capacity_provider_strategy.filter(s, s.capacity_provider == 'FARGATE').map(s, has(s.base) ? double(s.base) : 0.0).total() + (attrs.desired_count > attrs.capacity_provider_strategy.map(s, has(s.base) ? double(s.base) : 0.0).total() && attrs.capacity_provider_strategy.map(s, has(s.weight) ? double(s.weight) : 0.0).total() > 0.0 ? (attrs.desired_count - attrs.capacity_provider_strategy.map(s, has(s.base) ? double(s.base) : 0.0).total()) * attrs.capacity_provider_strategy.filter(s, s.capacity_provider == 'FARGATE').map(s, has(s.weight) ? double(s.weight) : 0.0).total() / attrs.capacity_provider_strategy.map(s, has(s.weight) ? double(s.weight) : 0.0).total() : 0.0)) * attrs.task_memory_gib"
     when: "attrs.on_fargate && has(attrs.task_memory_gib)"
-    filters_checked: 2026-12-25
+    filters_checked: 2026-12-26
     price:
       service: AmazonECS
       filters:
         usagetype_name: "${attrs.operating_system.startsWith('WINDOWS') ? 'Fargate-Windows-GB-Hours' : attrs.cpu_architecture == 'ARM64' ? 'Fargate-ARM-GB-Hours' : 'Fargate-GB-Hours'}"
   - id: fargate_vcpu_given
     unit: vCPU-hour
-    quantity: "month_hours * attrs.desired_count * usage.task_vcpu"
+    quantity: "month_hours * (!(has(attrs.capacity_provider_strategy) && attrs.capacity_provider_strategy.exists(s, s.capacity_provider == 'FARGATE_SPOT')) ? double(attrs.desired_count) : attrs.desired_count <= attrs.capacity_provider_strategy.filter(s, s.capacity_provider == 'FARGATE').map(s, has(s.base) ? double(s.base) : 0.0).total() ? double(attrs.desired_count) : attrs.capacity_provider_strategy.filter(s, s.capacity_provider == 'FARGATE').map(s, has(s.base) ? double(s.base) : 0.0).total() + (attrs.desired_count > attrs.capacity_provider_strategy.map(s, has(s.base) ? double(s.base) : 0.0).total() && attrs.capacity_provider_strategy.map(s, has(s.weight) ? double(s.weight) : 0.0).total() > 0.0 ? (attrs.desired_count - attrs.capacity_provider_strategy.map(s, has(s.base) ? double(s.base) : 0.0).total()) * attrs.capacity_provider_strategy.filter(s, s.capacity_provider == 'FARGATE').map(s, has(s.weight) ? double(s.weight) : 0.0).total() / attrs.capacity_provider_strategy.map(s, has(s.weight) ? double(s.weight) : 0.0).total() : 0.0)) * usage.task_vcpu"
     usage_keys: [task_vcpu]
     when: "attrs.on_fargate && !has(attrs.task_vcpu)"
-    filters_checked: 2026-12-25
+    filters_checked: 2026-12-26
     price:
       service: AmazonECS
       filters:
         usagetype_name: "Fargate-vCPU-Hours:perCPU"
   - id: fargate_memory_given
     unit: GB-hour
-    quantity: "month_hours * attrs.desired_count * usage.task_memory_gib"
+    quantity: "month_hours * (!(has(attrs.capacity_provider_strategy) && attrs.capacity_provider_strategy.exists(s, s.capacity_provider == 'FARGATE_SPOT')) ? double(attrs.desired_count) : attrs.desired_count <= attrs.capacity_provider_strategy.filter(s, s.capacity_provider == 'FARGATE').map(s, has(s.base) ? double(s.base) : 0.0).total() ? double(attrs.desired_count) : attrs.capacity_provider_strategy.filter(s, s.capacity_provider == 'FARGATE').map(s, has(s.base) ? double(s.base) : 0.0).total() + (attrs.desired_count > attrs.capacity_provider_strategy.map(s, has(s.base) ? double(s.base) : 0.0).total() && attrs.capacity_provider_strategy.map(s, has(s.weight) ? double(s.weight) : 0.0).total() > 0.0 ? (attrs.desired_count - attrs.capacity_provider_strategy.map(s, has(s.base) ? double(s.base) : 0.0).total()) * attrs.capacity_provider_strategy.filter(s, s.capacity_provider == 'FARGATE').map(s, has(s.weight) ? double(s.weight) : 0.0).total() / attrs.capacity_provider_strategy.map(s, has(s.weight) ? double(s.weight) : 0.0).total() : 0.0)) * usage.task_memory_gib"
     usage_keys: [task_memory_gib]
     when: "attrs.on_fargate && !has(attrs.task_memory_gib)"
-    filters_checked: 2026-12-25
+    filters_checked: 2026-12-26
     price:
       service: AmazonECS
       filters:
         usagetype_name: Fargate-GB-Hours
   - id: windows_licence
     unit: vCPU-hour
-    quantity: "month_hours * attrs.desired_count * attrs.task_vcpu"
+    quantity: "month_hours * (!(has(attrs.capacity_provider_strategy) && attrs.capacity_provider_strategy.exists(s, s.capacity_provider == 'FARGATE_SPOT')) ? double(attrs.desired_count) : attrs.desired_count <= attrs.capacity_provider_strategy.filter(s, s.capacity_provider == 'FARGATE').map(s, has(s.base) ? double(s.base) : 0.0).total() ? double(attrs.desired_count) : attrs.capacity_provider_strategy.filter(s, s.capacity_provider == 'FARGATE').map(s, has(s.base) ? double(s.base) : 0.0).total() + (attrs.desired_count > attrs.capacity_provider_strategy.map(s, has(s.base) ? double(s.base) : 0.0).total() && attrs.capacity_provider_strategy.map(s, has(s.weight) ? double(s.weight) : 0.0).total() > 0.0 ? (attrs.desired_count - attrs.capacity_provider_strategy.map(s, has(s.base) ? double(s.base) : 0.0).total()) * attrs.capacity_provider_strategy.filter(s, s.capacity_provider == 'FARGATE').map(s, has(s.weight) ? double(s.weight) : 0.0).total() / attrs.capacity_provider_strategy.map(s, has(s.weight) ? double(s.weight) : 0.0).total() : 0.0)) * attrs.task_vcpu"
     when: "attrs.on_fargate && has(attrs.task_vcpu) && attrs.operating_system.startsWith('WINDOWS')"
-    filters_checked: 2026-12-25
+    filters_checked: 2026-12-26
     price:
       service: AmazonECS
       filters:
         usagetype_name: "Fargate-Windows-OS-Hours:perCPU"
   - id: extra_ephemeral_storage
     unit: GB-hour
-    quantity: "month_hours * attrs.desired_count * (attrs.ephemeral_storage_gib - 20)"
+    quantity: "month_hours * (!(has(attrs.capacity_provider_strategy) && attrs.capacity_provider_strategy.exists(s, s.capacity_provider == 'FARGATE_SPOT')) ? double(attrs.desired_count) : attrs.desired_count <= attrs.capacity_provider_strategy.filter(s, s.capacity_provider == 'FARGATE').map(s, has(s.base) ? double(s.base) : 0.0).total() ? double(attrs.desired_count) : attrs.capacity_provider_strategy.filter(s, s.capacity_provider == 'FARGATE').map(s, has(s.base) ? double(s.base) : 0.0).total() + (attrs.desired_count > attrs.capacity_provider_strategy.map(s, has(s.base) ? double(s.base) : 0.0).total() && attrs.capacity_provider_strategy.map(s, has(s.weight) ? double(s.weight) : 0.0).total() > 0.0 ? (attrs.desired_count - attrs.capacity_provider_strategy.map(s, has(s.base) ? double(s.base) : 0.0).total()) * attrs.capacity_provider_strategy.filter(s, s.capacity_provider == 'FARGATE').map(s, has(s.weight) ? double(s.weight) : 0.0).total() / attrs.capacity_provider_strategy.map(s, has(s.weight) ? double(s.weight) : 0.0).total() : 0.0)) * (attrs.ephemeral_storage_gib - 20)"
     when: "attrs.on_fargate && has(attrs.ephemeral_storage_gib) && attrs.ephemeral_storage_gib > 20"
-    filters_checked: 2026-12-25
+    filters_checked: 2026-12-26
     price:
       service: AmazonECS
       filters:
         usagetype_name: Fargate-EphemeralStorage-GB-Hours
+gaps:
+  - id: fargate_spot
+    when: "has(attrs.capacity_provider_strategy) && attrs.capacity_provider_strategy.exists(s, s.capacity_provider == 'FARGATE_SPOT')"
+    reason: >-
+      tasks run on Fargate Spot, whose price changes and is not in the price list; only the tasks
+      on FARGATE are priced

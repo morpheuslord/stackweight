@@ -210,13 +210,13 @@
   attribute: on_fargate
   value: true
   source: default
-  when: "attrs.launch_type == 'FARGATE' || (has(attrs.capacity_provider_strategy) && attrs.capacity_provider_strategy.exists(s, s.capacity_provider == 'FARGATE'))"
+  when: "attrs.launch_type == 'FARGATE' || (has(attrs.capacity_provider_strategy) && attrs.capacity_provider_strategy.exists(s, s.capacity_provider.startsWith('FARGATE')))"
   reference: https://docs.aws.amazon.com/AmazonECS/latest/developerguide/fargate-capacity-providers.html
 - type: aws_ecs_service
   attribute: on_fargate
   value: false
   source: default
-  when: "!(attrs.launch_type == 'FARGATE' || (has(attrs.capacity_provider_strategy) && attrs.capacity_provider_strategy.exists(s, s.capacity_provider == 'FARGATE')))"
+  when: "!(attrs.launch_type == 'FARGATE' || (has(attrs.capacity_provider_strategy) && attrs.capacity_provider_strategy.exists(s, s.capacity_provider.startsWith('FARGATE'))))"
   reference: https://docs.aws.amazon.com/AmazonECS/latest/developerguide/fargate-capacity-providers.html
 - type: aws_neptune_cluster_instance
   attribute: engine
