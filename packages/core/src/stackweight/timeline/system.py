@@ -19,6 +19,7 @@ from functools import lru_cache, partial
 from typing import Final, NamedTuple
 
 from stackweight.timeline.awaiting import Reply, asked, awaited_first, reached
+from stackweight.timeline.bursts import ALWAYS, bursts
 from stackweight.timeline.facts import value_of
 from stackweight.timeline.growing import refused_at_rest
 from stackweight.timeline.model import ActionModel, LoadModel, Pool, Station
@@ -59,6 +60,8 @@ _FEW_RUNS: Final = 0.3
 """Under this share of the runs a function may have at once, no message waits for one."""
 _FILLS: Final = 0.85
 """A service this busy when all places before it are taken is what fills them."""
+_SAME_BRANCH: Final = 1.05
+"""Parts that at most this many times as many requests have to do belong to the same branch."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -86,6 +89,22 @@ class _Stream:
         if self.use <= 0 or (self.came == 1.0 and self.own == 1.0):
             return self.came
         return departing(self.servers, self.use, self.came, self.own, use)
+
+
+class _Place(NamedTuple):
+    """A queue inside a closed network.
+
+    Attributes:
+        owner: Its station, or -1 for the CPU of the instance itself.
+        server: Its servers, and the seconds a request needs there on average over all requests.
+        others: Requests of the other instances that are there meanwhile.
+        load: The share of it that work from elsewhere needs.
+    """
+
+    owner: int
+    server: Server
+    others: float
+    load: float
 
 
 class _Queue(NamedTuple):
@@ -879,7 +898,7 @@ class System:
                     slower = self.slower[leg.pool] if leg.pool >= 0 else 1.0
                     waiting_ms += flow[a] / visits * leg.share * leg.base_ms * slower
         arriving = visits / count
-        inside, _, waiting_ms = self._network(
+        inside, _, waiting_ms, _ = self._network(
             behind, station.servers, [], waiting_ms, arriving, count
         )
         full = inside.full_rate
@@ -975,10 +994,11 @@ class System:
         count: float,
         spread: float = 1.0,
         load: float = 0.0,
-    ) -> tuple[Workers, Workers, float]:
-        """Return the closed network of a pool's places, and what is left of plain waiting.
+    ) -> tuple[Workers, Workers, float, list[_Place]]:
+        """Return the closed network of a pool's places, what is left of plain waiting, its parts.
 
-        It comes twice: with the spread of the CPU time, and as if that time were exponential.
+        The network comes twice: with the spread of the CPU time, and as if that time were
+        exponential.
 
         Args:
             behind: The services behind the pool.
@@ -992,6 +1012,7 @@ class System:
         """
         first = len(stations)
         loads = [load] * first
+        owners = [-1] * first
         shared: list[int] = []
         for s, (own_ms, taken) in behind.items():
             waiting_ms -= own_ms / self.slowed[s]
@@ -1005,6 +1026,7 @@ class System:
             here = range(len(stations), len(stations) + apart)
             stations += [(servers, own_ms / 1000 / apart)] * apart
             loads += [taken] * apart
+            owners += [s] * apart
             if station.dimension != _CONNECTIONS:
                 shared += here
         waiting_ms = max(waiting_ms, 0.0)
@@ -1030,7 +1052,8 @@ class System:
         inside = plain
         if abs(spread - 1) >= 0.05:
             inside = Workers.of(places, stations, waiting_ms / 1000, spread, others, loads)
-        return inside, plain, waiting_ms
+        parts = [_Place(*part) for part in zip(owners, stations, others, loads, strict=True)]
+        return inside, plain, waiting_ms, parts
 
     def _press(self, behind: dict[int, tuple[float, float]], full: float, demanded: float) -> None:
         """Let a service that fills the pool before it show the whole demand as its use.
@@ -1225,7 +1248,7 @@ class System:
         places = int(pool.workers or 1) * together
         spread, in_order = self._worker_spread(cpu, flow)
         arriving = total / count
-        inside, plain, waiting_ms = self._network(
+        inside, plain, waiting_ms, parts = self._network(
             behind, places, stations, waiting_ms, arriving, count, 2 * spread - self.arrival_scv
             if in_order else 1.0, rest_ms / speed if speed > 0 else 0.0,
         )  # fmt: skip
@@ -1284,6 +1307,8 @@ class System:
                 random = outside * wobble
             each_ms = 1000 / finished if finished > 0 else 0.0
             uneven = self._door_spread(here, flow, cpu, full / together, spread)
+            burst = (self._let_go(here, flow, places, waiting_ms, parts) - 1) / 2
+            uneven = max(uneven, min(uneven, (self.arrival_scv + 1) / 2) + burst)
             uneven = (at_once - 1 + 2 * uneven) / (at_once + 1)
             if batch > 1 and usually > held:
                 # How even the work is changes the line, not that a batch is done in turn.
@@ -1378,6 +1403,73 @@ class System:
         need = sum(flow[i] * self.work_of(cpu, i) for i in here) / total
         filled = min(full * need / self.capacity[cpu], 1.0) ** 2
         return filled * spread + (1 - filled) * (self.arrival_scv + held) / 2
+
+    def _let_go(
+        self,
+        here: Sequence[int],
+        flow: Sequence[float],
+        places: int,
+        waiting_ms: float,
+        parts: Sequence[_Place],
+    ) -> float:
+        """Return how unevenly the places behind a full limit come free (:func:`bursts`).
+
+        Some requests need the service that is slowest, others don't: they hit a cache, or are of
+        another action. When all places are held for that service, nobody else gets in.
+
+        Args:
+            here: The actions of the pool.
+            flow: Requests a second of every action.
+            places: Requests an instance takes at once.
+            waiting_ms: What a request waits for beside the queues.
+            parts: The queues that its requests meet.
+        """
+        total = sum(flow[i] for i in here)
+        slow = max(
+            (part for part in parts if part.owner >= 0),
+            key=lambda part: part.server[1] / part.server[0] / (1 - part.load),
+            default=None,
+        )
+        if total <= 0 or slow is None:
+            return 1.0
+        chances = {
+            s: sum(flow[i] * self._meets(s, i) for i in here) / total
+            for s in {part.owner for part in parts if part.owner >= 0}
+        }
+        chance = chances[slow.owner]
+        if chance >= ALWAYS or chance <= 0:
+            return 1.0
+        # What only those requests do that need the slow service, and what all do.
+        only = {s for s, met in chances.items() if met <= chance * _SAME_BRANCH}
+        meanwhile = 0.0
+        for i in here:
+            met = self._meets(slow.owner, i)
+            for leg in self.actions[i].legs:
+                if leg.in_path or leg.is_cpu or leg.station in only or leg.connections in only:
+                    continue
+                if met > 0 and leg.share <= met * _SAME_BRANCH:
+                    slower = self.slower[leg.pool] if leg.pool >= 0 else 1.0
+                    meanwhile += flow[i] / total * leg.share * leg.base_ms * slower
+        meanwhile = min(meanwhile, waiting_ms)
+        inner = [part for part in parts if part.owner in only]
+        outer = [part for part in parts if part.owner not in only]
+        front = Workers.of(
+            places,
+            [part.server for part in outer],
+            (waiting_ms - meanwhile) / 1000,
+            1.0,
+            [part.others for part in outer],
+            [part.load for part in outer],
+        )
+        part = Workers.of(
+            places,
+            [(n, time / chance) for n, time in (p.server for p in inner)],
+            meanwhile / chance / 1000,
+            1.0,
+            [part.others for part in inner],
+            [part.load for part in inner],
+        )
+        return bursts(front.rates, part.rates, chance)
 
     def _worker_spread(self, cpu: int | None, flow: Sequence[float]) -> tuple[float, bool]:
         """Return how the spread of arrivals and work scales the waits, and the CPU's order.

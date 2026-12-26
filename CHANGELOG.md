@@ -456,6 +456,9 @@ simulation of every request gives, and brings the result to pull requests and al
   the connections held; steps with `on_miss` now run for more requests everywhere.
 - CPU work that other actions bring to a group with `concurrency` was left out of its CPU use.
 - A service with several copies behind a group with `concurrency` counted as one.
+- A limit on requests at once in front of a cache and a busy service, or of a mix of quick and slow
+  actions: when every place is held for the slow service, quick requests leave in bursts, and the queue
+  outside is longer than it was given. Near 90% load such averages were 30% to 50% too low.
 - A database behind a small connection pool and a limit on requests at once: the connections of all
   instances now count, and never more requests wait for the database than there are connections.
   Such systems could look full at 80% of what they carry.
