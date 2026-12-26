@@ -88,6 +88,12 @@ more often, the longer it is and the more there are. So most requests are not he
 and a few stand still for many periods; the percentiles come from the three together. Work that runs
 through many periods is never delayed more than by a CPU as slow as the limit, which is the upper bound.
 
+A balancer that goes round or looks for the fewest requests saves containers more than it saves
+ordinary servers. A container with CPU time left is ahead of a CPU as slow as the limit, by all the
+CPU time of a period when it begins and by none at its end. Only a longer line stands still, and of
+short lines hardly any is. What a request stops for by itself, because it needs more than the CPU
+time of a period, no balancer can save.
+
 That is for requests that run in parallel, on threads or processes. A program with one event loop,
 such as Node.js or one uvicorn process, answers one after the other. Set `order: in_order` for it. The
 loop runs at full speed as well until its container has used up the CPU time of a period, so with a

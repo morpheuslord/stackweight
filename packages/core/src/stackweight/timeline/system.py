@@ -51,7 +51,7 @@ from stackweight.timeline.queueing import (
 )
 from stackweight.timeline.readers.aws_functions import usual_pace
 from stackweight.timeline.respond import Busy, Conditions, leg_moments, moments
-from stackweight.timeline.sliced import Pauses, Standstill, standstill
+from stackweight.timeline.sliced import Pauses, Standstill, shorter, standstill
 from stackweight.timeline.spreading import at_rest, by_chance, evens_out
 from stackweight.timeline.unlike import Line, Mix, line_for, longer, split
 from stackweight.timeline.wandering import settled_queues, wandering_wait
@@ -1223,7 +1223,7 @@ class System:
             crowd = Workers(tuple(k / servers for k in range(1, servers + 1)), together)
             level = partial(_level_at_once, crowd, (together - 1 + 2 * spreads) / (together + 1))
         if sliced:
-            level = partial(_sliced_level, station.order, speed / 1000, mean / 1000, spread)
+            level = partial(_sliced_level, station.order, speed / 1000, mean / 1000, spread, None)
         if together != 1:
             hand = None
         looks = hand is not None and hand.looks
@@ -1236,15 +1236,22 @@ class System:
                 level = partial(_level_in_line, servers, mix, spreads, beside)
                 line = line_for(beside, mix, min(demanded, 0.999), kinds if beside == 1 else ())
         against: Compared | Regular | None = None
-        cpus = speed / 1000 if sliced else float(servers)
         if hand is not None and looks:
-            rates = of_servers(max(round(cpus), 1))
-            level = partial(_level_handed, level, cpus, rates, hand)
+            rates = of_servers(max(round(speed / 1000), 1) if sliced else servers)
             against = compared(rates, hand, min(demanded, 0.999))
+            if sliced:
+                level = partial(_sliced_level, station.order, speed / 1000, mean / 1000, spread,
+                                partial(compared, rates, hand))  # fmt: skip
+            else:
+                level = partial(_level_handed, level, float(servers), rates, hand)
         elif hand is not None and gaps < 1:
             even = partial(_evenly, gaps, spread, servers, station.order == "shared", sliced)
             against = even(min(demanded, 0.999))
-            level = partial(_level_in_turn, level, cpus, even, against)
+            if sliced:
+                level = partial(_sliced_level, station.order, speed / 1000, mean / 1000, spread,
+                                partial(_turning, even, against))  # fmt: skip
+            else:
+                level = partial(_level_in_turn, level, float(servers), even, against)
         over = False
         room = _room(pool, servers)
         refused, wobble = 0.0, None
@@ -1281,8 +1288,7 @@ class System:
         self._leave(users, station, flow, min(demanded, 1.0), gaps, spread, count)
         if sliced and not over and finished > 0:
             self._stands(busy, station.order, speed / 1000, mean / 1000, spread, present,
-                         share_used, demanded,
-                         against.waiting if against is not None else 1.0)  # fmt: skip
+                         share_used, demanded, against)  # fmt: skip
         else:
             self._waits(busy, station, present, share_used, finished, full, spreads, over, demanded,
                         wobble, slowed, level, line, against)  # fmt: skip
@@ -1656,14 +1662,15 @@ class System:
     @staticmethod
     def _stands(
         busy: Busy, order: Order, limit: float, work: float, spread: float, present: float,
-        used: float, demanded: float, shorter: float = 1.0,
+        used: float, demanded: float, against: Compared | Regular | None = None,
     ) -> None:  # fmt: skip
         """Turn a queue's length into the time a container with a CPU limit stands still."""
         usual = _usual(demanded)
         found = _standstill(order, limit, work, spread, usual)
         finished = used * limit / work
         waiting = max(0.0, present - used * limit)
-        random = min(waiting, usual * limit / work * found.delay * shorter) / finished * 1000
+        delay = _held_up(found, limit, work, spread, usual, against)
+        random = min(waiting, usual * limit / work * delay) / finished * 1000
         busy.use, busy.chance, busy.wait_ms = used, 1.0, random
         busy.pauses = _pauses(found, limit, work * 1000, spread, usual, random)
         busy.backlog_ms = waiting / finished * 1000 - random
@@ -2385,12 +2392,35 @@ def _pauses(
     return Pauses.of(found, limit, work_ms, spread, use, delay_ms)
 
 
-def _sliced_level(order: Order, limit: float, work: float, spread: float, use: float) -> float:
-    """Return the average number of requests in a container with a CPU limit."""
+def _held_up(
+    found: Standstill | Looped, limit: float, work: float, spread: float, use: float,
+    against: Compared | Regular | None,
+) -> float:  # fmt: skip
+    """Return how long requests are held up there, for the way a balancer hands them out."""
+    if against is None:
+        return found.delay
+    period = value_of("container.cpu_period_ms") / 1000
+    # A loop has a queue also without the limit, which is shorter by as much as any.
+    free = found.free if isinstance(found, Looped) else 0.0
+    return free * against.waiting + shorter(
+        limit, work, spread, use, period, found.delay - free, against.waiting, against.chance
+    )
+
+
+def _sliced_level(
+    order: Order, limit: float, work: float, spread: float,
+    handed: Callable[[float], Compared | Regular] | None, use: float,
+) -> float:  # fmt: skip
+    """Return the average number of requests in a container with a CPU limit.
+
+    ``handed`` compares its queue at some use with that of requests handed out at random.
+    """
     use = min(use, 0.999)
+    if use >= 0.999:  # the formula stops short of a full limit; the queue grows as any other
+        return math.inf
     found = _standstill(order, limit, work, spread, use)
-    # The formula stops short of a full limit; from there on the queue grows as any other.
-    return use * limit * (1 + found.delay / work) if use < 0.999 else math.inf
+    delay = _held_up(found, limit, work, spread, use, handed(use) if handed else None)
+    return use * limit * (1 + delay / work)
 
 
 def _settles(use: float, finished: float, spread: float = 1.0) -> bool:
@@ -2454,6 +2484,14 @@ def _level_in_turn(
         return busy + waiting * now.waiting
     # A queue that has grown is as long as one at a higher use, whose gaps matter less.
     return busy + waiting * max(now.waiting, even(use).waiting)
+
+
+def _turning(even: Callable[[float], Regular], now: Regular, use: float) -> Regular:
+    """Return the same comparison for containers with a CPU limit."""
+    if use < _QUIET:
+        return now
+    grown = even(use)
+    return Regular(max(now.waiting, grown.waiting), max(now.chance, grown.chance))
 
 
 def _in_turn(gaps: float, hand: Hand, use: float) -> float:

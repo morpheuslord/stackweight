@@ -35,6 +35,7 @@ from stackweight.timeline.sliced import (
     beyond_limit,
     carried_over,
     in_window,
+    queue_between,
     stops_alone,
     stops_on_average,
     used_within,
@@ -211,9 +212,11 @@ def looped(limit: float, work: float, spread: float, use: float, period: float) 
     if part <= 0:
         return low
     high = _looped(limit, size, varies, after, period)
+    free = _free(limit, size, varies, use)
+    held = queue_between(low.delay - low.free, high.delay - high.free, after, use)
     return Looped(
-        between(low.delay, high.delay, part),
-        between(low.free, high.free, part),
+        free + held,
+        free,
         between(low.meets, high.meets, part),
         between(low.share, high.share, part),
         low.length + (high.length - low.length) * part,
@@ -221,11 +224,17 @@ def looped(limit: float, work: float, spread: float, use: float, period: float) 
     )
 
 
+def _free(limit: float, work: float, spread: float, use: float) -> float:
+    """Return how long a request waits at a loop without a limit (Pollaczek and Khinchine)."""
+    busy = use * limit
+    return busy * work * (1 + spread) / 2 / (1 - busy)
+
+
 @lru_cache(maxsize=8192)
 def _looped(limit: float, work: float, spread: float, step: int, period: float) -> Looped:
     use, allowed = USES[step], limit * period
     arriving, busy = use * limit / work, use * limit
-    free = busy * work * (1 + spread) / 2 / (1 - busy)
+    free = _free(limit, work, spread, use)
     chance, left = carried_over(allowed, work, spread, arriving, period)
     meets = share = square = held = 0.0
     ends = 1.0

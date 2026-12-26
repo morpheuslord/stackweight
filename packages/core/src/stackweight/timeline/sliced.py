@@ -43,6 +43,8 @@ __all__ = [
     "beyond_limit",
     "carried_over",
     "in_window",
+    "queue_between",
+    "shorter",
     "standstill",
     "stops_alone",
     "stops_on_average",
@@ -345,7 +347,7 @@ def standstill(
 
     # How often it stands still grows by leaps; how long it does then hardly changes.
     return Standstill(
-        between(low.delay, high.delay, part),
+        queue_between(low.delay, high.delay, after, use),
         between(low.share, high.share, part),
         low.length + (high.length - low.length) * part,
         low.spread + (high.spread - low.spread) * part,
@@ -353,9 +355,63 @@ def standstill(
     )
 
 
+def shorter(
+    limit: float, work: float, spread: float, use: float, period: float, delay: float,
+    waiting: float, chance: float,
+) -> float:  # fmt: skip
+    """Return how long requests are held up when a balancer keeps the queues of containers short.
+
+    What a request stops for by itself stays. The rest is a queue, and a container with CPU time
+    left is ahead of a CPU that is as slow as the limit: by all the CPU time of a period when it
+    begins, by none at its end. Only a line longer than that stands still. A line falls off
+    exponentially, so of short ones hardly any is left, and a balancer that makes a line half as
+    long saves more than half of the standstills. Work that takes the CPU time of many periods is
+    held up as at a slower CPU.
+
+    Args:
+        limit: The CPUs it may use on average.
+        work: Average CPU seconds of a request.
+        spread: The squared coefficient of variation of that work.
+        use: The share of the limit in use, below 1.
+        period: Seconds after which the CPU time is given again.
+        delay: How long requests are held up when they are handed out at random.
+        waiting: The line at a CPU without slices, over that with requests handed out at random.
+        chance: The same for the chance that somebody waits there.
+    """
+    itself = max(1 - limit, 0.0) * period * stops_on_average(work, spread, limit, limit * period)
+    others = max(delay - itself, 0.0)
+    if waiting <= 0 or others <= 0:
+        return min(itself, delay)
+    # The CPU time of a period over the work in line where there is a line.
+    line = (1 + spread) / 2 / max(1 - use, 1e-3)
+    before = limit * period / work / line
+    return min(itself, delay) + others * waiting * _late(before * chance / waiting) / _late(before)
+
+
+def _late(ahead: float) -> float:
+    """Return what is left of an exponential line for a CPU that is ahead by up to so much."""
+    return -math.expm1(-ahead) / ahead if ahead > 1e-9 else 1.0
+
+
 def between(low: float, high: float, part: float) -> float:
     """Return a figure between two that are far apart, as it is on a logarithmic scale."""
     return math.exp(math.log(low + _NONE) * (1 - part) + math.log(high + _NONE) * part)
+
+
+def queue_between(low: float, high: float, after: int, use: float) -> float:
+    """Return a delay between those of two neighbours in :data:`USES`.
+
+    A delay grows as ``1 / (1 - use)`` does, so only what is left without that is interpolated.
+
+    Args:
+        low: The delay at the lower one.
+        high: The delay at the higher one.
+        after: The place of the higher one.
+        use: The use between them.
+    """
+    below, above = USES[after - 1], USES[after]
+    part = (use - below) / (above - below)
+    return between(low * (1 - below), high * (1 - above), part) / (1 - use)
 
 
 @lru_cache(maxsize=8192)

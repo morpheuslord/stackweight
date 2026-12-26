@@ -772,6 +772,10 @@ simulation of every request gives, and brings the result to pull requests and al
 - Istio, and Google's balancers with `LEAST_REQUEST`, draw each of the two instances they compare from all
   of them, so both can be the same one. With two or three instances response times were shown a tenth too
   low. `two_draws` says it in a definition.
+- Containers with a CPU limit behind a balancer that goes round or looks for the fewest requests were shown
+  up to a third too slow with short requests, and up to a fifth too fast with requests longer than the CPU
+  time of a period, which no balancer can keep from standing still. Between two worked-out loads close to
+  the limit response times were up to 6% too high.
 - With zones that keep to themselves, instances of several weights or clients that stay, one kind of
   instances got its requests as evenly as another kind finishes them. A single instance in a zone behind
   a balancer that takes turns showed a queue a fifth too short.
