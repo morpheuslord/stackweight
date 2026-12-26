@@ -259,6 +259,18 @@ def test_short_stays_are_no_overload_for_good() -> None:
     assert times_of(replace(fleet, session=86_400.0), fleet.capacity * 0.9).mean_ms is None
 
 
+def test_hashed_clients_that_come_and_go_are_no_overload_for_good() -> None:
+    """Whoever comes next has another key, so the busiest instance changes as with any clients."""
+    fleet = Fleet((6,), work=0.1, varies=1.5, algorithm="hash", clients=200, session=60.0)
+    rate = fleet.capacity * 0.85
+    runs = [spread(play(fleet, rate, 1200, seed=n).between(120, math.inf))[0] for n in range(8)]
+    found = times_of(fleet, rate).mean_ms
+    assert found == pytest.approx(1000 * sum(runs) / len(runs), rel=0.3)
+    assert found == pytest.approx(
+        times_of(replace(fleet, algorithm="random"), rate).mean_ms, rel=0.1
+    )
+
+
 @given(
     use=st.floats(0.3, 0.95), deviation=st.floats(0.05, 0.4), stays=st.floats(1, 600),
 )  # fmt: skip

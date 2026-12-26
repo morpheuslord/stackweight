@@ -573,7 +573,7 @@ class System:
     def _stays(self, p: int) -> float:
         """Return how long clients stay where chance decides which instance has more of them."""
         given = self.model.pools[p].group.dispatch
-        if given is None or not 0 < given.sticky < _LONG_STAY or given.algorithm == "hash":
+        if given is None or not 0 < given.sticky < _LONG_STAY:
             return math.inf
         if "#" not in self.parts[p][0].key:
             return math.inf
