@@ -15729,7 +15729,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The project has as many as it can have */
+            /** @description The project has this alert already, or as many as it can have */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -15849,6 +15849,15 @@ export interface operations {
             };
             /** @description The object does not exist or you cannot see it */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The project has this alert already, or as many as it can have */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

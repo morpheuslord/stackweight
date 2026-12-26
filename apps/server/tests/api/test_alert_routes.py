@@ -98,10 +98,11 @@ async def test_what_is_refused(
 async def test_there_is_a_most(app: FastAPI, world: ProjectWorld) -> None:
     assert world.project is not None
     home = f"projects/{world.project.id}/alerts"
-    for path, body, most in (("rules", BUDGET, 20), ("channels", HOOK, 10)):
+    budgets = [BUDGET | {"amount": str(amount)} for amount in range(1, 22)]
+    for path, bodies, most in (("rules", budgets, 20), ("channels", [HOOK] * 11, 10)):
         codes = [
             (await call(app, world.maintainer, "POST", f"{home}/{path}", body))[0]
-            for _ in range(most + 1)
+            for body in bodies
         ]
         assert codes == [201] * most + [409]
 
