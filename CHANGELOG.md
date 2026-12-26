@@ -202,6 +202,8 @@ Loads over time and the distribution of requests, found by playing thousands of 
   the instances kept as the minimum cost the idle price for the rest. A load over time used to share the
   requests' time by a quarter of the concurrency, which came out at half the bill or less. A service
   without a minimum costs nothing once its last instance is gone.
+- What a request waits for when it asks several services at once is worked out about fifteen times quicker, and
+  is right when one of them is rarely needed but slow: the average came out up to a fifth too low.
 
 ### Security
 

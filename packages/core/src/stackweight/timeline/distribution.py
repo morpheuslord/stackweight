@@ -17,6 +17,7 @@ import math
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from functools import lru_cache, partial
+from operator import mul
 from statistics import NormalDist
 from typing import Final, Protocol
 
@@ -50,6 +51,11 @@ _EULER_STEPS: Final = tuple(
     (k, (-1) ** k, k * math.pi) for k in range(1, _EULER_TERMS + _EULER_AVERAGE + 1)
 )
 """Each term's number, sign and angle."""
+_WAVES: Final = 160
+_STEPS: Final = 160
+"""Cosines, and steps, that the time of the slowest of several parts is worked out with."""
+_TAIL: Final = 10.0
+"""Standard deviations above its average after which a part has ended."""
 
 
 type Transform = Callable[[complex], complex]
@@ -497,6 +503,43 @@ def fitted_percentile(mean: float, variance: float, level: float, offset: float 
     return offset + gamma_quantile(max(mean - offset, 0.0), variance, level)
 
 
+@lru_cache(maxsize=1)
+def _waves() -> tuple[tuple[float, ...], ...]:
+    """Return each cosine of :func:`_exceeds` at the middle of each step."""
+    return tuple(
+        tuple(math.cos(k * math.pi * (n + 0.5) / _STEPS) for k in range(1, _WAVES + 1))
+        for n in range(_STEPS)
+    )
+
+
+def _exceeds(part: Part, first: float, span: float) -> list[float]:
+    """Return the chance that a part takes longer than each moment of a span.
+
+    The transform along the imaginary axis gives the cosines that this chance is made of (Fang and
+    Oosterlee, 2008), so all moments share one evaluation for each. They are damped a little
+    (Lanczos), as a chance that jumps would make them overshoot.
+
+    Args:
+        part: The part.
+        first: Where the span begins; the part takes no less.
+        span: Its length, after which next to nothing is left.
+    """
+    transform = part.transform() if part.variance > 0 else None
+    over, width = part.offset - first, span / _STEPS
+    if transform is None:
+        return [1.0 if (n + 0.5) * width < over else 0.0 for n in range(_STEPS)]
+    levels: list[float] = []
+    for k in range(1, _WAVES + 1):
+        angle = k * math.pi / span
+        value = transform(complex(0.0, angle))
+        if over > 0:
+            value *= cmath.exp(complex(0.0, -angle * over))
+        damp = math.pi * k / (_WAVES + 1)
+        levels.append(-2 * value.imag / (angle * span) * math.sin(damp) / damp)
+    average = (part.mean - first) / span
+    return [min(max(average + sum(map(mul, levels, row)), 0.0), 1.0) for row in _waves()]
+
+
 def slowest(parts: Sequence[Part]) -> Part:
     """Return the time until the slowest of several parts that run side by side is done.
 
@@ -506,22 +549,19 @@ def slowest(parts: Sequence[Part]) -> Part:
     """
     if len(parts) == 1:
         return parts[0]
-    top = max(p.mean + 12 * math.sqrt(p.variance) for p in parts)
-    least = max(p.offset for p in parts)
+    top = max(p.mean + _TAIL * math.sqrt(p.variance) for p in parts)
     if top <= 0 or all(p.variance <= 0 for p in parts):
         return Fixed(max((p.mean for p in parts), default=0.0))
-    steps = 160
-    width = (top - least) / steps
-    if width <= 0:
+    first, least = min(p.offset for p in parts), max(p.offset for p in parts)
+    span = top - first
+    if span <= 0:
         return Fixed(top)
-    first = second = 0.0
-    prepared = [(p.transform() or _one, p.offset, p.variance) for p in parts]
-    for i in range(steps):
-        t = least + (i + 0.5) * width
-        inside = 1.0
-        for transform, offset, variance in prepared:
-            inside *= 1.0 - _survival(transform, offset, variance, t)
-        above = 1.0 - inside
-        first += above * width
-        second += 2 * (t - least) * above * width
-    return Sum((Fixed(least), Gamma(first, max(second - first * first, 0.0))))
+    within = [1.0] * _STEPS
+    for part in parts:
+        above = _exceeds(part, first, span)
+        within = [w * (1.0 - a) for w, a in zip(within, above, strict=True)]
+    width = span / _STEPS
+    mean = width * math.fsum(1.0 - w for w in within)
+    square = width * width * math.fsum((2 * n + 1) * (1.0 - w) for n, w in enumerate(within))
+    longer = max(first + mean - least, 0.0)
+    return Sum((Fixed(least), Gamma(longer, max(square - mean * mean, 0.0))))

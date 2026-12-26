@@ -60,6 +60,19 @@ def test_the_slowest_of_two_exponentials() -> None:
     assert slowest([Fixed(3.0)]).mean == 3
 
 
+def test_the_slowest_when_one_is_rare_and_long() -> None:
+    """One in fifty waits for half a second, the others for 5 ms: the average is that of both."""
+    rare = Mixed(0.02, Gamma(500.0, 500.0**2))
+    both = slowest([rare, Gamma(5.0, 25.0)])
+    # The larger of two exponential times is their sum less what the smaller one takes.
+    longer = 500 + 5 - 1 / (1 / 500 + 1 / 5)
+    assert both.mean == pytest.approx(0.98 * 5 + 0.02 * longer, rel=0.02)
+    apart = slowest([Sum((Fixed(40.0), Gamma(10.0, 100.0))), Gamma(10.0, 100.0)])
+    # Beyond the 40 ms both go on as before: the second does so for e^-4 of the requests.
+    assert apart.mean == pytest.approx(50 + math.exp(-4) * 5, rel=0.002)
+    assert math.sqrt(apart.variance) == pytest.approx(10, rel=0.03)
+
+
 def test_gamma_helpers_are_consistent() -> None:
     for mean, variance in ((10.0, 100.0), (50.0, 100.0), (5.0, 200.0)):
         for level in LEVELS:
