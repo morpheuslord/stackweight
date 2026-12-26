@@ -11,6 +11,9 @@ came before it are summed up in its entry.
 
 ### Fixed
 
+- A list or a mapping where a duration or a size belongs, or a number with hundreds of digits, stopped the
+  command line with an error trace and the server with "Internal server error". The message names what was
+  given.
 - The API closed idle connections after five seconds, just before a proxy or the agent sent the next request
   on one. It keeps them longer than Caddy does.
 - Two tabs with the same load definition: the second save silently took back what the first one changed. It
