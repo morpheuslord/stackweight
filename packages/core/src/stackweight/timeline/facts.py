@@ -62,8 +62,20 @@ class Fact:
 _READ: Final = date(2026, 12, 25)
 
 
-def _doc(id_: str, value: float, unit: str, what: str, url: str, note: str | None = None) -> Fact:
-    return Fact(id_, value, unit, what, "documented", url, _READ, note)
+_SCALING: Final = date(2026, 12, 26)
+"""The day the pages on schedules, warm pools and container apps were read."""
+
+
+def _doc(
+    id_: str,
+    value: float,
+    unit: str,
+    what: str,
+    url: str,
+    note: str | None = None,
+    read: date = _READ,
+) -> Fact:
+    return Fact(id_, value, unit, what, "documented", url, read, note)
 
 
 def _derived(id_: str, value: float, unit: str, what: str, url: str, note: str) -> Fact:
@@ -71,9 +83,15 @@ def _derived(id_: str, value: float, unit: str, what: str, url: str, note: str) 
 
 
 def _assumed(
-    id_: str, value: float, unit: str, what: str, note: str, url: str | None = None
+    id_: str,
+    value: float,
+    unit: str,
+    what: str,
+    note: str,
+    url: str | None = None,
+    read: date = _READ,
 ) -> Fact:
-    return Fact(id_, value, unit, what, "assumed", url, _READ if url else None, note)
+    return Fact(id_, value, unit, what, "assumed", url, read if url else None, note)
 
 
 _LAMBDA: Final = f"{_AWS}/lambda/latest/dg/lambda-concurrency.html"
@@ -92,6 +110,10 @@ _ASG_COOL: Final = f"{_AWS}/autoscaling/ec2/userguide/ec2-auto-scaling-scaling-c
 _ASG_TT: Final = f"{_AWS}/autoscaling/ec2/userguide/as-scaling-target-tracking.html"
 _AAS_TT: Final = (
     f"{_AWS}/autoscaling/application/userguide/target-tracking-scaling-policy-overview.html"
+)
+_ASG_WARM: Final = f"{_AWS}/autoscaling/ec2/userguide/ec2-auto-scaling-warm-pools.html"
+_ASG_FORECAST: Final = (
+    f"{_AWS}/autoscaling/ec2/APIReference/API_PredictiveScalingConfiguration.html"
 )
 _ECS_FAST: Final = (
     "https://aws.amazon.com/about-aws/whats-new/2026/06/amazon-ecs-faster-autoscaling/"
@@ -118,6 +140,7 @@ _AZ_SCALE_REF: Final = f"{_AZURE}/templates/microsoft.insights/autoscalesettings
 _AZ_SNAT: Final = f"{_AZURE}/app-service/troubleshoot-intermittent-outbound-connection-errors"
 _COSMOS_COST: Final = f"{_AZURE}/cosmos-db/key-value-store-cost"
 _AZ_FUNC: Final = f"{_AZURE}/azure-functions/event-driven-scaling"
+_ACA_SCALE: Final = f"{_AZURE}/container-apps/scale-app"
 _MIG_CPU: Final = f"{_GCP}/compute/docs/autoscaler/scaling-cpu"
 _RUN: Final = f"{_GCP}/run/docs/about-instance-autoscaling"
 _RUN_QUOTA: Final = f"{_GCP}/run/quotas"
@@ -198,6 +221,32 @@ _ALL: Final[tuple[Fact, ...]] = (
         "s",
         "How often EC2 publishes CPU use with detailed monitoring",
         _ASG_TT,
+    ),
+    _doc(
+        "asg.schedule_buffer_s",
+        300,
+        "s",
+        "How long before its forecast predictive scaling starts instances",
+        _ASG_FORECAST,
+        read=_SCALING,
+    ),
+    _assumed(
+        "asg.warm_stopped_ready_s",
+        45,
+        "s",
+        "Time a stopped instance of a warm pool takes to serve",
+        "AWS gives no figure; it starts again without its first setup; set ready_after",
+        _ASG_WARM,
+        _SCALING,
+    ),
+    _assumed(
+        "asg.warm_running_ready_s",
+        15,
+        "s",
+        "Time a running instance of a warm pool takes to serve",
+        "AWS gives no figure; it only has to pass the checks of the load balancer",
+        _ASG_WARM,
+        _SCALING,
     ),
     _doc("ecs.cooldown_s", 300, "s", "Default cooldown of an ECS service's policies", _AAS_TT),
     _derived(
@@ -421,6 +470,24 @@ _ALL: Final[tuple[Fact, ...]] = (
         "Age of the CPU figure it reads",
         "metrics are averaged over a short window before they are served",
     ),
+    _doc(
+        "keda.poll_s",
+        30,
+        "s",
+        "How often KEDA looks at a trigger while there are no pods",
+        _ACA_SCALE,
+        "the page gives KEDA's defaults for Container Apps",
+        _SCALING,
+    ),
+    _doc(
+        "keda.cooldown_s",
+        300,
+        "s",
+        "Time without work before the last pod goes",
+        _ACA_SCALE,
+        "the page gives KEDA's defaults for Container Apps",
+        _SCALING,
+    ),
     _assumed(
         "pod.ready_s",
         30,
@@ -482,6 +549,23 @@ _ALL: Final[tuple[Fact, ...]] = (
         "s",
         "Time a new scale set instance takes to serve",
         "not published; set ready_after for your image",
+    ),
+    _doc(
+        "containerapps.max_replicas",
+        10,
+        "replicas",
+        "Most replicas of a container app that sets none",
+        _ACA_SCALE,
+        read=_SCALING,
+    ),
+    _doc(
+        "containerapps.requests",
+        10,
+        "requests/s",
+        "What one replica takes when an app has no scale rule",
+        _ACA_SCALE,
+        "called concurrent requests; the page counts them as those of 15 seconds over 15",
+        _SCALING,
     ),
     _doc(
         "appservice.snat_ports",
@@ -550,6 +634,13 @@ _ALL: Final[tuple[Fact, ...]] = (
         "s",
         "It keeps enough instances for the peak of this window",
         _MIG_CPU,
+    ),
+    _assumed(
+        "mig.max_utilization",
+        0.8,
+        "share",
+        "CPU use a backend service calls full when it sets no max_utilization",
+        "the default of the Terraform provider",
     ),
     _assumed(
         "mig.instance_ready_s",

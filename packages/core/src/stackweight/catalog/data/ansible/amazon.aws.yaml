@@ -6,7 +6,7 @@ docs: https://docs.ansible.com/ansible/latest/collections/amazon/aws/index.html
 module_defaults_groups: [aws]
 free: # no price of their own, and nothing in the graph to show for them
   [
-    ec2_eni, ec2_key, ec2_launch_template, ec2_metadata_facts, ec2_placement_group, ec2_tag,
+    ec2_eni, ec2_key, ec2_metadata_facts, ec2_placement_group, ec2_tag,
     ec2_vpc_dhcp_option, ec2_vpc_egress_igw, ec2_vpc_nacl, ec2_vpc_peering, iam_access_key,
     iam_group, iam_instance_profile, iam_managed_policy, iam_mfa_device, iam_password_policy,
     iam_policy, iam_role, iam_user, lambda_alias, lambda_execute, lambda_layer, lambda_policy,
@@ -259,5 +259,67 @@ modules:
       owners: owners
       filter: filters
       image_ids: image_ids
+    placement:
+      region: [region, aws_region, ec2_region]
+  amazon.aws.ec2_launch_template:
+    docs: https://docs.ansible.com/ansible/latest/collections/amazon/aws/ec2_launch_template_module.html
+    type: aws_launch_template
+    name_from: [template_name]
+    attributes:
+      name: template_name
+      instance_type: instance_type
+      image_id: image_id
+      monitoring: {shape: block, arg: monitoring}
+      block_device_mappings: block_device_mappings
+      credit_specification: {shape: block, arg: credit_specification}
+      instance_market_options: {shape: block, arg: instance_market_options}
+      user_data: user_data
+      tags: tags
+    skip_when: {state: [absent]}
+    placement:
+      region: [region, aws_region, ec2_region]
+  amazon.aws.autoscaling_group:
+    docs: https://docs.ansible.com/ansible/latest/collections/amazon/aws/autoscaling_group_module.html
+    type: aws_autoscaling_group
+    name_from: [name]
+    attributes:
+      name: name
+      min_size: min_size
+      max_size: max_size
+      desired_capacity: desired_capacity
+      default_cooldown: default_cooldown
+      availability_zones: availability_zones
+      vpc_zone_identifier: vpc_zone_identifier
+      target_group_arns: target_group_arns
+      load_balancers: load_balancers
+      launch_configuration: launch_config_name
+      launch_template: "{{ [{'id': args.launch_template.launch_template_id | default(none), 'name': args.launch_template.launch_template_name | default(none)}] if args.launch_template is defined else omit }}"
+      mixed_instances_policy: {shape: mixed_instances, arg: mixed_instances_policy}
+    skip_when: {state: [absent]}
+    placement:
+      region: [region, aws_region, ec2_region]
+      zone: [availability_zones]
+      subnet: [vpc_zone_identifier]
+    references:
+      - {arg: launch_template.launch_template_name, type: aws_launch_template, attribute: launch_template}
+      - {arg: launch_template.launch_template_id, type: aws_launch_template, attribute: launch_template}
+      - {arg: target_group_arns, type: aws_lb_target_group, attribute: target_group_arns}
+      - {arg: vpc_zone_identifier, type: aws_subnet, attribute: vpc_zone_identifier}
+  amazon.aws.cloudwatch_metric_alarm:
+    docs: https://docs.ansible.com/ansible/latest/collections/amazon/aws/cloudwatch_metric_alarm_module.html
+    type: aws_cloudwatch_metric_alarm
+    name_from: [name]
+    attributes:
+      alarm_name: name
+      metric_name: [metric_name, metric]
+      namespace: namespace
+      statistic: statistic
+      extended_statistic: extended_statistic
+      comparison_operator: comparison
+      threshold: threshold
+      period: period
+      evaluation_periods: evaluation_periods
+      alarm_actions: alarm_actions
+    skip_when: {state: [absent]}
     placement:
       region: [region, aws_region, ec2_region]

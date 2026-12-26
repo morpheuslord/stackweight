@@ -480,6 +480,12 @@ class Reader:
         rule = self.model.pools[p].group.scaling
         if rule is None:
             return " Nothing adds instances."
+        if not rule.acts:
+            return (
+                f" Its {rule.name} is not followed here: {rule.unread[0].why}."
+                if rule.unread
+                else (" Nothing adds instances for more load.")
+            )
         start = self.run.times[f.steps[0]]
         later = [c for c in self.run.changes.get(p, []) if c.at >= start - 1]
         ready = self.model.pools[p].group.ready_after

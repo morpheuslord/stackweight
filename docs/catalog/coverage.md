@@ -20,7 +20,7 @@ Do not edit it by hand.
 | Redis Cloud | 3 | 13 | 0 | 0 |
 | Snowflake | 2 | 33 | 0 | 0 |
 | Databricks | 3 | 34 | 0 | 0 |
-| Kubernetes | 1 | 39 | 0 | 0 |
+| Kubernetes | 1 | 41 | 0 | 0 |
 | Outside services | 1 | 0 | 0 | 0 |
 
 ## AWS
@@ -3947,6 +3947,7 @@ Free types (no charge of their own):
 - `kubernetes_gateway_class`
 - `kubernetes_horizontal_pod_autoscaler`
 - `kubernetes_http_route`
+- `kubernetes_http_scaled_object`
 - `kubernetes_ingress_class`
 - `kubernetes_kubeadm_configuration`
 - `kubernetes_labels`
@@ -3970,6 +3971,7 @@ Free types (no charge of their own):
 - `kubernetes_storage_class`
 - `kubernetes_token_request`
 - `kubernetes_validating_webhook_configuration`
+- `kubernetes_vertical_pod_autoscaler`
 
 ## Outside services
 

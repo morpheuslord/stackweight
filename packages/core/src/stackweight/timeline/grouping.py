@@ -23,6 +23,7 @@ from stackweight.timeline.infra import read_group, spec_of
 from stackweight.timeline.links import Links, LoadGraph
 from stackweight.timeline.model import Pool, Station
 from stackweight.timeline.names import base_of, group_words
+from stackweight.timeline.rules import beside
 from stackweight.timeline.schema import RuntimeDef
 
 __all__ = ["MACHINES", "Grouping", "base_of"]
@@ -33,7 +34,7 @@ MACHINES: Final = re.compile(
     r"|launch_template)"
     r"|azurerm_(linux|windows|orchestrated)_virtual_machine\w*|azurerm_service_plan"
     r"|azurerm_(linux|windows)_web_app|azurerm_\w*(postgresql|mysql|mssql|mariadb|redis)\w*"
-    r"|azurerm_kubernetes_cluster_node_pool"
+    r"|azurerm_kubernetes_cluster_node_pool|azurerm_container_app"
     r"|google_compute_(instance|region_instance)\w*|google_sql_\w+|google_redis_\w+"
     r"|google_container_node_pool|google_cloud_run\w*"
     r"|kubernetes_(deployment|stateful_set|daemonset|replica_set|replication_controller|rollout|pod))$"
@@ -300,6 +301,10 @@ class Grouping:
         self.facts.update(group.facts)
         if group.scaling is not None:
             self.facts.update(group.scaling.facts)
+        missed = group.scaling.unread if group.scaling is not None else ()
+        for part in (*missed, *beside(addresses[0], self.links)):
+            of = f" ({part.source})" if part.source not in (None, *addresses) else ""
+            self.gaps.append((label, "scaling", f"{part.what}{of} is not followed: {part.why}"))
         if group.elastic is not None:
             self.facts.update(group.elastic.facts)
 

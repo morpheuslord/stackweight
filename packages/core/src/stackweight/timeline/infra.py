@@ -28,6 +28,7 @@ from stackweight.timeline.facts import (
     value_of,
 )
 from stackweight.timeline.links import Links, at, number, text
+from stackweight.timeline.readers.aws import group_weight
 from stackweight.timeline.rules import Scaling, scaling_of
 from stackweight.timeline.schema import HostsDef, RuntimeDef
 from stackweight.timeline.settings import with_settings
@@ -169,6 +170,7 @@ _INSTANCE_COUNTS: Final[Mapping[str, tuple[tuple[str, ...], ...]]] = {
     "azurerm_orchestrated_virtual_machine_scale_set": (("instances",),),
     "azurerm_service_plan": (("worker_count",),),
     "azurerm_kubernetes_cluster_node_pool": (("node_count",),),
+    "azurerm_container_app": (("template", "min_replicas"),),
 }
 _MACHINE_PATHS: Final[Mapping[str, tuple[tuple[str, ...], ...]]] = {
     "aws_eks_node_group": (("instance_types",),),
@@ -204,12 +206,14 @@ def _machine(address: str, links: Links) -> str | None:
 
 def _count(address: str, links: Links) -> float:
     attrs = links.attrs(address)
+    # A mixed group with weights counts units, of which one machine makes up several.
+    weight = group_weight(attrs) if "mixed_instances_policy" in attrs else 1.0
     type_ = links.graph.resources[address].type
     paths = (("replicas",),) if type_ in WORKLOAD_TYPES else _INSTANCE_COUNTS.get(type_, ())
     for path in paths:
         found = number(at(attrs, *path))
         if found is not None:
-            return found
+            return found / weight
     return 1.0
 
 
@@ -366,6 +370,18 @@ def _pods(group: Group, links: Links) -> None:
     group.facts.append("pod.ready_s")
 
 
+def _container_app(group: Group, links: Links) -> None:
+    """Read what one replica of an Azure container app may use: the sum of its containers."""
+    containers = at(links.attrs(group.address), "template", "container")
+    listed = [c for c in containers if isinstance(c, dict)] if isinstance(containers, list) else []
+    cores = sum(number(c.get("cpu")) or 0.0 for c in listed)
+    group.vcpus = cores or None
+    group.sliced = bool(cores)
+    group.memory = sum(parse_quantity(c.get("memory")) or 0.0 for c in listed) or None
+    group.ready_after = value_of("pod.ready_s")
+    group.facts.append("pod.ready_s")
+
+
 def _messages_at_once(function: str, links: Links) -> int:
     """Return the most messages a run of a function gets from its queue.
 
@@ -426,10 +442,11 @@ def _serverless(group: Group, links: Links) -> None:
         group.cold_start_ms = value_of("run.cold_start_ms")
         group.facts.append("run.cold_start_ms")
     elif kind.startswith(("azurerm_linux_function_app", "azurerm_windows_function_app")):
+        limit = number(at(attrs, "site_config", "app_scale_limit"))
         group.elastic = Elastic(
             "container",
-            0.0,
-            200.0,
+            number(at(attrs, "site_config", "elastic_instance_minimum")) or 0.0,
+            limit or 200.0,
             1.0,
             grow=value_of("functions.http_instances_per_s"),
             hard_limit="most instances",
@@ -498,6 +515,8 @@ def _read(address: str, links: Links, prices: PriceSource, stored: float) -> Gro
         _ecs(group, links)
     elif group.type in WORKLOAD_TYPES:
         _pods(group, links)
+    elif group.type == "azurerm_container_app":
+        _container_app(group, links)
     elif resource.provider == "aws":
         group.ready_after = value_of("ec2.instance_ready_s")
     elif resource.provider == "azure":

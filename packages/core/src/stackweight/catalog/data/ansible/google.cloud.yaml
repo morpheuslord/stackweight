@@ -8,7 +8,7 @@ module_defaults_groups: [gcp]
 free: # no price of their own, and nothing in the graph to show for them
   [
     gcp_compute_firewall, gcp_compute_health_check, gcp_compute_http_health_check,
-    gcp_compute_https_health_check, gcp_compute_instance_template, gcp_compute_route,
+    gcp_compute_https_health_check, gcp_compute_route,
     gcp_compute_router, gcp_iam_role, gcp_iam_service_account, gcp_resourcemanager_project,
     gcp_sql_database, gcp_sql_ssl_cert, gcp_sql_user, gcp_storage_object,
   ]
@@ -119,3 +119,46 @@ modules:
     placement:
       zone: [location]
       region_from_zone: true
+  google.cloud.gcp_compute_instance_template:
+    docs: https://docs.ansible.com/ansible/latest/collections/google/cloud/gcp_compute_instance_template_module.html
+    type: google_compute_instance_template
+    name_from: [name]
+    attributes:
+      name: name
+      machine_type: properties.machine_type
+      # The module calls the size and kind of a disk what its API does.
+      disk: {shape: template_disks, arg: properties.disks}
+      scheduling: {shape: block, arg: properties.scheduling}
+    skip_when: {state: [absent]}
+  google.cloud.gcp_compute_instance_group_manager:
+    docs: https://docs.ansible.com/ansible/latest/collections/google/cloud/gcp_compute_instance_group_manager_module.html
+    type: google_compute_instance_group_manager
+    name_from: [name]
+    attributes:
+      name: name
+      base_instance_name: base_instance_name
+      instance_template: instance_template
+      target_size: target_size
+      zone: zone
+    skip_when: {state: [absent]}
+    placement:
+      zone: [zone]
+      region_from_zone: true
+    references:
+      - {arg: instance_template, type: google_compute_instance_template, attribute: instance_template}
+  google.cloud.gcp_compute_autoscaler:
+    docs: https://docs.ansible.com/ansible/latest/collections/google/cloud/gcp_compute_autoscaler_module.html
+    type: google_compute_autoscaler
+    name_from: [name]
+    attributes:
+      name: name
+      target: target
+      zone: zone
+      # The module has the names of the API.
+      autoscaling_policy: {shape: autoscaling_policy, arg: autoscaling_policy}
+    skip_when: {state: [absent]}
+    placement:
+      zone: [zone]
+      region_from_zone: true
+    references:
+      - {arg: target, type: google_compute_instance_group_manager, attribute: target}

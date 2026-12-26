@@ -169,3 +169,50 @@ modules:
       - {arg: resource_group, type: azurerm_resource_group, attribute: resource_group_name}
       - {arg: virtual_network_name, type: azurerm_virtual_network}
       - {arg: subnet_name, type: azurerm_subnet}
+  azure.azcollection.azure_rm_virtualmachinescaleset:
+    docs: https://docs.ansible.com/ansible/latest/collections/azure/azcollection/azure_rm_virtualmachinescaleset_module.html
+    type: azurerm_linux_virtual_machine_scale_set
+    type_choice: {arg: os_type, values: {Windows: azurerm_windows_virtual_machine_scale_set}}
+    name_from: [name]
+    attributes:
+      name: name
+      resource_group_name: resource_group
+      location: location
+      sku: vm_size
+      instances: capacity
+      os_disk: "{{ [{'storage_account_type': args.managed_disk_type | default('Standard_LRS'), 'caching': args.os_disk_caching | default('ReadOnly'), 'disk_size_gb': args.os_disk_size_gb | default(none)}] }}"
+      zones: zones
+      priority: priority
+    skip_when: {state: [absent]}
+    placement:
+      region: [location]
+      region_via: resource_group_name
+      zone: [zones]
+      network: [virtual_network_name]
+      subnet: [subnet_name]
+    references:
+      - {arg: resource_group, type: azurerm_resource_group, attribute: resource_group_name}
+      - {arg: subnet_name, type: azurerm_subnet, attribute: subnet_id}
+      - {arg: load_balancer, type: azurerm_lb, attribute: load_balancer}
+  azure.azcollection.azure_rm_autoscale:
+    docs: https://docs.ansible.com/ansible/latest/collections/azure/azcollection/azure_rm_autoscale_module.html
+    type: azurerm_monitor_autoscale_setting
+    name_from: [name]
+    attributes:
+      name: name
+      resource_group_name: resource_group
+      location: location
+      target_resource_id: [target.id, target.name, target]
+      enabled: enabled
+      # Windows and cooldowns are minutes here; a profile's schedule is flat.
+      profile: {shape: autoscale_profiles, arg: profiles}
+    skip_when: {state: [absent]}
+    placement:
+      region: [location]
+      region_via: resource_group_name
+    references:
+      - {arg: resource_group, type: azurerm_resource_group, attribute: resource_group_name}
+      - {arg: target, type: azurerm_linux_virtual_machine_scale_set, attribute: target_resource_id}
+      - {arg: target, type: azurerm_windows_virtual_machine_scale_set, attribute: target_resource_id}
+      - {arg: target.name, type: azurerm_linux_virtual_machine_scale_set, attribute: target_resource_id}
+      - {arg: target.name, type: azurerm_windows_virtual_machine_scale_set, attribute: target_resource_id}

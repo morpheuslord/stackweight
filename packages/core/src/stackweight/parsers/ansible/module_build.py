@@ -16,9 +16,11 @@ from stackweight.parsers.ansible.mapping_schema import (
     Constant,
     ModuleMapping,
     Reference,
+    Shape,
 )
 from stackweight.parsers.ansible.mapping_schema import Placement as PlacementSpec
 from stackweight.parsers.ansible.models import Task
+from stackweight.parsers.ansible.shapes import SHAPES
 from stackweight.parsers.ansible.templating import (
     AFTER_APPLY,
     OMIT,
@@ -278,6 +280,12 @@ class TaskBuild:
     ) -> tuple[Any, object]:
         if isinstance(spec, Constant):
             return spec.value, None
+        if isinstance(spec, Shape):
+            given = get_path(args, spec.arg)
+            if given is _ABSENT or given == OMIT:
+                return _ABSENT, None
+            found = given if isinstance(given, Unknown) else SHAPES[spec.shape](given)
+            return (found if found is not None else _ABSENT), get_path(raw, spec.arg)
         paths = [spec] if isinstance(spec, str) else spec
         for path in paths:
             if is_template(path):

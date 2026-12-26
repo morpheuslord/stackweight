@@ -93,6 +93,8 @@ types:
       min_size: {from: MinSize, as: number}
       max_size: {from: MaxSize, as: number}
       desired_capacity: {from: DesiredCapacity, as: number}
+      default_cooldown: {from: Cooldown, as: number}
+      default_instance_warmup: {from: DefaultInstanceWarmup, as: number}
       vpc_zone_identifier: VPCZoneIdentifier
       launch_configuration: LaunchConfigurationName
       launch_template:
@@ -111,6 +113,17 @@ types:
     attributes:
       autoscaling_group_name: AutoScalingGroupName
       policy_type: PolicyType
+      adjustment_type: AdjustmentType
+      cooldown: {from: Cooldown, as: number}
+      estimated_instance_warmup: {from: EstimatedInstanceWarmup, as: number}
+      min_adjustment_magnitude: {from: MinAdjustmentMagnitude, as: number}
+      scaling_adjustment: {from: ScalingAdjustment, as: number}
+      step_adjustment: &steps
+        each: StepAdjustments
+        object:
+          metric_interval_lower_bound: {from: MetricIntervalLowerBound, as: number}
+          metric_interval_upper_bound: {from: MetricIntervalUpperBound, as: number}
+          scaling_adjustment: {from: ScalingAdjustment, as: number}
   AWS::AutoScaling::ScheduledAction:
     docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-autoscaling-scheduledaction.html
     type: aws_autoscaling_schedule
@@ -120,10 +133,15 @@ types:
       max_size: {from: MaxSize, as: number}
       desired_capacity: {from: DesiredCapacity, as: number}
       recurrence: Recurrence
+      time_zone: TimeZone
   AWS::AutoScaling::WarmPool:
     docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-autoscaling-warmpool.html
     type: aws_autoscaling_warm_pool
-    attributes: {autoscaling_group_name: AutoScalingGroupName, min_size: {from: MinSize, as: number}}
+    attributes:
+      autoscaling_group_name: AutoScalingGroupName
+      min_size: {from: MinSize, as: number}
+      max_group_prepared_capacity: {from: MaxGroupPreparedCapacity, as: number}
+      pool_state: PoolState
   AWS::EC2::Volume:
     docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-ec2-volume.html
     type: aws_ebs_volume

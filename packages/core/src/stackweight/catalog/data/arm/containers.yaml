@@ -47,6 +47,13 @@ types:
           service_cidr: properties.networkProfile.serviceCidr
           dns_service_ip: properties.networkProfile.dnsServiceIP
           pod_cidr: properties.networkProfile.podCidr
+      auto_scaler_profile:
+        object:
+          expander: properties.autoScalerProfile.expander
+          scan_interval: properties.autoScalerProfile.scan-interval
+          scale_down_unneeded: properties.autoScalerProfile.scale-down-unneeded-time
+          scale_down_delay_after_add: properties.autoScalerProfile.scale-down-delay-after-add
+          scale_down_utilization_threshold: properties.autoScalerProfile.scale-down-utilization-threshold
       identity: {object: {type: identity.type, identity_ids: _.identityIds}}
       oms_agent:
         object:
@@ -157,6 +164,17 @@ types:
         object:
           min_replicas: properties.template.scale.minReplicas
           max_replicas: properties.template.scale.maxReplicas
+          cooldown_period_in_seconds: properties.template.scale.cooldownPeriod
+          polling_interval_in_seconds: properties.template.scale.pollingInterval
+          scale_rule:
+            each: properties.template.scale.rules
+            object:
+              name: name
+              http: {object: {concurrent_requests: http.metadata.concurrentRequests}}
+              tcp: {object: {concurrent_requests: tcp.metadata.concurrentConnections}}
+              azure_queue: {object: {queue_name: azureQueue.queueName, queue_length: azureQueue.queueLength}}
+              custom_rule_type: custom.type
+              metadata: custom.metadata
           container:
             each: properties.template.containers
             object:

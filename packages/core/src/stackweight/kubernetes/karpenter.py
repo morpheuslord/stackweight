@@ -126,6 +126,8 @@ def _group(
     for limit in ("cpu_limit", "memory_limit_gib"):
         if isinstance(attributes.get(limit), int | float):
             made[limit] = derived(attributes[limit])
+    if isinstance(attributes.get("consolidate_after_s"), int | float):
+        made["node_idle_s"] = derived(attributes["consolidate_after_s"])
     placement = home.placement
     zones = _values(rules, _ZONE)
     if zones:

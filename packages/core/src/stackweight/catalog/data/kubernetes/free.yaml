@@ -28,6 +28,8 @@ types:
   - kubernetes_network_policy
   - kubernetes_horizontal_pod_autoscaler
   - kubernetes_scaled_object
+  - kubernetes_http_scaled_object
+  - kubernetes_vertical_pod_autoscaler
   - kubernetes_pod_disruption_budget
   - kubernetes_priority_class
   - kubernetes_runtime_class
