@@ -2,11 +2,14 @@
 
 import itertools
 import math
+import random
+import statistics
 from dataclasses import replace
 
 import pytest
 
 from stackweight.timeline.calendar import agenda_of, clock_of
+from stackweight.timeline.distribution import gamma_share
 from stackweight.timeline.readers.google import mig_defaults
 from stackweight.timeline.rules import Scaling, Step, hpa_defaults
 from stackweight.timeline.scaler import Hosts, Scaler
@@ -186,6 +189,44 @@ def test_a_simple_policy_waits_from_the_moment_its_instances_serve() -> None:
         scaler.arrive(n * 60.0, 60.0)
         scaler.observe(n * 60.0 + 60.0, 60.0, 100.0)
     assert [(c.at, c.after) for c in scaler.changes] == [(60.0, 4), (240.0, 6), (420.0, 8)]
+
+
+def _removes_at(varies: float) -> float:
+    """Return when ten instances at 34% of a target of 40% become fewer."""
+    rule = replace(RULE, target=40.0, delay=0.0, points_in=15, warm_up=0.0, cooldown_in=0.0)
+    scaler = Scaler(rule, 60.0, 10)
+    for n in range(600):
+        scaler.observe(n * 60.0 + 60.0, 60.0, 34.0 * 10 / scaler.ready, varies)
+        if scaler.changes:
+            return scaler.changes[0].at / 60
+    return math.inf
+
+
+def test_fifteen_low_readings_in_a_row_take_longer_when_they_vary() -> None:
+    """Each is under the limit of 36% with a chance ``p``: a run of 15 takes ``n`` of them."""
+    varies = 0.3  # 7% from one minute to the next
+    p = gamma_share(1.0, varies / 60, 36 / 34)
+    dice = random.Random(1)
+
+    def until() -> int:
+        n = run = 0
+        while run < 15:
+            n, run = n + 1, run + 1 if dice.random() < p else 0
+        return n
+
+    half = statistics.median(until() for _ in range(4000))
+    assert _removes_at(0.0) == 15
+    assert _removes_at(varies) == pytest.approx(half, rel=0.05)
+    assert half > 25
+
+
+def test_the_highest_of_a_window_holds_a_group_up_only_where_there_is_one() -> None:
+    """Three at 23% of a target of 40% do with two, though a third would come back by chance."""
+    rule = replace(RULE, target=40.0, delay=0.0, points_in=15, warm_up=0.0, cooldown_in=0.0)
+    scaler = Scaler(rule, 60.0, 3)
+    for n in range(40):
+        scaler.observe(n * 60.0 + 60.0, 60.0, 23.0 * 3 / scaler.ready, 1.5)
+    assert scaler.wanted == 2
 
 
 def test_what_a_plan_added_before_the_start_stays_when_the_next_lowers_the_minimum() -> None:

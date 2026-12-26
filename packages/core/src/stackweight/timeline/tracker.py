@@ -90,6 +90,9 @@ class Tracker:
     _calm: float = 0.0
     _wishes: deque[tuple[float, float]] = field(default_factory=deque)
     _parts: deque[float] = field(default_factory=deque)
+    _runs: list[float] = field(default_factory=list)
+    _likely: float = 0.0
+    _is_low: bool = False
     _panics_until: float = -math.inf
 
     @property
@@ -211,6 +214,7 @@ class Tracker:
         self.over = self.over + 1 if high else 0
         self.under = self.under + 1 if low else 0
         self.wish = self._wish(into if low and into is not None else value, group)
+        self._note_low(into, wobble, low=low, acts=self.wish < group.wanted - _SMALL)
         if rule.panic:
             self._panicked(now, group)
             return
@@ -271,7 +275,15 @@ class Tracker:
         rule = self.rule
         if rule.target is None:
             high = bool(rule.steps) and value >= rule.steps[0].above
-            return high, value < max((s.under for s in rule.in_steps), default=rule.under)
+            return high, value < self._low_limit
+        return value > rule.target * (1 + rule.tolerance), value < self._low_limit
+
+    @property
+    def _low_limit(self) -> float:
+        """The figure under which fewer would do."""
+        rule = self.rule
+        if rule.target is None:
+            return max((s.under for s in rule.in_steps), default=rule.under)
         within = rule.tolerance if rule.tolerance_in is None else rule.tolerance_in
         high = value > rule.target * (1 + rule.tolerance)
         return high, value < rule.target * min(rule.scale_in_ratio, 1 - within)
@@ -308,13 +320,37 @@ class Tracker:
     @property
     def spares(self) -> bool:
         """Whether enough readings say that fewer would do."""
+        if self._wobble > 0 and self.rule.points_in > 1:
+            return not self.blind and self._is_low and self._likely >= 0.5
         return not self.blind and self.under >= self.rule.points_in
+
+    def _note_low(
+        self, value: float | None, wobble: float, *, low: bool, acts: bool
+    ) -> None:  # fmt: skip
+        """Work out how likely enough readings in a row have been low by now.
+
+        An average just under the limit has readings over it, and each of them starts the count
+        again. So fifteen in a row take much longer than fifteen readings. Those that were there
+        before count only if the rule had removed something then (``acts``).
+        """
+        needed = self.rule.points_in
+        if needed <= 1 or needed >= NEVER:
+            return
+        chance = float(low)
+        if value is not None and value > 0 and wobble > 0:
+            chance = 1 - _tail(wobble, self._low_limit / value)
+        runs = self._runs or [1.0] + [0.0] * (needed - 1)
+        self._likely = self._likely * (1.0 if acts and chance >= 0.5 else chance)
+        self._likely += runs[-1] * chance
+        longer = [n * chance for n in runs[:-1]]
+        self._runs = [max(1 - self._likely - math.fsum(longer), 0.0), *longer]
+        self._is_low = chance >= 0.5
 
     def fewest(self, group: Standing) -> float:
         """Return the count that would still do."""
         rule = self.rule
         floor = self._wishes[0][1] if self._wishes else self.wish
-        if self._wobble > 0 and rule.target is not None:
+        if self._wobble > 0 and rule.target is not None and rule.window_in:
             # Fewer would do for the average, but the highest reading would add some again.
             most = 1 + self._wobble * _highest(self._remembers)
             most *= group.counted * self.value / rule.target / (1 + rule.tolerance)
