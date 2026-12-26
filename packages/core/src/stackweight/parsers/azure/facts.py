@@ -89,9 +89,21 @@ def _set(item: Item, name: str, value: Any, *paths: str) -> None:  # noqa: ANN40
 def _calc(item: Item, function: str, *args: Any) -> Any:  # noqa: ANN401
     """Apply a template function, so unknown parts stay unknown."""
     try:
-        return item.deployment.engine.evaluator.call(function, list(args))
+        return item.deployment.engine.evaluator.call(function, [_number(a) for a in args])
     except EvalError as exc:
         return failed(str(exc))
+
+
+def _number(value: Any) -> Any:  # noqa: ANN401
+    """Return a whole number written as text as the number, as Azure takes it."""
+    if isinstance(value, str) and value.isascii() and value.isdigit() and len(value) < 20:
+        return int(value)
+    return value
+
+
+def _is(value: Any, flag: bool) -> bool:  # noqa: ANN401
+    """Whether a property is ``flag``, also written as text (``"true"``)."""
+    return value is flag or _lower(value) == str(flag).lower()
 
 
 def _join(item: Item, *parts: Any) -> Any:  # noqa: ANN401
@@ -182,9 +194,9 @@ def _pool(_item: Item, body: Mapping[str, Any]) -> dict[str, Any]:
 def _plan(_facts: Facts, item: Item) -> None:
     kind = _lower(item.get("kind"))
     system = "Windows"
-    if item.get("properties", "reserved") is True or "linux" in kind:
+    if _is(item.get("properties", "reserved"), True) or "linux" in kind:
         system = "Linux"
-    elif item.get("properties", "hyperV") is True or "xenon" in kind:
+    elif _is(item.get("properties", "hyperV"), True) or "xenon" in kind:
         system = "WindowsContainer"
     _set(item, "os", system)
     sku = item.get("sku")
@@ -207,7 +219,7 @@ def _site(facts: Facts, item: Item) -> None:
     )
     linux = (
         "linux" in kind
-        or item.get("properties", "reserved") is True
+        or _is(item.get("properties", "reserved"), True)
         or bool(item.get("properties", "siteConfig", "linuxFxVersion"))
         or (plan is not None and _plan_is_linux(plan))
     )
@@ -239,7 +251,7 @@ def _site(facts: Facts, item: Item) -> None:
 
 def _plan_is_linux(plan: Item) -> bool:
     kind = _lower(plan.get("kind"))
-    return plan.get("properties", "reserved") is True or "linux" in kind
+    return _is(plan.get("properties", "reserved"), True) or "linux" in kind
 
 
 # Databases
@@ -255,7 +267,7 @@ https://learn.microsoft.com/en-us/azure/azure-sql/database/resource-limits-dtu-s
 
 @_facts("microsoft.sql/servers/databases")
 def _sql_database(_facts: Facts, item: Item) -> None:
-    name, capacity = item.get("sku", "name"), item.get("sku", "capacity")
+    name, capacity = item.get("sku", "name"), _number(item.get("sku", "capacity"))
     if name is None:
         older = item.get("properties", "requestedServiceObjectiveName")
         name = older if older is not None else item.get("properties", "edition")
@@ -276,8 +288,6 @@ def _sql_database(_facts: Facts, item: Item) -> None:
             sku = _join(item, name, capacity)
     _set(item, "sku", sku, "sku.name", "sku.capacity")
     size = item.get("properties", "maxSizeBytes")
-    if isinstance(size, str) and size.isdigit():
-        size = int(size)
     if size is not None:
         _set(item, "gigabytes", _calc(item, "div", size, _GIB), "properties.maxSizeBytes")
 
@@ -365,7 +375,7 @@ def _diagnostics(_facts: Facts, item: Item) -> None:
 
 
 def _enabled(entry: Any) -> bool:  # noqa: ANN401
-    return not isinstance(entry, Mapping) or read(entry, "enabled") is not False
+    return not isinstance(entry, Mapping) or not _is(read(entry, "enabled"), False)
 
 
 # Networks
@@ -492,7 +502,7 @@ def _elastic_pool(_facts: Facts, item: Item) -> None:
 @_facts("microsoft.eventhub/namespaces/eventhubs")
 def _event_hub(_facts: Facts, item: Item) -> None:
     days = item.get("properties", "messageRetentionInDays")
-    hours = item.get("properties", "retentionDescription", "retentionTimeInHours")
+    hours = _number(item.get("properties", "retentionDescription", "retentionTimeInHours"))
     if days is None and isinstance(hours, int):
         days = -(-hours // 24)
     _set(item, "retentionDays", days, "properties.messageRetentionInDays")
@@ -569,10 +579,10 @@ def _factory_endpoint(_facts: Facts, item: Item) -> None:
 
 @_facts("microsoft.synapse/workspaces/bigdatapools")
 def _spark_pool(_facts: Facts, item: Item) -> None:
-    if item.get("properties", "autoScale", "enabled") is not False:
+    if not _is(item.get("properties", "autoScale", "enabled"), False):
         _set(item, "minNodes", item.get("properties", "autoScale", "minNodeCount"))
         _set(item, "maxNodes", item.get("properties", "autoScale", "maxNodeCount"))
-    if item.get("properties", "autoPause", "enabled") is not False:
+    if not _is(item.get("properties", "autoPause", "enabled"), False):
         _set(item, "pauseDelay", item.get("properties", "autoPause", "delayInMinutes"))
 
 

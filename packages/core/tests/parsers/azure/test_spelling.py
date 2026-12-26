@@ -206,3 +206,40 @@ def test_property_names_are_read_in_any_case(tmp_path: Path) -> None:
     made = only(stack, "azurerm_managed_disk").attributes
     assert (made["disk_size_gb"].value, made["storage_account_type"].value) == (256, "Premium_LRS")
     assert only(stack, "azurerm_windows_virtual_machine").name == "vm"
+
+
+def test_numbers_and_flags_may_be_written_as_text(tmp_path: Path) -> None:
+    """Azure takes ``"128"`` for a number and ``"true"`` for a flag."""
+    base = {"apiVersion": "2024-01-01", "location": "eastus"}
+    server = "Microsoft.DBforPostgreSQL/flexibleServers"
+    template = arm(
+        [
+            {
+                **base,
+                "type": server,
+                "name": "pg",
+                "sku": {"name": "Standard_D2ds_v5", "tier": "GeneralPurpose"},
+                "properties": {"storage": {"storageSizeGB": "128"}},
+            },
+            {
+                **base,
+                "type": "Microsoft.Sql/servers/databases",
+                "name": "a/b",
+                "sku": {"name": "Standard", "capacity": "50"},
+                "properties": {"maxSizeBytes": "268435456000"},
+            },
+            {
+                **base,
+                "type": "Microsoft.Web/serverfarms",
+                "name": "plan",
+                "sku": {"name": "P1v3"},
+                "properties": {"reserved": "true"},
+            },
+        ]
+    )
+    stack = parse(write(tmp_path, {"main.json": template}), "main.json")
+    storage = only(stack, "azurerm_postgresql_flexible_server").attributes["storage_mb"]
+    assert storage.value == 131072
+    database = only(stack, "azurerm_mssql_database").attributes
+    assert (database["sku_name"].value, database["max_size_gb"].value) == ("S2", 250)
+    assert only(stack, "azurerm_service_plan").attributes["os_type"].value == "Linux"

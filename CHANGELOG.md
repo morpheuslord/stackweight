@@ -270,6 +270,8 @@ Loads over time and the distribution of requests, found by playing thousands of 
   another kind, and the charges of a load balancer, a cluster's tier or a storage account were left out.
 - ARM and Bicep: the nodes of an AKS pool and the data disks of a machine are read whatever the case of
   their property names (`"Count": 5`). A pool counted as one node.
+- ARM and Bicep: a number or flag written as text, as string parameters give it (`"storageSizeGB": "128"`,
+  `"reserved": "true"`), is read as Azure reads it.
 
 ## [1.0.2] - 2026-12-26
 
