@@ -131,7 +131,9 @@ def _more_instances(model: LoadModel, run: Run, p: int, problem: Problem) -> lis
         use = found if found is not None else [0.0] * len(ready)
         if pool.cpu is not None:
             use = [max(a, b) for a, b in zip(use, run.series.use[pool.cpu], strict=True)]
-    needed = max((u * n for u, n in zip(use, ready, strict=True)), default=1.0)
+    # While an event has stopped them all, their use says nothing about how many it takes.
+    asks = [u * n if math.isfinite(u) else 0.0 for u, n in zip(use, ready, strict=True)]
+    needed = max(asks, default=1.0)
     rule, elastic = pool.group.scaling, pool.group.elastic
     options: list[Tried] = []
     if elastic is not None:
@@ -156,9 +158,7 @@ def _more_instances(model: LoadModel, run: Run, p: int, problem: Problem) -> lis
                 )
             )
         first = problem.steps[0]
-        early = max(
-            (u * n for u, n in zip(use[first:], ready[first:], strict=True)), default=needed
-        )
+        early = max(asks[first:], default=needed)
         least = float(math.ceil(early / 0.85))
         options.append(
             _bounds(
