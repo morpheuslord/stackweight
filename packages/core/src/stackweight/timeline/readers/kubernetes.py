@@ -283,8 +283,6 @@ def autoscaled(address: str, links: Links) -> Scaling | None:
         )
         unread.append(Unread("the way to zero pods", why, source))
     idle = _idle(attrs, low, rules[0] if rules else None, keda=keda, holds=holds)
-    if high <= base.min and idle is None and not plans:
-        return None if len(unread) == 0 else joined(base, (), (), unread)
     return joined(replace(base, idle=idle), rules, plans, unread)
 
 

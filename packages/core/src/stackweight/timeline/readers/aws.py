@@ -527,8 +527,6 @@ def auto_scaling_group(address: str, links: Links) -> Scaling | None:
     _follows_tasks(owner, address, links)
     plans = [_checked(p, owner) for p in _scheduled(address, links, name, weight)]
     kept = [p for p in plans if p is not None]
-    if high <= low and not kept:
-        return None
     base = replace(
         owner.bounds,
         warm_pool=_warm_pool(attrs, address, links, high, weight),
@@ -722,8 +720,6 @@ def application(
             if found is not None:
                 rules.append(found)
         plans = list(_actions(target, links, owner))
-        if high <= low and not plans:
-            continue
         done = joined(owner.bounds, _paired(rules), plans, owner.unread)
         if done is not None:
             return done
@@ -748,7 +744,7 @@ def table_scaling(
         for policy in _policies(target, links):
             config = at(links.attrs(policy), "target_tracking_scaling_policy_configuration")
             wanted = number(at(config, "target_value"))
-            if wanted and (high > low or plans):
+            if wanted:
                 return Scaling(
                     name=owner.name,
                     min=low,

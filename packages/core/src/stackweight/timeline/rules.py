@@ -154,7 +154,7 @@ def with_settings(
     if high is None:
         high = instances if given.min is None else max(instances, low)
     low = min(low, high)
-    if high <= low:
+    if found is None and low == high == instances:
         return None
     base = found if found is not None else _generic(provider, kind, low, high)
     changes: dict[str, Any] = {"min": low, "max": high}

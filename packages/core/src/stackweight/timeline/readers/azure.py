@@ -293,8 +293,7 @@ def autoscale_setting(address: str, links: Links) -> Scaling | None:
         rules = _rules(base, main, unread, setting)
         if at(own, "predictive", "scale_mode") == "Enabled":
             rules = _foreseen(rules, at(own, "predictive", "look_ahead_time"), setting, unread)
-        if range_[1] > range_[0] or plans:
-            return joined(base, rules, plans, unread)
+        return joined(base, rules, plans, unread)
     return None
 
 

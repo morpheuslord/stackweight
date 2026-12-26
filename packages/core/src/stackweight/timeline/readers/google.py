@@ -196,6 +196,5 @@ def managed_instance_group(address: str, links: Links) -> Scaling | None:
             if not rules and not plans and not unread:
                 # Google follows the CPU at 60% when a policy names no signal.
                 rules = [replace(base, target=60.0)]
-            if high > low or plans:
-                return joined(base, rules, plans, unread)
+            return joined(base, rules, plans, unread)
     return None
