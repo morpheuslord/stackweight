@@ -12,6 +12,7 @@ from collections.abc import Callable, Mapping
 from typing import Any, Final
 
 from stackweight.kubernetes.hosts import hosts_in
+from stackweight.kubernetes.knative import KNATIVE, autoscaler_settings, knative_service
 from stackweight.kubernetes.pods import (
     ContainerDefaults,
     Facts,
@@ -22,7 +23,23 @@ from stackweight.kubernetes.pods import (
     mappings,
     text_map,
 )
-from stackweight.kubernetes.quantities import cores, gibibytes, parse_quantity
+from stackweight.kubernetes.quantities import cores, gibibytes, parse_quantity, seconds
+from stackweight.kubernetes.routes import (
+    describe_destination,
+    describe_flagger,
+    describe_split,
+    describe_virtual_service,
+    rollout_strategy,
+    route_rules,
+)
+from stackweight.kubernetes.scalers import (
+    autoscaler,
+    http_scaled_object,
+    interceptor_route,
+    scaled_job,
+    scaled_object,
+    vertical_autoscaler,
+)
 from stackweight.models.values import JSONValue, Unknown
 
 __all__ = [
@@ -54,6 +71,7 @@ _TYPES: Final[Mapping[tuple[str, str], str]] = {
     ("apps", "DaemonSet"): "kubernetes_daemonset",
     ("apps", "ReplicaSet"): "kubernetes_replica_set",
     ("argoproj.io", "Rollout"): "kubernetes_rollout",
+    ("serving.knative.dev", "Service"): KNATIVE,
     ("batch", "Job"): "kubernetes_job",
     ("batch", "CronJob"): "kubernetes_cron_job",
     ("", "Pod"): "kubernetes_pod",
@@ -87,8 +105,18 @@ _TYPES: Final[Mapping[tuple[str, str], str]] = {
     ("gateway.networking.k8s.io", "GRPCRoute"): "kubernetes_http_route",
     ("gateway.networking.k8s.io", "TCPRoute"): "kubernetes_http_route",
     ("gateway.networking.k8s.io", "TLSRoute"): "kubernetes_http_route",
+    ("policy.linkerd.io", "HTTPRoute"): "kubernetes_http_route",
+    ("networking.istio.io", "VirtualService"): "kubernetes_virtual_service",
+    ("networking.istio.io", "DestinationRule"): "kubernetes_destination_rule",
+    ("split.smi-spec.io", "TrafficSplit"): "kubernetes_traffic_split",
+    ("flagger.app", "Canary"): "kubernetes_canary",
     ("helm.sh", "Chart"): "helm_chart",
+    ("autoscaling.k8s.io", "VerticalPodAutoscaler"): "kubernetes_vertical_pod_autoscaler",
     ("keda.sh", "ScaledObject"): "kubernetes_scaled_object",
+    ("keda.sh", "ScaledJob"): "kubernetes_scaled_job",
+    ("http.keda.sh", "HTTPScaledObject"): "kubernetes_http_scaled_object",
+    ("http.keda.sh", "InterceptorRoute"): "kubernetes_interceptor_route",
+    ("autoscaling.openshift.io", "MachineAutoscaler"): "kubernetes_machine_autoscaler",
     ("karpenter.sh", "NodePool"): "kubernetes_node_pool",
     ("eks.amazonaws.com", "NodeClass"): "kubernetes_node_class",
     ("karpenter.k8s.aws", "EC2NodeClass"): "kubernetes_node_class",
@@ -190,6 +218,7 @@ _CONFIGURATION_KINDS: Final = frozenset(
 
 _KEPT_ANNOTATIONS: Final = (
     "alb.ingress.kubernetes.io/",
+    "nginx.ingress.kubernetes.io/",
     "service.beta.kubernetes.io/",
     "networking.gke.io/",
     "cloud.google.com/",
@@ -214,7 +243,9 @@ _POD_PATHS: Final[Mapping[str, tuple[str, ...]]] = {
     "kubernetes_replica_set": ("spec", "template"),
     "kubernetes_replication_controller": ("spec", "template"),
     "kubernetes_rollout": ("spec", "template"),
+    KNATIVE: ("spec", "template"),
     "kubernetes_job": ("spec", "template"),
+    "kubernetes_scaled_job": ("spec", "jobTargetRef", "template"),
     "kubernetes_cron_job": ("spec", "jobTemplate", "spec", "template"),
     "kubernetes_pod": (),
 }
@@ -320,6 +351,48 @@ def _count(value: object, default: int) -> tuple[int | Unknown, bool]:
     return int(value), False
 
 
+def _mesh(annotations: Mapping[str, JSONValue], labels: Mapping[str, JSONValue]) -> str | None:
+    """Return the mesh whose proxy a pod asks for, by its annotations and labels."""
+    if annotations.get("linkerd.io/inject") in ("enabled", "ingress"):
+        return "linkerd"
+    asked = labels.get("sidecar.istio.io/inject", annotations.get("sidecar.istio.io/inject"))
+    if str(asked).lower() == "true" or "istio.io/rev" in labels:
+        return "istio"
+    return None
+
+
+_FLAGS: Final = (
+    "scan-interval",
+    "scale-down-unneeded-time",
+    "scale-down-delay-after-add",
+    "scale-down-utilization-threshold",
+    "scale-down-enabled",
+)
+"""What the cluster autoscaler is told about time, with the names of its command line."""
+
+
+def _moving(template: Mapping[str, Any]) -> Facts:
+    """Return what a pod says about nodes that go, and what a node autoscaler was told."""
+    out: Facts = {}
+    notes = text_map(mapping(template.get("metadata")).get("annotations"))
+    if (
+        str(notes.get("cluster-autoscaler.kubernetes.io/safe-to-evict")).lower() == "false"
+        or str(notes.get("karpenter.sh/do-not-disrupt")).lower() == "true"
+    ):
+        out["stays"] = True
+    for container in mappings(mapping(template.get("spec")).get("containers")):
+        if "cluster-proportional-autoscaler" in str(container.get("image")):
+            out["sizes_by_nodes"] = True
+        if "cluster-autoscaler" not in str(container.get("image")):
+            continue
+        words = [*as_list(container.get("command")), *as_list(container.get("args"))]
+        pairs = (str(w).lstrip("-").partition("=") for w in words if isinstance(w, str))
+        flags: dict[str, JSONValue] = {n: v for n, _, v in pairs if n in _FLAGS and v}
+        if flags:
+            out["autoscaler_flags"] = flags
+    return out
+
+
 def _workload(type_: str, data: Mapping[str, Any], defaults: ContainerDefaults | None) -> Facts:
     spec = mapping(data.get("spec"))
     path = _POD_PATHS[type_]
@@ -334,17 +407,29 @@ def _workload(type_: str, data: Mapping[str, Any], defaults: ContainerDefaults |
         out.update(describe_pod(mapping(template.get("spec")), labels, defaults))
     if labels:
         out["pod_labels"] = labels
+    mesh = _mesh(text_map(mapping(template.get("metadata")).get("annotations")), labels)
+    if mesh is not None:
+        out["mesh"] = mesh
+    out.update(_moving(template))
     if type_ in _REPLICATED:
         replicas, by_default = _count(spec.get("replicas"), 1)
         out["replicas"] = replicas
         if by_default:
             out["replicas_by_default"] = True
+    if type_ == "kubernetes_rollout":
+        out.update(rollout_strategy(spec))
+    if type_ == "kubernetes_scaled_job":
+        out.update(scaled_job(spec))
+    if type_ == KNATIVE:
+        out.update(knative_service(spec))
     if type_ == "kubernetes_stateful_set":
         claims: list[JSONValue] = [
             describe_claim(c, "data") for c in mappings(spec.get("volumeClaimTemplates"))
         ]
         if claims:
             out["volume_claims"] = claims
+        if spec.get("podManagementPolicy") != "Parallel":
+            out["one_by_one"] = True
         if isinstance(spec.get("serviceName"), str):
             out["service_name"] = spec["serviceName"]
     if type_ in ("kubernetes_job", "kubernetes_cron_job"):
@@ -368,7 +453,7 @@ def _ports(values: object) -> list[JSONValue]:
     for port in mappings(values):
         item: dict[str, JSONValue] = {
             k: port[k]
-            for k in ("name", "port", "targetPort", "protocol", "nodePort")
+            for k in ("name", "port", "targetPort", "protocol", "nodePort", "appProtocol")
             if isinstance(port.get(k), str | int)
         }
         out.append(item)
@@ -392,9 +477,15 @@ def _service(data: Mapping[str, Any]) -> Facts:
         ("external_name", "externalName"),
         ("load_balancer_ip", "loadBalancerIP"),
         ("traffic_distribution", "trafficDistribution"),
+        ("session_affinity", "sessionAffinity"),
+        ("external_traffic_policy", "externalTrafficPolicy"),
+        ("internal_traffic_policy", "internalTrafficPolicy"),
     ):
         if isinstance(spec.get(key), str):
             out[name] = spec[key]
+    stays = _at(spec, "sessionAffinityConfig", "clientIP").get("timeoutSeconds")
+    if isinstance(stays, int) and not isinstance(stays, bool):
+        out["session_affinity_timeout"] = stays
     return out
 
 
@@ -429,6 +520,8 @@ def _ingress(data: Mapping[str, Any]) -> Facts:
                 item["host"] = host
             if isinstance(path.get("path"), str):
                 item["path"] = path["path"]
+            if path.get("pathType") == "Exact":
+                item["path_type"] = "Exact"
             rules.append(dict(item))
     out: Facts = {"rules": rules}
     if isinstance(chosen, str | Unknown):
@@ -461,95 +554,7 @@ def _route(data: Mapping[str, Any]) -> Facts:
                     if isinstance(backend.get(key), str | int):
                         item2[key] = backend[key]
                 rules.append(item2)
-    return {"parents": parents, "rules": rules}
-
-
-def _metric(kind: str, value: float | None, name: str | None = None) -> dict[str, JSONValue]:
-    out: dict[str, JSONValue] = {"kind": kind}
-    if value is not None:
-        out["value"] = value
-    if name is not None:
-        out["name"] = name
-    return out
-
-
-def _resource_metric(source: Mapping[str, Any]) -> dict[str, JSONValue]:
-    """Read ``{name: cpu, target: {type: Utilization, averageUtilization: 70}}``."""
-    name = str(source.get("name") or "resource")
-    target = mapping(source.get("target"))
-    percent = target.get("averageUtilization", source.get("targetAverageUtilization"))
-    if percent is not None:
-        return _metric(f"{name}_utilization", parse_quantity(percent))
-    average = target.get("averageValue", source.get("targetAverageValue"))
-    amount = cores(average) if name == "cpu" else gibibytes(average)
-    return _metric(f"{name}_average", amount)
-
-
-def _autoscaler(data: Mapping[str, Any]) -> Facts:
-    spec = mapping(data.get("spec"))
-    target = mapping(spec.get("scaleTargetRef"))
-    metrics: list[JSONValue] = []
-    percent = spec.get("targetCPUUtilizationPercentage")
-    if percent is not None:
-        metrics.append(_metric("cpu_utilization", parse_quantity(percent)))
-    for item in mappings(spec.get("metrics")):
-        kind = item.get("type")
-        if kind in ("Resource", "ContainerResource"):
-            key = "resource" if kind == "Resource" else "containerResource"
-            metrics.append(_resource_metric(mapping(item.get(key))))
-            continue
-        source = mapping(item.get({"Pods": "pods", "Object": "object"}.get(str(kind), "external")))
-        name = mapping(source.get("metric")).get("name") or source.get("metricName")
-        aim = mapping(source.get("target"))
-        average = aim.get("averageValue", source.get("targetAverageValue"))
-        metrics.append(
-            _metric(str(kind).lower(), parse_quantity(average), str(name) if name else None)
-        )
-    if not metrics:
-        metrics.append(_metric("cpu_utilization", 80.0))  # the API's default
-    low, _ = _count(spec.get("minReplicas"), 1)
-    high, _ = _count(spec.get("maxReplicas"), 1)
-    return {
-        "target": str(target.get("name") or ""),
-        "target_kind": str(target.get("kind") or "Deployment"),
-        "min_replicas": low,
-        "max_replicas": high,
-        "metrics": metrics,
-    }
-
-
-def _scaled_object(data: Mapping[str, Any]) -> Facts:
-    """KEDA: scales on events, down to ``minReplicaCount``, which is 0 unless set."""
-    spec = mapping(data.get("spec"))
-    target = mapping(spec.get("scaleTargetRef"))
-    metrics: list[JSONValue] = []
-    for trigger in mappings(spec.get("triggers")):
-        kind, details = str(trigger.get("type")), mapping(trigger.get("metadata"))
-        value = parse_quantity(details.get("value"))
-        if kind in ("cpu", "memory"):
-            style = trigger.get("metricType") or details.get("type") or "Utilization"
-            if style == "Utilization":
-                metrics.append(_metric(f"{kind}_utilization", value))
-            else:
-                amount = (
-                    cores(details.get("value"))
-                    if kind == "cpu"
-                    else gibibytes(details.get("value"))
-                )
-                metrics.append(_metric(f"{kind}_average", amount))
-            continue
-        for key in ("queueLength", "lagThreshold", "threshold", "messageCount", "listLength"):
-            value = value if value is not None else parse_quantity(details.get(key))
-        metrics.append(_metric("external", value, kind))
-    low, _ = _count(spec.get("minReplicaCount"), 0)
-    high, _ = _count(spec.get("maxReplicaCount"), 100)
-    return {
-        "target": str(target.get("name") or ""),
-        "target_kind": str(target.get("kind") or "Deployment"),
-        "min_replicas": low,
-        "max_replicas": high,
-        "metrics": metrics,
-    }
+    return {"parents": parents, "rules": rules, **route_rules(spec)}
 
 
 def _claim(data: Mapping[str, Any]) -> Facts:
@@ -607,7 +612,7 @@ def _config_map(data: Mapping[str, Any]) -> Facts:
     hosts = hosts_in((str(k), v) for k, v in values.items() if isinstance(v, str))
     if hosts:
         out["connections"] = list(hosts)
-    return out
+    return {**out, **(autoscaler_settings(data) or {})}
 
 
 def _quota(data: Mapping[str, Any]) -> Facts:
@@ -667,14 +672,62 @@ def _node_pool(data: Mapping[str, Any]) -> Facts:
         ("nodes_limit", parse_quantity(limits.get("nodes"))),
         ("replicas", parse_quantity(spec.get("replicas"))),
         ("weight", parse_quantity(spec.get("weight"))),
+        ("consolidate_after_s", _idle_time(_at(spec, "disruption").get("consolidateAfter"))),
+        ("disrupted_share", _budgets(_at(spec, "disruption").get("budgets"))),
     ):
         if value is not None:
             out[name] = value
+    if _at(spec, "disruption").get("consolidationPolicy") == "WhenEmpty":
+        out["only_empty"] = True
     node_class = mapping(inner.get("nodeClassRef"))
     for name, key in (("node_class", "name"), ("node_class_group", "group")):
         if isinstance(node_class.get(key), str):
             out[name] = node_class[key]
     return out
+
+
+_NEVER_S: Final = 1e9
+
+
+def _idle_time(value: object) -> float | None:
+    """Return Karpenter's ``consolidateAfter`` in seconds; ``Never`` is a long time."""
+    return _NEVER_S if value == "Never" else seconds(value)
+
+
+def _budgets(value: object) -> float | None:
+    """Return the share of its nodes that a NodePool lets go at once; None when it says nothing.
+
+    A count is a negative number. Of several the smallest holds, and those of some hours are left
+    out, because the nodes here have no such hours.
+    """
+    found: list[float] = []
+    for budget in mappings(value):
+        nodes = str(budget.get("nodes") or "10%")
+        amount = parse_quantity(nodes.removesuffix("%"))
+        if amount is not None and "schedule" not in budget:
+            found.append(amount / 100 if nodes.endswith("%") else -amount)
+    if not found:
+        return None
+    return 0.0 if 0.0 in found else min(found, key=abs)
+
+
+def _priority(data: Mapping[str, Any]) -> Facts:
+    value = data.get("value")  # below 0 for pods that only hold a place
+    known = isinstance(value, int) and not isinstance(value, bool)
+    out: Facts = {"value": float(value) if known else 0.0}  # type: ignore[arg-type]
+    if data.get("globalDefault") is True:
+        out["is_default"] = True
+    return out
+
+
+def _machines(data: Mapping[str, Any]) -> Facts:
+    """The bounds OpenShift gives a MachineSet; its own operator hands them on."""
+    spec = mapping(data.get("spec"))
+    bounds = {
+        "min_replicas": parse_quantity(spec.get("minReplicas")),
+        "max_replicas": parse_quantity(spec.get("maxReplicas")),
+    }
+    return {name: value for name, value in bounds.items() if value is not None}
 
 
 def _node_class(data: Mapping[str, Any]) -> Facts:
@@ -727,15 +780,24 @@ _DESCRIBE: Final[Mapping[str, Callable[[Mapping[str, Any]], Facts]]] = {
     "kubernetes_gateway": _gateway,
     "kubernetes_gateway_class": _class("controllerName"),
     "kubernetes_http_route": _route,
-    "kubernetes_horizontal_pod_autoscaler": _autoscaler,
-    "kubernetes_scaled_object": _scaled_object,
+    "kubernetes_horizontal_pod_autoscaler": autoscaler,
+    "kubernetes_http_scaled_object": http_scaled_object,
+    "kubernetes_interceptor_route": interceptor_route,
+    "kubernetes_scaled_object": scaled_object,
+    "kubernetes_vertical_pod_autoscaler": vertical_autoscaler,
+    "kubernetes_virtual_service": describe_virtual_service,
+    "kubernetes_destination_rule": describe_destination,
+    "kubernetes_traffic_split": describe_split,
+    "kubernetes_canary": describe_flagger,
     "kubernetes_persistent_volume_claim": _claim,
     "kubernetes_persistent_volume": _volume,
     "kubernetes_storage_class": _storage_class,
     "kubernetes_config_map": _config_map,
     "kubernetes_resource_quota": _quota,
     "kubernetes_limit_range": _limit_range,
+    "kubernetes_machine_autoscaler": _machines,
     "kubernetes_node_class": _node_class,
     "kubernetes_node_pool": _node_pool,
     "kubernetes_pod_disruption_budget": _budget,
+    "kubernetes_priority_class": _priority,
 }

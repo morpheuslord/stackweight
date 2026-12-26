@@ -31,7 +31,7 @@ from stackweight.load.trace import TraceStore
 from stackweight.models.resource import Resource
 from stackweight.models.values import Unknown
 from stackweight.pricing.source import InstanceSpec, PriceSource
-from stackweight.timeline.sizes import Size, Sizes
+from stackweight.timeline.sizes import Sizes
 
 __all__ = [
     "BAND_LOW_BELOW",
@@ -81,11 +81,15 @@ class Utilisation(BaseModel):
         dimension: The capacity dimension.
         demand: The demand figure from routing.
         capacity: The capacity found, or None when the pair is not assessable.
-        util_avg: Utilisation at average load; None when not assessable or unbounded.
-        util_peak: Utilisation at peak load; None when not assessable or unbounded.
+        util_avg: Utilisation at average load, with the instances its scaling has then; None when
+            not assessable or unbounded.
+        util_peak: The same at peak load.
         band: ``low``, ``mid``, ``high`` or ``not_assessable``.
         reason: Why the pair is not assessable, or why utilisation is unbounded.
         trace_id: The trace node of the peak utilisation, when there is a capacity.
+        instances: The instances, or the units of a table, that its scaling has at the peak; None
+            when these are as many as it starts with.
+        util_at_start: Utilisation at peak load if it stayed at the number it starts with.
     """
 
     model_config = ConfigDict(extra="forbid", frozen=True, allow_inf_nan=False)
@@ -99,6 +103,8 @@ class Utilisation(BaseModel):
     band: Band
     reason: str | None = None
     trace_id: str | None = None
+    instances: float | None = None
+    util_at_start: float | None = None
 
     @property
     def assessable(self) -> bool:
@@ -188,11 +194,11 @@ class _Lookup:
     def find(self, address: str, dimension: str) -> CapacityFigure | str:
         """Return the capacity, or the reason there is none."""
         found, size = self._look_up(address, dimension), self.sizes.get((address, dimension))
-        if size is None or size.value <= 0:
+        if size is None or size.value is None or size.value <= 0:
             return found
         if isinstance(found, CapacityFigure) and math.isclose(found.value, size.value):
             return found
-        return _figure(size, dimension)
+        return _figure(size.value, size.source, dimension)
 
     def _look_up(self, address: str, dimension: str) -> CapacityFigure | str:
         resource = self.graph.resources.get(address)
@@ -206,13 +212,13 @@ class _Lookup:
         return capacity_for(resource, dimension, self.specs[address], self.benchmarks)
 
 
-def _figure(size: Size, dimension: str) -> CapacityFigure:
+def _figure(value: float, source: str, dimension: str) -> CapacityFigure:
     """Return a size of the load model as a capacity figure."""
     return CapacityFigure(
-        value=size.value,
-        entry_id=size.source,
+        value=value,
+        entry_id=source,
         method="derived",
-        source=FigureSource(title=size.source),
+        source=FigureSource(title=source),
         unit=DIMENSION_UNITS[Dimension(dimension)],
         scope="instance",
     )
@@ -264,7 +270,20 @@ def utilisation(
             expression=f"benchmark {found.entry_id} ({found.method}, {found.scope})",
             ref=found.entry_id,
         )
-        util_avg = _ratio(demand.per_s_avg, found.value)
+        size, grew = lookup.sizes.get((address, dimension)), {}
+        util_avg = _ratio(demand.per_s_avg, found.value * (size.usual if size else 1.0))
+        first = _ratio(demand.per_s_peak, found.value)
+        if size is not None and size.peak > 1 + 1e-6:
+            grew = {"instances": size.count, "util_at_start": first}
+            found = found.model_copy(update={"value": found.value * size.peak})
+            cap_node = trace.add(
+                f"{dimension} capacity of {address} at the peak",
+                found.value,
+                found.unit,
+                expression=f"what {size.start:g} can do, for the {size.count:g} that scaling has",
+                children=(cap_node,),
+                ref=address,
+            )
         util_peak = _ratio(demand.per_s_peak, found.value)
         node = trace.add(
             f"{dimension} utilisation of {address} (peak)",
@@ -285,6 +304,7 @@ def utilisation(
                 band=band_of(util_peak),
                 reason=None if util_peak is not None else "utilisation is unbounded",
                 trace_id=node,
+                **grew,
             )
         )
     return out

@@ -104,9 +104,10 @@ def test_series_are_complete_and_small(spike: Evaluation) -> None:
     group = next(p for p in timeline.pools if p.address == "aws_autoscaling_group.api")
     assert group.scales_by == "Auto Scaling group"
     assert max(group.serving) == 6
-    # Over the five minutes from 30:00 on the CPU is 90.1% busy: 2 * 90.1 / 50, rounded up.
-    assert group.changes[0][1:3] == (2, 4)
-    assert group.changes[0][3] == pytest.approx(90.1, abs=0.5)
+    # The CPU is 18.0% busy before 30:00 and 90.1% after it. On average it passes the target in the
+    # middle of the five minutes of a reading, with requests waiting at its end: 2 * 59 / 50.
+    assert group.changes[0][1:3] == (2, 3)
+    assert (18.0 + 90.1) / 2 <= group.changes[0][3] <= (18.0 + 100.0) / 2 + 0.5
     assert Timeline.model_validate_json(timeline.model_dump_json()) == timeline
 
 

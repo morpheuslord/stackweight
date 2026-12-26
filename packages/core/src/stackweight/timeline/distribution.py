@@ -16,15 +16,18 @@ import cmath
 import math
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
-from functools import lru_cache
+from functools import lru_cache, partial
 from statistics import NormalDist
 from typing import Final, Protocol
+
+from stackweight.timeline.roots import between
 
 __all__ = [
     "Delayed",
     "Fixed",
     "Gamma",
     "Mixed",
+    "OneOf",
     "Part",
     "Sum",
     "Transform",
@@ -32,6 +35,7 @@ __all__ = [
     "gamma_quantile",
     "gamma_quantiles",
     "gamma_share",
+    "mixed_quantiles",
     "percentiles",
     "slowest",
     "survival",
@@ -255,6 +259,35 @@ class Mixed:
         return lambda s: none + share * (inner(s) * exp(-s * offset))
 
 
+@dataclass(frozen=True, slots=True)
+class OneOf:
+    """One of several parts, each with the share of requests that take it; they add up to 1."""
+
+    parts: tuple[tuple[float, Part], ...]
+
+    @property
+    def mean(self) -> float:
+        """The average over every request."""
+        return math.fsum(share * part.mean for share, part in self.parts)
+
+    @property
+    def variance(self) -> float:
+        """The variance over every request."""
+        square = math.fsum(s * (p.variance + p.mean * p.mean) for s, p in self.parts)
+        return max(square - self.mean**2, 0.0)
+
+    @property
+    def offset(self) -> float:
+        """The least of the parts' offsets."""
+        return min(part.offset for _, part in self.parts)
+
+    def transform(self) -> Transform | None:
+        """Return the transform of the mixture above its offset."""
+        first, exp = self.offset, cmath.exp
+        inside = [(s, p.offset - first, p.transform() or _one) for s, p in self.parts]
+        return lambda s: sum(share * exp(-s * over) * f(s) for share, over, f in inside)
+
+
 def _one(_s: complex) -> complex:
     return 1 + 0j
 
@@ -265,13 +298,13 @@ def _distribution(transform: Transform, time: float) -> float:
         return 0.0
     half = _A / (2 * time)
     total = 0.5 * (transform(complex(half, 0)) / half).real
-    partial: list[float] = []
+    sums: list[float] = []
     for k, sign, angle in _EULER_STEPS:
         s = complex(half, angle / time)
         total += sign * (transform(s) / s).real
         if k >= _EULER_TERMS:
-            partial.append(total)
-    value = math.exp(_A / 2) / time * sum(b * p for b, p in zip(_BINOMIAL, partial, strict=True))
+            sums.append(total)
+    value = math.exp(_A / 2) / time * sum(b * p for b, p in zip(_BINOMIAL, sums, strict=True))
     return min(1.0, max(0.0, value))
 
 
@@ -424,6 +457,30 @@ def gamma_share(mean: float, variance: float, limit: float) -> float:
     if mean <= 0 or variance <= 0:
         return 1.0 if mean <= limit else 0.0
     return _lower_gamma(mean * mean / variance, limit * mean / variance)
+
+
+def _beyond(parts: Sequence[tuple[float, float, float]], level: float, limit: float) -> float:
+    """Return how much more than ``level`` of a time that is one of several is within a limit."""
+    return sum(n * gamma_share(mean, v, limit) for n, mean, v in parts) - level
+
+
+def mixed_quantiles(
+    parts: Sequence[tuple[float, float, float]], levels: Sequence[float]
+) -> list[float]:
+    """Return quantiles of a time that is one of several gamma times.
+
+    Args:
+        parts: The share of the requests that take each, its average and its variance.
+        levels: Shares such as 0.5, 0.95 and 0.99.
+    """
+    out: list[float] = []
+    for level in levels:
+        ends = [gamma_quantile(mean, variance, level) for _, mean, variance in parts]
+        low, high = max(min(ends), 1e-12), max(ends)
+        if high - low > 1e-3 * high:
+            _, high = between(partial(_beyond, parts, level), low, high, 1e-3)
+        out.append(high)
+    return out
 
 
 def fitted_percentile(mean: float, variance: float, level: float, offset: float = 0.0) -> float:

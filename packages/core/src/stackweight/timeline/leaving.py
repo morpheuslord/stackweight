@@ -1,0 +1,82 @@
+"""Instances that join and leave a balancer: checks, drains and requests that are cut off."""
+
+from __future__ import annotations
+
+import math
+from collections import deque
+from dataclasses import dataclass, field
+
+from stackweight.timeline.dispatch import Dispatch, Health
+from stackweight.timeline.distribution import gamma_share
+
+__all__ = ["Leaving", "blind", "longer_than"]
+
+
+@dataclass(slots=True)
+class Leaving:
+    """The instances of a group that get nothing new and still finish what they have.
+
+    Attributes:
+        drain: Seconds each is kept.
+    """
+
+    drain: float
+    _until: deque[tuple[float, float]] = field(default_factory=deque)
+
+    def leave(self, now: float, count: float) -> None:
+        """Let some more instances go."""
+        if count > 0 and self.drain > 0:
+            self._until.append((now + self.drain, count))
+
+    def still(self, now: float) -> float:
+        """Return how many are still there and paid for."""
+        while self._until and self._until[0][0] <= now:
+            self._until.popleft()
+        return sum(count for _, count in self._until)
+
+
+def longer_than(mean: float, variance: float, limit: float) -> float:
+    """Return how much of an average time comes after ``limit``: the mean of ``max(T - limit, 0)``.
+
+    Of the requests that an instance is working on when it starts to leave, those cut off after
+    ``limit`` are as many as arrive in that time.
+    """
+    if mean <= 0:
+        return 0.0
+    if limit <= 0:
+        return mean
+    spread = variance / (mean * mean)
+    if spread < 1e-6:
+        return max(mean - limit, 0.0)
+    after = mean * (
+        1 - gamma_share(mean * (1 + spread), spread * (1 + spread) * mean * mean, limit)
+    )
+    return max(after - limit * (1 - gamma_share(mean, variance, limit)), 0.0)
+
+
+def blind(
+    given: Dispatch | None, start: float, end: float, left: float, now: float, step: float
+) -> float:
+    """Return the share of a group's requests that go to instances which are gone.
+
+    Until enough checks have failed, a dead instance gets its share as before.
+
+    Args:
+        given: How requests are handed out; None when it is not known, and then nothing fails.
+        start: When the instances went.
+        end: When they are back.
+        left: The share of them that still works.
+        now: The start of a step, over which this is the average.
+        step: Its length.
+    """
+    health = given.health if given is not None else None
+    if health is None or health.retried or not 0 < left < 1 or step <= 0:
+        return 0.0
+    until = end if _open(health, left) else min(end, start + health.notices)
+    during = min(until, now + step) - max(start, now)
+    return (1 - left) * max(during, 0.0) / step
+
+
+def _open(health: Health, left: float) -> bool:
+    """Whether so few instances are healthy that all get requests, dead ones too."""
+    return left < health.open_below - math.ulp(1.0)

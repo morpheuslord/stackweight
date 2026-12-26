@@ -1,0 +1,63 @@
+- type: kubernetes_knative_service
+  what: pods, by requests
+  state: followed
+  why: every two seconds by the requests of the last minute, or of six seconds in a burst; none after a minute without any
+  source: https://github.com/knative/serving/blob/main/pkg/autoscaler/scaling/autoscaler.go
+  read: 2026-12-26
+- type: kubernetes_scaled_job
+  what: Jobs for messages
+  state: followed
+  why: at every look one Job for so many messages, by its strategy; a Job ends with its messages
+  source: https://github.com/kedacore/keda/blob/main/pkg/scaling/executor/scale_jobs.go
+  read: 2026-12-26
+- type: kubernetes_deployment
+  what: pods, by an autoscaler
+  state: followed
+  by: [kubernetes_horizontal_pod_autoscaler, kubernetes_scaled_object, kubernetes_http_scaled_object]
+  why: every metric, the behavior and the default times of the controller, the same on every provider
+  source: https://kubernetes.io/docs/tasks/run-application/horizontal-pod-autoscale/
+  read: 2026-12-26
+- type: kubernetes_stateful_set
+  what: pods, by an autoscaler
+  state: followed
+  by: [kubernetes_horizontal_pod_autoscaler, kubernetes_scaled_object, kubernetes_http_scaled_object]
+  why: as for a Deployment, but one pod starts after the other unless podManagementPolicy is Parallel
+  source: https://kubernetes.io/docs/concepts/workloads/controllers/statefulset/
+  read: 2026-12-26
+- type: kubernetes_replica_set
+  what: pods, by an autoscaler
+  state: followed
+  by: [kubernetes_horizontal_pod_autoscaler, kubernetes_scaled_object, kubernetes_http_scaled_object]
+  why: as for a Deployment
+  source: https://kubernetes.io/docs/tasks/run-application/horizontal-pod-autoscale/
+  read: 2026-12-26
+- type: kubernetes_rollout
+  what: pods, by an autoscaler
+  state: followed
+  by: [kubernetes_horizontal_pod_autoscaler, kubernetes_scaled_object, kubernetes_http_scaled_object]
+  why: as for a Deployment; Argo's Rollout has the same scale subresource
+  source: https://github.com/argoproj/argo-rollouts/blob/master/docs/features/hpa-support.md
+  read: 2026-12-26
+- type: kubernetes_node_pool
+  what: nodes, by Karpenter
+  state: followed
+  why: one for pods without room within seconds, and less by consolidateAfter, the policy and the budgets
+  source: https://github.com/kubernetes-sigs/karpenter/blob/main/pkg/controllers/disruption/controller.go
+  read: 2026-12-26
+- type: kubernetes_machine_autoscaler
+  what: machines of an OpenShift MachineSet
+  state: named
+  when: [max_replicas]
+  why: the machines are made by the cluster's own operator and not by the code, so their size and price aren't known here
+  least: min_replicas
+  most: max_replicas
+  unit: machines
+  source: https://github.com/openshift/cluster-autoscaler-operator
+  read: 2026-12-26
+- type: kubernetes_deployment
+  what: pods of another workload, by the number of nodes
+  state: named
+  when: [sizes_by_nodes]
+  why: the cluster-proportional autoscaler sets them from its ConfigMap; here that workload keeps the pods of the code
+  source: https://github.com/kubernetes-sigs/cluster-proportional-autoscaler
+  read: 2026-12-26

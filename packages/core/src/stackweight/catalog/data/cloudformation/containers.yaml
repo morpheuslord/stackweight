@@ -38,7 +38,15 @@ types:
     attributes:
       name: Name
       auto_scaling_group_provider:
-        object: {auto_scaling_group_arn: AutoScalingGroupProvider.AutoScalingGroupArn}
+        object:
+          auto_scaling_group_arn: AutoScalingGroupProvider.AutoScalingGroupArn
+          managed_scaling:
+            object:
+              status: AutoScalingGroupProvider.ManagedScaling.Status
+              target_capacity: {from: AutoScalingGroupProvider.ManagedScaling.TargetCapacity, as: number}
+              minimum_scaling_step_size: {from: AutoScalingGroupProvider.ManagedScaling.MinimumScalingStepSize, as: number}
+              maximum_scaling_step_size: {from: AutoScalingGroupProvider.ManagedScaling.MaximumScalingStepSize, as: number}
+              instance_warmup_period: {from: AutoScalingGroupProvider.ManagedScaling.InstanceWarmupPeriod, as: number}
       tags: {tags: Tags}
   AWS::ECS::Service:
     docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-ecs-service.html

@@ -11,8 +11,10 @@ from stackweight.timeline.facts import value_of
 from stackweight.timeline.grouping import MACHINES, Grouping
 from stackweight.timeline.infra import Burst
 from stackweight.timeline.links import at, number
-from stackweight.timeline.model import Pool, Station
+from stackweight.timeline.model import Growth, Pool, Station
 from stackweight.timeline.queueing import Order
+from stackweight.timeline.readers.azure_units import COSMOS_PARENTS, cosmos_scaling
+from stackweight.timeline.readers.units import Units
 from stackweight.timeline.rules import table_scaling
 
 __all__ = ["Limits"]
@@ -33,14 +35,17 @@ _QUERY_DIMENSIONS: Final = (
     "cache_read_per_s",
     "cache_write_per_s",
 )
-_COSMOS: Final = (
-    "azurerm_cosmosdb_sql_container",
-    "azurerm_cosmosdb_mongo_collection",
-    "azurerm_cosmosdb_cassandra_table",
-    "azurerm_cosmosdb_gremlin_graph",
-    "azurerm_cosmosdb_table",
-)
+_COSMOS: Final = (*COSMOS_PARENTS, *COSMOS_PARENTS.values(), "azurerm_cosmosdb_table")
 """Resources whose reads and writes draw on one budget of request units."""
+
+_NETWORK_OF: Final = {"network_in": Operation.BYTES_IN, "network_out": Operation.BYTES_OUT}
+"""What a scaling metric of the network counts."""
+
+
+_LARGE_STREAMS: Final = ("us-east-1", "us-west-2", "eu-west-1")
+"""Regions where a Kinesis stream on demand grows to 10 GB/s instead of 200 MB/s."""
+_TABLES: Final = ("aws_dynamodb_table", "aws_keyspaces_table")
+"""Tables with provisioned or on-demand throughput in units of 1 KB written or 4 KB read."""
 
 
 class Limits(Grouping):
@@ -53,16 +58,21 @@ class Limits(Grouping):
             if address in self.pool_of:
                 dimensions.setdefault(self.pool_of[address], set()).add(dimension)
         for index, pool in enumerate(self.pools):
+            if pool.group.scaling is not None:
+                for metric, op in _NETWORK_OF.items():
+                    pool.network[metric] = self.calls(pool, (op,))
             found = dimensions.get(index, set())
             machine = MACHINES.match(pool.group.type) is not None
             for dimension in sorted(found):
                 if dimension == Dimension.STORAGE_BYTES:
                     continue
-                if machine:
+                if not machine and pool.group.units is not None:
+                    self._unit_station(index, pool, pool.group.units, dimension)
+                elif machine:
                     self._machine_station(index, pool, dimension)
                 else:
                     self._service_station(index, pool, dimension)
-            if machine:
+            if machine or pool.group.units is not None:
                 self._query_station(index, pool, found)
             self._lock_station(index, pool)
             if pool.group.elastic is not None and pool.group.elastic.kind == "function":
@@ -153,6 +163,32 @@ class Limits(Grouping):
                 units,
                 self._cpu_visits(action, pool) if dimension == "cpu_ms_per_s" else 1.0,
             )
+        self.add_station(station)
+
+    def _unit_station(self, index: int, pool: Pool, units: Units, dimension: str) -> None:
+        """Add a limit of a service bought in units, of which each brings its share."""
+        if dimension in _QUERY_DIMENSIONS:
+            return  # they share the work of a unit: see _query_station
+        work = self.per_event(pool, dimension)
+        if not work:
+            return
+        known = units.each.get(dimension)
+        if known is None:
+            figure = self.figure(self.graph.resources[pool.members[0]], dimension)
+            if isinstance(figure, str):
+                if dimension != Dimension.LOG_BYTES_PER_S:
+                    self.gap(pool, dimension, figure)
+                return
+            known = figure.value / max(pool.instances / len(pool.members), 1.0), figure.entry_id
+        station = Station(index, dimension, "rate", known[0], source=known[1])
+        if dimension in units.each:
+            station.fact = known[1]
+        if dimension == "connections":
+            station.kind = "held"
+        elif dimension == "network_bps":
+            station.kind, station.order = "queue", "shared"
+        for action, amount in work.items():
+            station.add(action, amount, 1.0 if station.kind != "rate" else amount)
         self.add_station(station)
 
     def _order(self, pool: Pool, usual: Order) -> Order:
@@ -249,7 +285,7 @@ class Limits(Grouping):
         work = self.per_event(pool, dimension)
         if not work:
             return
-        if resource.type == "aws_dynamodb_table" and dimension in (
+        if resource.type in _TABLES and dimension in (
             "db_read_per_s",
             "db_write_per_s",
         ):
@@ -271,6 +307,11 @@ class Limits(Grouping):
             and dimension in ("function_invocation_per_s", "api_request_per_s")
         ):
             return
+        if resource.type == "aws_kinesis_stream" and dimension == "queue_message_per_s":
+            mode = at(self.links.attrs(pool.members[0]), "stream_mode_details", "stream_mode")
+            if mode == "ON_DEMAND":
+                self._stream_on_demand(index, pool)
+                return
         figure = self.figure(resource, dimension)
         if isinstance(figure, str):
             if dimension != Dimension.LOG_BYTES_PER_S:
@@ -296,9 +337,34 @@ class Limits(Grouping):
             station.burst = Burst(station.capacity, float("inf"), saved, "apigateway.burst")
             station.fact = "apigateway.burst"
 
+    def _stream_on_demand(self, index: int, pool: Pool) -> None:
+        """A stream on demand: up to twice the highest load of the days before.
+
+        A record takes a thousandth of a shard's second, or as much as its bytes do.
+        """
+        address, op = pool.members[0], Operation.QUEUE_MESSAGE
+        region = self.graph.region_of(address)
+        most = "kinesis.on_demand_quota" + ("_large" if region in _LARGE_STREAMS else "")
+        facts = ("kinesis.on_demand_growth", "kinesis.on_demand_window_s", most)
+        station = Station(index, "queue_message_per_s", "rate", value_of("kinesis.on_demand_first"))
+        station.grows = Growth(*map(value_of, facts))
+        station.source, station.fact = "on_demand", "kinesis.on_demand_first"
+        station.per_instance, station.unit = False, "MB/s"
+        calls = self.calls(pool, (op,))
+        total = sum(n * self.rates[self.names[i]] for i, n in calls.items())
+        moved = sum(self.routed.call_bytes.get((m, op), 0.0) for m in pool.members)
+        each = max(moved / total / 1e6 if total else 0.0, 1 / value_of("kinesis.shard_records"))
+        for action, amount in calls.items():
+            station.add(action, amount * each, amount)
+        self.facts.update((*facts, "kinesis.shard_records"))
+        self.add_station(station)
+
     def _request_units(self, index: int, pool: Pool, dimension: str) -> None:
-        """A Cosmos DB container: reads and writes share its provisioned request units."""
-        address = pool.members[0]
+        """A Cosmos DB container: reads and writes share its provisioned request units.
+
+        So do all containers of a database without units of their own, where the database has them.
+        """
+        address = pool.group.payer or pool.members[0]
         attrs = self.links.attrs(address)
         most = number(at(attrs.get("autoscale_settings"), "max_throughput"))
         given = most if most is not None else number(attrs.get("throughput"))
@@ -324,6 +390,9 @@ class Limits(Grouping):
         if station is None:
             station = Station(index, name, "rate", given, unit="RU/s")
             station.per_instance, station.source = False, "provisioned throughput"
+            if most is not None:
+                station.autoscale = cosmos_scaling(address, most)
+                self.facts.update(station.autoscale.facts)
         for action, amount in calls.items():
             station.add(action, amount * units, amount)
         self.facts.update((f"cosmos.{kind}_ru_1kb", f"cosmos.{kind}_ru_100kb"))
@@ -331,9 +400,10 @@ class Limits(Grouping):
             self.add_station(station)
 
     def _table(self, index: int, pool: Pool, dimension: str) -> None:
-        """A DynamoDB table: provisioned or on-demand throughput, and its busiest partition."""
+        """A table: provisioned or on-demand throughput, and its busiest partition."""
         address = pool.members[0]
         attrs = self.links.attrs(address)
+        cassandra = pool.group.type == "aws_keyspaces_table"
         reads = dimension == "db_read_per_s"
         op = Operation.DB_READ if reads else Operation.DB_WRITE
         units: dict[int, float] = {}
@@ -343,15 +413,19 @@ class Limits(Grouping):
             counted = self.routed.request_units.get((member, op), 0.0)
             for i, amount in calls.items():
                 units[i] = units.get(i, 0.0) + (amount * counted / total if total else amount)
-        if attrs.get("billing_mode") == "PAY_PER_REQUEST":
-            first = "dynamodb.on_demand_reads" if reads else "dynamodb.on_demand_writes"
+        own = at(attrs, "capacity_specification") if cassandra else attrs
+        mode = at(own, "throughput_mode" if cassandra else "billing_mode")
+        if mode == "PAY_PER_REQUEST" or (cassandra and mode is None):
+            service = "keyspaces" if cassandra else "dynamodb"
+            first = f"{service}.on_demand_{'reads' if reads else 'writes'}"
             station = Station(index, dimension, "rate", value_of(first), fact=first)
-            station.source = "on_demand"
-            self.facts.update(
-                ("dynamodb.on_demand_growth", "dynamodb.on_demand_window_s", "dynamodb.table_quota")
-            )
+            facts = (f"{service}.on_demand_growth", f"{service}.on_demand_window_s",
+                     f"{service}.table_quota")  # fmt: skip
+            station.source, station.grows = "on_demand", Growth(*map(value_of, facts))
+            self.facts.update(facts)
         else:
-            given = number(attrs.get("read_capacity" if reads else "write_capacity"))
+            key = ("read_capacity" if reads else "write_capacity") + ("_units" * cassandra)
+            given = number(at(own, key))
             if given is None:
                 self.gap(pool, dimension, "its provisioned capacity is not known")
                 return
@@ -360,14 +434,16 @@ class Limits(Grouping):
             station.burst = Burst(given, float("inf"), given * kept, "dynamodb.burst_s")
             station.source = "provisioned capacity"
             name = "ReadCapacityUnits" if reads else "WriteCapacityUnits"
-            station.autoscale = table_scaling(address, self.links, name)
+            station.autoscale = table_scaling(
+                address, self.links, name, "Keyspaces" if cassandra else "DynamoDB"
+            )
             if station.autoscale is not None:
                 self.facts.update(station.autoscale.facts)
         station.per_instance, station.unit = False, "units/s"
         for action, amount in units.items():
             station.add(action, amount, calls[action])
         self.add_station(station)
-        for entry in self.runtime.get(address, ()):
+        for entry in self.runtime.get(address, ()) if not cassandra else ():
             if entry.hot_key:
                 fact_id = "dynamodb.partition_reads" if reads else "dynamodb.partition_writes"
                 hot = Station(index, f"hot_{dimension}", "rate", value_of(fact_id), fact=fact_id)

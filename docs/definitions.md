@@ -192,7 +192,7 @@ given for:
 | `bytes_in`, `bytes_out` | size | `network_bps` (bytes per second) |
 | `cpu_ms` | duration | `cpu_ms_per_s` |
 | `memory_mb` | count (MB held per event) | `memory_mb`, as concurrency |
-| `db_connection` | count | `connections`, as concurrency |
+| `db_connection` | count (a connection that stays open: to a database, or of a client to SignalR or Web PubSub) | `connections`, as concurrency |
 | `bytes_stored` | size | `storage_bytes`, as growth per month |
 | `disk_io` | count (reads and writes of a machine's or database's volume) | `disk_io_per_s` |
 | `disk_bytes` | size (bytes it reads and writes) | `disk_bytes_per_s` |
@@ -395,6 +395,8 @@ actions:
 | Key | Meaning |
 | --- | --- |
 | `path` | A list of what the request passes through first, from the client inwards: a CDN, a load balancer. Leave it out when clients reach the handler directly. |
+| `url` | What is asked for, such as `GET /api/cart` or `https://shop.example.com/checkout`, in place of `at`: the rules in the code say who handles it. See [Requests by url](#requests-by-url). |
+| `headers` | With `url`: header values that a rule may look at, such as `{x-beta: "yes"}`. |
 | `at` | Where it is handled. An action with `runs_on` (a queue worker, a scheduled job) is handled there and has no `at`, `path`, `body` or `reply`. |
 | `body`, `reply` | Bytes from the client, and bytes sent back. |
 | `memory` | Memory the handler holds for one request while it runs. |
@@ -485,6 +487,85 @@ in the request, not both; use `ops` for anything the steps do not cover, such as
 The evaluation also checks each step against the stack's own rules: a call that no security
 group lets through, or a queue no role may write to, is listed as a step that would fail.
 
+### Requests by url
+
+The code often says itself which servers answer a request: the listeners and rules of a load balancer,
+the routes of an API, the behaviours of a CDN, an Ingress or an HTTPRoute. Give the request a `url` and
+leave out `path` and `at`, and those rules are followed. This stack has a load balancer that sends 90% of
+the requests to three servers and 10% to one with the next version:
+
+```yaml
+version: 1
+drivers:
+  users: {kind: count, value: 50000}
+  views: {kind: rate, value: 400, per: users, every: day}
+actions:
+  browse:
+    rate: drivers.users * drivers.views
+    request:
+      url: GET /products
+      reply: 20KB
+      steps:
+        - {do: compute, time: 20ms}
+runtime:
+  - {target: {type: aws_instance}, vcpus: 2}
+```
+
+`stackweight load ./infra --definitions load.yaml` prints:
+
+```text
+Response time in ms, steady load:
+ACTION  LOAD     PER S  IDLE  MEAN   P50  P95  P99
+browse  average  231.5  20.0  36.9  20.2  129  231
+browse  peak     231.5  20.0  36.9  20.2  129  231
+
+Which group answers, by the rules in the code:
+ACTION  LOAD     HANDLED BY             SHARE  MEAN   P95  RULE
+browse  average  aws_instance.blue      90.0%  38.6   135  aws_lb_listener.https, default action
+browse  average  aws_instance.green[0]  10.0%  21.1  64.5  aws_lb_listener.https, default action
+browse  peak     aws_instance.blue      90.0%  38.6   135  aws_lb_listener.https, default action
+browse  peak     aws_instance.green[0]  10.0%  21.1  64.5  aws_lb_listener.https, default action
+```
+
+Each group has its own share, queues, scaling and cost. The response time is that of all requests
+together. It is not an average of the groups' percentiles: when 10% of the requests go to a slow group,
+the 95th percentile is the time of a request there.
+
+A `url` is a method, a host and a path. The method is `GET` when you leave it out, and the host can be
+left out when only one balancer could be meant. When several could, nothing is guessed: the evaluation
+names them, and you add the host, or the balancer as `path`:
+
+```yaml
+    request:
+      path: [aws_lb.main]
+      url: GET /products
+```
+
+What is read:
+
+| Platform | From |
+| --- | --- |
+| AWS | Application, Network and Classic Load Balancers, API Gateway routes, CloudFront behaviours and origin groups, weighted and failover records of Route 53, Global Accelerator |
+| Google Cloud | URL maps with path rules, route rules and weights, and backend services, whose shares follow balancing mode, capacity and the number of instances |
+| Azure | Application Gateway, Front Door, Load Balancer, Traffic Manager |
+| Kubernetes | Services, Ingress with canaries of ingress-nginx and weights of the AWS controller, Gateway API routes, Istio virtual services, TrafficSplit, the steps of Argo Rollouts and Flagger |
+
+A few things to know:
+
+- A rule that redirects or answers by itself loads no server. The evaluation says so.
+- A share that goes to a group nothing in the code is registered with is reported as not served.
+- Copies that a rule sends to a second group (a mirror) load that group. Nobody waits for them.
+- A rule that looks at a client's network, a cookie or a regular expression is passed over, with a note.
+- Records that answer by region or latency divide evenly, with a note, because the code does not say
+  where the callers are.
+- A cache in front (a CDN) does not take part of these requests away. Give the rate of the requests that
+  reach the balancer, or count the hits in an action of their own.
+
+The shares count without `url` too. When `at` names several groups and `path` ends with the balancer that
+divides requests among just those, its weights are used. The same goes for a relation's `then` with no
+`split`. A `split` that you write wins. `stackweight define` puts the urls it finds in the rules next to
+the actions it writes.
+
 ## Services
 
 Most apps use services their infrastructure code does not declare: a payment API, a mail
@@ -565,6 +646,20 @@ itself).
 
 With `resource`, only `price`, `limits`, `latency` and `description` can be set.
 
+A service that adds units by itself, such as an autoscaled Spanner or Bigtable instance, API Management or
+a Service Bus Premium namespace, needs to know what a unit does, which depends on your queries and messages.
+Give it as `limits` of the resource at the size it has in the code (for one that scales, at its fewest units).
+Every unit that is added then brings the same share:
+
+```yaml
+services:
+  orders:
+    resource: google_spanner_instance.main   # scales between 2 and 20 nodes
+    limits: {db_read_per_s: 20000, db_write_per_s: 4000}   # what 2 nodes take
+```
+
+Without them the number of units stays, and the result names the limit that is missing.
+
 Prices are in US dollars, from the service's contract or pricing page. Put small amounts in quotes to keep
 every digit:
 
@@ -629,6 +724,10 @@ Further settings:
   midnight.
 - `repeats`: whether it starts again when it ends. Days and weeks do. It decides the state it
   starts from and whether the cost is given per month.
+- `starts`: the moment it starts, such as `friday`, `friday 06:00`, `06:00` or `2026-11-27T06:00`.
+  Monday at 00:00 when left out. The curve of a day or a week and everything that
+  [scales by the clock](#scaling-by-the-clock) follow it. A plan for one date needs a date here.
+- `timezone`: the zone of that time and of the curve, such as `Europe/Berlin`. UTC when left out.
 - `per_action`: a shape of its own for an action, such as a job that runs at night.
 - `cold_cache: {at: 1h, warms_in: 15m}`: a cache that is emptied at `at` (the start when left out) and has
   95% of its hits back after `warms_in` (15m) on a quiet day. Most of the hits are back soon and the
@@ -638,7 +737,12 @@ Further settings:
   `miss_ratio` and steps with `on_miss` then go to the database every time until it is warm again.
 - `events`: things that go wrong. `target` is what it happens to, `at` when it starts and `lasts` for how
   long (10m when left out). `capacity` is the share that is left, and `slower` how many times longer it
-  takes to answer; both are 1 when left out. `label` is the name shown.
+  takes to answer; both are 1 when left out. `interrupt` is the share of a group's spot instances that
+  the provider takes away at that moment; the group starts others. `label` is the name shown.
+  takes to answer; both are 1 when left out. `label` is the name shown. With `zone` in place of `capacity`
+  the instances in that zone are gone (`eu-west-1a`, or just `a`), of the `target` or of every group that
+  has some there. Until [a health check notices](reference/load-model.md#how-requests-are-handed-out), their
+  requests fail.
 
 ```yaml
 load_profile:
@@ -650,7 +754,8 @@ load_profile:
     nightly_report: {kind: points, points: [[0, 0], [1h, 0], [61m, 10], [2h, 10]]}
   events:
     - {target: aws_db_instance.main, at: 40m, lasts: 5m, slower: 4, label: Slow failover}
-    - {target: aws_autoscaling_group.api, at: 50m, capacity: 0.5, label: One zone lost}
+    - {target: aws_autoscaling_group.api, at: 50m, capacity: 0.5, label: Half of the servers lost}
+    - {zone: a, at: 70m, lasts: 10m, label: Zone a lost}
 ```
 
 A week with quiet weekends, on a day of your own shape, with a cache that is emptied on Monday morning:
@@ -717,6 +822,7 @@ runtime:
 | `ready_after` | Time from the launch of an instance to its first request. For a node group or node pool of a cluster: until the node takes pods |
 | `cold_start` | Wait of the first request of a new function environment |
 | `hosts` | The machines its containers run on, when they can run out of room: see [Machines behind containers](#machines-behind-containers) |
+| `balancing` | How requests are handed out to its instances: see [Balancing](#balancing) |
 | `connections` | Its connection pools, a list: `to`, what it connects to, and `per_instance`, the most connections one instance opens |
 | `queue_limit` | Requests that may wait at one instance before new ones are refused |
 | `lock` | The busiest row of a database: the `share` of the writes that lock it and how long each `held` it. Nothing in the code shows this, so it is your assumption |
@@ -778,7 +884,7 @@ What you leave out comes from the code, then from the
 | Setting | Meaning |
 | --- | --- |
 | `min`, `max` | Fewest and most instances |
-| `metric` | What it follows: `cpu` or `memory` in percent, `requests` a second per instance, `concurrency` (requests at once per instance) or `queue` (messages waiting per instance) |
+| `metric` | What it follows: see [the metrics](#metrics-to-scale-on) |
 | `target` | The figure it keeps the metric at |
 | `steps` | Rules instead of a `target`, as a list: `above` this figure, `add` so many instances or `add_percent` |
 | `scale_in` | With `steps`: `under` this figure, `remove` so many (1 when left out) |
@@ -787,6 +893,11 @@ What you leave out comes from the code, then from the
 | `points_out`, `points_in` | Readings over the target before instances are added, and under it before they are removed |
 | `cooldown_out`, `cooldown_in` | Wait after adding before adding again, and after a change before removing |
 | `warm_up` | How long a new instance is left out of the metric |
+| `rules` | More rules of the same group: see [Several rules](#several-rules) |
+| `schedule` | Bounds that change by the clock: see [Scaling by the clock](#scaling-by-the-clock) |
+| `warm_pool` | Instances kept ready: see [Warm pools and spot instances](#warm-pools-and-spot-instances) |
+| `behavior` | How fast it may change: see [How fast a group may change](#how-fast-a-group-may-change) |
+| `spot` | The share of its instances that the provider may take away, such as `60%` |
 
 ```yaml
 runtime:
@@ -806,6 +917,144 @@ runtime:
       cooldown_in: 5m
       warm_up: 2m
 ```
+
+#### Metrics to scale on
+
+| `metric` | Unit |
+| --- | --- |
+| `cpu`, `memory` | Percent of an instance, for a pod of what it asks for |
+| `requests` | Requests a second per instance |
+| `concurrency` | Requests in progress per instance |
+| `places` | Percent of the requests an instance can take at once (`concurrency` of the `runtime`) |
+| `waiting` | Requests waiting for a place, per instance |
+| `queue` | Messages waiting in the queue, per instance |
+| `backlog` | The same with those being worked on |
+| `queue_age` | Seconds the oldest message has waited |
+| `response_time`, `response_time_p95`, `response_time_p99` | Milliseconds: the average, or what 95% or 99% stay under |
+| `connections` | Connections to a database, per instance of it |
+| `network_in`, `network_out` | Bytes a second per instance. The load model has one figure for both directions, so each sees their sum |
+| `disk_io`, `disk_bytes` | Reads and writes a second, and their bytes, per instance |
+| `use` | Percent of the fullest limit of one unit, for services bought in units: nodes of Spanner or Bigtable, units of API Management, messaging units of Service Bus |
+
+A metric that has no figure here, such as `memory` when no request says how much it uses, is named in the
+result. Its rule then adds nothing, and nothing is removed while nobody knows better.
+
+#### Several rules
+
+The figures of `scaling` are the first rule. `rules` adds others, in place of those in the code. The group
+follows the rule that asks for most, and removes instances only when none of them needs those. Each takes `metric`
+with `target` or `steps` and `scale_in`, and `period`, `delay`, `points_out` and `points_in` where they differ.
+
+```yaml
+runtime:
+  - target: aws_autoscaling_group.api
+    scaling:
+      metric: cpu
+      target: 60
+      rules:
+        - {metric: requests, target: 80}
+        - {metric: response_time_p95, target: 400, points_out: 3}
+```
+
+#### Scaling by the clock
+
+`schedule` lists plans, in place of those in the code. Each has `cron` (minute, hour, day of the month, month,
+day of the week) or `at` for one date, a `timezone` (UTC when left out), and `min`, `max` or `count`.
+
+- With `until` (a cron line) or `lasts` it holds for that time, and then the group's own bounds are back.
+- Without an end it holds until the next plan, as a scheduled action on AWS does.
+- Of several that hold at once, one with a `max` takes the place of the group's bounds. Those with only a `min`
+  never lower the group's own, and the largest counts.
+
+```yaml
+load_profile: {kind: week, peak: 3, starts: monday, timezone: Europe/Berlin}
+
+runtime:
+  - target: aws_autoscaling_group.api
+    scaling:
+      min: 2
+      max: 20
+      schedule:
+        - {cron: "30 7 * * 1-5", timezone: Europe/Berlin, min: 6}
+        - {cron: "0 20 * * 1-5", timezone: Europe/Berlin, min: 2}
+        - {cron: "0 12 * * *", lasts: 2h, min: 10}
+```
+
+Use a `week` when plans differ between days: a `day` plays only the day it starts on.
+
+#### Warm pools and spot instances
+
+A `warm_pool` has a `size`, the time until one of its instances serves (`ready_after`), the share of an
+instance's price that one costs while it waits (`paid`, 0 when stopped, 1 when running), and `reuse`, whether
+instances go back there when the group shrinks.
+
+```yaml
+load_profile:
+  kind: steady
+  duration: 3h
+  events:
+    - {target: aws_autoscaling_group.api, at: 1h, interrupt: 30%, label: Spot instances taken}
+
+runtime:
+  - target: aws_autoscaling_group.api
+    scaling:
+      spot: 70%
+      warm_pool: {size: 4, ready_after: 30s, paid: 0}
+```
+
+#### How fast a group may change
+
+`behavior` has a part for growing (`out`) and one for shrinking (`in`), as a HorizontalPodAutoscaler does:
+
+| Setting | Meaning |
+| --- | --- |
+| `instances`, `percent` | The most that may be added or removed per `every`: a number, a share of those there, or both |
+| `every` | The time both are for; `1m` when left out |
+| `choose` | With both: the larger change (`most`, when left out) or the smaller (`least`). `off` never changes in that direction |
+| `window` | Only the calmest count wanted in this time is followed |
+| `tolerance` | Difference from the target that is ignored |
+
+```yaml
+runtime:
+  - target: aws_autoscaling_group.api
+    scaling:
+      behavior:
+        out: {instances: 4, percent: 100, every: 15s}
+        in: {percent: 10, every: 1m, window: 5m}
+```
+### Balancing
+
+How a load balancer, a Service or an ingress hands out requests is
+[read from the code](reference/load-model.md#how-requests-are-handed-out). `balancing` is for what the
+code doesn't show: a balancer of your own, how long clients stay, or the zones of the pods.
+
+```yaml
+runtime:
+  - target: aws_instance.web
+    balancing:
+      algorithm: least_requests
+      balancers: 2
+      sticky: 15m
+      clients: 400
+      zones: {eu-west-1a: 3, eu-west-1b: 1}
+      cross_zone: false
+      slow_start: 30s
+      drain: 60s
+      health: {every: 10s, fails_after: 3, joins_after: 2, timeout: 2s}
+```
+
+| Setting | Meaning |
+| --- | --- |
+| `algorithm` | `random`, `round_robin`, `least_requests`, `two_choices` (the better of two picked at random: Envoy, ewma of ingress-nginx) or `hash` (the same client always gets the same instance) |
+| `balancers` | How many nodes hand out requests, each knowing only its own |
+| `sticky` | How long a client stays with its instance, on average. 10 minutes when the code makes clients stay and doesn't say for how long |
+| `clients` | How many clients there are at once. With few that stay, some instances get more work than others |
+| `slow_start` | Time in which the share of a new instance grows to that of the others |
+| `zones` | Instances by zone, or their proportions |
+| `cross_zone` | `false` when each zone keeps its share to its own instances |
+| `weights` | Shares of single instances against each other, by a name of your choice: `{big: 3, small: 1}` |
+| `drain` | How long an instance that leaves keeps the requests it has |
+| `health` | The checks: `every` so often, out after `fails_after` failed ones, back after `joins_after` good ones, each waiting `timeout` for its answer |
 
 ### Machines behind containers
 
@@ -958,9 +1207,10 @@ targets against a stack graph.
 Utilisation is demand divided by the capacity a [benchmark entry](benchmarks/SOURCES.md)
 gives for that resource and dimension. A resource with no matching entry is shown as not
 assessable, never as idle. Bands are under 60 percent, 60 to 90 percent and over 90
-percent, and bottlenecks are ranked by utilisation at peak. Each bottleneck also gets its
+percent. A group that scales is measured with the instances its scaling has at the peak. The
+bottleneck that is full first when the load grows is on top. Each also gets its
 saturation scale: the multiple of today's count drivers at which its peak utilisation
-reaches 100 percent.
+reaches 100 percent, with every instance its scaling may add.
 
 You can add your own measured capacities, from pgbench, sysbench, k6 or JMeter: see
 [Your own measurements](getting-started/load.md#your-own-measurements). In a project of the web app they win

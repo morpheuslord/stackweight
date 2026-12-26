@@ -6,6 +6,8 @@ from collections.abc import Mapping
 from decimal import Decimal
 
 import pytest
+from support.estimating import MemoryPrices, SimpleGraph
+from support.estimating import resource as described
 
 from stackweight.catalog import Catalog
 from stackweight.estimate.adjustments import Commitment, PricingAdjustments
@@ -209,3 +211,44 @@ def test_a_shorter_month_shortens_what_is_billed_by_the_hour() -> None:
     by_id = {i.component_id: i.quantity for i in est.line_items if i.address != "adjustment.gcp"}
     assert by_id["vcpu_hours"] == 4 * 672
     assert by_id["capacity"] == 100
+
+
+def _quantities(address: str, attrs: dict) -> dict[str, float]:
+    """Return what the catalog's own cost model counts of a resource, by component."""
+    p = MemoryPrices()
+    p.specs[("gcp", "db-custom-4-15360", "us-east-1")] = InstanceSpec(
+        vcpu=4, memory_gib=15, network_gbps=None, ebs_mbps=None
+    )
+    graph = SimpleGraph([described(address, attrs=attrs)])
+    found = EstimateEngine(Catalog.load_builtin(), p).estimate(graph, {}, PricingAdjustments())
+    return {i.component_id: float(i.quantity) for i in found.line_items if i.quantity is not None}
+
+
+@pytest.mark.parametrize(
+    ("limits", "nodes"),
+    [
+        ({"min_nodes": 3, "max_nodes": 9}, 3),
+        ({"min_processing_units": 2000, "max_processing_units": 9000}, 2),
+    ],
+)
+def test_an_autoscaled_spanner_instance_costs_its_least_nodes(limits: dict, nodes: float) -> None:
+    attrs = {"config": "regional-x", "autoscaling_config": [{"autoscaling_limits": [limits]}]}
+    found = _quantities("google_spanner_instance.main", attrs)
+    assert found["compute"] == pytest.approx(730 * 3 * nodes), "three replicas each"
+
+
+def test_a_read_pool_costs_each_of_its_nodes() -> None:
+    settings = {"tier": "db-custom-4-15360", "disk_size": 100, "availability_type": "ZONAL",
+                "disk_type": "PD_SSD"}  # fmt: skip
+    attrs = {"database_version": "POSTGRES_17", "settings": [settings]}
+    address = "google_sql_database_instance.readers"
+    alone = _quantities(address, attrs)
+    pool = _quantities(address, {**attrs, "instance_type": "READ_POOL_INSTANCE", "node_count": 3})
+    scale = {"enabled": True, "min_node_count": 2, "max_node_count": 9}
+    own = {**settings, "read_pool_auto_scale_config": [scale]}
+    grows = _quantities(
+        address, {**attrs, "instance_type": "READ_POOL_INSTANCE", "settings": [own]}
+    )
+    for part in ("vcpu_hours", "memory_hours", "storage"):
+        assert pool[part] == pytest.approx(3 * alone[part])
+        assert grows[part] == pytest.approx(2 * alone[part])

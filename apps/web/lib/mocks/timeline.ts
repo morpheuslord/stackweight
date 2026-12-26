@@ -79,6 +79,7 @@ export function timelineMock(e: Evaluation, p: LoadProfile | null | undefined): 
       attempts_per_s: m.map((x) => round(rate * x, 1)),
       served_per_s: m.map((x, k) => round(rate * x * (1 - (lost[k] ?? 0)), 1)),
       error_rate: lost.map((x) => round(x)),
+      routes: [],
       mean_ms: mean,
       p50_ms: mean.map((x) => round(x * 0.8, 1)),
       p95_ms: mean.map((x) => round(x * 2.6, 1)),
@@ -206,6 +207,7 @@ export function timelineMock(e: Evaluation, p: LoadProfile | null | undefined): 
       steady_usd_per_month: String(round(hourly * 730, 2)),
       extra_usd: repeats ? null : String(round(Math.max(0, total - hourly * n), 2)),
       average_instances: {},
+      per_instance_hour: {},
       note: "Requests, data and logs follow the load; servers cost the same all the time.",
     },
     assumptions: [
@@ -220,6 +222,7 @@ export function timelineMock(e: Evaluation, p: LoadProfile | null | undefined): 
         read: null,
       },
     ],
+    scaling: [],
     gaps: [["aws_instance.search", "CPU", "the definition does not say what a search costs"]],
   };
 }
@@ -253,6 +256,7 @@ export function latencyMock(load: Evaluation["load"]): NonNullable<Evaluation["l
           { name: "api", work_ms: idle * 0.4, queue_ms: 0, share: 0.36 },
         ],
         limited_by: full ? ["writes per second of db primary"] : [],
+        routes: [],
         complete: true,
       };
     }),

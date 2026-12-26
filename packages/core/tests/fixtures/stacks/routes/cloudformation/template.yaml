@@ -1,0 +1,52 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Resources:
+  Alb:
+    Type: AWS::ElasticLoadBalancingV2::LoadBalancer
+    Properties: {Type: application, Subnets: [subnet-1, subnet-2]}
+  Blue: {Type: AWS::ElasticLoadBalancingV2::TargetGroup, Properties: {Port: 80, Protocol: HTTP, Name: blue}}
+  Green: {Type: AWS::ElasticLoadBalancingV2::TargetGroup, Properties: {Port: 80, Protocol: HTTP, Name: green}}
+  Listener:
+    Type: AWS::ElasticLoadBalancingV2::Listener
+    Properties:
+      LoadBalancerArn: !Ref Alb
+      Port: 443
+      Protocol: HTTPS
+      DefaultActions:
+        - Type: fixed-response
+          FixedResponseConfig: {StatusCode: "404"}
+  Rule:
+    Type: AWS::ElasticLoadBalancingV2::ListenerRule
+    Properties:
+      ListenerArn: !Ref Listener
+      Priority: 5
+      Conditions:
+        - Field: path-pattern
+          PathPatternConfig: {Values: ["/api/*"]}
+        - Field: host-header
+          Values: ["shop.example.com"]
+      Actions:
+        - Type: forward
+          ForwardConfig:
+            TargetGroups:
+              - {TargetGroupArn: !Ref Blue, Weight: 90}
+              - {TargetGroupArn: !Ref Green, Weight: 10}
+  AsgBlue:
+    Type: AWS::AutoScaling::AutoScalingGroup
+    Properties: {MinSize: "2", MaxSize: "6", TargetGroupARNs: [!Ref Blue], AvailabilityZones: [eu-west-1a]}
+  Svc:
+    Type: AWS::ECS::Service
+    Properties:
+      Cluster: c
+      DesiredCount: 2
+      LaunchType: FARGATE
+      TaskDefinition: !Ref Task
+      LoadBalancers: [{TargetGroupArn: !Ref Green, ContainerName: app, ContainerPort: 80}]
+  Task:
+    Type: AWS::ECS::TaskDefinition
+    Properties: {Cpu: "256", Memory: "512", RequiresCompatibilities: [FARGATE], ContainerDefinitions: [{Name: app, Image: x}]}
+  Api:
+    Type: AWS::ApiGatewayV2::Api
+    Properties: {Name: a, ProtocolType: HTTP}
+  Fn: {Type: AWS::Lambda::Function, Properties: {Runtime: python3.12, Handler: a.b, Role: r, Code: {ZipFile: x}}}
+  Integ: {Type: AWS::ApiGatewayV2::Integration, Properties: {ApiId: !Ref Api, IntegrationType: AWS_PROXY, IntegrationUri: !GetAtt Fn.Arn, PayloadFormatVersion: "2.0"}}
+  Rt: {Type: AWS::ApiGatewayV2::Route, Properties: {ApiId: !Ref Api, RouteKey: "GET /items/{id}", Target: !Sub "integrations/${Integ}"}}

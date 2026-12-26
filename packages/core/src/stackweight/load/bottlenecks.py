@@ -1,8 +1,10 @@
 """Bottleneck ranking and saturation points (design section 10.4).
 
-Bottlenecks are the assessable ``(address, dimension)`` pairs ranked by utilisation at peak,
-highest first; unbounded utilisation ranks above every finite figure. Ties go by address and
-dimension so the order is deterministic.
+Bottlenecks are the assessable ``(address, dimension)`` pairs ranked by how much of what they can
+do is used at peak, highest first: the one that is full first when everything grows alike. That is
+the utilisation, but for a group that scales it counts the instances it may still add.
+Unbounded utilisation ranks above every finite figure. Ties go by address and dimension so the
+order is deterministic.
 
 The saturation scale of a pair is the driver scale at which its peak utilisation reaches 1.0.
 A pair whose demand doubles exactly when the scale doubles is linear, and its scale is
@@ -14,7 +16,7 @@ saturation scale.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -44,7 +46,7 @@ class Bottleneck(BaseModel):
         address: The resource address.
         dimension: The capacity dimension.
         util_peak: Utilisation at peak; None when unbounded.
-        rank: 1 for the highest utilisation.
+        rank: 1 for the one that is full first.
         saturation_scale: The driver scale at which peak utilisation reaches 1.0.
         saturation_method: How the scale was found.
     """
@@ -59,12 +61,21 @@ class Bottleneck(BaseModel):
     saturation_method: SaturationMethod | None = None
 
 
-def rank_bottlenecks(utils: Sequence[Utilisation]) -> list[Bottleneck]:
-    """Rank the assessable pairs by peak utilisation, highest first."""
+def rank_bottlenecks(
+    utils: Sequence[Utilisation], left: Mapping[_Pair, float] | None = None
+) -> list[Bottleneck]:
+    """Rank the assessable pairs by the share of what they can do that the peak uses.
+
+    Args:
+        utils: The pairs.
+        left: How many times more than at the peak those can do whose scaling may add instances.
+    """
+    more = left or {}
 
     def order(u: Utilisation) -> tuple[bool, float, str, str]:
         peak = u.util_peak
-        return (peak is not None, -(peak or 0.0), u.address, u.dimension)
+        used = (peak or 0.0) / more.get((u.address, u.dimension), 1.0)
+        return (peak is not None, -used, u.address, u.dimension)
 
     ranked = sorted((u for u in utils if u.assessable), key=order)
     return [

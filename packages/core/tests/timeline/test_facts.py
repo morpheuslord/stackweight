@@ -21,6 +21,16 @@ OFFICIAL = (
     "kubernetes.io",
     "docs.kernel.org",
 )
+_THEIR_OWN = (
+    "/kubernetes/",
+    "/kubernetes-sigs/",
+    "/kedacore/",
+    "/knative/",
+    "/MicrosoftDocs/",
+    "/googleapis/",
+    "/hashicorp/terraform-provider-",
+)
+"""Where Kubernetes, Microsoft, Google and the makers of Terraform's providers keep their pages."""
 
 
 @pytest.mark.parametrize("found", FACTS.values(), ids=lambda f: f.id)
@@ -34,7 +44,7 @@ def test_a_fact_has_a_source_or_says_it_is_assumed(found: Fact) -> None:
     assert parts.scheme == "https"
     assert parts.netloc in OFFICIAL or parts.netloc.endswith(".kubernetes.io"), parts.netloc
     if parts.netloc == "github.com":
-        assert parts.path.startswith("/kubernetes/")
+        assert parts.path.startswith(_THEIR_OWN)
     assert found.read is not None
     assert found.read <= date(2027, 1, 1)
     if found.basis == "derived":

@@ -1046,10 +1046,34 @@ export interface paths {
          * Upload a zip archive
          * @description Store the archive and queue its parse. Follow progress on ``/scans/{id}/events``.
          *
-         *     Once read, it is the next scan on its branch. ``branch``, ``message``, ``parent`` and
-         *     ``new_history`` can also be fields of the form.
+         *     Once read, it is the next scan on its branch. ``environment`` picks the value files, overlay
+         *     or parameters of one environment in every framework of the archive; the scan fails when it has
+         *     none of that name. All of these can also be fields of the form.
          */
         post: operations["upload_api_v1_projects__project_id__scans_upload_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/scans/environments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * List the environments of a zip archive
+         * @description Return the environments the archive has values for, production first (``scan.create``).
+         *
+         *     Nothing is stored. Send the archive to ``/scans/upload`` with one of the names to read it for
+         *     that environment.
+         */
+        post: operations["upload_environments_api_v1_projects__project_id__scans_environments_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1131,6 +1155,29 @@ export interface paths {
          * @description Set the scan's display name (``scan.update``). The change is audited.
          */
         patch: operations["rename_scan_api_v1_scans__scan_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/scans/{scan_id}/environments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List a scan's environments
+         * @description Return which environments the scan's code has values for, and which one is in use.
+         *
+         *     For one that is not in use, ``sets`` lists the counts and scaling settings its values change.
+         *     No other value of a file is ever shown.
+         */
+        get: operations["scan_environments_api_v1_scans__scan_id__environments_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/scans/{scan_id}/files": {
@@ -2758,6 +2805,7 @@ export interface components {
          *         mean_high_ms: The high end of it.
          *         p95_low_ms: The low end of the 95th percentile.
          *         p95_high_ms: The high end of it.
+         *         routes: The same by group, when the requests go to several.
          */
         ActionLatency: {
             /** Action */
@@ -2804,6 +2852,11 @@ export interface components {
             p95_low_ms?: number | null;
             /** P95 High Ms */
             p95_high_ms?: number | null;
+            /**
+             * Routes
+             * @default []
+             */
+            routes: components["schemas"]["RouteLatency"][];
         };
         /**
          * ActionSeries
@@ -2824,6 +2877,7 @@ export interface components {
          *             than 85% busy and chance decides; the same figure elsewhere. None when that never
          *             happens.
          *         p95_high_ms: The high end of it.
+         *         routes: Who gets how many of its requests, when several groups do.
          */
         ActionSeries: {
             /** Action */
@@ -2853,6 +2907,11 @@ export interface components {
             p95_low_ms?: number[] | null;
             /** P95 High Ms */
             p95_high_ms?: number[] | null;
+            /**
+             * Routes
+             * @default []
+             */
+            routes: components["schemas"]["RouteSeries"][];
         };
         Address: string;
         /**
@@ -3617,7 +3676,7 @@ export interface components {
          *         address: The resource address.
          *         dimension: The capacity dimension.
          *         util_peak: Utilisation at peak; None when unbounded.
-         *         rank: 1 for the highest utilisation.
+         *         rank: 1 for the one that is full first.
          *         saturation_scale: The driver scale at which peak utilisation reaches 1.0.
          *         saturation_method: How the scale was found.
          */
@@ -3748,6 +3807,7 @@ export interface components {
          *         resources: The resources that differ.
          *         deployments: The deployments of either side.
          *         scenes: The load of both sides under each scenario; empty without a load definition.
+         *         scaling: The parts that scale in another way, the largest difference first.
          *         match: How resources were paired.
          *         summary: Two or three plain sentences: the largest rise, the largest saving, and what
          *             the system now holds.
@@ -3782,6 +3842,11 @@ export interface components {
              * @default []
              */
             scenes: components["schemas"]["LoadScene"][];
+            /**
+             * Scaling
+             * @default []
+             */
+            scaling: components["schemas"]["ScalingChange"][];
             match: components["schemas"]["Move"];
             /** Summary */
             summary: string;
@@ -4265,6 +4330,7 @@ export interface components {
          *         extra_usd: For a profile that does not repeat, what it costs beyond the same time at
          *             the usual load.
          *         average_instances: Average instances paid for, by group that scales.
+         *         per_instance_hour: What one more instance adds to the cost of an hour, by group.
          *         note: How to read it.
          */
         CostSeries: {
@@ -4286,6 +4352,13 @@ export interface components {
              */
             average_instances: {
                 [key: string]: number;
+            };
+            /**
+             * Per Instance Hour
+             * @default {}
+             */
+            per_instance_hour: {
+                [key: string]: string;
             };
             /** Note */
             note: string;
@@ -4582,6 +4655,7 @@ export interface components {
          *         copy_of: The deployment a copy stands for, when it is one deployment and not the system.
          *         kept_from: The version this deployment was carried over from, because it could not be read
          *             this time.
+         *         environment: The environment it was read for, when a person picked one.
          */
         Deployment: {
             /** Name */
@@ -4603,6 +4677,8 @@ export interface components {
             copy_of?: string | null;
             /** Kept From */
             kept_from?: string | null;
+            /** Environment */
+            environment?: string | null;
         };
         /**
          * DeploymentChange
@@ -4702,6 +4778,11 @@ export interface components {
             total_usd: string | null;
             /** Uses */
             uses: components["schemas"]["DeploymentUse"][];
+            /**
+             * Scaling
+             * @default []
+             */
+            scaling: components["schemas"]["Scales"][];
         };
         /**
          * DeploymentUse
@@ -5091,6 +5172,40 @@ export interface components {
          */
         EdgeKind: "reference" | "network" | "placement" | "security_group" | "data_flow" | "derived";
         /**
+         * Environment
+         * @description One environment a deployment can be read for, and the values behind it.
+         *
+         *     Attributes:
+         *         name: Its name, as the code writes it.
+         *         files: The files behind it. Names only; what they hold is never kept here.
+         *         deployment: The deployment, when the stack has several; ``None`` also for files that no
+         *             deployment reads.
+         *         status: ``picked`` by a person, ``default`` when the code itself uses it, or ``unused``.
+         *         setting: The variable or parameter that takes its name, when there is one.
+         *         unread: Why its values can't be read, when they can't.
+         *         sets: What its values change about counts and scaling, for one that is not in use.
+         */
+        Environment: {
+            /** Name */
+            name: string;
+            /** Files */
+            files?: string[];
+            /** Deployment */
+            deployment?: string | null;
+            /**
+             * Status
+             * @default unused
+             * @enum {string}
+             */
+            status: "picked" | "default" | "unused";
+            /** Setting */
+            setting?: string | null;
+            /** Unread */
+            unread?: string | null;
+            /** Sets */
+            sets?: components["schemas"]["ValueSet"][];
+        };
+        /**
          * Estimate
          * @description The result of one estimate run.
          *
@@ -5180,6 +5295,11 @@ export interface components {
              * @default []
              */
             access: components["schemas"]["PathCheck"][];
+            /**
+             * Scaling
+             * @default []
+             */
+            scaling: components["schemas"]["Scales"][];
             /** Notes */
             notes: string[];
             /** @default not_requested */
@@ -5195,16 +5315,23 @@ export interface components {
          * @description Something that goes wrong for a while.
          *
          *     Attributes:
-         *         target: What it happens to.
+         *         target: What it happens to. With ``zone`` it may be left out: every group with instances
+         *             in that zone loses them.
+         *         zone: The zone that is gone, as the code names it (``eu-west-1a``) or its last letter or
+         *             number.
          *         at: When it starts.
          *         lasts: How long it lasts.
          *         capacity: The share of its capacity that is left (0.5 when one zone of two is gone). A
          *             group loses instances; a single instance works slower. At 0 nothing answers.
          *         slower: How many times longer it takes to answer.
+         *         interrupt: The share of its spot instances that the provider takes away at that moment.
+         *             The group starts others in their place.
          *         label: The name shown.
          */
         "EventDef-Input": {
-            target: components["schemas"]["Target"];
+            target?: components["schemas"]["Target"] | null;
+            /** Zone */
+            zone?: string | null;
             at: components["schemas"]["Seconds-Input"];
             /** @default 600 */
             lasts: components["schemas"]["Seconds-Input"];
@@ -5215,6 +5342,8 @@ export interface components {
              * @default 1
              */
             slower: number;
+            /** @default 0 */
+            interrupt: components["schemas"]["Share-Input"];
             /** Label */
             label?: string | null;
         };
@@ -5223,16 +5352,23 @@ export interface components {
          * @description Something that goes wrong for a while.
          *
          *     Attributes:
-         *         target: What it happens to.
+         *         target: What it happens to. With ``zone`` it may be left out: every group with instances
+         *             in that zone loses them.
+         *         zone: The zone that is gone, as the code names it (``eu-west-1a``) or its last letter or
+         *             number.
          *         at: When it starts.
          *         lasts: How long it lasts.
          *         capacity: The share of its capacity that is left (0.5 when one zone of two is gone). A
          *             group loses instances; a single instance works slower. At 0 nothing answers.
          *         slower: How many times longer it takes to answer.
+         *         interrupt: The share of its spot instances that the provider takes away at that moment.
+         *             The group starts others in their place.
          *         label: The name shown.
          */
         "EventDef-Output": {
-            target: components["schemas"]["Target"];
+            target?: components["schemas"]["Target"] | null;
+            /** Zone */
+            zone?: string | null;
             at: components["schemas"]["Seconds-Output"];
             /** @default 600 */
             lasts: components["schemas"]["Seconds-Output"];
@@ -5243,6 +5379,8 @@ export interface components {
              * @default 1
              */
             slower: number;
+            /** @default 0 */
+            interrupt: components["schemas"]["Share-Output"];
             /** Label */
             label?: string | null;
         };
@@ -5458,7 +5596,7 @@ export interface components {
             related: string[];
         };
         /** @enum {string} */
-        FindingKind: "overloaded" | "throttled" | "full" | "credits_gone" | "surplus_credits" | "at_most_instances" | "slow" | "errors" | "queue_age" | "too_many_connections" | "sharp_rise";
+        FindingKind: "overloaded" | "throttled" | "full" | "credits_gone" | "surplus_credits" | "at_most_instances" | "slow" | "errors" | "queue_age" | "too_many_connections" | "sharp_rise" | "no_instances" | "flapping" | "unseen_load" | "uneven" | "unnoticed";
         /**
          * Fix
          * @description One change that was tried by running the simulation again with it.
@@ -5620,6 +5758,16 @@ export interface components {
              */
             notes: string[];
         };
+        /**
+         * FoundEnvironmentOut
+         * @description An environment the code of an upload can be read for.
+         */
+        FoundEnvironmentOut: {
+            /** Name */
+            name: string;
+            /** Files */
+            files: string[];
+        };
         /** @enum {string} */
         Framework: "terraform" | "ansible" | "cloudformation" | "cdk" | "arm" | "bicep" | "kubernetes";
         /**
@@ -5766,6 +5914,73 @@ export interface components {
              * @default
              */
             reason: string;
+        };
+        /**
+         * HandedOut
+         * @description How the requests of one group reach its instances.
+         *
+         *     Attributes:
+         *         address: The group.
+         *         members: The resources, when there are several.
+         *         by: What hands them out.
+         *         algorithm: ``random``, ``round_robin``, ``least_requests``, ``two_choices`` or ``hash``.
+         *         source: The resource it was read from; None when the definition says it.
+         *         zones: Instances by zone, where they are known.
+         *         cross_zone: Whether the share of a zone goes to all instances.
+         *         sticky_s: How long a client stays with its instance; 0 when it doesn't.
+         *         notices_s: How long an instance that is gone still gets requests, on average.
+         *         drain_s: How long an instance that leaves keeps the requests it has.
+         *         busiest: The work of the busiest instance over that of an average one.
+         *         unread: What the code says about it that can't be followed, each with the reason.
+         */
+        HandedOut: {
+            /** Address */
+            address: string;
+            /**
+             * Members
+             * @default []
+             */
+            members: string[];
+            /** By */
+            by: string;
+            /** Algorithm */
+            algorithm: string;
+            /** Source */
+            source?: string | null;
+            /**
+             * Zones
+             * @default {}
+             */
+            zones: {
+                [key: string]: number;
+            };
+            /**
+             * Cross Zone
+             * @default true
+             */
+            cross_zone: boolean;
+            /**
+             * Sticky S
+             * @default 0
+             */
+            sticky_s: number;
+            /** Notices S */
+            notices_s?: number | null;
+            /**
+             * Drain S
+             * @default 0
+             */
+            drain_s: number;
+            /**
+             * Busiest
+             * @default 1
+             */
+            busiest: number;
+            /**
+             * Unread
+             * @default []
+             */
+            unread: string[];
         };
         /**
          * HiddenCostOut
@@ -5922,6 +6137,28 @@ export interface components {
             per_s_avg: number;
             /** By Action */
             by_action: {
+                [key: string]: number;
+            };
+        };
+        /**
+         * HopShare
+         * @description The shares of a relation's hop that the definition leaves out and a rule gives.
+         *
+         *     Attributes:
+         *         relation: The relation's position in ``relations``.
+         *         hop: The hop's position, 1 for the first ``then``.
+         *         source: The rule.
+         *         shares: The share of each address.
+         */
+        HopShare: {
+            /** Relation */
+            relation: number;
+            /** Hop */
+            hop: number;
+            /** Source */
+            source: string;
+            /** Shares */
+            shares: {
                 [key: string]: number;
             };
         };
@@ -6207,14 +6444,17 @@ export interface components {
          *         members: The resources, when there are several.
          *         limit: What is limited, such as ``cpu_ms_per_s`` or ``ports to service.mail``.
          *         label: The same in words.
-         *         use_average: The share used at average load.
-         *         use_peak: The share used at peak load.
+         *         use_average: The share used at average load, with the instances its scaling has then.
+         *         use_peak: The same at peak load.
          *         holds_until: The multiple of average load at which it is full, with every instance
          *             its scaling may add. None when it is beyond 1,000 times.
          *         capacity: What it takes, in ``unit``, with the instances there are.
          *         unit: The unit.
          *         source: Where the capacity comes from.
          *         account_wide: Whether the limit belongs to the account, not to this resource alone.
+         *         instances: The instances, or the units of a table, that its scaling has at the peak; None
+         *             when these are as many as it starts with.
+         *         use_at_start: The share used at peak load if it stayed at the number it starts with.
          */
         LimitUse: {
             /** Address */
@@ -6245,6 +6485,10 @@ export interface components {
              * @default []
              */
             members: string[];
+            /** Instances */
+            instances?: number | null;
+            /** Use At Start */
+            use_at_start?: number | null;
         };
         /**
          * LineItem
@@ -6541,6 +6785,11 @@ export interface components {
          * @description The load over time of every action, with exceptions and events.
          *
          *     Attributes:
+         *         starts: The date or the day and time at which it starts: ``2026-11-27T06:00``,
+         *             ``friday``, ``friday 06:00`` or ``06:00``. Days, weeks and scaling by the clock
+         *             follow it. Monday at 00:00 when not given.
+         *         timezone: The time zone of the profile's own times, such as ``Europe/Berlin``. UTC when
+         *             not given.
          *         per_action: Actions with a shape of their own, such as a job that runs at night.
          *         cold_cache: A cache that starts empty at some point.
          *         events: Things that go wrong on the way.
@@ -6589,6 +6838,9 @@ export interface components {
             unit: components["schemas"]["PointsUnit"];
             /** Repeats */
             repeats?: boolean | null;
+            starts?: components["schemas"]["Start"] | null;
+            /** Timezone */
+            timezone?: string | null;
             /** Per Action */
             per_action?: {
                 [key: string]: components["schemas"]["ShapeDef-Input"];
@@ -6602,6 +6854,11 @@ export interface components {
          * @description The load over time of every action, with exceptions and events.
          *
          *     Attributes:
+         *         starts: The date or the day and time at which it starts: ``2026-11-27T06:00``,
+         *             ``friday``, ``friday 06:00`` or ``06:00``. Days, weeks and scaling by the clock
+         *             follow it. Monday at 00:00 when not given.
+         *         timezone: The time zone of the profile's own times, such as ``Europe/Berlin``. UTC when
+         *             not given.
          *         per_action: Actions with a shape of their own, such as a job that runs at night.
          *         cold_cache: A cache that starts empty at some point.
          *         events: Things that go wrong on the way.
@@ -6650,6 +6907,9 @@ export interface components {
             unit: components["schemas"]["PointsUnit"];
             /** Repeats */
             repeats?: boolean | null;
+            starts?: components["schemas"]["Start"] | null;
+            /** Timezone */
+            timezone?: string | null;
             /** Per Action */
             per_action?: {
                 [key: string]: components["schemas"]["ShapeDef-Output"];
@@ -6680,6 +6940,8 @@ export interface components {
          *         latency: How long each action takes at average and at peak load, queueing included
          *             (see :mod:`stackweight.timeline.steady`).
          *         limits: Every limit the load meets, the one that is full first at the top.
+         *         hop_shares: Shares of relations' hops that come from the code's balancers.
+         *         balancing: How the requests of each group behind a balancer reach its instances.
          */
         LoadResult: {
             routing: components["schemas"]["RoutingResult"];
@@ -6737,6 +6999,16 @@ export interface components {
              * @default []
              */
             limits: components["schemas"]["LimitUse"][];
+            /**
+             * Hop Shares
+             * @default []
+             */
+            hop_shares: components["schemas"]["HopShare"][];
+            /**
+             * Balancing
+             * @default []
+             */
+            balancing: components["schemas"]["HandedOut"][];
         };
         /**
          * LoadScene
@@ -7240,6 +7512,7 @@ export interface components {
          *     ``stack_kind`` is the framework, or ``mixed`` for more than one; ``frameworks`` names them
          *     all. A document of schema version 1.0 has no ``frameworks``. ``links`` are the uses one
          *     deployment makes of another; ``outputs`` and ``states`` are what they were found with.
+         *     ``environments`` are the environments the code has values for, the one in use among them.
          */
         ParsedStack: {
             schema_version: components["schemas"]["SchemaVersion"];
@@ -7273,6 +7546,8 @@ export interface components {
             inventory: components["schemas"]["InventoryStats"];
             /** Warnings */
             warnings: components["schemas"]["StackWarning"][];
+            /** Environments */
+            environments?: components["schemas"]["Environment"][];
         };
         /**
          * PasswordChangeIn
@@ -7349,6 +7624,17 @@ export interface components {
          * @enum {string}
          */
         Permission: "org.delete" | "org.owners.manage" | "org.settings.update" | "org.members.manage" | "org.teams.manage" | "org.audit.read" | "org.read" | "project.create" | "project.delete" | "project.settings.update" | "project.access.manage" | "project.read" | "agentkey.manage" | "scan.create" | "scan.delete" | "scan.read" | "scan.update" | "scenario.write" | "definitions.write" | "benchmarks.import" | "history.write" | "scan.submit" | "instance.pricing.refresh" | "instance.settings.update" | "instance.orgs.create" | "instance.users.manage";
+        Phase: [
+            number,
+            number,
+            number | null,
+            number,
+            number,
+            number,
+            number,
+            number,
+            number
+        ];
         /**
          * Placement
          * @description Where a resource runs: region, zone, network and subnet, each with provenance.
@@ -7469,6 +7755,8 @@ export interface components {
          *         waiting: Events waiting, for work from a queue.
          *         oldest_s: How long the oldest of them waits.
          *         cold_share: Share of requests that start a new environment.
+         *         busiest: The work of its busiest instance over that of an average one, where a balancer
+         *             doesn't share it evenly.
          *         changes: Times at which the wanted count changed: ``[time, before, after, metric]``.
          */
         PoolSeries: {
@@ -7495,6 +7783,8 @@ export interface components {
             oldest_s?: number[] | null;
             /** Cold Share */
             cold_share?: number[] | null;
+            /** Busiest */
+            busiest?: number[] | null;
             /**
              * Changes
              * @default []
@@ -8027,6 +8317,7 @@ export interface components {
          *         usd_per_million: That cost per million requests.
          *         unpriced: What the request uses that has a part with no known price, so the costs
          *             leave it out.
+         *         routes: Where the requests go and which rule sends them there, when the code says it.
          */
         RequestTrace: {
             /** Action */
@@ -8063,6 +8354,8 @@ export interface components {
             usd_per_million?: string | null;
             /** Unpriced */
             unpriced?: string[];
+            /** Routes */
+            routes?: components["schemas"]["RouteTrace"][];
         };
         /**
          * Resource
@@ -8333,6 +8626,122 @@ export interface components {
             policy?: string | null;
         };
         /**
+         * RouteLatency
+         * @description How long the requests take that go to one of an action's groups.
+         *
+         *     Attributes:
+         *         to: What handles them.
+         *         share: The part of the action's requests that goes there.
+         *         mean_ms: Their average; None when some limit on the way is over 100%.
+         *         p95_ms: 95% of them are faster.
+         *         is_copy: They are copies, whose answers nobody waits for.
+         *         limited_by: The limits over 100%.
+         */
+        RouteLatency: {
+            /** To */
+            to: string;
+            /** Share */
+            share: number;
+            /** Mean Ms */
+            mean_ms: number | null;
+            /** P95 Ms */
+            p95_ms: number | null;
+            /**
+             * Is Copy
+             * @default false
+             */
+            is_copy: boolean;
+            /**
+             * Limited By
+             * @default []
+             */
+            limited_by: string[];
+        };
+        /**
+         * RouteRule
+         * @description A rule that sent a request on.
+         *
+         *     Attributes:
+         *         source: The resource that has it.
+         *         label: Which of its rules, such as ``priority 10`` or ``default action``.
+         */
+        RouteRule: {
+            /** Source */
+            source: string;
+            /** Label */
+            label: string;
+        };
+        /**
+         * RouteSeries
+         * @description The requests of an action that go to one of its groups, over time.
+         *
+         *     Attributes:
+         *         to: What handles them.
+         *         is_copy: They are copies, whose answers nobody waits for.
+         *         attempts_per_s: How many come a second, retries included.
+         *         error_rate: Share of them that fail.
+         *         p95_ms: 95% of their answers are faster.
+         */
+        RouteSeries: {
+            /** To */
+            to: string;
+            /**
+             * Is Copy
+             * @default false
+             */
+            is_copy: boolean;
+            /** Attempts Per S */
+            attempts_per_s: number[];
+            /** Error Rate */
+            error_rate: number[];
+            /** P95 Ms */
+            p95_ms: number[];
+        };
+        /**
+         * RouteTrace
+         * @description One way that the requests of an action take, read from the rules in the code.
+         *
+         *     Attributes:
+         *         path: The addresses they pass, one list per hop.
+         *         at: The addresses that handle them.
+         *         share: The part of the action's requests; for copies, the part that is copied.
+         *         per_s_avg: Requests per second at average load.
+         *         rules: What sent them there, from the client inwards.
+         *         is_copy: They are copies of requests that another group answers.
+         *         standby: Nothing goes there until another group has no healthy instance.
+         *         answered: What the last balancer answers by itself, when no server is reached.
+         *         missing: Where the rule sends them when the code registers nothing there.
+         *         usd_per_month: Their part of the monthly cost of what they use.
+         */
+        RouteTrace: {
+            /** Path */
+            path: string[][];
+            /** At */
+            at: string[];
+            /** Share */
+            share: number;
+            /** Per S Avg */
+            per_s_avg: number;
+            /** Rules */
+            rules: components["schemas"]["RouteRule"][];
+            /**
+             * Is Copy
+             * @default false
+             */
+            is_copy: boolean;
+            /**
+             * Standby
+             * @default false
+             */
+            standby: boolean;
+            /** Answered */
+            answered?: string | null;
+            /** Missing */
+            missing?: string | null;
+            /** Usd Per Month */
+            usd_per_month?: string | null;
+        };
+        /**
          * RoutingResult
          * @description Where every operation went.
          *
@@ -8411,6 +8820,195 @@ export interface components {
         /** @enum {string} */
         SaturationMethod: "linear" | "bisection";
         /**
+         * ScaleEvent
+         * @description One change of a count, or something that took instances away.
+         *
+         *     Attributes:
+         *         at_s: When it is decided.
+         *         before: The count wanted before.
+         *         after: The count wanted after.
+         *         reason: What made it change.
+         *         text: The reason in words: ``CPU 84% over 60%``.
+         *         metric: The metric of a rule.
+         *         value: What it read.
+         *         target: What it is compared with.
+         *         done_s: When the last new instance serves, or the last leaving one is gone; None when the
+         *             load ends before that.
+         *         at_most: Whether the count is now the most it may be.
+         *         usd_per_hour: What the change adds to the cost of an hour; negative for a saving, None
+         *             where one of them has no price of its own.
+         */
+        ScaleEvent: {
+            /** At S */
+            at_s: number;
+            /** Before */
+            before: number;
+            /** After */
+            after: number;
+            reason: components["schemas"]["ScaleReason"];
+            /** Text */
+            text: string;
+            /** Metric */
+            metric?: string | null;
+            /** Value */
+            value?: number | null;
+            /** Target */
+            target?: number | null;
+            /** Done S */
+            done_s?: number | null;
+            /**
+             * At Most
+             * @default false
+             */
+            at_most: boolean;
+            /** Usd Per Hour */
+            usd_per_hour?: string | null;
+        };
+        /** @enum {string} */
+        ScaleReason: "rule" | "plan" | "forecast" | "work" | "idle" | "room" | "load" | "interrupt" | "failure" | "back";
+        /**
+         * ScaleTrack
+         * @description One part that scales, through a played load.
+         *
+         *     Attributes:
+         *         address: The resource, or the group it stands for.
+         *         members: The resources, when there are several.
+         *         unit: What is counted.
+         *         by: What changes the count.
+         *         phases: How many there are from one moment on, a row per change: the time in seconds, the
+         *             fewest and the most (None without a limit), and the counts that are ready, starting,
+         *             draining (finishing their requests), waiting for a place, prepared in a warm pool, and
+         *             there but not working.
+         *         events: The changes, in time order.
+         *         usd_per_hour: What one of them costs an hour, where each has its own price.
+         */
+        ScaleTrack: {
+            /** Address */
+            address: string;
+            /**
+             * Members
+             * @default []
+             */
+            members: string[];
+            /**
+             * Unit
+             * @default instances
+             */
+            unit: string;
+            /** By */
+            by: string;
+            /**
+             * Phases
+             * @default []
+             */
+            phases: components["schemas"]["Phase"][];
+            /**
+             * Events
+             * @default []
+             */
+            events: components["schemas"]["ScaleEvent"][];
+            /** Usd Per Hour */
+            usd_per_hour?: string | null;
+        };
+        /**
+         * Scales
+         * @description How one part scales, at rest.
+         *
+         *     Attributes:
+         *         address: The resource, or the group it stands for.
+         *         members: The resources, when there are several.
+         *         unit: What is counted: ``instances``, ``pods``, ``nodes``, ``tasks`` or another word.
+         *         by: What changes the count, such as ``target tracking`` or ``Karpenter``.
+         *         now: How many there are at the average load, where that is known.
+         *         low: The fewest.
+         *         high: The most; None when nothing limits it.
+         *         triggers: What makes the count change.
+         *         warm: Instances kept prepared beside the running ones.
+         *         spot: The share that the provider may take back.
+         *         to_zero: Whether it goes to none when there is nothing to do.
+         *         runs_on: The node pools its pods run on.
+         *         usd_per_month: What one of them costs a month, where each has its own price.
+         *         unread: What else changes it and can't be followed, each with the reason.
+         */
+        Scales: {
+            /** Address */
+            address: string;
+            /**
+             * Members
+             * @default []
+             */
+            members: string[];
+            /**
+             * Unit
+             * @default instances
+             */
+            unit: string;
+            /** By */
+            by: string;
+            /** Now */
+            now?: number | null;
+            /** Low */
+            low: number;
+            /** High */
+            high?: number | null;
+            /**
+             * Triggers
+             * @default []
+             */
+            triggers: components["schemas"]["Trigger"][];
+            /**
+             * Warm
+             * @default 0
+             */
+            warm: number;
+            /**
+             * Spot
+             * @default 0
+             */
+            spot: number;
+            /**
+             * To Zero
+             * @default false
+             */
+            to_zero: boolean;
+            /**
+             * Runs On
+             * @default []
+             */
+            runs_on: string[];
+            /** Usd Per Month */
+            usd_per_month?: string | null;
+            /**
+             * Unread
+             * @default []
+             */
+            unread: string[];
+        };
+        /**
+         * ScalingChange
+         * @description How one part scales on both sides, where that differs.
+         *
+         *     Attributes:
+         *         address: The part.
+         *         label: Its short name, for people.
+         *         text: What differs: ``most 4 to 12 instances``.
+         *         before: How it scaled; ``None`` when it did not.
+         *         after: How it scales; ``None`` when it does not any more.
+         *         usd_at_most: What the change adds to a month in which it always has the most it may have;
+         *             ``None`` when that is not known, or the part is only on one side.
+         */
+        ScalingChange: {
+            /** Address */
+            address: string;
+            /** Label */
+            label: string;
+            /** Text */
+            text: string;
+            before?: components["schemas"]["Scales"] | null;
+            after?: components["schemas"]["Scales"] | null;
+            usd_at_most?: components["schemas"]["Money"] | null;
+        };
+        /**
          * ScanContentOut
          * @description What a scan holds, as the agent that pushed it sent it.
          */
@@ -8435,6 +9033,16 @@ export interface components {
              * @default 0
              */
             resources: number;
+        };
+        /**
+         * ScanEnvironmentsOut
+         * @description The environments the code of a scan has values for.
+         */
+        ScanEnvironmentsOut: {
+            /** Environment */
+            environment: string | null;
+            /** Environments */
+            environments: components["schemas"]["Environment"][];
         };
         /**
          * ScanFilesOut
@@ -8508,6 +9116,8 @@ export interface components {
             web_url?: string | null;
             /** Short Id */
             short_id: string | null;
+            /** Environment */
+            environment?: string | null;
             /** Message */
             message: string | null;
             /** Branch */
@@ -8559,6 +9169,8 @@ export interface components {
             deleted?: string[];
             /** Name */
             name?: string | null;
+            /** Environment */
+            environment?: string | null;
         };
         /**
          * ScanSource
@@ -9134,6 +9746,7 @@ export interface components {
             /** Deployment */
             deployment?: string | null;
         };
+        Start: string;
         /**
          * StateStore
          * @description Where a Terraform root keeps its state, or the state of another root it reads.
@@ -9305,6 +9918,11 @@ export interface components {
              * @default []
              */
             access: components["schemas"]["PathCheck"][];
+            /**
+             * Scaling
+             * @default []
+             */
+            scaling: components["schemas"]["Scales"][];
             /** Notes */
             notes: string[];
             /**
@@ -9521,6 +10139,8 @@ export interface components {
          *         cost: The cost over the same time, when prices are known.
          *         assumptions: The figures used that the code does not say.
          *         gaps: ``[address, limit, reason]`` for what could not be assessed.
+         *         scaling: Every part that can scale: where its instances are over the time, and each change
+         *             with its reason and what it costs.
          */
         Timeline: {
             profile: components["schemas"]["ProfileInfo"];
@@ -9556,6 +10176,11 @@ export interface components {
                 string,
                 string
             ][];
+            /**
+             * Scaling
+             * @default []
+             */
+            scaling: components["schemas"]["ScaleTrack"][];
         };
         /**
          * TimelineSummary
@@ -9709,6 +10334,29 @@ export interface components {
             /** After Per S */
             after_per_s: number | null;
         };
+        /**
+         * Trigger
+         * @description One thing that changes the count.
+         *
+         *     Attributes:
+         *         kind: ``rule`` (a metric), ``plan`` (the clock), ``forecast``, ``room`` (pods without a
+         *             node) or ``load`` (the platform follows the load by itself).
+         *         text: What it is, in a few words: ``CPU over 60%``.
+         *         metric: The metric of a rule.
+         *         target: The figure it is kept at, or the first step above which instances are added.
+         *         source: The resource it comes from.
+         */
+        Trigger: {
+            kind: components["schemas"]["ScaleReason"];
+            /** Text */
+            text: string;
+            /** Metric */
+            metric?: string | null;
+            /** Target */
+            target?: number | null;
+            /** Source */
+            source?: string | null;
+        };
         /** @enum {string} */
         Unavailable: "instance_off" | "not_configured" | "org_off" | "agent_key";
         /**
@@ -9834,11 +10482,15 @@ export interface components {
          *         dimension: The capacity dimension.
          *         demand: The demand figure from routing.
          *         capacity: The capacity found, or None when the pair is not assessable.
-         *         util_avg: Utilisation at average load; None when not assessable or unbounded.
-         *         util_peak: Utilisation at peak load; None when not assessable or unbounded.
+         *         util_avg: Utilisation at average load, with the instances its scaling has then; None when
+         *             not assessable or unbounded.
+         *         util_peak: The same at peak load.
          *         band: ``low``, ``mid``, ``high`` or ``not_assessable``.
          *         reason: Why the pair is not assessable, or why utilisation is unbounded.
          *         trace_id: The trace node of the peak utilisation, when there is a capacity.
+         *         instances: The instances, or the units of a table, that its scaling has at the peak; None
+         *             when these are as many as it starts with.
+         *         util_at_start: Utilisation at peak load if it stayed at the number it starts with.
          */
         Utilisation: {
             /** Address */
@@ -9856,6 +10508,34 @@ export interface components {
             reason?: string | null;
             /** Trace Id */
             trace_id?: string | null;
+            /** Instances */
+            instances?: number | null;
+            /** Util At Start */
+            util_at_start?: number | null;
+        };
+        /**
+         * ValueSet
+         * @description A setting of the system's size that an environment's values change.
+         *
+         *     Attributes:
+         *         address: The resource, or what a value file adds.
+         *         attribute: The setting, such as ``max_size``; ``count`` for the number of instances and
+         *             ``None`` for a resource that is only there with these values.
+         *         value: What the values make it.
+         *         now: What it is as the stack was read; ``None`` when that is not known.
+         *         scales: The resource whose number of instances it is about, when that is another one.
+         */
+        ValueSet: {
+            /** Address */
+            address: string;
+            /** Attribute */
+            attribute?: string | null;
+            /** Value */
+            value?: string | null;
+            /** Now */
+            now?: string | null;
+            /** Scales */
+            scales?: string | null;
         };
         /**
          * WaitingPods
@@ -13280,6 +13960,8 @@ export interface operations {
                 parent?: string | null;
                 /** @description Start a history of its own on a new ``branch``. */
                 new_history?: boolean;
+                /** @description The environment to read the code for, such as prod. */
+                environment?: string | null;
             };
             header?: never;
             path: {
@@ -13297,6 +13979,7 @@ export interface operations {
                     message?: string;
                     parent?: string;
                     new_history?: boolean;
+                    environment?: string;
                 };
             };
         };
@@ -13339,6 +14022,86 @@ export interface operations {
             };
             /** @description ``parent`` is not the branch's newest scan (``not_latest``) */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The archive is too large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not a zip */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    upload_environments_api_v1_projects__project_id__scans_environments_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/zip": string;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FoundEnvironmentOut"][];
+                };
+            };
+            /** @description Not signed in, or the credentials are not valid */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Signed in, but not allowed to do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The object does not exist or you cannot see it */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -13659,6 +14422,64 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ScanOut"];
+                };
+            };
+            /** @description Not signed in, or the credentials are not valid */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Signed in, but not allowed to do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The object does not exist or you cannot see it */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    scan_environments_api_v1_scans__scan_id__environments_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scan_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScanEnvironmentsOut"];
                 };
             };
             /** @description Not signed in, or the credentials are not valid */

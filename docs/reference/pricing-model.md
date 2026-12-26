@@ -108,7 +108,7 @@ not per resource: Stackweight sums the line items on one price before it runs th
 | S3 requests | PUT, COPY, POST, LIST and GET per 1,000 | Transfer to CloudFront is free. |
 | SQS | requests per million; each 64 KB of payload is one request | First 1 million requests per month free. |
 | CloudWatch Logs | GB ingested (Standard or Infrequent Access class), Logs Insights GB scanned | 5 GB per month free across ingestion, storage and scans. Vended logs are tiered. |
-| Lambda | requests per million and GB-seconds | 1 million requests and 400,000 GB-seconds per month free. Arm costs less. |
+| Lambda | requests per million and GB-seconds | 1 million requests and 400,000 GB-seconds per month free, but not for a function with provisioned concurrency. Arm costs less. |
 | DynamoDB | on-demand read and write request units, or provisioned capacity hours | One read unit covers 4 KB strongly consistent (half for eventually consistent); one write unit covers 1 KB. 25 GB storage free. |
 | KMS | requests per 10,000 | 20,000 requests per month free. Requests with elliptic curve and large RSA keys cost five times as much and have no free part. |
 | Route 53 | queries per million | |

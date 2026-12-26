@@ -22,10 +22,10 @@ export function LoadTable({ dimensions, selected, onSelect }: LoadTableProps) {
           <th scope="col" className="py-1 text-right font-medium">
             Peak
           </th>
-          <th scope="col" className="py-1 text-right font-medium">
+          <th scope="col" className="py-1 pl-3 text-right font-medium">
             Capacity
           </th>
-          <th scope="col" className="w-[38%] py-1 pl-3 font-medium">
+          <th scope="col" className="w-[34%] py-1 pl-3 font-medium">
             Load
           </th>
         </tr>
@@ -49,7 +49,7 @@ export function LoadTable({ dimensions, selected, onSelect }: LoadTableProps) {
               </button>
             </th>
             <td className="fig py-2.5 text-right">{count(d.demand_peak)}</td>
-            <td className="fig py-2.5 text-right text-ink-3">
+            <td className="fig py-2.5 pl-3 text-right text-ink-3">
               {d.capacity === null ? "n/a" : count(d.capacity)}
             </td>
             <td className="py-2.5 pl-3">

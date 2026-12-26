@@ -3,17 +3,32 @@
 import { useRouter } from "next/navigation";
 import { useCallback, useMemo, useState } from "react";
 import { Delta, Mark } from "@/components/history/parts";
+import { Rack } from "@/components/scaling/Rack";
 import { QueryState } from "@/components/ui/QueryState";
 import { Tabs } from "@/components/ui/Tabs";
 import { useDiagramChange } from "@/lib/api/hooks/history";
 import type { Change, DiagramChange } from "@/lib/api/types";
 import { delta, dollars, listed } from "@/lib/history/format";
+import type { Rack as RackState } from "@/lib/scaling";
 import type { Side } from "@/lib/history/sides";
 import type { EdgeFace, NodeFace } from "./context";
 import { ChangeCanvas } from "./ChangeCanvas";
 import { kindOf, resourceDelta } from "./ResourcesTab";
 
 type View = "before" | "both" | "after";
+
+const LEGEND: RackState = {
+  unit: "instances",
+  ready: 2,
+  starting: 0,
+  draining: 0,
+  waiting: 0,
+  warm: 0,
+  failed: 0,
+  low: 1,
+  high: 4,
+  change: null,
+};
 
 /** Deployments by cloud, for the frames: "photos" on the Azure one. */
 export function byCloud(d: DiagramChange): Record<string, string> {
@@ -91,6 +106,11 @@ export function DiagramTab({
               {{ load: "Load", price: "Provider price", priced: "First price" }[k]}
             </span>
           ))}
+        {change.scaling?.length ? (
+          <span>
+            <Rack rack={LEGEND} /> Scales differently, now up to this many
+          </span>
+        ) : null}
         <span>Red costs more, green costs less</span>
       </div>
     </section>
@@ -139,11 +159,12 @@ function Drawn({
               limit: null,
               was: null,
               fixes: [],
+              scaling: change.scaling?.find((s) => s.address === r.address) ?? null,
             },
           ];
         }),
       ),
-    [diagram, kinds, view],
+    [diagram, kinds, view, change.scaling],
   );
   const edgeFaces = useMemo(
     () =>
@@ -186,7 +207,8 @@ function Drawn({
         same: "unchanged",
       }[f?.kind ?? "same"];
       const d = c ? resourceDelta(c) : null;
-      return `${labels.get(a) ?? a}, ${said}, ${dollars(c?.status === "removed" ? c.before_usd : c?.after_usd)}${d ? `, ${delta(d).text}` : ""}`;
+      const scaling = f?.scaling ? `, ${f.scaling.text}` : "";
+      return `${labels.get(a) ?? a}, ${said}, ${dollars(c?.status === "removed" ? c.before_usd : c?.after_usd)}${d ? `, ${delta(d).text}` : ""}${scaling}`;
     },
     [diagram, faces, labels],
   );

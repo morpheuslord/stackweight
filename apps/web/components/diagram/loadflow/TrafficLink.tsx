@@ -2,6 +2,7 @@
 
 import { EdgeLabelRenderer, type Edge, type EdgeProps } from "@xyflow/react";
 import { cn } from "@/lib/cn";
+import { percent } from "@/lib/format";
 import {
   labelPoint,
   linkEnds,
@@ -46,7 +47,8 @@ export function TrafficLink({ id, data }: EdgeProps<TrafficFlowEdge>) {
         : link.width;
   const data_ = link.kind === "data";
   const opacity = dim ? 0.06 : on ? 0.42 : data_ ? 0.55 : 0.2;
-  const label = labelled.has(link.id) && !dim ? linkLabel(link, value) : null;
+  const share = link.divided === null || traced ? "" : ` · ${percent(link.divided)}`;
+  const label = labelled.has(link.id) && !dim ? `${linkLabel(link, value)}${share}` : null;
   const mid = labelPoint(ends.from, ends.to);
   return (
     <>
@@ -67,6 +69,7 @@ export function TrafficLink({ id, data }: EdgeProps<TrafficFlowEdge>) {
         <title>
           {`${linkLabel(link)} ${link.operations.join(", ")}`}
           {traced && on ? `, ${linkLabel(link, value)} from ${traced}` : ""}
+          {link.rules.length ? `. ${link.rules.join("; ")}` : ""}
         </title>
       </path>
       {on && animate && !data_ ? (

@@ -45,6 +45,11 @@ _LISTS: Final = {
 }
 """Blocks that repeat, and the name of the list they make."""
 
+_SINGLE: Final = frozenset(
+    {("port", "service"), ("metric", "pods"), ("metric", "object"), ("metric", "external")}
+)
+"""Blocks of those names that are one object inside these parents."""
+
 _REQUIRED: Final = "required_during_scheduling_ignored_during_execution"
 _RENAMED: Final = {"storage_provisioner": "provisioner", "cluster_ip": "clusterIP"}
 _HOLDERS: Final = frozenset({"kubernetes_manifest", "kubectl_manifest"})
@@ -71,8 +76,10 @@ def _object(block: Mapping[str, Any], parent: str, depth: int) -> dict[str, Any]
         items = [_object(v, key, depth + 1) for v in value if isinstance(v, Mapping)]
         if key == _REQUIRED and parent in ("pod_affinity", "pod_anti_affinity"):
             out[name] = items
-        elif key in _LISTS and not (key == "port" and parent == "service"):
+        elif key in _LISTS and (key, parent) not in _SINGLE:
             out[_LISTS[key]] = items
+        elif key == "policy" and parent in ("scale_up", "scale_down"):
+            out["policies"] = items
         else:
             out[name] = items[0]
     return out

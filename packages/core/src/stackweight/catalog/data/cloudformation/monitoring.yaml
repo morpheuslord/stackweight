@@ -44,6 +44,10 @@ types:
       namespace: Namespace
       period: {from: Period, as: number}
       evaluation_periods: {from: EvaluationPeriods, as: number}
+      datapoints_to_alarm: {from: DatapointsToAlarm, as: number}
+      comparison_operator: ComparisonOperator
+      statistic: Statistic
+      extended_statistic: ExtendedStatistic
       threshold: {from: Threshold, as: number}
       alarm_actions: AlarmActions
       metric_query:
@@ -51,6 +55,7 @@ types:
         object:
           id: Id
           expression: Expression
+          return_data: {from: ReturnData, as: bool}
           period: {from: [Period, MetricStat.Period], as: number}
           metric:
             object:

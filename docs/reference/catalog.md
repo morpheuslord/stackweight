@@ -214,6 +214,7 @@ components:
 | `optional_usage_keys` | Usage figures the expressions may read with `has()`; a missing one does not leave the component unpriced |
 | `skip_without_usage` | Leave the component out when one of its `usage_keys` has no figure. For a feature most people do not use; the default shows the missing figure |
 | `when` | CEL; the component is skipped when it is false |
+| `without_allowance` | CEL; where it is true, no free allowance covers the component |
 | `bundle` | For a price that covers several units of an account, such as Google Cloud's first five forwarding rules: `charged`, `covers` and the `beyond` filters of each unit after them |
 | `price` | How to find the unit price, see below |
 | `filters_checked` | The day the filters were checked against a live price list |

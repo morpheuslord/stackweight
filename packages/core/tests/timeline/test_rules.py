@@ -139,7 +139,8 @@ def test_ecs_and_table_scaling_need_their_own_dimension() -> None:
         ([{"kind": "cpu_average", "value": 0.5}], ("cpu", 200)),
         ([{"kind": "memory_utilization", "value": 70}], ("memory", 70)),
         ([{"kind": "pods", "name": "http_requests", "value": 100}], ("requests", 100)),
-        ([{"kind": "external", "name": "queue_depth", "value": 5}], None),
+        ([{"kind": "external", "name": "queue_depth", "value": 5}], ("queue", 5)),
+        ([{"kind": "external", "name": "sun_height", "value": 5}], None),
     ],
 )
 def test_a_pod_autoscaler_is_read_from_the_workload(
@@ -154,10 +155,11 @@ def test_a_pod_autoscaler_is_read_from_the_workload(
     }
     workload = resource("kubernetes_deployment.web", attrs=attributes)
     found = scaling_of(workload.address, Links(graph_of(workload)))
-    if expected is None:
-        assert found is None
-        return
     assert found is not None
+    if expected is None:
+        assert not found.acts, "a metric nobody can read gets no other rule in its place"
+        assert "sun_height" in found.unread[0].why
+        return
     assert (found.min, found.max, found.period, found.window_in) == (3, 30, 15, 300)
     assert (found.metric, found.target) == expected
 

@@ -1,0 +1,43 @@
+- hosts: localhost
+  tasks:
+    - amazon.aws.ec2_instance:
+        name: blue
+        instance_type: m5.large
+        region: eu-west-1
+        exact_count: 2
+      register: blue
+    - amazon.aws.ec2_instance:
+        name: green
+        instance_type: m5.xlarge
+        region: eu-west-1
+      register: green
+    - community.aws.elb_target_group:
+        name: blue
+        protocol: http
+        port: 80
+        region: eu-west-1
+        targets: [{Id: "{{ blue.instance_ids[0] }}", Port: 80}, {Id: "{{ blue.instance_ids[1] }}", Port: 80}]
+      register: tgb
+    - community.aws.elb_target_group:
+        name: green
+        protocol: http
+        port: 80
+        region: eu-west-1
+        targets: [{Id: "{{ green.instance_ids[0] }}", Port: 80}]
+      register: tgg
+    - amazon.aws.elb_application_lb:
+        name: main
+        region: eu-west-1
+        listeners:
+          - Protocol: HTTPS
+            Port: 443
+            DefaultActions: [{Type: forward, TargetGroupName: blue}]
+            Rules:
+              - Conditions: [{Field: path-pattern, Values: ["/api/*"]}]
+                Priority: "5"
+                Actions:
+                  - Type: forward
+                    ForwardConfig: {TargetGroups: [{TargetGroupArn: "{{ tgb.target_group_arn }}", Weight: 3}, {TargetGroupArn: "{{ tgg.target_group_arn }}", Weight: 1}]}
+              - Conditions: [{Field: path-pattern, Values: ["/g"]}]
+                Priority: "6"
+                Actions: [{Type: forward, TargetGroupName: green}]

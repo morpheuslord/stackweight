@@ -323,6 +323,10 @@ export interface DimensionLoad {
   demand_peak: number;
   capacity: number | null;
   utilisation: number | null;
+  /** The count that scaling has at the peak, when it is more than the part starts with. */
+  instances?: number | null;
+  /** Utilisation at the peak with the count it starts with, when scaling adds some. */
+  at_start?: number | null;
   benchmark: Benchmark | null;
   /** Why utilisation cannot be assessed, when it cannot. */
   reason: string | null;
@@ -332,7 +336,10 @@ export interface DimensionLoad {
 export interface ResourceLoad {
   address: string;
   dimensions: DimensionLoad[];
-  /** Highest utilisation at peak across dimensions, null when none is assessable. */
+  /**
+   * Highest utilisation at peak across dimensions, null when none is assessable. A part that
+   * scales has the instances that its scaling adds by then.
+   */
   peak_utilisation: number | null;
 }
 
@@ -462,6 +469,28 @@ export interface RequestPath {
   per_million: number | null;
   /** What it uses that has a part with no known price: the costs leave it out. */
   unpriced: string[];
+  /** Where the rules in the code send it, when they decide that; absent in older results. */
+  routes?: RequestRoute[];
+}
+
+/** One of the groups that handle an action's requests, and the rules that send them there. */
+export interface RequestRoute {
+  path: string[][];
+  at: string[];
+  /** The part of the requests that goes there, 0 to 1. */
+  share: number;
+  per_second: number;
+  /** What sent the request on, outermost first. */
+  rules: { source: string; label: string }[];
+  /** They are copies, whose answers nobody waits for. */
+  is_copy: boolean;
+  /** It only gets requests when another group fails. */
+  standby: boolean;
+  /** What a balancer answers by itself instead of a group. */
+  answered: string | null;
+  /** Where the requests should go, when nothing in the code is there. */
+  missing: string | null;
+  monthly: number | null;
 }
 
 /** What moves from one platform to another in a month, and what it costs on both sides. */
@@ -494,12 +523,25 @@ export interface LoadResult {
   platforms: PlatformTraffic[];
   /** How long each action takes to answer, at average load and at peak. */
   latency?: Schema<"ActionLatency">[];
+  /** Shares that a relation's hop takes from a balancer's rule. */
+  hop_shares?: Schema<"HopShare">[];
+  /** How the requests of each group behind a balancer reach its instances. */
+  balancing?: Schema<"HandedOut">[];
 }
 
 /** The load played over time: what breaks, when, why, and what that time costs. */
 export type Timeline = Schema<"Timeline">;
 export type LoadFinding = Schema<"LoadFinding">;
 export type LoadFixAdvice = Schema<"Fix">;
+/** How one part scales, before any load is played. */
+export type Scales = Schema<"Scales">;
+/** One part that scales, through a played load. */
+export type ScaleTrack = Schema<"ScaleTrack">;
+export type ScaleEvent = Schema<"ScaleEvent">;
+/** How the requests of one group reach its instances. */
+export type HandedOut = Schema<"HandedOut">;
+/** How one part scales in two versions, where that differs. */
+export type ScalingChange = Schema<"ScalingChange">;
 
 export interface Evaluation {
   id: string;
@@ -519,6 +561,8 @@ export interface Evaluation {
   access: PathCheck[];
   /** Null or missing when neither the scenario nor the definition says how the load changes. */
   timeline?: Timeline | null;
+  /** Every part that can scale; missing in results from before 1.0.2. */
+  scaling?: Scales[];
 }
 
 /* ---------- Class suggestion ---------- */
@@ -721,6 +765,8 @@ export interface ScanSummary extends ScanPlace {
    */
   first_bottleneck: { label: string; at: string; util?: number | null } | null;
   error: string | null;
+  /** The environment its code was read for; null when nobody picked one. */
+  environment?: string | null;
   created_at: string;
   created_by: string;
 }
@@ -749,7 +795,14 @@ export interface ScanRevision {
   changes: { path: string; content: string }[];
   deleted: string[];
   name: string | null;
+  /** Read the files for another environment; "" for none, left out for the scan's own. */
+  environment?: string;
 }
+
+/** An environment the code has values for, and what they would change about its size. */
+export type Environment = Schema<"Environment">;
+export type FoundEnvironment = Schema<"FoundEnvironmentOut">;
+export type ScanEnvironments = Schema<"ScanEnvironmentsOut">;
 
 /** Upload retention, discounts and commitments (``projects.settings`` on the server). */
 export type ProjectSettings = Schema<"ProjectSettings">;

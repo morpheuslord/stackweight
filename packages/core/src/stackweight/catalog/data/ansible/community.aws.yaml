@@ -5,8 +5,8 @@ docs: https://docs.ansible.com/ansible/latest/collections/community/aws/index.ht
 module_defaults_groups: [aws]
 free: # no price of their own, and nothing in the graph to show for them
   [
-    acm_certificate, autoscaling_policy, ec2_launch_template, ec2_placement_group, ec2_vpc_nacl,
-    ecs_attribute, ecs_taskdefinition, elasticache_parameter_group, iam_saml_federation,
+    acm_certificate, ec2_placement_group, ec2_vpc_nacl,
+    ecs_attribute, elasticache_parameter_group, iam_saml_federation,
     iam_server_certificate, s3_cors, s3_logging, s3_sync, s3_website, ses_identity,
     ses_identity_policy, ses_rule_set,
   ]
@@ -21,7 +21,10 @@ modules:
       port: port
       vpc_id: vpc_id
       target_type: target_type
-      health_check: "{{ {'path': args.health_check_path, 'protocol': args.health_check_protocol | default(args.protocol | default('HTTP'))} if args.health_check_path is defined else omit }}"
+      health_check: "{{ {'path': args.health_check_path | default('/'), 'protocol': args.health_check_protocol | default(args.protocol | default('HTTP')), 'interval': args.health_check_interval | default(none), 'timeout': args.health_check_timeout | default(none), 'healthy_threshold': args.healthy_threshold_count | default(none), 'unhealthy_threshold': args.unhealthy_threshold_count | default(none)} if args.health_check_path is defined or args.health_check_interval is defined else omit }}"
+      load_balancing_algorithm_type: load_balancing_algorithm_type
+      deregistration_delay: deregistration_delay_timeout
+      stickiness: "{{ {'enabled': args.stickiness_enabled, 'type': args.stickiness_type | default('lb_cookie'), 'cookie_duration': args.stickiness_lb_cookie_duration | default(args.stickiness_app_cookie_duration | default(86400))} if args.stickiness_enabled is defined else omit }}"
     skip_when: {state: [absent]}
     placement:
       region: [region, aws_region, ec2_region]
@@ -40,6 +43,7 @@ modules:
       enabled: enabled
       origin: origins
       default_cache_behavior: default_cache_behavior
+      cache_behaviors: cache_behaviors  # in its own shape, so under its own name
       price_class: price_class
       aliases: aliases
     skip_when: {state: [absent]}
@@ -158,3 +162,155 @@ modules:
       subnet: [subnets]
     references:
       - {arg: cluster_name, type: aws_eks_cluster}
+  community.aws.ec2_launch_template:
+    docs: https://docs.ansible.com/ansible/latest/collections/community/aws/ec2_launch_template_module.html
+    type: aws_launch_template
+    name_from: [template_name]
+    attributes:
+      name: template_name
+      instance_type: instance_type
+      image_id: image_id
+      monitoring: {shape: block, arg: monitoring}
+      block_device_mappings: block_device_mappings
+      credit_specification: {shape: block, arg: credit_specification}
+      instance_market_options: {shape: block, arg: instance_market_options}
+      user_data: user_data
+      tags: tags
+    skip_when: {state: [absent]}
+    placement:
+      region: [region, aws_region, ec2_region]
+  community.aws.autoscaling_policy:
+    docs: https://docs.ansible.com/ansible/latest/collections/community/aws/autoscaling_policy_module.html
+    type: aws_autoscaling_policy
+    name_from: [name]
+    attributes:
+      name: name
+      autoscaling_group_name: asg_name
+      policy_type: "{{ args.policy_type | default('SimpleScaling') }}"
+      adjustment_type: adjustment_type
+      scaling_adjustment: scaling_adjustment
+      min_adjustment_magnitude: min_adjustment_step
+      cooldown: cooldown
+      estimated_instance_warmup: estimated_instance_warmup
+      # The module calls the bounds of a step lower_bound and upper_bound.
+      metric_aggregation_type: metric_aggregation
+      step_adjustment: {shape: scaling_steps, arg: step_adjustments}
+      target_tracking_configuration: {shape: target_tracking, arg: target_tracking_config}
+    skip_when: {state: [absent]}
+    placement:
+      region: [region, aws_region, ec2_region]
+    references:
+      - {arg: asg_name, type: aws_autoscaling_group, attribute: autoscaling_group_name}
+  community.aws.autoscaling_scheduled_action:
+    docs: https://docs.ansible.com/ansible/latest/collections/community/aws/autoscaling_scheduled_action_module.html
+    type: aws_autoscaling_schedule
+    name_from: [scheduled_action_name]
+    attributes:
+      scheduled_action_name: scheduled_action_name
+      autoscaling_group_name: autoscaling_group_name
+      recurrence: recurrence
+      start_time: start_time
+      end_time: end_time
+      time_zone: time_zone
+      min_size: min_size
+      max_size: max_size
+      desired_capacity: desired_capacity
+    skip_when: {state: [absent]}
+    placement:
+      region: [region, aws_region, ec2_region]
+    references:
+      - {arg: autoscaling_group_name, type: aws_autoscaling_group, attribute: autoscaling_group_name}
+  community.aws.application_autoscaling_policy:
+    docs: https://docs.ansible.com/ansible/latest/collections/community/aws/application_autoscaling_policy_module.html
+    type: aws_appautoscaling_policy
+    name_from: [policy_name]
+    attributes:
+      name: policy_name
+      policy_type: policy_type
+      service_namespace: service_namespace
+      resource_id: resource_id
+      scalable_dimension: scalable_dimension
+      step_scaling_policy_configuration: {shape: application_scaling, arg: step_scaling_policy_configuration}
+      target_tracking_scaling_policy_configuration: {shape: application_scaling, arg: target_tracking_scaling_policy_configuration}
+    skip_when: {state: [absent]}
+    placement:
+      region: [region, aws_region, ec2_region]
+    children:
+      # The module registers what is scaled, with its bounds, before it makes the policy.
+      - type: aws_appautoscaling_target
+        each: "{{ [args] if args.minimum_tasks is defined or args.maximum_tasks is defined else [] }}"
+        attributes:
+          service_namespace: service_namespace
+          resource_id: resource_id
+          scalable_dimension: scalable_dimension
+          min_capacity: minimum_tasks
+          max_capacity: maximum_tasks
+  community.aws.dynamodb_table:
+    docs: https://docs.ansible.com/ansible/latest/collections/community/aws/dynamodb_table_module.html
+    type: aws_dynamodb_table
+    name_from: [name]
+    attributes:
+      name: name
+      # The module's own defaults: provisioned, one unit each way.
+      billing_mode: "{{ args.billing_mode | default('PROVISIONED') }}"
+      read_capacity: "{{ omit if args.billing_mode | default('PROVISIONED') == 'PAY_PER_REQUEST' else args.read_capacity | default(1) }}"
+      write_capacity: "{{ omit if args.billing_mode | default('PROVISIONED') == 'PAY_PER_REQUEST' else args.write_capacity | default(1) }}"
+      hash_key: hash_key_name
+      range_key: range_key_name
+      table_class: table_class
+    skip_when: {state: [absent]}
+    placement:
+      region: [region, aws_region, ec2_region]
+  community.aws.ecs_cluster:
+    docs: https://docs.ansible.com/ansible/latest/collections/community/aws/ecs_cluster_module.html
+    type: aws_ecs_cluster
+    name_from: [name]
+    attributes:
+      name: name
+    skip_when: {state: [absent]}
+    placement:
+      region: [region, aws_region, ec2_region]
+    children:
+      - type: aws_ecs_cluster_capacity_providers
+        each: "{{ [args] if args.capacity_providers is defined else [] }}"
+        link: cluster_name
+        attributes:
+          capacity_providers: capacity_providers
+          default_capacity_provider_strategy: capacity_provider_strategy
+  community.aws.ecs_service:
+    docs: https://docs.ansible.com/ansible/latest/collections/community/aws/ecs_service_module.html
+    type: aws_ecs_service
+    name_from: [name, service]
+    attributes:
+      name: [name, service]
+      cluster: cluster
+      task_definition: task_definition
+      desired_count: desired_count
+      launch_type: launch_type
+      platform_version: platform_version
+      scheduling_strategy: scheduling_strategy
+      capacity_provider_strategy: capacity_provider_strategy
+      health_check_grace_period_seconds: health_check_grace_period_seconds
+      network_configuration: {shape: block, arg: network_configuration}
+      load_balancer: {shape: application_scaling, arg: load_balancers}
+    skip_when: {state: [absent]}
+    placement:
+      region: [region, aws_region, ec2_region]
+    references:
+      - {arg: cluster, type: aws_ecs_cluster}
+      - {arg: task_definition, type: aws_ecs_task_definition}
+  community.aws.ecs_taskdefinition:
+    docs: https://docs.ansible.com/ansible/latest/collections/community/aws/ecs_taskdefinition_module.html
+    type: aws_ecs_task_definition
+    name_from: [family]
+    attributes:
+      family: family
+      cpu: cpu
+      memory: memory
+      network_mode: "{{ args.network_mode | default('bridge') }}"
+      requires_compatibilities: "{{ [args.launch_type] if args.launch_type is defined else omit }}"
+      container_definitions: {shape: containers_text, arg: containers}
+      runtime_platform: "{{ [{'operating_system_family': args.runtime_platform.operatingSystemFamily | default('LINUX'), 'cpu_architecture': args.runtime_platform.cpuArchitecture | default('X86_64')}] if args.runtime_platform is defined else omit }}"
+    skip_when: {state: [absent]}
+    placement:
+      region: [region, aws_region, ec2_region]

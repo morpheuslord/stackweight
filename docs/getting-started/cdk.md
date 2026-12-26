@@ -130,7 +130,7 @@ Could save 143.20 USD per month: CloudFront Business flat-rate plan for cdk.aws_
 Not priced:
   ...
 
-Bottlenecks (10 of 10, by peak use):
+Bottlenecks (10 of 10, the first to be full on top):
 RANK  RESOURCE                                     DIMENSION          PEAK USE  SATURATION SCALE
    1  cdk.aws_instance.ShopApp/Api/Server0         cpu_ms_per_s          21.7%             4.61x
    2  cdk.aws_instance.ShopApp/Api/Server1         cpu_ms_per_s          21.7%             4.61x

@@ -59,6 +59,7 @@ __all__ = [
     "Fitter",
     "Moment",
     "Prepared",
+    "node_range",
     "with_costs",
 ]
 
@@ -344,6 +345,7 @@ class Fitter:
             per_node=workload.per_node,
             spread_zones="zone_skew" in attributes,
             one_per_zone=attributes.get("one_per_zone") is True,
+            skew=skew if isinstance(skew := attributes.get("zone_skew"), int) else 1,
         )
 
     def _workload(self, resource: Resource, out: Prepared) -> _Workload:
@@ -376,7 +378,7 @@ class Fitter:
                 cpu += workload.cpu
                 memory += workload.memory
                 pods += 1
-        start, limit = _range(pool)
+        start, limit = node_range(pool)
         return PoolRoom(
             shape=shape,
             start=start,
@@ -385,6 +387,7 @@ class Fitter:
             taken_cpu=cpu,
             taken_memory_gib=memory,
             taken_pods=pods,
+            names=pool.zone_names,
         )
 
     # Fitting
@@ -456,6 +459,28 @@ class Fitter:
             found = self._pack(replace(prepared, rooms=rooms), counts)
             self._limited[key] = found
         return found
+
+    def filled(self, number: int, pods: Mapping[str, int], nodes: Sequence[int]) -> list[float]:
+        """Return how full the nodes of each pool are: what their pods ask for, over what they have.
+
+        CPU or memory, whichever is more, as the cluster autoscaler counts it. The scheduler
+        spreads pods over the nodes, so all are taken to be as full as the average.
+        """
+        prepared = self.clusters[number]
+        placed = self.packed(number, pods, nodes).placed
+        asks = {w.address: (w.cpu, w.memory) for w in prepared.workloads}
+        out: list[float] = []
+        for index, (room, count) in enumerate(zip(prepared.rooms, nodes, strict=True)):
+            if room is None or count <= 0:
+                out.append(0.0)
+                continue
+            cpu, memory = room.taken_cpu * count, room.taken_memory_gib * count
+            for (address, pool), number_of in placed.items():
+                if pool == index and address in asks:
+                    cpu += number_of * asks[address][0]
+                    memory += number_of * asks[address][1]
+            out.append(max(cpu / room.shape.cpu, memory / room.shape.memory_gib) / count)
+        return out
 
     def nodes_without_limits(self, number: int, moment: Moment) -> list[int]:
         """Return the nodes per pool ``moment``'s pods need if no pool had a maximum."""
@@ -840,7 +865,7 @@ def _containers(resource: Resource) -> object:
     return found.value if found is not None else None
 
 
-def _range(pool: NodePool) -> tuple[int, int]:
+def node_range(pool: NodePool) -> tuple[int, int]:
     """Return the nodes a pool starts with and the most it may have."""
     count = math.ceil(pool.count) if isinstance(pool.count, float) else 0
     high = pool.high if pool.high is not None else MANY_NODES

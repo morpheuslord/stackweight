@@ -1,122 +1,122 @@
 # Attributes a resource takes from another one it refers to.
 - type: google_compute_instance_group_manager
   attribute: machine_type
-  via: [version]
+  via: [version, instance_template]
   target: google_compute_instance_template
   value: "attrs.machine_type"
 - type: google_compute_instance_group_manager
   attribute: disk
-  via: [version]
+  via: [version, instance_template]
   target: google_compute_instance_template
   value: "attrs.disk"
 - type: google_compute_instance_group_manager
   attribute: network_interface
-  via: [version]
+  via: [version, instance_template]
   target: google_compute_instance_template
   value: "attrs.network_interface"
 - type: google_compute_instance_group_manager
   attribute: guest_accelerator
-  via: [version]
+  via: [version, instance_template]
   target: google_compute_instance_template
   value: "attrs.guest_accelerator"
 - type: google_compute_instance_group_manager
   attribute: scheduling
-  via: [version]
+  via: [version, instance_template]
   target: google_compute_instance_template
   value: "attrs.scheduling"
 - type: google_compute_instance_group_manager
   attribute: scratch_disk
-  via: [version]
+  via: [version, instance_template]
   target: google_compute_instance_template
   value: "attrs.scratch_disk"
 - type: google_compute_instance_group_manager
   attribute: machine_type
-  via: [version]
+  via: [version, instance_template]
   target: google_compute_region_instance_template
   value: "attrs.machine_type"
 - type: google_compute_instance_group_manager
   attribute: disk
-  via: [version]
+  via: [version, instance_template]
   target: google_compute_region_instance_template
   value: "attrs.disk"
 - type: google_compute_instance_group_manager
   attribute: network_interface
-  via: [version]
+  via: [version, instance_template]
   target: google_compute_region_instance_template
   value: "attrs.network_interface"
 - type: google_compute_instance_group_manager
   attribute: guest_accelerator
-  via: [version]
+  via: [version, instance_template]
   target: google_compute_region_instance_template
   value: "attrs.guest_accelerator"
 - type: google_compute_instance_group_manager
   attribute: scheduling
-  via: [version]
+  via: [version, instance_template]
   target: google_compute_region_instance_template
   value: "attrs.scheduling"
 - type: google_compute_instance_group_manager
   attribute: scratch_disk
-  via: [version]
+  via: [version, instance_template]
   target: google_compute_region_instance_template
   value: "attrs.scratch_disk"
 - type: google_compute_region_instance_group_manager
   attribute: machine_type
-  via: [version]
+  via: [version, instance_template]
   target: google_compute_instance_template
   value: "attrs.machine_type"
 - type: google_compute_region_instance_group_manager
   attribute: disk
-  via: [version]
+  via: [version, instance_template]
   target: google_compute_instance_template
   value: "attrs.disk"
 - type: google_compute_region_instance_group_manager
   attribute: network_interface
-  via: [version]
+  via: [version, instance_template]
   target: google_compute_instance_template
   value: "attrs.network_interface"
 - type: google_compute_region_instance_group_manager
   attribute: guest_accelerator
-  via: [version]
+  via: [version, instance_template]
   target: google_compute_instance_template
   value: "attrs.guest_accelerator"
 - type: google_compute_region_instance_group_manager
   attribute: scheduling
-  via: [version]
+  via: [version, instance_template]
   target: google_compute_instance_template
   value: "attrs.scheduling"
 - type: google_compute_region_instance_group_manager
   attribute: scratch_disk
-  via: [version]
+  via: [version, instance_template]
   target: google_compute_instance_template
   value: "attrs.scratch_disk"
 - type: google_compute_region_instance_group_manager
   attribute: machine_type
-  via: [version]
+  via: [version, instance_template]
   target: google_compute_region_instance_template
   value: "attrs.machine_type"
 - type: google_compute_region_instance_group_manager
   attribute: disk
-  via: [version]
+  via: [version, instance_template]
   target: google_compute_region_instance_template
   value: "attrs.disk"
 - type: google_compute_region_instance_group_manager
   attribute: network_interface
-  via: [version]
+  via: [version, instance_template]
   target: google_compute_region_instance_template
   value: "attrs.network_interface"
 - type: google_compute_region_instance_group_manager
   attribute: guest_accelerator
-  via: [version]
+  via: [version, instance_template]
   target: google_compute_region_instance_template
   value: "attrs.guest_accelerator"
 - type: google_compute_region_instance_group_manager
   attribute: scheduling
-  via: [version]
+  via: [version, instance_template]
   target: google_compute_region_instance_template
   value: "attrs.scheduling"
 - type: google_compute_region_instance_group_manager
   attribute: scratch_disk
-  via: [version]
+  via: [version, instance_template]
   target: google_compute_region_instance_template
   value: "attrs.scratch_disk"
 - type: google_compute_instance_from_template

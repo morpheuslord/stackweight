@@ -9,8 +9,9 @@ from __future__ import annotations
 
 from typing import Annotated, Literal, Self
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
+from stackweight.load.balancers.request_line import RequestLine
 from stackweight.load.services_schema import Bytes, Milliseconds
 from stackweight.load.targets_schema import Target
 
@@ -130,6 +131,10 @@ class RequestDef(_Model):
             (a CDN, a load balancer). Empty when clients reach the handler directly.
         at: Where it is handled. Not given for an action with ``runs_on``, which is handled
             there.
+        url: What it asks for, such as ``GET /api/cart`` or ``https://shop.example.com/``, in
+            place of ``at``: the rules of the load balancers in the code say what it passes, who
+            handles it and in which shares. With ``path``, the balancer it comes in at.
+        headers: Headers of the request that the rules may look at, with ``url``.
         body: Bytes the client sends.
         reply: Bytes sent back to the client.
         memory: Memory the handler holds for one request while it runs.
@@ -138,7 +143,26 @@ class RequestDef(_Model):
 
     path: list[Target] = Field(default_factory=list, max_length=10)
     at: Target | None = None
+    url: str | None = Field(default=None, min_length=1, max_length=2048)
+    headers: dict[str, str] = Field(default_factory=dict, max_length=50)
     body: Bytes = 0.0
     reply: Bytes = 0.0
     memory: Bytes | None = None
     steps: list[StepDef] = Field(min_length=1, max_length=100)
+
+    @field_validator("url")
+    @classmethod
+    def _readable(cls, value: str | None) -> str | None:
+        if value is not None:
+            RequestLine.read(value)
+        return value
+
+    @model_validator(mode="after")
+    def _one_place(self) -> Self:
+        if self.url is not None and self.at is not None:
+            msg = "give 'url' or 'at', not both: the rules in the code say where a url goes"
+            raise ValueError(msg)
+        if self.headers and self.url is None:
+            msg = "'headers' are for the rules that 'url' goes by"
+            raise ValueError(msg)
+        return self

@@ -9,6 +9,7 @@ from typing import Final, Protocol, runtime_checkable
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from stackweight.environments.found import Picked
 from stackweight.kubernetes.choice import ClusterChoice
 from stackweight.models.parsed_stack import ParsedStack
 from stackweight.models.values import JSONValue
@@ -32,6 +33,10 @@ class ParseOptions(BaseModel):
         extra_vars: Ansible extra vars.
         clusters: what Kubernetes objects run on when the stack does not say, by the directory
             they are in; ``""`` is for every directory without an entry of its own.
+        environment: the environment to read the stack for, such as ``prod``. Its value files go
+            before ``var_files``, so a file named by itself still wins.
+        environments: the same for single roots, by their path from the top of the stack.
+        picked: what the registry found for them, by framework and root. Not for callers.
     """
 
     model_config = ConfigDict(extra="forbid")
@@ -41,6 +46,15 @@ class ParseOptions(BaseModel):
     workspace: str = "default"
     extra_vars: dict[str, JSONValue] = Field(default_factory=dict)
     clusters: dict[str, ClusterChoice] = Field(default_factory=dict)
+    environment: str | None = None
+    environments: dict[str, str] = Field(default_factory=dict)
+    picked: dict[str, Picked] = Field(default_factory=dict, repr=False)
+
+    def picked_for(self, framework: str, root: Path, stack_root: Path) -> Picked | None:
+        """Return what the root at ``root`` is read with for its environment, if one is picked."""
+        if not self.picked or not root.is_relative_to(stack_root):
+            return None
+        return self.picked.get(f"{framework}:{root.relative_to(stack_root).as_posix()}")
 
 
 class Parser(Protocol):

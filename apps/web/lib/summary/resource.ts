@@ -5,6 +5,7 @@ import { serviceTag } from "../diagram/tag";
 import { money, percent } from "../format";
 import { saturates } from "./bottlenecks";
 import { closeness, perSecond } from "./load";
+import { partsOf, peakWords } from "../scaling";
 import { clause, dimensionName, kindOf, placeOf, refTo } from "./names";
 import { plural, type Sentence } from "./text";
 
@@ -44,6 +45,7 @@ export function resourceSummary(
     ]);
   } else {
     const u = load.peak_utilisation;
+    const scaled = peakWords(partsOf(evaluation.scaling, null, evaluation.load).get(address));
     const dim = [...load.dimensions].sort(
       (a, b) => (b.utilisation ?? -1) - (a.utilisation ?? -1),
     )[0];
@@ -51,6 +53,7 @@ export function resourceSummary(
       `At peak it runs at ${percent(u)} of its capacity`,
       dim ? ` for ${dimensionName(dim.dimension)}` : "",
       `, ${closeness(u)}.`,
+      scaled ? ` That is ${scaled}.` : "",
     ]);
     const rank = evaluation.load.bottlenecks.findIndex((b) => b.address === address);
     const b = evaluation.load.bottlenecks[rank];

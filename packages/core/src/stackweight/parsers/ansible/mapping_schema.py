@@ -44,8 +44,17 @@ class Constant(BaseModel):
     value: JSONValue
 
 
-type AttrSpec = str | list[str] | Constant
-"""An argument path, a template, a list of paths tried in order, or a constant."""
+class Shape(BaseModel):
+    """A nested argument, or all of them (``.``), rewritten by a function of :mod:`.shapes`."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    shape: str
+    arg: str
+
+
+type AttrSpec = str | list[str] | Constant | Shape
+"""An argument path, a template, a list of paths tried in order, a constant or a shape."""
 
 
 class Reference(BaseModel):
@@ -83,14 +92,15 @@ class TypeChoice(BaseModel):
 class Child(BaseModel):
     """One extra resource for each item of a list argument.
 
-    A child takes its parent's placement unless ``inherit_placement`` is false; it then
-    takes only the parent's region.
+    ``each`` is a path, or a template or shape that gives the list. A child takes its parent's
+    placement unless ``inherit_placement`` is false; it then takes
+    only the parent's region.
     """
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     type: str
-    each: str
+    each: AttrSpec
     link: str | None = None
     inherit_placement: bool = True
     attributes: dict[str, AttrSpec] = Field(default_factory=dict)

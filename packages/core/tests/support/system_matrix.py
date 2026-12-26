@@ -236,8 +236,11 @@ def cluster(where: str, _requests: int, _runs: int) -> list[Check]:
     if where == "own":
         out.append(close("nodes all day", max(there.serving) - min(there.serving), 0, 0, "by hand"))
     else:
-        out.append(Check("nodes grow and shrink", max(there.serving) > there.serving[-1],
-                         str(max(there.serving)), "more than at night", "by hand"))  # fmt: skip
+        # Nodes go under 50%. The pods of the night ask for 52% of five on EKS and AKS, and on GKE
+        # for 49% of five and 60% of four.
+        fewest = 4 if where == "GKE" else 5
+        out.append(close("fewest nodes", min(there.serving), fewest, 0, "by hand"))
+        out.append(close("most nodes", max(there.serving), 7, 0, "by hand"))
     out.append(close("visits that fail", timeline.summary.failed, 0, 0, "by hand"))
     return out
 

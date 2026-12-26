@@ -178,6 +178,7 @@ export function toScan(s: ScanOut, number: number = s.number): ScanSummary {
       ? { label: top.address, at: saturationText(top), util: top.util_peak }
       : null,
     error: s.error,
+    environment: s.environment ?? null,
     ...place,
     created_at: s.created_at,
     created_by: place.author.name,
@@ -563,6 +564,7 @@ export function toEvaluation(
     load: toLoad(out.load, peakFactor, out.sweep),
     access: out.access,
     timeline: out.timeline ?? null,
+    scaling: out.scaling,
   };
 }
 

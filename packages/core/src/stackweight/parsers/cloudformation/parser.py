@@ -7,6 +7,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Final
 
+from stackweight.environments.found import Picked
 from stackweight.ingest.cloudformation import is_template
 from stackweight.models.parsed_stack import ParsedStack
 from stackweight.models.values import AttrValue, Origin, Source
@@ -15,6 +16,7 @@ from stackweight.parsers.cloudformation.assemble import assemble, new_builder
 from stackweight.parsers.cloudformation.files import StackFiles
 from stackweight.parsers.cloudformation.mappings import builtin_mappings
 from stackweight.parsers.cloudformation.parameters import (
+    DEFAULT_SECTION,
     ParameterFileError,
     conventional_files,
     read_parameters,
@@ -70,10 +72,19 @@ class Given:
         )
 
 
-def given_values(group: Group, options: ParseOptions, given: Given) -> Given:
-    """Add the values of the user's parameter files and of ``--var`` to ``given``."""
+def given_values(
+    group: Group, options: ParseOptions, given: Given, picked: Picked | None = None
+) -> Given:
+    """Add the values of the user's parameter files and of ``--var`` to ``given``.
+
+    Those of the environment picked for the template come before them.
+    """
     root = group.files.root
-    for path in options.var_files:
+    files = options.var_files
+    if picked is not None:
+        given.add(picked.settings, Source.VARIABLE)
+        files = [*picked.files, *files]
+    for path in files:
         shown = path.relative_to(root).as_posix() if path.is_relative_to(root) else path.name
         try:
             given.add(read_parameters(path), Source.VARIABLE, shown)
@@ -133,7 +144,10 @@ class CloudFormationParser:
             template = group.template(path.resolve())
             if template is None:
                 continue
-            given = given_values(group, options, self._beside(group, template.path))
+            picked = options.picked_for("cloudformation", path.resolve(), base)
+            section = picked.section if picked is not None else None
+            beside = self._beside(group, template.path, section or DEFAULT_SECTION)
+            given = given_values(group, options, beside, picked)
             stack = Stack(group, template, given.deployment(), prefix=prefix)
             if group.add(stack):
                 opened.append(stack)
@@ -141,15 +155,21 @@ class CloudFormationParser:
         _unused(group, opened, options)
         return assemble(group, builder, "cloudformation", self.clock())
 
-    def _beside(self, group: Group, template: Path) -> Given:
-        """Read the parameter files kept next to a template."""
+    def _beside(self, group: Group, template: Path, section: str) -> Given:
+        """Read the parameter files kept next to a template.
+
+        Args:
+            group: The templates read together.
+            template: The template.
+            section: The environment of ``samconfig.toml`` to read.
+        """
         given = Given()
         root = group.files.root
         config = template.parent / _SAM_CONFIG
         if config.is_file() and not config.is_symlink():
             shown = config.relative_to(root).as_posix()
             try:
-                values, settings = read_sam_config(config)
+                values, settings = read_sam_config(config, section)
             except ParameterFileError as exc:
                 group.warn("parameter_file_unreadable", f"{shown} was not read: {exc}")
             else:

@@ -36,12 +36,27 @@ def resolve_host(project: AnsibleProject, pattern: str) -> str:
     inventory = project.inventory
     terms = [t.strip() for t in pattern.replace(",", ":").split(":") if t.strip()]
     positive = [t for t in terms if not t.startswith(("!", "&", "~"))] or ["all"]
+    if project.limit is not None:
+        allowed = _group_hosts(inventory, project.limit, set())
+        for term in positive:
+            host = next((h for h in _hosts(inventory, term) if h in allowed), None)
+            if host is not None:
+                return host
     for term in positive:
         host = _first_host(inventory, term)
         if host is not None:
             return host
     first = positive[0]
     return "localhost" if first in _LOCAL else first
+
+
+def _hosts(inventory: Inventory, term: str) -> list[str]:
+    """Return every host a term of a pattern stands for."""
+    if term in ("all", "*"):
+        return list(inventory.hosts)
+    if term in inventory.groups:
+        return _group_hosts(inventory, term, set())
+    return [h for h in inventory.hosts if fnmatch.fnmatchcase(h, term)]
 
 
 def _first_host(inventory: Inventory, term: str) -> str | None:

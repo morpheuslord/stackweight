@@ -21,7 +21,8 @@ import { DiagramControls } from "@/components/diagram/DiagramControls";
 import { ExternalNodeView } from "@/components/diagram/ExternalNode";
 import { useDiagramKeys } from "@/components/diagram/useDiagramKeys";
 import { Mark } from "@/components/history/parts";
-import type { GraphView } from "@/lib/api/types";
+import { Rack } from "@/components/scaling/Rack";
+import type { GraphView, ScalingChange } from "@/lib/api/types";
 import { cn } from "@/lib/cn";
 import { absoluteRects } from "@/lib/diagram/elk";
 import type { Rect } from "@/lib/diagram/hull";
@@ -40,6 +41,7 @@ import {
 import { band, pct } from "@/lib/history/load";
 import { providerLabel } from "@/lib/providers";
 import { delta, dollars } from "@/lib/history/format";
+import { comparedOf, countText } from "@/lib/scaling";
 import {
   CanvasProvider,
   useCanvas,
@@ -111,7 +113,7 @@ function ResourceFace({ id, data }: NodeProps<ResourceNode>) {
   const diff = f.kind === "add" ? f.after_usd : f.kind === "remove" ? -(f.before_usd ?? 0) : d;
   const showsWas = f.both && f.inBefore && f.kind !== "same";
   return (
-    <div className={cn("hx-node", f.both ? f.kind : "plain")}>
+    <div className={cn("hx-node", f.both ? f.kind : "plain", f.scaling && "racked")}>
       {handles}
       {f.both && f.kind !== "same" ? <Mark kind={f.kind} hidden /> : null}
       <span className="t">
@@ -128,7 +130,38 @@ function ResourceFace({ id, data }: NodeProps<ResourceNode>) {
           <span className={cn("hx-d", delta(diff).tone)}>{delta(diff).text}</span>
         ) : null}
       </span>
+      {f.scaling ? <Racked change={f.scaling} f={f} label={label} /> : null}
     </div>
+  );
+}
+
+/** How the part scales on the side that is shown; with both, the bound that moved. */
+function Racked({ change, f, label }: { change: ScalingChange; f: NodeFace; label: string }) {
+  const { before, after, each } = comparedOf(change.before ?? null, change.after ?? null);
+  const rack = f.both ? (after ?? before) : f.inAfter ? after : before;
+  if (!rack) return null;
+  const bound = (r: typeof rack | null) => (r?.high == null ? null : countText(r.high));
+  const was = bound(before);
+  const now = bound(after);
+  return (
+    <span className="r" title={change.text}>
+      <Rack
+        rack={rack}
+        each={each}
+        label={label}
+        className={cn(!after && f.both && "opacity-50")}
+      />
+      <span>
+        {f.both && was && now && was !== now ? (
+          <>
+            <s>{was}</s>
+            {now}
+          </>
+        ) : (
+          (bound(rack) ?? `${countText(rack.low)}+`)
+        )}
+      </span>
+    </span>
   );
 }
 
@@ -283,8 +316,14 @@ function Canvas({
   const [selected, setSelected] = useState<string | null>(null);
   const [laid, setLaid] = useState<{ nodes: FlowNode[]; routes: EdgeRoutes } | null>(null);
   // One layout for both versions, so a part keeps its place whichever side is shown.
+  const racked = useMemo(
+    () => new Set(Object.keys(faces).filter((a) => faces[a]?.scaling)),
+    // Which parts have a rack doesn't depend on the side that is shown.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [view],
+  );
   const flow = useMemo(() => {
-    const f = toFlow(view, NONE as Set<string>, { containment: true });
+    const f = toFlow(view, NONE as Set<string>, { containment: true, scaling: racked });
     return {
       ...f,
       nodes: f.nodes.map((n): FlowNode =>
@@ -293,7 +332,7 @@ function Canvas({
           : n,
       ),
     };
-  }, [view]);
+  }, [view, racked]);
   useEffect(() => {
     let on = true;
     layout(flow.nodes, flow.edges, "network").then(

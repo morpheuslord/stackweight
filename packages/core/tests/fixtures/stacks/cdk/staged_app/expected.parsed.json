@@ -394,6 +394,32 @@
    "to": "cdk.aws_lambda_function.Prod/Shop/Handler"
   }
  ],
+ "environments": [
+  {
+   "deployment": null,
+   "files": [
+    "cdk.out/assembly-Prod/manifest.json",
+    "cdk.out/manifest.json"
+   ],
+   "name": "Prod",
+   "sets": [],
+   "setting": null,
+   "status": "default",
+   "unread": null
+  },
+  {
+   "deployment": null,
+   "files": [
+    "cdk.out/assembly-Beta/manifest.json",
+    "cdk.out/manifest.json"
+   ],
+   "name": "Beta",
+   "sets": [],
+   "setting": null,
+   "status": "default",
+   "unread": null
+  }
+ ],
  "frameworks": [
   "cdk"
  ],

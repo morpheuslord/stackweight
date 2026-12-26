@@ -43,6 +43,7 @@ def resolve_variables(
     options: ParseOptions,
     evaluator: TerraformEvaluator,
     hider: Hider | None = None,
+    broken: list[Path] | None = None,
 ) -> dict[str, AttrValue]:
     """Return the value of every variable declared in ``module``, the root module.
 
@@ -52,6 +53,7 @@ def resolve_variables(
         options: var files and overrides chosen by the user.
         evaluator: evaluates tfvars expressions and ``optional()`` defaults.
         hider: hides the values of secret variables and remembers them.
+        broken: gets the value files that could not be read.
 
     A variable with no value anywhere becomes ``AttrValue.unknown("variable has no value: x")``.
     A value that does not match the declared type becomes unknown with the reason.
@@ -76,6 +78,10 @@ def resolve_variables(
     defaults = dict(values)
     for path in value_files(module.path, options):
         assignments = _read_tfvars(path)
+        if assignments is None:
+            if broken is not None:
+                broken.append(path)
+            continue
         file_origin = Origin(file=_relative(path, root))
         for name, expr in assignments.items():
             give(name, evaluator.evaluate(expr, Scope()), Source.VARIABLE, file_origin)
@@ -143,11 +149,11 @@ def value_files(module_dir: Path, options: ParseOptions) -> list[Path]:
     return [p for p in files if p.is_file()]
 
 
-def _read_tfvars(path: Path) -> dict[str, object]:
+def _read_tfvars(path: Path) -> dict[str, object] | None:
     try:
         return load_tfvars(path)
     except (LarkError, ValueError, RuntimeError, OSError):
-        return {}
+        return None
 
 
 def _relative(path: Path, root: Path) -> str:

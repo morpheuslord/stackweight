@@ -112,6 +112,8 @@ types:
     type: aws_sagemaker_endpoint
     name_from: [EndpointName]
     attributes: {name: EndpointName, endpoint_config_name: EndpointConfigName}
+    references:
+      - {path: EndpointConfigName, type: aws_sagemaker_endpoint_configuration, attribute: endpoint_config_name}
   AWS::SageMaker::Domain:
     docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-sagemaker-domain.html
     type: aws_sagemaker_domain

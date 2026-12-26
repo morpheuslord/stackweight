@@ -357,3 +357,32 @@ def test_a_load_that_changes_no_charge_leaves_the_figures_of_servers_alone() -> 
     # Two machines of two vCPUs each, 20% of which are theirs to keep: 0.8 vCPUs.
     assert figures(100) == figures(700) == {"cpu_credit_vcpu_hours_per_month": 0.0}
     assert figures(1800)["cpu_credit_vcpu_hours_per_month"] == pytest.approx(730)
+
+
+@pytest.mark.parametrize(
+    ("mix", "hours", "is_told"),
+    [
+        (None, 10.0, False),
+        ({"on_demand_base_capacity": 2, "on_demand_percentage_above_base_capacity": 25}, 4.0, True),
+        ({"on_demand_percentage_above_base_capacity": 0}, 0.0, True),
+        ({"on_demand_base_capacity": 12, "on_demand_percentage_above_base_capacity": 0}, 10.0,
+         False),
+        ({"spot_allocation_strategy": "price-capacity-optimized"}, 10.0, False),
+    ],
+)  # fmt: skip
+def test_a_mixed_group_pays_the_price_on_demand_for_that_share_only(
+    engine: EstimateEngine, mix: dict[str, object] | None, hours: float, is_told: bool
+) -> None:
+    group: dict[str, object] = {
+        "instance_type": "m6i.large", "operating_system": "Linux", "desired_capacity": 10,
+        "min_size": 2, "root_volume_size": 8, "root_volume_type": "gp3",
+    }  # fmt: skip
+    if mix is not None:
+        group["mixed_instances_policy"] = [{"instances_distribution": [mix]}]
+    address = "aws_autoscaling_group.web"
+    graph = SimpleGraph([resource(address, attrs=group, region="ap-south-1")])
+    found = engine.estimate(graph, {}, PricingAdjustments())
+    line = next(li for li in found.line_items if li.component_id == "instance_hours")
+    assert float(line.quantity or 0) == pytest.approx(hours * 730)
+    text = found.model_dump_json()
+    assert ("runs on Spot capacity (instances_distribution)" in text) == is_told

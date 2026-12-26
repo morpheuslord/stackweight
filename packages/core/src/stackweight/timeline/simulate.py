@@ -12,22 +12,51 @@ from __future__ import annotations
 import math
 from collections import deque
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
+from functools import partial
 from itertools import accumulate
 from typing import Final
 
 from stackweight.timeline.ahead import look_ahead
-from stackweight.timeline.distribution import gamma_share, percentiles, time_quantiles
+from stackweight.timeline.apart import Part
+from stackweight.timeline.calendar import MONDAY, Agenda, Clock, agenda_of
+from stackweight.timeline.capacity_provider import ManagedHosts, TaskShare
+from stackweight.timeline.carried import needed_containers
+from stackweight.timeline.distribution import (
+    gamma_quantiles,
+    gamma_share,
+    mixed_quantiles,
+    percentiles,
+    time_quantiles,
+)
 from stackweight.timeline.facts import value_of
+from stackweight.timeline.finer import (
+    CALM_S,
+    MOVING_S,
+    STILL_S,
+    Rows,
+    alike,
+    join_parts,
+    rows_of,
+    spread_out,
+)
 from stackweight.timeline.hits import halves_of
-from stackweight.timeline.model import LoadModel, Pool
+from stackweight.timeline.jobs import JobStarter
+from stackweight.timeline.leaving import Leaving, blind, longer_than
+from stackweight.timeline.model import Growth, LoadModel, Pool
 from stackweight.timeline.nodes import ClusterNodes, Share
+from stackweight.timeline.parts import Division, Shown, Split, parts_of, shown
 from stackweight.timeline.profiles import Curve
+from stackweight.timeline.readers.aws_functions import Kept
 from stackweight.timeline.refill import Refill
-from stackweight.timeline.respond import distribution
+from stackweight.timeline.respond import distribution, moments
 from stackweight.timeline.retrying import Retries
-from stackweight.timeline.scaler import Change, Hosts, Room, Scaler
+from stackweight.timeline.scaler import Hosts, Room, Scaler, Watch
+from stackweight.timeline.scaling import Scaling
 from stackweight.timeline.schema import ColdCacheDef
+from stackweight.timeline.signals import Signals
+from stackweight.timeline.spreading import Spreading
+from stackweight.timeline.stands import Change, Stand
 from stackweight.timeline.system import Outcome, System
 
 __all__ = ["Happening", "Run", "Series", "simulate"]
@@ -35,6 +64,21 @@ __all__ = ["Happening", "Run", "Series", "simulate"]
 _LEVELS: Final = (0.5, 0.95, 0.99)
 _SETTLE_S: Final = 3 * 3600.0
 _SETTLE_STEPS: Final = 600
+_AT_EASE: Final = 0.95
+"""How full anything may be while a few steps are played as one."""
+_FOLLOWS_S: Final = 1800.0
+"""How long after a jump of the load every step is played, for what a group still does then."""
+_SOON_S: Final = 6.0
+"""How long requests may be in a queue then: a longer one is a backlog that is worked off."""
+_ROUGH_S: Final = 300.0
+"""How long the steps are of a profile that is played before the one that counts."""
+_CLOSE_S: Final = 3600.0
+"""The end of it that is played as the one that counts is, for what waits when that begins."""
+_LEARNS: Final = 3
+"""Times a profile is played before the one that counts when a group forecasts its load. A day in
+which the group was too small teaches less than there was to do, the next one more."""
+_TURNS: Final = 0.05
+"""By how much the load has to change within a part for it to be played in shorter ones."""
 _FINER: Final = 0.1
 """While a cache fills, a step is at most this part of how far it has filled."""
 _FINEST: Final = 40
@@ -43,13 +87,19 @@ _FINEST: Final = 40
 
 @dataclass(frozen=True, slots=True)
 class Happening:
-    """An event of the profile, with its target as pool positions."""
+    """An event of the profile, with its target as pool positions.
+
+    With ``zone`` the instances that are gone are those of that zone.
+    """
 
     pools: tuple[int, ...]
     start: float
     end: float
     capacity: float
     slower: float
+    interrupt: float = 0.0
+    """The share of their spot instances that the provider takes away when it starts."""
+    zone: str = ""
 
 
 @dataclass(slots=True)
@@ -66,8 +116,10 @@ class Series:
         p95: 95% are faster.
         p99: 99% are faster.
         ready: Instances that serve, by pool.
-        paid: Instances paid for, by pool.
+        paid: The most instances paid for at a moment of the step, by pool.
+        billed: Those paid for on average over the step, by pool.
         hosts: Machines paid for behind a pool's containers.
+        hosts_billed: The same on average over the step.
         use: Utilisation, by station.
         lost: Share of the work refused or given up, by station.
         credits: Share of the credits left, by station.
@@ -78,8 +130,22 @@ class Series:
         worker_use: Share of the workers or of the runs at once that the load needs, by pool.
         occupied: Share of them that is taken, by the same pools.
         cold: Share of requests that start a new environment, by pool.
+        kept: Environments that are prepared ahead and paid for, by pool of a function.
+        beyond_kept: Share of its requests that they don't take, by the same pools.
         wobble: How much of the queue at each station is chance.
         door_wobble: The same of the queue for a place, by pool.
+        watched: What the scaling of a group made of each step, by pool that has one.
+        split: What joins the parts of an action that goes to several groups, by position.
+        whole: What :meth:`shown` found, once it was asked.
+        uneven: The load of the busiest instance over that of an average one, by pool where some
+            instances get more than others.
+        why: Why they do at the worst moment: ``zone``, ``new``, ``weights`` or ``clients``.
+        blind: Share of the requests that go to instances which are gone, by pool where a balancer
+            has to notice that.
+        stands: Where the instances of a group are, by pool that scales by rules or is of nodes.
+        units: The same for the throughput of tables, by station.
+        machines: The same for the machines under containers, by the address of their group.
+        prepared: The same for the environments a function keeps ready, by pool.
         beside: By action, for each of its parts that shares a CPU: the share of the answered
             requests that had it, and how long it took them in milliseconds.
     """
@@ -107,7 +173,21 @@ class Series:
     cold: dict[int, list[float]]
     wobble: list[list[float]]
     door_wobble: list[list[float]]
+    watched: dict[int, list[Watch]]
     beside: dict[int, list[list[tuple[float, float]]]]
+    split: dict[int, Split] = field(default_factory=dict)
+    whole: list[Shown] | None = None
+    uneven: dict[int, list[float]] = field(default_factory=dict)
+    why: dict[int, str] = field(default_factory=dict)
+    blind: dict[int, list[float]] = field(default_factory=dict)
+    billed: list[list[float]] = field(default_factory=list)
+    hosts_billed: dict[int, list[float]] = field(default_factory=dict)
+    kept: dict[int, list[float]] = field(default_factory=dict)
+    beyond_kept: dict[int, list[float]] = field(default_factory=dict)
+    stands: dict[int, list[Stand]] = field(default_factory=dict)
+    units: dict[int, list[Stand]] = field(default_factory=dict)
+    machines: dict[str, list[Stand]] = field(default_factory=dict)
+    prepared: dict[int, list[Stand]] = field(default_factory=dict)
 
     @property
     def by_action(self) -> list[tuple[list[float], ...]]:
@@ -117,6 +197,12 @@ class Series:
             *(self.mean, self.p50, self.p95, self.p99),
         )
         return list(zip(*figures, strict=True))
+
+    def shown(self, model: LoadModel) -> list[Shown]:
+        """Return the actions as people know them: one that goes to several groups is one."""
+        if self.whole is None:
+            self.whole = shown(model, self.by_action, self.split)
+        return self.whole
 
     @staticmethod
     def of(model: LoadModel) -> Series:
@@ -131,6 +217,7 @@ class Series:
         limited = {p for p in pools if model.pools[p].workers is not None}
         nodes = {n.first + i for n in model.nodes for i in range(n.count)}
         burst = [s for s in stations if model.stations[s].burst is not None]
+        handed = [p for p in pools if model.pools[p].group.dispatch is not None]
         return Series(
             offered=per(actions),
             attempts=per(actions),
@@ -142,7 +229,7 @@ class Series:
             p99=per(actions),
             ready=per(pools),
             paid=per(pools),
-            hosts={p: [] for p in pools if model.pools[p].group.hosts is not None},
+            hosts={p: [] for p in pools if _has_hosts(model.pools[p])},
             use=per(stations),
             lost=per(stations),
             credits={s: [] for s in burst},
@@ -155,8 +242,26 @@ class Series:
             cold={p: [] for p in elastic},
             wobble=per(stations),
             door_wobble=per(pools),
+            watched={},
             beside={i: [[] for _ in legs] for i, legs in _side_by_side(model).items()},
+            split={i: Split() for found in parts_of(model).values() for i in found},
+            uneven={p: [] for p in handed},
+            blind={p: [] for p in handed},
+            billed=per(pools),
+            hosts_billed={p: [] for p in pools if _has_hosts(model.pools[p])},
+            kept={p: [] for p in _keepers(model)},
+            beyond_kept={p: [] for p in _keepers(model)},
         )
+
+
+def _has_hosts(pool: Pool) -> bool:
+    return pool.group.hosts is not None or pool.group.managed is not None
+
+
+def _keepers(model: LoadModel) -> dict[int, Kept]:
+    """Return what functions keep ready, by pool."""
+    each = ((p, pool.group.elastic) for p, pool in enumerate(model.pools))
+    return {p: e.kept for p, e in each if e is not None and e.kept is not None}
 
 
 def _side_by_side(model: LoadModel) -> dict[int, list[int]]:
@@ -181,7 +286,7 @@ def _side_by_side(model: LoadModel) -> dict[int, list[int]]:
 
 def _changes(model: LoadModel, station: int) -> bool:
     found = model.stations[station]
-    return found.autoscale is not None or found.source == "on_demand"
+    return found.autoscale is not None or found.grows is not None
 
 
 @dataclass(slots=True)
@@ -194,7 +299,10 @@ class Run:
         series: Figures per step.
         changes: Changes of the instance count, by pool.
         table_changes: Changes of a table's provisioned capacity, by station.
-        first: Instances at the first recorded step, by pool.
+        node_changes: Changes of the nodes of a pool, by pool.
+        interrupted: Spot instances that the provider took away, by pool.
+        happenings: What goes wrong on the way.
+        machine_changes: Changes of the machines under containers, by the address of their group.
     """
 
     step_s: float
@@ -202,23 +310,26 @@ class Run:
     series: Series
     changes: dict[int, list[Change]]
     table_changes: dict[int, list[Change]]
+    node_changes: dict[int, list[Change]] = field(default_factory=dict)
+    interrupted: dict[int, list[Change]] = field(default_factory=dict)
+    happenings: Sequence[Happening] = ()
+    machine_changes: dict[str, list[Change]] = field(default_factory=dict)
 
 
 @dataclass(slots=True)
 class _OnDemand:
-    """An on-demand table: it serves up to twice its last peak at once."""
+    """A table or stream on demand: it serves up to twice its last peak at once."""
 
     first: float
-    quota: float
+    growth: Growth
     recent: deque[tuple[float, float]] = field(default_factory=deque)
     peak: float = 0.0
 
     def capacity(self, now: float, used: float) -> float:
         self.recent.append((now, used))
-        window = value_of("dynamodb.on_demand_window_s")
-        while self.recent and self.recent[0][0] < now - window:
+        while self.recent and self.recent[0][0] < now - self.growth.after:
             self.peak = max(self.peak, self.recent.popleft()[1])
-        return min(self.quota, max(self.first, self.peak * value_of("dynamodb.on_demand_growth")))
+        return min(self.growth.most, max(self.first, self.peak * self.growth.times))
 
 
 def _same(state: Sequence[float], before: Sequence[float]) -> bool:
@@ -245,6 +356,22 @@ def _joined(parts: Sequence[tuple[float, Outcome]]) -> Outcome:
     )
 
 
+@dataclass(frozen=True, slots=True)
+class _Timing:
+    """When the simulation takes place: its clock, its first and last second, and its period."""
+
+    clock: Clock
+    begin: float
+    end: float
+    repeats: float
+
+    def agenda(self, rule: Scaling) -> Agenda:
+        """Lay a group's plans over it."""
+        if not rule.plans:
+            return Agenda()
+        return agenda_of(rule.plans, self.clock, self.begin, self.end)
+
+
 class _Simulation:
     def __init__(
         self,
@@ -252,6 +379,7 @@ class _Simulation:
         curves: Sequence[Curve],
         happenings: Sequence[Happening],
         cold_cache: ColdCacheDef | None,
+        timing: _Timing,
     ) -> None:
         self.model = model
         self.curves = curves
@@ -259,7 +387,10 @@ class _Simulation:
         self.cold_cache = cold_cache
         self.refill: Refill | None = None
         self.system = System(model)
+        self.signals = Signals(model, self.system)
+        self.at = 0.0
         self.scalers: dict[int, Scaler] = {}
+        self.managed: dict[str, ManagedHosts] = {}
         self.nodes = [ClusterNodes.of(n, model.pools) for n in model.nodes]
         self.node_pools = {
             n.model.first + i: (n, i) for n in self.nodes for i in range(n.model.count)
@@ -267,39 +398,104 @@ class _Simulation:
         for p, pool in enumerate(model.pools):
             rule = pool.group.scaling
             hosts: Room | None = self._room(p, pool)
-            if rule is not None and p not in self.node_pools:
+            if rule is not None and rule.moves and p not in self.node_pools:
                 start = min(max(pool.instances, rule.min), rule.max)
-                self.scalers[p] = Scaler(rule, pool.group.ready_after, start, hosts=hosts)
-                self.system.ready[p] = start
+                dispatch = pool.group.dispatch
+                kind = Scaler if rule.jobs is None else JobStarter
+                scaler = kind(
+                    rule, pool.group.ready_after + _admitted(pool), start, hosts=hosts,
+                    drain=dispatch.drain if dispatch is not None else 0.0,
+                    agenda=timing.agenda(rule), repeats=timing.repeats,
+                    admits=_admitted(pool), phase=0.5, whole=rule.jobs is None,
+                )  # fmt: skip
+                self.scalers[p] = scaler
+                self.system.ready[p] = scaler.ready
+        self.machines = self._machines()
+        self.starters = {p: s for p, s in self.scalers.items() if isinstance(s, JobStarter)}
+        self.holding = {
+            p for p, s in self.scalers.items() if s.rule.idle is not None and s.rule.idle.holds
+        }
+        self.failed: set[int] = set()
         self.fleet = list(self.system.ready)
+        self.spread = {
+            p: Spreading(pool.group.dispatch, self.system.ready[p], model.rate_at(p))
+            for p, pool in enumerate(model.pools)
+            if pool.group.dispatch is not None and not pool.backlog_only
+        }
+        self.system.split_at_rest()
+        self.load = [0.0] * len(model.pools)
+        self.leaving = {
+            p: Leaving(spread.dispatch.drain)
+            for p, spread in self.spread.items()
+            if p in self.scalers
+        }
+        self.left: dict[int, float] = {}
+        self.cut: dict[int, tuple[float, float]] = {}
+        """Seconds' worth of an action's requests that still have to fail, and at most which share
+        of them at a time."""
         self.tables: dict[int, Scaler] = {}
+        self.instant: dict[int, Scaling] = {}
         self.on_demand: dict[int, _OnDemand] = {}
         for s, station in enumerate(model.stations):
-            if station.autoscale is not None:
+            if station.autoscale is not None and station.autoscale.at_once:
+                self.instant[s] = station.autoscale
+            elif station.autoscale is not None:
                 rule = station.autoscale
                 start = min(max(station.capacity, rule.min), rule.max)
                 apply = value_of("dynamodb.scale_apply_s")
-                self.tables[s] = Scaler(rule, apply, start, whole=False)
-                self.system.capacity[s] = start
-            elif station.source == "on_demand":
-                quota = value_of("dynamodb.table_quota")
-                self.on_demand[s] = _OnDemand(station.capacity, quota)
+                table = Scaler(
+                    rule, apply, start, whole=False, agenda=timing.agenda(rule), phase=0.5
+                )
+                self.tables[s] = table
+                self.system.capacity[s] = table.ready
+            elif station.grows is not None:
+                self.on_demand[s] = _OnDemand(station.capacity, station.grows)
+        self.keepers: dict[int, Scaler] = {}
+        for p, kept in _keepers(model).items():
+            rule = kept.scaling
+            if rule is not None and rule.moves:
+                start = min(max(kept.count, rule.min), rule.max)
+                ready_after = value_of("lambda.provisioned_ready_s")
+                # All of what was asked for has to be there before any of it serves.
+                ready_after += (rule.max - rule.min) / value_of("lambda.provisioned_per_min") * 60
+                keeper = Scaler(rule, ready_after, start, agenda=timing.agenda(rule),
+                                repeats=timing.repeats)  # fmt: skip
+                self.keepers[p], self.system.kept[p] = keeper, keeper.ready
         self.elastic_paid = [p.instances for p in model.pools]
         self.kept_warm: dict[int, deque[tuple[float, float]]] = {}
+        self.quiet: dict[int, float] = {}
         self.failing = [0.0] * len(model.actions)
-        self.owed = [0.0] * len(model.actions)
         self.retries = model.clients.retries
         self.trying = Retries(len(model.actions), self.retries, model.clients.backoff)
         self.last: tuple[list[float], Outcome] | None = None
+        self.came: Sequence[float] = [a.rate for a in model.actions]
+        self.before: tuple[float, ...] = ()
+        self.turned = -math.inf
+        """When the load last changed at once, which a group takes some time to follow."""
+        # Credits, serverless platforms and on-demand tables go by what the minutes before did.
+        self.is_plain = not self.on_demand and all(
+            [s.burst is None for s in model.stations]
+            + [p.group.elastic is None for p in model.pools]
+        )
         self.recorded: list[tuple[tuple[float, ...], tuple[float, ...]] | None]
         self.recorded = [None] * len(model.actions)
         self.beside = _side_by_side(model)
+        self.parts = [
+            tuple(i for i in found if not model.actions[i].is_aside)
+            for found in parts_of(model).values()
+        ]
+        self.division = Division(model)
         self.shapes: dict[tuple[int, int, int], list[float]] = {}
 
     def _room(self, p: int, pool: Pool) -> Room | None:
         """Return the machines a pool's instances need: its own, or a cluster's nodes."""
         if pool.group.hosts is not None:
             return Hosts.of(pool.group.hosts)
+        managed = pool.group.managed
+        if managed is not None:
+            hosts = self.managed.setdefault(managed.group, ManagedHosts(managed))
+            hosts.wanted[p] = pool.instances / managed.per_host
+            return TaskShare(hosts, p, managed.per_host)
         for nodes in self.nodes:
             if p in nodes.model.workloads.values() and nodes.pods.keys() >= set(pool.members):
                 share = Share(nodes, pool.members)
@@ -307,22 +503,122 @@ class _Simulation:
                 return share
         return None
 
+    def _machines(self) -> dict[str, Hosts | ManagedHosts]:
+        """The machines under containers whose number can change, by the address of their group."""
+        out: dict[str, Hosts | ManagedHosts] = {
+            name: hosts for name, hosts in self.managed.items() if hosts.rule.moves
+        }
+        for p, scaler in self.scalers.items():
+            hosts, given = scaler.hosts, self.model.pools[p].group.hosts
+            if given is None or not isinstance(given.group, str) or not isinstance(hosts, Hosts):
+                continue
+            if hosts.most > hosts.fewest:
+                out[given.group] = hosts
+        return out
+
     # One step ---------------------------------------------------------------------------------
+
+    def play(self, now: float, step: float, rows: Rows, series: Series | None) -> None:
+        """Play a step, in parts where a group scales and the step is long.
+
+        Args:
+            now: When it starts.
+            step: Its length.
+            rows: The multipliers within it, each for an equal part.
+            series: Where its figures go.
+        """
+        groups = [*self.scalers.values(), *self.keepers.values(), *self.tables.values()]
+        each, at = step / len(rows), 0
+        lengths: list[float] = []
+        calm, quick = (max(1, int(most / each + 1e-6)) for most in (CALM_S, MOVING_S))
+        if _turns(self.before, rows[:1]):
+            self.turned = now
+        while at < len(rows):
+            part = rows[at : at + calm] if groups else rows
+            if groups and (any(s.is_moving for s in groups) or _turns(self.before, part)):
+                part = part[:quick]
+            count = len(part)
+            row = part[0] if count == 1 else [math.fsum(c) / count for c in zip(*part, strict=True)]
+            self.advance(now + at * each, count * each, row, series)
+            lengths.append(count * each)
+            at += count
+            self.before = part[-1]
+        if series is not None and len(lengths) > 1:
+            join_parts(series, lengths, self.starters)
+
+    @property
+    def fullest(self) -> float:
+        """The use of the fullest limit in the last step."""
+        return max([0.0, *self.system.use, *self.system.worker_use])
+
+    def at_ease(self, now: float, step: float, rows: Rows) -> int:
+        """Return how many steps from this one on may be played as one: nothing is near a limit."""
+        system, groups = self.system, self.scalers or self.tables
+        most = int((CALM_S if groups else STILL_S) / step + 1e-6)
+        if most < 2 or not self.is_plain or now - self.turned < _FOLLOWS_S:
+            return 1
+        if _turns(self.before, rows) or any(s.ready <= 0 for s in self.scalers.values()):
+            return 1
+        starts = [event.start for event in self.happenings]
+        if self.cold_cache is not None:
+            starts.append(self.cold_cache.at)
+        most = min([most, *(int((at - now) / step + 1e-6) for at in starts)])
+        eased = (
+            most >= 2
+            and self.fullest < _AT_EASE
+            and not any(system.lost)
+            and not any(system.older)
+            and min([1.0, *system.wobble, *system.door_wobble]) > 1 - 1e-6
+            and self._takes_turns() < _SOON_S
+            and not any(s.is_moving for s in (*self.scalers.values(), *self.tables.values()))
+        )
+        return most if eased else 1
+
+    def _takes_turns(self) -> float:
+        """Return how long requests are at the station or group with the longest queue."""
+        system, came, longest = self.system, self.came, 0.0
+        for s, station in enumerate(self.model.stations):
+            if station.kind == "queue" and system.level[s] > station.servers:
+                visits = sum(came[a] * station.visits.get(a, 1.0) for a in station.work)
+                count = system.ready[station.pool] if station.per_instance else 1.0
+                longest = max(longest, system.level[s] * count / max(visits, 1e-9))
+        for p, here in enumerate(self.signals.here):
+            if system.crowd[p] > (self.model.pools[p].workers or 0.0):
+                visits = sum(came[a] for a in here)
+                longest = max(longest, system.crowd[p] * system.ready[p] / max(visits, 1e-9))
+        return longest
 
     def advance(
         self, now: float, step: float, multipliers: Sequence[float], series: Series | None
     ) -> None:
         model, system = self.model, self.system
+        self.at = now
         base = [a.rate * m for a, m in zip(model.actions, multipliers, strict=True)]
+        if self.division.groups:
+            self.division.divide(base, partial(self._down, now), system.ready)
         attempts = [
-            self.trying.attempts(i, rate, step) if model.actions[i].external else rate
+            self.trying.attempts(i, rate, step)
+            if model.actions[i].external and not model.actions[i].is_copy
+            else rate
             for i, rate in enumerate(base)
         ]
+        self._try_elsewhere(base, attempts)
         self._starved(attempts)
+        for hosts in self.managed.values():
+            hosts.look(now)
         for scaler in self.scalers.values():
             scaler.arrive(now, step)
+        for event in self.happenings:
+            if event.interrupt > 0 and now <= event.start < now + step:
+                for p in event.pools:
+                    if p in self.scalers:
+                        self.scalers[p].interrupt(event.start, event.interrupt)
+        self.left.clear()
         for p, scaler in self.scalers.items():
-            self.fleet[p] = scaler.ready
+            if p in self.leaving and scaler.ready < self.fleet[p]:
+                self.left[p] = self.fleet[p] - scaler.ready
+                self.leaving[p].leave(now, self.left[p])
+            self.fleet[p] = scaler.serving if isinstance(scaler, JobStarter) else scaler.ready
         for p, (nodes, i) in self.node_pools.items():
             nodes.arrive(now + step / 2)
             system.ready[p] = float(nodes.ready[i])
@@ -330,8 +626,12 @@ class _Simulation:
         for s, scaler in self.tables.items():
             scaler.arrive(now, step)
             system.capacity[s] = scaler.ready
+        for p, scaler in self.keepers.items():
+            scaler.arrive(now, step)
+            system.kept[p] = scaler.ready
         self._prepare(now, attempts, step)
-        offered = [a + o / step for a, o in zip(attempts, self.owed, strict=True)]
+        asked = [a + o / step for a, o in zip(attempts, self.signals.owed, strict=True)]
+        offered = self._at_the_door(asked, step)
         end = now + step
         if self.refill is not None and self.cold_cache is not None:
             outcome = self._step_cold(
@@ -339,10 +639,18 @@ class _Simulation:
             )
         else:
             outcome = self._step(offered, step)
+        for i in self.failed:
+            outcome.kept[i] = outcome.served[i] = 0.0
+        self._cut_off(outcome, step)
         self._owe(offered, step)
         for p, scaler in self.scalers.items():
-            metric = self._metric(p, scaler, outcome, offered)
-            scaler.observe(end, step, metric, self._uneven(p, scaler, offered))
+            rules = scaler.rules
+            metrics = [self.signals.of(p, r, scaler.warm(r), outcome, asked) for r in rules]
+            scaler.observe(end, step, metrics, [self.signals.uneven(p, r, offered) for r in rules])
+        for p, scaler in self.keepers.items():
+            scaler.observe(end, step, [
+                self._kept_in_use(p) if r.metric == "places" else None for r in scaler.rules
+            ])  # fmt: skip
         for s, scaler in self.tables.items():
             used = system.used[s] / system.capacity[s] * 100 if system.capacity[s] else 0.0
             wanted = system.use[s] * 100
@@ -351,11 +659,135 @@ class _Simulation:
             system.capacity[s] = table.capacity(end, system.used[s])
         self._timeouts(outcome)
         for i, action in enumerate(model.actions):
-            if action.external:
+            if action.external and not action.is_copy:
                 self.failing[i] = 1 - outcome.kept[i]
                 self.trying.failed(i, self.failing[i], step)
+        self._bill(end, step, series)
         if series is not None:
-            self._record(series, base, offered, outcome)
+            self._record(series, base, asked, outcome)
+
+    def _bill(self, end: float, step: float, series: Series | None) -> None:
+        """Note what was paid for in the step that ends now."""
+        nodes = {id(n): n.bill(end) for n in self.nodes}
+        managed = {name: hosts.bill(end) for name, hosts in self.managed.items()}
+        for p, pool in enumerate(self.model.pools):
+            elastic, scaler, hosts = pool.group.elastic, self.scalers.get(p), None
+            if scaler is not None:
+                most, seconds = scaler.bill(end)
+                average = seconds / step
+                if isinstance(scaler.hosts, Hosts):
+                    hosts = scaler.hosts.bill(end)
+            elif p in self.node_pools:
+                of, n = self.node_pools[p]
+                most, average = nodes[id(of)][n][0], nodes[id(of)][n][1] / step
+            elif elastic is not None and elastic.kind != "function":
+                most = average = self.elastic_paid[p]
+            else:
+                most = average = self.fleet[p] if elastic is None else self.system.ready[p]
+            if series is None:
+                continue
+            series.paid[p].append(most)
+            series.billed[p].append(average)
+            if p in series.hosts and pool.group.hosts is not None:
+                count = pool.group.hosts.count
+                series.hosts[p].append(count if hosts is None else hosts[0])
+                series.hosts_billed[p].append(count if hosts is None else hosts[1] / step)
+            elif p in series.hosts and pool.group.managed is not None:
+                machines, seconds = managed[pool.group.managed.group]
+                series.hosts[p].append(machines)
+                series.hosts_billed[p].append(seconds / step)
+
+    def _kept_in_use(self, p: int) -> float | None:
+        """Return how many percent of the prepared environments work; None when nothing comes.
+
+        Lambda publishes no figure then, so its alarms don't act and the number stays.
+        """
+        system = self.system
+        if system.kept[p] <= 0 or system.occupied[p] <= 0:
+            return None
+        elastic = self.model.pools[p].group.elastic
+        busy = system.occupied[p] * (elastic.high if elastic is not None else 0.0)
+        return min(busy * (1 - system.beyond_kept[p]) / system.kept[p], 1.0) * 100
+
+    def _at_the_door(self, offered: list[float], step: float) -> list[float]:
+        """Return what gets to the groups: nothing to one without a single instance.
+
+        Messages stay in their queue then. Requests wait where something in front of the group
+        holds them, and fail elsewhere. What waited comes in with the first instance.
+        """
+        out = list(offered)
+        self.failed.clear()
+        for p, door in self.signals.doors.items():
+            if p in self.starters:
+                self._hand_to_jobs(p, door, offered, out, step)
+                continue
+            if self.fleet[p] > 0 and self.system.factor[p] > 0:
+                if door:
+                    for i, waiting in door.items():
+                        out[i] += waiting / step
+                    door.clear()
+                continue
+            pool = self.model.pools[p]
+            for i in self.signals.here[p]:
+                out[i] = 0.0
+                if pool.backlog_only:
+                    door[i] = door.get(i, 0.0) + offered[i] * step
+                elif p in self.holding and self.fleet[p] <= 0:
+                    # Whoever has waited longer than the callers' patience is gone.
+                    most = offered[i] * max(self.system.patience_s, step)
+                    door[i] = min(door.get(i, 0.0) + offered[i] * step, most)
+                else:
+                    self.failed.add(i)
+        return out
+
+    def _hand_to_jobs(
+        self, p: int, door: dict[int, float], offered: Sequence[float], out: list[float],
+        step: float,
+    ) -> None:  # fmt: skip
+        """Let Jobs take messages; what they finish is the work of the step, the rest waits."""
+        here, starter = self.signals.here[p], self.starters[p]
+        amounts = {i: door.get(i, 0.0) + offered[i] * step for i in here}
+        total = math.fsum(amounts.values())
+        shares = {i: n / total if total > 0 else 1 / len(here) for i, n in amounts.items()}
+        seconds = math.fsum(shares[i] * self.system.inside[i] for i in here) / 1000
+        coming = math.fsum(offered[i] for i in here) * step
+        done = starter.work(math.fsum(door.values()), coming, seconds, step)
+        left = 1 - starter.taken / total if total > 0 else 1.0
+        for i in here:
+            out[i] = done * shares[i] / step
+            door[i] = amounts[i] * left
+        self.fleet[p] = starter.serving
+        self.signals.inside[p] = starter.held
+
+    def _down(self, now: float, pool: int, notices: float | None) -> bool:
+        """Return whether callers have left a pool because no instance of it works.
+
+        Args:
+            now: The time.
+            pool: The pool.
+            notices: The seconds that takes, and coming back; by the health check of the pool's
+                balancer when None.
+        """
+        dispatch = self.model.pools[pool].group.dispatch
+        health = dispatch.health if dispatch is not None else None
+        late = back = notices or 0.0
+        if notices is None and health is not None:
+            late, back = health.every * health.fails_after, health.every * health.joins_after
+        return any(
+            event.capacity <= 0
+            and pool in event.pools
+            and event.start + late <= now < event.end + back
+            for event in self.happenings
+        )
+
+    def _try_elsewhere(self, base: Sequence[float], attempts: list[float]) -> None:
+        """Let a new try of an action with several groups go to any of them, by its shares."""
+        for members in self.parts:
+            total = sum(base[i] for i in members)
+            if len(members) > 1 and total > 0:
+                shares = [base[i] / total for i in members]
+                for i, rate in zip(members, self.trying.share_out(members, shares), strict=True):
+                    attempts[i] = rate
 
     def _step_cold(
         self, refill: Refill, since: float, offered: list[float], attempts: list[float], step: float
@@ -389,13 +821,15 @@ class _Simulation:
         A step only depends on the state it starts from and on what arrives, so in the flat
         parts of a profile, once queues and credits stand still, its result is known.
         """
-        system = self.system
+        system, self.came = self.system, offered
         state = [
             step, system.warmth, *offered, *system.ready, *system.factor, *system.slower,
-            *system.capacity, *system.credits, *system.level, *system.crowd, *system.inside,
+            *system.capacity, *system.kept, *system.blind, *system.credits, *system.level,
+            *system.crowd, *system.inside,
         ]  # fmt: skip
         last = self.last
-        if last is not None and not any(system.older) and _same(state, last[0]):
+        whole = not any(system.older) and not any(system.parts)
+        if last is not None and whole and _same(state, last[0]):
             kept = last[1]
             return Outcome(list(kept.served), list(kept.kept), list(kept.mean),
                            list(kept.variance))  # fmt: skip
@@ -429,7 +863,70 @@ class _Simulation:
                 continue
             for i, action in enumerate(self.model.actions):
                 if action.handler == p:
-                    self.owed[i] = offered[i] * step * system.crowd[p]
+                    self.signals.owed[i] = offered[i] * step * system.crowd[p]
+
+    def _share_out(
+        self, p: int, ready: float, offered: Sequence[float], now: float, step: float
+    ) -> None:
+        """Change a pool's instances, and give each the share that its balancer gives it."""
+        spreading = self.spread.get(p)
+        if spreading is None:
+            self._resize(p, ready)
+            return
+        gone = {
+            e.zone for e in self.happenings if e.zone and p in e.pools and e.start <= now < e.end
+        }
+        # With the instances of a zone gone, those of the others stay as many as they are.
+        there = self.fleet[p] if gone else ready
+        healed = {
+            e.zone for e in self.happenings if e.zone in gone and p in e.pools
+            and self._healed(p, e, now)
+        }  # fmt: skip
+        before, self.load[p] = self.load[p], self._arriving(p, offered)
+        grown = self.load[p] / before if before > 0 else 1.0
+        shares = spreading.step(now, step, there, grown, gone)
+        if healed:  # as many as before, all in the other zones
+            left = sum(share.count for share in shares)
+            shares = [replace(s, count=s.count * self.fleet[p] / left) for s in shares]
+        if len(shares) < 2 and not self.system.parts[p]:
+            self._resize(p, ready)
+            return
+        pool = self.model.pools[p]
+        fresh = {s: self._fresh(p, s) for s in pool.stations
+                 if self.model.stations[s].burst is not None}  # fmt: skip
+        self.system.split(p, shares, fresh)
+
+    def _arriving(self, p: int, offered: Sequence[float]) -> float:
+        """Return the events a second that a pool handles or works on."""
+        at_work = {a for s in self.model.pools[p].stations for a in self.model.stations[s].work}
+        return sum(
+            rate for i, rate in enumerate(offered)
+            if self.model.actions[i].handler == p or i in at_work
+        )  # fmt: skip
+
+    def _cut_off(self, outcome: Outcome, step: float) -> None:
+        """Fail the requests that take longer than an instance waits for them when it leaves.
+
+        They came over a longer time than one step, and only those at the leaving instances fail.
+        """
+        for p, left in self.left.items():
+            for i, action in enumerate(self.model.actions):
+                if action.handler != p or not action.external:
+                    continue
+                seconds = longer_than(
+                    outcome.mean[i] / 1000, outcome.variance[i] / 1e6, self.leaving[p].drain
+                )
+                part = left / (self.fleet[p] + left)
+                if seconds > 0:
+                    more, before = self.cut.get(i, (0.0, 0.0))
+                    self.cut[i] = (more + part * seconds, max(part, before))
+        for i, (seconds, part) in list(self.cut.items()):
+            share = min(seconds / step, part)
+            outcome.kept[i] *= 1 - share
+            outcome.served[i] *= 1 - share
+            self.cut[i] = (seconds - share * step, part)
+            if self.cut[i][0] <= 1e-9 * step:
+                del self.cut[i]
 
     def _resize(self, p: int, ready: float) -> None:
         """Change a pool's instances; new ones start with their own credits."""
@@ -453,20 +950,42 @@ class _Simulation:
             return sizes.initial * 60_000
         return station.burst.credits
 
+    def _healed(self, p: int, event: Happening, now: float) -> bool:
+        """Return whether a group has other instances for those a zone took with it."""
+        group = self.model.pools[p].group
+        if not event.zone or group.heals is None or event.capacity <= 0:
+            return False
+        health = group.dispatch.health if group.dispatch is not None else None
+        noticed = max(group.heals, health.notices if health is not None else 0.0)
+        if group.heals > 0:
+            self.model.facts.add("asg.notice_s")
+        return now >= event.start + noticed + group.ready_after + _admitted(self.model.pools[p])
+
     def _prepare(self, now: float, offered: Sequence[float], step: float) -> None:
         """Apply events, cache warmth and the capacity of serverless platforms."""
         system = self.system
         for p in range(len(self.model.pools)):
             system.factor[p] = system.slower[p] = 1.0
+            system.blind[p] = 0.0
         for event in self.happenings:
-            if event.start <= now < event.end:
-                for p in event.pools:
+            for p in event.pools:
+                given = self.model.pools[p].group.dispatch
+                health = given.health if given is not None else None
+                # An instance that is back gets nothing before it has passed its checks.
+                late = health.admits if health is not None and 0 < event.capacity < 1 else 0.0
+                if self._healed(p, event, now):
+                    late = -math.inf
+                if event.start <= now < event.end + late:
                     system.factor[p] *= event.capacity
+                    if self.fleet[p] * event.capacity >= 1:
+                        found = blind(given, event.start, event.end, event.capacity, now, step)
+                        system.blind[p] = 1 - (1 - system.blind[p]) * (1 - found)
+                if event.start <= now < event.end:
                     system.slower[p] *= event.slower
         for p, pool in enumerate(self.model.pools):
             system.speed[p] = system.factor[p]
             if pool.group.elastic is None and p not in self.node_pools:
-                self._lose(p)
+                self._lose(p, offered, now, step)
         cold = self.cold_cache
         system.warmth = 0.0
         if cold is not None and now >= cold.at:
@@ -486,12 +1005,16 @@ class _Simulation:
             elif elastic.kind == "acu":
                 self._acus(p, step)
 
-    def _lose(self, p: int) -> None:
+    def _lose(self, p: int, offered: Sequence[float], now: float, step: float) -> None:
         """Take away the instances an event takes; the last one works slower instead."""
+        if self.fleet[p] <= 0:  # it went to zero: what comes waits, or fails, where one would be
+            self.system.speed[p] = self.system.factor[p] = 0.0
+            self._resize(p, 1.0)
+            return
         there = self.fleet[p] * self.system.factor[p]
         serving = min(max(there, 1.0), self.fleet[p])
         self.system.speed[p] = there / serving
-        self._resize(p, serving)
+        self._share_out(p, serving, offered, now, step)
 
     def _containers(self, p: int, now: float, offered: Sequence[float], step: float) -> None:
         """Run as many instances as the requests in progress and their CPU need."""
@@ -499,23 +1022,21 @@ class _Simulation:
         elastic = pool.group.elastic
         if elastic is None:
             return
-        here = [i for i, a in enumerate(self.model.actions) if a.handler == p]
-        at_once = sum(offered[i] * system.at_rest[i] / 1000 for i in here)
-        need = at_once / ((pool.group.concurrency or 1.0) * elastic.share)
-        if pool.cpu is not None:
-            each = system.capacity[pool.cpu]
-            busy = sum(offered[a] * u for a, u in self.model.stations[pool.cpu].work.items())
-            need = max(need, busy / (each * elastic.share))
+        need = needed_containers(system, self.model, p, offered)
         before = system.ready[p]
         room = before + elastic.grow * step if elastic.grow is not None else math.inf
         wanted = min(max(math.ceil(need - 1e-9), elastic.low, 1.0), elastic.high, max(room, 1.0))
         recent = self.kept_warm.setdefault(p, deque())
         recent.append((now, wanted))
-        while recent and recent[0][0] < now - value_of("run.idle_s"):
+        keeps = elastic.keeps if elastic.keeps is not None else value_of("run.idle_s")
+        while recent and recent[0][0] < now - keeps:
             recent.popleft()
         warm = max(w for _, w in recent)
         new = max(0.0, wanted - before)
         self.elastic_paid[p] = max(wanted, elastic.low)
+        if pool.group.payer is not None:  # a plan pays for what runs, busy or not
+            spare = elastic.spare if need > 0 else 0.0
+            self.elastic_paid[p] = min(max(warm, elastic.low) + spare, elastic.high)
         self._resize(p, warm)
         starting = min(1.0, new / wanted * min(1.0, pool.group.cold_start_ms / 1000 / step))
         system.cold[p] = (starting, pool.group.cold_start_ms)
@@ -537,72 +1058,13 @@ class _Simulation:
         least = now * 0.5 ** (step / elastic.doubling_s)
         self._resize(p, max(min(max(wanted, least), most, elastic.high), elastic.low))
         self.elastic_paid[p] = system.ready[p]
+        if elastic.pauses_after is not None:
+            self.quiet[p] = self.quiet.get(p, 0.0) + step if busiest <= 0 else 0.0
+            if self.quiet[p] > elastic.pauses_after:
+                self.elastic_paid[p] = 0.0
         system.worker_use[p] = system.occupied[p] = (
             system.ready[p] * min(busiest, 1.0) / elastic.high
         )
-
-    def _metric(self, p: int, scaler: Scaler, outcome: Outcome, offered: Sequence[float]) -> float:
-        """Return the metric a pool scales on, per instance that counts."""
-        system, pool = self.system, self.model.pools[p]
-        ready, warm = system.ready[p], scaler.warm(0.0)
-        name = scaler.rule.metric
-        here = [i for i, a in enumerate(self.model.actions) if a.handler == p]
-        if name == "cpu":
-            if pool.cpu is None:
-                return 0.0
-            # A CPU cannot be more than fully used, which is why one reading adds only so many.
-            used = system.used[pool.cpu] / (system.capacity[pool.cpu] * ready)
-            asked = pool.group.vcpus_requested
-            whole = asked * 1000 / system.capacity[pool.cpu] if asked else 1.0
-            return min(used, 1.0) / whole * 100
-        if name == "memory":
-            uses = [
-                system.use[s]
-                for s in pool.stations
-                if self.model.stations[s].dimension == "memory_mb"
-            ]
-            asked, limit = pool.group.memory_requested, pool.group.memory
-            whole = asked / limit if asked and limit else 1.0
-            return min(max(uses, default=0.0), 1.0) / whole * 100
-        if name == "requests":
-            arriving = sum(offered[i] for i in here)
-            if not here:
-                arriving = max(
-                    (
-                        sum(offered[a] * v for a, v in self.model.stations[s].visits.items())
-                        for s in pool.stations
-                    ),
-                    default=0.0,
-                )
-            return arriving / max(warm, 1e-9)
-        if name == "concurrency":
-            return sum(outcome.served[i] * system.inside[i] / 1000 for i in here) / max(ready, 1e-9)
-        waiting = self._waiting(p)
-        if pool.workers is not None:  # a queue doesn't count the messages that are worked on
-            waiting -= system.occupied[p] * pool.workers * ready
-        return max(waiting, 0.0) / max(ready, 1e-9)
-
-    def _uneven(self, p: int, scaler: Scaler, offered: Sequence[float]) -> float:
-        """Return the relative variance by chance of a second of the CPU's use.
-
-        The work that comes in a time is a sum over random requests, so its variance is their
-        number times the average square of their work.
-        """
-        cpu = self.model.pools[p].cpu
-        if cpu is None or scaler.rule.metric != "cpu" or self.system.use[cpu] >= 1:
-            return 0.0
-        visits, _, spread = self.model.stations[cpu].mixed(list(offered))
-        return (1 + spread) / visits if visits > 0 else 0.0
-
-    def _waiting(self, p: int) -> float:
-        """Return the events waiting for a pool."""
-        system, pool = self.system, self.model.pools[p]
-        elastic = pool.group.elastic
-        if elastic is not None and elastic.kind == "function":
-            return sum(self.owed[i] for i, a in enumerate(self.model.actions) if a.handler == p)
-        if pool.workers is not None:
-            return system.crowd[p] * system.ready[p]
-        return max((system.level[s] for s in pool.stations), default=0.0) * system.ready[p]
 
     def _timeouts(self, outcome: Outcome) -> None:
         """Count requests that outlast their caller's patience as failed."""
@@ -632,40 +1094,51 @@ class _Simulation:
                 last = self.recorded[i] = (asked, self._figures(i, *asked))
             for column, value in zip(columns, last[1], strict=True):
                 column.append(value)
+        for i, split in series.split.items():
+            split.kept.append(outcome.kept[i])
+            split.variance.append(outcome.variance[i])
         for i, parts in self.beside.items():
             times = system.leg_times(i, parts)
             for leg, each in zip(series.beside[i], times, strict=True):
                 leg.append(each)
-        for p, pool in enumerate(self.model.pools):
+        for p, column in series.uneven.items():
+            most, why = _unlike(system.parts[p])
+            if most > max(column, default=1.0):
+                series.why[p] = why
+            column.append(most)
+            series.blind[p].append(system.blind[p])
+        for p in range(len(self.model.pools)):
             scaler = self.scalers.get(p)
-            series.ready[p].append(system.ready[p])
+            series.ready[p].append(system.ready[p] if self.fleet[p] > 0 else 0.0)
             series.door_wobble[p].append(system.door_wobble[p])
-            elastic = pool.group.elastic
             if scaler is not None:
-                series.paid[p].append(scaler.wanted)
-                if isinstance(scaler.hosts, Hosts):
-                    series.hosts[p].append(scaler.hosts.paid)
+                series.watched.setdefault(p, []).append(scaler.watch)
+                series.stands.setdefault(p, []).append(scaler.stand)
             elif p in self.node_pools:
                 nodes, n = self.node_pools[p]
-                series.paid[p].append(float(nodes.paid[n]))
-            elif elastic is not None and elastic.kind != "function":
-                series.paid[p].append(self.elastic_paid[p])
-            else:
-                series.paid[p].append(self.fleet[p] if elastic is None else system.ready[p])
-            if p in series.hosts and scaler is None and pool.group.hosts is not None:
-                series.hosts[p].append(pool.group.hosts.count)
+                series.stands.setdefault(p, []).append(nodes.stand(n))
             if p in series.worker_use:
                 series.worker_use[p].append(system.worker_use[p])
             if p in series.occupied:
                 series.occupied[p].append(system.occupied[p])
             if p in series.cold:
                 series.cold[p].append(system.cold[p][0])
+            if p in series.kept:
+                keeper = self.keepers.get(p)
+                series.kept[p].append(keeper.paid if keeper is not None else system.kept[p])
+                series.beyond_kept[p].append(system.beyond_kept[p])
             if p in series.age:
-                waiting = self._waiting(p)
+                waiting = self.signals.waiting(p)
                 here = [i for i, a in enumerate(self.model.actions) if a.handler == p]
                 rate = sum(outcome.served[i] for i in here)
                 series.waiting[p].append(waiting)
                 series.age[p].append(waiting / rate if rate > 0 else 0.0)
+        for s, table in self.tables.items():
+            series.units.setdefault(s, []).append(table.stand)
+        for p, keeper in self.keepers.items():
+            series.prepared.setdefault(p, []).append(keeper.stand)
+        for name, machines in self.machines.items():
+            series.machines.setdefault(name, []).append(machines.stand)
         for s, station in enumerate(self.model.stations):
             series.use[s].append(min(system.use[s], 1e6))
             series.lost[s].append(system.lost[s])
@@ -678,7 +1151,10 @@ class _Simulation:
             if s in series.surplus:
                 series.surplus[s].append(system.surplus[s])
             if s in series.capacity:
-                series.capacity[s].append(system.capacity[s])
+                rule, there = self.instant.get(s), system.capacity[s]
+                if rule is not None:
+                    there = min(max(system.used[s], rule.min), rule.max)
+                series.capacity[s].append(there)
 
     def _figures(
         self, i: int, base: float, offered: float, kept: float, served: float, mean: float,
@@ -688,7 +1164,7 @@ class _Simulation:
         limit = self.system.patience_s * 1000
         if not self.model.actions[i].external:
             return base, offered, served, 0.0, mean, *self._levels(i, mean, spread)
-        failing = (1 - kept) ** (self.retries + 1)
+        failing = max(1 - kept, 0.0) ** (self.retries + 1)
         if mean > limit:
             mean, spread = limit, 0.0
         within = (min(q, limit) for q in self._levels(i, mean, spread))
@@ -705,21 +1181,61 @@ class _Simulation:
         if spread <= 0:
             return found
         system, action = self.system, self.system.seen[i]
-        if not any(
+        odd = any(
             leg.station >= 0
             and (system.busy[leg.station].pauses or system.busy[leg.station].wait_shape)
             for leg in action.legs
-        ):
-            halves = halves_of(action, i, self.model.stations, system.conditions())
+        )
+        unlike = action.handler >= 0 and bool(system.parts[action.handler])
+        if not odd and not unlike:
+            halves = halves_of(action, i, self.model.stations, system.met)
             return found if halves is None else halves.quantiles(mean, _LEVELS)
-        like = (i, round(10 * math.log(mean)), round(10 * math.log(spread)))
+        # The more kinds of instances there are, the longer one distribution takes to work out.
+        near = 5 if unlike else 10
+        like = (i, round(near * math.log(mean)), round(near * math.log(spread)))
         off = self.shapes.get(like)
-        if off is None:
-            whole = distribution(action, i, self.model.stations, system.conditions())
+        if off is None and not odd:
+            now = system.met
+            kinds = [
+                (share, *moments(action, i, self.model.stations, one)[:2])
+                for share, one in now.views.get(action.handler, ())
+            ]
+            real = mixed_quantiles(kinds, _LEVELS)
+            known = gamma_quantiles(*moments(action, i, self.model.stations, now)[:2], _LEVELS)
+            off = self.shapes[like] = [a / max(b, 1e-9) for a, b in zip(real, known, strict=True)]
+        elif off is None:
+            whole = distribution(action, i, self.model.stations, system.met)
             known = time_quantiles(whole.mean, whole.variance, _LEVELS)
             real = percentiles(whole, _LEVELS)
             off = self.shapes[like] = [a / max(b, 1e-9) for a, b in zip(real, known, strict=True)]
         return list(accumulate((a * b for a, b in zip(found, off, strict=True)), max))
+
+
+def _turns(before: Sequence[float], rows: Rows) -> bool:
+    """Whether the load of a part is another one than before."""
+    return bool(before) and any(
+        abs(a - b) > _TURNS * max(a, b) for row in rows for a, b in zip(row, before, strict=True)
+    )
+
+
+def _unlike(parts: Sequence[Part]) -> tuple[float, str]:
+    """Return the load of the busiest instance over the average one, and why it has more."""
+    count = sum(part.count for part in parts)
+    if not parts or count <= 0:
+        return 1.0, ""
+    busiest = max(parts, key=lambda part: part.load / part.count)
+    most = busiest.load / busiest.count * count
+    if any("/" in part.key for part in parts):
+        return most, "new"
+    if "#" in busiest.key:
+        return most, "clients"
+    return most, "zone"
+
+
+def _admitted(pool: Pool) -> float:
+    """Return the seconds a new instance waits for the checks of its balancer."""
+    given = pool.group.dispatch
+    return given.health.admits_new if given is not None and given.health is not None else 0.0
 
 
 def simulate(
@@ -729,6 +1245,7 @@ def simulate(
     per_action: Mapping[int, Curve] | None = None,
     happenings: Sequence[Happening] = (),
     cold_cache: ColdCacheDef | None = None,
+    clock: Clock = MONDAY,
 ) -> Run:
     """Run ``model`` through ``curve``.
 
@@ -738,39 +1255,98 @@ def simulate(
         per_action: Curves of actions that have their own, by position, with the same steps.
         happenings: Things that go wrong on the way.
         cold_cache: When a cache starts empty.
+        clock: The date and time of its first second, which plans go by.
     """
     curves = [(per_action or {}).get(i, curve) for i in range(len(model.actions))]
-    run = _Simulation(model, curves, happenings, cold_cache)
     step, count = curve.step_s, len(curve.values)
+    turns = curve.repeats and (len(set(curve.values)) > 1 or _is_planned(model))
+    before = (_LEARNS if _foresees(model) else 1) if turns else 0
+    begin = -before * count * step if turns else -_SETTLE_S
+    repeats = curve.duration_s if turns and curve.duration_s % 3600 < 1 else 0.0
+    timing = _Timing(clock, begin, curve.duration_s, repeats)
+    run = _Simulation(model, curves, happenings, cold_cache, timing)
     table = [list(row) for row in zip(*(c.values for c in curves), strict=True)] if curves else []
     if not table:
         table = [[] for _ in range(count)]
+    rows = [rows_of(curves, n) for n in range(count)]
     _credits_at_rest(run, table if curve.repeats else table[:1])
     events, cold = run.happenings, run.cold_cache
     run.happenings, run.cold_cache = (), None
-    if curve.repeats and len(set(curve.values)) > 1:
-        for n in range(count):
-            run.advance((n - count) * step, step, table[n], None)
+    if turns:
+        n = -before * count
+        while n < 0:
+            joined = max(1, int(min(_ROUGH_S, -n * step - _CLOSE_S) / step + 1e-6))
+            here = tuple(row for k in range(n, n + joined) for row in rows[k % count])
+            run.play(n * step, joined * step, here, None)
+            n += joined
     else:
         quiet = max(step, _SETTLE_S / _SETTLE_STEPS)
         steps = round(_SETTLE_S / quiet)
         for n in range(steps):
-            run.advance((n - steps) * quiet, quiet, table[0], None)
+            run.advance((n - steps) * quiet, quiet, rows[0][0], None)
     run.happenings, run.cold_cache = events, cold
     series = Series.of(model)
-    for scaler in [*run.scalers.values(), *run.tables.values()]:
+    for scaler in [*run.scalers.values(), *run.keepers.values(), *run.tables.values()]:
         scaler.changes.clear()
+        scaler.interrupted.clear()
+    for nodes, i in run.node_pools.values():
+        nodes.changes[i].clear()
+    for machines in run.machines.values():
+        machines.changes.clear()
     times = [n * step for n in range(count)]
-    for n in range(count):
-        run.advance(times[n], step, table[n], series)
+    played: list[int] = []
+    n = 0
+    while n < count:
+        joined = alike(rows, n, run.at_ease(times[n], step, rows[n]), run.fullest)
+        here = rows[n] if joined == 1 else tuple(row for one in rows[n : n + joined] for row in one)
+        run.play(times[n], joined * step, here, series)
+        played.append(joined)
+        n += joined
+    if len(played) < count:
+        spread_out(series, played)
+    for p in run.holding:
+        _wait_for_the_first(series, p, run.signals.here[p], step)
     look_ahead(model, series, step)
     return Run(
         step,
         times,
         series,
-        {p: s.changes for p, s in run.scalers.items()},
+        {p: s.changes for p, s in (*run.scalers.items(), *run.keepers.items())},
         {s: t.changes for s, t in run.tables.items()},
+        {p: nodes.changes[i] for p, (nodes, i) in run.node_pools.items()},
+        {p: s.interrupted for p, s in run.scalers.items() if s.interrupted},
+        tuple(happenings),
+        {name: machines.changes for name, machines in run.machines.items()},
     )
+
+
+def _wait_for_the_first(series: Series, p: int, here: Sequence[int], step: float) -> None:
+    """Add the time until the first instance serves to the answers of requests that wait for it."""
+    ready = series.ready[p]
+    opens = len(ready)
+    for n in range(len(ready) - 1, -1, -1):
+        if ready[n] > 0:
+            opens = n
+            continue
+        wait = (opens - n - 0.5) * step * 1000
+        for i in here:
+            for figures in (series.mean, series.p50, series.p95, series.p99):
+                figures[i][n] = wait + (figures[i][opens] if opens < len(ready) else 0.0)
+
+
+def _rules_of(model: LoadModel) -> list[Scaling]:
+    kept = (k.scaling for k in _keepers(model).values())
+    groups = (*(p.group.scaling for p in model.pools), *kept)
+    return [r for r in (*groups, *(s.autoscale for s in model.stations)) if r is not None]
+
+
+def _is_planned(model: LoadModel) -> bool:
+    """Whether anything in the model goes by the clock."""
+    return any(r.plans for r in _rules_of(model))
+
+
+def _foresees(model: LoadModel) -> bool:
+    return any(r.forecast is not None for r in _rules_of(model))
 
 
 def _credits_at_rest(run: _Simulation, table: Sequence[Sequence[float]]) -> None:

@@ -48,7 +48,11 @@ MAX_PLAYBOOK_DEPTH = 20
 
 
 def load_project(
-    root: Path, *, stack_root: Path | None = None, known_modules: Iterable[str] = ()
+    root: Path,
+    *,
+    stack_root: Path | None = None,
+    known_modules: Iterable[str] = (),
+    inventory: Path | None = None,
 ) -> AnsibleProject:
     """Load the Ansible project in ``root``.
 
@@ -57,6 +61,8 @@ def load_project(
         stack_root: The whole stack; nothing outside it is read. Defaults to ``root``.
         known_modules: Fully qualified names of the modules the parser maps, used to
             resolve short module names.
+        inventory: The inventory to use, a file or folder, as ``ansible-playbook -i`` takes it;
+            the one the configuration names or the usual names when not given.
 
     Returns:
         The loaded project.
@@ -64,15 +70,22 @@ def load_project(
     base = (stack_root or root).resolve()
     here = root.resolve()
     project = AnsibleProject(root=here.relative_to(base).as_posix() or ".")
-    loader = _ProjectLoader(here, FileReader(base, project), frozenset(known_modules))
+    loader = _ProjectLoader(here, FileReader(base, project), frozenset(known_modules), inventory)
     loader.run()
     project.warnings.extend(loader.flattener.warnings)
     return project
 
 
 class _ProjectLoader:
-    def __init__(self, root: Path, reader: FileReader, known: frozenset[str]) -> None:
+    def __init__(
+        self,
+        root: Path,
+        reader: FileReader,
+        known: frozenset[str],
+        inventory: Path | None = None,
+    ) -> None:
         self.root = root
+        self.inventory = inventory
         self.reader = reader
         self.project = reader.project
         self.flattener = TaskFlattener(known, self._include)
@@ -105,7 +118,9 @@ class _ProjectLoader:
         builder = InventoryBuilder()
         sources: list[Path] = []
         configured = self.config.get("inventory")
-        if configured:
+        if self.inventory is not None:
+            sources = [self.inventory]
+        elif configured:
             sources = [self.root / p.strip() for p in configured.split(",") if p.strip()]
         else:
             sources = [self.root / n for n in _INVENTORY_NAMES if (self.root / n).exists()]

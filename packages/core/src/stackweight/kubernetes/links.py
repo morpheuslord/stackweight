@@ -14,9 +14,10 @@ from typing import Any, Final
 
 from stackweight.kubernetes.describe import WORKLOAD_TYPES
 from stackweight.kubernetes.hosts import host_of
+from stackweight.kubernetes.knative import KNATIVE
 from stackweight.models.graph import Edge, EdgeKind
 
-__all__ = ["KIND_TYPES", "Item", "Names", "link", "service_names"]
+__all__ = ["KIND_TYPES", "SCALER_TYPES", "Item", "Names", "link", "service_names"]
 
 KIND_TYPES: Final = {
     "Deployment": "kubernetes_deployment",
@@ -27,6 +28,13 @@ KIND_TYPES: Final = {
     "Rollout": "kubernetes_rollout",
 }
 """Kinds that an autoscaler or a rollout can name."""
+
+SCALER_TYPES: Final = (
+    "kubernetes_horizontal_pod_autoscaler",
+    "kubernetes_scaled_object",
+    "kubernetes_http_scaled_object",
+)
+"""Objects that change how many pods a workload runs."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -77,10 +85,11 @@ class Names:
     def service(self, host: str, namespace: str) -> str | None:
         """Return the Service a host name reaches from ``namespace``, if it is in the stack."""
         parts = host.removesuffix(".cluster.local").removesuffix(".svc").split(".")
-        if len(parts) == 1:
-            return self.named("kubernetes_service", namespace, parts[0])
-        if len(parts) == 2:
-            return self.named("kubernetes_service", parts[1], parts[0])
+        if len(parts) <= 2:
+            space = parts[1] if len(parts) == 2 else namespace
+            return self.named("kubernetes_service", space, parts[0]) or self.named(
+                KNATIVE, space, parts[0]
+            )
         if len(parts) == 3:  # one pod behind a headless Service
             return self.named("kubernetes_service", parts[2], parts[1])
         return None
@@ -168,7 +177,7 @@ def _links(item: Item, names: Names, users: Mapping[str, list[str]]) -> Iterator
         found = names.named("kubernetes_gateway_class", "", attributes.get("gateway_class"))
         if found is not None:
             yield item.address, found, EdgeKind.REFERENCE, "gateway_class"
-    elif item.type in ("kubernetes_horizontal_pod_autoscaler", "kubernetes_scaled_object"):
+    elif item.type in SCALER_TYPES or item.type == "kubernetes_vertical_pod_autoscaler":
         kind = KIND_TYPES.get(str(attributes.get("target_kind")))
         found = names.named(kind, space, attributes.get("target")) if kind else None
         if found is not None:

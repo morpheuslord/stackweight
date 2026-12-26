@@ -70,7 +70,7 @@ def test_table_output(snapshot: Path) -> None:
     assert out.startswith("Scenario: baseline\n")
     assert f"Total: {float(total):.2f} USD per month" in out
     assert "Coverage:" in out
-    assert "Bottlenecks (9 of 9, by peak use):" in out
+    assert "Bottlenecks (9 of 9, the first to be full on top):" in out
     header = next(line for line in out.splitlines() if line.lstrip().startswith("RANK"))
     assert header.split() == ["RANK", "RESOURCE", "DIMENSION", "PEAK", "USE", "SATURATION", "SCALE"]
     first = next(line for line in out.splitlines() if line.lstrip().startswith("1 "))
@@ -86,7 +86,7 @@ def test_table_output(snapshot: Path) -> None:
 def test_top_limits_the_bottleneck_rows(snapshot: Path) -> None:
     result = run(*base(snapshot, "--top", "2"))
     assert result.exit_code == 0, result.output
-    assert "Bottlenecks (2 of 9, by peak use):" in result.stdout
+    assert "Bottlenecks (2 of 9, the first to be full on top):" in result.stdout
 
 
 def test_scenario_file_toggles_and_unserved_demand(snapshot: Path, tmp_path: Path) -> None:

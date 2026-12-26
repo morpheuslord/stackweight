@@ -139,7 +139,14 @@ def mixed_instances(properties: Properties) -> Any:  # noqa: ANN401
         "launch_template_id": specification.get("LaunchTemplateId"),
         "launch_template_name": specification.get("LaunchTemplateName"),
     }
-    types = [{"instance_type": o["InstanceType"]} for o in _items(overrides) if "InstanceType" in o]
+    types = [
+        {
+            "instance_type": o["InstanceType"],
+            **({"weighted_capacity": o["WeightedCapacity"]} if "WeightedCapacity" in o else {}),
+        }
+        for o in _items(overrides)
+        if "InstanceType" in o
+    ]
     return [
         {
             "instances_distribution": [{k: v for k, v in distribution.items() if v is not None}],

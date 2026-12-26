@@ -18,6 +18,8 @@ from stackweight.estimate.machine import machine_type_name
 from stackweight.kubernetes.describe import WORKLOAD_TYPES
 from stackweight.kubernetes.quantities import parse_quantity
 from stackweight.pricing.source import InstanceSpec, PriceSource
+from stackweight.timeline.capacity_provider import ManagedScaling
+from stackweight.timeline.dispatch import Dispatch
 from stackweight.timeline.facts import (
     BURSTABLE_AWS,
     BURSTABLE_AZURE,
@@ -27,8 +29,24 @@ from stackweight.timeline.facts import (
     value_of,
 )
 from stackweight.timeline.links import Links, at, number, text
-from stackweight.timeline.rules import Scaling, scaling_of, with_settings
+from stackweight.timeline.readers.aws import group_weight
+from stackweight.timeline.readers.aws_functions import Kept, QueuePace, kept_ready, queue_pace
+from stackweight.timeline.readers.aws_groups import service_group
+from stackweight.timeline.readers.aws_tasks import Machine, managed_group, managed_scaling
+from stackweight.timeline.readers.azure_apps import (
+    automatic_web,
+    functions,
+    plan_of,
+    plan_size,
+    serverless_database,
+)
+from stackweight.timeline.readers.azure_units import AZURE_UNITS
+from stackweight.timeline.readers.google_serverless import serverless_of_google
+from stackweight.timeline.readers.google_units import GOOGLE_UNITS
+from stackweight.timeline.readers.units import Reader, Serverless, Units
+from stackweight.timeline.rules import Scaling, scaling_of
 from stackweight.timeline.schema import HostsDef, RuntimeDef
+from stackweight.timeline.settings import with_settings
 
 __all__ = ["NODE_POOL", "Burst", "Elastic", "Group", "read_group"]
 
@@ -71,6 +89,13 @@ class Elastic:
         doubling_s: Or the time its capacity takes to double.
         hard_limit: What the ceiling is, shown when it is hit.
         facts: Ids of the facts it rests on.
+        kept: Environments of a function that are prepared before requests come.
+        queue: How fast the runs that read a queue grow.
+        cpu_share: The share of an instance's CPU it aims to use, where that is not ``share``. 0
+            for either means that it doesn't count.
+        spare: Instances kept ready beside those in use, and paid for, while there is load.
+        keeps: Seconds an instance that nothing needs stays, where that is not Cloud Run's time.
+        pauses_after: Seconds without work until it stops and costs nothing.
     """
 
     kind: Literal["function", "container", "acu", "on_demand"]
@@ -81,6 +106,12 @@ class Elastic:
     doubling_s: float | None = None
     hard_limit: str = "maximum"
     facts: tuple[str, ...] = ()
+    kept: Kept | None = None
+    queue: QueuePace | None = None
+    cpu_share: float | None = None
+    spare: float = 0.0
+    keeps: float | None = None
+    pauses_after: float | None = None
 
 
 @dataclass(slots=True)
@@ -103,6 +134,7 @@ class Group:
         disk_io: Its volume's I/O per second.
         disk_bytes: Its volume's bytes per second.
         scaling: How the number of instances changes.
+        dispatch: How requests are handed out to its instances.
         elastic: How a serverless platform adds capacity.
         sliced: Whether its CPUs are a limit that the kernel enforces in slices of time.
         concurrency: Requests one instance takes at once.
@@ -111,8 +143,16 @@ class Group:
         ready_after: Seconds from launch to the first request.
         cold_start_ms: Wait of the first request of a new environment.
         hosts: The machines its containers run on.
+        managed: The same, where the code says how a capacity provider scales them.
+        units: What it is bought in, for a service that isn't made of machines.
+        payer: The resource whose price follows its instances, when that is another one.
         facts: Ids of the facts used.
         notes: What a reader should know about how it was read.
+        left_out: What a definition says about its scaling that its platform has no place for.
+        heals: Seconds until the platform itself notices that instances are gone and starts others
+            in the zones that are left; 0 when it goes by the checks of the balancer, None when it
+            starts none.
+        paid_by: The resources whose price its instances are, when they are other ones.
     """
 
     address: str
@@ -131,6 +171,7 @@ class Group:
     disk_io: Burst | None = None
     disk_bytes: Burst | None = None
     scaling: Scaling | None = None
+    dispatch: Dispatch | None = None
     elastic: Elastic | None = None
     sliced: bool = False
     concurrency: float | None = None
@@ -139,8 +180,14 @@ class Group:
     ready_after: float = 0.0
     cold_start_ms: float = 0.0
     hosts: HostsDef | None = None
+    managed: ManagedScaling | None = None
+    units: Units | None = None
+    payer: str | None = None
     facts: list[str] = field(default_factory=list)
     notes: list[str] = field(default_factory=list)
+    left_out: list[str] = field(default_factory=list)
+    heals: float | None = None
+    paid_by: tuple[str, ...] = ()
 
 
 _TEMPLATES: Final[Mapping[str, tuple[str, ...]]] = {
@@ -162,11 +209,18 @@ _INSTANCE_COUNTS: Final[Mapping[str, tuple[tuple[str, ...], ...]]] = {
     "azurerm_windows_virtual_machine_scale_set": (("instances",),),
     "azurerm_orchestrated_virtual_machine_scale_set": (("instances",),),
     "azurerm_service_plan": (("worker_count",),),
+    "azurerm_app_service_plan": (("sku", "capacity"),),
+    "azurerm_virtual_machine_scale_set": (("sku", "capacity"),),
     "azurerm_kubernetes_cluster_node_pool": (("node_count",),),
+    "azurerm_container_app": (("template", "min_replicas"),),
 }
 _MACHINE_PATHS: Final[Mapping[str, tuple[tuple[str, ...], ...]]] = {
     "aws_eks_node_group": (("instance_types",),),
+    "azurerm_orchestrated_virtual_machine_scale_set": (("sku_name",),),
     "google_container_node_pool": (("node_config", "machine_type"),),
+    "google_vertex_ai_index_endpoint_deployed_index": (
+        ("dedicated_resources", "machine_spec", "machine_type"),
+    ),
 }
 
 
@@ -198,18 +252,20 @@ def _machine(address: str, links: Links) -> str | None:
 
 def _count(address: str, links: Links) -> float:
     attrs = links.attrs(address)
+    # A mixed group with weights counts units, of which one machine makes up several.
+    weight = group_weight(attrs) if "mixed_instances_policy" in attrs else 1.0
     type_ = links.graph.resources[address].type
     paths = (("replicas",),) if type_ in WORKLOAD_TYPES else _INSTANCE_COUNTS.get(type_, ())
     for path in paths:
         found = number(at(attrs, *path))
         if found is not None:
-            return found
+            return found / weight
     return 1.0
 
 
 def _bare_name(machine: str) -> str:
-    """Return an EC2 size from an RDS or ElastiCache class (``db.t3.medium``)."""
-    return re.sub(r"^(db|cache)\.", "", machine)
+    """Return an EC2 size from the class of an RDS, ElastiCache or SageMaker one."""
+    return re.sub(r"^(db|cache|ml)\.", "", machine)
 
 
 def _aws_size(group: Group, links: Links) -> None:
@@ -345,6 +401,22 @@ def _ecs(group: Group, links: Links) -> None:
     group.facts.append("ecs.task_ready_s")
 
 
+def _machines(group: Group, links: Links, prices: PriceSource) -> None:
+    """Read the machines under a service's tasks, when a capacity provider scales them."""
+    under = managed_group(group.address, links)
+    if under is None:
+        return
+    host = _read(under[1], links, prices, 0.0)
+    each = Machine(host.vcpus, host.memory, host.instances, host.ready_after)
+    found = managed_scaling(group.address, links, each, group.vcpus, group.memory)
+    if isinstance(found, str):
+        group.left_out.append(f"the machines that {under[0]} adds for tasks are left out: {found}")
+    elif found is not None:
+        group.managed = found
+        group.facts += ["ecs.managed_period_s", "ecs.managed_in_s", "ecs.managed_warm_up_s",
+                        "ecs.registered_memory", "ec2.instance_ready_s"]  # fmt: skip
+
+
 def _pods(group: Group, links: Links) -> None:
     """Read what one pod may use: its limits, and what it asks for where it has none."""
     attrs = links.attrs(group.address)
@@ -356,6 +428,24 @@ def _pods(group: Group, links: Links) -> None:
     asked = number(attrs.get("pod_memory_request_gib"))
     group.memory_requested = asked * _GIB if asked else None
     group.memory = memory * _GIB if memory else group.memory_requested
+    group.ready_after = value_of("pod.ready_s")
+    group.facts.append("pod.ready_s")
+    soonest = number(attrs.get("ready_no_sooner_s")) or 0.0
+    if soonest > group.ready_after:
+        group.ready_after = soonest
+        group.facts.remove("pod.ready_s")
+    # Knative's proxy in the pod lets no more requests in at once.
+    group.concurrency = number(attrs.get("container_concurrency"))
+
+
+def _container_app(group: Group, links: Links) -> None:
+    """Read what one replica of an Azure container app may use: the sum of its containers."""
+    containers = at(links.attrs(group.address), "template", "container")
+    listed = [c for c in containers if isinstance(c, dict)] if isinstance(containers, list) else []
+    cores = sum(number(c.get("cpu")) or 0.0 for c in listed)
+    group.vcpus = cores or None
+    group.sliced = bool(cores)
+    group.memory = sum(parse_quantity(c.get("memory")) or 0.0 for c in listed) or None
     group.ready_after = value_of("pod.ready_s")
     group.facts.append("pod.ready_s")
 
@@ -382,6 +472,7 @@ def _serverless(group: Group, links: Links) -> None:
         high = (
             reserved if limited and reserved is not None else value_of("lambda.account_concurrency")
         )
+        kept, pace = kept_ready(group.address, links), queue_pace(group.address, links)
         group.elastic = Elastic(
             "function",
             0.0,
@@ -393,59 +484,119 @@ def _serverless(group: Group, links: Links) -> None:
                 "lambda.scale_per_10s",
                 "lambda.rps_per_concurrency",
                 "lambda.cold_share",
+                *(kept.facts if kept is not None else ()),
+                *pace.facts,
             ),
+            kept=kept,
+            queue=pace,
         )
         group.concurrency = 1.0
         group.batch, group.batch_together = _messages_at_once(group.address, links), True
         group.cold_start_ms = value_of("lambda.cold_start_ms")
         group.facts.append("lambda.cold_start_ms")
-    elif kind == "google_cloud_run_v2_service":
-        template = at(attrs, "template")
-        per_instance = number(at(template, "max_instance_request_concurrency")) or 80.0
-        most = number(at(template, "scaling", "max_instance_count"))
-        low = number(at(template, "scaling", "min_instance_count")) or 0.0
-        group.concurrency = per_instance
-        group.vcpus = (
-            parse_quantity(at(template, "containers", "resources", "limits", "cpu")) or 1.0
-        )
-        group.memory = parse_quantity(at(template, "containers", "resources", "limits", "memory"))
-        group.elastic = Elastic(
-            "container",
-            low,
-            most or value_of("run.max_instances"),
-            value_of("run.target"),
-            hard_limit="most instances",
-            facts=("run.target", "run.max_instances", "run.idle_s"),
-        )
-        group.cold_start_ms = value_of("run.cold_start_ms")
-        group.facts.append("run.cold_start_ms")
-    elif kind.startswith(("azurerm_linux_function_app", "azurerm_windows_function_app")):
-        group.elastic = Elastic(
-            "container",
-            0.0,
-            200.0,
-            1.0,
-            grow=value_of("functions.http_instances_per_s"),
-            hard_limit="most instances",
-            facts=("functions.http_instances_per_s",),
-        )
-        group.concurrency = 100.0
-        group.cold_start_ms = value_of("run.cold_start_ms")
-    elif kind in ("aws_rds_cluster", "aws_rds_cluster_instance"):
-        _aurora(group, links)
+    elif kind == "aws_apprunner_service":
+        _app_runner(group, links)
+    elif kind in _GROWING:
+        _serverless_database(group, links)
 
 
-def _aurora(group: Group, links: Links) -> None:
+def _on_demand(group: Group, found: Serverless) -> None:
+    """Take in how a platform runs instances as requests come."""
+    group.concurrency = found.concurrency
+    group.vcpus, group.memory = found.vcpus, found.memory
+    group.payer = found.payer
+    group.elastic = Elastic(
+        "container",
+        found.low,
+        found.high,
+        found.share,
+        grow=found.grow,
+        hard_limit="most instances",
+        facts=found.facts,
+        cpu_share=found.cpu_share,
+        spare=found.spare,
+        keeps=found.keeps,
+    )
+    group.cold_start_ms = value_of("run.cold_start_ms")
+    group.facts.append("run.cold_start_ms")
+
+
+def _app_runner(group: Group, links: Links) -> None:
+    """Read an App Runner service: instances that each take so many requests at once."""
+    size = at(links.attrs(group.address), "instance_configuration") or {}
+    group.vcpus = _app_runner_size(at(size, "cpu"), 1024.0) / 1024
+    group.memory = _app_runner_size(at(size, "memory"), 2048.0) * _MIB
+    given: Mapping[str, object] = {}
+    for used in links.used_by(group.address, "aws_apprunner_auto_scaling_configuration_version"):
+        given = links.attrs(used)
+    ids = ("apprunner.max_concurrency", "apprunner.min_size", "apprunner.max_size")
+    at_once, low, high = (
+        number(given.get(key)) or value_of(id_)
+        for key, id_ in zip(("max_concurrency", "min_size", "max_size"), ids, strict=True)
+    )
+    group.concurrency = at_once
+    group.elastic = Elastic(
+        "container", low, max(low, high), hard_limit="maximum size", facts=(*ids, "run.idle_s")
+    )
+    group.cold_start_ms = value_of("run.cold_start_ms")
+    group.facts.append("run.cold_start_ms")
+
+
+def _app_runner_size(value: object, usual: float) -> float:
+    """Return a size in units or MB: ``1024``, ``1 vCPU`` and ``2 GB`` are all allowed."""
+    said = re.fullmatch(r"([\d.]+)\s*(vCPU|GB)", text(value) or "", re.IGNORECASE)
+    return float(said[1]) * 1024 if said is not None else number(value) or usual
+
+
+_GROWING: Final[Mapping[str, tuple[str, str]]] = {
+    "aws_rds_cluster": ("aws_rds_cluster", "serverlessv2_scaling_configuration"),
+    "aws_rds_cluster_instance": ("aws_rds_cluster", "serverlessv2_scaling_configuration"),
+    "aws_docdb_cluster_instance": ("aws_docdb_cluster", "serverless_v2_scaling_configuration"),
+    "aws_neptune_cluster_instance": ("aws_neptune_cluster", "serverless_v2_scaling_configuration"),
+}
+"""Databases whose instances grow by themselves: their cluster, and where it has the limits."""
+
+
+def _app(group: Group, links: Links, plan: str) -> None:
+    """Give an app the instances of the plan it runs on."""
+    size = plan_size(plan, links)
+    if size is not None:
+        group.vcpus, group.memory = size
+    group.instances = max(_count(plan, links), 1.0)
+    group.scaling, group.payer = scaling_of(plan, links), plan
+
+
+def _serverless_sql(group: Group, links: Links) -> None:
+    found = serverless_database(group.address, links)
+    if found is None:
+        return
+    group.vcpus, group.instances = 1.0, found.low
+    group.elastic = Elastic(
+        "acu",
+        found.low,
+        found.high,
+        doubling_s=value_of("azuresql.doubling_s"),
+        hard_limit="most vCores",
+        facts=("azuresql.doubling_s", "azuresql.pause_s", "azuresql.min_vcores"),
+        pauses_after=found.pauses_after,
+    )
+
+
+def _serverless_database(group: Group, links: Links) -> None:
     attrs = links.attrs(group.address)
-    if group.type == "aws_rds_cluster_instance":
+    owner, block = _GROWING[group.type]
+    if group.type != owner:
         if text(attrs.get("instance_class")) != "db.serverless":
             return
-        owners = links.used_by(group.address, "aws_rds_cluster")
+        owners = links.used_by(group.address, owner)
         attrs = links.attrs(owners[0]) if owners else {}
-    config = at(attrs, "serverlessv2_scaling_configuration")
+    config = at(attrs, block)
     low, high = number(at(config, "min_capacity")), number(at(config, "max_capacity"))
     if low is None or high is None:
         return
+    facts = ["aurora.doubling_s", "aurora.step_acu", "aurora.vcpu_per_acu"]
+    if owner != "aws_rds_cluster":  # AWS measured Aurora; the others are built the same way
+        facts[0] = "serverless_database.doubling_s"
     group.vcpus = value_of("aurora.vcpu_per_acu")
     group.memory = 2 * _GIB
     group.machine = "db.serverless"
@@ -455,9 +606,9 @@ def _aurora(group: Group, links: Links) -> None:
         max(low, value_of("aurora.step_acu")),
         high,
         0.8,
-        doubling_s=value_of("aurora.doubling_s"),
+        doubling_s=value_of(facts[0]),
         hard_limit="maximum capacity",
-        facts=("aurora.doubling_s", "aurora.step_acu", "aurora.vcpu_per_acu"),
+        facts=tuple(facts),
     )
 
 
@@ -473,11 +624,33 @@ def spec_of(
     return found
 
 
+_UNITS: Final[Mapping[str, Reader]] = {**AZURE_UNITS, **GOOGLE_UNITS}
+
+
+def _in_units(group: Group, links: Links) -> bool:
+    """Read a service that is bought in units; return whether it is one."""
+    reader = _UNITS.get(group.type)
+    found = reader(group.address, links) if reader is not None else None
+    if found is None:
+        return False
+    group.units, group.instances = found, found.count
+    group.ready_after, group.scaling = found.ready_after, found.scaling
+    group.vcpus = found.vcpus or group.vcpus
+    group.memory = found.memory or group.memory
+    group.facts.extend(found.facts)
+    return True
+
+
 def _read(address: str, links: Links, prices: PriceSource, stored: float) -> Group:
     resource = links.graph.resources[address]
     group = Group(address, resource.type, resource.provider)
     group.machine = _machine(address, links)
     group.instances = max(_count(address, links), 0.0) or 1.0
+    service = service_group(address, links) if resource.provider == "aws" else None
+    if service is not None:
+        group.machine = service.machine or group.machine
+        group.instances = service.instances or group.instances
+        group.paid_by = service.paid_by
     if group.machine is not None:
         spec = spec_of(group.machine, resource.provider, links.graph.region_of(address), prices)
         if spec is not None:
@@ -490,18 +663,51 @@ def _read(address: str, links: Links, prices: PriceSource, stored: float) -> Gro
             group.cpu_credits = BURSTABLE_AZURE.get(group.machine)
     if group.type == "aws_ecs_service":
         _ecs(group, links)
+        _machines(group, links, prices)
     elif group.type in WORKLOAD_TYPES:
         _pods(group, links)
+    elif group.type == "azurerm_container_app":
+        _container_app(group, links)
     elif resource.provider == "aws":
         group.ready_after = value_of("ec2.instance_ready_s")
     elif resource.provider == "azure":
         group.ready_after = value_of("azure.vm_ready_s")
     else:
         group.ready_after = value_of("mig.instance_ready_s")
+    if service is not None and service.ready:
+        group.ready_after = value_of(service.ready)
     _serverless(group, links)
     _storage(group, links, stored)
+    on_demand = (
+        functions(address, links)
+        or automatic_web(address, links)
+        or serverless_of_google(address, links)
+    )
+    if on_demand is not None:
+        _on_demand(group, on_demand)
+        return group
+    if _in_units(group, links):
+        return group
+    _serverless_sql(group, links)
+    if (plan := plan_of(address, links)) is not None:
+        _app(group, links, plan)
+        return group
     group.scaling = scaling_of(address, links)
+    if group.type == "aws_autoscaling_group":
+        by_balancer = text(links.attrs(address).get("health_check_type")) == "ELB"
+        group.heals = 0.0 if by_balancer else value_of("asg.notice_s")
+    elif group.type == "aws_ecs_service":
+        group.heals = 0.0 if links.attrs(address).get("load_balancer") else value_of("asg.notice_s")
+    if group.scaling is not None and group.elastic is not None:
+        # One figure can't be both the size of an instance and their number.
+        group.left_out.append(
+            f"{group.scaling.name} is left out: its instances grow by themselves, and their number "
+            "stays here"
+        )
+        group.scaling = None
     if group.scaling is not None:
+        if service is not None:
+            group.facts.append(service.ready or "ec2.instance_ready_s")
         ready = {
             "aws_autoscaling_group": "ec2.instance_ready_s",
             "azurerm_linux_virtual_machine_scale_set": "azure.vm_ready_s",
@@ -554,7 +760,7 @@ def read_group(
             group.cold_start_ms = given.cold_start
             group.facts = [f for f in group.facts if not f.endswith("cold_start_ms")]
         if given.hosts is not None:
-            group.hosts = given.hosts
+            group.hosts, group.managed = given.hosts, None
         if given.unlimited_credits is not None:
             group.unlimited = given.unlimited_credits
         if given.scaling is None:
@@ -563,8 +769,21 @@ def read_group(
             low = given.scaling.min if given.scaling.min is not None else group.elastic.low
             high = given.scaling.max if given.scaling.max is not None else group.elastic.high
             group.elastic = replace(group.elastic, low=min(low, high), high=high)
+            group.left_out += [
+                f"{name} is left out: the platform adds capacity by itself, only min and max count"
+                for name in sorted(given.scaling.model_fields_set - {"min", "max"})
+            ]
         else:
+            found = group.scaling
             group.scaling = with_settings(
-                group.scaling, given.scaling, group.provider, group.type, group.instances
+                found, given.scaling, group.provider, group.type, group.instances
             )
+            if (
+                found is None
+                and group.scaling is not None
+                and group.units is not None
+                and not group.units.machine
+                and given.scaling.metric is None
+            ):  # a unit has no CPU to go by, only its limits
+                group.scaling = replace(group.scaling, metric="use")
     return group

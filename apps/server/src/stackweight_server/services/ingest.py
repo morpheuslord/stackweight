@@ -233,6 +233,11 @@ async def accept_stack(
         "deployments": [d.model_dump(mode="json") for d in engine.deployments(stack)],
         "providers": sorted({r.provider for r in stack.resources}),
     }
+    if stack.environments:
+        scan.system["environments"] = [e.model_dump(mode="json") for e in stack.environments]
+    picked = {d.environment for d in stack.deployments if d.environment is not None}
+    if scan.environment is None and len(picked) == 1:  # picked where the agent read it
+        scan.environment = picked.pop()[:100]
     await history.set_parents(scan.id, parents)
     if branch is not None:
         branch.head_scan_id = scan.id

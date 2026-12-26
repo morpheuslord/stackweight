@@ -14,6 +14,7 @@ from stackweight.history.model import Capacity, Change, Limit, ResourceVersion, 
 from stackweight.models.graph import EdgeKind
 from stackweight.models.parsed_stack import Framework
 from stackweight.models.resource import ProviderName, Resource
+from stackweight.timeline.scales import Scales
 from stackweight.timeline.steady import ActionLatency
 
 MAX_DEPLOYMENTS: Final = 200
@@ -206,6 +207,8 @@ class DeploymentOut(BaseModel):
     """Its share of the monthly total, without the data it sends to another cloud, which is
     under ``crossings`` (for a copy, its own total); null before the first estimate."""
     uses: list[DeploymentUse]
+    scaling: list[Scales] = []
+    """Its parts that can scale, with their bounds; empty before the first estimate."""
 
 
 class OverlapChoice(BaseModel):

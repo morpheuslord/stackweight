@@ -23,7 +23,10 @@ from stackweight.units import SECONDS_PER_MONTH
 
 __all__ = [
     "HandOffTrace",
+    "HopShare",
     "RequestTrace",
+    "RouteRule",
+    "RouteTrace",
     "StepTrace",
     "handoff_traces",
     "request_costs",
@@ -119,6 +122,62 @@ class HandOffTrace(_Model):
     reason: str = ""
 
 
+class RouteRule(_Model):
+    """A rule that sent a request on.
+
+    Attributes:
+        source: The resource that has it.
+        label: Which of its rules, such as ``priority 10`` or ``default action``.
+    """
+
+    source: str
+    label: str
+
+
+class RouteTrace(_Model):
+    """One way that the requests of an action take, read from the rules in the code.
+
+    Attributes:
+        path: The addresses they pass, one list per hop.
+        at: The addresses that handle them.
+        share: The part of the action's requests; for copies, the part that is copied.
+        per_s_avg: Requests per second at average load.
+        rules: What sent them there, from the client inwards.
+        is_copy: They are copies of requests that another group answers.
+        standby: Nothing goes there until another group has no healthy instance.
+        answered: What the last balancer answers by itself, when no server is reached.
+        missing: Where the rule sends them when the code registers nothing there.
+        usd_per_month: Their part of the monthly cost of what they use.
+    """
+
+    path: list[list[str]]
+    at: list[str]
+    share: float
+    per_s_avg: float
+    rules: list[RouteRule]
+    is_copy: bool = False
+    standby: bool = False
+    answered: str | None = None
+    missing: str | None = None
+    usd_per_month: Decimal | None = None
+
+
+class HopShare(_Model):
+    """The shares of a relation's hop that the definition leaves out and a rule gives.
+
+    Attributes:
+        relation: The relation's position in ``relations``.
+        hop: The hop's position, 1 for the first ``then``.
+        source: The rule.
+        shares: The share of each address.
+    """
+
+    relation: int
+    hop: int
+    source: str
+    shares: dict[str, float]
+
+
 class RequestTrace(_Model):
     """One action's request, from arrival to reply.
 
@@ -141,6 +200,7 @@ class RequestTrace(_Model):
         usd_per_million: That cost per million requests.
         unpriced: What the request uses that has a part with no known price, so the costs
             leave it out.
+        routes: Where the requests go and which rule sends them there, when the code says it.
     """
 
     action: str
@@ -160,6 +220,7 @@ class RequestTrace(_Model):
     usd_per_month: Decimal | None = None
     usd_per_million: Decimal | None = None
     unpriced: list[str] = Field(default_factory=list)
+    routes: list[RouteTrace] = Field(default_factory=list)
 
 
 def request_traces(

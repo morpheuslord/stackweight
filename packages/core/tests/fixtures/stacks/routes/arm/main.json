@@ -1,0 +1,15 @@
+{"$schema":"https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#","contentVersion":"1.0.0.0",
+"variables":{"gw":"gw"},
+"resources":[
+{"type":"Microsoft.Compute/virtualMachineScaleSets","apiVersion":"2023-03-01","name":"vm","location":"westeurope","sku":{"name":"Standard_D2s_v5","capacity":3},"dependsOn":["[resourceId('Microsoft.Network/applicationGateways','gw')]"],
+ "properties":{"virtualMachineProfile":{"networkProfile":{"networkInterfaceConfigurations":[{"name":"n","properties":{"primary":true,"ipConfigurations":[{"name":"i","properties":{"applicationGatewayBackendAddressPools":[{"id":"[resourceId('Microsoft.Network/applicationGateways/backendAddressPools','gw','vms')]"}]}}]}}]}}}},
+{"type":"Microsoft.Web/serverfarms","apiVersion":"2022-09-01","name":"p","location":"westeurope","sku":{"name":"P1v3"},"kind":"linux","properties":{"reserved":true}},
+{"type":"Microsoft.Web/sites","apiVersion":"2022-09-01","name":"app","kind":"app,linux","location":"westeurope","properties":{"serverFarmId":"[resourceId('Microsoft.Web/serverfarms','p')]"}},
+{"type":"Microsoft.Network/applicationGateways","apiVersion":"2023-04-01","name":"gw","location":"westeurope","properties":{"sku":{"name":"Standard_v2","tier":"Standard_v2","capacity":2},
+ "frontendPorts":[{"name":"p","properties":{"port":443}}],
+ "backendAddressPools":[{"name":"vms"},{"name":"app","properties":{"backendAddresses":[{"fqdn":"[reference(resourceId('Microsoft.Web/sites','app')).defaultHostName]"}]}}],
+ "httpListeners":[{"name":"l","properties":{"protocol":"Https","frontendPort":{"id":"[resourceId('Microsoft.Network/applicationGateways/frontendPorts','gw','p')]"}}}],
+ "requestRoutingRules":[{"name":"r","properties":{"ruleType":"PathBasedRouting","priority":10,"httpListener":{"id":"[resourceId('Microsoft.Network/applicationGateways/httpListeners','gw','l')]"},"urlPathMap":{"id":"[resourceId('Microsoft.Network/applicationGateways/urlPathMaps','gw','m')]"}}}],
+ "urlPathMaps":[{"name":"m","properties":{"defaultBackendAddressPool":{"id":"[resourceId('Microsoft.Network/applicationGateways/backendAddressPools','gw','vms')]"},"pathRules":[{"name":"api","properties":{"paths":["/api/*"],"backendAddressPool":{"id":"[resourceId('Microsoft.Network/applicationGateways/backendAddressPools','gw','app')]"}}}]}}]}},
+{"type":"Microsoft.Network/trafficManagerProfiles","apiVersion":"2022-04-01","name":"tm","location":"global","properties":{"trafficRoutingMethod":"Weighted","dnsConfig":{"relativeName":"shop","ttl":30},"endpoints":[{"name":"a","type":"Microsoft.Network/trafficManagerProfiles/azureEndpoints","properties":{"targetResourceId":"[resourceId('Microsoft.Web/sites','app')]","weight":3}},{"name":"b","type":"Microsoft.Network/trafficManagerProfiles/externalEndpoints","properties":{"target":"x.example.com","weight":1}}]}}
+]}

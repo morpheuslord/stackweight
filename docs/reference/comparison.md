@@ -35,6 +35,7 @@ jq '{delta_usd, summary, steps: [.steps[] | {title, why, usd}]}' change.json
 | `steps` | The causes, in the order they were applied. Their `usd` add up to `delta_usd` exactly |
 | `resources` | Every resource that differs. One with only another address now, because a folder joined or it was renamed, has the status `same` and a `before_address` |
 | `deployments` | The deployments of either side: `name`, `status`, `framework_before`, `framework_after`, `before_usd`, `after_usd` |
+| `scaling` | The parts that scale differently now: `address`, `label`, `text` (`most 8 to 12 instances`), `before` and `after` (as [`Evaluation.scaling`](load-model.md#the-result), `null` where the part does not scale) and `usd_at_most`, what the change adds to a month at the most it may have. Empty without a load definition |
 | `scenes` | The load of both sides; empty without a load definition. `day` is the load of each hour as a share of the peak, when the definition has a `time_profile` |
 | `match` | How resources were paired: `matched`, `renamed` (matched under another address), `only_before`, `only_after` |
 | `summary` | Two or three plain sentences |

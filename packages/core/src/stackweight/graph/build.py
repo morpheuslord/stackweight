@@ -35,11 +35,13 @@ from stackweight.catalog.expansions import apply_expansions
 from stackweight.catalog.loader import Catalog
 from stackweight.catalog.schema import EdgeRule
 from stackweight.graph.balancer_rules import count_balancer_rules
+from stackweight.graph.broker_storage import with_storage_policies
 from stackweight.graph.gateways import internet_gateways
 from stackweight.graph.links import apply_links
 from stackweight.graph.listener_rules import count_listener_rules
 from stackweight.graph.outside import outside_hosts
 from stackweight.graph.platforms import complete_platform
+from stackweight.graph.ready_functions import with_ready_functions
 from stackweight.kubernetes.bind import bind_clusters
 from stackweight.models.graph import Edge, EdgeKind
 from stackweight.models.left_out import LeftOut, left_out
@@ -139,6 +141,8 @@ def build_graph(stack: ParsedStack, catalog: Catalog) -> StackGraph:
         {r.address: with_region_code(r) for r in stack.resources}, stack.edges, catalog
     )
     linked = count_listener_rules(linked, stack.edges)
+    linked = with_storage_policies(linked, stack.edges)
+    linked = with_ready_functions(linked, stack.edges)
     linked = count_balancer_rules(linked, stack.edges)
     resources = {a: complete_platform(apply_defaults(r, catalog)) for a, r in linked.items()}
     edges = list(stack.edges)

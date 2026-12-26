@@ -1,0 +1,74 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: web, namespace: shop}
+spec: {replicas: 9, selector: {matchLabels: {app: web, v: stable}}, template: {metadata: {labels: {app: web, v: stable}}, spec: {containers: [{name: a, image: x, resources: {requests: {cpu: 500m, memory: 256Mi}}}]}}}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: web-canary, namespace: shop}
+spec: {replicas: 1, selector: {matchLabels: {app: web, v: canary}}, template: {metadata: {labels: {app: web, v: canary}}, spec: {containers: [{name: a, image: x, resources: {requests: {cpu: 500m, memory: 256Mi}}}]}}}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: web, namespace: shop}
+spec: {selector: {app: web, v: stable}, ports: [{port: 80}]}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: web-canary, namespace: shop}
+spec: {selector: {app: web, v: canary}, ports: [{port: 80}]}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: both, namespace: shop}
+spec: {selector: {app: web}, ports: [{port: 80}]}
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata: {name: main, namespace: shop}
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: shop.example.com
+      http: {paths: [{path: /, pathType: Prefix, backend: {service: {name: web, port: {number: 80}}}}, {path: /both, pathType: Prefix, backend: {service: {name: both, port: {number: 80}}}}]}
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata: {name: canary, namespace: shop, annotations: {nginx.ingress.kubernetes.io/canary: "true", nginx.ingress.kubernetes.io/canary-weight: "10", nginx.ingress.kubernetes.io/canary-by-header: X-Canary}}
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: shop.example.com
+      http: {paths: [{path: /, pathType: Prefix, backend: {service: {name: web-canary, port: {number: 80}}}}]}
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata: {name: gw, namespace: shop}
+spec: {gatewayClassName: eg, listeners: [{name: h, port: 80, protocol: HTTP}]}
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata: {name: r, namespace: shop}
+spec:
+  parentRefs: [{name: gw}]
+  hostnames: [gw.example.com]
+  rules:
+    - matches: [{path: {type: PathPrefix, value: /api}}]
+      filters: [{type: RequestMirror, requestMirror: {backendRef: {name: web-canary, port: 80}, percent: 50}}]
+      backendRefs: [{name: web, port: 80, weight: 3}, {name: web-canary, port: 80, weight: 1}]
+    - matches: [{path: {type: PathPrefix, value: /old}}]
+      filters: [{type: RequestRedirect, requestRedirect: {hostname: x}}]
+---
+apiVersion: networking.istio.io/v1
+kind: VirtualService
+metadata: {name: vs, namespace: shop}
+spec:
+  hosts: [both, istio.example.com]
+  gateways: [mesh, gw]
+  http:
+    - route: [{destination: {host: both, subset: s}, weight: 80}, {destination: {host: both, subset: c}, weight: 20}]
+---
+apiVersion: networking.istio.io/v1
+kind: DestinationRule
+metadata: {name: dr, namespace: shop}
+spec: {host: both, subsets: [{name: s, labels: {v: stable}}, {name: c, labels: {v: canary}}]}

@@ -22,6 +22,7 @@ from stackweight.units import HOURS_PER_MONTH, Every
 
 __all__ = ["HEADER", "Written", "write_load"]
 
+_MOST_URLS: Final = 3
 HEADER: Final = """\
 # What the users of this system do, and what each thing they do sets off.
 # "stackweight define" adds what is new; everything here is yours to change.
@@ -181,11 +182,12 @@ class _Writer:
             lines.append(f"  rate: {json.dumps(rate)}")
         # Work that a user waits for has a reply; the rest runs by itself.
         request = size_of_work(worker) if asked else {}
+        hints = [f"    # {line}" for line in _by_url(worker)] if asked else []
         if not asked:
             body["runs_on"] = worker.target
             lines.append(f"  runs_on: {flow_text(worker.target)}")
         body["request"] = request | {"steps": steps}
-        lines.append("  request:")
+        lines += ["  request:", *hints]
         lines += [f"    {k}: {flow_text(v)}" for k, v in request.items()]
         lines += ["    steps:", *(f"      - {flow_text(s)}" for s in steps)]
         if then := self.then.pop(name, None):
@@ -229,6 +231,18 @@ class _Writer:
             seen.add(key)
             key = self.origins[key].handed[0].value
         return str(self.names.get(key, key))
+
+
+def _by_url(worker: Worker) -> list[str]:
+    """Say which requests the balancers' rules send to a worker, to use instead of its name."""
+    if not worker.urls:
+        return []
+    more = len(worker.urls) - _MOST_URLS
+    shown = [*worker.urls[:_MOST_URLS], *([f"{more} more"] if more > 0 else [])]
+    return [
+        "The rules in the code send these here. To have them followed, write one as",
+        "'url' in place of 'path' and 'at': " + ", ".join(shown),
+    ]
 
 
 def write_load(plan: Plan, answers: Mapping[str, str]) -> Written:

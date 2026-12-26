@@ -11,6 +11,8 @@ does what its action in ``definitions.yaml`` says:
   the query and stores the answer when it is not there;
 - ``/job`` puts a job on a queue and answers when a worker (``worker.py``) has done it;
 - ``/stats`` says how often the cache was asked and had nothing.
+
+Without ``DB`` only ``/cpu`` works, and nothing but this container is needed.
 """
 
 from __future__ import annotations
@@ -79,7 +81,10 @@ def burn(milliseconds: float) -> None:
 
 @asynccontextmanager
 async def lifespan(server: Starlette) -> AsyncIterator[None]:
-    """Open the connection pools."""
+    """Open the connection pools; an instance that only does CPU work has none."""
+    if "DB" not in os.environ:
+        yield
+        return
     server.state.db = await asyncpg.create_pool(os.environ["DB"], min_size=POOL, max_size=POOL)
     server.state.cache = redis.from_url(os.environ["CACHE"])
     await server.state.cache.set("greeting", "hello")

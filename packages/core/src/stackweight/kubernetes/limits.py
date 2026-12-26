@@ -185,6 +185,7 @@ class ClusterLimit:
         demand: What the load asks for, in the dimension's unit.
         capacity: The most there can be, or what there is now for ``cpu_ms_per_s``.
         cause: The workload whose load it follows, for a workload.
+        count: The pods or the nodes that run at this load, where the figure is about them.
     """
 
     address: str
@@ -192,6 +193,7 @@ class ClusterLimit:
     demand: float
     capacity: CapacityFigure
     cause: str | None = None
+    count: float | None = None
 
 
 def _figure(
@@ -232,7 +234,7 @@ def _scaled(prepared: Prepared, moment: Moment) -> Iterator[ClusterLimit]:
             most, entry, source = pods.count, "kubernetes.resource_quota", _QUOTA
         figure = _figure(Dimension.PODS, max(most, 1), entry, source, "per workload")
         yield ClusterLimit(
-            workload.address, Dimension.PODS, pods.asked, figure, cause=workload.address
+            workload.address, Dimension.PODS, pods.asked, figure, workload.address, pods.count
         )
 
 
@@ -293,4 +295,4 @@ def _cores(
             _CORES,
             f"{nodes} nodes",
         )
-        yield ClusterLimit(pool.address, Dimension.CPU_MS_PER_S, busy, figure)
+        yield ClusterLimit(pool.address, Dimension.CPU_MS_PER_S, busy, figure, count=nodes)

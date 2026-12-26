@@ -58,6 +58,7 @@ def finding(timeline: Timeline, kind: str) -> Finding:
     return next(f for f in timeline.findings if f.kind == kind)
 
 
+@pytest.mark.follows("aws_lambda_function: environments on demand")
 def test_a_function_is_throttled_at_the_account_quota() -> None:
     request = "request: {at: aws_lambda_function.f, steps: [{do: compute, time: 500ms}]}"
     timeline = play([resource("aws_lambda_function.f")], 500, request, "spike:to=5")
@@ -98,6 +99,7 @@ def test_provisioned_capacity_lasts_five_minutes_beyond_its_rate() -> None:
     assert min(credits) == 0
 
 
+@pytest.mark.follows("aws_dynamodb_table: throughput on demand")
 def test_an_on_demand_table_serves_twice_its_last_peak() -> None:
     items = [
         resource("aws_instance.a"),
@@ -131,6 +133,7 @@ def test_a_burstable_instance_slows_down_or_pays() -> None:
     assert pays.summary.holds
 
 
+@pytest.mark.follows("aws_rds_cluster_instance: serverless capacity")
 def test_aurora_takes_minutes_to_double() -> None:
     scaling = {"serverlessv2_scaling_configuration": [{"min_capacity": 1, "max_capacity": 64}]}
     items = [resource("aws_instance.a"), resource("aws_rds_cluster.db", attrs=scaling)]

@@ -33,7 +33,7 @@ def _bottlenecks(bottlenecks: Sequence[Bottleneck], top: int) -> list[str]:
         for b in shown
     )
     return [
-        f"Bottlenecks ({len(shown)} of {len(bottlenecks)}, by peak use):",
+        f"Bottlenecks ({len(shown)} of {len(bottlenecks)}, the first to be full on top):",
         *columns(rows, frozenset({0, 3, 4})),
         "Saturation scale: the multiple of today's drivers at which peak use reaches 100%.",
     ]

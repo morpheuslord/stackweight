@@ -23,6 +23,7 @@ from stackweight.pricing.source import PriceSource
 from stackweight.timeline.facts import value_of
 from stackweight.timeline.limits import Limits
 from stackweight.timeline.links import LoadGraph
+from stackweight.timeline.listed import note_listed
 from stackweight.timeline.model import ActionModel, Leg, LoadModel, Station
 from stackweight.timeline.names import base_of
 
@@ -53,6 +54,7 @@ class _Builder(Limits):
             doc = self.defs.doc.actions[name]
             action = ActionModel(name, self.rates[name], doc.runs_on is None)
             action.together = self._together(name)
+            action.part = self.defs.parts.get(name)
             action.handler = self.first_pool(handled[name])
             messages = frozenset(
                 a
@@ -407,6 +409,7 @@ def build_model(
     handled = builder.make_pools(routes)
     builder.make_stations()
     actions = builder.make_actions(handled, routes)
+    builder.gaps.extend(note_listed(builder.links, builder.pools, builder.pool_of))
     if defs.doc.clients.arrivals is None:
         builder.facts.add("app.arrival_cv")
     if defs.doc.clients.timeout is None:

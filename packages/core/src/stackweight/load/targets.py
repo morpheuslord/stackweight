@@ -28,6 +28,7 @@ from typing import Final, Protocol
 
 from stackweight.kubernetes.states import ENTRY_TYPES, stand_ins
 from stackweight.load.schema import SelectorDef, Target
+from stackweight.load.targets_schema import GroupDef
 from stackweight.models.resource import Resource
 from stackweight.models.values import JSONValue
 from stackweight.providers import canonical_type
@@ -127,6 +128,10 @@ def resolve_target(target: Target, resources: Mapping[str, Resource]) -> list[st
 
 def _named(target: Target, resources: Mapping[str, Resource]) -> list[str]:
     """Return the sorted addresses that ``target`` itself matches."""
+    if isinstance(target, GroupDef):
+        return sorted(
+            a for a in target.addresses if a in resources and resources[a].mode == "managed"
+        )
     if isinstance(target, SelectorDef):
         managed = {a: r for a, r in resources.items() if r.mode == "managed"}
         wanted = canonical_type(target.type)
@@ -154,6 +159,8 @@ def _named(target: Target, resources: Mapping[str, Resource]) -> list[str]:
 
 def target_key(target: Target) -> str:
     """Return a stable text form of ``target``, for messages and cycle checks."""
+    if isinstance(target, GroupDef):
+        return " + ".join(target.addresses)
     if isinstance(target, SelectorDef):
         tags = ",".join(f"{k}={v}" for k, v in sorted(target.tags.items()))
         derived = f", derived={target.derived}" if target.derived else ""

@@ -99,9 +99,14 @@ class AnsibleParser:
             The parsed stack and the files read, relative to ``stack_root``.
         """
         created_at = self.clock()
+        picked = options.picked_for("ansible", root_dir, stack_root)
         project = load_project(
-            root_dir, stack_root=stack_root, known_modules=self.mapper.known_modules
+            root_dir,
+            stack_root=stack_root,
+            known_modules=self.mapper.known_modules,
+            inventory=picked.inventory if picked is not None else None,
         )
+        project.limit = picked.group if picked is not None else None
         hide_project(project)
         run = _Run(self, project, stack_root.resolve(), options)
         run.all_playbooks()

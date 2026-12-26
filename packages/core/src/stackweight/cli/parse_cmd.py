@@ -15,6 +15,7 @@ from typing import Annotated
 import typer
 from pydantic import ValidationError
 
+from stackweight.environments.reading import UnknownEnvironment, check_found
 from stackweight.errors import StackweightError
 from stackweight.ingest.archive import ArchiveRejected, extract_archive
 from stackweight.ingest.overlays import overlay_with_bases
@@ -69,9 +70,21 @@ VarFiles = Annotated[
     list[str] | None,
     typer.Option(
         "--var-file",
-        help="File with values: .tfvars for Terraform, or a parameter file for templates "
-        "(.json, .yaml, .bicepparam). A path found from the current directory is used as "
-        "given; otherwise it is looked up from each root inside the stack.",
+        "--values",
+        "-f",
+        help="File with values: .tfvars for Terraform, a values file for a Helm chart, or a "
+        "parameter file for templates (.json, .yaml, .bicepparam). It wins over --env. A path "
+        "found from the current directory is used as given; otherwise it is looked up from each "
+        "root inside the stack.",
+    ),
+]
+EnvironmentName = Annotated[
+    str | None,
+    typer.Option(
+        "--env",
+        help="Read the code for this environment, such as prod: its .tfvars, Helm values, overlay, "
+        "parameter file, samconfig section or inventory, in every framework at once.",
+        metavar="NAME",
     ),
 ]
 Vars = Annotated[
@@ -145,6 +158,7 @@ def parse_options(
     workspace: str,
     extra_var: list[str] | None,
     cluster: list[str] | None = None,
+    environment: str | None = None,
 ) -> ParseOptions:
     """Build parse options from the command-line values.
 
@@ -157,6 +171,7 @@ def parse_options(
         workspace=workspace,
         extra_vars=dict(parse_assignment(v) for v in extra_var or []),
         clusters=parse_clusters(cluster),
+        environment=environment.strip() or None if environment else None,
     )
 
 
@@ -167,9 +182,24 @@ def parse_path(path: Path, options: ParseOptions) -> ParsedStack:
     as ``kubectl apply -k`` reads it.
 
     Raises:
-        StackweightError: The stack holds no infrastructure code, or the zip is rejected.
+        StackweightError: The stack holds no infrastructure code or not the environment that was
+            asked for, or the zip is rejected.
         NotADirectoryError: ``path`` is a file that is not a zip archive.
     """
+    stack = _parsed(path, options)
+    check_found(stack)
+    return stack
+
+
+def parse_other(path: Path, options: ParseOptions) -> ParsedStack:
+    """Parse one more part of a system. It may have no values for the environment picked."""
+    try:
+        return parse_path(path, options)
+    except UnknownEnvironment:
+        return parse_path(path, options.model_copy(update={"environment": None}))
+
+
+def _parsed(path: Path, options: ParseOptions) -> ParsedStack:
     if path.is_dir():
         overlay = overlay_with_bases(path)
         if overlay is None:

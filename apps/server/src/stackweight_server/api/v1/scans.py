@@ -13,7 +13,7 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
 from stackweight.access import AccessMap
-from stackweight.models.parsed_stack import Deployment, Framework
+from stackweight.models.parsed_stack import Deployment, Environment, Framework
 from stackweight_server.api.v1.deps import Context
 from stackweight_server.api.v1.projects import TopBottleneckOut
 from stackweight_server.api.v1.schemas import StrictModel
@@ -46,10 +46,17 @@ _UPLOAD_BODY: Final[dict[str, Any]] = {
                         "message": {"type": "string"},
                         "parent": {"type": "string"},
                         "new_history": {"type": "boolean"},
+                        "environment": {"type": "string"},
                     },
                 }
             },
         },
+    }
+}
+_ZIP_BODY: Final[dict[str, Any]] = {
+    "requestBody": {
+        "required": True,
+        "content": {"application/zip": {"schema": {"type": "string", "format": "binary"}}},
     }
 }
 _AGENT_BODY: Final[dict[str, Any]] = {
@@ -133,6 +140,8 @@ class ScanOut(BaseModel):
     """The scan's page in the web app; set when one scan is returned, not in the list."""
     short_id: str | None
     """The first 7 digits of a hash of what the scan holds; null until it is read."""
+    environment: str | None = None
+    """The environment its code was read for, such as ``prod``; null when nobody picked one."""
     message: str | None
     """What changed, in the words of who made it."""
     branch: str | None
@@ -189,6 +198,7 @@ class ScanOut(BaseModel):
             summary=ScanSummaryOut.of(figures),
             web_url=web_url,
             short_id=scan.short_id,
+            environment=scan.environment,
             message=scan.message or scan.name,
             branch=extras.branch,
             parents=extras.parents,
@@ -266,6 +276,25 @@ class ScanRevisionIn(StrictModel):
     """Paths of files to leave out."""
     name: ScanName = None
     """A display name for the new scan; ``Scan #<number>`` without one."""
+    environment: Annotated[str | None, Field(max_length=100)] = None
+    """The environment to read the files for; the scan's own when left out, none when empty."""
+
+
+class FoundEnvironmentOut(BaseModel):
+    """An environment the code of an upload can be read for."""
+
+    name: str
+    files: list[str]
+    """The files behind it."""
+
+
+class ScanEnvironmentsOut(BaseModel):
+    """The environments the code of a scan has values for."""
+
+    environment: str | None
+    """The one it was read for; null when nobody picked one."""
+    environments: list[Environment]
+    """Each of them for each deployment, with what the unused ones change about its size."""
 
 
 async def _shown(service: ScanService, scan: Scan) -> ScanOut:
@@ -302,11 +331,16 @@ async def upload(
     new_history: Annotated[
         bool, Query(description="Start a history of its own on a new ``branch``.")
     ] = False,
+    environment: Annotated[
+        str | None,
+        Query(max_length=100, description="The environment to read the code for, such as prod."),
+    ] = None,
 ) -> ScanOut:
     """Store the archive and queue its parse. Follow progress on ``/scans/{id}/events``.
 
-    Once read, it is the next scan on its branch. ``branch``, ``message``, ``parent`` and
-    ``new_history`` can also be fields of the form.
+    Once read, it is the next scan on its branch. ``environment`` picks the value files, overlay
+    or parameters of one environment in every framework of the archive; the scan fails when it has
+    none of that name. All of these can also be fields of the form.
     """
     service = ScanService(ctx)
     scan = await service.upload(
@@ -314,9 +348,36 @@ async def upload(
         request.stream(),
         request.headers.get("content-type", ""),
         request.headers.get("content-length"),
-        PushTarget(branch, message, parent, new_history),
+        PushTarget(branch, message, parent, new_history, environment),
     )
     return await _shown(service, scan)
+
+
+@router.post(
+    "/projects/{project_id}/scans/environments",
+    summary="List the environments of a zip archive",
+    openapi_extra=_ZIP_BODY,
+    responses={
+        413: {"description": "The archive is too large"},
+        415: {"description": "Not a zip"},
+        422: {"description": "The archive cannot be read"},
+    },
+)
+async def upload_environments(
+    project_id: uuid.UUID, request: Request, ctx: Context
+) -> list[FoundEnvironmentOut]:
+    """Return the environments the archive has values for, production first (``scan.create``).
+
+    Nothing is stored. Send the archive to ``/scans/upload`` with one of the names to read it for
+    that environment.
+    """
+    found = await ScanService(ctx).environments_of_upload(
+        project_id,
+        request.stream(),
+        request.headers.get("content-type", ""),
+        request.headers.get("content-length"),
+    )
+    return [FoundEnvironmentOut(name=f.name, files=f.files) for f in found]
 
 
 @router.post(
@@ -363,6 +424,19 @@ async def get_scan(scan_id: uuid.UUID, ctx: Context) -> ScanOut:
     service = ScanService(ctx)
     scan = await service.get(scan_id)
     return await _shown(service, scan)
+
+
+@router.get("/scans/{scan_id}/environments", summary="List a scan's environments")
+async def scan_environments(scan_id: uuid.UUID, ctx: Context) -> ScanEnvironmentsOut:
+    """Return which environments the scan's code has values for, and which one is in use.
+
+    For one that is not in use, ``sets`` lists the counts and scaling settings its values change.
+    No other value of a file is ever shown.
+    """
+    scan = await ScanService(ctx).get(scan_id)
+    return ScanEnvironmentsOut(
+        environment=scan.environment, environments=ScanExtras.environments(scan)
+    )
 
 
 @router.patch("/scans/{scan_id}", summary="Rename a scan")
@@ -437,7 +511,11 @@ async def revise(scan_id: uuid.UUID, body: ScanRevisionIn, ctx: Context) -> Scan
     """
     service = ScanService(ctx)
     scan = await service.revise(
-        scan_id, {c.path: c.content for c in body.changes}, body.deleted, body.name
+        scan_id,
+        {c.path: c.content for c in body.changes},
+        body.deleted,
+        body.name,
+        body.environment,
     )
     return await _shown(service, scan)
 

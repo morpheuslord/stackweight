@@ -45,6 +45,8 @@ from stackweight.load.division import (
 from stackweight.load.drivers import resolve_peak_factor
 from stackweight.load.engine import LoadEngine, LoadResult, stored_bytes
 from stackweight.load.fitting import fitted, places
+from stackweight.load.joined import joined_load
+from stackweight.load.parts import with_part_shapes
 from stackweight.load.rename import rename_targets
 from stackweight.load.requests import request_costs
 from stackweight.load.sweep import Sweep, run_sweep, sweep_scales
@@ -66,10 +68,14 @@ from stackweight.progress import ProgressCallback, ProgressStage, StageReporter
 from stackweight.scenario.apply import apply_scenario
 from stackweight.scenario.costing import RunCosting
 from stackweight.scenario.model import Scenario, ScenarioError
+from stackweight.timeline.at_rest import scales_of
 from stackweight.timeline.nodes import with_nodes
 from stackweight.timeline.play import busiest, play_profile
 from stackweight.timeline.profiles import ProfileError
 from stackweight.timeline.result import Timeline
+from stackweight.timeline.scales import Scales
+from stackweight.timeline.schema import RuntimeDef
+from stackweight.timeline.unused_values import with_unused_values
 
 __all__ = [
     "Evaluation",
@@ -96,6 +102,7 @@ class Evaluation(BaseModel):
             ``load_profile`` (see :mod:`stackweight.timeline`).
         access: Whether the stack's rules allow each step the load takes, for the steps some
             rule decides (see :mod:`stackweight.access.load_paths`).
+        scaling: Every part that can scale, with its bounds and what makes its count change.
         input_hash: :func:`input_hash` of the inputs.
         duration_ms: Wall time of the evaluation.
     """
@@ -107,6 +114,7 @@ class Evaluation(BaseModel):
     sweep: Sweep | None
     timeline: Timeline | None = None
     access: list[PathCheck] = []
+    scaling: list[Scales] = []
     input_hash: str
     duration_ms: int
 
@@ -235,6 +243,8 @@ class Measure:
     graph: StackGraph
     estimate: Estimate
     load: LoadResult | None
+    runtime: Sequence[RuntimeDef] = ()
+    excluded: frozenset[str] = frozenset()
 
 
 class Evaluator:
@@ -343,6 +353,8 @@ class Evaluator:
                 timeline = self._timeline(
                     graph, definitions, scenario, excluded, usage, context, estimate, load, memo
                 )
+                if timeline is not None:
+                    timeline = with_unused_values(timeline, stack.environments)
             costs: dict[str, list[tuple[Decimal, Mapping[str, float]]]] = {}
             for item in estimate.line_items:
                 if item.monthly_usd is not None:
@@ -380,6 +392,8 @@ class Evaluator:
                     _stage(step, "sweep"),
                     on_partial_sweep,
                 )
+        if load is not None and definitions is not None:
+            load = joined_load(load, definitions)
         digest = input_hash(whole, scenario, source, estimate.snapshot_ids, usage)
         return Evaluation(
             estimate=estimate,
@@ -387,6 +401,15 @@ class Evaluator:
             sweep=sweep,
             timeline=timeline,
             access=load_path_checks(graph, load.routing.hops) if load is not None else [],
+            scaling=self.scaling(
+                Measure(
+                    graph,
+                    estimate,
+                    load,
+                    definitions.doc.runtime if definitions is not None else (),
+                    excluded,
+                )
+            ),
             input_hash=digest,
             duration_ms=round((time.perf_counter() - started) * 1000),
         )
@@ -425,6 +448,9 @@ class Evaluator:
             load = self._load.evaluate(
                 graph, definitions, scenario.load_inputs, excluded, with_saturation=False
             )
+            joined = joined_load(load, definitions)
+        else:
+            joined = None
         estimate = self._estimate.estimate(
             graph,
             merge_usage(load.usage_map() if load is not None else {}, usage),
@@ -435,7 +461,19 @@ class Evaluator:
             context=usage_context(scenario, definitions, graph, usage),
             offers=False,
         )
-        return Measure(graph, estimate, load)
+        runtime = definitions.doc.runtime if definitions is not None else ()
+        return Measure(graph, estimate, joined, runtime, excluded)
+
+    def scaling(self, found: Measure) -> list[Scales]:
+        """Return how the parts of a measured system scale."""
+        return scales_of(
+            found.graph,
+            self._prices,
+            runtime=found.runtime,
+            clusters=found.estimate.clusters,
+            items=found.estimate.line_items,
+            excluded=found.excluded,
+        )
 
     @property
     def catalog(self) -> Catalog:
@@ -549,9 +587,12 @@ class Evaluator:
         profile = inputs.load_profile or doc.load_profile
         if profile is None:
             return None
-        for name in sorted(profile.per_action.keys() - doc.actions.keys()):
+        for name in sorted(profile.per_action.keys() - definitions.original.actions.keys()):
+            if name in doc.actions:
+                continue
             msg = f"load_profile.per_action.{name}: no action named {name!r}"
             raise ScenarioError(msg)
+        profile = with_part_shapes(profile, definitions.fit.routes)
         model = self._load.model(
             graph,
             definitions,

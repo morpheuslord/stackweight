@@ -37,6 +37,7 @@ import {
   type MockScan,
   type MockStep,
 } from "./data";
+import { scalingBetween } from "./scaling";
 
 export type Prices = Record<string, number | null>;
 
@@ -381,6 +382,7 @@ export function changeBetween(a: number, b: number, today = false): Change {
         after_usd: y ? q : null,
       };
     }),
+    scaling: scalingBetween(a, b),
     scenes: scenesBetween(a, b),
     match: {
       matched: items.filter((i) => i in va && i in vb).length,

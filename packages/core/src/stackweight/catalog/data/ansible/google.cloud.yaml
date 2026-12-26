@@ -8,7 +8,7 @@ module_defaults_groups: [gcp]
 free: # no price of their own, and nothing in the graph to show for them
   [
     gcp_compute_firewall, gcp_compute_health_check, gcp_compute_http_health_check,
-    gcp_compute_https_health_check, gcp_compute_instance_template, gcp_compute_route,
+    gcp_compute_https_health_check, gcp_compute_route,
     gcp_compute_router, gcp_iam_role, gcp_iam_service_account, gcp_resourcemanager_project,
     gcp_sql_database, gcp_sql_ssl_cert, gcp_sql_user, gcp_storage_object,
   ]
@@ -114,8 +114,119 @@ modules:
       location: location
       node_count: initial_node_count
       node_config: "{{ [args.config] if args.config is defined else omit }}"
-      autoscaling: "{{ [args.autoscaling] if args.autoscaling is defined else omit }}"
+      autoscaling: "{{ [args.autoscaling] if args.autoscaling is defined and args.autoscaling.enabled | default(true) else omit }}"
     skip_when: {state: [absent]}
     placement:
       zone: [location]
       region_from_zone: true
+  google.cloud.gcp_compute_instance_template:
+    docs: https://docs.ansible.com/ansible/latest/collections/google/cloud/gcp_compute_instance_template_module.html
+    type: google_compute_instance_template
+    name_from: [name]
+    attributes:
+      name: name
+      machine_type: properties.machine_type
+      # The module calls the size and kind of a disk what its API does.
+      disk: {shape: template_disks, arg: properties.disks}
+      scheduling: {shape: block, arg: properties.scheduling}
+    skip_when: {state: [absent]}
+  google.cloud.gcp_compute_instance_group_manager:
+    docs: https://docs.ansible.com/ansible/latest/collections/google/cloud/gcp_compute_instance_group_manager_module.html
+    type: google_compute_instance_group_manager
+    name_from: [name]
+    attributes:
+      name: name
+      base_instance_name: base_instance_name
+      instance_template: instance_template
+      target_size: target_size
+      zone: zone
+    skip_when: {state: [absent]}
+    placement:
+      zone: [zone]
+      region_from_zone: true
+    references:
+      - {arg: instance_template, type: google_compute_instance_template, attribute: instance_template}
+  google.cloud.gcp_compute_autoscaler:
+    docs: https://docs.ansible.com/ansible/latest/collections/google/cloud/gcp_compute_autoscaler_module.html
+    type: google_compute_autoscaler
+    name_from: [name]
+    attributes:
+      name: name
+      target: target
+      zone: zone
+      # The module has the names of the API.
+      autoscaling_policy: {shape: autoscaling_policy, arg: autoscaling_policy}
+    skip_when: {state: [absent]}
+    placement:
+      zone: [zone]
+      region_from_zone: true
+    references:
+      - {arg: target, type: google_compute_instance_group_manager, attribute: target}
+  google.cloud.gcp_compute_region_instance_group_manager:
+    docs: https://docs.ansible.com/ansible/latest/collections/google/cloud/gcp_compute_region_instance_group_manager_module.html
+    type: google_compute_region_instance_group_manager
+    name_from: [name]
+    attributes:
+      name: name
+      base_instance_name: base_instance_name
+      instance_template: instance_template
+      target_size: target_size
+      region: region
+    skip_when: {state: [absent]}
+    placement:
+      region: [region]
+    references:
+      - {arg: instance_template, type: google_compute_instance_template, attribute: instance_template}
+  google.cloud.gcp_compute_region_autoscaler:
+    docs: https://docs.ansible.com/ansible/latest/collections/google/cloud/gcp_compute_region_autoscaler_module.html
+    type: google_compute_region_autoscaler
+    name_from: [name]
+    attributes:
+      name: name
+      target: target
+      region: region
+      # The module has the names of the API.
+      autoscaling_policy: {shape: autoscaling_policy, arg: autoscaling_policy}
+    skip_when: {state: [absent]}
+    placement:
+      region: [region]
+    references:
+      - {arg: target, type: google_compute_region_instance_group_manager, attribute: target}
+  google.cloud.gcp_cloudrunv2_service:
+    docs: https://docs.ansible.com/ansible/latest/collections/google/cloud/gcp_cloudrunv2_service_module.html
+    type: google_cloud_run_v2_service
+    name_from: [name]
+    attributes:
+      name: name
+      location: location
+      scaling: {shape: nested_blocks, arg: scaling}
+      template: {shape: nested_blocks, arg: template}
+    skip_when: {state: [absent]}
+    placement:
+      region: [location]
+  google.cloud.gcp_cloudrunv2_worker_pool:
+    docs: https://docs.ansible.com/ansible/latest/collections/google/cloud/gcp_cloudrunv2_worker_pool_module.html
+    type: google_cloud_run_v2_worker_pool
+    name_from: [name]
+    attributes:
+      name: name
+      location: location
+      scaling: {shape: nested_blocks, arg: scaling}
+      template: {shape: nested_blocks, arg: template}
+    skip_when: {state: [absent]}
+    placement:
+      region: [location]
+  google.cloud.gcp_vertexai_index_endpoint_deployed_index:
+    docs: https://docs.ansible.com/ansible/latest/collections/google/cloud/gcp_vertexai_index_endpoint_deployed_index_module.html
+    type: google_vertex_ai_index_endpoint_deployed_index
+    name_from: [deployed_index_id]
+    attributes:
+      deployed_index_id: deployed_index_id
+      index: index
+      index_endpoint: index_endpoint
+      region: region
+      dedicated_resources: {shape: nested_blocks, arg: dedicated_resources}
+      automatic_resources: {shape: nested_blocks, arg: automatic_resources}
+    skip_when: {state: [absent]}
+    placement:
+      region: [region]

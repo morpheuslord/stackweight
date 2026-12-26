@@ -9,6 +9,7 @@ from pathlib import Path
 import pytest
 import yaml
 from click.testing import Result
+from support.divided import definition, weighted_text
 from support.fixture_snapshot import realistic_snapshot
 from typer.testing import CliRunner
 
@@ -127,3 +128,18 @@ def test_evaluate_shows_the_profile_too(snapshot: str) -> None:
     assert result.exit_code == 0, result.output
     assert "Bottlenecks" in result.stdout
     assert "Breaks first: aws_autoscaling_group.api" in result.stdout
+
+
+def test_the_groups_of_a_balancer_are_listed(tmp_path: Path) -> None:
+    stack, load = tmp_path / "stack", tmp_path / "load.yaml"
+    stack.mkdir()
+    (stack / "main.tf").write_text(weighted_text(), encoding="utf-8")
+    load.write_text(yaml.safe_dump(definition(50, 8)), encoding="utf-8")
+    done = CliRunner().invoke(app, ["load", str(stack), "--definitions", str(load)])
+    assert done.exit_code == 0, done.output
+    lines = [line.split() for line in done.output.splitlines()]
+    rows = [r for r in lines if r[:2] == ["shop", "average"] and "aws_lb_listener.https," in r]
+    assert [(r[2], r[3]) for r in rows] == [
+        ("aws_instance.blue[0]", "90.0%"),
+        ("aws_instance.green[0]", "10.0%"),
+    ]

@@ -70,6 +70,8 @@ class Scan(Keyed, Base):
         ForeignKey("branches.id", ondelete="SET NULL"), index=True
     )
     """The branch it was made on; ``None`` once that branch is deleted."""
+    environment: Mapped[str | None] = mapped_column(String(100))
+    """The environment its code was read for; ``None`` when nobody picked one."""
     message: Mapped[str | None] = mapped_column(String(500))
     """What changed, in the words of who made it."""
     content_id: Mapped[str | None] = mapped_column(String(64))

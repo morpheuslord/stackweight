@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
+import shutil
+import tempfile
 import uuid
 from collections.abc import AsyncIterator, Mapping
 from dataclasses import asdict, dataclass
@@ -13,7 +15,9 @@ from typing import Literal
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
-from stackweight.ingest.archive import ArchiveRejected
+from stackweight.environments.names import matches
+from stackweight.ingest.archive import ArchiveRejected, extract_archive
+from stackweight.ingest.environments import find_environments
 from stackweight_server.db.models import Organisation, Project, Scan, ScenarioRecord
 from stackweight_server.db.models.enums import ScanSource, ScanStatus
 from stackweight_server.history.bundle import Bundle, read_bundle
@@ -70,6 +74,15 @@ SCAN_NOT_FOUND = "The scan does not exist or you cannot see it."
 FILE_NOT_FOUND = "The scan has no such file."
 UNREADABLE_ARCHIVE = "The scan's kept archive could not be read."
 
+
+@dataclass(frozen=True, slots=True)
+class FoundEnvironment:
+    """An environment that the code of an upload can be read for, and the files behind it."""
+
+    name: str
+    files: list[str]
+
+
 type SourcesUnavailable = Literal["agent", "not_kept"]
 """Why a scan's files cannot be shown: an agent sent only the parsed result, or the project
 does not keep uploaded files (or no longer has this one)."""
@@ -97,6 +110,30 @@ _STATUS_MESSAGES: dict[ScanStatus, tuple[Stage, str]] = {
     ScanStatus.DONE: ("done", "The estimate is ready."),
     ScanStatus.FAILED: ("failed", "The scan failed."),
 }
+
+
+def _revision_message(parent: Scan, environment: str | None) -> str:
+    if environment == parent.environment:
+        return f"Edit of scan #{parent.number}"
+    return f"Scan #{parent.number} read for {environment or 'no environment'}"
+
+
+def _environments_in(archive: Path) -> list[FoundEnvironment]:
+    """Return the environments of an archive's code, extracted as for a scan."""
+    work = Path(tempfile.mkdtemp(prefix="sw-environments-"))
+    try:
+        found = find_environments(extract_archive(archive, work / "stack").root)
+        return [
+            FoundEnvironment(
+                name=name,
+                files=sorted(
+                    {n for f in found.found if matches(f.name, name) for n in f.files},
+                ),
+            )
+            for name in found.names()
+        ]
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
 
 
 class ScanService:
@@ -176,6 +213,7 @@ class ScanService:
                 branch_id=branch.id,
                 message=(wanted.message or "").strip() or None,
             )
+            scan.environment = wanted.environment
             scan.stats = {"upload_bytes": size}
             await keep_made_with(self.ctx.db, scan)
             kept = upload_path(settings, scan.id)
@@ -199,6 +237,35 @@ class ScanService:
         )
         await asyncio.to_thread(self.ctx.services.jobs.parse_upload, scan.id)
         return scan
+
+    async def environments_of_upload(
+        self,
+        project_id: uuid.UUID,
+        stream: AsyncIterator[bytes],
+        content_type: str,
+        content_length: str | None,
+    ) -> list[FoundEnvironment]:
+        """Return the environments the code in a zip can be read for. Nothing of it is kept.
+
+        Raises:
+            UnprocessableProblem: The archive breaks a safety rule.
+        """
+        await self.ctx.authorizer.require_project(
+            self.ctx.principal, project_id, Permission.SCAN_CREATE
+        )
+        settings = self.ctx.services.settings
+        check_declared_length(content_length, settings.max_upload_bytes, "upload")
+        part, _, _ = await save_zip_upload(
+            stream, content_type, settings.upload_dir, settings.max_upload_bytes
+        )
+        try:
+            return await asyncio.to_thread(_environments_in, part)
+        except (ArchiveRejected, OSError) as exc:
+            raise UnprocessableProblem(
+                "The archive could not be read.", extra={"code": "archive_unreadable"}
+            ) from exc
+        finally:
+            remove_quietly(part)
 
     async def submit(
         self,
@@ -461,12 +528,15 @@ class ScanService:
         changes: Mapping[str, str],
         deleted: list[str],
         name: str | None,
+        environment: str | None = None,
     ) -> Scan:
         """Save edited files of an uploaded scan as a new scan and queue its parse.
 
         The new archive holds the parent's files with the edits applied and goes through
         the normal upload pipeline, so it is extracted and parsed under the same limits.
-        The parent stays as it was, so the two can be compared.
+        The parent stays as it was, so the two can be compared. ``environment`` reads the same
+        files for another environment, or for none when it is empty; the parent's stays when it
+        is ``None``.
 
         Raises:
             NotFoundProblem: The scan's files are not kept (or it came from the agent).
@@ -496,7 +566,8 @@ class ScanService:
             raise UnprocessableProblem(
                 "A file cannot be both changed and deleted.", extra={"code": "invalid_path"}
             )
-        if not checked and not gone:
+        read_for = parent.environment if environment is None else environment.strip() or None
+        if not checked and not gone and read_for == parent.environment:
             raise UnprocessableProblem("Nothing was changed.", extra={"code": "no_changes"})
         settings = self.ctx.services.settings
         settings.upload_dir.mkdir(parents=True, exist_ok=True)
@@ -528,8 +599,9 @@ class ScanService:
                 parent_scan_id=parent.id,
                 name=(name or "").strip() or None,
                 branch_id=parent.branch_id,
-                message=(name or "").strip() or f"Edit of scan #{parent.number}",
+                message=(name or "").strip() or _revision_message(parent, read_for),
             )
+            scan.environment = read_for
             scan.stats = {"upload_bytes": size}
             await keep_made_with(self.ctx.db, scan)
             target = upload_path(settings, scan.id)

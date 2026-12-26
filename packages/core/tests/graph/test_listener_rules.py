@@ -2,10 +2,15 @@
 
 from __future__ import annotations
 
+from support.divided import ROUTES
 from support.estimating import resource
 
+from stackweight.catalog import Catalog
+from stackweight.graph.build import build_graph
 from stackweight.graph.listener_rules import LISTENER_RULES, count_listener_rules
 from stackweight.models.graph import Edge, EdgeKind
+from stackweight.parsers.base import ParseOptions
+from stackweight.parsers.registry import parse_stack
 
 
 def _names(source: str, target: str, kind: EdgeKind = EdgeKind.REFERENCE) -> Edge:
@@ -32,3 +37,14 @@ def test_a_rule_of_a_listener_that_is_not_in_the_stack_is_left_out() -> None:
     resources = {n: resource(n) for n in ("aws_lb.main", "aws_lb_listener_rule.r")}
     edges = [_names("aws_lb_listener_rule.r", "aws_lb_listener.elsewhere")]
     assert count_listener_rules(resources, edges) == resources
+
+
+def test_rules_held_in_an_ansible_listener_count() -> None:
+    stack = parse_stack(ROUTES / "ansible", ParseOptions())
+    graph = build_graph(stack, Catalog.load_builtin())
+    counts = [
+        r.attributes[LISTENER_RULES].value
+        for r in graph.resources.values()
+        if LISTENER_RULES in r.attributes and r.derived_from is None
+    ]
+    assert counts == [2]

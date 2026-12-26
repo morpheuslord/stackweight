@@ -10,6 +10,7 @@ ranked, searched for the scale that fills them and drawn in the sweep like any o
 from __future__ import annotations
 
 from collections.abc import Collection, Mapping, Sequence
+from typing import Any
 
 from stackweight.kubernetes.fitting import FitGraph, Fitter
 from stackweight.kubernetes.limits import ClusterLimit, cluster_limits
@@ -103,6 +104,16 @@ def _by_action(row: ClusterLimit, average: float, routing: RoutingResult) -> dic
     return {}
 
 
+def _grown(row: ClusterLimit, usual: ClusterLimit | None) -> dict[str, Any]:
+    """Return the pods or nodes at the peak, when there are more than at the average load."""
+    if usual is None or row.count is None or usual.count is None or row.count <= usual.count:
+        return {}
+    grew = {"instances": float(row.count)}
+    if row.capacity.value > usual.capacity.value:  # against what runs, not against the most
+        grew["util_at_start"] = row.demand / usual.capacity.value
+    return grew
+
+
 def _utilisation(
     row: ClusterLimit, usual: ClusterLimit | None, routing: RoutingResult, trace: TraceStore
 ) -> Utilisation:
@@ -142,4 +153,5 @@ def _utilisation(
         util_peak=peak,
         band=band_of(peak),
         trace_id=node,
+        **_grown(row, usual),
     )

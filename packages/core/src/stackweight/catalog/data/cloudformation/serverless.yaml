@@ -140,6 +140,7 @@ types:
       stage_name: StageName
       cache_cluster_enabled: {from: CacheClusterEnabled, as: bool}
       cache_cluster_size: {from: CacheClusterSize, as: text}
+      canary_settings: {object: {percent_traffic: {from: CanarySetting.PercentTraffic, as: number}}}
       access_log_settings: {object: {destination_arn: AccessLogSetting.DestinationArn}}
       tags: {tags: Tags}
   AWS::ApiGateway::DomainName:

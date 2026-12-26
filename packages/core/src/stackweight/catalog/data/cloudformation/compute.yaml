@@ -93,6 +93,8 @@ types:
       min_size: {from: MinSize, as: number}
       max_size: {from: MaxSize, as: number}
       desired_capacity: {from: DesiredCapacity, as: number}
+      default_cooldown: {from: Cooldown, as: number}
+      default_instance_warmup: {from: DefaultInstanceWarmup, as: number}
       vpc_zone_identifier: VPCZoneIdentifier
       launch_configuration: LaunchConfigurationName
       launch_template:
@@ -111,6 +113,17 @@ types:
     attributes:
       autoscaling_group_name: AutoScalingGroupName
       policy_type: PolicyType
+      adjustment_type: AdjustmentType
+      cooldown: {from: Cooldown, as: number}
+      estimated_instance_warmup: {from: EstimatedInstanceWarmup, as: number}
+      min_adjustment_magnitude: {from: MinAdjustmentMagnitude, as: number}
+      scaling_adjustment: {from: ScalingAdjustment, as: number}
+      step_adjustment: &steps
+        each: StepAdjustments
+        object:
+          metric_interval_lower_bound: {from: MetricIntervalLowerBound, as: number}
+          metric_interval_upper_bound: {from: MetricIntervalUpperBound, as: number}
+          scaling_adjustment: {from: ScalingAdjustment, as: number}
   AWS::AutoScaling::ScheduledAction:
     docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-autoscaling-scheduledaction.html
     type: aws_autoscaling_schedule
@@ -120,10 +133,15 @@ types:
       max_size: {from: MaxSize, as: number}
       desired_capacity: {from: DesiredCapacity, as: number}
       recurrence: Recurrence
+      time_zone: TimeZone
   AWS::AutoScaling::WarmPool:
     docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-autoscaling-warmpool.html
     type: aws_autoscaling_warm_pool
-    attributes: {autoscaling_group_name: AutoScalingGroupName, min_size: {from: MinSize, as: number}}
+    attributes:
+      autoscaling_group_name: AutoScalingGroupName
+      min_size: {from: MinSize, as: number}
+      max_group_prepared_capacity: {from: MaxGroupPreparedCapacity, as: number}
+      pool_state: PoolState
   AWS::EC2::Volume:
     docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-ec2-volume.html
     type: aws_ebs_volume
@@ -177,7 +195,11 @@ types:
     type: aws_spot_fleet_request
     attributes:
       target_capacity: {from: SpotFleetRequestConfigData.TargetCapacity, as: number}
+      on_demand_target_capacity: {from: SpotFleetRequestConfigData.OnDemandTargetCapacity, as: number}
       iam_fleet_role: SpotFleetRequestConfigData.IamFleetRole
+      launch_specification:
+        each: SpotFleetRequestConfigData.LaunchSpecifications
+        object: {instance_type: InstanceType, ami: ImageId}
   AWS::ElasticLoadBalancingV2::LoadBalancer:
     docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-elasticloadbalancingv2-loadbalancer.html
     type: aws_lb
@@ -189,6 +211,7 @@ types:
       subnets: [Subnets, "SubnetMappings.*.SubnetId"]
       security_groups: SecurityGroups
       ip_address_type: IpAddressType
+      attributes: {tags: LoadBalancerAttributes}
       tags: {tags: Tags}
     placement: {subnet: [Subnets, "SubnetMappings.*.SubnetId"]}
   AWS::ElasticLoadBalancingV2::TargetGroup:
@@ -201,7 +224,15 @@ types:
       protocol: Protocol
       target_type: TargetType
       vpc_id: VpcId
-      health_check: {object: {path: HealthCheckPath, protocol: HealthCheckProtocol}}
+      health_check:
+        object:
+          path: HealthCheckPath
+          protocol: HealthCheckProtocol
+          interval: {from: HealthCheckIntervalSeconds, as: number}
+          timeout: {from: HealthCheckTimeoutSeconds, as: number}
+          healthy_threshold: {from: HealthyThresholdCount, as: number}
+          unhealthy_threshold: {from: UnhealthyThresholdCount, as: number}
+      attributes: {tags: TargetGroupAttributes}
       tags: {tags: Tags}
     placement: {network: [VpcId]}
     children:
@@ -222,6 +253,7 @@ types:
         object:
           type: Type
           target_group_arn: TargetGroupArn
+          fixed_response: {object: {status_code: FixedResponseConfig.StatusCode}}
           forward:
             object:
               target_group:
@@ -238,6 +270,7 @@ types:
         object:
           type: Type
           target_group_arn: TargetGroupArn
+          fixed_response: {object: {status_code: FixedResponseConfig.StatusCode}}
           forward:
             object:
               target_group:
@@ -249,6 +282,10 @@ types:
           field: Field
           path_pattern: {object: {values: [PathPatternConfig.Values, Values]}}
           host_header: {object: {values: HostHeaderConfig.Values}}
+          http_request_method: {object: {values: HttpRequestMethodConfig.Values}}
+          http_header: {object: {http_header_name: HttpHeaderConfig.HttpHeaderName, values: HttpHeaderConfig.Values}}
+          query_string: {each: QueryStringConfig.Values, object: {key: Key, value: Value}}
+          source_ip: {object: {values: SourceIpConfig.Values}}
   AWS::ElasticLoadBalancing::LoadBalancer:
     docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-properties-ec2-elb.html
     type: aws_elb
@@ -266,6 +303,16 @@ types:
           lb_protocol: Protocol
           instance_port: {from: InstancePort, as: number}
           instance_protocol: InstanceProtocol
+      cross_zone_load_balancing: {from: CrossZone, as: bool, default: false}
+      connection_draining: {from: ConnectionDrainingPolicy.Enabled, as: bool}
+      connection_draining_timeout: {from: ConnectionDrainingPolicy.Timeout, as: number}
+      health_check:
+        object:
+          target: HealthCheck.Target
+          interval: {from: HealthCheck.Interval, as: number}
+          timeout: {from: HealthCheck.Timeout, as: number}
+          healthy_threshold: {from: HealthCheck.HealthyThreshold, as: number}
+          unhealthy_threshold: {from: HealthCheck.UnhealthyThreshold, as: number}
       tags: {tags: Tags}
     placement: {zone: [AvailabilityZones], subnet: [Subnets]}
   AWS::ApplicationAutoScaling::ScalableTarget:

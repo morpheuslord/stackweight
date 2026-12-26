@@ -180,9 +180,7 @@ def _component(
     path: str, owner: str, component: CostComponent, roots: frozenset[str]
 ) -> Iterator[CatalogIssue]:
     where = f"{owner} component {component.id}"
-    sources = [("quantity", component.quantity)]
-    if component.when is not None:
-        sources.append(("when", component.when))
+    sources = [("quantity", component.quantity), *component.conditions.items()]
     beyond = component.bundle.beyond if component.bundle is not None else {}
     for key, value in [*sorted(component.price.filters.items()), *sorted(beyond.items())]:
         problem = filter_problem(value)
@@ -207,7 +205,7 @@ def _table_refs(
     path: str, tables: Collection[str], component: CostComponent
 ) -> Iterator[CatalogIssue]:
     """Every table a component names must be in ``tables``."""
-    sources = [component.quantity, *([component.when] if component.when else [])]
+    sources = [component.quantity, *component.conditions.values()]
     for value in component.price.filters.values():
         sources.extend(template_sources(value))
     for source in sources:

@@ -68,9 +68,9 @@ def test_steps_add_more_the_further_over() -> None:
 
 def test_pods_grow_by_what_a_full_cpu_can_show() -> None:
     # A CPU cannot be more than 100% used, so with a target of 80% each reading asks for at
-    # most a quarter more, however large the load is.
+    # most a quarter more, however large the load is. New pods count once their own CPU is read.
     scaler = Scaler(hpa_defaults(10, 1000), ready_after=5.0, ready=10)
-    ready = play(scaler, [500.0] * 12, step=15.0)
+    ready = play(scaler, [500.0] * 15, step=15.0)
     assert all(b <= math.ceil(a * 1.25) for a, b in itertools.pairwise(ready))
     assert ready[-1] > 25
 

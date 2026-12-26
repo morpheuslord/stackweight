@@ -15,15 +15,40 @@ from dataclasses import dataclass, field
 from typing import Any, Literal, Self
 
 from stackweight.kubernetes.fitting import Fitter
+from stackweight.load.parts import Part
 from stackweight.timeline.infra import Burst, Group
 from stackweight.timeline.names import base_of
 from stackweight.timeline.queueing import Order
 from stackweight.timeline.rules import Scaling
 from stackweight.timeline.schema import ClientsDef, GoalsDef
 
-__all__ = ["ActionModel", "Leg", "LoadModel", "NodeModel", "Pool", "Station", "StationKind"]
+__all__ = [
+    "ActionModel",
+    "Growth",
+    "Leg",
+    "LoadModel",
+    "NodeModel",
+    "Pool",
+    "Station",
+    "StationKind",
+]
 
 type StationKind = Literal["queue", "rate", "held"]
+
+
+@dataclass(frozen=True, slots=True)
+class Growth:
+    """How a service on demand raises what it takes: a multiple of its highest load so far.
+
+    Attributes:
+        times: The multiple of the highest load it takes at once.
+        after: Seconds until a new highest load counts.
+        most: The most it ever takes.
+    """
+
+    times: float
+    after: float
+    most: float
 
 
 @dataclass(slots=True)
@@ -57,6 +82,7 @@ class Station:
         is_account_limit: The limit belongs to the account or region, not the resource.
         fact: The fact it rests on, when it is one.
         autoscale: How its capacity itself is changed (a table's provisioned throughput).
+        grows: How its capacity follows the highest load, for a service on demand.
         towards: For a connection pool, the pool its connections go to.
     """
 
@@ -81,6 +107,7 @@ class Station:
     fact: str | None = None
     autoscale: Scaling | None = None
     towards: int = -1
+    grows: Growth | None = None
 
     def add(self, action: int, units: float, visits: float) -> None:
         """Add work of ``units`` in all over ``visits`` visits per event."""
@@ -137,6 +164,8 @@ class Pool:
             be answered in time.
         connections: Connection pools of each instance: the station of the pool and the
             most connections, by target pool.
+        network: Bytes that one event of each action brings in and sends out, by the metric
+            that counts them: a rule can follow it where the bandwidth is not known.
     """
 
     label: str
@@ -149,6 +178,7 @@ class Pool:
     backlog_only: bool = False
     queue_limit: float | None = None
     connections: dict[int, int] = field(default_factory=dict)
+    network: dict[str, dict[int, float]] = field(default_factory=dict)
 
     @property
     def address(self) -> str:
@@ -217,6 +247,7 @@ class ActionModel:
         feeds: Addresses of the queues it puts messages on.
         together: How many of its events come at the same moment, because one event of another
             action sets them all off.
+        part: What it is of an action whose requests go to several groups.
     """
 
     name: str
@@ -228,6 +259,22 @@ class ActionModel:
     queues: frozenset[str] = frozenset()
     feeds: frozenset[str] = frozenset()
     together: float = 1.0
+    part: Part | None = None
+
+    @property
+    def label(self) -> str:
+        """The action as people know it."""
+        return self.part.action if self.part is not None else self.name
+
+    @property
+    def is_copy(self) -> bool:
+        """Whether nobody waits for its answers, since its requests are copies of others."""
+        return self.part is not None and self.part.mirror
+
+    @property
+    def is_aside(self) -> bool:
+        """Whether its times are not those of the action: a copy, or nobody known answers."""
+        return self.is_copy or (self.part is not None and bool(self.part.missing))
 
 
 @dataclass(frozen=True, slots=True)
@@ -283,3 +330,7 @@ class LoadModel:
     facts: set[str] = field(default_factory=set)
     gaps: list[tuple[str, str, str]] = field(default_factory=list)
     nodes: list[NodeModel] = field(default_factory=list)
+
+    def rate_at(self, pool: int) -> float:
+        """Return the events a second that a pool handles at the average load."""
+        return sum(action.rate for action in self.actions if action.handler == pool)

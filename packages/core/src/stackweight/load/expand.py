@@ -21,6 +21,7 @@ from typing import Final, Protocol
 
 from stackweight.load.handoff import Call
 from stackweight.load.operations import Operation
+from stackweight.load.parts import owner_of
 from stackweight.load.request_schema import RequestDef, StepDef, StepKind
 from stackweight.load.schema import ActionDef, HopDef, RelationDef
 from stackweight.load.services_schema import SERVICE_PREFIX, ServiceDef
@@ -261,7 +262,7 @@ def expand_request(
         msg = f"action {name} has nowhere to run"
         raise ValueError(msg)
     out = Expansion()
-    base = f"actions.{name}.request"
+    base = f"actions.{owner_of(name)}.request"
     pieces: list[_Piece] = []
 
     def relate(op: str, amount: float, to: Target, path: str, then: HopDef | None = None,

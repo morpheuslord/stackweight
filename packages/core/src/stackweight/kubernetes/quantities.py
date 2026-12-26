@@ -11,7 +11,7 @@ from __future__ import annotations
 import re
 from typing import Final
 
-__all__ = ["GIB", "cores", "gibibytes", "parse_quantity"]
+__all__ = ["GIB", "cores", "gibibytes", "parse_quantity", "seconds"]
 
 GIB: Final = 1024.0**3
 
@@ -37,6 +37,8 @@ _SUFFIXES: Final = {
     "Ei": 1024.0**6,
 }
 _MAX: Final = 1e24
+_SPAN: Final = re.compile(r"([0-9]{1,9}(?:\.[0-9]{1,9})?)(ms|s|m|h)")
+_SPANS: Final = {"ms": 0.001, "s": 1.0, "m": 60.0, "h": 3600.0}
 
 
 def parse_quantity(value: object) -> float | None:
@@ -65,6 +67,13 @@ def parse_quantity(value: object) -> float | None:
     if number is None or not 0 <= number <= _MAX:
         return None
     return number
+
+
+def seconds(value: object) -> float | None:
+    """Return a duration as Go writes it (``10m``, ``1h30m``) in seconds; None for anything else."""
+    if not isinstance(value, str) or not value or _SPAN.sub("", value):
+        return None
+    return sum(float(n) * _SPANS[unit] for n, unit in _SPAN.findall(value))
 
 
 def cores(value: object) -> float | None:

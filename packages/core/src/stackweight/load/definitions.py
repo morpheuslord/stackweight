@@ -45,6 +45,7 @@ from stackweight.load.operations import (
     amount_kind,
     is_operation,
 )
+from stackweight.load.parts import Part, with_parts
 from stackweight.load.relations import (
     cycle_errors,
     handoff_targets,
@@ -56,9 +57,11 @@ from stackweight.load.relations import (
 from stackweight.load.schema import (
     NAME_PATTERN,
     PEAK_FACTOR_DRIVER,
+    ActionDef,
     DefinitionDoc,
     DefinitionError,
     Diagnostic,
+    HopDef,
     RelationDef,
     Target,
 )
@@ -106,6 +109,9 @@ class CompiledDefinitions:
         handoffs: Work actions hand to each other, written or shown by the code.
         order: The actions, each after everything that hands it work.
         fit: What the system told about the definition.
+        written: The document as it is written; ``doc`` has an action whose requests go to
+            several groups in one part for each (:mod:`stackweight.load.parts`).
+        parts: Those parts, by name.
     """
 
     doc: DefinitionDoc
@@ -125,6 +131,13 @@ class CompiledDefinitions:
     handoffs: tuple[HandOff, ...] = ()
     order: tuple[str, ...] = ()
     fit: Fit = NO_FIT
+    written: DefinitionDoc | None = None
+    parts: dict[str, Part] = field(default_factory=dict)
+
+    @property
+    def original(self) -> DefinitionDoc:
+        """The document as it is written."""
+        return self.written or self.doc
 
     @property
     def relations(self) -> list[RelationDef]:
@@ -293,8 +306,6 @@ def _check_actions(
     latency: dict[str, float | None] = {}
     for name, action in doc.actions.items():
         path = f"actions.{name}"
-        if not NAME_PATTERN.match(name):
-            out.error(path, "action names are lower case letters, digits and underscores")
         expression = _compile_rate(doc, name, action.rate or "0.0", limits, out)
         if expression is not None:
             rates[name] = expression
@@ -335,6 +346,12 @@ class _Requests:
     plans: dict[str, RequestPlan] = field(default_factory=dict)
 
 
+def _nowhere(action: ActionDef) -> bool:
+    """Whether an action's requests go by a url that no stack has been asked about yet."""
+    request = action.request
+    return request is not None and request.at is None and action.runs_on is None
+
+
 def _expand_requests(
     doc: DefinitionDoc,
     amounts: dict[str, dict[str, float]],
@@ -355,7 +372,7 @@ def _expand_requests(
         action = doc.actions[name]
         mine = [h for h in handoffs if name in (h.source, h.target)]
         calls = message_calls(name, action, mine)
-        if action.request is None:
+        if action.request is None or _nowhere(action):
             if calls:
                 expansions[name] = expand_calls(name, calls)
             continue
@@ -525,6 +542,24 @@ def _check_usage(doc: DefinitionDoc, out: _Collector) -> list[tuple[Target, dict
     return usage
 
 
+def _weighted(doc: DefinitionDoc, fit: Fit) -> DefinitionDoc:
+    """Give the hops of relations the shares that the code has and the definition leaves out."""
+    if not fit.weights:
+        return doc
+    relations = list(doc.relations)
+    for (index, hop), found in fit.weights.items():
+        relations[index] = _with_weights(relations[index], hop, dict(found.weights))
+    return doc.model_copy(update={"relations": relations})
+
+
+def _with_weights[H: (RelationDef, HopDef)](hop: H, position: int, weights: dict[str, float]) -> H:
+    if position == 0:
+        return hop.model_copy(update={"split": "weighted", "weights": weights})
+    if hop.then is None:
+        return hop
+    return hop.model_copy(update={"then": _with_weights(hop.then, position - 1, weights)})
+
+
 def compile_definitions(
     yaml_text: str, limits: ExprLimits = DEFAULT_LIMITS, *, fit: Fit = NO_FIT
 ) -> CompiledDefinitions:
@@ -555,9 +590,16 @@ def compile_definitions(
         raise DefinitionError(_schema_diagnostics(data, e)) from None
     for path, line in repeated_keys(yaml_text):
         out.warning(path, f"given twice; only the last one, on line {line}, counts")
+    for name in doc.actions:
+        if not NAME_PATTERN.match(name):
+            message = "action names are lower case letters, digits and underscores"
+            out.error(f"actions.{name}", message)
     _check_drivers(doc, out)
     _check_services(doc, out)
     _check_profile(doc, out)
+    written = doc
+    routes = {name: parts for name, parts in fit.routes.items() if name in doc.actions}
+    doc = _weighted(with_parts(doc, routes), fit)
     rates, amounts, latency = _check_actions(doc, limits, out)
     handoffs, order = _hand_over(doc, fit, out)
     if out.errors:  # a circle has no order to work the requests out in
@@ -587,4 +629,6 @@ def compile_definitions(
         handoffs=tuple(handoffs),
         order=tuple(order),
         fit=fit,
+        written=written if doc is not written else None,
+        parts={part.name: part for parts in routes.values() for part in parts},
     )

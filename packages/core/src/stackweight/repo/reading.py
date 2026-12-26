@@ -17,7 +17,8 @@ from typing import Final
 
 from pydantic import ValidationError
 
-from stackweight.cli.parse_cmd import parse_path
+from stackweight.cli.parse_cmd import parse_other
+from stackweight.environments.reading import check_found
 from stackweight.errors import StackweightError
 from stackweight.history.system import (
     BASE,
@@ -368,6 +369,12 @@ def _clusters(project: Project, given: ParseOptions, before: ParsedStack | None)
     return given.model_copy(update={"clusters": {**said, **known, **given.clusters}})
 
 
+def _environments(project: Project, given: ParseOptions) -> ParseOptions:
+    """Add the environment each deployment is read for, by its folder."""
+    known = {e.root: e.environment for e in project.deployments if e.environment}
+    return given.model_copy(update={"environments": {**known, **given.environments}})
+
+
 def _services(
     project: Project, options: ParseOptions, before: ParsedStack | None
 ) -> dict[str, str]:
@@ -391,9 +398,15 @@ def _outside(
         why = f"there is no {entry.root}"
         return [], [Failure(entry.name, entry.root, None, why)]
     cluster = options.clusters.get(entry.root)
-    own = options.model_copy(update={"clusters": {"": cluster} if cluster is not None else {}})
+    own = options.model_copy(
+        update={
+            "clusters": {"": cluster} if cluster is not None else {},
+            "environment": options.environments.get(entry.root) or options.environment,
+            "environments": {},
+        }
+    )
     try:
-        stack = parse_path(path, own)
+        stack = parse_other(path, own)
     except (StackweightError, NotADirectoryError) as exc:
         return [], [Failure(entry.name, entry.root, None, str(exc))]
     parts = []
@@ -421,13 +434,16 @@ def _inside(
     inventory = _wanted(detect_stack(repo.root), project, flags.paths)
     if inventory.kind == "empty":
         return None
-    return parse_stack(
+    here = {r: n for r, n in options.environments.items() if repo.is_inside(r)}
+    stack = parse_stack(
         repo.root,
-        options,
+        options.model_copy(update={"environments": here}),
         allow_external_var_files=True,
         inventory=inventory,
         settings=settings,
     )
+    check_found(stack)
+    return stack
 
 
 def _parts(stack: ParsedStack | None) -> list[tuple[Deployment, ParsedStack]]:
@@ -474,7 +490,7 @@ def read_system(
     """
     owners = repo.owners()
     settings = _names_before(settings_for(project, owners), before, project.elsewhere)
-    options = _clusters(project, flags.options, before)
+    options = _environments(project, _clusters(project, flags.options, before))
     settings = settings.model_copy(
         update={"clusters": settings.clusters | _services(project, options, before)}
     )

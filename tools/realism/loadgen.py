@@ -65,9 +65,9 @@ class Sample:
 
 
 class _Client:
-    def __init__(self, host: str, port: int, path: str) -> None:
-        self.host, self.port = host, port
-        self.request = f"GET {path} HTTP/1.1\r\nHost: test\r\n\r\n".encode()
+    def __init__(self, host: str, port: int, path: str, *, fresh: bool, name: str) -> None:
+        self.host, self.port, self.fresh = host, port, fresh
+        self.request = f"GET {path} HTTP/1.1\r\nHost: {name}\r\n\r\n".encode()
         self.idle: deque[tuple[asyncio.StreamReader, asyncio.StreamWriter]] = deque()
 
     async def get(self) -> bytes:
@@ -87,7 +87,10 @@ class _Client:
         except BaseException:
             writer.close()
             raise
-        self.idle.append((reader, writer))
+        if self.fresh:
+            writer.close()
+        else:
+            self.idle.append((reader, writer))
         return answer
 
     def close(self) -> None:
@@ -106,9 +109,17 @@ async def run(
     skip: float = 1.0,
     timeout: float = 30.0,
     seed: int = 1,
+    fresh: bool = False,
+    name: str = "test",
 ) -> Sample:
-    """Send requests at ``rate(t)`` a second and return what happened after ``skip`` seconds."""
-    rng, client, sample = random.Random(seed), _Client(host, port, path), Sample()  # noqa: S311  # nosec B311
+    """Send requests at ``rate(t)`` a second and return what happened after ``skip`` seconds.
+
+    With ``fresh`` every request has a connection of its own. A Kubernetes Service picks a pod for
+    a connection, not for a request, so clients that keep theirs stay with their pods. ``name`` is
+    the host name that is asked for.
+    """
+    rng, sample = random.Random(seed), Sample()  # noqa: S311  # nosec B311
+    client = _Client(host, port, path, fresh=fresh, name=name)
     late: list[float] = []
     tasks: set[asyncio.Task[None]] = set()
     begin = sample.begun = time.perf_counter()

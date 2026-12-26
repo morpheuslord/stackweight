@@ -6,6 +6,7 @@ import { parseDocument } from "yaml";
 import { mockAgentKeys, mockAudit, mockDirectory, mockGrants } from "../mocks/access";
 import { mockDefinitionSet } from "../mocks/definitions";
 import { compareMock, evaluateMock } from "../mocks/engine";
+import { environmentsInZip, mockEnvironmentsOf } from "../mocks/environments";
 import { playProgress } from "../mocks/progress";
 import { mockGraph } from "../mocks/graph";
 import { suggestMock } from "../mocks/suggest";
@@ -20,6 +21,13 @@ import {
   shopGraph,
   shopScenarios,
 } from "../mocks/shop";
+import {
+  exampleDefinitions,
+  exampleEvaluation,
+  exampleGraph,
+  scalingExample,
+  scalingExampleOf,
+} from "../mocks/scaling";
 import {
   hasMockFile,
   MOCK_EDITABLE_LIMIT,
@@ -343,7 +351,9 @@ export const mockSource: ApiSource = {
             : "This scan's files are not kept, so it cannot be edited.",
       });
     }
-    if (!revision.changes.length && !revision.deleted.length)
+    const other =
+      revision.environment !== undefined && revision.environment !== (parent.environment ?? "");
+    if (!revision.changes.length && !revision.deleted.length && !other)
       throw unprocessable("Nothing was changed.");
     for (const c of revision.changes) {
       const problem = sourcePathProblem(c.path);
@@ -362,6 +372,7 @@ export const mockSource: ApiSource = {
       name,
       label: name ?? `Scan #${String(number)}`,
       parent_id: parent.id,
+      environment: other ? (revision.environment ?? null) : (parent.environment ?? null),
       created_by_user_id: mockMe.id,
       source: "upload",
       status: "queued",
@@ -378,6 +389,8 @@ export const mockSource: ApiSource = {
     mockScans.unshift(created);
     return delay(structuredClone(created), 400);
   },
+  scanEnvironments: (scanId) => delay(mockEnvironmentsOf(scanId)),
+  uploadEnvironments: async (_projectId, file) => delay(await environmentsInZip(file)),
   uploadProgress: (projectId) => delay(projectId === "prj_7f3a" ? mockUpload : null),
   upload: async (projectId, file, onProgress, place = {}) => {
     const LIMIT = 200 * 1024 * 1024;
@@ -438,14 +451,21 @@ export const mockSource: ApiSource = {
     }
     return structuredClone(p);
   },
-  graph: (scanId) =>
-    scanId === SHOP_SCAN_ID
+  graph: (scanId) => {
+    const example = scalingExample(scanId);
+    if (example) return exampleGraph(example);
+    return scanId === SHOP_SCAN_ID
       ? shopGraph()
       : scanId === mockGraph.scan_id
         ? delay(mockGraph)
-        : Promise.reject(notFound("The scan")),
+        : Promise.reject(notFound("The scan"));
+  },
   scenarios: (scanId) =>
-    delay(structuredClone(scanId === SHOP_SCAN_ID ? shopScenarios : scenarios)),
+    delay(
+      structuredClone(
+        scalingExample(scanId)?.scenarios ?? (scanId === SHOP_SCAN_ID ? shopScenarios : scenarios),
+      ),
+    ),
   createScenario: (scanId, name, input) => {
     const created: Scenario = {
       ...structuredClone(input),
@@ -499,6 +519,8 @@ export const mockSource: ApiSource = {
   },
   evaluate: async (scanId, scenarioId, input: ScenarioInput, options = {}) => {
     if (scanId === SHOP_SCAN_ID) return delay(await shopEvaluation(scenarioId), LATENCY);
+    const example = scalingExample(scanId);
+    if (example) return delay(await exampleEvaluation(example, scenarioId), LATENCY);
     const played = evaluateMock(input, scenarioId, mockGraph);
     const full: Evaluation = {
       ...played,
@@ -544,8 +566,11 @@ export const mockSource: ApiSource = {
     delay(suggestMock(input, "draft", mockGraph, address), LATENCY * 2),
   unknowns: () => delay(mockUnknowns),
   catalogOptions: (type, attribute) => delay(CATALOG_OPTIONS[`${type}.${attribute}`] ?? []),
-  definitionSet: (projectId) =>
-    projectId === SHOP_PROJECT_ID ? shopDefinitions() : delay(definitionSet),
+  definitionSet: (projectId) => {
+    const example = scalingExampleOf(projectId);
+    if (example) return exampleDefinitions(example);
+    return projectId === SHOP_PROJECT_ID ? shopDefinitions() : delay(definitionSet);
+  },
   validateDefinitions: (yaml) => delay(validate(yaml)),
   saveDefinitions: (projectId, _setId, yaml, message) => {
     if (projectId === "prj_7f3a")

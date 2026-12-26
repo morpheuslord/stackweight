@@ -18,11 +18,15 @@ from stackweight.load.walk import EXTERNAL
 from stackweight.models.resource import Resource
 from stackweight.models.values import JSONValue
 from stackweight.pricing.source import InstanceSpec, PriceSource
+from stackweight.timeline.dispatch import Dispatch
+from stackweight.timeline.dispatch_rules import dispatch_of, with_balancing
 from stackweight.timeline.facts import value_of
 from stackweight.timeline.infra import read_group, spec_of
 from stackweight.timeline.links import Links, LoadGraph
 from stackweight.timeline.model import Pool, Station
 from stackweight.timeline.names import base_of, group_words
+from stackweight.timeline.readers.azure_units import shared_units
+from stackweight.timeline.rules import beside
 from stackweight.timeline.schema import RuntimeDef
 
 __all__ = ["MACHINES", "Grouping", "base_of"]
@@ -30,12 +34,15 @@ __all__ = ["MACHINES", "Grouping", "base_of"]
 MACHINES: Final = re.compile(
     r"^(aws_(instance|autoscaling_group|db_instance|rds_cluster|rds_cluster_instance|ecs_service"
     r"|elasticache_\w+|eks_node_group|opensearch_domain|redshift_cluster|msk_cluster"
-    r"|launch_template)"
-    r"|azurerm_(linux|windows|orchestrated)_virtual_machine\w*|azurerm_service_plan"
-    r"|azurerm_(linux|windows)_web_app|azurerm_\w*(postgresql|mysql|mssql|mariadb|redis)\w*"
-    r"|azurerm_kubernetes_cluster_node_pool"
+    r"|launch_template|spot_fleet_request|sagemaker_endpoint|apprunner_service|elastic_beanstalk_environment"
+    r"|neptune_cluster_instance|docdb_cluster_instance)"
+    r"|azurerm_((linux|windows|orchestrated)_)?virtual_machine(_scale_set)?|azurerm_service_plan"
+    r"|azurerm_app_service(_plan)?"
+    r"|azurerm_(linux|windows)_(web|function)_app|azurerm_function_app\w*|azurerm_\w*(postgresql|mysql|mssql|mariadb|redis)\w*"
+    r"|azurerm_kubernetes_cluster_node_pool|azurerm_container_app"
     r"|google_compute_(instance|region_instance)\w*|google_sql_\w+|google_redis_\w+"
-    r"|google_container_node_pool|google_cloud_run\w*"
+    r"|google_container_node_pool|google_cloud_run\w*|google_cloudfunctions2?_function"
+    r"|google_alloydb_instance|google_vertex_ai_index_endpoint_deployed_index|google_app_engine_(standard|flexible)_app_version"
     r"|kubernetes_(deployment|stateful_set|daemonset|replica_set|replication_controller|rollout|pod))$"
 )
 _OWN: Final = frozenset(
@@ -178,7 +185,9 @@ class Grouping:
         members: dict[tuple[str, str], list[str]] = {}
         for address in sorted(loaded):
             resource = self.graph.resources[address]
-            members.setdefault((base_of(address), resource.type), []).append(address)
+            shared = shared_units(address, self.links)
+            key = (shared, "") if shared is not None else (base_of(address), resource.type)
+            members.setdefault(key, []).append(address)
         handled: dict[str, list[str]] = {}
         rank: dict[str, int] = {}
         for action in self.names:
@@ -211,7 +220,22 @@ class Grouping:
                     self._add_pool(
                         base_of(address), [a for a in at if base_of(a) == base_of(address)]
                     )
+        self._note_shared_plans()
         return handled
+
+    def _note_shared_plans(self) -> None:
+        """Say so where several apps under load run on the instances of one plan."""
+        on: dict[str, list[str]] = {}
+        for pool in self.pools:
+            if pool.group.payer is not None:
+                on.setdefault(pool.group.payer, []).append(pool.label)
+        for plan, apps in on.items():
+            for app in apps if len(apps) > 1 else ():
+                others = ", ".join(a for a in apps if a != app)
+                why = (
+                    f"it shares the instances of {plan} with {others}, and is played alone on them"
+                )
+                self.gaps.append((app, "cpu_ms_per_s", why))
 
     def _join_alike(
         self, members: dict[tuple[str, str], list[str]], handled: Mapping[str, list[str]]
@@ -284,15 +308,23 @@ class Grouping:
         address = addresses[0] if len(addresses) == 1 or alike else base
         label = group_words(address, addresses)
         group = groups[0]
+        shared = shared_units(addresses[0], self.links)
+        if shared is not None:
+            label, group.payer = shared, shared
         count = sum(g.instances for g in groups)
         if group.scaling is not None:
             count = min(max(count, group.scaling.min), group.scaling.max)
+        group.dispatch = self._dispatch(addresses, count)
         pool = Pool(label, tuple(addresses), group, count)
         if group.elastic is None or group.elastic.kind == "container":
             pool.workers = group.concurrency
         for entry in self.runtime.get(addresses[0], ()):
             if entry.queue_limit is not None:
                 pool.queue_limit = entry.queue_limit
+        if group.dispatch is not None:
+            self.facts.update(group.dispatch.facts)
+            self.gaps.extend((label, "balancing", f"{u.what}: {u.why}")
+                             for u in group.dispatch.unread)  # fmt: skip
         self.pools.append(pool)
         for address in addresses:
             self.pool_of[address] = index
@@ -300,8 +332,27 @@ class Grouping:
         self.facts.update(group.facts)
         if group.scaling is not None:
             self.facts.update(group.scaling.facts)
+        missed = group.scaling.unread if group.scaling is not None else ()
+        for part in (*missed, *beside(addresses[0], self.links)):
+            of = f" ({part.source})" if part.source not in (None, *addresses) else ""
+            self.gaps.append((label, "scaling", f"{part.what}{of} is not followed: {part.why}"))
         if group.elastic is not None:
             self.facts.update(group.elastic.facts)
+            kept = group.elastic.kept
+            if kept is not None:
+                rule = kept.scaling
+                self.facts.update(rule.facts if rule is not None else ())
+                for part in (*kept.unread, *(rule.unread if rule is not None else ())):
+                    of = f" ({part.source})" if part.source not in (None, *addresses) else ""
+                    self.gaps.append((label, "scaling", f"{part.what}{of}: {part.why}"))
+
+    def _dispatch(self, addresses: list[str], count: float) -> Dispatch | None:
+        """Return how requests reach a group, from the code and the definition."""
+        found = dispatch_of(addresses, self.links, count)
+        for entry in self.runtime.get(addresses[0], ()):
+            if entry.balancing is not None:
+                found = with_balancing(found, entry.balancing, count)
+        return found
 
     # Stations --------------------------------------------------------------------------------
 

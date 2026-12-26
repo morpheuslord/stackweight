@@ -15,6 +15,8 @@
   description: Bytes of logs sent to the logging service each month.
 - key: avg_duration_ms
   description: Average run time of one invocation, in milliseconds.
+- key: provisioned_duration_share
+  description: Share of a function's run time that provisioned concurrency takes on, from 0 to 1. It has a lower price.
 - key: memory_gib
   description: Average memory used by one execution, in GiB, rounded up as the provider bills it.
 - key: instance_count

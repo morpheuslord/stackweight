@@ -38,10 +38,15 @@ def count_listener_rules(
             balancer_of[edge.source] = edge.target
         elif source.type == "aws_lb_listener_rule" and target.type == "aws_lb_listener":
             listener_of[edge.source] = edge.target
+    counts = Counter(listener_of.values())
+    for listener in balancer_of:  # an Ansible listener holds its rules
+        held = resources[listener].attributes.get("rule")
+        if held is not None and isinstance(held.value, list):
+            counts[listener] += len(held.value)
     busiest: dict[str, int] = {}
-    for listener, rules in Counter(listener_of.values()).items():
+    for listener, rules in counts.items():
         balancer = balancer_of.get(listener)
-        if balancer is not None:
+        if balancer is not None and rules:
             busiest[balancer] = max(rules, busiest.get(balancer, 0))
     out = dict(resources)
     for address, rules in busiest.items():

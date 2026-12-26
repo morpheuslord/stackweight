@@ -139,6 +139,117 @@ simulation of every request gives, and brings the result to pull requests and al
 
 ### Added
 
+- Scaling through time follows everything a group has. Several rules at once, each with its own metric, period
+  and delay: the one that asks for most adds, and instances go only when none needs them. How fast a group may
+  change, as the `behavior` of a HorizontalPodAutoscaler says it, worked out as its controller does. Bounds
+  that change by the clock in their own time zone. Warm pools, predictive scaling, spot instances that are
+  taken away (`interrupt` in an event), and groups that go to zero, whose messages wait and whose requests
+  wait or fail. The cost follows the instances paid for. In a definition: `rules`, `schedule`, `warm_pool`,
+  `behavior` and `spot` under `scaling`. See [Scaling](https://morpheuslord.github.io/stackweight/definitions/#scaling).
+- Long steps are played in parts while a group moves, so a week or a step of half an hour gives the count, the
+  times and the cost of short steps.
+- An Auto Scaling group or ECS service that loses a zone starts others in the zones that are left, and the
+  result shows it.
+- More metrics to scale on: response time (average, 95% or 99%), places taken, requests waiting, messages
+  with those being worked on, the age of the oldest message, connections, network and disk.
+- Scaling can be seen. Every map shows what can scale with its count, its bounds and what changes it. Played over
+  time, instances that are wanted, starting, ready and leaving look different, and so does a group at its most.
+  Each change has its moment, its reason and what it does to the cost. The same signs are in the resource
+  map, the load flow, the table, deployments, branches, environments and comparisons.
+- `stackweight load` lists what scales, and when it grew and shrank, why and at what cost. JSON has the same under
+  `scaling` and `timeline.scaling`. A comparison, and so the comment on a pull request, says when a change
+  alters how something scales and what that can add at the peak.
+- The load at the peak counts the instances that scaling has by then, in the maps, the table, the inspector, the
+  sweep, `stackweight load` and `stackweight evaluate`, and so do the response times. A group whose scaling
+  carries the peak is no longer shown at 210%. How many it has then, and what the number it starts with would
+  give, stand beside the figure. The first bottleneck is the one that is full first with all that scaling adds.
+- Machines that a capacity provider starts for tasks, the environments a function keeps ready, Jobs for messages,
+  app plans, Cosmos DB throughput and services bought in units show how they scale like everything else does,
+  and so does a folded network or zone, as the sum of what is inside.
+- `starts` and `timezone` in `load_profile`: the day, date and time zone a load begins at.
+- Every AWS service that scales by itself is followed or named. Followed under a played load, with the cost of
+  each hour: Lambda's provisioned concurrency with its schedules, its own price for run time and the requests
+  that find none free; the maximum concurrency and the event pollers of a queue's reader; readers of Aurora and
+  Neptune; DocumentDB and Neptune Serverless; shards of ElastiCache; SageMaker endpoints; Spot Fleets; Elastic
+  Beanstalk; App Runner; Keyspaces; Kinesis streams on demand; and the machines that an ECS capacity provider
+  adds for tasks. RDS storage and MSK broker volumes cost the size they grow to for what is stored. What a
+  definition can't describe, such as EMR or Glue, is a gap with the reason and the bounds in the code. See
+  [Autoscaling](https://morpheuslord.github.io/stackweight/reference/load-model/#autoscaling).
+- Containers of Cosmos DB that share the throughput of their database draw on it together, and its autoscale is
+  paid by the hour. Units of SignalR and Web PubSub follow the clients that are connected, and the replicas of
+  a vector search index on Vertex AI their CPU.
+- Disks that grow by themselves on Azure and Google Cloud cost the size they grow to for `stored_bytes`: PostgreSQL
+  and MySQL flexible servers and Cloud SQL, by the steps each provider documents.
+- Ansible: `azure_rm_mysqlflexibleserver`, `azure_rm_aks`, `azure_rm_aksagentpool`, `azure_rm_containerapp`,
+  `azure_rm_appgateway`, `dynamodb_table`, `ecs_cluster`, `ecs_service`, `ecs_taskdefinition`,
+  `application_autoscaling_policy`, `lambda_event`, and Google Cloud's Cloud Run services, worker pools and
+  deployed vector indexes. They scale as the same stack does in Terraform.
+- Findings about scaling: requests that come while a group is at zero, a metric that doesn't show that the
+  group is full, and rules that keep adding and removing instances. A maximum that is too low is found for
+  every metric, and by the hour where it changes.
+- Autoscaling is read in full from every format: every policy, metric and alarm of an Auto Scaling
+  group and of Application Auto Scaling, schedules, warm pools, predictive scaling and spot shares;
+  every signal, schedule and scale-in control of a managed instance group; every rule and profile of
+  an Azure autoscale setting, and the scale rules of Container Apps; every metric and the `behavior`
+  of a HorizontalPodAutoscaler, KEDA's triggers, its HTTP add-on, cron hours and way to zero. What
+  can't be followed is named with its resource and reason, and no other rule takes its place. See
+  [the load model](https://morpheuslord.github.io/stackweight/reference/load-model/#autoscaling).
+- Scaling of Azure's and Google Cloud's managed services is played with the load, and the cost follows:
+  App Service plans with the apps on them, automatic scaling, Elastic Premium, Consumption and Flex
+  Consumption functions, serverless Azure SQL with its pause, Cosmos DB autoscale by the hour, Event Hubs
+  auto-inflate, Service Bus Premium, API Management, Application Gateway v2 by its capacity units, and
+  predictive autoscale; Spanner, Bigtable, read pools of Cloud SQL and AlloyDB, both generations of Cloud Run
+  and of functions, worker pools and App Engine. What can't be followed is named with its reason. See [the
+  load model](https://morpheuslord.github.io/stackweight/reference/load-model/#autoscaling).
+- `use` as a metric to scale on: the fullest limit of a service bought in units, in percent.
+- KEDA's triggers have the figures KEDA itself takes where the code gives none, and count the messages that
+  consumers have taken where KEDA does (`scaleOnInFlight`, `queueLengthStrategy`, `lagStrategy`,
+  `excludeUnacknowledged`). Also read: `useCachedMetrics`, `paused-scale-in` and `paused-scale-out`, the range of
+  a Prometheus query, and the HTTP add-on's `InterceptorRoute`.
+- Knative Services scale as their autoscaler does it: by requests at once or a second, over a minute or in a
+  burst over six seconds, down to none, with the settings of the service and of `config-autoscaler`.
+- KEDA's `ScaledJob` starts a Job for so many messages at every look, with each of its strategies. The pods and
+  the messages that wait follow from how long the work takes.
+- Nodes of a cluster go as their autoscaler lets them: under half full for ten minutes and none right after some
+  were added, by the `auto_scaler_profile` of AKS or the command line of a cluster autoscaler; under Karpenter by
+  `consolidateAfter`, the policy and the budgets. Pause pods with a low priority give their place to others, a
+  ResourceQuota caps an autoscaler, the pods of a StatefulSet start one after the other, and a pod serves no sooner
+  than its probes ask. What keeps a node (a PodDisruptionBudget, `safe-to-evict`) and what the cloud decides itself
+  (node auto-provisioning, OpenShift's MachineAutoscaler) is named.
+- Ansible: `autoscaling_group`, `ec2_launch_template`, `autoscaling_policy`,
+  `autoscaling_scheduled_action`, `cloudwatch_metric_alarm`, `azure_rm_virtualmachinescaleset`,
+  `azure_rm_autoscale` and Google Cloud's instance template, group manager and autoscaler make
+  resources with a price.
+- Ansible: regional instance groups and autoscalers of Google Cloud, scale-in controls and forecasts of its
+  autoscalers, alarms on several metrics, the end of a scheduled action, and the defaults and dimensions of a
+  rule in `azure_rm_autoscale`. `disable_scalein` of `autoscaling_policy` is read under its own name.
+- Environments. `--env prod` on every command that reads code picks the values of one environment in all
+  formats at once: `.tfvars` files, Terraform workspaces, Helm values, overlays, parameter files and
+  parameters with allowed values, sections of `samconfig.toml`, CDK stages and Ansible inventories. A project
+  remembers it, and each deployment can have its own. `stackweight compare --env-a staging --env-b prod`
+  compares two environments of the same code. The upload form lists them, and a scan can be read again for
+  another one. See [Production, staging and the
+  rest](https://morpheuslord.github.io/stackweight/getting-started/environments/).
+- Value files that are not in use are named, with what they would change about the number of instances and
+  about scaling. A finding that says "Nothing adds instances" names the file that would.
+- `--values` and `-f` are other names for `--var-file`.
+- Requests by url. An action can say `url: GET /api/cart` in place of naming its servers, and the rules
+  in the code say who answers: load balancers, API routes, CDN behaviours, URL maps, Application Gateway,
+  Front Door, weighted and failover records, Ingress, Gateway API, Istio and canary releases. Each group
+  gets its share and has its own queues, scaling and cost; the response time is that of the mix. Mirrored
+  requests load their group, and a group that fails gives its share away only where the platform does
+  that. The Requests view and the load flow show the rule and the share. See [Requests by
+  url](https://morpheuslord.github.io/stackweight/definitions/#requests-by-url).
+- A relation's `then` without a `split`, and an action with several groups in `at`, are divided by the
+  weights of the balancer before them instead of evenly.
+- How a load balancer, a Kubernetes Service, an ingress or a mesh hands out requests is read from the code
+  and played: in turn, to the instance with the fewest requests, to the better of two, at random or by a
+  hash. Zones without cross-zone balancing, clients that stay with an instance, slow start, health checks
+  and draining count too, so the result shows the busiest instance and not only the average one.
+  `Evaluation.load.balancing` and `stackweight load` name it. `runtime.balancing` says what the code can't,
+  and an event with `zone` takes away the instances of a zone. Response times behind a load balancer are
+  shorter than before, because requests in turn queue less than requests at random. See
+  [How requests are handed out](https://morpheuslord.github.io/stackweight/reference/load-model/#how-requests-are-handed-out).
 - `runtime.batch`: workers that take several messages from a queue at once and work on them one after
   the other, finished one by one or all together. A message then waits behind the others of its batch,
   which the load model counts. The batch size of a Lambda event source mapping is read from the code.
@@ -155,6 +266,11 @@ simulation of every request gives, and brings the result to pull requests and al
   and 68 shapes of systems on every platform. Each is compared with a simulation of every request, with
   arithmetic or with a rule that must hold. A quick part runs with every build, all of it weekly and
   before a release (`tools/realism/matrix.py` prints the table).
+- A test matrix of sixty stacks that scale and share their load, written in every format with the value
+  files of their environments. Each is compared with a simulation of every request, in which every
+  autoscaler is written from its platform's documentation or source.
+- `tools/realism/balancers.py` measures HAProxy and NGINX in front of small servers: how they hand out
+  requests, and what happens while a server joins, leaves, warms up or dies.
 - Response times come with a range where something is more than 85% busy (`certain`, `mean_low_ms`,
   `mean_high_ms`, `p95_low_ms`, `p95_high_ms`): eight of ten measurements of ten minutes should fall
   in it. `stackweight load` prints it and the Over time page shows it.
@@ -391,6 +507,12 @@ simulation of every request gives, and brings the result to pull requests and al
   - functions near a small concurrency limit are refused by chance before the average reaches it;
   - workers of a queue serve one line together, and the wait of a message counts the workers that
     are added before its turn.
+  - a group that scales adds and removes instances when the platform does: a reading counts the instances it is
+    of, an alarm that stays on acts every minute, rules of Azure average their window, pods that start count as
+    idle for an HPA, and what is paid ends at the second an instance goes;
+  - a group with few places per instance and uneven work waits as long as its requests played one by one;
+  - clients that stay with an instance for a short time no longer make a group read as over capacity that only
+    has a busy instance now and then.
 - Everything is faster, with the same results to the last digit. An evaluation of 500 resources
   takes less than half the time, one with a load sweep a quarter, and 5,000 resources with a sweep
   take about two seconds. A full AWS price snapshot of a region needs a quarter of the memory, and
@@ -423,6 +545,37 @@ simulation of every request gives, and brings the result to pull requests and al
 
 ### Fixed
 
+- A Lambda function with provisioned concurrency got the free million requests and the free run time on demand.
+  AWS gives such functions no free tier, so it is left to the other functions.
+- The queue rule of a Container App counted only the messages that wait. It counts those in work too, as KEDA does
+  unless `queueLengthStrategy` says otherwise. Custom rules of the types `http` and `tcp` are read.
+- A SageMaker endpoint in CloudFormation that names its configuration with `!GetAtt` lost its instances, the size
+  of an Azure scale set with flexible orchestration was not read, and a GKE node pool in Ansible with
+  `autoscaling: {enabled: false}` was scaled all the same.
+- A PostgreSQL flexible server from Ansible had no price for its machine, and none for its standby.
+- Scaling modules of Ansible are read by the names in their collections, and a Google group manager that names
+  its template directly has the price of its machines.
+- A full limit on memory, connections or ports refused nearly every request in one step of a simulation and let
+  all of them in during the next. It lets in as many as end now, and who finds no memory never queues for the
+  CPU. The slow part behind such a limit is named first, with all that it is asked for.
+- Pods are spread over the zones within the skew that the code allows, whatever the order of the nodes.
+- A web app on Azure had no link to its App Service plan in a played load: it ran on one instance whatever
+  the plan had, and nothing scaled it. It runs on the plan's instances now.
+- Functions on a dedicated App Service plan scaled as on a Consumption plan. Function apps with Linux went to
+  200 instances, not 100, and those on Flex Consumption had neither their limit nor their size.
+- Cloud Run ignored the bounds set on the service, manual scaling and the targets for CPU and concurrency,
+  took 80 requests at once with less than one CPU, and services of the first version didn't scale at all.
+- An autoscaled Spanner instance was priced as one node whatever its least size, and a Cloud SQL read pool as
+  one node whatever their number.
+- Workers of a queue that an event took away (`capacity: 0`) went on working in the simulation. Their
+  messages wait now.
+- A group that scales on a metric without a figure, such as memory that no request says it uses, shrank to its
+  minimum in the simulation. It keeps its instances now, and the result names the rule.
+- Pods that found no room on the nodes kept a HorizontalPodAutoscaler from ever removing any, so a workload
+  that once asked for more than fits stayed large, with its nodes and their cost. They go first now.
+- An Auto Scaling group with a mix of on-demand and spot instances was priced as if all of it ran on demand.
+  Only its on-demand share has a price now, and the spot share is named as a part without one.
+- An upload keeps inventories without an ending under `inventories/` and `environments/`, which it left out.
 - A load definition or scenario that names a driver the saved load definition does not have, as the
   Definitions page sends right after "Add driver", stopped the evaluations of everybody for a moment
   and answered that the engine had stopped. Such drivers are now left out and named in the notes, and

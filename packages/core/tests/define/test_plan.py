@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pytest
 import yaml
+from support.divided import ROUTES
 
 from stackweight.benchmarks.source import LibraryBenchmarks
 from stackweight.catalog.loader import Catalog
@@ -241,3 +242,17 @@ def test_a_large_system_is_asked_about_quickly(tmp_path: Path) -> None:
     parts = parts_of(read(tmp_path))
     written = write_load(Plan(parts), {})
     assert len(written.added) == 150
+
+
+def test_the_urls_of_the_rules_are_suggested() -> None:
+    parts = parts_of(read(ROUTES / "kubernetes_terraform"))
+    urls = {w.key: w.urls for w in parts.workers}
+    assert urls["web"] == ("GET https://shop.example.com/", "GET http://gw.example.com/")
+    assert "GET https://shop.example.com/next" in urls["next"]
+    text = write_load(Plan(parts, None), {}).text
+    assert "'url' in place of 'path' and 'at': GET https://shop.example.com/, GET http" in text
+    assert compile_definitions(text).doc.actions
+
+
+def test_one_group_for_every_request_needs_no_url(photo_shop: Path) -> None:
+    assert not any(w.urls for w in parts_of(read(photo_shop)).workers)

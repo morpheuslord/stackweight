@@ -4342,7 +4342,7 @@
           "scans"
         ],
         "summary": "Upload a zip archive",
-        "description": "Store the archive and queue its parse. Follow progress on ``/scans/{id}/events``.\n\nOnce read, it is the next scan on its branch. ``branch``, ``message``, ``parent`` and\n``new_history`` can also be fields of the form.",
+        "description": "Store the archive and queue its parse. Follow progress on ``/scans/{id}/events``.\n\nOnce read, it is the next scan on its branch. ``environment`` picks the value files, overlay\nor parameters of one environment in every framework of the archive; the scan fails when it has\nnone of that name. All of these can also be fields of the form.",
         "operationId": "upload_api_v1_projects__project_id__scans_upload_post",
         "parameters": [
           {
@@ -4423,6 +4423,25 @@
               "title": "New History"
             },
             "description": "Start a history of its own on a new ``branch``."
+          },
+          {
+            "name": "environment",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 100
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The environment to read the code for, such as prod.",
+              "title": "Environment"
+            },
+            "description": "The environment to read the code for, such as prod."
           }
         ],
         "responses": {
@@ -4538,8 +4557,120 @@
                   },
                   "new_history": {
                     "type": "boolean"
+                  },
+                  "environment": {
+                    "type": "string"
                   }
                 }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/projects/{project_id}/scans/environments": {
+      "post": {
+        "tags": [
+          "scans"
+        ],
+        "summary": "List the environments of a zip archive",
+        "description": "Return the environments the archive has values for, production first (``scan.create``).\n\nNothing is stored. Send the archive to ``/scans/upload`` with one of the names to read it for\nthat environment.",
+        "operationId": "upload_environments_api_v1_projects__project_id__scans_environments_post",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Project Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/FoundEnvironmentOut"
+                  },
+                  "title": "Response Upload Environments Api V1 Projects  Project Id  Scans Environments Post"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The archive is too large",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Not a zip",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request is not valid",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the credentials are not valid",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in, but not allowed to do this",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The object does not exist or you cannot see it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/zip": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
               }
             }
           }
@@ -4917,6 +5048,80 @@
         "responses": {
           "204": {
             "description": "Successful Response"
+          },
+          "422": {
+            "description": "The request is not valid",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the credentials are not valid",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in, but not allowed to do this",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The object does not exist or you cannot see it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/scans/{scan_id}/environments": {
+      "get": {
+        "tags": [
+          "scans"
+        ],
+        "summary": "List a scan's environments",
+        "description": "Return which environments the scan's code has values for, and which one is in use.\n\nFor one that is not in use, ``sets`` lists the counts and scaling settings its values change.\nNo other value of a file is ever shown.",
+        "operationId": "scan_environments_api_v1_scans__scan_id__environments_get",
+        "parameters": [
+          {
+            "name": "scan_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Scan Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScanEnvironmentsOut"
+                }
+              }
+            }
           },
           "422": {
             "description": "The request is not valid",
@@ -12412,6 +12617,14 @@
               }
             ],
             "title": "P95 High Ms"
+          },
+          "routes": {
+            "items": {
+              "$ref": "#/components/schemas/RouteLatency"
+            },
+            "type": "array",
+            "title": "Routes",
+            "default": []
           }
         },
         "additionalProperties": false,
@@ -12427,7 +12640,7 @@
           "p99_ms"
         ],
         "title": "ActionLatency",
-        "description": "How long an action takes at one level of load.\n\nAttributes:\n    action: The action.\n    load: ``average`` or ``peak``.\n    per_s: Events per second at that load.\n    idle_ms: The average when nothing else is running.\n    mean_ms: The average; None when some limit is over 100% and the time grows without\n        end.\n    p50_ms: Half of the requests are faster.\n    p95_ms: 95% are faster.\n    p99_ms: 99% are faster.\n    parts: Where the average comes from, in order.\n    limited_by: The limits over 100%, when there is no steady state.\n    complete: False when the definition does not say how long the action waits for other\n        services, so only CPU work and queueing are counted.\n    certain: False when something on its way is more than 85% busy. Then the times depend on\n        chance, and the ``low`` and ``high`` ones say how far: eight of ten measurements of\n        ten minutes should be between them.\n    mean_low_ms: The low end of the average.\n    mean_high_ms: The high end of it.\n    p95_low_ms: The low end of the 95th percentile.\n    p95_high_ms: The high end of it."
+        "description": "How long an action takes at one level of load.\n\nAttributes:\n    action: The action.\n    load: ``average`` or ``peak``.\n    per_s: Events per second at that load.\n    idle_ms: The average when nothing else is running.\n    mean_ms: The average; None when some limit is over 100% and the time grows without\n        end.\n    p50_ms: Half of the requests are faster.\n    p95_ms: 95% are faster.\n    p99_ms: 99% are faster.\n    parts: Where the average comes from, in order.\n    limited_by: The limits over 100%, when there is no steady state.\n    complete: False when the definition does not say how long the action waits for other\n        services, so only CPU work and queueing are counted.\n    certain: False when something on its way is more than 85% busy. Then the times depend on\n        chance, and the ``low`` and ``high`` ones say how far: eight of ten measurements of\n        ten minutes should be between them.\n    mean_low_ms: The low end of the average.\n    mean_high_ms: The high end of it.\n    p95_low_ms: The low end of the 95th percentile.\n    p95_high_ms: The high end of it.\n    routes: The same by group, when the requests go to several."
       },
       "ActionSeries": {
         "properties": {
@@ -12523,6 +12736,14 @@
               }
             ],
             "title": "P95 High Ms"
+          },
+          "routes": {
+            "items": {
+              "$ref": "#/components/schemas/RouteSeries"
+            },
+            "type": "array",
+            "title": "Routes",
+            "default": []
           }
         },
         "additionalProperties": false,
@@ -12539,7 +12760,7 @@
           "p99_ms"
         ],
         "title": "ActionSeries",
-        "description": "One action over time.\n\nAttributes:\n    action: The action.\n    external: Whether clients wait for it; False for work from a queue or a schedule.\n    offered_per_s: Events a second that clients or jobs start.\n    attempts_per_s: The same with every retry.\n    served_per_s: Events a second that succeed.\n    error_rate: Share of the events that fail after every retry.\n    mean_ms: Average response time.\n    p50_ms: Half of the requests are faster.\n    p95_ms: 95% are faster.\n    p99_ms: 99% are faster.\n    p95_low_ms: The low end of the 95th percentile, where something on the action's way is more\n        than 85% busy and chance decides; the same figure elsewhere. None when that never\n        happens.\n    p95_high_ms: The high end of it."
+        "description": "One action over time.\n\nAttributes:\n    action: The action.\n    external: Whether clients wait for it; False for work from a queue or a schedule.\n    offered_per_s: Events a second that clients or jobs start.\n    attempts_per_s: The same with every retry.\n    served_per_s: Events a second that succeed.\n    error_rate: Share of the events that fail after every retry.\n    mean_ms: Average response time.\n    p50_ms: Half of the requests are faster.\n    p95_ms: 95% are faster.\n    p99_ms: 99% are faster.\n    p95_low_ms: The low end of the 95th percentile, where something on the action's way is more\n        than 85% busy and chance decides; the same figure elsewhere. None when that never\n        happens.\n    p95_high_ms: The high end of it.\n    routes: Who gets how many of its requests, when several groups do."
       },
       "Address": {
         "type": "string",
@@ -14687,7 +14908,7 @@
           "rank"
         ],
         "title": "Bottleneck",
-        "description": "One assessable pair in bottleneck order.\n\nAttributes:\n    address: The resource address.\n    dimension: The capacity dimension.\n    util_peak: Utilisation at peak; None when unbounded.\n    rank: 1 for the highest utilisation.\n    saturation_scale: The driver scale at which peak utilisation reaches 1.0.\n    saturation_method: How the scale was found."
+        "description": "One assessable pair in bottleneck order.\n\nAttributes:\n    address: The resource address.\n    dimension: The capacity dimension.\n    util_peak: Utilisation at peak; None when unbounded.\n    rank: 1 for the one that is full first.\n    saturation_scale: The driver scale at which peak utilisation reaches 1.0.\n    saturation_method: How the scale was found."
       },
       "BranchCreateIn": {
         "properties": {
@@ -15035,6 +15256,14 @@
             "title": "Scenes",
             "default": []
           },
+          "scaling": {
+            "items": {
+              "$ref": "#/components/schemas/ScalingChange"
+            },
+            "type": "array",
+            "title": "Scaling",
+            "default": []
+          },
           "match": {
             "$ref": "#/components/schemas/Move"
           },
@@ -15084,7 +15313,7 @@
           "summary"
         ],
         "title": "Change",
-        "description": "Everything that differs between two versions of a system.\n\nAttributes:\n    before: The version compared from.\n    after: The version compared to.\n    delta_usd: ``after`` minus ``before``; the sum of the steps' ``usd``.\n    same_inputs: Whether both sides were priced with the same prices and load, so only edits\n        in the code are left.\n    steps: The causes, in the order they were applied.\n    resources: The resources that differ.\n    deployments: The deployments of either side.\n    scenes: The load of both sides under each scenario; empty without a load definition.\n    match: How resources were paired.\n    summary: Two or three plain sentences: the largest rise, the largest saving, and what\n        the system now holds.\n    lost_price: Labels of what had a price before and has none now. The later total leaves\n        their cost out, so the difference says nothing about the bill.\n    not_known: Labels of what differs and has no known price, before or after. ``delta_usd``\n        leaves it out.\n    missing_prices: The services that no price file holds, on either side, and how to get them.\n    grouped: Whether steps stand for several edits, because there were too many to price one\n        by one. They still add up exactly."
+        "description": "Everything that differs between two versions of a system.\n\nAttributes:\n    before: The version compared from.\n    after: The version compared to.\n    delta_usd: ``after`` minus ``before``; the sum of the steps' ``usd``.\n    same_inputs: Whether both sides were priced with the same prices and load, so only edits\n        in the code are left.\n    steps: The causes, in the order they were applied.\n    resources: The resources that differ.\n    deployments: The deployments of either side.\n    scenes: The load of both sides under each scenario; empty without a load definition.\n    scaling: The parts that scale in another way, the largest difference first.\n    match: How resources were paired.\n    summary: Two or three plain sentences: the largest rise, the largest saving, and what\n        the system now holds.\n    lost_price: Labels of what had a price before and has none now. The later total leaves\n        their cost out, so the difference says nothing about the bill.\n    not_known: Labels of what differs and has no known price, before or after. ``delta_usd``\n        leaves it out.\n    missing_prices: The services that no price file holds, on either side, and how to get them.\n    grouped: Whether steps stand for several edits, because there were too many to price one\n        by one. They still add up exactly."
       },
       "ChangeCode": {
         "properties": {
@@ -16102,6 +16331,14 @@
             "title": "Average Instances",
             "default": {}
           },
+          "per_instance_hour": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Per Instance Hour",
+            "default": {}
+          },
           "note": {
             "type": "string",
             "title": "Note"
@@ -16118,7 +16355,7 @@
           "note"
         ],
         "title": "CostSeries",
-        "description": "What the simulated time costs, hour by hour.\n\nAttributes:\n    starts_s: The start of each hour (or of the last, shorter part).\n    usd: The cost of each.\n    total_usd: Their sum.\n    usd_per_month: The monthly cost when the profile repeats all month, from the same\n        prices, tiers and allowances as the estimate.\n    steady_usd_per_month: The estimate without a profile, for comparison.\n    extra_usd: For a profile that does not repeat, what it costs beyond the same time at\n        the usual load.\n    average_instances: Average instances paid for, by group that scales.\n    note: How to read it."
+        "description": "What the simulated time costs, hour by hour.\n\nAttributes:\n    starts_s: The start of each hour (or of the last, shorter part).\n    usd: The cost of each.\n    total_usd: Their sum.\n    usd_per_month: The monthly cost when the profile repeats all month, from the same\n        prices, tiers and allowances as the estimate.\n    steady_usd_per_month: The estimate without a profile, for comparison.\n    extra_usd: For a profile that does not repeat, what it costs beyond the same time at\n        the usual load.\n    average_instances: Average instances paid for, by group that scales.\n    per_instance_hour: What one more instance adds to the cost of an hour, by group.\n    note: How to read it."
       },
       "Coverage": {
         "properties": {
@@ -16764,6 +17001,17 @@
               }
             ],
             "title": "Kept From"
+          },
+          "environment": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Environment"
           }
         },
         "additionalProperties": false,
@@ -16774,7 +17022,7 @@
           "framework"
         ],
         "title": "Deployment",
-        "description": "One part of the system that is deployed by itself: a root of one framework.\n\nAttributes:\n    name: Its name in the system, unique in the stack, such as ``base`` or ``photos``.\n    root: The directory or file it is read from, relative to the stack.\n    framework: What it is written in.\n    providers: The clouds and platforms its resources are on, the largest first.\n    platform: The service a Kubernetes deployment runs on (``eks``, ``aks``, ``gke`` or\n        ``self_managed``), when it is known.\n    role: ``live`` for a part of the live system, ``copy`` for a test or staging copy of it. A\n        copy has a total and a load of its own and is never added to the live one.\n    copy_of: The deployment a copy stands for, when it is one deployment and not the system.\n    kept_from: The version this deployment was carried over from, because it could not be read\n        this time."
+        "description": "One part of the system that is deployed by itself: a root of one framework.\n\nAttributes:\n    name: Its name in the system, unique in the stack, such as ``base`` or ``photos``.\n    root: The directory or file it is read from, relative to the stack.\n    framework: What it is written in.\n    providers: The clouds and platforms its resources are on, the largest first.\n    platform: The service a Kubernetes deployment runs on (``eks``, ``aks``, ``gke`` or\n        ``self_managed``), when it is known.\n    role: ``live`` for a part of the live system, ``copy`` for a test or staging copy of it. A\n        copy has a total and a load of its own and is never added to the live one.\n    copy_of: The deployment a copy stands for, when it is one deployment and not the system.\n    kept_from: The version this deployment was carried over from, because it could not be read\n        this time.\n    environment: The environment it was read for, when a person picked one."
       },
       "DeploymentChange": {
         "properties": {
@@ -17028,6 +17276,14 @@
             },
             "type": "array",
             "title": "Uses"
+          },
+          "scaling": {
+            "items": {
+              "$ref": "#/components/schemas/Scales"
+            },
+            "type": "array",
+            "title": "Scaling",
+            "default": []
           }
         },
         "type": "object",
@@ -17894,6 +18150,78 @@
         "title": "EdgeKind",
         "description": "Why two resources are connected."
       },
+      "Environment": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "files": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Files"
+          },
+          "deployment": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deployment"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "picked",
+              "default",
+              "unused"
+            ],
+            "title": "Status",
+            "default": "unused"
+          },
+          "setting": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Setting"
+          },
+          "unread": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unread"
+          },
+          "sets": {
+            "items": {
+              "$ref": "#/components/schemas/ValueSet"
+            },
+            "type": "array",
+            "title": "Sets"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "Environment",
+        "description": "One environment a deployment can be read for, and the values behind it.\n\nAttributes:\n    name: Its name, as the code writes it.\n    files: The files behind it. Names only; what they hold is never kept here.\n    deployment: The deployment, when the stack has several; ``None`` also for files that no\n        deployment reads.\n    status: ``picked`` by a person, ``default`` when the code itself uses it, or ``unused``.\n    setting: The variable or parameter that takes its name, when there is one.\n    unread: Why its values can't be read, when they can't.\n    sets: What its values change about counts and scaling, for one that is not in use."
+      },
       "Estimate": {
         "properties": {
           "line_items": {
@@ -18076,6 +18404,14 @@
             "title": "Access",
             "default": []
           },
+          "scaling": {
+            "items": {
+              "$ref": "#/components/schemas/Scales"
+            },
+            "type": "array",
+            "title": "Scaling",
+            "default": []
+          },
           "notes": {
             "items": {
               "type": "string"
@@ -18113,7 +18449,27 @@
       "EventDef-Input": {
         "properties": {
           "target": {
-            "$ref": "#/components/schemas/Target"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Target"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "zone": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Zone"
           },
           "at": {
             "$ref": "#/components/schemas/Seconds-Input"
@@ -18133,6 +18489,10 @@
             "title": "Slower",
             "default": 1.0
           },
+          "interrupt": {
+            "$ref": "#/components/schemas/Share-Input",
+            "default": 0.0
+          },
           "label": {
             "anyOf": [
               {
@@ -18149,16 +18509,35 @@
         "additionalProperties": false,
         "type": "object",
         "required": [
-          "target",
           "at"
         ],
         "title": "EventDef",
-        "description": "Something that goes wrong for a while.\n\nAttributes:\n    target: What it happens to.\n    at: When it starts.\n    lasts: How long it lasts.\n    capacity: The share of its capacity that is left (0.5 when one zone of two is gone). A\n        group loses instances; a single instance works slower. At 0 nothing answers.\n    slower: How many times longer it takes to answer.\n    label: The name shown."
+        "description": "Something that goes wrong for a while.\n\nAttributes:\n    target: What it happens to. With ``zone`` it may be left out: every group with instances\n        in that zone loses them.\n    zone: The zone that is gone, as the code names it (``eu-west-1a``) or its last letter or\n        number.\n    at: When it starts.\n    lasts: How long it lasts.\n    capacity: The share of its capacity that is left (0.5 when one zone of two is gone). A\n        group loses instances; a single instance works slower. At 0 nothing answers.\n    slower: How many times longer it takes to answer.\n    interrupt: The share of its spot instances that the provider takes away at that moment.\n        The group starts others in their place.\n    label: The name shown."
       },
       "EventDef-Output": {
         "properties": {
           "target": {
-            "$ref": "#/components/schemas/Target"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Target"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "zone": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Zone"
           },
           "at": {
             "$ref": "#/components/schemas/Seconds-Output"
@@ -18178,6 +18557,10 @@
             "title": "Slower",
             "default": 1.0
           },
+          "interrupt": {
+            "$ref": "#/components/schemas/Share-Output",
+            "default": 0.0
+          },
           "label": {
             "anyOf": [
               {
@@ -18194,11 +18577,10 @@
         "additionalProperties": false,
         "type": "object",
         "required": [
-          "target",
           "at"
         ],
         "title": "EventDef",
-        "description": "Something that goes wrong for a while.\n\nAttributes:\n    target: What it happens to.\n    at: When it starts.\n    lasts: How long it lasts.\n    capacity: The share of its capacity that is left (0.5 when one zone of two is gone). A\n        group loses instances; a single instance works slower. At 0 nothing answers.\n    slower: How many times longer it takes to answer.\n    label: The name shown."
+        "description": "Something that goes wrong for a while.\n\nAttributes:\n    target: What it happens to. With ``zone`` it may be left out: every group with instances\n        in that zone loses them.\n    zone: The zone that is gone, as the code names it (``eu-west-1a``) or its last letter or\n        number.\n    at: When it starts.\n    lasts: How long it lasts.\n    capacity: The share of its capacity that is left (0.5 when one zone of two is gone). A\n        group loses instances; a single instance works slower. At 0 nothing answers.\n    slower: How many times longer it takes to answer.\n    interrupt: The share of its spot instances that the provider takes away at that moment.\n        The group starts others in their place.\n    label: The name shown."
       },
       "EventInfo": {
         "properties": {
@@ -18645,7 +19027,12 @@
           "errors",
           "queue_age",
           "too_many_connections",
-          "sharp_rise"
+          "sharp_rise",
+          "no_instances",
+          "flapping",
+          "unseen_load",
+          "uneven",
+          "unnoticed"
         ]
       },
       "Fix": {
@@ -19079,6 +19466,28 @@
         "title": "FlowOut",
         "description": "One action, followed through every deployment and cloud it touches."
       },
+      "FoundEnvironmentOut": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "files": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Files"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "files"
+        ],
+        "title": "FoundEnvironmentOut",
+        "description": "An environment the code of an upload can be read for."
+      },
       "Framework": {
         "type": "string",
         "enum": [
@@ -19331,6 +19740,97 @@
         ],
         "title": "HandOffTrace",
         "description": "Work one action hands to another.\n\nAttributes:\n    source: The action that hands it over; empty for a schedule.\n    target: The action that does it.\n    times: Pieces of work per event that hands any over.\n    share: The part of events that do.\n    batch: Pieces of work done in one run.\n    runs: Runs of the target for each event of the source.\n    per_s_avg: Runs a second at average load.\n    through: The addresses that carry the work.\n    way: For what the code shows, every address the work passes, first to last.\n    message_bytes: Bytes of one message.\n    message_assumed: Whether that size is assumed.\n    waits: Whether the source waits until it is done.\n    distance_ms: Network time between the two when they are in different regions.\n    distance_reason: Where that figure comes from.\n    written: Whether the definition says it; otherwise the code shows it.\n    reason: What in the code shows it."
+      },
+      "HandedOut": {
+        "properties": {
+          "address": {
+            "type": "string",
+            "title": "Address"
+          },
+          "members": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Members",
+            "default": []
+          },
+          "by": {
+            "type": "string",
+            "title": "By"
+          },
+          "algorithm": {
+            "type": "string",
+            "title": "Algorithm"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source"
+          },
+          "zones": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "type": "object",
+            "title": "Zones",
+            "default": {}
+          },
+          "cross_zone": {
+            "type": "boolean",
+            "title": "Cross Zone",
+            "default": true
+          },
+          "sticky_s": {
+            "type": "number",
+            "title": "Sticky S",
+            "default": 0.0
+          },
+          "notices_s": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notices S"
+          },
+          "drain_s": {
+            "type": "number",
+            "title": "Drain S",
+            "default": 0.0
+          },
+          "busiest": {
+            "type": "number",
+            "title": "Busiest",
+            "default": 1.0
+          },
+          "unread": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Unread",
+            "default": []
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "address",
+          "by",
+          "algorithm"
+        ],
+        "title": "HandedOut",
+        "description": "How the requests of one group reach its instances.\n\nAttributes:\n    address: The group.\n    members: The resources, when there are several.\n    by: What hands them out.\n    algorithm: ``random``, ``round_robin``, ``least_requests``, ``two_choices`` or ``hash``.\n    source: The resource it was read from; None when the definition says it.\n    zones: Instances by zone, where they are known.\n    cross_zone: Whether the share of a zone goes to all instances.\n    sticky_s: How long a client stays with its instance; 0 when it doesn't.\n    notices_s: How long an instance that is gone still gets requests, on average.\n    drain_s: How long an instance that leaves keeps the requests it has.\n    busiest: The work of the busiest instance over that of an average one.\n    unread: What the code says about it that can't be followed, each with the reason."
       },
       "HiddenCostOut": {
         "properties": {
@@ -19714,6 +20214,39 @@
         ],
         "title": "Hop",
         "description": "Traffic moving from one end to another along the relations, summed over relations.\n\n``source`` is ``internet`` where a relation's units start outside the stack; ``target``\nis ``internet`` where a relation with only ``via`` sends them out through the via\nresource. A ``via`` resource is a hop of its own (source to via, then via onwards).\n\nAttributes:\n    source: Where the units come from: an address or ``internet``.\n    target: Where they go: an address or ``internet``.\n    operation: The operation.\n    unit: The operation's unit: ``ops/s``, ``B/s`` or ``ms/s`` for rates, ``MB`` or\n        ``connections`` for concurrency operations.\n    per_s_avg: The amount moving along the hop at average load, in ``unit``.\n    by_action: Each action's share of ``per_s_avg``."
+      },
+      "HopShare": {
+        "properties": {
+          "relation": {
+            "type": "integer",
+            "title": "Relation"
+          },
+          "hop": {
+            "type": "integer",
+            "title": "Hop"
+          },
+          "source": {
+            "type": "string",
+            "title": "Source"
+          },
+          "shares": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "type": "object",
+            "title": "Shares"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "relation",
+          "hop",
+          "source",
+          "shares"
+        ],
+        "title": "HopShare",
+        "description": "The shares of a relation's hop that the definition leaves out and a rule gives.\n\nAttributes:\n    relation: The relation's position in ``relations``.\n    hop: The hop's position, 1 for the first ``then``.\n    source: The rule.\n    shares: The share of each address."
       },
       "InstanceOrgOut": {
         "properties": {
@@ -20370,6 +20903,28 @@
             "type": "array",
             "title": "Members",
             "default": []
+          },
+          "instances": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Instances"
+          },
+          "use_at_start": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Use At Start"
           }
         },
         "additionalProperties": false,
@@ -20386,7 +20941,7 @@
           "source"
         ],
         "title": "LimitUse",
-        "description": "One limit of the system and how much of it a load uses.\n\nAttributes:\n    address: The resource. For several that share the work, the address of their group, or of\n        the first when they are written one by one.\n    members: The resources, when there are several.\n    limit: What is limited, such as ``cpu_ms_per_s`` or ``ports to service.mail``.\n    label: The same in words.\n    use_average: The share used at average load.\n    use_peak: The share used at peak load.\n    holds_until: The multiple of average load at which it is full, with every instance\n        its scaling may add. None when it is beyond 1,000 times.\n    capacity: What it takes, in ``unit``, with the instances there are.\n    unit: The unit.\n    source: Where the capacity comes from.\n    account_wide: Whether the limit belongs to the account, not to this resource alone."
+        "description": "One limit of the system and how much of it a load uses.\n\nAttributes:\n    address: The resource. For several that share the work, the address of their group, or of\n        the first when they are written one by one.\n    members: The resources, when there are several.\n    limit: What is limited, such as ``cpu_ms_per_s`` or ``ports to service.mail``.\n    label: The same in words.\n    use_average: The share used at average load, with the instances its scaling has then.\n    use_peak: The same at peak load.\n    holds_until: The multiple of average load at which it is full, with every instance\n        its scaling may add. None when it is beyond 1,000 times.\n    capacity: What it takes, in ``unit``, with the instances there are.\n    unit: The unit.\n    source: Where the capacity comes from.\n    account_wide: Whether the limit belongs to the account, not to this resource alone.\n    instances: The instances, or the units of a table, that its scaling has at the peak; None\n        when these are as many as it starts with.\n    use_at_start: The share used at peak load if it stayed at the number it starts with."
       },
       "LineItem": {
         "properties": {
@@ -21231,6 +21786,28 @@
             ],
             "title": "Repeats"
           },
+          "starts": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Start"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "timezone": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Timezone"
+          },
           "per_action": {
             "additionalProperties": {
               "$ref": "#/components/schemas/ShapeDef-Input"
@@ -21260,7 +21837,7 @@
         "additionalProperties": false,
         "type": "object",
         "title": "LoadProfileDef",
-        "description": "The load over time of every action, with exceptions and events.\n\nAttributes:\n    per_action: Actions with a shape of their own, such as a job that runs at night.\n    cold_cache: A cache that starts empty at some point.\n    events: Things that go wrong on the way."
+        "description": "The load over time of every action, with exceptions and events.\n\nAttributes:\n    starts: The date or the day and time at which it starts: ``2026-11-27T06:00``,\n        ``friday``, ``friday 06:00`` or ``06:00``. Days, weeks and scaling by the clock\n        follow it. Monday at 00:00 when not given.\n    timezone: The time zone of the profile's own times, such as ``Europe/Berlin``. UTC when\n        not given.\n    per_action: Actions with a shape of their own, such as a job that runs at night.\n    cold_cache: A cache that starts empty at some point.\n    events: Things that go wrong on the way."
       },
       "LoadProfileDef-Output": {
         "properties": {
@@ -21423,6 +22000,28 @@
             ],
             "title": "Repeats"
           },
+          "starts": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Start"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "timezone": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Timezone"
+          },
           "per_action": {
             "additionalProperties": {
               "$ref": "#/components/schemas/ShapeDef-Output"
@@ -21452,7 +22051,7 @@
         "additionalProperties": false,
         "type": "object",
         "title": "LoadProfileDef",
-        "description": "The load over time of every action, with exceptions and events.\n\nAttributes:\n    per_action: Actions with a shape of their own, such as a job that runs at night.\n    cold_cache: A cache that starts empty at some point.\n    events: Things that go wrong on the way."
+        "description": "The load over time of every action, with exceptions and events.\n\nAttributes:\n    starts: The date or the day and time at which it starts: ``2026-11-27T06:00``,\n        ``friday``, ``friday 06:00`` or ``06:00``. Days, weeks and scaling by the clock\n        follow it. Monday at 00:00 when not given.\n    timezone: The time zone of the profile's own times, such as ``Europe/Berlin``. UTC when\n        not given.\n    per_action: Actions with a shape of their own, such as a job that runs at night.\n    cold_cache: A cache that starts empty at some point.\n    events: Things that go wrong on the way."
       },
       "LoadResult": {
         "properties": {
@@ -21571,6 +22170,22 @@
             "type": "array",
             "title": "Limits",
             "default": []
+          },
+          "hop_shares": {
+            "items": {
+              "$ref": "#/components/schemas/HopShare"
+            },
+            "type": "array",
+            "title": "Hop Shares",
+            "default": []
+          },
+          "balancing": {
+            "items": {
+              "$ref": "#/components/schemas/HandedOut"
+            },
+            "type": "array",
+            "title": "Balancing",
+            "default": []
           }
         },
         "additionalProperties": false,
@@ -21585,7 +22200,7 @@
           "diagnostics"
         ],
         "title": "LoadResult",
-        "description": "Everything the load engine produces for one scenario.\n\nAttributes:\n    routing: Demand, flows, edges and unserved demand.\n    utilisation: Demand against capacity per pair.\n    bottlenecks: Assessable pairs ranked by peak utilisation.\n    division: Operations per second per action and resource.\n    usage: Monthly usage per address for the estimate engine.\n    trace: Every trace node, by id.\n    diagnostics: Warnings from validation against the graph and from routing.\n    requests: What one request of each action does, step by step, for actions that have\n        a ``request``.\n    handoffs: Work the actions hand to each other, in the order it moves.\n    places: The cloud and region of what the load uses, when it is in more than one.\n    platforms: What moves between platforms in a month and what it costs, filled by the\n        evaluator once the estimate is known.\n    time_of_day: Hourly series, when the inputs or the definitions carry a time profile.\n    latency: How long each action takes at average and at peak load, queueing included\n        (see :mod:`stackweight.timeline.steady`).\n    limits: Every limit the load meets, the one that is full first at the top."
+        "description": "Everything the load engine produces for one scenario.\n\nAttributes:\n    routing: Demand, flows, edges and unserved demand.\n    utilisation: Demand against capacity per pair.\n    bottlenecks: Assessable pairs ranked by peak utilisation.\n    division: Operations per second per action and resource.\n    usage: Monthly usage per address for the estimate engine.\n    trace: Every trace node, by id.\n    diagnostics: Warnings from validation against the graph and from routing.\n    requests: What one request of each action does, step by step, for actions that have\n        a ``request``.\n    handoffs: Work the actions hand to each other, in the order it moves.\n    places: The cloud and region of what the load uses, when it is in more than one.\n    platforms: What moves between platforms in a month and what it costs, filled by the\n        evaluator once the estimate is known.\n    time_of_day: Hourly series, when the inputs or the definitions carry a time profile.\n    latency: How long each action takes at average and at peak load, queueing included\n        (see :mod:`stackweight.timeline.steady`).\n    limits: Every limit the load meets, the one that is full first at the top.\n    hop_shares: Shares of relations' hops that come from the code's balancers.\n    balancing: How the requests of each group behind a balancer reach its instances."
       },
       "LoadScene": {
         "properties": {
@@ -22781,6 +23396,13 @@
             },
             "type": "array",
             "title": "Warnings"
+          },
+          "environments": {
+            "items": {
+              "$ref": "#/components/schemas/Environment"
+            },
+            "type": "array",
+            "title": "Environments"
           }
         },
         "additionalProperties": false,
@@ -22797,7 +23419,7 @@
           "warnings"
         ],
         "title": "ParsedStack",
-        "description": "The canonical graph of one stack: resources, edges, unknowns and warnings.\n\n``stack_kind`` is the framework, or ``mixed`` for more than one; ``frameworks`` names them\nall. A document of schema version 1.0 has no ``frameworks``. ``links`` are the uses one\ndeployment makes of another; ``outputs`` and ``states`` are what they were found with."
+        "description": "The canonical graph of one stack: resources, edges, unknowns and warnings.\n\n``stack_kind`` is the framework, or ``mixed`` for more than one; ``frameworks`` names them\nall. A document of schema version 1.0 has no ``frameworks``. ``links`` are the uses one\ndeployment makes of another; ``outputs`` and ``states`` are what they were found with.\n``environments`` are the environments the code has values for, the one in use among them."
       },
       "PasswordChangeIn": {
         "properties": {
@@ -22991,6 +23613,47 @@
         ],
         "title": "Permission",
         "description": "Every permission the server checks."
+      },
+      "Phase": {
+        "prefixItems": [
+          {
+            "type": "number"
+          },
+          {
+            "type": "number"
+          },
+          {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          {
+            "type": "number"
+          },
+          {
+            "type": "number"
+          },
+          {
+            "type": "number"
+          },
+          {
+            "type": "number"
+          },
+          {
+            "type": "number"
+          },
+          {
+            "type": "number"
+          }
+        ],
+        "type": "array",
+        "maxItems": 9,
+        "minItems": 9
       },
       "Placement-Input": {
         "properties": {
@@ -23341,6 +24004,20 @@
             ],
             "title": "Cold Share"
           },
+          "busiest": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "number"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Busiest"
+          },
           "changes": {
             "items": {
               "prefixItems": [
@@ -23374,7 +24051,7 @@
           "paid"
         ],
         "title": "PoolSeries",
-        "description": "The instances of one group over time.\n\nAttributes:\n    address: The resource, or the group it stands for: the first of them when they are\n        written one by one.\n    members: The resources, when there are several.\n    scales_by: The rule that changes the count, or None when nothing does.\n    serving: Instances that serve requests.\n    paid: Instances paid for, those still starting included.\n    hosts: Machines behind its containers.\n    in_use: Share of the workers, or of the runs allowed at once, that are taken.\n    waiting: Events waiting, for work from a queue.\n    oldest_s: How long the oldest of them waits.\n    cold_share: Share of requests that start a new environment.\n    changes: Times at which the wanted count changed: ``[time, before, after, metric]``."
+        "description": "The instances of one group over time.\n\nAttributes:\n    address: The resource, or the group it stands for: the first of them when they are\n        written one by one.\n    members: The resources, when there are several.\n    scales_by: The rule that changes the count, or None when nothing does.\n    serving: Instances that serve requests.\n    paid: Instances paid for, those still starting included.\n    hosts: Machines behind its containers.\n    in_use: Share of the workers, or of the runs allowed at once, that are taken.\n    waiting: Events waiting, for work from a queue.\n    oldest_s: How long the oldest of them waits.\n    cold_share: Share of requests that start a new environment.\n    busiest: The work of its busiest instance over that of an average one, where a balancer\n        doesn't share it evenly.\n    changes: Times at which the wanted count changed: ``[time, before, after, metric]``."
       },
       "PreviewOut": {
         "properties": {
@@ -24477,6 +25154,13 @@
             },
             "type": "array",
             "title": "Unpriced"
+          },
+          "routes": {
+            "items": {
+              "$ref": "#/components/schemas/RouteTrace"
+            },
+            "type": "array",
+            "title": "Routes"
           }
         },
         "additionalProperties": false,
@@ -24496,7 +25180,7 @@
           "steps"
         ],
         "title": "RequestTrace",
-        "description": "One action's request, from arrival to reply.\n\nAttributes:\n    action: The action.\n    per_s_avg: Requests per second at average load.\n    inside: The work starts inside the stack instead of with a client.\n    path: The addresses it passes through first, one list per hop.\n    at: The addresses that handle it.\n    body_bytes: Bytes the client sends.\n    reply_bytes: Bytes sent back to the client.\n    handler_ms: Average time from arrival to reply at the handler.\n    compute_ms: Average CPU time of it at the handler; the rest is waiting.\n    pulled_bytes: Average bytes the steps bring back per request.\n    pushed_bytes: Average bytes the steps send out per request.\n    steps: The steps in order.\n    path_usd_per_month: The action's part of the cost of what the request passes through.\n    handler_usd_per_month: Its part of the cost of what handles it.\n    usd_per_month: The whole monthly cost of the action, on every resource it uses.\n    usd_per_million: That cost per million requests.\n    unpriced: What the request uses that has a part with no known price, so the costs\n        leave it out."
+        "description": "One action's request, from arrival to reply.\n\nAttributes:\n    action: The action.\n    per_s_avg: Requests per second at average load.\n    inside: The work starts inside the stack instead of with a client.\n    path: The addresses it passes through first, one list per hop.\n    at: The addresses that handle it.\n    body_bytes: Bytes the client sends.\n    reply_bytes: Bytes sent back to the client.\n    handler_ms: Average time from arrival to reply at the handler.\n    compute_ms: Average CPU time of it at the handler; the rest is waiting.\n    pulled_bytes: Average bytes the steps bring back per request.\n    pushed_bytes: Average bytes the steps send out per request.\n    steps: The steps in order.\n    path_usd_per_month: The action's part of the cost of what the request passes through.\n    handler_usd_per_month: Its part of the cost of what handles it.\n    usd_per_month: The whole monthly cost of the action, on every resource it uses.\n    usd_per_million: That cost per million requests.\n    unpriced: What the request uses that has a part with no known price, so the costs\n        leave it out.\n    routes: Where the requests go and which rule sends them there, when the code says it."
       },
       "Resource-Input": {
         "properties": {
@@ -25111,6 +25795,217 @@
         "title": "RolePermission",
         "description": "What a compute resource may do through its role.\n\nAttributes:\n    holder: The compute resource.\n    role: The role, service account or binding that gives it.\n    effect: ``allow`` or ``deny``.\n    actions: Actions as the policy names them, such as ``s3:GetObject``.\n    targets: Resources of the stack the statement covers.\n    resource: The resource text of the statement when it is not a resource of the stack.\n    known: ``False`` when the policy's text could not be read; ``actions`` is then empty.\n    policy: Where the statement comes from."
       },
+      "RouteLatency": {
+        "properties": {
+          "to": {
+            "type": "string",
+            "title": "To"
+          },
+          "share": {
+            "type": "number",
+            "title": "Share"
+          },
+          "mean_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mean Ms"
+          },
+          "p95_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "P95 Ms"
+          },
+          "is_copy": {
+            "type": "boolean",
+            "title": "Is Copy",
+            "default": false
+          },
+          "limited_by": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Limited By",
+            "default": []
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "to",
+          "share",
+          "mean_ms",
+          "p95_ms"
+        ],
+        "title": "RouteLatency",
+        "description": "How long the requests take that go to one of an action's groups.\n\nAttributes:\n    to: What handles them.\n    share: The part of the action's requests that goes there.\n    mean_ms: Their average; None when some limit on the way is over 100%.\n    p95_ms: 95% of them are faster.\n    is_copy: They are copies, whose answers nobody waits for.\n    limited_by: The limits over 100%."
+      },
+      "RouteRule": {
+        "properties": {
+          "source": {
+            "type": "string",
+            "title": "Source"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "source",
+          "label"
+        ],
+        "title": "RouteRule",
+        "description": "A rule that sent a request on.\n\nAttributes:\n    source: The resource that has it.\n    label: Which of its rules, such as ``priority 10`` or ``default action``."
+      },
+      "RouteSeries": {
+        "properties": {
+          "to": {
+            "type": "string",
+            "title": "To"
+          },
+          "is_copy": {
+            "type": "boolean",
+            "title": "Is Copy",
+            "default": false
+          },
+          "attempts_per_s": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array",
+            "title": "Attempts Per S"
+          },
+          "error_rate": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array",
+            "title": "Error Rate"
+          },
+          "p95_ms": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array",
+            "title": "P95 Ms"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "to",
+          "attempts_per_s",
+          "error_rate",
+          "p95_ms"
+        ],
+        "title": "RouteSeries",
+        "description": "The requests of an action that go to one of its groups, over time.\n\nAttributes:\n    to: What handles them.\n    is_copy: They are copies, whose answers nobody waits for.\n    attempts_per_s: How many come a second, retries included.\n    error_rate: Share of them that fail.\n    p95_ms: 95% of their answers are faster."
+      },
+      "RouteTrace": {
+        "properties": {
+          "path": {
+            "items": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "type": "array",
+            "title": "Path"
+          },
+          "at": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "At"
+          },
+          "share": {
+            "type": "number",
+            "title": "Share"
+          },
+          "per_s_avg": {
+            "type": "number",
+            "title": "Per S Avg"
+          },
+          "rules": {
+            "items": {
+              "$ref": "#/components/schemas/RouteRule"
+            },
+            "type": "array",
+            "title": "Rules"
+          },
+          "is_copy": {
+            "type": "boolean",
+            "title": "Is Copy",
+            "default": false
+          },
+          "standby": {
+            "type": "boolean",
+            "title": "Standby",
+            "default": false
+          },
+          "answered": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answered"
+          },
+          "missing": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Missing"
+          },
+          "usd_per_month": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Usd Per Month"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "path",
+          "at",
+          "share",
+          "per_s_avg",
+          "rules"
+        ],
+        "title": "RouteTrace",
+        "description": "One way that the requests of an action take, read from the rules in the code.\n\nAttributes:\n    path: The addresses they pass, one list per hop.\n    at: The addresses that handle them.\n    share: The part of the action's requests; for copies, the part that is copied.\n    per_s_avg: Requests per second at average load.\n    rules: What sent them there, from the client inwards.\n    is_copy: They are copies of requests that another group answers.\n    standby: Nothing goes there until another group has no healthy instance.\n    answered: What the last balancer answers by itself, when no server is reached.\n    missing: Where the rule sends them when the code registers nothing there.\n    usd_per_month: Their part of the monthly cost of what they use."
+      },
       "RoutingResult": {
         "properties": {
           "demand": {
@@ -25203,6 +26098,340 @@
           "bisection"
         ]
       },
+      "ScaleEvent": {
+        "properties": {
+          "at_s": {
+            "type": "number",
+            "title": "At S"
+          },
+          "before": {
+            "type": "number",
+            "title": "Before"
+          },
+          "after": {
+            "type": "number",
+            "title": "After"
+          },
+          "reason": {
+            "$ref": "#/components/schemas/ScaleReason"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "metric": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Metric"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          },
+          "target": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target"
+          },
+          "done_s": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Done S"
+          },
+          "at_most": {
+            "type": "boolean",
+            "title": "At Most",
+            "default": false
+          },
+          "usd_per_hour": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Usd Per Hour"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "at_s",
+          "before",
+          "after",
+          "reason",
+          "text"
+        ],
+        "title": "ScaleEvent",
+        "description": "One change of a count, or something that took instances away.\n\nAttributes:\n    at_s: When it is decided.\n    before: The count wanted before.\n    after: The count wanted after.\n    reason: What made it change.\n    text: The reason in words: ``CPU 84% over 60%``.\n    metric: The metric of a rule.\n    value: What it read.\n    target: What it is compared with.\n    done_s: When the last new instance serves, or the last leaving one is gone; None when the\n        load ends before that.\n    at_most: Whether the count is now the most it may be.\n    usd_per_hour: What the change adds to the cost of an hour; negative for a saving, None\n        where one of them has no price of its own."
+      },
+      "ScaleReason": {
+        "type": "string",
+        "enum": [
+          "rule",
+          "plan",
+          "forecast",
+          "work",
+          "idle",
+          "room",
+          "load",
+          "interrupt",
+          "failure",
+          "back"
+        ]
+      },
+      "ScaleTrack": {
+        "properties": {
+          "address": {
+            "type": "string",
+            "title": "Address"
+          },
+          "members": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Members",
+            "default": []
+          },
+          "unit": {
+            "type": "string",
+            "title": "Unit",
+            "default": "instances"
+          },
+          "by": {
+            "type": "string",
+            "title": "By"
+          },
+          "phases": {
+            "items": {
+              "$ref": "#/components/schemas/Phase"
+            },
+            "type": "array",
+            "title": "Phases",
+            "default": []
+          },
+          "events": {
+            "items": {
+              "$ref": "#/components/schemas/ScaleEvent"
+            },
+            "type": "array",
+            "title": "Events",
+            "default": []
+          },
+          "usd_per_hour": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Usd Per Hour"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "address",
+          "by"
+        ],
+        "title": "ScaleTrack",
+        "description": "One part that scales, through a played load.\n\nAttributes:\n    address: The resource, or the group it stands for.\n    members: The resources, when there are several.\n    unit: What is counted.\n    by: What changes the count.\n    phases: How many there are from one moment on, a row per change: the time in seconds, the\n        fewest and the most (None without a limit), and the counts that are ready, starting,\n        draining (finishing their requests), waiting for a place, prepared in a warm pool, and\n        there but not working.\n    events: The changes, in time order.\n    usd_per_hour: What one of them costs an hour, where each has its own price."
+      },
+      "Scales": {
+        "properties": {
+          "address": {
+            "type": "string",
+            "title": "Address"
+          },
+          "members": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Members",
+            "default": []
+          },
+          "unit": {
+            "type": "string",
+            "title": "Unit",
+            "default": "instances"
+          },
+          "by": {
+            "type": "string",
+            "title": "By"
+          },
+          "now": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Now"
+          },
+          "low": {
+            "type": "number",
+            "title": "Low"
+          },
+          "high": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "High"
+          },
+          "triggers": {
+            "items": {
+              "$ref": "#/components/schemas/Trigger"
+            },
+            "type": "array",
+            "title": "Triggers",
+            "default": []
+          },
+          "warm": {
+            "type": "number",
+            "title": "Warm",
+            "default": 0.0
+          },
+          "spot": {
+            "type": "number",
+            "title": "Spot",
+            "default": 0.0
+          },
+          "to_zero": {
+            "type": "boolean",
+            "title": "To Zero",
+            "default": false
+          },
+          "runs_on": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Runs On",
+            "default": []
+          },
+          "usd_per_month": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Usd Per Month"
+          },
+          "unread": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Unread",
+            "default": []
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "address",
+          "by",
+          "low"
+        ],
+        "title": "Scales",
+        "description": "How one part scales, at rest.\n\nAttributes:\n    address: The resource, or the group it stands for.\n    members: The resources, when there are several.\n    unit: What is counted: ``instances``, ``pods``, ``nodes``, ``tasks`` or another word.\n    by: What changes the count, such as ``target tracking`` or ``Karpenter``.\n    now: How many there are at the average load, where that is known.\n    low: The fewest.\n    high: The most; None when nothing limits it.\n    triggers: What makes the count change.\n    warm: Instances kept prepared beside the running ones.\n    spot: The share that the provider may take back.\n    to_zero: Whether it goes to none when there is nothing to do.\n    runs_on: The node pools its pods run on.\n    usd_per_month: What one of them costs a month, where each has its own price.\n    unread: What else changes it and can't be followed, each with the reason."
+      },
+      "ScalingChange": {
+        "properties": {
+          "address": {
+            "type": "string",
+            "title": "Address"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "before": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Scales"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "after": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Scales"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "usd_at_most": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Money"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "address",
+          "label",
+          "text"
+        ],
+        "title": "ScalingChange",
+        "description": "How one part scales on both sides, where that differs.\n\nAttributes:\n    address: The part.\n    label: Its short name, for people.\n    text: What differs: ``most 4 to 12 instances``.\n    before: How it scaled; ``None`` when it did not.\n    after: How it scales; ``None`` when it does not any more.\n    usd_at_most: What the change adds to a month in which it always has the most it may have;\n        ``None`` when that is not known, or the part is only on one side."
+      },
       "ScanContentOut": {
         "properties": {
           "stack": {
@@ -25272,6 +26501,35 @@
         "type": "object",
         "title": "ScanCounts",
         "description": "Resources against the scan before; the first three are null until compared."
+      },
+      "ScanEnvironmentsOut": {
+        "properties": {
+          "environment": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Environment"
+          },
+          "environments": {
+            "items": {
+              "$ref": "#/components/schemas/Environment"
+            },
+            "type": "array",
+            "title": "Environments"
+          }
+        },
+        "type": "object",
+        "required": [
+          "environment",
+          "environments"
+        ],
+        "title": "ScanEnvironmentsOut",
+        "description": "The environments the code of a scan has values for."
       },
       "ScanFilesOut": {
         "properties": {
@@ -25488,6 +26746,17 @@
             ],
             "title": "Short Id"
           },
+          "environment": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Environment"
+          },
           "message": {
             "anyOf": [
               {
@@ -25683,6 +26952,18 @@
               }
             ],
             "title": "Name"
+          },
+          "environment": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Environment"
           }
         },
         "additionalProperties": false,
@@ -27003,6 +28284,9 @@
         "title": "StackWarning",
         "description": "A problem that did not stop the parse, such as a syntax error in one file.\n\nAttributes:\n    code: What sort of problem it is.\n    message: What happened and what to do about it.\n    origin: Where in the code.\n    what: The short name of the thing it is about, such as ``module network``.\n    count: How many of them there are.\n    deployment: The deployment it is about, when the stack has several."
       },
+      "Start": {
+        "type": "string"
+      },
       "StateStore": {
         "properties": {
           "store": {
@@ -27351,6 +28635,14 @@
             },
             "type": "array",
             "title": "Access",
+            "default": []
+          },
+          "scaling": {
+            "items": {
+              "$ref": "#/components/schemas/Scales"
+            },
+            "type": "array",
+            "title": "Scaling",
             "default": []
           },
           "notes": {
@@ -27852,6 +29144,14 @@
             },
             "type": "array",
             "title": "Gaps"
+          },
+          "scaling": {
+            "items": {
+              "$ref": "#/components/schemas/ScaleTrack"
+            },
+            "type": "array",
+            "title": "Scaling",
+            "default": []
           }
         },
         "additionalProperties": false,
@@ -27865,7 +29165,7 @@
           "pools"
         ],
         "title": "Timeline",
-        "description": "A load profile played through the stack.\n\nAttributes:\n    profile: The profile.\n    summary: The outcome in a few figures.\n    events: What happens on the way.\n    times_s: The start of each point of every series.\n    actions: Series per action.\n    limits: Series per limit, the fullest first; limits that stay under 5% are left out.\n    pools: Series per group of instances that changes, waits or has workers.\n    findings: What goes wrong, in time order.\n    survival: The changes that would hold, when something breaks.\n    cost: The cost over the same time, when prices are known.\n    assumptions: The figures used that the code does not say.\n    gaps: ``[address, limit, reason]`` for what could not be assessed."
+        "description": "A load profile played through the stack.\n\nAttributes:\n    profile: The profile.\n    summary: The outcome in a few figures.\n    events: What happens on the way.\n    times_s: The start of each point of every series.\n    actions: Series per action.\n    limits: Series per limit, the fullest first; limits that stay under 5% are left out.\n    pools: Series per group of instances that changes, waits or has workers.\n    findings: What goes wrong, in time order.\n    survival: The changes that would hold, when something breaks.\n    cost: The cost over the same time, when prices are known.\n    assumptions: The figures used that the code does not say.\n    gaps: ``[address, limit, reason]`` for what could not be assessed.\n    scaling: Every part that can scale: where its instances are over the time, and each change\n        with its reason and what it costs."
       },
       "TimelineSummary": {
         "properties": {
@@ -28248,6 +29548,58 @@
         "title": "TrafficChange",
         "description": "What goes from one part to another at the peak, on both sides.\n\nA side is ``None`` when it has no load definition, which is not the same as no traffic."
       },
+      "Trigger": {
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/ScaleReason"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "metric": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Metric"
+          },
+          "target": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "kind",
+          "text"
+        ],
+        "title": "Trigger",
+        "description": "One thing that changes the count.\n\nAttributes:\n    kind: ``rule`` (a metric), ``plan`` (the clock), ``forecast``, ``room`` (pods without a\n        node) or ``load`` (the platform follows the load by itself).\n    text: What it is, in a few words: ``CPU over 60%``.\n    metric: The metric of a rule.\n    target: The figure it is kept at, or the first step above which instances are added.\n    source: The resource it comes from."
+      },
       "Unavailable": {
         "type": "string",
         "enum": [
@@ -28575,6 +29927,28 @@
               }
             ],
             "title": "Trace Id"
+          },
+          "instances": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Instances"
+          },
+          "util_at_start": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Util At Start"
           }
         },
         "additionalProperties": false,
@@ -28589,7 +29963,66 @@
           "band"
         ],
         "title": "Utilisation",
-        "description": "Demand against capacity for one resource and dimension.\n\nAttributes:\n    address: The resource address.\n    dimension: The capacity dimension.\n    demand: The demand figure from routing.\n    capacity: The capacity found, or None when the pair is not assessable.\n    util_avg: Utilisation at average load; None when not assessable or unbounded.\n    util_peak: Utilisation at peak load; None when not assessable or unbounded.\n    band: ``low``, ``mid``, ``high`` or ``not_assessable``.\n    reason: Why the pair is not assessable, or why utilisation is unbounded.\n    trace_id: The trace node of the peak utilisation, when there is a capacity."
+        "description": "Demand against capacity for one resource and dimension.\n\nAttributes:\n    address: The resource address.\n    dimension: The capacity dimension.\n    demand: The demand figure from routing.\n    capacity: The capacity found, or None when the pair is not assessable.\n    util_avg: Utilisation at average load, with the instances its scaling has then; None when\n        not assessable or unbounded.\n    util_peak: The same at peak load.\n    band: ``low``, ``mid``, ``high`` or ``not_assessable``.\n    reason: Why the pair is not assessable, or why utilisation is unbounded.\n    trace_id: The trace node of the peak utilisation, when there is a capacity.\n    instances: The instances, or the units of a table, that its scaling has at the peak; None\n        when these are as many as it starts with.\n    util_at_start: Utilisation at peak load if it stayed at the number it starts with."
+      },
+      "ValueSet": {
+        "properties": {
+          "address": {
+            "type": "string",
+            "title": "Address"
+          },
+          "attribute": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Attribute"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          },
+          "now": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Now"
+          },
+          "scales": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scales"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "address"
+        ],
+        "title": "ValueSet",
+        "description": "A setting of the system's size that an environment's values change.\n\nAttributes:\n    address: The resource, or what a value file adds.\n    attribute: The setting, such as ``max_size``; ``count`` for the number of instances and\n        ``None`` for a resource that is only there with these values.\n    value: What the values make it.\n    now: What it is as the stack was read; ``None`` when that is not known.\n    scales: The resource whose number of instances it is about, when that is another one."
       },
       "WaitingPods": {
         "properties": {

@@ -20,7 +20,7 @@ Do not edit it by hand.
 | Redis Cloud | 3 | 13 | 0 | 0 |
 | Snowflake | 2 | 33 | 0 | 0 |
 | Databricks | 3 | 34 | 0 | 0 |
-| Kubernetes | 1 | 39 | 0 | 0 |
+| Kubernetes | 1 | 47 | 0 | 0 |
 | Outside services | 1 | 0 | 0 | 0 |
 
 ## AWS
@@ -164,7 +164,7 @@ Do not edit it by hand.
 | `aws_kms_replica_external_key` | `key_months` (fixed), `requests` (usage) |
 | `aws_kms_replica_key` | `key_months` (fixed), `requests` (usage) |
 | `aws_lambda_capacity_provider` |  |
-| `aws_lambda_function` | `requests` (usage), `duration_x86` (usage), `duration_arm` (usage), `ephemeral_storage` (usage) |
+| `aws_lambda_function` | `requests` (usage), `duration_x86` (usage), `duration_arm` (usage), `provisioned_duration_x86` (usage), `provisioned_duration_arm` (usage), `ephemeral_storage` (usage) |
 | `aws_lambda_provisioned_concurrency_config` | `provisioned_concurrency` (fixed) |
 | `aws_launch_configuration` | `instance_hours` (usage) |
 | `aws_launch_template` | `instance_hours` (usage) |
@@ -3934,6 +3934,7 @@ Free types (no charge of their own):
 - `kubernetes_address_pool`
 - `kubernetes_annotations`
 - `kubernetes_api_service`
+- `kubernetes_canary`
 - `kubernetes_certificate_signing_request`
 - `kubernetes_cluster_role`
 - `kubernetes_cluster_role_binding`
@@ -3941,16 +3942,20 @@ Free types (no charge of their own):
 - `kubernetes_config_map_v1_data`
 - `kubernetes_csi_driver`
 - `kubernetes_default_service_account`
+- `kubernetes_destination_rule`
 - `kubernetes_endpoint_slice`
 - `kubernetes_endpoints`
 - `kubernetes_env`
 - `kubernetes_gateway_class`
 - `kubernetes_horizontal_pod_autoscaler`
 - `kubernetes_http_route`
+- `kubernetes_http_scaled_object`
 - `kubernetes_ingress_class`
+- `kubernetes_interceptor_route`
 - `kubernetes_kubeadm_configuration`
 - `kubernetes_labels`
 - `kubernetes_limit_range`
+- `kubernetes_machine_autoscaler`
 - `kubernetes_mutating_webhook_configuration`
 - `kubernetes_namespace`
 - `kubernetes_network_policy`
@@ -3969,7 +3974,10 @@ Free types (no charge of their own):
 - `kubernetes_service_account`
 - `kubernetes_storage_class`
 - `kubernetes_token_request`
+- `kubernetes_traffic_split`
 - `kubernetes_validating_webhook_configuration`
+- `kubernetes_vertical_pod_autoscaler`
+- `kubernetes_virtual_service`
 
 ## Outside services
 

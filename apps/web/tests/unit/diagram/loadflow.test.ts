@@ -284,3 +284,49 @@ describe("load flow parts", () => {
     expect(trafficByResource({ ...evaluation.load, hops: [] }).get("aws_lb.public")).toBe(1500);
   });
 });
+
+describe("shares of a balancer's rules", () => {
+  const send = evaluation.load.requests.find((r) => r.action === "send_message");
+  const way = send?.routes?.[0];
+  if (!send || !way) throw new Error("no send_message request with a route");
+  const [one, two] = ["aws_instance.api[0]", "aws_instance.api[1]"];
+  const divided = [
+    { ...way, at: [one], share: 0.9 },
+    { ...way, at: [two], share: 0.1 },
+  ];
+  const drawn = (load: Partial<LoadResult>) =>
+    new Map(
+      buildLoadFlow(graph, { ...evaluation.load, ...load }).links.map((l) => [
+        `${l.source} ${l.target}`,
+        l,
+      ]),
+    );
+
+  it("prints the share a rule gives a group, and names the rule", () => {
+    const links = drawn({ requests: [{ ...send, routes: divided }] });
+    const link = links.get(`aws_lb.public ${one}`);
+    expect(link?.divided).toBe(0.9);
+    expect(link?.rules).toEqual(["aws_lb_listener.https, default action: 90%"]);
+    expect(links.get(`aws_lb.public ${two}`)?.divided).toBe(0.1);
+  });
+
+  it("prints none where actions are divided in other ways", () => {
+    const other = [
+      { ...way, at: [one], share: 0.5 },
+      { ...way, at: [two], share: 0.5 },
+    ];
+    const requests = [
+      { ...send, routes: divided },
+      { ...send, action: "upload_image", routes: other },
+    ];
+    const link = drawn({ requests }).get(`aws_lb.public ${one}`);
+    expect(link?.divided).toBeNull();
+    expect(link?.rules).toHaveLength(2);
+  });
+
+  it("takes the shares of a relation's hop", () => {
+    const hop_shares = [{ relation: 0, hop: 1, source: "the listener", shares: { [one]: 0.75 } }];
+    const link = drawn({ requests: [], hop_shares }).get(`aws_lb.public ${one}`);
+    expect([link?.divided, link?.rules]).toEqual([0.75, ["the listener: 75%"]]);
+  });
+});

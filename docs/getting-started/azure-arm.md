@@ -257,7 +257,7 @@ Not priced:
   arm.azurerm_linux_virtual_machine.vm-web-0 (azure.bandwidth_egress): price_not_found: Bandwidth ...
   arm.azurerm_linux_virtual_machine.vm-web-1 (azure.bandwidth_egress): price_not_found: Bandwidth ...
 
-Bottlenecks (2 of 2, by peak use):
+Bottlenecks (2 of 2, the first to be full on top):
 RANK  RESOURCE                                    DIMENSION     PEAK USE  SATURATION SCALE
    1  arm.azurerm_linux_virtual_machine.vm-web-0  cpu_ms_per_s     65.1%             1.54x
    2  arm.azurerm_linux_virtual_machine.vm-web-1  cpu_ms_per_s     65.1%             1.54x

@@ -113,3 +113,35 @@
   dimension: queue_message_per_s
   usage_key: messages_per_s
   factor: 1
+- type: kubernetes_knative_service
+  dimension: cpu_ms_per_s
+  usage_key: cpu_ms_per_s
+  factor: 1
+- type: kubernetes_knative_service
+  dimension: memory_mb
+  usage_key: memory_mb
+  factor: 1
+- type: kubernetes_knative_service
+  dimension: api_request_per_s
+  usage_key: requests_per_s
+  factor: 1
+- type: kubernetes_knative_service
+  dimension: queue_message_per_s
+  usage_key: messages_per_s
+  factor: 1
+- type: kubernetes_scaled_job
+  dimension: cpu_ms_per_s
+  usage_key: cpu_ms_per_s
+  factor: 1
+- type: kubernetes_scaled_job
+  dimension: memory_mb
+  usage_key: memory_mb
+  factor: 1
+- type: kubernetes_scaled_job
+  dimension: api_request_per_s
+  usage_key: requests_per_s
+  factor: 1
+- type: kubernetes_scaled_job
+  dimension: queue_message_per_s
+  usage_key: messages_per_s
+  factor: 1

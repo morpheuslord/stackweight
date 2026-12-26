@@ -99,6 +99,7 @@ markers = [
     "perf: performance tests with a time budget",
     "agreement: long comparisons of the load model with the request simulator (--agreement)",
     "matrix: cases of the test matrices that run once a week (STACKWEIGHT_MATRIX=1)",
+    "follows(key): proves that a played load changes this entry of the list of what scales",
     "integration: tests that need PostgreSQL or Redis containers",
 ]
 

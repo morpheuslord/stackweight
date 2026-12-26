@@ -38,13 +38,14 @@ from stackweight.cli.repo_text import (
     unpriced_words,
 )
 from stackweight.cli.signin import default_server
+from stackweight.environments.words import unused_words
 from stackweight.history.system import suggest_copies
 from stackweight.history.words import count_word, join
 from stackweight.parsers.base import ParseOptions
 from stackweight.repo.errors import EXIT_FAILED, RepoError
 from stackweight.repo.graph import title
 from stackweight.repo.look import Look, as_json, examine, lost_names, missing, nothing_here
-from stackweight.repo.project import DeploymentEntry
+from stackweight.repo.project import DeploymentEntry, slug
 from stackweight.repo.reading import Failure, Flags, settings_for
 from stackweight.repo.remote import Offline as Away
 from stackweight.repo.remote import Refused, Remote, in_ci
@@ -86,6 +87,15 @@ With = Annotated[
 WorkspaceName = Annotated[
     str | None,
     typer.Option("--workspace", help="Value of terraform.workspace. Remembered."),
+]
+Environments = Annotated[
+    list[str] | None,
+    typer.Option(
+        "--env",
+        help="Read the code for this environment, such as prod: its value files in every "
+        "framework. With a deployment in front (feed=staging) for that one alone. Remembered.",
+        metavar="[DEPLOYMENT=]NAME",
+    ),
 ]
 Offline = Annotated[bool, typer.Option("--offline", help="Don't ask the server for anything.")]
 
@@ -147,6 +157,27 @@ def _snapshots(session: Session, given: Sequence[Path]) -> list[Path]:
     return snapshots_of(session)
 
 
+def _pick(session: Session, text: str) -> None:
+    """Remember an environment: the project's, or with ``feed=staging`` one deployment's."""
+    project = session.project
+    name, mark, environment = text.rpartition("=")
+    if not mark:
+        project.environment = text.strip() or None
+        return
+    entry = project.entry(name) or next((e for e in project.deployments if e.root == name), None)
+    if entry is None:
+        tip = session.tip
+        known = {p.name: p.root for p in tip.parts} if tip is not None else {}
+        if name not in known and not (session.repo.root / name).exists():
+            listed = join([*known, *(e.name for e in project.deployments)]) or "none yet"
+            msg = f"--env {text}: there is no deployment or folder {name} (there are: {listed})"
+            raise RepoError(msg)
+        root = known.get(name, name)
+        entry = DeploymentEntry(name if name in known else slug(name), root)
+        project.deployments.append(entry)
+    entry.environment = environment.strip() or None
+
+
 def project_options(
     session: Session,
     var_file: list[str] | None,
@@ -154,9 +185,12 @@ def project_options(
     workspace: str | None,
     extra_var: list[str] | None,
     cluster: list[str] | None,
+    env: list[str] | None = None,
 ) -> ParseOptions:
     """Return how to read a project: what the flags say, and what earlier ones said for the rest."""
     project = session.project
+    for text in env or ():
+        _pick(session, text)
     if workspace is not None:
         project.workspace = workspace
     if var_file:
@@ -168,13 +202,15 @@ def project_options(
         str(session.repo.root / f) if (session.repo.root / f).is_file() else f
         for f in project.var_files
     ]
-    return parse_options(files, var, project.workspace or "default", extra_var, cluster)
+    workspace = project.workspace or "default"
+    return parse_options(files, var, workspace, extra_var, cluster, project.environment)
 
 
 def _keep(session: Session) -> None:
     """Write what the flags changed, without what only the environment says."""
     disk = session.repo.project()
-    for name in ("deployments", "paths", "prices", "var_files", "workspace"):
+    kept = ("deployments", "environment", "paths", "prices", "var_files", "workspace")
+    for name in kept:
         setattr(disk, name, getattr(session.project, name))
     session.repo.save_project(disk)
 
@@ -326,6 +362,7 @@ def scan_cmd(
     workspace: WorkspaceName = None,
     extra_var: ExtraVars = None,
     cluster: ClusterSettings = None,
+    env: Environments = None,
     offline: Offline = False,
     ci: Ci = False,
     fail_if: FailIf = None,
@@ -347,7 +384,7 @@ def scan_cmd(
         session, new = started(folder)
         _with(session, also or ())
         _paths(session, paths or ())
-        options = project_options(session, var_file, var, workspace, extra_var, cluster)
+        options = project_options(session, var_file, var, workspace, extra_var, cluster, env)
         flags = Flags(options, session.project.paths)
         remote = None if offline else connect(session.project, needed=False)
         if remote is not None:
@@ -409,6 +446,8 @@ def _show_scan(look: Look, new: bool) -> None:
     lost = lost_names(look)
     if lost:
         say(f"{_lost_words(look, lost)}.")
+    for line in unused_words(look.stack):
+        say(line)
     for line in _look_like_copies(look):
         say(line)
     say(_next(look))
@@ -585,6 +624,7 @@ def push_cmd(
     workspace: WorkspaceName = None,
     extra_var: ExtraVars = None,
     cluster: ClusterSettings = None,
+    env: Environments = None,
     offline: Offline = False,
     ci: Ci = False,
     fail_if: FailIf = None,
@@ -608,7 +648,7 @@ def push_cmd(
         if branch is not None and not new_scan and branch != session.refs.head:
             _move(session, branch)
         _with(session, also or ())
-        options = project_options(session, var_file, var, workspace, extra_var, cluster)
+        options = project_options(session, var_file, var, workspace, extra_var, cluster, env)
         remote = None if offline else connect(session.project, needed=False)
         if remote is not None:
             _catch_up(session, remote, quiet)

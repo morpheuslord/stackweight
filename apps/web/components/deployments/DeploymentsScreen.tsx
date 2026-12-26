@@ -13,6 +13,7 @@ import {
 import Link from "next/link";
 import { useRef, useState } from "react";
 import { Tag } from "@/components/history/parts";
+import { RackList } from "@/components/scaling/ScalingChanges";
 import { Button } from "@/components/ui/Button";
 import { Select } from "@/components/ui/Field";
 import {
@@ -43,6 +44,7 @@ import { dollars, listed, plural, whole } from "@/lib/history/format";
 import { SERVICES, serviceOf } from "@/lib/history/tags";
 import { useSettle } from "@/lib/motion";
 import { providerLabel } from "@/lib/providers";
+import { nameOf } from "@/lib/scaling";
 import { STACK_KIND_LABELS } from "@/lib/stack-kinds";
 import { toast } from "@/lib/toast";
 import { AddDeploymentDialog } from "./AddDeploymentDialog";
@@ -259,6 +261,7 @@ function Row({
           <code>{d.root || "."}</code>, {plural(d.resources, "resource")}
           {d.copy_of ? `, a copy of ${d.copy_of}` : ""}
         </p>
+        <RackList scales={d.scaling ?? []} labels={nameOf} most={4} />
       </div>
       <div className="uses">
         {from.size ? (

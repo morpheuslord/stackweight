@@ -15,6 +15,7 @@ import typer
 from stackweight.access import AccessMap, Reach, RolePermission, access_map
 from stackweight.cli.parse_cmd import (
     ClusterSettings,
+    EnvironmentName,
     ExtraVars,
     VarFiles,
     Vars,
@@ -79,10 +80,11 @@ def access_cmd(
     workspace: Workspace = "default",
     extra_var: ExtraVars = None,
     cluster: ClusterSettings = None,
+    env: EnvironmentName = None,
 ) -> None:
     """Show who can reach each resource and what each role may do, from the stack's own rules."""
-    options = parse_options(var_file, var, workspace, extra_var, cluster)
-    flags_given = bool(var_file or var or extra_var or cluster) or workspace != "default"
+    options = parse_options(var_file, var, workspace, extra_var, cluster, env)
+    flags_given = bool(var_file or var or extra_var or cluster or env) or workspace != "default"
     try:
         stack = load_stack(path, options, flags_given)
         found, _ = access_map(build_graph(stack, load_catalog(catalog)))

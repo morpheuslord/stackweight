@@ -16,6 +16,7 @@ from stackweight.cli.define_ask import LOAD_FILE, Asking, define, show_result
 from stackweight.cli.define_project import Decisions, define_in_project
 from stackweight.cli.parse_cmd import (
     ClusterSettings,
+    EnvironmentName,
     ExtraVars,
     VarFiles,
     Vars,
@@ -94,6 +95,7 @@ def define_cmd(
     workspace: Workspace = "default",
     extra_var: ExtraVars = None,
     cluster: ClusterSettings = None,
+    env: EnvironmentName = None,
     also: Also = None,
     copy: Annotated[
         list[str] | None,
@@ -143,13 +145,14 @@ def define_cmd(
                     workspace if workspace != "default" else None,
                     extra_var,
                     cluster,
+                    [env] if env else None,
                 ),
                 how,
                 decided,
             )
         return
-    options = parse_options(var_file, var, workspace, extra_var, cluster)
-    given = bool(var_file or var or extra_var or cluster) or workspace != "default"
+    options = parse_options(var_file, var, workspace, extra_var, cluster, env)
+    given = bool(var_file or var or extra_var or cluster or env) or workspace != "default"
     file = folder / (load if load is not None else LOAD_FILE)
     stack_at = folder / (path if path is not None else Path())
     flags = SystemFlags(also or (), copy or ())

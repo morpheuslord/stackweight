@@ -191,8 +191,15 @@ covered collection that has no mapping is reported with the warning
 | `amazon.aws.rds_subnet_group` | `aws_db_subnet_group` |
 | `amazon.aws.s3_bucket` | `aws_s3_bucket` |
 | `amazon.aws.lambda` | `aws_lambda_function` |
+| `amazon.aws.lambda_event` | `aws_lambda_event_source_mapping` |
 | `amazon.aws.cloudwatchlogs_log_group` | `aws_cloudwatch_log_group` |
 | `amazon.aws.ec2_ami_info` | `aws_ami` (data source) |
+| `amazon.aws.ec2_launch_template` | `aws_launch_template` |
+| `amazon.aws.autoscaling_group` | `aws_autoscaling_group` |
+| `amazon.aws.cloudwatch_metric_alarm` | `aws_cloudwatch_metric_alarm` |
+| `community.aws.ec2_launch_template` | `aws_launch_template` |
+| `community.aws.autoscaling_policy` | `aws_autoscaling_policy` |
+| `community.aws.autoscaling_scheduled_action` | `aws_autoscaling_schedule` |
 | `community.aws.elb_target_group` | `aws_lb_target_group`, plus one `aws_lb_target_group_attachment` per entry of `targets` |
 | `community.aws.elb_target` | `aws_lb_target_group_attachment` |
 | `community.aws.elasticache` | `aws_elasticache_cluster` (the module's defaults apply: `memcached`, `cache.t2.small`, one node) |
@@ -202,6 +209,11 @@ covered collection that has no mapping is reported with the warning
 | `community.aws.eks_cluster` | `aws_eks_cluster` |
 | `community.aws.eks_nodegroup` | `aws_eks_node_group` |
 | `community.aws.sqs_queue` | `aws_sqs_queue` (`queue_type: fifo` is a FIFO queue) |
+| `community.aws.dynamodb_table` | `aws_dynamodb_table` (the module's defaults apply: provisioned, one unit each way) |
+| `community.aws.ecs_cluster` | `aws_ecs_cluster`, plus `aws_ecs_cluster_capacity_providers` when `capacity_providers` is set |
+| `community.aws.ecs_service` | `aws_ecs_service` |
+| `community.aws.ecs_taskdefinition` | `aws_ecs_task_definition` |
+| `community.aws.application_autoscaling_policy` | `aws_appautoscaling_policy`, plus the `aws_appautoscaling_target` with `minimum_tasks` and `maximum_tasks` |
 | `azure.azcollection.azure_rm_resourcegroup` | `azurerm_resource_group` |
 | `azure.azcollection.azure_rm_virtualnetwork` | `azurerm_virtual_network` |
 | `azure.azcollection.azure_rm_subnet` | `azurerm_subnet` |
@@ -209,16 +221,31 @@ covered collection that has no mapping is reported with the warning
 | `azure.azcollection.azure_rm_publicipaddress` | `azurerm_public_ip` |
 | `azure.azcollection.azure_rm_virtualmachine` | `azurerm_linux_virtual_machine`, or `azurerm_windows_virtual_machine` when `os_type` is `Windows` |
 | `azure.azcollection.azure_rm_storageaccount` | `azurerm_storage_account` |
+| `azure.azcollection.azure_rm_mysqlflexibleserver` | `azurerm_mysql_flexible_server` |
 | `azure.azcollection.azure_rm_postgresqlflexibleserver` | `azurerm_postgresql_flexible_server` |
 | `azure.azcollection.azure_rm_loadbalancer` | `azurerm_lb` |
+| `azure.azcollection.azure_rm_virtualmachinescaleset` | `azurerm_linux_virtual_machine_scale_set`, or `azurerm_windows_virtual_machine_scale_set` when `os_type` is `Windows` |
+| `azure.azcollection.azure_rm_autoscale` | `azurerm_monitor_autoscale_setting` |
+| `azure.azcollection.azure_rm_aks` | `azurerm_kubernetes_cluster`, plus one `azurerm_kubernetes_cluster_node_pool` per pool after the first system pool |
+| `azure.azcollection.azure_rm_aksagentpool` | `azurerm_kubernetes_cluster_node_pool` |
+| `azure.azcollection.azure_rm_containerapp` | `azurerm_container_app` with its scale rules |
+| `azure.azcollection.azure_rm_appgateway` | `azurerm_application_gateway` |
 | `google.cloud.gcp_compute_network` | `google_compute_network` |
 | `google.cloud.gcp_compute_subnetwork` | `google_compute_subnetwork` |
 | `google.cloud.gcp_compute_address` | `google_compute_address` |
 | `google.cloud.gcp_compute_instance` | `google_compute_instance` |
+| `google.cloud.gcp_compute_instance_template` | `google_compute_instance_template` |
+| `google.cloud.gcp_compute_instance_group_manager` | `google_compute_instance_group_manager` |
+| `google.cloud.gcp_compute_autoscaler` | `google_compute_autoscaler` |
+| `google.cloud.gcp_compute_region_instance_group_manager` | `google_compute_region_instance_group_manager` |
+| `google.cloud.gcp_compute_region_autoscaler` | `google_compute_region_autoscaler` |
 | `google.cloud.gcp_sql_instance` | `google_sql_database_instance` |
 | `google.cloud.gcp_storage_bucket` | `google_storage_bucket` |
 | `google.cloud.gcp_container_cluster` | `google_container_cluster` |
 | `google.cloud.gcp_container_node_pool` | `google_container_node_pool` |
+| `google.cloud.gcp_cloudrunv2_service` | `google_cloud_run_v2_service` |
+| `google.cloud.gcp_cloudrunv2_worker_pool` | `google_cloud_run_v2_worker_pool` |
+| `google.cloud.gcp_vertexai_index_endpoint_deployed_index` | `google_vertex_ai_index_endpoint_deployed_index` |
 
 The mapping files live in `stackweight/catalog/data/ansible`, one per collection, and link
 each module to its documentation.

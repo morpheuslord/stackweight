@@ -28,6 +28,7 @@ from stackweight.cli.flow_table import render_flow
 from stackweight.cli.load_table import render_load
 from stackweight.cli.parse_cmd import (
     ClusterSettings,
+    EnvironmentName,
     ExtraVars,
     VarFiles,
     Vars,
@@ -206,14 +207,15 @@ def load_cmd(
     workspace: Workspace = "default",
     extra_var: ExtraVars = None,
     cluster: ClusterSettings = None,
+    env: EnvironmentName = None,
     region: Regions = None,
     also: Also = None,
     copy: CopyNames = None,
     quiet: Quiet = False,
 ) -> None:
     """Show response times, limits and what a load over time does to a stack."""
-    options = parse_options(var_file, var, workspace, extra_var, cluster)
-    flags_given = bool(var_file or var or extra_var or cluster) or workspace != "default"
+    options = parse_options(var_file, var, workspace, extra_var, cluster, env)
+    flags_given = bool(var_file or var or extra_var or cluster or env) or workspace != "default"
     files = EvaluationFiles(prices or [], definitions, scenario, None, None, benchmarks, catalog)
     try:
         found = run_evaluation(

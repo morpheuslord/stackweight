@@ -1,6 +1,8 @@
 "use client";
 
 import { createContext, useContext } from "react";
+import type { Play } from "@/components/scaling/usePlay";
+import type { Part } from "@/lib/scaling";
 import type { LoadFlowNode } from "@/lib/diagram/loadflow";
 
 export interface LoadFlowContextValue {
@@ -14,6 +16,9 @@ export interface LoadFlowContextValue {
   /** The largest share any resource has, so share bars use the width they have. */
   maxShare: number;
   peakFactor: number;
+  /** What scales, by address, and the moment that is shown. */
+  parts: Map<string, Part[]>;
+  play: Play | null;
   /** Flow marks run along the traced links unless the person asked for reduced motion. */
   animate: boolean;
   hoverDriver: (driver: string | null) => void;

@@ -159,6 +159,7 @@ def output_of(record: EvaluationRecord) -> EvaluationOutput:
             "sweep": record.sweep,
             "timeline": load.get("timeline"),
             "access": load.get("access", []),
+            "scaling": load.get("scaling", []),
             "notes": load.get("notes", []),
         }
     )
@@ -561,6 +562,7 @@ class Evaluations:
                 output.timeline.model_dump(mode="json") if output.timeline is not None else None
             ),
             "access": [c.model_dump(mode="json") for c in output.access],
+            "scaling": [s.model_dump(mode="json") for s in output.scaling],
             "notes": output.notes,
         }
         sweep = output.sweep.model_dump(mode="json") if output.sweep is not None else None

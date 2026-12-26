@@ -14,7 +14,7 @@ def with_empty_cache(defs: CompiledDefinitions) -> CompiledDefinitions | None:
 
     None when nothing in them depends on a cache.
     """
-    data = defs.doc.model_dump(mode="json", exclude_unset=True, by_alias=True)
+    data = defs.original.model_dump(mode="json", exclude_unset=True, by_alias=True)
     changed = False
     for relation in data.get("relations") or []:
         if relation.get("miss_ratio") is not None:

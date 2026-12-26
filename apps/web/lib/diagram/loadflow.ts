@@ -29,6 +29,8 @@ export const LF_SIZE = {
   resource: { width: 176, height: 86 },
   outside: { width: 150, height: 52 },
 } as const;
+/** The rack of a part that scales, with the requests that come into it. */
+export const LF_RACK_ROW = 32;
 /** Room between columns, where the links and their rate labels run. */
 export const COLUMN_GAP = 116;
 /** Every column is as wide as the widest node. */
@@ -75,7 +77,7 @@ export interface LoadFlowNode {
   share: number;
   utilisation: number | null;
   band: Band | null;
-  /** Bottleneck rank, 1 to 3: 1 carries the most load against its capacity. */
+  /** Bottleneck rank, 1 to 3: 1 is full first when the load grows, with what its scaling adds. */
   rank: number | null;
   /** Drivers whose traffic reaches this node. */
   drivers: string[];
@@ -93,6 +95,10 @@ export interface LoadFlowLink {
   per_second: number;
   by_driver: Record<string, number>;
   operations: string[];
+  /** The rules of a balancer that sent the requests this way, each with its share. */
+  rules: string[];
+  /** The share a balancer's rules give this way, when they divide the requests. */
+  divided: number | null;
   /** Vertical offsets of the ends from the node centres, so links stack like a Sankey. */
   sourceOffset: number;
   targetOffset: number;
@@ -152,6 +158,46 @@ export function linkWidth(value: number, max: number, min = max): number {
 export function linkLabel(link: Pick<LoadFlowLink, "kind" | "per_second">, value?: number): string {
   const v = value ?? link.per_second;
   return link.kind === "data" ? bytesPerSecond(v) : `${count(v)}/s`;
+}
+
+export interface RuleShare {
+  /** "aws_lb_listener.https, default action: 90%". */
+  rules: string[];
+  shares: number[];
+}
+
+/** What the balancers' rules say about each way between two ends, keyed "source target". */
+export function ruleShares(load: LoadResult): Map<string, RuleShare> {
+  const out = new Map<string, RuleShare>();
+  const add = (from: string, to: string, rule: string, share: number) => {
+    const key = `${from}\u0000${to}`;
+    const known = out.get(key) ?? { rules: [], shares: [] };
+    const said = `${rule}: ${percent(share)}`;
+    if (!known.rules.includes(said)) known.rules.push(said);
+    known.shares.push(share);
+    out.set(key, known);
+  };
+  for (const r of load.requests)
+    for (const way of r.routes ?? []) {
+      const rule = way.rules.at(-1);
+      if (!rule || way.standby) continue;
+      for (const from of way.path.at(-1) ?? [])
+        for (const to of way.at)
+          add(from, to, `${rule.source}, ${rule.label}`, way.share / way.at.length);
+    }
+  for (const hop of load.hop_shares ?? [])
+    for (const h of load.hops) {
+      const share = hop.shares[h.target];
+      if (share !== undefined) add(h.source, h.target, hop.source, share);
+    }
+  return out;
+}
+
+/** The share to print on a link: only where rules divide, and all agree on it. */
+function dividedBy(found: RuleShare | undefined): number | null {
+  const first = found?.shares[0];
+  if (first === undefined || first >= 0.9995) return null;
+  return found?.shares.every((s) => Math.abs(s - first) < 1e-6) ? first : null;
 }
 
 function bytesPerSecond(v: number): string {
@@ -378,7 +424,11 @@ function stackPorts(nodes: Map<string, LoadFlowNode>, links: LoadFlowLink[]): vo
 const COLUMN_TITLE = { entry: "Where traffic enters", middle: "Processing", end: "Where it ends" };
 
 /** The load flow of an evaluation: nodes, links and where each sits. */
-export function buildLoadFlow(view: GraphView, load: LoadResult): LoadFlowModel {
+export function buildLoadFlow(
+  view: GraphView,
+  load: LoadResult,
+  scaling?: ReadonlySet<string>,
+): LoadFlowModel {
   const resources = new Map(view.resources.map((r) => [r.address, r]));
   const externals = new Map(view.externals.map((e) => [e.id, e]));
   const isOutside = (end: string) => end === INTERNET || externals.has(end);
@@ -464,7 +514,7 @@ export function buildLoadFlow(view: GraphView, load: LoadResult): LoadFlowModel 
       x: 0,
       y: 0,
       width: size.width,
-      height: size.height,
+      height: size.height + (scaling?.has(id) ? LF_RACK_ROW : 0),
       inbound: into,
       share: kind === "resource" && totalHandled > 0 ? into / totalHandled : 0,
       utilisation: u,
@@ -518,6 +568,9 @@ export function buildLoadFlow(view: GraphView, load: LoadResult): LoadFlowModel 
   const requestRates = acc.filter((l) => l.kind === "requests").map((l) => l.per_second);
   const maxRequests = Math.max(0, ...requestRates);
   const minRequests = Math.min(maxRequests, ...requestRates);
+  const ruled = ruleShares(load);
+  const ruleOf = (l: Acc) =>
+    l.kind === "requests" ? ruled.get(`${l.source}\u0000${l.target}`) : undefined;
   const links: LoadFlowLink[] = acc
     .map((l) => ({
       id: `${l.source}->${l.target}${l.kind === "data" ? ":data" : ""}`,
@@ -527,6 +580,8 @@ export function buildLoadFlow(view: GraphView, load: LoadResult): LoadFlowModel 
       per_second: l.per_second,
       by_driver: l.by_driver,
       operations: [...l.operations].sort(),
+      rules: ruleOf(l)?.rules ?? [],
+      divided: dividedBy(ruleOf(l)),
       sourceOffset: 0,
       targetOffset: 0,
       width: l.kind === "data" ? DATA_WIDTH : linkWidth(l.per_second, maxRequests, minRequests),
@@ -553,6 +608,36 @@ export function buildLoadFlow(view: GraphView, load: LoadResult): LoadFlowModel 
     width: columns.length ? (columns.at(-1)?.x ?? 0) + colWidth : 0,
     height: tallest,
   };
+}
+
+/**
+ * The same drawing at a moment of a played load: every part keeps its place, and only what goes
+ * through it changes. Links are as wide as their share of the busiest moment.
+ */
+export function flowAt(rest: LoadFlowModel, now: LoadFlowModel, busiest: number): LoadFlowModel {
+  const nodesNow = new Map(now.nodes.map((n) => [n.id, n]));
+  const linksNow = new Map(now.links.map((l) => [l.id, l]));
+  const rates = rest.links.filter((l) => l.kind === "requests").map((l) => l.per_second);
+  const max = Math.max(0, ...rates) * Math.max(1, busiest);
+  const min = Math.min(max, ...rates);
+  const nodes = rest.nodes.map((n): LoadFlowNode => {
+    const m = nodesNow.get(n.id);
+    if (!m) return { ...n, inbound: 0, share: 0, utilisation: n.utilisation === null ? null : 0 };
+    const { inbound, share, utilisation, band, driver } = m;
+    return { ...n, inbound, share, utilisation, band, driver };
+  });
+  const links = rest.links.map((l): LoadFlowLink => {
+    const m = linksNow.get(l.id);
+    const per_second = m?.per_second ?? 0;
+    return {
+      ...l,
+      per_second,
+      by_driver: m?.by_driver ?? {},
+      width: l.kind === "data" ? l.width : linkWidth(per_second, max, min),
+    };
+  });
+  stackPorts(new Map(nodes.map((n) => [n.id, n])), links);
+  return { ...rest, nodes, links, totalHandled: now.totalHandled };
 }
 
 /** The ends of a link, on the right side of its source and the left side of its target. */

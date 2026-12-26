@@ -112,8 +112,31 @@ modules:
     attributes:
       name: name
       resource_group_name: resource_group
-      sku_name: sku.name
+      sku_name: "{{ {'Burstable': 'B_', 'GeneralPurpose': 'GP_', 'MemoryOptimized': 'MO_'}[args.sku.tier] ~ args.sku.name if args.sku is defined and args.sku.tier is defined else (args.sku.name if args.sku is defined else omit) }}"
+      high_availability: "{{ [{'mode': args.high_availability.mode}] if args.high_availability is defined and args.high_availability.mode | default('Disabled') != 'Disabled' else omit }}"
       storage_mb: "{{ args.storage.storage_size_gb * 1024 if args.storage is defined and args.storage.storage_size_gb is defined else omit }}"
+      version: version
+      administrator_login: administrator_login
+      backup_retention_days: backup.backup_retention_days
+      zone: availability_zone
+      location: location
+    skip_when: {state: [absent]}
+    placement:
+      region: [location]
+      zone: [availability_zone]
+      region_via: resource_group_name
+    references:
+      - {arg: resource_group, type: azurerm_resource_group, attribute: resource_group_name}
+  azure.azcollection.azure_rm_mysqlflexibleserver:
+    docs: https://docs.ansible.com/ansible/latest/collections/azure/azcollection/azure_rm_mysqlflexibleserver_module.html
+    type: azurerm_mysql_flexible_server
+    name_from: [name]
+    attributes:
+      name: name
+      resource_group_name: resource_group
+      sku_name: "{{ {'Burstable': 'B_', 'GeneralPurpose': 'GP_', 'MemoryOptimized': 'MO_'}[args.sku.tier] ~ args.sku.name if args.sku is defined and args.sku.tier is defined else (args.sku.name if args.sku is defined else omit) }}"
+      high_availability: "{{ [{'mode': args.high_availability.mode}] if args.high_availability is defined and args.high_availability.mode | default('Disabled') != 'Disabled' else omit }}"
+      storage: "{{ [{'size_gb': args.storage.storage_size_gb | default(20), 'iops': args.storage.iops | default(none), 'auto_grow_enabled': args.storage.auto_grow | default('Enabled') == 'Enabled'}] if args.storage is defined else omit }}"
       version: version
       administrator_login: administrator_login
       backup_retention_days: backup.backup_retention_days
@@ -170,3 +193,141 @@ modules:
       - {arg: resource_group, type: azurerm_resource_group, attribute: resource_group_name}
       - {arg: virtual_network_name, type: azurerm_virtual_network}
       - {arg: subnet_name, type: azurerm_subnet}
+  azure.azcollection.azure_rm_virtualmachinescaleset:
+    docs: https://docs.ansible.com/ansible/latest/collections/azure/azcollection/azure_rm_virtualmachinescaleset_module.html
+    type: azurerm_linux_virtual_machine_scale_set
+    type_choice: {arg: os_type, values: {Windows: azurerm_windows_virtual_machine_scale_set}}
+    name_from: [name]
+    attributes:
+      name: name
+      resource_group_name: resource_group
+      location: location
+      sku: vm_size
+      instances: capacity
+      os_disk: "{{ [{'storage_account_type': args.managed_disk_type | default('Standard_LRS'), 'caching': args.os_disk_caching | default('ReadOnly'), 'disk_size_gb': args.os_disk_size_gb | default(none)}] }}"
+      zones: zones
+      priority: priority
+    skip_when: {state: [absent]}
+    placement:
+      region: [location]
+      region_via: resource_group_name
+      zone: [zones]
+      network: [virtual_network_name]
+      subnet: [subnet_name]
+    references:
+      - {arg: resource_group, type: azurerm_resource_group, attribute: resource_group_name}
+      - {arg: subnet_name, type: azurerm_subnet, attribute: subnet_id}
+      - {arg: load_balancer, type: azurerm_lb, attribute: load_balancer}
+  azure.azcollection.azure_rm_autoscale:
+    docs: https://docs.ansible.com/ansible/latest/collections/azure/azcollection/azure_rm_autoscale_module.html
+    type: azurerm_monitor_autoscale_setting
+    name_from: [name]
+    attributes:
+      name: name
+      resource_group_name: resource_group
+      location: location
+      target_resource_id: [target.id, target.name, target]
+      enabled: enabled
+      # Windows and cooldowns are minutes here; a profile's schedule is flat.
+      profile: {shape: autoscale_profiles, arg: profiles}
+    skip_when: {state: [absent]}
+    placement:
+      region: [location]
+      region_via: resource_group_name
+    references:
+      - {arg: resource_group, type: azurerm_resource_group, attribute: resource_group_name}
+      - {arg: target, type: azurerm_linux_virtual_machine_scale_set, attribute: target_resource_id}
+      - {arg: target, type: azurerm_windows_virtual_machine_scale_set, attribute: target_resource_id}
+      - {arg: target.name, type: azurerm_linux_virtual_machine_scale_set, attribute: target_resource_id}
+      - {arg: target.name, type: azurerm_windows_virtual_machine_scale_set, attribute: target_resource_id}
+  azure.azcollection.azure_rm_aks:
+    docs: https://docs.ansible.com/ansible/latest/collections/azure/azcollection/azure_rm_aks_module.html
+    type: azurerm_kubernetes_cluster
+    name_from: [name]
+    attributes:
+      name: name
+      resource_group_name: resource_group
+      dns_prefix: dns_prefix
+      kubernetes_version: kubernetes_version
+      default_node_pool: {shape: default_node_pool, arg: agent_pool_profiles}
+      location: location
+    skip_when: {state: [absent]}
+    placement:
+      region: [location]
+      region_via: resource_group_name
+    references:
+      - {arg: resource_group, type: azurerm_resource_group, attribute: resource_group_name}
+    children:
+      - type: azurerm_kubernetes_cluster_node_pool
+        each: {shape: more_node_pools, arg: agent_pool_profiles}
+        link: kubernetes_cluster_id
+        attributes:
+          name: name
+          vm_size: vm_size
+          node_count: node_count
+          auto_scaling_enabled: auto_scaling_enabled
+          min_count: min_count
+          max_count: max_count
+          max_pods: max_pods
+          mode: mode
+          os_type: os_type
+          os_disk_size_gb: os_disk_size_gb
+          zones: zones
+          priority: priority
+          spot_max_price: spot_max_price
+  azure.azcollection.azure_rm_aksagentpool:
+    docs: https://docs.ansible.com/ansible/latest/collections/azure/azcollection/azure_rm_aksagentpool_module.html
+    type: azurerm_kubernetes_cluster_node_pool
+    name_from: [name]
+    attributes:
+      name: name
+      kubernetes_cluster_id: cluster_name
+      vm_size: vm_size
+      node_count: count
+      auto_scaling_enabled: enable_auto_scaling
+      min_count: min_count
+      max_count: max_count
+      max_pods: max_pods
+      mode: mode
+      os_type: os_type
+      os_disk_size_gb: os_disk_size_gb
+      zones: availability_zones
+    skip_when: {state: [absent]}
+    references:
+      - {arg: cluster_name, type: azurerm_kubernetes_cluster, attribute: kubernetes_cluster_id}
+  azure.azcollection.azure_rm_appgateway:
+    docs: https://docs.ansible.com/ansible/latest/collections/azure/azcollection/azure_rm_appgateway_module.html
+    type: azurerm_application_gateway
+    name_from: [name]
+    attributes:
+      name: name
+      resource_group_name: resource_group
+      # The module writes the names in small letters.
+      sku: "{{ [{'name': (args.sku.name | default('')).replace('standard_', 'Standard_').replace('waf_', 'WAF_').replace('_small', '_Small').replace('_medium', '_Medium').replace('_large', '_Large'), 'tier': (args.sku.tier | default('')).replace('standard', 'Standard').replace('waf', 'WAF'), 'capacity': args.sku.capacity | default(none)}] if args.sku is defined else omit }}"
+      autoscale_configuration: {shape: block, arg: autoscale_configuration}
+      location: location
+    skip_when: {state: [absent]}
+    placement:
+      region: [location]
+      region_via: resource_group_name
+    references:
+      - {arg: resource_group, type: azurerm_resource_group, attribute: resource_group_name}
+  azure.azcollection.azure_rm_containerapp:
+    docs: https://docs.ansible.com/ansible/latest/collections/azure/azcollection/azure_rm_containerapp_module.html
+    type: azurerm_container_app
+    name_from: [name]
+    attributes:
+      name: name
+      resource_group_name: resource_group
+      container_app_environment_id: environment_id
+      workload_profile_name: workload_profile_name
+      revision_mode: "{{ args.active_revisions_mode | default('Single') }}"
+      template: {shape: container_app, arg: .}
+      ingress: {shape: block, arg: ingress}
+      location: location
+    skip_when: {state: [absent]}
+    placement:
+      region: [location]
+      region_via: resource_group_name
+    references:
+      - {arg: resource_group, type: azurerm_resource_group, attribute: resource_group_name}

@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import os
 import re
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping, Sequence
 from pathlib import Path
 from typing import Any, Literal
 
@@ -57,6 +57,11 @@ class StackInventory(BaseModel):
     kind: StackKind
     roots: dict[Framework, list[Path]]
     files_total: int
+
+    def only(self, roots: Mapping[Framework, Sequence[Path]]) -> StackInventory:
+        """Return the same tree with fewer roots."""
+        kept: dict[Framework, list[Path]] = {f: list(r) for f, r in roots.items() if r}
+        return self.model_copy(update={"roots": kept, "kind": _kind(list(kept))})
 
     @property
     def terraform_roots(self) -> list[Path]:
