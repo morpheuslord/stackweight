@@ -89,6 +89,14 @@ def test_a_shared_cpu_against_counting(
     assert [found.mean, *percentiles(found, LEVELS)] == pytest.approx(counted, rel=0.08)
 
 
+def test_a_step_that_takes_no_time_changes_nothing() -> None:
+    """A network that is hardly used is such a step beside the work on a CPU."""
+    work = Gamma(10.0, 25.0)
+    nothing = Shared.of(0.0, 0.0, 0.25, 0.0, 1e-6, 1, 0.0)
+    levels = (0.5, 0.95, 0.99)
+    assert percentiles(Sum((work, nothing)), levels) == pytest.approx(percentiles(work, levels))
+
+
 def test_a_quick_percentile_is_near_the_whole_distribution() -> None:
     busy = erlang_c(1, 0.8)
     for spread in (0.25, 1.0, 2.25):
