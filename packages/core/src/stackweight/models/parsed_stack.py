@@ -60,6 +60,10 @@ def _is_none(value: object) -> bool:
     return value is None
 
 
+def _is_empty(value: object) -> bool:
+    return value == []
+
+
 def _is_one(value: object) -> bool:
     return value == 1
 
@@ -108,6 +112,7 @@ class Deployment(BaseModel):
         copy_of: The deployment a copy stands for, when it is one deployment and not the system.
         kept_from: The version this deployment was carried over from, because it could not be read
             this time.
+        environment: The environment it was read for, when a person picked one.
     """
 
     model_config = ConfigDict(extra="forbid")
@@ -120,6 +125,55 @@ class Deployment(BaseModel):
     role: Literal["live", "copy"] = "live"
     copy_of: str | None = None
     kept_from: str | None = None
+    environment: Annotated[str | None, Field(exclude_if=_is_none, json_schema_extra=_can_miss)] = (
+        None
+    )
+
+
+class ValueSet(BaseModel):
+    """A setting of the system's size that an environment's values change.
+
+    Attributes:
+        address: The resource, or what a value file adds.
+        attribute: The setting, such as ``max_size``; ``count`` for the number of instances and
+            ``None`` for a resource that is only there with these values.
+        value: What the values make it.
+        now: What it is as the stack was read; ``None`` when that is not known.
+        scales: The resource whose number of instances it is about, when that is another one.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    address: str
+    attribute: str | None = None
+    value: str | None = None
+    now: str | None = None
+    scales: str | None = None
+
+
+class Environment(BaseModel):
+    """One environment a deployment can be read for, and the values behind it.
+
+    Attributes:
+        name: Its name, as the code writes it.
+        files: The files behind it. Names only; what they hold is never kept here.
+        deployment: The deployment, when the stack has several; ``None`` also for files that no
+            deployment reads.
+        status: ``picked`` by a person, ``default`` when the code itself uses it, or ``unused``.
+        setting: The variable or parameter that takes its name, when there is one.
+        unread: Why its values can't be read, when they can't.
+        sets: What its values change about counts and scaling, for one that is not in use.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    name: str
+    files: list[str] = Field(default_factory=list)
+    deployment: str | None = None
+    status: Literal["picked", "default", "unused"] = "unused"
+    setting: str | None = None
+    unread: str | None = None
+    sets: list[ValueSet] = Field(default_factory=list)
 
 
 class Overlap(BaseModel):
@@ -200,6 +254,7 @@ class ParsedStack(BaseModel):
     ``stack_kind`` is the framework, or ``mixed`` for more than one; ``frameworks`` names them
     all. A document of schema version 1.0 has no ``frameworks``. ``links`` are the uses one
     deployment makes of another; ``outputs`` and ``states`` are what they were found with.
+    ``environments`` are the environments the code has values for, the one in use among them.
     """
 
     model_config = ConfigDict(extra="forbid", serialize_by_alias=True)
@@ -219,6 +274,9 @@ class ParsedStack(BaseModel):
     unknowns: list[UnknownRecord]
     inventory: InventoryStats
     warnings: list[StackWarning]
+    environments: Annotated[
+        list[Environment], Field(exclude_if=_is_empty, json_schema_extra=_can_miss)
+    ] = []
 
     def resource(self, address: str) -> Resource:
         """Return the resource with ``address``.

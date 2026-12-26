@@ -160,6 +160,7 @@ class AnsibleProject(BaseModel):
         inventory: Hosts and groups.
         group_vars: ``group_vars`` files by group, in load order.
         host_vars: ``host_vars`` files by host.
+        limit: The group of hosts plays are limited to, as ``ansible-playbook --limit`` does.
         vars_files: Files a play's ``vars_files`` may name, by path relative to the stack.
         vault_files: Files encrypted whole with Ansible Vault; their variables are unknown.
         files_parsed: Files read, relative to the stack root.
@@ -174,6 +175,7 @@ class AnsibleProject(BaseModel):
     inventory: Inventory = Field(default_factory=Inventory)
     group_vars: dict[str, dict[str, Any]] = Field(default_factory=dict)
     host_vars: dict[str, dict[str, Any]] = Field(default_factory=dict)
+    limit: str | None = None
     vars_files: dict[str, dict[str, Any]] = Field(default_factory=dict)
     vault_files: list[str] = Field(default_factory=list)
     files_parsed: set[str] = Field(default_factory=set)

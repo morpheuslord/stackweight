@@ -35,9 +35,12 @@ from typing import Final
 
 from stackweight.catalog.loader import Catalog
 from stackweight.catalog.schema import DataSourceAssumption
+from stackweight.environments.found import Picked
+from stackweight.environments.reading import described, not_found, picks, with_effects
 from stackweight.hiding.stack import without_secrets
 from stackweight.history.system import SystemSettings, with_roots
 from stackweight.ingest.archive import ExtractionResult
+from stackweight.ingest.environments import Environments, find_environments
 from stackweight.ingest.inventory import StackInventory, detect_stack
 from stackweight.kubernetes.choice import (
     ClusterChoice,
@@ -214,14 +217,45 @@ class StackParser:
         if inventory.kind == "empty":
             msg = f"no infrastructure code found in {root}: looked for {_known_frameworks()}"
             raise StackNotFound(msg)
-        warnings: list[StackWarning] = []
+        found = find_environments(base, inventory)
+        options = options.model_copy(update={"picked": picks(found, options)})
+        if options.environment and found.has(options.environment):
+            inventory = inventory.only(found.roots(options.environment))
+        stack = self._parse(
+            base, options, found, allow_external_var_files, inventory, settings, created_at
+        )
+
+        def again(other: ParseOptions) -> ParsedStack:
+            other = other.model_copy(update={"picked": picks(found, other)})
+            return self._parse(
+                base, other, found, allow_external_var_files, inventory, settings, created_at
+            )
+
+        return with_effects(stack, options, again)
+
+    def _parse(
+        self,
+        base: Path,
+        options: ParseOptions,
+        found: Environments,
+        allow_external_var_files: bool,
+        inventory: StackInventory,
+        settings: SystemSettings | None,
+        created_at: datetime,
+    ) -> ParsedStack:
+        """Parse the roots in ``inventory`` for the environments picked in ``options``."""
+        warnings = not_found(found, options)
         parts: list[RootParse] = []
+        read: dict[str, set[str]] = {}
         many_tf = len(inventory.terraform_roots) > 1
         for tf_root in inventory.terraform_roots:
             tf_options = _terraform_options(
                 base, base / tf_root, options, allow_external_var_files, warnings
             )
+            picked = options.picked_for("terraform", base / tf_root, base)
+            tf_options = _for_environment(tf_options, picked)
             part = self.terraform.parse_root_with_files(base / tf_root, base, tf_options)
+            read[f"terraform:{tf_root.as_posix()}"] = set(part.files_parsed)
             if many_tf:
                 part = RootParse(
                     _rename(part.stack, _prefixer(f"{tf_root.as_posix()}:")),
@@ -235,6 +269,11 @@ class StackParser:
                 own_options = _values_options if framework == "kubernetes" else _framework_options
                 own = own_options(base, roots, options, allow_external_var_files, warnings)
                 parts.extend(self._framework_parts(framework, base, roots, own))
+        everything = {f for part in parts for f in part.files_parsed}
+        for framework, roots in inventory.roots.items():
+            for root in roots:
+                read.setdefault(f"{framework}:{root.as_posix()}", everything)
+        environments = described(found, options, read)
         parts = _really_unused(parts, options)
         merged = _merge(inventory, parts, warnings, created_at)
         merged = without_secrets(merged, [s for part in parts for s in part.secrets])
@@ -243,8 +282,11 @@ class StackParser:
             *_clusters_nowhere(merged, inventory, options),
             *_unused_extra_vars(base, inventory, options),
         ]
-        if late:
-            merged = merged.model_copy(update={"warnings": [*merged.warnings, *late]})
+        named = {e.deployment for e in environments if e.deployment}
+        kept = [w for w in merged.warnings if not _told_by_environments(w, named)]
+        merged = merged.model_copy(
+            update={"warnings": [*kept, *late], "environments": environments}
+        )
         merged = with_roots(merged, inventory.roots, settings or SystemSettings())
         return with_cluster_choice(merged, _cluster_choices(inventory, options))
 
@@ -266,7 +308,8 @@ class StackParser:
             return
         many = len(inventory.ansible_roots) > 1
         for an_root in inventory.ansible_roots:
-            part = self.ansible.parse_root_with_files(base / an_root, base, options)
+            own = _for_environment(options, options.picked_for("ansible", base / an_root, base))
+            part = self.ansible.parse_root_with_files(base / an_root, base, own)
             if many:
                 infix = f"{ANSIBLE_PREFIX}{an_root.as_posix()}:"
                 part = RootParse(
@@ -291,8 +334,31 @@ class StackParser:
             yield parser.parse_roots(named, base, options)
             return
         for root, prefix in zip(roots, prefixes, strict=True):
-            part = parser.parse_root_with_files(base / root, base, options)
+            own = _for_environment(options, options.picked_for(framework, base / root, base))
+            part = parser.parse_root_with_files(base / root, base, own)
             yield RootParse(_rename(part.stack, _prefixer(prefix)), part.files_parsed, part.secrets)
+
+
+def _for_environment(options: ParseOptions, picked: Picked | None) -> ParseOptions:
+    """Return the options for one root, with the values of its environment under those given."""
+    if picked is None:
+        return options
+    update: dict[str, object] = {
+        "var_files": [*picked.files, *options.var_files],
+        "var_overrides": {**picked.settings, **options.var_overrides},
+        "extra_vars": {**picked.settings, **options.extra_vars},
+    }
+    if picked.workspace is not None and options.workspace == "default":
+        update["workspace"] = picked.workspace
+    return options.model_copy(update=update)
+
+
+def _told_by_environments(warning: StackWarning, named: set[str]) -> bool:
+    """Whether a chart's warning about values files says what its environments say better."""
+    if warning.code != "helm_values" or warning.origin is None or "not used" not in warning.message:
+        return False
+    folder = Path(warning.origin.file).parent.as_posix()
+    return f"kubernetes:{folder}" in named
 
 
 def _known_frameworks() -> str:

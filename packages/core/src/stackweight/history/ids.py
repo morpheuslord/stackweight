@@ -20,8 +20,11 @@ __all__ = ["SHORT_LENGTH", "content_id", "short_id", "stack_id"]
 SHORT_LENGTH: Final = 7
 """Characters of an id that people see."""
 
-_NOT_CONTENT: Final = frozenset({"created_at", "tool_version", "schema_version", "inventory"})
-"""When, with what and from how many files a stack was read: not what it holds."""
+_NOT_CONTENT: Final = frozenset(
+    {"created_at", "tool_version", "schema_version", "inventory", "environments"}
+)
+"""When, with what and from how many files a stack was read, and what else it could have been read
+with: not what it holds."""
 
 
 def _digest(value: object) -> str:

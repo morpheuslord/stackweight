@@ -27,6 +27,7 @@ from stackweight.parsers.cloudformation.loader import TemplateError
 from stackweight.yamlsafe import YamlLoadError, load_yaml
 
 __all__ = [
+    "DEFAULT_SECTION",
     "ParameterFileError",
     "conventional_files",
     "read_parameters",
@@ -39,6 +40,8 @@ _MARKS: Final = ("parameters", "params", "parameter", "param")
 _FOLDERS: Final = ("parameters", "params", "config")
 _ASSIGNED: Final = re.compile(r"\s*(?:(\w+)=(\"(?:[^\"\\]|\\.)*\"|'[^']*'|\S*))")
 _MAX_BYTES: Final = 1024 * 1024
+DEFAULT_SECTION: Final = "default"
+"""The environment that the SAM command line uses when it is given none."""
 
 
 class ParameterFileError(StackweightError):
@@ -122,8 +125,14 @@ def _regular(path: Path) -> bool:
     return path.is_file() and not path.is_symlink()
 
 
-def read_sam_config(path: Path) -> tuple[dict[str, Any], dict[str, str]]:
-    """Return the parameters and settings of a ``samconfig.toml``'s default environment.
+def read_sam_config(
+    path: Path, name: str = DEFAULT_SECTION
+) -> tuple[dict[str, Any], dict[str, str]]:
+    """Return the parameters and settings of one environment of a ``samconfig.toml``.
+
+    Args:
+        path: The file.
+        name: The environment, as ``sam deploy --config-env`` takes it.
 
     Returns:
         Parameter values, and the ``region`` and ``stack_name`` when they are set.
@@ -136,7 +145,7 @@ def read_sam_config(path: Path) -> tuple[dict[str, Any], dict[str, str]]:
     except (tomllib.TOMLDecodeError, RecursionError) as exc:
         raise ParameterFileError(str(exc)) from None
     settings: dict[str, Any] = {}
-    environment = data.get("default")
+    environment = data.get(name)
     for command in ("global", "deploy"):
         section = environment.get(command) if isinstance(environment, Mapping) else None
         found = section.get("parameters") if isinstance(section, Mapping) else None
