@@ -33,6 +33,7 @@ from stackweight.estimate.model import UsageMap
 from stackweight.graph.broker_storage import STORAGE_MOST, STORAGE_TARGET
 from stackweight.models.resource import Resource
 from stackweight.models.values import AttrValue, JSONValue, Source
+from stackweight.units import NUMBER_TEXT
 
 __all__ = ["Disk", "disk_of", "grown_disks", "grown_to"]
 
@@ -82,6 +83,8 @@ def _tenth_more(size: float) -> float:
 
 
 def _number(value: object) -> float | None:
+    if isinstance(value, str) and NUMBER_TEXT.fullmatch(value):  # code may write it as text
+        return float(value)
     if isinstance(value, bool) or not isinstance(value, int | float):
         return None
     return float(value) if math.isfinite(value) else None

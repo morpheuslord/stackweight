@@ -209,6 +209,18 @@ def test_backups_inside_the_allowance_cost_nothing() -> None:
     assert derived.usage[db.address] == {BACKUP_KEY: 0.0}
 
 
+def test_settings_written_as_text_count_as_numbers() -> None:
+    def usage_of(days: object, gib: object) -> object:
+        db = resource(
+            "aws_db_instance.db", attrs={"allocated_storage": gib, "backup_retention_period": days}
+        )
+        given = {db.address: {CHANGED_KEY: 300 * GIB}}
+        return derive_usage(SimpleGraph([db]), given, UsageContext()).usage
+
+    assert usage_of("7", "100") == usage_of(7, 100)
+    assert usage_of("0", "100")["aws_db_instance.db"][BACKUP_KEY] == 0.0
+
+
 def test_assumed_derived_figures_mark_their_line_items(engine: EstimateEngine) -> None:
     group = resource(
         "aws_cloudwatch_log_group.api", attrs={"retention_in_days": 30}, region="ap-south-1"

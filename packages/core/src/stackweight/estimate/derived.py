@@ -69,7 +69,7 @@ from stackweight.models.resource import Resource
 from stackweight.models.values import Unknown
 from stackweight.pricing.edge import VIEWER_GEOGRAPHIES, edge_geography
 from stackweight.timeline.facts import BURSTABLE_AWS, UNLIMITED_AWS, BurstableSize
-from stackweight.units import HOURS_PER_MONTH
+from stackweight.units import HOURS_PER_MONTH, NUMBER_TEXT
 
 __all__ = [
     "BACKUP_KEY",
@@ -291,6 +291,9 @@ def derive_usage(
 
 
 def _number(value: object) -> float | None:
+    """Return a figure or a setting as a number; code may write it as text (``"7"``)."""
+    if isinstance(value, str) and NUMBER_TEXT.fullmatch(value):
+        return float(value)
     if isinstance(value, bool) or not isinstance(value, int | float):
         return None
     return float(value)

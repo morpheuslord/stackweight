@@ -31,7 +31,7 @@ from stackweight.pricing.lookup import find_price
 from stackweight.pricing.matcher import tiered_cost
 from stackweight.pricing.selector import PriceSelector
 from stackweight.pricing.source import PricePoint, PriceQuery, PriceSelection, PriceSource
-from stackweight.units import HOURS_PER_MONTH
+from stackweight.units import HOURS_PER_MONTH, NUMBER_TEXT
 
 __all__ = [
     "ComponentPlan",
@@ -420,15 +420,12 @@ def _again(kept: tuple[PricedComponent, bool], request: ComponentRequest) -> Pri
     )
 
 
-_NUMBER: Final = re.compile(r"[0-9]{1,15}([.][0-9]{1,15})?")
-
-
 def to_quantity(value: object) -> Decimal | None:
     """Return a CEL result as a non-negative finite ``Decimal``, or ``None`` when it is not one.
 
     A quantity read straight from the code can be a number written as text (``disk_size = "100"``).
     """
-    if isinstance(value, str) and _NUMBER.fullmatch(value):
+    if isinstance(value, str) and NUMBER_TEXT.fullmatch(value):
         value = float(value)
     if isinstance(value, bool) or not isinstance(value, int | float):
         return None

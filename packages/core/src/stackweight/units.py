@@ -16,6 +16,8 @@ from stackweight.errors import StackweightError
 
 HOURS_PER_MONTH: Final = 730
 SECONDS_PER_MONTH: Final = HOURS_PER_MONTH * 3600
+NUMBER_TEXT: Final = re.compile(r"[0-9]{1,15}([.][0-9]{1,15})?")
+"""A number that code writes as text, as in ``disk_size = "100"``."""
 
 type Every = Literal["second", "minute", "hour", "day", "month"]
 
