@@ -24,6 +24,8 @@ OFFICIAL = (
 _THEIR_OWN = (
     "/kubernetes/",
     "/kubernetes-sigs/",
+    "/kedacore/",
+    "/knative/",
     "/MicrosoftDocs/",
     "/hashicorp/terraform-provider-",
 )

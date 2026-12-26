@@ -45,16 +45,37 @@ K3S: Final = (
     "rancher/k3s:v1.34.3-k3s1"
     "@sha256:71abd3a56f57884c62732e0e0d87606052cb5f8555b7db7e8e33c04570b8175c"
 )
-IMAGES: Final = (
-    "rancher/mirrored-pause:3.6",
-    "rancher/mirrored-coredns-coredns:1.13.1",
-    "rancher/mirrored-metrics-server:v0.8.0",
-    "rancher/klipper-helm:v0.9.12-build20251215",
-    "rancher/mirrored-library-traefik:3.5.1",
-    "python:3.13-slim",
-)
-"""What k3s and the pods run. They are pulled by Docker and handed over as a file, as k3s documents
-for machines without internet access, so the cluster itself pulls nothing."""
+IMAGES: Final = {
+    "rancher/mirrored-pause:3.6": (
+        "sha256:74c4244427b7312c5b901fe0f67cbc53683d06f4f24c6faee65d4182bf0fa893"
+    ),
+    "rancher/mirrored-coredns-coredns:1.13.1": (
+        "sha256:9b9128672209474da07c91439bf15ed704ae05ad918dd6454e5b6ae14e35fee6"
+    ),
+    "rancher/mirrored-metrics-server:v0.8.0": (
+        "sha256:89258156d0e9af60403eafd44da9676fd66f600c7934d468ccc17e42b199aee2"
+    ),
+    "rancher/klipper-helm:v0.9.12-build20251215": (
+        "sha256:9fbadb1e55ea0030dacc82d7c8c744f350b4be82305df3757950348a25393533"
+    ),
+    "rancher/mirrored-library-traefik:3.5.1": (
+        "sha256:c56901603318ee375477ee5c3f50d175d3ec42dc102efc2f1158f0756ba4dffa"
+    ),
+    "python:3.13-slim": ("sha256:8ecf205d1da0963036b80808e1d91b2a92c6eb305ecf9e663b5b4934e33d0f1f"),
+}
+"""What k3s and the pods run, each with its digest. They are pulled by Docker and handed over as a
+file, as k3s documents for machines without internet access, so the cluster itself pulls nothing."""
+_CONTAINERD: Final = """imports = ["/etc/oom-score.toml"]
+{{ template "base" . }}
+"""
+"""k3s' template for containerd's settings, with one file more. https://docs.k3s.io/advanced"""
+_OOM_SCORE: Final = """version = 3
+[plugins.'io.containerd.cri.v1.runtime']
+  restrict_oom_score_adj = true
+"""
+"""containerd then never asks for a lower OOM score than its own. That is its documented setting for
+hosts that don't let a container lower it; such a pod only has less protection when memory runs out.
+https://github.com/containerd/containerd/blob/main/docs/cri/config.md"""
 CPU_MS: Final = 10
 LIMIT, REQUEST = 0.3, 0.2
 """CPUs a pod may use and asks for: eight of them fit beside k3s on three cores."""
@@ -211,10 +232,16 @@ class Cluster:
         """Start it and wait until the metrics server answers."""
         images = self.folder / "images"
         images.mkdir()
-        for image in IMAGES:
+        for image, digest in IMAGES.items():
             if _run_docker("image", "inspect", image).returncode:
-                docker("pull", "-q", image)
+                # Pulled by its digest, and named as the cluster asks for it.
+                exact = f"{image.partition(':')[0]}@{digest}"
+                docker("pull", "-q", exact)
+                docker("tag", exact, image)
         docker("save", "-o", str(images / "all.tar"), *IMAGES)
+        (self.folder / "containerd.tmpl").write_text(_CONTAINERD, encoding="utf-8")
+        (self.folder / "oom-score.toml").write_text(_OOM_SCORE, encoding="utf-8")
+        settings = "/var/lib/rancher/k3s/agent/etc/containerd/config-v3.toml.tmpl"
         group = [f"--cgroup-parent={self.parent}"] if self.parent is not None else []
         docker(
             "run", "-d", "--rm", *group, "--name", self.id,
@@ -225,6 +252,8 @@ class Cluster:
             # refuses below a container that has fewer.
             "--cpus=3",
             "-v", f"{images}:/var/lib/rancher/k3s/agent/images:ro",
+            "-v", f"{self.folder / 'containerd.tmpl'}:{settings}:ro",
+            "-v", f"{self.folder / 'oom-score.toml'}:/etc/oom-score.toml:ro",
             "-v", f"{PACKAGES}:/packages:ro", "-v", f"{HERE}:/srv:ro",
             K3S, "server", "--disable=servicelb", "--disable=local-storage",
             "--disable-cloud-controller",
@@ -290,9 +319,13 @@ class Cluster:
 
     def cpu_ms(self, name: str) -> float:
         """Return the CPU time that the pods of a Deployment have used, in milliseconds."""
+        return math.fsum(self.cpu_by_pod(name).values())
+
+    def cpu_by_pod(self, name: str) -> dict[str, float]:
+        """Return the same for each of its pods, by its ID."""
         pods = self.kubectl("-n", "shop", "get", "pods", "-l", f"app={name}", "-o",
                             "jsonpath={.items[*].metadata.uid}").split()  # fmt: skip
-        used = 0.0
+        used: dict[str, float] = {}
         for uid in pods:
             script = (
                 f"cat $(find /sys/fs/cgroup -path '*pod{uid}/cpuacct.usage' | head -1) 2>/dev/null"
@@ -300,7 +333,7 @@ class Cluster:
             )
             text = docker("exec", self.id, "sh", "-c", script)
             whole = text.startswith("usage_usec")
-            used += float(text.split()[1]) / 1000 if whole else float(text) / 1e6
+            used[uid] = float(text.split()[1]) / 1000 if whole else float(text) / 1e6
         return used
 
 
@@ -490,13 +523,22 @@ def measure(case: Case, cluster: Cluster, options: argparse.Namespace, watch: Wa
                                seed=seed, timeout=20, fresh=True))  # fmt: skip
 
     send(lambda _: 5.0, 5.0, 5, 1)
-    before = cluster.cpu_ms("web")
+    # What the pods use without a request, their probes included, is no part of a request's cost.
+    before, begun = cluster.cpu_ms("web"), time.monotonic()
+    time.sleep(10)
+    idle = (cluster.cpu_ms("web") - before) / (time.monotonic() - begun)
+    before, begun = cluster.cpu_ms("web"), time.monotonic()
     low = send(lambda _: 8.0, 8.0, 20, 2)
-    cost = (cluster.cpu_ms("web") - before) / max(low.sent, 1)
+    used = cluster.cpu_ms("web") - before - idle * (time.monotonic() - begun)
+    cost = used / max(low.sent, 1)
     wait = max(low.quantile(0.5) - 0.92 * cost, 0.1)
     ready_s = _starts(cluster)
     rate = USUAL_USE * 2 * REQUEST * 1000 / cost
     result = Result(case.name, rate, cost, wait, ready_s)
+    # Both say what will happen before the load is sent.
+    costs = (cost, wait)
+    result.simulated = [simulate(case, rate, costs, ready_s, seed) for seed in range(4)]
+    result.predicted = predict(case, definition(case, rate, costs, ready_s))
     for n in range(options.repeats):
         cluster.apply(parts[-1])
         # The autoscaler needs a first reading of both pods.
@@ -520,9 +562,6 @@ def measure(case: Case, cluster: Cluster, options: argparse.Namespace, watch: Wa
         cluster.kubectl("-n", "shop", "delete", "hpa", "web")
         cluster.kubectl("-n", "shop", "scale", "deployment/web", "--replicas=2")
         cluster.rolled_out("web")
-    costs = (cost, wait)
-    result.simulated = [simulate(case, rate, costs, ready_s, seed) for seed in range(4)]
-    result.predicted = predict(case, definition(case, rate, costs, ready_s))
     return result
 
 
@@ -550,8 +589,9 @@ def shares(cluster: Cluster, seconds: float) -> list[tuple[str, float, float]]:
     cluster.apply(_POD.format(name="next", replicas=1, port="", **fields))
     cluster.apply(_ROUTE)
     cluster.rolled_out("web", "next")
-    cluster.kubectl("-n", "kube-system", "rollout", "status", "deployment/traefik",
-                    "--timeout=180s")  # fmt: skip
+    # k3s installs it with a Job of its own, so at first there is no Deployment to wait for.
+    wait = "-n", "kube-system", "rollout", "status", "deployment/traefik", "--timeout=60s"
+    cluster.until(lambda: bool(cluster.kubectl(*wait)), 240)
     found = []
 
     def used(name: str) -> float:
@@ -569,7 +609,42 @@ def shares(cluster: Cluster, seconds: float) -> list[tuple[str, float, float]]:
         sample = asyncio.run(run(cluster.host, SERVICE_PORT, "/cpu", lambda _: 30.0, 30.0,
                                  seconds, skip=1, seed=6, fresh=fresh))  # fmt: skip
         found.append((f"{name}: average, ms", sample.mean, math.nan))
+    found += [joining(cluster, fresh) for fresh in (True, False)]
     return found
+
+
+def joining(cluster: Cluster, fresh: bool) -> tuple[str, float, float]:
+    """Let two pods join two others under load, and return the share of the work they get.
+
+    A Service picks a pod for each connection. With new connections every pod gets the same.
+    Connections that are kept stay with the pods they have, so there only those get to the new pods
+    that the client opens later, for as many requests at once as it never had before. How many
+    these are is chance, so nothing is expected.
+    """
+    cluster.kubectl("-n", "shop", "scale", "deployment/web", "--replicas=2")
+    cluster.rolled_out("web")
+    time.sleep(12)  # those that left have ended
+    first = set(cluster.cpu_by_pod("web"))
+    found: dict[str, dict[str, float]] = {}
+
+    def join() -> None:
+        time.sleep(10)
+        cluster.kubectl("-n", "shop", "scale", "deployment/web", "--replicas=4")
+        cluster.rolled_out("web")
+        time.sleep(3)
+        found["before"] = cluster.cpu_by_pod("web")
+
+    helper = threading.Thread(target=join)
+    helper.start()
+    asyncio.run(run(cluster.host, SERVICE_PORT, "/cpu", lambda _: 25.0, 25.0, 50, skip=1, seed=7,
+                    fresh=fresh))  # fmt: skip
+    after = cluster.cpu_by_pod("web")
+    helper.join()
+    used = {uid: ms - found["before"].get(uid, 0.0) for uid, ms in after.items()}
+    new = math.fsum(ms for uid, ms in used.items() if uid not in first)
+    how = "a connection for each request" if fresh else "connections that are kept"
+    name = f"Service, {how}: share of two pods that join two"
+    return name, new / math.fsum(used.values()), 0.5 if fresh else math.nan
 
 
 def _at(pods: Sequence[tuple[float, float]], t: float) -> float:

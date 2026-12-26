@@ -42,6 +42,7 @@ from stackweight.kubernetes.cloud import (
 )
 from stackweight.kubernetes.describe import CHART_TYPES, CUSTOM, WORKLOAD_TYPES
 from stackweight.kubernetes.karpenter import NODE_POOL, karpenter_groups, picks_nodes
+from stackweight.kubernetes.knative import KNATIVE, scaled
 from stackweight.kubernetes.links import KIND_TYPES, SCALER_TYPES, Item, link
 from stackweight.kubernetes.machine_groups import clusters_in
 from stackweight.kubernetes.pods import mappings
@@ -51,6 +52,7 @@ from stackweight.kubernetes.pools import (
     read_node_group,
     read_pool,
 )
+from stackweight.kubernetes.scalers import ROUTE
 from stackweight.kubernetes.scheduling import asks_virtual_node, fargate_profile
 from stackweight.kubernetes.serverless import pod_bill
 from stackweight.kubernetes.services import SELF_MANAGED
@@ -100,8 +102,10 @@ _COPIED: Final = (
     ("formula", "scaling_formula"),
 )
 """An autoscaler's attributes that its workload gets, and their names there."""
-_RESIZED: Final = (("update_mode", "resize_mode"), ("resizes", "resizes"))
+_RESIZED: Final = (("update_mode", "resize_mode"), ("policies", "resize_policies"))
 """The same for a VerticalPodAutoscaler."""
+_ROUTES: Final = ("kubernetes_interceptor_route", "kubernetes_http_scaled_object")
+"""Objects of KEDA's HTTP add-on that have the figures a ScaledObject goes by."""
 
 
 @dataclass(slots=True)
@@ -145,6 +149,11 @@ def _name(resource: Resource) -> tuple[str, str]:
     )
 
 
+def _number_of(value: object) -> float:
+    known = isinstance(value, int | float) and not isinstance(value, bool)
+    return float(value) if known else 0.0  # type: ignore[arg-type]
+
+
 class _Binder:
     def __init__(
         self,
@@ -173,6 +182,7 @@ class _Binder:
             self._karpenter(scope)
             self._facts(scope)
             self._scale(scope)
+            self._bounds(scope)
             self._fronts(scope)
             self._disks(scope)
             self._place(scope)
@@ -369,6 +379,8 @@ class _Binder:
             resizes = scaler.type == "kubernetes_vertical_pod_autoscaler"
             if scaler.type not in SCALER_TYPES and not resizes:
                 continue
+            if _value(scaler, "only_routes") is True:
+                continue  # a ScaledObject of its own names it and has the numbers of pods
             space, _ = _name(scaler)
             type_ = KIND_TYPES.get(str(_value(scaler, "target_kind")), "")
             target = by_name.get((type_, space, str(_value(scaler, "target"))))
@@ -388,7 +400,14 @@ class _Binder:
             for name, there in _RESIZED if resizes else _COPIED:
                 if name in scaler.attributes:
                     copied[there] = scaler.attributes[name]
+            routed = (
+                None if resizes else self._routed(copied.get("scaling_metrics"), space, by_name)
+            )
+            if routed is not None:
+                copied["scaling_metrics"] = _derived(routed)
+                copied["scaling_holds"] = _derived(True)
             self.out.resources[target] = with_attributes(workload, copied)
+        self._own_scaling(scope)
         for address in scope.members:
             rollout = self.out.resources[address]
             name = _value(rollout, "workload_ref")
@@ -396,6 +415,138 @@ class _Binder:
                 self._hand_over(
                     rollout, by_name.get(("kubernetes_deployment", _name(rollout)[0], name))
                 )
+
+    def _bounds(self, scope: _Scope) -> None:
+        """Note what of the cluster decides whether pods start, go first or stay where they are."""
+        members = [self.out.resources[a] for a in scope.members]
+        classes = {
+            _name(r)[1]: _value(r, "value")
+            for r in members
+            if r.type == "kubernetes_priority_class"
+        }
+        usual = next(
+            (_value(r, "value") for r in members
+             if r.type == "kubernetes_priority_class" and _value(r, "is_default") is True), 0.0
+        )  # fmt: skip
+        for resource in members:
+            if resource.type not in WORKLOAD_TYPES:
+                continue
+            named = _value(resource, "priority_class")
+            value = classes.get(named) if isinstance(named, str) else usual
+            if isinstance(named, str) and named.startswith("system-"):
+                value = 2_000_000_000.0
+            if isinstance(value, int | float) and value != 0:
+                self._add_to(resource.address, "priority", float(value))
+        for budget in members:
+            if budget.type != "kubernetes_pod_disruption_budget":
+                continue
+            for edge in self.out.edges + self.edges:
+                if edge.source == budget.address and edge.attribute == "selector":
+                    self._note_budget(budget, edge.target)
+        self._quota(members)
+
+    def _add_to(self, address: str, name: str, value: JSONValue) -> None:
+        found = self.out.resources[address]
+        self.out.resources[address] = with_attributes(found, {name: _derived(value)})
+
+    def _note_budget(self, budget: Resource, address: str) -> None:
+        """Mark a workload of which a PodDisruptionBudget lets no pod be moved."""
+        workload = self.out.resources.get(address)
+        if workload is None or workload.type not in WORKLOAD_TYPES:
+            return
+        most, least = _value(budget, "max_unavailable"), _value(budget, "min_available")
+        low = _value(workload, "min_replicas")
+        count = low if low is not None else _value(workload, "replicas")
+        whole = isinstance(least, int) and isinstance(count, int) and least >= count
+        if most in (0, "0", "0%") or least == "100%" or whole:
+            self._add_to(address, "unmoved_by", budget.address)
+
+    def _quota(self, members: list[Resource]) -> None:
+        """Give the workloads of a namespace with a quota the most pods that it lets start."""
+        for quota in members:
+            if quota.type != "kubernetes_resource_quota":
+                continue
+            space = _name(quota)[0]
+            pods = {
+                r.address: plain_attributes(self.out.resources[r.address].attributes)
+                for r in members
+                if r.type in WORKLOAD_TYPES and _name(r)[0] == space
+            }
+            for name, each in (
+                ("cpu", "pod_cpu_request"),
+                ("memory_gib", "pod_memory_request_gib"),
+                ("pods", None),
+            ):
+                limit = _value(quota, name)
+                if not isinstance(limit, int | float):
+                    continue
+                asks = {
+                    a: _number_of(found.get(each)) if each else 1.0 for a, found in pods.items()
+                }
+                least = {
+                    a: _number_of(found.get("min_replicas", found.get("replicas", 0)))
+                    for a, found in pods.items()
+                }
+                total = sum(asks[a] * least[a] for a in pods)
+                for address, found in pods.items():
+                    if "scaled_by" not in found or asks[address] <= 0:
+                        continue
+                    left = limit - total + asks[address] * least[address]
+                    room = max(int(left / asks[address] + 1e-9), 0)
+                    before = found.get("quota_pods")
+                    if not isinstance(before, int) or room < before:
+                        found["quota_pods"] = room
+                        self._add_to(address, "quota_pods", room)
+                        self._add_to(address, "quota_by", quota.address)
+
+    def _own_scaling(self, scope: _Scope) -> None:
+        """Mark what scales by its own object: Knative Services and KEDA's ScaledJobs.
+
+        A Knative Service gets the scaling its annotations and its cluster ask for.
+        """
+        members = [self.out.resources[a] for a in scope.members]
+        cluster = next((found for r in members if isinstance(
+            found := _value(r, "autoscaler"), Mapping)), {})  # fmt: skip
+        for service in members:
+            if service.type == "kubernetes_scaled_job":
+                own = {"scaled_by": _derived(service.address)}
+                self.out.resources[service.address] = with_attributes(service, own)
+            if service.type != KNATIVE:
+                continue
+            made = scaled(plain_attributes(service.attributes), cluster)
+            added = {
+                k: AttrValue(value=v, source=Source.CODE)
+                for k, v in made.items()
+                if not isinstance(v, Unknown)
+            }
+            added["scaled_by"] = _derived(service.address)
+            self.out.resources[service.address] = with_attributes(service, added)
+
+    def _routed(
+        self,
+        given: AttrValue | None,
+        space: str,
+        by_name: Mapping[tuple[str, str, str], str],
+    ) -> list[JSONValue] | None:
+        """Put the figures of the HTTP add-on's object in the place of the trigger that names it.
+
+        Returns:
+            The metrics, or None when no trigger names such an object of the stack.
+        """
+        metrics = mappings(plain_value(given)) if given is not None else []
+        out: list[JSONValue] = []
+        found = False
+        for metric in metrics:
+            name = metric.get(ROUTE)
+            held = next(
+                (a for t in _ROUTES if (a := by_name.get((t, space, str(name)))) is not None), None
+            )
+            if name is None or held is None:
+                out.append(dict(metric))
+                continue
+            found = True
+            out += [dict(m) for m in mappings(_value(self.out.resources[held], "metrics"))]
+        return out if found else None
 
     def _hand_over(self, rollout: Resource, deployment: str | None) -> None:
         """A Rollout that points at a Deployment runs its pods; the Deployment runs none."""

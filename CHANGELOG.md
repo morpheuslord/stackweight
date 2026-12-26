@@ -57,6 +57,20 @@ simulation of every request gives, and brings the result to pull requests and al
   and of functions, worker pools and App Engine. What can't be followed is named with its reason. See [the
   load model](https://morpheuslord.github.io/stackweight/reference/load-model/#autoscaling).
 - `use` as a metric to scale on: the fullest limit of a service bought in units, in percent.
+- KEDA's triggers have the figures KEDA itself takes where the code gives none, and count the messages that
+  consumers have taken where KEDA does (`scaleOnInFlight`, `queueLengthStrategy`, `lagStrategy`,
+  `excludeUnacknowledged`). Also read: `useCachedMetrics`, `paused-scale-in` and `paused-scale-out`, the range of
+  a Prometheus query, and the HTTP add-on's `InterceptorRoute`.
+- Knative Services scale as their autoscaler does it: by requests at once or a second, over a minute or in a
+  burst over six seconds, down to none, with the settings of the service and of `config-autoscaler`.
+- KEDA's `ScaledJob` starts a Job for so many messages at every look, with each of its strategies. The pods and
+  the messages that wait follow from how long the work takes.
+- Nodes of a cluster go as their autoscaler lets them: under half full for ten minutes and none right after some
+  were added, by the `auto_scaler_profile` of AKS or the command line of a cluster autoscaler; under Karpenter by
+  `consolidateAfter`, the policy and the budgets. Pause pods with a low priority give their place to others, a
+  ResourceQuota caps an autoscaler, the pods of a StatefulSet start one after the other, and a pod serves no sooner
+  than its probes ask. What keeps a node (a PodDisruptionBudget, `safe-to-evict`) and what the cloud decides itself
+  (node auto-provisioning, OpenShift's MachineAutoscaler) is named.
 - Ansible: `autoscaling_group`, `ec2_launch_template`, `autoscaling_policy`,
   `autoscaling_scheduled_action`, `cloudwatch_metric_alarm`, `azure_rm_virtualmachinescaleset`,
   `azure_rm_autoscale` and Google Cloud's instance template, group manager and autoscaler make

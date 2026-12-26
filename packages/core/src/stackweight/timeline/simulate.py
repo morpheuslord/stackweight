@@ -40,6 +40,7 @@ from stackweight.timeline.finer import (
     spread_out,
 )
 from stackweight.timeline.hits import halves_of
+from stackweight.timeline.jobs import JobStarter
 from stackweight.timeline.leaving import Leaving, blind, longer_than
 from stackweight.timeline.model import Growth, LoadModel, Pool
 from stackweight.timeline.nodes import ClusterNodes, Share
@@ -383,14 +384,16 @@ class _Simulation:
             if rule is not None and rule.moves and p not in self.node_pools:
                 start = min(max(pool.instances, rule.min), rule.max)
                 dispatch = pool.group.dispatch
-                scaler = Scaler(
+                kind = Scaler if rule.jobs is None else JobStarter
+                scaler = kind(
                     rule, pool.group.ready_after + _admitted(pool), start, hosts=hosts,
                     drain=dispatch.drain if dispatch is not None else 0.0,
                     agenda=timing.agenda(rule), repeats=timing.repeats,
-                    admits=_admitted(pool), phase=0.5,
+                    admits=_admitted(pool), phase=0.5, whole=rule.jobs is None,
                 )  # fmt: skip
                 self.scalers[p] = scaler
                 self.system.ready[p] = scaler.ready
+        self.starters = {p: s for p, s in self.scalers.items() if isinstance(s, JobStarter)}
         self.holding = {
             p for p, s in self.scalers.items() if s.rule.idle is not None and s.rule.idle.holds
         }
@@ -584,7 +587,7 @@ class _Simulation:
             if p in self.leaving and scaler.ready < self.fleet[p]:
                 self.left[p] = self.fleet[p] - scaler.ready
                 self.leaving[p].leave(now, self.left[p])
-            self.fleet[p] = scaler.ready
+            self.fleet[p] = scaler.serving if isinstance(scaler, JobStarter) else scaler.ready
         for p, (nodes, i) in self.node_pools.items():
             nodes.arrive(now + step / 2)
             system.ready[p] = float(nodes.ready[i])
@@ -684,6 +687,9 @@ class _Simulation:
         out = list(offered)
         self.failed.clear()
         for p, door in self.signals.doors.items():
+            if p in self.starters:
+                self._hand_to_jobs(p, door, offered, out, step)
+                continue
             if self.fleet[p] > 0 and self.system.factor[p] > 0:
                 if door:
                     for i, waiting in door.items():
@@ -702,6 +708,25 @@ class _Simulation:
                 else:
                     self.failed.add(i)
         return out
+
+    def _hand_to_jobs(
+        self, p: int, door: dict[int, float], offered: Sequence[float], out: list[float],
+        step: float,
+    ) -> None:  # fmt: skip
+        """Let Jobs take messages; what they finish is the work of the step, the rest waits."""
+        here, starter = self.signals.here[p], self.starters[p]
+        amounts = {i: door.get(i, 0.0) + offered[i] * step for i in here}
+        total = math.fsum(amounts.values())
+        shares = {i: n / total if total > 0 else 1 / len(here) for i, n in amounts.items()}
+        seconds = math.fsum(shares[i] * self.system.inside[i] for i in here) / 1000
+        coming = math.fsum(offered[i] for i in here) * step
+        done = starter.work(math.fsum(door.values()), coming, seconds, step)
+        left = 1 - starter.taken / total if total > 0 else 1.0
+        for i in here:
+            out[i] = done * shares[i] / step
+            door[i] = amounts[i] * left
+        self.fleet[p] = starter.serving
+        self.signals.inside[p] = starter.held
 
     def _down(self, now: float, pool: int, notices: float | None) -> bool:
         """Return whether callers have left a pool because no instance of it works.

@@ -419,13 +419,31 @@ spec:
 @pytest.mark.parametrize(
     ("trigger", "metric", "target"),
     [
-        ("aws-sqs-queue, metadata: {queueURL: https://sqs/x, queueLength: '20'}", "queue", 20),
-        ("azure-servicebus, metadata: {queueName: q, messageCount: '7'}", "queue", 7),
+        ("aws-sqs-queue, metadata: {queueURL: https://sqs/x, queueLength: '20'}", "backlog", 20),
+        ("azure-servicebus, metadata: {queueName: q, messageCount: '7'}", "backlog", 7),
         ("rabbitmq, metadata: {queueName: q, mode: QueueLength, value: '30'}", "queue", 30),
-        ("kafka, metadata: {topic: t, consumerGroup: g, lagThreshold: '50'}", "queue", 50),
+        ("kafka, metadata: {topic: t, consumerGroup: g, lagThreshold: '50'}", "backlog", 50),
         ("redis, metadata: {listName: l, listLength: '12'}", "queue", 12),
-        ("gcp-pubsub, metadata: {subscriptionName: s, value: '15'}", "queue", 15),
-        ("memory, metricType: Utilization, metadata: {value: '80'}", "memory", 80),
+        ("gcp-pubsub, metadata: {subscriptionName: s, value: '15'}", "backlog", 15),
+        (
+            "aws-sqs-queue, metadata: {queueURL: x, queueLength: '9', scaleOnInFlight: 'false'}",
+            "queue",
+            9,
+        ),
+        (
+            "rabbitmq, metadata: {host: 'http://mq:15672/v', queueName: q, mode: QueueLength, "
+            "value: '30'}",
+            "backlog",
+            30,
+        ),
+        ("rabbitmq, metadata: {queueName: q, mode: MessageRate, value: '30'}", "requests", 30),
+        ("nats-jetstream, metadata: {stream: s, consumer: c, lagStrategy: pending}", "queue", 10),
+        ("redis-streams, metadata: {stream: s, consumerGroup: g, lagCount: '8'}", "queue", 8),
+        (
+            "solace-event-queue, metadata: {queueName: q, messageReceiveRateTarget: '6'}",
+            "requests",
+            6,
+        ),
         (
             "prometheus, metadata: {query: 'sum(rate(http_requests_total[2m]))', threshold: '90'}",
             "requests",
@@ -458,9 +476,10 @@ def test_triggers_of_keda(tmp_path: Path, trigger: str, metric: str, target: flo
             "prometheus, metadata: {query: 'sum(cups_of_tea)', threshold: '9'}",
             "nothing in its name",
         ),
-        ("rabbitmq, metadata: {queueName: q, mode: MessageRate, value: '30'}", "rabbitmq"),
+        ("rabbitmq, metadata: {queueName: q, mode: DeliverGetRate, value: '30'}", "rabbitmq"),
+        ("redis-streams, metadata: {stream: s, consumerGroup: g}", "pendingEntriesCount"),
         ("mysql, metadata: {query: 'SELECT 1', queryValue: '4'}", "mysql"),
-        ("aws-sqs-queue, metadata: {queueURL: x}", "not known"),
+        ("solace-event-queue, metadata: {queueName: q}", "not known"),
         (
             "prometheus, metadata: {query: 'rate(requests{code=~\"5..\"}[1m])', threshold: '1'}",
             "failures",
@@ -471,6 +490,60 @@ def test_triggers_that_are_named(tmp_path: Path, trigger: str, why: str) -> None
     found = scaled(tmp_path, keda(f"    - {{type: {trigger}}}\n"))
     assert not found.acts
     assert why in found.unread[0].why
+
+
+@pytest.mark.parametrize(
+    ("trigger", "target"),
+    [
+        ("activemq", 10),
+        ("apache-kafka", 10),
+        ("artemis-queue", 10),
+        ("aws-sqs-queue", 5),
+        ("azure-eventhub", 64),
+        ("azure-queue", 5),
+        ("azure-servicebus", 5),
+        ("gcp-pubsub", 10),
+        ("ibmmq", 20),
+        ("kafka", 10),
+        ("nats-jetstream", 10),
+        ("nsq", 10),
+        ("pulsar", 10),
+        ("rabbitmq", 20),
+        ("redis", 5),
+        ("redis-streams", 5),
+        ("temporal", 5),
+    ],
+)
+def test_a_trigger_without_a_figure_has_the_one_of_keda(
+    tmp_path: Path, trigger: str, target: float
+) -> None:
+    """The defaults stand in the ``keda:"...default="`` tags of pkg/scalers/*_scaler.go."""
+    found = scaled(tmp_path, keda(f"    - {{type: {trigger}, metadata: {{queueName: q}}}}\n"))
+    assert found.target == target
+    assert found.metric in ("queue", "backlog")
+
+
+def test_cpu_alone_never_goes_to_zero(tmp_path: Path) -> None:
+    text = keda("    - {type: cpu, metricType: Utilization, metadata: {value: '70'}}\n")
+    found = scaled(tmp_path, text)
+    assert (found.min, found.idle, found.target) == (1, None, 70)
+    assert "KEDA refuses" in found.unread[0].why
+
+
+def test_cached_figures_and_ways_that_are_paused(tmp_path: Path) -> None:
+    text = keda("    - {type: kafka, useCachedMetrics: true, metadata: {topic: t}}\n")
+    text = text.replace(
+        "namespace: shop}",
+        "namespace: shop, annotations: {autoscaling.keda.sh/paused-scale-in: 'true'}}",
+    )
+    found = scaled(tmp_path, text)
+    assert (found.period, found.delay) == (30, 0)
+    assert (found.in_select, found.out_select) == ("off", "most")
+
+
+def test_a_query_is_the_average_of_its_range(tmp_path: Path) -> None:
+    trigger = "prometheus, metadata: {query: 'sum(rate(http_requests_total[2m]))', threshold: '9'}"
+    assert scaled(tmp_path, keda(f"    - {{type: {trigger}}}\n")).window == 120
 
 
 def test_keda_by_the_clock_beside_a_queue(tmp_path: Path) -> None:
@@ -567,7 +640,70 @@ spec:
     )
     assert (found.metric, found.target, found.max) == ("requests", 25, 15)
     assert found.idle is not None
-    assert (found.idle.after, found.idle.holds) == (120, True)
+    assert (found.idle.after, found.idle.holds, found.idle.poll) == (120, True, 0.2)
+    assert found.window == 60
+
+
+ROUTE = """
+apiVersion: http.keda.sh/v1beta1
+kind: InterceptorRoute
+metadata: {name: web, namespace: shop}
+spec:
+  target: {service: web, port: 80}
+  scalingMetric: {concurrency: {targetValue: 40}, requestRate: {targetValue: 25, window: 30s}}
+"""
+
+
+VPA = """---
+apiVersion: autoscaling.k8s.io/v1
+kind: VerticalPodAutoscaler
+metadata: {name: web, namespace: shop}
+spec:
+  targetRef: {apiVersion: apps/v1, kind: Deployment, name: web}
+"""
+
+
+@pytest.mark.parametrize(
+    ("more", "said"),
+    [
+        ("", "CPU and memory while it runs, each time with a new pod"),
+        ("  updatePolicy: {updateMode: InPlace}\n", "without a restart (mode InPlace)"),
+        ("  updatePolicy: {updateMode: 'Off'}\n", None),
+        (
+            "  resourcePolicy: {containerPolicies: [{containerName: web, mode: 'Off'}]}\n",
+            None,
+        ),
+        (
+            "  resourcePolicy: {containerPolicies: [{containerName: side, mode: 'Off'}]}\n",
+            "CPU and memory",
+        ),
+        (
+            "  resourcePolicy: {containerPolicies: [{containerName: '*', controlledResources: "
+            "[memory], maxAllowed: {memory: 2Gi}}]}\n",
+            "in memory while it runs, each time with a new pod in the place of the old one (mode "
+            "Recreate) (web up to 2 GiB)",
+        ),
+    ],
+)
+def test_what_a_vertical_autoscaler_would_change(
+    tmp_path: Path, more: str, said: str | None
+) -> None:
+    text = hpa("{type: Resource, resource: {name: cpu, target: {averageUtilization: 60}}}")
+    found = scaled(tmp_path, text + VPA + more)
+    whys = [u.why for u in found.unread if u.what == "a VerticalPodAutoscaler"]
+    assert len(whys) == int(said is not None)
+    assert said is None or said in whys[0]
+
+
+def test_the_http_add_on_with_a_route_of_its_own(tmp_path: Path) -> None:
+    trigger = "    - {type: external-push, metadata: {scalerAddress: x, interceptorRoute: web}}\n"
+    found = scaled(tmp_path, keda(trigger) + "---" + ROUTE)
+    assert [(r.metric, r.target, r.window) for r in found.rules] == [
+        ("requests", 25, 30), ("concurrency", 40, 0)
+    ]  # fmt: skip
+    assert found.idle is not None
+    assert found.idle.holds
+    assert found.unread == ()
 
 
 @pytest.mark.parametrize(
@@ -580,6 +716,10 @@ def test_durations_of_go(given: object, expected: float | None) -> None:
 
 def test_the_habits_of_a_node_autoscaler() -> None:
     profile = {"scan_interval": "20s", "scale_down_unneeded": "5m"}
-    assert _habits({"auto_scaler_profile": [profile]}, None) == (20, 300)
-    assert _habits({}, None) == (10, 600)
-    assert _habits({}, 30.0) == (10, 30), "a pool of Karpenter has its own"
+    found = _habits({"auto_scaler_profile": [profile]}, None)
+    assert (found.scan, found.keeps, found.pace) == (20, 300, 20)
+    usual = _habits({}, None)
+    assert (usual.scan, usual.keeps, usual.after_add, usual.threshold) == (10, 600, 600, 0.5)
+    told = {"scale-down-unneeded-time": "2m", "scale-down-utilization-threshold": "0.7"}
+    own = _habits({}, None, told)
+    assert (own.keeps, own.threshold, own.at_once(40)) == (120, 0.7, 1)

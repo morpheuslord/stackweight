@@ -181,6 +181,8 @@ _AZ_SCALE_REF: Final = f"{_AZURE}/templates/microsoft.insights/autoscalesettings
 _AZ_SNAT: Final = f"{_AZURE}/app-service/troubleshoot-intermittent-outbound-connection-errors"
 _COSMOS_COST: Final = f"{_AZURE}/cosmos-db/key-value-store-cost"
 _AZ_FUNC: Final = f"{_AZURE}/azure-functions/event-driven-scaling"
+_CA_FAQ: Final = "https://github.com/kubernetes/autoscaler/blob/master/cluster-autoscaler/FAQ.md"
+_KEDA_SPEC: Final = "https://github.com/kedacore/keda-docs/blob/main/content/docs/2.18/reference/scaledobject-spec.md"
 _ACA_SCALE: Final = f"{_AZURE}/container-apps/scale-app"
 _MIG_CPU: Final = f"{_GCP}/compute/docs/autoscaler/scaling-cpu"
 _RUN: Final = f"{_GCP}/run/docs/about-instance-autoscaling"
@@ -842,18 +844,56 @@ _ALL: Final[tuple[Fact, ...]] = (
         30,
         "s",
         "How often KEDA looks at a trigger while there are no pods",
-        _ACA_SCALE,
-        "the page gives KEDA's defaults for Container Apps",
-        _SCALING,
+        _KEDA_SPEC,
+        read=_SCALING,
+    ),
+    _doc(
+        "keda.http_stream_s",
+        0.2,
+        "s",
+        "How often KEDA's HTTP add-on tells KEDA whether requests wait",
+        "https://github.com/kedacore/http-add-on/blob/main/scaler/config.go",
+        read=_SCALING,
     ),
     _doc(
         "keda.cooldown_s",
         300,
         "s",
         "Time without work before the last pod goes",
-        _ACA_SCALE,
-        "the page gives KEDA's defaults for Container Apps",
-        _SCALING,
+        _KEDA_SPEC,
+        read=_SCALING,
+    ),
+    _doc(
+        "knative.tick_s",
+        2,
+        "s",
+        "How often Knative's autoscaler decides",
+        "https://github.com/knative/serving/blob/main/config/core/configmaps/autoscaler.yaml",
+        read=_SCALING,
+    ),
+    _doc(
+        "knative.window_s",
+        60,
+        "s",
+        "The time whose average it goes by",
+        "https://github.com/knative/serving/blob/main/config/core/configmaps/autoscaler.yaml",
+        read=_SCALING,
+    ),
+    _doc(
+        "knative.panic_window_s",
+        6,
+        "s",
+        "The same in a burst: when these ask for twice the pods there are",
+        "https://github.com/knative/serving/blob/main/config/core/configmaps/autoscaler.yaml",
+        read=_SCALING,
+    ),
+    _doc(
+        "knative.target",
+        70,
+        "%",
+        "Share of its target or of containerConcurrency that a pod gets on average",
+        "https://github.com/knative/serving/blob/main/config/core/configmaps/autoscaler.yaml",
+        read=_SCALING,
     ),
     _assumed(
         "pod.ready_s",
@@ -886,6 +926,40 @@ _ALL: Final[tuple[Fact, ...]] = (
         "s",
         "How long a node must be unneeded before it is removed",
         _AKS_CAS,
+    ),
+    _doc(
+        "cluster_autoscaler.after_add_s",
+        600,
+        "s",
+        "How long after nodes were added none is removed",
+        _CA_FAQ,
+        read=_SCALING,
+    ),
+    _doc(
+        "cluster_autoscaler.threshold",
+        50,
+        "%",
+        "Only nodes whose pods ask for less than this are removed",
+        _CA_FAQ,
+        "of the CPU or the memory, whichever is more",
+        _SCALING,
+    ),
+    _doc(
+        "karpenter.batch_s",
+        1,
+        "s",
+        "How long Karpenter waits for more pods before it starts nodes",
+        "https://github.com/kubernetes-sigs/karpenter/blob/main/pkg/operator/options/options.go",
+        read=_SCALING,
+    ),
+    _doc(
+        "karpenter.check_s",
+        15,
+        "s",
+        "How long it checks that a node isn't needed, after consolidateAfter",
+        "https://github.com/kubernetes-sigs/karpenter/blob/main/pkg/controllers/disruption/"
+        "consolidation.go",
+        read=_SCALING,
     ),
     # Azure
     _doc(

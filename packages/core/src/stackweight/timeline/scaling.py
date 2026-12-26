@@ -17,6 +17,7 @@ __all__ = [
     "NEVER",
     "Forecast",
     "Idle",
+    "Jobs",
     "Limit",
     "Plan",
     "Scaling",
@@ -163,6 +164,45 @@ class Forecast:
 
 
 @dataclass(frozen=True, slots=True)
+class Jobs:
+    """A pod for so many messages, which ends when they are done (KEDA's ScaledJob).
+
+    Attributes:
+        strategy: What is taken off the count that the messages ask for: ``default`` the Jobs that
+            run, ``accurate`` those that have not begun, ``custom`` figures of the code, and
+            ``eager`` fills up to the maximum.
+        deduction: For ``custom``: messages' worth of Jobs that are left out.
+        share: For ``custom``: the share of the running Jobs that is taken off.
+        each: Messages one Job takes.
+    """
+
+    strategy: Literal["default", "accurate", "custom", "eager"] = "default"
+    deduction: float = 0.0
+    share: float = 1.0
+    each: float = 1.0
+
+    def starts(self, wanted: float, running: float, pending: float, most: float) -> float:
+        """Return how many Jobs one look starts.
+
+        Args:
+            wanted: Jobs that the messages ask for, no more than ``most``.
+            running: Jobs that have not ended.
+            pending: Those of them that have not begun.
+            most: The most Jobs.
+        """
+        if self.strategy == "accurate":
+            over = wanted + running - pending > most
+            found = most - running if over else wanted - pending
+        elif self.strategy == "custom":
+            found = min(wanted - self.deduction - running * self.share, most)
+        elif self.strategy == "eager":
+            found = min(most - running - pending, wanted)
+        else:
+            found = wanted - running
+        return max(found, 0.0)
+
+
+@dataclass(frozen=True, slots=True)
 class Unread:
     """A part of the scaling that the code has and the simulation can't follow."""
 
@@ -242,6 +282,13 @@ class Scaling:
         at_once: All of ``max`` is there at any moment, and what is used of it, never less than
             ``min``, is what is paid for (Cosmos DB autoscale).
         peak_hour: Each hour costs what the most of it that ran within that hour cost.
+        window: Seconds that each reading is the average of, where that is longer than ``period``
+            (Knative looks every 2 seconds at the average of the last 60).
+        panic: The rule only counts once it asks for this many times the instances there are, and
+            then for ``panic_for`` seconds, in which nothing is removed (Knative's panic mode).
+        panic_for: See ``panic``.
+        one_by_one: A new instance only starts when the one before it serves (a StatefulSet).
+        jobs: The group's instances are Jobs, each started for messages and gone with them.
     """
 
     name: str
@@ -303,6 +350,12 @@ class Scaling:
         if self.target is not None or not self.steps:
             return self.target
         return self.steps[0].above if self.steps[0].above < float("inf") else None
+
+    window: float = 0.0
+    panic: float = 0.0
+    panic_for: float = 0.0
+    one_by_one: bool = False
+    jobs: Jobs | None = None
 
     @property
     def acts(self) -> bool:

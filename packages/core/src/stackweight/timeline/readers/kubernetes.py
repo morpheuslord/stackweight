@@ -9,14 +9,16 @@ from __future__ import annotations
 
 from collections.abc import Iterator, Mapping
 from dataclasses import replace
-from typing import Any, Final
+from typing import Any, Final, Literal
 
 from stackweight.kubernetes.metrics import follows
-from stackweight.kubernetes.pods import mappings
+from stackweight.kubernetes.pods import mapping, mappings
+from stackweight.kubernetes.scalers import EVERY_CONTAINER
 from stackweight.timeline.facts import value_of
 from stackweight.timeline.links import Links, at, number, text
+from stackweight.timeline.readers.knative import knative_scaling
 from stackweight.timeline.readers.parts import joined
-from stackweight.timeline.scaling import Idle, Limit, Plan, Scaling, Select, Unread
+from stackweight.timeline.scaling import Idle, Jobs, Limit, Plan, Scaling, Select, Unread
 from stackweight.timeline.schema import ScalingMetric
 
 __all__ = ["autoscaled", "hpa_defaults", "resized"]
@@ -133,17 +135,54 @@ def _idle(
         )
     if low > 0 and number(attrs.get("idle_replicas")) != 0:
         return None
+    metrics = mappings(attrs.get("scaling_metrics"))
+    if metrics and all(_of_pods(m) for m in metrics):
+        return None  # KEDA's CPU and memory triggers can't start a first pod
     wait, poll = number(attrs.get("scaling_cooldown")), number(attrs.get("scaling_poll"))
-    main = next((m for m in mappings(attrs.get("scaling_metrics")) if "activation" in m), {})
+    main = next((m for m in metrics if "activation" in m), {})
     factor = 1.0
     if first is not None and first.target and number(main.get("value")):
         factor = first.target / (number(main.get("value")) or 1.0)
+    # The add-on tells KEDA of the first request; nobody has to look.
+    looks = value_of("keda.http_stream_s") if holds else value_of("keda.poll_s")
     return Idle(
         after=wait if wait is not None else value_of("keda.cooldown_s"),
         wakes_at=(number(main.get("activation")) or 0.0) * factor,
-        poll=poll if poll is not None else value_of("keda.poll_s"),
+        poll=poll if poll is not None and not holds else looks,
         holds=holds,
     )
+
+
+def _of_pods(metric: Mapping[str, Any]) -> bool:
+    return str(metric.get("kind")).startswith(("cpu", "memory"))
+
+
+def _resized_in(attrs: Mapping[str, Any]) -> tuple[list[str], str]:
+    """Return what a VerticalPodAutoscaler changes in a pod's containers, and within what sizes."""
+    policies = {str(p.get("container")): p for p in mappings(attrs.get("resize_policies"))}
+    names = [str(c.get("name")) for c in mappings(attrs.get("containers"))] or [EVERY_CONTAINER]
+    usual: Mapping[str, Any] = policies.get(EVERY_CONTAINER, {"resizes": ["cpu", "memory"]})
+    kinds: set[str] = set()
+    sizes: list[str] = []
+    for name in names:
+        policy = policies.get(name, usual)
+        own = [str(v) for v in policy.get("resizes") or []]
+        kinds.update(own)
+        for kind in own:
+            low, high = number(at(policy, "least", kind)), number(at(policy, "most", kind))
+            unit = "CPU" if kind == "cpu" else "GiB"
+            if high is not None:
+                bounds = f"{low:g} to {high:g}" if low is not None else f"up to {high:g}"
+                sizes.append(f"{name} {bounds} {unit}")
+    return sorted(kinds), f" ({', '.join(sizes)})" if sizes else ""
+
+
+_WHEN: Final[Mapping[str, str]] = {
+    "Initial": "when a pod starts",
+    "InPlace": "while it runs, without a restart",
+    "InPlaceOrRecreate": "while it runs, with a new pod where that doesn't work",
+}
+"""When a VerticalPodAutoscaler applies a new size; other modes evict the pod for it."""
 
 
 def resized(attrs: Mapping[str, Any]) -> Iterator[Unread]:
@@ -151,22 +190,22 @@ def resized(attrs: Mapping[str, Any]) -> Iterator[Unread]:
     source = text(attrs.get("resized_by"))
     if source is None:
         return
-    mode = text(attrs.get("resize_mode")) or "Auto"
-    kinds = [str(v) for v in attrs.get("resizes") or []]
+    mode = text(attrs.get("resize_mode")) or "Recreate"
+    kinds, within = _resized_in(attrs)
     if mode == "Off" or not kinds:
         return  # it only recommends
-    when = "when a pod starts" if mode == "Initial" else "while it runs"
+    when = _WHEN.get(mode, "while it runs, each time with a new pod in the place of the old one")
     names = " and ".join("CPU" if k == "cpu" else k for k in kinds)
     yield Unread(
         "a VerticalPodAutoscaler",
-        f"it changes what the pods ask for in {names} {when} (mode {mode}); the pods here keep "
-        "the size of the code",
+        f"it changes what the pods ask for in {names} {when} (mode {mode}){within}, from what "
+        "they used over days; the pods here keep the size of the code",
         source,
     )
     scaled = {
         "cpu" if str(m.get("kind")).startswith("cpu") else "memory"
         for m in mappings(attrs.get("scaling_metrics"))
-        if str(m.get("kind")).startswith(("cpu", "memory"))
+        if _of_pods(m)
     }
     both = sorted(scaled & set(kinds))
     if both and "scaled_by" in attrs:
@@ -185,6 +224,10 @@ def autoscaled(address: str, links: Links) -> Scaling | None:
     high = number(attrs.get("max_replicas"))
     if "scaled_by" not in attrs:
         return None
+    if "scaling_jobs" in attrs:
+        return _jobs(attrs, list(resized(attrs)))
+    if "scaling_knative" in attrs:
+        return knative_scaling(attrs, list(resized(attrs)))
     source = text(attrs.get("scaled_by"))
     fewest = number(attrs.get("min_replicas"))
     unread: list[Unread] = list(resized(attrs))
@@ -195,11 +238,16 @@ def autoscaled(address: str, links: Links) -> Scaling | None:
         return joined(replace(hpa_defaults(count, count), source=source), (), (), unread)
     low = max(fewest if fewest is not None else 1.0, 0.0)
     keda = _is(links, source, _KEDA) or (source or "").startswith(_KEDA)
-    base = replace(hpa_defaults(max(low, 1.0), high), source=source)
+    base = replace(
+        hpa_defaults(max(low, 1.0), high),
+        source=source,
+        one_by_one=attrs.get("one_by_one") is True,
+    )
     if keda:
         base = replace(base, name="KEDA")
     # The add-on's own proxy keeps requests until a pod is there; a Service just refuses them.
-    holds = _is(links, source, ("kubernetes_http_scaled_object",))
+    holds = attrs.get("scaling_holds") is True
+    holds = holds or _is(links, source, ("kubernetes_http_scaled_object",))
     base = _behaves(base, attrs.get("scaling_behavior"))
     rivals = attrs.get("scaled_by_all")
     if isinstance(rivals, list) and len(rivals) > 1:
@@ -213,16 +261,88 @@ def autoscaled(address: str, links: Links) -> Scaling | None:
             plans.append(found)
         else:
             unread.append(found)
+    room = number(attrs.get("quota_pods"))
+    if room is not None and room < high:
+        why = (
+            f"{text(attrs.get('quota_by'))} lets {room:g} pods of it start while the others of its "
+            f"namespace have their fewest; the autoscaler may ask for {high:g}"
+        )
+        unread.append(Unread("the last pods of the autoscaler", why, source))
+        high = max(room, low, 1.0)
+        base = replace(base, max=high)
     if high < low:
         unread.append(
             Unread("the pod autoscaler", "its most pods are fewer than its fewest", source)
         )
         return joined(replace(base, max=base.min), (), (), unread)
     rules = _rules(base, attrs, unread, keda=keda)
+    if keda and low <= 0 and rules and all(r.metric in ("cpu", "memory") for r in rules):
+        why = (
+            "it has only CPU or memory triggers and may go to zero pods, which KEDA refuses; one "
+            "pod is taken as the fewest (minReplicaCount: 1)"
+        )
+        unread.append(Unread("the way to zero pods", why, source))
     idle = _idle(attrs, low, rules[0] if rules else None, keda=keda, holds=holds)
     if high <= base.min and idle is None and not plans:
         return None if len(unread) == 0 else joined(base, (), (), unread)
     return joined(replace(base, idle=idle), rules, plans, unread)
+
+
+def _jobs(attrs: Mapping[str, Any], unread: list[Unread]) -> Scaling | None:
+    """Return how KEDA starts Jobs for messages."""
+    source, given = text(attrs.get("scaled_by")), mapping(attrs.get("scaling_jobs"))
+    low, high = number(attrs.get("min_replicas")), number(attrs.get("max_replicas"))
+    if low is None or high is None:
+        why = "its fewest or its most Jobs are not known"
+        return joined(Scaling("KEDA jobs", 1, 1, source=source), (), (),
+                      [*unread, Unread("the scaling of Jobs", why, source)])  # fmt: skip
+    poll = number(attrs.get("scaling_poll"))
+    base = Scaling(
+        name="KEDA jobs",
+        min=min(low, high),
+        max=high,
+        period=poll if poll is not None else value_of("keda.poll_s"),
+        facts=("keda.poll_s",) if poll is None else (),
+        source=source,
+        whole_group=True,
+    )
+    rules: list[Scaling] = []
+    for metric in mappings(attrs.get("scaling_metrics")):
+        found = follows(metric, attrs)
+        name = str(metric.get("name") or metric.get("kind"))
+        if isinstance(found, str):
+            unread.append(Unread("a trigger of the Jobs", found, source))
+        elif found.metric not in ("queue", "backlog"):
+            why = f"{name} doesn't count messages, and a Job here is started for messages"
+            unread.append(Unread("a trigger of the Jobs", why, source))
+        elif rules:
+            why = f"{name} is beside another one, and the load has one queue for them"
+            unread.append(Unread("a trigger of the Jobs", why, source))
+        else:
+            wakes = number(metric.get("activation")) or 0.0
+            strategy = _STRATEGIES.get(str(given.get("strategy")), "default")
+            running = number(given.get("running_share"))
+            if strategy == "custom" and running is None:
+                strategy = "default"  # as KEDA does without a percentage that it can read
+            jobs = Jobs(
+                strategy,
+                number(given.get("deduction")) or 0.0,
+                running if running is not None else 1.0,
+                max(found.target, 1.0),
+            )
+            idle = Idle(0.0, wakes, base.period, holds=True)
+            rules.append(replace(base, metric=found.metric, target=found.target, jobs=jobs,
+                                 idle=idle, measures=name))  # fmt: skip
+    found_all = joined(base, rules, (), unread)
+    return replace(found_all, idle=rules[0].idle) if found_all and rules else found_all
+
+
+_STRATEGIES: Final[Mapping[str, Literal["default", "accurate", "custom", "eager"]]] = {
+    "default": "default",
+    "accurate": "accurate",
+    "custom": "custom",
+    "eager": "eager",
+}
 
 
 def _is(links: Links, address: str | None, kinds: tuple[str, ...]) -> bool:
@@ -254,15 +374,23 @@ def _rules(
             continue
         if found.note is not None:
             unread.append(Unread("a metric of the pod autoscaler", found.note, source))
+        window = number(metric.get("window")) or found.window
+        # A cached figure is as old as KEDA's last look.
+        poll = number(attrs.get("scaling_poll")) or value_of("keda.poll_s")
+        cached = metric.get("cached") is True
         rules.append(
             replace(
                 base,
+                period=max(base.period, poll) if cached else base.period,
+                window=window,
                 metric=found.metric,
                 target=found.target,
                 whole_group=found.group,
                 measures=str(metric.get("name") or metric.get("kind")),
                 # The length of a queue is asked for when the autoscaler looks, not kept.
-                delay=0.0 if found.metric == "queue" and keda else _age(found.metric, base),
+                delay=0.0
+                if keda and found.metric in ("queue", "backlog")
+                else _age(found.metric, base),
             )
         )
     place = {name: n for n, name in enumerate(_FIRST)}

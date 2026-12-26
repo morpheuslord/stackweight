@@ -129,10 +129,11 @@ and a Service with connections that are kept and with new ones.
 PYTHONPATH=../../packages/core/tests uv run python cluster.py --json cluster.json
 ```
 
-It needs a Docker that runs privileged containers and may lower the OOM score of a process: `runc`
-does that for the first container of every pod. Where the machine doesn't allow it, the pods stay in
-`ContainerCreating` and the tool stops with "the cluster does not become ready". The machine itself
-is not changed: the kubelet makes its control groups below those of its own container.
+It needs a Docker that runs privileged containers. A container in a container may often not lower its OOM
+score, which the kubelet asks for with the first container of every pod, so containerd is told not to try
+(`restrict_oom_score_adj`). The machine itself is not changed: the kubelet makes its control groups below
+those of its own container. The workflow "Real cluster" does the same on a runner of GitHub, when it is
+started by hand, and keeps the tables as an artifact.
 
 ## Against a simulator
 

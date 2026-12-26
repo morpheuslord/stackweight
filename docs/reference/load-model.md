@@ -548,8 +548,27 @@ Disks that grow by themselves cost what they have grown to. An RDS instance with
 10 GiB or a tenth more whenever a tenth or less is free, and MSK brokers whenever their use
 reaches the target of their policy. Give `stored_bytes` under `usage`, for MSK that of all brokers together.
 
-A PodDisruptionBudget and a Deployment's rollout settings don't limit an autoscaler, so they change
-nothing here.
+#### In a Kubernetes cluster
+
+The same workload scales the same on EKS, AKS, GKE and a cluster of your own; only its nodes differ.
+
+| In the code | What the load does with it |
+| --- | --- |
+| Knative Service | Its autoscaler looks every 2 s at the requests at once (or a second) of the last 60 s, and of the last 6 s in a burst. The last pod goes after a minute without requests |
+| KEDA `ScaledJob` | At every look one Job for so many messages, by its strategy. A Job ends when its messages are done, and is paid for until then |
+| StatefulSet | One pod starts after the other, unless `podManagementPolicy` is `Parallel` |
+| Startup and readiness probes | A new pod serves no sooner than their `initialDelaySeconds` |
+| ResourceQuota | Pods over it never start: it caps the autoscaler's maximum, and the gap names it |
+| PriorityClass | Pods with a higher priority take the place of others. So pause pods with a low one give their room at once, and a node starts for them |
+| Cluster autoscaler | A node goes when it is less than half full for 10 minutes, one at a look, and none for 10 minutes after nodes were added. The `auto_scaler_profile` of AKS and the command line of an autoscaler in the stack change these figures |
+| Karpenter's NodePool | A look about every second for pods, every 15 s for nodes to take away. `consolidateAfter` (0 s when it isn't set), `WhenEmpty` and budgets without a schedule (10% at once when there are none) count |
+
+A cluster autoscaler looks at each node. Here a pool goes by how full its nodes are on average, so in truth
+one more may go where pods lie unevenly. A
+PodDisruptionBudget doesn't limit an autoscaler of pods. One that lets no pod be moved, or a pod marked as
+`safe-to-evict: "false"`, keeps nodes that would go; the gaps name it. They also name what a VerticalPodAutoscaler
+changes, node pools that AKS or GKE make themselves, a MachineAutoscaler of OpenShift, and GKE's profile
+`OPTIMIZE_UTILIZATION`, for which Google publishes no times.
 
 When instances join a group that has a backlog, every one gets as many of the new requests, but
 requests that already wait stay where they are, as behind a load balancer. So the first ones stay
@@ -802,7 +821,9 @@ result lists the ones it used under `assumptions`.
 | `clb.least_requests` | Classic load balancer: HTTP requests go to the instance with fewest, connections go round | 1 instance | [documented](https://docs.aws.amazon.com/elasticloadbalancing/latest/userguide/how-elastic-load-balancing-works.html), read 2026-12-26 |
 | `client.session_s` | Time a client keeps coming, when it stays with one instance | 600 s | assumed. depends on the application; set sticky under balancing |
 | `client.timeout_s` | How long a client waits when clients.timeout is unset | 60 s | [assumed](https://docs.aws.amazon.com/elasticloadbalancing/latest/application/application-load-balancers.html), read 2026-12-25. the idle timeout of an application load balancer |
+| `cluster_autoscaler.after_add_s` | How long after nodes were added none is removed | 600 s | [documented](https://github.com/kubernetes/autoscaler/blob/master/cluster-autoscaler/FAQ.md), read 2026-12-26 |
 | `cluster_autoscaler.scan_s` | How often it looks for pods without a node | 10 s | [documented](https://docs.aws.amazon.com/eks/latest/best-practices/cas.html), read 2026-12-25 |
+| `cluster_autoscaler.threshold` | Only nodes whose pods ask for less than this are removed | 50 % | [documented](https://github.com/kubernetes/autoscaler/blob/master/cluster-autoscaler/FAQ.md), read 2026-12-26. of the CPU or the memory, whichever is more |
 | `cluster_autoscaler.unneeded_s` | How long a node must be unneeded before it is removed | 600 s | [documented](https://learn.microsoft.com/en-us/azure/aks/cluster-autoscaler), read 2026-12-25 |
 | `container.cpu_period_ms` | Time in which a container may use its CPU limit before it is paused | 100 ms | [documented](https://docs.kernel.org/6.16/scheduler/sched-bwc.html), read 2026-12-25. the Linux kernel's default period |
 | `container.machine_vcpus` | CPUs of the machine under a container with a CPU limit | 4 vCPUs | assumed. small machines for containers have 2 to 8; twice the limit when that is more |
@@ -872,8 +893,11 @@ result lists the ones it used under `assumptions`.
 | `hpa.tolerance` | Difference from the target it ignores | 0.1 share | [documented](https://kubernetes.io/docs/concepts/workloads/autoscaling/horizontal-pod-autoscale/), read 2026-12-25 |
 | `ingress.replicas` | Pods of the ingress controller | 2 pods | assumed. the stack's code doesn't show them; set balancers under balancing |
 | `ingress_nginx.round_robin` | ingress-nginx: round robin unless set to ewma | 1 turn each | [documented](https://github.com/kubernetes/ingress-nginx/blob/main/docs/user-guide/nginx-configuration/configmap.md), read 2026-12-26 |
-| `keda.cooldown_s` | Time without work before the last pod goes | 300 s | [documented](https://learn.microsoft.com/en-us/azure/container-apps/scale-app), read 2026-12-26. the page gives KEDA's defaults for Container Apps |
-| `keda.poll_s` | How often KEDA looks at a trigger while there are no pods | 30 s | [documented](https://learn.microsoft.com/en-us/azure/container-apps/scale-app), read 2026-12-26. the page gives KEDA's defaults for Container Apps |
+| `karpenter.batch_s` | How long Karpenter waits for more pods before it starts nodes | 1 s | [documented](https://github.com/kubernetes-sigs/karpenter/blob/main/pkg/operator/options/options.go), read 2026-12-26 |
+| `karpenter.check_s` | How long it checks that a node isn't needed, after consolidateAfter | 15 s | [documented](https://github.com/kubernetes-sigs/karpenter/blob/main/pkg/controllers/disruption/consolidation.go), read 2026-12-26 |
+| `keda.cooldown_s` | Time without work before the last pod goes | 300 s | [documented](https://github.com/kedacore/keda-docs/blob/main/content/docs/2.18/reference/scaledobject-spec.md), read 2026-12-26 |
+| `keda.http_stream_s` | How often KEDA's HTTP add-on tells KEDA whether requests wait | 0.2 s | [documented](https://github.com/kedacore/http-add-on/blob/main/scaler/config.go), read 2026-12-26 |
+| `keda.poll_s` | How often KEDA looks at a trigger while there are no pods | 30 s | [documented](https://github.com/kedacore/keda-docs/blob/main/content/docs/2.18/reference/scaledobject-spec.md), read 2026-12-26 |
 | `keyspaces.on_demand_growth` | How far over its last peak an on-demand Keyspaces table can go at once | 2 x previous peak | [documented](https://docs.aws.amazon.com/keyspaces/latest/devguide/ReadWriteCapacityMode.OnDemand.html), read 2026-12-26 |
 | `keyspaces.on_demand_reads` | First throughput of an on-demand Keyspaces table | 12000 reads/s | [documented](https://docs.aws.amazon.com/keyspaces/latest/devguide/ReadWriteCapacityMode.OnDemand.html), read 2026-12-26 |
 | `keyspaces.on_demand_window_s` | Time before a new peak of a Keyspaces table counts as the previous one | 1800 s | [documented](https://docs.aws.amazon.com/keyspaces/latest/devguide/ReadWriteCapacityMode.OnDemand.html), read 2026-12-26 |
@@ -885,6 +909,10 @@ result lists the ones it used under `assumptions`.
 | `kinesis.on_demand_quota_large` | The same in N. Virginia, Oregon and Ireland | 10000 MB/s | [documented](https://docs.aws.amazon.com/streams/latest/dev/service-sizes-and-limits.html), read 2026-12-26 |
 | `kinesis.on_demand_window_s` | Time until a new highest load counts: the load may double within it | 900 s | [documented](https://docs.aws.amazon.com/streams/latest/dev/how-do-i-size-a-stream.html), read 2026-12-26 |
 | `kinesis.shard_records` | Records a shard takes beside its 1 MB/s; small records reach this first | 1000 records/s per MB/s | [documented](https://docs.aws.amazon.com/streams/latest/dev/service-sizes-and-limits.html), read 2026-12-26. given for one shard; a stream on demand is made of the same shards |
+| `knative.panic_window_s` | The same in a burst: when these ask for twice the pods there are | 6 s | [documented](https://github.com/knative/serving/blob/main/config/core/configmaps/autoscaler.yaml), read 2026-12-26 |
+| `knative.target` | Share of its target or of containerConcurrency that a pod gets on average | 70 % | [documented](https://github.com/knative/serving/blob/main/config/core/configmaps/autoscaler.yaml), read 2026-12-26 |
+| `knative.tick_s` | How often Knative's autoscaler decides | 2 s | [documented](https://github.com/knative/serving/blob/main/config/core/configmaps/autoscaler.yaml), read 2026-12-26 |
+| `knative.window_s` | The time whose average it goes by | 60 s | [documented](https://github.com/knative/serving/blob/main/config/core/configmaps/autoscaler.yaml), read 2026-12-26 |
 | `kube_proxy.affinity_s` | Time a client stays with ClientIP affinity | 10800 s | [assumed](https://kubernetes.io/docs/reference/networking/virtual-ips/), read 2026-12-25. the default of the Service API |
 | `kube_proxy.random` | A Service picks a pod at random for each connection | 1 pod | [documented](https://kubernetes.io/docs/reference/networking/virtual-ips/), read 2026-12-26 |
 | `lambda.account_concurrency` | Function runs at once in an account and region, by default | 1000 requests at once | [documented](https://docs.aws.amazon.com/lambda/latest/dg/lambda-concurrency.html), read 2026-12-25 |

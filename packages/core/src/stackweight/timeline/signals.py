@@ -72,6 +72,7 @@ class Signals:
 
     Attributes:
         owed: Events that a function could not start yet, by action.
+        inside: Messages that the Jobs of a group have taken.
         doors: What waits for the first instance of a group, by group and action.
         here: The actions that each group handles.
     """
@@ -90,6 +91,7 @@ class Signals:
             for p, pool in enumerate(model.pools)
             if self.here[p] and pool.group.elastic is None
         }
+        self.inside: dict[int, float] = {}
         self.callers = [_callers(model, p) for p in range(len(model.pools))]
 
     def of(
@@ -104,8 +106,13 @@ class Signals:
             outcome: What the last step served.
             offered: What came in it, a second, by action.
         """
+        if rule.jobs is not None:  # the messages that no Job has taken yet
+            return sum(self.doors.get(p, {}).values())
         value = self._each(p, rule, counted, outcome, offered)
-        return value if value is None or not rule.whole_group else value * self.system.ready[p]
+        if value is None or not rule.whole_group:
+            return value
+        there = self.system.ready[p]
+        return value * (there if there > 0 else 1.0)
 
     def _each(
         self, p: int, rule: Scaling, counted: float, outcome: Outcome, offered: Sequence[float]
@@ -124,12 +131,15 @@ class Signals:
                 return self._requests(p, offered) / max(system.ready[p], 1e-9) / rule.rated * 100
             used = self._share_of_cpu(p, counted)
             return None if used is None else used * 100 / rule.rated_cpu * 100
-        ready = max(system.ready[p], 1e-9)
+        # What waits for a first instance is counted as if there were one.
+        ready = system.ready[p] if system.ready[p] > 0 else 1.0
         if name == "requests":  # each gets as many, whether or not its figures count
             return self._requests(p, offered) / ready
         if name == "concurrency":
-            inside = (outcome.served[i] * system.inside[i] / 1000 for i in self.here[p])
-            return sum(inside) / ready
+            inside = sum(outcome.served[i] * system.inside[i] / 1000 for i in self.here[p])
+            # Requests that have come and wait for a place are there as well as those at work.
+            limited = self.model.pools[p].workers is not None or system.ready[p] <= 0
+            return max(inside, self.waiting(p) if limited else 0.0) / ready
         if name.startswith("response_time"):
             return self._response(p, name, outcome)
         if moved := self.model.pools[p].network.get(name):
@@ -268,6 +278,8 @@ class Signals:
         if elastic is not None and elastic.kind == "function":
             return sum(self.owed[i] for i in self.here[p])
         outside = sum(self.doors[p].values()) if self.doors.get(p) else 0.0
+        if p in self.inside:
+            return outside + self.inside[p]
         if pool.workers is not None:
             return outside + system.crowd[p] * system.ready[p]
         inside = max((system.level[s] for s in pool.stations), default=0.0)

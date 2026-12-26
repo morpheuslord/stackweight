@@ -267,8 +267,8 @@ def test_a_web_app_runs_on_the_instances_of_its_plan(plan: str, app: str, size: 
         uses={SETTING: (plan, "target_resource_id"), app: (plan, "service_plan_id")},
         **cores(app, 1),
     )  # fmt: skip
-    # 300 times 10 ms are three CPUs: four instances are 75% busy, five 60%. When the fifth has come,
-    # the last five minutes still hold some at 75%, and their average is over 70% once more.
+    # 300 times 10 ms are three CPUs: four instances are 75% busy, five 60%. When the fifth has
+    # come, the last five minutes still hold some at 75%, so their average is over 70% once more.
     assert found.ends(app)[:2] == (1, 6)
     average = sum(found.serving(app)) / 180
     assert found.averages.counts[plan] == pytest.approx(average, rel=0.05)

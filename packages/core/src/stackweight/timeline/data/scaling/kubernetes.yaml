@@ -1,0 +1,112 @@
+- type: kubernetes_knative_service
+  what: pods, by requests
+  state: followed
+  why: every two seconds by the requests of the last minute, or of six seconds in a burst; none after a minute without any
+  source: https://github.com/knative/serving/blob/main/pkg/autoscaler/scaling/autoscaler.go
+  read: 2026-12-26
+- type: kubernetes_scaled_job
+  what: Jobs for messages
+  state: followed
+  why: at every look one Job for so many messages, by its strategy; a Job ends with its messages
+  source: https://github.com/kedacore/keda/blob/main/pkg/scaling/executor/scale_jobs.go
+  read: 2026-12-26
+- type: kubernetes_deployment
+  what: pods, by an autoscaler
+  state: followed
+  by: [kubernetes_horizontal_pod_autoscaler, kubernetes_scaled_object, kubernetes_http_scaled_object]
+  why: every metric, the behavior and the default times of the controller, the same on every provider
+  source: https://kubernetes.io/docs/tasks/run-application/horizontal-pod-autoscale/
+  read: 2026-12-26
+- type: kubernetes_stateful_set
+  what: pods, by an autoscaler
+  state: followed
+  by: [kubernetes_horizontal_pod_autoscaler, kubernetes_scaled_object, kubernetes_http_scaled_object]
+  why: as for a Deployment, but one pod starts after the other unless podManagementPolicy is Parallel
+  source: https://kubernetes.io/docs/concepts/workloads/controllers/statefulset/
+  read: 2026-12-26
+- type: kubernetes_replica_set
+  what: pods, by an autoscaler
+  state: followed
+  by: [kubernetes_horizontal_pod_autoscaler, kubernetes_scaled_object, kubernetes_http_scaled_object]
+  why: as for a Deployment
+  source: https://kubernetes.io/docs/tasks/run-application/horizontal-pod-autoscale/
+  read: 2026-12-26
+- type: kubernetes_rollout
+  what: pods, by an autoscaler
+  state: followed
+  by: [kubernetes_horizontal_pod_autoscaler, kubernetes_scaled_object, kubernetes_http_scaled_object]
+  why: as for a Deployment; Argo's Rollout has the same scale subresource
+  source: https://github.com/argoproj/argo-rollouts/blob/master/docs/features/hpa-support.md
+  read: 2026-12-26
+- type: kubernetes_node_pool
+  what: nodes, by Karpenter
+  state: followed
+  why: one for pods without room within seconds, and less by consolidateAfter, the policy and the budgets
+  source: https://github.com/kubernetes-sigs/karpenter/blob/main/pkg/controllers/disruption/controller.go
+  read: 2026-12-26
+- type: azurerm_kubernetes_cluster
+  what: nodes of the default pool
+  state: followed
+  when: [default_node_pool.auto_scaling_enabled, default_node_pool.enable_auto_scaling]
+  why: the cluster autoscaler adds nodes for pods without room and takes one that is less than half full for ten minutes; the cluster's auto_scaler_profile changes these times
+  source: https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/kubernetes_cluster
+  read: 2026-12-26
+- type: azurerm_kubernetes_cluster_node_pool
+  what: nodes
+  state: followed
+  when: [auto_scaling_enabled, enable_auto_scaling]
+  why: the cluster autoscaler adds nodes for pods without room and takes one that is less than half full for ten minutes
+  source: https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/kubernetes_cluster
+  read: 2026-12-26
+- type: google_container_node_pool
+  what: nodes
+  state: followed
+  when: [autoscaling]
+  why: the cluster autoscaler adds nodes for pods without room and takes one that is less than half full for ten minutes
+  source: https://github.com/kubernetes/autoscaler/blob/master/cluster-autoscaler/FAQ.md
+  read: 2026-12-26
+- type: azurerm_kubernetes_cluster
+  what: node pools that AKS makes itself
+  state: named
+  when: [node_provisioning_profile.mode=Auto]
+  why: with node auto-provisioning Azure picks the machines for pods without room; only the NodePool objects in the code are simulated
+  source: https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/kubernetes_cluster
+  read: 2026-12-26
+- type: google_container_cluster
+  what: node pools that GKE makes itself
+  state: named
+  when: [cluster_autoscaling.enabled]
+  why: with node auto-provisioning Google picks the machines for pods without room; only the pools in the code are simulated, up to their own maximum
+  source: https://registry.terraform.io/providers/hashicorp/google/latest/docs/resources/container_cluster
+  read: 2026-12-26
+- type: kubernetes_machine_autoscaler
+  what: machines of an OpenShift MachineSet
+  state: named
+  when: [max_replicas]
+  why: the machines are made by the cluster's own operator and not by the code, so their size and price aren't known here
+  least: min_replicas
+  most: max_replicas
+  unit: machines
+  source: https://github.com/openshift/cluster-autoscaler-operator
+  read: 2026-12-26
+- type: kubernetes_deployment
+  what: pods of another workload, by the number of nodes
+  state: named
+  when: [sizes_by_nodes]
+  why: the cluster-proportional autoscaler sets them from its ConfigMap; here that workload keeps the pods of the code
+  source: https://github.com/kubernetes-sigs/cluster-proportional-autoscaler
+  read: 2026-12-26
+- type: google_container_cluster
+  what: the nodes under Autopilot's pods
+  state: named
+  when: [enable_autopilot]
+  why: Google adds them, and a pod that finds no room there waits for one; here a new pod starts at once, in the time it takes itself
+  source: https://registry.terraform.io/providers/hashicorp/google/latest/docs/resources/container_cluster
+  read: 2026-12-26
+- type: aws_eks_fargate_profile
+  what: a machine for each pod
+  state: named
+  when: [selector]
+  why: on Fargate every pod gets a virtual machine of its own, and AWS publishes no time for its start; set ready_after for these pods
+  source: https://github.com/awsdocs/amazon-eks-user-guide/blob/mainline/latest/ug/nodes/fargate.adoc
+  read: 2026-12-26

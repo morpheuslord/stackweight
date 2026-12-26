@@ -126,8 +126,13 @@ def _group(
     for limit in ("cpu_limit", "memory_limit_gib"):
         if isinstance(attributes.get(limit), int | float):
             made[limit] = derived(attributes[limit])
-    if isinstance(attributes.get("consolidate_after_s"), int | float):
-        made["node_idle_s"] = derived(attributes["consolidate_after_s"])
+    # Karpenter takes nodes away at once unless the NodePool gives a time.
+    # https://github.com/kubernetes-sigs/karpenter/blob/main/pkg/apis/v1/nodepool.go
+    idle = attributes.get("consolidate_after_s")
+    made["node_idle_s"] = derived(idle if isinstance(idle, int | float) else 0.0)
+    made["nodes_at_once"] = derived(attributes.get("disrupted_share", 0.1))
+    if attributes.get("only_empty") is True:
+        made["only_empty"] = derived(True)
     placement = home.placement
     zones = _values(rules, _ZONE)
     if zones:
