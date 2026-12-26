@@ -46,6 +46,8 @@ your own hardware, and your code stays there.
 | Will it hold? | How full every CPU, disk, connection pool, port range and quota is at average and at peak load, with response times for each action (average, median, 95th and 99th percentile). |
 | What breaks first? | Every limit in order, with the multiple of today's load at which it is full. |
 | What does a spike do? | A day, a week, a launch, a spike or your own traffic figures, played through the stack: scaling that comes too late, queues that grow, credits that run out, requests that fail and are tried again. |
+| Does autoscaling keep up? | The rules in the code, played through the same load: how many instances run at each hour, why each one was added, when it was ready, and what it cost. |
+| Who answers a request? | The rules, weights and canary shares of load balancers, API gateways, CDNs and Ingresses, down to the instances and zones. |
 | What would fix it? | Changes that were played through the same load again, each with its price for a month and whether it holds. |
 | What does one tap set off? | One action followed from hop to hop through queues, functions and clouds, with the calls, the time and the cost of each. |
 | What does it cost? | Every resource priced from the providers' published prices for the load you described, hidden costs such as NAT processing and cross-zone traffic included. |
@@ -96,14 +98,14 @@ uv run stackweight load $FIXTURES/stacks/terraform/aws_autoscaled \
 It prints response times, every limit, and this, shortened here:
 
 ```text
-Requests: 983,500, 25,818 failed (2.6%)
-Breaks first: aws_autoscaling_group.api: CPU is over capacity from 00:31 for 7 min, needing 204% at the worst. Scaling reacts 5 min later and a new instance needs another 2 min to serve.
+Requests: 983,500, 21,146 failed (2.2%)
+Breaks first: aws_autoscaling_group.api: CPU is over capacity from 00:31 for 6 min, needing 204% at the worst. It was at its minimum of 2 when the load rose. Scaling reacts 4 min later and a new instance needs another 2 min to serve.
 
 What holds together, 283.96 USD more per month:
   1. aws_instance.worker[0]: run 2 instances instead of 1, 62.78 USD more per month
   2. aws_autoscaling_group.api: keep at least 5 instances ready before the rise (a scheduled action), 221.18 USD more per month
 
-Cost of this time: 4.97 USD, 2.25 USD more than at the usual load
+Cost of this time: 4.93 USD, 2.21 USD more than at the usual load
 Without a profile: 1111.66 USD per month
 ```
 

@@ -88,6 +88,9 @@ The load part shows how many users each version holds before a limit is reached,
 and which edits helped or made it worse. It needs `--load`, and a count driver named for people, such as
 `users`: see [Drivers](../definitions.md#drivers).
 
+When an edit changes how something scales, such as its largest size, a rule or a plan, the lines under `Scaling:`
+say what and what it can add at the peak: see [Autoscaling and load distribution](scaling.md#in-the-web-app).
+
 `STATUS` in the last table is `added`, `removed`, `changed`, or `follows` when nobody edited the resource
 and its cost moved because of another edit.
 
@@ -160,9 +163,9 @@ uv run stackweight compare $SHOP $SHOP --prices aws.jsonl.gz --prices azure.json
 $3,627 a month more ($4,633 to $8,260, 78%)
 The largest rise is resize (+$2,024).
 
- A MONTH  WHAT                                     WHY                        WHERE
-+2024.17  resize sends out more data [photos]      users: 200,000 to 400,000  photos/main.tf:10
-+1132.71  2 api servers send out more data [base]  users: 200,000 to 400,000  infra/main.tf:6
+ A MONTH  WHAT                                                            WHY                        WHERE
++2024.17  resize sends out more data [photos]                             users: 200,000 to 400,000  photos/main.tf:10
++1132.71  2 api servers send out more data [base]                         users: 200,000 to 400,000  infra/main.tf:6
 ...
 Load, baseline:
   Still holds 397,241 users.

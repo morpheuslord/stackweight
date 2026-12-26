@@ -16,6 +16,7 @@ give the same result.
 - [Your own stack](#your-own-stack) goes from Terraform code to a first answer.
 - [Where the times come from](#where-the-times-come-from) says how to measure the figures you put in.
 - [Load over time](#load-over-time) plays a day, a spike or your real traffic.
+- [Autoscaling and load distribution](scaling.md) has a page of its own.
 - [In a pipeline](#in-a-pipeline) has complete GitHub Actions and GitLab CI files.
 - [Scenarios](#scenarios), [Sweep](#sweep) and [Your own measurements](#your-own-measurements) go further.
 - [When something looks wrong](#when-something-looks-wrong) explains the messages.
@@ -166,13 +167,13 @@ stackweight load infra --prices aws.jsonl.gz --definitions load.yaml \
 ```text
 ...
 Profile: spike, 1.7 h in steps of 4 s, peak 20x the average at 00:35
-Requests: 637,500, 106,590 failed (16.7%)
+Requests: 637,500, 105,650 failed (16.6%)
 Breaks first: aws_instance.api: CPU is over capacity from 00:34 for 32 min, needing 125% at the worst. Nothing adds instances.
 ...
 What happens:
   00:34  BREAKS  aws_instance.api: CPU is over capacity from 00:34 for 32 min, needing 125% at the worst. Nothing adds instances.
                  try: aws_instance.api: run 4 instances instead of 2, 157.63 USD more per month: holds
-  00:35  BREAKS  view_page: up to 37% of requests fail from 00:35 for 33 min.
+  00:35  BREAKS  view_page: up to 36% of requests fail from 00:35 for 33 min.
 
 What holds together, 157.63 USD more per month:
   1. aws_instance.api: run 4 instances instead of 2, 157.63 USD more per month
@@ -369,6 +370,7 @@ uv run stackweight load packages/core/tests/fixtures/stacks/terraform/aws_autosc
 ```
 
 ```text
+warning: definitions services.mail.price: no price is given, so its cost shows as unknown
 Scenario: baseline
 
 Response time in ms, steady load:
@@ -398,9 +400,9 @@ Profile: day, 24.0 h in steps of 60 s, peak 2x the average at 19:59
 Requests: 5,040,000, 0 failed (0.0%)
 Breaks first: nothing breaks
 ...
-Cost of this time: 36.92 USD, 1122.92 USD per month if it repeats
+Cost of this time: 36.93 USD, 1123.18 USD per month if it repeats
 Without a profile: 1111.66 USD per month
-  aws_autoscaling_group.api: 2.15 on average
+  aws_autoscaling_group.api: 2.16 on average
 ...
 ```
 
@@ -478,8 +480,8 @@ After the same two tables comes this:
 
 ```text
 Profile: spike, 1.8 h in steps of 4 s, peak 5x the average at 00:32
-Requests: 983,500, 25,818 failed (2.6%)
-Breaks first: aws_autoscaling_group.api: CPU is over capacity from 00:31 for 7 min, needing 204% at the worst. Scaling reacts 5 min later and a new instance needs another 2 min to serve.
+Requests: 983,500, 21,146 failed (2.2%)
+Breaks first: aws_autoscaling_group.api: CPU is over capacity from 00:31 for 6 min, needing 204% at the worst. It was at its minimum of 2 when the load rose. Scaling reacts 4 min later and a new instance needs another 2 min to serve.
 
 Over time (averages of requests, the worst of the rest):
 TIME   PER S  SERVED  FAILED  P95 MS  FULLEST LIMIT                     USE  aws_instance.worker[0] WAIT  aws_autoscaling_group.api INSTANCES
@@ -487,31 +489,40 @@ TIME   PER S  SERVED  FAILED  P95 MS  FULLEST LIMIT                     USE  aws
 00:09  61.11   61.11    0.0%     118  aws_autoscaling_group.api CPU   27.1%                          1 s                                    2
 00:17  61.11   61.11    0.0%     118  aws_autoscaling_group.api CPU   27.1%                          1 s                                    2
 00:26  152.1   132.9   25.9%  10,000  aws_autoscaling_group.api CPU  204.3%                          4 s                                    2
-00:34  305.6   268.6   25.9%  10,000  aws_autoscaling_group.api CPU  204.3%                         36 s                                    6
-00:43  305.6   303.7    0.0%     629  aws_autoscaling_group.api CPU   90.3%                        2 min                                    6
+00:34  305.6   278.3   25.9%  10,000  aws_autoscaling_group.api CPU  204.3%                         45 s                                    4
+00:43  305.6   303.7    0.0%     221  aws_autoscaling_group.api CPU   67.7%                        2 min                                    6
 00:51  305.6   303.7    0.0%     151  aws_db_instance.main CPU        63.9%                        3 min                                    6
 01:00  305.6   303.7    0.0%     151  aws_db_instance.main CPU        63.9%                        4 min                                    6
 01:08  236.7     238    0.0%     151  aws_db_instance.main CPU        63.9%                        5 min                                    6
-01:17  61.14   66.45    0.0%     111  aws_db_instance.main CPU        13.4%                        4 min                                    6
-01:25  61.11   61.11    0.0%     118  aws_autoscaling_group.api CPU   27.1%                          1 s                                    6
+01:17  61.14   66.69    0.0%     118  aws_autoscaling_group.api CPU   27.1%                        4 min                                    6
+01:25  61.11   61.11    0.0%     118  aws_autoscaling_group.api CPU   27.1%                          1 s                                    2
 01:34  61.11   61.11    0.0%     118  aws_autoscaling_group.api CPU   27.1%                          1 s                                    2
 01:43  61.11   61.11    0.0%     118  aws_autoscaling_group.api CPU   27.1%                          1 s                                    2
 
+What scales, and when:
+TIME   RESOURCE                   COUNT                       WHY                USD PER HOUR
+00:35  aws_autoscaling_group.api  2 to 3 instances            CPU 59% over 50%          +0.10
+00:40  aws_autoscaling_group.api  3 to 4 instances            CPU 100% over 50%         +0.10
+00:45  aws_autoscaling_group.api  4 to 6 instances, the most  CPU 87% over 50%          +0.20
+01:25  aws_autoscaling_group.api  6 to 2 instances            CPU 9% under 50%          -0.40
+
 What happens:
-  00:31  SLOWS   place_order: 95% of requests take up to 10,000 ms from 00:31 for 12 min, over the goal of 500 ms (1 other action too).
-  00:31  BREAKS  aws_autoscaling_group.api: CPU is over capacity from 00:31 for 7 min, needing 204% at the worst. Scaling reacts 5 min later and a new instance needs another 2 min to serve.
+  00:31  SLOWS   place_order: 95% of requests take up to 10,000 ms from 00:31 for 11 min, over the goal of 500 ms (1 other action too).
+  00:31  BREAKS  aws_autoscaling_group.api: CPU is over capacity from 00:31 for 6 min, needing 204% at the worst. It was at its minimum of 2 when the load rose. Scaling reacts 4 min later and a new instance needs another 2 min to serve.
                  try: aws_autoscaling_group.api: keep at least 5 instances ready before the rise (a scheduled action), 221.18 USD more per month: holds
-  00:32  SLOWS   aws_instance.worker[0]: every worker is taken from 00:32 for 35 min; the work needs 115% of them.
+  00:32  SLOWS   aws_instance.worker[0]: every worker is taken from 00:32 for 36 min; the work needs 115% of them.
                  try: aws_instance.worker[0]: run 2 instances instead of 1, 62.78 USD more per month: holds
-  00:32  BREAKS  place_order: up to 26% of requests fail from 00:32 for 6 min (1 other action too).
+  00:32  BREAKS  place_order: up to 26% of requests fail from 00:32 for 5 min (1 other action too).
+  01:15  SLOWS   aws_instance.worker[0]: work waits up to 5 min in the queue from 01:15, over the goal of 5 min.
+                 try: aws_instance.worker[0]: run 2 instances instead of 1, 62.78 USD more per month: holds
 
 What holds together, 283.96 USD more per month:
   1. aws_instance.worker[0]: run 2 instances instead of 1, 62.78 USD more per month
   2. aws_autoscaling_group.api: keep at least 5 instances ready before the rise (a scheduled action), 221.18 USD more per month
 
-Cost of this time: 4.97 USD, 2.25 USD more than at the usual load
+Cost of this time: 4.93 USD, 2.21 USD more than at the usual load
 Without a profile: 1111.66 USD per month
-  aws_autoscaling_group.api: 3.75 on average
+  aws_autoscaling_group.api: 3.64 on average
 
 Assumed (change them in the definitions):
   ...
@@ -525,6 +536,8 @@ How to read it:
 - Six servers can carry five times the load, so the steady limits look fine. The spike still
   breaks the group, because the metric that adds servers is read every five minutes and a new one
   needs two more. In between a quarter of the requests fail.
+- `What scales, and when` has every change of a group: when it was decided, by which rule, and what it
+  costs an hour. [Autoscaling and load distribution](scaling.md) explains it with an example of its own.
 - `BREAKS` is refused or failed work, `SLOWS` a missed goal or a growing queue, `COSTS` a charge
   such as extra CPU credits, and `RISK` something close to a limit.
 - Every `try` was played through the whole profile again. `holds` means the problem is gone. When
@@ -579,9 +592,9 @@ uv run stackweight load packages/core/tests/fixtures/stacks/terraform/aws_autosc
 ...
 What happens:
   20:00  SLOWS   aws_instance.worker[0]: every worker is taken from 20:00 for 10 min; the work needs 421% of them.
-                 try: aws_instance.worker[0]: run 7 instances instead of 1, 376.46 USD more per month: holds
+                 try: aws_instance.worker[0]: run 7 instances instead of 1, 376.92 USD more per month: holds
   20:07  SLOWS   aws_instance.worker[0]: work waits up to 7 min in the queue from 20:07, over the goal of 5 min.
-                 try: aws_instance.worker[0]: run 7 instances instead of 1, 376.46 USD more per month: holds
+                 try: aws_instance.worker[0]: run 7 instances instead of 1, 376.92 USD more per month: holds
 ...
 ```
 
@@ -652,6 +665,8 @@ echo "exit code $?"
 ```
 
 ```text
+check: aws_instance.api: CPU is over capacity from 00:34 for 32 min, needing 125% at the worst. Nothing adds instances.
+check: view_page: up to 36% of requests fail from 00:35 for 33 min.
 exit code 3
 ```
 
@@ -803,10 +818,12 @@ uv run stackweight evaluate packages/core/tests/fixtures/stacks/terraform/aws_da
 The output starts with the cost summary that `estimate` prints, then the load results:
 
 ```text
+warning: the aws price file has no prices of AWSDataTransfer, so 7 charges are not in the total; add --service AWSDataTransfer to stackweight prices fetch aws
+warning: the aws price file has no prices of AWSSecretsManager, so 1 charge is not in the total; add --service AWSSecretsManager to stackweight prices fetch aws
 Scenario: baseline
 Total: 338.10 USD per month
 Range: 326.43 to 357.56 USD per month
-Coverage: 92% of resources (7 priced, 3 with assumptions, 26 free, 1 not priced, 0 excluded)
+Coverage: 93% of resources (6 priced, 4 with assumptions, 26 free, 1 not priced, 0 excluded)
 Not in the total: 11 charges have no price, on resources that are priced otherwise
 Could save 8.00 USD per month: CloudFront Pro flat-rate plan for aws_cloudfront_distribution.media (15.00 instead of 23.00; not in the total)
 Not priced:
@@ -975,6 +992,7 @@ Sweep:
 ...
  4.07x       597.26             76.3%  aws_instance.api[1] cpu_ms_per_s
     5x       682.65             93.8%  aws_instance.api[1] cpu_ms_per_s
+...
 ```
 
 Five times the users still fit on the two servers, and cost 683 USD, because only the data out grows.
@@ -1099,6 +1117,7 @@ time, so the percentage is close to, but not exactly, the share of time spent.
 
 ## Next
 
+- [Autoscaling and load distribution](scaling.md): how many instances run when, and which of them gets a request
 - [Load definitions](../definitions.md): everything a definition file can say
 - [Compare two versions](compare.md) before you merge a change
 - [Follow a request](request-flow.md) through queues, functions and clouds

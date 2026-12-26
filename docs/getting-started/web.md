@@ -200,10 +200,7 @@ requests.
   example), with no counted request alongside.
 - The top three bottlenecks carry their rank. Rank 1, marked "full first", is full before the others when the
   load grows, with every instance its scaling may add.
-- What scales has a row of slots, here and in every other map. At rest a solid slot is an instance it starts
-  with and a grey one is added by the peak; the utilisation is the one with both. The inspector also says what
-  it would be with the count it starts with. Press play, or pick a moment, to see instances start and leave.
-  A folded zone or group adds up the slots of what is inside.
+- What scales has a row of slots, here and in every other map: see [What scales](#what-scales).
 - Resources the definition sends no traffic to are listed under "Not on a traffic path", managed
   ones first. Pick one to open it in the inspector.
 
@@ -217,6 +214,38 @@ Rates on the lines are averages; utilisation on the nodes is at peak (the peak f
 the key). With no load definition, or one that routes nothing to this stack, the view says
 so instead of drawing an empty canvas.
 
+#### What scales
+
+![The resource map at 15:42 of a played day: parts that scale have a row of slots, and the bar under the map says that the api servers go from 5 to 6.](../assets/screenshots/scaling-map-light.png)
+
+A part that scales has a row of slots under its name in every view, and the same signs everywhere:
+
+| Sign | Meaning |
+| --- | --- |
+| Solid slot | An instance that takes requests |
+| Grey slot, with a number such as `+6` beside the count | Before you press play: scaling adds it by the peak |
+| Slot that fills from the bottom | An instance that starts |
+| Dashed slot | An instance that is wanted and has no machine yet |
+| Hatched slot that empties | An instance that leaves and finishes its requests first |
+| Crossed red slot | An instance that doesn't work |
+| Empty outline | Room for one more |
+| Heavy line and thin line under the slots | The fewest and the most there can be |
+| Two bars at the end | It is at its most |
+| Three dots at the end | There is no limit |
+| Solid tag with a triangle up, open tag with a triangle down | How many are added, and how many go |
+
+A slot stands for one instance, or for several when there are many. A folded zone or group adds up the slots of
+what is inside.
+
+**At rest**, the map shows the peak: the utilisation is the one with the solid and the grey slots together. The
+inspector also says what it would be with the count the part starts with, where each rule comes from, and how
+requests are divided over the instances and zones.
+
+**Press play** on the bar under the map, or pick a moment on it. Utilisation, rates and slots are then those of
+that moment, and the bar says what changes, why, and what the stack costs an hour. **At rest** goes back.
+
+[Autoscaling and load distribution](scaling.md) explains what is behind it.
+
 #### Over time
 
 ![The load played hour by hour: what breaks, when, why and what helps.](../assets/screenshots/workspace-overtime-light.png)
@@ -224,7 +253,9 @@ so instead of drawing an empty canvas.
 Over time plays a load through the scan step by step. Pick a shape (a day, a week, a spike, a
 ramp, a launch or steady), change its few numbers, and read what breaks first, when, why, what
 would help and what that time costs. Under it is how long each action takes at average load and at
-the peak. [Load over time](history.md#load-over-time) explains every part of it.
+the peak. Everything that scales has a row with its count through the day and a list of its changes, each with
+the time, the reason and what it costs an hour. [Load over time](history.md#load-over-time) explains every part
+of it.
 
 #### Requests
 
@@ -457,8 +488,9 @@ document and retrieval date, and marks how the figure was obtained: vendor docum
 measured in public, derived from a formula, or measured by this project. Filter by
 provider, dimension, method or text, and open a row for its notes, conditions and formula.
 
-A limit without a figure is never guessed: the inspector says "not assessable: no benchmark". That is
-when a test of your own helps. Editors and maintainers import theirs under **Import results**:
+A limit without a figure is never guessed: the inspector says that there is none, as for the requests a second
+of a load balancer, for which AWS publishes no limit. That is when a test of your own helps. Editors and
+maintainers import theirs under **Import results**:
 
 1. Pick the tool.
 2. Say what was tested: the provider, the resource type (such as `aws_db_instance`), and an optional
@@ -646,7 +678,7 @@ buttons are greyed out and the server refuses too.
 | Prices read "Unknown", or everything is unpriced | The server has no price list for that provider or region. An administrator looks at [Prices](#prices): a failed pull says why. |
 | "Partial: 14 items not priced" | Open [Coverage](#coverage). Most often a usage figure is missing, which a [load definition](#the-load-definition) gives. |
 | "None assessable" as the first bottleneck, or no load on the diagram | The project has no load definition, or it reaches no resource with a known limit. |
-| "not assessable: no benchmark" | There is no capacity figure for that limit. Import a test of your own under [Benchmarks](#benchmarks). |
+| A limit in the inspector has no figure | None is published for it, or none is known. Nothing is guessed. Import a test of your own under [Benchmarks](#benchmarks). |
 | A scan was not read | The history says why on its row. Fix the file and send it again. |
 | **Edit files** says the server has no files | Uploads are deleted after parsing unless the project keeps them. See [Managing scans](#managing-scans). |
 | "Could not load the project" | It does not exist, or nobody gave you access. Ask a maintainer. |

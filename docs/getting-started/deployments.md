@@ -53,6 +53,9 @@ Copy staging (Terraform): 2161.93 USD per month, with the live system's load; ho
 
 `parse`, `estimate`, `load` and `compare` read such a folder in the same way.
 
+`load` lists what scales in all of them together, under `What scales`: see
+[Autoscaling and load distribution](scaling.md).
+
 "Not on one deployment" is what belongs to the account: here the free allowances, which AWS gives
 once for everything.
 

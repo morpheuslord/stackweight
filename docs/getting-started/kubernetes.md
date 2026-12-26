@@ -274,6 +274,7 @@ Cluster kubernetes.kubernetes_cluster.cluster#control_plane (self-managed, own h
   ...
   Not asked for by any workload: 66.82 USD per month
   Note: each node also runs the network agent (100m, 50Mi, as Flannel asks) and two CoreDNS pods (100m, 70Mi each) (assumed)
+...
 ```
 
 Hardware does not come and go with the hour. Without `nodes`, there are as many machines as the
@@ -501,36 +502,40 @@ stackweight load packages/core/tests/fixtures/stacks/kubernetes/clouds/overlays/
 ...
 Response time in ms, steady load:
 ACTION  LOAD     PER S  IDLE  MEAN   P50   P95  P99
-browse  average     50  27.0  31.1  25.1  67.5  137
-browse  peak       100  27.0  39.6  28.8   109  181
+browse  average     50  27.0  29.0  24.7  59.4  116
+browse  peak       100  27.0  37.3  28.1  98.5  159
 
 Limits (2 of 2, the first to be full on top):
-RESOURCE                                         LIMIT  AVERAGE   PEAK  HOLDS UNTIL
-kubernetes.kubernetes_deployment.store/catalog   CPU      31.2%  62.5%         3.2x
-kubernetes.kubernetes_deployment.store/frontend  CPU      30.0%  30.0%          25x
+RESOURCE                                         LIMIT  AVERAGE   PEAK  SCALED TO  AT START  HOLDS UNTIL
+kubernetes.kubernetes_deployment.store/catalog   CPU      31.2%  62.5%                              3.2x
+kubernetes.kubernetes_deployment.store/frontend  CPU      30.0%  30.0%  8 pods        60.0%          25x
+Peak: with the instances that scaling has by then. At start: the same load with those
+it starts with.
 Holds until: the multiple of the average load at which it is full, with every
 instance its scaling may add.
 
+Requests go to:
+  kubernetes.kubernetes_deployment.store/frontend: application load balancer (kubernetes.kubernetes_ingress.store/store), each instance in turn
+  kubernetes.kubernetes_deployment.store/catalog: Kubernetes Service (kubernetes.kubernetes_service.store/catalog), any instance at random
+
 Profile: spike, 1.6 h in steps of 4 s, peak 5x the average at 00:32
-Requests: 693,000, 174,850 failed (25.2%)
-Breaks first: kubernetes.kubernetes_deployment.store/catalog: CPU is over capacity from 00:31 for 33 min, needing 221% at the worst. Nothing adds instances.
+Requests: 693,010, 189,060 failed (27.3%)
+Breaks first: kubernetes.kubernetes_deployment.store/catalog: CPU is over capacity from 00:31 for 33 min, needing 203% at the worst. Nothing adds instances.
 
 ...
 What happens:
-  00:31  BREAKS  kubernetes.kubernetes_deployment.store/catalog: CPU is over capacity from 00:31 for 33 min, needing 221% at the worst. Nothing adds instances.
-                 try: kubernetes.kubernetes_deployment.store/catalog: run 7 instances instead of 2, 79.24 USD more per month: holds
-  00:31  BREAKS  kubernetes.kubernetes_deployment.store/frontend: CPU is over capacity from 00:31 for 4 s, needing 103% at the worst. Scaling reacts 4 s later and a new instance needs another 30 s to serve.
-  00:32  BREAKS  browse: up to 100% of requests fail from 00:32 for 32 min.
+  00:31  BREAKS  kubernetes.kubernetes_deployment.store/catalog: CPU is over capacity from 00:31 for 33 min, needing 203% at the worst. Nothing adds instances.
+                 try: kubernetes.kubernetes_deployment.store/catalog: run 6 instances instead of 2, 79.24 USD more per month: holds
+  00:32  BREAKS  browse: up to 100% of requests fail from 00:32 for 34 min.
 
 What holds together, 79.24 USD more per month:
-  1. kubernetes.kubernetes_deployment.store/catalog: run 7 instances instead of 2, 79.24 USD more per month
-  2. kubernetes.kubernetes_deployment.store/frontend: keep at least 8 instances ready before the rise (a scheduled action), at the same cost per month
+  1. kubernetes.kubernetes_deployment.store/catalog: run 6 instances instead of 2, 79.24 USD more per month
 
-Cost of this time: 2.03 USD, 0.86 USD more than at the usual load
+Cost of this time: 2.02 USD, 0.85 USD more than at the usual load
 Without a profile: 528.09 USD per month
-  kubernetes.kubernetes_cluster.cluster#nodes: 4.38 on average
+  kubernetes.kubernetes_cluster.cluster#nodes: 4.35 on average
   kubernetes.kubernetes_deployment.store/catalog: 2 on average
-  kubernetes.kubernetes_deployment.store/frontend: 11.3 on average
+  kubernetes.kubernetes_deployment.store/frontend: 10.6 on average
 ...
 ```
 
@@ -571,9 +576,18 @@ Two versions of the manifests are compared in the same way, see [Compare two ver
 
 ### Autoscalers
 
-A HorizontalPodAutoscaler or a KEDA `ScaledObject` is followed on CPU, memory and metrics counted in
-requests (a name with `request`, `http`, `rps` or `qps`). Any other metric, such as the length of a
-queue, cannot be read from the load: the workload stays at its minimum and the note says so.
+`stackweight load` follows every rule of a HorizontalPodAutoscaler or a KEDA `ScaledObject` for which the load
+has a figure: CPU, memory, requests, requests at once, response times, the length of a queue, and the hours of a
+cron trigger. `behavior`, polling times and cooldowns count too. A metric of your own is recognised by the words
+in its name, such as `http_requests_total` or `queue_messages_ready`. One that says nothing is named under
+`Not known, so not part of the simulation`, and the workload goes by its other rules.
+
+`estimate` and `evaluate` have no clock. They count the pods for CPU, memory and requests (a name with `request`,
+`http`, `rps` or `qps`) at a steady load. With any other metric, such as the length of a queue, they count the
+fewest pods, and the `NOTE` beside the workload says so.
+
+[Autoscaling and load distribution](scaling.md#the-same-on-kubernetes) follows pods, nodes and a queue through a
+spike.
 
 ### Figures without a definition
 
