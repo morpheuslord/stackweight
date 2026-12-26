@@ -286,6 +286,9 @@ came before it are summed up in its entry.
 
 ### Fixed
 
+- `tools/realism` reads what one request costs without the queues of the run that measures it, and lets
+  only the work that varies vary. Its predictions for a single API server were 8 to 12% too long, of
+  which 4 to 5% are left.
 - The Over time table and the steady response times give the same 95th percentile for containers with a CPU
   limit and for lines behind heavy requests. Over time worked with the average and the variance alone.
 - The range near the limit holds for requests that take long. Ten minutes that see a hundred requests see one
