@@ -270,3 +270,8 @@
   target: aws_ecs_cluster
   unless: [launch_type]
   value: "attrs.default_capacity_provider_strategy.exists(s, s.capacity_provider == 'FARGATE_SPOT') ? attrs.default_capacity_provider_strategy : null"
+- type: aws_rds_cluster_instance
+  attribute: engine_lifecycle_support
+  via: [cluster_identifier]
+  target: aws_rds_cluster
+  value: "attrs.engine_lifecycle_support"

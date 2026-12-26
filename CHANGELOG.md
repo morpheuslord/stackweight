@@ -105,6 +105,7 @@ Terraform code is read closer to what Terraform itself makes of it:
 - **FSx for Windows** pays for provisioned SSD IOPS.
 - An ECS service on **Fargate Spot** was shown as priced, at nothing. It is named as not priced now, and a mix
   pays for its tasks on demand. Public addresses of tasks are billed.
+- RDS databases with **extended support** switched off no longer pay for it.
 
 ## [1.0.2] - 2026-12-26
 

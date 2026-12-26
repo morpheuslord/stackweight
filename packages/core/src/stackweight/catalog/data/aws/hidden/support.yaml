@@ -25,6 +25,7 @@
   provider: aws
   scope: resource
   applies_to: [aws_db_instance, aws_rds_cluster_instance]
+  unless: "has(resource.attrs.engine_lifecycle_support) && resource.attrs.engine_lifecycle_support == 'open-source-rds-extended-support-disabled'"
   when: >-
     has(resource.attrs.engine_version) && has(resource.attrs.engine)
     && (resource.attrs.engine + ':' + (resource.attrs.engine.contains('postgres') ? resource.attrs.engine_version.capture('^([0-9]+)') : resource.attrs.engine_version.capture('^([0-9]+[.][0-9]+)'))) in tables.rds_extended_support

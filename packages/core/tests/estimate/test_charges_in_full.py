@@ -506,6 +506,34 @@ resource "aws_ecs_service" "spot" {
             ("aws_ecs_service.spot", "fargate_spot"): None,
         },
     ),
+    # A database that opted out is upgraded at the end of standard support, and pays nothing for it
+    "rds_without_extended_support": Case(
+        AWS
+        + """
+resource "aws_db_instance" "in" {
+  engine            = "postgres"
+  engine_version    = "12.19"
+  instance_class    = "db.m6i.large"
+  storage_type      = "gp3"
+  allocated_storage = 100
+}
+resource "aws_db_instance" "out" {
+  engine                   = "postgres"
+  engine_version           = "12.19"
+  instance_class           = "db.m6i.large"
+  storage_type             = "gp3"
+  allocated_storage        = 100
+  engine_lifecycle_support = "open-source-rds-extended-support-disabled"
+}
+""",
+        {
+            ("aws_db_instance.in", "instance_hours"): "129.94",
+            ("aws_db_instance.in", "storage"): "11.50",
+            ("aws_db_instance.in", "extended_support_vcpu_hours"): "146.00",
+            ("aws_db_instance.out", "instance_hours"): "129.94",
+            ("aws_db_instance.out", "storage"): "11.50",
+        },
+    ),
 }
 
 
