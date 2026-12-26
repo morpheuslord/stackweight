@@ -67,6 +67,7 @@ class Balancer:
             check to be considered healthy", whatever its healthy threshold, so it gets requests
             from the first check that finds it running.
         fails_after: Failed checks in a row until an instance gets no more requests.
+        timeout: Seconds a check of a dead instance waits before it counts as failed.
         drain: Seconds a leaving instance may finish what it has.
     """
 
@@ -78,6 +79,7 @@ class Balancer:
     cross_zone: bool = True
     checks_every: float = 0.0
     fails_after: int = 2
+    timeout: float = 0.0
     drain: float = 30.0
     turns: list[deque[Machine]] = field(default_factory=list)
     clients: list[tuple[float, Machine | None]] = field(default_factory=list)
@@ -181,6 +183,7 @@ class Fleet:
         spread: float = 1.0,
         spot: float = 0.0,
         queue: int = 0,
+        in_order: bool = False,
     ) -> None:
         """Describe the group; ``count`` instances serve from the start.
 
@@ -201,6 +204,7 @@ class Fleet:
             spread: Standard deviation of the work over its average.
             spot: Share of the instances that may be taken back.
             queue: Messages an instance works on at once, when they come from a queue.
+            in_order: One request after the other, as an event loop does.
         """
         self.world, self.cores, self.work, self.quota = world, cores, work, quota
         self.host_cores, self.ready_after, self.waiting = host_cores, ready_after, waiting
@@ -213,6 +217,8 @@ class Fleet:
         self.requests = 0
         self.queue = Places(world, count * queue) if queue else None
         self.each = queue
+        self.in_order = in_order
+        self.lines: dict[int, Places] = {}
         self.place: Callable[[Machine], bool] = lambda _: True
         """Finds a node for a pod; False when it has to wait for one."""
         self.left: Callable[[Machine], None] = lambda _: None
@@ -339,7 +345,8 @@ class Fleet:
                 back(len(chosen))
 
         self._note()
-        after = self.balancer.next_check(self.world, self.balancer.fails_after)
+        way = self.balancer
+        after = way.next_check(self.world, way.fails_after) + way.fails_after * way.timeout
         self.world.at(self.world.now + after, noticed)
 
     def finish(self) -> Served:
@@ -366,7 +373,13 @@ class Fleet:
         chosen.open += 1
         chosen.taken += 1
         chosen.held += self.memory
-        yield chosen.cpu.work(world.draw(self.work, self.spread))
+        if self.in_order:
+            line = self.lines.setdefault(id(chosen), Places(world, 1))
+            yield line.ask()
+            yield world.sleep(world.draw(self.work, self.spread))
+            line.leave()
+        else:
+            yield chosen.cpu.work(world.draw(self.work, self.spread))
         if self.wait:
             yield world.sleep(world.draw(self.wait, 0.5))
         chosen.open -= 1

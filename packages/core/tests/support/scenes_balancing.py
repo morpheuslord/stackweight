@@ -195,6 +195,10 @@ def _joining() -> list[Scene]:
   }"""
     path = definition(ASG, request=_THROUGH)
 
+    # What the code can't say: how many clients there are.
+    clients = definition(ASG, request=_THROUGH)
+    clients["runtime"][0]["balancing"] = {"clients": 400}
+
     def group(balancer: Balancer) -> Part:
         return machines(_CPU, given={"balancer": balancer})
 
@@ -208,7 +212,7 @@ def _joining() -> list[Scene]:
         Scene(
             "ALB, clients that stay with their instance",
             "every client is there as long as its cookie lasts, so new instances fill up slowly",
-            _behind(sticky, policies=track), path, USUAL, UP,
+            _behind(sticky, policies=track), clients, USUAL, UP,
             (group(Balancer("round_robin", 2, sticky=600, checks_every=30)),), fixed=ALB,
             open_rule=True,
         ),
