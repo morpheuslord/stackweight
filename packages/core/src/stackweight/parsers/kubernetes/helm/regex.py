@@ -9,6 +9,7 @@ falls with the number of its repeats. A repeat that has to stop at the text afte
 from __future__ import annotations
 
 import re
+from collections.abc import Callable
 from functools import lru_cache
 from typing import Any, Final
 
@@ -128,6 +129,22 @@ def price(pattern: object, subject: str) -> int:
     return 1 + int(worst / 20.0)
 
 
-def replacement(text: str) -> str:
-    """Return Go's ``${1}`` replacement as Python's."""
-    return _GROUP.sub(lambda m: "$" if m[3] else rf"\g<{m[1] or m[2]}>", text.replace("\\", "\\\\"))
+def replacement(text: str) -> Callable[[re.Match[str]], str]:
+    """Return what Go puts in place of a match for a text such as ``${1}-x``.
+
+    ``$1x`` is the group called ``1x``; a group that the expression doesn't have is empty
+    (https://pkg.go.dev/regexp#Regexp.Expand).
+    """
+
+    def fill(match: re.Match[str]) -> str:
+        def group(name: re.Match[str]) -> str:
+            if name[3]:
+                return "$"
+            wanted = name[1] or name[2]
+            key: int | str = int(wanted) if wanted.isdecimal() else wanted
+            known = key <= match.re.groups if isinstance(key, int) else key in match.re.groupindex
+            return (match[key] or "") if known else ""
+
+        return _GROUP.sub(group, text)
+
+    return fill

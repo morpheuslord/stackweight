@@ -83,6 +83,7 @@ def write(text: str, values: object = None) -> str:
         ("{{ trunc 3 `abcdef` }}{{ trunc -2 `abcdef` }}{{ trimSuffix `-` `x-` }}", "abcefx"),
         ("{{ `Some Name` | kebabcase }} {{ `a-b_c` | camelcase }}", "some-name ABC"),
         ("{{ regexReplaceAll `a(x*)b` `-ab-axxb-` `${1}W` }}", "-W-xxW-"),
+        ("{{ regexReplaceAll `(?P<n>a)|b` `ab` `<$n$2$1W$$\\1>` }}", "<a$\\1><$\\1>"),
         ("{{ regexMatch `^[a-z]+$` `web` }}{{ regexFind `[0-9]+` `ab12` }}", "true12"),
         ("{{ hasKey .Values.map `x` }}{{ has `a` .Values.list }}", "truetrue"),
         ("{{ $m := merge (dict `a` 1) (dict `a` 2 `b` 3) }}{{ $m.a }}{{ $m.b }}", "13"),
