@@ -91,7 +91,7 @@ def test_byte_amount_on_count_operation_is_error() -> None:
         ("{cpu_ms: 2KiB}", "actions.send.ops.cpu_ms", "duration operation"),
         ("{api_request: lots}", "actions.send.ops.api_request", "give a number"),
         ("{api_request: -1}", "actions.send.ops.api_request", "zero or more"),
-        ("{api_request: .nan}", "actions.send.ops.api_request", "zero or more"),
+        ("{api_request: .nan}", "actions.send.ops.api_request", "give a number"),
         ("{teleport: 1}", "actions.send.ops.teleport", "unknown operation"),
         ("{'custom:Bad': 1}", "actions.send.ops.custom:Bad", "unknown operation"),
     ],

@@ -72,6 +72,11 @@ Terraform code is read closer to what Terraform itself makes of it:
 
 Other fixes:
 
+- Command line: a message about a usage, adjustments, scenario, profile or benchmark file names the file. Files
+  that begin with a byte order mark, as Excel and Notepad save them, are read. A discount or credit for a cloud
+  with a typo in its name, and a catalog or benchmark folder with nothing in it, are refused; before, they changed
+  nothing without a word. A damaged price file, a benchmark file that is not text and figures too large to count
+  with give a message instead of an internal error.
 - Terraform and Ansible code that doubles with every line, such as a local that holds the last one twice, a module
   that calls the next one twice or a task file that imports itself twice, ends at a limit that is told. Before,
   the scan took all memory or never ended. The limits: 50,000 modules and resources in one root, 16 MiB of text or

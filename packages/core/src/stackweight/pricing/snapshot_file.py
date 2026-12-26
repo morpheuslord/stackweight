@@ -17,6 +17,7 @@ import hashlib
 import json
 import os
 import tempfile
+import zlib
 from collections.abc import Iterable, Iterator
 from datetime import UTC, datetime
 from pathlib import Path
@@ -118,10 +119,10 @@ def write_snapshot(
     return header
 
 
-def _read_line(stream: gzip.GzipFile) -> bytes:
+def _read_line(stream: gzip.GzipFile, name: str) -> bytes:
     line = stream.readline(MAX_LINE_BYTES + 1)
     if len(line) > MAX_LINE_BYTES:
-        msg = f"snapshot line longer than {MAX_LINE_BYTES} bytes"
+        msg = f"{name} has a line longer than {MAX_LINE_BYTES} bytes"
         raise SnapshotCorrupt(msg)
     return line
 
@@ -145,8 +146,8 @@ def read_snapshot(path: Path) -> tuple[SnapshotHeader, Iterator[PriceRow]]:
     """
     stream = gzip.open(path, "rb")  # noqa: SIM115 - closed by the row iterator
     try:
-        header = SnapshotHeader.model_validate_json(_read_line(stream))
-    except (ValidationError, OSError, EOFError, SnapshotCorrupt) as exc:
+        header = SnapshotHeader.model_validate_json(_read_line(stream, path.name))
+    except (ValidationError, OSError, EOFError, zlib.error, SnapshotCorrupt) as exc:
         stream.close()
         msg = f"{path.name} does not start with a valid snapshot header"
         raise SnapshotCorrupt(msg) from exc
@@ -158,7 +159,7 @@ def _rows(stream: gzip.GzipFile, header: SnapshotHeader, name: str) -> Iterator[
     count = 0
     with stream:
         try:
-            while line := _read_line(stream):
+            while line := _read_line(stream, name):
                 digest.update(line)
                 count += 1
                 if count > header.row_count:
@@ -173,7 +174,7 @@ def _rows(stream: gzip.GzipFile, header: SnapshotHeader, name: str) -> Iterator[
                     msg = f"{name} row {count} is for {row.provider}, not {header.provider}"
                     raise SnapshotCorrupt(msg)
                 yield row
-        except (OSError, EOFError) as exc:
+        except (OSError, EOFError, zlib.error) as exc:
             msg = f"{name} is damaged: {type(exc).__name__}"
             raise SnapshotCorrupt(msg) from exc
     if count != header.row_count:

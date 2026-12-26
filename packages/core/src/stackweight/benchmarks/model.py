@@ -135,7 +135,7 @@ class BenchmarkEntry(BaseModel):
             msg = f"method {self.method} needs source.url"
             raise ValueError(msg)
         provider, type_ = self.match.get("provider"), self.match.get("type")
-        if provider not in _PROVIDERS:
+        if not isinstance(provider, str) or provider not in _PROVIDERS:
             msg = "match.provider must be aws, azure or gcp"
             raise ValueError(msg)
         if not isinstance(type_, str) or not type_:

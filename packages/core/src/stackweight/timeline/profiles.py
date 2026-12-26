@@ -329,11 +329,15 @@ def points_from_csv(
     Raises:
         ProfileError: When a line cannot be read, naming the line.
     """
-    rows = [
-        (number, row)
-        for number, row in enumerate(csv.reader(io.StringIO(text)), start=1)
-        if any(cell.strip() for cell in row) and not row[0].lstrip().startswith("#")
-    ]
+    try:
+        rows = [
+            (number, row)
+            for number, row in enumerate(csv.reader(io.StringIO(text)), start=1)
+            if any(cell.strip() for cell in row) and not row[0].lstrip().startswith("#")
+        ]
+    except csv.Error as exc:
+        msg = f"it is not a CSV file: {exc}"
+        raise ProfileError(msg) from None
     if not rows:
         msg = "the file has no rows"
         raise ProfileError(msg)

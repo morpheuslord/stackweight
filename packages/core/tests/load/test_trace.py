@@ -1,9 +1,8 @@
 from __future__ import annotations
 
 import pytest
-from pydantic import ValidationError
 
-from stackweight.load.trace import TraceNode, TraceStore
+from stackweight.load.trace import FigureTooLarge, TraceNode, TraceStore
 
 
 def test_add_and_get() -> None:
@@ -36,7 +35,7 @@ def test_children_must_exist() -> None:
 def test_values_must_be_finite_or_none() -> None:
     store = TraceStore()
     assert store.get(store.add("unknown", None, "u")).value is None
-    with pytest.raises(ValidationError):
+    with pytest.raises(FigureTooLarge, match="bad is too large"):
         store.add("bad", float("inf"), "u")
 
 

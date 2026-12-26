@@ -11,12 +11,19 @@ Nodes can only point at nodes added before them, so a trace is always acyclic.
 
 from __future__ import annotations
 
+import math
 from collections.abc import Sequence
 from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from stackweight.errors import StackweightError
+
 __all__ = ["TraceNode", "TraceStore"]
+
+
+class FigureTooLarge(StackweightError):
+    """A result has more digits than a number holds, mostly from a figure with zeros too many."""
 
 
 class TraceNode(BaseModel):
@@ -81,8 +88,11 @@ class TraceStore:
 
         Raises:
             KeyError: When a child id is not in the store.
-            pydantic.ValidationError: When ``value`` is not finite.
+            FigureTooLarge: When ``value`` is not finite.
         """
+        if value is not None and not math.isfinite(value):
+            msg = f"{label} is too large to count with; check the figures of the load"
+            raise FigureTooLarge(msg)
         for child in children:
             if child not in self._nodes:
                 raise KeyError(child)

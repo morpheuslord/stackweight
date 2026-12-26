@@ -184,7 +184,10 @@ def load_cmd(
     times: Annotated[
         float,
         typer.Option(
-            "--times", help="With --follow: how many times today's rate the action has.", min=0.001
+            "--times",
+            help="With --follow: how many times today's rate the action has.",
+            min=0.001,
+            max=1e9,
         ),
     ] = 1.0,
     output_format: Annotated[

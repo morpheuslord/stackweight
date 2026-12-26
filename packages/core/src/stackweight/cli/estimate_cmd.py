@@ -36,7 +36,7 @@ from stackweight.cli.stack_inputs import (
     SystemFlags,
     load_catalog,
     load_system,
-    read_text,
+    read_file,
     warn_about_gaps,
     warn_about_services,
     write_output,
@@ -70,9 +70,9 @@ def _run(
     try:
         catalog = load_catalog(catalog_dir)
         prices = SnapshotPriceSource.load(snapshots)
-        usage = load_usage(read_text(usage_file)) if usage_file else {}
+        usage = read_file(usage_file, load_usage) if usage_file else {}
         adjustments = (
-            load_adjustments(read_text(adjustments_file))
+            read_file(adjustments_file, load_adjustments)
             if adjustments_file
             else PricingAdjustments()
         )

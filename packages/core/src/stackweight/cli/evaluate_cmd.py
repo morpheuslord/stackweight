@@ -48,6 +48,7 @@ from stackweight.cli.stack_inputs import (
     SystemFlags,
     load_catalog,
     load_system,
+    read_file,
     read_text,
     warn_about_gaps,
     warn_about_services,
@@ -175,24 +176,27 @@ def read_benchmarks(directory: Path | None) -> BenchmarkSource:
         InputFailure: When it has problems.
     """
     try:
-        return (
-            benchmarks_in(directory) if directory is not None else LibraryBenchmarks.load_builtin()
-        )
+        if directory is None:
+            return LibraryBenchmarks.load_builtin()
+        found = benchmarks_in(directory)
     except BenchmarkLoadError as exc:
         listed = "; ".join(f"{where}: {message}" for where, message in exc.issues[:5])
         more = f" (and {len(exc.issues) - 5} more)" if len(exc.issues) > 5 else ""
         raise InputFailure(f"benchmarks {directory} have problems: {listed}{more}") from None
+    if isinstance(found, LibraryBenchmarks) and not found.entries:
+        raise InputFailure(f"benchmarks {directory}: no .yaml file with figures in it")
+    return found
 
 
 def read_scenario(scenario_file: Path | None, adjustments_file: Path | None) -> Scenario:
     """Return the scenario a file gives, or the baseline, with other pricing if given."""
     scenario = (
-        load_scenario(read_text(scenario_file))
+        read_file(scenario_file, load_scenario)
         if scenario_file
         else Scenario(name="baseline", is_baseline=True)
     )
     if adjustments_file is not None:
-        pricing = load_adjustments(read_text(adjustments_file))
+        pricing = read_file(adjustments_file, load_adjustments)
         scenario = scenario.model_copy(update={"pricing": pricing})
     return scenario
 
@@ -210,7 +214,7 @@ def read_profile(spec: str | None, csv_file: Path | None) -> LoadProfileDef | No
         return parse_profile(spec)
     if csv_file is None:
         return None
-    points = points_from_csv(read_text(csv_file))
+    points = read_file(csv_file, points_from_csv)
     return LoadProfileDef(kind="points", points=points, unit="requests_per_minute")
 
 
@@ -246,7 +250,7 @@ def run_evaluation(
         if changes:
             inputs = scenario.load_inputs.model_copy(update=changes)
             scenario = scenario.model_copy(update={"load_inputs": inputs})
-        usage = load_usage(read_text(files.usage)) if files.usage else {}
+        usage = read_file(files.usage, load_usage) if files.usage else {}
         stack = load_system(path, options, flags_given, system)
         services = definitions.doc.services
         graph, _ = apply_scenario(live_stack(stack), scenario, catalog, services)

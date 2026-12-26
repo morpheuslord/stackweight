@@ -48,7 +48,7 @@ def test_empty_usage_file_is_no_usage() -> None:
         ("x:\n  requests_per_month: true\n", "must be a number"),
         ("x:\n  requests_per_month: 5 GiB\n", "only for keys about bytes"),
         ("x:\n  stored_bytes: 5 parsecs\n", "x.stored_bytes: unknown size unit"),
-        ("x:\n  requests_per_month: .nan\n", "must be finite"),
+        ("x:\n  requests_per_month: .nan\n", "give a number"),
         ("x: [\n", "not valid YAML"),
         ("1: {k: 1}\n", "must map resource addresses"),
     ],

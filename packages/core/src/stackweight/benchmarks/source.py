@@ -317,7 +317,9 @@ def _load_tree(root: Traversable, name: str) -> list[BenchmarkEntry]:
                 files_found.append((child_rel, child))
     for rel, item in sorted(files_found, key=lambda pair: pair[0]):
         try:
-            entries += load_entries(item.read_text(encoding="utf-8"), rel)
+            entries += load_entries(item.read_text(encoding="utf-8-sig"), rel)
+        except UnicodeDecodeError:
+            issues.append((rel, "it is not UTF-8 text. Save it as UTF-8"))
         except BenchmarkLoadError as e:
             issues += e.issues
     if issues:

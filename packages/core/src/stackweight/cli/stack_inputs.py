@@ -8,6 +8,7 @@ A problem with any of them ends the command with :data:`EXIT_ERROR`.
 from __future__ import annotations
 
 import zipfile
+from codecs import BOM_UTF8
 from collections.abc import Callable, Sequence
 from enum import StrEnum
 from pathlib import Path
@@ -50,6 +51,7 @@ __all__ = [
     "load_catalog",
     "load_stack",
     "load_system",
+    "read_file",
     "read_text",
     "warn_about_gaps",
     "warn_about_services",
@@ -121,7 +123,7 @@ def load_stack(
             err=True,
         )
     try:
-        stack = ParsedStack.model_validate_json(path.read_bytes())
+        stack = ParsedStack.model_validate_json(path.read_bytes().removeprefix(BOM_UTF8))
     except ValidationError:
         msg = f"{path} is not a stack directory, a zip archive or a ParsedStack JSON file"
         raise InputFailure(msg) from None
@@ -372,9 +374,24 @@ def read_text(path: Path) -> str:
         InputFailure: When the file cannot be read or is not UTF-8.
     """
     try:
-        return path.read_text(encoding="utf-8")
-    except (OSError, UnicodeDecodeError) as exc:
-        raise InputFailure(f"cannot read {path}: {exc}") from None
+        return path.read_text(encoding="utf-8-sig")
+    except UnicodeDecodeError:
+        raise InputFailure(f"cannot read {path}: it is not UTF-8 text. Save it as UTF-8") from None
+    except OSError as exc:
+        raise InputFailure(f"cannot read {path}: {exc.strerror or exc}") from None
+
+
+def read_file[T](path: Path, read: Callable[[str], T]) -> T:
+    """Return what ``read`` makes of a file's text; its errors name the file.
+
+    Raises:
+        InputFailure: When the file cannot be read or used.
+    """
+    text = read_text(path)
+    try:
+        return read(text)
+    except StackweightError as exc:
+        raise InputFailure(f"{path}: {exc}") from None
 
 
 def load_catalog(directory: Path | None) -> Catalog:
@@ -391,6 +408,8 @@ def load_catalog(directory: Path | None) -> Catalog:
         listed = "; ".join(f"{i.path}: {i.message}" for i in issues[:5])
         more = f" (and {len(issues) - 5} more)" if len(issues) > 5 else ""
         raise InputFailure(f"catalog {directory} has problems: {listed}{more}")
+    if not catalog.cost_models():
+        raise InputFailure(f"catalog {directory} holds no cost model, so nothing would be priced")
     return catalog
 
 

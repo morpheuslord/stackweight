@@ -26,6 +26,7 @@ from pydantic import ValidationError
 from stackweight.errors import StackweightError
 from stackweight.estimate.adjustments import PricingAdjustments
 from stackweight.estimate.model import UsageMap
+from stackweight.providers import PLATFORMS
 from stackweight.units import UnitError, parse_size
 from stackweight.yamlsafe import YamlLoadError, load_yaml
 
@@ -96,18 +97,26 @@ def _figure(address: str, key: object, value: object) -> float:
             msg = f"{where}: size literals are allowed only for keys about bytes; give a number"
             raise InputFileError(msg)
         try:
-            return float(parse_size(value))
+            return _finite(where, parse_size(value))
         except UnitError as exc:
             raise InputFileError(f"{where}: {exc}") from None
     if isinstance(value, bool) or not isinstance(value, int | float):
         msg = f"{where} must be a number"
         raise InputFileError(msg)
-    number = float(value)
-    if not math.isfinite(number):
-        msg = f"{where} must be finite"
-        raise InputFileError(msg)
+    number = _finite(where, value)
     if number < 0:
         msg = f"{where} must not be negative"
+        raise InputFileError(msg)
+    return number
+
+
+def _finite(where: str, value: int | float) -> float:
+    try:
+        number = float(value)
+    except OverflowError:
+        number = math.inf
+    if not math.isfinite(number):
+        msg = f"{where} is too large, or not a number"
         raise InputFileError(msg)
     return number
 
@@ -131,9 +140,15 @@ def load_adjustments(text: str) -> PricingAdjustments:
         msg = "an adjustments file must be a mapping"
         raise InputFileError(msg)
     try:
-        return PricingAdjustments.model_validate(exact_decimals(data))
+        adjustments = PricingAdjustments.model_validate(exact_decimals(data))
     except ValidationError as exc:
         raise InputFileError(validation_problems(exc)) from None
+    for name in ("discount_pct", "credits_usd"):
+        for provider in getattr(adjustments, name):
+            if provider not in PLATFORMS:
+                msg = f"{name}: {provider} is not one of {', '.join(sorted(PLATFORMS))}"
+                raise InputFileError(msg)
+    return adjustments
 
 
 def validation_problems(exc: ValidationError) -> str:
