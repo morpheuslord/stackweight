@@ -306,9 +306,13 @@ class Cluster:
 
     def cpu_ms(self, name: str) -> float:
         """Return the CPU time that the pods of a Deployment have used, in milliseconds."""
+        return math.fsum(self.cpu_by_pod(name).values())
+
+    def cpu_by_pod(self, name: str) -> dict[str, float]:
+        """Return the same for each of its pods, by its ID."""
         pods = self.kubectl("-n", "shop", "get", "pods", "-l", f"app={name}", "-o",
                             "jsonpath={.items[*].metadata.uid}").split()  # fmt: skip
-        used = 0.0
+        used: dict[str, float] = {}
         for uid in pods:
             script = (
                 f"cat $(find /sys/fs/cgroup -path '*pod{uid}/cpuacct.usage' | head -1) 2>/dev/null"
@@ -316,7 +320,7 @@ class Cluster:
             )
             text = docker("exec", self.id, "sh", "-c", script)
             whole = text.startswith("usage_usec")
-            used += float(text.split()[1]) / 1000 if whole else float(text) / 1e6
+            used[uid] = float(text.split()[1]) / 1000 if whole else float(text) / 1e6
         return used
 
 
@@ -506,9 +510,14 @@ def measure(case: Case, cluster: Cluster, options: argparse.Namespace, watch: Wa
                                seed=seed, timeout=20, fresh=True))  # fmt: skip
 
     send(lambda _: 5.0, 5.0, 5, 1)
-    before = cluster.cpu_ms("web")
+    # What the pods use without a request, their probes included, is no part of a request's cost.
+    before, begun = cluster.cpu_ms("web"), time.monotonic()
+    time.sleep(10)
+    idle = (cluster.cpu_ms("web") - before) / (time.monotonic() - begun)
+    before, begun = cluster.cpu_ms("web"), time.monotonic()
     low = send(lambda _: 8.0, 8.0, 20, 2)
-    cost = (cluster.cpu_ms("web") - before) / max(low.sent, 1)
+    used = cluster.cpu_ms("web") - before - idle * (time.monotonic() - begun)
+    cost = used / max(low.sent, 1)
     wait = max(low.quantile(0.5) - 0.92 * cost, 0.1)
     ready_s = _starts(cluster)
     rate = USUAL_USE * 2 * REQUEST * 1000 / cost
@@ -586,7 +595,40 @@ def shares(cluster: Cluster, seconds: float) -> list[tuple[str, float, float]]:
         sample = asyncio.run(run(cluster.host, SERVICE_PORT, "/cpu", lambda _: 30.0, 30.0,
                                  seconds, skip=1, seed=6, fresh=fresh))  # fmt: skip
         found.append((f"{name}: average, ms", sample.mean, math.nan))
+    found += [joining(cluster, fresh) for fresh in (True, False)]
     return found
+
+
+def joining(cluster: Cluster, fresh: bool) -> tuple[str, float, float]:
+    """Let two pods join two others under load, and return the share of the work they get.
+
+    A Service picks a pod for each connection. With new connections every pod gets the same, and
+    connections that are kept stay with the pods they have.
+    """
+    cluster.kubectl("-n", "shop", "scale", "deployment/web", "--replicas=2")
+    cluster.rolled_out("web")
+    time.sleep(12)  # those that left have ended
+    first = set(cluster.cpu_by_pod("web"))
+    found: dict[str, dict[str, float]] = {}
+
+    def join() -> None:
+        time.sleep(10)
+        cluster.kubectl("-n", "shop", "scale", "deployment/web", "--replicas=4")
+        cluster.rolled_out("web")
+        time.sleep(3)
+        found["before"] = cluster.cpu_by_pod("web")
+
+    helper = threading.Thread(target=join)
+    helper.start()
+    asyncio.run(run(cluster.host, SERVICE_PORT, "/cpu", lambda _: 25.0, 25.0, 50, skip=1, seed=7,
+                    fresh=fresh))  # fmt: skip
+    after = cluster.cpu_by_pod("web")
+    helper.join()
+    used = {uid: ms - found["before"].get(uid, 0.0) for uid, ms in after.items()}
+    new = math.fsum(ms for uid, ms in used.items() if uid not in first)
+    how = "a connection for each request" if fresh else "connections that are kept"
+    name = f"Service, {how}: share of two pods that join two"
+    return name, new / math.fsum(used.values()), 0.5 if fresh else 0.0
 
 
 def _at(pods: Sequence[tuple[float, float]], t: float) -> float:
