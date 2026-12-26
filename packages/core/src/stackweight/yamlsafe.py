@@ -196,7 +196,7 @@ class TextLoader(yaml.SafeLoader):
             if style == '"':
                 token.value = token.value.encode("utf-16", "surrogatepass").decode("utf-16")
                 token.value = token.value.replace("\0", "\ufffd")
-        except ValueError:
+        except (ValueError, OverflowError):  # Python 3.12 has the second for the largest numbers
             problem = "found an escape that stands for no character in the quoted text"
             raise ScannerError(None, None, problem, start) from None
         return token
