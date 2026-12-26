@@ -213,7 +213,7 @@ def _at(shape: tuple[float, ...], algorithm: Algorithm, count: int, balancers: i
     filled = next(k for k, rate in enumerate(shape, start=1) if rate >= _SATURATED)
     servers = max(1 / shape[0], 1.0)
     rarer = line[filled] ** _rarer(count, servers, use)
-    seen = [p * (rarer if k >= filled else line[k] ** _rarer(count, servers, use))
+    seen = [p * (rarer if k >= filled else p ** _rarer(count, servers, use))
             for k, p in enumerate(line)]  # fmt: skip
     beyond = seen[places] / (1 - use**count)
     fall = use**count
