@@ -13,8 +13,8 @@ new one starts. New nodes start in the zone with the fewest, up to each pool's m
 
 from __future__ import annotations
 
-from collections.abc import Sequence
-from dataclasses import dataclass, field
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, field, replace
 from typing import Final
 
 from stackweight.kubernetes.nodes import NodeShape
@@ -39,6 +39,7 @@ class PodGroup:
         pools: Indices of the pools whose labels and taints let the pods in.
         per_node: Most of these pods on one node; ``None`` for no rule.
         spread_zones: Whether the pods must be spread evenly over the zones.
+        skew: How many more of them than the emptiest zone has a zone may have then.
         one_per_zone: Whether two of them may never share a zone.
     """
 
@@ -50,6 +51,7 @@ class PodGroup:
     per_node: int | None = None
     spread_zones: bool = False
     one_per_zone: bool = False
+    skew: int = 1
 
 
 @dataclass(frozen=True, slots=True)
@@ -61,6 +63,7 @@ class PoolRoom:
         start: Nodes that run whatever the pods need.
         limit: Most nodes the pool can have.
         zones: How many zones its nodes are spread over.
+        names: What those are called; pools share a zone when they give it the same name.
         taken_cpu: Cores the pods that run on every node ask for.
         taken_memory_gib: Memory they ask for.
         taken_pods: How many they are.
@@ -73,6 +76,7 @@ class PoolRoom:
     taken_cpu: float = 0.0
     taken_memory_gib: float = 0.0
     taken_pods: int = 0
+    names: tuple[str, ...] = ()
 
     def room(self) -> tuple[float, float, int]:
         """Return the cores, memory and pods an empty node has left."""
@@ -116,6 +120,13 @@ class _Packing:
         self.bins: list[_Bins] = []
         self.count = [0] * len(pools)
         self.by_zone = [[0] * max(1, p.zones) for p in pools]
+        # A pool that doesn't name its zones shares them with the others in their order.
+        named = [
+            p.names if len(p.names) == max(1, p.zones) else tuple(map(str, range(max(1, p.zones))))
+            for p in pools
+        ]
+        ids = {name: n for n, name in enumerate(dict.fromkeys(z for z_ in named for z in z_))}
+        self.places = [[ids[name] for name in names] for names in named]
         for index, pool in enumerate(pools):
             zones = max(1, pool.zones)
             for zone in range(zones):
@@ -125,7 +136,7 @@ class _Packing:
         if nodes <= 0:
             return
         cpu, memory, pods = self.pools[pool].room()
-        self.bins.append(_Bins(pool, zone, nodes, cpu, memory, pods))
+        self.bins.append(_Bins(pool, self.places[pool][zone], nodes, cpu, memory, pods))
         self.count[pool] += nodes
         self.by_zone[pool][zone] += nodes
 
@@ -176,7 +187,7 @@ class _Packing:
             fits = _fits(group, *pool.room())
             if fits <= 0 or self.count[index] >= min(pool.limit, MAX_NODES):
                 continue
-            if zone is not None and zone >= max(1, pool.zones):
+            if zone is not None and zone not in self.places[index]:
                 continue
             wasted = _waste(group, pool, fits)
             if best is None or wasted < best[0]:
@@ -187,12 +198,28 @@ class _Packing:
         pool = self.pools[index]
         nodes = min(-(-wanted // fits), min(pool.limit, MAX_NODES) - self.count[index])
         if zone is not None:
-            self._start(index, zone, nodes)
+            self._start(index, self.places[index].index(zone), nodes)
             return True
         zones = self.by_zone[index]
         for where, more in enumerate(_level(zones, nodes)):
             self._start(index, where, more)
         return True
+
+    def has(self, zone: int | None) -> bool:
+        """Return whether there is a node in a zone."""
+        return any(
+            count > 0 and place == zone
+            for places, counts in zip(self.places, self.by_zone, strict=True)
+            for place, count in zip(places, counts, strict=True)
+        )
+
+    def kept(self) -> tuple[list[_Bins], list[int], list[list[int]]]:
+        """Return a copy of the state, to come back to with :meth:`back`."""
+        return [replace(b) for b in self.bins], list(self.count), [list(z) for z in self.by_zone]
+
+    def back(self, state: tuple[list[_Bins], list[int], list[list[int]]]) -> None:
+        """Forget what was placed since."""
+        self.bins, self.count, self.by_zone = state
 
     def close(self, cpu: float, memory: float) -> None:
         """Forget nodes too full for the smallest pod still to come."""
@@ -292,15 +319,48 @@ def pack(groups: Sequence[PodGroup], pools: Sequence[PoolRoom]) -> Packed:
 
 def _place(packing: _Packing, group: PodGroup, result: Packed) -> int:
     """Place one group; return the pods that found no node."""
-    zones = max((max(1, packing.pools[i].zones) for i in group.pools), default=1)
+    zones = sorted({z for i in group.pools for z in packing.places[i]}) or [0]
     parts: list[tuple[int, int | None]] = [(group.count, None)]
     if group.one_per_zone:
-        parts = [(1, z) for z in range(min(zones, group.count))]
-    elif group.spread_zones and zones > 1:
-        share, extra = divmod(group.count, zones)
-        parts = [(share + (1 if z < extra else 0), z) for z in range(zones)]
-    waiting = group.count - sum(count for count, _ in parts)
+        parts = [(1, z) for z in zones[: group.count]]
+    elif group.spread_zones:
+        return _note(result, group, _spread(packing, group, zones))
+    _, into = _fill(packing, group, parts)
+    return _note(result, group, into)
+
+
+def _spread(packing: _Packing, group: PodGroup, zones: Sequence[int]) -> dict[int, int]:
+    """Place as many pods in every zone, and return them by pool."""
+    if len(zones) < 2:
+        return _fill(packing, group, [(group.count, None)])[1]
+    before = packing.kept()
+    share, extra = divmod(group.count, len(zones))
+    parts: list[tuple[int, int | None]] = [(share + (n < extra), z) for n, z in enumerate(zones)]
+    left, into = _fill(packing, group, parts)
+    if not any(left):
+        return into
+    known = [z for z in zones if packing.has(z)]
+    packing.back(before)
+    if len(known) < len(zones):  # the scheduler doesn't know of a zone without a node
+        return _spread(packing, group, known)
+    # A zone without room for its share holds the others back, a little above its own.
+    most = min(count - more for (count, _), more in zip(parts, left, strict=True)) + group.skew
+    before = packing.kept()
+    left, _ = _fill(packing, group, [(most, z) for z in zones])
+    packing.back(before)
+    parts, wanted = [], group.count
+    for zone, more in zip(zones, left, strict=True):
+        parts.append((min(most - more, wanted), zone))
+        wanted -= parts[-1][0]
+    return _fill(packing, group, parts)[1]
+
+
+def _fill(
+    packing: _Packing, group: PodGroup, parts: Sequence[tuple[int, int | None]]
+) -> tuple[list[int], dict[int, int]]:
+    """Place pods by zone; return those left over of each part, and the pods by pool."""
     into: dict[int, int] = {}
+    over: list[int] = []
     for count, zone in parts:
         left = packing.fill(group, count, zone, into)
         while left > 0:
@@ -309,7 +369,12 @@ def _place(packing: _Packing, group: PodGroup, result: Packed) -> int:
             if not packing.grow(group, left, zone):
                 break
             left = packing.fill(group, left, zone, into, running)
-        waiting += left
+        over.append(left)
+    return over, into
+
+
+def _note(result: Packed, group: PodGroup, into: Mapping[int, int]) -> int:
+    """Keep where the pods of a group went; return how many found no node."""
     for pool, pods in into.items():
         result.placed[group.key, pool] = result.placed.get((group.key, pool), 0) + pods
-    return waiting
+    return group.count - sum(into.values())

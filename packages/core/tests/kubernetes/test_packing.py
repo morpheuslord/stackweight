@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import random
 import time
+from dataclasses import replace
 
 import pytest
 
@@ -133,3 +134,23 @@ def test_pods_go_only_to_pools_that_take_them() -> None:
     found = pack([group("gpu", 2, 3, 1, pools=(1,)), group("web", 1, 1, 1, pools=(0,))], pools)
     assert found.nodes == [1, 2]
     assert found.placed == {("gpu", 1): 2, ("web", 0): 1}
+
+
+def test_a_full_zone_holds_the_others_back() -> None:
+    """Two nodes in one zone and one in the other, three pods each, one apart at most: 4 + 3."""
+    shape = NodeShape(cpu=1.5, memory_gib=100, max_pods=50, machine_cpu=2, machine_memory_gib=104)
+    left = PoolRoom(shape, start=2, limit=2, names=("a",))
+    right = PoolRoom(shape, start=1, limit=1, names=("b",))
+    group = PodGroup("web", 8, 0.5, 0.1, (0, 1), spread_zones=True)
+    found = pack([group], [left, right])
+    assert found.placed == {("web", 0): 4, ("web", 1): 3}
+    assert found.waiting["web"][0] == 1
+    apart = pack([replace(group, skew=2)], [left, right])
+    assert apart.placed == {("web", 0): 5, ("web", 1): 3}
+    # In the same zone they are one, and so are pools that don't say where they are.
+    for names in (("a",), ()):
+        same = [replace(left, names=names), replace(right, names=names)]
+        assert not pack([group], same).waiting
+    # A zone without a node is none to the scheduler.
+    empty = replace(right, start=0, limit=0)
+    assert pack([replace(group, count=6)], [left, empty]).placed == {("web", 0): 6}
