@@ -27,9 +27,10 @@ _THEIR_OWN = (
     "/kedacore/",
     "/knative/",
     "/MicrosoftDocs/",
+    "/googleapis/",
     "/hashicorp/terraform-provider-",
 )
-"""Where Kubernetes, Microsoft and the makers of the Terraform providers keep their pages."""
+"""Where Kubernetes, Microsoft, Google and the makers of Terraform's providers keep their pages."""
 
 
 @pytest.mark.parametrize("found", FACTS.values(), ids=lambda f: f.id)

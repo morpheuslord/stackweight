@@ -159,39 +159,39 @@
   read: 2026-12-26
 - type: azurerm_cosmosdb_sql_database
   what: request units shared by its containers
-  state: named
+  state: followed
   when: autoscale_settings
   most: autoscale_settings.max_throughput
   unit: request units a second
-  why: the load reaches one container at a time, and nobody says how they share
-  source: https://github.com/hashicorp/terraform-provider-azurerm/blob/main/website/docs/r/cosmosdb_sql_database.html.markdown
+  why: all containers without units of their own draw on them, between a tenth of the maximum and all of it, paid by the most of each hour
+  source: https://learn.microsoft.com/en-us/azure/cosmos-db/set-throughput
   read: 2026-12-26
 - type: azurerm_cosmosdb_mongo_database
   what: request units shared by its containers
-  state: named
+  state: followed
   when: autoscale_settings
   most: autoscale_settings.max_throughput
   unit: request units a second
-  why: the load reaches one container at a time, and nobody says how they share
-  source: https://github.com/hashicorp/terraform-provider-azurerm/blob/main/website/docs/r/cosmosdb_sql_database.html.markdown
+  why: all containers without units of their own draw on them, between a tenth of the maximum and all of it, paid by the most of each hour
+  source: https://learn.microsoft.com/en-us/azure/cosmos-db/set-throughput
   read: 2026-12-26
 - type: azurerm_cosmosdb_cassandra_keyspace
   what: request units shared by its containers
-  state: named
+  state: followed
   when: autoscale_settings
   most: autoscale_settings.max_throughput
   unit: request units a second
-  why: the load reaches one container at a time, and nobody says how they share
-  source: https://github.com/hashicorp/terraform-provider-azurerm/blob/main/website/docs/r/cosmosdb_sql_database.html.markdown
+  why: all containers without units of their own draw on them, between a tenth of the maximum and all of it, paid by the most of each hour
+  source: https://learn.microsoft.com/en-us/azure/cosmos-db/set-throughput
   read: 2026-12-26
 - type: azurerm_cosmosdb_gremlin_database
   what: request units shared by its containers
-  state: named
+  state: followed
   when: autoscale_settings
   most: autoscale_settings.max_throughput
   unit: request units a second
-  why: the load reaches one container at a time, and nobody says how they share
-  source: https://github.com/hashicorp/terraform-provider-azurerm/blob/main/website/docs/r/cosmosdb_sql_database.html.markdown
+  why: all containers without units of their own draw on them, between a tenth of the maximum and all of it, paid by the most of each hour
+  source: https://learn.microsoft.com/en-us/azure/cosmos-db/set-throughput
   read: 2026-12-26
 - type: azurerm_eventhub_namespace
   what: throughput units
@@ -245,23 +245,23 @@
   read: 2026-12-26
 - type: azurerm_signalr_service
   what: units
-  state: named
+  state: followed
   by: azurerm_monitor_autoscale_setting
   least: profile.capacity.minimum
   most: profile.capacity.maximum
   unit: units
-  why: its units are for the clients that stay connected, and the load only has requests
+  why: the rules of its autoscale setting on the connections in use, 1,000 for each unit; a rule on its server load is named
   source: https://github.com/MicrosoftDocs/azure-docs/blob/main/articles/azure-signalr/signalr-howto-scale-autoscale.md
   read: 2026-12-26
 - type: azurerm_web_pubsub
   what: units
-  state: named
+  state: followed
   by: azurerm_monitor_autoscale_setting
   least: profile.capacity.minimum
   most: profile.capacity.maximum
   unit: units
-  why: its units are for the clients that stay connected, and the load only has requests
-  source: https://github.com/MicrosoftDocs/azure-docs/blob/main/articles/azure-signalr/signalr-howto-scale-autoscale.md
+  why: the rules of its autoscale setting on the connections in use, 1,000 for each unit; a rule on its server load is named
+  source: https://github.com/MicrosoftDocs/azure-docs/blob/main/articles/azure-web-pubsub/howto-scale-autoscale.md
   read: 2026-12-26
 - type: azurerm_postgresql_flexible_server
   what: storage that grows
@@ -286,7 +286,7 @@
 - type: azurerm_logic_app_standard
   what: instances of its plan
   state: named
-  why: they follow the jobs that wait, of which the load has no figure
+  why: they follow the jobs of its workflows that wait, and Microsoft doesn't say how many ask for one more
   source: https://github.com/hashicorp/terraform-provider-azurerm/blob/main/website/docs/r/logic_app_standard.html.markdown
   read: 2026-12-26
 - type: azurerm_kusto_cluster

@@ -39,6 +39,9 @@ simulation of every request gives, and brings the result to pull requests and al
   adds for tasks. RDS storage and MSK broker volumes cost the size they grow to for what is stored. What a
   definition can't describe, such as EMR or Glue, is a gap with the reason and the bounds in the code. See
   [Autoscaling](https://morpheuslord.github.io/stackweight/reference/load-model/#autoscaling).
+- Containers of Cosmos DB that share the throughput of their database draw on it together, and its autoscale is
+  paid by the hour. Units of SignalR and Web PubSub follow the clients that are connected, and the replicas of
+  a vector search index on Vertex AI their CPU.
 - Disks that grow by themselves on Azure and Google Cloud cost the size they grow to for `stored_bytes`: PostgreSQL
   and MySQL flexible servers and Cloud SQL, by the steps each provider documents.
 - Ansible: `azure_rm_mysqlflexibleserver`.

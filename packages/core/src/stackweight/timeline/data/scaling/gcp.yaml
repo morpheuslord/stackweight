@@ -147,10 +147,23 @@
   read: 2026-12-26
 - type: google_vertex_ai_index_endpoint_deployed_index
   what: replicas
+  state: followed
+  when: dedicated_resources
+  least: dedicated_resources.min_replica_count
+  most: dedicated_resources.max_replica_count
+  unit: replicas
+  why: by the use of their CPU, at 60%; a search is a step of CPU work there
+  source: https://github.com/googleapis/googleapis/blob/master/google/cloud/aiplatform/v1/machine_resources.proto
+  read: 2026-12-26
+- type: google_vertex_ai_index_endpoint_deployed_index
+  what: replicas on machines that Vertex AI picks
   state: named
-  when: [automatic_resources, dedicated_resources]
-  why: the load has no vector searches
-  source: https://github.com/hashicorp/terraform-provider-google/blob/main/website/docs/r/vertex_ai_index_endpoint_deployed_index.html.markdown
+  when: automatic_resources
+  least: automatic_resources.min_replica_count
+  most: automatic_resources.max_replica_count
+  unit: replicas
+  why: their size isn't known, so neither is how many searches one answers; with dedicated_resources they are followed
+  source: https://github.com/googleapis/googleapis/blob/master/google/cloud/aiplatform/v1/machine_resources.proto
   read: 2026-12-26
 - type: google_vertex_ai_endpoint
   what: replicas of the models on it
@@ -165,8 +178,8 @@
   least: min_instances
   most: max_instances
   unit: instances
-  why: the load doesn't pass the connector, and the cost counts its fewest instances
-  source: https://github.com/hashicorp/terraform-provider-google/blob/main/website/docs/r/vpc_access_connector.html.markdown
+  why: it grows with its traffic and never shrinks, and Google doesn't say when it adds one; the cost counts its fewest
+  source: https://docs.cloud.google.com/vpc/docs/serverless-vpc-access
   read: 2026-12-26
 - type: google_compute_node_group
   what: sole-tenant nodes

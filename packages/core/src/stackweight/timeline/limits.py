@@ -13,6 +13,7 @@ from stackweight.timeline.infra import Burst
 from stackweight.timeline.links import at, number
 from stackweight.timeline.model import Growth, Pool, Station
 from stackweight.timeline.queueing import Order
+from stackweight.timeline.readers.azure_units import COSMOS_PARENTS
 from stackweight.timeline.readers.units import Units
 from stackweight.timeline.rules import table_scaling
 from stackweight.timeline.scaling import Scaling
@@ -35,13 +36,7 @@ _QUERY_DIMENSIONS: Final = (
     "cache_read_per_s",
     "cache_write_per_s",
 )
-_COSMOS: Final = (
-    "azurerm_cosmosdb_sql_container",
-    "azurerm_cosmosdb_mongo_collection",
-    "azurerm_cosmosdb_cassandra_table",
-    "azurerm_cosmosdb_gremlin_graph",
-    "azurerm_cosmosdb_table",
-)
+_COSMOS: Final = (*COSMOS_PARENTS, *COSMOS_PARENTS.values(), "azurerm_cosmosdb_table")
 """Resources whose reads and writes draw on one budget of request units."""
 
 _NETWORK_OF: Final = {"network_in": Operation.BYTES_IN, "network_out": Operation.BYTES_OUT}
@@ -366,8 +361,11 @@ class Limits(Grouping):
         self.add_station(station)
 
     def _request_units(self, index: int, pool: Pool, dimension: str) -> None:
-        """A Cosmos DB container: reads and writes share its provisioned request units."""
-        address = pool.members[0]
+        """A Cosmos DB container: reads and writes share its provisioned request units.
+
+        So do all containers of a database without units of their own, where the database has them.
+        """
+        address = pool.group.payer or pool.members[0]
         attrs = self.links.attrs(address)
         most = number(at(attrs.get("autoscale_settings"), "max_throughput"))
         given = most if most is not None else number(attrs.get("throughput"))

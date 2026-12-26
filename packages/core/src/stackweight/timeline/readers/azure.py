@@ -64,6 +64,7 @@ _METRICS: Final[Mapping[str, _Known]] = {
     "Capacity": _Known("use"),
     "CpuPercent_Gateway": _Known("use"),
     "NamespaceCpuUsage": _Known("use"),
+    "ConnectionQuotaUtilization": _Known("use"),
 }
 
 
@@ -127,6 +128,7 @@ def _rule(raw: Mapping[str, Any]) -> _Rule | str:
     kind = text(at(action, "type")) or "ChangeCount"
     if kind == "ServiceAllowedNextValue":
         # Service Bus goes from 1 to 2, 4, 8 and 16 messaging units, and back the same way.
+        # Others go to the next number they may have: see _by_one.
         kind, amount = "PercentChangeCount", 100.0 if direction == "Increase" else 50.0
     if kind not in ("ChangeCount", "PercentChangeCount", "ExactCount"):
         return f"its kind of change ({kind}) can't be followed"
@@ -250,12 +252,29 @@ def _planned(profile: Mapping[str, Any], source: str) -> Plan | Unread | None:
                 source=source, label=label)  # fmt: skip
 
 
+_ONE_BY_ONE: Final = frozenset({"azurerm_signalr_service", "azurerm_web_pubsub"})
+"""Services whose next allowed number of units is one more."""
+
+
+def _by_one(profile: Mapping[str, Any]) -> dict[str, Any]:
+    """Return a profile whose steps to the next allowed number are steps of one."""
+    rules = []
+    for rule in blocks(profile, "rule"):
+        action = next(iter(blocks(rule, "scale_action")), {})
+        if action.get("type") == "ServiceAllowedNextValue":
+            action = {**action, "type": "ChangeCount", "value": 1}
+        rules.append({**rule, "scale_action": [action]})
+    return {**profile, "rule": rules}
+
+
 def autoscale_setting(address: str, links: Links) -> Scaling | None:
     """Return how an autoscale setting scales a scale set or an App Service plan."""
     kind = "azurerm_monitor_autoscale_setting"
     for setting in links.users_of(address, kind, attribute="target_resource_id"):
         own = links.attrs(setting)
         profiles = blocks(own, "profile")
+        if links.graph.resources[address].type in _ONE_BY_ONE:
+            profiles = [_by_one(p) for p in profiles]
         if own.get("enabled") is False or not profiles:
             continue
         planned = [(p, _planned(p, setting)) for p in profiles]
@@ -361,8 +380,8 @@ def _triggers(template: Mapping[str, Any]) -> Iterator[Mapping[str, Any]]:
     queues = (b for r in listed for b in blocks(r, "azure_queue"))
     for rule in [*blocks(template, "azure_queue_scale_rule"), *queues]:
         # It is KEDA's azure-queue scaler, which counts messages in work too unless told otherwise.
-        details = {"queueLength": rule.get("queue_length"), "queueName": rule.get("queue_name")}
-        yield trigger_metric("azure-queue", details)
+        asked = {"queueLength": rule.get("queue_length"), "queueName": rule.get("queue_name")}
+        yield trigger_metric("azure-queue", asked)
     custom = (r for r in listed if "custom_rule_type" in r)
     for rule in [*blocks(template, "custom_scale_rule"), *custom]:
         given = rule.get("metadata")

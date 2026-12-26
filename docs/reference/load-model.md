@@ -505,7 +505,9 @@ Whose figures a reading is of matters while a group grows:
 | Serverless Azure SQL | Least and most vCores, pause | Uses and pays for the vCores the work needs, never under the least; nothing once it pauses |
 | Aurora, DocumentDB and Neptune Serverless | Least and most units of capacity | Capacity takes about 2.5 minutes to double, as measured for Aurora |
 | DynamoDB and Keyspaces | Provisioned, with or without auto scaling, or on-demand | 5 minutes of unused capacity saved; auto scaling after 2 minutes; on-demand serves twice its last peak at once |
-| Cosmos DB containers | `throughput` or the autoscale maximum | Reads and writes draw on the same request units, sized by the item; no saved capacity. A container that uses its database's throughput is a gap |
+| Cosmos DB | `throughput` or the autoscale maximum, of the container or of its database | Reads and writes draw on the same request units, sized by the item; no saved capacity. Containers without units of their own share those of their database, and count as one service with its name |
+| SignalR, Web PubSub | Units and the autoscale setting (Premium) | 1,000 clients connected to a unit. A client that stays connected is a `db_connection` with a `latency_ms`. Rules on the connection quota are followed, with one unit more or less at a time; one on the server load is a gap |
+| Vector search on Vertex AI | Fewest and most replicas with machines of their own (`dedicated_resources`) | A search is CPU work there. Replicas for 60% of the CPU |
 
 #### What is read of the rules
 
@@ -541,7 +543,8 @@ then scales nothing.
 Services whose load a definition can't describe are named the same way, with the fewest and most
 units that the code allows: replicas of a cache and nodes of Memcached, the indexes of a DynamoDB table,
 EMR, Glue, Batch, Airflow, Flink, MSK Connect, DMS, Redshift, OpenSearch Serverless and Ingestion,
-ElastiCache Serverless, and Lambda's managed instances. Their price stays the one of the code or of the usage
+ElastiCache Serverless, and Lambda's managed instances; the jobs of Azure Container Apps, Data Explorer,
+Synapse Spark, Stream Analytics and Logic Apps Standard; BigQuery reservations, Dataflow, Dataproc and VPC connectors. Their price stays the one of the code or of the usage
 figures.
 
 Disks that grow by themselves cost what they have grown to. Give `stored_bytes` under `usage`, for MSK that
@@ -883,8 +886,8 @@ result lists the ones it used under `assumptions`.
 | `gcp.check_s` | Time between two health checks, and for each | 5 s | [documented](https://docs.cloud.google.com/load-balancing/docs/health-check-concepts), read 2026-12-26 |
 | `gcp.front_ends` | Google front ends that hand out the requests of one backend service | 8 nodes | assumed. Google doesn't say how many serve one load balancer; with several, turns are less even |
 | `gcp.round_robin` | Backend service: round robin unless another policy is set | 1 turn each | [documented](https://docs.cloud.google.com/compute/docs/reference/v1/backendServices), read 2026-12-26 |
-| `google.nodes_ready_s` | Time a new node of Spanner, Bigtable or a read pool takes to serve | 60 s | assumed. not checked on Google's pages; set ready_after |
-| `google.nodes_window_s` | Spanner and Bigtable keep enough nodes for the peak of this window | 600 s | assumed. that of managed instance groups; not checked on Google's pages |
+| `google.nodes_ready_s` | Time a new node of Spanner, Bigtable, a read pool or a deployed index takes to serve | 60 s | assumed. not checked on Google's pages; set ready_after |
+| `google.nodes_window_s` | Spanner, Bigtable and Vertex AI keep enough nodes for the peak of this window | 600 s | assumed. that of managed instance groups; not checked on Google's pages |
 | `google.read_pool_cooldown_s` | Wait after a change of a Cloud SQL read pool when the code sets none | 600 s | assumed. not checked on Google's page; set the two cooldowns |
 | `gp2.burst_iops` | What a gp2 volume under 1 TiB bursts to | 3000 IOPS | [documented](https://docs.aws.amazon.com/ebs/latest/userguide/general-purpose.html), read 2026-12-25 |
 | `gp2.credits` | Most credits a gp2 volume holds | 5.4e+06 I/O credits | [documented](https://docs.aws.amazon.com/ebs/latest/userguide/general-purpose.html), read 2026-12-25 |
@@ -957,6 +960,10 @@ result lists the ones it used under `assumptions`.
 | `sc1.burst_mib_per_tib` | Burst of an sc1 volume (250 at most) | 80 MiB/s per TiB | [documented](https://docs.aws.amazon.com/ebs/latest/userguide/hdd-vols.html), read 2026-12-25 |
 | `serverless_database.doubling_s` | Time capacity of DocumentDB and Neptune Serverless takes to double under load | 147 s | [assumed](https://docs.aws.amazon.com/documentdb/latest/devguide/docdb-serverless-how-it-works.html), read 2026-12-26. AWS gives no figure, only that larger instances grow in larger steps, as Aurora's do; Aurora's measured figure is used |
 | `servicebus.scale_s` | Time a new messaging unit of Service Bus takes | 60 s | [assumed](https://github.com/MicrosoftDocs/azure-docs/blob/main/articles/service-bus-messaging/automate-update-messaging-units.md), read 2026-12-26. not published |
+| `signalr.connections` | Clients connected to a unit of SignalR or Web PubSub, Standard or Premium | 1000 connections | [documented](https://github.com/MicrosoftDocs/azure-docs/blob/main/includes/signalr-service-limits.md), read 2026-12-26 |
+| `signalr.connections_free` | Clients connected to SignalR or Web PubSub of the Free tier | 20 connections | [documented](https://github.com/MicrosoftDocs/azure-docs/blob/main/includes/signalr-service-limits.md), read 2026-12-26 |
+| `signalr.scale_s` | Time until autoscale of SignalR or Web PubSub takes effect (3 to 5 minutes) | 240 s | [documented](https://github.com/MicrosoftDocs/azure-docs/blob/main/articles/azure-signalr/signalr-howto-scale-autoscale.md), read 2026-12-26 |
 | `st1.baseline_mib_per_tib` | Baseline of an st1 volume | 40 MiB/s per TiB | [documented](https://docs.aws.amazon.com/ebs/latest/userguide/hdd-vols.html), read 2026-12-25 |
 | `st1.burst_mib_per_tib` | Burst of an st1 volume (500 at most) | 250 MiB/s per TiB | [documented](https://docs.aws.amazon.com/ebs/latest/userguide/hdd-vols.html), read 2026-12-25 |
+| `vertex.cpu_target` | CPU use at which Vertex AI adds replicas, unless the code has a target | 60 percent | [documented](https://github.com/googleapis/googleapis/blob/master/google/cloud/aiplatform/v1/machine_resources.proto), read 2026-12-26 |
 <!-- facts: end -->

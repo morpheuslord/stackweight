@@ -112,6 +112,10 @@ _AGW_SCALE: Final = (
 _AGW_PRICE: Final = f"{_MS_DOCS}/application-gateway/understanding-pricing.md"
 _APIM_SCALE: Final = f"{_MS_DOCS}/api-management/api-management-howto-autoscale.md"
 _SB_SCALE: Final = f"{_MS_DOCS}/service-bus-messaging/automate-update-messaging-units.md"
+_SIGNALR_LIMITS: Final = (
+    "https://github.com/MicrosoftDocs/azure-docs/blob/main/includes/signalr-service-limits.md"
+)
+_VERTEX: Final = "https://github.com/googleapis/googleapis/blob/master/google/cloud/aiplatform/v1/machine_resources.proto"
 _LAMBDA: Final = f"{_AWS}/lambda/latest/dg/lambda-concurrency.html"
 _LAMBDA_ENV: Final = f"{_AWS}/lambda/latest/dg/lambda-runtime-environment.html"
 _LAMBDA_SQS: Final = f"{_AWS}/lambda/latest/dg/services-sqs-scaling.html"
@@ -1281,6 +1285,30 @@ _ALL: Final[tuple[Fact, ...]] = (
         _SB_SCALE,
         _SCALING,
     ),
+    _doc(
+        "signalr.connections",
+        1000,
+        "connections",
+        "Clients connected to a unit of SignalR or Web PubSub, Standard or Premium",
+        _SIGNALR_LIMITS,
+        read=_SCALING,
+    ),
+    _doc(
+        "signalr.connections_free",
+        20,
+        "connections",
+        "Clients connected to SignalR or Web PubSub of the Free tier",
+        _SIGNALR_LIMITS,
+        read=_SCALING,
+    ),
+    _doc(
+        "signalr.scale_s",
+        240,
+        "s",
+        "Time until autoscale of SignalR or Web PubSub takes effect (3 to 5 minutes)",
+        f"{_MS_DOCS}/azure-signalr/signalr-howto-scale-autoscale.md",
+        read=_SCALING,
+    ),
     # Google Cloud
     _doc(
         "mig.initialization_s",
@@ -1370,14 +1398,22 @@ _ALL: Final[tuple[Fact, ...]] = (
         "google.nodes_ready_s",
         60,
         "s",
-        "Time a new node of Spanner, Bigtable or a read pool takes to serve",
+        "Time a new node of Spanner, Bigtable, a read pool or a deployed index takes to serve",
         "not checked on Google's pages; set ready_after",
+    ),
+    _doc(
+        "vertex.cpu_target",
+        60,
+        "percent",
+        "CPU use at which Vertex AI adds replicas, unless the code has a target",
+        _VERTEX,
+        read=_SCALING,
     ),
     _assumed(
         "google.nodes_window_s",
         600,
         "s",
-        "Spanner and Bigtable keep enough nodes for the peak of this window",
+        "Spanner, Bigtable and Vertex AI keep enough nodes for the peak of this window",
         "that of managed instance groups; not checked on Google's pages",
     ),
     _assumed(

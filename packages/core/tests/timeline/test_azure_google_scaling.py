@@ -566,3 +566,77 @@ def test_instance_groups_scale(kind: str) -> None:
         work(address), 290, uses={scaler: (address, "target")}, **cores(address, 1),
     )  # fmt: skip
     assert found.ends(address) == (1, 5, 1)
+
+
+# Services that share, and those for clients that stay ---------------------------------------------
+
+SHARED = {
+    "sql": ("sql_container", "sql_database", "database_name"),
+    "mongo": ("mongo_collection", "mongo_database", "database_name"),
+    "cassandra": ("cassandra_table", "cassandra_keyspace", "cassandra_keyspace_id"),
+    "gremlin": ("gremlin_graph", "gremlin_database", "database_name"),
+}
+
+
+@pytest.mark.follows("azurerm_cosmosdb_sql_database: request units shared by its containers")
+@pytest.mark.follows("azurerm_cosmosdb_mongo_database: request units shared by its containers")
+@pytest.mark.follows("azurerm_cosmosdb_cassandra_keyspace: request units shared by its containers")
+@pytest.mark.follows("azurerm_cosmosdb_gremlin_database: request units shared by its containers")
+@pytest.mark.parametrize("api", SHARED)
+def test_containers_share_the_request_units_of_their_database(api: str) -> None:
+    container, parent, name = SHARED[api]
+    database = f"azurerm_cosmosdb_{parent}.shop"
+    one, two, own = (f"azurerm_cosmosdb_{container}.{n}" for n in ("one", "two", "own"))
+    units = {"autoscale_settings": [{"max_throughput": 10_000}]}
+    items = [APP, resource(database, attrs=units), resource(one), resource(two),
+             resource(own, attrs={"throughput": 9000})]  # fmt: skip
+    steps = [{"do": "db_read", "to": to, "wait": "2ms", "send": 0, "receive": 1000}
+             for to in (one, two, own)]  # fmt: skip
+    found = play(items, {"request": {"at": "aws_instance.app", "steps": steps}}, 4000,
+                 uses={a: (database, name) for a in (one, two, own)})  # fmt: skip
+    # Each request reads 1 KB twice from the database, 8000 units a second at the most, and 800
+    # in the quiet hours, which cost the least there is: a tenth of the maximum.
+    paid = found.averages.usage[database]["provisioned_ru_per_s"]
+    assert paid == pytest.approx((1000 + 8000 + 1000) / 3, rel=0.02)
+    assert one not in found.averages.usage
+    pool = found.model.pools[found.pool(one)]
+    assert (pool.label, set(pool.members)) == (database, {one, two})
+    # The one with units of its own is a limit of its own, and nothing is missing.
+    limits_ = [s.capacity for s in found.model.stations if s.dimension == "request_units_per_s"]
+    assert sorted(limits_) == [9000, 10_000]
+    assert found.pool(own) != found.pool(one)
+    assert not [g for g in found.model.gaps if "cosmosdb" in g[0]]
+
+
+@pytest.mark.follows("azurerm_signalr_service: units")
+@pytest.mark.follows("azurerm_web_pubsub: units")
+@pytest.mark.parametrize("kind", ["signalr_service", "web_pubsub"])
+def test_units_for_clients_that_stay_connected(kind: str) -> None:
+    address = f"azurerm_{kind}.live"
+    attrs = {"sku": [{"name": "Premium_P1", "capacity": 1}]}
+    if kind == "web_pubsub":
+        attrs = {"sku": "Premium_P1", "capacity": 1}
+    rule = setting(address, "ConnectionQuotaUtilization", 70, 20, type="ServiceAllowedNextValue",
+                   cooldown="PT5M")  # fmt: skip
+    # Each client stays for ten minutes: 8.5 a second are 5100 at once.
+    action = {"ops": {"db_connection": 1}, "latency_ms": "10m"}
+    found = play([APP, resource(address, attrs=attrs), rule], action, 8.5,
+                 uses={SETTING: (address, "target_resource_id")},
+                 relations=[{"op": "db_connection", "to": address}])  # fmt: skip
+    # Eight units are 64% full, seven 73%. A unit takes four minutes, so the average of five minutes
+    # that adds the ninth still has four of seven units in it.
+    assert found.ends(address)[1] == 9
+    assert found.averages.counts[address] == pytest.approx(sum(found.serving(address)) / 180, 0.05)
+    assert any("above 10 units" in why for label, _, why in found.model.gaps if label == address)
+
+
+@pytest.mark.follows("google_vertex_ai_index_endpoint_deployed_index: replicas")
+def test_a_deployed_index_follows_its_cpu() -> None:
+    address = "google_vertex_ai_index_endpoint_deployed_index.search"
+    own = {"min_replica_count": 2, "max_replica_count": 9,
+           "machine_spec": [{"machine_type": "e2-standard-16"}]}  # fmt: skip
+    found = play([APP, resource(address, attrs={"dedicated_resources": [own]})],
+                 work("aws_instance.app", to=address), 5500, **cores(address, 16))  # fmt: skip
+    # 55 CPUs of work at 60% of 16 each: 5.7.
+    assert found.ends(address) == (2, 6, 2)
+    assert found.averages.ratios[address] == pytest.approx(10 / 3 / 2, rel=0.1)

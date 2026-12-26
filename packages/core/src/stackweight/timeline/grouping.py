@@ -25,6 +25,7 @@ from stackweight.timeline.infra import read_group, spec_of
 from stackweight.timeline.links import Links, LoadGraph
 from stackweight.timeline.model import Pool, Station
 from stackweight.timeline.names import base_of, group_words
+from stackweight.timeline.readers.azure_units import shared_units
 from stackweight.timeline.rules import beside
 from stackweight.timeline.schema import RuntimeDef
 
@@ -41,7 +42,7 @@ MACHINES: Final = re.compile(
     r"|azurerm_kubernetes_cluster_node_pool|azurerm_container_app"
     r"|google_compute_(instance|region_instance)\w*|google_sql_\w+|google_redis_\w+"
     r"|google_container_node_pool|google_cloud_run\w*|google_cloudfunctions2?_function"
-    r"|google_alloydb_instance|google_app_engine_(standard|flexible)_app_version"
+    r"|google_alloydb_instance|google_vertex_ai_index_endpoint_deployed_index|google_app_engine_(standard|flexible)_app_version"
     r"|kubernetes_(deployment|stateful_set|daemonset|replica_set|replication_controller|rollout|pod))$"
 )
 _OWN: Final = frozenset(
@@ -184,7 +185,9 @@ class Grouping:
         members: dict[tuple[str, str], list[str]] = {}
         for address in sorted(loaded):
             resource = self.graph.resources[address]
-            members.setdefault((base_of(address), resource.type), []).append(address)
+            shared = shared_units(address, self.links)
+            key = (shared, "") if shared is not None else (base_of(address), resource.type)
+            members.setdefault(key, []).append(address)
         handled: dict[str, list[str]] = {}
         rank: dict[str, int] = {}
         for action in self.names:
@@ -305,6 +308,9 @@ class Grouping:
         address = addresses[0] if len(addresses) == 1 or alike else base
         label = group_words(address, addresses)
         group = groups[0]
+        shared = shared_units(addresses[0], self.links)
+        if shared is not None:
+            label, group.payer = shared, shared
         count = sum(g.instances for g in groups)
         if group.scaling is not None:
             count = min(max(count, group.scaling.min), group.scaling.max)

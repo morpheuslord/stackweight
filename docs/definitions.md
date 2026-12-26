@@ -192,7 +192,7 @@ given for:
 | `bytes_in`, `bytes_out` | size | `network_bps` (bytes per second) |
 | `cpu_ms` | duration | `cpu_ms_per_s` |
 | `memory_mb` | count (MB held per event) | `memory_mb`, as concurrency |
-| `db_connection` | count | `connections`, as concurrency |
+| `db_connection` | count (a connection that stays open: to a database, or of a client to SignalR or Web PubSub) | `connections`, as concurrency |
 | `bytes_stored` | size | `storage_bytes`, as growth per month |
 | `disk_io` | count (reads and writes of a machine's or database's volume) | `disk_io_per_s` |
 | `disk_bytes` | size (bytes it reads and writes) | `disk_bytes_per_s` |

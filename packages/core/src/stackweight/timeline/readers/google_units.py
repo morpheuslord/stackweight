@@ -189,6 +189,27 @@ def _flexible(address: str, links: Links) -> Units | None:
     return Units(low, scaling, ready, machine=True, vcpus=cpus, memory=size, facts=facts)
 
 
+def _deployed_index(address: str, links: Links) -> Units | None:
+    """Replicas that answer vector searches: machines, more of them by the use of their CPU.
+
+    Where Vertex AI picks the machines (``automatic_resources``) nobody knows their size.
+    """
+    own = at(links.attrs(address), "dedicated_resources")
+    low = number(at(own, "min_replica_count"))
+    if low is None:
+        return None
+    high = number(at(own, "max_replica_count")) or low
+    scaling = None
+    if high > low:
+        scaling = replace(
+            _nodes("Vertex AI autoscaling", low, high, address),
+            metric="cpu",
+            target=value_of("vertex.cpu_target"),
+            facts=(*_FACTS, "vertex.cpu_target"),
+        )
+    return Units(max(low, 1.0), scaling, value_of("google.nodes_ready_s"), machine=True)
+
+
 def _alloydb_rules(config: object, count: float, address: str) -> Scaling | None:
     policy = at(config, "policy")
     high = number(at(policy, "max_node_count"))
@@ -231,5 +252,6 @@ GOOGLE_UNITS: Final[Mapping[str, Reader]] = {
     "google_sql_database_instance": _sql_pool,
     "google_alloydb_instance": _alloydb,
     "google_app_engine_flexible_app_version": _flexible,
+    "google_vertex_ai_index_endpoint_deployed_index": _deployed_index,
 }
 """The reader of each type of Google Cloud that is made of nodes."""

@@ -59,6 +59,8 @@ _COUNTS: Final[Mapping[str, tuple[str, ...]]] = {
     "azurerm_virtual_machine_scale_set": ("sku", "capacity"),
     "azurerm_eventhub_namespace": ("capacity",),
     "azurerm_servicebus_namespace": ("capacity",),
+    "azurerm_signalr_service": ("sku", "capacity"),
+    "azurerm_web_pubsub": ("capacity",),
     "azurerm_kubernetes_cluster_node_pool": ("node_count",),
     "google_compute_instance_group_manager": ("target_size",),
     "google_compute_region_instance_group_manager": ("target_size",),
@@ -320,7 +322,8 @@ class _Reader:
         units = series.capacity.get(s)
         if units is not None and station.autoscale is not None and station.autoscale.at_once:
             paid = self._peaks(units)
-            for address in members:
+            payer = self.model.pools[station.pool].group.payer
+            for address in (payer,) if payer is not None else members:
                 figures = self.out.usage.setdefault(address, {})
                 figures["provisioned_ru_per_s"] = self.mean(paid)
                 self.out.paid[address] = self.by_hour(paid)
