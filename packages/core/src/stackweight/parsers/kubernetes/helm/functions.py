@@ -377,6 +377,12 @@ def _dig(*items: object) -> object:
 
 
 def _merge_into(target: dict[str, Any], other: dict[str, Any], *, over: bool, depth: int) -> None:
+    """Add ``other`` to ``target`` as Sprig's ``merge`` and ``mergeOverwrite`` do.
+
+    Without ``over`` only what ``target`` lacks or has empty is filled in. With it every key of
+    ``other`` counts, also ``false``, 0 and an empty text
+    (https://masterminds.github.io/sprig/dicts.html).
+    """
     if depth > 80:
         message = "a value is too large"
         raise _fail(message)
@@ -384,7 +390,7 @@ def _merge_into(target: dict[str, Any], other: dict[str, Any], *, over: bool, de
         old = target.get(key)
         if isinstance(old, dict) and isinstance(value, dict) and old is not value:
             _merge_into(old, value, over=over, depth=depth + 1)
-        elif (over and not is_empty(value)) or is_empty(old):
+        elif over or (value is not None and is_empty(old)):
             target[key] = value
 
 
