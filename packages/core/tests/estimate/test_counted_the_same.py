@@ -155,3 +155,39 @@ def test_a_launch_type_wins_over_the_clusters_providers(tmp_path: Path) -> None:
         },
     )
     assert lines["fargate_vcpu"].quantity == 730
+
+
+@pytest.mark.parametrize(
+    ("given", "nodes"),
+    [
+        ("", 1),
+        ("NumCacheClusters: 3", 3),
+        ("NumNodeGroups: 2, ReplicasPerNodeGroup: 1", 4),
+        ("ReplicasPerNodeGroup: 2", 3),
+        ("NodeGroupConfiguration: [{ReplicaCount: 1}, {ReplicaCount: 1}]", 4),
+        ("NodeGroupConfiguration: [{ReplicaCount: 1}, {ReplicaCount: 3}]", 6),
+        ("NodeGroupConfiguration: [{ReplicaCount: 1}, {}]", None),
+    ],
+)
+def test_every_node_of_a_cache_is_paid_for(tmp_path: Path, given: str, nodes: int | None) -> None:
+    common = "Engine: valkey, CacheNodeType: cache.m7g.large, ReplicationGroupDescription: c"
+    own = f"{{{common}, {given}}}"
+    text = (
+        f"Resources:\n  G:\n    Type: AWS::ElastiCache::ReplicationGroup\n    Properties: {own}\n"
+    )
+    line = _lines(tmp_path, {"template.yaml": text})["node_hours"]
+    assert line.quantity == (730 * nodes if nodes else None)
+
+
+def test_replicas_without_a_number_of_shards_belong_to_one(tmp_path: Path) -> None:
+    text = f"""
+provider "aws" {{ region = "{REGION}" }}
+resource "aws_elasticache_replication_group" "g" {{
+  replication_group_id    = "g"
+  description             = "g"
+  engine                  = "valkey"
+  node_type               = "cache.m7g.large"
+  replicas_per_node_group = 2
+}}
+"""
+    assert _lines(tmp_path, {"main.tf": text})["node_hours"].quantity == 730 * 3

@@ -245,13 +245,19 @@ def node_groups(properties: Properties) -> Any:  # noqa: ANN401
 
 
 def node_group_replicas(properties: Properties) -> Any:  # noqa: ANN401
-    """The replicas of each shard, when every shard has the same number."""
+    """The replicas of each shard; their mean when the shards have different numbers."""
     count = cast_value(properties.get("ReplicasPerNodeGroup"), "number")
     if count is not None:
         return count
-    counts = [cast_value(g.get("ReplicaCount"), "number") for g in _items(_node_groups(properties))]
-    known = {c for c in counts if isinstance(c, int)}
-    return known.pop() if len(known) == 1 and len(counts) == len(_node_groups(properties)) else None
+    groups = _items(_node_groups(properties))
+    counts = [cast_value(g.get("ReplicaCount"), "number") for g in groups]
+    missing = next((c for c in counts if isinstance(c, Unknown)), None)
+    if missing is not None or not any(isinstance(c, int) for c in counts):
+        return missing
+    if not all(isinstance(c, int) for c in counts):
+        return unknown("NodeGroupConfiguration gives the replicas of some shards only")
+    total = sum(counts)
+    return total // len(counts) if total % len(counts) == 0 else total / len(counts)
 
 
 # Storage and messaging

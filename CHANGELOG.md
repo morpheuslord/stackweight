@@ -39,6 +39,8 @@ Terraform code is read closer to what Terraform itself makes of it:
 - ECS services that run on their cluster's default capacity providers were free in Terraform, where those are
   set by `aws_ecs_cluster_capacity_providers`. A service's own providers now win over the cluster's.
 - CloudFormation: tasks on `FARGATE_SPOT` were priced as tasks on demand.
+- ElastiCache replication groups with only `ReplicasPerNodeGroup`, or whose shards have different numbers of
+  replicas, were priced without their replicas.
 
 ## [1.0.2] - 2026-12-26
 

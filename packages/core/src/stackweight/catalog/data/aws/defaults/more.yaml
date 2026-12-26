@@ -160,6 +160,12 @@
   when: "false"
   reference: https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/elasticache_serverless_cache
 - type: aws_elasticache_replication_group
+  attribute: num_node_groups
+  value: 1
+  source: default
+  when: "has(attrs.replicas_per_node_group) && !has(attrs.num_cache_clusters) && !has(attrs.number_cache_clusters)"
+  reference: https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/elasticache_replication_group
+- type: aws_elasticache_replication_group
   attribute: num_cache_clusters
   value: 1
   source: default
