@@ -20098,6 +20098,14 @@
             "type": "string",
             "title": "Unit",
             "default": ""
+          },
+          "members": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Members",
+            "default": []
           }
         },
         "additionalProperties": false,
@@ -20110,13 +20118,21 @@
           "used"
         ],
         "title": "Limit",
-        "description": "How full one limit of one part is at the peak.\n\nAttributes:\n    address: The part.\n    label: Its short name.\n    dimension: The limit, such as ``writes_per_s``.\n    title: The limit in words, such as \"writes per second\".\n    used: Share of the capacity in use; 1.0 is full.\n    demand: What is asked of it.\n    capacity: What it can take.\n    unit: The unit of both."
+        "description": "How full one limit of one part is at the peak.\n\nAttributes:\n    address: The part. For several that share the work, their group, or the first of them when\n        they are written one by one.\n    label: Its short name, for people.\n    dimension: The limit, such as ``writes_per_s``.\n    title: The limit in words, such as \"writes per second\".\n    used: Share of the capacity in use; 1.0 is full.\n    demand: What is asked of it.\n    capacity: What it can take.\n    unit: The unit of both.\n    members: The resources, when the part is several."
       },
       "LimitSeries": {
         "properties": {
           "address": {
             "type": "string",
             "title": "Address"
+          },
+          "members": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Members",
+            "default": []
           },
           "limit": {
             "type": "string",
@@ -20179,7 +20195,7 @@
           "lost"
         ],
         "title": "LimitSeries",
-        "description": "How much of one limit is used over time.\n\nAttributes:\n    address: The resource, or the group it stands for.\n    limit: What is limited, as in the steady ``limits``.\n    label: The same in words.\n    use: Demand as a share of what the limit sustains with the instances serving then;\n        above 1 the rest waits or is refused.\n    lost: Share of the arriving work that was refused or given up.\n    credits: Share of the burst credits left, for limits that have some.\n    capacity: The capacity, for tables whose throughput scales."
+        "description": "How much of one limit is used over time.\n\nAttributes:\n    address: The resource, or the group it stands for: the first of them when they are\n        written one by one.\n    members: The resources, when there are several.\n    limit: What is limited, as in the steady ``limits``.\n    label: The same in words.\n    use: Demand as a share of what the limit sustains with the instances serving then;\n        above 1 the rest waits or is refused.\n    lost: Share of the arriving work that was refused or given up.\n    credits: Share of the burst credits left, for limits that have some.\n    capacity: The capacity, for tables whose throughput scales."
       },
       "LimitUse": {
         "properties": {
@@ -20230,6 +20246,14 @@
             "type": "boolean",
             "title": "Account Wide",
             "default": false
+          },
+          "members": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Members",
+            "default": []
           }
         },
         "additionalProperties": false,
@@ -20246,7 +20270,7 @@
           "source"
         ],
         "title": "LimitUse",
-        "description": "One limit of the system and how much of it a load uses.\n\nAttributes:\n    address: The resource, or the group it stands for.\n    limit: What is limited, such as ``cpu_ms_per_s`` or ``ports to service.mail``.\n    label: The same in words.\n    use_average: The share used at average load.\n    use_peak: The share used at peak load.\n    holds_until: The multiple of average load at which it is full, with every instance\n        its scaling may add. None when it is beyond 1,000 times.\n    capacity: What it takes, in ``unit``, with the instances there are.\n    unit: The unit.\n    source: Where the capacity comes from.\n    account_wide: Whether the limit belongs to the account, not to this resource alone."
+        "description": "One limit of the system and how much of it a load uses.\n\nAttributes:\n    address: The resource. For several that share the work, the address of their group, or of\n        the first when they are written one by one.\n    members: The resources, when there are several.\n    limit: What is limited, such as ``cpu_ms_per_s`` or ``ports to service.mail``.\n    label: The same in words.\n    use_average: The share used at average load.\n    use_peak: The share used at peak load.\n    holds_until: The multiple of average load at which it is full, with every instance\n        its scaling may add. None when it is beyond 1,000 times.\n    capacity: What it takes, in ``unit``, with the instances there are.\n    unit: The unit.\n    source: Where the capacity comes from.\n    account_wide: Whether the limit belongs to the account, not to this resource alone."
       },
       "LineItem": {
         "properties": {
@@ -20545,6 +20569,14 @@
             ],
             "title": "Address"
           },
+          "members": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Members",
+            "default": []
+          },
           "limit": {
             "anyOf": [
               {
@@ -20619,7 +20651,7 @@
           "unit"
         ],
         "title": "Finding",
-        "description": "Something that goes wrong, or nearly, and when.\n\nAttributes:\n    kind: What sort of problem it is.\n    severity: ``breaks`` (requests fail or a queue grows without end), ``slows`` (a goal\n        for time is missed), ``costs`` (an extra charge) or ``risk`` (nothing breaks, but\n        a real system may).\n    at_s: When it starts.\n    lasts_s: How long it lasts in all.\n    address: Where.\n    limit: The limit, as in ``limits``.\n    label: The limit in words.\n    message: What happens and why.\n    worst: The worst figure reached, in ``unit``.\n    unit: Its unit.\n    actions: The actions it touches.\n    caused_by: The position in ``findings`` of the problem that led to it, if one did.\n    fixes: Changes that were tried."
+        "description": "Something that goes wrong, or nearly, and when.\n\nAttributes:\n    kind: What sort of problem it is.\n    severity: ``breaks`` (requests fail or a queue grows without end), ``slows`` (a goal\n        for time is missed), ``costs`` (an extra charge) or ``risk`` (nothing breaks, but\n        a real system may).\n    at_s: When it starts.\n    lasts_s: How long it lasts in all.\n    address: Where.\n    members: The resources, when there are several.\n    limit: The limit, as in ``limits``.\n    label: The limit in words.\n    message: What happens and why.\n    worst: The worst figure reached, in ``unit``.\n    unit: Its unit.\n    actions: The actions it touches.\n    caused_by: The position in ``findings`` of the problem that led to it, if one did.\n    fixes: Changes that were tried."
       },
       "LoadFix": {
         "properties": {
@@ -23006,6 +23038,14 @@
             "type": "string",
             "title": "Address"
           },
+          "members": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Members",
+            "default": []
+          },
           "scales_by": {
             "anyOf": [
               {
@@ -23134,7 +23174,7 @@
           "paid"
         ],
         "title": "PoolSeries",
-        "description": "The instances of one group over time.\n\nAttributes:\n    address: The resource, or the group it stands for.\n    scales_by: The rule that changes the count, or None when nothing does.\n    serving: Instances that serve requests.\n    paid: Instances paid for, those still starting included.\n    hosts: Machines behind its containers.\n    in_use: Share of the workers, or of the runs allowed at once, that are taken.\n    waiting: Events waiting, for work from a queue.\n    oldest_s: How long the oldest of them waits.\n    cold_share: Share of requests that start a new environment.\n    changes: Times at which the wanted count changed: ``[time, before, after, metric]``."
+        "description": "The instances of one group over time.\n\nAttributes:\n    address: The resource, or the group it stands for: the first of them when they are\n        written one by one.\n    members: The resources, when there are several.\n    scales_by: The rule that changes the count, or None when nothing does.\n    serving: Instances that serve requests.\n    paid: Instances paid for, those still starting included.\n    hosts: Machines behind its containers.\n    in_use: Share of the workers, or of the runs allowed at once, that are taken.\n    waiting: Events waiting, for work from a queue.\n    oldest_s: How long the oldest of them waits.\n    cold_share: Share of requests that start a new environment.\n    changes: Times at which the wanted count changed: ``[time, before, after, metric]``."
       },
       "PreviewOut": {
         "properties": {

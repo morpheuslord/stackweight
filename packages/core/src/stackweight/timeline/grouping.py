@@ -22,11 +22,11 @@ from stackweight.timeline.facts import value_of
 from stackweight.timeline.infra import read_group, spec_of
 from stackweight.timeline.links import Links, LoadGraph
 from stackweight.timeline.model import Pool, Station
+from stackweight.timeline.names import base_of, group_words
 from stackweight.timeline.schema import RuntimeDef
 
 __all__ = ["MACHINES", "Grouping", "base_of"]
 
-_INDEX: Final = re.compile(r"^(?P<base>.+)\[[^\[\]]+\]$")
 MACHINES: Final = re.compile(
     r"^(aws_(instance|autoscaling_group|db_instance|rds_cluster|rds_cluster_instance|ecs_service"
     r"|elasticache_\w+|eks_node_group|opensearch_domain|redshift_cluster|msk_cluster"
@@ -75,12 +75,6 @@ _UNITS: Final[Mapping[str, str]] = {
     "memory_mb": "MB",
     "connections": "connections",
 }
-
-
-def base_of(address: str) -> str:
-    """Return an address without its index."""
-    match = _INDEX.match(address)
-    return match["base"] if match else address
 
 
 def _without_own(value: JSONValue) -> JSONValue:
@@ -286,9 +280,9 @@ class Grouping:
             for a in addresses
         ]
         index = len(self.pools)
-        label = addresses[0] if len(addresses) == 1 else base
-        if any(base_of(a) != base for a in addresses):
-            label = f"{addresses[0]} and {len(addresses) - 1} like it"
+        alike = any(base_of(a) != base for a in addresses)
+        address = addresses[0] if len(addresses) == 1 or alike else base
+        label = group_words(address, addresses)
         group = groups[0]
         count = sum(g.instances for g in groups)
         if group.scaling is not None:

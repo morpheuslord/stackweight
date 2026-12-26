@@ -286,6 +286,9 @@ came before it are summed up in its entry.
 
 ### Fixed
 
+- Servers written one by one are one group in a comparison and in the findings of a load, under the
+  name of all of them. A comparison said that a limit was new, or that another part breaks first, when
+  one server came or went.
 - A comparison on the server names its load "baseline", as the command line does.
 - The project's settings say that another currency is set in the organisation's settings. They said that
   the server had none.

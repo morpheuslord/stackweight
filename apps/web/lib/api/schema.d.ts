@@ -6061,14 +6061,16 @@ export interface components {
          * @description How full one limit of one part is at the peak.
          *
          *     Attributes:
-         *         address: The part.
-         *         label: Its short name.
+         *         address: The part. For several that share the work, their group, or the first of them when
+         *             they are written one by one.
+         *         label: Its short name, for people.
          *         dimension: The limit, such as ``writes_per_s``.
          *         title: The limit in words, such as "writes per second".
          *         used: Share of the capacity in use; 1.0 is full.
          *         demand: What is asked of it.
          *         capacity: What it can take.
          *         unit: The unit of both.
+         *         members: The resources, when the part is several.
          */
         Limit: {
             /** Address */
@@ -6090,13 +6092,20 @@ export interface components {
              * @default
              */
             unit: string;
+            /**
+             * Members
+             * @default []
+             */
+            members: string[];
         };
         /**
          * LimitSeries
          * @description How much of one limit is used over time.
          *
          *     Attributes:
-         *         address: The resource, or the group it stands for.
+         *         address: The resource, or the group it stands for: the first of them when they are
+         *             written one by one.
+         *         members: The resources, when there are several.
          *         limit: What is limited, as in the steady ``limits``.
          *         label: The same in words.
          *         use: Demand as a share of what the limit sustains with the instances serving then;
@@ -6108,6 +6117,11 @@ export interface components {
         LimitSeries: {
             /** Address */
             address: string;
+            /**
+             * Members
+             * @default []
+             */
+            members: string[];
             /** Limit */
             limit: string;
             /** Label */
@@ -6126,7 +6140,9 @@ export interface components {
          * @description One limit of the system and how much of it a load uses.
          *
          *     Attributes:
-         *         address: The resource, or the group it stands for.
+         *         address: The resource. For several that share the work, the address of their group, or of
+         *             the first when they are written one by one.
+         *         members: The resources, when there are several.
          *         limit: What is limited, such as ``cpu_ms_per_s`` or ``ports to service.mail``.
          *         label: The same in words.
          *         use_average: The share used at average load.
@@ -6162,6 +6178,11 @@ export interface components {
              * @default false
              */
             account_wide: boolean;
+            /**
+             * Members
+             * @default []
+             */
+            members: string[];
         };
         /**
          * LineItem
@@ -6276,6 +6297,7 @@ export interface components {
          *         at_s: When it starts.
          *         lasts_s: How long it lasts in all.
          *         address: Where.
+         *         members: The resources, when there are several.
          *         limit: The limit, as in ``limits``.
          *         label: The limit in words.
          *         message: What happens and why.
@@ -6294,6 +6316,11 @@ export interface components {
             lasts_s: number;
             /** Address */
             address?: string | null;
+            /**
+             * Members
+             * @default []
+             */
+            members: string[];
             /** Limit */
             limit?: string | null;
             /** Label */
@@ -7324,7 +7351,9 @@ export interface components {
          * @description The instances of one group over time.
          *
          *     Attributes:
-         *         address: The resource, or the group it stands for.
+         *         address: The resource, or the group it stands for: the first of them when they are
+         *             written one by one.
+         *         members: The resources, when there are several.
          *         scales_by: The rule that changes the count, or None when nothing does.
          *         serving: Instances that serve requests.
          *         paid: Instances paid for, those still starting included.
@@ -7338,6 +7367,11 @@ export interface components {
         PoolSeries: {
             /** Address */
             address: string;
+            /**
+             * Members
+             * @default []
+             */
+            members: string[];
             /** Scales By */
             scales_by?: string | null;
             /** Serving */

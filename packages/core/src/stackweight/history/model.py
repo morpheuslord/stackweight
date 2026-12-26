@@ -123,14 +123,16 @@ class Limit(_Model):
     """How full one limit of one part is at the peak.
 
     Attributes:
-        address: The part.
-        label: Its short name.
+        address: The part. For several that share the work, their group, or the first of them when
+            they are written one by one.
+        label: Its short name, for people.
         dimension: The limit, such as ``writes_per_s``.
         title: The limit in words, such as "writes per second".
         used: Share of the capacity in use; 1.0 is full.
         demand: What is asked of it.
         capacity: What it can take.
         unit: The unit of both.
+        members: The resources, when the part is several.
     """
 
     address: str
@@ -141,6 +143,7 @@ class Limit(_Model):
     demand: float | None = None
     capacity: float | None = None
     unit: str = ""
+    members: list[str] = []
 
 
 class Capacity(_Model):

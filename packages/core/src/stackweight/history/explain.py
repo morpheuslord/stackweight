@@ -18,7 +18,7 @@ from dataclasses import replace
 from decimal import Decimal
 from typing import Final, Literal
 
-from stackweight.history.capacity import capacity_of, users_of
+from stackweight.history.capacity import capacity_of, members_of, users_of
 from stackweight.history.definition_diff import (
     changed_units,
     only_unit,
@@ -29,7 +29,7 @@ from stackweight.history.definition_diff import (
     yaml_changes,
 )
 from stackweight.history.describe import Writer, own_addresses
-from stackweight.history.edits import Both, Edit, dependencies, find_edits
+from stackweight.history.edits import Both, Edit, EditKind, dependencies, find_edits
 from stackweight.history.life import resource_history
 from stackweight.history.measure import (
     Meter,
@@ -68,6 +68,7 @@ from stackweight.load.rename import (
 from stackweight.load.schema import DefinitionError
 from stackweight.models.parsed_stack import Framework, ParsedStack
 from stackweight.scenario.model import Scenario
+from stackweight.timeline.names import base_of
 
 __all__ = ["MOST_EDITS", "Version", "explain", "resource_history"]
 
@@ -161,7 +162,9 @@ def _renamed_state(state: State, names: Mapping[str, str]) -> State:
         unpriced={rename(a): v for a, v in state.unpriced.items()},
         partly=frozenset(rename(a) for a in state.partly),
         limits={
-            (rename(a), limit): v.model_copy(update={"address": rename(a)})
+            (rename(a), limit): v.model_copy(
+                update={"address": rename(a), "members": [rename(m) for m in v.members]}
+            )
             for (a, limit), v in state.limits.items()
         },
     )
@@ -370,15 +373,23 @@ class _Explainer:
     ) -> None:
         catalog = self.new.evaluator.catalog
 
+        # The parts of which some limit takes another amount than before, each member by name.
+        refilled = {
+            name
+            for limit_key in start.limits.keys() | end.limits.keys()
+            if (old.capacity if (old := start.limits.get(limit_key)) else None)
+            != (new.capacity if (new := end.limits.get(limit_key)) else None)
+            for limit in (old, new)
+            if limit is not None
+            for name in (limit.address, *limit.members)
+        }
+
         def moved(address: str) -> bool:
             return start.costs.get(address, ZERO) != end.costs.get(address, ZERO) or any(
-                limit_key[0] in (address, address.rpartition("[")[0])
-                and (old.capacity if (old := start.limits.get(limit_key)) else None)
-                != (new.capacity if (new := end.limits.get(limit_key)) else None)
-                for limit_key in start.limits.keys() | end.limits.keys()
+                at in (address, address.rpartition("[")[0]) for at in refilled
             )
 
-        edits = find_edits(self.both, catalog, moved)
+        edits = find_edits(self.both, catalog, moved, _teams(start, end))
         if not edits:
             if costs_differ(start, end) or limits_differ(start, end):
                 self.legs.append(Leg("edit", start, end, title="Written differently"))
@@ -620,6 +631,29 @@ class _Explainer:
 
 _STEERS: Final = frozenset({"aws_route", "aws_route_table", "aws_route_table_association"})
 """Free resources that decide where traffic goes, so an edit to one is looked at by itself."""
+
+
+def _teams(start: State, end: State) -> Callable[[EditKind, str], object]:
+    """Return what tells the servers apart that share one job, on either side.
+
+    Servers written one by one that share the work are one group, like those of one block with a
+    count. The same change made to all of them is then one edit, applied to all at once: half way
+    through, a group of unlike servers would show limits that neither version has.
+    """
+    old, new = (
+        {member: u.address for u in state.limits.values() for member in members_of(u)}
+        for state in (start, end)
+    )
+
+    def team(kind: EditKind, address: str) -> object:
+        base = base_of(address)
+        # A side without any limit of it says nothing: its size may not be known there.
+        before, after = old.get(base), new.get(base)
+        if kind != "change":
+            return (after if kind == "add" else before) or base
+        return (before, after) if before or after else base
+
+    return team
 
 
 def _heavier(start: State, end: State, before: ParsedStack, after: ParsedStack) -> bool:

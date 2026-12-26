@@ -36,6 +36,7 @@ from stackweight.history.words import (
     size_of,
 )
 from stackweight.models.resource import Resource
+from stackweight.timeline.names import base_of, group_words
 
 __all__ = ["Writer", "own_addresses"]
 
@@ -257,6 +258,8 @@ class Writer:
         place = self._place(edit.addresses[0], leg)
         if edit.attributes and edit.attributes[0].file is not None:
             place |= {"file": edit.attributes[0].file, "line": edit.attributes[0].line}
+        if len({base_of(a) for a in edit.addresses}) > 1:
+            place["label"] = self._names(edit, leg)
         step = self._step(
             edit.addresses,
             kind=edit.kind, title=title, why=why, usd=usd, attributes=edit.attributes,
@@ -265,13 +268,17 @@ class Writer:
         self._follows(leg, moves, step)
         self._fix(leg, step.id, title, why, minus(leg.after.total, leg.before.total))
 
+    def _names(self, edit: Edit, leg: Leg) -> str:
+        """Return what to call the resources of an edit."""
+        first = self._label(edit.addresses[0])
+        if len(edit.addresses) <= 3:
+            return join(self._label(a) for a in edit.addresses)
+        if len({base_of(a) for a in edit.addresses}) > 3:
+            return group_words(edit.addresses[0], edit.addresses, first)
+        return self._several(edit.addresses, leg)
+
     def _edit_words(self, edit: Edit, leg: Leg, usd: Decimal) -> tuple[str, str]:
-        label = self._label(edit.addresses[0])
-        many = len(edit.addresses) > 1
-        if many:
-            label = join(self._label(a) for a in edit.addresses[:3])
-            if len(edit.addresses) > 3:
-                label = self._several(edit.addresses, leg)
+        label = self._names(edit, leg)
         if edit.kind != "change":
             done = "added" if edit.kind == "add" else "removed"
             state = leg.after if edit.kind == "add" else leg.before

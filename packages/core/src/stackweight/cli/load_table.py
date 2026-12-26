@@ -11,6 +11,7 @@ from stackweight.cli.tables import columns, percent, scale
 from stackweight.load.engine import LoadResult
 from stackweight.scenario.evaluator import Evaluation
 from stackweight.timeline.findings import clock, span
+from stackweight.timeline.names import group_words
 from stackweight.timeline.result import CostSeries, Finding, Fix, Timeline
 from stackweight.timeline.steady import ActionLatency
 
@@ -75,7 +76,7 @@ def _limits(load: LoadResult, top: int) -> list[str]:
     shown = load.limits[:top]
     rows = [("RESOURCE", "LIMIT", "AVERAGE", "PEAK", "HOLDS UNTIL")]
     rows.extend(
-        (u.address, u.label, percent(u.use_average), percent(u.use_peak), scale(u.holds_until))
+        (u.where, u.label, percent(u.use_average), percent(u.use_peak), scale(u.holds_until))
         for u in shown
     )
     return [
@@ -113,8 +114,8 @@ def _over_time(timeline: Timeline) -> list[str]:
     late = [a for a in actions if a.external]
     queues = [p for p in timeline.pools if max(p.oldest_s or [0.0]) > 1]
     header = ["TIME", "PER S", "SERVED", "FAILED", "P95 MS", "FULLEST LIMIT", "USE"]
-    header += [f"{q.address} WAIT" for q in queues]
-    header += [f"{g.address} INSTANCES" for g in groups]
+    header += [f"{group_words(q.address, q.members)} WAIT" for q in queues]
+    header += [f"{group_words(g.address, g.members)} INSTANCES" for g in groups]
     rows = [tuple(header)]
     for start in range(0, count, size):
         points = range(start, min(start + size, count))
@@ -123,7 +124,10 @@ def _over_time(timeline: Timeline) -> list[str]:
         failed = max((a.error_rate[n] for a in actions for n in points), default=0.0)
         p95 = max((a.p95_ms[n] for a in late for n in points), default=0.0)
         fullest = max(
-            ((max(u.use[n] for n in points), f"{u.address} {u.label}") for u in timeline.limits),
+            (
+                (max(u.use[n] for n in points), f"{group_words(u.address, u.members)} {u.label}")
+                for u in timeline.limits
+            ),
             default=(0.0, "-"),
         )
         rows.append(

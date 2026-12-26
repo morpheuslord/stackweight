@@ -142,3 +142,83 @@ def test_an_action_followed_through_the_system(prices: list[str]) -> None:
     wrong = run("load", *given, "--follow", "nothing")
     assert wrong.exit_code == 1
     assert "there are: view_photo, share_photo, resize_photo" in " ".join(wrong.stderr.split())
+
+
+def _servers(at: Path, sizes: dict[str, str]) -> Path:
+    at.mkdir()
+    blocks = [
+        f'resource "aws_instance" "{name}" {{\n  ami = "ami-1"\n  instance_type = "{size}"\n}}\n'
+        for name, size in sizes.items()
+    ]
+    head = 'provider "aws" { region = "ap-south-1" }\n'
+    (at / "main.tf").write_text(head + "".join(blocks), encoding="utf-8")
+    return at
+
+
+SHARED_WORK = """\
+version: 1
+drivers:
+  users: {kind: count, value: 200000}
+  views: {kind: rate, value: 200, per: users, every: day}
+actions:
+  view:
+    rate: "drivers.views * drivers.users"
+    request:
+      at: "aws_instance.*"
+      reply: 10KB
+      steps:
+        - {do: compute, time: 4ms}
+"""
+
+
+@pytest.mark.parametrize(
+    ("before", "after", "said"),
+    [
+        (
+            ["web", "api"],
+            ["web", "api", "job"],
+            ["job added: helps. api and 2 like it, CPU, 46% to 31%"],
+        ),
+        (
+            ["web", "api", "job"],
+            ["web", "job"],
+            ["api removed: makes it worse. job and 1 like it, CPU, 31% to 46%"],
+        ),
+        (
+            ["web", "api"],
+            ["web", "api", "job", "mail"],
+            ["job and mail added: helps. api and 3 like it, CPU, 46% to 23%"],
+        ),
+    ],
+    ids=["one more", "the first one gone", "two more at once"],
+)
+def test_servers_written_one_by_one_are_one_part(
+    before: list[str], after: list[str], said: list[str], prices: list[str], tmp_path: Path
+) -> None:
+    size = "m6i.large"
+    a = _servers(tmp_path / "a", dict.fromkeys(before, size))
+    b = _servers(tmp_path / "b", dict.fromkeys(after, size))
+    load = tmp_path / "load.yaml"
+    load.write_text(SHARED_WORK, encoding="utf-8")
+    given = ("compare", a, b, *prices, "--load", load)
+    lines = [line.strip() for line in run(*given).stdout.splitlines()]
+    assert [line for line in lines if "helps" in line or "makes it worse" in line] == said
+    scene = json.loads(run(*given, "--format", "json").stdout)["scenes"][0]
+    shown = [*scene["before"]["limits"], *scene["after"]["limits"]]
+    shown += [x for fix in scene["fixes"] for x in (*fix["before"], *fix["after"])]
+    known = {f"aws_instance.{name}" for name in (*before, *after)}
+    assert {x["address"] for x in shown} <= known
+    assert {m for x in shown for m in x["members"]} == known
+
+
+def test_the_same_change_to_every_server_is_one_line(prices: list[str], tmp_path: Path) -> None:
+    names = ["a", "b", "c", "d"]
+    small = _servers(tmp_path / "small", dict.fromkeys(names, "m6i.large"))
+    big = _servers(tmp_path / "big", dict.fromkeys(names, "m6i.xlarge"))
+    load = tmp_path / "load.yaml"
+    load.write_text(SHARED_WORK, encoding="utf-8")
+    result = run("compare", small, big, *prices, "--load", load)
+    lines = [line for line in result.stdout.splitlines() if "instance_type:" in line]
+    assert len(lines) == 1
+    assert "a server and 3 like it" in lines[0]
+    assert result.stdout.count("helps") + result.stdout.count("makes it worse") <= 1

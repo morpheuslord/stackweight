@@ -1444,6 +1444,7 @@
         "holds_until": 0.20930232558139536,
         "label": "query capacity",
         "limit": "queries",
+        "members": [],
         "source": "fixture-only.aws.db.writes.t3-medium-newer",
         "unit": "share of capacity",
         "use_average": 4.777777777777778,
@@ -1456,6 +1457,11 @@
         "holds_until": 0.3,
         "label": "CPU",
         "limit": "cpu_ms_per_s",
+        "members": [
+          "aws_instance.api[0]",
+          "aws_instance.api[1]",
+          "aws_instance.api[2]"
+        ],
         "source": "vCPUs of one instance",
         "unit": "ms/s",
         "use_average": 3.3333333333333335,
@@ -1468,6 +1474,7 @@
         "holds_until": 0.9999999999999998,
         "label": "query capacity",
         "limit": "queries",
+        "members": [],
         "source": "fixture-only.aws.db.writes.t3-medium-newer",
         "unit": "share of capacity",
         "use_average": 1.0000000000000002,
@@ -1480,6 +1487,11 @@
         "holds_until": 23.7799310064935,
         "label": "bandwidth",
         "limit": "network_bps",
+        "members": [
+          "aws_instance.api[0]",
+          "aws_instance.api[1]",
+          "aws_instance.api[2]"
+        ],
         "source": "published bandwidth",
         "unit": "B/s",
         "use_average": 0.04205226666666668,
@@ -1492,6 +1504,7 @@
         "holds_until": 111.48148148148145,
         "label": "writes per second",
         "limit": "object_put_per_s",
+        "members": [],
         "source": "fixture-only.aws.s3.puts",
         "unit": "per second",
         "use_average": 0.008970099667774088,

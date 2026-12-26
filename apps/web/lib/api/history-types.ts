@@ -181,6 +181,8 @@ export interface ResourceChange {
 
 export interface Limit {
   address: string;
+  /** The resources, when several share the work. `address` is then their group or the first. */
+  members?: string[];
   label: string;
   dimension: string;
   /** The limit in words, such as "writes per second". */
