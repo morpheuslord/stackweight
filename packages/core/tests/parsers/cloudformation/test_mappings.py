@@ -38,7 +38,7 @@ SHORT_PAGES: Final = {
 GROUP_ONLY: Final = {"AWS::Route53::RecordSet": "GeoProximityLocation"}
 """Properties the schema lists for the records of a group but only defines for a single one."""
 
-FREE_FORM: Final = {"object", "text"}
+FREE_FORM: Final = {"object", "text", "list"}
 """Kinds that may hold a document of their own, so a path may go on inside them."""
 
 

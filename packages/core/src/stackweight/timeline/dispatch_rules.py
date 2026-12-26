@@ -270,8 +270,9 @@ def _classic(balancer: str, members: Sequence[str], links: Links, count: float) 
     looks = protocol in ("http", "https")
     draining = _yes(attrs.get("connection_draining"))
     drain = number(attrs.get("connection_draining_timeout")) or value_of("alb.drain_s")
-    sticky = bool(links.users_of(balancer, "aws_lb_cookie_stickiness_policy",
-                                 "aws_app_cookie_stickiness_policy"))  # fmt: skip
+    policies = links.users_of(balancer, "aws_lb_cookie_stickiness_policy",
+                              "aws_app_cookie_stickiness_policy")  # fmt: skip
+    held = number(links.attrs(policies[0]).get("cookie_expiration_period")) if policies else None
     # The Terraform provider switches it on unless told otherwise; the API doesn't, and the readers
     # of the other formats write that down.
     cross = _yes(attrs.get("cross_zone_load_balancing"))
@@ -280,13 +281,13 @@ def _classic(balancer: str, members: Sequence[str], links: Links, count: float) 
         name="classic load balancer",
         algorithm="least_requests" if looks else "round_robin",
         balancers=max(len(zones), 1),
-        sticky=value_of("client.session_s") if sticky else 0.0,
+        sticky=_stays(held) if policies else 0.0,
         zones=zones,
         cross_zone=cross is not False,
         health=_aws_health(attrs, new_after=None, joins=value_of("clb.check_joins")),
         drain=drain if draining else 0.0,
         facts=("clb.least_requests", *_CHECKS[:2], "clb.check_joins",
-               *(("client.session_s",) if sticky else ())),
+               *(("client.session_s",) if policies else ())),
         source=balancer,
     )  # fmt: skip
 

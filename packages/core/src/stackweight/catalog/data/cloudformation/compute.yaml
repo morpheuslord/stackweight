@@ -315,6 +315,15 @@ types:
           unhealthy_threshold: {from: HealthCheck.UnhealthyThreshold, as: number}
       tags: {tags: Tags}
     placement: {zone: [AvailabilityZones], subnet: [Subnets]}
+    children:
+      - type: aws_lb_cookie_stickiness_policy
+        each: LBCookieStickinessPolicy
+        link: load_balancer
+        attributes: {name: PolicyName, cookie_expiration_period: {from: CookieExpirationPeriod, as: number}}
+      - type: aws_app_cookie_stickiness_policy
+        each: AppCookieStickinessPolicy
+        link: load_balancer
+        attributes: {name: PolicyName, cookie_name: CookieName}
   AWS::ApplicationAutoScaling::ScalableTarget:
     docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-applicationautoscaling-scalabletarget.html
     type: aws_appautoscaling_target

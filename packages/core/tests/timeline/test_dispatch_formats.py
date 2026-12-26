@@ -341,3 +341,28 @@ def test_checks_in_a_playbook_without_an_interval(tmp_path: Path) -> None:
     found = read(tmp_path, "aws_instance")
     assert found.health is not None
     assert (found.health.every, found.health.fails_after) == (30, 3)
+
+
+CLASSIC = """
+Resources:
+  Old:
+    Type: AWS::ElasticLoadBalancing::LoadBalancer
+    Properties:
+      AvailabilityZones: [eu-west-1a]
+      Listeners:
+        - {InstancePort: "80", LoadBalancerPort: "80", Protocol: HTTP, PolicyNames: [stay]}
+      LBCookieStickinessPolicy: [{PolicyName: stay, CookieExpirationPeriod: "120"}]
+  Web:
+    Type: AWS::AutoScaling::AutoScalingGroup
+    Properties:
+      MinSize: "2"
+      MaxSize: "6"
+      AvailabilityZones: [eu-west-1a]
+      LoadBalancerNames: [!Ref Old]
+"""
+
+
+def test_a_classic_load_balancer_whose_clients_stay(tmp_path: Path) -> None:
+    (tmp_path / "template.yaml").write_text(CLASSIC)
+    found = read(tmp_path, "aws_autoscaling_group")
+    assert (found.name, found.sticky) == ("classic load balancer", 120)
