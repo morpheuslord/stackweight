@@ -209,6 +209,28 @@ def test_backups_inside_the_allowance_cost_nothing() -> None:
     assert derived.usage[db.address] == {BACKUP_KEY: 0.0}
 
 
+def test_a_disk_that_has_grown_raises_the_free_backup_allowance() -> None:
+    """Backups are free up to the storage provisioned, and that has grown from 100 to 121 GiB."""
+    grown = resource(
+        "aws_db_instance.grown",
+        attrs={
+            "allocated_storage": 100,
+            "max_allocated_storage": 1000,
+            "backup_retention_period": 0,
+        },
+    )
+    other = resource(
+        "aws_db_instance.other", attrs={"allocated_storage": 100, "backup_retention_period": 1}
+    )
+    given = {
+        grown.address: {"stored_bytes": 100 * GIB},
+        other.address: {CHANGED_KEY: (100 + 30) * DAYS_PER_MONTH * GIB},
+    }
+    usage = derive_usage(SimpleGraph([grown, other]), given, UsageContext()).usage
+    # Needed: a copy of 100 and one day of 130. Free: 121 and 100.
+    assert usage[other.address][BACKUP_KEY] == pytest.approx((230 - 221) * GIB)
+
+
 def test_settings_written_as_text_count_as_numbers() -> None:
     def usage_of(days: object, gib: object) -> object:
         db = resource(

@@ -64,6 +64,7 @@ from typing import Final
 from stackweight.catalog.activation import plain_value
 from stackweight.estimate.inputs import EstimateGraph
 from stackweight.estimate.model import UsageMap
+from stackweight.estimate.storage_growth import STORED_KEY, grown_size
 from stackweight.graph.listener_rules import LISTENER_RULES
 from stackweight.models.resource import Resource
 from stackweight.models.values import Unknown
@@ -97,7 +98,6 @@ GROWTH_KEY: Final = "stored_bytes_growth_per_month"
 """Bytes a resource keeps more each month (the ``bytes_stored`` operations it handles)."""
 CHANGED_KEY: Final = "changed_bytes_per_month"
 """Bytes written to a database each month (its ``db_write`` calls): its changed data."""
-STORED_KEY: Final = "stored_bytes"
 LOG_STORED_KEY: Final = "log_stored_bytes"
 LOG_INGESTED_KEY: Final = "log_bytes_ingested_per_month"
 BACKUP_KEY: Final = "backup_stored_bytes"
@@ -376,7 +376,10 @@ def _provisioned(resource: Resource, figures: Mapping[str, object]) -> float | N
     """Return the database storage in bytes that counts towards the free backup allowance."""
     if resource.type == _DB_CLUSTER:
         return _number(figures.get(STORED_KEY))
-    gib = _number(_attr(resource, "allocated_storage"))
+    # A disk that grows by itself counts with the size it has by then.
+    gib = grown_size(resource, _number(figures.get(STORED_KEY)) or 0.0)
+    if gib is None:
+        gib = _number(_attr(resource, "allocated_storage"))
     return gib * _GIB if gib is not None else None
 
 

@@ -27,7 +27,6 @@ from dataclasses import dataclass
 from typing import Any, Final
 
 from stackweight.catalog.activation import plain_attributes
-from stackweight.estimate.derived import STORED_KEY
 from stackweight.estimate.inputs import EstimateGraph
 from stackweight.estimate.model import UsageMap
 from stackweight.graph.broker_storage import STORAGE_MOST, STORAGE_TARGET
@@ -35,8 +34,9 @@ from stackweight.models.resource import Resource
 from stackweight.models.values import AttrValue, JSONValue, Source
 from stackweight.units import NUMBER_TEXT
 
-__all__ = ["Disk", "disk_of", "grown_disks", "grown_to"]
+__all__ = ["STORED_KEY", "Disk", "disk_of", "grown_disks", "grown_size", "grown_to"]
 
+STORED_KEY: Final = "stored_bytes"
 _GIB: Final = 1024.0**3
 _TIB: Final = 1024.0
 _LEAST_GIB: Final = 10.0
@@ -205,6 +205,12 @@ def _put(value: JSONValue, path: tuple[str, ...], size: float) -> JSONValue:
         return [_put(value[0] if value else None, path, size), *value[1:]]
     own = value if isinstance(value, dict) else {}
     return {**own, path[0]: _put(own.get(path[0]), path[1:], size)}
+
+
+def grown_size(resource: Resource, stored: float) -> float | None:
+    """Return the GiB a disk has grown to for ``stored`` bytes; None when it does not grow."""
+    disk = disk_of(resource)
+    return None if disk is None else grown_to(disk, stored / (disk.copies * _GIB))
 
 
 def _grown(resource: Resource, stored: float) -> Resource | None:

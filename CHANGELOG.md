@@ -219,6 +219,8 @@ Loads over time and the distribution of requests, found by playing thousands of 
 - Azure: data from North America or Europe to a region on another continent costs 0.05 dollars per GB, not the
   0.02 of a region nearby. The price is in the group `Intercontinental` of the price list, which `stackweight
   prices fetch azure` now takes along: fetch the prices again.
+- RDS: a disk that has grown by itself by the priced month counts with its new size in the free backup storage
+  of the region. The size in the code was used, so backups cost too much.
 
 ### Security
 
