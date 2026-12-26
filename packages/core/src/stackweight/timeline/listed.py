@@ -103,7 +103,7 @@ def _entry(raw: Mapping[str, Any]) -> Listed:
         msg = f"{raw['type']}: the state {raw['state']!r} is not followed or named"
         raise ValueError(msg)
     lists = {name: _texts(raw.get(name)) for name in ("when", "least", "most")}
-    given = dict(raw, by=_texts(raw.get("by", ITSELF)), **lists)
+    given: dict[str, Any] = {**raw, "by": _texts(raw.get("by", ITSELF)), **lists}
     return Listed(**given)
 
 
@@ -200,6 +200,8 @@ def note_listed(
     """
     gaps: dict[tuple[str, str], tuple[str, str, str]] = {}
     for address, resource in links.graph.resources.items():
+        if resource.derived_from is not None:
+            continue  # what stands beside it for its price has the same settings
         for entry in listed(resource.provider, resource.type):
             if entry.state != "named":
                 continue

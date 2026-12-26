@@ -413,9 +413,12 @@ class _Simulation:
         """Seconds' worth of an action's requests that still have to fail, and at most which share
         of them at a time."""
         self.tables: dict[int, Scaler] = {}
+        self.instant: dict[int, Scaling] = {}
         self.on_demand: dict[int, _OnDemand] = {}
         for s, station in enumerate(model.stations):
-            if station.autoscale is not None:
+            if station.autoscale is not None and station.autoscale.at_once:
+                self.instant[s] = station.autoscale
+            elif station.autoscale is not None:
                 rule = station.autoscale
                 start = min(max(station.capacity, rule.min), rule.max)
                 apply = value_of("dynamodb.scale_apply_s")
@@ -439,6 +442,7 @@ class _Simulation:
                 self.keepers[p], self.system.kept[p] = keeper, keeper.ready
         self.elastic_paid = [p.instances for p in model.pools]
         self.kept_warm: dict[int, deque[tuple[float, float]]] = {}
+        self.quiet: dict[int, float] = {}
         self.failing = [0.0] * len(model.actions)
         self.retries = model.clients.retries
         self.trying = Retries(len(model.actions), self.retries, model.clients.backoff)
@@ -964,21 +968,28 @@ class _Simulation:
             return
         here = [i for i, a in enumerate(self.model.actions) if a.handler == p]
         at_once = sum(offered[i] * system.at_rest[i] / 1000 for i in here)
-        need = at_once / ((pool.group.concurrency or 1.0) * elastic.share)
-        if pool.cpu is not None:
+        of_cpu = elastic.share if elastic.cpu_share is None else elastic.cpu_share
+        need = at_once / ((pool.group.concurrency or 1.0) * (elastic.share or 1.0))
+        if elastic.share <= 0 < of_cpu:
+            need = 0.0
+        if pool.cpu is not None and of_cpu > 0:
             each = system.capacity[pool.cpu]
             busy = sum(offered[a] * u for a, u in self.model.stations[pool.cpu].work.items())
-            need = max(need, busy / (each * elastic.share))
+            need = max(need, busy / (each * of_cpu))
         before = system.ready[p]
         room = before + elastic.grow * step if elastic.grow is not None else math.inf
         wanted = min(max(math.ceil(need - 1e-9), elastic.low, 1.0), elastic.high, max(room, 1.0))
         recent = self.kept_warm.setdefault(p, deque())
         recent.append((now, wanted))
-        while recent and recent[0][0] < now - value_of("run.idle_s"):
+        keeps = elastic.keeps if elastic.keeps is not None else value_of("run.idle_s")
+        while recent and recent[0][0] < now - keeps:
             recent.popleft()
         warm = max(w for _, w in recent)
         new = max(0.0, wanted - before)
         self.elastic_paid[p] = max(wanted, elastic.low)
+        if pool.group.payer is not None:  # a plan pays for what runs, busy or not
+            spare = elastic.spare if need > 0 else 0.0
+            self.elastic_paid[p] = min(max(warm, elastic.low) + spare, elastic.high)
         self._resize(p, warm)
         starting = min(1.0, new / wanted * min(1.0, pool.group.cold_start_ms / 1000 / step))
         system.cold[p] = (starting, pool.group.cold_start_ms)
@@ -1000,6 +1011,10 @@ class _Simulation:
         least = now * 0.5 ** (step / elastic.doubling_s)
         self._resize(p, max(min(max(wanted, least), most, elastic.high), elastic.low))
         self.elastic_paid[p] = system.ready[p]
+        if elastic.pauses_after is not None:
+            self.quiet[p] = self.quiet.get(p, 0.0) + step if busiest <= 0 else 0.0
+            if self.quiet[p] > elastic.pauses_after:
+                self.elastic_paid[p] = 0.0
         system.worker_use[p] = system.occupied[p] = (
             system.ready[p] * min(busiest, 1.0) / elastic.high
         )
@@ -1079,7 +1094,10 @@ class _Simulation:
             if s in series.surplus:
                 series.surplus[s].append(system.surplus[s])
             if s in series.capacity:
-                series.capacity[s].append(system.capacity[s])
+                rule, there = self.instant.get(s), system.capacity[s]
+                if rule is not None:
+                    there = min(max(system.used[s], rule.min), rule.max)
+                series.capacity[s].append(there)
 
     def _figures(
         self, i: int, base: float, offered: float, kept: float, served: float, mean: float,

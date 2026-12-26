@@ -1,6 +1,6 @@
 # google_sql_database_instance: vCPU and memory hours of the tier in the Enterprise or
 # Enterprise Plus edition, storage and backups. A regional instance pays the rates that include
-# its standby. An old engine version adds extended support, and SQL Server its licence.
+# its standby. A read pool pays for each of its nodes. An old engine version adds extended support, and SQL Server its licence.
 # Follows Infracost's cost model for this type (Apache-2.0; see THIRD_PARTY_NOTICES.md).
 type: google_sql_database_instance
 provider: gcp
@@ -28,7 +28,7 @@ tables:
 components:
   - id: vcpu_hours
     unit: vCPU-hour
-    quantity: "month_hours * spec.vcpu"
+    quantity: "month_hours * spec.vcpu * (has(attrs.instance_type) && attrs.instance_type == 'READ_POOL_INSTANCE' ? (has(attrs.node_count) ? double(attrs.node_count) : has(attrs.settings[0].read_pool_auto_scale_config) && size(attrs.settings[0].read_pool_auto_scale_config) > 0 && has(attrs.settings[0].read_pool_auto_scale_config[0].min_node_count) ? double(attrs.settings[0].read_pool_auto_scale_config[0].min_node_count) : 1.0) : 1.0)"
     when: "!(has(attrs.settings[0].activation_policy) && attrs.settings[0].activation_policy == 'NEVER') && !(attrs.settings[0].tier in ['db-f1-micro', 'db-g1-small'])"
     price:
       service: Cloud SQL
@@ -36,7 +36,7 @@ components:
         description_prefix: "Cloud SQL for ${attrs.database_version.startsWith('POSTGRES') ? 'PostgreSQL' : (attrs.database_version.startsWith('MYSQL') ? 'MySQL' : 'SQL Server')}: ${attrs.settings[0].availability_type == 'REGIONAL' ? 'Regional' : 'Zonal'} - ${(attrs.settings[0].tier.startsWith('db-perf-optimized') || attrs.settings[0].tier.startsWith('db-c4a')) ? (attrs.settings[0].tier.startsWith('db-c4a') ? 'Enterprise Plus C4A ' : 'Enterprise Plus ' + attrs.settings[0].tier.part('-', 3) + ' ') : ''}vCPU in"
   - id: memory_hours
     unit: GiB-hour
-    quantity: "month_hours * spec.memory_gib"
+    quantity: "month_hours * spec.memory_gib * (has(attrs.instance_type) && attrs.instance_type == 'READ_POOL_INSTANCE' ? (has(attrs.node_count) ? double(attrs.node_count) : has(attrs.settings[0].read_pool_auto_scale_config) && size(attrs.settings[0].read_pool_auto_scale_config) > 0 && has(attrs.settings[0].read_pool_auto_scale_config[0].min_node_count) ? double(attrs.settings[0].read_pool_auto_scale_config[0].min_node_count) : 1.0) : 1.0)"
     when: "!(has(attrs.settings[0].activation_policy) && attrs.settings[0].activation_policy == 'NEVER') && !(attrs.settings[0].tier in ['db-f1-micro', 'db-g1-small'])"
     price:
       service: Cloud SQL
@@ -44,7 +44,7 @@ components:
         description_prefix: "Cloud SQL for ${attrs.database_version.startsWith('POSTGRES') ? 'PostgreSQL' : (attrs.database_version.startsWith('MYSQL') ? 'MySQL' : 'SQL Server')}: ${attrs.settings[0].availability_type == 'REGIONAL' ? 'Regional' : 'Zonal'} - ${(attrs.settings[0].tier.startsWith('db-perf-optimized') || attrs.settings[0].tier.startsWith('db-c4a')) ? (attrs.settings[0].tier.startsWith('db-c4a') ? 'Enterprise Plus C4A ' : 'Enterprise Plus ' + attrs.settings[0].tier.part('-', 3) + ' ') : ''}RAM in"
   - id: instance_hours
     unit: hour
-    quantity: "month_hours"
+    quantity: "month_hours * (has(attrs.instance_type) && attrs.instance_type == 'READ_POOL_INSTANCE' ? (has(attrs.node_count) ? double(attrs.node_count) : has(attrs.settings[0].read_pool_auto_scale_config) && size(attrs.settings[0].read_pool_auto_scale_config) > 0 && has(attrs.settings[0].read_pool_auto_scale_config[0].min_node_count) ? double(attrs.settings[0].read_pool_auto_scale_config[0].min_node_count) : 1.0) : 1.0)"
     when: "!(has(attrs.settings[0].activation_policy) && attrs.settings[0].activation_policy == 'NEVER') && attrs.settings[0].tier in ['db-f1-micro', 'db-g1-small']"
     price:
       service: Cloud SQL
@@ -52,7 +52,7 @@ components:
         description_prefix: "Cloud SQL for ${attrs.database_version.startsWith('POSTGRES') ? 'PostgreSQL' : (attrs.database_version.startsWith('MYSQL') ? 'MySQL' : 'SQL Server')}: ${attrs.settings[0].availability_type == 'REGIONAL' ? 'Regional' : 'Zonal'} - ${attrs.settings[0].tier == 'db-f1-micro' ? 'Micro' : 'Small'} instance in"
   - id: storage
     unit: GiB-month
-    quantity: "attrs.settings[0].disk_size"
+    quantity: "double(attrs.settings[0].disk_size) * (has(attrs.instance_type) && attrs.instance_type == 'READ_POOL_INSTANCE' ? (has(attrs.node_count) ? double(attrs.node_count) : has(attrs.settings[0].read_pool_auto_scale_config) && size(attrs.settings[0].read_pool_auto_scale_config) > 0 && has(attrs.settings[0].read_pool_auto_scale_config[0].min_node_count) ? double(attrs.settings[0].read_pool_auto_scale_config[0].min_node_count) : 1.0) : 1.0)"
     price:
       service: Cloud SQL
       filters:
@@ -69,7 +69,7 @@ components:
         description_prefix: "Cloud SQL: Backups in"
   - id: extended_support
     unit: vCPU-hour
-    quantity: "month_hours * spec.vcpu"
+    quantity: "month_hours * spec.vcpu * (has(attrs.instance_type) && attrs.instance_type == 'READ_POOL_INSTANCE' ? (has(attrs.node_count) ? double(attrs.node_count) : has(attrs.settings[0].read_pool_auto_scale_config) && size(attrs.settings[0].read_pool_auto_scale_config) > 0 && has(attrs.settings[0].read_pool_auto_scale_config[0].min_node_count) ? double(attrs.settings[0].read_pool_auto_scale_config[0].min_node_count) : 1.0) : 1.0)"
     when: "!(has(attrs.settings[0].activation_policy) && attrs.settings[0].activation_policy == 'NEVER') && attrs.database_version in tables.extended_support && tables.extended_support[attrs.database_version] <= priced_on && !(attrs.settings[0].tier in ['db-f1-micro', 'db-g1-small'])"
     price:
       service: Cloud SQL
@@ -77,7 +77,7 @@ components:
         description_prefix: "Cloud SQL for ${attrs.database_version.startsWith('POSTGRES') ? 'PostgreSQL' : (attrs.database_version.startsWith('MYSQL') ? 'MySQL' : 'SQL Server')}: ${attrs.settings[0].availability_type == 'REGIONAL' ? 'Regional' : 'Zonal'} - ${(attrs.settings[0].tier.startsWith('db-perf-optimized') || attrs.settings[0].tier.startsWith('db-c4a')) ? 'Enterprise Plus ' : ''}Extended support vCPU v${attrs.database_version.capture('([0-9]+_?[0-9]*)$').replace('_', '')} in"
   - id: extended_support_shared_core
     unit: hour
-    quantity: "month_hours"
+    quantity: "month_hours * (has(attrs.instance_type) && attrs.instance_type == 'READ_POOL_INSTANCE' ? (has(attrs.node_count) ? double(attrs.node_count) : has(attrs.settings[0].read_pool_auto_scale_config) && size(attrs.settings[0].read_pool_auto_scale_config) > 0 && has(attrs.settings[0].read_pool_auto_scale_config[0].min_node_count) ? double(attrs.settings[0].read_pool_auto_scale_config[0].min_node_count) : 1.0) : 1.0)"
     when: "!(has(attrs.settings[0].activation_policy) && attrs.settings[0].activation_policy == 'NEVER') && attrs.database_version in tables.extended_support && tables.extended_support[attrs.database_version] <= priced_on && attrs.settings[0].tier in ['db-f1-micro', 'db-g1-small']"
     price:
       service: Cloud SQL
@@ -87,7 +87,7 @@ components:
   # price of machines with more than four vCPUs is the one for a single vCPU.
   - id: sql_server_licence
     unit: vCPU-hour
-    quantity: "month_hours * (spec.vcpu > 4 ? double(spec.vcpu) : 4.0)"
+    quantity: "month_hours * (spec.vcpu > 4 ? double(spec.vcpu) : 4.0) * (has(attrs.instance_type) && attrs.instance_type == 'READ_POOL_INSTANCE' ? (has(attrs.node_count) ? double(attrs.node_count) : has(attrs.settings[0].read_pool_auto_scale_config) && size(attrs.settings[0].read_pool_auto_scale_config) > 0 && has(attrs.settings[0].read_pool_auto_scale_config[0].min_node_count) ? double(attrs.settings[0].read_pool_auto_scale_config[0].min_node_count) : 1.0) : 1.0)"
     when: "!(has(attrs.settings[0].activation_policy) && attrs.settings[0].activation_policy == 'NEVER') && attrs.database_version.startsWith('SQLSERVER') && !attrs.database_version.contains('EXPRESS')"
     price:
       service: Compute Engine

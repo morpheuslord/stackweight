@@ -13,7 +13,9 @@ from stackweight.timeline.infra import Burst
 from stackweight.timeline.links import at, number
 from stackweight.timeline.model import Growth, Pool, Station
 from stackweight.timeline.queueing import Order
+from stackweight.timeline.readers.units import Units
 from stackweight.timeline.rules import table_scaling
+from stackweight.timeline.scaling import Scaling
 
 __all__ = ["Limits"]
 
@@ -70,11 +72,13 @@ class Limits(Grouping):
             for dimension in sorted(found):
                 if dimension == Dimension.STORAGE_BYTES:
                     continue
-                if machine:
+                if not machine and pool.group.units is not None:
+                    self._unit_station(index, pool, pool.group.units, dimension)
+                elif machine:
                     self._machine_station(index, pool, dimension)
                 else:
                     self._service_station(index, pool, dimension)
-            if machine:
+            if machine or pool.group.units is not None:
                 self._query_station(index, pool, found)
             self._lock_station(index, pool)
             if pool.group.elastic is not None and pool.group.elastic.kind == "function":
@@ -165,6 +169,32 @@ class Limits(Grouping):
                 units,
                 self._cpu_visits(action, pool) if dimension == "cpu_ms_per_s" else 1.0,
             )
+        self.add_station(station)
+
+    def _unit_station(self, index: int, pool: Pool, units: Units, dimension: str) -> None:
+        """Add a limit of a service bought in units, of which each brings its share."""
+        if dimension in _QUERY_DIMENSIONS:
+            return  # they share the work of a unit: see _query_station
+        work = self.per_event(pool, dimension)
+        if not work:
+            return
+        known = units.each.get(dimension)
+        if known is None:
+            figure = self.figure(self.graph.resources[pool.members[0]], dimension)
+            if isinstance(figure, str):
+                if dimension != Dimension.LOG_BYTES_PER_S:
+                    self.gap(pool, dimension, figure)
+                return
+            known = figure.value / max(pool.instances / len(pool.members), 1.0), figure.entry_id
+        station = Station(index, dimension, "rate", known[0], source=known[1])
+        if dimension in units.each:
+            station.fact = known[1]
+        if dimension == "connections":
+            station.kind = "held"
+        elif dimension == "network_bps":
+            station.kind, station.order = "queue", "shared"
+        for action, amount in work.items():
+            station.add(action, amount, 1.0 if station.kind != "rate" else amount)
         self.add_station(station)
 
     def _order(self, pool: Pool, usual: Order) -> Order:
@@ -363,6 +393,14 @@ class Limits(Grouping):
         if station is None:
             station = Station(index, name, "rate", given, unit="RU/s")
             station.per_instance, station.source = False, "provisioned throughput"
+            if most is not None:
+                least = most * value_of("cosmos.autoscale_least")
+                facts = ("cosmos.autoscale_least",)
+                station.autoscale = Scaling(
+                    "Cosmos DB autoscale", least, most, target=100.0, facts=facts, source=address,
+                    peak_hour=True, at_once=True,
+                )  # fmt: skip
+                self.facts.update(facts)
         for action, amount in calls.items():
             station.add(action, amount * units, amount)
         self.facts.update((f"cosmos.{kind}_ru_1kb", f"cosmos.{kind}_ru_100kb"))

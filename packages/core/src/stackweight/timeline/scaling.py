@@ -239,6 +239,9 @@ class Scaling:
         average_in: The same for removing.
         steady: It removes only as many as leaves the others under the figure at which they
             would be added again (Azure calls that flapping).
+        at_once: All of ``max`` is there at any moment, and what is used of it, never less than
+            ``min``, is what is paid for (Cosmos DB autoscale).
+        peak_hour: Each hour costs what the most of it that ran within that hour cost.
     """
 
     name: str
@@ -291,6 +294,15 @@ class Scaling:
     average_in: float = 0.0
     steady: bool = False
     least_out: float = 0.0
+    peak_hour: bool = False
+    at_once: bool = False
+
+    @property
+    def aim(self) -> float | None:
+        """The figure a forecast plans its instances for: the target, or where the steps begin."""
+        if self.target is not None or not self.steps:
+            return self.target
+        return self.steps[0].above if self.steps[0].above < float("inf") else None
 
     @property
     def acts(self) -> bool:

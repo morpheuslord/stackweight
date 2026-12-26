@@ -26,7 +26,6 @@ from stackweight.timeline.readers.aws import (
 from stackweight.timeline.readers.aws_groups import SERVICES, service_scaling
 from stackweight.timeline.readers.azure import (
     AZURE_FACTS,
-    automatic_plan,
     autoscale_setting,
     container_app,
 )
@@ -51,6 +50,8 @@ _AZURE: Final = frozenset(
         "azurerm_windows_virtual_machine_scale_set",
         "azurerm_orchestrated_virtual_machine_scale_set",
         "azurerm_service_plan",
+        "azurerm_app_service_plan",
+        "azurerm_virtual_machine_scale_set",
     }
 )
 
@@ -72,7 +73,7 @@ def scaling_of(address: str, links: Links) -> Scaling | None:
     ):
         return managed_instance_group(address, links)
     if kind in _AZURE:
-        return autoscale_setting(address, links) or automatic_plan(address, links)
+        return autoscale_setting(address, links)
     if kind == "azurerm_container_app":
         return container_app(address, links)
     if kind in WORKLOAD_TYPES:

@@ -48,6 +48,10 @@ types:
       virtual_network_subnet_id: properties.virtualNetworkSubnetId
       instance_memory_in_mb: properties.functionAppConfig.scaleAndConcurrency.instanceMemoryMB
       maximum_instance_count: properties.functionAppConfig.scaleAndConcurrency.maximumInstanceCount
+      http_concurrency: properties.functionAppConfig.scaleAndConcurrency.triggers.http.perInstanceConcurrency
+      always_ready:
+        each: properties.functionAppConfig.scaleAndConcurrency.alwaysReady
+        object: {name: name, instance_count: instanceCount}
       runtime_name: properties.functionAppConfig.runtime.name
       identity: {object: {type: identity.type, identity_ids: _.identityIds}}
       site_config:
@@ -56,6 +60,7 @@ types:
           minimum_tls_version: properties.siteConfig.minTlsVersion
           app_scale_limit: properties.siteConfig.functionAppScaleLimit
           elastic_instance_minimum: properties.siteConfig.minimumElasticInstanceCount
+          pre_warmed_instance_count: properties.siteConfig.preWarmedInstanceCount
           vnet_route_all_enabled: properties.siteConfig.vnetRouteAllEnabled
           worker_count: properties.siteConfig.numberOfWorkers
           ip_restriction:

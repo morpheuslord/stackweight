@@ -19,6 +19,7 @@ from dataclasses import dataclass, field
 from decimal import Decimal
 from typing import Final
 
+from stackweight.catalog.activation import plain_attributes
 from stackweight.estimate.automatic import RUNNING_SHARES, running_shares
 from stackweight.estimate.commitments import HOUR_UNITS
 from stackweight.estimate.model import LineItem, UsageMap
@@ -28,7 +29,10 @@ from stackweight.kubernetes.states import AVERAGE_NODES, AVERAGE_PODS
 from stackweight.load.targets import resolve_target
 from stackweight.models.resource import Resource
 from stackweight.models.values import AttrValue, JSONValue, Source
+from stackweight.timeline.facts import value_of
 from stackweight.timeline.infra import NODE_POOL
+from stackweight.timeline.links import at
+from stackweight.timeline.links import number as as_number
 from stackweight.timeline.model import LoadModel, Pool, Station
 from stackweight.timeline.result import CostSeries
 from stackweight.timeline.simulate import Run
@@ -51,12 +55,23 @@ _COUNTS: Final[Mapping[str, tuple[str, ...]]] = {
     "azurerm_windows_virtual_machine_scale_set": ("instances",),
     "azurerm_orchestrated_virtual_machine_scale_set": ("instances",),
     "azurerm_service_plan": ("worker_count",),
+    "azurerm_app_service_plan": ("sku", "capacity"),
+    "azurerm_virtual_machine_scale_set": ("sku", "capacity"),
+    "azurerm_eventhub_namespace": ("capacity",),
+    "azurerm_servicebus_namespace": ("capacity",),
     "azurerm_kubernetes_cluster_node_pool": ("node_count",),
     "google_compute_instance_group_manager": ("target_size",),
     "google_compute_region_instance_group_manager": ("target_size",),
     "google_container_node_pool": ("node_count",),
 }
 """The attribute that says how many instances a group runs, by type."""
+
+
+_GATEWAY: Final = "azurerm_application_gateway"
+_FEES: Final = frozenset({*CLUSTER_FEES, "fixed_hours"})
+"""Components that cost the same however many instances run."""
+_FOLLOWS_COUNT: Final = ("acu", "vcore", "100 ru/s", "capacity unit")
+"""The units, by their first letters, that a service with its own scaling is billed in."""
 
 
 @dataclass(slots=True)
@@ -176,8 +191,14 @@ class _Reader:
             self._cluster(p, pool)
             return
         group, paid = pool.group, self.run.series.billed[p]
+        if group.scaling is not None and group.scaling.peak_hour:
+            paid = self._peaks(self.run.series.paid[p])
         coded = group.instances * len(pool.members)
-        if group.elastic is None and (group.scaling is not None or pool.instances != coded):
+        if group.payer is not None:
+            self._payer(group.payer, pool, coded, paid)
+        elif group.type == _GATEWAY and group.units is not None:
+            self._gateway(p, pool)
+        elif group.elastic is None and (group.scaling is not None or pool.instances != coded):
             members = [a for a in group.paid_by if a in self.graph.resources] or pool.members
             kind = self.graph.resources[members[0]].type
             self._instances(kind, pool.label, members, coded, paid)
@@ -186,6 +207,8 @@ class _Reader:
             self.out.shown[pool.label] = average
             own = group.type.startswith("aws_rds_")
             key = "acu_hours_per_month" if own else "capacity_unit_hours_per_month"
+            if group.provider == "azure":
+                key = "vcore_hours_per_month"
             for address in pool.members:
                 hours = average * HOURS_PER_MONTH / len(pool.members)
                 self.out.usage[address] = {key: hours}
@@ -238,6 +261,53 @@ class _Reader:
             kind = self.graph.resources[kept.paid_by[0]].type
             self._instances(kind, kept.paid_by[0], kept.paid_by, kept.count, count)
 
+    def _peaks(self, paid: Sequence[float]) -> list[float]:
+        """Return what is paid when an hour costs the most units that ran in it."""
+        out = list(paid)
+        for hour in self.hours:
+            most = max(paid[hour.start : hour.stop])
+            out[hour.start : hour.stop] = [most] * len(hour)
+        return out
+
+    def _gateway(self, p: int, pool: Pool) -> None:
+        """Read the capacity units an Application Gateway is billed for in each hour.
+
+        They follow its traffic and not its instances, but never fall under what the instances
+        that the code asks for reserve.
+        """
+        series = self.run.series
+        carried = [0.0] * self.count
+        for s in pool.stations:
+            station = self.model.stations[s]
+            if station.dimension == "network_bps":
+                carried = [
+                    min(use, 1.0) * station.capacity * ready
+                    for use, ready in zip(series.use[s], series.ready[p], strict=True)
+                ][: self.count]
+        for address in pool.members:
+            attrs = plain_attributes(self.graph.resources[address].attributes)
+            least = as_number(at(attrs, "sku", "capacity"))
+            if least is None:
+                least = as_number(at(attrs, "autoscale_configuration", "min_capacity")) or 0.0
+            kept = least * value_of("appgateway.reserved_units")
+            each = value_of("appgateway.unit_bytes") * len(pool.members)
+            used = [max(_mean([carried[n] for n in hour]) / each, kept) for hour in self.hours]
+            average = _mean(used)
+            self.out.usage[address] = {"capacity_units": average}
+            self.out.paid[address] = [u / average if average > 0 else 1.0 for u in used]
+        if pool.group.scaling is not None:
+            self.out.shown[pool.label] = self.mean(series.paid[p])
+
+    def _payer(self, payer: str, pool: Pool, coded: float, paid: Sequence[float]) -> None:
+        """Let the plan that apps run on cost what the app with the most instances needs."""
+        group = pool.group
+        if group.elastic is None and group.scaling is None and pool.instances == coded:
+            return
+        average = self.mean(paid)
+        if average >= self.out.counts.get(payer, 0.0):
+            kind = self.graph.resources[payer].type
+            self._instances(kind, pool.label, (payer,), coded, paid)
+
     def _station(self, s: int, station: Station) -> None:
         series, members = self.run.series, self.model.pools[station.pool].members
         surplus = series.surplus.get(s, [])[: self.count]
@@ -248,7 +318,13 @@ class _Reader:
                 figures = self.out.usage.setdefault(address, {})
                 figures["cpu_credit_vcpu_hours_per_month"] = monthly / len(members)
         units = series.capacity.get(s)
-        if units is not None and station.autoscale is not None:
+        if units is not None and station.autoscale is not None and station.autoscale.at_once:
+            paid = self._peaks(units)
+            for address in members:
+                figures = self.out.usage.setdefault(address, {})
+                figures["provisioned_ru_per_s"] = self.mean(paid)
+                self.out.paid[address] = self.by_hour(paid)
+        elif units is not None and station.autoscale is not None:
             name = "read_capacity" if station.dimension == "db_read_per_s" else "write_capacity"
             if self.model.pools[station.pool].group.type == "aws_keyspaces_table":
                 name = f"capacity_specification.{name}_units"
@@ -372,9 +448,9 @@ def cost_series(
     by_count: dict[str, Decimal] = {}
     for n, usd in monthly.items():
         item = items[n]
-        if (item.address in averages.paid and item.component_id not in CLUSTER_FEES) and (
+        if (item.address in averages.paid and item.component_id not in _FEES) and (
             _per_instance(item)
-            or "acu" in item.unit.lower()
+            or item.unit.lower().startswith(_FOLLOWS_COUNT)
             or item.component_id == "serverless_capacity"
         ):
             by_count[item.address] = by_count.get(item.address, Decimal(0)) + usd

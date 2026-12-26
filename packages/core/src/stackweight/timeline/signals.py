@@ -29,7 +29,7 @@ _OF_A_STATION: Final[dict[ScalingMetric, str]] = {
 _OF_THE_NETWORK: Final[frozenset[ScalingMetric]] = frozenset({"network_in", "network_out"})
 _LEVELS: Final[dict[ScalingMetric, float]] = {"response_time_p95": 0.95, "response_time_p99": 0.99}
 _OF_INSTANCES: Final[frozenset[ScalingMetric]] = frozenset(
-    {"cpu", "memory", "places", "connections", *_OF_A_STATION}
+    {"cpu", "memory", "places", "connections", "use", *_OF_A_STATION}
 )
 """Metrics that only a running instance reports."""
 
@@ -55,6 +55,8 @@ def unseen(model: LoadModel, p: int, rule: Scaling) -> str | None:
         return "no request says how much of it it uses, or the limit of an instance is not known"
     if name == "places" and pool.workers is None and pool.group.elastic is None:
         return "how many requests an instance takes at once is not known (runtime.concurrency)"
+    if name == "use" and not any(model.stations[s].per_instance for s in pool.stations):
+        return "what one unit can take is not known (give its limits under services)"
     if name == "connections" and not pool.connections and not _callers(model, p):
         return "no connection pool is given for it (runtime.connections)"
     return None
@@ -115,6 +117,8 @@ class Signals:
             return self._engine(p)
         if name in ("cpu", "memory"):
             return self._cpu(p, counted) if name == "cpu" else self._memory(p, offered)
+        if name == "use":
+            return self._use(p)
         if name == "balancer_use":
             if rule.rated > 0:
                 return self._requests(p, offered) / max(system.ready[p], 1e-9) / rule.rated * 100
@@ -197,6 +201,20 @@ class Signals:
         asked, limit = pool.group.memory_requested, pool.group.memory
         whole = asked / limit if asked and limit else 1.0
         return min(max(uses), 1.0) / whole * 100
+
+    def _use(self, p: int) -> float | None:
+        """Return the use of the fullest limit that every unit brings its share of, in percent.
+
+        What a quota refuses still counts: the service sees it. Work that waits does not, because
+        nothing can be more than busy.
+        """
+        stations, use = self.model.stations, self.system.use
+        found = [
+            min(use[s], 10.0 if stations[s].kind == "rate" else 1.0) * 100
+            for s in self.model.pools[p].stations
+            if stations[s].per_instance
+        ]
+        return max(found, default=None)
 
     def _requests(self, p: int, offered: Sequence[float]) -> float:
         """Return the requests a second that come to a group."""

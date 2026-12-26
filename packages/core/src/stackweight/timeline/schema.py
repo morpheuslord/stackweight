@@ -469,6 +469,7 @@ type ScalingMetric = Literal[
     "disk_io",
     "disk_bytes",
     "balancer_use",
+    "use",
 ]
 """What a group can scale on; see :class:`ScalingDef` for the unit of each."""
 
@@ -481,7 +482,8 @@ class ScalingDef(_Model):
         max: Most instances.
         metric: What it follows. In percent: ``cpu``, ``memory``, ``places`` (the requests an
             instance can take at once that are taken) and ``balancer_use`` (of what the balancer
-            may send to an instance). Per instance: ``requests`` a second, ``concurrency``
+            may send to an instance) and ``use`` (of the limit that is fullest, for services
+            bought in units). Per instance: ``requests`` a second, ``concurrency``
             (requests at once), ``waiting`` (requests that wait for a place), ``queue``
             (messages waiting), ``backlog`` (those and the ones being worked on),
             ``connections`` (open to its database), ``network_in``, ``network_out`` and

@@ -389,16 +389,6 @@ def test_a_dated_profile_with_rules_of_its_own() -> None:
     assert (plan.rules.steps, plan.rules.max) == ((Step(40, add=1),), 9)
 
 
-def test_app_services_own_scaling_is_named() -> None:
-    attrs = {"premium_plan_auto_scale_enabled": True, "maximum_elastic_worker_count": 12,
-             "worker_count": 1}  # fmt: skip
-    plan = resource("azurerm_service_plan.web", attrs=attrs)
-    found = scaling_of(plan.address, links_of(plan))
-    assert found is not None
-    assert (found.min, found.max, found.acts) == (1, 12, False)
-    assert "doesn't publish" in found.unread[0].why
-
-
 def test_every_zone_of_the_table_exists() -> None:
     for name in zones._NAMES.values():
         assert ZoneInfo(name)

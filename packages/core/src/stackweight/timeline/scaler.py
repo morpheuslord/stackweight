@@ -276,7 +276,7 @@ class Scaler:
         self._diaries = {
             n: _Diary(self.repeats, zero)
             for n, t in enumerate(self._trackers)
-            if t.rule.forecast is not None and t.rule.target
+            if t.rule.forecast is not None and t.rule.aim
         }
         for turn in self.agenda.before:
             self._note(turn)
@@ -590,7 +590,7 @@ class Scaler:
             count = counts[n]
             tracker.take(now, step, value, chance[n], count)
             if trackers is self._trackers and n in self._diaries and value is not None:
-                self._diaries[n].note(now, step, value / (tracker.rule.target or 1.0) * count)
+                self._diaries[n].note(now, step, value / (tracker.rule.aim or 1.0) * count)
         self._doze(now - step, now)
         while True:
             due = min(t.due for t in self._followed) if self._followed else math.inf

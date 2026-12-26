@@ -1,0 +1,179 @@
+# What changes its size by itself at Google Cloud. The fields are those of stackweight.timeline.listed.Listed.
+# Pub/Sub, load balancers and Filestore have no size to follow; Memorystore keeps its own.
+- type: google_compute_instance_group_manager
+  what: instances
+  state: followed
+  by: google_compute_autoscaler
+  why: every signal, schedule and limit of its autoscaler
+  source: https://docs.cloud.google.com/compute/docs/autoscaler/scaling-cpu
+  read: 2026-12-26
+- type: google_compute_region_instance_group_manager
+  what: instances
+  state: followed
+  by: google_compute_region_autoscaler
+  why: every signal, schedule and limit of its autoscaler
+  source: https://docs.cloud.google.com/compute/docs/autoscaler/scaling-cpu
+  read: 2026-12-26
+- type: google_cloud_run_v2_service
+  what: instances
+  state: followed
+  why: by the use of their CPU and of the requests they take at once
+  source: https://github.com/googleapis/googleapis/blob/master/google/cloud/run/v2/vendor_settings.proto
+  read: 2026-12-26
+- type: google_cloud_run_service
+  what: instances
+  state: followed
+  why: by the use of their CPU and of the requests they take at once
+  source: https://github.com/googleapis/googleapis/blob/master/google/cloud/run/v2/vendor_settings.proto
+  read: 2026-12-26
+- type: google_cloud_run_v2_worker_pool
+  what: instances
+  state: followed
+  when: scaling.scaling_mode=AUTOMATIC
+  least: scaling.min_instance_count
+  most: scaling.max_instance_count
+  unit: instances
+  why: by the use of their CPU
+  source: https://github.com/googleapis/googleapis/blob/master/google/cloud/run/v2/vendor_settings.proto
+  read: 2026-12-26
+- type: google_cloudfunctions2_function
+  what: instances
+  state: followed
+  why: by the requests in progress and the CPU
+  source: https://github.com/hashicorp/terraform-provider-google/blob/main/website/docs/r/cloudfunctions2_function.html.markdown
+  read: 2026-12-26
+- type: google_cloudfunctions_function
+  what: instances
+  state: followed
+  why: one for each request in progress
+  source: https://github.com/hashicorp/terraform-provider-google/blob/main/website/docs/r/cloudfunctions_function.html.markdown
+  read: 2026-12-26
+- type: google_app_engine_standard_app_version
+  what: instances
+  state: followed
+  why: by the use of their CPU and of the requests they take at once
+  source: https://github.com/hashicorp/terraform-provider-google/blob/main/website/docs/r/app_engine_standard_app_version.html.markdown
+  read: 2026-12-26
+- type: google_app_engine_flexible_app_version
+  what: instances
+  state: followed
+  when: automatic_scaling
+  least: automatic_scaling.min_total_instances
+  most: automatic_scaling.max_total_instances
+  unit: instances
+  why: as the autoscaler of an instance group
+  source: https://github.com/hashicorp/terraform-provider-google/blob/main/website/docs/r/app_engine_flexible_app_version.html.markdown
+  read: 2026-12-26
+- type: google_spanner_instance
+  what: nodes
+  state: followed
+  when: autoscaling_config
+  why: by its CPU target; what a node does comes from limits under services
+  source: https://github.com/googleapis/googleapis/blob/master/google/spanner/admin/instance/v1/spanner_instance_admin.proto
+  read: 2026-12-26
+- type: google_bigtable_instance
+  what: nodes
+  state: followed
+  when: cluster.autoscaling_config
+  least: cluster.autoscaling_config.min_nodes
+  most: cluster.autoscaling_config.max_nodes
+  unit: nodes
+  why: by its CPU target; what a node does comes from limits under services
+  source: https://github.com/googleapis/googleapis/blob/master/google/bigtable/admin/v2/instance.proto
+  read: 2026-12-26
+- type: google_sql_database_instance
+  what: nodes of a read pool
+  state: followed
+  when: settings.read_pool_auto_scale_config.enabled
+  least: settings.read_pool_auto_scale_config.min_node_count
+  most: settings.read_pool_auto_scale_config.max_node_count
+  unit: nodes
+  why: by the CPU or the connections of its nodes
+  source: https://github.com/hashicorp/terraform-provider-google/blob/main/website/docs/r/sql_database_instance.html.markdown
+  read: 2026-12-26
+- type: google_sql_database_instance
+  what: storage that grows
+  state: named
+  when: settings.disk_autoresize
+  why: the disk grows with the data over weeks and never shrinks, and a load runs for hours; its size here stays the one in the code
+  source: https://github.com/hashicorp/terraform-provider-google/blob/main/website/docs/r/sql_database_instance.html.markdown
+  read: 2026-12-26
+- type: google_alloydb_instance
+  what: nodes of a read pool
+  state: followed
+  when: read_pool_config.auto_scaling_config
+  least: read_pool_config.node_count
+  most: read_pool_config.auto_scaling_config.policy.max_node_count
+  unit: nodes
+  why: as the autoscaler of an instance group, with its schedules
+  source: https://github.com/hashicorp/terraform-provider-google/blob/main/website/docs/r/alloydb_instance.html.markdown
+  read: 2026-12-26
+- type: google_bigquery_reservation
+  what: slots
+  state: named
+  when: [autoscale.max_slots, max_slots]
+  least: slot_capacity
+  most: autoscale.max_slots
+  unit: slots
+  why: the load has no queries on the warehouse; slots above the baseline cost more while they run
+  source: https://github.com/hashicorp/terraform-provider-google/blob/main/website/docs/r/bigquery_reservation.html.markdown
+  read: 2026-12-26
+- type: google_dataproc_cluster
+  what: workers
+  state: named
+  when: cluster_config.autoscaling_config
+  why: the load has no cluster jobs
+  source: https://github.com/hashicorp/terraform-provider-google/blob/main/website/docs/r/dataproc_autoscaling_policy.html.markdown
+  read: 2026-12-26
+- type: google_dataflow_job
+  what: workers
+  state: named
+  when: max_workers
+  most: max_workers
+  unit: workers
+  why: the load doesn't say how much work an event is to the pipeline
+  source: https://github.com/hashicorp/terraform-provider-google/blob/main/website/docs/r/dataflow_job.html.markdown
+  read: 2026-12-26
+- type: google_composer_environment
+  what: workers
+  state: named
+  when: config.workloads_config.worker.max_count
+  least: config.workloads_config.worker.min_count
+  most: config.workloads_config.worker.max_count
+  unit: workers
+  why: the load has no scheduled workflows
+  source: https://github.com/hashicorp/terraform-provider-google/blob/main/website/docs/r/composer_environment.html.markdown
+  read: 2026-12-26
+- type: google_vertex_ai_index_endpoint_deployed_index
+  what: replicas
+  state: named
+  when: [automatic_resources, dedicated_resources]
+  why: the load has no vector searches
+  source: https://github.com/hashicorp/terraform-provider-google/blob/main/website/docs/r/vertex_ai_index_endpoint_deployed_index.html.markdown
+  read: 2026-12-26
+- type: google_vertex_ai_endpoint
+  what: replicas of the models on it
+  state: named
+  why: the models and their fewest and most replicas are deployed outside this code
+  source: https://github.com/googleapis/googleapis/blob/master/google/cloud/aiplatform/v1/machine_resources.proto
+  read: 2026-12-26
+- type: google_vpc_access_connector
+  what: instances
+  state: named
+  when: [max_instances, max_throughput]
+  least: min_instances
+  most: max_instances
+  unit: instances
+  why: the load doesn't pass the connector, and the cost counts its fewest instances
+  source: https://github.com/hashicorp/terraform-provider-google/blob/main/website/docs/r/vpc_access_connector.html.markdown
+  read: 2026-12-26
+- type: google_compute_node_group
+  what: sole-tenant nodes
+  state: named
+  when: autoscaling_policy
+  least: autoscaling_policy.min_nodes
+  most: autoscaling_policy.max_nodes
+  unit: nodes
+  why: they follow the machines placed on them, and the load doesn't place machines
+  source: https://github.com/hashicorp/terraform-provider-google/blob/main/website/docs/r/compute_node_group.html.markdown
+  read: 2026-12-26
