@@ -442,25 +442,10 @@ export function ProjectSettingsForm({ org, project }: { org: string; project: Pr
             ))}
           </div>
         </div>
-        <div className="grid items-start gap-4 border-t border-line pt-4 sm:grid-cols-2">
-          <Field label="Display currency" hint="USD only for now.">
-            {({ id, describedBy }) => (
-              <Select
-                id={id}
-                aria-describedby={describedBy}
-                disabled
-                value="USD"
-                onChange={() => {}}
-              >
-                <option value="USD">USD, US dollar</option>
-              </Select>
-            )}
-          </Field>
-          <p className="text-caption text-ink-3 sm:mt-6">
-            Catalog prices are in US dollars. Other currencies need an exchange rate source, which
-            the server does not have yet.
-          </p>
-        </div>
+        <p className="border-t border-line pt-4 text-caption text-ink-3">
+          Prices are in US dollars. To see totals in another currency as well, give the currency and
+          its rate in the organisation&apos;s settings.
+        </p>
       </fieldset>
 
       <fieldset className="sheet flex flex-col gap-3 overflow-hidden px-[18px] pb-[18px] [&>*:not(legend)]:clear-both">

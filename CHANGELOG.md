@@ -286,6 +286,8 @@ came before it are summed up in its entry.
 
 ### Fixed
 
+- The project's settings say that another currency is set in the organisation's settings. They said that
+  the server had none.
 - `prices fetch --region` stops at a name that is no region and offers the one that is nearest. It
   wrote a file without prices. A region that has no prices of its own gives a warning.
 - Burstable databases (T3, T4g, Aurora too) and EKS nodes pay for the CPU time a load takes above their
