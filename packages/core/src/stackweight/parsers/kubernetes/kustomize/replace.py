@@ -7,6 +7,7 @@ from collections.abc import Callable, Mapping
 from typing import Any, Final
 
 from stackweight.kubernetes.pods import as_list
+from stackweight.parsers.kubernetes.documents import plain_scalar
 from stackweight.parsers.kubernetes.kustomize.data import PatchError, copied, each_text
 from stackweight.parsers.kubernetes.kustomize.entries import Entry, Selector
 
@@ -96,7 +97,20 @@ def _write(holder: Any, key: Any, value: object, options: Mapping[str, Any]) -> 
         else:
             parts[index] = str(value)
         value = delimiter.join(parts)
-    holder[key] = copied(value)
+    old = holder[key] if isinstance(holder, list) else holder.get(key)
+    holder[key] = copied(_as_before(value, old))
+
+
+def _as_before(value: object, old: object) -> object:
+    """Return ``value`` with the kind of what it replaces, as ``kustomize`` keeps it.
+
+    A ConfigMap holds texts only, and its ``"3"`` becomes the number of replicas.
+    """
+    if isinstance(value, dict | list) or isinstance(old, dict | list) or value is None:
+        return value
+    if isinstance(old, str):
+        return ("true" if value else "false") if isinstance(value, bool) else str(value)
+    return plain_scalar(value) if isinstance(value, str) else value
 
 
 def _source(entries: list[Entry], rule: Mapping[str, Any]) -> object:
@@ -124,10 +138,10 @@ def _replace(entries: list[Entry], rule: Mapping[str, Any]) -> None:
         if not isinstance(target, dict) or not isinstance(target.get("select"), dict):
             msg = "a target of a replacement selects nothing"
             raise PatchError(msg)
-        found = Selector(target["select"], exact=True).of(entries)
+        found = Selector(target["select"]).of(entries)
         for reject in as_list(target.get("reject")):
             if isinstance(reject, dict):
-                without = Selector(reject, exact=True)
+                without = Selector(reject)
                 found = [e for e in found if not without.matches(e)]
         given = target.get("options")
         options = given if isinstance(given, dict) else {}

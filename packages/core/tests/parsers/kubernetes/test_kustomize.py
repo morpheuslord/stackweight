@@ -228,6 +228,27 @@ configMapGenerator: [{name: vars, literals: ["M=$(MODE_FROM)-$(OTHER)"]}]
     assert maps["x-vars"] == {"M": "MODE-$(OTHER)"}
 
 
+def test_a_replacement_keeps_the_kind_of_value_it_replaces(tmp_path: Path) -> None:
+    """A ConfigMap holds texts: "3" replicas become 3, and a number in an env becomes a text."""
+    over = """\
+resources: [../base]
+configMapGenerator: [{name: sizes, literals: [count=3, cpu=250m, port=80]}]
+replacements:
+  - source: {kind: ConfigMap, name: sizes, fieldPath: data.count}
+    targets:
+      - {select: {kind: Deploy.*}, fieldPaths: [spec.replicas]}
+      - {select: {kind: Deployment}, fieldPaths: [spec.paused], options: {create: true}}
+  - source: {kind: Service, name: web, fieldPath: "spec.ports.[port=80].port"}
+    targets:
+      - select: {kind: Deployment}
+        fieldPaths: ["spec.template.spec.containers.[name=web].env.[name=MODE].value"]
+"""
+    found = build(tmp_path, BASE | {"over/kustomization.yaml": over})
+    spec = one(found, "Deployment")["spec"]
+    assert (spec["replicas"], spec["paused"]) == (3, 3)
+    assert spec["template"]["spec"]["containers"][0]["env"][0]["value"] == "80"
+
+
 def test_bases_that_are_not_here_are_named_and_the_rest_is_built(tmp_path: Path) -> None:
     over = """\
 resources:
