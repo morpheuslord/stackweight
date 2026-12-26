@@ -59,7 +59,7 @@ __all__ = ["Happening", "Run", "Series", "simulate"]
 _LEVELS: Final = (0.5, 0.95, 0.99)
 _SETTLE_S: Final = 3 * 3600.0
 _SETTLE_STEPS: Final = 600
-_AT_EASE: Final = 0.85
+_AT_EASE: Final = 0.95
 """How full anything may be while a few steps are played as one."""
 _FOLLOWS_S: Final = 1800.0
 """How long after a jump of the load every step is played, for what a group still does then."""
@@ -475,6 +475,11 @@ class _Simulation:
         if series is not None and len(lengths) > 1:
             join_parts(series, lengths)
 
+    @property
+    def fullest(self) -> float:
+        """The use of the fullest limit in the last step."""
+        return max([0.0, *self.system.use, *self.system.worker_use])
+
     def at_ease(self, now: float, step: float, rows: Rows) -> int:
         """Return how many steps from this one on may be played as one: nothing is near a limit."""
         system, groups = self.system, self.scalers or self.tables
@@ -489,8 +494,7 @@ class _Simulation:
         most = min([most, *(int((at - now) / step + 1e-6) for at in starts)])
         eased = (
             most >= 2
-            and max(system.use, default=0.0) < _AT_EASE
-            and max(system.worker_use, default=0.0) < _AT_EASE
+            and self.fullest < _AT_EASE
             and not any(system.lost)
             and not any(system.older)
             and min([1.0, *system.wobble, *system.door_wobble]) > 1 - 1e-6
@@ -1150,7 +1154,7 @@ def simulate(
     played: list[int] = []
     n = 0
     while n < count:
-        joined = alike(rows, n, run.at_ease(times[n], step, rows[n]))
+        joined = alike(rows, n, run.at_ease(times[n], step, rows[n]), run.fullest)
         here = rows[n] if joined == 1 else tuple(row for one in rows[n : n + joined] for row in one)
         run.play(times[n], joined * step, here, series)
         played.append(joined)

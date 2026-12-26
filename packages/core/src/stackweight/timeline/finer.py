@@ -31,8 +31,10 @@ MOVING_S: Final = 20.0
 STILL_S: Final = 300.0
 """The longest that steps make together where no group scales either."""
 _ALIKE: Final = 0.02
-"""How far the load of such steps may be apart. A queue at 85% that gets 1% more is 7% longer; the
-line between two points is within 0.2% of it."""
+"""How far the load of such steps may be apart."""
+_BENDS: Final = 0.15
+"""And how far as a share of what is left of the fullest limit. Waits grow as ``1 / (1 - use)``, so
+the average over such steps is within 0.2% of what the average load gives."""
 _FAR: Final = 0.05
 """Steps whose load is further apart than this are not joined by a line."""
 
@@ -50,13 +52,17 @@ def rows_of(curves: Sequence[Curve], n: int) -> Rows:
     return tuple(zip(*columns, strict=True)) or ((),) * most
 
 
-def alike(rows: Sequence[Rows], n: int, most: int) -> int:
-    """Return how many steps from ``n`` on have about the same load, ``most`` at the most."""
+def alike(rows: Sequence[Rows], n: int, most: int, use: float) -> int:
+    """Return how many steps from ``n`` on have about the same load, ``most`` at the most.
+
+    The fuller the fullest limit is, the more a little more load does.
+    """
+    apart = min(_ALIKE, _BENDS * (1 - use))
     first, count = rows[n][0], 1
     while count < most and n + count < len(rows):
         for part in rows[n + count]:
             for a, b in zip(part, first, strict=True):
-                if abs(a - b) > _ALIKE * b:
+                if abs(a - b) > apart * b:
                     return count
         count += 1
     return count

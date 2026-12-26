@@ -16,9 +16,11 @@ import cmath
 import math
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
-from functools import lru_cache
+from functools import lru_cache, partial
 from statistics import NormalDist
 from typing import Final, Protocol
+
+from stackweight.timeline.roots import between
 
 __all__ = [
     "Delayed",
@@ -457,6 +459,11 @@ def gamma_share(mean: float, variance: float, limit: float) -> float:
     return _lower_gamma(mean * mean / variance, limit * mean / variance)
 
 
+def _beyond(parts: Sequence[tuple[float, float, float]], level: float, limit: float) -> float:
+    """Return how much more than ``level`` of a time that is one of several is within a limit."""
+    return sum(n * gamma_share(mean, v, limit) for n, mean, v in parts) - level
+
+
 def mixed_quantiles(
     parts: Sequence[tuple[float, float, float]], levels: Sequence[float]
 ) -> list[float]:
@@ -469,13 +476,9 @@ def mixed_quantiles(
     out: list[float] = []
     for level in levels:
         ends = [gamma_quantile(mean, variance, level) for _, mean, variance in parts]
-        low, high = min(ends), max(ends)
-        while high - low > 1e-3 * high:
-            middle = (low + high) / 2
-            if sum(n * gamma_share(mean, v, middle) for n, mean, v in parts) < level:
-                low = middle
-            else:
-                high = middle
+        low, high = max(min(ends), 1e-12), max(ends)
+        if high - low > 1e-3 * high:
+            _, high = between(partial(_beyond, parts, level), low, high, 1e-3)
         out.append(high)
     return out
 

@@ -49,8 +49,9 @@ from stackweight.timeline.queueing import (
 )
 from stackweight.timeline.respond import Busy, Conditions, leg_moments, moments
 from stackweight.timeline.sliced import Pauses, Standstill, standstill
-from stackweight.timeline.spreading import at_rest
+from stackweight.timeline.spreading import at_rest, by_chance, evens_out
 from stackweight.timeline.unlike import Line, Mix, line_for, longer, split
+from stackweight.timeline.wandering import settled_queues, wandering_wait
 
 __all__ = ["Missing", "Outcome", "System"]
 
@@ -72,6 +73,15 @@ _FEW_RUNS: Final = 0.3
 """Under this share of the runs a function may have at once, no message waits for one."""
 _FILLS: Final = 0.85
 """A service this busy when all places before it are taken is what fills them."""
+_CROWDS: Final = 0.9
+"""How full an instance with more clients than others has to be for it to matter how long they
+stay."""
+_LONG_STAY: Final = 3600.0
+"""Clients that stay longer than this are where they are for good, as far as a load lasts."""
+_TURNS: Final = 60
+"""The most parts of half a stay that are looked at one after the other."""
+_STANDS: Final = 0.01
+"""When the longest queue changes by less than this part in one of them, it has settled."""
 _FEW_PICKED: Final = 0.02
 """Under this share of requests that a balancer picks an instance for, it makes no difference."""
 _SAME_BRANCH: Final = 1.05
@@ -486,7 +496,130 @@ class System:
     def _each_part(
         self, p: int, flow: list[float], kept: list[float], length: float | None
     ) -> list[int]:
-        """Serve a pool whose instances are not alike, one kind of them after the other."""
+        """Serve a pool whose instances are not alike, one kind of them after the other.
+
+        Which instance has most clients changes as they come and go. One that gets more than it
+        can do has a queue that grows for about as long as a client stays; after that another one
+        has it. So where instances are full, the time is taken in parts of half a stay, and after
+        each the queues go a part of the way to the average one.
+        """
+        stays = self._stays(p)
+        if length is None and stays < math.inf:
+            came, before = list(flow), list(kept)
+            saturated = self._part_by_part(p, flow, kept, None)
+            use = [self._use_of(part) for part in self.parts[p]]
+            count = sum(part.count for part in self.parts[p])
+            whole = sum(u * part.count for u, part in zip(use, self.parts[p], strict=True)) / count
+            if max(use) < _CROWDS or whole >= 1:
+                return saturated
+            flow[:] = came
+            answers = before
+            for _ in range(_TURNS):
+                there, answers, long = list(came), list(before), self._longest(p)
+                self._part_by_part(p, there, answers, stays / 2)
+                self._change_places(p, 0.5)
+                if abs(self._longest(p) - long) <= _STANDS * max(long, 1.0):
+                    break
+            kept[:] = answers
+            self._wander(p, whole, stays, came)
+            return []
+        if length is None or stays == math.inf:
+            return self._part_by_part(p, flow, kept, length)
+        parts = 1
+        if max(self._use_of(part) for part in self.parts[p]) >= _CROWDS:
+            parts = min(math.ceil(2 * length / stays), _TURNS)
+        came, before = list(flow), list(kept)
+        flow[:] = kept[:] = [0.0] * len(flow)
+        saturated = []
+        for _ in range(parts):
+            own, good = list(came), list(before)
+            saturated = self._part_by_part(p, own, good, length / parts)
+            self._change_places(p, length / parts / stays)
+            for i, x in enumerate(own):
+                flow[i] += x / parts
+                kept[i] += good[i] / parts
+        uses = [self._use_of(part) * part.count for part in self.parts[p]]
+        self._wander(p, sum(uses) / sum(part.count for part in self.parts[p]), stays, came)
+        return saturated
+
+    def _stays(self, p: int) -> float:
+        """Return how long clients stay where chance decides which instance has more of them."""
+        given = self.model.pools[p].group.dispatch
+        if given is None or not 0 < given.sticky < _LONG_STAY or given.algorithm == "hash":
+            return math.inf
+        if "#" not in self.parts[p][0].key:
+            return math.inf
+        return given.sticky / evens_out(given, sum(part.count for part in self.parts[p]))
+
+    def _wander(self, p: int, whole: float, stays: float, flow: Sequence[float]) -> None:
+        """Add what the kinds of instances leave out: how far and how long their loads wander.
+
+        They stand for the usual difference between instances. Now and then it is larger, or takes
+        longer to go, and most of the waiting comes from then.
+        """
+        pool, parts = self.model.pools[p], self.parts[p]
+        given = pool.group.dispatch
+        if given is None or whole >= 1:
+            return
+        count = sum(part.count for part in parts)
+        deviation = by_chance(given, count, 1 - self.picked[p])
+        queues = settled_queues([self._use_of(x) for x in parts], [x.count for x in parts], stays)
+        usual = sum(part.load * queue for part, queue in zip(parts, queues, strict=True))
+        more = wandering_wait(whole, deviation, stays) - usual
+        if more <= 0:
+            return
+        if usual <= 0:  # it is the busiest one that has too much then
+            busiest = max(parts, key=self._use_of)
+            queues, usual = [float(part is busiest) for part in parts], busiest.load
+        for part, queue in zip(parts, queues, strict=True):
+            self._wait_longer(pool, part, more * queue / usual * 1000, flow)
+        merge(self, p, parts)
+
+    def _wait_longer(self, pool: Pool, part: Part, later_ms: float, flow: Sequence[float]) -> None:
+        """Let all requests at some instances wait longer."""
+        if pool.workers is not None:
+            taken, wait, before = part.pool["waiting"]
+            part.pool["waiting"] = (taken, wait, before + later_ms)
+        elif pool.cpu is not None:
+            busy = part.stations["busy"][pool.cpu]
+            station = self.model.stations[pool.cpu]
+            _, work, _ = station.mixed(flow)
+            busy.backlog_ms += later_ms
+            if work > 0:
+                each_ms = work * station.servers / self.capacity[pool.cpu] * 1000
+                busy.stretch += later_ms / each_ms
+                busy.certain += later_ms / each_ms
+
+    def _use_of(self, part: Part) -> float:
+        """Return the use of the fullest limit of some instances."""
+        return float(max([part.pool["worker_use"], *part.stations["use"].values()]))
+
+    def _longest(self, p: int) -> float:
+        """Return the requests at the instance with the most of them."""
+        return float(max(
+            max([part.pool["crowd"], *part.stations["level"].values()]) for part in self.parts[p]
+        ))  # fmt: skip
+
+    def _change_places(self, p: int, stays: float) -> None:
+        """Let the queues of a zone's instances be nearer to the average after some stays."""
+        stations, left = self.model.stations, math.exp(-stays)
+        own = [s for s in self.model.pools[p].stations if stations[s].per_instance]
+        for zone in {part.zone for part in self.parts[p]}:
+            here = [part for part in self.parts[p] if part.zone == zone]
+            count = sum(part.count for part in here)
+            for s in own:
+                levels = [part.stations["level"] for part in here]
+                even = sum(at[s] * part.count for at, part in zip(levels, here, strict=True))
+                for at in levels:
+                    at[s] = even / count + (at[s] - even / count) * left
+            even = sum(part.pool["crowd"] * part.count for part in here) / count
+            for part in here:
+                part.pool["crowd"] = even + (part.pool["crowd"] - even) * left
+
+    def _part_by_part(
+        self, p: int, flow: list[float], kept: list[float], length: float | None
+    ) -> list[int]:
+        """Serve the kinds of instances of a pool one after the other."""
         came, before = list(flow), list(kept)
         passed, fine = [0.0] * len(flow), [0.0] * len(flow)
         whole = [s for s in self.model.pools[p].stations if not self.model.stations[s].per_instance]
@@ -1499,7 +1632,10 @@ class System:
             if wobble is not None:
                 random = outside * wobble
             each_ms = 1000 / finished if finished > 0 else 0.0
-            uneven = self._door_spread(here, flow, cpu, full / together, spread)
+            if behind or cpu is None:
+                uneven = self._door_spread(here, flow, cpu, full / together, spread)
+            else:
+                uneven = self._place_spread(here, flow, inside.rates, waiting_ms, cpu_ms, spread)
             burst = (self._let_go(here, flow, places, waiting_ms, parts) - 1) / 2
             uneven = max(uneven, min(uneven, (self.arrival_scv + 1) / 2) + burst)
             uneven = (at_once - 1 + 2 * uneven) / (at_once + 1)
@@ -1589,6 +1725,44 @@ class System:
         even = even._replace(waiting=even.waiting * (gaps + 1) / 2)
         first, second = (replace(each, even=even) for each in networks)
         return first, second
+
+    def _place_spread(
+        self,
+        here: Sequence[int],
+        flow: Sequence[float],
+        rates: Sequence[float],
+        away_ms: float,
+        cpu_ms: float,
+        spread: float,
+    ) -> float:
+        """Return how the spread of what holds a place scales the wait for one, with a CPU alone.
+
+        How many requests end in a time varies with the average of the work and of the waiting that
+        the requests of that time happen to have. The rate of a closed network depends on nothing
+        but such averages. It changes with each by how many more requests are there with one more
+        place (from the normalising constant of a product-form network; Buzen, 1973), and with the
+        waiting for others that is this time multiplied by the rate a place adds.
+
+        Args:
+            here: The actions of the pool.
+            flow: Requests a second of every action.
+            rates: Requests finished with 1, 2, ... requests inside.
+            away_ms: What a request waits for beside the CPU.
+            cpu_ms: Its CPU time.
+            spread: The average of the squared variations of the arrivals and of the CPU time.
+        """
+        total = sum(flow[i] for i in here)
+        if total <= 0 or cpu_ms <= 0:
+            return spread
+        work = max(2 * spread - self.arrival_scv, 0.0)
+        mean = sum(flow[i] * self.at_rest[i] for i in here) / total
+        square = sum(flow[i] * (self.rest_variance[i] + self.at_rest[i] ** 2) for i in here) / total
+        waited = max(square - mean * mean - work * cpu_ms * cpu_ms, 0.0)
+        waited = waited / (away_ms * away_ms) if away_ms > 0 else 0.0
+        adds = rates[-1] - (rates[-2] if len(rates) > 1 else 0.0)
+        away = min(max(away_ms / 1000 * adds, 0.0), 1.0)
+        ends = (1 - away) ** 2 * work + away**2 * waited
+        return (self.arrival_scv + ends) / 2
 
     def _door_spread(
         self,

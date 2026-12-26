@@ -26,6 +26,7 @@ from stackweight.timeline.scaling import Scaling, Step
 from stackweight.timeline.simulate import Happening, Run, simulate
 from stackweight.timeline.spreading import Spreading, at_rest, busiest_over
 from stackweight.timeline.steady import handed_out, limits_at, steady_state
+from stackweight.timeline.wandering import settled_queues, wandering_wait
 
 CASES = {
     "round robin on one CPU": Fleet((6,), cpus=1, algorithm="round_robin"),
@@ -39,6 +40,8 @@ CASES = {
     "better of two, in order": Fleet((5,), shared=False, algorithm="two"),
     "few places, in turn": Fleet((4,), places=8, pause=0.15, algorithm="round_robin"),
     "few places, fewest requests": Fleet((4,), places=8, pause=0.15, algorithm="least"),
+    "few places, uneven work": Fleet((2,), places=6, pause=0.15, varies=1.5),
+    "three places, uneven work": Fleet((2,), places=3, pause=0.05, varies=1.5, algorithm="least"),
     "a CPU limit, fewest requests": Fleet((3,), cpus=8, limit=1.0, work=0.1, algorithm="least"),
     "a CPU limit, in turn": Fleet((3,), cpus=8, limit=2.0, work=0.1, algorithm="round_robin"),
     "a zone with one, a zone with three": Fleet(
@@ -187,6 +190,43 @@ def test_a_new_instance_fills_up_as_in_the_simulator(how: dict[str, float]) -> N
         if start >= 100 and start % 60 == 40:
             new = sum(s.load for s in shares if s.fresh) if len(shares) > 1 else 0.25
             assert new == pytest.approx(played.share({3}, start, start + 20), abs=0.04)
+
+
+def test_short_stays_are_no_overload_for_good() -> None:
+    """The busiest of ten gets 15% more than it can do, but for as long as clients stay only."""
+    fleet = Fleet((10,), cpus=4, work=0.1, algorithm="round_robin", clients=150, session=20.0)
+    rate = fleet.capacity * 0.8
+    assert rate > 0.95 * breaks_at(replace(fleet, session=1e6))
+    played = [play(fleet, rate, 900, seed=n).between(60, math.inf) for n in (1, 2)]
+    mean, high = spread(sorted(played[0] + played[1]))
+    found = times_of(fleet, rate)
+    assert found.mean_ms == pytest.approx(mean * 1000, rel=0.2)
+    assert found.p95_ms == pytest.approx(high * 1000, rel=0.25)
+    over = times_of(fleet, fleet.capacity * 0.9)
+    assert over.mean_ms is not None
+    assert over.mean_ms < 4000
+    assert times_of(replace(fleet, session=86_400.0), fleet.capacity * 0.9).mean_ms is None
+
+
+@given(
+    use=st.floats(0.3, 0.95), deviation=st.floats(0.05, 0.4), stays=st.floats(1, 600),
+)  # fmt: skip
+def test_a_wandering_load_makes_requests_wait(use: float, deviation: float, stays: float) -> None:
+    wait = wandering_wait(use, deviation, stays)
+    assert wait >= 0
+    assert wandering_wait(use, deviation, 2 * stays) == pytest.approx(2 * wait)
+    assert wandering_wait(use, deviation * 1.1, stays) >= wait * (1 - 1e-9)
+    assert wandering_wait(min(use * 1.05, 0.99), deviation, stays) >= wait * (1 - 1e-9)
+    # Close to full it is what its variance over a long time makes of it (Kingman).
+    full = wandering_wait(0.999, 0.4, 1.0)
+    assert full == pytest.approx(0.999 * 0.4**2 / 0.001, rel=0.05)
+
+
+def test_queues_of_instances_that_take_turns() -> None:
+    queues = settled_queues([1.2, 0.8, 0.6], [1, 1, 2], 10.0)
+    even = sum(q * n for q, n in zip(queues, [1, 1, 2], strict=True)) / 4
+    assert queues == pytest.approx([even + 2, 0, 0], abs=0.01)
+    assert settled_queues([0.9, 0.7], [1, 1], 10.0) == [0, 0]
 
 
 # Through time -------------------------------------------------------------------------------------
