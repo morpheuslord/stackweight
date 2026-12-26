@@ -18093,7 +18093,7 @@
           "at"
         ],
         "title": "EventDef",
-        "description": "Something that goes wrong for a while.\n\nAttributes:\n    target: What it happens to.\n    at: When it starts.\n    lasts: How long it lasts.\n    capacity: The share of its capacity that is left (0.5 when one zone of two is gone).\n    slower: How many times longer it takes to answer.\n    label: The name shown."
+        "description": "Something that goes wrong for a while.\n\nAttributes:\n    target: What it happens to.\n    at: When it starts.\n    lasts: How long it lasts.\n    capacity: The share of its capacity that is left (0.5 when one zone of two is gone). A\n        group loses instances; a single instance works slower. At 0 nothing answers.\n    slower: How many times longer it takes to answer.\n    label: The name shown."
       },
       "EventDef-Output": {
         "properties": {
@@ -18138,7 +18138,7 @@
           "at"
         ],
         "title": "EventDef",
-        "description": "Something that goes wrong for a while.\n\nAttributes:\n    target: What it happens to.\n    at: When it starts.\n    lasts: How long it lasts.\n    capacity: The share of its capacity that is left (0.5 when one zone of two is gone).\n    slower: How many times longer it takes to answer.\n    label: The name shown."
+        "description": "Something that goes wrong for a while.\n\nAttributes:\n    target: What it happens to.\n    at: When it starts.\n    lasts: How long it lasts.\n    capacity: The share of its capacity that is left (0.5 when one zone of two is gone). A\n        group loses instances; a single instance works slower. At 0 nothing answers.\n    slower: How many times longer it takes to answer.\n    label: The name shown."
       },
       "EventInfo": {
         "properties": {

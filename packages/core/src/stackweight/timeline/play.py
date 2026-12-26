@@ -126,8 +126,15 @@ def _happenings(
             reason = "this event has no effect: nothing it matches is under load"
             missed.append((target_key(event.target), "event", reason))
             continue
+        if 0 < event.capacity < 1 and not any(model.pools[p].stations for p in pools):
+            reason = "less capacity has no effect: no limit of it is known"
+            missed.append((target_key(event.target), "event", reason))
         end = event.at + event.lasts
-        out.append(Happening(pools, event.at, end, event.capacity, event.slower))
+        for p in pools:  # of a group, an event may hit only some
+            members = model.pools[p].members
+            hit = len(addresses.intersection(members)) / len(members)
+            left = 1 - hit * (1 - event.capacity)
+            out.append(Happening((p,), event.at, end, left, 1 + hit * (event.slower - 1)))
         labels = [model.pools[p].label for p in pools]
         shown.append(
             EventInfo(

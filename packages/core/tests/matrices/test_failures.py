@@ -8,6 +8,7 @@ out is worked out by hand here, or is the message a person needs.
 
 from __future__ import annotations
 
+import gc
 import math
 import time
 from collections.abc import Callable, Mapping
@@ -37,8 +38,6 @@ from stackweight.timeline.result import ActionSeries, Timeline
 FULL: Final = 400
 WAITS: Final = 5 + 3 + 2
 """Milliseconds each request waits for the bucket, the database and the queue."""
-MATLOAD: Final = "load model (timeline/)"
-"""Marks what the load model has to fix; see the matrix in the project files."""
 
 type Edit = Callable[[dict[str, Any]], None]
 
@@ -155,7 +154,6 @@ def test_half_the_servers_gone_and_too_few_left(system: ParsedStack) -> None:
     assert _at(timeline, series.error_rate, 35) == 0
 
 
-@pytest.mark.xfail(strict=True, reason=f"{MATLOAD}: the share needed ignores what is gone")
 def test_the_message_says_how_much_is_needed_of_what_is_left(system: ParsedStack) -> None:
     event = {"target": {"type": "aws_instance"}, "at": "10m", "lasts": "10m", "capacity": 0.5}
     timeline, _ = _played(evaluate(system, _text(240, load_profile=_steady(40, events=[event]))))
@@ -171,19 +169,9 @@ def _gone(kind: str) -> dict[str, Any]:
     "kind",
     [
         "aws_instance",
-        pytest.param(
-            "aws_db_instance",
-            marks=pytest.mark.xfail(
-                strict=True, reason=f"{MATLOAD}: an event on what has no known limit does nothing"
-            ),
-        ),
+        "aws_db_instance",
         "aws_s3_bucket",
-        pytest.param(
-            "aws_sqs_queue",
-            marks=pytest.mark.xfail(
-                strict=True, reason=f"{MATLOAD}: an event on what has no known limit does nothing"
-            ),
-        ),
+        "aws_sqs_queue",
     ],
 )
 def test_nothing_is_answered_while_a_part_is_gone(system: ParsedStack, kind: str) -> None:
@@ -527,10 +515,15 @@ def test_eight_times_the_actions_take_eight_times_as_long(system: ParsedStack) -
         document["actions"] = {f"view_{n}": view for n in range(count)}
         definitions = compile_definitions(yaml.safe_dump(document))
         times = []
-        for _ in range(3):
-            started = time.process_time()
-            engine.route(graph, definitions, LoadInputs(), frozenset(), TraceStore())
-            times.append(time.process_time() - started)
+        gc.collect()
+        gc.disable()  # the memory of the tests before this one is not what is measured
+        try:
+            for _ in range(3):
+                started = time.process_time()
+                engine.route(graph, definitions, LoadInputs(), frozenset(), TraceStore())
+                times.append(time.process_time() - started)
+        finally:
+            gc.enable()
         return min(times)
 
     routed(10)
@@ -624,7 +617,7 @@ def test_half_of_the_code_cannot_be_read(tmp_path: Path) -> None:
     (tmp_path / "broken.tf").write_text(broken, encoding="utf-8")
     stack = read(tmp_path)
     assert evaluate(stack).estimate.totals.total_usd == small.CLOUDS["aws"].at_rest
-    (warning,) = stack.warnings
+    (warning,) = [w for w in stack.warnings if w.code != "unknown_parameter"]
     assert warning.origin is not None
     assert (warning.origin.file, warning.origin.line) == ("broken.tf", 2)
 

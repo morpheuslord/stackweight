@@ -219,7 +219,8 @@ class EventDef(_Model):
         target: What it happens to.
         at: When it starts.
         lasts: How long it lasts.
-        capacity: The share of its capacity that is left (0.5 when one zone of two is gone).
+        capacity: The share of its capacity that is left (0.5 when one zone of two is gone). A
+            group loses instances; a single instance works slower. At 0 nothing answers.
         slower: How many times longer it takes to answer.
         label: The name shown.
     """

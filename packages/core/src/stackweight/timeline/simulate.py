@@ -244,6 +244,7 @@ class _Simulation:
                 start = min(max(pool.instances, rule.min), rule.max)
                 self.scalers[p] = Scaler(rule, pool.group.ready_after, start, hosts=hosts)
                 self.system.ready[p] = start
+        self.fleet = list(self.system.ready)
         self.tables: dict[int, Scaler] = {}
         self.on_demand: dict[int, _OnDemand] = {}
         for s, station in enumerate(model.stations):
@@ -292,7 +293,7 @@ class _Simulation:
         for scaler in self.scalers.values():
             scaler.arrive(now)
         for p, scaler in self.scalers.items():
-            self._resize(p, scaler.ready)
+            self.fleet[p] = scaler.ready
         for p, (nodes, i) in self.node_pools.items():
             nodes.arrive(now)
             system.ready[p] = float(nodes.ready[i])
@@ -431,6 +432,10 @@ class _Simulation:
                 for p in event.pools:
                     system.factor[p] *= event.capacity
                     system.slower[p] *= event.slower
+        for p, pool in enumerate(self.model.pools):
+            system.speed[p] = system.factor[p]
+            if pool.group.elastic is None and p not in self.node_pools:
+                self._lose(p)
         cold = self.cold_cache
         system.warmth = 0.0
         if cold is not None and now >= cold.at:
@@ -449,6 +454,13 @@ class _Simulation:
                 self._containers(p, now, offered, step)
             elif elastic.kind == "acu":
                 self._acus(p, step)
+
+    def _lose(self, p: int) -> None:
+        """Take away the instances an event takes; the last one works slower instead."""
+        there = self.fleet[p] * self.system.factor[p]
+        serving = min(max(there, 1.0), self.fleet[p])
+        self.system.speed[p] = there / serving
+        self._resize(p, serving)
 
     def _containers(self, p: int, now: float, offered: Sequence[float], step: float) -> None:
         """Run as many instances as the requests in progress and their CPU need."""
@@ -589,7 +601,7 @@ class _Simulation:
             elif elastic is not None and elastic.kind != "function":
                 series.paid[p].append(self.elastic_paid[p])
             else:
-                series.paid[p].append(system.ready[p])
+                series.paid[p].append(self.fleet[p] if elastic is None else system.ready[p])
             if p in series.hosts and scaler is None and pool.group.hosts is not None:
                 series.hosts[p].append(pool.group.hosts.count)
             if p in series.worker_use:

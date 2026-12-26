@@ -10,7 +10,8 @@ The router says how much of each operation every action puts on every resource. 
 reduces that to three things:
 
 - a **pool** per group of equal instances (an Auto Scaling group, the members of a counted
-  resource, a database, a table);
+  resource, servers written one by one that are alike and share one selector's work, a database, a
+  table);
 - a **limit** per thing a pool can run out of: CPU, memory, bandwidth, disk operations and
   throughput, connections, requests a second, provisioned units, ports, a quota of the account;
 - per action, the **parts** its response time is made of.
@@ -210,8 +211,8 @@ had come. On a shared CPU a request ends when the parts of it done at each momen
 Profiles that repeat are run through once before anything is recorded, so a day starts in the
 state a day ends in. Others start after hours at their opening level.
 
-A limit that has lost part of its capacity, through an event or because its credits are gone, also
-makes the work itself slower: with half of a CPU left, 10 ms of work take 20.
+A machine that has lost part of its capacity, because its credits are gone or through an event on a
+single server, also does the work itself slower: with half of a CPU left, 10 ms of work take 20.
 
 ### A queue that is nearly full
 
@@ -306,7 +307,9 @@ steps are split into parts as short as a tenth of the time the cache has been fi
 
 The steps with `on_miss` are then taken by more requests, with all that follows for connections and
 response times. Only the requests that take such a step need a connection for it. `events`
-take a share of a resource's capacity away or make it slower for a while.
+take a share of a resource's capacity away or make it slower for a while. A group loses that share
+of its instances, and what they had goes to the others. The last instance works slower instead. With
+`capacity: 0` whatever needs the resource fails.
 
 ## What breaks first, and what would hold
 

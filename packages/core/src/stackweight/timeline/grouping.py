@@ -16,6 +16,7 @@ from stackweight.load.targets import resolve_target
 from stackweight.load.targets_schema import Target
 from stackweight.load.walk import EXTERNAL
 from stackweight.models.resource import Resource
+from stackweight.models.values import JSONValue
 from stackweight.pricing.source import InstanceSpec, PriceSource
 from stackweight.timeline.facts import value_of
 from stackweight.timeline.infra import read_group, spec_of
@@ -37,6 +38,16 @@ MACHINES: Final = re.compile(
     r"|google_container_node_pool|google_cloud_run\w*"
     r"|kubernetes_(deployment|stateful_set|daemonset|replica_set|replication_controller|rollout|pod))$"
 )
+_OWN: Final = frozenset(
+    {
+        "arn", "availability_zone", "computer_name", "custom_data", "host_name", "hostname", "id",
+        "identifier", "instance_id", "key_name", "labels", "name", "network_interface",
+        "network_interface_ids", "private_ip", "private_ip_address", "security_groups",
+        "subnet_id", "tags", "tags_all", "user_data", "user_data_base64", "volume_tags",
+        "vpc_security_group_ids", "zone",
+    }
+)  # fmt: skip
+"""Attributes in which servers that share one job may differ: their names and where they stand."""
 _LABELS: Final[Mapping[str, str]] = {
     "cpu_ms_per_s": "CPU",
     "memory_mb": "memory",
@@ -70,6 +81,15 @@ def base_of(address: str) -> str:
     """Return an address without its index."""
     match = _INDEX.match(address)
     return match["base"] if match else address
+
+
+def _without_own(value: JSONValue) -> JSONValue:
+    """Return a value without the names and places of one server, in a fixed order."""
+    if isinstance(value, dict):
+        return {k: _without_own(value[k]) for k in sorted(value) if k not in _OWN}
+    if isinstance(value, list):
+        return [_without_own(v) for v in value]
+    return value
 
 
 class Grouping:
@@ -186,6 +206,7 @@ class Grouping:
             for address, actions in loaded.items():
                 if action in actions and address not in before and address not in at:
                     rank[address] = max(rank.get(address, 0), len(before) + 1)
+        self._join_alike(members, handled)
         keys = sorted(members, key=lambda k: (max(rank.get(a, 0) for a in members[k]), k))
         for key in keys:
             self._add_pool(key[0], members[key])
@@ -197,6 +218,56 @@ class Grouping:
                         base_of(address), [a for a in at if base_of(a) == base_of(address)]
                     )
         return handled
+
+    def _join_alike(
+        self, members: dict[tuple[str, str], list[str]], handled: Mapping[str, list[str]]
+    ) -> None:
+        """Join servers that are written one by one but share the work of one selector.
+
+        Each request goes to one of them, as in a group made with ``count``.
+        """
+        shared = list(handled.values())
+        for plan in self.defs.plans.values():
+            shared += [self.matched(step.target) for step in plan.steps]
+        work: dict[str, list[tuple[str, str, str]]] = {}
+        for (address, dimension), figure in self.routed.demand.items():
+            work.setdefault(address, []).extend(
+                (dimension, action, f"{amount:.6g}") for action, amount in figure.by_action.items()
+            )
+        looks: dict[str, str] = {}
+        first_of: dict[tuple[str, str], tuple[str, str]] = {}
+        for addresses in sorted({tuple(sorted(found)) for found in shared if len(found) > 1}):
+            alike: dict[str, tuple[str, str]] = {}
+            for address in addresses:
+                resource = self.graph.resources.get(address)
+                if resource is None or not MACHINES.match(resource.type):
+                    continue
+                key = (base_of(address), resource.type)
+                key = first_of.get(key, key)
+                if key not in members or address not in members[key]:
+                    continue
+                if address not in looks:
+                    looks[address] = self._looks(resource, sorted(work.get(address, ())))
+                first = alike.setdefault(looks[address], key)
+                if first != key:
+                    members[first] = sorted(members[first] + members.pop(key))
+                    first_of[key] = first
+
+    def _looks(self, resource: Resource, work: list[tuple[str, str, str]]) -> str:
+        """Return what makes a server what it is, and the work that it gets."""
+        group = read_group(
+            resource.address, self.links, self.prices, self.runtime.get(resource.address, ()), 0.0
+        )
+        # A group that scales does so by itself.
+        alone = resource.address if group.scaling is not None else ""
+        given = {
+            k: _without_own(v.value)
+            for k, v in sorted(resource.attributes.items())
+            if k not in _OWN
+        }
+        entries = [id(entry) for entry in self.runtime.get(resource.address, ())]
+        parts = (resource.type, alone, self.graph.region_of(resource.address), given, entries, work)
+        return repr(parts)
 
     def _ends(self, route: list[str], action: str) -> list[str]:
         """Return the last resources on a request's way: those that pass it to nobody."""
@@ -216,6 +287,8 @@ class Grouping:
         ]
         index = len(self.pools)
         label = addresses[0] if len(addresses) == 1 else base
+        if any(base_of(a) != base for a in addresses):
+            label = f"{addresses[0]} and {len(addresses) - 1} like it"
         group = groups[0]
         count = sum(g.instances for g in groups)
         if group.scaling is not None:

@@ -259,6 +259,7 @@ def _play(p: Played, seed: int) -> Counted:
     api = [Cpu(world, 1.0) for _ in range(MACHINES)]
     for cpu in api:
         cpu._since, cpu._round = world.now, -(10**9)
+    serving = [MACHINES]
     db = Cpu(world, 1.0)
     db._since = world.now
     store = Cache(world, p.keys, 0.8, int(0.75 * p.keys), 1e12)
@@ -275,7 +276,7 @@ def _play(p: Played, seed: int) -> Counted:
         born = world.now
         mine = 0 <= born < load.lasts  # what comes later keeps the last ones company
         counted.offered += mine
-        cpu = world.random.choice(api)
+        cpu = world.random.choice(api[: serving[0]])
         if len(cpu.jobs) >= ROOM + 1:
             counted.failed += mine
             return
@@ -292,14 +293,11 @@ def _play(p: Played, seed: int) -> Counted:
     after = load.lasts + 3 * ROOM * p.work
     if load.half is not None:
 
-        def speed(cores: float) -> None:
-            for cpu in api:
-                cpu._touch()
-                cpu.cores = cores
-                cpu._next()
+        def serve(machines: int) -> None:
+            serving[0] = machines
 
-        world.at(load.half[0], lambda: speed(0.5))
-        world.at(load.half[1], lambda: speed(1.0))
+        world.at(load.half[0], lambda: serve(MACHINES // 2))
+        world.at(load.half[1], lambda: serve(MACHINES))
     if p.base > 0:
         world.arrivals(rate, p.base * load.top * 1.0001, after,
                        lambda: world.start(request(p.front, 0)))  # fmt: skip

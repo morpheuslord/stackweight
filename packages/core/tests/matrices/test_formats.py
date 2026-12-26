@@ -132,11 +132,6 @@ def test_a_real_system_holds_the_same_in_each_format(
             assert (a.action, a.mean_ms) == (b.action, pytest.approx(b.mean_ms)), name
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="load model: a selector over separate servers gives each request a part of its work on "
-    "every one of them, not all of it on one",
-)
 def test_separate_servers_answer_like_a_group() -> None:
     """Four servers are four servers, whether ``count`` made them or a template lists them.
 

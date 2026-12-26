@@ -572,6 +572,9 @@ What happens:
 
 Nothing breaks, because the mails wait in a queue and not in front of a user. `slower` makes a resource
 answer later. `capacity: 0.5` leaves it half of what it can do, as when one zone of two is gone.
+Of a group, half of the servers are then gone and the others share the work at their usual speed. A
+single server works at half its speed. `capacity: 0` takes the resource away: whatever needs it fails,
+and work from a queue waits. An event that targets some servers of a group hits only those.
 
 ### Replay a real day
 

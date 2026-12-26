@@ -286,6 +286,13 @@ came before it are summed up in its entry.
 
 ### Fixed
 
+- Losing a zone takes servers away: the others answer at their usual speed and share the work, and what
+  is needed is said as a share of what is left. All of them worked at half speed instead. An event on
+  one server of a group leaves the others alone.
+- A part that is gone (`capacity: 0`) fails the requests that need it, also where its limit is not
+  known, such as a database of an unknown size or a queue. Such an event did nothing.
+- Servers that are written one by one and share the work of one selector answer as a group made with
+  `count` does. Their 95th percentile was 21% too low.
 - A region given to a variable in a scenario (`variable_fills`) reaches the resources of a provider block that
   reads it.
 - A comparison with a size, class or setting that has no known price says so and is no saving any more:

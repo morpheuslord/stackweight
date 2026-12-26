@@ -108,6 +108,8 @@ class System:
         model: The model.
         ready: Instances that serve, by pool.
         factor: Share of its capacity each pool has left (an event can take some).
+        factor: The share of its capacity that an event leaves each pool.
+        speed: The share that it leaves each instance that still serves.
         slower: How many times longer each pool takes to answer.
         capacity: Capacity of each station, per instance; changes for tables that scale.
         use: Utilisation of each station: demand over what it sustains.
@@ -138,6 +140,7 @@ class System:
         pools, stations = model.pools, model.stations
         self.ready = [max(p.instances, 1e-9) for p in pools]
         self.factor = [1.0] * len(pools)
+        self.speed = [1.0] * len(pools)
         self.slower = [1.0] * len(pools)
         self.capacity = [s.capacity for s in stations]
         self.use = [0.0] * len(stations)
@@ -310,6 +313,8 @@ class System:
         self.streams.clear()
         saturated: list[int] = []
         for p, pool in enumerate(model.pools):
+            if self.factor[p] <= 0 and not pool.backlog_only:
+                self._gone(p, flow, kept)
             if pool.group.elastic is not None and pool.group.elastic.kind == "function":
                 self._functions(p, pool, flow, kept, length)
             workers = pool.workers is not None
@@ -340,6 +345,18 @@ class System:
             mean[i], variance[i], self.inside[i], _ = moments(action, i, model.stations, now)
             self.held[i] = self._held(i)
         return Outcome(flow, kept, mean, variance, saturated)
+
+    def _gone(self, p: int, flow: list[float], kept: list[float]) -> None:
+        """Fail what needs a pool that is gone; one with limits does that by its limits."""
+        for i, action in enumerate(self.actions):
+            if any(i in self.model.stations[s].work for s in self.model.pools[p].stations):
+                continue
+            need = max((leg.share for leg in action.legs if leg.pool == p), default=0.0)
+            if action.handler == p or need >= 1:
+                flow[i] = kept[i] = 0.0
+            elif need > 0:
+                flow[i] *= 1 - need
+                kept[i] *= 1 - need
 
     # Limits ----------------------------------------------------------------------------------
 
@@ -374,7 +391,7 @@ class System:
     ) -> None:
         demand = self._demand(index, station, flow)
         count = self.ready[station.pool] if station.per_instance else 1.0
-        sustained = self.capacity[index] * count * self.factor[station.pool]
+        sustained = self.capacity[index] * count * self._left(station)
         available = sustained
         if station.burst is not None and length is not None:
             available = min(station.burst.ceiling * count, sustained + self.credits[index] / length)
@@ -394,7 +411,7 @@ class System:
         for a, units in station.work.items():
             held += flow[a] * units * max(1.0, self.inside[a] / self.at_rest[a])
         count = self.ready[station.pool] if station.per_instance else 1.0
-        room = self.capacity[index] * count * self.factor[station.pool]
+        room = self.capacity[index] * count * self._left(station)
         self.use[index] = held / room if room > 0 else math.inf
         self.used[index] = min(held, room)
         self._refuse(index, station, flow, kept, 1.0 if held <= room else room / held)
@@ -465,16 +482,21 @@ class System:
 
     def _speed(self, index: int, station: Station, length: float | None) -> tuple[float, float]:
         """Return the capacity per instance now, and the one that lasts for ever."""
-        full = self.capacity[index] * self.factor[station.pool]
+        full = self.capacity[index] * self._left(station)
         burst = station.burst
         if burst is None:
             return full, full
-        lasting = burst.baseline * self.factor[station.pool]
+        lasting = burst.baseline * self._left(station)
         if station.unlimited:
             return full, lasting
         if length is None:
             return (full if self.credits[index] > 0 else lasting), lasting
         return min(full, lasting + self.credits[index] / length), lasting
+
+    def _left(self, station: Station) -> float:
+        """Return the share of its capacity that an event leaves one instance of a station."""
+        left = self.speed if station.per_instance else self.factor
+        return left[station.pool]
 
     def _spend(
         self, index: int, station: Station, count: float, used: float, lasting: float, length: float
@@ -584,7 +606,8 @@ class System:
         arriving = visits / count
         full = speed / mean if speed > 0 else 0.0
         demanded = arriving / full if full > 0 else math.inf
-        self.use[index] = visits * mean / (self.capacity[index] * count) if count else math.inf
+        there = self.capacity[index] * count * self._left(station)
+        self.use[index] = visits * mean / there if there > 0 else math.inf
         self.use[index] *= self.pressed.get(index, 1.0)
         gaps = self._gaps(users, station, flow, demanded, count)
         sliced = station.order == "sliced" and speed > 0
