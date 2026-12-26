@@ -1,7 +1,8 @@
 """Collection functions.
 
-Sets are ``HclSet``, a list whose elements have no index. Terraform orders sets of strings lexically and sets of numbers
-numerically, so set results here are sorted the same way; other sets keep first-seen order.
+Sets are ``HclSet``, a list whose elements have no index. Terraform orders sets of strings
+lexically and sets of numbers numerically, so set results here are sorted the same way; other
+sets keep first-seen order.
 Functions that only rearrange their arguments accept collections with unknowns inside: the
 rest of the result, its length and its keys are known.
 """
@@ -304,7 +305,7 @@ def _setproduct(*args: HclValue) -> HclValue:
     lists = [as_list("setproduct", a) for a in args]
     if math.prod(len(items) for items in lists) > MAX_PRODUCT_ELEMENTS:
         raise EvalError(f"setproduct: more than {MAX_PRODUCT_ELEMENTS} combinations")
-    combos = [list(combo) for combo in itertools.product(*lists)]
+    combos: list[HclValue] = [list(combo) for combo in itertools.product(*lists)]
     return HclSet(combos) if all(isinstance(items, HclSet) for items in lists) else combos
 
 

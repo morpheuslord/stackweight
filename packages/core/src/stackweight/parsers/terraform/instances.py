@@ -2,8 +2,7 @@
 
 from __future__ import annotations
 
-import functools
-from collections.abc import Callable, Mapping
+from collections.abc import Mapping
 from dataclasses import dataclass, field, replace
 
 from stackweight.catalog.schema import DataSourceAssumption
@@ -22,8 +21,9 @@ from stackweight.parsers.terraform.hclvalues import (
     find_unknown,
     from_json_value,
 )
-from stackweight.parsers.terraform.loader import BLOCK_MARKER, BlockKind, RawBlock
+from stackweight.parsers.terraform.loader import BlockKind, RawBlock
 from stackweight.parsers.terraform.placement import build_placement
+from stackweight.parsers.terraform.pointing import AFTER_APPLY
 from stackweight.parsers.terraform.providers import (
     DATA_LOOKUP_REASON,
     ProviderConfigs,
@@ -31,20 +31,16 @@ from stackweight.parsers.terraform.providers import (
     evaluate_data_source,
     provider_of,
 )
-from stackweight.parsers.terraform.references import Reference, find_references
 from stackweight.parsers.terraform.remote_state import REMOTE_STATE
-from stackweight.parsers.terraform.scope import Preevaluated, Scope
 from stackweight.parsers.terraform.secrets import without_secrets
 from stackweight.parsers.terraform.syntax import Conditional
+from stackweight.parsers.terraform.targets import TargetFinder
 from stackweight.parsers.terraform.variables import unknown_record_for
 from stackweight.providers import canonical_type
 
 META_ARGUMENTS = frozenset(
     {"count", "for_each", "provider", "depends_on", "lifecycle", "provisioner", "connection"}
 )
-AFTER_APPLY = "known after apply: "
-
-type TargetResolver = Callable[[Reference, Scope], list[str]]
 
 
 @dataclass(slots=True)
@@ -62,7 +58,7 @@ class InstanceBuilder:
     """Builds instances of one module, with the collaborators they need."""
 
     evaluator: TerraformEvaluator
-    resolve_targets: TargetResolver
+    links: TargetFinder
     resources: Mapping[str, Resource]
     catalog_assumptions: Mapping[str, DataSourceAssumption]
     is_root: bool
@@ -101,7 +97,7 @@ class InstanceBuilder:
                     static_vars=self.is_root,
                 )
             )
-        targets = self._targets(inst)
+        targets = self.links.targets(inst, values)
         out.edges = _edges(inst.address, targets)
         cloud = provider_of(type_)
         region = providers.region_for(type_, inst.body, inst.scope) if cloud else None
@@ -129,65 +125,7 @@ class InstanceBuilder:
 
     def edges(self, inst: ExpandedInstance) -> list[Edge]:
         """Return the reference edges of an instance built earlier."""
-        return _edges(inst.address, self._targets(inst))
-
-    def _targets(self, inst: ExpandedInstance) -> dict[str, list[str]]:
-        """Referenced resource addresses per attribute path, in first-seen order."""
-        paths: dict[str, list[str]] = {}
-        expansion = inst.count_attribute
-        each_source = inst.each_source
-        if expansion is not None:
-            source = each_source if each_source is not None else inst.count_expression
-            self._collect(paths, expansion, source, inst.scope)
-        for key, expr in inst.body.items():
-            if key in ("lifecycle", "provisioner", "connection", "provider"):
-                continue
-            self._collect(paths, key, expr, inst.scope, each_source)
-            for sub, sub_expr in _nested(expr):
-                self._collect(paths, f"{key}.{sub}", sub_expr, inst.scope, each_source)
-        return paths
-
-    def _collect(
-        self,
-        paths: dict[str, list[str]],
-        path: str,
-        expr: object,
-        scope: Scope,
-        each_source: object = None,
-    ) -> None:
-        found = paths.setdefault(path, [])
-        prune = functools.partial(self.evaluator.evaluate_node, scope=scope)
-        for ref in find_references(expr, prune):
-            refs = [ref]
-            if ref.key == "each.value" and each_source is not None:
-                refs = find_references(each_source, prune)
-            for address in (a for r in refs for a in self.resolve_targets(r, scope)):
-                if address not in found:
-                    found.append(address)
-        if not found:
-            del paths[path]
-
-
-def _nested(expr: object) -> list[tuple[str, object]]:
-    """Attributes of nested blocks at any depth, as dotted paths.
-
-    Placement uses them to find ``network_interface.ip_configuration.subnet_id``.
-    """
-    items: list[tuple[str, object]] = []
-    if not isinstance(expr, list):
-        return items
-    for block in expr:
-        body: dict[str, object] = {}
-        if isinstance(block, dict) and block.get(BLOCK_MARKER) is True:
-            body = {k: v for k, v in block.items() if not k.startswith("__")}
-        elif isinstance(block, Preevaluated) and isinstance(block.source, dict):
-            content = block.source.get("content")
-            if isinstance(content, list) and content and isinstance(content[0], dict):
-                body = {k: block for k in content[0] if not k.startswith("__")}
-        for key, value in body.items():
-            items.append((key, value))
-            items.extend((f"{key}.{sub}", inner) for sub, inner in _nested(value))
-    return items
+        return _edges(inst.address, self.links.targets(inst, {}))
 
 
 def _edges(address: str, targets: Mapping[str, list[str]]) -> list[Edge]:

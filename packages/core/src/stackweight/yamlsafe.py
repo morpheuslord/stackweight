@@ -310,8 +310,8 @@ class _TerraformLoader(_LimitedLoader):
     """
 
 
-def _terraform_whole(loader: yaml.SafeLoader, node: Node) -> int:
-    text = str(loader.construct_scalar(node))  # type: ignore[arg-type]
+def _terraform_whole(_loader: yaml.SafeLoader, node: Node) -> int:
+    text = str(node.value)
     base = {"0x": 16, "0o": 8}.get(text[:2], 10)
     return int(text, base)
 
@@ -344,7 +344,7 @@ _TerraformLoader.add_constructor(
 )
 _TerraformLoader.add_constructor(
     "tag:yaml.org,2002:bool",
-    lambda loader, node: str(loader.construct_scalar(node)).lower() in ("y", "yes", "true", "on"),
+    lambda _loader, node: str(node.value).lower() in ("y", "yes", "true", "on"),
 )
 
 

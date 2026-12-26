@@ -39,6 +39,7 @@ from stackweight.parsers.terraform.providers import (
 from stackweight.parsers.terraform.references import Reference, find_references, reference_keys
 from stackweight.parsers.terraform.remote_state import REMOTE_STATE, read_store
 from stackweight.parsers.terraform.scope import Provenance, Scope
+from stackweight.parsers.terraform.targets import TargetFinder
 from stackweight.parsers.terraform.variables import (
     is_sensitive,
     resolve_variables,
@@ -91,6 +92,7 @@ class ModuleCall:
     call_stack: list[Path]
     providers: ProviderConfigs
     inputs: dict[str, Evaluation] | None = None
+    input_targets: Mapping[str, list[str]] = field(default_factory=dict)
 
 
 @dataclass(slots=True)
@@ -116,7 +118,7 @@ class ModuleEvaluator:
         self.provenance: dict[str, Provenance] = {}
         self.instances: dict[str, list[tuple[int | str | None, str]]] = {}
         self.local_targets: dict[str, list[str]] = {}
-        self.module_targets: dict[str, dict[str, list[str]]] = {}
+        self.module_targets: dict[str, list[tuple[int | str | None, dict[str, list[str]]]]] = {}
         self.cyclic: list[ExpandedInstance] = []
         self.providers = call.providers
         root = state.root_module
@@ -136,7 +138,7 @@ class ModuleEvaluator:
         )
         self.builder = InstanceBuilder(
             self.ev,
-            self._targets,
+            TargetFinder(self.ev, self._targets, state.resources),
             state.resources,
             state.catalog_assumptions,
             call.inputs is None,
@@ -290,12 +292,11 @@ class ModuleEvaluator:
         name = block.labels[0]
         instances = expand_resource(block, self.scope, self.ev, self.call.prefix)
         built: list[tuple[ExpandedInstance, HclValue]] = []
-        targets: dict[str, list[str]] = {}
+        targets: list[tuple[int | str | None, dict[str, list[str]]]] = []
         for inst in instances:
             value, out_targets = self._module_instance(block, inst)
             built.append((inst, value))
-            for output, addresses in out_targets.items():
-                targets.setdefault(output, []).extend(addresses)
+            targets.append((inst.key, out_targets))
         self.module_targets[name] = targets
         if not poisoned:
             placeholder = instances[0].count_unknown if instances else None
@@ -330,6 +331,7 @@ class ModuleEvaluator:
             call_stack=[*self.call.call_stack, path],
             providers=self.providers.for_module(mapping if isinstance(mapping, dict) else None),
             inputs=inputs,
+            input_targets=self.builder.links.targets(inst, {k: v.value for k, v in inputs.items()}),
         )
         result = ModuleEvaluator(state, child).run()
         reason = f"module output not available: {inst.address}.{{name}}"
@@ -363,22 +365,35 @@ class ModuleEvaluator:
 
     def _targets(self, ref: Reference, scope: Scope) -> list[str]:
         """Resource addresses a reference points at, narrowed by its index when known."""
-        if ref.key.startswith(("var.", "each.")):
+        if ref.key.startswith("each."):
             return []
+        if ref.key.startswith("var."):
+            return list(self.call.input_targets.get(ref.key.removeprefix("var."), []))
         if ref.key.startswith("local."):
             return list(self.local_targets.get(ref.key.removeprefix("local."), []))
         if ref.key.startswith("module."):
-            outputs = self.module_targets.get(ref.key.removeprefix("module."), {})
-            if ref.output is not None:
-                return list(outputs.get(ref.output, []))
-            return [a for addresses in outputs.values() for a in addresses]
-        instances = self.instances.get(ref.key, [])
+            calls = self._chosen(
+                ref, self.module_targets.get(ref.key.removeprefix("module."), []), scope
+            )
+            return [
+                a
+                for outputs in calls
+                for output, addresses in outputs.items()
+                if ref.output in (None, output)
+                for a in addresses
+            ]
+        return self._chosen(ref, self.instances.get(ref.key, []), scope)
+
+    def _chosen[T](
+        self, ref: Reference, instances: list[tuple[int | str | None, T]], scope: Scope
+    ) -> list[T]:
+        """Return the instance an index picks, or all of them when it does not say."""
         if ref.index is not None:
             key = self.ev.evaluate_node(ref.index, scope)
-            chosen = [a for k, a in instances if k == key and not isinstance(key, Unknown)]
+            chosen = [i for k, i in instances if k == key and not isinstance(key, Unknown)]
             if chosen:
                 return chosen
-        return [a for _, a in instances]
+        return [i for _, i in instances]
 
 
 def _typed_again(value: HclValue, type_expr: object, converter: TypeConverter) -> HclValue:

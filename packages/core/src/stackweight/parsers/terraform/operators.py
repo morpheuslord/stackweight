@@ -15,7 +15,6 @@ from stackweight.parsers.terraform.hclvalues import (
     to_bool,
     to_number,
 )
-
 from stackweight.parsers.terraform.precise import exact, number
 
 

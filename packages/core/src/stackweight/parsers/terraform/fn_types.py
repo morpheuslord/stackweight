@@ -2,8 +2,8 @@
 
 Converting a mixed list or map follows Terraform's unification for primitives: when strings,
 numbers and bools are mixed, every element becomes a string. ``type`` returns the type name
-as a string (``"string"``, ``"number"``, ``"bool"``, ``"tuple"``, ``"set"``, ``"object"``, ``"null"``);
-Terraform's own ``type`` prints a type expression and exists for the console only.
+as a string (``"string"``, ``"number"``, ``"bool"``, ``"tuple"``, ``"set"``, ``"object"``,
+``"null"``); Terraform's own ``type`` prints a type expression and exists for the console only.
 """
 
 from __future__ import annotations
