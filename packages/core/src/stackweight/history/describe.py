@@ -180,7 +180,11 @@ class Writer:
 
     def _moved(self, addresses: list[str], leg: Leg, component: str, usd: Decimal) -> str:
         label = self._places(addresses, leg)["label"]
-        return follow_title(label, component, usd, many=len(addresses) > 1)
+        many = len(addresses) > 1
+        if _same_amount(leg, addresses, component):
+            cost = "cost" if many else "costs"
+            return f"{label} {cost} {'more' if usd > 0 else 'less'}"
+        return follow_title(label, component, usd, many=many)
 
     def _several(self, addresses: Sequence[str], leg: Leg) -> str:
         resource = self._resource(addresses[0], leg)
@@ -415,6 +419,19 @@ def _as_one(state: State, addresses: Sequence[str], component: str) -> Line | No
     return replace(found[0], usd=total(x.usd for x in found), quantity=whole)
 
 
+def _same_amount(leg: Leg, addresses: Sequence[str], component: str) -> bool:
+    """Whether as much is used as before, so that only the price of it is another one."""
+    old = _as_one(leg.before, addresses, component)
+    new = _as_one(leg.after, addresses, component)
+    return (
+        old is not None
+        and new is not None
+        and old.quantity is not None
+        and old.quantity == new.quantity
+        and old.unit_price != new.unit_price
+    )
+
+
 def _quantity_why(leg: Leg, addresses: Sequence[str], component: str) -> str:
     old = _as_one(leg.before, addresses, component)
     new = _as_one(leg.after, addresses, component)
@@ -424,6 +441,8 @@ def _quantity_why(leg: Leg, addresses: Sequence[str], component: str) -> str:
     words = component_words(component)
     before = old.quantity if old is not None else ZERO
     after = new.quantity if new is not None else ZERO
+    if len(addresses) == 1 and _same_amount(leg, addresses, component):
+        return _price_why(leg, addresses[0], component)
     if before is None or after is None or before == after:
         return f"{words}: {money(old.usd if old else ZERO)} to {money(new.usd if new else ZERO)}"
     unit = f" {line.unit}" if line.unit else ""

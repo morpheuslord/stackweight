@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
+from pathlib import Path
 
 import pytest
 from support.history import (
@@ -18,7 +19,10 @@ from support.history import (
 from stackweight.estimate.model import ResourceState
 from stackweight.history.explain import explain, resource_history
 from stackweight.history.model import Change, Step
+from stackweight.history.version import Version
 from stackweight.models.parsed_stack import ParsedStack
+from stackweight.parsers.base import ParseOptions
+from stackweight.parsers.registry import parse_stack
 
 DB = "aws_db_instance.primary"
 LOGS = "aws_cloudwatch_log_group.api"
@@ -88,6 +92,45 @@ def test_a_changed_setting_says_what_changed() -> None:
     (resource,) = [r for r in change.resources if r.address == LOGS]
     assert resource.status == "changed"
     assert resource.steps == [step.id]
+
+
+def test_a_free_template_gets_the_blame_for_what_its_servers_cost(tmp_path: Path) -> None:
+    def group(folder: str, size: str, more: str = "") -> Version:
+        (tmp_path / folder).mkdir()
+        (tmp_path / folder / "main.tf").write_text(
+            f"""
+            provider "aws" {{ region = "ap-south-1" }}
+            resource "aws_launch_template" "web" {{
+              image_id      = "ami-1"
+              instance_type = "{size}"
+            }}
+            resource "aws_autoscaling_group" "web" {{
+              min_size         = 2
+              max_size         = 2
+              desired_capacity = 2
+              launch_template {{ id = aws_launch_template.web.id }}
+            }}
+            {more}
+            """,
+            encoding="utf-8",
+        )
+        return version(parse_stack(tmp_path / folder, ParseOptions()))
+
+    vpcs = "".join(
+        f'resource "aws_vpc" "v{i}" {{ cidr_block = "10.{i}.0.0/16" }}\n' for i in (1, 2)
+    )
+    before, after = group("a", "m6i.large"), group("b", "c6i.large", vpcs)
+    change = explain(before, after)
+    assert_adds_up(change)
+    (cause,) = steps(change, "change")
+    (moved,) = steps(change, "follow")
+    assert cause.why == "instance_type: m6i.large to c6i.large"
+    assert moved.caused_by == cause.id
+    assert moved.title == "web costs less"
+    assert moved.why.startswith("Instance hours: $0.1")
+    assert moved.why.endswith(" per hour")
+    back = explain(after, before)
+    assert [s.title for s in steps(back, "follow")] == ["web costs more"]
 
 
 def test_the_load_definition_is_a_cause_of_its_own() -> None:
