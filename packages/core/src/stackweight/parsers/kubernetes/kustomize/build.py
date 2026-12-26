@@ -365,7 +365,11 @@ class _Overlay:
             if path is None or text is None:
                 self.warn(f"replacement file {rule['path']} cannot be read", file, line)
                 return
-            data = [d.data for d in read_documents(text) if d.problem is None]
+            documents = read_documents(text)
+            for document in documents:
+                if document.problem is not None:
+                    self.lose(f"replacements not made: {document.problem}", path, document.line)
+            data = [d.data for d in documents if d.problem is None]
             rules = [r for d in data for r in (d if isinstance(d, list) else [d])]
             where, at = path, 1
         apply_replacements(entries, rules, lambda m: self.warn(m, where, at))

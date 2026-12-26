@@ -291,3 +291,19 @@ def test_a_parameter_file_that_is_not_text_is_told_and_ends_nothing(tmp_path: Pa
         assert warning.origin is not None
         assert warning.origin.file == broken.name
         assert "is not text" in warning.message
+
+
+def test_an_import_that_cannot_be_read_is_told(tmp_path: Path) -> None:
+    """What hangs on it is counted: nobody can say whether its condition holds."""
+    use = (
+        "import { small } from 'shared.bicep'\n"
+        "resource d 'Microsoft.Compute/disks@2024-03-02' = if (small) {\n"
+        "  name: 'd'\n  location: 'eastus'\n  sku: { name: 'Premium_LRS' }\n"
+        "  properties: { diskSizeGB: 64, creationData: { createOption: 'Empty' } }\n}\n"
+    )
+    write(tmp_path, {"main.bicep": use})
+    (tmp_path / "shared.bicep").write_bytes("@export()\nvar small = false // é\n".encode("latin-1"))
+    stack = parse_stack(tmp_path, ParseOptions())
+    assert len(stack.resources) == 1
+    (warning,) = stack.warnings
+    assert (warning.code, warning.what) == ("azure_module_not_read", "shared.bicep")

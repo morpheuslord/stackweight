@@ -368,3 +368,16 @@ replacements: [{source: {kind: StatefulSet}, targets: 5}]
         "kubernetes_cluster",
         "kubernetes_stateful_set",
     ]
+
+
+def test_a_replacement_file_with_an_error_is_told(tmp_path: Path) -> None:
+    files = {
+        "over/kustomization.yaml": "resources: [web.yaml]\nreplacements: [{path: rules.yaml}]\n",
+        "over/web.yaml": WEB,
+        "over/rules.yaml": "- source: {kind: ConfigMap}\n   targets: []\n",
+    }
+    (warning,) = build(tmp_path, files).warnings
+    assert warning.code == "kustomize_left_out"
+    assert "replacements not made" in warning.message
+    assert warning.origin is not None
+    assert warning.origin.file == "over/rules.yaml"

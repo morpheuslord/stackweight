@@ -54,7 +54,15 @@ class FileScope(Scope):
     def file_scope(self, path: str) -> FileScope:
         """Return the exports of another file."""
         if path not in self._spaces:
-            self._spaces[path] = FileScope(self.engine, self.engine.load(path))
+            try:
+                template = self.engine.load(path)
+            except EvalError as exc:
+                message = f"what it imports is not known: {exc}"
+                self.engine.files.warn(
+                    "azure_module_not_read", message, self.template.file, None, path
+                )
+                raise
+            self._spaces[path] = FileScope(self.engine, template)
         return self._spaces[path]
 
     def symbol(self, name: str, env: Env) -> Any:  # noqa: ANN401
