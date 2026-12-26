@@ -20,7 +20,7 @@ from stackweight.models.graph import Edge, EdgeKind
 from stackweight.models.resource import Resource
 from stackweight.timeline.infra import Group
 from stackweight.timeline.links import Links
-from stackweight.timeline.listed import ITSELF, Listed, note_listed, scaling_list
+from stackweight.timeline.listed import ITSELF, Listed, listed, note_listed, scaling_list
 from stackweight.timeline.model import Pool
 
 TESTS = Path(__file__).parent.parent
@@ -110,6 +110,38 @@ def test_entries_are_whole_and_unique(provider: str) -> None:
         assert entry.why, entry.key
         assert not entry.why.endswith("."), entry.key
         assert entry.by, entry.key
+
+
+PREFIXES = {"aws": "aws_", "azure": "azurerm_", "gcp": "google_", "kubernetes": "kubernetes_"}
+
+
+@pytest.mark.parametrize("provider", PROVIDERS)
+def test_a_list_has_all_of_its_own_provider_and_nothing_else(provider: str) -> None:
+    """A type in two lists would be named twice, and one in another's list isn't found."""
+    assert {
+        e.type for e in scaling_list(provider) if not e.type.startswith(PREFIXES[provider])
+    } == (set())
+
+
+def test_the_node_pools_of_every_cloud_are_in_its_list() -> None:
+    pools = {
+        "aws": "aws_eks_node_group",
+        "azure": "azurerm_kubernetes_cluster_node_pool",
+        "gcp": "google_container_node_pool",
+    }
+    for provider, kind in pools.items():
+        assert [e.state for e in listed(provider, kind)] == ["followed"]
+
+
+def test_a_cluster_with_two_named_parts_says_each_once() -> None:
+    attrs = {"enable_autopilot": True, "cluster_autoscaling": [{"enabled": True}]}
+    items = [resource("google_container_cluster.main", attrs=attrs, provider="gcp")]
+    links = Links(build_graph(make_stack(items), Catalog.load_builtin()))
+    whats = [why.split(" is not followed")[0] for _, _, why in note_listed(links, [], {})]
+    assert sorted(whats) == [
+        "the scaling of node pools that GKE makes itself",
+        "the scaling of the nodes under Autopilot's pods",
+    ]
 
 
 def test_a_gap_reaches_the_result_with_the_range_of_the_code() -> None:

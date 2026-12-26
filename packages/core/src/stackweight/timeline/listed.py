@@ -129,12 +129,10 @@ def _by_type(provider: str) -> Mapping[str, tuple[Listed, ...]]:
 def listed(provider: str, type_: str) -> tuple[Listed, ...]:
     """Return what of a resource type changes its size by itself.
 
-    What the clouds call a cluster and its nodes is in the list of Kubernetes.
+    A cloud's own clusters and node pools are in the list of that cloud, though the engine of
+    Kubernetes moves them. The list of Kubernetes has what is the same in every cluster.
     """
-    found = _by_type(provider).get(type_, ())
-    if provider == "kubernetes":
-        return found
-    return found + _by_type("kubernetes").get(type_, ())
+    return _by_type(provider).get(type_, ())
 
 
 def _set(attrs: Mapping[str, Any], path: str) -> bool:

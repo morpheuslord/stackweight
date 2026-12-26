@@ -354,3 +354,24 @@
   why: the load has no cluster jobs
   source: https://github.com/hashicorp/terraform-provider-azurerm/blob/main/website/docs/r/hdinsight_spark_cluster.html.markdown
   read: 2026-12-26
+- type: azurerm_kubernetes_cluster
+  what: nodes of the default pool
+  state: followed
+  when: [default_node_pool.auto_scaling_enabled, default_node_pool.enable_auto_scaling]
+  why: the cluster autoscaler adds nodes for pods without room and takes one that is less than half full for ten minutes; the cluster's auto_scaler_profile changes these times
+  source: https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/kubernetes_cluster
+  read: 2026-12-26
+- type: azurerm_kubernetes_cluster_node_pool
+  what: nodes
+  state: followed
+  when: [auto_scaling_enabled, enable_auto_scaling]
+  why: the cluster autoscaler adds nodes for pods without room and takes one that is less than half full for ten minutes
+  source: https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/kubernetes_cluster
+  read: 2026-12-26
+- type: azurerm_kubernetes_cluster
+  what: node pools that AKS makes itself
+  state: named
+  when: [node_provisioning_profile.mode=Auto]
+  why: with node auto-provisioning Azure picks the machines for pods without room; only the NodePool objects in the code are simulated
+  source: https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/kubernetes_cluster
+  read: 2026-12-26

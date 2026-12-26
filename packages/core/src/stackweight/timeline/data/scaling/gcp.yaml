@@ -178,3 +178,24 @@
   why: they follow the machines placed on them, and the load doesn't place machines
   source: https://github.com/hashicorp/terraform-provider-google/blob/main/website/docs/r/compute_node_group.html.markdown
   read: 2026-12-26
+- type: google_container_node_pool
+  what: nodes
+  state: followed
+  when: [autoscaling]
+  why: the cluster autoscaler adds nodes for pods without room and takes one that is less than half full for ten minutes
+  source: https://github.com/kubernetes/autoscaler/blob/master/cluster-autoscaler/FAQ.md
+  read: 2026-12-26
+- type: google_container_cluster
+  what: node pools that GKE makes itself
+  state: named
+  when: [cluster_autoscaling.enabled]
+  why: with node auto-provisioning Google picks the machines for pods without room; only the pools in the code are simulated, up to their own maximum
+  source: https://registry.terraform.io/providers/hashicorp/google/latest/docs/resources/container_cluster
+  read: 2026-12-26
+- type: google_container_cluster
+  what: the nodes under Autopilot's pods
+  state: named
+  when: [enable_autopilot]
+  why: Google adds them, and a pod that finds no room there waits for one; here a new pod starts at once, in the time it takes itself
+  source: https://registry.terraform.io/providers/hashicorp/google/latest/docs/resources/container_cluster
+  read: 2026-12-26

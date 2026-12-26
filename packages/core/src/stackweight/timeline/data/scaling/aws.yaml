@@ -477,3 +477,10 @@
   why: the load has no model of what it scales
   source: https://docs.aws.amazon.com/autoscaling/application/userguide/services-that-can-integrate-sagemaker.html
   read: 2026-12-26
+- type: aws_eks_fargate_profile
+  what: a machine for each pod
+  state: named
+  when: [selector]
+  why: on Fargate every pod gets a virtual machine of its own, and AWS publishes no time for its start; set ready_after for these pods
+  source: https://github.com/awsdocs/amazon-eks-user-guide/blob/mainline/latest/ug/nodes/fargate.adoc
+  read: 2026-12-26
