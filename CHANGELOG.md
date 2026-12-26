@@ -45,6 +45,9 @@ simulation of every request gives, and brings the result to pull requests and al
   `autoscaling_scheduled_action`, `cloudwatch_metric_alarm`, `azure_rm_virtualmachinescaleset`,
   `azure_rm_autoscale` and Google Cloud's instance template, group manager and autoscaler make
   resources with a price.
+- Ansible: regional instance groups and autoscalers of Google Cloud, scale-in controls and forecasts of its
+  autoscalers, alarms on several metrics, the end of a scheduled action, and the defaults and dimensions of a
+  rule in `azure_rm_autoscale`. `disable_scalein` of `autoscaling_policy` is read under its own name.
 - Environments. `--env prod` on every command that reads code picks the values of one environment in all
   formats at once: `.tfvars` files, Terraform workspaces, Helm values, overlays, parameter files and
   parameters with allowed values, sections of `samconfig.toml`, CDK stages and Ansible inventories. A project

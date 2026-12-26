@@ -62,7 +62,7 @@ def target_tracking(value: object) -> object:
     """The configuration of target tracking."""
     names = {
         "target_value": "target_value",
-        "disable_scale_in": "disable_scale_in",
+        "disable_scalein": "disable_scale_in",
         "predefined_metric_spec": "predefined_metric_specification",
         "customized_metric_spec": "customized_metric_specification",
     }
@@ -104,6 +104,15 @@ def autoscale_profiles(value: object) -> object:
     return out or None
 
 
+_RULE_DEFAULTS: Final[Mapping[str, object]] = {
+    "operator": "GreaterThan",
+    "threshold": 70,
+    "statistic": "Average",
+    "time_aggregation": "Average",
+}
+"""What the module sends for a rule that doesn't say it."""
+
+
 def _autoscale_rule(rule: Block) -> dict[str, Any]:
     trigger = _renamed(
         rule,
@@ -116,8 +125,16 @@ def _autoscale_rule(rule: Block) -> dict[str, Any]:
             "time_aggregation": "time_aggregation",
             "time_grain": "time_grain",
             "time_window": "time_window",
+            "metric_namespace": "metric_namespace",
+            "divide_per_instance": "divide_by_instance_count",
         },
     )
+    picks = {"dimension_name": "name", "operator": "operator", "values": "values"}
+    chosen = [_renamed(d, picks) for d in _blocks(rule.get("dimensions"))]
+    if chosen:
+        trigger["dimensions"] = chosen
+    for name, usual in _RULE_DEFAULTS.items():
+        trigger.setdefault(name, usual)
     action = _renamed(rule, {k: k for k in ("direction", "type", "value", "cooldown")})
     for part, names in ((trigger, ("time_grain", "time_window")), (action, ("cooldown",))):
         part.update({n: _minutes(part[n]) for n in names if n in part})
@@ -127,9 +144,12 @@ def _autoscale_rule(rule: Block) -> dict[str, Any]:
 def autoscaling_policy(value: object) -> object:
     """The policy of a Google Cloud autoscaler, which has the names of the API."""
     out: list[dict[str, Any]] = []
-    aim = {"utilization_target": "target"}
+    aim = {"target": "target", "utilization_target": "target"}
     for policy in _blocks(value):
-        names = {
+        names = {  # the later of two names of one argument wins
+            "minReplicas": "min_replicas",
+            "maxReplicas": "max_replicas",
+            "cooldownPeriod": "cooldown_period",
             "min_num_replicas": "min_replicas",
             "max_num_replicas": "max_replicas",
             "cool_down_period_sec": "cooldown_period",
@@ -139,10 +159,45 @@ def autoscaling_policy(value: object) -> object:
         for name in ("cpu_utilization", "load_balancing_utilization"):
             if policy.get(name) is not None:
                 found[name] = [_renamed(b, aim) for b in _blocks(policy[name])]
-        metrics = _blocks(policy.get("custom_metric_utilizations"))
+                if name == "cpu_utilization":
+                    ahead = {"predictive_method": "predictive_method"}
+                    for part, block in zip(found[name], _blocks(policy[name]), strict=True):
+                        part.update(_renamed(block, ahead))
+        metrics = _blocks(policy.get("custom_metric_utilizations") or policy.get("metric"))
         if metrics:
-            named = {"metric": "name", "utilization_target_type": "type", **aim}
+            named = {"name": "name", "type": "type", "metric": "name"}
+            named |= {"utilization_target_type": "type", **aim}
             found["metric"] = [_renamed(m, named) for m in metrics]
+        control = [
+            {
+                **_renamed(c, {"time_window_sec": "time_window_sec"}),
+                "max_scaled_in_replicas": _blocks(c.get("max_scaled_in_replicas")),
+            }
+            for c in _blocks(policy.get("scale_in_control"))
+        ]
+        if control:
+            found["scale_in_control"] = control
+        out.append(found)
+    return out or None
+
+
+def alarm_metrics(value: object) -> object:
+    """The metrics and expressions of an alarm that has several."""
+    out: list[dict[str, Any]] = []
+    for query in _blocks(value):
+        found = _renamed(query, {k: k for k in ("id", "expression", "label", "period")})
+        found["return_data"] = query.get("return_data")
+        held = next(iter(_blocks(query.get("metric_stat"))), None)
+        if held is not None:
+            of = next(iter(_blocks(held.get("metric"))), {})
+            metric = {
+                **_renamed(of, {"namespace": "namespace", "metric_name": "metric_name"}),
+                **_renamed(held, {"period": "period", "stat": "stat", "unit": "unit"}),
+                "dimensions": {
+                    str(d.get("name")): d.get("value") for d in _blocks(of.get("dimensions"))
+                },
+            }
+            found["metric"] = [metric]
         out.append(found)
     return out or None
 
@@ -158,6 +213,7 @@ def template_disks(value: object) -> object:
 
 
 SHAPES: Final[Mapping[str, Callable[[object], object]]] = {
+    "alarm_metrics": alarm_metrics,
     "autoscale_profiles": autoscale_profiles,
     "autoscaling_policy": autoscaling_policy,
     "block": as_block,

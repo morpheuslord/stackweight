@@ -193,6 +193,7 @@ modules:
       cooldown: cooldown
       estimated_instance_warmup: estimated_instance_warmup
       # The module calls the bounds of a step lower_bound and upper_bound.
+      metric_aggregation_type: metric_aggregation
       step_adjustment: {shape: scaling_steps, arg: step_adjustments}
       target_tracking_configuration: {shape: target_tracking, arg: target_tracking_config}
     skip_when: {state: [absent]}
@@ -209,6 +210,7 @@ modules:
       autoscaling_group_name: autoscaling_group_name
       recurrence: recurrence
       start_time: start_time
+      end_time: end_time
       time_zone: time_zone
       min_size: min_size
       max_size: max_size

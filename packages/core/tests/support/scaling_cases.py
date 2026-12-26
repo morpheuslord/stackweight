@@ -148,7 +148,7 @@ resource "aws_autoscaling_policy" "cpu" {
         estimated_instance_warmup: 90
         target_tracking_config:
           target_value: 55
-          disable_scale_in: true
+          disable_scalein: true
           predefined_metric_spec: {predefined_metric_type: ASGAverageCPUUtilization}
 """,
 }
