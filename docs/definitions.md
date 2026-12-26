@@ -738,8 +738,7 @@ Further settings:
 - `events`: things that go wrong. `target` is what it happens to, `at` when it starts and `lasts` for how
   long (10m when left out). `capacity` is the share that is left, and `slower` how many times longer it
   takes to answer; both are 1 when left out. `interrupt` is the share of a group's spot instances that
-  the provider takes away at that moment; the group starts others. `label` is the name shown.
-  takes to answer; both are 1 when left out. `label` is the name shown. With `zone` in place of `capacity`
+  the provider takes away at that moment; the group starts others. `label` is the name shown. With `zone` in place of `capacity`
   the instances in that zone are gone (`eu-west-1a`, or just `a`), of the `target` or of every group that
   has some there. Until [a health check notices](reference/load-model.md#how-requests-are-handed-out), their
   requests fail.
@@ -879,7 +878,8 @@ the action describes a whole run: see `batch` under [Hand work on](getting-start
 ### Scaling
 
 What you leave out comes from the code, then from the
-[platform's defaults](reference/load-model.md#autoscaling), so give only what is missing there.
+[platform's defaults](reference/load-model.md#autoscaling), so give only what is missing there. A worked example is in
+[Autoscaling and load distribution](getting-started/scaling.md).
 
 | Setting | Meaning |
 | --- | --- |

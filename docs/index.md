@@ -32,6 +32,7 @@ busy day through the stack, and prices the month from that same load. It runs on
 | Try it in five minutes, offline | [Install and try it](getting-started/install.md) |
 | Know what breaks first, and when | [Evaluate load and bottlenecks](getting-started/load.md) |
 | See what a spike or a busy day does | [Load over time](getting-started/load.md#load-over-time) |
+| See if autoscaling is fast enough | [Autoscaling and load distribution](getting-started/scaling.md) |
 | Describe what your users do | [Load definitions](definitions.md) |
 | Scan from your terminal, the way git works | [Scan from your terminal](getting-started/agent.md) |
 | Let it ask what the code can't say | [Fill in what the code can't tell](getting-started/define.md) |
@@ -69,6 +70,8 @@ from the code becomes an unknown with a reason, never a guess and never zero.
 - [Load over time](getting-started/load.md#load-over-time): response times, autoscaling with its
   delays, queues, credits, retries and cold starts. What breaks, when, why, and which change would
   hold.
+- [Autoscaling and load distribution](getting-started/scaling.md): servers, pods, nodes, functions and databases
+  that grow and shrink by the rules in your code, and which group and zone gets a request.
 - [Follow a request](getting-started/request-flow.md): one action from hop to hop through queues,
   functions and clouds.
 - [How load is worked out](reference/load-model.md): every formula and every figure used.

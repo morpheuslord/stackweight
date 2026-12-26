@@ -11,6 +11,8 @@ came before it are summed up in its entry.
 
 ### Fixed
 
+- A guide on [autoscaling and load distribution](https://morpheuslord.github.io/stackweight/getting-started/scaling/):
+  from the code to the number of instances at each hour, what they cost, and which group and zone gets a request.
 - A list or a mapping where a duration or a size belongs, or a number with hundreds of digits, stopped the
   command line with an error trace and the server with "Internal server error". The message names what was
   given.
