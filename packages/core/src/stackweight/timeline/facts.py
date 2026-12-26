@@ -82,6 +82,10 @@ def _derived(id_: str, value: float, unit: str, what: str, url: str, note: str) 
     return Fact(id_, value, unit, what, "derived", url, _READ, note)
 
 
+def _balancer(id_: str, value: float, unit: str, what: str, url: str, note: str = "") -> Fact:
+    return Fact(id_, value, unit, what, "documented", url, date(2026, 12, 26), note or None)
+
+
 def _assumed(
     id_: str,
     value: float,
@@ -144,6 +148,38 @@ _ACA_SCALE: Final = f"{_AZURE}/container-apps/scale-app"
 _MIG_CPU: Final = f"{_GCP}/compute/docs/autoscaler/scaling-cpu"
 _RUN: Final = f"{_GCP}/run/docs/about-instance-autoscaling"
 _RUN_QUOTA: Final = f"{_GCP}/run/quotas"
+
+_ELB_WORKS: Final = (
+    f"{_AWS}/elasticloadbalancing/latest/userguide/how-elastic-load-balancing-works.html"
+)
+_ALB_TG: Final = f"{_AWS}/elasticloadbalancing/latest/application/edit-target-group-attributes.html"
+_ALB_CHECK: Final = (
+    f"{_AWS}/elasticloadbalancing/latest/application/target-group-health-checks.html"
+)
+_CLB_CHECK: Final = f"{_AWS}/elasticloadbalancing/latest/classic/elb-healthchecks.html"
+_GCP_CHECK: Final = f"{_GCP}/load-balancing/docs/health-check-concepts"
+_GCP_BACKEND: Final = f"{_GCP}/compute/docs/reference/v1/backendServices"
+_AZ_LB: Final = "https://learn.microsoft.com/azure/load-balancer/distribution-mode-concepts"
+_AZ_LB_PROBE: Final = (
+    "https://learn.microsoft.com/azure/load-balancer/load-balancer-custom-probe-overview"
+)
+_AZ_GW: Final = (
+    "https://learn.microsoft.com/training/modules/intro-to-azure-application-gateway/"
+    "3-how-azure-application-gateway-works"
+)
+_AZ_GW_PROBE: Final = (
+    "https://learn.microsoft.com/azure/application-gateway/application-gateway-probe-overview"
+)
+_AZ_GW_SET: Final = (
+    "https://learn.microsoft.com/azure/application-gateway/configuration-http-settings"
+)
+_K8S_VIP: Final = "https://kubernetes.io/docs/reference/networking/virtual-ips/"
+_K8S_PROBES: Final = "https://kubernetes.io/docs/concepts/workloads/pods/probes/"
+_K8S_END: Final = "https://kubernetes.io/docs/concepts/workloads/pods/pod-termination/"
+_NGINX: Final = (
+    "https://github.com/kubernetes/ingress-nginx/blob/main/docs/user-guide/"
+    "nginx-configuration/configmap.md"
+)
 
 _ALL: Final[tuple[Fact, ...]] = (
     # AWS Lambda
@@ -703,6 +739,132 @@ _ALL: Final[tuple[Fact, ...]] = (
         "How long a client waits when clients.timeout is unset",
         "the idle timeout of an application load balancer",
         _ALB,
+    ),
+    # How balancers hand out requests
+    _balancer(
+        "alb.round_robin",
+        1,
+        "node per zone",
+        "Application load balancer: requests go round, by each of its nodes, one per zone at least",
+        _ELB_WORKS,
+    ),
+    _balancer(
+        "nlb.zone_only",
+        1,
+        "zone",
+        "Network load balancer: a node hands connections only to its own zone, by a hash",
+        _ELB_WORKS,
+    ),
+    _balancer(
+        "clb.least_requests",
+        1,
+        "instance",
+        "Classic load balancer: HTTP requests go to the instance with fewest, connections go round",
+        _ELB_WORKS,
+    ),
+    _balancer("alb.drain_s", 300, "s", "Time a target that leaves keeps its requests", _ALB_TG),
+    _balancer("alb.check_s", 30, "s", "Time between two health checks of a target", _ALB_CHECK),
+    _balancer("alb.check_fails", 2, "checks", "Failed ones until a target is out", _ALB_CHECK),
+    _balancer("alb.check_joins", 5, "checks", "Good ones until a target is back in", _ALB_CHECK),
+    _balancer("alb.check_new", 1, "check", "Good ones a new target needs", _ALB_CHECK),
+    _balancer("alb.check_timeout_s", 5, "s", "Time a check waits for its answer", _ALB_CHECK),
+    _balancer("clb.check_joins", 10, "checks", "Good ones until an instance is back", _CLB_CHECK),
+    _balancer("gcp.check_s", 5, "s", "Time between two health checks, and for each", _GCP_CHECK),
+    _balancer(
+        "gcp.check_count", 2, "checks", "Checks in a row until a backend is out, or in", _GCP_CHECK
+    ),
+    _balancer(
+        "gcp.round_robin",
+        1,
+        "turn each",
+        "Backend service: round robin unless another policy is set",
+        _GCP_BACKEND,
+    ),
+    _assumed(
+        "gcp.front_ends",
+        8,
+        "nodes",
+        "Google front ends that hand out the requests of one backend service",
+        "Google doesn't say how many serve one load balancer; with several, turns are less even",
+    ),
+    _balancer(
+        "azure.lb_hash", 5, "fields", "Azure Load Balancer: a hash of the connection picks", _AZ_LB
+    ),
+    _balancer(
+        "azure.lb_check_s", 15, "s", "Time between two probes, when code sets none", _AZ_LB_PROBE
+    ),
+    _assumed(
+        "azure.lb_check_fails",
+        2,
+        "probes",
+        "Failed ones until an instance is out",
+        "the default of the azurerm provider",
+        _AZ_LB_PROBE,
+    ),
+    _balancer(
+        "azure.gateway_round_robin",
+        1,
+        "turn each",
+        "Application Gateway: servers get their turn",
+        _AZ_GW,
+    ),
+    _balancer(
+        "azure.gateway_check_s", 30, "s", "Time between two probes, and for each", _AZ_GW_PROBE
+    ),
+    _balancer(
+        "azure.gateway_check_fails", 3, "probes", "Failed ones until a server is out", _AZ_GW_PROBE
+    ),
+    _balancer(
+        "azure.gateway_drain_s",
+        30,
+        "s",
+        "Time a server that leaves keeps its connections",
+        _AZ_GW_SET,
+    ),
+    _balancer(
+        "kube_proxy.random",
+        1,
+        "pod",
+        "A Service picks a pod at random for each connection",
+        _K8S_VIP,
+    ),
+    _assumed(
+        "kube_proxy.affinity_s",
+        10800,
+        "s",
+        "Time a client stays with ClientIP affinity",
+        "the default of the Service API",
+        _K8S_VIP,
+    ),
+    _balancer("pod.probe_s", 10, "s", "Time between two readiness probes", _K8S_PROBES),
+    _balancer("pod.grace_s", 30, "s", "Time a pod gets to end its requests", _K8S_END),
+    _balancer(
+        "ingress_nginx.round_robin",
+        1,
+        "turn each",
+        "ingress-nginx: round robin unless set to ewma",
+        _NGINX,
+    ),
+    _assumed(
+        "ingress.replicas",
+        2,
+        "pods",
+        "Pods of the ingress controller",
+        "the stack's code doesn't show them; set balancers under balancing",
+    ),
+    _assumed(
+        "mesh.two_choices",
+        2,
+        "pods",
+        "A mesh's proxy looks at two pods and takes the better one",
+        "Envoy's least request policy, Istio's default, picks the best of two; Linkerd's EWMA too",
+    ),
+    _assumed(
+        "client.session_s",
+        600,
+        "s",
+        "Time a client keeps coming, when it stays with one instance",
+        "depends on the application; set sticky under balancing",
     ),
 )
 

@@ -35,6 +35,7 @@ from typing import Final, Literal, NamedTuple
 
 from stackweight.timeline.batches import batches
 from stackweight.timeline.growing import idles, reaches, spread_out, wobbles, wobbles_within
+from stackweight.timeline.handed import SAME, Compared, Hand, Regular, compared
 from stackweight.timeline.uneven import finished
 
 __all__ = [
@@ -438,6 +439,16 @@ def _with_station(weights: list[float], own: list[float]) -> list[float]:
     return [sum(map(mul, weights[: k + 1], turned[size - k - 1 :])) for k in range(size)]
 
 
+def _unit(places: int, stations: Sequence[Server], waiting: float) -> float:
+    """Return a unit of time in which the weights are neither too large nor too small for a float.
+
+    With 200 places and requests that mostly wait, the weights are ``1 / 200!`` in units of a whole
+    request. In units of the time between two that finish with every place taken they are not.
+    """
+    slowest = max((time / servers for servers, time in stations), default=0.0)
+    return max(slowest, (waiting + sum(t for _, t in stations)) / places)
+
+
 def _delay_weights(places: int, waiting: float) -> list[float]:
     weights = [1.0]
     for j in range(1, places + 1):
@@ -470,8 +481,7 @@ def _throughputs(
         others: Requests of someone else that are at each station on average.
         loads: The share of each station that random requests from outside need.
     """
-    # Scale all times by the total so the weights stay near one.
-    scale = waiting + sum(t for _, t in stations)
+    scale = _unit(workers, stations, waiting)
     if scale <= 0:
         return tuple(1e12 for _ in range(workers))
     weights = _delay_weights(workers, waiting / scale)
@@ -529,7 +539,7 @@ def _queue_inside(
     loads: tuple[float, ...],
 ) -> tuple[tuple[float, ...], tuple[float, ...]]:
     """Return the rate and the requests at one station with 1 to ``places`` requests inside."""
-    scale = waiting + sum(t for _, t in stations)
+    scale = _unit(places, stations, waiting)
     weights = _delay_weights(places, waiting / scale)
     for position, (servers, time) in enumerate(stations):
         if position != which:
@@ -750,11 +760,15 @@ class Workers:
         rates: Requests finished per second with 1, 2, ... requests inside.
         together: Requests that come at the same moment, as when one upload sets off ten jobs.
         batch: Most requests a worker takes at once, to work on them one after the other.
+        hand: How requests are handed out to this and the servers like it.
+        even: What the evenness of their arrivals makes of the queue.
     """
 
     rates: tuple[float, ...]
     together: int = 1
     batch: int = 1
+    hand: Hand | None = None
+    even: Regular | None = None
 
     @staticmethod
     def of(
@@ -821,12 +835,27 @@ class Workers:
         outside = weight * use / (1 - use) ** 2
         total += beyond
         inside += workers * beyond
-        return (inside + outside) / total, inside / total, (weight + beyond) / total
+        outside, inside, taken = outside / total, inside / total, (weight + beyond) / total
+        if self.hand is not None and self.hand.looks:
+            against = self.against(use)
+            outside *= against.waiting
+            inside *= against.inside
+            taken *= against.chance
+        elif self.even is not None:
+            outside, taken = outside * self.even.waiting, taken * self.even.chance
+            # Those inside that wait for a CPU or a service are fewer too.
+            working = min(use * self.full_rate / self.rates[0], inside)
+            inside = working + (inside - working) * self.even.waiting
+        return inside + outside, inside, taken
+
+    def against(self, use: float) -> Compared:
+        """Return how its queue compares with that of requests handed out at random."""
+        return SAME if self.hand is None else compared(self.rates, self.hand, use)
 
     def wait_scv(self, use: float) -> float:
         """Return how much the wait of those that wait varies; 1 for an exponential time."""
         if (self.together <= 1 and self.batch <= 1) or use <= 0:
-            return 1.0
+            return self.against(use).scv
         return self._crowd(use).scv
 
     def _crowd(self, use: float) -> _Crowd:

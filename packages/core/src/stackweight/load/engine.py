@@ -59,7 +59,9 @@ from stackweight.timeline.model import LoadModel, Pool
 from stackweight.timeline.sizes import Sizes, sizes_of
 from stackweight.timeline.steady import (
     ActionLatency,
+    HandedOut,
     LimitUse,
+    handed_out,
     limits_at,
     steady_latency,
     steady_state,
@@ -109,6 +111,7 @@ class LoadResult(BaseModel):
             (see :mod:`stackweight.timeline.steady`).
         limits: Every limit the load meets, the one that is full first at the top.
         hop_shares: Shares of relations' hops that come from the code's balancers.
+        balancing: How the requests of each group behind a balancer reach its instances.
     """
 
     model_config = ConfigDict(extra="forbid", frozen=True)
@@ -128,6 +131,7 @@ class LoadResult(BaseModel):
     latency: list[ActionLatency] = []
     limits: list[LimitUse] = []
     hop_shares: list[HopShare] = []
+    balancing: list[HandedOut] = []
 
     def usage_map(self) -> UsageMap:
         """Return ``usage`` typed as the estimate engine's usage map."""
@@ -408,6 +412,7 @@ class LoadEngine:
             latency=latency,
             limits=limits,
             hop_shares=hop_shares(defs),
+            balancing=handed_out(model),
         )
 
     @staticmethod

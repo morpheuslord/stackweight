@@ -24,12 +24,14 @@ from stackweight.units import UnitError, parse_ms
 __all__ = [
     "MAX_DURATION_S",
     "MAX_POINTS",
+    "BalancingDef",
     "BehaviorDef",
     "ClientsDef",
     "ColdCacheDef",
     "ConnectionsDef",
     "EventDef",
     "GoalsDef",
+    "HealthDef",
     "HostsDef",
     "LoadProfileDef",
     "LockDef",
@@ -233,7 +235,10 @@ class EventDef(_Model):
     """Something that goes wrong for a while.
 
     Attributes:
-        target: What it happens to.
+        target: What it happens to. With ``zone`` it may be left out: every group with instances
+            in that zone loses them.
+        zone: The zone that is gone, as the code names it (``eu-west-1a``) or its last letter or
+            number.
         at: When it starts.
         lasts: How long it lasts.
         capacity: The share of its capacity that is left (0.5 when one zone of two is gone). A
@@ -244,13 +249,24 @@ class EventDef(_Model):
         label: The name shown.
     """
 
-    target: Target
+    target: Target | None = None
+    zone: str | None = Field(default=None, min_length=1, max_length=100)
     at: Seconds
     lasts: Seconds = 600.0
     capacity: Share = 1.0
     slower: float = Field(default=1.0, ge=0.01, le=100_000)
     interrupt: Share = 0.0
     label: str | None = Field(default=None, max_length=100)
+
+    @model_validator(mode="after")
+    def _somewhere(self) -> Self:
+        if self.target is None and self.zone is None:
+            msg = "an event needs a 'target' or a 'zone'"
+            raise ValueError(msg)
+        if self.zone is not None and self.capacity < 1:
+            msg = "with 'zone' the instances in it are gone, so leave 'capacity' out"
+            raise ValueError(msg)
+        return self
 
 
 class LoadProfileDef(ShapeDef):
@@ -584,6 +600,66 @@ class BatchDef(_Model):
         return {"size": value} if isinstance(value, int) else value
 
 
+class HealthDef(_Model):
+    """How a balancer notices that an instance works again or no longer. Unset: as in the code.
+
+    Attributes:
+        every: Time between two checks.
+        fails_after: Failed checks in a row until an instance gets nothing more.
+        joins_after: Good checks in a row until one gets requests.
+        timeout: How long a check waits for its answer.
+    """
+
+    every: Seconds | None = Field(default=None, gt=0)
+    fails_after: int | None = Field(default=None, ge=1, le=100)
+    joins_after: int | None = Field(default=None, ge=1, le=100)
+    timeout: Seconds | None = None
+
+
+class BalancingDef(_Model):
+    """How requests are handed out to the instances, for what the stack's code can't say.
+
+    Attributes:
+        algorithm: ``random``, ``round_robin``, ``least_requests``, ``two_choices`` (the better of
+            two picked at random) or ``hash`` (by a key of the client).
+        balancers: How many nodes hand out requests, each on its own.
+        sticky: How long a client stays with its instance; 0 for every request on its own.
+        clients: How many clients there are at once, for clients that stay. With few of them some
+            instances get more work than others.
+        slow_start: Time in which a new instance's share grows to that of the others.
+        zones: Instances by zone, or their proportions.
+        cross_zone: Whether the share of a zone goes to all instances or only to its own.
+        weights: Shares of single instances by a name of your choice, against each other.
+        health: Its health checks.
+        drain: How long an instance that leaves keeps the requests it has.
+    """
+
+    algorithm: Literal["random", "round_robin", "least_requests", "two_choices", "hash"] | None = (
+        None
+    )
+    balancers: int | None = Field(default=None, ge=1, le=10_000)
+    sticky: Seconds | None = None
+    clients: float | None = Field(default=None, gt=0, allow_inf_nan=False)
+    slow_start: Seconds | None = None
+    zones: dict[str, Annotated[float, Field(ge=0, allow_inf_nan=False)]] | None = Field(
+        default=None, min_length=1, max_length=20
+    )
+    cross_zone: bool | None = None
+    weights: dict[str, Annotated[float, Field(ge=0, allow_inf_nan=False)]] | None = Field(
+        default=None, min_length=1, max_length=50
+    )
+    health: HealthDef | None = None
+    drain: Seconds | None = None
+
+    @model_validator(mode="after")
+    def _some(self) -> Self:
+        for name, given in (("zones", self.zones), ("weights", self.weights)):
+            if given is not None and sum(given.values()) <= 0:
+                msg = f"'{name}' needs a figure above 0"
+                raise ValueError(msg)
+        return self
+
+
 class RuntimeDef(_Model):
     """How the resources a target matches do their work.
 
@@ -605,6 +681,7 @@ class RuntimeDef(_Model):
             services that scale from zero.
         scaling: How the number of instances changes.
         hosts: The machines its instances run on, for containers.
+        balancing: How requests are handed out to its instances.
         connections: Its connection pools.
         queue_limit: Requests that may wait at one instance before new ones are refused (a
             listen backlog). As many as can still be answered in time when not given.
@@ -628,6 +705,7 @@ class RuntimeDef(_Model):
     cold_start: Millis | None = None
     scaling: ScalingDef | None = None
     hosts: HostsDef | None = None
+    balancing: BalancingDef | None = None
     connections: list[ConnectionsDef] = Field(default_factory=list, max_length=20)
     queue_limit: float | None = Field(default=None, ge=0)
     lock: LockDef | None = None

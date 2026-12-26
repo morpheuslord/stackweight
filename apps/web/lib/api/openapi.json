@@ -18389,7 +18389,27 @@
       "EventDef-Input": {
         "properties": {
           "target": {
-            "$ref": "#/components/schemas/Target"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Target"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "zone": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Zone"
           },
           "at": {
             "$ref": "#/components/schemas/Seconds-Input"
@@ -18429,16 +18449,35 @@
         "additionalProperties": false,
         "type": "object",
         "required": [
-          "target",
           "at"
         ],
         "title": "EventDef",
-        "description": "Something that goes wrong for a while.\n\nAttributes:\n    target: What it happens to.\n    at: When it starts.\n    lasts: How long it lasts.\n    capacity: The share of its capacity that is left (0.5 when one zone of two is gone). A\n        group loses instances; a single instance works slower. At 0 nothing answers.\n    slower: How many times longer it takes to answer.\n    interrupt: The share of its spot instances that the provider takes away at that moment.\n        The group starts others in their place.\n    label: The name shown."
+        "description": "Something that goes wrong for a while.\n\nAttributes:\n    target: What it happens to. With ``zone`` it may be left out: every group with instances\n        in that zone loses them.\n    zone: The zone that is gone, as the code names it (``eu-west-1a``) or its last letter or\n        number.\n    at: When it starts.\n    lasts: How long it lasts.\n    capacity: The share of its capacity that is left (0.5 when one zone of two is gone). A\n        group loses instances; a single instance works slower. At 0 nothing answers.\n    slower: How many times longer it takes to answer.\n    interrupt: The share of its spot instances that the provider takes away at that moment.\n        The group starts others in their place.\n    label: The name shown."
       },
       "EventDef-Output": {
         "properties": {
           "target": {
-            "$ref": "#/components/schemas/Target"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Target"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "zone": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Zone"
           },
           "at": {
             "$ref": "#/components/schemas/Seconds-Output"
@@ -18478,11 +18517,10 @@
         "additionalProperties": false,
         "type": "object",
         "required": [
-          "target",
           "at"
         ],
         "title": "EventDef",
-        "description": "Something that goes wrong for a while.\n\nAttributes:\n    target: What it happens to.\n    at: When it starts.\n    lasts: How long it lasts.\n    capacity: The share of its capacity that is left (0.5 when one zone of two is gone). A\n        group loses instances; a single instance works slower. At 0 nothing answers.\n    slower: How many times longer it takes to answer.\n    interrupt: The share of its spot instances that the provider takes away at that moment.\n        The group starts others in their place.\n    label: The name shown."
+        "description": "Something that goes wrong for a while.\n\nAttributes:\n    target: What it happens to. With ``zone`` it may be left out: every group with instances\n        in that zone loses them.\n    zone: The zone that is gone, as the code names it (``eu-west-1a``) or its last letter or\n        number.\n    at: When it starts.\n    lasts: How long it lasts.\n    capacity: The share of its capacity that is left (0.5 when one zone of two is gone). A\n        group loses instances; a single instance works slower. At 0 nothing answers.\n    slower: How many times longer it takes to answer.\n    interrupt: The share of its spot instances that the provider takes away at that moment.\n        The group starts others in their place.\n    label: The name shown."
       },
       "EventInfo": {
         "properties": {
@@ -18932,7 +18970,9 @@
           "sharp_rise",
           "no_instances",
           "flapping",
-          "unseen_load"
+          "unseen_load",
+          "uneven",
+          "unnoticed"
         ]
       },
       "Fix": {
@@ -19640,6 +19680,97 @@
         ],
         "title": "HandOffTrace",
         "description": "Work one action hands to another.\n\nAttributes:\n    source: The action that hands it over; empty for a schedule.\n    target: The action that does it.\n    times: Pieces of work per event that hands any over.\n    share: The part of events that do.\n    batch: Pieces of work done in one run.\n    runs: Runs of the target for each event of the source.\n    per_s_avg: Runs a second at average load.\n    through: The addresses that carry the work.\n    way: For what the code shows, every address the work passes, first to last.\n    message_bytes: Bytes of one message.\n    message_assumed: Whether that size is assumed.\n    waits: Whether the source waits until it is done.\n    distance_ms: Network time between the two when they are in different regions.\n    distance_reason: Where that figure comes from.\n    written: Whether the definition says it; otherwise the code shows it.\n    reason: What in the code shows it."
+      },
+      "HandedOut": {
+        "properties": {
+          "address": {
+            "type": "string",
+            "title": "Address"
+          },
+          "members": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Members",
+            "default": []
+          },
+          "by": {
+            "type": "string",
+            "title": "By"
+          },
+          "algorithm": {
+            "type": "string",
+            "title": "Algorithm"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source"
+          },
+          "zones": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "type": "object",
+            "title": "Zones",
+            "default": {}
+          },
+          "cross_zone": {
+            "type": "boolean",
+            "title": "Cross Zone",
+            "default": true
+          },
+          "sticky_s": {
+            "type": "number",
+            "title": "Sticky S",
+            "default": 0.0
+          },
+          "notices_s": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notices S"
+          },
+          "drain_s": {
+            "type": "number",
+            "title": "Drain S",
+            "default": 0.0
+          },
+          "busiest": {
+            "type": "number",
+            "title": "Busiest",
+            "default": 1.0
+          },
+          "unread": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Unread",
+            "default": []
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "address",
+          "by",
+          "algorithm"
+        ],
+        "title": "HandedOut",
+        "description": "How the requests of one group reach its instances.\n\nAttributes:\n    address: The group.\n    members: The resources, when there are several.\n    by: What hands them out.\n    algorithm: ``random``, ``round_robin``, ``least_requests``, ``two_choices`` or ``hash``.\n    source: The resource it was read from; None when the definition says it.\n    zones: Instances by zone, where they are known.\n    cross_zone: Whether the share of a zone goes to all instances.\n    sticky_s: How long a client stays with its instance; 0 when it doesn't.\n    notices_s: How long an instance that is gone still gets requests, on average.\n    drain_s: How long an instance that leaves keeps the requests it has.\n    busiest: The work of the busiest instance over that of an average one.\n    unread: What the code says about it that can't be followed, each with the reason."
       },
       "HiddenCostOut": {
         "properties": {
@@ -21965,6 +22096,14 @@
             "type": "array",
             "title": "Hop Shares",
             "default": []
+          },
+          "balancing": {
+            "items": {
+              "$ref": "#/components/schemas/HandedOut"
+            },
+            "type": "array",
+            "title": "Balancing",
+            "default": []
           }
         },
         "additionalProperties": false,
@@ -21979,7 +22118,7 @@
           "diagnostics"
         ],
         "title": "LoadResult",
-        "description": "Everything the load engine produces for one scenario.\n\nAttributes:\n    routing: Demand, flows, edges and unserved demand.\n    utilisation: Demand against capacity per pair.\n    bottlenecks: Assessable pairs ranked by peak utilisation.\n    division: Operations per second per action and resource.\n    usage: Monthly usage per address for the estimate engine.\n    trace: Every trace node, by id.\n    diagnostics: Warnings from validation against the graph and from routing.\n    requests: What one request of each action does, step by step, for actions that have\n        a ``request``.\n    handoffs: Work the actions hand to each other, in the order it moves.\n    places: The cloud and region of what the load uses, when it is in more than one.\n    platforms: What moves between platforms in a month and what it costs, filled by the\n        evaluator once the estimate is known.\n    time_of_day: Hourly series, when the inputs or the definitions carry a time profile.\n    latency: How long each action takes at average and at peak load, queueing included\n        (see :mod:`stackweight.timeline.steady`).\n    limits: Every limit the load meets, the one that is full first at the top.\n    hop_shares: Shares of relations' hops that come from the code's balancers."
+        "description": "Everything the load engine produces for one scenario.\n\nAttributes:\n    routing: Demand, flows, edges and unserved demand.\n    utilisation: Demand against capacity per pair.\n    bottlenecks: Assessable pairs ranked by peak utilisation.\n    division: Operations per second per action and resource.\n    usage: Monthly usage per address for the estimate engine.\n    trace: Every trace node, by id.\n    diagnostics: Warnings from validation against the graph and from routing.\n    requests: What one request of each action does, step by step, for actions that have\n        a ``request``.\n    handoffs: Work the actions hand to each other, in the order it moves.\n    places: The cloud and region of what the load uses, when it is in more than one.\n    platforms: What moves between platforms in a month and what it costs, filled by the\n        evaluator once the estimate is known.\n    time_of_day: Hourly series, when the inputs or the definitions carry a time profile.\n    latency: How long each action takes at average and at peak load, queueing included\n        (see :mod:`stackweight.timeline.steady`).\n    limits: Every limit the load meets, the one that is full first at the top.\n    hop_shares: Shares of relations' hops that come from the code's balancers.\n    balancing: How the requests of each group behind a balancer reach its instances."
       },
       "LoadScene": {
         "properties": {
@@ -23695,6 +23834,20 @@
             ],
             "title": "Cold Share"
           },
+          "busiest": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "number"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Busiest"
+          },
           "changes": {
             "items": {
               "prefixItems": [
@@ -23728,7 +23881,7 @@
           "paid"
         ],
         "title": "PoolSeries",
-        "description": "The instances of one group over time.\n\nAttributes:\n    address: The resource, or the group it stands for: the first of them when they are\n        written one by one.\n    members: The resources, when there are several.\n    scales_by: The rule that changes the count, or None when nothing does.\n    serving: Instances that serve requests.\n    paid: Instances paid for, those still starting included.\n    hosts: Machines behind its containers.\n    in_use: Share of the workers, or of the runs allowed at once, that are taken.\n    waiting: Events waiting, for work from a queue.\n    oldest_s: How long the oldest of them waits.\n    cold_share: Share of requests that start a new environment.\n    changes: Times at which the wanted count changed: ``[time, before, after, metric]``."
+        "description": "The instances of one group over time.\n\nAttributes:\n    address: The resource, or the group it stands for: the first of them when they are\n        written one by one.\n    members: The resources, when there are several.\n    scales_by: The rule that changes the count, or None when nothing does.\n    serving: Instances that serve requests.\n    paid: Instances paid for, those still starting included.\n    hosts: Machines behind its containers.\n    in_use: Share of the workers, or of the runs allowed at once, that are taken.\n    waiting: Events waiting, for work from a queue.\n    oldest_s: How long the oldest of them waits.\n    cold_share: Share of requests that start a new environment.\n    busiest: The work of its busiest instance over that of an average one, where a balancer\n        doesn't share it evenly.\n    changes: Times at which the wanted count changed: ``[time, before, after, metric]``."
       },
       "PreviewOut": {
         "properties": {

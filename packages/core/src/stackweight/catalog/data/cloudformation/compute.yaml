@@ -207,6 +207,7 @@ types:
       subnets: [Subnets, "SubnetMappings.*.SubnetId"]
       security_groups: SecurityGroups
       ip_address_type: IpAddressType
+      attributes: {tags: LoadBalancerAttributes}
       tags: {tags: Tags}
     placement: {subnet: [Subnets, "SubnetMappings.*.SubnetId"]}
   AWS::ElasticLoadBalancingV2::TargetGroup:
@@ -219,7 +220,15 @@ types:
       protocol: Protocol
       target_type: TargetType
       vpc_id: VpcId
-      health_check: {object: {path: HealthCheckPath, protocol: HealthCheckProtocol}}
+      health_check:
+        object:
+          path: HealthCheckPath
+          protocol: HealthCheckProtocol
+          interval: {from: HealthCheckIntervalSeconds, as: number}
+          timeout: {from: HealthCheckTimeoutSeconds, as: number}
+          healthy_threshold: {from: HealthyThresholdCount, as: number}
+          unhealthy_threshold: {from: UnhealthyThresholdCount, as: number}
+      attributes: {tags: TargetGroupAttributes}
       tags: {tags: Tags}
     placement: {network: [VpcId]}
     children:
@@ -290,6 +299,16 @@ types:
           lb_protocol: Protocol
           instance_port: {from: InstancePort, as: number}
           instance_protocol: InstanceProtocol
+      cross_zone_load_balancing: {from: CrossZone, as: bool, default: false}
+      connection_draining: {from: ConnectionDrainingPolicy.Enabled, as: bool}
+      connection_draining_timeout: {from: ConnectionDrainingPolicy.Timeout, as: number}
+      health_check:
+        object:
+          target: HealthCheck.Target
+          interval: {from: HealthCheck.Interval, as: number}
+          timeout: {from: HealthCheck.Timeout, as: number}
+          healthy_threshold: {from: HealthCheck.HealthyThreshold, as: number}
+          unhealthy_threshold: {from: HealthCheck.UnhealthyThreshold, as: number}
       tags: {tags: Tags}
     placement: {zone: [AvailabilityZones], subnet: [Subnets]}
   AWS::ApplicationAutoScaling::ScalableTarget:

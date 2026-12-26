@@ -95,6 +95,152 @@
         }
       ]
     },
+    "BalancingDef": {
+      "additionalProperties": false,
+      "description": "How requests are handed out to the instances, for what the stack's code can't say.\n\nAttributes:\n    algorithm: ``random``, ``round_robin``, ``least_requests``, ``two_choices`` (the better of\n        two picked at random) or ``hash`` (by a key of the client).\n    balancers: How many nodes hand out requests, each on its own.\n    sticky: How long a client stays with its instance; 0 for every request on its own.\n    clients: How many clients there are at once, for clients that stay. With few of them some\n        instances get more work than others.\n    slow_start: Time in which a new instance's share grows to that of the others.\n    zones: Instances by zone, or their proportions.\n    cross_zone: Whether the share of a zone goes to all instances or only to its own.\n    weights: Shares of single instances by a name of your choice, against each other.\n    health: Its health checks.\n    drain: How long an instance that leaves keeps the requests it has.",
+      "properties": {
+        "algorithm": {
+          "anyOf": [
+            {
+              "enum": [
+                "random",
+                "round_robin",
+                "least_requests",
+                "two_choices",
+                "hash"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Algorithm"
+        },
+        "balancers": {
+          "anyOf": [
+            {
+              "maximum": 10000,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Balancers"
+        },
+        "clients": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Clients"
+        },
+        "cross_zone": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Cross Zone"
+        },
+        "drain": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Seconds"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "health": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/HealthDef"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "slow_start": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Seconds"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "sticky": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Seconds"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "weights": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "minimum": 0,
+                "type": "number"
+              },
+              "maxProperties": 50,
+              "minProperties": 1,
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Weights"
+        },
+        "zones": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "minimum": 0,
+                "type": "number"
+              },
+              "maxProperties": 20,
+              "minProperties": 1,
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Zones"
+        }
+      },
+      "title": "BalancingDef",
+      "type": "object"
+    },
     "BatchDef": {
       "additionalProperties": false,
       "description": "Messages that a worker takes from a queue at once and works on one after the other.\n\nAttributes:\n    size: Most messages it takes.\n    done: ``each``: a message is finished when its own work is; ``together``: when the whole\n        batch is, as when a worker deletes all of them at the end.",
@@ -379,7 +525,7 @@
     },
     "EventDef": {
       "additionalProperties": false,
-      "description": "Something that goes wrong for a while.\n\nAttributes:\n    target: What it happens to.\n    at: When it starts.\n    lasts: How long it lasts.\n    capacity: The share of its capacity that is left (0.5 when one zone of two is gone). A\n        group loses instances; a single instance works slower. At 0 nothing answers.\n    slower: How many times longer it takes to answer.\n    interrupt: The share of its spot instances that the provider takes away at that moment.\n        The group starts others in their place.\n    label: The name shown.",
+      "description": "Something that goes wrong for a while.\n\nAttributes:\n    target: What it happens to. With ``zone`` it may be left out: every group with instances\n        in that zone loses them.\n    zone: The zone that is gone, as the code names it (``eu-west-1a``) or its last letter or\n        number.\n    at: When it starts.\n    lasts: How long it lasts.\n    capacity: The share of its capacity that is left (0.5 when one zone of two is gone). A\n        group loses instances; a single instance works slower. At 0 nothing answers.\n    slower: How many times longer it takes to answer.\n    interrupt: The share of its spot instances that the provider takes away at that moment.\n        The group starts others in their place.\n    label: The name shown.",
       "properties": {
         "at": {
           "$ref": "#/$defs/Seconds"
@@ -417,11 +563,32 @@
           "type": "number"
         },
         "target": {
-          "$ref": "#/$defs/Target"
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Target"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "zone": {
+          "anyOf": [
+            {
+              "maxLength": 100,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Zone"
         }
       },
       "required": [
-        "target",
         "at"
       ],
       "title": "EventDef",
@@ -462,6 +629,65 @@
         }
       },
       "title": "GoalsDef",
+      "type": "object"
+    },
+    "HealthDef": {
+      "additionalProperties": false,
+      "description": "How a balancer notices that an instance works again or no longer. Unset: as in the code.\n\nAttributes:\n    every: Time between two checks.\n    fails_after: Failed checks in a row until an instance gets nothing more.\n    joins_after: Good checks in a row until one gets requests.\n    timeout: How long a check waits for its answer.",
+      "properties": {
+        "every": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Seconds",
+              "gt": 0
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "fails_after": {
+          "anyOf": [
+            {
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Fails After"
+        },
+        "joins_after": {
+          "anyOf": [
+            {
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Joins After"
+        },
+        "timeout": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Seconds"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "title": "HealthDef",
       "type": "object"
     },
     "HopDef": {
@@ -1450,8 +1676,19 @@
     },
     "RuntimeDef": {
       "additionalProperties": false,
-      "description": "How the resources a target matches do their work.\n\nAttributes:\n    target: The resources.\n    instances: How many instances each resource stands for, when its code does not say.\n    vcpus: CPUs of one instance, when its machine type is not known; 0.5 is half of one.\n    memory: Memory of one instance.\n    concurrency: Requests one instance works on at once (worker processes times threads).\n        Unlimited when not given.\n    batch: Messages each of these takes from a queue at once, to work on them one after the\n        other; one of them when ``concurrency`` is not given.\n    variability: Spread of the time one piece of work takes: the standard deviation over\n        the average. 0 is always the same, 1 is the default.\n    order: ``shared``: work in progress shares the CPU (the default for CPU time);\n        ``in_order``: first come, first served (the default for everything else).\n    ready_after: Time from the launch of an instance to its first request.\n    cold_start: Time the first request of a new environment waits, for functions and\n        services that scale from zero.\n    scaling: How the number of instances changes.\n    hosts: The machines its instances run on, for containers.\n    connections: Its connection pools.\n    queue_limit: Requests that may wait at one instance before new ones are refused (a\n        listen backlog). As many as can still be answered in time when not given.\n    lock: The busiest row of a database.\n    hot_key: Share of a table's traffic that goes to its busiest partition key.\n    reuse_connections: Whether calls to other services keep their connections open for\n        the next call. Without it each call uses a new port.\n    unlimited_credits: For burstable sizes: keep bursting for a charge when the CPU\n        credits run out, instead of slowing down to the baseline.",
+      "description": "How the resources a target matches do their work.\n\nAttributes:\n    target: The resources.\n    instances: How many instances each resource stands for, when its code does not say.\n    vcpus: CPUs of one instance, when its machine type is not known; 0.5 is half of one.\n    memory: Memory of one instance.\n    concurrency: Requests one instance works on at once (worker processes times threads).\n        Unlimited when not given.\n    batch: Messages each of these takes from a queue at once, to work on them one after the\n        other; one of them when ``concurrency`` is not given.\n    variability: Spread of the time one piece of work takes: the standard deviation over\n        the average. 0 is always the same, 1 is the default.\n    order: ``shared``: work in progress shares the CPU (the default for CPU time);\n        ``in_order``: first come, first served (the default for everything else).\n    ready_after: Time from the launch of an instance to its first request.\n    cold_start: Time the first request of a new environment waits, for functions and\n        services that scale from zero.\n    scaling: How the number of instances changes.\n    hosts: The machines its instances run on, for containers.\n    balancing: How requests are handed out to its instances.\n    connections: Its connection pools.\n    queue_limit: Requests that may wait at one instance before new ones are refused (a\n        listen backlog). As many as can still be answered in time when not given.\n    lock: The busiest row of a database.\n    hot_key: Share of a table's traffic that goes to its busiest partition key.\n    reuse_connections: Whether calls to other services keep their connections open for\n        the next call. Without it each call uses a new port.\n    unlimited_credits: For burstable sizes: keep bursting for a charge when the CPU\n        credits run out, instead of slowing down to the baseline.",
       "properties": {
+        "balancing": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/BalancingDef"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
         "batch": {
           "anyOf": [
             {

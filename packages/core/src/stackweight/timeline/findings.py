@@ -41,6 +41,10 @@ _LASTS_S: Final = 600.0
 _HOUR_S: Final = 3600.0
 _TURNS: Final = 4
 """Times a group has to turn from adding to removing or back within an hour to be unsteady."""
+_UNEVEN: Final = 1.25
+"""An instance with this many times the work of an average one is worth telling."""
+_MATTERS: Final = 0.7
+"""And only when it is this busy."""
 
 
 @dataclass(slots=True)
@@ -216,6 +220,26 @@ class Reader:
             found += self._connections(p, target, each)
         if pool.group.type == "aws_lb":
             found += self._rise(p)
+        found += self._shares(p)
+        return found
+
+    def _shares(self, p: int) -> list[Problem]:
+        """Find instances that get much more than others, and dead ones that still get requests."""
+        found: list[Problem] = []
+        blind = self.series.blind.get(p, [])
+        if max(blind, default=0.0) > _LOST:
+            steps = [n for n, share in enumerate(blind) if share > 0]
+            found += self._split("unnoticed", "breaks", steps, blind, "share of requests", pool=p)
+        uneven = self.series.uneven.get(p, [])
+        if max(uneven, default=1.0) >= _UNEVEN:
+            stations = [s for s in self.model.pools[p].stations
+                        if self.model.stations[s].kind == "queue"]  # fmt: skip
+            use = [max((self.series.use[s][n] for s in stations), default=0.0)
+                   for n in range(self.count)]  # fmt: skip
+            if p in self.series.worker_use:
+                use = [max(a, b) for a, b in zip(use, self.series.worker_use[p], strict=True)]
+            steps = [n for n, most in enumerate(uneven) if most >= _UNEVEN and use[n] >= _MATTERS]
+            found += self._split("uneven", "risk", steps, uneven, "times the average", pool=p)
         return found
 
     def _scaling(self, p: int) -> list[Problem]:
@@ -403,6 +427,16 @@ class Reader:
             )
         if f.kind in ("no_instances", "unseen_load", "flapping"):
             return self._scaling_message(f, when, long)
+        if f.kind == "unnoticed":
+            given = pool.group.dispatch
+            health = given.health if given is not None else None
+            takes = f" takes about {span(health.notices)}" if health is not None else " takes time"
+            return (
+                f"{label}: the health check{takes} to notice at {when} that instances are gone; "
+                f"until then up to {f.worst:.0%} of its requests fail."
+            )
+        if f.kind == "uneven":
+            return self._uneven_message(f, label, when, long)
         if f.kind == "at_most_instances":
             rule = pool.group.scaling
             most = rule.max if rule is not None else pool.instances
@@ -459,6 +493,33 @@ class Reader:
             both = f"{' and '.join(sorted(ups))} adds them, {' and '.join(sorted(downs))}"
             return f"{text}: {both} takes them away."
         return f"{text}: its rules add and remove at figures that are too close."
+
+    def _uneven_message(self, f: Problem, label: str, when: str, long: str) -> str:
+        """Say which instances have more work than others, and what makes it so."""
+        given = self.model.pools[f.pool or 0].group.dispatch
+        why = self.series.why.get(f.pool or 0, "zone")
+        times = f"{f.worst:.1f} times the work of an average one from {when} for {long}"
+        if why == "new" and given is not None and given.sticky > 0:
+            return (
+                f"{label}: clients stay with their instance, so new ones stay idle and the older "
+                f"ones have up to {times}."
+            )
+        if why == "new":
+            return (
+                f"{label}: new instances get their share slowly, so the older ones have up to "
+                f"{times}."
+            )
+        if why == "clients":
+            return (
+                f"{label}: every client belongs to one instance and there are few of them, so the "
+                f"busiest instance has {times}."
+            )
+        if given is not None and given.weights:
+            return f"{label}: by its weights the busiest instance has {times}."
+        return (
+            f"{label}: every zone gets the same share, whatever its number of instances, so those "
+            f"in the smallest zone have {times}."
+        )
 
     def _station_message(self, f: Problem, when: str, long: str) -> str:
         station = self.model.stations[f.station or 0]

@@ -139,6 +139,16 @@ def busiest(found: Iterable[Crowded]) -> Crowded | None:
     return top if top is not None and top.use >= CERTAIN_BELOW else None
 
 
+def _apart(model: LoadModel, pool: int, count: float) -> float:
+    """Return how many queues of their own the instances of a pool have.
+
+    With a balancer that gives a request to the least busy one, their queues are one line.
+    """
+    given = model.pools[pool].group.dispatch
+    looks = given is not None and given.algorithm in ("least_requests", "two_choices")
+    return 1.0 if looks else count
+
+
 def on_way(
     model: LoadModel,
     action: int,
@@ -169,6 +179,8 @@ def on_way(
             continue
         visits = sum(rates[a] * n for a, n in station.visits.items()) or rates[action]
         count = ready[station.pool] if station.per_instance else 1.0
+        if station.per_instance:
+            count = _apart(model, station.pool, count)
         uneven = station.mixed(rates)[2]
         out.append(Crowded(use[s], visits / use[s] / max(count, 1e-9), (1 + uneven) / 2,
                            wobble[s] if wobble is not None else 1.0, count,
@@ -180,12 +192,13 @@ def on_way(
         if taken >= CERTAIN_BELOW:
             here = sum(r for r, a in zip(rates, model.actions, strict=True) if a.handler == handler)
             chance = door_wobble[handler] if door_wobble is not None else 1.0
+            count = _apart(model, handler, ready[handler])
             out.append(
                 Crowded(
                     taken,
-                    here / taken / max(ready[handler], 1e-9),
+                    here / taken / max(count, 1e-9),
                     wobble=chance,
-                    count=ready[handler],
+                    count=count,
                 )
             )
     return out

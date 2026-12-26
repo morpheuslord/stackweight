@@ -50,6 +50,8 @@ MOST_POINTS: Final = 288
 _QUIET_LIMIT: Final = 0.05
 """Limits that never use more than this share are left out of the series."""
 _MOST_LIMITS: Final = 200
+_EVEN: Final = 1.05
+"""Instances whose shares differ by less are as good as alike."""
 
 type Severity = Literal["breaks", "slows", "costs", "risk"]
 type FindingKind = Literal[
@@ -67,6 +69,8 @@ type FindingKind = Literal[
     "no_instances",
     "flapping",
     "unseen_load",
+    "uneven",
+    "unnoticed",
 ]
 
 
@@ -211,6 +215,8 @@ class PoolSeries(_Model):
         waiting: Events waiting, for work from a queue.
         oldest_s: How long the oldest of them waits.
         cold_share: Share of requests that start a new environment.
+        busiest: The work of its busiest instance over that of an average one, where a balancer
+            doesn't share it evenly.
         changes: Times at which the wanted count changed: ``[time, before, after, metric]``.
     """
 
@@ -224,6 +230,7 @@ class PoolSeries(_Model):
     waiting: list[float] | None = None
     oldest_s: list[float] | None = None
     cold_share: list[float] | None = None
+    busiest: list[float] | None = None
     changes: list[tuple[float, float, float, float]] = []
 
 
@@ -621,6 +628,8 @@ def series_of(model: LoadModel, run: Run, curve: Curve, kind: str) -> Timeline:
 
 def _shown(model: LoadModel, run: Run, p: int) -> bool:
     pool, series = model.pools[p], run.series
+    if max(series.uneven.get(p, []), default=1.0) > _EVEN:
+        return True
     if pool.group.scaling is not None or pool.group.elastic is not None:
         return pool.group.elastic is None or pool.group.elastic.kind != "on_demand"
     if pool.group.type == NODE_POOL:
@@ -649,6 +658,9 @@ def _pool(model: LoadModel, run: Run, p: int, size: int) -> PoolSeries:
         waiting=packed(series.waiting.get(p), max),
         oldest_s=packed(series.age.get(p), max),
         cold_share=packed(series.cold.get(p), max),
+        busiest=packed(series.uneven[p], max)
+        if max(series.uneven.get(p, []), default=1.0) > _EVEN
+        else None,
         changes=[
             (_rounded(c.at), _rounded(c.before), _rounded(c.after), _rounded(c.metric))
             for c in run.changes.get(p, [])[:500]

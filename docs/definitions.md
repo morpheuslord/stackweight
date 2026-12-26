@@ -725,6 +725,10 @@ Further settings:
   long (10m when left out). `capacity` is the share that is left, and `slower` how many times longer it
   takes to answer; both are 1 when left out. `interrupt` is the share of a group's spot instances that
   the provider takes away at that moment; the group starts others. `label` is the name shown.
+  takes to answer; both are 1 when left out. `label` is the name shown. With `zone` in place of `capacity`
+  the instances in that zone are gone (`eu-west-1a`, or just `a`), of the `target` or of every group that
+  has some there. Until [a health check notices](reference/load-model.md#how-requests-are-handed-out), their
+  requests fail.
 
 ```yaml
 load_profile:
@@ -736,7 +740,8 @@ load_profile:
     nightly_report: {kind: points, points: [[0, 0], [1h, 0], [61m, 10], [2h, 10]]}
   events:
     - {target: aws_db_instance.main, at: 40m, lasts: 5m, slower: 4, label: Slow failover}
-    - {target: aws_autoscaling_group.api, at: 50m, capacity: 0.5, label: One zone lost}
+    - {target: aws_autoscaling_group.api, at: 50m, capacity: 0.5, label: Half of the servers lost}
+    - {zone: a, at: 70m, lasts: 10m, label: Zone a lost}
 ```
 
 A week with quiet weekends, on a day of your own shape, with a cache that is emptied on Monday morning:
@@ -803,6 +808,7 @@ runtime:
 | `ready_after` | Time from the launch of an instance to its first request. For a node group or node pool of a cluster: until the node takes pods |
 | `cold_start` | Wait of the first request of a new function environment |
 | `hosts` | The machines its containers run on, when they can run out of room: see [Machines behind containers](#machines-behind-containers) |
+| `balancing` | How requests are handed out to its instances: see [Balancing](#balancing) |
 | `connections` | Its connection pools, a list: `to`, what it connects to, and `per_instance`, the most connections one instance opens |
 | `queue_limit` | Requests that may wait at one instance before new ones are refused |
 | `lock` | The busiest row of a database: the `share` of the writes that lock it and how long each `held` it. Nothing in the code shows this, so it is your assumption |
@@ -1001,6 +1007,39 @@ runtime:
         out: {instances: 4, percent: 100, every: 15s}
         in: {percent: 10, every: 1m, window: 5m}
 ```
+### Balancing
+
+How a load balancer, a Service or an ingress hands out requests is
+[read from the code](reference/load-model.md#how-requests-are-handed-out). `balancing` is for what the
+code doesn't show: a balancer of your own, how long clients stay, or the zones of the pods.
+
+```yaml
+runtime:
+  - target: aws_instance.web
+    balancing:
+      algorithm: least_requests
+      balancers: 2
+      sticky: 15m
+      clients: 400
+      zones: {eu-west-1a: 3, eu-west-1b: 1}
+      cross_zone: false
+      slow_start: 30s
+      drain: 60s
+      health: {every: 10s, fails_after: 3, joins_after: 2, timeout: 2s}
+```
+
+| Setting | Meaning |
+| --- | --- |
+| `algorithm` | `random`, `round_robin`, `least_requests`, `two_choices` (the better of two picked at random: Envoy, ewma of ingress-nginx) or `hash` (the same client always gets the same instance) |
+| `balancers` | How many nodes hand out requests, each knowing only its own |
+| `sticky` | How long a client stays with its instance, on average. 10 minutes when the code makes clients stay and doesn't say for how long |
+| `clients` | How many clients there are at once. With few that stay, some instances get more work than others |
+| `slow_start` | Time in which the share of a new instance grows to that of the others |
+| `zones` | Instances by zone, or their proportions |
+| `cross_zone` | `false` when each zone keeps its share to its own instances |
+| `weights` | Shares of single instances against each other, by a name of your choice: `{big: 3, small: 1}` |
+| `drain` | How long an instance that leaves keeps the requests it has |
+| `health` | The checks: `every` so often, out after `fails_after` failed ones, back after `joins_after` good ones, each waiting `timeout` for its answer |
 
 ### Machines behind containers
 

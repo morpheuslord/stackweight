@@ -241,6 +241,7 @@ def describe_pod(
         out["no_memory_request"] = list(no_memory)
     out.update(_placing(spec, labels))
     out.update(_uses(spec, [*initial, *main]))
+    out.update(_serving(spec, main))
     return out
 
 
@@ -276,6 +277,39 @@ def _container(container: Mapping[str, Any], needs: _Needs) -> JSONValue:
     ]
     if ports:
         out["ports"] = ports
+    return out
+
+
+def _whole(value: object, default: int) -> int:
+    """Return a whole number, or ``default`` for anything else."""
+    return value if isinstance(value, int) and not isinstance(value, bool) else default
+
+
+def _serving(spec: Mapping[str, Any], main: Sequence[Mapping[str, Any]]) -> Facts:
+    """Return when a pod starts and stops to get requests: its readiness probe and its end."""
+    out: Facts = {}
+    slowest: dict[str, JSONValue] | None = None
+    for container in main:
+        probe = mapping(container.get("readinessProbe"))
+        if not probe:
+            continue
+        found: dict[str, JSONValue] = {
+            "period": max(_whole(probe.get("periodSeconds"), 10), 1),
+            "failures": max(_whole(probe.get("failureThreshold"), 3), 1),
+            "successes": max(_whole(probe.get("successThreshold"), 1), 1),
+            "timeout": max(_whole(probe.get("timeoutSeconds"), 1), 1),
+            "delay": _whole(probe.get("initialDelaySeconds"), 0),
+        }
+        # The pod is out of its Services once one container isn't ready, whichever it is.
+        first = _whole(found["period"], 10) * _whole(found["failures"], 3)
+        if slowest is None or first < _whole(slowest["period"], 10) * _whole(
+            slowest["failures"], 3
+        ):
+            slowest = found
+    if slowest is not None:
+        out["readiness"] = slowest
+    if "terminationGracePeriodSeconds" in spec:
+        out["grace_period_s"] = _whole(spec.get("terminationGracePeriodSeconds"), 30)
     return out
 
 

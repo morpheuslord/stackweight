@@ -219,6 +219,7 @@ types:
       protocol: properties.protocol
       request_path: properties.requestPath
       interval_in_seconds: properties.intervalInSeconds
+      number_of_probes: [properties.probeThreshold, properties.numberOfProbes]
   Microsoft.Network/loadBalancers/loadBalancingRules:
     docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.network/loadbalancers
     type: azurerm_lb_rule
@@ -231,6 +232,7 @@ types:
       backend_address_pool_ids: [properties.backendAddressPools.*.id, _.pools]
       probe_id: properties.probe.id
       idle_timeout_in_minutes: properties.idleTimeoutInMinutes
+      load_distribution: properties.loadDistribution
   Microsoft.Network/loadBalancers/inboundNatRules:
     docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.network/loadbalancers/inboundnatrules
     type: azurerm_lb_nat_rule
@@ -319,6 +321,23 @@ types:
               backend_address_pool_name: properties.backendAddressPool.id
               redirect_configuration_name: properties.redirectConfiguration.id
               load_distribution_policy_name: properties.loadDistributionPolicy.id
+      backend_http_settings:
+        each: properties.backendHttpSettingsCollection
+        object:
+          name: name
+          cookie_based_affinity: properties.cookieBasedAffinity
+          request_timeout: properties.requestTimeout
+          connection_draining:
+            object:
+              enabled: properties.connectionDraining.enabled
+              drain_timeout_sec: properties.connectionDraining.drainTimeoutInSec
+      probe:
+        each: properties.probes
+        object:
+          name: name
+          interval: properties.interval
+          timeout: properties.timeout
+          unhealthy_threshold: properties.unhealthyThreshold
       firewall_policy_id: properties.firewallPolicy.id
       waf_configuration:
         object:

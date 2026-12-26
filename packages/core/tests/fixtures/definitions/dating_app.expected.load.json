@@ -1,4 +1,27 @@
 {
+  "balancing": [
+    {
+      "address": "aws_instance.api",
+      "algorithm": "round_robin",
+      "busiest": 1.0,
+      "by": "application load balancer",
+      "cross_zone": true,
+      "drain_s": 300.0,
+      "members": [
+        "aws_instance.api[0]",
+        "aws_instance.api[1]",
+        "aws_instance.api[2]"
+      ],
+      "notices_s": 50.0,
+      "source": "aws_lb_target_group.api",
+      "sticky_s": 0.0,
+      "unread": [],
+      "zones": {
+        "eu-west-1a": 2.0,
+        "eu-west-1b": 1.0
+      }
+    }
+  ],
   "bottlenecks": [
     {
       "address": "aws_db_instance.main",

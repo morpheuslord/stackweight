@@ -211,8 +211,7 @@ _CONFIGURATION_KINDS: Final = frozenset(
 
 _KEPT_ANNOTATIONS: Final = (
     "alb.ingress.kubernetes.io/",
-    "nginx.ingress.kubernetes.io/canary",
-    "nginx.ingress.kubernetes.io/mirror-target",
+    "nginx.ingress.kubernetes.io/",
     "service.beta.kubernetes.io/",
     "networking.gke.io/",
     "cloud.google.com/",
@@ -342,6 +341,16 @@ def _count(value: object, default: int) -> tuple[int | Unknown, bool]:
     return int(value), False
 
 
+def _mesh(annotations: Mapping[str, JSONValue], labels: Mapping[str, JSONValue]) -> str | None:
+    """Return the mesh whose proxy a pod asks for, by its annotations and labels."""
+    if annotations.get("linkerd.io/inject") in ("enabled", "ingress"):
+        return "linkerd"
+    asked = labels.get("sidecar.istio.io/inject", annotations.get("sidecar.istio.io/inject"))
+    if str(asked).lower() == "true" or "istio.io/rev" in labels:
+        return "istio"
+    return None
+
+
 def _workload(type_: str, data: Mapping[str, Any], defaults: ContainerDefaults | None) -> Facts:
     spec = mapping(data.get("spec"))
     path = _POD_PATHS[type_]
@@ -356,6 +365,9 @@ def _workload(type_: str, data: Mapping[str, Any], defaults: ContainerDefaults |
         out.update(describe_pod(mapping(template.get("spec")), labels, defaults))
     if labels:
         out["pod_labels"] = labels
+    mesh = _mesh(text_map(mapping(template.get("metadata")).get("annotations")), labels)
+    if mesh is not None:
+        out["mesh"] = mesh
     if type_ in _REPLICATED:
         replicas, by_default = _count(spec.get("replicas"), 1)
         out["replicas"] = replicas
@@ -392,7 +404,7 @@ def _ports(values: object) -> list[JSONValue]:
     for port in mappings(values):
         item: dict[str, JSONValue] = {
             k: port[k]
-            for k in ("name", "port", "targetPort", "protocol", "nodePort")
+            for k in ("name", "port", "targetPort", "protocol", "nodePort", "appProtocol")
             if isinstance(port.get(k), str | int)
         }
         out.append(item)
@@ -416,9 +428,15 @@ def _service(data: Mapping[str, Any]) -> Facts:
         ("external_name", "externalName"),
         ("load_balancer_ip", "loadBalancerIP"),
         ("traffic_distribution", "trafficDistribution"),
+        ("session_affinity", "sessionAffinity"),
+        ("external_traffic_policy", "externalTrafficPolicy"),
+        ("internal_traffic_policy", "internalTrafficPolicy"),
     ):
         if isinstance(spec.get(key), str):
             out[name] = spec[key]
+    stays = _at(spec, "sessionAffinityConfig", "clientIP").get("timeoutSeconds")
+    if isinstance(stays, int) and not isinstance(stays, bool):
+        out["session_affinity_timeout"] = stays
     return out
 
 
