@@ -25,7 +25,7 @@ photo-shop, 5 deployments read together
   Linked   photos uses events, in base
   Clouds   photos to archive crosses from AWS to Azure, +4 ms, not priced
 
-  Holds   at most 5,109,677 users; the size of a server comes with its price
+  Holds   not known: the size of api-1 and api-2 comes with a price, which is missing
 
 There is no price: give price files with --prices, or connect a server.
 Nothing is saved yet. 2 things to fill in: what feed runs on and how busy feed is.   Next: stackweight define

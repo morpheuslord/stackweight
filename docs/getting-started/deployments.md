@@ -64,8 +64,14 @@ stackweight estimate infra --with photos=../photo-functions --with ../archive.zi
   --prices aws.jsonl.gz --prices azure.jsonl.gz
 ```
 
-`estimate`, `evaluate` and `load` take `--with`. `parse` and `compare` don't, so put the deployments of a
-version into one folder for them.
+`parse`, `evaluate`, `load`, `compare` and `define` take `--with` too. `parse` writes everything into one
+file. `compare` adds the deployment to both versions. `--with-after` adds one to the later version only: a new
+one, or the later code of one given with `--with` under the same name:
+
+```sh
+stackweight compare infra infra-new --with photos=../photo-functions \
+  --with-after photos=../photo-functions-new --prices aws.jsonl.gz --load load.yaml
+```
 
 Names come from the folders. The first deployment is called `base`; when two folders have the same
 name, more of the path is used.

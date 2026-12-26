@@ -30,9 +30,11 @@ uv run stackweight estimate packages/core/tests/fixtures/stacks/terraform/aws_da
   --usage packages/core/tests/fixtures/usage/aws_dating_app.yaml
 ```
 
-The table lists one line item per cost component, then the totals:
+A warning names what the price file lacks. Then the table lists one line item per cost component, and
+the totals:
 
 ```text
+warning: the aws price file has no prices of AWSSecretsManager, so 1 charge is not in the total; add --service AWSSecretsManager to stackweight prices fetch aws
 RESOURCE                                          COMPONENT                                           CATEGORY         QUANTITY  MONTHLY USD
 adjustment.aws                                    AWS free allowance: CloudFront 1 TB data out        usage              200 GB       -17.00
 ...
@@ -172,26 +174,16 @@ An estimate names what is missing, so you need not know this in advance. This is
 [Terraform guide](terraform.md) with a file that holds only S3 prices:
 
 ```text
+warning: the aws price file has no prices of AmazonEC2, so 6 charges are not in the total; add --service AmazonEC2 to stackweight prices fetch aws
+warning: the aws price file has no prices of AmazonRDS, so 3 charges are not in the total; add --service AmazonRDS to stackweight prices fetch aws
+...
 Not priced:
   aws_db_instance.main: price_not_found: AmazonRDS {databaseEngine=PostgreSQL, ...} in eu-west-1
   aws_instance.api[0]: price_not_found: AmazonEC2 {capacitystatus=Used, instanceType=t4g.small, ...} in eu-west-1
 ```
 
-The word after `price_not_found` is the service to add. This prints each one once, with
-[jq](https://jqlang.org/):
-
-```sh
-uv run stackweight estimate ./infra --prices aws.jsonl.gz --format json | jq -r '
-  [.line_items[].reason | strings | select(startswith("price_not_found"))
-   | split(": ")[1] | split(" {")[0]] | unique[]'
-```
-
-```text
-AmazonEC2
-AmazonRDS
-```
-
-When the service is in the file and the price is still not found, the region or the machine type is
+`evaluate` and `load` print the same warnings. `compare` doesn't: it names what has no price in its last
+line. When the service is in the file and the price is still not found, the region or the machine type is
 not in the provider's list. `prices verify` shows the services and regions of a file.
 
 To have everything the catalog can price, let the script the releases use write the list. For AWS in
@@ -223,8 +215,9 @@ that could not be read is left out with a warning, and the rest is written.
 | `GCP services not found in the billing catalog: ...` | Check the name |
 | `request to ... failed` | The host cannot be reached from here. Run the fetch on another machine and copy the file |
 
-One wrong Azure name among several gives no message, because the others have prices. Run
-`prices verify` on the file and check its list of services.
+One wrong Azure name among several gives no message, because the others have prices. Nor does a wrong
+region when a service, such as `AmazonS3`, also has prices that belong to no region. Run
+`prices verify` on the file and check its lists of services and regions.
 
 ### Import price rows
 
@@ -295,8 +288,9 @@ and the data out of a distribution.
 - A size is a number of bytes, or a number with a unit: `500 GiB`, `200GB`, `1 TB`.
 - An address with quotes or brackets is written as it is:
   `module.logs.aws_cloudwatch_log_group.this["api"]:`.
-- A figure for an address that is not in the stack prints a warning. A key that the type does not
-  read changes nothing, so look for it again under "Not priced" after a change.
+- A figure for an address that is not in the stack prints a warning. So does a key that no charge of
+  the resource reads, with the key that was meant or those it takes: `no charge of aws_s3_bucket.media
+  reads the usage figure stored_byte; did you mean stored_bytes?`
 - `0` is a figure too. Use it for what you know is not used.
 - All the keys of a type are in its cost model,
   `packages/core/src/stackweight/catalog/data/<provider>/costmodels/<type>.yaml`, and
@@ -475,9 +469,10 @@ Every resource ends up in one state:
 | `unpriced` | A component could not be priced; the reason says why |
 | `excluded` | Left out of the estimate |
 
-A `hidden` line without a price does not change the resource's state. Coverage is
-`(priced + priced_with_assumptions + free) / (total - excluded)`. So a coverage of 100% can still
-have entries under "Not priced".
+A `hidden` line without a price does not change the resource's state, but it is under "Not priced".
+Coverage is `(priced + priced_with_assumptions + free) / (total - excluded)`, and a priced resource
+counts only for the share of its lines that have a price. So a total that leaves something out never
+has a coverage of 1. The table rounds the percentage, and "Not in the total" says how many lines are missing.
 
 ### What the reasons mean
 
@@ -485,20 +480,19 @@ have entries under "Not priced".
 | --- | --- |
 | `unknown_input: usage figure K is not set for A` | Add the key to the [usage file](#usage-figures) |
 | `unknown_input: variable has no value: X` | Give the variable, as the guide of the format says |
-| `region_unknown` | Give the region: a variable, or in the provider's settings |
+| `region_unknown` | Give the region: a variable, in the provider's settings, or with `--region eu-west-1` |
 | `price_not_found: S {...} in R` | Fetch service S for region R. See [Which services to name](#which-services-to-name) |
 | `commitment_price_not_found` | Give the commitment's `discount_pct` |
 | `not_published` | The provider publishes no such price. The message says what you can do |
 | `no_cost_model` | This version cannot price the type. [Catalog coverage](../catalog/coverage.md) lists what it can, and [Contributing to the catalog](../catalog/CONTRIBUTING-CATALOG.md) says how to add one |
 | `invalid_quantity`, `expression_failed`, `price_tiers` | Something is wrong with the input or the catalog. Please report it with the message |
 
-`stackweight evaluate` shows only how many resources are not priced. Run `estimate` with the same
-prices for the reasons, or read `estimate.line_items` in its JSON.
+`stackweight evaluate` lists the same reasons. In its JSON they are in `estimate.line_items`.
 
 ### In JSON
 
 `--format json` holds the whole estimate, and `--out FILE` writes it to a file. Totals come by
-category, provider and service:
+category, provider and service, here read with [jq](https://jqlang.org/):
 
 ```console
 $ uv run stackweight estimate ./infra --prices aws.jsonl.gz --format json --out estimate.json

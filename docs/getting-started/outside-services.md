@@ -208,7 +208,7 @@ uv run stackweight load packages/core/tests/fixtures/stacks/terraform/outside_ap
 ```text
 Fulfil: 0.0231 a second at the peak, $60 a month
 WHERE            WHAT                                          CALLS   PER S    TIME  WAITED FOR  FULL  A MONTH
-orders function  works 34 ms on it                                 1  0.0231   34 ms  yes           0%    $1.30
+orders function  works 34 ms on it                                 1  0.0231   34 ms  yes           0%    $1.27
   payments       Charge the card: calls it and gets 5 KB back      1  0.0231  400 ms  yes           0%        -
   shop project   writes 4 KB to it                                 2  0.0463   16 ms  yes            -      $16
   mail           calls it and gets 1 KB back                       1  0.0231  150 ms  yes            -      $30

@@ -63,14 +63,14 @@ and the server all do this, for every format:
 
 | What | How it is recognised |
 | --- | --- |
-| Variables and parameters declared secret | `sensitive` or `ephemeral` in Terraform, `NoEcho` in CloudFormation, `securestring` and `secureObject` in ARM, `@secure()` in Bicep, `set_sensitive` of a `helm_release` |
+| Variables and parameters declared secret | `sensitive` or `ephemeral` in Terraform, and what its function `sensitive()` is given, `NoEcho` in CloudFormation, `securestring` and `secureObject` in ARM, `@secure()` in Bicep, `set_sensitive` of a `helm_release` |
 | Values with a secret's name | `password`, `DB_PASSWORD`, `api_key`, `clientSecret`, `auth_token`, `connection_string` and the like, for variables, locals, attributes, environment variables, Helm values and Ansible variables, at any depth |
 | Resources that hold a secret | The values of Kubernetes Secrets, `SecureString` parameters, Key Vault, Secrets Manager and Secret Manager secrets |
 | Secrets inside a longer text | The login in an address, `Password=` in a connection string, `--password` in a command, private keys, and the tokens of AWS, GitHub, GitLab, Slack, Stripe and others |
 | Scripts | `user_data`, `custom_data` and startup scripts become `(script hidden: 12 lines)` |
 | Files read with `file()` | Secret values in JSON and YAML; any other text whole |
 | Ansible | Files and values encrypted with Ansible Vault are never read. Tasks with `no_log` keep no environment |
-| Copies | A secret found in one place is hidden everywhere else in the result, warnings and reasons included |
+| Copies | A secret found in one place is hidden everywhere else in the result, warnings and reasons included. One of under 8 characters, or of plain words such as `change-me`, is hidden only where it is marked, since looking for it would hide ordinary text |
 
 What decides the price and the links stays: sizes, regions, versions, names, ARNs, ids, private network
 ranges and the host of an address. `postgres://app:hunter2@db.example.com:5432/shop` in a sensitive
@@ -158,7 +158,7 @@ Overlap has the `address` that counts, the `others` that declare the same thing,
 | --- | --- |
 | `code` | The code itself |
 | `variable` | A variable file, such as `terraform.tfvars`, or a variable of an Ansible playbook |
-| `default` | A default: of a variable in the code, or of the provider |
+| `default` | A default: of a variable in the code, of the provider, or the region given with `--region` |
 | `override` | A value given for this run, such as `--var`, or a scenario |
 | `assumed` | An assumption. `reason` says which |
 | `derived` | Another resource, such as the zone of the subnet an instance is in |

@@ -8,6 +8,10 @@ the system hold afterwards. Give it two versions, each a folder, a zip or a scan
 stackweight compare before after --prices aws.jsonl.gz --load load.yaml
 ```
 
+When the code leaves the region open or a Kubernetes cluster unnamed, add `--region` or `--cluster`, as for
+`estimate`. They count for both versions. `--with` adds a deployment that is
+[kept somewhere else](deployments.md#read-everything-in-one-go).
+
 `before` and `after` are two folders with the same code, for instance the main branch and yours. Git can
 put the main branch beside your work with `git worktree add before main`. Without `--load` you get the
 costs only, and what depends on usage has no price: [Evaluate load and bottlenecks](load.md#your-own-stack)
@@ -67,7 +71,12 @@ The lines come in this order:
 3. Changes in the load definition, with `--load-after`, one key at a time.
 4. Edits in the code, each followed by what moved because of it.
 
-"Not priced" means that no price is known, never that it is free. When a version has very many edits,
+"Not priced" means that no price is known, never that it is free. When a size or a setting without a known
+price takes the place of one with a price, the first line says so and gives no difference, since losing a
+price is not a saving: `cost not known: 2 resources have no price any more ($161 before, $4.65 without)`.
+A limit on the cost then stops the build.
+
+When a version has very many edits,
 like ones are taken together; the lines still add up.
 
 Resources are matched even when their address changed. A resource moved to a module, renamed, or

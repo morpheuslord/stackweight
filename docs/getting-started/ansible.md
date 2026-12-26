@@ -137,7 +137,11 @@ api_count: 2
 api_type: t4g.small
 ```
 
-`--var-file` and `--var` are for the other formats and change nothing here.
+An extra variable that no task reads changes nothing and gives no message, as in Ansible. `--var-file` and
+`--var` are for the other formats: they change nothing here, and a `--var` gets a warning.
+
+When the region comes from your shell or your profile, no task says it, and the estimate shows
+`region_unknown: region not set in the task`. Give it with `--region eu-west-1`.
 
 A play is read for the first host of its `hosts` pattern, as cloud tasks normally run once, on
 `localhost`. When each environment has its own inventory, name the one to use in `ansible.cfg`.
@@ -272,8 +276,8 @@ priced, and its resource has `conditional: true`.
 
 ## Warnings
 
-Problems with the files do not stop the parse. The rest is still read, and each problem is in
-`warnings`:
+Problems with the files do not stop the parse. The rest is still read. `estimate`, `evaluate`, `load`
+and `compare` print those that leave something out, and all of them are in `warnings` of the parsed file:
 
 ```sh
 jq -r '.warnings[] | "\(.code): \(.message)"' shop.json

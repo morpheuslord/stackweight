@@ -55,11 +55,11 @@ The output has the response times, every limit in the order in which they fill u
 during the spike. These lines are from the middle and the end of it:
 
 ```text
-Requests: 983,500, 25,827 failed (2.6%)
+Requests: 983,500, 25,813 failed (2.6%)
 Breaks first: aws_autoscaling_group.api: CPU is over capacity from 00:31 for 7 min, needing 204% at the worst. Scaling reacts 5 min later and a new instance needs another 2 min to serve.
 ...
-What holds together, 298.92 USD more per month:
-  1. aws_instance.worker[0]: run 2 instances instead of 1, 77.74 USD more per month
+What holds together, 283.96 USD more per month:
+  1. aws_instance.worker[0]: run 2 instances instead of 1, 62.78 USD more per month
   2. aws_autoscaling_group.api: keep at least 5 instances ready before the rise (a scheduled action), 221.18 USD more per month
 ...
 Without a profile: 1111.66 USD per month
@@ -96,9 +96,9 @@ to be unknown and not counted as zero.
 | `stackweight access` | Who can reach each resource, and what each role may do |
 | `stackweight prices` | Fetches, imports and checks price files |
 | `stackweight schema` | Writes the JSON Schemas of the `ParsedStack` and the load definition file |
-| `stackweight catalog`, `stackweight benchmarks` | Check the cost catalog and the capacity library |
+| `stackweight catalog`, `stackweight benchmarks` | Check the cost catalog and the capacity library, and read in what you measured yourself |
 | `stackweight scan`, `push`, `status`, `log`, `diff`, `show`, `blame` | Read the whole project, keep versions of it and say what changed: [like git](agent.md) |
-| `stackweight branch`, `switch`, `merge`, `tag`, `undo`, `restore` | Try something apart, put it together, go back |
+| `stackweight branch`, `switch`, `merge`, `tag`, `live`, `undo`, `restore` | Try something apart, put it together, mark what runs, go back |
 | `stackweight define` | [Asks what the code can't tell](define.md) and writes the load file |
 | `stackweight login`, `logout`, `whoami`, `remote`, `clone`, `pull`, `fetch` | [Sign in](sign-in.md) and work with a server and a team |
 | `stackweight init`, `config`, `project`, `completion` | Set up a folder, its settings and your shell |

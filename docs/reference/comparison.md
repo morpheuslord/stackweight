@@ -29,7 +29,7 @@ jq '{delta_usd, summary, steps: [.steps[] | {title, why, usd}]}' change.json
 
 | Field | Meaning |
 | --- | --- |
-| `before`, `after` | The two versions: `total_usd`, `coverage` (the share of the resources that have a price, 0 to 1), `resources`, `unpriced` (names of what has a part without a price) and `frameworks` |
+| `before`, `after` | The two versions: `total_usd`, `coverage` (the share of the resources that have a price, 0 to 1), `resources`, `unpriced` (names of what has no price, or a part without one), `partly_priced` (those of them that miss only a part) and `frameworks` |
 | `delta_usd` | `after` less `before` |
 | `same_inputs` | True when both sides were priced with the later side's prices and load, so only edits in the code are left |
 | `steps` | The causes, in the order they were applied. Their `usd` add up to `delta_usd` exactly |
@@ -38,6 +38,7 @@ jq '{delta_usd, summary, steps: [.steps[] | {title, why, usd}]}' change.json
 | `scenes` | The load of both sides; empty without a load definition. `day` is the load of each hour as a share of the peak, when the definition has a `time_profile` |
 | `match` | How resources were paired: `matched`, `renamed` (matched under another address), `only_before`, `only_after` |
 | `summary` | Two or three plain sentences |
+| `lost_price` | Names of what had a price before and has none now. The later total leaves their cost out, so `delta_usd` says nothing about the bill unless this list is empty |
 | `grouped` | True when a step may stand for several edits, because there were too many to price one by one |
 
 ### Step
@@ -52,6 +53,7 @@ jq '{delta_usd, summary, steps: [.steps[] | {title, why, usd}]}' change.json
 | `attributes` | The settings that were edited: `name`, `before`, `after`, `file`, `line` |
 | `file`, `line`, `deployment` | Where it is declared |
 | `count` | How many like resources the step stands for |
+| `lost_price` | True when part of it has no known price any more. `usd` is then what left the total, not a saving |
 
 ### Resource
 
@@ -92,6 +94,7 @@ A limit has `address`, `label`, `dimension`, `title`, `used` (1 is full, and it 
 | `total_usd` | What the hops cost together |
 | `calls_per_s` | Everything it sets off, a second, at the peak |
 | `waited_ms` | How long the answer takes when nothing queues |
+| `answer` | How long its answers take at the peak, queues included: `mean_ms`, `p50_ms`, `p95_ms`, `p99_ms` and more, as in [the load model](load-model.md). `null` when nobody waits, or at another `scale` than 1 |
 | `over` | Ids of the hops over their limit, the fullest first |
 | `unpriced`, `notes` | What has a part without a price, and what to know about the figures |
 

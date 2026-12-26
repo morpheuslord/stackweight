@@ -197,8 +197,11 @@ stackweight parse shop --out shop.json --var 'zones=["eu-west-1a","eu-west-1b"]'
 `--workspace` is the value of `terraform.workspace`, `default` when you leave it out. It does not
 choose a variable file: name that yourself.
 
-A `--var` for a variable that the code does not declare changes nothing and gives no message. When a
-value seems to have no effect, check its name, then look for the variable among the unknowns.
+A `--var` for a variable that the code does not declare changes nothing, and a warning names it:
+
+```text
+warning: nothing in the code takes a value for regoin, so the one given is not used
+```
 
 ## Several roots, and shared modules
 
@@ -239,8 +242,8 @@ In a zip, include that folder. Provider plugins and state files are not needed.
 `file()` and `templatefile()` read only files inside the stack. Terragrunt configuration and
 `.tofu` files are not read.
 
-The values of `sensitive` variables, passwords, keys and start scripts never reach the result. See
-[What is hidden](../reference/parsed-stack.md#what-is-hidden).
+The values of `sensitive` variables, what `sensitive()` marks, passwords, keys and start scripts never
+reach the result. See [What is hidden](../reference/parsed-stack.md#what-is-hidden).
 
 These functions are evaluated. Any other one leaves the value unknown, with the reason
 `function not supported: <name>`:
@@ -248,12 +251,12 @@ These functions are evaluated. Any other one leaves the value unknown, with the 
 | Kind | Functions |
 | --- | --- |
 | Numbers | `abs`, `ceil`, `floor`, `max`, `min`, `parseint`, `pow`, `signum`, `sum` |
-| Text | `chomp`, `format`, `formatlist`, `indent`, `join`, `lower`, `regex`, `regexall`, `replace`, `split`, `strrev`, `substr`, `title`, `trim`, `trimprefix`, `trimspace`, `trimsuffix`, `upper` |
+| Text | `chomp`, `endswith`, `format`, `formatlist`, `indent`, `join`, `lower`, `regex`, `regexall`, `replace`, `split`, `startswith`, `strcontains`, `strrev`, `substr`, `title`, `trim`, `trimprefix`, `trimspace`, `trimsuffix`, `upper` |
 | Collections | `alltrue`, `anytrue`, `chunklist`, `coalesce`, `coalescelist`, `compact`, `concat`, `contains`, `distinct`, `element`, `flatten`, `index`, `keys`, `length`, `lookup`, `matchkeys`, `merge`, `one`, `range`, `reverse`, `setintersection`, `setproduct`, `setsubtract`, `setunion`, `slice`, `sort`, `transpose`, `values`, `zipmap` |
 | Encoding | `base64decode`, `base64encode`, `csvdecode`, `jsondecode`, `jsonencode`, `md5`, `sha1`, `sha256`, `urlencode`, `yamldecode`, `yamlencode` |
 | Networks | `cidrhost`, `cidrnetmask`, `cidrsubnet`, `cidrsubnets` |
 | Files and paths | `basename`, `dirname`, `file`, `fileexists`, `templatefile` |
-| Types and the rest | `can`, `tobool`, `tolist`, `tomap`, `tonumber`, `toset`, `tostring`, `try`, `type`, `timestamp`, `uuid` |
+| Types and the rest | `can`, `nonsensitive`, `sensitive`, `tobool`, `tolist`, `tomap`, `tonumber`, `toset`, `tostring`, `try`, `type`, `timestamp`, `uuid` |
 
 ## Unknowns
 
@@ -271,7 +274,7 @@ everything computed from them, are marked `assumed` with the reason. See
 | Reason | What to do |
 | --- | --- |
 | `variable has no value: X` | Give `--var X=...`, or name the file that holds it with `--var-file` |
-| `provider region not set` | The region comes from your shell or your profile, which are not read. Write `region` in the `provider` block |
+| `provider region not set` | The region comes from your shell or your profile, which are not read. Give `--region eu-west-1`, or write `region` in the `provider` block |
 | `module source not included: ...` | Run `terraform get` in that directory, or add `.terraform/modules` to the zip |
 | `module source outside stack: ...` | Give the directory that holds both the root and the module |
 | `file not included in stack: ...`, `path outside stack` | Add the file, or give the directory above it |
@@ -280,7 +283,14 @@ everything computed from them, are marked `assumed` with the reason. See
 | `known after apply: ...` | Nothing. The provider decides the value while it applies. The link to the resource is kept |
 
 The region is the one to look at first: without it, nothing in that provider has a price, and the
-estimate says `region_unknown`.
+estimate says `region_unknown`. For code with an empty `provider "aws" {}`, give it once:
+
+```sh
+stackweight estimate ./infra --prices aws.jsonl.gz --region eu-west-1
+```
+
+It counts only where the code says no region. With several clouds, name the cloud and repeat it:
+`--region aws=eu-west-1 --region gcp=europe-west1`. `parse`, `evaluate`, `load` and `compare` take it too.
 
 A value that no variable reaches can be set for one run, by address, with a
 [scenario](load.md#scenarios) in `evaluate` and `load`:
@@ -295,8 +305,9 @@ In the web app, the Unknowns list of a scan has a field for each value that can 
 
 ## Warnings
 
-Problems with the files do not stop the parse. The rest is still read, and each problem is in
-`warnings`:
+Problems with the files do not stop the parse. The rest is still read. `estimate`, `evaluate`, `load`
+and `compare` print those that leave something out, except `unsupported_provider`. All of them are in
+`warnings` of the parsed file:
 
 ```sh
 jq -r '.warnings[] | "\(.code): \(.message)"' shop.json
@@ -309,6 +320,7 @@ jq -r '.warnings[] | "\(.code): \(.message)"' shop.json
 | `override_unmatched` | An override file changes a block that does not exist |
 | `reference_cycle`, `module_cycle` | Values or modules that need each other |
 | `unsupported_provider` | Resources of a provider that is not covered. They are left out |
+| `unknown_parameter` | A `--var` for a variable that the code does not declare |
 | `var_file_missing`, `var_file_outside_stack` | A `--var-file` was not found or not used |
 
 `parse` ends with exit code 1 and `no infrastructure code found` when the directory has no `.tf` or

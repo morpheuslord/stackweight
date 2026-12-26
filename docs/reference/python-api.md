@@ -396,7 +396,8 @@ with_saturation=True)` returns a `LoadResult` for a graph built with `build_grap
 
 `LibraryBenchmarks.load_builtin()` loads the shipped library (see the
 [benchmark sources page](../benchmarks/SOURCES.md)); `LayeredBenchmarks(project_entries,
-base)` puts a project's own entries over it.
+base)` puts a project's own entries over it, and `benchmarks_in(directory)` reads a folder of your own,
+as `--benchmarks` does.
 
 ## Scenarios and evaluation
 
