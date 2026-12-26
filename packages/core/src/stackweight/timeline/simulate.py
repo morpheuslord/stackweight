@@ -970,10 +970,15 @@ class _Simulation:
         return now >= event.start + noticed + group.ready_after + _admitted(self.model.pools[p])
 
     def _admitted_late(self, p: int, event: Happening) -> float:
-        """Return how long instances that are back get nothing, until they have passed checks."""
+        """Return how long instances that are back get nothing, until they have passed checks.
+
+        Those that were back before anybody noticed never stopped getting requests.
+        """
         given = self.model.pools[p].group.dispatch
         health = given.health if given is not None else None
-        return health.admits if health is not None and 0 < event.capacity < 1 else 0.0
+        if health is None or not 0 < event.capacity < 1:
+            return 0.0
+        return health.admits if event.end - event.start > health.notices else 0.0
 
     def _prepare(self, now: float, offered: Sequence[float], step: float) -> None:
         """Apply events, cache warmth and the capacity of serverless platforms."""

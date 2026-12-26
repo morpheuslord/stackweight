@@ -324,6 +324,18 @@ def test_nothing_is_wrong_before_an_event(event: tuple[float, float, float, floa
     assert (errors[25], times[25] > 2 * times[24]) == ((1, False) if hit == 0 else (0, True))
 
 
+def test_an_instance_that_nobody_missed_is_back_at_once() -> None:
+    """A minute of trouble is over before two failed checks, so five good ones aren't needed."""
+    health = Health(every=60, fails_after=2, joins_after=5, timeout=5)
+    fleet = Fleet((4,), algorithm="round_robin")
+    run = simulate(model_for(fleet, fleet.capacity * 0.6, health), flat(900),
+                   happenings=[Happening((0,), 300, 360, 0.75, 1.0)])  # fmt: skip
+    errors, ready = run.series.errors[0], run.series.ready[0]
+    assert average(errors, 300, 360) == pytest.approx(0.25)
+    assert max(errors[36:]) == 0
+    assert (ready[35], ready[36]) == (3, 4)
+
+
 def test_a_balancer_that_tries_again_loses_nothing() -> None:
     health = Health(every=10, fails_after=3, joins_after=1, retried=True)
     fleet = Fleet((4,), algorithm="round_robin")
