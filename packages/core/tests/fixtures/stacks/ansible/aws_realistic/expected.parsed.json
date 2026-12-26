@@ -1206,8 +1206,12 @@
           "reason": null,
           "source": "code",
           "value": {
+            "healthy_threshold": null,
+            "interval": null,
             "path": "/healthz",
-            "protocol": "HTTP"
+            "protocol": "HTTP",
+            "timeout": null,
+            "unhealthy_threshold": null
           }
         },
         "name": {
