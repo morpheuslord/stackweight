@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import time
 
+import pytest
+
 from stackweight.parsers.kubernetes.documents import read_documents
 from stackweight.parsers.kubernetes.objects import objects_in
 
@@ -44,6 +46,7 @@ def test_tags_that_make_objects_are_refused() -> None:
     assert found[0].problem is not None
 
 
+@pytest.mark.no_cover
 def test_alias_bomb_is_stopped() -> None:
     lines = ["a0: &a0 [x, x, x, x, x, x, x, x, x, x]"]
     for i in range(1, 12):

@@ -114,6 +114,7 @@ ARM: dict[str, dict[str, Any]] = {
 }
 
 
+@pytest.mark.no_cover
 @pytest.mark.parametrize("name", ARM)
 def test_arm(tmp_path: Path, name: str) -> None:
     stack = timed(write(tmp_path, {"t.json": ARM[name]}), "t.json")
@@ -122,12 +123,14 @@ def test_arm(tmp_path: Path, name: str) -> None:
     assert size < 20_000_000
 
 
+@pytest.mark.no_cover
 def test_a_limit_gives_its_reason(tmp_path: Path) -> None:
     for name in ("text bomb", "list bomb", "deep call", "huge copy", "padding"):
         directory = write(tmp_path / name.replace(" ", "-"), {"t.json": ARM[name]})
         assert reasons(timed(directory, "t.json")).strip(" |"), name
 
 
+@pytest.mark.no_cover
 def test_deeply_nested_json(tmp_path: Path) -> None:
     text = '{"$schema": "' + SCHEMA + '", "resources": ' + "[" * 100_000 + "]" * 100_000 + "}"
     stack = timed(write(tmp_path, {"t.json": text}), "t.json")
@@ -135,6 +138,7 @@ def test_deeply_nested_json(tmp_path: Path) -> None:
     assert stack.warnings
 
 
+@pytest.mark.no_cover
 def test_deployments_that_multiply(tmp_path: Path) -> None:
     """Six levels of ten nested deployments each would be a million deployments."""
     template = arm([account("st")])
@@ -158,6 +162,7 @@ def test_deployments_that_multiply(tmp_path: Path) -> None:
     assert len(stack.warnings) < 10
 
 
+@pytest.mark.no_cover
 def test_templates_that_link_to_each_other(tmp_path: Path) -> None:
     def link(path: str) -> dict[str, Any]:
         return {
@@ -231,12 +236,14 @@ BICEP = {
 }
 
 
+@pytest.mark.no_cover
 @pytest.mark.parametrize("name", BICEP)
 def test_bicep(tmp_path: Path, name: str) -> None:
     stack = timed(write(tmp_path, {"main.bicep": BICEP[name]}), "main.bicep")
     assert len(stack.model_dump_json()) < 5_000_000
 
 
+@pytest.mark.no_cover
 def test_finding_roots_in_hostile_files(tmp_path: Path) -> None:
     write(
         tmp_path,

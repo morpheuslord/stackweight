@@ -250,6 +250,7 @@ def test_hostile_overlays_end(tmp_path: Path, files: dict[str, str]) -> None:
     build(tmp_path, files)
 
 
+@pytest.mark.no_cover
 def test_diamonds_of_bases_stay_bounded(tmp_path: Path) -> None:
     files = {"b0/kustomization.yaml": "resources: [web.yaml]\n", "b0/web.yaml": WEB}
     for i in range(1, 30):

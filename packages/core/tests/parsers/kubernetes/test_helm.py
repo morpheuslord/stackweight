@@ -157,6 +157,7 @@ def test_what_is_wrong_is_named_with_its_line(text: str, said: str) -> None:
     assert (caught.value.name, caught.value.line) == ("t.yaml", line)
 
 
+@pytest.mark.no_cover
 @pytest.mark.parametrize(
     "text",
     [

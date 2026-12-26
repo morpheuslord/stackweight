@@ -65,6 +65,7 @@ def test_groups_give_the_same_nodes_as_single_pods(seed: int) -> None:
     assert found.nodes == [one_by_one(groups, pool)]
 
 
+@pytest.mark.no_cover
 def test_thousands_of_workloads_pack_quickly() -> None:
     pick = random.Random(1)
     groups = [

@@ -128,6 +128,7 @@ def test_edges_have_kinds_the_load_can_follow() -> None:
     assert kinds <= set(EdgeKind)
 
 
+@pytest.mark.no_cover
 def test_five_thousand_objects_in_a_few_seconds(tmp_path: Path) -> None:
     one = (
         "apiVersion: apps/v1\nkind: Deployment\nmetadata: {{name: w{0}, namespace: n{1}}}\n"
