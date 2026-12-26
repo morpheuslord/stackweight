@@ -11,6 +11,15 @@ came before it are summed up in its entry.
 
 ### Added
 
+- Alerts for a project: the price goes up by an amount or a percentage, passes a budget, the system
+  holds too few users, another part breaks first, prices are old, or a scan failed. Sent by mail, to
+  Slack and to signed webhooks, once for each cause and once when it is over, with tries again, a log
+  and a test button. See [Alerts](https://morpheuslord.github.io/stackweight/getting-started/alerts/).
+  The API process sends them (`ALERTS_POLL_SECONDS`).
+- `stackweight scan --comment` writes what a change costs, why, and what it holds as one comment on
+  the pull or merge request a GitHub or GitLab build is for, and updates it with every build. Only
+  the build's own token is used. See [Comment on pull
+  requests](https://morpheuslord.github.io/stackweight/getting-started/pull-requests/).
 - Response times come with a range where something is more than 85% busy (`certain`, `mean_low_ms`,
   `mean_high_ms`, `p95_low_ms`, `p95_high_ms`): eight of ten measurements of ten minutes should fall
   in it. `stackweight load` prints it and the Over time page shows it.

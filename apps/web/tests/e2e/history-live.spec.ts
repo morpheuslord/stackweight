@@ -558,6 +558,7 @@ const SCREENS = [
   "/load/versions",
   "/resource?address=infra:aws_instance.api[0]",
   "/agent",
+  "/alerts",
 ];
 
 for (const theme of ["light", "dark"] as const)

@@ -14,6 +14,7 @@ import uuid
 import structlog
 
 from stackweight.history.model import Change
+from stackweight_server.alerts.watch import look_quietly
 from stackweight_server.db.models import ChangeRecord, Scan
 from stackweight_server.db.models.enums import ChangeStatus
 from stackweight_server.evaluation.store import EvaluationInputError, Evaluations
@@ -112,19 +113,26 @@ async def run_change(rt: JobRuntime, change_id: uuid.UUID) -> None:
 
 
 async def run_compare_scan(rt: JobRuntime, scan_id: uuid.UUID) -> None:
-    """Compare a scan with the one before it and keep the headline with the scan."""
+    """Compare a scan with the one before it, keep the headline and look at the alerts."""
+    project_id = await _compare_scan(rt, scan_id)
+    if project_id is not None:
+        await look_quietly(rt.sessionmaker, project_id)
+
+
+async def _compare_scan(rt: JobRuntime, scan_id: uuid.UUID) -> uuid.UUID | None:
+    """Do the comparison; return the project when the scan has its headline or can have none."""
     async with rt.sessionmaker() as db:
         scan = await db.get(Scan, scan_id)
         if scan is None or scan.recorded_evaluation_id is None:
-            return
+            return None
         parents = await HistoryRepository(db).parents(scan_id)
         parent = await db.get(Scan, parents[0]) if parents else None
         if parent is None:
             scan.comparison = {"state": "none", "headline": FIRST_SCAN}
             await db.commit()
-            return
+            return scan.project_id
         if parent.recorded_evaluation_id is None:
-            return  # its own evaluation queues this again
+            return None  # its own evaluation queues this again
         scan.comparison = {"state": "working"}
         await db.commit()
         before = parent.id
@@ -132,7 +140,7 @@ async def run_compare_scan(rt: JobRuntime, scan_id: uuid.UUID) -> None:
     async with rt.sessionmaker() as db:
         scan = await db.get(Scan, scan_id)
         if scan is None:
-            return
+            return None
         if found is None:
             scan.comparison = {"state": "failed"}
         else:
@@ -140,3 +148,4 @@ async def run_compare_scan(rt: JobRuntime, scan_id: uuid.UUID) -> None:
             since = told.after_usd if told is not None else None
             scan.comparison = summary_of(found[1], found[0], since)
         await db.commit()
+        return scan.project_id

@@ -9,7 +9,7 @@ from typing import Annotated, Any
 
 import typer
 
-from stackweight.cli.ci import Build, Ci, Markdown
+from stackweight.cli.ci import Build, Ci, Comment, Markdown
 from stackweight.cli.gate import FailIf
 from stackweight.cli.parse_cmd import ClusterSettings, ExtraVars, VarFiles, Vars, parse_options
 from stackweight.cli.progress_line import Quiet
@@ -330,6 +330,7 @@ def scan_cmd(
     ci: Ci = False,
     fail_if: FailIf = None,
     markdown: Markdown = None,
+    comment: Comment = False,
     as_json_: Json = False,
     quiet: Quiet = False,
     folder: Folder = Path(),
@@ -341,7 +342,7 @@ def scan_cmd(
     scan makes one here.
     """
     with answering():
-        build = Build.of(fail_if, markdown)
+        build = Build.of(fail_if, markdown, comment=comment)
         as_json_, quiet = as_json_ or ci, quiet or ci
         session, new = started(folder)
         _with(session, also or ())

@@ -1,7 +1,8 @@
-"""``scan`` and ``push`` in a build: limits, and what changed as Markdown for a comment."""
+"""``scan`` and ``push`` in a build: limits, and the comment on what changed."""
 
 from __future__ import annotations
 
+import os
 from collections.abc import Sequence
 from decimal import Decimal
 from pathlib import Path
@@ -10,6 +11,14 @@ from typing import Annotated, Final, NamedTuple
 import typer
 
 from stackweight.cli.gate import Figures, Gate, broken, end_if_broken, parse_gates
+from stackweight.cli.pull_request import (
+    Comment,
+    CommentError,
+    PullRequest,
+    find_pull_request,
+    publish,
+    with_limits,
+)
 from stackweight.history.figures import Figures as SideFigures
 from stackweight.history.markdown import change_markdown, escape
 from stackweight.history.model import Change
@@ -21,7 +30,15 @@ from stackweight.repo.pricing import LocalPricer
 from stackweight.repo.remote import Remote
 from stackweight.repo.work import Session
 
-__all__ = ["Build", "Ci", "Markdown", "check_history", "figures_of_look", "look_markdown"]
+__all__ = [
+    "Build",
+    "Ci",
+    "Comment",
+    "Markdown",
+    "check_history",
+    "figures_of_look",
+    "look_markdown",
+]
 
 TITLE: Final = "Cost and load"
 
@@ -120,36 +137,89 @@ def look_markdown(look: Look, snapshots: Sequence[Path], remote: Remote | None) 
     return "\n".join(said) + "\n"
 
 
+def _compared_with(look: Look) -> str | None:
+    """Return the scan the comment is measured against, with a link to its page."""
+    session, tip = look.session, look.session.tip
+    note = session.refs.notes.get(tip.id) if tip is not None else None
+    if note is None or note.number is None:
+        return None
+    name = f"scan {note.number} on {escape(session.refs.head)}"
+    url = note.web_url or ""
+    if url.startswith("https://") and not set(url) & set(" <>()[]\"'`|"):
+        name = f"[{name}]({url})"
+    return f"Compared with {name}."
+
+
+def _summary(markdown: str) -> None:
+    """Show the text on the page of the build too, which GitHub also does for a fork."""
+    path = os.environ.get("GITHUB_STEP_SUMMARY")
+    if not path:
+        return
+    try:
+        with Path(path).open("a", encoding="utf-8") as file:
+            file.write(markdown)
+    except OSError:
+        typer.echo("note: the summary of the build could not be written", err=True)
+
+
 class Build(NamedTuple):
     """What a build asked for.
 
     Attributes:
         gates: The limits.
-        markdown: Where the comment goes.
+        markdown: Where the text about the change goes.
+        comment: The pull request it goes on as well, or why it can't; ``None`` when nobody asked.
     """
 
     gates: Sequence[Gate] = ()
     markdown: Path | None = None
+    comment: PullRequest | str | None = None
 
     @classmethod
-    def of(cls, fail_if: Sequence[str] | None, markdown: Path | None) -> Build:
+    def of(
+        cls, fail_if: Sequence[str] | None, markdown: Path | None, *, comment: bool = False
+    ) -> Build:
         """Read the options.
 
         Raises:
             GateError: A limit is not written like one.
+            CommentError: This build should not go on.
         """
-        return cls(parse_gates(fail_if), markdown)
+        return cls(parse_gates(fail_if), markdown, find_pull_request() if comment else None)
 
     def before(self, session: Session, remote: Remote | None) -> None:
         """Check that there is something to compare with, when that matters."""
-        if self.gates or self.markdown is not None:
+        if self.gates or self.markdown is not None or self.comment is not None:
             check_history(session, remote)
 
     def write(self, look: Look, snapshots: Sequence[Path], remote: Remote | None) -> None:
-        """Write the comment, when one was asked for."""
-        if self.markdown is None:
+        """Write what changed to the file and the pull request, as far as they were asked for.
+
+        A comment that can't be written does not end the build: the limits decide about the
+        change, and whether a host answers says nothing about it.
+        """
+        if self.markdown is None and self.comment is None:
             return
-        write_atomic(self.markdown, look_markdown(look, snapshots, remote).encode("utf-8"))
+        text = look_markdown(look, snapshots, remote)
+        if self.markdown is not None:
+            write_atomic(self.markdown, text.encode("utf-8"))
+        if self.comment is None:
+            return
+        if not look.reading.failures:
+            text = with_limits(text, self.passed(look), len(self.gates))
+        since = _compared_with(look)
+        text += f"\n{since}\n" if since is not None else ""
+        _summary(text)
+        if isinstance(self.comment, str):
+            typer.echo(f"note: no comment, because {self.comment}", err=True)
+            return
+        try:
+            done = publish(self.comment, text, look.session.project.name)
+        except CommentError as exc:
+            hint = f". {exc.hint}" if exc.hint else ""
+            typer.echo(f"note: no comment, because {exc}{hint}", err=True)
+            return
+        typer.echo(f"comment {done} on #{self.comment.number}", err=True)
 
     def passed(self, look: Look) -> list[str]:
         """Return a line for each limit that is passed, for the JSON answer."""

@@ -48,6 +48,7 @@ def test_register_actors_declares_every_background_job(settings: Settings) -> No
         "compute_change",
         "refresh_project",
         "refresh_history",
+        "check_alerts",
     }
     assert actors["reprice_baselines"].queue_name == DEFAULT_QUEUE
     assert actors["parse_upload"].queue_name == DEFAULT_QUEUE

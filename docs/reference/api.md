@@ -603,6 +603,36 @@ curl -sS -H "Authorization: Bearer $KEY" \
 Beside `hops` it has `total_usd` a month, `waited_ms`, `over` (the hops past a limit), `unpriced` and
 `notes`. [Follow a request](../getting-started/request-flow.md) shows how to read it.
 
+### Alerts
+
+Rules, the places they go to and what they raised. [Alerts](../getting-started/alerts.md) explains them, with the JSON
+and the signature of a webhook.
+
+| Method and path | Permission | Purpose |
+| --- | --- | --- |
+| `GET /projects/{project_id}/alerts` | `scan.read` | The rules with what is open now, whether this server can send mail, and the channels. `channels` is null for a caller without `project.settings.update` |
+| `GET /projects/{project_id}/alerts/history` | `scan.read` | What was raised, the newest first. `limit` (25, at most 100); pass `next` as `before` for the next page. `deliveries` is null for a caller without `project.settings.update` |
+| `POST /projects/{project_id}/alerts/rules` | `project.settings.update` | Watch something: `kind`, `amount`, `percent`. At most 20 for a project |
+| `PATCH /alert-rules/{rule_id}` | `project.settings.update` | Change `amount`, `percent` or `enabled`. The rule starts afresh |
+| `DELETE /alert-rules/{rule_id}` | `project.settings.update` | Remove a rule. What it raised stays in the history |
+| `POST /projects/{project_id}/alerts/channels` | `project.settings.update` | Add `email` with `emails`, or `slack` or `webhook` with `url`. At most 10. The answer has a webhook's `signing_key`, once |
+| `PATCH /alert-channels/{channel_id}` | `project.settings.update` | Change `name`, `emails`, `url` or `enabled`; `new_signing_key` makes a new key |
+| `DELETE /alert-channels/{channel_id}` | `project.settings.update` | Remove a channel and its address |
+| `POST /alert-channels/{channel_id}/test` | `project.settings.update` | Send a test and answer with how it went. 10 for a person in `LOGIN_WINDOW_SECONDS`, then 429 |
+
+`kind` is `cost_rise`, `budget`, `users`, `first_limit`, `old_prices` or `scan_failed`. `amount` is decimal text: dollars
+a month, users or days. `cost_rise` takes a percentage with `percent: true`. `users` without an amount means the number
+that the load definition asks for. `first_limit` and `scan_failed` take none.
+
+| `code` | When |
+| --- | --- |
+| `amount_needed` | The kind needs an amount |
+| `no_percent` | Only `cost_rise` can be in percent |
+| `no_address`, `bad_address` | There is no address, or it is not HTTPS on the public internet |
+| `not_a_member` | A mail address is not a member's |
+| `wrong_kind` | A change that does not fit the kind of channel |
+| `too_many` | 409: the project has as many as it can have |
+
 ### Scenarios and evaluation
 
 | Method and path | Permission | Purpose |

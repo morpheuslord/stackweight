@@ -8,6 +8,7 @@ from collections.abc import Awaitable, Callable
 
 import dramatiq
 
+from stackweight_server.alerts.watch import look_at_all
 from stackweight_server.evaluation.evaluator import ScenarioEvaluator
 from stackweight_server.jobs.broker import DEFAULT_QUEUE, JobQueue
 from stackweight_server.jobs.change_job import run_change, run_compare_scan
@@ -62,6 +63,12 @@ def register_actors(
     async def refresh_all(rt: JobRuntime) -> None:
         await run_refresh_history(rt)
 
+    async def look(rt: JobRuntime) -> None:
+        await look_at_all(rt.sessionmaker)
+
+    def check_alerts() -> None:
+        run(look)
+
     def compare_scan(scan_id: str) -> None:
         run(lambda rt: run_compare_scan(rt, uuid.UUID(scan_id)))
 
@@ -81,6 +88,7 @@ def register_actors(
         "compute_change": compute_change,
         "refresh_project": refresh_project,
         "refresh_history": refresh_history,
+        "check_alerts": check_alerts,
     }
     return {
         "parse_upload": dramatiq.actor(

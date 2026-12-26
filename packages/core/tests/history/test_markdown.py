@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import html
+import re
+
 import pytest
 from support.history import changed, shop, shop_load, version
 
@@ -51,7 +54,32 @@ def test_nothing_changed() -> None:
         ("`code`", " `code`"),
         ("x" * 5000, "x" * 400),
         ("&#64;all", "&#64;all"),
+        ("safe\u202egnp.exe", "\u202e"),
+        ("/close", "/close"),
     ],
 )
 def test_a_name_in_the_code_cannot_change_the_comment(name: str, never: str) -> None:
     assert never not in escape(name).replace("\\|", "")
+
+
+def shown(text: str) -> str:
+    """Return what is on the page: signs written as numbers, and escaped ones, are signs again."""
+    return html.unescape(re.sub(r"\\([\\`*_\[\]#|~>])", r"\1", text))
+
+
+@pytest.mark.parametrize(
+    ("name", "found"),
+    [
+        ("ask @octocat", r"@\w"),
+        ("mail me@example.com", r"@\w"),
+        ("see #123 and owner/repo#4", r"#\d"),
+        ("see !45", r"!\d"),
+        ("at https://example.com/x", r"\w+://"),
+        ("at www.example.com", r"www\."),
+    ],
+)
+def test_nothing_is_found_in_the_finished_page_either(name: str, found: str) -> None:
+    assert re.search(found, name)
+    page = shown(escape(name))
+    assert not re.search(found, page)
+    assert page.replace("\u2060", "") == name

@@ -8,6 +8,7 @@ name can add a link, a mention or a table row.
 from __future__ import annotations
 
 import re
+import unicodedata
 from collections.abc import Sequence
 from decimal import Decimal
 from typing import Final
@@ -22,17 +23,30 @@ _MOST_LISTED: Final = 40
 _CENT: Final = Decimal("0.005")
 """Less than this shows as nothing, so it is not worth a row of its own."""
 _LONGEST: Final = 300
+_JOINER: Final = "&#8288;"
+_UNSEEN: Final = frozenset({"Cc", "Cf", "Co", "Cs"})
+_NUMBER: Final = re.compile(r"!(?=\d)")
+"""What GitLab takes for a merge request."""
 _SPECIAL: Final = re.compile(r"([\\`*_\[\]#|~>])")
 
 
 def escape(text: str) -> str:
-    """Return text that shows as it is in Markdown, on one line."""
-    plain = " ".join(text.split())
+    """Return text that shows as it is in Markdown, on one line.
+
+    GitHub and GitLab look for mentions, issues and addresses in the finished page, where an
+    escaped sign is a sign again. A joiner that takes no room keeps those from matching.
+    """
+    # Signs nobody sees, such as those that turn the direction of writing, could hide a part.
+    seen = "".join(c for c in text if c.isspace() or unicodedata.category(c) not in _UNSEEN)
+    plain = " ".join(seen.split())
     if len(plain) > _LONGEST:
         plain = plain[: _LONGEST - 1] + "…"
-    plain = plain.replace("&", "&amp;").replace("<", "&lt;").replace("@", "&#64;")
-    plain = _SPECIAL.sub(r"\\\1", plain)
-    return plain.replace("://", ":&#47;/").replace("www.", "www&#46;")
+    plain = plain.replace("&", "&amp;").replace("<", "&lt;")
+    plain = _SPECIAL.sub(r"\\\1", plain).replace("\\#", f"\\#{_JOINER}")
+    plain = _NUMBER.sub(f"!{_JOINER}", plain).replace("@", f"&#64;{_JOINER}")
+    if plain.startswith("/"):  # GitLab runs a line such as "/close" as a command.
+        plain = f"&#47;{plain[1:]}"
+    return plain.replace("://", f":{_JOINER}&#47;/").replace("www.", f"www{_JOINER}&#46;")
 
 
 def headline(change: Change) -> str:

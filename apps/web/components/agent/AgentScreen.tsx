@@ -17,6 +17,7 @@ import { useSettle } from "@/lib/motion";
 import { now } from "@/lib/now";
 import { toast } from "@/lib/toast";
 import { useOrigin } from "@/lib/useOrigin";
+import { PullRequests } from "./PullRequests";
 import { LESSONS, LIKE_GIT } from "./terminal";
 
 /** How to connect a repo: three commands, what they send, how to sign in, and the keys. */
@@ -154,6 +155,7 @@ export function AgentScreen({ org, slug }: { org: string; slug: string }) {
             </section>
           </div>
         </div>
+        <PullRequests />
         {p?.my_permissions.includes("agentkey.manage") ? (
           <div className="mt-[18px]">
             <AgentKeys projectId={p.id} projectName={p.name} />

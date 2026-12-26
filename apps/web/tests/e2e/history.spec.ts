@@ -16,6 +16,7 @@ const SCREENS: [string, (page: Page) => Promise<void>][] = [
   [`${PROJECT}/load/versions`, see("Was it the code or the load?")],
   [`${PROJECT}/resource?address=aws_db_instance.main`, see("Every change to its price")],
   [`${PROJECT}/agent`, see("Agent")],
+  [`${PROJECT}/alerts`, see("What to watch")],
   ["/activate", see("Connect a terminal")],
 ];
 

@@ -94,7 +94,7 @@ uv run stackweight compare $SHOP after --prices aws.jsonl.gz --prices azure.json
   --format markdown --title "Cost and load" --out comment.md
 ```
 
-The command writes the file and posts nothing. [In a pipeline](load.md#in-a-pipeline) has complete files for
+The command writes the file and posts nothing. In a project, [`stackweight scan --comment`](pull-requests.md) does both. [In a pipeline](load.md#in-a-pipeline) has complete files for
 GitHub Actions and GitLab CI that run it for every pull request.
 
 ```markdown

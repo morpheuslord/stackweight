@@ -171,6 +171,9 @@ class Settings(BaseSettings):
     smtp_starttls: bool = True
     resend_api_key: SecretStr | None = None
 
+    # Alerts.
+    alerts_poll_seconds: int = Field(default=10, ge=0, le=3600)
+
     # AI explanations (optional; administrators change them in Admin settings).
     ai_provider: AiProviderName | None = None
     ai_model: str | None = Field(default=None, min_length=1, max_length=200)

@@ -9,6 +9,7 @@ import httpx
 from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
+from stackweight_server.alerts.outbound import Outbound
 from stackweight_server.auth.crypto import SecretBox
 from stackweight_server.auth.mfa import MfaChallenges
 from stackweight_server.auth.oidc import OidcService
@@ -40,6 +41,7 @@ class AppServices:
     http: httpx.AsyncClient
     oidc: OidcService | None
     mailer: Mailer
+    outbound: Outbound
     jobs: JobQueue
     events: JobEvents
     evaluator: ScenarioEvaluator

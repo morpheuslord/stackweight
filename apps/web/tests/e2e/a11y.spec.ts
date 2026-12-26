@@ -25,6 +25,7 @@ const PAGES = [
   "/atlas-team/p/dating-app/load/versions",
   "/atlas-team/p/dating-app/resource?address=aws_db_instance.main",
   "/atlas-team/p/dating-app/agent",
+  "/atlas-team/p/dating-app/alerts",
   "/atlas-team/p/dating-app/scans/scan_12/files",
   "/atlas-team/p/dating-app/scans/scan_14/files",
   "/atlas-team/p/dating-app/definitions",

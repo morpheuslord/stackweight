@@ -655,7 +655,8 @@ note: the cost leaves out what has no price: api-1, api-2, api-3, api-4, api-5 .
 limit passed: cost>+3%: $1,547 to $1,699, +9.8%
 ```
 
-The exit code is 5. `comment.md` has the reasons, ready for a comment or a job summary. `--ci` prints JSON instead of the
+The exit code is 5. `comment.md` has the reasons, ready for a comment or a job summary. In a build, `--comment` writes them on
+the pull request: [Comment on pull requests](pull-requests.md) has the files. `--ci` prints JSON instead of the
 text and never asks. [Limits](compare.md#in-a-build-with-a-project) are explained there.
 
 The job needs an address and a key:

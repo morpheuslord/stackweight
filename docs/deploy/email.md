@@ -1,7 +1,7 @@
 # Email
 
-Stackweight sends mail for three things: invitation links, "Forgot it?" password reset links
-and test messages. Mail is optional. Without it, an administrator copies each invitation link
+Stackweight sends mail for four things: invitation links, "Forgot it?" password reset links,
+[alerts](../getting-started/alerts.md) and test messages. Mail is optional. Without it, an administrator copies each invitation link
 by hand, the sign-in page tells people who forgot their password to ask an administrator, and
 the administrator resets it with `stackweight-server reset-password`.
 
