@@ -7,7 +7,7 @@ from datetime import datetime
 from typing import Annotated
 
 from fastapi import APIRouter, Response
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from stackweight_server.api.v1.deps import Context
 from stackweight_server.api.v1.schemas import Name, StrictModel
@@ -34,7 +34,19 @@ class AgentKeyIn(StrictModel):
     )
     """What the key may do on its project: ``scan.submit`` sends scans, ``results.read``
     reads scans and evaluation results as a viewer can, ``scans.manage`` renames and deletes
-    scans, ``history.write`` starts, merges and tags branches. Sending scans only by default."""
+    scans, ``history.write`` starts, merges and tags branches. Sending scans only by default.
+    ``project.settings`` is not for such a key: it comes with a person's own sign-in."""
+
+    @field_validator("scopes")
+    @classmethod
+    def _no_changes(cls, scopes: list[AgentKeyScope]) -> list[AgentKeyScope]:
+        if AgentKeyScope.PROJECT_SETTINGS in scopes:
+            msg = (
+                "a project's key cannot change the project; a person can, after signing in with "
+                "stackweight login --allow-changes"
+            )
+            raise ValueError(msg)
+        return scopes
 
 
 class AgentKeyOut(BaseModel):
@@ -125,6 +137,21 @@ async def create_key(project_id: uuid.UUID, body: AgentKeyIn, ctx: Context) -> A
 async def revoke_key(project_id: uuid.UUID, key_id: uuid.UUID, ctx: Context) -> Response:
     """Revoke a key; requests with it fail from now on."""
     await ProjectService(ctx).revoke_key(project_id, key_id)
+    return Response(status_code=204)
+
+
+@router.delete(
+    "/projects/{project_id}/agent-keys/{key_id}/changes",
+    status_code=204,
+    summary="Stop a terminal from changing projects",
+)
+async def forbid_changes(project_id: uuid.UUID, key_id: uuid.UUID, ctx: Context) -> Response:
+    """Take ``project.settings`` from a person's key; it goes on sending and reading scans.
+
+    Needs ``agentkey.manage`` on a project the key could change. It counts for every project of
+    that person, who can allow it again by signing in again.
+    """
+    await ProjectService(ctx).forbid_changes(project_id, key_id)
     return Response(status_code=204)
 
 

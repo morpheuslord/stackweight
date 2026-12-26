@@ -46,6 +46,7 @@ class Issued(_Answer):
     key_id: str
     expires_at: datetime
     user: str
+    scopes: list[str] = []
 
 
 class KeyOwner(_Answer):
@@ -112,13 +113,20 @@ class SignInServer:
             msg = f"cannot reach the server: {str(exc) or type(exc).__name__}"
             raise AgentError(msg) from None
 
-    def start(self, name: str) -> Codes:
+    def start(self, name: str, *, changes: bool = False) -> Codes:
         """Ask for the codes of a new attempt.
+
+        With ``changes`` the person is also asked whether this terminal may change projects.
 
         Raises:
             AgentError: The server cannot be reached, or cannot sign in a terminal.
         """
-        response = self._send("POST", "/api/v1/auth/device", body={"client_name": name})
+        # An older server doesn't know the question, so it is only told when it is asked.
+        body = {"client_name": name, **({"allow_changes": True} if changes else {})}
+        response = self._send("POST", "/api/v1/auth/device", body=body)
+        if changes and response.status_code == 422:
+            msg = "this server is too old for --allow-changes; make such changes in the web app"
+            raise AgentError(msg, status=422)
         if response.status_code == 404:
             msg = "this server is too old to sign in a terminal; use --key with a project's key"
             raise AgentError(msg, status=404)

@@ -10,7 +10,14 @@ from datetime import datetime
 from sqlalchemy import ColumnElement, delete, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from stackweight_server.db.models import AgentKey, Project, ProjectGrant, Scan, TeamMember
+from stackweight_server.db.models import (
+    AgentKey,
+    OrgMember,
+    Project,
+    ProjectGrant,
+    Scan,
+    TeamMember,
+)
 from stackweight_server.db.models.history import MAIN_BRANCH
 from stackweight_server.rbac.permissions import AgentKeyScope, ProjectRole, SubjectType
 from stackweight_server.repositories.history import HistoryRepository
@@ -273,6 +280,21 @@ class AgentKeyRepository:
                     AgentKey.project_id == project_id,
                     AgentKey.user_id.is_not(None) & AgentKey.id.in_(used),
                 )
+            )
+            .order_by(AgentKey.id)
+        )
+        return list(result.scalars())
+
+    async def with_scope(self, org_id: uuid.UUID, scope: AgentKeyScope) -> list[AgentKey]:
+        """Return the working personal keys with a scope of an organisation's members."""
+        members = select(OrgMember.user_id).where(OrgMember.org_id == org_id)
+        result = await self.session.execute(
+            select(AgentKey)
+            .where(
+                AgentKey.user_id.in_(members),
+                AgentKey.scopes.contains([scope.value]),
+                AgentKey.revoked_at.is_(None),
+                AgentKey.expires_at > func.now(),
             )
             .order_by(AgentKey.id)
         )

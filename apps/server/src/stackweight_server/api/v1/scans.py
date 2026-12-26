@@ -150,8 +150,12 @@ class ScanOut(BaseModel):
     base_framework: Framework | None
     total_usd: Decimal | None
     """The monthly total as it was worked out for this scan; null until then."""
+    unpriced: int = 0
+    """Resources without a price in ``total_usd``; it is partial when there are some."""
     holds_users: float | None
     """Users it can hold before the first limit is reached; null without a load definition."""
+    needs_users: float | None = None
+    """Users its load definition asked for; compare ``holds_users`` with this."""
     counts: ScanCounts
 
     @classmethod
@@ -194,7 +198,9 @@ class ScanOut(BaseModel):
             deployments=deployments,
             base_framework=deployments[0].framework if deployments else None,
             total_usd=scan.total_usd,
+            unpriced=extras.unpriced,
             holds_users=scan.holds_users,
+            needs_users=scan.needs_users,
             counts=extras.counts(scan),
         )
 

@@ -213,6 +213,13 @@ came before it are summed up in its entry.
 - `--fail-if` ends a build with exit code 5 when a change passes a limit, such as `cost>+10%`, `cost>2500` or
   `users<1000`. `stackweight compare`, `scan` and `push` have it. `scan --ci` and `push --ci` never ask and
   print JSON, and `--markdown FILE` writes a comment for the pull request.
+- The Requests view and the request flow say how long answers take at the peak, with the range
+  where something is more than 85% busy. So do the slowest answers over time.
+- A saved scenario can be renamed, on the scan's page.
+- `stackweight login --allow-changes` asks the person in the browser whether this terminal may
+  change projects too. With their yes `stackweight live`, `project rename` and `project
+  deployment` work on the server, as far as their role goes. It is listed and taken back on the
+  Access page and named in the audit log.
 
 ### Changed
 
@@ -327,6 +334,38 @@ came before it are summed up in its entry.
   35% to 60% off, are found as well.
 - Detailed monitoring of the machines of an Auto Scaling group, from its launch template or launch
   configuration: seven metrics for each machine.
+- The history and the branches count what their totals leave out, on a real server too. They only
+  did so in the demo.
+- A scan that writes a deployment in another framework no longer lands on `main`: the server
+  refuses it and says to start a branch, as the command already did. Merges and steps back made
+  without a server still arrive.
+- The Definitions page opens in a project without scans, and its preview no longer shows 0 a
+  second for an action that isn't saved yet.
+- Filling in the cloud, machine type and region of a Kubernetes cluster on the Coverage page
+  prices its nodes. The region was put in a place where nothing read it.
+- Single sign-on goes back to the sign-in page when the identity provider can't be reached,
+  instead of answering 500. The metric `stackweight_price_snapshot_age_seconds` has values now.
+- The audit logs' filters for sign-in, mail and organisation events find them, older pages of the
+  instance log open, and what a signed-in terminal did carries its person's name.
+- History rows for changed settings name who changed them, a load pushed in a build names its key,
+  and discounts and credits are called that instead of `adjustment.aws`.
+- After editing a scan's files, Compare opens the new scan against the one that was edited.
+- `holds` turns red only when a scan held fewer users than its own load asked for, not than
+  today's.
+- The history's tags for new deployments name them: `+ photos: Terraform on AWS`.
+- A comparison's "Still not priced" lists what has no price, and separately what has a part
+  without one, the same way the command does.
+- The Code tab of a comparison no longer puts what an edit in a variable costs on the next
+  resource's line.
+- The agent page shows the sessions of the agent guide word for word, and names the files and
+  variables the agent really uses. Its columns line up.
+- An organisation's display currency shows below the monthly total of the workspace, with its rate
+  and day. It was saved and never shown.
+- The Division view draws a resource without a capacity figure in grey. It was red, as if it were
+  full.
+- Columns in terminal sessions and code line up: wider spaces between words, meant for reading
+  text, pushed them apart.
+- The tables of the Access page can be scrolled with the keyboard on a narrow screen.
 
 ### Security
 

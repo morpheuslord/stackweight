@@ -108,9 +108,10 @@ class AuditEventOut(BaseModel):
     actor_type: str
     actor_id: uuid.UUID | None
     actor_email: str | None = None
-    """The acting user's email, while the account exists."""
+    """The email of the acting user, or of the person a personal key acted for, while the
+    account exists."""
     actor_name: str | None = None
-    """The acting user's display name, when they set one."""
+    """Their display name, when they set one."""
     action: str
     target_type: str
     target_id: uuid.UUID | None
@@ -223,7 +224,8 @@ async def audit_log(
 ) -> list[AuditEventOut]:
     """Return audit events, newest first, filtered by actor, action, target and time.
 
-    ``action_prefix`` matches a family such as ``invite.``. ``after`` and ``before`` bound
+    ``action_prefix`` matches a family such as ``invite.``, or several with commas between them.
+    What a personal key did names its person. ``after`` and ``before`` bound
     the time. For the next page, pass the last event's ``at`` as ``before`` and its ``id``
     as ``before_id``.
     """

@@ -479,6 +479,8 @@ not exist: they get "not found".
   over a limit, **Manage scans** renames and deletes, **Change the history** starts, merges and tags
   branches. The key is shown once, so copy it then. It works on this project only.
 - **Revoke** ends a key at once. The list shows when each one was last used.
+- People's terminals that may change the project are in the list too. **Stop its changes** takes that right
+  away; the terminal goes on sending and reading scans.
 - **Recent changes** lists the last changes to the project, with who made them.
 
 ## Project settings
@@ -543,8 +545,9 @@ open.
 
 The rules in **Settings**: whether every member needs two-step sign-in, whether members can create
 projects, whether people who sign in with single sign-on join as members, and whether members can ask
-[AI to explain results](ai-explanations.md). A **Display currency** with its rate can be saved here, but
-the screens still show US dollars.
+[AI to explain results](ai-explanations.md). Set a **Display currency**, its rate and the day of the rate,
+and the workspace shows the monthly total in it as well, below the US dollars. Every other amount stays in
+US dollars.
 
 A new member sees no projects until somebody [gives them access](#access-and-agent-keys). The roles
 are explained in [Access control](../rbac.md).
@@ -559,7 +562,8 @@ are explained in [Access control](../rbac.md).
 - **Password**: changing it signs you out everywhere else. If you forgot it, the sign-in page says
   what to do: [with mail on](../deploy/email.md#password-resets) it sends a link, otherwise an
   administrator resets it.
-- **Connected terminals**: machines that got in with `stackweight login`. **Disconnect** ends one.
+- **Connected terminals**: machines that got in with `stackweight login`. **Disconnect** ends one. It
+  says when a terminal [may change projects](sign-in.md#let-a-terminal-change-projects).
 
 ## Instance administration
 

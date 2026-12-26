@@ -267,6 +267,32 @@ describe("workspace", () => {
     expect(screen.queryByRole("button", { name: "Save as scenario" })).not.toBeInTheDocument();
   });
 
+  it("gives a scenario another name and keeps the edits that aren't saved yet", async () => {
+    const user = userEvent.setup();
+    renderWithClient(<Workspace org="atlas-team" slug="dating-app" scanId="scan_14" />);
+    const picker = await screen.findByRole("combobox", { name: "Scenario" }, { timeout: 3000 });
+    expect(screen.queryByRole("button", { name: "Rename scenario" })).not.toBeInTheDocument();
+    await screen.findByRole("option", { name: "db.r6g.large" }, { timeout: 3000 });
+    await user.selectOptions(picker, "scn_r6g");
+    const before = (await api.scenarios("scan_14")).find((s) => s.id === "scn_r6g");
+    const peak = await screen.findByLabelText("Peak factor", {}, { timeout: 3000 });
+    await user.clear(peak);
+    await user.type(peak, "4");
+    await user.click(await screen.findByRole("button", { name: "Rename scenario" }));
+    const dialog = await screen.findByRole("dialog", { name: "Rename db.r6g.large" });
+    const name = within(dialog).getByLabelText("Name");
+    await user.clear(name);
+    await user.click(within(dialog).getByRole("button", { name: "Rename" }));
+    expect(within(dialog).getByText("Give it a name.")).toBeInTheDocument();
+    await user.type(name, "Bigger database");
+    await user.click(within(dialog).getByRole("button", { name: "Rename" }));
+    expect(await screen.findByRole("option", { name: /^Bigger database/ })).toBeInTheDocument();
+    const stored = (await api.scenarios("scan_14")).find((s) => s.id === "scn_r6g");
+    expect(stored).toMatchObject({ name: "Bigger database", load_inputs: before?.load_inputs });
+    expect(screen.getByRole("button", { name: "Save changes" })).toBeInTheDocument();
+    if (stored && before) await api.saveScenario(stored, before);
+  });
+
   it("a save refused because someone else saved first offers both versions", async () => {
     const user = userEvent.setup();
     renderWithClient(<Workspace org="atlas-team" slug="dating-app" scanId="scan_14" />);

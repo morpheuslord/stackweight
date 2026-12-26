@@ -218,6 +218,8 @@ export interface Estimate {
   currency: string;
   total_monthly: number;
   range: { low: number; high: number };
+  /** The total in the organisation's own currency, at the rate it set; null for US dollars. */
+  display: { code: string; total: number; rate: string; note: string } | null;
   totals_by_provider: Record<string, number>;
   resources: Record<string, ResourceCost>;
   line_items: LineItem[];
@@ -808,7 +810,8 @@ export interface Grant {
 }
 
 /** What an agent key may do on its project. */
-export type AgentKeyScope = "scan.submit" | "results.read" | "scans.manage" | "history.write";
+export type AgentKeyScope =
+  "scan.submit" | "results.read" | "scans.manage" | "history.write" | "project.settings";
 
 export interface AgentKey {
   id: string;

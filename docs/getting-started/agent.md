@@ -321,7 +321,9 @@ No scan is deleted, and neither your code nor what is running was touched.
 It changes what Stackweight has recorded, and the load file when you didn't edit it. For your code, use git.
 
 Give a scan a name with `stackweight tag v1 1`. `stackweight live 1` marks the one that is running for real. On a
-server only a maintainer may say what is live, in the web app, under **Mark as live** in the scan's menu.
+server only a maintainer may say what is live: from a terminal signed in with
+[`stackweight login --allow-changes`](sign-in.md#let-a-terminal-change-projects), or in the web app under **Mark as
+live** in the scan's menu.
 
 ## Several deployments and clouds
 

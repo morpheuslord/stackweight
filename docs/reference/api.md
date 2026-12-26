@@ -153,7 +153,8 @@ organisation. Without mail, an administrator runs `stackweight-server reset-pass
 A machine without a browser gets a personal key in three steps. It has the shape of
 [RFC 8628](https://www.rfc-editor.org/rfc/rfc8628).
 
-1. The machine sends `{"client_name": "laptop"}` to `POST /auth/device` and gets two codes:
+1. The machine sends `{"client_name": "laptop"}` to `POST /auth/device` and gets two codes. With
+   `"allow_changes": true` it also asks for the scope `project.settings`:
 
     ```json
     {
@@ -167,10 +168,14 @@ A machine without a browser gets a personal key in three steps. It has the shape
 
     It shows `user_code` and `verify_url` to the person and keeps `device_code` to itself.
 2. The person opens `verify_url`, where they are signed in, and types the short code. The page
-   asks `POST /auth/device/lookup` with `{"user_code"}` for the machine's name, its address and
-   `needs_totp`, and sends the answer to `POST /auth/device/decide`:
-   `{"user_code", "approve", "totp_code"?, "expires_in_days"?}`. Somebody with an authenticator app
-   has to give its current code to approve (403 `totp_required` or `totp_invalid`).
+   asks `POST /auth/device/lookup` with `{"user_code"}` for the machine's name, its address,
+   `needs_totp`, `asks_changes` and `may_change` (the person's role allows it on some project), and
+   sends the answer to `POST /auth/device/decide`:
+   `{"user_code", "approve", "totp_code"?, "expires_in_days"?, "allow_changes"?}`. Somebody with an
+   authenticator app has to give its current code to approve (403 `totp_required` or
+   `totp_invalid`). `allow_changes` gives the scope `project.settings`; it answers 422
+   `changes_not_asked` when the machine didn't ask, and 403 `changes_not_allowed` when the
+   person's role doesn't allow it.
 3. Meanwhile the machine sends `{"device_code"}` to `POST /auth/device/token` every `interval`
    seconds. While nobody has decided it gets 202 with `{"status": "pending", "interval": 5}`. After a
    yes it gets 200 with `key`, `key_id`, `expires_at`, `scopes`, `user` and `projects`, once. After a
@@ -195,7 +200,8 @@ person may try 20 short codes in ten minutes; then the answer is 429.
 | `GET,POST /orgs/{org_id}/projects` | `org.read` / `project.create` | Projects the caller can read, each in the same shape as `GET /projects/{project_id}`: `settings`, `my_role`, `my_permissions` and `baseline` (the latest baseline evaluation summary or `null`) |
 | `GET,PATCH,DELETE /projects/{project_id}` | `project.read` / `project.settings.update` / `project.delete` | One project; includes `my_role`, `my_permissions`, `baseline`, `created_by` and `mine`; `PATCH` takes `name` and `settings` (including `default_regions` and `display_currency`, `USD` only); `DELETE` removes the scans, scenarios, definitions, grants, agent keys and kept uploads |
 | `GET,PUT /projects/{project_id}/grants`, `DELETE /projects/{project_id}/grants/{grant_id}` | `project.read` / `project.access.manage` | Access grants; `PUT` replaces the whole list |
-| `GET,POST /projects/{project_id}/agent-keys`, `DELETE .../agent-keys/{key_id}` | `agentkey.manage` | Agent keys with their `scopes` (`scan.submit`, `results.read`, `scans.manage`, `history.write`); the secret is returned once, on creation. The list also has the personal keys that sent scans to the project (`personal: true`), which only their person can revoke |
+| `GET,POST /projects/{project_id}/agent-keys`, `DELETE .../agent-keys/{key_id}` | `agentkey.manage` | Agent keys with their `scopes` (`scan.submit`, `results.read`, `scans.manage`, `history.write`); the secret is returned once, on creation. The list also has the personal keys that sent scans to the project or may change it (`personal: true`), which only their person can revoke |
+| `DELETE /projects/{project_id}/agent-keys/{key_id}/changes` | `agentkey.manage` | Take `project.settings` from a person's key that may change this project. It counts for all their projects; the key goes on working otherwise |
 | `GET /agent/whoami` | agent key | The key's project (or, for a personal key, its `user`), scopes and expiry |
 | `GET,POST /agent/projects` | any key or session / a personal key or session | The projects the caller may work on, each with `org`, `role`, `can_push` and `head` (the short id of the newest scan on `main`). `POST {name, slug?, org_id?}` creates one where the person may: 403 `project_create_not_allowed`, or 422 `org_required` with `orgs` to choose from |
 

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import contextlib
 import json
-from collections.abc import Iterator, Mapping, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from decimal import Decimal
 from pathlib import Path
 from typing import Annotated, Final, Literal
@@ -21,7 +21,7 @@ from stackweight.cli.repo_basics import (
     table,
     users,
 )
-from stackweight.cli.repo_common import connect, opened, snapshots_of
+from stackweight.cli.repo_common import connect, how_to_change, opened, snapshots_of
 from stackweight.history.merge import LOAD, MergeSide, merge_systems
 from stackweight.history.plain import join, money
 from stackweight.repo.errors import EXIT_USAGE, Conflicted, RefNotFound, RepoError
@@ -624,14 +624,16 @@ def tag_cmd(
                 say(line)
 
 
-def _mark_live(session: Session, which: str) -> str:
+def _live[T](change: Callable[[], T]) -> T:
+    """Set or take off the live mark, and say who may when this terminal may not."""
     try:
-        return _set_tag(session, "live", which)
+        return change()
     except Refused as exc:
         if exc.status != _FORBIDDEN:
             raise
-        msg = "this key may not mark what is live"
-        hint = "A maintainer does it in the web app: Mark as live, in the scan's menu."
+        msg = "this terminal may not mark what is live"
+        maintainer = "A maintainer does it in the web app: Mark as live, in the scan's menu."
+        hint = how_to_change(exc, maintainer)
         raise Refused(msg, status=exc.status, problem=exc.problem, hint=hint) from None
 
 
@@ -648,10 +650,11 @@ def live_cmd(
         session = opened(folder)
         refs = session.refs
         if clear:
-            _drop_tag(session, "live")
+            _live(lambda: _drop_tag(session, "live"))
             say("No scan is marked as live now.")
         elif which is not None:
-            say(f"{_mark_live(session, which)} is live now.")
+            marked = _live(lambda: _set_tag(session, "live", which))
+            say(f"{marked} is live now.")
         elif "live" in refs.tags:
             commit = session.store.commit(refs.tags["live"])
             say(f"{title(refs, commit.id)} is live: {commit.message}")

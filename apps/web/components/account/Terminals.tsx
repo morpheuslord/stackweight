@@ -26,7 +26,7 @@ export function Terminals() {
                 <span className="text-caption text-ink-3">
                   Signed in {shortDate(t.created_at)},{" "}
                   {t.last_used_at ? `last used ${ago(t.last_used_at, now())}` : "not used yet"}.
-                  Ends {shortDate(t.expires_at)}.
+                  Ends {shortDate(t.expires_at)}.{t.changes ? " It may change projects." : ""}
                 </span>
               </span>
               <Button

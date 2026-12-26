@@ -6,10 +6,9 @@ import asyncio
 import json
 import re
 import shutil
-from collections.abc import AsyncIterator, Iterator, Mapping
+from collections.abc import AsyncIterator, Iterator
 from dataclasses import dataclass
 from pathlib import Path
-from types import MappingProxyType
 from typing import Any
 
 import keyring
@@ -23,8 +22,6 @@ from server_support.serving import serving
 from typer.testing import CliRunner
 
 from stackweight.cli.app import app as cli
-from stackweight_server.rbac import policy
-from stackweight_server.rbac.permissions import AgentKeyScope, Permission
 
 
 class Memory(KeyringBackend):
@@ -82,7 +79,9 @@ class Laptop:
         await run_jobs(self.repo.app)
         return found
 
-    async def sign_in(self, actor: Any, *args: str, approve: bool = True) -> Result:
+    async def sign_in(
+        self, actor: Any, *args: str, approve: bool = True, changes: bool = False
+    ) -> Result:
         """Run ``login`` while a person types the code it shows into the web app."""
         seen: list[str] = []
 
@@ -95,7 +94,12 @@ class Laptop:
             seen.append(match[1])
             async with client_for(self.repo.app, actor) as http:
                 done = await http.post(
-                    "/api/v1/auth/device/decide", json={"user_code": match[1], "approve": approve}
+                    "/api/v1/auth/device/decide",
+                    json={
+                        "user_code": match[1],
+                        "approve": approve,
+                        "allow_changes": approve and changes,
+                    },
                 )
             assert done.status_code == 204, done.text
 
@@ -195,8 +199,8 @@ async def test_a_refusal_and_a_key_taken_back(laptop: Laptop) -> None:
     assert (await laptop.run("logout")).stdout == f"Signed out of {laptop.url}.\n"
 
 
-async def _two_deployments(laptop: Laptop, actor: Any) -> None:
-    await laptop.sign_in(actor)
+async def _two_deployments(laptop: Laptop, actor: Any, *args: str, **how: Any) -> None:
+    await laptop.sign_in(actor, *args, **how)
     for name in ("infra", "staging"):
         (laptop.folder / name).mkdir()
         (laptop.folder / name / "main.tf").write_text(code(server(name)))
@@ -208,27 +212,18 @@ async def test_what_a_key_may_not_change_is_kept_here(laptop: Laptop) -> None:
     done = await laptop.run("project", "deployment", "staging", "--copy")
     assert done.stdout == "staging is a copy now.\n"
     assert "note: the server was not told" in done.stderr
-    assert "A maintainer can make the same change in the web app" in done.stderr
+    assert "Sign in for it with stackweight login --allow-changes" in done.stderr
     assert 'role = "copy"' in (laptop.folder / ".stackweight" / "project").read_text()
     renamed = await laptop.run("project", "rename", "Shop", ok=False)
     assert renamed.exit_code == 3
+    assert "stackweight login --allow-changes" in renamed.stderr
+    live = await laptop.run("live", "1", ok=False)
+    assert "stackweight login --allow-changes" in live.stderr
     assert 'name = "shop"' in (laptop.folder / ".stackweight" / "project").read_text()
 
 
-@pytest.fixture
-def keys_may_change_settings(monkeypatch: pytest.MonkeyPatch) -> None:
-    """A server whose keys act with a maintainer's right to change the project."""
-    scope = AgentKeyScope.HISTORY_WRITE
-    more: Mapping[AgentKeyScope, frozenset[Permission]] = {
-        **policy.AGENT_KEY_SCOPE_PERMISSIONS,
-        scope: policy.AGENT_KEY_SCOPE_PERMISSIONS[scope] | {Permission.PROJECT_SETTINGS_UPDATE},
-    }
-    monkeypatch.setattr(policy, "AGENT_KEY_SCOPE_PERMISSIONS", MappingProxyType(more))
-
-
-@pytest.mark.usefixtures("keys_may_change_settings")
 async def test_a_project_is_changed_from_the_terminal(laptop: Laptop) -> None:
-    await _two_deployments(laptop, laptop.repo.world.maintainer)
+    await _two_deployments(laptop, laptop.repo.world.maintainer, "--allow-changes", changes=True)
     done = await laptop.run("define", "--copy", "staging")
     assert done.stdout.startswith("staging is a copy: it gets a total of its own.\n")
     assert "The server knows it too." in done.stdout
@@ -250,9 +245,39 @@ async def test_a_project_is_changed_from_the_terminal(laptop: Laptop) -> None:
     assert (await laptop.repo.get(f"/api/v1/projects/{laptop.repo.project.id}"))["name"] == (
         "Photo shop"
     )
+    await laptop.run("project", "deployment", "staging", "--rename", "trial")
+    settings = (await laptop.repo.get("deployments"))["settings"]
+    assert settings["names"] == {"terraform:staging": "trial"}
+    assert (await laptop.run("live", "1")).stdout == "#1 is live now.\n"
+    assert (await laptop.repo.get("tags"))[0]["name"] == "live"
+    await laptop.run("live", "--clear")
+    assert await laptop.repo.get("tags") == []
+    # The log names the person, not only the key.
+    async with client_for(laptop.repo.app, laptop.repo.world.owner) as http:
+        audit = await http.get(f"/api/v1/orgs/{laptop.repo.world.org.id}/audit")
+    changed = {
+        e["action"]: e["actor_email"] for e in audit.json() if e["actor_type"] == "agent_key"
+    }
+    assert changed["project.updated"] == "maintainer@example.com"
+    assert changed["project.deployments.updated"] == "maintainer@example.com"
     shown = (await laptop.run("project", "show")).stdout
     assert shown.startswith("Photo shop\n")
     assert "staging" in shown
+
+
+async def test_changes_have_to_be_allowed_and_the_role_has_to_let_them(laptop: Laptop) -> None:
+    left_empty = await laptop.sign_in(laptop.repo.world.maintainer, "--allow-changes")
+    assert "note: it may not change projects" in left_empty.stderr
+    allowed = await laptop.sign_in(laptop.repo.world.maintainer, "--allow-changes", changes=True)
+    assert "This terminal may change projects, where you may." in allowed.stdout
+    assert "change projects" in (await laptop.run("whoami")).stdout
+    # Signing in again without asking takes the right away with the old key.
+    await laptop.sign_in(laptop.repo.world.maintainer)
+    assert "change projects" not in (await laptop.run("whoami")).stdout
+    both = await laptop.run(
+        "login", laptop.url, "--allow-http", "--key", "--allow-changes", ok=False
+    )
+    assert "can't change projects" in both.stderr
 
 
 async def test_an_earlier_load_comes_back(laptop: Laptop) -> None:

@@ -229,7 +229,9 @@ class ChangeSide(_Model):
     """Share of the resources that have a price, 0 to 1."""
     resources: int
     unpriced: list[str] = []
-    """Labels of what has no price."""
+    """Labels of what has no price, and of what has a part without one."""
+    partly_priced: list[str] = []
+    """Those of ``unpriced`` that have a price for all but a part of what they do."""
     frameworks: list[Framework] = []
 
 

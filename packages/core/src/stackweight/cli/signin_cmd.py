@@ -22,6 +22,7 @@ from stackweight.cli.agent_config import (
 )
 from stackweight.cli.repo_basics import Folder, answering, fail
 from stackweight.cli.signin import (
+    CHANGES,
     SignedIn,
     as_json,
     config_for,
@@ -46,6 +47,7 @@ _MAY: Final = {
     "results.read": "read results",
     "scans.manage": "rename and delete scans",
     "history.write": "change branches and tags",
+    CHANGES: "change projects",
 }
 
 Server = Annotated[
@@ -123,9 +125,11 @@ def _where_to_keep(url: str, given: Path | None) -> str | None:
     raise AgentConfigError(msg)
 
 
-def _with_code(server: SignInServer, url: str, name: str, *, browser: bool) -> tuple[str, KeyOwner]:
+def _with_code(
+    server: SignInServer, url: str, name: str, *, browser: bool, changes: bool
+) -> tuple[str, KeyOwner]:
     """Sign in through the web app and return the key and whose it is."""
-    codes = server.start(name)
+    codes = server.start(name, changes=changes)
     if not _CODE.fullmatch(codes.user_code) or not codes.verify_url.isprintable():
         msg = "the server's answer was not understood"
         raise AgentError(msg)
@@ -134,7 +138,11 @@ def _with_code(server: SignInServer, url: str, name: str, *, browser: bool) -> t
     typer.echo(f"{where}\nType this code there:   {codes.user_code}", err=True)
     issued = server.wait(codes)
     return issued.key, KeyOwner(
-        user=issued.user, key_id=issued.key_id, key_name=name, expires_at=issued.expires_at
+        user=issued.user,
+        key_id=issued.key_id,
+        key_name=name,
+        expires_at=issued.expires_at,
+        scopes=issued.scopes,
     )
 
 
@@ -163,6 +171,14 @@ def login_cmd(
             "--key",
             help="Sign in with a key made in the web app. It is asked for without showing it, or "
             "read from standard input.",
+        ),
+    ] = False,
+    allow_changes: Annotated[
+        bool,
+        typer.Option(
+            "--allow-changes",
+            help="Also ask to change projects from here: their name, settings and deployments, and "
+            "which scan is live. The page has a box for it, and your role has to allow it.",
         ),
     ] = False,
     key_file: Annotated[
@@ -205,6 +221,9 @@ def login_cmd(
     stranger's terminal in. The key it gets is kept in the system's keyring and is never shown.
     """
     with answering():
+        if key and allow_changes:
+            msg = "a key made in the web app can't change projects; leave out --key"
+            raise AgentConfigError(msg)
         chosen = _which(url, folder)
         bundle = str(ca_bundle.absolute()) if ca_bundle else os.environ.get(ENV_CA_BUNDLE)
         config = config_for(chosen, ca_bundle=bundle, allow_http=allow_http)
@@ -216,7 +235,7 @@ def login_cmd(
                 found, owner = (
                     _with_key(server)
                     if key
-                    else _with_code(server, chosen, called, browser=not code)
+                    else _with_code(server, chosen, called, browser=not code, changes=allow_changes)
                 )
                 known = SignedIn(
                     kind="person" if owner.user is not None else "project",
@@ -237,6 +256,19 @@ def login_cmd(
             typer.echo("\nstopped, nobody was signed in", err=True)
             raise typer.Exit(code=130) from None
     typer.echo(f"Signed in as {known.called}." if known.user else _for_project(known))
+    if allow_changes:
+        _tell_changes(allowed=CHANGES in owner.scopes)
+
+
+def _tell_changes(*, allowed: bool) -> None:
+    if allowed:
+        typer.echo("This terminal may change projects, where you may.")
+        return
+    typer.echo(
+        "note: it may not change projects. The box for that was left empty in the browser, or "
+        "your role doesn't allow it.",
+        err=True,
+    )
 
 
 def _for_project(known: SignedIn) -> str:

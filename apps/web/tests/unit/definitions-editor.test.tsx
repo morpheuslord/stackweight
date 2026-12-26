@@ -1,9 +1,13 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { DefinitionsEditor } from "@/components/definitions/DefinitionsEditor";
 import { mockDefinitionSet } from "@/lib/mocks/definitions";
-import { baseline } from "../fixtures";
+import { DefinitionsScreen } from "@/components/definitions/DefinitionsScreen";
+import { previewTrace } from "@/lib/definitions/preview";
+import { parse, readActions } from "@/lib/definitions/yamlDoc";
+import { api } from "@/lib/api/source";
+import { baseline, evaluation as shown } from "../fixtures";
 import { renderWithClient } from "../render";
 
 function setup() {
@@ -19,6 +23,27 @@ function setup() {
   );
 }
 const script = () => screen.getByLabelText<HTMLTextAreaElement>("Definition script, YAML");
+
+describe("definitions without figures yet", () => {
+  it("opens in a project that has no scan", async () => {
+    const real = await api.project("atlas-team", "dating-app");
+    vi.spyOn(api, "project").mockResolvedValue({ ...real, latest_scan: null });
+    renderWithClient(<DefinitionsScreen org="atlas-team" slug="dating-app" />);
+    expect(await screen.findByLabelText("users value")).toBeInTheDocument();
+    expect(screen.getByText(/Nothing has been scanned yet/)).toBeInTheDocument();
+    expect(screen.queryByText("matches nothing in the scan")).not.toBeInTheDocument();
+    vi.restoreAllMocks();
+  });
+
+  it("does not show an action that was never saved as 0 a second", () => {
+    const [action] = readActions(parse(mockDefinitionSet.source_yaml));
+    if (!action) throw new Error("no action");
+    const evaluation = { ...shown, load: { ...shown.load, actions: {}, requests: [] } };
+    const text = previewTrace(action, [], evaluation, new Set()).map((l) => l.text);
+    expect(text.join("\n")).not.toContain("0/s");
+    expect(text.at(-1)).toBe("save it to see how often this happens");
+  });
+});
 
 describe("definitions editor", () => {
   it("form edit keeps a comment in the script", async () => {

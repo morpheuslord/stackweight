@@ -96,9 +96,16 @@ class AgentKeyService:
         )
 
     async def generate_personal(
-        self, user_id: uuid.UUID, name: str, *, expires_in_days: int = DEFAULT_EXPIRY_DAYS
+        self,
+        user_id: uuid.UUID,
+        name: str,
+        *,
+        expires_in_days: int = DEFAULT_EXPIRY_DAYS,
+        changes: bool = False,
     ) -> tuple[str, AgentKey]:
         """Create a key that acts for a person on the projects they may use.
+
+        With ``changes`` it may also change those projects, where the person may.
 
         Returns:
             The plaintext key, which is handed out once and never stored, and the record.
@@ -110,7 +117,7 @@ class AgentKeyService:
             user_id=user_id,
             created_by=user_id,
             expires_in_days=expires_in_days,
-            scopes=PERSONAL_SCOPES,
+            scopes=(*PERSONAL_SCOPES, *((AgentKeyScope.PROJECT_SETTINGS,) if changes else ())),
         )
 
     async def _issue(
@@ -174,6 +181,15 @@ class AgentKeyService:
             .where(AgentKey.id == key.id)
             .values(last_used_at=now, last_used_ip=(ip or None) and ip[:64])
         )
+        return key
+
+    async def forbid_changes(self, key_id: uuid.UUID) -> AgentKey | None:
+        """Take the right to change projects from a key; return it, or ``None`` without one."""
+        key = await self._keys.get(key_id)
+        if key is None or AgentKeyScope.PROJECT_SETTINGS.value not in key.scopes:
+            return None
+        key.scopes = [s for s in key.scopes if s != AgentKeyScope.PROJECT_SETTINGS.value]
+        await self._session.flush()
         return key
 
     async def revoke(self, key_id: uuid.UUID) -> AgentKey | None:

@@ -312,6 +312,7 @@ const toFlow = (f: Schema<"FlowOut">): RequestFlow => ({
   over: f.over,
   notes: f.notes,
   waited_ms: f.waited_ms,
+  answer: f.answer ?? null,
   unpriced: f.unpriced,
 });
 
@@ -476,6 +477,7 @@ export function createHttpHistory(client: JsonClient): HistorySource {
         body: {
           user_code: a.code,
           approve: a.approve,
+          ...(a.changes ? { allow_changes: true } : {}),
           ...(a.totp ? { totp_code: a.totp } : {}),
         },
       });
@@ -489,6 +491,7 @@ export function createHttpHistory(client: JsonClient): HistorySource {
           created_at: k.created_at,
           last_used_at: k.last_used_at,
           expires_at: k.expires_at,
+          changes: k.scopes.includes("project.settings"),
         })),
     disconnect: async (id) => {
       await send("DELETE", `/auth/agent-keys/${enc(id)}`);

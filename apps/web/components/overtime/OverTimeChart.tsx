@@ -1,6 +1,7 @@
 "use client";
 
 import { useId, useMemo, useState } from "react";
+import { between } from "@/components/load/Between";
 import { useWidth } from "@/components/history/useWidth";
 import { ticksFor } from "@/components/compare/DayChart";
 import type { Timeline } from "@/lib/api/types";
@@ -48,8 +49,7 @@ export function OverTimeChart({ t }: { t: Timeline }) {
   const slowest = (i: number) => {
     const top = p95(i);
     const a = t.actions.find((x) => (x.p95_ms[i] ?? 0) === top);
-    const [low, high] = [a?.p95_low_ms?.[i], a?.p95_high_ms?.[i]];
-    return low != null && high != null && high > low ? `${ms(low)} to ${ms(high)}` : ms(top);
+    return between(a?.p95_low_ms?.[i], a?.p95_high_ms?.[i]) ?? ms(top);
   };
   const move = (px: number) => {
     const s = ((px - PAD.left) / Math.max(1, w - PAD.left - PAD.right)) * span;

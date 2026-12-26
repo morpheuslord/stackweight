@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import uuid
-from collections.abc import Collection, Sequence
+from collections.abc import Collection, Iterable, Sequence
 from datetime import datetime
 
 from sqlalchemy import delete, func, select, tuple_, update
@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from stackweight_server.db.models import (
     Branch,
+    DefinitionSetVersion,
     DeploymentSettings,
     HistoryEvent,
     Scan,
@@ -251,6 +252,24 @@ class HistoryRepository:  # pylint: disable=too-many-public-methods  # one per q
         for event in found.scalars():
             out.setdefault(event.scan_id, []).append(event)
         return out
+
+    async def load_keys(self, events: Iterable[HistoryEvent]) -> dict[uuid.UUID, uuid.UUID]:
+        """Return the agent key behind each load version that no person saved, by event id."""
+        versions = {
+            e.id: e.definition_set_version_id
+            for e in events
+            if e.definition_set_version_id is not None
+        }
+        if not versions:
+            return {}
+        version = DefinitionSetVersion
+        found = await self.session.execute(
+            select(version.id, version.created_by_agent_key_id).where(
+                version.id.in_(versions.values()), version.created_by_agent_key_id.is_not(None)
+            )
+        )
+        keys = {i: key for i, key in found.all() if key is not None}
+        return {event: keys[v] for event, v in versions.items() if v in keys}
 
     async def last_event(
         self, scan_id: uuid.UUID, *, until: datetime | None = None

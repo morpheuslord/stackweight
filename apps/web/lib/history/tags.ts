@@ -20,7 +20,7 @@ export function frameworkAndPlace(d: Deployment): string {
   return `${STACK_KIND_LABELS[d.framework]}${place ? ` on ${place}` : ""}`;
 }
 
-/** What a scan did to the deployments: a new one, one gone, or another framework. */
+/** What a scan did to the deployments, by name: a new one, one gone, or another framework. */
 export function deploymentNotes(scan: ScanSummary, parent: ScanSummary | undefined): string[] {
   if (!parent || !scan.deployments.length || !parent.deployments.length) return [];
   const before = new Map(parent.deployments.map((d) => [d.name, d]));
@@ -28,7 +28,7 @@ export function deploymentNotes(scan: ScanSummary, parent: ScanSummary | undefin
   return [
     ...scan.deployments.flatMap((d) => {
       const was = before.get(d.name);
-      if (!was) return [`+ ${frameworkAndPlace(d)}`];
+      if (!was) return [`+ ${d.name}: ${frameworkAndPlace(d)}`];
       return was.framework === d.framework ? [] : [`${d.name}: ${STACK_KIND_LABELS[d.framework]}`];
     }),
     ...parent.deployments.filter((d) => !now.has(d.name)).map((d) => `− ${d.name}`),

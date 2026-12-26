@@ -15,7 +15,8 @@ export function PriceHead({ change, from, to }: { change: Change; from: Side; to
   const scene = change.scenes[0];
   const first = scene?.after.first;
   const pc = (n: number) => `${String(Math.round(n * 100))}%`;
-  const nameless = after.unpriced;
+  const partly = after.partly_priced ?? [];
+  const nameless = after.unpriced.filter((x) => !partly.includes(x));
   return (
     <section className="sheet" data-settle>
       <Verdict
@@ -39,10 +40,22 @@ export function PriceHead({ change, from, to }: { change: Change; from: Side; to
           },
           {
             k: "Still not priced",
-            v: nameless.length ? (
-              <span className="text-warn">{listed(nameless, 2)}</span>
-            ) : (
-              "nothing"
+            v: (
+              <>
+                {nameless.length ? (
+                  <span className="text-warn">{listed(nameless, 2)}</span>
+                ) : (
+                  "nothing"
+                )}
+                {partly.length ? (
+                  <span
+                    className="mt-0.5 block text-caption font-normal text-ink-3"
+                    title={partly.join(", ")}
+                  >
+                    and a part of {listed(partly, 2)}
+                  </span>
+                ) : null}
+              </>
             ),
           },
         ]}

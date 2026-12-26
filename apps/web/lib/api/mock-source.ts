@@ -624,6 +624,11 @@ export const mockSource: ApiSource = {
     keys.splice(1, 0, stored);
     return delay(created);
   },
+  stopAgentChanges: async (_projectId, keyId) => {
+    const k = keys.find((x) => x.id === keyId);
+    if (k) k.scopes = k.scopes.filter((s) => s !== "project.settings");
+    await delay(null);
+  },
   revokeAgentKey: async (_projectId, keyId) => {
     const k = keys.find((x) => x.id === keyId);
     if (k) k.revoked_at = new Date().toISOString();

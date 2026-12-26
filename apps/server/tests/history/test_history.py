@@ -60,6 +60,19 @@ async def test_a_price_pull_that_moves_the_newest_scan_is_an_event(repo: Repo) -
     assert [r["kind"] for r in (await repo.get("history?events=false"))["rows"]] == ["scan"] * 2
 
 
+async def test_a_total_with_a_part_missing_says_so_everywhere(repo: Repo) -> None:
+    """The history and the branches count what their own total leaves out."""
+    await repo.commit(code(server(), server("odd", size="x9.unknown")))
+    await repo.commit(code(server()))
+    page = await repo.get("history")
+    # The made-up prices have none for the data a server sends, so it is never whole.
+    assert [r["scan"]["unpriced"] for r in page["rows"]] == [1, 2]
+    await repo.send("POST", "branches", {"name": "old", "from": "1"})
+    heads = {b["name"]: b["head"]["unpriced"] for b in await repo.get("branches")}
+    assert heads == {"main": 1, "old": 2}
+    assert [s["unpriced"] for s in await repo.get("scans")] == [1, 2]
+
+
 async def _pull(repo: Repo, **hourly: str) -> None:
     changed = {k.replace("_", "."): v for k, v in hourly.items()}
     set_prices(repo.app, {**HOURLY, **changed})
@@ -285,3 +298,14 @@ async def test_a_discount_is_an_event(repo: Repo) -> None:
     row = (await repo.get("history"))["rows"][0]
     assert (row["kind"], row["title"]) == ("settings", "Project settings changed")
     assert Decimal(row["delta_usd"]) == Decimal("-3.65")
+    assert row["detail"] == "AWS discounts and credits -$3.65"
+    assert row["by"] == "maintainer"
+
+
+async def test_a_load_pushed_in_a_build_names_its_key(repo: Repo) -> None:
+    await repo.commit(code(server()), load_yaml=LOAD)
+    await repo.commit(code(server()), load_yaml=BUSIER)
+    async with repo.agent() as http:
+        assert (await http.get(repo.url("history"))).status_code == 200
+    rows = (await repo.get("history"))["rows"]
+    assert {r["by"] for r in rows if r["kind"] == "load"} <= {"ci"}

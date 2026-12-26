@@ -1,9 +1,11 @@
 import { CopyButton } from "@/components/ui/CopyButton";
 import type { CreatedAgentKey } from "@/lib/api/types";
 import { shortDate } from "@/lib/format";
+import { useOrigin } from "@/lib/useOrigin";
 
 /** Shows a new agent key once. The server keeps only its hash, so this is the only chance to copy it. */
 export function NewKeyNotice({ created }: { created: CreatedAgentKey }) {
+  const origin = useOrigin();
   return (
     <div role="status" className="rounded-panel border-2 border-band-low bg-band-low-weak p-4">
       <p className="font-semibold text-ink">Key &ldquo;{created.name}&rdquo; created</p>
@@ -20,9 +22,10 @@ export function NewKeyNotice({ created }: { created: CreatedAgentKey }) {
         <CopyButton text={created.key} label="Copy key" size="sm" />
       </div>
       <p className="mt-2 text-caption text-ink-2">
-        Expires {shortDate(created.expires_at)}. On the machine, run{" "}
-        <code>stackweight agent login --store-key</code> and paste it, or set{" "}
-        <code>STACKWEIGHT_AGENT_KEY</code>.
+        Expires {shortDate(created.expires_at)}. In a build, put it in{" "}
+        <code>STACKWEIGHT_AGENT_KEY</code> and this site&apos;s address in{" "}
+        <code>STACKWEIGHT_AGENT_URL</code>. On a machine, run{" "}
+        <code>stackweight login {origin} --key</code> and paste it.
       </p>
     </div>
   );

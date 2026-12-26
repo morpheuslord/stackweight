@@ -70,3 +70,6 @@ class AgentKeyScope(StrEnum):
     """Rename and delete the project's scans."""
     HISTORY_WRITE = "history.write"
     """Start, merge and close branches, tag scans and bring earlier ones back."""
+    PROJECT_SETTINGS = "project.settings"
+    """Change a project's name, settings, deployments and live mark. Only a personal key can have
+    it, when its person allowed that at the sign-in; their role is checked on every call."""

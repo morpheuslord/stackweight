@@ -5,14 +5,18 @@ from __future__ import annotations
 import asyncio
 import uuid
 from collections.abc import Sequence
+from dataclasses import dataclass
 from datetime import datetime
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Literal
 
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from stackweight.catalog import Catalog
 from stackweight.hiding.stack import without_secrets
-from stackweight.models.parsed_stack import ParsedStack, StackWarning
+from stackweight.history.plain import FRAMEWORK_NAMES
+from stackweight.history.words import join
+from stackweight.models.parsed_stack import Deployment, Framework, ParsedStack, StackWarning
 from stackweight_server.alerts.watch import look_quietly
 from stackweight_server.db.models import DefinitionSetVersion, Project, Scan, ScenarioRecord
 from stackweight_server.db.models.enums import BranchState, ScanStatus
@@ -30,6 +34,36 @@ if TYPE_CHECKING:
 
 BASELINE_NAME = "Baseline"
 MAX_UNKNOWN_TYPE_WARNINGS = 200
+
+type FrameworkRule = Literal["never", "tried", "free"]
+"""Whether a scan may change what a deployment on the first branch is written in: ``never``,
+only to one the project had it in before (``tried``: a merge or a step back that was made on
+somebody's machine arrives as a plain scan), or ``free``."""
+
+
+@dataclass(frozen=True, slots=True)
+class FrameworkChange:
+    """A deployment that is written in another framework than in the scan before."""
+
+    name: str
+    before: Framework
+    after: Framework
+
+
+class FrameworkChanged(Exception):
+    """A scan would change a deployment's framework on the first branch."""
+
+    def __init__(self, changes: Sequence[FrameworkChange], branch: str) -> None:
+        """Say which deployments changed, and what to do."""
+        self.changes = tuple(changes)
+        told = join(
+            f"{c.name} was {FRAMEWORK_NAMES[c.before]} and is {FRAMEWORK_NAMES[c.after]} now"
+            for c in changes
+        )
+        super().__init__(
+            f"{told}. Nothing was saved on {branch}. Start a branch and send it there, so that "
+            "both can be compared first."
+        )
 
 
 def flag_unknown_types(stack: ParsedStack, catalog: Catalog) -> ParsedStack:
@@ -74,6 +108,33 @@ def stack_stats(stack: ParsedStack, size_bytes: int) -> dict[str, int]:
     }
 
 
+async def _check_frameworks(
+    db: AsyncSession, before: Scan, now: Sequence[Deployment], rule: FrameworkRule, branch: str
+) -> None:
+    """Refuse a deployment that changed its framework, unless ``rule`` lets it.
+
+    Raises:
+        FrameworkChanged: One did.
+    """
+    found = (before.system or {}).get("deployments") or []
+    then = {d.get("name"): d.get("framework") for d in found if isinstance(d, dict)}
+    changes = []
+    for d in now:
+        was = then.get(d.name)
+        if was is None or was == d.framework:
+            continue
+        if rule == "tried":
+            same = {"deployments": [{"name": d.name, "framework": d.framework}]}
+            tried = select(Scan.id).where(
+                Scan.project_id == before.project_id, Scan.system.contains(same)
+            )
+            if await db.scalar(tried.limit(1)) is not None:
+                continue
+        changes.append(FrameworkChange(d.name, was, d.framework))
+    if changes:
+        raise FrameworkChanged(changes, branch)
+
+
 async def accept_stack(
     db: AsyncSession,
     scan: Scan,
@@ -82,6 +143,7 @@ async def accept_stack(
     parents: Sequence[uuid.UUID] | None = None,
     load_version: DefinitionSetVersion | None = None,
     at: datetime | None = None,
+    frameworks: FrameworkRule = "free",
 ) -> ScenarioRecord:
     """Store a scan's stack, put it on its branch and create its baseline scenario.
 
@@ -96,9 +158,13 @@ async def accept_stack(
         load_version: The load version it was pushed with. When not given, the newest of its
             branch, or else the project's.
         at: The time that goes into its content id; when the scan was made when not given.
+        frameworks: Whether it may change a deployment's framework on the first branch.
 
     Returns:
         The baseline scenario.
+
+    Raises:
+        FrameworkChanged: ``frameworks`` does not let it.
     """
     # An older agent does not hide secrets, and a restored scan may be from before that.
     stack = await asyncio.to_thread(without_secrets, stack)
@@ -122,6 +188,9 @@ async def accept_stack(
         load_version = await DefinitionRepository(db).latest_on_branch(project.id, branch.id)
     definitions = load_version or await definition_version(db, project, None)
     before = await history.scans(parents)
+    first = before.get(parents[0]) if parents else None
+    if frameworks != "free" and branch is not None and branch.protected and first is not None:
+        await _check_frameworks(db, first, engine.deployments(stack), frameworks, branch.name)
     scan.content_id = await asyncio.to_thread(
         engine.content_id,
         stack,

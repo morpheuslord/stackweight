@@ -155,6 +155,7 @@ def _renamed_state(state: State, names: Mapping[str, str]) -> State:
         costs={rename(a): v for a, v in state.costs.items()},
         lines={(rename(a), c): v for (a, c), v in state.lines.items()},
         unpriced={rename(a): v for a, v in state.unpriced.items()},
+        partly=frozenset(rename(a) for a in state.partly),
         limits={
             (rename(a), limit): v.model_copy(update={"address": rename(a)})
             for (a, limit), v in state.limits.items()
@@ -648,6 +649,7 @@ def _side(state: State, stack: ParsedStack) -> ChangeSide:
         coverage=state.coverage,
         resources=sum(r.mode == "managed" for r in live.resources),
         unpriced=[labels.get(a, a) for a in sorted(state.unpriced)],
+        partly_priced=[labels.get(a, a) for a in sorted(state.partly)],
         frameworks=frameworks,
     )
 

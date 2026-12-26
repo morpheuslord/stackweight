@@ -311,7 +311,8 @@ export interface paths {
          * Start single sign-on
          * @description Redirect to the identity provider with state, nonce and a PKCE challenge.
          *
-         *     ``?remember=true`` asks for a "Keep me signed in" session once the sign-in finishes.
+         *     ``?remember=true`` asks for a "Keep me signed in" session once the sign-in finishes. When
+         *     the provider cannot be reached, the browser goes back to the sign-in page, which says so.
          */
         get: operations["login_api_v1_auth_oidc_login_get"];
         put?: never;
@@ -455,7 +456,8 @@ export interface paths {
          * Read the audit log
          * @description Return audit events, newest first, filtered by actor, action, target and time.
          *
-         *     ``action_prefix`` matches a family such as ``invite.``. ``after`` and ``before`` bound
+         *     ``action_prefix`` matches a family such as ``invite.``, or several with commas between them.
+         *     What a personal key did names its person. ``after`` and ``before`` bound
          *     the time. For the next page, pass the last event's ``at`` as ``before`` and its ``id``
          *     as ``before_id``.
          */
@@ -795,6 +797,29 @@ export interface paths {
          * @description Revoke a key; requests with it fail from now on.
          */
         delete: operations["revoke_key_api_v1_projects__project_id__agent_keys__key_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/agent-keys/{key_id}/changes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Stop a terminal from changing projects
+         * @description Take ``project.settings`` from a person's key; it goes on sending and reading scans.
+         *
+         *     Needs ``agentkey.manage`` on a project the key could change. It counts for every project of
+         *     that person, who can allow it again by signing in again.
+         */
+        delete: operations["forbid_changes_api_v1_projects__project_id__agent_keys__key_id__changes_delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -2896,7 +2921,7 @@ export interface components {
          * @description What an agent key may do on its own project, chosen when the key is made.
          * @enum {string}
          */
-        AgentKeyScope: "scan.submit" | "results.read" | "scans.manage" | "history.write";
+        AgentKeyScope: "scan.submit" | "results.read" | "scans.manage" | "history.write" | "project.settings";
         /**
          * AgentProjectIn
          * @description A new project. ``org_id`` may be left out when there is only one organisation.
@@ -3821,6 +3846,11 @@ export interface components {
              */
             unpriced: string[];
             /**
+             * Partly Priced
+             * @default []
+             */
+            partly_priced: string[];
+            /**
              * Frameworks
              * @default []
              */
@@ -4671,6 +4701,16 @@ export interface components {
             expires_at: string;
             /** Needs Totp */
             needs_totp: boolean;
+            /**
+             * Asks Changes
+             * @default false
+             */
+            asks_changes: boolean;
+            /**
+             * May Change
+             * @default false
+             */
+            may_change: boolean;
         };
         /**
          * DeviceCodeIn
@@ -4696,6 +4736,11 @@ export interface components {
              * @default 90
              */
             expires_in_days: number;
+            /**
+             * Allow Changes
+             * @default false
+             */
+            allow_changes: boolean;
         };
         /**
          * DeviceIn
@@ -4704,6 +4749,11 @@ export interface components {
         DeviceIn: {
             /** Client Name */
             client_name: string;
+            /**
+             * Allow Changes
+             * @default false
+             */
+            allow_changes: boolean;
         };
         /**
          * DeviceOut
@@ -5490,6 +5540,7 @@ export interface components {
             calls_per_s: number;
             /** Waited Ms */
             waited_ms: number | null;
+            answer?: components["schemas"]["ActionLatency"] | null;
             /** Over */
             over: string[];
             /** Unpriced */
@@ -8290,8 +8341,15 @@ export interface components {
             base_framework: components["schemas"]["Framework"] | null;
             /** Total Usd */
             total_usd: string | null;
+            /**
+             * Unpriced
+             * @default 0
+             */
+            unpriced: number;
             /** Holds Users */
             holds_users: number | null;
+            /** Needs Users */
+            needs_users?: number | null;
             counts: components["schemas"]["ScanCounts"];
         };
         /**
@@ -12284,6 +12342,63 @@ export interface operations {
         };
     };
     revoke_key_api_v1_projects__project_id__agent_keys__key_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+                key_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not signed in, or the credentials are not valid */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Signed in, but not allowed to do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The object does not exist or you cannot see it */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    forbid_changes_api_v1_projects__project_id__agent_keys__key_id__changes_delete: {
         parameters: {
             query?: never;
             header?: never;

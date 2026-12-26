@@ -25,9 +25,11 @@ from stackweight.history.words import labels_of
 from stackweight.load.definitions import CompiledDefinitions
 from stackweight.load.drivers import LoadInputs
 from stackweight.load.engine import LoadResult
+from stackweight.load.requests import RequestTrace
 from stackweight.models.parsed_stack import ParsedStack
 from stackweight.models.resource import ProviderName, Resource
 from stackweight.scenario.evaluator import Evaluation
+from stackweight.timeline.steady import ActionLatency
 
 __all__ = ["MOST_HOPS", "Flow", "FlowHop", "FlowInput", "flow", "title_of"]
 
@@ -111,6 +113,8 @@ class Flow(_Model):
         total_usd: What the hops cost together.
         calls_per_s: Everything it sets off together, a second, at the peak.
         waited_ms: How long whoever started it waits, when nothing queues.
+        answer: How long its answers take at the peak, queues included; None when nobody waits, and
+            at another rate than the definition's.
         over: Ids of the hops over their limit, the fullest first.
         unpriced: Labels of what has a part with no known price.
         notes: What to know about the figures.
@@ -126,6 +130,7 @@ class Flow(_Model):
     total_usd: Money
     calls_per_s: float
     waited_ms: float | None = None
+    answer: ActionLatency | None = None
     over: list[str] = []
     unpriced: list[str] = []
     notes: list[str] = []
@@ -235,10 +240,18 @@ def flow(
         total_usd=sum((h.usd for h in hops if h.usd is not None), Decimal(0)),
         calls_per_s=sum(h.per_s for h in hops if h.kind == "resource"),
         waited_ms=request.handler_ms if request is not None and not request.inside else None,
+        answer=_answer(load, chosen, request) if scale == 1 else None,
         over=[h.id for h in ranked],
         unpriced=sorted({label_for(a, labels) for a in used & unpriced}),
         notes=notes,
     )
+
+
+def _answer(load: LoadResult, action: str, request: RequestTrace | None) -> ActionLatency | None:
+    if any(h.target == action for h in load.handoffs) or (request is not None and request.inside):
+        return None
+    found = (one for one in load.latency if one.action == action and one.load == "peak")
+    return next(found, None)
 
 
 def _first(load: LoadResult, names: Sequence[str], walker: Walker) -> str | None:

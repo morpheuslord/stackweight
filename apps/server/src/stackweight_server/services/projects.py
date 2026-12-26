@@ -5,12 +5,13 @@ from __future__ import annotations
 import asyncio
 import uuid
 from collections.abc import Iterable
-from typing import Any, Final
+from typing import Any
 
 from pydantic import ValidationError
 from sqlalchemy.exc import IntegrityError
 
 from stackweight_server.auth.agent_keys import AgentKeyService
+from stackweight_server.auth.principal import Principal
 from stackweight_server.db.models import AgentKey, Project, ProjectGrant
 from stackweight_server.ingest.bodies import remove_quietly
 from stackweight_server.jobs.runtime import upload_path
@@ -20,7 +21,7 @@ from stackweight_server.problems import (
     NotFoundProblem,
     UnprocessableProblem,
 )
-from stackweight_server.project_settings import ProjectSettings
+from stackweight_server.project_settings import NOT_PRICED, ProjectSettings
 from stackweight_server.rbac.authorizer import ProjectAccess
 from stackweight_server.rbac.permissions import (
     AgentKeyScope,
@@ -39,8 +40,6 @@ from stackweight_server.repositories.projects import (
 from stackweight_server.repositories.summaries import BaselineSummary, SummaryRepository
 from stackweight_server.services.context import ServiceContext
 
-_NOT_PRICED: Final = frozenset({"retain_uploads", "accept_agent_code", "display_currency"})
-"""Settings that change no estimate; any other has the newest scans worked out again."""
 _SLUG_TAKEN = "A project with that slug already exists in this organisation."
 
 
@@ -165,7 +164,7 @@ class ProjectService:
             data={"changed": changed},
         )
         await self.ctx.commit()
-        if settings and settings.keys() - _NOT_PRICED:
+        if settings and settings.keys() - NOT_PRICED:
             await asyncio.to_thread(self.ctx.services.jobs.refresh_project, project.id)
         return project
 
@@ -257,10 +256,47 @@ class ProjectService:
     async def list_keys(self, project_id: uuid.UUID) -> list[AgentKey]:
         """Return the keys that send scans to a project, without any secret.
 
-        The personal keys that did so are listed too, so nothing that sends is hidden.
+        The personal keys that did so are listed too, and those that may change the project, so
+        nothing that sends or changes is hidden.
         """
-        await self.require(project_id, Permission.AGENTKEY_MANAGE)
-        return await AgentKeyRepository(self.ctx.db).list_for_project(project_id)
+        project = await self.require(project_id, Permission.AGENTKEY_MANAGE)
+        listed = await AgentKeyRepository(self.ctx.db).list_for_project(project_id)
+        known = {k.id for k in listed}
+        return [*listed, *(k for k in await self._changers(project) if k.id not in known)]
+
+    async def _changers(self, project: Project) -> list[AgentKey]:
+        """Return the personal keys that may change a project now, under their person's role."""
+        keys = await AgentKeyRepository(self.ctx.db).with_scope(
+            project.org_id, AgentKeyScope.PROJECT_SETTINGS
+        )
+        out = []
+        for key in keys:
+            who = Principal.for_agent_key(key.id, None, key.scopes, on_behalf_of=key.user_id)
+            allowed = await self.ctx.authorizer.project_permissions(who, project.id)
+            if Permission.PROJECT_SETTINGS_UPDATE in allowed:
+                out.append(key)
+        return out
+
+    async def forbid_changes(self, project_id: uuid.UUID, key_id: uuid.UUID) -> None:
+        """Take the right to change projects from a person's key that has it here.
+
+        Raises:
+            NotFoundProblem: No such key may change this project.
+        """
+        project = await self.require(project_id, Permission.AGENTKEY_MANAGE)
+        if key_id not in {k.id for k in await self._changers(project)}:
+            raise NotFoundProblem("No such key may change this project.")
+        key = await AgentKeyService(self.ctx.db).forbid_changes(key_id)
+        if key is None:  # pragma: no cover - listed just above
+            raise NotFoundProblem("No such key may change this project.")
+        await self.ctx.audit(
+            "agent_key.changes_revoked",
+            "agent_key",
+            key.id,
+            org_id=project.org_id,
+            data={"name": key.name, "prefix": key.prefix, "person": str(key.user_id)},
+        )
+        await self.ctx.commit()
 
     async def create_key(
         self,

@@ -25,12 +25,15 @@ from stackweight_server.db.models import (
     ProjectGrant,
     User,
 )
-from stackweight_server.rbac.permissions import OrgRole
+from stackweight_server.rbac.permissions import OrgRole, ProjectRole
 from stackweight_server.services.device import LETTERS
 
 
-async def _start(http: AsyncClient, name: str = "laptop") -> dict[str, Any]:
-    response = await http.post("/api/v1/auth/device", json={"client_name": name})
+async def _start(
+    http: AsyncClient, name: str = "laptop", *, changes: bool = False
+) -> dict[str, Any]:
+    body_in = {"client_name": name, "allow_changes": changes}
+    response = await http.post("/api/v1/auth/device", json=body_in)
     assert response.status_code == 201, response.text
     body: dict[str, Any] = response.json()
     return body
@@ -47,10 +50,13 @@ async def _decide(app: FastAPI, actor: Actor | None, code_: str, **more: Any) ->
         )
 
 
-async def _signed_in(app: FastAPI, actor: Actor | None, name: str = "laptop") -> dict[str, Any]:
+async def _signed_in(
+    app: FastAPI, actor: Actor | None, name: str = "laptop", *, changes: bool = False
+) -> dict[str, Any]:
     async with client_for(app) as machine:
-        codes = await _start(machine, name)
-        assert (await _decide(app, actor, codes["user_code"])).status_code == 204
+        codes = await _start(machine, name, changes=changes)
+        done = await _decide(app, actor, codes["user_code"], allow_changes=changes)
+        assert done.status_code == 204, done.text
         answer = await _ask(machine, codes)
     assert answer.status_code == 200, answer.text
     body: dict[str, Any] = answer.json()
@@ -332,6 +338,91 @@ async def test_maintainers_see_the_personal_keys_that_push(repo: Repo) -> None:
         assert [k["name"] for k in (await http.get(path)).json()] == ["ci", "laptop"]
         refused = await http.delete(f"{path}/{issued['key_id']}")
         assert (refused.status_code, refused.json()["code"]) == (403, "personal_key")
+
+
+async def test_a_terminal_may_change_projects_once_its_person_said_so(repo: Repo) -> None:
+    """The right is asked for, allowed, checked against today's role, listed and taken back."""
+    app, maintainer = repo.app, repo.world.maintainer
+    assert maintainer is not None
+    await repo.commit(code(server()))
+    async with client_for(app) as machine, client_for(app, maintainer) as person:
+        plain = await _start(machine)
+        look = await person.post(
+            "/api/v1/auth/device/lookup", json={"user_code": plain["user_code"]}
+        )
+        assert (look.json()["asks_changes"], look.json()["may_change"]) == (False, False)
+        unasked = await _decide(app, maintainer, plain["user_code"], allow_changes=True)
+        assert (unasked.status_code, unasked.json()["code"]) == (422, "changes_not_asked")
+        asking = await _start(machine, changes=True)
+        look = await person.post(
+            "/api/v1/auth/device/lookup", json={"user_code": asking["user_code"]}
+        )
+        assert (look.json()["asks_changes"], look.json()["may_change"]) == (True, True)
+    async with client_for(app, repo.world.editor) as person:
+        look = await person.post(
+            "/api/v1/auth/device/lookup", json={"user_code": asking["user_code"]}
+        )
+        assert (look.json()["asks_changes"], look.json()["may_change"]) == (True, False)
+    refused = await _decide(app, repo.world.editor, asking["user_code"], allow_changes=True)
+    assert (refused.status_code, refused.json()["code"]) == (403, "changes_not_allowed")
+
+    issued = await _signed_in(app, maintainer, "desk", changes=True)
+    assert "project.settings" in issued["scopes"]
+    project = f"/api/v1/projects/{repo.project.id}"
+    async with bearer(app, issued["key"]) as http:
+        assert (await http.patch(project, json={"name": "Photo shop"})).status_code == 200
+        assert (await http.put(repo.url("tags/live"), json={"scan": "main"})).status_code == 200
+        # Nothing else comes with it.
+        assert (await http.delete(project)).status_code == 403
+        assert (await http.put(repo.url("grants"), json=[])).status_code == 403
+        assert (await http.get(repo.url("agent-keys"))).status_code == 403
+        # Alerts send to addresses outside, so a key can't say where to.
+        hook = {"kind": "webhook", "name": "Ops", "url": "https://hooks.example.com/a"}
+        added = await http.post(repo.url("alerts/channels"), json=hook)
+        assert (added.status_code, added.json()["code"]) == (403, "agent_key_not_allowed")
+        # What the person may not do any more, the terminal may not either.
+        await _role(repo, maintainer, ProjectRole.EDITOR)
+        demoted = await http.patch(project, json={"name": "x"})
+        assert demoted.status_code == 403
+        assert demoted.json().get("code") != "agent_key_scope_missing"
+        async with client_for(app, repo.world.admin) as admin:
+            assert issued["key_id"] not in {
+                k["id"] for k in (await admin.get(repo.url("agent-keys"))).json()
+            }
+        await _role(repo, maintainer, ProjectRole.MAINTAINER)
+        assert (await http.patch(project, json={"name": "Shop"})).status_code == 200
+        url = f"{repo.url('agent-keys')}/{issued['key_id']}/changes"
+        async with client_for(app, repo.world.editor) as editor:
+            assert (await editor.delete(url)).status_code == 403
+        async with client_for(app, repo.world.admin) as admin:
+            (listed,) = [
+                k for k in (await admin.get(repo.url("agent-keys"))).json() if k["personal"]
+            ]
+            assert (listed["id"], "project.settings" in listed["scopes"]) == (
+                issued["key_id"],
+                True,
+            )
+            assert (await admin.delete(url)).status_code == 204
+            assert (await admin.delete(url)).status_code == 404
+        stopped = await http.patch(project, json={"name": "x"})
+        assert (stopped.status_code, stopped.json()["code"]) == (403, "agent_key_scope_missing")
+        assert (await http.get(repo.url("history"))).status_code == 200
+
+
+async def test_a_projects_key_never_changes_the_project(repo: Repo) -> None:
+    body = {"name": "ci-2", "scopes": ["scan.submit", "project.settings"]}
+    async with client_for(repo.app, repo.world.maintainer) as http:
+        refused = await http.post(repo.url("agent-keys"), json=body)
+    assert refused.status_code == 422
+    assert "stackweight login --allow-changes" in refused.text
+
+
+async def _role(repo: Repo, actor: Actor, role: ProjectRole) -> None:
+    async with services(repo.app).sessionmaker() as db:
+        await db.execute(
+            update(ProjectGrant).where(ProjectGrant.subject_id == actor.user.id).values(role=role)
+        )
+        await db.commit()
 
 
 async def test_projects_from_the_agent(repo: Repo) -> None:

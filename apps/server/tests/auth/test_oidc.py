@@ -3,6 +3,7 @@ from datetime import UTC, datetime
 from typing import Any
 from urllib.parse import parse_qs, urlparse
 
+import httpx
 import pyotp
 from fastapi import FastAPI
 from httpx import AsyncClient
@@ -50,6 +51,20 @@ async def test_oidc_login_redirect_uses_pkce_state_and_nonce(oidc_app: FastAPI) 
 async def test_oidc_not_configured_is_404(client: AsyncClient) -> None:
     assert (await client.get("/api/v1/auth/oidc/login")).status_code == 404
     assert (await client.get(CALLBACK, params={"code": "x", "state": "y"})).status_code == 404
+
+
+async def test_a_provider_that_is_away_leads_back_to_the_sign_in_page(oidc_app: FastAPI) -> None:
+    oidc = services(oidc_app).oidc
+    assert oidc is not None
+
+    def refuse(request: httpx.Request) -> httpx.Response:
+        raise httpx.ConnectError("no route", request=request)
+
+    oidc._http = httpx.AsyncClient(transport=httpx.MockTransport(refuse))
+    async with client_for(oidc_app) as http:
+        response = await http.get("/api/v1/auth/oidc/login")
+    assert _error(response) == "provider_error"
+    assert response.headers["location"].startswith("https://sw.test/sign-in?")
 
 
 async def test_oidc_links_existing_identity(

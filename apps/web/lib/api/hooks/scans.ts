@@ -9,12 +9,17 @@ export function useGraph(scanId: string) {
   return useQuery({
     queryKey: qk.graph(scanId),
     queryFn: () => api.graph(scanId),
+    enabled: scanId !== "",
     staleTime: Infinity,
   });
 }
 
 export function useScenarios(scanId: string) {
-  return useQuery({ queryKey: qk.scenarios(scanId), queryFn: () => api.scenarios(scanId) });
+  return useQuery({
+    queryKey: qk.scenarios(scanId),
+    queryFn: () => api.scenarios(scanId),
+    enabled: scanId !== "",
+  });
 }
 
 /**

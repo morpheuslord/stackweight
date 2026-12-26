@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import select, tuple_
+from sqlalchemy import or_, select, tuple_
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from stackweight_server.db.models import AuditEvent, User
@@ -93,9 +93,10 @@ class AuditRepository:
         if where.action is not None:
             query = query.where(AuditEvent.action == where.action)
         if where.action_prefix is not None:
-            escaped = where.action_prefix.replace("\\", "\\\\").replace("%", "\\%")
-            escaped = escaped.replace("_", "\\_")
-            query = query.where(AuditEvent.action.like(escaped + "%", escape="\\"))
+            families = [p for p in where.action_prefix.split(",") if p]
+            query = query.where(
+                or_(*(AuditEvent.action.startswith(p, autoescape=True) for p in families))
+            )
         if where.target_type is not None:
             query = query.where(AuditEvent.target_type == where.target_type)
         if where.target_id is not None:
@@ -106,6 +107,9 @@ class AuditRepository:
             query = query.where(
                 tuple_(AuditEvent.at, AuditEvent.id) < tuple_(where.before, where.before_id)
             )
+        elif where.before_id is not None:
+            last = select(AuditEvent.at, AuditEvent.id).where(AuditEvent.id == where.before_id)
+            query = query.where(tuple_(AuditEvent.at, AuditEvent.id) < last.scalar_subquery())
         elif where.before is not None:
             query = query.where(AuditEvent.at < where.before)
         query = query.order_by(AuditEvent.at.desc(), AuditEvent.id.desc()).limit(
@@ -124,12 +128,20 @@ class AuditRepository:
         return list((await self.session.execute(query)).scalars())
 
     async def actors(self, events: list[AuditEvent]) -> dict[uuid.UUID, User]:
-        """Return the users who acted in ``events``, by id, in one query."""
-        ids = {e.actor_id for e in events if e.actor_id is not None}
-        if not ids:
+        """Return the people who acted in ``events``, by the actor's id, in one query.
+
+        What a personal key did was done by its person, so its id leads to them.
+        """
+        who: dict[uuid.UUID, uuid.UUID] = {}
+        for event in events:
+            behind = (event.data or {}).get("on_behalf_of")
+            if event.actor_id is not None:
+                who[event.actor_id] = uuid.UUID(behind) if behind else event.actor_id
+        if not who:
             return {}
-        result = await self.session.execute(select(User).where(User.id.in_(ids)))
-        return {u.id: u for u in result.scalars()}
+        result = await self.session.execute(select(User).where(User.id.in_(who.values())))
+        users = {u.id: u for u in result.scalars()}
+        return {actor: users[person] for actor, person in who.items() if person in users}
 
 
 @dataclass(frozen=True, slots=True)
@@ -140,7 +152,8 @@ class AuditFilter:
         org_id: The organisation, or ``None`` for instance events.
         actor_id: Only events by this actor.
         action: Only this exact action.
-        action_prefix: Only actions starting with this text, such as ``invite.``.
+        action_prefix: Only actions starting with this text, such as ``invite.``, or with one of
+            several with commas between them.
         target_type: Only events on this kind of object.
         target_id: Only events on this object.
         after: Only events at or after this time.

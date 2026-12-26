@@ -1,4 +1,4 @@
-/** Display formatting. Currency is USD until the organisation's display currency is wired. */
+/** Display formatting. Amounts are US dollars; `inCurrency` is for the one beside a total. */
 
 const whole = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
 const two = new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -6,6 +6,20 @@ const two = new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFr
 export function money(n: number | null | undefined, opts: { cents?: boolean } = {}): string {
   if (n === null || n === undefined || Number.isNaN(n)) return "unknown";
   return `$${opts.cents ? two.format(n) : whole.format(Math.round(n))}`;
+}
+
+/** An amount already converted to another currency, whole, such as "₹108,000". */
+export function inCurrency(n: number, code: string): string {
+  try {
+    return new Intl.NumberFormat("en-US", {
+      style: "currency",
+      currency: code,
+      maximumFractionDigits: 0,
+    }).format(n);
+  } catch {
+    // Not a code the browser takes: the server checks its form only.
+    return `${code} ${whole.format(Math.round(n))}`;
+  }
 }
 
 /**

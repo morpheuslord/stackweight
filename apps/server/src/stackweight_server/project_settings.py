@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import uuid
 from decimal import Decimal
-from typing import Annotated, Any, Literal
+from typing import Annotated, Any, Final, Literal
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field
 
@@ -20,6 +20,9 @@ Credit = Annotated[Decimal, Field(ge=0, le=10_000_000)]
 """US dollars a month."""
 Region = Annotated[str, Field(pattern=r"^[a-z][a-z0-9-]{1,39}$")]
 """A provider region name as the provider writes it: ``ap-south-1``, ``asia-south1``."""
+
+NOT_PRICED: Final = frozenset({"retain_uploads", "accept_agent_code", "display_currency"})
+"""Settings that change no estimate; any other has the newest scans worked out again."""
 
 #: Currencies a project can show figures in. Prices are in US dollars and the server has no
 #: exchange rate source, so only US dollars for now.

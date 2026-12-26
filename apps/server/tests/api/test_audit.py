@@ -4,6 +4,7 @@ from fastapi import FastAPI
 from server_support.actors import client_for, make_actor, services
 from server_support.world import build_world
 
+from stackweight_server.audit.service import AuditService
 from stackweight_server.db.models import AuditEvent
 from stackweight_server.db.models.enums import ActorType
 
@@ -93,5 +94,18 @@ async def test_instance_audit_log(app: FastAPI) -> None:
     assert [e["action"] for e in events.json()] == ["instance.user.disabled"]
     assert events.json()[0]["actor_email"] == "root@example.com"
     assert len(filtered.json()) == 1
+    async with services(app).sessionmaker() as db:
+        told = ("user.password_changed", "password_reset.requested", "instance.mail.tested")
+        for action in told:
+            await AuditService(db).record(None, action, "user", world.member.id, org_id=None)
+        await db.commit()
+    async with client_for(app, root) as http:
+        families = {"action_prefix": "user.,password_reset.,device."}
+        signs = await http.get("/api/v1/admin/audit", params=families)
+        first = (await http.get("/api/v1/admin/audit", params={"limit": 1})).json()
+        after = await http.get("/api/v1/admin/audit", params={"before_id": first[0]["id"]})
+    assert {e["action"] for e in signs.json()} == set(told[:2])
+    assert first[0]["id"] not in {e["id"] for e in after.json()}
+    assert len(after.json()) == 3
     async with client_for(app, world.owner) as http:
         assert (await http.get("/api/v1/admin/audit")).status_code == 403

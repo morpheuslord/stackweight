@@ -421,10 +421,10 @@ describe("deployments of a scan", () => {
         ...(mockScans.find((s) => s.number === n) as ScanSummary),
         deployments: deploymentsOf(n),
       }) satisfies ScanSummary;
-    expect(deploymentNotes(at(21), at(20))).toEqual(["+ Kubernetes on GKE"]);
+    expect(deploymentNotes(at(21), at(20))).toEqual(["+ feed: Kubernetes on GKE"]);
     expect(deploymentNotes(at(20), at(19))).toEqual([
-      "+ Bicep on Azure",
-      "+ CloudFormation on AWS",
+      "+ photos: Bicep on Azure",
+      "+ reports: CloudFormation on AWS",
     ]);
     expect(deploymentNotes(at(22), at(21))).toEqual(["base: CDK"]);
     expect(deploymentNotes(at(21), at(21))).toEqual([]);

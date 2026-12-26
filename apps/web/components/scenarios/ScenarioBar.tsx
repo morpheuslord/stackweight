@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowUpDown, Download, MoreHorizontal, Save, Trash2 } from "lucide-react";
+import { ArrowUpDown, Download, MoreHorizontal, Pencil, Save, Trash2 } from "lucide-react";
 import type { ReactNode } from "react";
 import { BandSwatch } from "@/components/ui/BandSwatch";
 import { Button } from "@/components/ui/Button";
@@ -19,7 +19,7 @@ import { RangeRule } from "@/components/ui/RangeRule";
 import { Ring } from "@/components/ui/Ring";
 import type { Bottleneck, Evaluation, GraphView, Scenario } from "@/lib/api/types";
 import { cn } from "@/lib/cn";
-import { costTotal, count, percent } from "@/lib/format";
+import { costTotal, count, inCurrency, percent } from "@/lib/format";
 import { bandOf } from "@/lib/lenses/bands";
 import { percentDone, type CalcProgress } from "@/lib/progress";
 
@@ -49,6 +49,7 @@ interface ScenarioBarProps {
   exporting?: boolean;
   onSave?: () => void;
   onDelete?: () => void;
+  onRename?: () => void;
   onExport?: (format: "csv" | "json") => void;
 }
 
@@ -114,6 +115,15 @@ export function ScenarioBar(p: ScenarioBarProps) {
             {total ? total.text : "…"}
             {total && total.text !== "Unknown" ? <small>/mo</small> : null}
           </span>
+          {est?.display && total?.text !== "Unknown" ? (
+            <span
+              className="block text-caption text-ink-2"
+              data-testid="monthly-display"
+              title={est.display.note}
+            >
+              {inCurrency(est.display.total, est.display.code)} at {est.display.rate}
+            </span>
+          ) : null}
           {total?.note ? (
             <span className="badge warn dashed mt-0.5" data-testid="monthly-note">
               {total.note}
@@ -227,6 +237,11 @@ export function ScenarioBar(p: ScenarioBarProps) {
           >
             <Save aria-hidden size={14} />
             Save as scenario
+          </Button>
+        ) : null}
+        {p.canSave && !p.isBaseline && p.onRename ? (
+          <Button variant="ghost" icon onClick={p.onRename} aria-label="Rename scenario">
+            <Pencil aria-hidden size={14} />
           </Button>
         ) : null}
         {p.canSave && !p.isBaseline && p.onDelete ? (

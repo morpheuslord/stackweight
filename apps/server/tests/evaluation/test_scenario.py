@@ -6,9 +6,12 @@ from pathlib import Path
 from server_support.scans import parsed_stack
 
 from stackweight.estimate.adjustments import PricingAdjustments
+from stackweight.kubernetes.chosen import Description, describe_choice
 from stackweight.models.graph import Edge, EdgeKind
 from stackweight.models.parsed_stack import ParsedStack, StackWarning, UnknownRecord
 from stackweight.models.values import Source
+from stackweight.parsers.base import ParseOptions
+from stackweight.parsers.registry import parse_stack
 from stackweight.scenario.apply import apply_scenario
 from stackweight_server.evaluation.evaluator import input_hash, known_types, mark_unknown_types
 from stackweight_server.evaluation.scenario import (
@@ -70,6 +73,30 @@ def test_apply_changes_in_order(tmp_path: Path) -> None:
         if e.source.startswith("aws_instance.web") and e.target == "aws_subnet.a"
     ]
     assert sorted(e.source for e in web_edges) == ["aws_instance.web[0]", "aws_instance.web[1]"]
+
+
+def test_a_described_cluster_is_told_its_region(tmp_path: Path) -> None:
+    """Manifests alone name no cluster; three fills are enough to price its nodes."""
+    (tmp_path / "web.yaml").write_text(
+        "apiVersion: apps/v1\nkind: Deployment\nmetadata: {name: web}\nspec:\n  replicas: 2\n"
+        "  selector: {matchLabels: {app: web}}\n  template:\n    metadata: {labels: {app: web}}\n"
+        "    spec: {containers: [{name: web, image: 'web:1',"
+        " resources: {requests: {cpu: 250m, memory: 256Mi}}}]}\n"
+    )
+    stack = parse_stack(tmp_path, ParseOptions())
+    (cluster,) = {u.address for u in stack.unknowns if u.attribute == "node_type"}
+    assert cluster is not None
+    fills = {"cloud": "aws", "node_type": "m7i.large", "region": "ap-south-1"}
+    core, ignored = to_core_scenario(
+        stack, ScenarioSpec(attribute_fills={cluster: fills}), PricingAdjustments()
+    )
+    assert ignored == []
+    graph, _ = apply_scenario(stack, core, builtin_catalog())
+    told = describe_choice(graph.resources[cluster], picks_nodes=False)
+    assert isinstance(told, Description), told
+    assert (told.cloud, told.region.value, told.node_type) == tuple(
+        fills[k] for k in ("cloud", "region", "node_type")
+    )
 
 
 def test_count_fill_out_of_range_ignored(tmp_path: Path) -> None:

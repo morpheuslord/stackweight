@@ -4,21 +4,24 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Final
 
 import typer
 
 from stackweight.cli.repo_basics import Folder, Json, answering, framework, table
-from stackweight.cli.repo_common import opened
+from stackweight.cli.repo_common import how_to_change, opened
 from stackweight.cli.repo_text import holds_words, place
 from stackweight.cli.signin import credentials_for
 from stackweight.history.words import join, money, number
 from stackweight.repo.errors import EXIT_USAGE, RefNotFound, RepoError
 from stackweight.repo.project import DeploymentEntry, Project
+from stackweight.repo.remote import Refused
 from stackweight.repo.settings_remote import LoadVersion, SettingsRemote, send_settings
 from stackweight.repo.work import Session
 
 __all__ = ["connect_settings", "project_app", "tell_server"]
+
+_FORBIDDEN: Final = 403
 
 project_app = typer.Typer(
     help="Change what the project is called, its deployments and its load versions.",
@@ -66,9 +69,8 @@ def tell_server(session: Session) -> None:
         why = str(exc).rstrip(".")
         typer.echo(f"note: the server was not told: {why}. It is kept here.", err=True)
         if getattr(exc, "status", None) == 403:
-            typer.echo(
-                "A maintainer can make the same change in the web app, under Deployments.", err=True
-            )
+            maintainer = "A maintainer can make the same change in the web app, under Deployments."
+            typer.echo(how_to_change(exc, maintainer), err=True)
 
 
 # -- showing it --------------------------------------------------------------------------------
@@ -139,7 +141,16 @@ def rename_cmd(
         remote = connect_settings(session.project)
         if remote is not None:
             with remote:
-                remote.rename_project(new)
+                try:
+                    remote.rename_project(new)
+                except Refused as exc:
+                    if exc.status != _FORBIDDEN:
+                        raise
+                    maintainer = "A maintainer can rename it in the web app, under Settings."
+                    hint = how_to_change(exc, maintainer)
+                    raise Refused(
+                        str(exc), status=exc.status, problem=exc.problem, hint=hint
+                    ) from None
         project = session.repo.project()
         old, project.name = project.name, new
         session.repo.save_project(project)

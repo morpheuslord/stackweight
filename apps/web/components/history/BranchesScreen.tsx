@@ -9,7 +9,7 @@ import { Select } from "@/components/ui/Field";
 import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from "@/components/ui/Menu";
 import { PageHead } from "@/components/ui/PageHead";
 import { EmptyMark, QueryState } from "@/components/ui/QueryState";
-import { useBranches, useHistoryChart, useUpdateBranch } from "@/lib/api/hooks/history";
+import { useBranches, useUpdateBranch } from "@/lib/api/hooks/history";
 import { useProject, useScans } from "@/lib/api/hooks/projects";
 import type { Branch } from "@/lib/api/types";
 import { cn } from "@/lib/cn";
@@ -32,7 +32,6 @@ export function BranchesScreen({ org, slug }: { org: string; slug: string }) {
   const p = project.data;
   const branches = useBranches(p?.id);
   const scans = useScans(p?.id);
-  const load = useHistoryChart(p?.id, "load");
   const [asked, setAsked] = useState<Asked | null>(null);
   const list = branches.data ?? [];
   const main = list.find((b) => b.protected) ?? list[0];
@@ -81,7 +80,6 @@ export function BranchesScreen({ org, slug }: { org: string; slug: string }) {
                   projectId={p?.id ?? ""}
                   branch={x}
                   main={main}
-                  needs={load.data?.needs ?? null}
                   canEdit={canEdit}
                   onAsk={(what) => {
                     setAsked({ what, branch: x });
@@ -243,7 +241,6 @@ function BranchRow({
   projectId,
   branch: b,
   main,
-  needs,
   canEdit,
   onAsk,
 }: {
@@ -251,7 +248,6 @@ function BranchRow({
   projectId: string;
   branch: Branch;
   main: Branch | undefined;
-  needs: number | null;
   canEdit: boolean;
   onAsk: (what: "merge" | "rename" | "delete") => void;
 }) {
@@ -260,6 +256,9 @@ function BranchRow({
   const head = b.head;
   const live = (head?.deployments ?? []).filter((d) => d.role === "live");
   const total = head?.monthly ?? null;
+  // A total without some of its parts is never shown as if it were whole.
+  const missing = total === null ? 0 : (head?.unpriced ?? 0);
+  const needs = head?.needs_users ?? null;
   const short = needs !== null && b.holds_users !== null && b.holds_users < needs;
   const setState = (state: "open" | "closed") => {
     update.mutate(
@@ -329,6 +328,9 @@ function BranchRow({
             </>
           )}
         </span>
+        {missing ? (
+          <span className="text-caption text-ink-3">{plural(missing, "item")} not priced</span>
+        ) : null}
       </div>
       <div className="hx-figure">
         <b className={short ? "text-band-high" : ""}>{users(b.holds_users)}</b>

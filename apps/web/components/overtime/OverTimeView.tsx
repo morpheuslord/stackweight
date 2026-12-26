@@ -10,6 +10,7 @@ import type {
   Timeline,
 } from "@/lib/api/types";
 import { cn } from "@/lib/cn";
+import { Between, between } from "@/components/load/Between";
 import { duration as ms, percent } from "@/lib/format";
 import { dollars, plural, whole } from "@/lib/history/format";
 import {
@@ -141,11 +142,19 @@ function Picker({
   );
 }
 
+/** The slowest answers, as a range where chance decides. */
+function slowest(t: Timeline): string {
+  const top = t.summary.worst_p95_ms;
+  const a = t.actions.find((x) => x.action === t.summary.worst_action);
+  const i = a ? a.p95_ms.indexOf(Math.max(...a.p95_ms)) : -1;
+  return between(a?.p95_low_ms?.[i], a?.p95_high_ms?.[i]) ?? ms(top);
+}
+
 function Outcome({ t }: { t: Timeline }) {
   const s = t.summary;
   const facts = [
     { k: "Requests that fail", v: s.failed ? percent1(s.error_rate) : "none" },
-    { k: "Slowest answers", v: ms(s.worst_p95_ms), note: s.worst_action },
+    { k: "Slowest answers", v: slowest(t), note: s.worst_action },
     {
       k: "Highest load",
       v: `${times(t.profile.peak)}${peakAt(t)}`,
@@ -425,18 +434,6 @@ function Basis({ t }: { t: Timeline }) {
 }
 
 const whole2 = (n: number) => (n >= 100 ? whole(n) : String(Math.round(n * 100) / 100));
-
-type Answer = NonNullable<Evaluation["load"]["latency"]>[number];
-
-/** Over 85% busy chance decides, so one figure would say more than anybody can know. */
-function Between({ of: l }: { of: Answer | undefined }) {
-  if (l?.p95_low_ms == null || l.p95_high_ms == null) return null;
-  return (
-    <span className="block text-caption font-normal text-ink-3">
-      {ms(l.p95_low_ms)} to {ms(l.p95_high_ms)}
-    </span>
-  );
-}
 
 /** Response times at average load and at peak, from the same queues. */
 function Latency({ evaluation }: { evaluation: Evaluation }) {

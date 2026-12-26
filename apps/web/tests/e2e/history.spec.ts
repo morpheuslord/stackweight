@@ -145,3 +145,24 @@ test("old links to a comparison still work", async ({ page }) => {
   await page.goto(`${PROJECT}/scans?compare=17`);
   await expect(page).toHaveURL(/\/compare\?to=17/);
 });
+
+test("the columns of a terminal session line up", async ({ page }) => {
+  await page.goto(`${PROJECT}/agent`);
+  await page.getByRole("tab", { name: "Compare" }).click();
+  // The same number of characters in front has to take the same room, whatever they are.
+  const [new3, follows] = await page
+    .getByRole("region", { name: "Terminal example" })
+    .evaluate((term) =>
+      ["m6i.large", "because"].map((word) => {
+        const line = [...term.children].find((x) => x.textContent.includes(word));
+        const text = [...(line?.childNodes ?? [])].find((n) => n.textContent?.includes(word));
+        const range = document.createRange();
+        if (!text) return NaN;
+        range.setStart(text, text.textContent?.indexOf(word) ?? 0);
+        range.setEnd(text, (text.textContent?.indexOf(word) ?? 0) + 1);
+        return range.getBoundingClientRect().left;
+      }),
+    );
+  expect(new3).toBeGreaterThan(0);
+  expect(Math.abs((new3 ?? 0) - (follows ?? 0))).toBeLessThan(1);
+});

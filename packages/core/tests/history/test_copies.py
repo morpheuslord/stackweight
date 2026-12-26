@@ -10,6 +10,7 @@ import pytest
 from support.fixture_snapshot import PHOTO_SHOP, photo_shop_snapshots
 from support.history import benchmarks, catalog
 
+from stackweight.estimate.model import ResourceState
 from stackweight.history.capacity import evaluation_capacity
 from stackweight.history.copies import copy_names, evaluate_copies
 from stackweight.history.explain import Version, explain
@@ -64,6 +65,17 @@ def test_a_copy_has_its_own_total_and_limits(
     assert held[0].holds_users is not None
     # One server instead of two holds half the users.
     assert held[1].holds_users == pytest.approx(held[0].holds_users / 2)
+
+
+def test_what_misses_only_a_part_is_told_apart_from_what_has_no_price(
+    evaluator: Evaluator, system: ParsedStack, load: CompiledDefinitions
+) -> None:
+    now = Version(system, load, BASELINE, evaluator)
+    after = explain(now, now).after
+    estimate = evaluator.evaluate(system, BASELINE, load, with_sweep=False).estimate
+    whole = set(after.unpriced) - set(after.partly_priced)
+    assert len(whole) == estimate.coverage.counts[ResourceState.UNPRICED]
+    assert {"api-1", "api-2"} <= set(after.partly_priced) <= set(after.unpriced)
 
 
 def test_work_nothing_in_the_copy_does_is_not_done(

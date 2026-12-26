@@ -91,12 +91,17 @@ class AlertService:
 
     async def _project(self, project_id: uuid.UUID, needed: Permission) -> Project:
         await self.ctx.authorizer.require_project(self.ctx.principal, project_id, needed)
+        if needed is Permission.PROJECT_SETTINGS_UPDATE:
+            # Alerts go to addresses outside, so a key that may change projects can't add one.
+            self.ctx.require_user()
         project = await ProjectRepository(self.ctx.db).get(project_id)
         if project is None:  # pragma: no cover - the authoriser already answered 404
             raise NotFoundProblem("The project does not exist or you cannot see it.")
         return project
 
     async def _may_change(self, project_id: uuid.UUID) -> bool:
+        if self.ctx.principal.kind == "agent_key":
+            return False
         perms = await self.ctx.authorizer.project_permissions(self.ctx.principal, project_id)
         return Permission.PROJECT_SETTINGS_UPDATE in perms
 

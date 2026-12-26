@@ -16,7 +16,7 @@ import { useDebouncedValue } from "./debounce";
 
 export const EDIT_DEBOUNCE_MS = 250;
 
-function inputOf(s: Scenario): ScenarioInput {
+export function inputOf(s: Scenario): ScenarioInput {
   return {
     name: s.name,
     overrides: s.overrides,
@@ -51,6 +51,8 @@ export interface ScenarioEditor {
     variables?: Record<string, JSONValue>;
   }) => void;
   reset: () => void;
+  /** Keeps the edits made so far when the scenario gets another name. */
+  renamed: (name: string) => void;
 }
 
 /** The evaluation with the separately computed sweep filled in, or marked pending. */
@@ -161,6 +163,9 @@ export function useScenarioEditor(
     },
     reset: () => {
       setDraft(null);
+    },
+    renamed: (name) => {
+      setDraft((d) => (d ? { ...d, input: { ...d.input, name } } : d));
     },
   };
 }

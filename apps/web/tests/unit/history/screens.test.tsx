@@ -369,9 +369,33 @@ describe("letting a terminal in", () => {
     expect(await screen.findByText("stackweight on build-server")).toBeVisible();
     expect(screen.getByText("203.0.113.24")).toBeVisible();
     expect(answer).not.toHaveBeenCalled();
+    const box = screen.getByRole("checkbox", { name: /Also let it change projects/ });
+    expect(box).not.toBeChecked();
     await userEvent.click(screen.getByRole("button", { name: "Allow" }));
     expect(await screen.findByText("Your terminal is signed in")).toBeVisible();
-    expect(answer.mock.lastCall?.[0]).toMatchObject({ code: MOCK_DEVICE_CODE, approve: true });
+    expect(answer.mock.lastCall?.[0]).toEqual({ code: MOCK_DEVICE_CODE, approve: true });
+  });
+
+  it("lets a terminal change projects only when the box is ticked, and offers it by role", async () => {
+    const answer = vi.spyOn(history, "answerDevice");
+    const shown = renderWithClient(<ActivateScreen />);
+    const open = async () => {
+      await userEvent.type(screen.getByLabelText("Code"), MOCK_DEVICE_CODE);
+      await userEvent.click(screen.getByRole("button", { name: "Continue" }));
+      await screen.findByText("stackweight on build-server");
+    };
+    await open();
+    await userEvent.click(screen.getByRole("checkbox", { name: /Also let it change projects/ }));
+    await userEvent.click(screen.getByRole("button", { name: "Allow" }));
+    await screen.findByText("Your terminal is signed in");
+    expect(answer.mock.lastCall?.[0]).toMatchObject({ approve: true, changes: true });
+    shown.unmount();
+    const asked = await history.device(MOCK_DEVICE_CODE);
+    vi.spyOn(history, "device").mockResolvedValue({ ...asked, may_change: false });
+    renderWithClient(<ActivateScreen />);
+    await open();
+    expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
+    expect(screen.getByText(/Your role doesn't allow that/)).toBeVisible();
   });
 
   it("never fills the code in from the address, so a link can't sign somebody in", async () => {

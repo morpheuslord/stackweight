@@ -9,7 +9,7 @@ branch's newest scan or of the live scan, that is an event between two scans.
 from __future__ import annotations
 
 import uuid
-from collections.abc import Mapping, Sequence
+from collections.abc import Sequence
 from datetime import datetime
 from typing import Final
 
@@ -18,6 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from stackweight.models.parsed_stack import ParsedStack
 from stackweight_server.db.models import (
+    AuditEvent,
     Branch,
     DefinitionSetVersion,
     EvaluationRecord,
@@ -25,6 +26,7 @@ from stackweight_server.db.models import (
     Scan,
     ScanParent,
     ScenarioRecord,
+    User,
 )
 from stackweight_server.db.models.enums import HistoryEventKind
 from stackweight_server.evaluation.evaluator import EvaluationOutput
@@ -32,15 +34,18 @@ from stackweight_server.evaluation.store import output_of, spec_of
 from stackweight_server.history import engine
 from stackweight_server.history.figures import (
     NO_PRICES,
+    PROVIDER_NAMES,
     Figures,
     figures_of,
     largest_moves,
     record_on,
 )
+from stackweight_server.project_settings import NOT_PRICED
 from stackweight_server.repositories.history import HistoryRepository
 from stackweight_server.repositories.scans import ScanRepository
 
-_PROVIDERS: Final[Mapping[str, str]] = {"aws": "AWS", "azure": "Azure", "gcp": "Google Cloud"}
+_LOOKED_AT: Final = 50
+"""How many of the latest changes to a project are looked at for the one that moved a price."""
 
 
 async def _source(db: AsyncSession, version_id: uuid.UUID | None) -> str | None:
@@ -179,7 +184,36 @@ def _pulled(before: EvaluationRecord | None, after: EvaluationRecord) -> Sequenc
     old = (before.snapshot_ids or {}) if before is not None else {}
     new = after.snapshot_ids or {}
     changed = [p for p in sorted(new) if new[p] != old.get(p, NO_PRICES)]
-    return [_PROVIDERS.get(p, p.capitalize()) for p in changed]
+    return [PROVIDER_NAMES.get(p, p.capitalize()) for p in changed]
+
+
+async def _who_set(db: AsyncSession, scan: Scan, until: datetime) -> uuid.UUID | None:
+    """Return the person who last changed the settings a price depends on."""
+    found = await db.execute(
+        select(AuditEvent)
+        .where(
+            AuditEvent.target_id == scan.project_id,
+            AuditEvent.action.in_(("project.updated", "project.deployments.updated")),
+            AuditEvent.at <= until,
+        )
+        .order_by(AuditEvent.at.desc(), AuditEvent.id.desc())
+        .limit(_LOOKED_AT)
+    )
+    event = next((e for e in found.scalars() if _moves_prices(e)), None)
+    if event is None or event.actor_id is None:
+        return None
+    # What a personal key did, its person did.
+    person = uuid.UUID((event.data or {}).get("on_behalf_of") or str(event.actor_id))
+    return person if await db.get(User, person) is not None else None
+
+
+def _moves_prices(event: AuditEvent) -> bool:
+    """Whether what was changed can move a price; a new name can not."""
+    if event.action != "project.updated":
+        return True
+    changed = {str(c) for c in (event.data or {}).get("changed", [])}
+    settings = {c.removeprefix("settings.") for c in changed if c.startswith("settings.")}
+    return bool(settings - NOT_PRICED)
 
 
 async def _words(
@@ -213,4 +247,4 @@ async def _words(
     if kind is HistoryEventKind.UPDATE:
         _, _, version_text = (record.engine_id or "").partition("/")
         return f"Stackweight {version_text}".strip(), moves, None
-    return "Project settings changed", moves, None
+    return "Project settings changed", moves, await _who_set(db, scan, record.computed_at)

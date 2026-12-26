@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import uuid
 from decimal import Decimal
 
 from fastapi import FastAPI
@@ -11,6 +12,8 @@ from server_support.scans import agent_token, bearer, gzip_json, queued, zip_byt
 from sqlalchemy import func, select
 
 from stackweight.models.parsed_stack import ParsedStack
+from stackweight.parsers.base import ParseOptions
+from stackweight.parsers.registry import parse_stack
 from stackweight_server.db.models import AuditEvent, Branch, DefinitionSetVersion, Project, Scan
 from stackweight_server.history.bundle import Bundle
 from stackweight_server.jobs.runtime import upload_path
@@ -209,11 +212,11 @@ async def test_a_system_of_several_deployments_is_one_scan(repo: Repo) -> None:
     assert scan["counts"]["resources"] == 2
 
 
-async def _upload(repo: Repo, text: str, **kwargs: object) -> object:
+async def _upload(repo: Repo, text: str, name: str = "main.tf", **kwargs: object) -> object:
     async with client_for(repo.app, repo.world.editor) as http:
         return await http.post(
             repo.url("scans/upload"),
-            files={"file": ("s.zip", zip_bytes({"main.tf": text}), "application/zip")},
+            files={"file": ("s.zip", zip_bytes({name: text}), "application/zip")},
             **kwargs,  # type: ignore[arg-type]
         )
 
@@ -242,6 +245,50 @@ async def test_an_upload_is_the_next_scan_of_a_branch(repo: Repo) -> None:
     assert late.json()["code"] == "not_latest"  # type: ignore[attr-defined]
     folder = services(repo.app).settings.upload_dir
     assert not list(folder.glob("*.part"))
+
+
+TEMPLATE = """\
+Resources:
+  Api:
+    Type: AWS::EC2::Instance
+    Properties: {InstanceType: t3.micro, ImageId: ami-1}
+"""
+
+
+def _template(repo: Repo) -> ParsedStack:
+    root = repo.tmp / uuid.uuid4().hex
+    root.mkdir()
+    (root / "template.yaml").write_text(TEMPLATE)
+    return parse_stack(root, ParseOptions())
+
+
+async def test_a_push_to_main_cannot_change_a_framework(repo: Repo) -> None:
+    await repo.commit(code(server()))
+    refused = await repo.push(_template(repo))
+    assert refused.status_code == 409, refused.text
+    body = refused.json()
+    assert body["code"] == "framework_changed"
+    assert body["deployments"] == [
+        {"name": "base", "before": "terraform", "after": "cloudformation"}
+    ]
+    assert "base was Terraform and is CloudFormation now" in body["detail"]
+    assert [s["number"] for s in await repo.get("scans")] == [1]
+    # On a branch it is what branches are for. A merge made on somebody's machine arrives as a
+    # plain scan, and so does a step back.
+    await repo.send("POST", "branches", {"name": "cfn", "from": "main"})
+    await repo.commit(_template(repo), branch="cfn")
+    await repo.commit(_template(repo), message="Merge cfn")
+    await repo.commit(code(server()), message="Back to Terraform")
+
+
+async def test_an_upload_to_main_cannot_change_a_framework(repo: Repo) -> None:
+    await repo.commit(code(server()))
+    sent = await _upload(repo, TEMPLATE, name="template.yaml")
+    await run_jobs(repo.app)
+    scan = await repo.get(f"/api/v1/scans/{sent.json()['id']}")  # type: ignore[attr-defined]
+    assert scan["status"] == "failed"
+    assert scan["error"].startswith("base was Terraform and is CloudFormation now.")
+    assert "Start a branch" in scan["error"]
 
 
 async def test_a_scan_that_cannot_be_read_never_joins_the_line(repo: Repo) -> None:

@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useDeferredValue, useRef, useState, type CSSProperties } from "react";
+import { atPeak } from "@/components/load/Between";
 import { Tag } from "@/components/history/parts";
 import { Button } from "@/components/ui/Button";
 import { PageHead } from "@/components/ui/PageHead";
@@ -149,7 +150,10 @@ export function FlowScreen({ org, slug }: { org: string; slug: string }) {
                 <div className="hx-flow-foot">
                   <span className="text-ink-2">
                     {rateText(f.per_s)} a second at the peak set off {rateText(f.calls_per_s)} calls
-                    {f.waited_ms === null ? "" : `. Whoever starts it waits ${ms(f.waited_ms)}`}
+                    {f.waited_ms === null
+                      ? ""
+                      : `. Whoever starts it waits ${ms(f.waited_ms)} when nothing queues`}
+                    {f.answer ? `. ${atPeak(f.answer) ?? ""}` : ""}.
                   </span>
                   <b
                     className="hx-num"

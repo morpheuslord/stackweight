@@ -127,6 +127,7 @@ export function toPlace(s: ScanOut): ScanPlace {
       (s.source === "agent" ? { name: "Agent", kind: "agent" } : { name: "Upload", kind: "user" }),
     deployments: s.deployments.map(toDeployment),
     holds_users: s.holds_users ?? null,
+    needs_users: s.needs_users ?? null,
     // The counts of changes are empty until the scan is compared with the one before it.
     counts:
       c.added === null || c.added === undefined
@@ -171,7 +172,7 @@ export function toScan(s: ScanOut, number: number = s.number): ScanSummary {
     resource_count: s.stats.resources ?? null,
     // Where no estimate comes along, such as for a branch: as it was worked out for the scan.
     monthly: num(summary ? summary.monthly_usd : (s.total_usd ?? null)),
-    unpriced: summary?.unpriced ?? 0,
+    unpriced: summary ? summary.unpriced : s.unpriced,
     coverage: summary?.coverage_score ?? null,
     first_bottleneck: top
       ? { label: top.address, at: saturationText(top), util: top.util_peak }
@@ -302,6 +303,13 @@ export function toGraph(
   };
 }
 
+/** What a value has to be for the engine to use it: a number is no text to it. */
+function fillKind(attribute: string | null): "text" | "number" | "count" {
+  if (!attribute) return "text";
+  if (/(^|_)(count|nodes|control_planes)$/.test(attribute)) return "count";
+  return /_(cpu|gib|gb|usd)$/.test(attribute) ? "number" : "text";
+}
+
 export function toUnknowns(scanId: string, u: ServerUnknowns): UnknownsView {
   const items: UnknownItem[] = u.unknowns.map((r, i) => {
     const target = r.variable
@@ -317,7 +325,7 @@ export function toUnknowns(scanId: string, u: ServerUnknowns): UnknownsView {
       title: target || "Unresolved value",
       detail: r.reason,
       fill: r.fillable
-        ? { label: r.variable ?? r.attribute ?? "Value", unit: null, kind: "text" }
+        ? { label: r.variable ?? r.attribute ?? "Value", unit: null, kind: fillKind(r.attribute) }
         : null,
       rescan_hint: r.fillable ? null : "Set this value in the stack and scan again.",
     };
@@ -500,6 +508,14 @@ export function toEstimate(e: ServerEstimate, notes: UnpricedNote[] = []): Estim
     currency: "USD",
     total_monthly: total,
     range: { low: range[0] ?? total, high: range[1] ?? total },
+    display: e.display
+      ? {
+          code: e.display.code,
+          total: num(e.display.total) ?? 0,
+          rate: e.display.usd_rate,
+          note: e.display.note,
+        }
+      : null,
     totals_by_provider: Object.fromEntries(
       Object.entries(e.totals.by_provider).map(([k, v]) => [k, num(v) ?? 0]),
     ),

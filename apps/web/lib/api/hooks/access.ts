@@ -64,6 +64,15 @@ export function useRevokeAgentKey(projectId: string) {
   });
 }
 
+/** Takes the right to change projects from a person's terminal. */
+export function useStopChanges(projectId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (keyId: string) => api.stopAgentChanges(projectId, keyId),
+    onSuccess: () => client.invalidateQueries({ queryKey: qk.agentKeys(projectId) }),
+  });
+}
+
 export function useAudit(projectId: string | undefined) {
   return useQuery({
     queryKey: qk.audit(projectId ?? ""),

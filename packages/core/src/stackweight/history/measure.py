@@ -84,6 +84,7 @@ class State:
         costs: The cost per address; they add up to ``total`` exactly.
         lines: The same per address and component.
         unpriced: Addresses with a part that has no price, and why.
+        partly: Those of ``unpriced`` whose code is priced; what they send or use is not.
         resources: The graph's resources, those of services and derived nodes included.
         limits: How full each limit is, by address and limit.
         load: The whole load result.
@@ -96,6 +97,7 @@ class State:
     costs: dict[str, Decimal]
     lines: dict[LineKey, Line]
     unpriced: dict[str, str]
+    partly: frozenset[str] = frozenset()
     resources: Mapping[str, Resource] = field(default_factory=dict)
     limits: dict[tuple[str, str], LimitUse] = field(default_factory=dict)
     load: LoadResult | None = None
@@ -126,6 +128,7 @@ def _state(
         for address, state in estimate.resource_states.items()
         if state is ResourceState.UNPRICED
     }
+    bare = frozenset(unpriced)
     for item in estimate.line_items:
         if item.monthly_usd is None:
             unpriced.setdefault(item.address, item.reason or "")
@@ -161,6 +164,7 @@ def _state(
         costs=costs,
         lines=lines,
         unpriced=unpriced,
+        partly=frozenset(unpriced) - bare,
         resources=resources,
         limits={(u.address, u.limit): u for u in load.limits} if load is not None else {},
         load=load,

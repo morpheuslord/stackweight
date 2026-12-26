@@ -286,7 +286,7 @@ async def test_what_is_live_is_not_for_a_key_to_say(world: World) -> None:
     await world.do(ana.run, "push", "-m", "Start")
     refused = await world.do(ana.run, "live", "1", ok=False)
     assert refused.exit_code == 3
-    assert "Mark as live, in the scan's menu" in refused.output
+    assert "Sign in for it with stackweight login --allow-changes" in refused.output
     assert "No scan is marked as live." in (await world.do(ana.run, "live")).output
 
 
