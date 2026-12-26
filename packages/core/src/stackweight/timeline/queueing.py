@@ -36,6 +36,7 @@ from typing import Final, Literal, NamedTuple
 from stackweight.timeline.batches import batches
 from stackweight.timeline.growing import idles, reaches, spread_out, wobbles, wobbles_within
 from stackweight.timeline.handed import SAME, Compared, Hand, Regular, compared
+from stackweight.timeline.roots import between
 from stackweight.timeline.uneven import finished
 
 __all__ = [
@@ -336,16 +337,16 @@ def settle(
         idle = slower * idle / (1 - idle * (1 - slower)) if idle < 1 else 1.0
         return there, 1 - idle, min(lost, arriving)
 
-    low, high = 0.0, _NEARLY_FULL
-    for _ in range(50):
-        middle = (low + high) / 2
-        there, busy, lost = moved(middle)
-        if there + step * (full_rate * busy + lost) > total:
-            high = middle
-        else:
-            low = middle
-        if high - low < 1e-7 * (1 - low):
-            break
+    def over(slack: float) -> float:
+        """Return what would have been there and finished, beyond what there was.
+
+        A queue is about as long as ``1 / (1 - use)``, which is ``slack``, so this is nearly a
+        straight line.
+        """
+        there, busy, lost = moved(1 - 1 / slack)
+        return there + step * (full_rate * busy + lost) - total
+
+    low, high = (1 - 1 / x for x in between(over, 1.0, 1 / (1 - _NEARLY_FULL), 1e-7))
     if limited:
         # Close to its limit a queue refuses a lot more for being a little longer. What the search
         # leaves over goes into the queue as far as it reaches, and only the rest is refused.

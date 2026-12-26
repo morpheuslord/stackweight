@@ -287,3 +287,23 @@ def test_many_places_with_long_waits_still_have_rates() -> None:
     places = Workers.of(200, [(2.0, 0.05)], 2.0)
     assert min(places.rates[1:]) > 0
     assert places.full_rate == pytest.approx(2.0 / 0.05, rel=0.01)  # both CPUs are busy
+
+
+@given(
+    servers=st.sampled_from([1, 2, 8]),
+    load=st.floats(0.05, 3.0),
+    present=st.floats(0, 5000),
+    step=st.sampled_from([1.0, 20.0, 300.0]),
+    room=st.sampled_from([math.inf, 20.0, 300.0]),
+)
+def test_a_moved_queue_adds_up(
+    servers: int, load: float, present: float, step: float, room: float
+) -> None:
+    """What was there and came is there, served or refused, and no more is served than possible."""
+    full, before = 10.0 * servers, min(present, room)
+    moved = settle(partial(in_system, servers), before, load * full, full, step, room)
+    came = before + step * load * full
+    left = moved.present + step * (full * moved.use + moved.refused)
+    assert left == pytest.approx(came, rel=2e-3, abs=1e-3)
+    assert 0 <= moved.use <= 1
+    assert moved.present <= room * (1 + 1e-9)

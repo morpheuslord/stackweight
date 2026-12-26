@@ -26,7 +26,7 @@ from stackweight.timeline.apart import Share
 from stackweight.timeline.dispatch import Dispatch
 from stackweight.timeline.handed import picked
 
-__all__ = ["Spreading", "at_rest", "busiest_over"]
+__all__ = ["Spreading", "at_rest", "busiest_over", "by_chance", "evens_out"]
 
 _ALIKE: Final = 0.02
 """Instances whose shares differ by less than this part are taken as alike."""
@@ -237,7 +237,7 @@ class Spreading:
         if total <= 0 or count <= 0:
             return [Share("", max(count, _SMALL), 1.0)]
         out = [Share(c.key, c.count, c.load / total, c.since > -math.inf) for c in found]
-        uneven = self._by_chance(count)
+        uneven = by_chance(self.dispatch, count, self.follow)
         if uneven > 0:
             return [part for share in out for part in _uneven(share, uneven)]
         even = 1 / count
@@ -245,29 +245,40 @@ class Spreading:
             return [Share("", count, 1.0)]
         return out
 
-    def _by_chance(self, count: float) -> float:
-        """Return the relative standard deviation of the share of an instance.
 
-        Clients that choose by a key fall on the instances at random. Those a balancer hands out
-        in turn are spread more evenly, but they leave at random. One that looks at what the
-        instances do gives the next clients to those with fewer requests. An instance with a part
-        more clients has that part over ``1 - use`` more requests (as in M/M/1), and is chosen
-        as much less often by the fewest of all, half as much less by the better of two. So a
-        difference shrinks that many times faster than by clients leaving alone.
-        """
-        given = self.dispatch
-        if given.clients <= 0 or count <= 1:
-            return 0.0
-        if given.algorithm != "hash" and given.sticky <= 0:
-            return 0.0
-        square = (1 - 1 / count) * count / given.clients
-        if given.algorithm not in ("hash", "random"):
-            square *= (1 + 1 / count) / 2
-        if given.algorithm == "least_requests":
-            square /= 1 + (1 - 1 / count) / (1 - _BUSY)
-        elif given.algorithm == "two_choices":
-            square /= 1 + 1 / (2 * (1 - _BUSY))
-        return self.follow * math.sqrt(square)
+def evens_out(given: Dispatch, count: float) -> float:
+    """Return how many times faster a difference goes than by clients leaving alone.
+
+    A balancer that looks at what the instances do gives the next clients to those with fewer
+    requests. An instance with a part more clients has that part over ``1 - use`` more requests
+    (as in M/M/1), and is chosen as much less often by the fewest of all, half as much less by the
+    better of two.
+    """
+    if given.algorithm == "least_requests":
+        return 1 + (1 - 1 / count) / (1 - _BUSY)
+    return 1 + 1 / (2 * (1 - _BUSY)) if given.algorithm == "two_choices" else 1.0
+
+
+def by_chance(given: Dispatch, count: float, follow: float) -> float:
+    """Return the relative standard deviation of the share of an instance.
+
+    Clients that choose by a key fall on the instances at random. Those a balancer hands out in
+    turn come evenly and only leave at random, which is half of the variance (D/M/infinity), and
+    a little more with few instances.
+
+    Args:
+        given: How requests are handed out.
+        count: The instances.
+        follow: The share of the requests that go where their client was before.
+    """
+    if given.clients <= 0 or count <= 1:
+        return 0.0
+    if given.algorithm != "hash" and given.sticky <= 0:
+        return 0.0
+    square = (1 - 1 / count) * count / given.clients
+    if given.algorithm not in ("hash", "random"):
+        square *= (1 + 1 / count) / 2
+    return follow * math.sqrt(square / evens_out(given, count))
 
 
 def _uneven(share: Share, deviation: float) -> list[Share]:

@@ -13,7 +13,7 @@ import io
 import math
 from bisect import bisect_right
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime
 from itertools import pairwise
 from typing import Final
@@ -42,6 +42,10 @@ _DEFAULT_PEAK: Final = 2.0
 _STEPS: Final = 1440
 _LONG_STEPS: Final = 5040
 _MAX_STEPS: Final = 20_000
+_SAMPLES: Final = 4
+"""Moments at which a step looks at its profile, at the least."""
+_FINE_S: Final = 20.0
+"""How far these are apart in a long step, at the most."""
 
 
 class ProfileError(StackweightError):
@@ -58,6 +62,8 @@ class Curve:
         repeats: Whether it starts again when it ends.
         absolute: The figures are requests per second instead of multipliers.
         offset_s: Seconds from Monday 00:00 to its start, by the clock on the wall.
+        inside: The multipliers within each step, in equal parts, where a step is long enough to
+            be played in parts.
     """
 
     step_s: float
@@ -65,6 +71,7 @@ class Curve:
     repeats: bool
     absolute: bool = False
     offset_s: float = 0.0
+    inside: tuple[tuple[float, ...], ...] = ()
 
     @property
     def duration_s(self) -> float:
@@ -80,6 +87,23 @@ class Curve:
     def peak(self) -> float:
         """The largest figure."""
         return max(self.values, default=0.0)
+
+    def over(self, total: float) -> Curve:
+        """Return a curve of requests a second as one of multiples of this many."""
+        inside = tuple(tuple(v / total for v in row) for row in self.inside)
+        values = [v / total for v in self.values]
+        return replace(self, values=values, inside=inside, absolute=False)
+
+    def halved(self) -> Curve:
+        """Return the curve with two steps, of an even number, in one."""
+        first, second = self.values[::2], self.values[1::2]
+        rows = self.inside or tuple((v,) for v in self.values)
+        return replace(
+            self,
+            step_s=self.step_s * 2,
+            values=[(a + b) / 2 for a, b in zip(first, second, strict=True)],
+            inside=tuple(a + b for a, b in zip(rows[::2], rows[1::2], strict=True)),
+        )
 
 
 def _power_mean(k: float) -> float:
@@ -246,12 +270,12 @@ def curve_of(
     step = step_s or shape.step or _step(length, quickest)
     count = max(1, min(_MAX_STEPS, round(length / step)))
     step = length / count
-    samples = 4
-    values = [
-        sum(at((i + (j + 0.5) / samples) * step) for j in range(samples)) / samples
-        for i in range(count)
-    ]
-    return Curve(step, values, repeats, absolute, offset_s)
+    samples = max(_SAMPLES, math.ceil(step / _FINE_S - 1e-9))
+    inside = tuple(
+        tuple(at((i + (j + 0.5) / samples) * step) for j in range(samples)) for i in range(count)
+    )
+    values = [sum(row) / samples for row in inside]
+    return Curve(step, values, repeats, absolute, offset_s, inside if step > _FINE_S else ())
 
 
 def _step(length: float, quickest: float) -> float:

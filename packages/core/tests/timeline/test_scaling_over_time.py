@@ -119,7 +119,10 @@ def test_paid_instances_of_every_hour_make_the_cost(evaluate: Evaluate) -> None:
     assert cost is not None
     assert len(pool.paid) == 288
     by_hour = [sum(pool.paid[n * 12 : n * 12 + 12]) / 12 for n in range(24)]
-    assert sum(by_hour) / 24 == pytest.approx(cost.average_instances[GROUP], rel=1e-3)
+    # A step shows the most there were in it; an instance is paid for until the moment it goes.
+    changes = sum(abs(after - before) for _, before, after, _ in pool.changes)
+    most, average = sum(by_hour) / 24, cost.average_instances[GROUP]
+    assert most - changes / 288 <= average <= most
     assert max(by_hour) > min(by_hour)
 
 

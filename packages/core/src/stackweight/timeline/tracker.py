@@ -15,6 +15,7 @@ from functools import lru_cache
 from statistics import NormalDist
 from typing import Final
 
+from stackweight.timeline.distribution import gamma_share
 from stackweight.timeline.scaling import NEVER, Scaling
 from stackweight.timeline.schema import ScalingMetric
 
@@ -30,7 +31,6 @@ _NOT_WAKING: Final[frozenset[ScalingMetric]] = frozenset({"cpu", "memory"})
 """What cannot start the first instance, because without one there is nothing to measure."""
 _SMALL: Final = 1e-9
 _NORMAL: Final = NormalDist()
-_LIKELY: Final = math.log(0.5)
 
 
 @dataclass(frozen=True, slots=True)
@@ -61,6 +61,8 @@ class Tracker:
         value: The last reading.
         by_chance: The last reading has probably been over the target, though the average isn't.
         blind: The metric can't be told, so the rule adds nothing and lets nobody remove.
+        phase: The share of a period that has passed when it starts; 0 when the moments of its
+            readings are known.
     """
 
     rule: Scaling
@@ -71,13 +73,16 @@ class Tracker:
     value: float = 0.0
     by_chance: bool = False
     blind: bool = False
+    phase: float = 0.0
+    _recent: deque[float] = field(default_factory=deque)
     _wobble: float = 0.0
     _before: float | None = None
+    _seen: float = 0.0
     _sum: float = 0.0
     _seconds: float = 0.0
     _counted: float = 0.0
-    _pending: deque[tuple[float, float, float]] = field(default_factory=deque)
-    _calm: deque[tuple[float, float]] = field(default_factory=deque)
+    _pending: deque[tuple[float, float, float, float]] = field(default_factory=deque)
+    _calm: float = 0.0
     _wishes: deque[tuple[float, float]] = field(default_factory=deque)
 
     @property
@@ -112,13 +117,28 @@ class Tracker:
             self._pending.clear()
             return
         rule = self.rule
+        if self._before is None:
+            self._seconds = self.phase * rule.period
+            self._sum = metric * self._seconds
+            self._seen = metric
         left, before = step, metric if self._before is None else self._before
         self._before = metric
+        seen, self._seen = self._seen, self._shows(metric, step)
+        passes = seen <= self._limit < self._seen and self.over == 0
+        if passes and self.phase > 0 and step < rule.period and not rule.looks_again:
+            # Nobody knows where in a period the metric passes its limit. On average half of the
+            # period is over then, wherever the last one began.
+            until = self._sum / self._seconds if self._seconds > 0 else before
+            self._seconds = rule.period / 2
+            self._sum = until * self._seconds
         while left > _SMALL:
             part = min(left, rule.period - self._seconds)
             left -= part
-            # An instance that came late in the period has worked only for a part of it.
-            if count > self._counted > 0 and not self.is_shared:
+            # An instance that came late in the period has worked only for a part of it. Where
+            # new ones are left out at first, they have worked for a while when they count.
+            waits = rule.warm_up or (rule.settles and rule.metric == "cpu")
+            late = not waits and not self.is_shared
+            if late and count > self._counted > 0:
                 self._sum *= self._counted / count
             self._counted = count
             self._sum += metric * part
@@ -129,25 +149,76 @@ class Tracker:
             if rule.metric in _AT_THE_MOMENT:
                 value = metric + (before - metric) * left / step
             wobble = math.sqrt(uneven / rule.period)
-            self._pending.append((now - left + rule.delay, value, wobble))
+            self._pending.append((now - left + rule.delay, value, wobble, count))
             self._sum = self._seconds = self._counted = 0.0
+
+    def _shows(self, metric: float, step: float) -> float:
+        """Return what a reading would say at the end of a step, over its window if it has one."""
+        period, window = self.rule.period, round(self.rule.average_out / self.rule.period)
+        if window < 2:
+            return metric
+        kept = [*self._recent, *(value for _, value, _, _ in self._pending)]
+        if len(kept) < window:
+            return metric
+        since = min(self._seconds + step, period)
+        now = self._sum + metric * (since - self._seconds)
+        oldest = kept[-window] * (period - since)
+        return (math.fsum(kept[1 - window :]) * period + now + oldest) / (window * period)
 
     def read(self, group: Standing) -> None:
         """Use the next reading."""
-        now, value, wobble = self._pending.popleft()
+        now, value, wobble, count = self._pending.popleft()
         rule = self.rule
-        self.value, self._wobble = value, wobble
-        high, low = self._sides(value)
+        if rule.looks_again and not rule.whole_group and group.ready > 0:
+            # It adds up the figures of single instances. Who came since then has none yet.
+            group = Standing(count, group.ready, group.wanted)
+        elif rule.target is not None and value < rule.target:
+            # What was removed since then has not made the others any busier in it.
+            group = Standing(max(count, group.counted), group.ready, group.wanted)
+        out, into = self._averaged(value)
+        if rule.average_out > rule.period:
+            wobble *= math.sqrt(rule.period / rule.average_out)
+        self.value, self._wobble = value, wobble = out if out is not None else value, wobble
+        high = out is not None and self._sides(out)[0]
+        low = into is not None and self._sides(into)[1]
         self.over = self.over + 1 if high else 0
         self.under = self.under + 1 if low else 0
-        self.wish = self._wish(value, group)
-        self.by_chance = self._chance(now, value, wobble)
+        self.wish = self._wish(into if low and into is not None else value, group)
+        self.by_chance = self._chance(value, wobble)
         if self.by_chance:
             self.wish = max(self.wish, self._one_over(group))
         if rule.window_in:
+            # Only a wish that no later one is above can become the highest of the window.
+            while self._wishes and self._wishes[-1][1] <= self.wish:
+                self._wishes.pop()
             self._wishes.append((now, self.wish))
-            while self._wishes and self._wishes[0][0] <= now - rule.window_in:
+            while self._wishes[0][0] <= now - rule.window_in:
                 self._wishes.popleft()
+
+    @property
+    def _limit(self) -> float:
+        """The figure over which it asks for more."""
+        rule = self.rule
+        if rule.target is None:
+            return rule.steps[0].above if rule.steps else math.inf
+        return rule.target * (1 + rule.tolerance)
+
+    def _averaged(self, value: float) -> tuple[float | None, float | None]:
+        """Return a reading as the rule sees it when adding and when removing.
+
+        That is the average of its window, or None before the window is full.
+        """
+        rule = self.rule
+        if not (rule.average_out or rule.average_in):
+            return value, value
+        out, into = (max(round(n / rule.period), 1) for n in (rule.average_out, rule.average_in))
+        self._recent.append(value)
+        while len(self._recent) > max(out, into):
+            self._recent.popleft()
+        kept = list(self._recent)
+        return tuple(  # type: ignore[return-value]
+            math.fsum(kept[-n:]) / n if len(kept) >= n else None for n in (out, into)
+        )
 
     def _sides(self, value: float) -> tuple[bool, bool]:
         """Return whether a reading asks for more and whether fewer would do."""
@@ -189,7 +260,7 @@ class Tracker:
     def fewest(self, group: Standing) -> float:
         """Return the count that would still do."""
         rule = self.rule
-        floor = max((w for _, w in self._wishes), default=self.wish)
+        floor = self._wishes[0][1] if self._wishes else self.wish
         if self._wobble > 0 and rule.target is not None:
             # Fewer would do for the average, but the highest reading would add some again.
             most = 1 + self._wobble * _highest(self._remembers)
@@ -197,11 +268,13 @@ class Tracker:
             floor = max(floor, math.ceil(most - 1e-6) if self.whole else most)
         return floor
 
-    def acted(self, *, added: bool) -> None:
-        """Start to count again after the group has changed."""
-        self._calm.clear()
-        if added:
-            self.over = 0
+    def acted(self) -> None:
+        """Count the chance of a high reading anew after the group has changed.
+
+        The readings themselves go on. An alarm that stays on acts once a minute, and whether that
+        adds anything is up to the cooldown and the warm-up.
+        """
+        self._calm = 0.0
 
     def wakes(self, ready: float, above: float) -> bool:
         """Whether there is work for a first instance."""
@@ -213,25 +286,32 @@ class Tracker:
     @property
     def _remembers(self) -> int:
         """How many readings have to be low before instances are removed."""
-        return max(round(self.rule.window_in / self.rule.period), self.rule.points_in)
+        rule = self.rule
+        lasts = max(rule.window_in, rule.average_in)
+        return max(round(lasts / rule.period), rule.points_in)
 
-    def _chance(self, now: float, value: float, wobble: float) -> bool:
+    def _chance(self, value: float, wobble: float) -> bool:
         """Whether a reading has probably been over the target by chance, though the average isn't.
 
         A few pods that need 50% of their CPU on average need 55% in one quarter of a minute out of
-        thirty. One such reading adds a pod, and it stays as long as the rule remembers.
+        thirty. One such reading adds a pod, and it stays as long as the rule remembers. It comes
+        when as many are due on average, counted from the last change.
         """
         rule = self.rule
         if wobble <= 0 or (rule.target is None and not rule.steps):
             return False
-        limit = rule.steps[0].above if rule.target is None else rule.target * (1 + rule.tolerance)
-        if not 0 < value < limit:
+        limit = self._limit
+        if not 0 < value <= limit:
             return False
-        over = 1 - _NORMAL.cdf((limit / value - 1) / wobble)
-        self._calm.append((now, math.log1p(-min(over**rule.points_out, 0.999))))
-        while self._calm[0][0] <= now - self._remembers * rule.period:
-            self._calm.popleft()
-        return math.fsum(x for _, x in self._calm) <= _LIKELY
+        # Sums of work of any size lean to the high side, so more of them are far above the average.
+        over = _tail(wobble, limit / value)
+        # Averages of windows that overlap are not one chance each.
+        apart = min(rule.period / rule.average_out, 1.0) if rule.average_out else 1.0
+        self._calm -= apart * math.log1p(-min(over**rule.points_out, 0.999))
+        if self._calm < 1:
+            return False
+        self._calm = 0.0
+        return True
 
     def _one_over(self, group: Standing) -> float:
         """Return the count that a reading just over the target asks for."""
@@ -250,6 +330,11 @@ class Tracker:
         within = rule.tolerance
         if ratio < 1 and rule.tolerance_in is not None:
             within = rule.tolerance_in
+        # A control loop takes those that start as if they did nothing yet, and leaves the count
+        # when the rest is close enough to the target for all of them.
+        needed, starting = ratio * group.counted, group.wanted > group.counted
+        if ratio > 1 and rule.window_in and starting and needed <= group.wanted * (1 + within):
+            return min(math.ceil(needed - 1e-6), group.wanted)
         wish = group.counted if abs(ratio - 1) <= within else group.counted * value / rule.target
         return math.ceil(wish - 1e-6) if self.whole else wish
 
@@ -262,9 +347,11 @@ class Tracker:
                 return max(current, step.to)
             more = step.add
             if step.percent:
-                more = max(step.least, math.floor(current * step.percent / 100))
-            # Instances still starting count, so one breach does not add them twice.
-            return max(current, group.ready + more)
+                there = current if rule.cooldown_all else group.counted
+                more = max(step.least, math.floor(there * step.percent / 100))
+            # What the last breach added is a part of what this one asks for, until its
+            # instances count. Azure has only its cooldown for that.
+            return max(current, (current if rule.cooldown_all else group.counted) + more)
         less = min((s for s in rule.in_steps if value < s.under), key=lambda s: s.under,
                    default=None)  # fmt: skip
         if less is not None:
@@ -281,3 +368,9 @@ class Tracker:
 def _highest(readings: int) -> float:
     """Return where the highest of some random readings is, in standard deviations (median)."""
     return _NORMAL.inv_cdf(0.5 ** (1 / max(readings, 1)))
+
+
+@lru_cache(maxsize=4096)
+def _tail(deviation: float, limit: float) -> float:
+    """Return the chance that a gamma figure that is 1 on average is over a limit."""
+    return 1 - gamma_share(1.0, deviation * deviation, limit)

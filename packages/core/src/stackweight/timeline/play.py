@@ -69,7 +69,7 @@ def _relative(curve: Curve, total: float, what: str) -> Curve:
     if total <= 0:
         msg = f"the profile gives requests per second, but {what} no requests to share them among"
         raise ProfileError(msg)
-    return replace(curve, values=[v / total for v in curve.values], absolute=False)
+    return curve.over(total)
 
 
 def _asked(model: LoadModel, action: ActionModel) -> float:
@@ -203,8 +203,7 @@ def zone_of(group: Group, asked: str) -> tuple[str, float]:
 def _coarser(curve: Curve) -> Curve:
     """Join steps in pairs until few enough are left to try many changes quickly."""
     while len(curve.values) > _TRIAL_STEPS and len(curve.values) % 2 == 0:
-        pairs = zip(curve.values[::2], curve.values[1::2], strict=True)
-        curve = replace(curve, step_s=curve.step_s * 2, values=[(a + b) / 2 for a, b in pairs])
+        curve = curve.halved()
     return curve
 
 

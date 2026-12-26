@@ -103,7 +103,8 @@ def joined(
         unread: What could not be used.
     """
     planned, missing = tuple(plans), tuple(dict.fromkeys(unread))
-    if not rules and not planned and not missing:
+    moves = base.spot or base.warm_pool is not None or base.idle is not None
+    if not rules and not planned and not missing and not moves:
         return None
     first = rules[0] if rules else replace(base, target=None, steps=())
     facts = [f for rule in rules for f in rule.facts]

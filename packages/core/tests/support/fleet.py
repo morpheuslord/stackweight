@@ -9,10 +9,9 @@ there are is in :mod:`support.autoscalers`.
 
 from __future__ import annotations
 
-import math
 from collections import deque
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 from support.shape_simulator import Counted, Cpu, Places, Program, World
 
@@ -59,7 +58,7 @@ class Balancer:
     Attributes:
         how: ``random``, ``round_robin``, ``least_requests`` or ``two_choices``.
         nodes: Balancer nodes, each with its own turn.
-        sticky: Seconds a client stays with its instance.
+        sticky: Seconds a client keeps coming on average, and stays with its instance.
         clients_every: Requests a client sends a second.
         slow_start: Seconds over which a new instance's share grows from nothing.
         cross_zone: Without it a zone's share stays in the zone and every zone gets as much.
@@ -130,17 +129,25 @@ class Balancer:
     def _of_client(
         self, world: World, known: list[Machine], zones: tuple[str, ...]
     ) -> Machine | None:
-        """Pick a client, which is there for ``sticky`` seconds and then replaced by another."""
+        """Pick a client, which is there for a while and then replaced by another.
+
+        AWS "resets the expiry of the cookies it generates after every request"
+        (https://docs.aws.amazon.com/elasticloadbalancing/latest/application/edit-target-group-attributes.html),
+        so a client that keeps coming stays with its instance until its session ends. Sessions end
+        at random, after ``sticky`` seconds on average.
+        """
+        dice = world.random
         if not self.clients:
-            self.clients = [(world.now - world.random.random() * self.sticky, None)
-                            for _ in range(400)]  # fmt: skip
-        n = world.random.randrange(len(self.clients))
-        came, machine = self.clients[n]
-        if machine is None or machine not in known or world.now - came > self.sticky:
-            gone = world.now - came
-            came += self.sticky * math.floor(gone / self.sticky)
+            self.clients = [
+                (world.now + dice.expovariate(1 / self.sticky), None) for _ in range(400)
+            ]
+        n = dice.randrange(len(self.clients))
+        ends, machine = self.clients[n]
+        if world.now > ends:
+            ends, machine = world.now + dice.expovariate(1 / self.sticky), None
+        if machine is None or machine not in known:
             machine = self._any(world, known, zones)
-            self.clients[n] = (came, machine)
+            self.clients[n] = (ends, machine)
         return machine
 
 
@@ -209,7 +216,10 @@ class Fleet:
         self.world, self.cores, self.work, self.quota = world, cores, work, quota
         self.host_cores, self.ready_after, self.waiting = host_cores, ready_after, waiting
         self.wait, self.memory, self.spread, self.spot = wait, memory, spread, spot
-        self.zones, self.balancer = zones, balancer or Balancer()
+        self.zones = zones
+        # One of its own: a turn that two groups share starts again whenever the other one gets a
+        # request, and the clients of an earlier run would come from its future.
+        self.balancer = replace(balancer or Balancer(), turns=[], clients=[])
         self.machines: list[Machine] = []
         self.known: list[Machine] = []
         """Instances the balancer sends requests to."""
@@ -365,13 +375,17 @@ class Fleet:
         self.requests += 1
         self.served.came_at.append(born)
         chosen = self.balancer.pick(world, self.known, self.zones)
+        if chosen is not None and not chosen.dead:
+            # RequestCountPerTarget is "the average number of requests received by each target", and
+            # a target that answers it is too busy has received the request
+            # (docs.aws.amazon.com/elasticloadbalancing, CloudWatch metrics of a balancer).
+            chosen.taken += 1
         if chosen is None or chosen.dead or len(chosen.cpu.jobs) >= self.waiting + max(
             1, round(self.cores)
         ):  # fmt: skip
             self._fails(counted, born)
             return
         chosen.open += 1
-        chosen.taken += 1
         chosen.held += self.memory
         if self.in_order:
             line = self.lines.setdefault(id(chosen), Places(world, 1))

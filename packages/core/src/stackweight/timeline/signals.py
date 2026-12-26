@@ -8,6 +8,7 @@ rule that sees 0 would remove instances. :func:`unseen` says why, for the result
 
 from __future__ import annotations
 
+import math
 from collections.abc import Sequence
 from typing import Final
 
@@ -25,6 +26,7 @@ _OF_A_STATION: Final[dict[ScalingMetric, str]] = {
     "disk_io": "disk_io_per_s",
     "disk_bytes": "disk_bytes_per_s",
 }
+_OF_THE_NETWORK: Final[frozenset[ScalingMetric]] = frozenset({"network_in", "network_out"})
 _LEVELS: Final[dict[ScalingMetric, float]] = {"response_time_p95": 0.95, "response_time_p99": 0.99}
 _OF_INSTANCES: Final[frozenset[ScalingMetric]] = frozenset(
     {"cpu", "memory", "places", "connections", *_OF_A_STATION}
@@ -47,6 +49,8 @@ def unseen(model: LoadModel, p: int, rule: Scaling) -> str | None:
         return "how many CPUs an instance has is not known"
     if name == "memory" and _station(model, pool, "memory_mb") is None:
         return "no request says how much memory it uses, or the memory of an instance is not known"
+    if name in _OF_THE_NETWORK and pool.network.get(name):
+        return None
     if name in _OF_A_STATION and _station(model, pool, _OF_A_STATION[name]) is None:
         return "no request says how much of it it uses, or the limit of an instance is not known"
     if name == "places" and pool.workers is None and pool.group.elastic is None:
@@ -99,9 +103,7 @@ class Signals:
             offered: What came in it, a second, by action.
         """
         value = self._each(p, rule, counted, outcome, offered)
-        if value is None or not rule.whole_group:
-            return value
-        return value * (max(counted, 1e-9) if rule.metric == "requests" else self.system.ready[p])
+        return value if value is None or not rule.whole_group else value * self.system.ready[p]
 
     def _each(
         self, p: int, rule: Scaling, counted: float, outcome: Outcome, offered: Sequence[float]
@@ -110,20 +112,22 @@ class Signals:
         if name in _OF_INSTANCES and system.speed[p] <= 0:
             return None
         if name in ("cpu", "memory"):
-            return self._cpu(p) if name == "cpu" else self._memory(p)
+            return self._cpu(p, counted) if name == "cpu" else self._memory(p, offered)
         if name == "balancer_use":
             if rule.rated > 0:
-                return self._requests(p, offered) / max(counted, 1e-9) / rule.rated * 100
-            used = self._share_of_cpu(p)
+                return self._requests(p, offered) / max(system.ready[p], 1e-9) / rule.rated * 100
+            used = self._share_of_cpu(p, counted)
             return None if used is None else used * 100 / rule.rated_cpu * 100
-        if name == "requests":
-            return self._requests(p, offered) / max(counted, 1e-9)
         ready = max(system.ready[p], 1e-9)
+        if name == "requests":  # each gets as many, whether or not its figures count
+            return self._requests(p, offered) / ready
         if name == "concurrency":
             inside = (outcome.served[i] * system.inside[i] / 1000 for i in self.here[p])
             return sum(inside) / ready
         if name.startswith("response_time"):
             return self._response(p, name, outcome)
+        if moved := self.model.pools[p].network.get(name):
+            return self._bytes(p, moved, offered if name == "network_in" else outcome.served)
         if name in _OF_A_STATION:
             s = _station(self.model, self.model.pools[p], _OF_A_STATION[name])
             return None if s is None else system.used[s] / ready
@@ -141,29 +145,44 @@ class Signals:
             waiting -= self._worked_on(p)
         return max(waiting, 0.0) / ready
 
+    def _bytes(self, p: int, moved: dict[int, float], rates: Sequence[float]) -> float:
+        """Return the bytes a second that one instance gets or sends, up to its bandwidth."""
+        s, ready = _station(self.model, self.model.pools[p], "network_bps"), self.system.ready[p]
+        most = math.inf if s is None else self.system.capacity[s]
+        return min(sum(rates[a] * n for a, n in moved.items()) / max(ready, 1e-9), most)
+
     def _worked_on(self, p: int) -> float:
         """Return the requests or messages that have a worker."""
         system, workers = self.system, self.model.pools[p].workers
         return 0.0 if workers is None else system.occupied[p] * workers * system.ready[p]
 
-    def _share_of_cpu(self, p: int) -> float | None:
+    def _share_of_cpu(self, p: int, counted: float) -> float | None:
         cpu, system = self.model.pools[p].cpu, self.system
         if cpu is None:
             return None
         # A CPU cannot be more than fully used, which is why one reading adds only so many.
-        return min(system.used[cpu] / (system.capacity[cpu] * system.ready[p]), 1.0)
+        return min(system.cpu_of_oldest(p, counted) / system.capacity[cpu], 1.0)
 
-    def _cpu(self, p: int) -> float | None:
-        pool, used = self.model.pools[p], self._share_of_cpu(p)
+    def _cpu(self, p: int, counted: float) -> float | None:
+        pool, used = self.model.pools[p], self._share_of_cpu(p, counted)
         if pool.cpu is None or used is None:
             return None
         asked = pool.group.vcpus_requested
         whole = asked * 1000 / self.system.capacity[pool.cpu] if asked else 1.0
         return used / whole * 100
 
-    def _memory(self, p: int) -> float | None:
-        pool, stations = self.model.pools[p], self.model.stations
-        uses = [self.system.use[s] for s in pool.stations if stations[s].dimension == "memory_mb"]
+    def _memory(self, p: int, offered: Sequence[float]) -> float | None:
+        """Return the memory that requests hold for the time that they take now."""
+        pool, system, uses = self.model.pools[p], self.system, list[float]()
+        for s in pool.stations:
+            station = self.model.stations[s]
+            if station.dimension != "memory_mb":
+                continue
+            held = math.fsum(
+                offered[a] * system.work_of(s, a) * max(1.0, system.inside[a] / system.at_rest[a])
+                for a in station.work
+            )
+            uses.append(held / max(system.capacity[s] * system.ready[p], 1e-9))
         if not uses:
             return None
         asked, limit = pool.group.memory_requested, pool.group.memory
@@ -201,11 +220,14 @@ class Signals:
         return float(sum(own)) if own else None
 
     def uneven(self, p: int, rule: Scaling, offered: Sequence[float]) -> float:
-        """Return the relative variance by chance of a second of the CPU's use.
+        """Return the relative variance by chance of a second of a rule's metric.
 
         The work that comes in a time is a sum over random requests, so its variance is their
-        number times the average square of their work.
+        number times the average square of their work. A count of requests varies by itself alone.
         """
+        if rule.metric == "requests" or (rule.metric == "balancer_use" and rule.rated > 0):
+            came = self._requests(p, offered)
+            return 1 / came if came > 0 else 0.0
         cpu = self.model.pools[p].cpu
         if cpu is None or not _by_cpu(rule) or self.system.use[cpu] >= 1:
             return 0.0

@@ -138,6 +138,8 @@ class Pool:
             be answered in time.
         connections: Connection pools of each instance: the station of the pool and the
             most connections, by target pool.
+        network: Bytes that one event of each action brings in and sends out, by the metric
+            that counts them: a rule can follow it where the bandwidth is not known.
     """
 
     label: str
@@ -150,6 +152,7 @@ class Pool:
     backlog_only: bool = False
     queue_limit: float | None = None
     connections: dict[int, int] = field(default_factory=dict)
+    network: dict[str, dict[int, float]] = field(default_factory=dict)
 
     @property
     def address(self) -> str:

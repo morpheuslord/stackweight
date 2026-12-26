@@ -1,0 +1,209 @@
+"""What a rule makes of its readings: which instances they are of, and what is paid meanwhile."""
+
+from __future__ import annotations
+
+import itertools
+from dataclasses import replace
+
+import pytest
+from hypothesis import given, settings
+from hypothesis import strategies as st
+
+from stackweight.timeline.billed import Bill
+from stackweight.timeline.distribution import gamma_share
+from stackweight.timeline.rules import hpa_defaults
+from stackweight.timeline.scaler import Scaler
+from stackweight.timeline.scaling import Scaling, Step, StepIn
+from stackweight.timeline.tracker import Standing, Tracker
+
+HPA = replace(hpa_defaults(2, 20), target=50.0, delay=0.0)
+AZURE = Scaling(
+    name="azure", min=2, max=10, steps=(Step(60, add=1),), in_steps=(StepIn(50, remove=1),),
+    under=50, period=60, cooldown_out=300, cooldown_in=300, cooldown_all=True,
+    average_out=300, average_in=300, steady=True,
+)  # fmt: skip
+
+
+def read(tracker: Tracker, value: float, counted: float, group: Standing) -> None:
+    """Take one reading of ``counted`` instances and use it when the group is as given."""
+    period = tracker.rule.period
+    tracker.take(period, period, value, 0.0, counted)
+    tracker.read(group)
+
+
+# Whose figures they are --------------------------------------------------------------------------
+
+
+def test_a_reading_is_of_the_pods_that_were_there() -> None:
+    """Two full pods at four times the target ask for eight, though four serve by now."""
+    tracker = Tracker(HPA)
+    read(tracker, 200.0, 2, Standing(counted=4, ready=4, wanted=4))
+    assert tracker.wish == 8
+
+
+def test_pods_that_start_hold_back_a_small_step_up() -> None:
+    """As in GetResourceReplicas: four at 54% and four at nothing are under the target."""
+    tracker = Tracker(HPA)
+    read(tracker, 104.0, 4, Standing(counted=4, ready=4, wanted=8))
+    assert tracker.wish == 8  # 8.32 pods: within 10% of the eight there will be
+    read(tracker, 120.0, 4, Standing(counted=4, ready=4, wanted=8))
+    assert tracker.wish == 10
+
+
+def test_a_new_pod_counts_after_one_window_of_its_cpu() -> None:
+    scaler = Scaler(HPA, ready_after=15.0, ready=2)
+    counted = []
+    for n in range(6):
+        now = n * 15.0
+        scaler.arrive(now, 15.0)
+        counted.append((scaler.ready, scaler.warm()))
+        scaler.observe(now + 15.0, 15.0, 100.0 if n == 0 else 50.0)
+    assert (4, 2) in counted
+    assert counted[-1] == (4, 4)
+
+
+def test_a_step_adds_to_the_instances_whose_warm_up_is_over() -> None:
+    """The four that warm up are a part of what the same breach asks for again."""
+    rule = Scaling(name="step", min=2, max=20, steps=(Step(60, add=4),), warm_up=300)
+    scaler = Scaler(rule, ready_after=60.0, ready=2)
+    for n in range(5):
+        scaler.arrive(n * 60.0, 60.0)
+        scaler.observe(n * 60.0 + 60, 60.0, 90.0)
+    assert scaler.wanted == 6
+
+
+# Azure -------------------------------------------------------------------------------------------
+
+
+def test_a_window_is_averaged_and_not_counted() -> None:
+    """Two minutes at 100% after three at 40% are 64% on average, which is over 60%."""
+    scaler = Scaler(AZURE, ready_after=60.0, ready=2)
+    for n, value in enumerate([55, 55, 55, 55, 40, 40, 40, 100, 100]):
+        assert not scaler.changes, n
+        scaler.arrive(n * 60.0, 60.0)
+        scaler.observe(n * 60.0 + 60, 60.0, value)
+    assert [(c.after, c.metric) for c in scaler.changes] == [(3, 64)]
+
+
+def test_none_is_removed_that_would_come_back() -> None:
+    """Three at 47% would be two at 70%, over the 60% at which one is added."""
+    scaler = Scaler(AZURE, ready_after=60.0, ready=3)
+    for n in range(30):
+        scaler.observe(n * 60.0 + 60, 60.0, 47.0)
+    assert scaler.wanted == 3
+    for n in range(30, 60):
+        scaler.observe(n * 60.0 + 60, 60.0, 39.0)
+    assert scaler.wanted == 2
+
+
+# What is paid ------------------------------------------------------------------------------------
+
+
+def test_an_instance_is_paid_for_until_the_moment_it_goes() -> None:
+    scaler = Scaler(replace(HPA, window_in=0.0, tolerance=0.1), 0.0, 4, drain=30.0)
+    scaler.arrive(0.0, 60.0)
+    scaler.bill(0.0)
+    scaler.observe(60.0, 60.0, 25.0)  # the first look is after 15 s, and two are enough
+    assert scaler.wanted == 2
+    assert scaler.bill(60.0) == (4, pytest.approx(2 * 60 + 2 * (15 + 30)))
+    assert scaler.bill(120.0) == (2, pytest.approx(2 * 60))
+
+
+@settings(max_examples=100, deadline=None)
+@given(
+    demand=st.lists(st.floats(0, 12), min_size=10, max_size=60),
+    step=st.sampled_from([10.0, 60.0, 600.0]),
+    drain=st.sampled_from([0.0, 45.0, 300.0]),
+)
+def test_what_serves_is_paid_for(demand: list[float], step: float, drain: float) -> None:
+    scaler = Scaler(HPA, 20.0, 2, drain=drain)
+    scaler.bill(0.0)
+    for n, wanted in enumerate(demand):
+        now = n * step
+        scaler.arrive(now, step)
+        serving = scaler.ready
+        scaler.observe(now + step, step, min(wanted / serving, 2.0) * 100)
+        most, seconds = scaler.bill(now + step)
+        assert serving <= most
+        assert 0 < seconds <= most * step + 1e-6
+
+
+def test_a_bill_adds_up_whatever_the_steps() -> None:
+    short, long = Bill(), Bill()
+    for bill, times in ((short, (0, 5, 10, 25, 40, 60)), (long, (0, 10, 40, 60))):
+        for now in times:
+            bill.pay(now, 3 if now <= 10 else 5 if now <= 40 else 2)
+    assert short.take(2) == long.take(2) == (5, 3 * 10 + 5 * 30 + 2 * 20)
+
+
+# By chance ---------------------------------------------------------------------------------------
+
+
+def by_chance(uneven: float, value: float, readings: int = 400) -> list[int]:
+    """Return which of the readings of a steady metric is taken to be over its target."""
+    tracker, group, found = Tracker(HPA), Standing(counted=4, ready=4, wanted=4), []
+    for n in range(readings):
+        tracker.take(15.0 * (n + 1), 15.0, value, uneven, 4)
+        tracker.read(group)
+        if tracker.by_chance:
+            found.append(n)
+            assert tracker.wish == 5
+    return found
+
+
+def test_a_reading_by_chance_comes_as_often_as_it_is_due() -> None:
+    """At 80% of the target, a count of 36 requests a reading is over 110% once in 56 readings."""
+    found = by_chance(15 / 36, 40.0)
+    due = 1 / (1 - gamma_share(1.0, 1 / 36, 1.1 / 0.8))
+    assert due == pytest.approx(56, abs=5)
+    assert all(b - a == pytest.approx(due, abs=1.5) for a, b in itertools.pairwise([-1, *found]))
+    assert by_chance(15 / 36, 20.0) == []
+
+
+@settings(max_examples=60)
+@given(uneven=st.floats(0.01, 2.0), value=st.floats(5.0, 54.0))
+def test_more_chance_never_waits_longer(uneven: float, value: float) -> None:
+    calm, wild = by_chance(uneven, value, 200), by_chance(uneven * 1.5, value, 200)
+    assert len(wild) >= len(calm)
+
+
+def test_a_limit_is_passed_in_the_middle_of_a_period() -> None:
+    """An alarm that nobody lined up with the load sees half of a period of it, on average."""
+    rule = replace(AZURE, average_out=0.0, average_in=0.0)
+    for quiet in (300, 320, 340, 355):
+        tracker, now = Tracker(rule, phase=0.5), 0.0
+        while now < quiet:
+            now += 5.0
+            tracker.take(now, 5.0, 20.0, 0.0, 2)
+            while tracker.due <= now:
+                tracker.read(Standing(counted=2, ready=2, wanted=2))
+        while tracker.due > now:
+            now += 5.0
+            tracker.take(now, 5.0, 100.0, 0.0, 2)
+        while tracker.due <= now:
+            tracker.read(Standing(counted=2, ready=2, wanted=2))
+        assert now - quiet == 30
+        assert tracker.value == pytest.approx(60)
+
+
+def test_an_alarm_that_stays_on_acts_each_minute_after_its_cooldown() -> None:
+    """Three high minutes are needed once, not again for every step (an ECS service)."""
+    rule = Scaling(
+        "ecs", 2, 20, target=60.0, period=60, points_out=3, cooldown_out=60, cooldown_in=300,
+        points_in=15,
+    )  # fmt: skip
+    scaler = Scaler(rule, ready_after=600.0, ready=2)
+    for n in range(8):
+        scaler.arrive(n * 60.0, 60.0)
+        scaler.observe((n + 1) * 60.0, 60.0, 100.0)
+    assert [c.at for c in scaler.changes][:3] == [180.0, 240.0, 300.0]
+
+
+def test_an_alarm_counts_who_joined_within_a_step() -> None:
+    """Two that join 20 s into a long step serve when its next reading is used, not one step on."""
+    rule = Scaling("alarm", 2, 20, target=50.0, period=60, points_out=1, points_in=99)
+    scaler = Scaler(rule, ready_after=20.0, ready=2)
+    scaler.observe(60.0, 60.0, 100.0)
+    scaler.arrive(60.0, 60.0)
+    scaler.observe(120.0, 60.0, 100.0)
+    assert [(c.at, c.after) for c in scaler.changes] == [(60.0, 4), (120.0, 8)]

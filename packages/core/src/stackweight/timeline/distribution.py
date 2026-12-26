@@ -16,9 +16,11 @@ import cmath
 import math
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
-from functools import lru_cache
+from functools import lru_cache, partial
 from statistics import NormalDist
 from typing import Final, Protocol
+
+from stackweight.timeline.roots import between
 
 __all__ = [
     "Delayed",
@@ -296,13 +298,13 @@ def _distribution(transform: Transform, time: float) -> float:
         return 0.0
     half = _A / (2 * time)
     total = 0.5 * (transform(complex(half, 0)) / half).real
-    partial: list[float] = []
+    sums: list[float] = []
     for k, sign, angle in _EULER_STEPS:
         s = complex(half, angle / time)
         total += sign * (transform(s) / s).real
         if k >= _EULER_TERMS:
-            partial.append(total)
-    value = math.exp(_A / 2) / time * sum(b * p for b, p in zip(_BINOMIAL, partial, strict=True))
+            sums.append(total)
+    value = math.exp(_A / 2) / time * sum(b * p for b, p in zip(_BINOMIAL, sums, strict=True))
     return min(1.0, max(0.0, value))
 
 
@@ -457,6 +459,11 @@ def gamma_share(mean: float, variance: float, limit: float) -> float:
     return _lower_gamma(mean * mean / variance, limit * mean / variance)
 
 
+def _beyond(parts: Sequence[tuple[float, float, float]], level: float, limit: float) -> float:
+    """Return how much more than ``level`` of a time that is one of several is within a limit."""
+    return sum(n * gamma_share(mean, v, limit) for n, mean, v in parts) - level
+
+
 def mixed_quantiles(
     parts: Sequence[tuple[float, float, float]], levels: Sequence[float]
 ) -> list[float]:
@@ -469,13 +476,9 @@ def mixed_quantiles(
     out: list[float] = []
     for level in levels:
         ends = [gamma_quantile(mean, variance, level) for _, mean, variance in parts]
-        low, high = min(ends), max(ends)
-        while high - low > 1e-3 * high:
-            middle = (low + high) / 2
-            if sum(n * gamma_share(mean, v, middle) for n, mean, v in parts) < level:
-                low = middle
-            else:
-                high = middle
+        low, high = max(min(ends), 1e-12), max(ends)
+        if high - low > 1e-3 * high:
+            _, high = between(partial(_beyond, parts, level), low, high, 1e-3)
         out.append(high)
     return out
 

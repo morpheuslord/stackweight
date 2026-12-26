@@ -118,6 +118,9 @@ class Group:
         facts: Ids of the facts used.
         notes: What a reader should know about how it was read.
         left_out: What a definition says about its scaling that its platform has no place for.
+        heals: Seconds until the platform itself notices that instances are gone and starts others
+            in the zones that are left; 0 when it goes by the checks of the balancer, None when it
+            starts none.
     """
 
     address: str
@@ -148,6 +151,7 @@ class Group:
     facts: list[str] = field(default_factory=list)
     notes: list[str] = field(default_factory=list)
     left_out: list[str] = field(default_factory=list)
+    heals: float | None = None
 
 
 _TEMPLATES: Final[Mapping[str, tuple[str, ...]]] = {
@@ -526,6 +530,11 @@ def _read(address: str, links: Links, prices: PriceSource, stored: float) -> Gro
     _serverless(group, links)
     _storage(group, links, stored)
     group.scaling = scaling_of(address, links)
+    if group.type == "aws_autoscaling_group":
+        by_balancer = text(links.attrs(address).get("health_check_type")) == "ELB"
+        group.heals = 0.0 if by_balancer else value_of("asg.notice_s")
+    elif group.type == "aws_ecs_service":
+        group.heals = 0.0 if links.attrs(address).get("load_balancer") else value_of("asg.notice_s")
     if group.scaling is not None:
         ready = {
             "aws_autoscaling_group": "ec2.instance_ready_s",

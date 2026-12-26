@@ -220,13 +220,21 @@ class Scaling:
             (the length of a queue in an alarm, the HPA's ``Value`` of an external metric).
         alone: Its removals don't wait for the other rules to agree. An AWS step or simple policy
             acts when its own alarm goes off; target tracking, Azure and the HPA wait.
-        settles: Seconds after a new instance starts to serve until its figures count (the HPA
-            leaves a pod's CPU out until one whole metrics window lies after it became ready).
+        settles: Seconds after a new instance starts to serve until its CPU counts (the HPA
+            leaves it out until one whole metrics window lies after a pod became ready).
         rated: For ``balancer_use``: the requests a second an instance may get from the balancer.
             0 when the balancer goes by the use of the CPU; ``target`` is then a share of
             ``rated_cpu``.
         rated_cpu: For ``balancer_use`` by CPU: the CPU use the balancer calls full, in percent.
         cooldown_all: Adding also has to wait ``cooldown_out`` after a removal (Azure).
+        in_service: The warm-up begins when an instance is in service and not at its launch: at
+            AWS once it runs and is registered, before a balancer has checked it.
+        average_out: Seconds whose readings are averaged before they are held against the figure
+            at which it adds; 0 for each reading by itself (Azure looks at the last minutes of
+            its window at every run).
+        average_in: The same for removing.
+        steady: It removes only as many as leaves the others under the figure at which they
+            would be added again (Azure calls that flapping).
     """
 
     name: str
@@ -272,11 +280,24 @@ class Scaling:
     rated: float = 0.0
     rated_cpu: float = 100.0
     cooldown_all: bool = False
+    in_service: bool = False
+    average_out: float = 0.0
+    average_in: float = 0.0
+    steady: bool = False
 
     @property
     def acts(self) -> bool:
         """Whether the group follows a figure of the load, and doesn't only have bounds."""
         return any(r.target is not None or r.steps for r in self.rules)
+
+    @property
+    def looks_again(self) -> bool:
+        """Whether it works the count out anew at every look, as a control loop does.
+
+        It then goes by the figures of single instances, and takes back what is still starting.
+        An alarm waits until that has come.
+        """
+        return bool(self.window_in or self.in_limits or self.out_limits or self.tolerance)
 
     @property
     def moves(self) -> bool:

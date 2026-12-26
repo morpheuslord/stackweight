@@ -443,20 +443,20 @@ stackweight load packages/core/tests/fixtures/stacks/kubernetes/shop --prices aw
 
 ```text
 ...
-Breaks first: kubernetes.kubernetes_deployment.shop/catalogue: CPU is over capacity from 00:00 for 44 min, needing 137% at the worst. Nothing adds instances.
+Breaks first: kubernetes.kubernetes_deployment.shop/catalogue: CPU is over capacity from 00:00 for 85 min, needing 137% at the worst. Nothing adds instances.
 ...
-  00:01  BREAKS  kubernetes.kubernetes_deployment.shop/web: memory: the limit of 512 MB is reached at 00:01 for 38 min; 1304% of it is needed and the rest is refused.
+  00:00  BREAKS  kubernetes.kubernetes_deployment.shop/web: memory: the limit of 512 MB is reached at 00:00 for 31 min; 134% of it is needed and the rest is refused.
                  because of kubernetes.kubernetes_deployment.shop/catalogue: CPU
 ...
-What holds together, 1.20 USD more per month:
-  1. kubernetes.kubernetes_deployment.shop/catalogue: run 6 instances instead of 2, 1.20 USD more per month
+What holds together, 35.16 USD more per month:
+  1. kubernetes.kubernetes_deployment.shop/catalogue: run 6 instances instead of 2, 35.16 USD more per month
 ...
 ```
 
 The two `catalogue` pods are too slow for this day. The requests that wait for them fill the memory of
 `web` and the database's connections, so those limits are reached as well, each with its cause below
-it. With six pods nothing breaks, and nothing else has to change. They mostly fit on the nodes that are
-there; a node stays a little longer for them now and then.
+it. With six pods nothing breaks, and nothing else has to change. The money is for the nodes: `web` then
+answers everybody at the busy hours, so it needs more pods as well, and a node stays longer for them.
 
 The command names what breaks and when, the changes that hold, and what the day costs with the nodes
 each hour had. When pods wait because a pool may not grow, the finding is about the pool, such as

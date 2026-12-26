@@ -113,6 +113,7 @@ class _Owner:
             measures=found.named,
             whole_group=found.group,
             warm_up=self.warm_up,
+            in_service=self.warm_up > 0,
             facts=(*base.facts, *self.facts),
             source=source,
         )

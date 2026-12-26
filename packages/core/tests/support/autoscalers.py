@@ -174,7 +174,7 @@ class AwsGroup:
         self.values = [[] for _ in self.rules]
         self.ready = self.warm[0] if self.warm else 0
         world = self.fleet.world
-        phase = world.random.random() * MINUTE
+        phase = world.now + world.random.random() * MINUTE
         world.at(phase, self._read)
         for window in self.windows:
             world.at(window.begins, lambda w=window: self._plan(w))
@@ -215,10 +215,16 @@ class AwsGroup:
         self.ready = self.warm[0]
 
     def _warming(self, m: Machine) -> bool:
-        """Whether an instance is starting, or in its warm-up after that."""
-        if m.state in ("pending", "starting"):
-            return True
-        return m.state == "serving" and self.fleet.world.now - (m.joined or 0.0) < self.warm_up
+        """Whether an instance is starting, or in its warm-up after that.
+
+        The warm-up begins when the instance is in service, and it is "when it is fully configured
+        and passes the Amazon EC2 health checks", before the balancer has checked it
+        (https://docs.aws.amazon.com/autoscaling/ec2/userguide/ec2-auto-scaling-lifecycle.html).
+        """
+        if m.runs is None:
+            return m.state in ("pending", "starting")
+        there = m.state in ("starting", "serving")
+        return there and self.fleet.world.now - m.runs < self.warm_up
 
     def _read(self) -> None:
         world = self.fleet.world
@@ -320,8 +326,8 @@ class AzureAutoscale:
         self.meters = {name: _Meter(self.fleet, name) for name in names}
         self.samples = {name: [] for name in names}
         world = self.fleet.world
-        world.at(world.random.random() * MINUTE, self._sample)
-        world.at(world.random.random() * MINUTE, self._run)
+        world.at(world.now + world.random.random() * MINUTE, self._sample)
+        world.at(world.now + world.random.random() * MINUTE, self._run)
 
     def _sample(self) -> None:
         world = self.fleet.world
@@ -408,7 +414,7 @@ class GoogleGroup:
         """Start looking."""
         self.meter = _Meter(self.fleet, "requests" if self.rate_each else "cpu")
         world = self.fleet.world
-        world.at(world.random.random() * MINUTE, self._look)
+        world.at(world.now + world.random.random() * MINUTE, self._look)
 
     def _look(self) -> None:
         world = self.fleet.world
@@ -492,8 +498,8 @@ class PodAutoscaler:
         """Start the metrics server's scrapes and the controller's loop, each every 15 s."""
         world = self.fleet.world
         self.spent: dict[int, tuple[float, float, int]] = {}
-        world.at(world.random.random() * 15, self._scrape)
-        world.at(world.random.random() * 15, self._sync)
+        world.at(world.now + world.random.random() * 15, self._scrape)
+        world.at(world.now + world.random.random() * 15, self._sync)
 
     def _scrape(self) -> None:
         now = self.fleet.world.now
@@ -633,7 +639,7 @@ class Keda:
         world = self.hpa.fleet.world
         self.hpa.least = max(1, self.least)
         self.hpa.begin()
-        world.at(world.random.random() * self.polls, self._poll)
+        world.at(world.now + world.random.random() * self.polls, self._poll)
 
     def _poll(self) -> None:
         fleet = self.hpa.fleet

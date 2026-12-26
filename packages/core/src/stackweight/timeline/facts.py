@@ -138,6 +138,10 @@ _NAT: Final = f"{_AWS}/vpc/latest/userguide/nat-gateway-basics.html"
 _EFS: Final = f"{_AWS}/efs/latest/ug/performance.html"
 _EKS_CAS: Final = f"{_AWS}/eks/latest/best-practices/cas.html"
 _HPA: Final = "https://kubernetes.io/docs/concepts/workloads/autoscaling/horizontal-pod-autoscale/"
+_METRICS_SERVER: Final = (
+    "https://github.com/kubernetes-sigs/metrics-server/blob/master/FAQ.md"
+    "#how-often-metrics-are-scraped"
+)
 _AKS_CAS: Final = f"{_AZURE}/aks/cluster-autoscaler"
 _AZ_SCALE: Final = f"{_AZURE}/azure-monitor/autoscale/autoscale-understanding-settings"
 _AZ_SCALE_REF: Final = f"{_AZURE}/templates/microsoft.insights/autoscalesettings"
@@ -327,6 +331,15 @@ _ALL: Final[tuple[Fact, ...]] = (
         "386 s in all less 363 s to trigger, in the test AWS published; a large image or a "
         "slow health check takes longer",
     ),
+    _assumed(
+        "asg.notice_s",
+        60,
+        "s",
+        "Time until a group finds an instance gone without the checks of a balancer",
+        "AWS looks from time to time and gives no figure; EC2 checks its machines every minute",
+        f"{_AWS}/autoscaling/ec2/userguide/health-checks-overview.html",
+        _SCALING,
+    ),
     _derived(
         "ec2.instance_ready_s",
         120,
@@ -499,12 +512,32 @@ _ALL: Final[tuple[Fact, ...]] = (
         "Or the share of the running pods, whichever is more",
         _HPA,
     ),
-    _assumed(
+    _derived(
         "hpa.metric_delay_s",
-        30,
+        15,
         "s",
         "Age of the CPU figure it reads",
-        "metrics are averaged over a short window before they are served",
+        _METRICS_SERVER,
+        "metrics-server asks every 15 seconds for what the kubelet works out as often; on average "
+        "half of each has passed",
+    ),
+    _assumed(
+        "hpa.pod_metric_delay_s",
+        7.5,
+        "s",
+        "Age of a figure that the pods count themselves, such as requests a second",
+        "an adapter that asks the pods every 15 seconds is assumed; on average half has passed, "
+        "and the kubelet has no part in it",
+        _HPA,
+    ),
+    _doc(
+        "hpa.metric_window_s",
+        15,
+        "s",
+        "Time a new pod has to be ready before its CPU counts: one window of the metric",
+        _METRICS_SERVER,
+        "the controller leaves out figures from before one window after the pod became ready",
+        _SCALING,
     ),
     _doc(
         "keda.poll_s",
@@ -578,6 +611,13 @@ _ALL: Final[tuple[Fact, ...]] = (
         "Wait after a scale action when a rule gives none",
         "the page's example uses five minutes",
         _AZ_SCALE,
+    ),
+    _assumed(
+        "azure.metric_delay_s",
+        60,
+        "s",
+        "Time before autoscale sees a one-minute metric",
+        "Microsoft gives no figure; the minute has to be over and written down",
     ),
     _assumed(
         "azure.vm_ready_s",

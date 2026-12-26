@@ -258,6 +258,10 @@ class Reader:
         else:
             figures, unit = [w.asks / max(w.high, 1.0) for w in watched], "share of the maximum"
             steps = [n for n in range(self.count) if figures[n] > 1.001]
+            # What only one reading asks for, the next one has taken back.
+            one = (max(r.period for r in rule.rules) if rule is not None else 0) + self.run.step_s
+            parts = [part for part in _runs(steps, 1) if len(part) * self.run.step_s > one]
+            steps = [n for part in parts for n in part]
         if len(steps) * self.run.step_s >= _LASTS_S:
             found += self._split("at_most_instances", "risk", steps, figures, unit, pool=p)
         crowd = self._crowd(p)
@@ -290,7 +294,10 @@ class Reader:
 
     def _flapping(self, p: int) -> list[Problem]:
         """Find hours in which a group keeps adding and removing, more often than the load turns."""
-        changes = [c for c in self.run.changes.get(p, []) if c.why not in ("plan", "forecast")]
+        changes = [
+            c for c in self.run.changes.get(p, [])
+            if c.why not in ("plan", "forecast") and not c.chance
+        ]  # fmt: skip
         turns = [b for a, b in pairwise(changes) if (a.after > a.before) != (b.after > b.before)]
         load = [sum(values) for values in zip(*self.series.offered, strict=True)]
         steps: set[int] = set()

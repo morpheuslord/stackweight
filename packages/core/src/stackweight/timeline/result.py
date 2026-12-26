@@ -630,6 +630,8 @@ def _shown(model: LoadModel, run: Run, p: int) -> bool:
     pool, series = model.pools[p], run.series
     if max(series.uneven.get(p, []), default=1.0) > _EVEN:
         return True
+    if min(series.ready[p], default=0.0) < max(series.ready[p], default=0.0):
+        return True  # an event took some of them for a while
     if pool.group.scaling is not None or pool.group.elastic is not None:
         return pool.group.elastic is None or pool.group.elastic.kind != "on_demand"
     if pool.group.type == NODE_POOL:

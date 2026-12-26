@@ -18,6 +18,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import Final, NamedTuple, Protocol
 
+from stackweight.timeline.billed import Bill
 from stackweight.timeline.calendar import Agenda, Turn
 from stackweight.timeline.facts import value_of
 from stackweight.timeline.scaling import Scaling, WarmPool
@@ -41,6 +42,7 @@ class Change:
         metric: The reading that led to it; 0 when it was something else.
         why: The metric's name, or ``plan``, ``forecast``, ``work`` (the first instance for new
             work) or ``idle``.
+        chance: A reading that is over its target by chance led to it, or its end.
     """
 
     at: float
@@ -48,6 +50,7 @@ class Change:
     after: float
     metric: float
     why: str = ""
+    chance: bool = False
 
 
 class Watch(NamedTuple):
@@ -96,6 +99,7 @@ class Hosts:
     launching: deque[tuple[float, float]] = field(default_factory=deque)
     unneeded_since: float | None = None
     fewest: float = 0.0
+    _bill: Bill = field(default_factory=Bill)
 
     @staticmethod
     def of(given: HostsDef) -> Hosts:
@@ -120,9 +124,15 @@ class Hosts:
         """Machines paid for: ready or starting."""
         return self.count + sum(n for _, n in self.launching)
 
+    def bill(self, now: float) -> tuple[float, float]:
+        """Return what is paid for since the last call, as :meth:`Scaler.bill`."""
+        self._bill.pay(now, self.paid)
+        return self._bill.take(self.paid)
+
     def ask(self, now: float, wanted: float) -> None:
         """Start or remove machines so ``wanted`` containers fit."""
         needed = math.ceil(wanted / self.per_host - _SMALL)
+        self._bill.pay(now, self.paid)
         if needed > self.paid:
             more = min(needed, self.most) - self.paid
             if more > 0:
@@ -216,6 +226,9 @@ class Scaler:
         drain: Seconds an instance that leaves finishes its requests and is still paid for.
         agenda: Its plans, laid over the simulation.
         repeats: Seconds after which the load repeats, for a forecast; 0 when it doesn't.
+        admits: The last seconds of ``ready_after``, in which a balancer checks an instance.
+        phase: The share of a period that has passed when a rule begins to read. Nothing ties
+            its readings to the clock, so half of one is what there is on average.
     """
 
     rule: Scaling
@@ -227,6 +240,8 @@ class Scaler:
     drain: float = 0.0
     agenda: Agenda = field(default_factory=Agenda)
     repeats: float = 0.0
+    admits: float = 0.0
+    phase: float = 0.0
     asleep: bool = False
     _trackers: list[Tracker] = field(default_factory=list)
     _profiles: dict[int, list[Tracker]] = field(default_factory=dict)
@@ -240,6 +255,7 @@ class Scaler:
     _cold: list[tuple[float, float, float]] = field(default_factory=list)
     _leaving: deque[tuple[float, float]] = field(default_factory=deque)
     _placeless: float = 0.0
+    _lucky: bool = False
     _now: float = -math.inf
     _last_out: float = -math.inf
     _last_change: float = -math.inf
@@ -247,13 +263,14 @@ class Scaler:
     _asked: deque[tuple[float, float]] = field(default_factory=deque)
     _events: deque[tuple[float, float]] = field(default_factory=deque)
     _pool: _Pool | None = None
+    _bill: Bill = field(default_factory=Bill)
     _diaries: dict[int, _Diary] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
         """Start with the bounds and the plans that hold at the first moment."""
         rule = self.rule
         self._low, self._high = rule.min, rule.max
-        self._trackers = [Tracker(r, self.whole) for r in _followed(rule)]
+        self._trackers = [Tracker(r, self.whole, phase=self.phase) for r in _followed(rule)]
         zero = self.agenda.into_hour
         self._diaries = {
             n: _Diary(self.repeats, zero)
@@ -289,7 +306,9 @@ class Scaler:
         if profile is None or rules is None:
             return self._trackers
         if profile not in self._profiles:
-            self._profiles[profile] = [Tracker(r, self.whole) for r in _followed(rules)]
+            self._profiles[profile] = [
+                Tracker(r, self.whole, phase=self.phase) for r in _followed(rules)
+            ]
         return self._profiles[profile]
 
     @property
@@ -320,6 +339,8 @@ class Scaler:
     def _planned(self) -> tuple[float, float]:
         """The bounds of the code and its plans, without what a forecast adds to the maximum."""
         low, high = self._low, self._high
+        if not self._active and self.rule.idle is None:
+            return min(low, high), high
         profile = self._profile
         if profile is not None:
             plan = self.agenda.plans[profile]
@@ -334,7 +355,8 @@ class Scaler:
     @property
     def wanted(self) -> float:
         """Instances wanted: ready, on their way or waiting for a place."""
-        return self.ready + sum(n for _, _, n in self._launching) + self._placeless
+        coming = sum(n for _, _, n in self._launching) if self._launching else 0.0
+        return self.ready + coming + self._placeless
 
     @property
     def paid(self) -> float:
@@ -342,10 +364,33 @@ class Scaler:
         beside = self._pool.paid if self._pool is not None else 0.0
         return self.wanted + sum(n for _, n in self._leaving) + beside
 
+    def bill(self, now: float) -> tuple[float, float]:
+        """Return what is paid for since the last call: the most at a moment, and the sum.
+
+        The sum is in instance-seconds. A step ends with fewer instances than it began with when
+        some are removed on the way, and each is paid for until the moment it goes.
+        """
+        self._pay(now)
+        return self._bill.take(self.paid)
+
+    def _pay(self, now: float) -> None:
+        """Pay for the instances there are until a moment."""
+        begin = self._bill.until
+        beside = self._pool.paid if self._pool is not None else 0.0
+        gone = math.fsum(max(min(ends, now) - begin, 0.0) * n for ends, n in self._leaving)
+        self._bill.most = max(self._bill.most, self.paid)
+        if self._bill.pay(now, self.wanted + beside, gone):
+            while self._leaving and self._leaving[0][0] <= now:
+                self._leaving.popleft()
+
     def warm(self, rule: Scaling | None = None) -> float:
         """Return the ready instances whose figures count in the metric of a rule."""
         rule = self.rule if rule is None else rule
-        cold = sum(n for due, begun, n in self._cold if _counts_from(rule, due, begun) > self._now)
+        if not self._cold:
+            return self.ready
+        cold = sum(
+            n for due, begun, n in self._cold if self._counts_from(rule, due, begun) > self._now
+        )
         return max(self.ready - cold, min(self.ready, 1.0))
 
     @property
@@ -374,8 +419,7 @@ class Scaler:
             joined = self._launching.pop(0)
             self.ready += joined[2]
             self._cold.append(joined)
-        while self._leaving and self._leaving[0][0] <= now + step / 2 + _SMALL:
-            self._leaving.popleft()
+        self._pay(now)
         if self._pool is not None:
             self._pool.arrive(now + step / 2 + _SMALL)
 
@@ -388,6 +432,7 @@ class Scaler:
         gone = self.ready * self.rule.spot * share
         gone = min(float(round(gone)) if self.whole else gone, self.ready)
         if gone > 0:
+            self._pay(now)
             self.ready -= gone
             self._launch(now, gone)
         return gone
@@ -439,16 +484,19 @@ class Scaler:
         if self.drain > 0:
             self._leaving.append((now + self.drain, count))
 
-    def _set(self, now: float, count: float, metric: float, why: str) -> None:
+    def _set(
+        self, now: float, count: float, metric: float, why: str, *, chance: bool = False
+    ) -> None:
         """Change the wanted count at once."""
         current = self.wanted
         if abs(count - current) <= _SMALL:
             return
+        self._pay(now)
         if count > current:
             self._launch(now, count - current)
         else:
             self._remove(now, current - count)
-        self.changes.append(Change(now, current, count, metric, why))
+        self.changes.append(Change(now, current, count, metric, why, chance))
 
     # The clock ----------------------------------------------------------------------------------
 
@@ -529,13 +577,15 @@ class Scaler:
                 be told.
             uneven: The relative variance of each over one second, by chance.
         """
+        trackers = self._followed
+        # The metrics are those of the instances that counted while the step went by.
+        counts = [self.warm(t.rule) for t in trackers]
         self._now = now
         self._cold = [c for c in self._cold if self._is_cold(c)]
-        trackers = self._followed
         metrics = metric if isinstance(metric, Sequence) else (metric,) * len(trackers)
         chance = uneven if isinstance(uneven, Sequence) else (uneven,) * len(trackers)
         for n, (tracker, value) in enumerate(zip(trackers, metrics, strict=True)):
-            count = self.warm(tracker.rule)
+            count = counts[n]
             tracker.take(now, step, value, chance[n], count)
             if trackers is self._trackers and n in self._diaries and value is not None:
                 self._diaries[n].note(now, step, value / (tracker.rule.target or 1.0) * count)
@@ -551,7 +601,7 @@ class Scaler:
             self._foresee(due)
             reading = [t for t in self._followed if t.due <= due + _SMALL]
             for tracker in reading:
-                tracker.read(self._standing(tracker.rule))
+                tracker.read(self._standing(tracker.rule, due))
             if not self.asleep:
                 self._decide(due, reading)
         self._foresee(now)
@@ -560,14 +610,46 @@ class Scaler:
         if self._pool is not None:
             self._pool.fill(now, self.wanted)
 
+    def _warm_at(self, rule: Scaling, due: float, begun: float) -> float:
+        """Return when the warm-up of an instance ends that began then and serves from ``due``."""
+        return (due - self.admits if rule.in_service else begun) + rule.warm_up
+
+    def _counts_from(self, rule: Scaling, due: float, begun: float) -> float:
+        """Return when the figures of such an instance count."""
+        warm = self._warm_at(rule, due, begun) if rule.warm_up else due
+        settled = due + rule.settles if rule.settles and rule.metric == "cpu" else -math.inf
+        return max(warm if warm > due else -math.inf, settled)
+
+    @property
+    def is_moving(self) -> bool:
+        """Whether instances start, or a rule is about to add some."""
+        if self._launching or abs(self.wanted - self.ready) > _SMALL:
+            return True
+        return self.wanted < self.bounds[1] and any(t.over > 0 for t in self._followed)
+
     def _is_cold(self, joined: tuple[float, float, float]) -> bool:
         due, begun, _ = joined
-        return any(_counts_from(r, due, begun) > self._now for r in (self.rule, *self.rules))
+        return any(self._counts_from(r, due, begun) > self._now for r in (self.rule, *self.rules))
 
-    def _standing(self, rule: Scaling) -> Standing:
+    def _standing(self, rule: Scaling, now: float) -> Standing:
+        """Return the group at a moment of the step, with who has joined between its start and then.
+
+        Who joins at that very moment does not count yet, as nobody has seen it.
+        """
+        joined = [x for x in self._launching if x[0] < now - _SMALL]
+        ready = self.ready + sum(n for _, _, n in joined)
         # Before the first instance serves, what waits is counted as if one had it.
-        counted = self.warm(rule) if self.ready > 0 else min(self.wanted, 1.0)
-        return Standing(counted, self.ready, self.wanted)
+        counted = min(self.wanted, 1.0)
+        if self.ready > 0:
+            counted = self.warm(rule) + sum(
+                n for due, begun, n in joined if self._counts_from(rule, due, begun) <= now + _SMALL
+            )
+        asked = rule.target is not None and rule.cooldown_out > 0 and not rule.warm_up
+        if asked and not rule.looks_again:
+            # Application Auto Scaling goes by the count that is asked for. What it added last is
+            # left out for as long as the cooldown lasts, and nothing more is added before that.
+            counted = max(counted, self.wanted)
+        return Standing(counted, ready, self.wanted)
 
     def _decide(self, now: float, reading: Sequence[Tracker]) -> None:
         """Follow the rules: whoever asks for most, and fewer only when nobody objects."""
@@ -587,11 +669,12 @@ class Scaler:
             if self.rule.window_out:
                 after = min(after, max(current, min(n for _, n in self._asked)))
             if after > current + _SMALL:
-                self._set(now, after, first.value, first.rule.metric)
+                self._lucky = first.by_chance and first.over < first.rule.points_out
+                self._set(now, after, first.value, first.rule.metric, chance=self._lucky)
                 self._events.append((now, after - current))
                 self._last_out = self._last_change = now
                 for tracker in trackers:
-                    tracker.acted(added=True)
+                    tracker.acted()
             return
         if any(t.pressing for t in trackers):
             return
@@ -600,15 +683,16 @@ class Scaler:
         after = self._paced(now, current, after, self.rule)
         if after < current - _SMALL:
             value = min(reading, key=lambda t: t.wish).value
-            self._set(now, after, value, reading[0].rule.metric)
+            self._set(now, after, value, reading[0].rule.metric, chance=self._lucky)
+            self._lucky = False
             self._events.append((now, after - current))
             self._last_change = now
             for tracker in trackers:
-                tracker.acted(added=False)
+                tracker.acted()
 
     def _has_waited(self, now: float, rule: Scaling) -> bool:
         last = self._last_change if rule.cooldown_all else self._last_out
-        return now - last >= rule.cooldown_out
+        return now - last >= rule.cooldown_out - _SMALL
 
     def _fewest(self, now: float, reading: Sequence[Tracker]) -> float:
         """Return the count that every rule with a say in it could do with; no limit yet."""
@@ -622,12 +706,24 @@ class Scaler:
             return math.inf
         for tracker in acting:
             rule = tracker.rule
-            starting = self.wanted > self.ready and not _looks_again(rule)
-            warming = any(begun + rule.warm_up > max(due, self._now)
+            starting = self.wanted > self.ready and not rule.looks_again
+            warming = any(self._warm_at(rule, due, begun) > max(due, self._now)
                           for due, begun, _ in self._cold)  # fmt: skip
-            if starting or warming or now - self._last_change < rule.cooldown_in:
+            if starting or warming or now - self._last_change < rule.cooldown_in - _SMALL:
                 return math.inf
-        return max(t.fewest(self._standing(t.rule)) for t in acting)
+        return self._unmoved(max(t.fewest(self._standing(t.rule, now)) for t in acting))
+
+    def _unmoved(self, count: float) -> float:
+        """Raise a lower count until no rule would add to it again, where they look at that."""
+        there = self.wanted
+        for tracker in self._followed:
+            rule = tracker.rule
+            if not (rule.steady and rule.steps) or tracker.is_shared:
+                continue
+            most = rule.steps[0].above
+            while count < there and tracker.value * there > most * max(count, _SMALL):
+                count += 1
+        return count
 
     def _paced(self, now: float, current: float, after: float, rule: Scaling) -> float:
         """Hold a change back to what the limits allow in their time."""
@@ -664,17 +760,3 @@ class Scaler:
 
 def _followed(rule: Scaling) -> tuple[Scaling, ...]:
     return rule.rules if rule.combine == "most" else (rule,)
-
-
-def _counts_from(rule: Scaling, due: float, begun: float) -> float:
-    """Return when the figures of an instance that began then and served from ``due`` count."""
-    warm = begun + rule.warm_up
-    return max(warm if warm > due else -math.inf, due + rule.settles if rule.settles else -math.inf)
-
-
-def _looks_again(rule: Scaling) -> bool:
-    """Whether the rule works the count out anew at every look, as a control loop does.
-
-    It then takes back what is still starting. An alarm waits until that has come.
-    """
-    return bool(rule.window_in or rule.in_limits or rule.out_limits or rule.tolerance)

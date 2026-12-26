@@ -344,6 +344,7 @@ class Fitter:
             per_node=workload.per_node,
             spread_zones="zone_skew" in attributes,
             one_per_zone=attributes.get("one_per_zone") is True,
+            skew=skew if isinstance(skew := attributes.get("zone_skew"), int) else 1,
         )
 
     def _workload(self, resource: Resource, out: Prepared) -> _Workload:
@@ -385,6 +386,7 @@ class Fitter:
             taken_cpu=cpu,
             taken_memory_gib=memory,
             taken_pods=pods,
+            names=pool.zone_names,
         )
 
     # Fitting

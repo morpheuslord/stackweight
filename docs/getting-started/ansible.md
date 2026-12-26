@@ -226,6 +226,8 @@ covered collection that has no mapping is reported with the warning
 | `google.cloud.gcp_compute_instance_template` | `google_compute_instance_template` |
 | `google.cloud.gcp_compute_instance_group_manager` | `google_compute_instance_group_manager` |
 | `google.cloud.gcp_compute_autoscaler` | `google_compute_autoscaler` |
+| `google.cloud.gcp_compute_region_instance_group_manager` | `google_compute_region_instance_group_manager` |
+| `google.cloud.gcp_compute_region_autoscaler` | `google_compute_region_autoscaler` |
 | `google.cloud.gcp_sql_instance` | `google_sql_database_instance` |
 | `google.cloud.gcp_storage_bucket` | `google_storage_bucket` |
 | `google.cloud.gcp_container_cluster` | `google_container_cluster` |

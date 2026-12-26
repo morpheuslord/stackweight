@@ -127,7 +127,8 @@ spec:
         - {name: next, port: 80, weight: 20}
 """
     beta = "kubernetes.kubernetes_deployment.shop/next"
-    split = _url({"go": ("GET https://shop.example.com/", 1.0)}, [WEB, beta], 4.0)
+    # The Gateway listens on port 80 alone, so nothing would answer a request by https.
+    split = _url({"go": ("GET http://shop.example.com/", 1.0)}, [WEB, beta], 4.0)
     split["actions"]["go"]["request"]["steps"][0]["time"] = "100ms"
     for entry in split["runtime"]:
         entry["ready_after"] = 20
@@ -211,7 +212,7 @@ def _joining() -> list[Scene]:
     return [
         Scene(
             "ALB, clients that stay with their instance",
-            "every client is there as long as its cookie lasts, so new instances fill up slowly",
+            "a client stays as long as its session lasts, so new instances fill up slowly",
             _behind(sticky, policies=track), clients, USUAL, UP,
             (group(Balancer("round_robin", 2, sticky=600, checks_every=30)),), fixed=ALB,
             open_rule=True,
@@ -232,7 +233,9 @@ def _joining() -> list[Scene]:
             "ALB, requests longer than the drain time",
             "scaling in cuts requests of a minute after 30 s",
             _behind("deregistration_delay = 30", least=7,
-                    policies=code.scheduled("less", "30 0 * * *", 2, 10, 2)),
+                    # Without the other one the group would have been at 2 since the day before.
+                    policies=code.scheduled("less", "30 0 * * *", 2, 10, 2)
+                    + code.scheduled("more", "0 12 * * *", 7, 10, 7)),
             waits, USUAL, FLAT,
             (machines((), least=7, windows=(Window(1800.0, least=2, most=10, count=2),),
                       given={"wait": 60.0, "waiting": 2000, "balancer": drains}),),
