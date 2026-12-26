@@ -813,6 +813,6 @@ can be installed, run Playwright from its container image against a server on th
 NEXT_PUBLIC_STACKWEIGHT_MOCK=1 pnpm start -p 3210 &
 root="$(git rev-parse --show-toplevel)"
 docker run --rm --network host --ipc host --user "$(id -u):$(id -g)" -e HOME=/tmp \
-  -v "$root:$root" -w "$root/apps/web" mcr.microsoft.com/playwright:v1.66.0-noble \
+  -v "$root:$root" -w "$root/apps/web" mcr.microsoft.com/playwright:v1.66.1-noble \
   node node_modules/@playwright/test/cli.js test --project=screenshots
 ```

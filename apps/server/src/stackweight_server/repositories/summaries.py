@@ -128,6 +128,7 @@ class SummaryRepository:
         for row in rows:
             items = row[-1]
             hidden = [i for i in items if isinstance(i, dict)] if isinstance(items, list) else []
+            figures: tuple[Any, ...] = row[1:-1]  # each has a type of its own
             (
                 scan_id,
                 evaluated_at,
@@ -142,7 +143,7 @@ class SummaryRepository:
                 top_dimension,
                 top_util,
                 top_scale,
-            ) = row[1:-1]
+            ) = figures
             out[row[0]] = BaselineSummary(
                 scan_id=scan_id,
                 evaluated_at=evaluated_at,
