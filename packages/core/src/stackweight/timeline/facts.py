@@ -123,6 +123,7 @@ _LAMBDA_POLLERS: Final = f"{_AWS}/lambda/latest/api/API_ProvisionedPollerConfig.
 _DDB_BURST: Final = f"{_AWS}/amazondynamodb/latest/developerguide/burst-adaptive-capacity.html"
 _DDB_OD: Final = f"{_AWS}/amazondynamodb/latest/developerguide/on-demand-capacity-mode.html"
 _DDB_AS: Final = f"{_AWS}/amazondynamodb/latest/developerguide/AutoScaling.html"
+_DDB_WHEN: Final = "https://aws.amazon.com/premiumsupport/knowledge-center/dynamodb-auto-scaling/"
 _DDB_QUOTA: Final = f"{_AWS}/amazondynamodb/latest/developerguide/ServiceQuotas.html"
 _GP2: Final = f"{_AWS}/ebs/latest/userguide/general-purpose.html"
 _HDD: Final = f"{_AWS}/ebs/latest/userguide/hdd-vols.html"
@@ -699,6 +700,23 @@ _ALL: Final[tuple[Fact, ...]] = (
         "Time a capacity change takes to apply",
         _DDB_AS,
         "the page says several minutes",
+    ),
+    _doc(
+        "dynamodb.scale_in_points",
+        20,
+        "points",
+        "How far the use must be under the target before provisioned capacity is lowered",
+        _DDB_WHEN,
+        "a target of 70% removes units under 50%",
+        read=_SCALING,
+    ),
+    _doc(
+        "dynamodb.decreases",
+        4,
+        "changes",
+        "Times a table can be made smaller at once; one more comes each hour",
+        _DDB_QUOTA,
+        read=_SCALING,
     ),
     # Storage
     _doc("gp2.iops_per_gib", 3, "IOPS/GiB", "Baseline of a gp2 volume (at least 100)", _GP2),

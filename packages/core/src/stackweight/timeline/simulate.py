@@ -59,6 +59,7 @@ from stackweight.timeline.signals import Signals
 from stackweight.timeline.spreading import Spreading
 from stackweight.timeline.stands import Change, Stand
 from stackweight.timeline.system import Outcome, System
+from stackweight.timeline.tables import Decreases, TableScaler
 
 __all__ = ["Happening", "Run", "Series", "simulate"]
 
@@ -437,7 +438,7 @@ class _Simulation:
         of them at a time."""
         self.took: tuple[list[float], list[float]] | None = None
         """The response times of the last step and their variances, by action."""
-        self.tables: dict[int, Scaler] = {}
+        self.tables: dict[int, TableScaler] = {}
         self.instant: dict[int, Scaling] = {}
         self.on_demand: dict[int, _OnDemand] = {}
         for s, station in enumerate(model.stations):
@@ -447,9 +448,14 @@ class _Simulation:
                 rule = station.autoscale
                 start = min(max(station.capacity, rule.min), rule.max)
                 apply = value_of("dynamodb.scale_apply_s")
-                table = Scaler(
-                    rule, apply, start, whole=False, agenda=timing.agenda(rule), phase=0.5
-                )
+                shared = next(
+                    (t.decreases for n, t in self.tables.items()
+                     if model.stations[n].pool == station.pool), Decreases()
+                )  # fmt: skip
+                table = TableScaler(
+                    rule, apply, start, whole=False, agenda=timing.agenda(rule), phase=0.5,
+                    decreases=shared,
+                )  # fmt: skip
                 self.tables[s] = table
                 self.system.capacity[s] = table.ready
             elif station.grows is not None:
@@ -667,8 +673,7 @@ class _Simulation:
             ])  # fmt: skip
         for s, scaler in self.tables.items():
             used = system.used[s] / system.capacity[s] * 100 if system.capacity[s] else 0.0
-            wanted = system.use[s] * 100
-            scaler.observe(end, step, max(used, min(wanted, 1000.0)))
+            scaler.observe(end, step, used)  # what is refused is not consumed
         for s, table in self.on_demand.items():
             system.capacity[s] = table.capacity(end, system.used[s])
         self._timeouts(outcome)

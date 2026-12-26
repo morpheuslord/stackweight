@@ -144,9 +144,11 @@ class Tracker:
             left -= part
             # An instance that came late in the period has worked only for a part of it. Where
             # new ones are left out at first, they have worked for a while when they count.
+            # What a table consumed stays the same when it is made smaller too.
             waits = rule.warm_up or (rule.settles and rule.metric == "cpu")
             late = not waits and not self.is_shared
-            if late and count > self._counted > 0:
+            fewer = not self.whole and self._counted > count > 0
+            if (late and count > self._counted > 0) or fewer:
                 self._sum *= self._counted / count
             self._counted = count
             self._sum += metric * part
@@ -191,6 +193,9 @@ class Tracker:
         """Use the next reading."""
         now, value, wobble, count = self._pending.popleft()
         rule = self.rule
+        if not self.whole and group.wanted > 0:  # so many units, whatever the table has by now
+            value, count = value * count / group.wanted, group.wanted
+            group = Standing(count, count, count)
         if rule.looks_again and not rule.whole_group and group.ready > 0:
             # It adds up the figures of single instances. Who came since then has none yet.
             group = Standing(count, group.ready, group.wanted)

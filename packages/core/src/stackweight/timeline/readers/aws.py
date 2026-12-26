@@ -741,27 +741,39 @@ def table_scaling(
     for target, low, high in _targets(address, links, f"table:{dimension}", (), name_in):
         owner = _Owner(f"{service} auto scaling", low, high)
         plans = tuple(_actions(target, links, owner))
+        rule = Scaling(
+            name=owner.name,
+            min=low,
+            max=high,
+            facts=("dynamodb.scale_apply_s", "dynamodb.decreases"),
+            source=target,
+            plans=plans,
+            unread=tuple(owner.unread),
+        )
         for policy in _policies(target, links):
             config = at(links.attrs(policy), "target_tracking_scaling_policy_configuration")
             wanted = number(at(config, "target_value"))
+            waits = number(at(config, "scale_out_cooldown")) or 0.0
             if wanted:
-                return Scaling(
-                    name=owner.name,
-                    min=low,
-                    max=high,
+                return replace(
+                    rule,
                     target=wanted,
-                    period=60.0,
                     points_out=int(value_of("dynamodb.scale_out_periods")),
                     points_in=NEVER
                     if at(config, "disable_scale_in") is True
                     else int(value_of("aws.alarm_points_in")),
+                    scale_in_ratio=max(1 - value_of("dynamodb.scale_in_points") / wanted, 0.0),
+                    cooldown_out=waits,
+                    last_counts=waits > 0,
+                    cooldown_in=number(at(config, "scale_in_cooldown")) or 0.0,
                     facts=(
                         "dynamodb.scale_out_periods",
                         "aws.alarm_points_in",
-                        "dynamodb.scale_apply_s",
+                        "dynamodb.scale_in_points",
+                        *rule.facts,
                     ),
                     source=policy,
-                    plans=plans,
-                    unread=tuple(owner.unread),
                 )
+        if plans:
+            return rule
     return None
