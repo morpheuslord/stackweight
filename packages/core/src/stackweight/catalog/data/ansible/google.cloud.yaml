@@ -162,3 +162,33 @@ modules:
       region_from_zone: true
     references:
       - {arg: target, type: google_compute_instance_group_manager, attribute: target}
+  google.cloud.gcp_compute_region_instance_group_manager:
+    docs: https://docs.ansible.com/ansible/latest/collections/google/cloud/gcp_compute_region_instance_group_manager_module.html
+    type: google_compute_region_instance_group_manager
+    name_from: [name]
+    attributes:
+      name: name
+      base_instance_name: base_instance_name
+      instance_template: instance_template
+      target_size: target_size
+      region: region
+    skip_when: {state: [absent]}
+    placement:
+      region: [region]
+    references:
+      - {arg: instance_template, type: google_compute_instance_template, attribute: instance_template}
+  google.cloud.gcp_compute_region_autoscaler:
+    docs: https://docs.ansible.com/ansible/latest/collections/google/cloud/gcp_compute_region_autoscaler_module.html
+    type: google_compute_region_autoscaler
+    name_from: [name]
+    attributes:
+      name: name
+      target: target
+      region: region
+      # The module has the names of the API.
+      autoscaling_policy: {shape: autoscaling_policy, arg: autoscaling_policy}
+    skip_when: {state: [absent]}
+    placement:
+      region: [region]
+    references:
+      - {arg: target, type: google_compute_region_instance_group_manager, attribute: target}

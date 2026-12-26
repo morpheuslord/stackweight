@@ -266,9 +266,9 @@ modules:
   amazon.aws.ec2_launch_template:
     docs: https://docs.ansible.com/ansible/latest/collections/amazon/aws/ec2_launch_template_module.html
     type: aws_launch_template
-    name_from: [template_name]
+    name_from: [template_name, name]
     attributes:
-      name: template_name
+      name: [template_name, name]
       instance_type: instance_type
       image_id: image_id
       monitoring: {shape: block, arg: monitoring}
@@ -283,9 +283,9 @@ modules:
   amazon.aws.autoscaling_group:
     docs: https://docs.ansible.com/ansible/latest/collections/amazon/aws/autoscaling_group_module.html
     type: aws_autoscaling_group
-    name_from: [name]
+    name_from: [name, group_name]
     attributes:
-      name: name
+      name: [name, group_name]
       min_size: min_size
       max_size: max_size
       desired_capacity: desired_capacity
@@ -321,6 +321,10 @@ modules:
       threshold: threshold
       period: period
       evaluation_periods: evaluation_periods
+      datapoints_to_alarm: datapoints_to_alarm
+      dimensions: dimensions
+      unit: unit
+      metric_query: {shape: alarm_metrics, arg: metrics}
       alarm_actions: alarm_actions
     skip_when: {state: [absent]}
     placement:
