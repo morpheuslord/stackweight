@@ -31,6 +31,7 @@ from stackweight.cli.repo_text import holds_words
 from stackweight.history.definition_diff import yaml_changes
 from stackweight.history.figures import Figures
 from stackweight.history.markdown import biggest, change_markdown, smaller
+from stackweight.history.matching import match_stacks
 from stackweight.history.model import Change, Step
 from stackweight.history.words import join, labels_of, money, shown, value_text
 from stackweight.load.rename import definition_data
@@ -423,13 +424,23 @@ def _find(stack: ParsedStack, text: str) -> Resource:
 
 
 def _life(session: Session, start: Commit, address: str) -> list[tuple[Commit, Resource | None]]:
-    """Return the resource in each version of the branch, the newest first, up to its first."""
+    """Return the resource in each version of the branch, the newest first, up to its first.
+
+    It is followed through other names, modules and frameworks.
+    """
     out: list[tuple[Commit, Resource | None]] = []
+    later: tuple[ParsedStack, Resource] | None = None
     for commit in line(session.store, start.id):
-        by_address = {r.address: r for r in session.stack(commit).resources}
-        out.append((commit, by_address.get(address)))
-        if by_address.get(address) is None:
+        stack = session.stack(commit)
+        found = next((r for r in stack.resources if r.address == address), None)
+        if later is not None and (found is None or found.deployment != later[1].deployment):
+            names = {b: a for a, b in match_stacks(stack, later[0]).pairs.items()}
+            address = names.get(later[1].address, "")
+            found = next((r for r in stack.resources if r.address == address), None)
+        out.append((commit, found))
+        if found is None:
             break
+        later = stack, found
     return out
 
 
@@ -460,12 +471,13 @@ def _costs(
 ) -> dict[str, tuple[Decimal | None, Decimal | None]]:
     """Return what the resource cost before and at each version that changed it."""
     order = [c for c, r in life if r is not None]
+    addresses = {c.id: r.address for c, r in life if r is not None}
     found: dict[str, Decimal | None] = {}
     if snapshots:
         pricer = LocalPricer(snapshots)
         for i, commit in enumerate(order):
             if commit.id in wanted or (i and order[i - 1].id in wanted):
-                found[commit.id] = pricer.cost(session.side(commit), address)
+                found[commit.id] = pricer.cost(session.side(commit), addresses[commit.id])
     elif remote is not None:
         by_scan = {v.scan_id: v.usd for v in remote.resource_history(address, session.refs.head)}
         for commit in order:

@@ -88,6 +88,7 @@ Terraform code is read closer to what Terraform itself makes of it:
   resources of the next one for those that were there before.
 - `scan` and `push` see a resource that only got another name or moved to a module, and say so. Before, `push` said
   that nothing changed and recorded nothing, also when the load definition no longer found the resource.
+- `blame` follows a resource through other names, modules and frameworks.
 
 ## [1.0.2] - 2026-12-26
 

@@ -171,6 +171,9 @@ def test_a_renamed_resource_can_be_recorded(shop: Shop) -> None:
     assert "Nothing changed" not in out
     pushed(shop, "Another name")
     assert "Nothing changed since #2." in shop.run("push")
+    # Who set the memory is still known, under both names.
+    rows = json.loads(shop.run("blame", "shrink", "--json"))
+    assert {row["setting"]: row["scan"] for row in rows}["memory_size"] == "#1"
 
 
 def test_all_or_nothing(shop: Shop) -> None:
