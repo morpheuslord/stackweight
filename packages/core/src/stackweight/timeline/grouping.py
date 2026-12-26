@@ -34,11 +34,13 @@ MACHINES: Final = re.compile(
     r"^(aws_(instance|autoscaling_group|db_instance|rds_cluster|rds_cluster_instance|ecs_service"
     r"|elasticache_\w+|eks_node_group|opensearch_domain|redshift_cluster|msk_cluster"
     r"|launch_template)"
-    r"|azurerm_(linux|windows|orchestrated)_virtual_machine\w*|azurerm_service_plan"
-    r"|azurerm_(linux|windows)_web_app|azurerm_\w*(postgresql|mysql|mssql|mariadb|redis)\w*"
+    r"|azurerm_((linux|windows|orchestrated)_)?virtual_machine(_scale_set)?|azurerm_service_plan"
+    r"|azurerm_app_service(_plan)?"
+    r"|azurerm_(linux|windows)_(web|function)_app|azurerm_function_app\w*|azurerm_\w*(postgresql|mysql|mssql|mariadb|redis)\w*"
     r"|azurerm_kubernetes_cluster_node_pool|azurerm_container_app"
     r"|google_compute_(instance|region_instance)\w*|google_sql_\w+|google_redis_\w+"
-    r"|google_container_node_pool|google_cloud_run\w*"
+    r"|google_container_node_pool|google_cloud_run\w*|google_cloudfunctions2?_function"
+    r"|google_alloydb_instance|google_app_engine_(standard|flexible)_app_version"
     r"|kubernetes_(deployment|stateful_set|daemonset|replica_set|replication_controller|rollout|pod))$"
 )
 _OWN: Final = frozenset(

@@ -1,0 +1,357 @@
+# What changes its size by itself at Azure. The fields are those of stackweight.timeline.listed.Listed.
+# Front Door, Load Balancer and Traffic Manager have no size to follow: they are billed by use.
+- type: azurerm_linux_virtual_machine_scale_set
+  what: instances
+  state: followed
+  by: azurerm_monitor_autoscale_setting
+  why: the rules, profiles and prediction of its autoscale setting
+  source: https://github.com/hashicorp/terraform-provider-azurerm/blob/main/website/docs/r/monitor_autoscale_setting.html.markdown
+  read: 2026-12-26
+- type: azurerm_windows_virtual_machine_scale_set
+  what: instances
+  state: followed
+  by: azurerm_monitor_autoscale_setting
+  why: the rules, profiles and prediction of its autoscale setting
+  source: https://github.com/hashicorp/terraform-provider-azurerm/blob/main/website/docs/r/monitor_autoscale_setting.html.markdown
+  read: 2026-12-26
+- type: azurerm_orchestrated_virtual_machine_scale_set
+  what: instances
+  state: followed
+  by: azurerm_monitor_autoscale_setting
+  why: the rules, profiles and prediction of its autoscale setting
+  source: https://github.com/hashicorp/terraform-provider-azurerm/blob/main/website/docs/r/monitor_autoscale_setting.html.markdown
+  read: 2026-12-26
+- type: azurerm_virtual_machine_scale_set
+  what: instances
+  state: followed
+  by: azurerm_monitor_autoscale_setting
+  why: the rules, profiles and prediction of its autoscale setting
+  source: https://github.com/hashicorp/terraform-provider-azurerm/blob/main/website/docs/r/monitor_autoscale_setting.html.markdown
+  read: 2026-12-26
+- type: azurerm_service_plan
+  what: instances by an autoscale setting
+  state: followed
+  by: azurerm_monitor_autoscale_setting
+  why: its rules; the apps on the plan run on every instance
+  source: https://github.com/hashicorp/terraform-provider-azurerm/blob/main/website/docs/r/monitor_autoscale_setting.html.markdown
+  read: 2026-12-26
+- type: azurerm_app_service_plan
+  what: instances by an autoscale setting
+  state: followed
+  by: azurerm_monitor_autoscale_setting
+  why: its rules; the apps on the plan run on every instance
+  source: https://github.com/hashicorp/terraform-provider-azurerm/blob/main/website/docs/r/monitor_autoscale_setting.html.markdown
+  read: 2026-12-26
+- type: azurerm_service_plan
+  what: automatic scaling
+  state: followed
+  when: premium_plan_auto_scale_enabled
+  least: worker_count
+  most: maximum_elastic_worker_count
+  unit: instances
+  why: an instance more when the CPU is busy, and one kept warm; the page gives no figure for busy
+  source: https://github.com/MicrosoftDocs/azure-docs/blob/main/articles/app-service/manage-automatic-scaling.md
+  read: 2026-12-26
+- type: azurerm_service_plan
+  what: instances of an Elastic Premium plan
+  state: followed
+  when: maximum_elastic_worker_count
+  most: maximum_elastic_worker_count
+  unit: instances
+  why: as many as the functions on it need, and one kept warm
+  source: https://github.com/MicrosoftDocs/azure-docs/blob/main/articles/azure-functions/functions-premium-plan.md
+  read: 2026-12-26
+- type: azurerm_linux_function_app
+  what: instances
+  state: followed
+  why: for the requests in progress, one more a second at the most; on a dedicated plan those of the plan
+  source: https://github.com/MicrosoftDocs/azure-docs/blob/main/articles/azure-functions/event-driven-scaling.md
+  read: 2026-12-26
+- type: azurerm_windows_function_app
+  what: instances
+  state: followed
+  why: for the requests in progress, one more a second at the most; on a dedicated plan those of the plan
+  source: https://github.com/MicrosoftDocs/azure-docs/blob/main/articles/azure-functions/event-driven-scaling.md
+  read: 2026-12-26
+- type: azurerm_function_app
+  what: instances
+  state: followed
+  why: for the requests in progress, one more a second at the most; on a dedicated plan those of the plan
+  source: https://github.com/MicrosoftDocs/azure-docs/blob/main/articles/azure-functions/event-driven-scaling.md
+  read: 2026-12-26
+- type: azurerm_function_app_flex_consumption
+  what: instances
+  state: followed
+  most: maximum_instance_count
+  unit: instances
+  why: for the requests in progress, beside those always ready
+  source: https://github.com/MicrosoftDocs/azure-docs/blob/main/articles/azure-functions/flex-consumption-plan.md
+  read: 2026-12-26
+- type: azurerm_container_app
+  what: replicas
+  state: followed
+  why: its scale rules, or ten requests a second for each when it has none
+  source: https://github.com/MicrosoftDocs/azure-docs/blob/main/articles/container-apps/scale-app.md
+  read: 2026-12-26
+- type: azurerm_mssql_database
+  what: vCores
+  state: followed
+  when: min_capacity
+  least: min_capacity
+  unit: vCores
+  why: a serverless database uses what the work needs and pauses when there is none
+  source: https://github.com/hashicorp/terraform-provider-azurerm/blob/main/website/docs/r/mssql_database.html.markdown
+  read: 2026-12-26
+- type: azurerm_cosmosdb_sql_container
+  what: request units
+  state: followed
+  when: autoscale_settings
+  most: autoscale_settings.max_throughput
+  unit: request units a second
+  why: between a tenth of the maximum and all of it, paid by the most of each hour
+  source: https://github.com/MicrosoftDocs/azure-docs/blob/main/articles/healthcare-apis/azure-api-for-fhir/autoscale-azure-api-fhir.md
+  read: 2026-12-26
+- type: azurerm_cosmosdb_mongo_collection
+  what: request units
+  state: followed
+  when: autoscale_settings
+  most: autoscale_settings.max_throughput
+  unit: request units a second
+  why: between a tenth of the maximum and all of it, paid by the most of each hour
+  source: https://github.com/MicrosoftDocs/azure-docs/blob/main/articles/healthcare-apis/azure-api-for-fhir/autoscale-azure-api-fhir.md
+  read: 2026-12-26
+- type: azurerm_cosmosdb_cassandra_table
+  what: request units
+  state: followed
+  when: autoscale_settings
+  most: autoscale_settings.max_throughput
+  unit: request units a second
+  why: between a tenth of the maximum and all of it, paid by the most of each hour
+  source: https://github.com/MicrosoftDocs/azure-docs/blob/main/articles/healthcare-apis/azure-api-for-fhir/autoscale-azure-api-fhir.md
+  read: 2026-12-26
+- type: azurerm_cosmosdb_gremlin_graph
+  what: request units
+  state: followed
+  when: autoscale_settings
+  most: autoscale_settings.max_throughput
+  unit: request units a second
+  why: between a tenth of the maximum and all of it, paid by the most of each hour
+  source: https://github.com/MicrosoftDocs/azure-docs/blob/main/articles/healthcare-apis/azure-api-for-fhir/autoscale-azure-api-fhir.md
+  read: 2026-12-26
+- type: azurerm_cosmosdb_table
+  what: request units
+  state: followed
+  when: autoscale_settings
+  most: autoscale_settings.max_throughput
+  unit: request units a second
+  why: between a tenth of the maximum and all of it, paid by the most of each hour
+  source: https://github.com/MicrosoftDocs/azure-docs/blob/main/articles/healthcare-apis/azure-api-for-fhir/autoscale-azure-api-fhir.md
+  read: 2026-12-26
+- type: azurerm_cosmosdb_sql_database
+  what: request units shared by its containers
+  state: named
+  when: autoscale_settings
+  most: autoscale_settings.max_throughput
+  unit: request units a second
+  why: the load reaches one container at a time, and nobody says how they share
+  source: https://github.com/hashicorp/terraform-provider-azurerm/blob/main/website/docs/r/cosmosdb_sql_database.html.markdown
+  read: 2026-12-26
+- type: azurerm_cosmosdb_mongo_database
+  what: request units shared by its containers
+  state: named
+  when: autoscale_settings
+  most: autoscale_settings.max_throughput
+  unit: request units a second
+  why: the load reaches one container at a time, and nobody says how they share
+  source: https://github.com/hashicorp/terraform-provider-azurerm/blob/main/website/docs/r/cosmosdb_sql_database.html.markdown
+  read: 2026-12-26
+- type: azurerm_cosmosdb_cassandra_keyspace
+  what: request units shared by its containers
+  state: named
+  when: autoscale_settings
+  most: autoscale_settings.max_throughput
+  unit: request units a second
+  why: the load reaches one container at a time, and nobody says how they share
+  source: https://github.com/hashicorp/terraform-provider-azurerm/blob/main/website/docs/r/cosmosdb_sql_database.html.markdown
+  read: 2026-12-26
+- type: azurerm_cosmosdb_gremlin_database
+  what: request units shared by its containers
+  state: named
+  when: autoscale_settings
+  most: autoscale_settings.max_throughput
+  unit: request units a second
+  why: the load reaches one container at a time, and nobody says how they share
+  source: https://github.com/hashicorp/terraform-provider-azurerm/blob/main/website/docs/r/cosmosdb_sql_database.html.markdown
+  read: 2026-12-26
+- type: azurerm_eventhub_namespace
+  what: throughput units
+  state: followed
+  when: auto_inflate_enabled
+  least: capacity
+  most: maximum_throughput_units
+  unit: throughput units
+  why: auto-inflate adds them and never takes one away
+  source: https://github.com/MicrosoftDocs/azure-docs/blob/main/articles/event-hubs/event-hubs-auto-inflate.md
+  read: 2026-12-26
+- type: azurerm_eventhub_namespace
+  what: processing units
+  state: named
+  by: azurerm_monitor_autoscale_setting
+  least: profile.capacity.minimum
+  most: profile.capacity.maximum
+  unit: processing units
+  why: what one takes depends on who sends and reads, and Microsoft gives no figure for events
+  source: https://github.com/MicrosoftDocs/azure-docs/blob/main/articles/event-hubs/event-hubs-scalability.md
+  read: 2026-12-26
+- type: azurerm_servicebus_namespace
+  what: messaging units
+  state: followed
+  by: azurerm_monitor_autoscale_setting
+  why: the rules of its autoscale setting, from 1 to 2, 4, 8 and 16; what one does comes from limits under services
+  source: https://github.com/MicrosoftDocs/azure-docs/blob/main/articles/service-bus-messaging/automate-update-messaging-units.md
+  read: 2026-12-26
+- type: azurerm_api_management
+  what: units
+  state: followed
+  by: azurerm_monitor_autoscale_setting
+  why: the rules of its autoscale setting on its capacity; what one does comes from limits under services
+  source: https://github.com/MicrosoftDocs/azure-docs/blob/main/articles/api-management/api-management-howto-autoscale.md
+  read: 2026-12-26
+- type: azurerm_application_gateway
+  what: instances and capacity units
+  state: followed
+  when: autoscale_configuration
+  least: autoscale_configuration.min_capacity
+  most: autoscale_configuration.max_capacity
+  unit: instances
+  why: by its traffic, and billed by the capacity units the traffic takes
+  source: https://github.com/MicrosoftDocs/azure-docs/blob/main/articles/application-gateway/application-gateway-autoscaling-zone-redundant.md
+  read: 2026-12-26
+- type: azurerm_firewall
+  what: throughput
+  state: named
+  why: it grows by itself from 60% of its use within five to seven minutes, which changes no price, and the load doesn't pass it
+  source: https://github.com/MicrosoftDocs/azure-docs/blob/main/articles/firewall/firewall-performance.md
+  read: 2026-12-26
+- type: azurerm_signalr_service
+  what: units
+  state: named
+  by: azurerm_monitor_autoscale_setting
+  least: profile.capacity.minimum
+  most: profile.capacity.maximum
+  unit: units
+  why: its units are for the clients that stay connected, and the load only has requests
+  source: https://github.com/MicrosoftDocs/azure-docs/blob/main/articles/azure-signalr/signalr-howto-scale-autoscale.md
+  read: 2026-12-26
+- type: azurerm_web_pubsub
+  what: units
+  state: named
+  by: azurerm_monitor_autoscale_setting
+  least: profile.capacity.minimum
+  most: profile.capacity.maximum
+  unit: units
+  why: its units are for the clients that stay connected, and the load only has requests
+  source: https://github.com/MicrosoftDocs/azure-docs/blob/main/articles/azure-signalr/signalr-howto-scale-autoscale.md
+  read: 2026-12-26
+- type: azurerm_postgresql_flexible_server
+  what: storage that grows
+  state: named
+  when: auto_grow_enabled
+  why: the disk grows with the data over weeks and never shrinks, and a load runs for hours; its size here stays the one in the code
+  source: https://github.com/hashicorp/terraform-provider-azurerm/blob/main/website/docs/r/postgresql_flexible_server.html.markdown
+  read: 2026-12-26
+- type: azurerm_mysql_flexible_server
+  what: storage that grows
+  state: named
+  when: storage.auto_grow_enabled
+  why: the disk grows with the data over weeks and never shrinks, and a load runs for hours; its size here stays the one in the code
+  source: https://github.com/hashicorp/terraform-provider-azurerm/blob/main/website/docs/r/mysql_flexible_server.html.markdown
+  read: 2026-12-26
+- type: azurerm_mysql_flexible_server
+  what: disk operations that grow
+  state: named
+  when: storage.io_scaling_enabled
+  why: Azure bills what is used, and the load doesn't count disk operations of a managed database
+  source: https://github.com/hashicorp/terraform-provider-azurerm/blob/main/website/docs/r/mysql_flexible_server.html.markdown
+  read: 2026-12-26
+- type: azurerm_logic_app_standard
+  what: instances of its plan
+  state: named
+  why: they follow the jobs that wait, of which the load has no figure
+  source: https://github.com/hashicorp/terraform-provider-azurerm/blob/main/website/docs/r/logic_app_standard.html.markdown
+  read: 2026-12-26
+- type: azurerm_kusto_cluster
+  what: instances
+  state: named
+  when: optimized_auto_scale
+  least: optimized_auto_scale.minimum_instances
+  most: optimized_auto_scale.maximum_instances
+  unit: instances
+  why: the load has no analytics queries
+  source: https://github.com/hashicorp/terraform-provider-azurerm/blob/main/website/docs/r/kusto_cluster.html.markdown
+  read: 2026-12-26
+- type: azurerm_synapse_spark_pool
+  what: nodes
+  state: named
+  when: auto_scale
+  least: auto_scale.min_node_count
+  most: auto_scale.max_node_count
+  unit: nodes
+  why: the load has no Spark jobs
+  source: https://github.com/hashicorp/terraform-provider-azurerm/blob/main/website/docs/r/synapse_spark_pool.html.markdown
+  read: 2026-12-26
+- type: azurerm_machine_learning_compute_cluster
+  what: nodes
+  state: named
+  when: scale_settings
+  least: scale_settings.min_node_count
+  most: scale_settings.max_node_count
+  unit: nodes
+  why: the load has no training jobs
+  source: https://github.com/hashicorp/terraform-provider-azurerm/blob/main/website/docs/r/machine_learning_compute_cluster.html.markdown
+  read: 2026-12-26
+- type: azurerm_batch_pool
+  what: nodes
+  state: named
+  when: auto_scale
+  why: a formula of its own sets them by the tasks that wait, and the load has no such tasks
+  source: https://github.com/hashicorp/terraform-provider-azurerm/blob/main/website/docs/r/batch_pool.html.markdown
+  read: 2026-12-26
+- type: azurerm_stream_analytics_job
+  what: streaming units
+  state: named
+  by: azurerm_monitor_autoscale_setting
+  least: profile.capacity.minimum
+  most: profile.capacity.maximum
+  unit: streaming units
+  why: the load doesn't say how much work an event is to the job's query
+  source: https://github.com/hashicorp/terraform-provider-azurerm/blob/main/website/docs/r/stream_analytics_job.html.markdown
+  read: 2026-12-26
+- type: azurerm_hdinsight_hadoop_cluster
+  what: worker nodes
+  state: named
+  when: roles.worker_node.autoscale
+  why: the load has no cluster jobs
+  source: https://github.com/hashicorp/terraform-provider-azurerm/blob/main/website/docs/r/hdinsight_hadoop_cluster.html.markdown
+  read: 2026-12-26
+- type: azurerm_hdinsight_hbase_cluster
+  what: worker nodes
+  state: named
+  when: roles.worker_node.autoscale
+  why: the load has no cluster jobs
+  source: https://github.com/hashicorp/terraform-provider-azurerm/blob/main/website/docs/r/hdinsight_hbase_cluster.html.markdown
+  read: 2026-12-26
+- type: azurerm_hdinsight_interactive_query_cluster
+  what: worker nodes
+  state: named
+  when: roles.worker_node.autoscale
+  why: the load has no cluster jobs
+  source: https://github.com/hashicorp/terraform-provider-azurerm/blob/main/website/docs/r/hdinsight_interactive_query_cluster.html.markdown
+  read: 2026-12-26
+- type: azurerm_hdinsight_spark_cluster
+  what: worker nodes
+  state: named
+  when: roles.worker_node.autoscale
+  why: the load has no cluster jobs
+  source: https://github.com/hashicorp/terraform-provider-azurerm/blob/main/website/docs/r/hdinsight_spark_cluster.html.markdown
+  read: 2026-12-26

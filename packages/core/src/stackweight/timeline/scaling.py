@@ -227,6 +227,9 @@ class Scaling:
             ``rated_cpu``.
         rated_cpu: For ``balancer_use`` by CPU: the CPU use the balancer calls full, in percent.
         cooldown_all: Adding also has to wait ``cooldown_out`` after a removal (Azure).
+        at_once: All of ``max`` is there at any moment, and what is used of it, never less than
+            ``min``, is what is paid for (Cosmos DB autoscale).
+        peak_hour: Each hour costs what the most of it that ran within that hour cost.
     """
 
     name: str
@@ -272,6 +275,15 @@ class Scaling:
     rated: float = 0.0
     rated_cpu: float = 100.0
     cooldown_all: bool = False
+    peak_hour: bool = False
+    at_once: bool = False
+
+    @property
+    def aim(self) -> float | None:
+        """The figure a forecast plans its instances for: the target, or where the steps begin."""
+        if self.target is not None or not self.steps:
+            return self.target
+        return self.steps[0].above if self.steps[0].above < float("inf") else None
 
     @property
     def acts(self) -> bool:

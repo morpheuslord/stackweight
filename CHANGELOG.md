@@ -37,6 +37,14 @@ simulation of every request gives, and brings the result to pull requests and al
   of a HorizontalPodAutoscaler, KEDA's triggers, its HTTP add-on, cron hours and way to zero. What
   can't be followed is named with its resource and reason, and no other rule takes its place. See
   [the load model](https://morpheuslord.github.io/stackweight/reference/load-model/#autoscaling).
+- Scaling of Azure's and Google Cloud's managed services is played with the load, and the cost follows:
+  App Service plans with the apps on them, automatic scaling, Elastic Premium, Consumption and Flex
+  Consumption functions, serverless Azure SQL with its pause, Cosmos DB autoscale by the hour, Event Hubs
+  auto-inflate, Service Bus Premium, API Management, Application Gateway v2 by its capacity units, and
+  predictive autoscale; Spanner, Bigtable, read pools of Cloud SQL and AlloyDB, both generations of Cloud Run
+  and of functions, worker pools and App Engine. What can't be followed is named with its reason. See [the
+  load model](https://morpheuslord.github.io/stackweight/reference/load-model/#autoscaling).
+- `use` as a metric to scale on: the fullest limit of a service bought in units, in percent.
 - Ansible: `autoscaling_group`, `ec2_launch_template`, `autoscaling_policy`,
   `autoscaling_scheduled_action`, `cloudwatch_metric_alarm`, `azure_rm_virtualmachinescaleset`,
   `azure_rm_autoscale` and Google Cloud's instance template, group manager and autoscaler make
@@ -351,6 +359,14 @@ simulation of every request gives, and brings the result to pull requests and al
 
 ### Fixed
 
+- A web app on Azure had no link to its App Service plan in a played load: it ran on one instance whatever
+  the plan had, and nothing scaled it. It runs on the plan's instances now.
+- Functions on a dedicated App Service plan scaled as on a Consumption plan. Function apps with Linux went to
+  200 instances, not 100, and those on Flex Consumption had neither their limit nor their size.
+- Cloud Run ignored the bounds set on the service, manual scaling and the targets for CPU and concurrency,
+  took 80 requests at once with less than one CPU, and services of the first version didn't scale at all.
+- An autoscaled Spanner instance was priced as one node whatever its least size, and a Cloud SQL read pool as
+  one node whatever their number.
 - Workers of a queue that an event took away (`capacity: 0`) went on working in the simulation. Their
   messages wait now.
 - A group that scales on a metric without a figure, such as memory that no request says it uses, shrank to its

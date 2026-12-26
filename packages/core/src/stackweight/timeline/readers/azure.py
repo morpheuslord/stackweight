@@ -1,4 +1,4 @@
-"""How Azure scales: autoscale settings, Container Apps and App Service's own scaling.
+"""How Azure scales: autoscale settings and Container Apps.
 
 An autoscale setting adds instances when any of its rules says so and removes some only when all
 agree. The rules on one metric become one rule here, those to add as steps and those to remove
@@ -18,10 +18,10 @@ from stackweight.timeline.facts import value_of
 from stackweight.timeline.links import Links, at, number, text
 from stackweight.timeline.readers.parts import NO_STEP, blocks, bounds, iso_seconds, joined
 from stackweight.timeline.readers.zones import iana_zone
-from stackweight.timeline.scaling import NEVER, Idle, Plan, Scaling, Step, StepIn, Unread
+from stackweight.timeline.scaling import NEVER, Forecast, Idle, Plan, Scaling, Step, StepIn, Unread
 from stackweight.timeline.schema import ScalingMetric
 
-__all__ = ["automatic_plan", "autoscale_setting", "container_app"]
+__all__ = ["autoscale_setting", "container_app"]
 
 _FACTS: Final = ("azure.autoscale_run_s", "azure.autoscale_window_s", "azure.cooldown_s")
 _DAYS: Final = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")
@@ -55,6 +55,10 @@ _METRICS: Final[Mapping[str, _Known]] = {
     "ActiveMessageCount": _Known("queue", group=True),
     "ApproximateMessageCount": _Known("queue", group=True),
     "QueueMessageCount": _Known("queue", group=True),
+    # What a unit of the service has left, whatever the service calls it.
+    "Capacity": _Known("use"),
+    "CpuPercent_Gateway": _Known("use"),
+    "NamespaceCpuUsage": _Known("use"),
 }
 
 
@@ -116,6 +120,9 @@ def _rule(raw: Mapping[str, Any]) -> _Rule | str:
     amount = number(at(action, "value"))
     amount = 1.0 if amount is None else amount
     kind = text(at(action, "type")) or "ChangeCount"
+    if kind == "ServiceAllowedNextValue":
+        # Service Bus goes from 1 to 2, 4, 8 and 16 messaging units, and back the same way.
+        kind, amount = "PercentChangeCount", 100.0 if direction == "Increase" else 50.0
     if kind not in ("ChangeCount", "PercentChangeCount", "ExactCount"):
         return f"its kind of change ({kind}) can't be followed"
     return _Rule(
@@ -260,13 +267,27 @@ def autoscale_setting(address: str, links: Links) -> Scaling | None:
                 unread.append(plan)
         base = _base(*range_, setting)
         rules = _rules(base, main, unread, setting)
-        predicted = at(own, "predictive", "scale_mode")
-        if predicted == "Enabled":
-            why = "Azure publishes no figure for how far ahead it acts beyond its look-ahead time"
-            unread.append(Unread("predictive autoscale", why, setting))
+        if at(own, "predictive", "scale_mode") == "Enabled":
+            rules = _foreseen(rules, at(own, "predictive", "look_ahead_time"), setting, unread)
         if range_[1] > range_[0] or plans:
             return joined(base, rules, plans, unread)
     return None
+
+
+def _foreseen(
+    rules: list[Scaling], ahead: object, source: str, unread: list[Unread]
+) -> list[Scaling]:
+    """Start instances ahead of the CPU load of the days before, the only one Azure predicts."""
+    if not any(r.metric == "cpu" and r.steps != NO_STEP for r in rules):
+        why = "it predicts the CPU, and no rule adds instances on that"
+        unread.append(Unread("predictive autoscale", why, source))
+        return rules
+    # Without a time of its own it starts them when the load is due.
+    forecast = Forecast(iso_seconds(ahead) or 0.0)
+    return [
+        replace(r, forecast=forecast) if r.metric == "cpu" and r.steps != NO_STEP else r
+        for r in rules
+    ]
 
 
 def _with_rules(
@@ -297,26 +318,6 @@ def _base(low: float, high: float, source: str) -> Scaling:
 
 def _asks(profile: Mapping[str, Any]) -> list[_Rule | str]:
     return [_rule(r) for r in blocks(profile, "rule")]
-
-
-def automatic_plan(address: str, links: Links) -> Scaling | None:
-    """Return the bounds of a plan that App Service scales by itself on its HTTP traffic."""
-    attrs = links.attrs(address)
-    if attrs.get("premium_plan_auto_scale_enabled") is not True:
-        return None
-    count, most = (
-        number(attrs.get("worker_count")),
-        number(attrs.get("maximum_elastic_worker_count")),
-    )
-    if most is None:
-        return None
-    low = count if count is not None else 1.0
-    why = "App Service adds instances for its HTTP traffic by a rule that Microsoft doesn't publish"
-    unread = Unread("automatic scaling", why, address)
-    base = Scaling(
-        name="App Service automatic scaling", min=low, max=max(low, most, 1.0), source=address
-    )
-    return joined(base, (), (), (unread,))
 
 
 # Container Apps -----------------------------------------------------------------------------------

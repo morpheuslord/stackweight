@@ -646,6 +646,20 @@ itself).
 
 With `resource`, only `price`, `limits`, `latency` and `description` can be set.
 
+A service that adds units by itself, such as an autoscaled Spanner or Bigtable instance, API Management or
+a Service Bus Premium namespace, needs to know what a unit does, which depends on your queries and messages.
+Give it as `limits` of the resource at the size it has in the code (for one that scales, at its fewest units).
+Every unit that is added then brings the same share:
+
+```yaml
+services:
+  orders:
+    resource: google_spanner_instance.main   # scales between 2 and 20 nodes
+    limits: {db_read_per_s: 20000, db_write_per_s: 4000}   # what 2 nodes take
+```
+
+Without them the number of units stays, and the result names the limit that is missing.
+
 Prices are in US dollars, from the service's contract or pricing page. Put small amounts in quotes to keep
 every digit:
 
@@ -920,6 +934,7 @@ runtime:
 | `connections` | Connections to a database, per instance of it |
 | `network_in`, `network_out` | Bytes a second per instance. The load model has one figure for both directions, so each sees their sum |
 | `disk_io`, `disk_bytes` | Reads and writes a second, and their bytes, per instance |
+| `use` | Percent of the fullest limit of one unit, for services bought in units: nodes of Spanner or Bigtable, units of API Management, messaging units of Service Bus |
 
 A metric that has no figure here, such as `memory` when no request says how much it uses, is named in the
 result. Its rule then adds nothing, and nothing is removed while nobody knows better.
