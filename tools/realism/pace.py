@@ -8,6 +8,7 @@ same CPU (``probe.py``), and the prediction is asked for with those speeds.
 
 from __future__ import annotations
 
+import shutil
 import statistics
 import subprocess  # nosec B404  # runs a program of this folder
 import sys
@@ -71,7 +72,7 @@ class Sampler:
         self.read, self.cpus = read, cpus
         self.seen: list[tuple[float, dict[str, float]]] = []
         self.pieces: dict[str, list[tuple[float, float]]] = {}
-        self._folder = tempfile.TemporaryDirectory(prefix="swr-")
+        self._folder = Path()
         self._probes: dict[str, subprocess.Popen[bytes]] = {}
         self._done = threading.Event()
         self._thread = threading.Thread(target=self._watch, daemon=True)
@@ -85,8 +86,9 @@ class Sampler:
 
     def __enter__(self) -> Self:
         """Start reading."""
+        self._folder = Path(tempfile.mkdtemp(prefix="swr-"))
         for name, cpu in self.cpus.items():
-            with (Path(self._folder.name) / name).open("wb") as out:
+            with (self._folder / name).open("wb") as out:
                 self._probes[name] = subprocess.Popen(  # noqa: S603  # nosec B603
                     [sys.executable, "-I", str(_PROBE), str(cpu)], stdout=out
                 )
@@ -107,10 +109,10 @@ class Sampler:
         for name, probe in self._probes.items():
             probe.terminate()
             probe.wait()
-            lines = (Path(self._folder.name) / name).read_text(encoding="ascii").splitlines()
+            lines = (self._folder / name).read_text(encoding="ascii").splitlines()
             pairs = [line.split() for line in lines]
             self.pieces[name] = [(float(p[0]), float(p[1])) for p in pairs if len(p) == 2]
-        self._folder.cleanup()
+        shutil.rmtree(self._folder)
 
 
 def speeds(
