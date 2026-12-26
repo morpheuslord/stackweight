@@ -26,6 +26,7 @@ from stackweight.history.system import live_stack
 from stackweight.history.words import GENERIC, labels_of, noun_of
 from stackweight.kubernetes.describe import WORKLOAD_TYPES
 from stackweight.kubernetes.states import ENTRY_TYPES, SERVES
+from stackweight.load.balancers import RequestLine, follow, read_balancers, urls_of
 from stackweight.load.fitting import Trigger, triggers
 from stackweight.models.graph import EdgeKind
 from stackweight.models.parsed_stack import ParsedStack
@@ -148,6 +149,8 @@ class Store:
         kind: What it is.
         members: The addresses it stands for.
         deployment: The deployment that declares it, when there are several.
+        urls: Requests that the balancers' own rules send there, when the rules tell requests
+            apart.
     """
 
     key: str
@@ -211,6 +214,7 @@ class Worker:
     deliveries: tuple[Delivery, ...]
     uses: tuple[Use, ...]
     deployment: str | None
+    urls: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -362,6 +366,7 @@ class _Finder:
         uses = {g: self._uses([r.address for r in m], by_address) for g, m in groups.items()}
         self._by_network(groups, uses, by_address)
         out = []
+        urls = self._urls()
         for group, members in groups.items():
             key, label = self._named(group)
             addresses = frozenset(r.address for r in members)
@@ -395,9 +400,21 @@ class _Finder:
                         if u.store.key not in passed
                     ),
                     deployment=members[0].deployment,
+                    urls=tuple(u for u, at in urls if not addresses.isdisjoint(at)),
                 )
             )
         return out
+
+    def _urls(self) -> list[tuple[str, frozenset[str]]]:
+        """Return the requests that rules name, with what handles them, when not all are alike."""
+        balancers = read_balancers(self.graph)
+        found: list[tuple[str, frozenset[str]]] = []
+        for url, entry in urls_of(balancers):
+            ways = follow(balancers, RequestLine.read(url), [entry]).ways
+            if follow(balancers, RequestLine.read(url)).ways:  # it says enough by itself
+                handled = (a for w in ways if not w.answered and not w.mirror for a in w.at)
+                found.append((url, frozenset(handled)))
+        return found if len({at for _, at in found}) > 1 else []
 
     def _path(self, addresses: list[str]) -> tuple[tuple[str, ...], bool]:
         """Return what stands in front of a worker, from the user inwards, and whether any does."""
