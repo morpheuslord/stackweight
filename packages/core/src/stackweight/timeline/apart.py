@@ -229,6 +229,27 @@ def merge(system: System, p: int, parts: Sequence[Part]) -> None:
             there[p] = math.sumprod(by_count, values)
 
 
+def by_queue(
+    at: Conditions, p: int, behind: Sequence[tuple[float, float]]
+) -> list[tuple[float, Conditions]]:
+    """Return the conditions at the instances of a group that have longer queues than the newest.
+
+    Args:
+        at: The conditions on average.
+        p: The group, whose requests wait for a place.
+        behind: The chance of coming to each kind of instance, and how much longer that takes, in
+            milliseconds.
+    """
+    chance, wait, later = at.workers[p]
+    later = max(later - math.sumprod(*zip(*behind, strict=True)), 0.0)
+    out = []
+    for share, more in ((1 - math.fsum(n for n, _ in behind), 0.0), *behind):
+        workers = list(at.workers)
+        workers[p] = (chance, wait, later + more)
+        out.append((share, replace(at, workers=workers, views={})))
+    return out
+
+
 def views(at: Conditions, p: int, parts: Sequence[Part]) -> list[tuple[float, Conditions]]:
     """Return the conditions at each part of a group, with the share of the requests there."""
     out = []

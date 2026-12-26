@@ -8,7 +8,7 @@ do what they did before.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from functools import cached_property
 from operator import attrgetter
@@ -19,7 +19,7 @@ from stackweight.timeline.pace import Others, Pace
 from stackweight.timeline.parts import parts_of
 from stackweight.timeline.profiles import Curve
 from stackweight.timeline.schema import LoadProfileDef
-from stackweight.timeline.simulate import Happening, Run, Series, simulate
+from stackweight.timeline.simulate import Happening, Luck, Run, Series, simulate
 
 __all__ = ["Place", "Separately", "of_part", "places_of"]
 
@@ -277,6 +277,23 @@ class Separately:
         """The run of the model without a change."""
         return self._simulate(self.model, self.per_action, self.happenings, pace=self.pace)
 
+    def lucky(self, pools: Collection[int]) -> Luck:
+        """Return how the same load goes when scaling notices it early, and when late.
+
+        Only the parts are played in which one of these pools is.
+        """
+        usual, places = self.usual, self.places
+        found = [n for n, place in enumerate(places) if not {*pools}.isdisjoint(place.pools)]
+        early, late = (
+            _put_in(
+                usual,
+                [places[n] for n in found],
+                [self._run(self.before[n], places[n], luck) for n in found],
+            )
+            for luck in (-1.0, 1.0)
+        )
+        return Luck(usual.series, early.series, late.series)
+
     def play(self, changed: LoadModel) -> Run:
         """Return the run of the model with a change.
 
@@ -301,20 +318,23 @@ class Separately:
         for before, run in known:
             if before == mine:
                 return run
-        own = {n: self.per_action[i] for n, i in enumerate(place.actions) if i in self.per_action}
-        others = self.pace.without(place.pools, place.stations) if len(self.places) > 1 else None
-        run = self._simulate(
-            replace(mine, facts=set()), own, _here(self.happenings, place), others=others
-        )
+        run = self._run(mine, place)
         if len(known) < _KEPT:
             known.append((mine, run))
         return run
 
+    def _run(self, mine: LoadModel, place: Place, luck: float = 0.0) -> Run:
+        own = {n: self.per_action[i] for n, i in enumerate(place.actions) if i in self.per_action}
+        others = self.pace.without(place.pools, place.stations) if len(self.places) > 1 else None
+        here = _here(self.happenings, place)
+        return self._simulate(replace(mine, facts=set()), own, here, others=others, luck=luck)
+
     def _simulate(
         self, model: LoadModel, per_action: Mapping[int, Curve], happenings: Sequence[Happening],
-        *, pace: Pace | None = None, others: Others | None = None,
+        *, pace: Pace | None = None, others: Others | None = None, luck: float = 0.0,
     ) -> Run:  # fmt: skip
         return simulate(
             model, self.curve, per_action=per_action, happenings=happenings,
             cold_cache=self.profile.cold_cache, clock=self.profile.clock, pace=pace, others=others,
+            luck=luck,
         )  # fmt: skip

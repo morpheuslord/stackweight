@@ -487,7 +487,13 @@ DOWN: Final = Behaviour((("Percent", 100, 15),), 300.0)
 
 @dataclass
 class PodAutoscaler:
-    """The HPA controller, and the metrics server it asks."""
+    """The HPA controller, and the metrics server it asks.
+
+    ``kubelet`` is the time after which the kubelet works a pod's CPU out anew, at least and at
+    most. It is 10 s and up to as much again by chance (Kubernetes 1.34:
+    ``defaultHousekeepingInterval`` in ``pkg/kubelet/cadvisor/cadvisor_linux.go`` and ``jitter`` in
+    cAdvisor's ``manager/container.go``). None makes the figures those of the scrape.
+    """
 
     fleet: Fleet
     least: int
@@ -499,6 +505,7 @@ class PodAutoscaler:
     initializes: float = 300.0
     paused: bool = False
     """KEDA has the workload at zero; the controller does nothing then."""
+    kubelet: tuple[float, float] | None = (10.0, 20.0)
     readings: dict[int, tuple[float, float, dict[str, float]]] = field(default_factory=dict)
     past: list[tuple[float, int]] = field(default_factory=list)
     changes: list[tuple[float, int]] = field(default_factory=list)
@@ -506,7 +513,10 @@ class PodAutoscaler:
     def begin(self) -> None:
         """Start the metrics server's scrapes and the controller's loop, each every 15 s."""
         world = self.fleet.world
-        self.spent: dict[int, tuple[float, float, int]] = {}
+        self.spent: dict[int, tuple[float, float]] = {}
+        self.worked_out: dict[int, tuple[float, float, float]] = {}
+        self.asked: dict[int, tuple[float, int]] = {}
+        self.each_second: dict[int, float] = {}
         world.at(world.now + world.random.random() * 15, self._scrape)
         world.at(world.now + world.random.random() * 15, self._sync)
 
@@ -516,14 +526,28 @@ class PodAutoscaler:
             if m.state == "gone" or (m.runs is None and m.state != "serving"):
                 self.readings.pop(id(m), None)
                 continue
-            spent, taken = m.cpu.spent_now(), m.taken
-            if (last := self.spent.get(id(m))) is not None and now > last[0]:
-                passed = now - last[0]
-                self.readings[id(m)] = (now, passed, {
-                    "cpu": (spent - last[1]) / passed, "memory": m.held,
-                    "requests": (taken - last[2]) / passed})  # fmt: skip
-            self.spent[id(m)] = (now, spent, taken)
+            if self.kubelet is not None and id(m) not in self.worked_out:
+                self._work_out(m)
+            asked, held = self.asked.get(id(m), (now, 0)), self.worked_out.get(id(m))
+            if now > asked[0]:  # what the pods count themselves is as new as the scrape
+                self.each_second[id(m)] = (m.taken - asked[1]) / (now - asked[0])
+            self.asked[id(m)] = (now, m.taken)
+            at, spent, memory = held or (now, m.cpu.spent_now(), m.held)
+            if (last := self.spent.get(id(m))) is not None and at > last[0]:
+                self.readings[id(m)] = (at, at - last[0], {
+                    "cpu": (spent - last[1]) / (at - last[0]), "memory": memory})  # fmt: skip
+            self.spent[id(m)] = (at, spent)
+            if id(m) in self.readings:
+                self.readings[id(m)][2]["requests"] = self.each_second.get(id(m), 0.0)
         self.fleet.world.at(now + 15, self._scrape)
+
+    def _work_out(self, m: Machine) -> None:
+        """Note a pod's CPU time and memory as the kubelet does, now and again and again."""
+        if self.kubelet is None or m.state == "gone":
+            return
+        world = self.fleet.world
+        self.worked_out[id(m)] = (world.now, m.cpu.spent_now(), m.held)
+        world.at(world.now + world.random.uniform(*self.kubelet), lambda: self._work_out(m))
 
     def _wish(self, metric: PodMetric, current: int) -> int | None:
         if metric.outside is not None:

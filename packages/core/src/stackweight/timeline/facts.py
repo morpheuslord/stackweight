@@ -840,8 +840,9 @@ _ALL: Final[tuple[Fact, ...]] = (
         "s",
         "Age of the CPU figure it reads",
         _METRICS_SERVER,
-        "metrics-server asks every 15 seconds for what the kubelet works out as often; on average "
-        "half of each has passed",
+        "metrics-server asks every 15 seconds for what the kubelet works out every 10 to 20 "
+        "(defaultHousekeepingInterval, and as much again by chance); on average half of each has "
+        "passed",
     ),
     _assumed(
         "hpa.pod_metric_delay_s",

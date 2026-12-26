@@ -645,6 +645,16 @@ simulation of every request gives, and brings the result to pull requests and al
   the limit all the time: with 0.3 CPUs a request of 10 ms waited as if each took 33 ms. It runs at full speed
   until the CPU time of the period is used up, as Linux does it, and the average and the percentiles follow.
   Below half load its average was up to 1.5 times too high and its 95th percentile up to 1.8 times.
+- When instances join while others have a long queue, a request that comes to an old one waits for all of it and
+  the others don't wait. The average was right, but the 95th percentile showed about the average, a third
+  of what a run gives. The percentiles are those of the mix now.
+- How long answers take in a sudden rise depends on when scaling notices it, which nobody can line up with the
+  load. The range of a response time covers that, from the first seconds until the last queue has gone, and
+  no longer ends in the moment the new instances serve.
+- A HorizontalPodAutoscaler noticed a rise up to 7 seconds earlier or later depending on the second at which
+  the load profile rises. It takes the average time now, whatever the second.
+- A HorizontalPodAutoscaler on memory adds a pod when one reading is over its target by chance, as one on CPU
+  did already: how many requests hold memory at one moment varies.
 - A Lambda function with provisioned concurrency got the free million requests and the free run time on demand.
   AWS gives such functions no free tier, so it is left to the other functions.
 - The queue rule of a Container App counted only the messages that wait. It counts those in work too, as KEDA does

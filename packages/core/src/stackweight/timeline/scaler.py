@@ -221,6 +221,7 @@ class Scaler:
         admits: The last seconds of ``ready_after``, in which a balancer checks an instance.
         phase: The share of a period that has passed when a rule begins to read. Nothing ties
             its readings to the clock, so half of one is what there is on average.
+        luck: How much later than on average the readings come (:class:`Tracker`).
     """
 
     rule: Scaling
@@ -235,6 +236,7 @@ class Scaler:
     repeats: float = 0.0
     admits: float = 0.0
     phase: float = 0.0
+    luck: float = 0.0
     asleep: bool = False
     _trackers: list[Tracker] = field(default_factory=list)
     _profiles: dict[int, list[Tracker]] = field(default_factory=dict)
@@ -289,7 +291,7 @@ class Scaler:
         """Follow each rule. One with a warm-up shorter than the start leaves nobody out."""
         starts = self.ready_after
         return [
-            Tracker(r, self.whole, phase=self.phase,
+            Tracker(r, self.whole, phase=self.phase, luck=self.luck,
                     practised=self._counts_from(r, starts, 0.0) > starts
                     or (r.settles > 0 and r.metric == "cpu"))
             for r in _followed(rule)

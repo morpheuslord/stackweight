@@ -13,6 +13,7 @@ from stackweight.timeline.findings import find_problems
 from stackweight.timeline.fixes import survive, try_fixes
 from stackweight.timeline.infra import Group
 from stackweight.timeline.model import ActionModel, LoadModel
+from stackweight.timeline.pace import Pace
 from stackweight.timeline.profiles import Curve, ProfileError, curve_of
 from stackweight.timeline.result import CostSeries, EventInfo, Finding, Timeline
 from stackweight.timeline.result import series_of as lay_out
@@ -236,12 +237,19 @@ def play_profile(
     curve, own = _curves(profile, model, hours, peak_factor)
     happenings, events, missed = _happenings(profile, model, resources)
 
-    run = simulate(
-        model, curve, per_action=own, happenings=happenings,
-        cold_cache=profile.cold_cache, clock=profile.clock,
-    )  # fmt: skip
     rough = {i: _coarser(c) for i, c in own.items()}
     trials = Separately(model, profile, _coarser(curve), rough, happenings)
+    # The steps are noted, so that a run that is as fine as the trials can be the first of them.
+    run = simulate(
+        model, curve, per_action=own, happenings=happenings,
+        cold_cache=profile.cold_cache, clock=profile.clock, pace=trials.pace,
+    )  # fmt: skip
+    if len(trials.curve.values) == len(curve.values):
+        trials.usual = run
+    else:
+        trials.pace = Pace()
+    if waiting := run.wait_for_scaling(model):
+        run.luck = trials.lucky(waiting)
     note_unfollowed(model, profile.clock, curve.duration_s)
     timeline = lay_out(model, run, curve, profile.kind)
     extra: Callable[[LoadModel, Run], Decimal | None] | None = None
