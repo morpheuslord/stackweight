@@ -427,7 +427,7 @@ and these settings:
 | `share` | The part of requests that run the step, such as 0.2 for a cache that misses one time in five | 1 |
 | `alongside` | `true`: it runs at the same time as the step before, so only the longer of the two counts towards the time | `false` |
 | `via` | A gateway its traffic goes through | A NAT gateway is found from the subnet's route table when the step leaves the cloud, so this is rarely needed |
-| `on_miss` | `true`: the step only runs when a cache misses, so `share` is the usual miss ratio. A [simulation](#load-profile) with an empty cache runs it for every request | `false` |
+| `on_miss` | `true`: the step only runs when a cache misses, so `share` is the usual miss ratio. A [simulation](#load-profile) with an empty cache runs it for every request. Take the ratio from a busy hour: where entries expire, more requests keep more of them alive, so the ratio of a quiet hour is too high for the peak and the stack looks full too early | `false` |
 | `then` | Actions the step sets off, such as the workers of the queue it writes to: see [Hand work on](getting-started/request-flow.md#hand-work-on-then) | nothing |
 | `label` | The name shown | made from what the step does |
 
