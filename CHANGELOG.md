@@ -137,6 +137,10 @@ Other fixes:
 - An ECS service on **Fargate Spot** was shown as priced, at nothing. It is named as not priced now, and a mix
   pays for its tasks on demand. Public addresses of tasks are billed.
 - RDS databases with **extended support** switched off no longer pay for it.
+- A **commitment** given as a percentage covers the memory of Fargate tasks, dedicated instances and mirrored SQL
+  Server databases, and no longer the extra storage of a task, spot machines of Azure or serverless databases. The
+  rate of an Azure savings plan is found for serverless databases.
+- **RDS** never takes the price of reserved capacity that stands unused for that of an instance.
 - **Dedicated instances** name the 2 dollars an hour that AWS adds once for the region. It is not in the total.
 - An AWS image that is looked up by a **Windows, RHEL or SUSE** name brings its licence.
 - A load that goes down to nothing no longer ends with a moment in which all requests are said to fail.

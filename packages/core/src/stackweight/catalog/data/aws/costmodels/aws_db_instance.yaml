@@ -70,6 +70,7 @@ components:
         instanceType: "${attrs.instance_class}"
         databaseEngine: "${tables.engine[attrs.engine]}"
         deploymentOption: "${attrs.multi_az ? 'Multi-AZ' : 'Single-AZ'}"
+        usagetype_not_contains: UnusedBox
   - id: licensed_instance_hours
     unit: hour
     quantity: "month_hours"
@@ -83,6 +84,7 @@ components:
         instanceType: "${attrs.instance_class}"
         databaseEngine: "${tables.engine[attrs.engine]}"
         deploymentOption: "${attrs.multi_az ? 'Multi-AZ' : 'Single-AZ'}"
+        usagetype_not_contains: UnusedBox
         databaseEdition: "${tables.edition[attrs.engine]}"
         licenseModel: "${has(attrs.license_model) && attrs.license_model == 'bring-your-own-license' ? 'Bring your own license' : has(attrs.license_model) && attrs.license_model == 'marketplace-license' ? 'Marketplace' : attrs.engine.startsWith('oracle-ee') || attrs.engine.startsWith('db2') || attrs.engine.startsWith('custom-oracle') ? 'Bring your own license' : 'License included'}"
   - id: storage

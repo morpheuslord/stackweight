@@ -53,7 +53,10 @@ from stackweight.units import HOURS_PER_MONTH
 
 __all__ = ["HOUR_UNITS", "commitment_components", "term_filters"]
 
-HOUR_UNITS = frozenset({"hour", "hours", "hr", "hrs", "vcpu-hour", "gib-hour", "gpu-hour"})
+HOUR_UNITS = frozenset(
+    {"hour", "hours", "hr", "hrs"}
+    | {"vcpu-hour", "vcpu-hours", "vcore-hour", "gib-hour", "gb-hour", "gpu-hour"}
+)
 """Component units counted as hours when deciding what a commitment covers."""
 
 _UPFRONT_UNIT = "Quantity"
@@ -67,15 +70,18 @@ _HUNDRED = Decimal(100)
 # What a savings plan or a reservation covers, by the price's own words: AWS usage types,
 # Google Cloud SKU descriptions, Azure service names.
 _MACHINES: Final = {
-    "aws": re.compile(r"BoxUsage|Fargate"),
+    "aws": re.compile(r"BoxUsage|DedicatedUsage|Fargate-(?!Ephemeral)"),
     "azure": re.compile(r"^Virtual Machines"),
     "gcp": re.compile(r"^(?!Spot).*(Instance (Core|Ram)|Compute optimized (Core|Ram))"),
 }
 _DATABASES: Final = {
-    "aws": re.compile(r"InstanceUsage|Multi-AZ\w*Usage|NodeUsage|ESInstance|Node:"),
+    "aws": re.compile(r"InstanceUsage|Multi-AZ\w*Usage|MirrorUsage|NodeUsage|ESInstance|Node:"),
     "azure": re.compile(r"^(SQL Database|Azure Database|Azure Cosmos DB|Redis Cache)"),
     "gcp": re.compile(r"^Cloud SQL .*(vCPU|RAM)|^Redis Capacity|AlloyDB Instance"),
 }
+_AZURE_SPOT: Final = re.compile(r"Spot|Low Priority")
+_AZURE_SERVERLESS: Final = re.compile(r"Serverless")
+"""Machines and databases sold in ways that no reservation covers."""
 _NAMED_BY: Final = {"aws": "usagetype", "azure": "serviceName", "gcp": "description"}
 
 
@@ -122,8 +128,12 @@ def _eligible(pc: PricedComponent, provider: str) -> bool:
 def _covered_machine(pc: PricedComponent, commitment: Commitment) -> bool:
     attributes = pc.tiers[0].attributes if pc.tiers else {}
     text = attributes.get(_NAMED_BY[commitment.provider]) or pc.service
+    if _AZURE_SPOT.search(attributes.get("skuName", "")):
+        return False  # what is sold as spot is sold at its own rate, with no other discount
     if _MACHINES[commitment.provider].search(text):
         return True
+    if _AZURE_SERVERLESS.search(attributes.get("productName", "")):
+        return False
     return commitment.kind == "reserved" and bool(_DATABASES[commitment.provider].search(text))
 
 

@@ -65,6 +65,7 @@ components:
         instanceType: "${attrs.db_cluster_instance_class}"
         databaseEngine: "${attrs.engine == 'mysql' ? 'MySQL' : 'PostgreSQL'}"
         deploymentOption: "Multi-AZ (readable standbys)"
+        usagetype_not_contains: UnusedBox
   - id: multi_az_cluster_storage
     unit: GB-month
     quantity: "attrs.allocated_storage"

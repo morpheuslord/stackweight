@@ -230,6 +230,46 @@ def test_commitment_then_discount():
     assert est.totals.total_usd == Decimal("58.40") * Decimal("0.9")
 
 
+_SERVERLESS = {"productName": "SQL Database General Purpose - Serverless - Compute Gen5"}
+
+
+@pytest.mark.parametrize(
+    ("kind", "service", "unit", "names", "covered"),
+    [
+        ("savings_plan", "AmazonECS", "vCPU-hour", {"usagetype": "Fargate-vCPU-Hours:perCPU"}, 1),
+        ("savings_plan", "AmazonECS", "GB-hour", {"usagetype": "Fargate-GB-Hours"}, 1),
+        ("savings_plan", "AmazonECS", "GB-hour", {"usagetype": "Fargate-Ephemeral-GB-Hours"}, 0),
+        ("savings_plan", "AmazonEC2", "hour", {"usagetype": "DedicatedUsage:m9.large"}, 1),
+        ("reserved", "AmazonRDS", "hour", {"usagetype": "APS3-MirrorUsage:db.m9.large"}, 1),
+        ("savings_plan", "AmazonRDS", "hour", {"usagetype": "APS3-MirrorUsage:db.m9.large"}, 0),
+        ("reserved", "SQL Database", "vCore-hour", _SERVERLESS, 0),
+        ("reserved", "SQL Database", "hour", {"productName": "SQL Database - Compute Gen5"}, 1),
+        ("savings_plan", "Virtual Machines", "hour", {"skuName": "D9s v9 Spot"}, 0),
+        ("savings_plan", "Virtual Machines", "hour", {"skuName": "D9s v9"}, 1),
+    ],
+)
+def test_what_an_agreed_percentage_covers(kind, service, unit, names, covered):
+    aws = service.startswith("Amazon")
+    provider, type_ = ("aws", "aws_thing") if aws else ("azure", "azurerm_thing")
+    region = "ap-south-1" if aws else "eastus"
+    names = names if aws else {"serviceName": service, **names}
+    model = cost_model(
+        type_,
+        component("use", "730", service=service, filters=names, qty_unit=unit),
+        provider=provider,
+    )
+    source = MemoryPrices().add(
+        "P", "1", provider=provider, service=service, region=region, **names
+    )
+    agreed = commitment(provider=provider, kind=kind, coverage_pct=100, discount_pct=30)
+    est = EstimateEngine(make_catalog([model]), source).estimate(
+        SimpleGraph([resource(f"{type_}.t", region=region)]),
+        {},
+        PricingAdjustments(commitments=[agreed]),
+    )
+    assert est.totals.total_usd == (511 if covered else 730)
+
+
 def test_commitment_skips_usage_and_hidden_items():
     usage = {"aws_s3_bucket.b": {"requests": 1e6, "egress_bytes": 0.0}}
     est = run([resource("aws_s3_bucket.b")], PricingAdjustments(commitments=[commitment()]), usage)
