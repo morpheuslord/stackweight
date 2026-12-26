@@ -60,11 +60,17 @@ export function costSummary(view: GraphView, evaluation: Evaluation): Summary {
   );
   const allowed = -allowances.reduce((s, i) => s + (i.monthly ?? 0), 0);
   const lost = est.coverage.left_out.reduce((n, x) => n + x.count, 0);
+  const leftOut =
+    lost > 0
+      ? ` The code asks for more that is not in the total: ${leftOutNames(est.coverage.left_out)}.`
+      : "";
   const range = est.range.high - est.range.low > 1;
   const lead: Sentence =
-    unpriced > 0 && total <= 0
+    unpriced + lost > 0 && total <= 0
       ? [
-          `The monthly cost is unknown: nothing is priced yet (${plural(unpriced, "resource")} without a price).`,
+          "The monthly cost is unknown: nothing is priced yet",
+          unpriced > 0 ? ` (${plural(unpriced, "resource")} without a price).` : ".",
+          leftOut,
         ]
       : [
           unpriced + lost > 0 ? "At least " : "About ",
@@ -77,9 +83,7 @@ export function costSummary(view: GraphView, evaluation: Evaluation): Summary {
           unpriced > 0
             ? ` ${plural(unpriced, "resource")} ${unpriced === 1 ? "has" : "have"} no price yet, so the real total is higher.`
             : "",
-          lost > 0
-            ? ` The code asks for more that is not in the total: ${leftOutNames(est.coverage.left_out)}.`
-            : "",
+          leftOut,
         ];
 
   const providers = Object.entries(est.totals_by_provider).filter(([, v]) => v > 0);

@@ -20,6 +20,7 @@ import type {
   UnknownItem,
   UnpricedNote,
 } from "@/lib/api/types";
+import { withoutPrice } from "@/lib/coverage";
 import { costTotal, count, percent, signedMoney } from "@/lib/format";
 import { useSettle } from "@/lib/motion";
 import { toast } from "@/lib/toast";
@@ -101,7 +102,7 @@ export function CoverageScreen({ org, slug }: { org: string; slug: string }) {
 
   const b = before.data?.estimate;
   const a = n > 0 ? after.data?.estimate : undefined;
-  const totalBefore = b ? costTotal(b.total_monthly, b.coverage.unpriced) : null;
+  const totalBefore = b ? costTotal(b.total_monthly, withoutPrice(b.coverage)) : null;
   return (
     <main id="main" ref={ref} className="page max-w-[1400px]">
       <PageHead
@@ -225,14 +226,14 @@ export function CoverageScreen({ org, slug }: { org: string; slug: string }) {
                     <dd className="fig flex items-center gap-2">
                       <span className={a ? "text-ink-3 line-through" : "font-semibold"}>
                         {totalBefore
-                          ? `${totalBefore.text}${b && b.coverage.unpriced > 0 ? " + ?" : ""}`
+                          ? `${totalBefore.text}${totalBefore.note && totalBefore.text !== "Unknown" ? " + ?" : ""}`
                           : "…"}
                       </span>
                       {a && b ? (
                         <>
                           <ArrowRight aria-hidden size={12} />
                           <span className="text-[15px] font-semibold">
-                            {costTotal(a.total_monthly, a.coverage.unpriced).text}
+                            {costTotal(a.total_monthly, withoutPrice(a.coverage)).text}
                           </span>
                           <span
                             className={`text-caption font-semibold ${a.total_monthly > b.total_monthly ? "up" : "down"}`}

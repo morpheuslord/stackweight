@@ -134,6 +134,28 @@ describe("costSummary", () => {
     expect(plain(costSummary(graph, none).lead)).toMatch(/^The monthly cost is unknown/);
   });
 
+  it("says that the cost is unknown when the files could not be read", () => {
+    const { coverage } = evaluation.estimate;
+    const unread = {
+      what: "part of main.tf",
+      count: 1,
+      reason: "could not parse file",
+      file: "main.tf",
+      line: 1,
+    };
+    const nothing: Evaluation = {
+      ...evaluation,
+      estimate: {
+        ...evaluation.estimate,
+        total_monthly: 0,
+        coverage: { ...coverage, unpriced: 0, left_out: [unread] },
+      },
+    };
+    expect(plain(costSummary(graph, nothing).lead)).toBe(
+      "The monthly cost is unknown: nothing is priced yet. The code asks for more that is not in the total: part of main.tf.",
+    );
+  });
+
   it("lists the biggest items with their share", () => {
     expect(section(s, /Biggest/)[0]).toBe("cdn (CDN): $325 a month, 36% of the total.");
     expect(section(s, /Biggest/).at(-1)).toBe("The other 7 resources add $218 a month.");

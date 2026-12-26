@@ -37,6 +37,7 @@ import type {
   UnknownsView,
   UnpricedNote,
 } from "./types";
+import { withoutPrice } from "../coverage";
 import { toLoad } from "./load-adapter";
 import { STACK_KIND_LABELS } from "@/lib/stack-kinds";
 
@@ -636,13 +637,13 @@ export function diffEvaluations(
       scenario_id: a.scenario_id,
       name: names.base,
       total_monthly: a.estimate.total_monthly,
-      unpriced: a.estimate.coverage.unpriced,
+      unpriced: withoutPrice(a.estimate.coverage),
     },
     other: {
       scenario_id: b.scenario_id,
       name: names.other,
       total_monthly: b.estimate.total_monthly,
-      unpriced: b.estimate.coverage.unpriced,
+      unpriced: withoutPrice(b.estimate.coverage),
     },
     resources,
   };

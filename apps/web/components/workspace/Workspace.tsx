@@ -22,6 +22,7 @@ import { cn } from "@/lib/cn";
 import { toSankey, type ChartPalette } from "@/lib/charts/adapters";
 import { useMe } from "@/lib/api/hooks/auth";
 import { useRegisterCommands, type Command } from "@/lib/commands";
+import { unreadParts, withoutPrice } from "@/lib/coverage";
 import { serviceTag } from "@/lib/diagram/tag";
 import { withTraffic } from "@/lib/diagram/traffic";
 import { count, percent } from "@/lib/format";
@@ -29,6 +30,7 @@ import { bandOf, resourceBands } from "@/lib/lenses/bands";
 import { LENS_LABEL, LENS_ORDER, type LensId } from "@/lib/lenses/types";
 import { percentDone, type CalcProgress } from "@/lib/progress";
 import { EvaluationFailed } from "./EvaluationFailed";
+import { NothingRead } from "./NothingRead";
 import { useWorkspace } from "./useWorkspace";
 
 /** The foot of the workspace: what the scan holds and whether the figures are current. */
@@ -56,6 +58,8 @@ function StatusBar({
   return (
     <footer className="flex h-[30px] shrink-0 items-center gap-4 overflow-hidden border-t border-line bg-surface px-4 text-caption whitespace-nowrap text-ink-3 max-sm:gap-2">
       <span>{count(resources)} resources</span>
+        ) : null}
+      </span>
       <span aria-hidden className="max-sm:hidden">
         ·
       </span>
@@ -118,6 +122,7 @@ export function Workspace({ org, slug, scanId }: { org: string; slug: string; sc
         : { option: {}, table: { caption: "", headers: [], rows: [] } },
     [division, view, bands],
   );
+  const unread = view && evaluation ? unreadParts(view, evaluation.estimate.coverage) : null;
   const divisionOnly = lenses.length === 1 && lenses[0] === "division";
 
   // Keys 1 to 5 pick a lens and / jumps to the resource search, unless typing in a field.
@@ -322,7 +327,18 @@ export function Workspace({ org, slug, scanId }: { org: string; slug: string; sc
               aria-label="Diagram"
               className="relative flex min-h-[420px] flex-col max-lg:order-first max-lg:h-[76dvh] max-lg:border-b max-lg:border-line max-lg:has-[[data-view=overtime]]:h-auto"
             >
-              {divisionOnly ? (
+              {unread ? (
+                <NothingRead
+                  parts={unread}
+                  coverageHref={
+                    w.project.data?.latest_scan?.id === scanId ? `/${org}/p/${slug}/coverage` : null
+                  }
+                  onOpenCoverage={() => {
+                    setDrawerOpen(true);
+                  }}
+                />
+              ) : null}
+              {divisionOnly && !unread ? (
                 <div className="canvas-grid relative flex min-h-0 flex-1 flex-col px-5 pt-4 pb-3">
                   <div
                     aria-hidden
@@ -348,42 +364,44 @@ export function Workspace({ org, slug, scanId }: { org: string; slug: string; sc
                   </div>
                 </div>
               ) : null}
-              <div className={divisionOnly ? "hidden" : "min-h-0 flex-1"}>
-                <Diagram
-                  view={view}
-                  evaluation={evaluation}
-                  lenses={lenses}
-                  selected={selected}
-                  onSelect={setSelected}
-                  onOpen={() => inspectorHeading.current?.focus()}
-                  deltas={deltas}
-                  userId={me.data?.id ?? null}
-                  profile={editor.input.load_inputs.load_profile ?? null}
-                  onProfile={(p) => {
-                    editor.setLoad({ load_profile: p });
-                  }}
-                  play={play}
-                  toolbar={
-                    <div className="flex h-8 items-center rounded-control border border-line-2 bg-surface px-2.5 text-[12px] shadow-[var(--shadow-1)]">
-                      <CombineSwitch
+              {unread ? null : (
+                <div className={divisionOnly ? "hidden" : "min-h-0 flex-1"}>
+                  <Diagram
+                    view={view}
+                    evaluation={evaluation}
+                    lenses={lenses}
+                    selected={selected}
+                    onSelect={setSelected}
+                    onOpen={() => inspectorHeading.current?.focus()}
+                    deltas={deltas}
+                    userId={me.data?.id ?? null}
+                    profile={editor.input.load_inputs.load_profile ?? null}
+                    onProfile={(p) => {
+                      editor.setLoad({ load_profile: p });
+                    }}
+                    play={play}
+                    toolbar={
+                      <div className="flex h-8 items-center rounded-control border border-line-2 bg-surface px-2.5 text-[12px] shadow-[var(--shadow-1)]">
+                        <CombineSwitch
+                          active={lenses}
+                          combine={combine}
+                          onChange={setLenses}
+                          onCombineChange={setCombine}
+                        />
+                      </div>
+                    }
+                    footer={
+                      <Legend
                         active={lenses}
-                        combine={combine}
-                        onChange={setLenses}
-                        onCombineChange={setCombine}
+                        actions={evaluation.load.division.actions}
+                        total={evaluation.estimate.total_monthly}
+                        peakFactor={evaluation.load.peak_factor}
+                        scaling={evaluation.scaling?.length ? { now: play?.at != null } : null}
                       />
-                    </div>
-                  }
-                  footer={
-                    <Legend
-                      active={lenses}
-                      actions={evaluation.load.division.actions}
-                      total={evaluation.estimate.total_monthly}
-                      peakFactor={evaluation.load.peak_factor}
-                      scaling={evaluation.scaling?.length ? { now: play?.at != null } : null}
-                    />
-                  }
-                />
-              </div>
+                    }
+                  />
+                </div>
+              )}
               {editor.pending ? (
                 <span className="absolute top-14 left-1/2 z-20 -translate-x-1/2">
                   <span role="status" className="sr-only">
@@ -469,7 +487,7 @@ export function Workspace({ org, slug, scanId }: { org: string; slug: string; sc
             view.resources.filter((r) => evaluation.estimate.resources[r.address]?.monthly === 0)
               .length
           }
-          unpriced={evaluation.estimate.coverage.unpriced}
+          unpriced={withoutPrice(evaluation.estimate.coverage)}
           assumed={w.unknowns.data?.items.filter((i) => i.group === "assumption").length ?? 0}
           definitions={
             w.definitions.data

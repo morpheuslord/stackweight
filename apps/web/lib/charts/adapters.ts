@@ -18,6 +18,7 @@ import type {
   ResourceLoad,
   Sweep,
 } from "../api/types";
+import { withoutPrice } from "../coverage";
 import { costTotal, count, money, moneyCompact, percent, signedMoney } from "../format";
 
 export interface ChartPalette {
@@ -583,7 +584,7 @@ export function toSunburst(estimate: Estimate, p: ChartPalette, view: GraphView)
     tree.set(provider, byService);
     rows.push([provider, service, label, item.description, money(item.monthly, { cents: true })]);
   }
-  const missing = estimate.coverage.unpriced;
+  const missing = withoutPrice(estimate.coverage);
   const table: DataTable = {
     caption: "Monthly cost by provider, service, resource and component",
     headers: ["Provider", "Service", "Resource", "Component", "Monthly"],

@@ -19,6 +19,7 @@ import { RangeRule } from "@/components/ui/RangeRule";
 import { Ring } from "@/components/ui/Ring";
 import type { Bottleneck, Evaluation, GraphView, Scenario } from "@/lib/api/types";
 import { cn } from "@/lib/cn";
+import { withoutPrice } from "@/lib/coverage";
 import { costTotal, count, inCurrency, percent } from "@/lib/format";
 import { bandOf } from "@/lib/lenses/bands";
 import { percentDone, type CalcProgress } from "@/lib/progress";
@@ -68,7 +69,7 @@ function saturation(b: Bottleneck): string {
  */
 export function ScenarioBar(p: ScenarioBarProps) {
   const est = p.evaluation?.estimate;
-  const total = est ? costTotal(est.total_monthly, est.coverage.unpriced) : null;
+  const total = est ? costTotal(est.total_monthly, withoutPrice(est.coverage)) : null;
   const first = p.evaluation?.load.bottlenecks[0];
   const firstLabel = first
     ? (p.view?.resources.find((r) => r.address === first.address)?.label ?? first.address)
