@@ -355,7 +355,10 @@ class CoreScenarioEvaluator:
         if prices is not self._prices or library is not self._library:
             evaluator = Evaluator(self._catalog, prices, library)
         stack = apply_default_regions(version.stack, version.inputs.default_regions)
-        scenario, _ = to_core_scenario(stack, version.scenario, version.adjustments)
+        # Scans are compared under the baseline of each, as the command line does it.
+        scenario, _ = to_core_scenario(
+            stack, version.scenario, version.adjustments, name="baseline"
+        )
         source, output = version.inputs.definitions_source, version.output
         side = engine.Version(
             stack=stack,

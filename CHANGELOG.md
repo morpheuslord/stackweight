@@ -286,6 +286,7 @@ came before it are summed up in its entry.
 
 ### Fixed
 
+- A comparison on the server names its load "baseline", as the command line does.
 - The project's settings say that another currency is set in the organisation's settings. They said that
   the server had none.
 - `prices fetch --region` stops at a name that is no region and offers the one that is nearest. It
