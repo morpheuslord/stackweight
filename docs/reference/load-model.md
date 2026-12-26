@@ -603,7 +603,7 @@ result lists the ones it used under `assumptions`.
 | `cache.popularity` | How unevenly the keys of a cache are asked for (Zipf's law) | 0.8 exponent | assumed. Breslau and others (1999) found 0.64 to 0.83 in the requests of six web proxies; set cold_cache.popularity for yours |
 | `clb.check_joins` | Good ones until an instance is back | 10 checks | [documented](https://docs.aws.amazon.com/elasticloadbalancing/latest/classic/elb-healthchecks.html), read 2026-12-26 |
 | `clb.least_requests` | Classic load balancer: HTTP requests go to the instance with fewest, connections go round | 1 instance | [documented](https://docs.aws.amazon.com/elasticloadbalancing/latest/userguide/how-elastic-load-balancing-works.html), read 2026-12-26 |
-| `client.session_s` | Time a client keeps coming, when it stays with one instance | 600 s | assumed. depends on the application; set session under balancing |
+| `client.session_s` | Time a client keeps coming, when it stays with one instance | 600 s | assumed. depends on the application; set sticky under balancing |
 | `client.timeout_s` | How long a client waits when clients.timeout is unset | 60 s | [assumed](https://docs.aws.amazon.com/elasticloadbalancing/latest/application/application-load-balancers.html), read 2026-12-25. the idle timeout of an application load balancer |
 | `cluster_autoscaler.scan_s` | How often it looks for pods without a node | 10 s | [documented](https://docs.aws.amazon.com/eks/latest/best-practices/cas.html), read 2026-12-25 |
 | `cluster_autoscaler.unneeded_s` | How long a node must be unneeded before it is removed | 600 s | [documented](https://learn.microsoft.com/en-us/azure/aks/cluster-autoscaler), read 2026-12-25 |
