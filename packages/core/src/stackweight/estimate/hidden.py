@@ -16,11 +16,11 @@ that may be in different zones; unknown when either zone is not known), ``cross_
 outside the stack or with another provider). ``balancer_spreads`` is whether one end is a
 network load balancer that hands requests to targets in every zone, ``function_in_network``
 whether one end is a function in a VPC. Hosted platforms run in the large clouds, so
-``source_cloud``, ``target_cloud`` and ``target_region`` say where each end really runs
-(:mod:`stackweight.graph.hosting`), ``same_cloud`` whether that is one cloud, ``same_region``
-whether both are known to be in one region of it, and ``crosses_region`` whether they are
-known to be in two. The rules of every provider at either end or in between run, each pricing
-in its own end's region.
+``source_cloud``, ``target_cloud``, ``source_region`` and ``target_region`` say where each end
+really runs (:mod:`stackweight.graph.hosting`), ``same_cloud`` whether that is one cloud,
+``same_region`` whether both are known to be in one region of it, and ``crosses_region``
+whether they are known to be in two. The rules of every provider at either end or in between
+run, each pricing in its own end's region.
 
 ``cross_zone_share`` is 1 or 0 when both ends have one known zone. A resource the provider
 places in one of several zones (a database in a two-zone subnet group, a cache node) has its
@@ -428,6 +428,7 @@ def _places(
     return {
         "source_cloud": a.cloud,
         "target_cloud": b.cloud,
+        "source_region": a.region,
         "target_region": b.region,
         "same_cloud": same_cloud,
         "same_region": same_cloud and known and a.region == b.region,

@@ -75,14 +75,29 @@
       unit: GB
       unit_bytes: 1073741824
       quantity: "flow.bytes_per_month / unit_bytes"
+      when: "!((flow.source_region.matches('^(east(us|us2|us3)|(north|south|west)?centralus|westus[23]?|canada(central|east)|mexicocentral)$') && !flow.target_region.matches('^(east(us|us2|us3)|(north|south|west)?centralus|westus[23]?|canada(central|east)|mexicocentral)$')) || (flow.source_region.matches('^((north|west)europe|austriaeast|belgiumcentral|denmarkeast|france(central|south)|germany(north|westcentral)|italynorth|norway(east|west)|polandcentral|spaincentral|sweden(central|south)|switzerland(north|west)|uk(south|west))$') && !flow.target_region.matches('^((north|west)europe|austriaeast|belgiumcentral|denmarkeast|france(central|south)|germany(north|westcentral)|italynorth|norway(east|west)|polandcentral|spaincentral|sweden(central|south)|switzerland(north|west)|uk(south|west))$')))"
       price:
         service: Bandwidth
         filters:
           productName: "Rtn Preference: MGN"
           meterName: Standard Inter-Region Data Transfer
+    # North America and Europe send to other continents at a higher price. Elsewhere the
+    # regions' own price already is that of the page.
+    - id: intercontinental_transfer
+      unit: GB
+      unit_bytes: 1073741824
+      quantity: "flow.bytes_per_month / unit_bytes"
+      when: "((flow.source_region.matches('^(east(us|us2|us3)|(north|south|west)?centralus|westus[23]?|canada(central|east)|mexicocentral)$') && !flow.target_region.matches('^(east(us|us2|us3)|(north|south|west)?centralus|westus[23]?|canada(central|east)|mexicocentral)$')) || (flow.source_region.matches('^((north|west)europe|austriaeast|belgiumcentral|denmarkeast|france(central|south)|germany(north|westcentral)|italynorth|norway(east|west)|polandcentral|spaincentral|sweden(central|south)|switzerland(north|west)|uk(south|west))$') && !flow.target_region.matches('^((north|west)europe|austriaeast|belgiumcentral|denmarkeast|france(central|south)|germany(north|westcentral)|italynorth|norway(east|west)|polandcentral|spaincentral|sweden(central|south)|switzerland(north|west)|uk(south|west))$')))"
+      price:
+        service: Bandwidth
+        region: Intercontinental
+        filters:
+          productName: Bandwidth Inter-Region
+          meterName: Inter Continent Data Transfer Out - NAM or EU To Any
   explanation: >-
     Data sent to another Azure region, to a resource of this stack or to a hosted service that
-    runs there, is charged per GB by the sending region. Data coming in is free.
+    runs there, is charged per GB by the sending region, and more from North America and Europe to other
+    continents. Data coming in is free.
   reference: https://azure.microsoft.com/en-us/pricing/details/bandwidth/
 - id: azure.log_analytics_ingestion
   title: Log Analytics ingestion

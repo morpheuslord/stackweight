@@ -196,3 +196,50 @@ def test_azure_and_google_cloud_charge_other_regions_their_own_rate() -> None:
         (vm.address, "azure.bandwidth_egress", "internet_egress"): Decimal("12.00"),
         (gce.address, "gcp.egress", "inter_region_egress"): Decimal("8.00"),
     }
+
+
+@pytest.mark.parametrize(
+    ("source", "target", "usd"),
+    [
+        ("eastus", "westus2", "2.00"),
+        ("westeurope", "northeurope", "2.00"),
+        ("eastus", "westeurope", "4.75"),
+        ("northeurope", "southeastasia", "4.75"),
+        ("southeastasia", "eastus", "8.00"),
+    ],
+)
+def test_azure_charges_more_between_continents(source: str, target: str, usd: str) -> None:
+    """https://azure.microsoft.com/en-us/pricing/details/bandwidth/: 0.05 from North America or
+    Europe to other continents (the price list gives the first 5 GB for nothing)."""
+    prices = MemoryPrices()
+    for region, own in (("eastus", "0.02"), ("westeurope", "0.02"), ("northeurope", "0.02"),
+                        ("southeastasia", "0.08")):  # fmt: skip
+        prices.add(
+            f"az-{region}",
+            own,
+            provider="azure",
+            service="Bandwidth",
+            region=region,
+            productName="Rtn Preference: MGN",
+            meterName="Standard Inter-Region Data Transfer",
+        )
+    for start, end, dollars in (("0", "5", "0"), ("5", None, "0.05")):
+        prices.add(
+            "az-far",
+            dollars,
+            provider="azure",
+            service="Bandwidth",
+            region="Intercontinental",
+            tier_start=start,
+            tier_end=end,
+            productName="Bandwidth Inter-Region",
+            meterName="Inter Continent Data Transfer Out - NAM or EU To Any",
+        )
+    a = resource("azurerm_linux_virtual_machine.a", region=source)
+    b = resource("azurerm_storage_account.b", region=target)
+    flows = [Flow(source=a.address, target=b.address, bytes_per_month=GIB_100)]
+    estimate = EstimateEngine(catalog(), prices).estimate(
+        SimpleGraph([a, b]), {}, PricingAdjustments(), flows
+    )
+    (line,) = [i for i in estimate.line_items if i.flow is not None]
+    assert line.monthly_usd == Decimal(usd)

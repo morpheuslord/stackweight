@@ -44,8 +44,9 @@ from stackweight.pricing.source import Term
 DEFAULT_URL: Final = "https://prices.azure.com/api/retail/prices"
 API_VERSION: Final = "2023-01-01-preview"
 _TERMS: Final[dict[str, Term]] = {"Consumption": "on_demand", "Reservation": "reserved"}
-PLACELESS_REGIONS: Final = ("", "Global", *(f"Zone {n}" for n in range(1, 9)))
-"""``armRegionName`` values that are no region: prices that hold everywhere or per billing zone."""
+PLACELESS_REGIONS: Final = ("", "Global", "Intercontinental", *(f"Zone {n}" for n in range(1, 9)))
+"""``armRegionName`` values that are no region: prices that hold everywhere, between continents
+or per billing zone."""
 _ATTRIBUTES: Final = (
     "armSkuName",
     "skuName",

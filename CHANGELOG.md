@@ -216,6 +216,9 @@ Loads over time and the distribution of requests, found by playing thousands of 
   the gateway's own.
 - AWS: a network load balancer with cross-zone load balancing pays for the data it sends to other zones, and a
   function in a VPC for its data to a database or cache in another zone. Both were left out.
+- Azure: data from North America or Europe to a region on another continent costs 0.05 dollars per GB, not the
+  0.02 of a region nearby. The price is in the group `Intercontinental` of the price list, which `stackweight
+  prices fetch azure` now takes along: fetch the prices again.
 
 ### Security
 
