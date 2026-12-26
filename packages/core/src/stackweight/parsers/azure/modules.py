@@ -9,6 +9,7 @@ from pathlib import PurePosixPath
 from typing import TYPE_CHECKING, Any, Final
 from urllib.parse import unquote
 
+from stackweight.hiding.values import HIDDEN
 from stackweight.parsers.azure.arm.template import read_template
 from stackweight.parsers.azure.blanks import Blank, EvalError, has_token
 from stackweight.parsers.azure.evaluator import MISSING, Dynamic, get_member
@@ -132,7 +133,8 @@ def local_file(deployment: Deployment, address: str) -> str | None:
     end of that address, below the template that links to it or a folder above it.
     """
     files, blanks = deployment.engine.files, deployment.engine.blanks
-    text = address.split("?")[0]
+    # A token for the address comes last; written as text, it is hidden with its question mark.
+    text = address.split("?")[0].removesuffix(HIDDEN)
     pieces = [p for p in blanks.pieces(text) if isinstance(p, str)]
     known = next((p for p in reversed(pieces) if p.endswith((".json", ".bicep"))), None)
     if known is None:

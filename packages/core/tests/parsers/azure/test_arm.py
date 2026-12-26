@@ -555,6 +555,10 @@ class TestDeployments:
         links = {
             "relative": {"relativePath": "nested/storage.json"},
             "address": {"uri": "[uri(parameters('_artifactsLocation'), 'nested/storage.json')]"},
+            "token": {
+                "uri": "[concat(parameters('_artifactsLocation'), 'nested/storage.json', "
+                "parameters('sasToken'))]"
+            },
         }
         for name, link in links.items():
             template = arm(
@@ -570,7 +574,10 @@ class TestDeployments:
                         },
                     }
                 ],
-                parameters={"_artifactsLocation": {"type": "string", "defaultValue": base}},
+                parameters={
+                    "_artifactsLocation": {"type": "string", "defaultValue": base},
+                    "sasToken": {"type": "string", "defaultValue": "?sv=2024&sig=abc"},
+                },
             )
             stack = run(tmp_path, template, nested__storage=self.INNER)
             assert set(by_address(stack)) == {f"module.{name}.azurerm_storage_account.stlinked"}

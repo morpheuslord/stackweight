@@ -69,6 +69,7 @@ Terraform code is read closer to what Terraform itself makes of it:
   template of its own, and its resources counted twice.
 - ARM and Bicep: a resource that two modules or nested templates of one deployment declare under the same name
   and group is one resource, as in Azure, with the settings of the last. It was priced twice.
+- ARM: a linked template is found when a SAS token in a plain string parameter ends its address.
 - Azure: the data disks of a scale set (`data_disk`, `dataDisks`) are priced, one for each instance. They were
   left out of the total without a word, in every format.
 
