@@ -97,9 +97,9 @@ def _compile(name: str, pattern: HclValue) -> regex.Pattern[str]:
 
 def _match_value(compiled: regex.Pattern[str], match: regex.Match[str]) -> HclValue:
     if compiled.groupindex:
-        return {k: match.group(k) or "" for k in compiled.groupindex}
+        return {k: match.group(k) for k in compiled.groupindex}
     if compiled.groups:
-        return [g or "" for g in match.groups()]
+        return list(match.groups())
     return match.group(0)
 
 

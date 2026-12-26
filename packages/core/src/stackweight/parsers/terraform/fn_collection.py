@@ -115,7 +115,9 @@ def _coalesce(*args: HclValue) -> HclValue:
         if isinstance(value, Unknown):
             return value
         if value is not None and value != "":
-            return value
+            # One type for all of them: a number beside a text becomes a text.
+            text = isinstance(value, bool | int | float) and any(isinstance(v, str) for v in args)
+            return to_string(value) if text else value
     raise EvalError("coalesce: no non-null, non-empty-string arguments")
 
 
@@ -167,8 +169,6 @@ def _element(*args: HclValue) -> HclValue:
     items, index = as_list("element", args[0]), _int("element", args[1])
     if not items:
         raise EvalError("element: cannot use element on an empty list")
-    if index < 0:
-        raise EvalError("element: index must not be negative")
     return items[index % len(items)]
 
 
