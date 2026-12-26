@@ -239,7 +239,7 @@ def test_a_balancer_opens_to_all_when_too_few_are_healthy() -> None:
 def test_a_zone_that_is_gone_takes_its_instances() -> None:
     fleet = Fleet((2, 2), algorithm="round_robin", cross_zone=False, balancers=2)
     model = model_for(fleet, fleet.capacity * 0.4)
-    run = simulate(model, flat(600), happenings=[Happening((0,), 300, 400, 0.5, 1.0, "0")])
+    run = simulate(model, flat(600), happenings=[Happening((0,), 300, 400, 0.5, 1.0, zone="0")])
     cpu = model.pools[0].cpu
     assert cpu is not None
     assert run.series.use[cpu][20] == pytest.approx(0.4, rel=0.01)

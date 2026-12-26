@@ -767,10 +767,10 @@ result lists the ones it used under `assumptions`.
 | `hpa.scale_up_percent` | Or the share of the running pods, whichever is more | 100 % | [documented](https://kubernetes.io/docs/concepts/workloads/autoscaling/horizontal-pod-autoscale/), read 2026-12-25 |
 | `hpa.scale_up_pods` | Pods it may add every 15 seconds | 4 pods | [documented](https://kubernetes.io/docs/concepts/workloads/autoscaling/horizontal-pod-autoscale/), read 2026-12-25 |
 | `hpa.tolerance` | Difference from the target it ignores | 0.1 share | [documented](https://kubernetes.io/docs/concepts/workloads/autoscaling/horizontal-pod-autoscale/), read 2026-12-25 |
-| `keda.cooldown_s` | Time without work before the last pod goes | 300 s | [documented](https://learn.microsoft.com/en-us/azure/container-apps/scale-app), read 2026-12-26. the page gives KEDA's defaults for Container Apps |
-| `keda.poll_s` | How often KEDA looks at a trigger while there are no pods | 30 s | [documented](https://learn.microsoft.com/en-us/azure/container-apps/scale-app), read 2026-12-26. the page gives KEDA's defaults for Container Apps |
 | `ingress.replicas` | Pods of the ingress controller | 2 pods | assumed. the stack's code doesn't show them; set balancers under balancing |
 | `ingress_nginx.round_robin` | ingress-nginx: round robin unless set to ewma | 1 turn each | [documented](https://github.com/kubernetes/ingress-nginx/blob/main/docs/user-guide/nginx-configuration/configmap.md), read 2026-12-26 |
+| `keda.cooldown_s` | Time without work before the last pod goes | 300 s | [documented](https://learn.microsoft.com/en-us/azure/container-apps/scale-app), read 2026-12-26. the page gives KEDA's defaults for Container Apps |
+| `keda.poll_s` | How often KEDA looks at a trigger while there are no pods | 30 s | [documented](https://learn.microsoft.com/en-us/azure/container-apps/scale-app), read 2026-12-26. the page gives KEDA's defaults for Container Apps |
 | `kube_proxy.affinity_s` | Time a client stays with ClientIP affinity | 10800 s | [assumed](https://kubernetes.io/docs/reference/networking/virtual-ips/), read 2026-12-25. the default of the Service API |
 | `kube_proxy.random` | A Service picks a pod at random for each connection | 1 pod | [documented](https://kubernetes.io/docs/reference/networking/virtual-ips/), read 2026-12-26 |
 | `lambda.account_concurrency` | Function runs at once in an account and region, by default | 1000 requests at once | [documented](https://docs.aws.amazon.com/lambda/latest/dg/lambda-concurrency.html), read 2026-12-25 |
