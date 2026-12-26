@@ -36,8 +36,6 @@ _BUCKETS: Final = 60
 _BUSY: Final = 0.9
 _LIMIT: Final = 0.15
 KNOWN: Final[dict[str, str]] = {
-    "emptied cache, 300%": "the simulator stops before every request it let in is answered: 400 "
-    "queries wait 48 minutes on average, and the slowest of those that come last are not counted",
     "half the group gone, 100%": "at exactly 100% it is chance when a backlog is gone",
 }
 """Combinations that miss a target, and why; they may pass by chance."""
@@ -290,6 +288,8 @@ def _play(p: Played, seed: int) -> Counted:
             counted.answered(born, world.now, kind)
 
     after = load.lasts + 3 * ROOM * p.work
+    if load.cold is not None:  # up to 400 queries share the database, and long ones wait longest
+        after = load.lasts + 5 * 400 * p.query
     if load.half is not None:
 
         def serve(machines: int) -> None:

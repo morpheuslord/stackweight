@@ -235,6 +235,11 @@ def _until_normal(means: Sequence[float], over: float) -> float:
     return (late[-1] + 1) * _BUCKET if late else 0.0
 
 
+def average_run(data: dict[str, Any]) -> list[float]:
+    """Return the average time of each half minute over all runs."""
+    return [statistics.fmean(moment) for moment in zip(*(r[1] for r in data["runs"]), strict=True)]
+
+
 def compare_spike(data: dict[str, Any]) -> Compared:
     """Compare the model with what :func:`counted_spike` returned."""
     spike = spikes.draw(data["kind"], data["seed"])
@@ -262,13 +267,17 @@ def compare_spike(data: dict[str, Any]) -> Compared:
     means = [statistics.mean(buckets[n]) for n in sorted(buckets)]
     pool = next((p for p in timeline.pools if p.address.partition("[")[0] == spike.pool), None)
     counted_failed = statistics.mean(r[0] for r in data["runs"])
-    worst = statistics.mean(max(r[1]) for r in data["runs"])
+    # The model gives the average over all that could happen, so its worst moment is compared with
+    # that of the average run. The worst of a single run has luck in it: at 97% load twice as much.
+    worst = max(average_run(data))
     over = max(1.0 + 3 * float(spike.known.get("work", 0.1)), 0.2 * worst)
     clear = statistics.mean(_until_normal(r[1], over) for r in data["runs"])
     out = Compared(errors=failed - counted_failed)
     out.spike = {"same": float((failed > _FAILS) == (counted_failed > _FAILS))}
+    if worst > over:
+        out.spike["worst"] = max(means) / worst - 1
     if worst > 2 * over:
-        out.spike |= {"worst": max(means) / worst - 1, "clear": _until_normal(means, over) - clear}
+        out.spike["clear"] = _until_normal(means, over) - clear
     if pool is not None and data["kind"] != "flushed":
         out.spike["instances"] = max(pool.serving) - statistics.mean(r[2] for r in data["runs"])
     if spike.nodes and pool is not None:
