@@ -242,7 +242,7 @@ Output: `wrote FILE: N PROVIDER price rows` on standard output.
 | Exit code | When |
 |---|---|
 | 0 | The snapshot was written |
-| 1 | The price list could not be read (the HTTP status or error is printed), the GCP key is missing, nothing matched the services and regions given, or the file could not be written. No file is left behind |
+| 1 | The price list could not be read (the HTTP status or error is printed), the GCP key is missing, nothing matched the services and regions given, a region does not exist (the nearest name is offered), or the file could not be written. No file is left behind |
 | 2 | Usage error: unknown provider, `--out` missing, or `--service` missing for `aws`, `azure` or `gcp` |
 
 ## `stackweight prices check-pages`
