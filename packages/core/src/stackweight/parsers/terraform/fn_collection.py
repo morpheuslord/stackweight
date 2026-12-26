@@ -11,6 +11,7 @@ from __future__ import annotations
 import itertools
 import json
 import math
+from fractions import Fraction
 
 from stackweight.models.values import Unknown, first_unknown
 from stackweight.parsers.terraform.fn_string import graphemes
@@ -22,13 +23,13 @@ from stackweight.parsers.terraform.hclvalues import (
     HclValue,
     equal,
     find_unknown,
-    normalise_number,
     to_bool,
     to_json_value,
     to_number,
     to_string,
     type_name,
 )
+from stackweight.parsers.terraform.precise import exact, number
 
 MAX_RANGE_ELEMENTS = 1024
 MAX_PRODUCT_ELEMENTS = 100_000
@@ -267,9 +268,9 @@ def _one(*args: HclValue) -> HclValue:
 @fn("range")
 def _range(*args: HclValue) -> HclValue:
     arity("range", args, 1, 3)
-    numbers = [to_number(a) for a in args]
-    start, stop = (0, numbers[0]) if len(numbers) == 1 else (numbers[0], numbers[1])
-    step = numbers[2] if len(numbers) == 3 else (1 if stop >= start else -1)
+    numbers = [exact(to_number(a)) for a in args]
+    start, stop = (Fraction(0), numbers[0]) if len(numbers) == 1 else (numbers[0], numbers[1])
+    step = numbers[2] if len(numbers) == 3 else Fraction(1 if stop >= start else -1)
     if step == 0 or (step > 0 and stop < start) or (step < 0 and stop > start):
         raise EvalError("range: step must move from start towards the limit")
     out: list[HclValue] = []
@@ -277,8 +278,8 @@ def _range(*args: HclValue) -> HclValue:
     while (current < stop) if step > 0 else (current > stop):
         if len(out) >= MAX_RANGE_ELEMENTS:
             raise EvalError(f"range: more than {MAX_RANGE_ELEMENTS} elements")
-        out.append(normalise_number(current))
-        current += step
+        out.append(number(current))
+        current = exact(number(current + step))
     return out
 
 
@@ -342,7 +343,10 @@ def _sum(*args: HclValue) -> HclValue:
     items = as_list("sum", args[0])
     if not items:
         raise EvalError("sum: cannot sum an empty list")
-    return normalise_number(sum(to_number(v) for v in items))
+    total = to_number(items[0])
+    for item in items[1:]:
+        total = number(exact(total) + exact(to_number(item)))
+    return total
 
 
 @fn("transpose")

@@ -20,7 +20,8 @@ from typing import Final
 from lark import Lark, ParseTree, Token, Transformer, v_args
 from lark.exceptions import LarkError
 
-from stackweight.parsers.terraform.hclvalues import EvalError, normalise_number
+from stackweight.parsers.terraform.hclvalues import EvalError
+from stackweight.parsers.terraform.precise import read_number
 from stackweight.parsers.terraform.syntax import (
     Binary,
     Call,
@@ -200,9 +201,10 @@ class _ToNodes(Transformer[Token, Node]):  # pylint: disable=too-many-public-met
 
     def number(self, tok: Token) -> Node:
         text = str(tok)
-        if any(c in text for c in ".eE"):
-            return Literal(normalise_number(float(text)))
-        return Literal(int(text))
+        try:
+            return Literal(read_number(text))
+        except ValueError as exc:
+            raise ExpressionSyntaxError(f"{text}: {exc}") from exc
 
     def template(self, tok: Token) -> Node:
         return self.templates[int(str(tok).strip("\x01"))]

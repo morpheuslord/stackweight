@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import math
+from collections.abc import Callable
+from fractions import Fraction
 
 from stackweight.models.values import Unknown, first_unknown
 from stackweight.parsers.terraform.hclvalues import (
@@ -10,10 +12,11 @@ from stackweight.parsers.terraform.hclvalues import (
     HclValue,
     equal,
     find_unknown,
-    normalise_number,
     to_bool,
     to_number,
 )
+
+from stackweight.parsers.terraform.precise import exact, number
 
 
 def unary(op: str, value: HclValue) -> HclValue:
@@ -22,7 +25,8 @@ def unary(op: str, value: HclValue) -> HclValue:
         return value
     if op == "!":
         return not to_bool(value)
-    return normalise_number(-to_number(value))
+    given = to_number(value)
+    return -given if isinstance(given, int) else _count(lambda x, y: x * y, given, -1)
 
 
 def binary(op: str, left: HclValue, right: HclValue) -> HclValue:
@@ -48,19 +52,19 @@ def binary(op: str, left: HclValue, right: HclValue) -> HclValue:
     a, b = to_number(left), to_number(right)
     match op:
         case "<":
-            return a < b
+            return _order(a, b) < 0
         case ">":
-            return a > b
+            return _order(a, b) > 0
         case "<=":
-            return a <= b
+            return _order(a, b) <= 0
         case ">=":
-            return a >= b
+            return _order(a, b) >= 0
         case "+":
-            return normalise_number(a + b)
+            return _count(lambda x, y: x + y, a, b)
         case "-":
-            return normalise_number(a - b)
+            return _count(lambda x, y: x - y, a, b)
         case "*":
-            return normalise_number(a * b)
+            return _count(lambda x, y: x * y, a, b)
     if b == 0:
         raise EvalError("division by zero")
     if op == "/":
@@ -68,10 +72,30 @@ def binary(op: str, left: HclValue, right: HclValue) -> HclValue:
     return _modulo(a, b)
 
 
+def _count(
+    step: Callable[[Fraction, Fraction], Fraction], a: int | float, b: int | float
+) -> int | float:
+    try:
+        return number(step(exact(a), exact(b)))
+    except (ValueError, OverflowError) as exc:
+        raise EvalError(f"cannot count with {a} and {b}: {exc}") from exc
+
+
+def _order(a: int | float, b: int | float) -> int:
+    """Return -1, 0 or 1: whether ``a`` is less than, equal to or more than ``b``."""
+    if isinstance(a, int) and isinstance(b, int):
+        return (a > b) - (a < b)
+    try:
+        x, y = exact(a), exact(b)
+    except ValueError as exc:
+        raise EvalError(f"cannot compare {a} and {b}: {exc}") from exc
+    return (x > y) - (x < y)
+
+
 def _divide(a: int | float, b: int | float) -> int | float:
     if isinstance(a, int) and isinstance(b, int) and a % b == 0:
         return a // b
-    return normalise_number(a / b)
+    return _count(lambda x, y: x / y, a, b)
 
 
 def _modulo(a: int | float, b: int | float) -> int | float:
@@ -81,7 +105,8 @@ def _modulo(a: int | float, b: int | float) -> int | float:
         if (a < 0) != (b < 0):
             quotient = -quotient
         return a - b * quotient
-    return normalise_number(math.fmod(a, b))
+    whole = math.trunc(exact(_divide(a, b)))
+    return _count(lambda x, y: x - y, a, _count(lambda x, y: x * y, b, whole))
 
 
 def logical_known(op: str, value: HclValue) -> bool | None:
