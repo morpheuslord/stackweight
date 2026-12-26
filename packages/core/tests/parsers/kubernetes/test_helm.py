@@ -312,6 +312,48 @@ def test_conditions_tags_aliases_and_globals(tmp_path: Path) -> None:
     assert [o.name for o in found.objects] == ["second-blue-prod"]
 
 
+def test_conditions_and_imports_see_the_defaults_of_a_subchart(tmp_path: Path) -> None:
+    """A part that its own values switch off stays off, and its tags are the whole chart's."""
+    inner = "apiVersion: v2\nname: deep\nversion: 1.0.0\n"
+    texts = {
+        "Chart.yaml": ONE
+        + "dependencies:\n"
+        + "- {name: dark, version: 1.0.0, condition: dark.enabled}\n"
+        + "- {name: lit, version: 1.0.0, condition: 'no,lit.enabled', import-values: [size]}\n",
+        "values.yaml": "tags: {extra: false}\nlit: {exports: {size: {cpu: 2}}}\n",
+        "templates/p.yaml": POD % "{{ .Values.cpu }}-{{ .Values.memory }}",
+        "charts/dark/Chart.yaml": inner.replace("deep", "dark"),
+        "charts/dark/values.yaml": "enabled: false\n",
+        "charts/dark/templates/p.yaml": POD % "dark",
+        "charts/lit/Chart.yaml": inner.replace("deep", "lit")
+        + "dependencies: [{name: deep, version: 1.0.0, tags: [extra]}]\n",
+        "charts/lit/values.yaml": "enabled: true\nexports: {size: {cpu: 1, memory: 4}}\n",
+        "charts/lit/templates/p.yaml": POD % "lit",
+        "charts/lit/charts/deep/Chart.yaml": inner,
+        "charts/lit/charts/deep/templates/p.yaml": POD % "deep",
+    }
+    found = render(files(tmp_path, texts))
+    assert sorted(o.name for o in found.objects) == ["2-4", "lit"]
+
+
+def test_null_takes_a_default_away(tmp_path: Path) -> None:
+    """In any values file or setting, for the chart and for the charts below it."""
+    show = POD % "x{{ range $k, $v := .Values }}{{ if ne $k `global` }}-{{ $k }}{{ end }}{{ end }}"
+    texts = {
+        "Chart.yaml": ONE,
+        "values.yaml": "a: 1\nb: 1\nc: 1\nkeep: 1\nsub: {b: 2}\n",
+        "first.yaml": "a: null\nb: 5\n",
+        "second.yaml": "b: null\nsub: {a: null, b: null}\n",
+        "templates/p.yaml": show,
+        "charts/sub/Chart.yaml": "apiVersion: v2\nname: sub\nversion: 1.0.0\n",
+        "charts/sub/values.yaml": "a: 1\nb: 1\nkeep: 1\n",
+        "charts/sub/templates/p.yaml": show,
+    }
+    root = files(tmp_path, texts)
+    given = ChartValues(files=[root / "first.yaml", root / "second.yaml"], settings={"c": None})
+    assert sorted(o.name for o in render(root, given).objects) == ["x-keep", "x-keep-sub"]
+
+
 def test_packed_dependency(tmp_path: Path) -> None:
     files(tmp_path, {"Chart.yaml": ONE, "charts/.keep": ""})
     with tarfile.open(tmp_path / "charts" / "sub-1.0.0.tgz", "w:gz") as archive:
