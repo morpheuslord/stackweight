@@ -90,6 +90,15 @@ def test_daemon_pods_take_room_on_every_node() -> None:
     assert pack([group("a", 15, 0.5, 0.1)], [pool]).nodes == [3]
 
 
+def test_another_pool_does_not_change_which_pod_is_large() -> None:
+    """The order goes by the nodes a pod may use: the ones asking for memory come first here."""
+    small = NodeShape(cpu=1.9, memory_gib=3.2, max_pods=17, machine_cpu=2, machine_memory_gib=4)
+    pods = [group("a", 4, 0.568, 1.19), group("b", 5, 0.25, 1.625)]
+    alone = pack(pods, [PoolRoom(small, 0, FREE)]).nodes
+    assert alone == [5]
+    assert pack(pods, [PoolRoom(small, 0, FREE), PoolRoom(SHAPE, 0, FREE)]).nodes == [5, 0]
+
+
 def test_one_per_node_starts_a_node_for_each() -> None:
     assert pack([group("db", 5, 0.1, 0.1, per_node=1)], [PoolRoom(SHAPE, 0, FREE)]).nodes == [5]
 
