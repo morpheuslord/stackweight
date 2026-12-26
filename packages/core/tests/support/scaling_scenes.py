@@ -98,9 +98,9 @@ class Scene:
         open_rule: The platform doesn't document how it removes instances, so both readings count.
         starts: The moment the load begins, for plans by the clock.
         timed: Whether response times are compared.
-        before: Seconds that the opening load is there before the scene begins. The model starts from
-            a system that has been running for hours, so a group whose opening load moves it has to
-            have moved.
+        before: Seconds that the opening load is there before the scene begins. The model starts
+            from a system that has been running for hours, so a group whose opening load moves it
+            has to have moved.
         runs: Times it is played.
         step: Seconds of a simulated step; 288 of them when not given.
         more: Further checks of the scene's own.

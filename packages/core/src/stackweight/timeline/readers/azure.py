@@ -21,9 +21,14 @@ from stackweight.timeline.readers.zones import iana_zone
 from stackweight.timeline.scaling import NEVER, Idle, Plan, Scaling, Step, StepIn, Unread
 from stackweight.timeline.schema import ScalingMetric
 
-__all__ = ["automatic_plan", "autoscale_setting", "container_app"]
+__all__ = ["AZURE_FACTS", "automatic_plan", "autoscale_setting", "container_app"]
 
-_FACTS: Final = ("azure.autoscale_run_s", "azure.autoscale_window_s", "azure.cooldown_s")
+AZURE_FACTS: Final = (
+    "azure.autoscale_run_s",
+    "azure.autoscale_window_s",
+    "azure.cooldown_s",
+    "azure.metric_delay_s",
+)
 _DAYS: Final = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")
 
 
@@ -133,7 +138,6 @@ def _rule(raw: Mapping[str, Any]) -> _Rule | str:
 
 def _one(base: Scaling, adds: Sequence[_Rule], removes: Sequence[_Rule]) -> Scaling:
     """Return one rule from those on a metric that share a window and a cooldown."""
-    run = value_of("azure.autoscale_run_s")
     any_ = (*adds, *removes)[0]
     into = tuple(
         sorted((StepIn(r.limit, r.add, r.percent, r.to) for r in removes), key=lambda s: s.under)
@@ -155,14 +159,15 @@ def _one(base: Scaling, adds: Sequence[_Rule], removes: Sequence[_Rule]) -> Scal
     if adds:
         found = replace(
             found,
-            points_out=max(1, round(adds[0].window / run / 2)),
+            average_out=adds[0].window,
             cooldown_out=adds[0].cooldown,
         )
     if removes:
         # All rules to remove have to agree, so the slowest decides.
         found = replace(
             found,
-            points_in=max(1, round(max(r.window for r in removes) / run)),
+            points_in=1,
+            average_in=max(r.window for r in removes),
             cooldown_in=max(r.cooldown for r in removes),
         )
     return found
@@ -289,8 +294,10 @@ def _base(low: float, high: float, source: str) -> Scaling:
         min=low,
         max=high,
         period=value_of("azure.autoscale_run_s"),
+        delay=value_of("azure.metric_delay_s") + value_of("azure.autoscale_run_s") / 2,
         cooldown_all=True,
-        facts=_FACTS,
+        steady=True,
+        facts=AZURE_FACTS,
         source=source,
     )
 

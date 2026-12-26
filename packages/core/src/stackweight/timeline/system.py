@@ -200,6 +200,8 @@ class System:
         older: Instances that had a backlog when others were added, by pool: how many, and the
             requests in and before each. New instances take new requests; those that already wait
             stay where they are, so the queues differ until both are as long.
+        ahead: What those instances finish more of than as many new ones, in units a second of the
+            CPU, by pool.
         wobble: How much of the queue at each station is chance (:class:`Moved`); the rest is there
             for sure, so a measurement of it is too.
         door_wobble: The same for the queue before the instances of a pool with limited workers.
@@ -238,6 +240,7 @@ class System:
         self.worker_use = [0.0] * len(pools)
         self.occupied = [0.0] * len(pools)
         self.older: list[list[tuple[float, float]]] = [[] for _ in pools]
+        self.ahead = [0.0] * len(pools)
         self.parts: list[list[Part]] = [[] for _ in pools]
         self.blind = [0.0] * len(pools)
         self.beside: list[float] = []
@@ -652,6 +655,28 @@ class System:
             if len(shares) > 1:
                 self.split(p, shares, {})
 
+    def cpu_of_oldest(self, p: int, count: float) -> float:
+        """Return the units a second that the CPU of one of the oldest instances of a pool does.
+
+        New instances have no backlog to work off, and get less while clients stay with the
+        others, so the average of all says little about the first ones.
+        """
+        cpu, ready = self.model.pools[p].cpu, self.ready[p]
+        if cpu is None:
+            return 0.0
+        if count >= ready or ready <= 0:
+            return self.used[cpu] / max(ready, 1e-9)
+        if not self.parts[p]:
+            return (self.used[cpu] - self.ahead[p]) / ready + self.ahead[p] / count
+        used, left = 0.0, count
+        for part in sorted(self.parts[p], key=lambda part: part.age):
+            taken = min(part.count, left)
+            used += part.stations["used"][cpu] * taken / part.count
+            left -= taken
+            if left <= 0:
+                break
+        return used / count
+
     def _hand(self, p: int) -> Hand | None:
         """Return how requests reach the instances of a pool; None for at random."""
         given = self.model.pools[p].group.dispatch
@@ -998,11 +1023,14 @@ class System:
         self.used[index] = finished * mean * count
         if length is not None:
             extra = 0.0
+            if index == pool.cpu:
+                self.ahead[station.pool] = 0.0
             if index == pool.cpu and self.older[station.pool] and full > 0:
                 move = partial(_moved, level, arriving, full, length, room)
                 newest = _Queue(present, finished, full, dropped, failed)
                 extra, ahead = self._work_off(station.pool, met, kept, move, hold, newest)
                 self.used[index] += extra * mean
+                self.ahead[station.pool] = extra * mean
                 busy.backlog_ms += ahead
                 busy.stretch += ahead * full / 1000 / servers
                 busy.certain += ahead * full / 1000 / servers
@@ -1521,6 +1549,7 @@ class System:
             self.use[cpu] = (arriving * cpu_ms + rest_ms) / (self.capacity[cpu] * together)
             self.lost[cpu] = dropped
             self.used[cpu] = (finished * count + extra) * cpu_ms + rest_ms * count
+            self.ahead[p] = extra * cpu_ms
             self.level[cpu] = present / together
             if length is not None:
                 machines = count * together

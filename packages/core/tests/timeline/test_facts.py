@@ -34,7 +34,7 @@ def test_a_fact_has_a_source_or_says_it_is_assumed(found: Fact) -> None:
     assert parts.scheme == "https"
     assert parts.netloc in OFFICIAL or parts.netloc.endswith(".kubernetes.io"), parts.netloc
     if parts.netloc == "github.com":
-        assert parts.path.startswith("/kubernetes/")
+        assert parts.path.startswith(("/kubernetes/", "/kubernetes-sigs/"))
     assert found.read is not None
     assert found.read <= date(2027, 1, 1)
     if found.basis == "derived":

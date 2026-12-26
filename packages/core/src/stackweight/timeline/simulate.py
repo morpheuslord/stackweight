@@ -12,7 +12,7 @@ from __future__ import annotations
 import math
 from collections import deque
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from functools import partial
 from itertools import accumulate
 from typing import Final
@@ -89,8 +89,10 @@ class Series:
         p95: 95% are faster.
         p99: 99% are faster.
         ready: Instances that serve, by pool.
-        paid: Instances paid for, by pool.
+        paid: The most instances paid for at a moment of the step, by pool.
+        billed: Those paid for on average over the step, by pool.
         hosts: Machines paid for behind a pool's containers.
+        hosts_billed: The same on average over the step.
         use: Utilisation, by station.
         lost: Share of the work refused or given up, by station.
         credits: Share of the credits left, by station.
@@ -145,6 +147,8 @@ class Series:
     uneven: dict[int, list[float]] = field(default_factory=dict)
     why: dict[int, str] = field(default_factory=dict)
     blind: dict[int, list[float]] = field(default_factory=dict)
+    billed: list[list[float]] = field(default_factory=list)
+    hosts_billed: dict[int, list[float]] = field(default_factory=dict)
 
     @property
     def by_action(self) -> list[tuple[list[float], ...]]:
@@ -204,6 +208,8 @@ class Series:
             split={i: Split() for found in parts_of(model).values() for i in found},
             uneven={p: [] for p in handed},
             blind={p: [] for p in handed},
+            billed=per(pools),
+            hosts_billed={p: [] for p in pools if model.pools[p].group.hosts is not None},
         )
 
 
@@ -470,8 +476,35 @@ class _Simulation:
             if action.external and not action.is_copy:
                 self.failing[i] = 1 - outcome.kept[i]
                 self.trying.failed(i, self.failing[i], step)
+        self._bill(end, step, series)
         if series is not None:
             self._record(series, base, asked, outcome)
+
+    def _bill(self, end: float, step: float, series: Series | None) -> None:
+        """Note what was paid for in the step that ends now."""
+        nodes = {id(n): n.bill(end) for n in self.nodes}
+        for p, pool in enumerate(self.model.pools):
+            elastic, scaler, hosts = pool.group.elastic, self.scalers.get(p), None
+            if scaler is not None:
+                most, seconds = scaler.bill(end)
+                average = seconds / step
+                if isinstance(scaler.hosts, Hosts):
+                    hosts = scaler.hosts.bill(end)
+            elif p in self.node_pools:
+                of, n = self.node_pools[p]
+                most, average = nodes[id(of)][n][0], nodes[id(of)][n][1] / step
+            elif elastic is not None and elastic.kind != "function":
+                most = average = self.elastic_paid[p]
+            else:
+                most = average = self.fleet[p] if elastic is None else self.system.ready[p]
+            if series is None:
+                continue
+            series.paid[p].append(most)
+            series.billed[p].append(average)
+            if p in series.hosts and pool.group.hosts is not None:
+                count = pool.group.hosts.count
+                series.hosts[p].append(count if hosts is None else hosts[0])
+                series.hosts_billed[p].append(count if hosts is None else hosts[1] / step)
 
     def _at_the_door(self, offered: list[float], step: float) -> list[float]:
         """Return what gets to the groups: nothing to one without a single instance.
@@ -620,9 +653,16 @@ class _Simulation:
         }
         # With the instances of a zone gone, those of the others stay as many as they are.
         there = self.fleet[p] if gone else ready
+        healed = {
+            e.zone for e in self.happenings if e.zone in gone and p in e.pools
+            and self._healed(p, e, now)
+        }  # fmt: skip
         before, self.load[p] = self.load[p], self._arriving(p, offered)
         grown = self.load[p] / before if before > 0 else 1.0
         shares = spreading.step(now, step, there, grown, gone)
+        if healed:  # as many as before, all in the other zones
+            left = sum(share.count for share in shares)
+            shares = [replace(s, count=s.count * self.fleet[p] / left) for s in shares]
         if len(shares) < 2 and not self.system.parts[p]:
             self._resize(p, ready)
             return
@@ -674,6 +714,17 @@ class _Simulation:
             return sizes.initial * 60_000
         return station.burst.credits
 
+    def _healed(self, p: int, event: Happening, now: float) -> bool:
+        """Return whether a group has other instances for those a zone took with it."""
+        group = self.model.pools[p].group
+        if not event.zone or group.heals is None or event.capacity <= 0:
+            return False
+        health = group.dispatch.health if group.dispatch is not None else None
+        noticed = max(group.heals, health.notices if health is not None else 0.0)
+        if group.heals > 0:
+            self.model.facts.add("asg.notice_s")
+        return now >= event.start + noticed + group.ready_after + _admitted(self.model.pools[p])
+
     def _prepare(self, now: float, offered: Sequence[float], step: float) -> None:
         """Apply events, cache warmth and the capacity of serverless platforms."""
         system = self.system
@@ -686,6 +737,8 @@ class _Simulation:
                 health = given.health if given is not None else None
                 # An instance that is back gets nothing before it has passed its checks.
                 late = health.admits if health is not None and 0 < event.capacity < 1 else 0.0
+                if self._healed(p, event, now):
+                    late = -math.inf
                 if event.start <= now < event.end + late:
                     system.factor[p] *= event.capacity
                     if self.fleet[p] * event.capacity >= 1:
@@ -820,21 +873,8 @@ class _Simulation:
             scaler = self.scalers.get(p)
             series.ready[p].append(system.ready[p] if self.fleet[p] > 0 else 0.0)
             series.door_wobble[p].append(system.door_wobble[p])
-            elastic = pool.group.elastic
             if scaler is not None:
-                series.paid[p].append(scaler.paid)
                 series.watched.setdefault(p, []).append(scaler.watch)
-                if isinstance(scaler.hosts, Hosts):
-                    series.hosts[p].append(scaler.hosts.paid)
-            elif p in self.node_pools:
-                nodes, n = self.node_pools[p]
-                series.paid[p].append(float(nodes.paid[n]))
-            elif elastic is not None and elastic.kind != "function":
-                series.paid[p].append(self.elastic_paid[p])
-            else:
-                series.paid[p].append(self.fleet[p] if elastic is None else system.ready[p])
-            if p in series.hosts and scaler is None and pool.group.hosts is not None:
-                series.hosts[p].append(pool.group.hosts.count)
             if p in series.worker_use:
                 series.worker_use[p].append(system.worker_use[p])
             if p in series.occupied:

@@ -24,7 +24,12 @@ from stackweight.timeline.readers.aws import (
     aws_target,
     table_scaling,
 )
-from stackweight.timeline.readers.azure import automatic_plan, autoscale_setting, container_app
+from stackweight.timeline.readers.azure import (
+    AZURE_FACTS,
+    automatic_plan,
+    autoscale_setting,
+    container_app,
+)
 from stackweight.timeline.readers.google import managed_instance_group
 from stackweight.timeline.readers.kubernetes import autoscaled, hpa_defaults, resized
 from stackweight.timeline.scaling import Scaling, Step, Unread
@@ -132,11 +137,13 @@ def _generic(provider: str, kind: str, low: float, high: float) -> Scaling:
             max=high,
             target=70.0,
             period=value_of("azure.autoscale_run_s"),
-            points_out=5,
-            points_in=5,
+            delay=value_of("azure.metric_delay_s") + value_of("azure.autoscale_run_s") / 2,
+            average_out=value_of("azure.autoscale_window_s"),
+            average_in=value_of("azure.autoscale_window_s"),
             cooldown_out=value_of("azure.cooldown_s"),
             cooldown_in=value_of("azure.cooldown_s"),
-            facts=("azure.autoscale_run_s", "azure.autoscale_window_s", "azure.cooldown_s"),
+            cooldown_all=True,
+            facts=AZURE_FACTS,
         )
     base = aws_target("target tracking", low, high, 60.0)
     if kind == "aws_autoscaling_group":

@@ -258,6 +258,10 @@ class Reader:
         else:
             figures, unit = [w.asks / max(w.high, 1.0) for w in watched], "share of the maximum"
             steps = [n for n in range(self.count) if figures[n] > 1.001]
+            # What only one reading asks for, the next one has taken back.
+            one = (max(r.period for r in rule.rules) if rule is not None else 0) + self.run.step_s
+            parts = [part for part in _runs(steps, 1) if len(part) * self.run.step_s > one]
+            steps = [n for part in parts for n in part]
         if len(steps) * self.run.step_s >= _LASTS_S:
             found += self._split("at_most_instances", "risk", steps, figures, unit, pool=p)
         crowd = self._crowd(p)

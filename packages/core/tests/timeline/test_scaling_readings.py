@@ -1,0 +1,134 @@
+"""What a rule makes of its readings: which instances they are of, and what is paid meanwhile."""
+
+from __future__ import annotations
+
+from dataclasses import replace
+
+import pytest
+from hypothesis import given, settings
+from hypothesis import strategies as st
+
+from stackweight.timeline.billed import Bill
+from stackweight.timeline.rules import hpa_defaults
+from stackweight.timeline.scaler import Scaler
+from stackweight.timeline.scaling import Scaling, Step, StepIn
+from stackweight.timeline.tracker import Standing, Tracker
+
+HPA = replace(hpa_defaults(2, 20), target=50.0, delay=0.0)
+AZURE = Scaling(
+    name="azure", min=2, max=10, steps=(Step(60, add=1),), in_steps=(StepIn(50, remove=1),),
+    under=50, period=60, cooldown_out=300, cooldown_in=300, cooldown_all=True,
+    average_out=300, average_in=300, steady=True,
+)  # fmt: skip
+
+
+def read(tracker: Tracker, value: float, counted: float, group: Standing) -> None:
+    """Take one reading of ``counted`` instances and use it when the group is as given."""
+    period = tracker.rule.period
+    tracker.take(period, period, value, 0.0, counted)
+    tracker.read(group)
+
+
+# Whose figures they are --------------------------------------------------------------------------
+
+
+def test_a_reading_is_of_the_pods_that_were_there() -> None:
+    """Two full pods at four times the target ask for eight, though four serve by now."""
+    tracker = Tracker(HPA)
+    read(tracker, 200.0, 2, Standing(counted=4, ready=4, wanted=4))
+    assert tracker.wish == 8
+
+
+def test_pods_that_start_hold_back_a_small_step_up() -> None:
+    """As in GetResourceReplicas: four at 54% and four at nothing are under the target."""
+    tracker = Tracker(HPA)
+    read(tracker, 104.0, 4, Standing(counted=4, ready=4, wanted=8))
+    assert tracker.wish == 8  # 8.32 pods: within 10% of the eight there will be
+    read(tracker, 120.0, 4, Standing(counted=4, ready=4, wanted=8))
+    assert tracker.wish == 10
+
+
+def test_a_new_pod_counts_after_one_window_of_its_cpu() -> None:
+    scaler = Scaler(HPA, ready_after=15.0, ready=2)
+    counted = []
+    for n in range(6):
+        now = n * 15.0
+        scaler.arrive(now, 15.0)
+        counted.append((scaler.ready, scaler.warm()))
+        scaler.observe(now + 15.0, 15.0, 100.0 if n == 0 else 50.0)
+    assert (4, 2) in counted
+    assert counted[-1] == (4, 4)
+
+
+def test_a_step_adds_to_the_instances_whose_warm_up_is_over() -> None:
+    """The four that warm up are a part of what the same breach asks for again."""
+    rule = Scaling(name="step", min=2, max=20, steps=(Step(60, add=4),), warm_up=300)
+    scaler = Scaler(rule, ready_after=60.0, ready=2)
+    for n in range(5):
+        scaler.arrive(n * 60.0, 60.0)
+        scaler.observe(n * 60.0 + 60, 60.0, 90.0)
+    assert scaler.wanted == 6
+
+
+# Azure -------------------------------------------------------------------------------------------
+
+
+def test_a_window_is_averaged_and_not_counted() -> None:
+    """Two minutes at 100% after three at 40% are 64% on average, which is over 60%."""
+    scaler = Scaler(AZURE, ready_after=60.0, ready=2)
+    for n, value in enumerate([55, 55, 55, 55, 40, 40, 40, 100, 100]):
+        assert not scaler.changes, n
+        scaler.arrive(n * 60.0, 60.0)
+        scaler.observe(n * 60.0 + 60, 60.0, value)
+    assert [(c.after, c.metric) for c in scaler.changes] == [(3, 64)]
+
+
+def test_none_is_removed_that_would_come_back() -> None:
+    """Three at 47% would be two at 70%, over the 60% at which one is added."""
+    scaler = Scaler(AZURE, ready_after=60.0, ready=3)
+    for n in range(30):
+        scaler.observe(n * 60.0 + 60, 60.0, 47.0)
+    assert scaler.wanted == 3
+    for n in range(30, 60):
+        scaler.observe(n * 60.0 + 60, 60.0, 39.0)
+    assert scaler.wanted == 2
+
+
+# What is paid ------------------------------------------------------------------------------------
+
+
+def test_an_instance_is_paid_for_until_the_moment_it_goes() -> None:
+    scaler = Scaler(replace(HPA, window_in=0.0, tolerance=0.1), 0.0, 4, drain=30.0)
+    scaler.arrive(0.0, 60.0)
+    scaler.bill(0.0)
+    scaler.observe(60.0, 60.0, 25.0)  # the first look is after 15 s, and two are enough
+    assert scaler.wanted == 2
+    assert scaler.bill(60.0) == (4, pytest.approx(2 * 60 + 2 * (15 + 30)))
+    assert scaler.bill(120.0) == (2, pytest.approx(2 * 60))
+
+
+@settings(max_examples=100, deadline=None)
+@given(
+    demand=st.lists(st.floats(0, 12), min_size=10, max_size=60),
+    step=st.sampled_from([10.0, 60.0, 600.0]),
+    drain=st.sampled_from([0.0, 45.0, 300.0]),
+)
+def test_what_serves_is_paid_for(demand: list[float], step: float, drain: float) -> None:
+    scaler = Scaler(HPA, 20.0, 2, drain=drain)
+    scaler.bill(0.0)
+    for n, wanted in enumerate(demand):
+        now = n * step
+        scaler.arrive(now, step)
+        serving = scaler.ready
+        scaler.observe(now + step, step, min(wanted / serving, 2.0) * 100)
+        most, seconds = scaler.bill(now + step)
+        assert serving <= most
+        assert 0 < seconds <= most * step + 1e-6
+
+
+def test_a_bill_adds_up_whatever_the_steps() -> None:
+    short, long = Bill(), Bill()
+    for bill, times in ((short, (0, 5, 10, 25, 40, 60)), (long, (0, 10, 40, 60))):
+        for now in times:
+            bill.pay(now, 3 if now <= 10 else 5 if now <= 40 else 2)
+    assert short.take(2) == long.take(2) == (5, 3 * 10 + 5 * 30 + 2 * 20)

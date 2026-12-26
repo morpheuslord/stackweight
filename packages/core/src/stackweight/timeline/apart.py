@@ -25,8 +25,9 @@ _BY_STATION: Final = (
 )  # fmt: skip
 _BY_POOL: Final = (
     "ready", "crowd", "door_wobble", "door_scv", "waiting", "worker_use", "occupied", "older",
+    "ahead",
 )  # fmt: skip
-_TOTALS: Final = frozenset({"used", "surplus", "ready"})
+_TOTALS: Final = frozenset({"used", "surplus", "ready", "ahead"})
 _WORST: Final = frozenset({"use", "worker_use", "slowed"})
 """A group is as full as its fullest part, because that one fails first."""
 _BY_LOAD: Final = frozenset({"lost"})
@@ -74,6 +75,12 @@ class Part:
     def zone(self) -> str:
         """The zone whose balancer it is behind; empty when all zones share one."""
         return self.key.partition("#")[0].partition("/")[0]
+
+    @property
+    def age(self) -> int:
+        """Its place among those that joined: 0 for the instances that were there at the start."""
+        joined = self.key.partition("#")[0].partition("/")[2]
+        return int(joined) if joined else 0
 
     @staticmethod
     def of(system: System, p: int, key: str) -> Part:

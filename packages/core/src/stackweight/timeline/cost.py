@@ -156,7 +156,7 @@ class _Reader:
 
     def _cluster(self, p: int, pool: Pool) -> None:
         """Read the nodes of a pool, or the pods of a workload that runs on a cluster."""
-        paid = self.run.series.paid[p]
+        paid = self.run.series.billed[p]
         average, shape = self.mean(paid), self.by_hour(paid)
         self.out.shown[pool.label] = average
         if pool.group.type == NODE_POOL:
@@ -171,7 +171,7 @@ class _Reader:
         if pool.group.type == NODE_POOL or p in self.workloads:
             self._cluster(p, pool)
             return
-        group, paid = pool.group, self.run.series.paid[p]
+        group, paid = pool.group, self.run.series.billed[p]
         coded = group.instances * len(pool.members)
         if group.elastic is None and (group.scaling is not None or pool.instances != coded):
             self._instances(group.type, pool.label, pool.members, coded, paid)
@@ -182,7 +182,7 @@ class _Reader:
                 hours = average * HOURS_PER_MONTH / len(pool.members)
                 self.out.usage[address] = {"acu_hours_per_month": hours}
                 self.out.paid[address] = shape
-        hosts = self.run.series.hosts.get(p)
+        hosts = self.run.series.hosts_billed.get(p)
         if hosts is None or group.hosts is None or group.hosts.group is None:
             return
         members = resolve_target(group.hosts.group, self.graph.resources)

@@ -18,6 +18,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import Final, NamedTuple, Protocol
 
+from stackweight.timeline.billed import Bill
 from stackweight.timeline.calendar import Agenda, Turn
 from stackweight.timeline.facts import value_of
 from stackweight.timeline.scaling import Scaling, WarmPool
@@ -96,6 +97,7 @@ class Hosts:
     launching: deque[tuple[float, float]] = field(default_factory=deque)
     unneeded_since: float | None = None
     fewest: float = 0.0
+    _bill: Bill = field(default_factory=Bill)
 
     @staticmethod
     def of(given: HostsDef) -> Hosts:
@@ -120,9 +122,15 @@ class Hosts:
         """Machines paid for: ready or starting."""
         return self.count + sum(n for _, n in self.launching)
 
+    def bill(self, now: float) -> tuple[float, float]:
+        """Return what is paid for since the last call, as :meth:`Scaler.bill`."""
+        self._bill.pay(now, self.paid)
+        return self._bill.take(self.paid)
+
     def ask(self, now: float, wanted: float) -> None:
         """Start or remove machines so ``wanted`` containers fit."""
         needed = math.ceil(wanted / self.per_host - _SMALL)
+        self._bill.pay(now, self.paid)
         if needed > self.paid:
             more = min(needed, self.most) - self.paid
             if more > 0:
@@ -247,6 +255,7 @@ class Scaler:
     _asked: deque[tuple[float, float]] = field(default_factory=deque)
     _events: deque[tuple[float, float]] = field(default_factory=deque)
     _pool: _Pool | None = None
+    _bill: Bill = field(default_factory=Bill)
     _diaries: dict[int, _Diary] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
@@ -342,6 +351,25 @@ class Scaler:
         beside = self._pool.paid if self._pool is not None else 0.0
         return self.wanted + sum(n for _, n in self._leaving) + beside
 
+    def bill(self, now: float) -> tuple[float, float]:
+        """Return what is paid for since the last call: the most at a moment, and the sum.
+
+        The sum is in instance-seconds. A step ends with fewer instances than it began with when
+        some are removed on the way, and each is paid for until the moment it goes.
+        """
+        self._pay(now)
+        return self._bill.take(self.paid)
+
+    def _pay(self, now: float) -> None:
+        """Pay for the instances there are until a moment."""
+        begin = self._bill.until
+        beside = self._pool.paid if self._pool is not None else 0.0
+        gone = math.fsum(max(min(ends, now) - begin, 0.0) * n for ends, n in self._leaving)
+        self._bill.most = max(self._bill.most, self.paid)
+        if self._bill.pay(now, self.wanted + beside, gone):
+            while self._leaving and self._leaving[0][0] <= now:
+                self._leaving.popleft()
+
     def warm(self, rule: Scaling | None = None) -> float:
         """Return the ready instances whose figures count in the metric of a rule."""
         rule = self.rule if rule is None else rule
@@ -374,8 +402,7 @@ class Scaler:
             joined = self._launching.pop(0)
             self.ready += joined[2]
             self._cold.append(joined)
-        while self._leaving and self._leaving[0][0] <= now + step / 2 + _SMALL:
-            self._leaving.popleft()
+        self._pay(now)
         if self._pool is not None:
             self._pool.arrive(now + step / 2 + _SMALL)
 
@@ -388,6 +415,7 @@ class Scaler:
         gone = self.ready * self.rule.spot * share
         gone = min(float(round(gone)) if self.whole else gone, self.ready)
         if gone > 0:
+            self._pay(now)
             self.ready -= gone
             self._launch(now, gone)
         return gone
@@ -444,6 +472,7 @@ class Scaler:
         current = self.wanted
         if abs(count - current) <= _SMALL:
             return
+        self._pay(now)
         if count > current:
             self._launch(now, count - current)
         else:
@@ -622,12 +651,24 @@ class Scaler:
             return math.inf
         for tracker in acting:
             rule = tracker.rule
-            starting = self.wanted > self.ready and not _looks_again(rule)
+            starting = self.wanted > self.ready and not rule.looks_again
             warming = any(begun + rule.warm_up > max(due, self._now)
                           for due, begun, _ in self._cold)  # fmt: skip
             if starting or warming or now - self._last_change < rule.cooldown_in:
                 return math.inf
-        return max(t.fewest(self._standing(t.rule)) for t in acting)
+        return self._unmoved(max(t.fewest(self._standing(t.rule)) for t in acting))
+
+    def _unmoved(self, count: float) -> float:
+        """Raise a lower count until no rule would add to it again, where they look at that."""
+        there = self.wanted
+        for tracker in self._followed:
+            rule = tracker.rule
+            if not (rule.steady and rule.steps) or tracker.is_shared:
+                continue
+            most = rule.steps[0].above
+            while count < there and tracker.value * there > most * max(count, _SMALL):
+                count += 1
+        return count
 
     def _paced(self, now: float, current: float, after: float, rule: Scaling) -> float:
         """Hold a change back to what the limits allow in their time."""
@@ -669,12 +710,5 @@ def _followed(rule: Scaling) -> tuple[Scaling, ...]:
 def _counts_from(rule: Scaling, due: float, begun: float) -> float:
     """Return when the figures of an instance that began then and served from ``due`` count."""
     warm = begun + rule.warm_up
-    return max(warm if warm > due else -math.inf, due + rule.settles if rule.settles else -math.inf)
-
-
-def _looks_again(rule: Scaling) -> bool:
-    """Whether the rule works the count out anew at every look, as a control loop does.
-
-    It then takes back what is still starting. An alarm waits until that has come.
-    """
-    return bool(rule.window_in or rule.in_limits or rule.out_limits or rule.tolerance)
+    settled = due + rule.settles if rule.settles and rule.metric == "cpu" else -math.inf
+    return max(warm if warm > due else -math.inf, settled)

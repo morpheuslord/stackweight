@@ -38,6 +38,7 @@ def hpa_defaults(low: float, high: float) -> Scaling:
         tolerance=value_of("hpa.tolerance"),
         window_in=value_of("hpa.scale_down_window_s"),
         burst_out=(value_of("hpa.scale_up_pods"), value_of("hpa.scale_up_percent") / 100),
+        settles=value_of("hpa.metric_window_s"),
         facts=(
             "hpa.period_s",
             "hpa.tolerance",
@@ -45,6 +46,7 @@ def hpa_defaults(low: float, high: float) -> Scaling:
             "hpa.scale_up_pods",
             "hpa.scale_up_percent",
             "hpa.metric_delay_s",
+            "hpa.metric_window_s",
         ),
     )
 

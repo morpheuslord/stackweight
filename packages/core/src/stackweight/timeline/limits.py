@@ -42,6 +42,9 @@ _COSMOS: Final = (
 )
 """Resources whose reads and writes draw on one budget of request units."""
 
+_NETWORK_OF: Final = {"network_in": Operation.BYTES_IN, "network_out": Operation.BYTES_OUT}
+"""What a scaling metric of the network counts."""
+
 
 class Limits(Grouping):
     """Adds a station for every limit whose capacity is known, and a gap for the others."""
@@ -53,6 +56,9 @@ class Limits(Grouping):
             if address in self.pool_of:
                 dimensions.setdefault(self.pool_of[address], set()).add(dimension)
         for index, pool in enumerate(self.pools):
+            if pool.group.scaling is not None:
+                for metric, op in _NETWORK_OF.items():
+                    pool.network[metric] = self.calls(pool, (op,))
             found = dimensions.get(index, set())
             machine = MACHINES.match(pool.group.type) is not None
             for dimension in sorted(found):

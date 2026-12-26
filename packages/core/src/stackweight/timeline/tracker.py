@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import math
 from collections import deque
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from functools import lru_cache
 from statistics import NormalDist
 from typing import Final
@@ -71,12 +71,13 @@ class Tracker:
     value: float = 0.0
     by_chance: bool = False
     blind: bool = False
+    _recent: deque[float] = field(default_factory=deque)
     _wobble: float = 0.0
     _before: float | None = None
     _sum: float = 0.0
     _seconds: float = 0.0
     _counted: float = 0.0
-    _pending: deque[tuple[float, float, float]] = field(default_factory=deque)
+    _pending: deque[tuple[float, float, float, float]] = field(default_factory=deque)
     _calm: deque[tuple[float, float]] = field(default_factory=deque)
     _wishes: deque[tuple[float, float]] = field(default_factory=deque)
 
@@ -117,8 +118,10 @@ class Tracker:
         while left > _SMALL:
             part = min(left, rule.period - self._seconds)
             left -= part
-            # An instance that came late in the period has worked only for a part of it.
-            if count > self._counted > 0 and not self.is_shared:
+            # An instance that came late in the period has worked only for a part of it. Where
+            # new ones are left out at first, they have worked for a while when they count.
+            late = not (rule.warm_up or rule.settles or self.is_shared)
+            if late and count > self._counted > 0:
                 self._sum *= self._counted / count
             self._counted = count
             self._sum += metric * part
@@ -129,18 +132,25 @@ class Tracker:
             if rule.metric in _AT_THE_MOMENT:
                 value = metric + (before - metric) * left / step
             wobble = math.sqrt(uneven / rule.period)
-            self._pending.append((now - left + rule.delay, value, wobble))
+            self._pending.append((now - left + rule.delay, value, wobble, count))
             self._sum = self._seconds = self._counted = 0.0
 
     def read(self, group: Standing) -> None:
         """Use the next reading."""
-        now, value, wobble = self._pending.popleft()
+        now, value, wobble, count = self._pending.popleft()
         rule = self.rule
-        self.value, self._wobble = value, wobble
-        high, low = self._sides(value)
+        if rule.looks_again and not rule.whole_group and group.ready > 0:
+            # It adds up the figures of single instances. Who came since then has none yet.
+            group = replace(group, counted=count)
+        out, into = self._averaged(value)
+        if rule.average_out > rule.period:
+            wobble *= math.sqrt(rule.period / rule.average_out)
+        self.value, self._wobble = value, wobble = out if out is not None else value, wobble
+        high = out is not None and self._sides(out)[0]
+        low = into is not None and self._sides(into)[1]
         self.over = self.over + 1 if high else 0
         self.under = self.under + 1 if low else 0
-        self.wish = self._wish(value, group)
+        self.wish = self._wish(into if low and into is not None else value, group)
         self.by_chance = self._chance(now, value, wobble)
         if self.by_chance:
             self.wish = max(self.wish, self._one_over(group))
@@ -148,6 +158,23 @@ class Tracker:
             self._wishes.append((now, self.wish))
             while self._wishes and self._wishes[0][0] <= now - rule.window_in:
                 self._wishes.popleft()
+
+    def _averaged(self, value: float) -> tuple[float | None, float | None]:
+        """Return a reading as the rule sees it when adding and when removing.
+
+        That is the average of its window, or None before the window is full.
+        """
+        rule = self.rule
+        if not (rule.average_out or rule.average_in):
+            return value, value
+        out, into = (max(round(n / rule.period), 1) for n in (rule.average_out, rule.average_in))
+        self._recent.append(value)
+        while len(self._recent) > max(out, into):
+            self._recent.popleft()
+        kept = list(self._recent)
+        return tuple(  # type: ignore[return-value]
+            math.fsum(kept[-n:]) / n if len(kept) >= n else None for n in (out, into)
+        )
 
     def _sides(self, value: float) -> tuple[bool, bool]:
         """Return whether a reading asks for more and whether fewer would do."""
@@ -213,7 +240,9 @@ class Tracker:
     @property
     def _remembers(self) -> int:
         """How many readings have to be low before instances are removed."""
-        return max(round(self.rule.window_in / self.rule.period), self.rule.points_in)
+        rule = self.rule
+        lasts = max(rule.window_in, rule.average_in)
+        return max(round(lasts / rule.period), rule.points_in)
 
     def _chance(self, now: float, value: float, wobble: float) -> bool:
         """Whether a reading has probably been over the target by chance, though the average isn't.
@@ -228,7 +257,9 @@ class Tracker:
         if not 0 < value < limit:
             return False
         over = 1 - _NORMAL.cdf((limit / value - 1) / wobble)
-        self._calm.append((now, math.log1p(-min(over**rule.points_out, 0.999))))
+        # Averages of windows that overlap are not one chance each.
+        apart = min(rule.period / rule.average_out, 1.0) if rule.average_out else 1.0
+        self._calm.append((now, apart * math.log1p(-min(over**rule.points_out, 0.999))))
         while self._calm[0][0] <= now - self._remembers * rule.period:
             self._calm.popleft()
         return math.fsum(x for _, x in self._calm) <= _LIKELY
@@ -250,6 +281,11 @@ class Tracker:
         within = rule.tolerance
         if ratio < 1 and rule.tolerance_in is not None:
             within = rule.tolerance_in
+        # A control loop takes those that start as if they did nothing yet, and leaves the count
+        # when the rest is close enough to the target for all of them.
+        needed, starting = ratio * group.counted, group.wanted > group.counted
+        if ratio > 1 and rule.window_in and starting and needed <= group.wanted * (1 + within):
+            return min(math.ceil(needed - 1e-6), group.wanted)
         wish = group.counted if abs(ratio - 1) <= within else group.counted * value / rule.target
         return math.ceil(wish - 1e-6) if self.whole else wish
 
@@ -262,9 +298,11 @@ class Tracker:
                 return max(current, step.to)
             more = step.add
             if step.percent:
-                more = max(step.least, math.floor(current * step.percent / 100))
-            # Instances still starting count, so one breach does not add them twice.
-            return max(current, group.ready + more)
+                there = current if rule.cooldown_all else group.counted
+                more = max(step.least, math.floor(there * step.percent / 100))
+            # What the last breach added is a part of what this one asks for, until its
+            # instances count. Azure has only its cooldown for that.
+            return max(current, (current if rule.cooldown_all else group.counted) + more)
         less = min((s for s in rule.in_steps if value < s.under), key=lambda s: s.under,
                    default=None)  # fmt: skip
         if less is not None:

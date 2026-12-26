@@ -85,7 +85,7 @@ def test_an_autoscale_setting_with_a_weekend(tmp_path: Path) -> None:
     found = _read(tmp_path, "azure-setting", "terraform")
     assert found.steps == (Step(75, add=2),)
     assert found.in_steps == (StepIn(25, remove=1),)
-    assert (found.points_out, found.points_in) == (5, 15)
+    assert (found.average_out, found.average_in) == (600, 900)
     assert (found.cooldown_out, found.cooldown_in) == (180, 360)
     weekend = found.plans[0]
     assert (weekend.cron, weekend.timezone) == ("30 6 * * 0,6", "Europe/Berlin")

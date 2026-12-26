@@ -22,6 +22,7 @@ from typing import Any, Final
 
 from stackweight.kubernetes.fitting import MANY_NODES, Fitter
 from stackweight.kubernetes.quantities import seconds
+from stackweight.timeline.billed import Bill
 from stackweight.timeline.facts import value_of
 from stackweight.timeline.infra import NODE_POOL, Group
 from stackweight.timeline.links import at
@@ -145,6 +146,7 @@ class ClusterNodes:
     unneeded: list[float | None] = field(default_factory=list)
     _running: dict[str, int] = field(default_factory=dict)
     _rooms: dict[str, int] = field(default_factory=dict)
+    _bills: list[Bill] = field(default_factory=list)
 
     @staticmethod
     def of(cluster: NodeModel, pools: Sequence[Pool]) -> ClusterNodes:
@@ -167,12 +169,22 @@ class ClusterNodes:
             needed=list(ready),
             launching=[deque() for _ in own],
             unneeded=[None] * len(own),
+            _bills=[Bill() for _ in own],
         )
 
     @property
     def paid(self) -> list[int]:
         """Nodes paid for, by pool: ready or starting."""
         return [n + sum(c for _, c in w) for n, w in zip(self.ready, self.launching, strict=True)]
+
+    def bill(self, now: float) -> list[tuple[float, float]]:
+        """Return, by pool, the most nodes paid for since the last call and their seconds."""
+        self._pay(now)
+        return [b.take(n) for b, n in zip(self._bills, self.paid, strict=True)]
+
+    def _pay(self, now: float) -> None:
+        for bill, count in zip(self._bills, self.paid, strict=True):
+            bill.pay(now, count)
 
     def arrive(self, now: float) -> None:
         """Put the nodes that finished starting into service."""
@@ -215,6 +227,7 @@ class ClusterNodes:
 
     def settle(self, now: float) -> None:
         """Start the nodes the pods need and take away those nobody has needed for a while."""
+        self._pay(now)
         fitter, number = self.model.fitter, self.model.number
         limited = fitter.packed(number, self.pods, self.limits, self.fewest).nodes
         self.needed = fitter.packed(number, self.pods, None, self.fewest).nodes
