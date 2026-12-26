@@ -32,6 +32,7 @@ from stackweight.timeline.handed import (
     picked,
     regular,
     turned,
+    turns_until,
 )
 from stackweight.timeline.looped import Looped, Turns, looped
 from stackweight.timeline.model import ActionModel, LoadModel, Pool, Station
@@ -265,6 +266,7 @@ class System:
         beside: While one kind of a pool's instances is looked at: the events a second of each
             action that go to the others.
         among: And how many instances its balancer chooses from; 0 for all there are.
+        turns: And how many requests its balancer hands out until one of them gets its next.
         picked: The share of the requests of each pool that its balancer hands out; the others
             follow their client.
         met: What the requests of the last step met.
@@ -304,7 +306,7 @@ class System:
         self.parts: list[list[Part]] = [[] for _ in pools]
         self.blind = [0.0] * len(pools)
         self.beside: list[float] = []
-        self.among = 0.0
+        self.among = self.turns = 0.0
         self.warmth = self._shown = 0.0
         self.actions = model.actions
         self.seen = list(model.actions)
@@ -678,8 +680,13 @@ class System:
         limits = [self.capacity[s] for s in whole]
         saturated: set[int] = set()
         zones: dict[str, float] = {}
+        loads: dict[str, float] = {}
         for part in self.parts[p]:
             zones[part.zone] = zones.get(part.zone, 0.0) + part.count
+            loads[part.zone] = loads.get(part.zone, 0.0) + part.load
+        given = self.model.pools[p].group.dispatch
+        # Clients that stay give an instance more than its turns do.
+        by_turns = given is not None and given.algorithm == "round_robin" and not given.sticky
         streams = self.streams
         left: list[tuple[dict[int, _Stream], float, list[float]]] = []
         for part in self.parts[p]:
@@ -691,6 +698,8 @@ class System:
             own, good = [x * part.load for x in came], list(before)
             self.beside = [x * (1 - part.load) for x in came]
             self.among = zones[part.zone]
+            if by_turns:
+                self.turns = turns_until(part.load / part.count / max(loads[part.zone], 1e-12))
             saturated.update(self._serve(p, own, good, length))
             part.leave(self, p)
             left.append((self.streams, part.count, own))
@@ -699,7 +708,7 @@ class System:
                 fine[i] += part.load * good[i]
         for s, limit in zip(whole, limits, strict=True):
             self.capacity[s] = limit
-        self.beside, self.among = [], 0.0
+        self.beside, self.among, self.turns = [], 0.0, 0.0
         users = {a for found, *_ in left for a in found} if p + 1 < len(self.parts) else set()
         self.streams = {
             a: _side_by_side(
@@ -968,7 +977,7 @@ class System:
             nodes = max(round(nodes / len(given.zones)), 1)
             if not self.parts[p]:
                 instances /= len(given.zones)
-        return Hand(given.algorithm, instances, nodes, share)
+        return Hand(given.algorithm, instances, nodes, share, self.turns)
 
     def resize(self, p: int, ready: float) -> None:
         """Change how many instances of a pool serve."""
@@ -2497,7 +2506,7 @@ def _turning(even: Callable[[float], Regular], now: Regular, use: float) -> Regu
 def _in_turn(gaps: float, hand: Hand, use: float) -> float:
     """Return how uneven the gaps at one instance are when each gets its turn."""
     kept = turned(hand.balancers, use) * hand.picked**2
-    return kept * gaps / max(hand.instances, 1.0) + 1 - kept
+    return kept * gaps / max(hand.turns or hand.instances, 1.0) + 1 - kept
 
 
 def _moved(

@@ -1387,7 +1387,7 @@ def _unlike(parts: Sequence[Part]) -> tuple[float, str]:
         return 1.0, ""
     busiest = max(parts, key=lambda part: part.load / part.count)
     most = busiest.load / busiest.count * count
-    if any("/" in part.key for part in parts):
+    if any(part.age for part in parts):
         return most, "new"
     if "#" in busiest.key:
         return most, "clients"

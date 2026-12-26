@@ -78,6 +78,9 @@ class Part:
 
     def __post_init__(self) -> None:
         """Read what the key says."""
+        if self.key.startswith("@"):  # an instance with a weight of its own
+            self.zone, self.age = "", 0
+            return
         self.zone, _, joined = self.key.partition("#")[0].partition("/")
         self.age = int(joined) if joined else 0
 

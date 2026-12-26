@@ -772,6 +772,11 @@ simulation of every request gives, and brings the result to pull requests and al
 - Istio, and Google's balancers with `LEAST_REQUEST`, draw each of the two instances they compare from all
   of them, so both can be the same one. With two or three instances response times were shown a tenth too
   low. `two_draws` says it in a definition.
+- Instances with weights of their own (`balancing.weights`) were taken to get their requests at random also
+  where the balancer goes round. They get them in turn: with weights 2, 1 and 1 the first gets every second
+  request. At 60% load response times were a quarter too high, the 95th percentile almost half. The same
+  holds for an instance whose share still grows (`slow_start`), and an instance name with a `/` in it no
+  longer counts as one that has just joined.
 - Containers with a CPU limit behind a balancer that goes round or looks for the fewest requests were shown
   up to a third too slow with short requests, and up to a fifth too fast with requests longer than the CPU
   time of a period, which no balancer can keep from standing still. Between two worked-out loads close to

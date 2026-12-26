@@ -100,7 +100,8 @@ class Spreading:
         given = self.dispatch
         if given.weights:
             each = ready / len(given.weights)
-            return [_Cohort(name, "", each, 0.0, max(weight, 0.0))
+            # The mark tells the name of an instance from that of a zone.
+            return [_Cohort(f"@{name}", "", each, 0.0, max(weight, 0.0))
                     for name, weight in given.weights.items()]  # fmt: skip
         if given.cross_zone or len(given.zones) < 2:
             return [_Cohort("", "", ready, 1.0)]

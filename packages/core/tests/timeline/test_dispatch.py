@@ -19,7 +19,7 @@ from support.dispatched import breaks_at, model_for, times_of
 
 from stackweight.timeline.dispatch import Dispatch, Health
 from stackweight.timeline.findings import find_problems
-from stackweight.timeline.handed import Hand, compared, of_servers, picked, regular
+from stackweight.timeline.handed import Hand, compared, of_servers, picked, regular, turns_until
 from stackweight.timeline.leaving import Leaving, blind, longer_than
 from stackweight.timeline.profiles import Curve
 from stackweight.timeline.queueing import erlang_c
@@ -166,6 +166,30 @@ def test_a_zone_queues_as_if_it_were_alone(algorithm: str, shared: bool) -> None
         alone = Fleet((count,), algorithm=algorithm, shared=shared, varies=1.5)
         level = steady_state(model_for(alone, rate / 2), [rate / 2]).system.level[0]
         assert part.stations["level"][0] == pytest.approx(level, rel=1e-6)
+
+
+def test_an_instance_with_a_weight_gets_its_requests_in_turn_as_well() -> None:
+    """With weights 2, 1 and 1 the first gets every second request, the others every fourth.
+
+    So their queues are those of two and of four alike instances with as many requests each.
+    """
+    weights = {"a": 2.0, "b": 1.0, "c": 1.0}
+    fleet = Fleet((3,), cpus=1, shared=False, varies=0.5, algorithm="round_robin")
+    rate = 0.8 * 2 / fleet.work
+    model = model_for(fleet, rate)
+    group = model.pools[0].group
+    assert group.dispatch is not None
+    group.dispatch = replace(group.dispatch, weights=weights, zones=())
+    parts = steady_state(model, [rate]).system.parts[0]
+    assert [part.zone for part in parts] == ["", "", ""]
+    for part, (alike, each) in zip(parts, [(2, rate / 2), (4, rate / 4), (4, rate / 4)],
+                                   strict=True):  # fmt: skip
+        even = replace(fleet, zones=(alike,))
+        level = steady_state(model_for(even, each * alike), [each * alike]).system.level[0]
+        assert part.stations["level"][0] == pytest.approx(level, rel=1e-6)
+    assert turns_until(0.5) == 2
+    # One turn or two, as often: 1.5 turns, and a variance from which of them it is.
+    assert 1 / turns_until(2 / 3) == pytest.approx(2 / 3 + 0.25 * 4 / 9)
 
 
 def test_only_the_first_request_of_a_stay_is_handed_out() -> None:

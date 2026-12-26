@@ -42,6 +42,7 @@ __all__ = [
     "picked",
     "regular",
     "turned",
+    "turns_until",
 ]
 
 _STEPS: Final = 40
@@ -68,12 +69,15 @@ class Hand:
         balancers: Nodes that pick, each on its own.
         picked: The share of the requests that an instance is picked for; the others go where the
             client was before.
+        turns: How many requests go to all of them until one gets its next, where they don't get
+            alike shares; 0 for as many as there are instances.
     """
 
     algorithm: Algorithm
     instances: float
     balancers: int = 1
     picked: float = 1.0
+    turns: float = 0.0
 
     @property
     def looks(self) -> bool:
@@ -488,6 +492,18 @@ def picked(rate: float, clients: float, stays: float) -> float:
         return 0.0
     each = rate * stays / clients
     return -math.expm1(-each) / each
+
+
+def turns_until(share: float) -> float:
+    """Return how many turns an instance waits that gets this share of a balancer's requests.
+
+    With a share of 2/3 that is one turn and two turns by turns, which is less even than 1.5 random
+    gaps would be. The number returned gives that variance.
+    """
+    if share <= 0:
+        return math.inf
+    part = 1 / share - math.floor(1 / share)
+    return 1 / (share + part * (1 - part) * share * share)
 
 
 def turned(balancers: int, use: float) -> float:
