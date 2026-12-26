@@ -137,6 +137,9 @@ class _Scaler:
     def decide(self, value: float, count: int) -> None:
         """Follow a reading of ``count`` instances.
 
+        An alarm that stays on acts at every reading, not once for every few of them ("once per
+        minute that the alarm remains in the new state", CloudWatch user guide, alarm actions).
+
         A HorizontalPodAutoscaler adds up the readings of the pods that had one, and takes those
         without as idle before it looks at its tolerance (GetResourceReplicas and
         calcPlainMetricReplicas in replica_calculator.go, Kubernetes 1.34).
@@ -154,7 +157,6 @@ class _Scaler:
         for _ in range(max(0, wanted - there)):
             self.coming += 1
             self._start()
-        self.above = 0
 
     def _start(self) -> None:
         self.world.at(self.world.now + self.ready_after, self._join)

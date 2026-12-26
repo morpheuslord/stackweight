@@ -404,16 +404,21 @@ class _Player:
     def decide(self, share: float) -> None:
         rule = self.system.autoscaler
         assert rule is not None
-        machines = [m for m in self.machines[rule.group] if m.on]
+        # A machine that joins at this very moment is not seen yet. Which of the two events came
+        # first used to depend on the delay of the metric, as both were due at the same time.
+        there = [m for m in self.machines[rule.group] if m.on]
+        machines = [m for m in there if m.launched < self.now or m.launched <= 0]
         self.reading[0] = self.reading[0] + 1 if share > rule.target else 0
         self.reading[1] = self.reading[1] + 1 if share < rule.target * rule.scale_in_under else 0
         wanted = min(rule.most, max(rule.least, math.ceil(len(machines) * share / rule.target)))
-        if self.reading[0] >= rule.readings_out and wanted > len(machines) + self.starting:
-            for _ in range(wanted - len(machines) - self.starting):
+        if self.reading[0] >= rule.readings_out and wanted > len(there) + self.starting:
+            for _ in range(wanted - len(there) - self.starting):
                 self.starting += 1
                 self.at(self.now + rule.ready_after, self.launch)
+            # The count of high readings goes on: "the alarm continues to invoke the action once per
+            # minute that the alarm remains in the new state" (CloudWatch user guide,
+            # docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/AlarmThatSendsEmail.html).
             self.report.launches.append((self.now, wanted))
-            self.reading[0] = 0
 
     def launch(self) -> None:
         rule = self.system.autoscaler
