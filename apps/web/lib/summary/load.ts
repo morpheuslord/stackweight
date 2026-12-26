@@ -1,7 +1,7 @@
 import type { Evaluation, GraphView } from "../api/types";
-import { entryDriverOf, trafficByResource } from "../diagram/loadflow";
+import { entryDriverOf, trafficShares } from "../diagram/loadflow";
 import { count, percent } from "../format";
-import { dimensionName, humanise, named } from "./names";
+import { dimensionName, humanise, limitReason, named, subject } from "./names";
 import { listOf, plural, type Point, type Sentence, type Summary } from "./text";
 
 /** Counted operations, the traffic people think of as requests. */
@@ -31,7 +31,7 @@ export function loadSummary(view: GraphView, evaluation: Evaluation): Summary {
   const pf = load.peak_factor || 1;
   const entering = load.hops.filter((h) => h.source === "internet" && h.unit === COUNTED);
   const totalIn = entering.reduce((s, h) => s + h.per_second, 0);
-  const traffic = trafficByResource(load);
+  const traffic = trafficShares(view, load);
   const known = new Set(view.resources.map((r) => r.address));
   const sections: Summary["sections"] = [];
 
@@ -93,7 +93,7 @@ export function loadSummary(view: GraphView, evaluation: Evaluation): Summary {
     return {
       tone: u > 0.9 ? "error" : u >= 0.6 ? "warn" : "plain",
       text: [
-        ...named(view, r.address),
+        ...subject(view, r.address),
         ` ${u > 1 ? "is at" : "runs at"} ${percent(u)} of its capacity at peak`,
         dim ? ` (${dimensionName(dim.dimension)})` : "",
         `, ${closeness(u)}.`,
@@ -115,12 +115,16 @@ export function loadSummary(view: GraphView, evaluation: Evaluation): Summary {
   if (unknown.length) {
     const points: Point[] = unknown.map((r) => {
       const why = r.dimensions.find((d) => d.reason)?.reason;
-      const ops = traffic.get(r.address);
+      const type = view.resources.find((x) => x.address === r.address)?.type ?? "";
+      const own = traffic.get(r.address);
       return {
         text: [
-          ...named(view, r.address),
-          ops ? ` handles about ${perSecond(ops * pf)} at peak` : " carries traffic",
-          why ? `. ${why.replace(/\.$/, "")}.` : ", but no capacity figure is known for it.",
+          ...subject(view, r.address),
+          // The share is the figure the map prints on it, so say what it is a share of.
+          own
+            ? ` handles about ${perSecond(own.rate * pf)} at peak, ${own.percent} of the stack's traffic`
+            : " carries traffic",
+          why ? `. ${limitReason(type, why)}.` : ". No capacity figure is known for it.",
         ],
       };
     });

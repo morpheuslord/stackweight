@@ -1,6 +1,6 @@
 import { allowed, REACH_WORD } from "../access";
 import type { Evaluation, GraphView, ReachLevel } from "../api/types";
-import { named, refTo } from "./names";
+import { named, refTo, subject } from "./names";
 import { listOf, plural, type Point, type Sentence, type Summary } from "./text";
 
 const EDGE_ONLY: ReachLevel[] = ["cloudflare", "cloudfront"];
@@ -79,7 +79,7 @@ export function accessSummary(view: GraphView, evaluation: Evaluation): Summary 
       points: blocked.map((c) => ({
         tone: "error" as const,
         text: [
-          refTo(view, c.source),
+          ...subject(view, c.source),
           " cannot reach ",
           refTo(view, c.target),
           c.reason ? `: ${c.reason.replace(/\.$/, "")}.` : ".",

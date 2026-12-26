@@ -62,7 +62,7 @@ describe("Inspector whole-stack summary", () => {
     await userEvent.keyboard("{ArrowRight}");
     expect(screen.getByRole("tab", { name: "Whole stack" })).toHaveFocus();
     expect(screen.getByTestId("summary-lead-Bottlenecks")).toHaveTextContent(
-      /^db primary \(database\) runs out of writes per second first/,
+      /^The database db primary runs out of writes per second first/,
     );
   });
 

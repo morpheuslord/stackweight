@@ -4,8 +4,16 @@ import { bottleneckSummary, remedy, saturates, suggestionText } from "@/lib/summ
 import { costSummary } from "@/lib/summary/cost";
 import { divisionSummary } from "@/lib/summary/division";
 import { closeness, loadSummary } from "@/lib/summary/load";
-import { attributeName, clause, dimensionName, kindOf, valueText } from "@/lib/summary/names";
+import {
+  attributeName,
+  clause,
+  dimensionName,
+  kindOf,
+  limitReason,
+  valueText,
+} from "@/lib/summary/names";
 import { plain, resourceSummary, summaryFor, type Summary } from "@/lib/summary";
+import { loadLens } from "@/lib/lenses/load";
 import { LENS_ORDER } from "@/lib/lenses/types";
 import { evaluation, graph } from "../../fixtures";
 
@@ -29,6 +37,10 @@ describe("names", () => {
   it("reads dimensions, attributes and values as words", () => {
     expect(dimensionName("writes/s")).toBe("writes per second");
     expect(dimensionName("connections")).toBe("connections");
+    expect(dimensionName("api_request_per_s")).toBe("requests per second");
+    expect(dimensionName("cpu_ms_per_s")).toBe("CPU time");
+    expect(dimensionName("network_bps")).toBe("network traffic");
+    expect(dimensionName("custom:thing_per_s")).toBe("thing per second");
     expect(attributeName("multi_az")).toBe("Multi AZ");
     expect(attributeName("kms_key_id")).toBe("KMS key ID");
     expect(valueText(true)).toBe("Yes");
@@ -36,6 +48,28 @@ describe("names", () => {
     expect(valueText(["a", "b"])).toBe("a, b");
     expect(valueText({ Name: "api", env: "prod" })).toBe("Name: api, env: prod");
     expect(valueText([{ a: 1 }, { a: 2 }])).toBe("2 entries");
+  });
+
+  it("says why a limit is not known without the engine's own words", () => {
+    const why = (reason: string) => limitReason("aws_instance", `not assessable: ${reason}`);
+    expect(why("no benchmark for aws_instance on db_read_per_s")).toBe(
+      "There is no published limit for reads a second of a server",
+    );
+    expect(limitReason("aws_api_gateway_rest_api", "no benchmark for x on memory_mb")).toBe(
+      "There is no published limit for memory of an api gateway rest api resource",
+    );
+    expect(why("no benchmarks for the custom dimension custom:thing_per_s")).toBe(
+      "There is no known limit for thing a second",
+    );
+    expect(why("benchmark aws.ec2.cpu: no instance specification for this resource")).toBe(
+      "The size of its machine is not known, so its limit is not either",
+    );
+    expect(why("benchmark aws.x: instance_type not set")).toBe(
+      "The code does not give the values its limit depends on",
+    );
+    expect(why("a job works through its queue at its own speed, whatever the load")).toBe(
+      "A job works through its queue at its own speed, whatever the load",
+    );
   });
 
   it("lower-cases a server sentence after a colon, but not a name", () => {
@@ -86,7 +120,7 @@ describe("loadSummary", () => {
   it("ranks the busiest parts and marks how close each is", () => {
     const busiest = s.sections.find((x) => /Busiest/.test(x.title))?.points ?? [];
     expect(plain(busiest[0]?.text ?? [])).toBe(
-      "db primary (database) is at 208% of its capacity at peak (writes per second), over its capacity.",
+      "The database db primary is at 208% of its capacity at peak (writes per second), over its capacity.",
     );
     expect(busiest[0]?.tone).toBe("error");
     expect(busiest[2]?.tone).toBe("warn");
@@ -95,8 +129,68 @@ describe("loadSummary", () => {
 
   it("lists what carries traffic but has no capacity figure, with the reason", () => {
     expect(section(s, /No capacity/)[0]).toBe(
-      "alb (load balancer) handles about 3,000 a second at peak. Scales with load; billed per LCU, no fixed capacity.",
+      "The load balancer alb handles about 3,000 a second at peak, 15% of the stack's traffic. Scales with load; billed per LCU, no fixed capacity.",
     );
+  });
+
+  describe("a load balancer the server knows no limit of", () => {
+    /** The load balancer with the server's own words for each limit it looked up. */
+    const withLimits = (dims: { dimension: string; utilisation: number | null }[]): Evaluation => {
+      const lb = evaluation.load.resources["aws_lb.public"];
+      const [some] = lb?.dimensions ?? [];
+      if (!lb || !some) throw new Error("the fixture has a load balancer");
+      const uses = dims.flatMap((d) => (d.utilisation === null ? [] : [d.utilisation]));
+      return {
+        ...evaluation,
+        load: {
+          ...evaluation.load,
+          resources: {
+            [lb.address]: {
+              ...lb,
+              peak_utilisation: uses.length ? Math.max(...uses) : null,
+              dimensions: dims.map((d) => ({
+                ...some,
+                ...d,
+                reason:
+                  d.utilisation === null
+                    ? `not assessable: no benchmark for aws_lb on ${d.dimension}`
+                    : null,
+              })),
+            },
+          },
+        },
+      };
+    };
+    const internal = /aws_lb|_per_s|assessable|benchmark/;
+
+    it("says so in plain words, with the share of the traffic the map shows", () => {
+      const e = withLimits([
+        { dimension: "api_request_per_s", utilisation: null },
+        { dimension: "network_bps", utilisation: null },
+      ]);
+      expect(section(loadSummary(graph, e), /No capacity/)).toEqual([
+        "The load balancer alb handles about 3,000 a second at peak, 15% of the stack's traffic. There is no published limit for requests a second of a load balancer.",
+      ]);
+      const bar = loadLens(e, graph).nodes["aws_lb.public"]?.bar;
+      expect(bar).toMatchObject({ share: true, label: "15% · 1,500/s" });
+      const one = resourceSummary(graph, e, "aws_lb.public").map(plain).join(" ");
+      expect(one).toMatch(/not known: there is no published limit for requests a second of a/);
+      expect([...all(loadSummary(graph, e)), one].join(" ")).not.toMatch(internal);
+    });
+
+    it("names the limit the map has a figure for", () => {
+      const e = withLimits([
+        { dimension: "api_request_per_s", utilisation: null },
+        { dimension: "network_bps", utilisation: 0.13 },
+      ]);
+      const summary = loadSummary(graph, e);
+      expect(section(summary, /Busiest/)).toEqual([
+        "The load balancer alb runs at 13% of its capacity at peak (network traffic), has room to spare.",
+      ]);
+      expect(section(summary, /No capacity/)).toEqual([]);
+      expect(loadLens(e, graph).nodes["aws_lb.public"]?.bar?.label).toBe("13%");
+      expect(all(summary).join(" ")).not.toMatch(internal);
+    });
   });
 
   it("says so when no traffic reaches the stack", () => {
@@ -282,7 +376,7 @@ describe("bottleneckSummary", () => {
 
   it("leads with what runs out first and when", () => {
     expect(plain(s.lead)).toBe(
-      "db primary (database) runs out of writes per second first (208% at peak). It is already past its limit: it fills up at 0.48× today's load (about 480 users).",
+      "The database db primary runs out of writes per second first (208% at peak). It is already past its limit: it fills up at 0.48× today's load (about 480 users).",
     );
   });
 
@@ -291,7 +385,7 @@ describe("bottleneckSummary", () => {
     expect(next).toHaveLength(3);
     expect(next.join(" ")).not.toMatch(/standby/);
     expect(next[0]).toBe(
-      "api-1 (server), on requests per second (71% at peak). It fills up when load grows to 1.4× today's (about 1,400 users).",
+      "The server api-1, on requests per second (71% at peak). It fills up when load grows to 1.4× today's (about 1,400 users).",
     );
   });
 

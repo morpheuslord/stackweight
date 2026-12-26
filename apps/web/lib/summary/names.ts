@@ -124,16 +124,80 @@ export function named(view: GraphView, address: string): Sentence {
   return r ? [ref, ` (${kindOf(r.type)})`] : [ref];
 }
 
+/** "a load balancer", "an alarm". */
+function aKind(type: string): string {
+  const kind = kindOf(type);
+  return `${/^[aeiou]/i.test(kind) ? "an" : "a"} ${kind}`;
+}
+
+/** "The database db primary": a resource at the start of a sentence, its own name kept as it is. */
+export function subject(view: GraphView, address: string): Sentence {
+  const r = view.resources.find((x) => x.address === address);
+  const ref = refTo(view, address);
+  return r ? [`The ${kindOf(r.type)} `, ref] : [ref];
+}
+
 /** "messages per user". */
 export function humanise(name: string): string {
   return name.replaceAll("_", " ").replace(/\s+/g, " ").trim();
 }
 
-/** "writes/s" reads "writes per second". */
+/** The engine's limits in words people use. */
+const LIMITS: Record<string, string> = {
+  api_request_per_s: "requests per second",
+  db_read_per_s: "reads per second",
+  db_write_per_s: "writes per second",
+  cache_read_per_s: "reads per second",
+  cache_write_per_s: "writes per second",
+  object_put_per_s: "writes per second",
+  object_get_per_s: "reads per second",
+  queue_message_per_s: "messages per second",
+  function_invocation_per_s: "calls per second",
+  function_ms_per_s: "running time",
+  push_notification_per_s: "push messages per second",
+  log_bytes_per_s: "log data",
+  service_call_per_s: "calls per second",
+  scan_bytes_per_s: "data read by queries",
+  disk_io_per_s: "disk operations per second",
+  disk_bytes_per_s: "disk traffic",
+  network_bps: "network traffic",
+  cpu_ms_per_s: "CPU time",
+  memory_mb: "memory",
+  storage_bytes: "stored data",
+};
+
+/** "writes/s" reads "writes per second", and "network_bps" reads "network traffic". */
 export function dimensionName(dimension: string): string {
-  return humanise(dimension)
+  const known = LIMITS[dimension];
+  if (known) return known;
+  return humanise(dimension.replace(/^custom:/, ""))
     .replace(/\/s$/, " per second")
     .replace(/ per s$/, " per second");
+}
+
+/** "requests a second", as a sentence about traffic says it. */
+const aSecond = (dimension: string) =>
+  dimensionName(dimension).replace(/ per second$/, " a second");
+
+/**
+ * Why nothing says how much of a limit is used, as a sentence without its full stop. The server
+ * names its own types and dimensions in the reason; none of those words are for the reader.
+ */
+export function limitReason(type: string, reason: string): string {
+  const said = reason
+    .replace(/^not assessable: /, "")
+    .trim()
+    .replace(/\.$/, "");
+  const none = /^no benchmark for \S+ on (\S+)$/.exec(said)?.[1];
+  if (none) return `There is no published limit for ${aSecond(none)} of ${aKind(type)}`;
+  const own = /^no benchmarks for the custom dimension (\S+)$/.exec(said)?.[1];
+  if (own) return `There is no known limit for ${aSecond(own)}`;
+  if (said.includes("no instance specification"))
+    return "The size of its machine is not known, so its limit is not either";
+  // What is left with an address, a setting or an entry of the engine in it is a missing value.
+  if (/^benchmark |[a-z0-9]_[a-z0-9]/.test(said))
+    return "The code does not give the values its limit depends on";
+  return said.charAt(0).toUpperCase() + said.slice(1);
 }
 
 /** Names that keep their capital letter mid-sentence. */

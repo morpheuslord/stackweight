@@ -6,7 +6,7 @@ import { money, percent } from "../format";
 import { saturates } from "./bottlenecks";
 import { closeness, perSecond } from "./load";
 import { partsOf, peakWords } from "../scaling";
-import { clause, dimensionName, kindOf, placeOf, refTo } from "./names";
+import { clause, dimensionName, kindOf, limitReason, placeOf, refTo } from "./names";
 import { plural, type Sentence } from "./text";
 
 /**
@@ -41,7 +41,7 @@ export function resourceSummary(
     out.push([
       traffic ? `It handles about ${perSecond(traffic * pf)} at peak. ` : "",
       "How close it is to a limit is not known",
-      why ? `: ${clause(why)}.` : ".",
+      why ? `: ${clause(limitReason(r.type, why))}.` : ".",
     ]);
   } else {
     const u = load.peak_utilisation;

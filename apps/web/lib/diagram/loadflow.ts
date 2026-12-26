@@ -240,6 +240,26 @@ export function trafficByResource(load: LoadResult): Map<string, number> {
   return out;
 }
 
+/**
+ * Each resource's share of the requests the stack's resources handle, and its rate at average
+ * load: what the map prints on a part nobody has a capacity figure for.
+ */
+export function trafficShares(
+  view: GraphView,
+  load: LoadResult,
+): Map<string, { rate: number; share: number; percent: string }> {
+  const traffic = trafficByResource(load);
+  const total = view.resources.reduce((s, r) => s + (traffic.get(r.address) ?? 0), 0);
+  const out = new Map<string, { rate: number; share: number; percent: string }>();
+  for (const r of view.resources) {
+    const rate = traffic.get(r.address) ?? 0;
+    if (rate <= 0) continue;
+    const share = rate / total;
+    out.set(r.address, { rate, share, percent: share < 0.01 ? "<1%" : percent(share) });
+  }
+  return out;
+}
+
 interface Acc {
   source: string;
   target: string;

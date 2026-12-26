@@ -1,5 +1,5 @@
 import { count, percent } from "../format";
-import { trafficByResource } from "../diagram/loadflow";
+import { trafficShares } from "../diagram/loadflow";
 import { partsOf, peakWords } from "../scaling";
 import { bandOf } from "./bands";
 import type { Lens, LensStyles } from "./types";
@@ -29,15 +29,13 @@ export const loadLens: Lens = (evaluation, view) => {
       },
     };
   }
-  const traffic = trafficByResource(evaluation.load);
-  const total = view.resources.reduce((s, r) => s + (traffic.get(r.address) ?? 0), 0);
-  const anyLoad = total > 0 || Object.keys(evaluation.load.resources).length > 0;
+  const traffic = trafficShares(view, evaluation.load);
+  const anyLoad = traffic.size > 0 || Object.keys(evaluation.load.resources).length > 0;
   for (const r of view.resources) {
     if (out.nodes[r.address]) continue;
-    const rate = traffic.get(r.address) ?? 0;
-    if (rate > 0 && total > 0) {
-      const share = rate / total;
-      const pct = share < 0.01 ? "<1%" : percent(share);
+    const own = traffic.get(r.address);
+    if (own) {
+      const { rate, share, percent: pct } = own;
       out.nodes[r.address] = {
         bar: {
           value: share,

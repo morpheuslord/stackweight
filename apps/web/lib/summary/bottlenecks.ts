@@ -1,6 +1,6 @@
 import type { Bottleneck, ClassSuggestion, Evaluation, GraphView } from "../api/types";
 import { count, money, percent, signedMoney } from "../format";
-import { clause, dimensionName, named, refTo } from "./names";
+import { clause, dimensionName, refTo, subject } from "./names";
 import type { Point, Sentence, Summary } from "./text";
 
 /** Most bottlenecks after the first that the summary names. */
@@ -102,7 +102,7 @@ export function bottleneckSummary(
 
   const over = first.utilisation === null || first.utilisation > 1;
   const lead: Sentence = [
-    ...named(view, first.address),
+    ...subject(view, first.address),
     ` runs out of ${dimensionName(first.dimension)} first`,
     first.utilisation !== null ? ` (${percent(first.utilisation)} at peak)` : "",
     `. ${saturates(first)}.`,
@@ -123,7 +123,7 @@ export function bottleneckSummary(
       points: rest.slice(0, NEXT).map((b) => ({
         tone: b.utilisation === null || b.utilisation > 0.9 ? "error" : "plain",
         text: [
-          ...named(view, b.address),
+          ...subject(view, b.address),
           `, on ${dimensionName(b.dimension)}`,
           b.utilisation !== null ? ` (${percent(b.utilisation)} at peak)` : "",
           `. ${saturates(b)}.`,

@@ -368,8 +368,7 @@ export function BenchmarksScreen({ org, slug }: { org: string; slug: string }) {
                 </Panel>
                 <p className="px-1 text-caption text-ink-3">
                   When no entry matches a resource and dimension, its capacity stays unknown and the
-                  bottleneck view says &ldquo;not assessable: no benchmark&rdquo; rather than
-                  guessing.
+                  load summary says that there is no published limit for it, rather than guessing.
                 </p>
               </aside>
             </div>
