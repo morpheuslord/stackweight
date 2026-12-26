@@ -906,6 +906,7 @@ class System:
         over = length is None and demanded >= 1
         present, used, refused, wobble = self._level(
             inside,
+            full,
             demanded,
             self.level[index],
             arriving,
@@ -950,6 +951,7 @@ class System:
     @staticmethod
     def _level(
         inside: Workers,
+        full: float,
         demanded: float,
         before: float,
         arriving: float,
@@ -957,12 +959,12 @@ class System:
         room: float,
         wobbled: float,
     ) -> Moved:
-        """Move the requests in and before a closed network."""
+        """Move the requests in and before a closed network that finishes ``full`` a second."""
         if length is None:
             return Moved(0.0, 1.0) if demanded >= 1 else Moved(inside.at(demanded)[0], demanded)
         if (
             demanded < _QUIET
-            and _settles(demanded, inside.full_rate * length)
+            and _settles(demanded, full * length)
             and before <= inside.at(_QUIET)[0]
         ):
             present, _, taken = inside.at(demanded)
@@ -971,9 +973,7 @@ class System:
             waiting = max(room - len(inside.rates), 0.0)
             lost = arriving * refused_at_rest(taken, demanded, waiting)
             return Moved(present, demanded, lost)
-        return settle(
-            lambda x: inside.at(x)[0], before, arriving, inside.full_rate, length, room, wobbled
-        )
+        return settle(lambda x: inside.at(x)[0], before, arriving, full, length, room, wobbled)
 
     def _at_once(self, users: Sequence[int], flow: Sequence[float]) -> int:
         """Return how many requests come at the same moment, on average over the requests."""
@@ -1260,12 +1260,14 @@ class System:
         singly = inside
         if batch > 1:
             inside = replace(inside, batch=batch)
-        full = inside.full_rate
+        # Instances that an event has stopped finish nothing, whatever work they hold.
+        full = inside.full_rate if cpu is None or speed > 0 else 0.0
         demanded = arriving / full if full > 0 else math.inf
-        self.worker_use[p] = demanded
+        self.worker_use[p] = demanded if arriving > 0 else 0.0
         over = length is None and demanded >= 1
         present, used, refused, wobble = self._level(
             inside,
+            full,
             demanded,
             self.crowd[p] * together,
             arriving,

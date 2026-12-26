@@ -570,6 +570,8 @@ simulation of every request gives, and brings the result to pull requests and al
 - The tables of the Access page can be scrolled with the keyboard on a narrow screen.
 - Response times no longer come out as billions of seconds where work with a `variability` below 1 shares an
   instance with something that is hardly used.
+- An event that stops a busy group with `concurrency` ends with an answer and no longer with an error, and a
+  queue keeps the messages its workers had.
 
 ### Security
 
