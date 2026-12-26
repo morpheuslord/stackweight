@@ -99,14 +99,13 @@ def _provider_section(catalog: Catalog, provider: str) -> list[str]:
         "",
         f"## {_NAMES[provider]}",
         "",
-        "| Type | Priced parts | Based on Infracost |",
-        "|---|---|---|",
+        "| Type | Priced parts |",
+        "|---|---|",
     ]
     for model in catalog.cost_models():
         if model.provider == provider:
             parts = ", ".join(f"`{c.id}` ({c.category})" for c in model.components)
-            infracost = "yes" if model.derived_from_infracost else "no"
-            out.append(f"| `{model.type}` | {parts} | {infracost} |")
+            out.append(f"| `{model.type}` | {parts} |")
     free = sorted(t for t in catalog.free_types() if _provider_of(t) == provider)
     if free:
         out += ["", "Free types (no charge of their own):", ""]
