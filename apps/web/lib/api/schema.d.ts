@@ -5198,6 +5198,8 @@ export interface components {
          *         capacity: The share of its capacity that is left (0.5 when one zone of two is gone). A
          *             group loses instances; a single instance works slower. At 0 nothing answers.
          *         slower: How many times longer it takes to answer.
+         *         interrupt: The share of its spot instances that the provider takes away at that moment.
+         *             The group starts others in their place.
          *         label: The name shown.
          */
         "EventDef-Input": {
@@ -5212,6 +5214,8 @@ export interface components {
              * @default 1
              */
             slower: number;
+            /** @default 0 */
+            interrupt: components["schemas"]["Share-Input"];
             /** Label */
             label?: string | null;
         };
@@ -5226,6 +5230,8 @@ export interface components {
          *         capacity: The share of its capacity that is left (0.5 when one zone of two is gone). A
          *             group loses instances; a single instance works slower. At 0 nothing answers.
          *         slower: How many times longer it takes to answer.
+         *         interrupt: The share of its spot instances that the provider takes away at that moment.
+         *             The group starts others in their place.
          *         label: The name shown.
          */
         "EventDef-Output": {
@@ -5240,6 +5246,8 @@ export interface components {
              * @default 1
              */
             slower: number;
+            /** @default 0 */
+            interrupt: components["schemas"]["Share-Output"];
             /** Label */
             label?: string | null;
         };
@@ -5455,7 +5463,7 @@ export interface components {
             related: string[];
         };
         /** @enum {string} */
-        FindingKind: "overloaded" | "throttled" | "full" | "credits_gone" | "surplus_credits" | "at_most_instances" | "slow" | "errors" | "queue_age" | "too_many_connections" | "sharp_rise";
+        FindingKind: "overloaded" | "throttled" | "full" | "credits_gone" | "surplus_credits" | "at_most_instances" | "slow" | "errors" | "queue_age" | "too_many_connections" | "sharp_rise" | "no_instances" | "flapping" | "unseen_load";
         /**
          * Fix
          * @description One change that was tried by running the simulation again with it.
@@ -6538,6 +6546,11 @@ export interface components {
          * @description The load over time of every action, with exceptions and events.
          *
          *     Attributes:
+         *         starts: The date or the day and time at which it starts: ``2026-11-27T06:00``,
+         *             ``friday``, ``friday 06:00`` or ``06:00``. Days, weeks and scaling by the clock
+         *             follow it. Monday at 00:00 when not given.
+         *         timezone: The time zone of the profile's own times, such as ``Europe/Berlin``. UTC when
+         *             not given.
          *         per_action: Actions with a shape of their own, such as a job that runs at night.
          *         cold_cache: A cache that starts empty at some point.
          *         events: Things that go wrong on the way.
@@ -6586,6 +6599,9 @@ export interface components {
             unit: components["schemas"]["PointsUnit"];
             /** Repeats */
             repeats?: boolean | null;
+            starts?: components["schemas"]["Start"] | null;
+            /** Timezone */
+            timezone?: string | null;
             /** Per Action */
             per_action?: {
                 [key: string]: components["schemas"]["ShapeDef-Input"];
@@ -6599,6 +6615,11 @@ export interface components {
          * @description The load over time of every action, with exceptions and events.
          *
          *     Attributes:
+         *         starts: The date or the day and time at which it starts: ``2026-11-27T06:00``,
+         *             ``friday``, ``friday 06:00`` or ``06:00``. Days, weeks and scaling by the clock
+         *             follow it. Monday at 00:00 when not given.
+         *         timezone: The time zone of the profile's own times, such as ``Europe/Berlin``. UTC when
+         *             not given.
          *         per_action: Actions with a shape of their own, such as a job that runs at night.
          *         cold_cache: A cache that starts empty at some point.
          *         events: Things that go wrong on the way.
@@ -6647,6 +6668,9 @@ export interface components {
             unit: components["schemas"]["PointsUnit"];
             /** Repeats */
             repeats?: boolean | null;
+            starts?: components["schemas"]["Start"] | null;
+            /** Timezone */
+            timezone?: string | null;
             /** Per Action */
             per_action?: {
                 [key: string]: components["schemas"]["ShapeDef-Output"];
@@ -9107,6 +9131,7 @@ export interface components {
             /** Deployment */
             deployment?: string | null;
         };
+        Start: string;
         /**
          * StateStore
          * @description Where a Terraform root keeps its state, or the state of another root it reads.

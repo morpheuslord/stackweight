@@ -18105,6 +18105,10 @@
             "title": "Slower",
             "default": 1.0
           },
+          "interrupt": {
+            "$ref": "#/components/schemas/Share-Input",
+            "default": 0.0
+          },
           "label": {
             "anyOf": [
               {
@@ -18125,7 +18129,7 @@
           "at"
         ],
         "title": "EventDef",
-        "description": "Something that goes wrong for a while.\n\nAttributes:\n    target: What it happens to.\n    at: When it starts.\n    lasts: How long it lasts.\n    capacity: The share of its capacity that is left (0.5 when one zone of two is gone). A\n        group loses instances; a single instance works slower. At 0 nothing answers.\n    slower: How many times longer it takes to answer.\n    label: The name shown."
+        "description": "Something that goes wrong for a while.\n\nAttributes:\n    target: What it happens to.\n    at: When it starts.\n    lasts: How long it lasts.\n    capacity: The share of its capacity that is left (0.5 when one zone of two is gone). A\n        group loses instances; a single instance works slower. At 0 nothing answers.\n    slower: How many times longer it takes to answer.\n    interrupt: The share of its spot instances that the provider takes away at that moment.\n        The group starts others in their place.\n    label: The name shown."
       },
       "EventDef-Output": {
         "properties": {
@@ -18150,6 +18154,10 @@
             "title": "Slower",
             "default": 1.0
           },
+          "interrupt": {
+            "$ref": "#/components/schemas/Share-Output",
+            "default": 0.0
+          },
           "label": {
             "anyOf": [
               {
@@ -18170,7 +18178,7 @@
           "at"
         ],
         "title": "EventDef",
-        "description": "Something that goes wrong for a while.\n\nAttributes:\n    target: What it happens to.\n    at: When it starts.\n    lasts: How long it lasts.\n    capacity: The share of its capacity that is left (0.5 when one zone of two is gone). A\n        group loses instances; a single instance works slower. At 0 nothing answers.\n    slower: How many times longer it takes to answer.\n    label: The name shown."
+        "description": "Something that goes wrong for a while.\n\nAttributes:\n    target: What it happens to.\n    at: When it starts.\n    lasts: How long it lasts.\n    capacity: The share of its capacity that is left (0.5 when one zone of two is gone). A\n        group loses instances; a single instance works slower. At 0 nothing answers.\n    slower: How many times longer it takes to answer.\n    interrupt: The share of its spot instances that the provider takes away at that moment.\n        The group starts others in their place.\n    label: The name shown."
       },
       "EventInfo": {
         "properties": {
@@ -18617,7 +18625,10 @@
           "errors",
           "queue_age",
           "too_many_connections",
-          "sharp_rise"
+          "sharp_rise",
+          "no_instances",
+          "flapping",
+          "unseen_load"
         ]
       },
       "Fix": {
@@ -21203,6 +21214,28 @@
             ],
             "title": "Repeats"
           },
+          "starts": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Start"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "timezone": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Timezone"
+          },
           "per_action": {
             "additionalProperties": {
               "$ref": "#/components/schemas/ShapeDef-Input"
@@ -21232,7 +21265,7 @@
         "additionalProperties": false,
         "type": "object",
         "title": "LoadProfileDef",
-        "description": "The load over time of every action, with exceptions and events.\n\nAttributes:\n    per_action: Actions with a shape of their own, such as a job that runs at night.\n    cold_cache: A cache that starts empty at some point.\n    events: Things that go wrong on the way."
+        "description": "The load over time of every action, with exceptions and events.\n\nAttributes:\n    starts: The date or the day and time at which it starts: ``2026-11-27T06:00``,\n        ``friday``, ``friday 06:00`` or ``06:00``. Days, weeks and scaling by the clock\n        follow it. Monday at 00:00 when not given.\n    timezone: The time zone of the profile's own times, such as ``Europe/Berlin``. UTC when\n        not given.\n    per_action: Actions with a shape of their own, such as a job that runs at night.\n    cold_cache: A cache that starts empty at some point.\n    events: Things that go wrong on the way."
       },
       "LoadProfileDef-Output": {
         "properties": {
@@ -21395,6 +21428,28 @@
             ],
             "title": "Repeats"
           },
+          "starts": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Start"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "timezone": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Timezone"
+          },
           "per_action": {
             "additionalProperties": {
               "$ref": "#/components/schemas/ShapeDef-Output"
@@ -21424,7 +21479,7 @@
         "additionalProperties": false,
         "type": "object",
         "title": "LoadProfileDef",
-        "description": "The load over time of every action, with exceptions and events.\n\nAttributes:\n    per_action: Actions with a shape of their own, such as a job that runs at night.\n    cold_cache: A cache that starts empty at some point.\n    events: Things that go wrong on the way."
+        "description": "The load over time of every action, with exceptions and events.\n\nAttributes:\n    starts: The date or the day and time at which it starts: ``2026-11-27T06:00``,\n        ``friday``, ``friday 06:00`` or ``06:00``. Days, weeks and scaling by the clock\n        follow it. Monday at 00:00 when not given.\n    timezone: The time zone of the profile's own times, such as ``Europe/Berlin``. UTC when\n        not given.\n    per_action: Actions with a shape of their own, such as a job that runs at night.\n    cold_cache: A cache that starts empty at some point.\n    events: Things that go wrong on the way."
       },
       "LoadResult": {
         "properties": {
@@ -26927,6 +26982,9 @@
         ],
         "title": "StackWarning",
         "description": "A problem that did not stop the parse, such as a syntax error in one file.\n\nAttributes:\n    code: What sort of problem it is.\n    message: What happened and what to do about it.\n    origin: Where in the code.\n    what: The short name of the thing it is about, such as ``module network``.\n    count: How many of them there are.\n    deployment: The deployment it is about, when the stack has several."
+      },
+      "Start": {
+        "type": "string"
       },
       "StateStore": {
         "properties": {
