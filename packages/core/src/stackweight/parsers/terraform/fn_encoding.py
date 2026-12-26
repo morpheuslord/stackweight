@@ -16,6 +16,7 @@ import json
 import math
 from urllib.parse import quote_plus
 
+from stackweight.characters import load_json
 from stackweight.models.values import Unknown
 from stackweight.parsers.terraform.fnbase import HclFunction, arity, fn
 from stackweight.parsers.terraform.hclvalues import (
@@ -68,7 +69,7 @@ def _csvdecode(*args: HclValue) -> HclValue:
 def _jsondecode(*args: HclValue) -> HclValue:
     arity("jsondecode", args, 1)
     try:
-        return _plain(json.loads(to_string(args[0])))
+        return _plain(load_json(to_string(args[0])))
     except json.JSONDecodeError as exc:
         raise EvalError(f"jsondecode: {exc}") from exc
 

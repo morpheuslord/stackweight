@@ -7,7 +7,13 @@ from server_support.scans import parsed_stack, queued, stack_zip, stored_scan, z
 from server_support.world import ProjectWorld, build_project_world
 from sqlalchemy import select
 
-from stackweight_server.db.models import EvaluationRecord, Project, Scan, ScenarioRecord
+from stackweight_server.db.models import (
+    EvaluationRecord,
+    ParsedStackRecord,
+    Project,
+    Scan,
+    ScenarioRecord,
+)
 from stackweight_server.db.models.enums import ScanSource, ScanStatus
 from stackweight_server.jobs.evaluate_job import run_evaluate
 from stackweight_server.jobs.parse_job import NO_STACK, PARSE_FAILED, run_parse
@@ -92,6 +98,27 @@ async def test_parse_job_failure_marks_failed_without_traceback_in_message(
     event = await rt.events.last(empty)
     assert event is not None and event.stage == "failed" and event.message == NO_STACK
     assert not upload_path(services(app).settings, broken).exists()
+
+
+async def test_a_file_with_an_escape_for_no_character_is_named_in_the_scan(app: FastAPI) -> None:
+    template = 'Resources:\n  A:\n    Type: AWS::SQS::Queue\n    Properties: {QueueName: "%s"}\n'
+    hcl = 'resource "aws_sqs_queue" "a" {\n  name = "x\\u0000\\uD800"\n}\n'
+    files = {
+        "bad.yaml": template % r"\U00110000",
+        "half.yaml": template % r"\uD800",
+        "main.tf": hcl,
+    }
+    world = await build_project_world(app)
+    scan_id = await _queued_upload(app, world, zip_bytes(files))
+    await run_parse(JobRuntime.from_services(services(app)), scan_id)
+    assert (await _scan(app, scan_id)).status is ScanStatus.EVALUATING
+    async with services(app).sessionmaker() as db:
+        stack = (await db.execute(select(ParsedStackRecord))).scalar_one().document
+    said = [w["message"] for w in stack["warnings"]]
+    assert sorted(m.split()[0] for m in said if "escape" in m) == ["bad.yaml", "half.yaml"]
+    assert all("line 4" in m for m in said if "escape" in m)
+    (queue,) = stack["resources"]
+    assert queue["attributes"]["name"]["value"] == "x\ufffd\ufffd"
 
 
 async def test_parse_job_skips_scan_not_queued(app: FastAPI, tmp_path: Path) -> None:

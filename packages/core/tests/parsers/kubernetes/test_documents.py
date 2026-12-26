@@ -112,3 +112,14 @@ def test_hostile_shapes_never_raise() -> None:
         "{" * 200,
     ):
         objects_in(text, "f.yaml")
+
+
+def test_an_escape_for_no_character_costs_only_its_document() -> None:
+    text = 'a: 1\n---\nb: "%s"\n---\nc: 3\n'
+    for escape in (r"\U00110000", r"\uD800"):
+        first, second, third = read_documents(text % escape)
+        assert (first.data, second.data, third.data) == ({"a": 1}, None, {"c": 3})
+        assert second.problem is not None
+        assert "escape" in second.problem
+        assert "line 3" in second.problem
+    assert read_documents(r'{"a": "\uD83D\uDE00"}')[0].data == {"a": "\U0001f600"}

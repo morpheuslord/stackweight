@@ -28,12 +28,12 @@ from yaml.composer import Composer
 from yaml.events import AliasEvent, NodeEvent
 from yaml.nodes import Node
 from yaml.reader import ReaderError
+from yaml.scanner import ScannerError
+from yaml.tokens import ScalarToken
 
+from stackweight.characters import UNSTORABLE
 from stackweight.errors import StackweightError
 from stackweight.models.values import Unknown
-
-# libyaml reads several times faster; the published PyYAML wheels all include it.
-_Events: Any = yaml.cyaml.CParser if yaml.__with_libyaml__ else yaml.SafeLoader  # type: ignore[attr-defined]
 
 MAX_YAML_ALIASES = 1000
 """Most alias references a load may expand, counting aliases inside aliased nodes."""
@@ -46,6 +46,9 @@ MAX_YAML_ALIAS_NODES = 100_000
 
 MAX_YAML_DEPTH = 100
 """Deepest nesting of collections a load accepts."""
+
+_MAX_INT_BITS = 4096
+"""Longest whole number read; Python refuses to write numbers much longer than that as text."""
 
 VAULT_REASON = "ansible vault encrypted"
 """The reason carried by every :class:`VaultValue`."""
@@ -176,8 +179,51 @@ class _LimitedComposer(Composer):
             raise YamlLimitExceeded(msg)
 
 
-class _LimitedLoader(_LimitedComposer, yaml.SafeLoader):
+class TextLoader(yaml.SafeLoader):
+    """``SafeLoader`` whose reader says where a text cannot be read, and never fails otherwise.
+
+    PyYAML's own fails with a plain ``ValueError`` on an escape above 10FFFF. It reads the escapes
+    D800 to DFFF, which are halves of a character that no file or database takes; two that belong
+    together, as JSON writes characters outside Unicode's first plane, are joined here. U+FFFD
+    stands for the character 0, which PostgreSQL refuses (:mod:`stackweight.characters`).
+    """
+
+    def scan_flow_scalar(self, style: str) -> ScalarToken:
+        """Read a quoted text."""
+        start = self.get_mark()
+        try:
+            token: ScalarToken = super().scan_flow_scalar(style)
+            if style == '"':
+                token.value = token.value.encode("utf-16", "surrogatepass").decode("utf-16")
+                token.value = token.value.replace("\0", "\ufffd")
+        except ValueError:
+            problem = "found an escape that stands for no character in the quoted text"
+            raise ScannerError(None, None, problem, start) from None
+        return token
+
+    def scan_yaml_directive_number(self, start_mark: yaml.Mark) -> int:
+        """Read one part of the version in ``%YAML 1.1``."""
+        try:
+            number: int = super().scan_yaml_directive_number(start_mark)
+        except ValueError:
+            raise ScannerError(None, None, "found a version that is too long", start_mark) from None
+        return number
+
+
+# libyaml reads several times faster; the published PyYAML wheels all include it.
+_Events: Any = yaml.cyaml.CParser if yaml.__with_libyaml__ else TextLoader  # type: ignore[attr-defined]
+
+
+class _LimitedLoader(_LimitedComposer, TextLoader):
     """``SafeLoader`` that composes within limits."""
+
+    def __init__(self, stream: str, limits: _Limits) -> None:
+        super().__init__(stream)
+        self._limit(limits)
+
+
+class _TextNodeLoader(_LimitedComposer, TextLoader):
+    """Composes nodes within limits, with PyYAML's own reader."""
 
     def __init__(self, stream: str, limits: _Limits) -> None:
         super().__init__(stream)
@@ -210,6 +256,35 @@ def _construct_unsafe(loader: yaml.SafeLoader, node: Node) -> UnsafeText:
     return UnsafeText(loader.construct_scalar(node))
 
 
+def _checked(
+    kind: str, build: Callable[[yaml.SafeLoader, Node], object]
+) -> Callable[[yaml.SafeLoader, Node], object]:
+    """Return ``build`` with an error of ours when the text is not the ``kind`` it looks like."""
+
+    def construct(loader: yaml.SafeLoader, node: Node) -> object:
+        try:
+            value = build(loader, node)
+        except (ValueError, OverflowError, LookupError, AttributeError):
+            msg = f"not {kind} at {_where(node.start_mark)}"
+            raise YamlLoadError(msg) from None
+        if isinstance(value, int) and value.bit_length() > _MAX_INT_BITS:
+            msg = f"a number that is too long at {_where(node.start_mark)}"
+            raise YamlLoadError(msg)
+        return value
+
+    return construct
+
+
+for _name, _kind in (
+    ("bool", "true or false"),
+    ("int", "a valid whole number"),
+    ("float", "a valid number"),
+    ("timestamp", "a valid date"),
+):
+    _LimitedLoader.add_constructor(
+        f"tag:yaml.org,2002:{_name}",
+        _checked(_kind, yaml.SafeLoader.yaml_constructors[f"tag:yaml.org,2002:{_name}"]),
+    )
 _LimitedLoader.add_constructor("!vault", _construct_vault)
 _LimitedLoader.add_constructor("!unsafe", _construct_unsafe)
 _LimitedLoader.add_constructor(None, _construct_undefined)
@@ -289,6 +364,15 @@ _READ_DIFFERENTLY = re.compile(r"[\t\ufeff]|!(?![^\s,\]}])")
 """Tabs, a byte order mark inside the text and a tag that is only ``!``."""
 
 
+def reader_for(text: str) -> type[Any]:
+    """Return the fastest PyYAML loader for ``text``, to read events or nodes only.
+
+    That is libyaml's, except for the halves of characters that JSON may write, which libyaml
+    refuses also where two make a character, and for the character 0.
+    """
+    return TextLoader if UNSTORABLE.search(text) or not yaml.__with_libyaml__ else yaml.CSafeLoader
+
+
 class _Mark(Protocol):
     @property
     def line(self) -> int: ...
@@ -328,7 +412,8 @@ def _check_limits(text: str, limits: _Limits, max_bytes: int) -> None:
         if value <= 0:
             msg = f"{name} must be positive, got {value}"
             raise ValueError(msg)
-    if len(text) > max_bytes or len(text.encode("utf-8")) > max_bytes:
+    # Half a character counts here, and is refused with its position when the text is read.
+    if len(text) > max_bytes or len(text.encode("utf-8", "surrogatepass")) > max_bytes:
         msg = f"document larger than {max_bytes} bytes"
         raise YamlLimitExceeded(msg)
 
@@ -340,7 +425,7 @@ def _load(text: str, limits: _Limits, *, every: bool, loader_class: type[_Limite
     the two are known to read differently goes to PyYAML's reader at once.
     """
     fast = _FAST_LOADERS.get(loader_class)
-    if fast is not None and not _READ_DIFFERENTLY.search(text):
+    if fast is not None and not (_READ_DIFFERENTLY.search(text) or UNSTORABLE.search(text)):
         try:
             return _read(text, limits, every=every, loader_class=fast)
         except YamlLimitExceeded:
@@ -481,9 +566,16 @@ def compose_yaml(
     """
     limits = _Limits(aliases=max_aliases, alias_nodes=max_alias_nodes, depth=max_depth)
     _check_limits(text, limits, max_bytes)
-    loader: _NodeLoader | None = None
+    slow = reader_for(text) is TextLoader
+    return _compose(_TextNodeLoader if slow else _NodeLoader, text, limits)
+
+
+def _compose(
+    loader_class: type[_NodeLoader | _TextNodeLoader], text: str, limits: _Limits
+) -> Node | None:
+    loader: _NodeLoader | _TextNodeLoader | None = None
     try:
-        loader = _NodeLoader(text, limits)
+        loader = loader_class(text, limits)
         node: Node | None = loader.get_single_node()
     except yaml.YAMLError as e:
         raise YamlLoadError(_describe(e)) from None

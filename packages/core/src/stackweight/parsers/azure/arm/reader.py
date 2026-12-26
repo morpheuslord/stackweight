@@ -10,6 +10,7 @@ import bisect
 import re
 from typing import Any, Final
 
+from stackweight.characters import storable
 from stackweight.parsers.azure.limits import MAX_VALUE_DEPTH
 
 __all__ = ["JsonError", "JsonObject", "line_of", "read_json"]
@@ -111,7 +112,7 @@ class _Reader:
             raise self.error("a string has no end")
         self.at = match.end()
         body = match[1] if match[1] is not None else match[2]
-        return _ESCAPE.sub(_unescape, body) if "\\" in body else body
+        return storable(_ESCAPE.sub(_unescape, body)) if "\\" in body else body
 
     def key(self) -> str:
         if self.peek() in ('"', "'"):

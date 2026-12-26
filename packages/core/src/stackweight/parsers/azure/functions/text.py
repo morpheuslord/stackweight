@@ -9,6 +9,7 @@ import re
 from collections.abc import Mapping
 from typing import Any, Final
 
+from stackweight.characters import load_json
 from stackweight.parsers.azure.arm.reader import JsonError, read_json
 from stackweight.parsers.azure.blanks import Blank, EvalError, LimitReached, has_token, key_of
 from stackweight.parsers.azure.evaluator import Evaluator, type_name
@@ -220,7 +221,7 @@ def _like(_ev: Evaluator, args: list[Any]) -> bool:
 
 def _loaded(text: str) -> Any:  # noqa: ANN401
     try:
-        return json.loads(text)
+        return load_json(text)
     except json.JSONDecodeError:  # Azure also takes single quotes and bare names
         return read_json(text)
 
