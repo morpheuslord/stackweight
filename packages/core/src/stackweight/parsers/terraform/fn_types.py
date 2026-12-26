@@ -2,7 +2,7 @@
 
 Converting a mixed list or map follows Terraform's unification for primitives: when strings,
 numbers and bools are mixed, every element becomes a string. ``type`` returns the type name
-as a string (``"string"``, ``"number"``, ``"bool"``, ``"tuple"``, ``"object"``, ``"null"``);
+as a string (``"string"``, ``"number"``, ``"bool"``, ``"tuple"``, ``"set"``, ``"object"``, ``"null"``);
 Terraform's own ``type`` prints a type expression and exists for the console only.
 """
 
@@ -53,7 +53,7 @@ def _tostring(*args: HclValue) -> HclValue:
 @fn("tolist", accepts_inside=True)
 def _tolist(*args: HclValue) -> HclValue:
     arity("tolist", args, 1)
-    return _unify("tolist", as_list("tolist", args[0]))
+    return list(_unify("tolist", as_list("tolist", args[0])))
 
 
 @fn("toset")

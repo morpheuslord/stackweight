@@ -35,6 +35,13 @@ class Assumed:
     reason: str
 
 
+class HclSet(list["HclValue"]):
+    """A Terraform set: its elements in Terraform's order, each once.
+
+    An element has no index. Where a loop asks for a key, it gets the element itself.
+    """
+
+
 class ComputedObject(dict[str, HclValue]):
     """A resource or data source instance whose missing attributes are computed later.
 
@@ -151,7 +158,7 @@ def type_name(value: HclValue) -> str:
     if isinstance(value, str):
         return "string"
     if isinstance(value, list):
-        return "tuple"
+        return "set" if isinstance(value, HclSet) else "tuple"
     if isinstance(value, dict):
         return "object"
     return "unknown"
@@ -197,7 +204,9 @@ def equal(left: HclValue, right: HclValue) -> bool:
         return False
     if isinstance(left, int | float) and isinstance(right, int | float):
         return left == right
-    if type_name(left) != type_name(right):
+    if type_name(left) != type_name(right) or isinstance(left, HclSet) != isinstance(
+        right, HclSet
+    ):
         return False
     return left == right
 

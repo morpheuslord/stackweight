@@ -270,8 +270,9 @@ class Hider:
         return self._noted(value, hide_named(value, name))
 
     def _noted(self, value: Any, hidden: Any) -> Any:  # noqa: ANN401
-        if hidden != value:
-            self.found.update(t for t in _changed(value, hidden) if worth_looking_for(t))
+        if hidden == value:
+            return value  # the same object: a parser's own kind of list stays what it is
+        self.found.update(t for t in _changed(value, hidden) if worth_looking_for(t))
         return hidden
 
     def value(self, value: Any, name: str = "") -> Any:  # noqa: ANN401

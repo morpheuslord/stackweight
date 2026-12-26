@@ -169,6 +169,7 @@ class ModuleEvaluator:
 
     def _variables(self) -> None:
         config, state = self.call.config, self.state
+        converter = TypeConverter(lambda node: self.ev.evaluate_node(node, Scope()))
         if self.call.inputs is None:
             values = resolve_variables(config, state.root, state.options, self.ev, state.hider)
             state.files_parsed.update(
@@ -177,19 +178,17 @@ class ModuleEvaluator:
                 if p.resolve().is_relative_to(state.root)
             )
             state.unknowns.extend(variable_unknown_records(values))
+            types = {b.labels[0]: b.body.get("type") for b in config.blocks if _is_variable(b)}
             for name, attr in values.items():
                 self.var[name] = (
                     Unknown.of(attr.reason or name)
                     if attr.is_unknown
-                    else from_json_value(attr.value)
+                    else _typed_again(from_json_value(attr.value), types[name], converter)
                 )
                 sources = frozenset({attr.source})
                 self.provenance[f"var.{name}"] = Provenance(sources, frozenset({name}))
             return
-        converter = TypeConverter(lambda node: self.ev.evaluate_node(node, Scope()))
-        for block in config.blocks:
-            if block.kind is not BlockKind.VARIABLE:
-                continue
+        for block in filter(_is_variable, config.blocks):
             name = block.labels[0]
             given = self.call.inputs.get(name)
             if given is None and "default" in block.body:
@@ -380,6 +379,21 @@ class ModuleEvaluator:
             if chosen:
                 return chosen
         return [a for _, a in instances]
+
+
+def _typed_again(value: HclValue, type_expr: object, converter: TypeConverter) -> HclValue:
+    """Return a root variable's value with its sets, which JSON does not have.
+
+    A secret number was hidden behind a text by now and stays that.
+    """
+    try:
+        return converter.convert(value, type_expr)
+    except EvalError:
+        return value
+
+
+def _is_variable(block: RawBlock) -> bool:
+    return block.kind is BlockKind.VARIABLE
 
 
 def _rel(path: Path, base: Path) -> str:

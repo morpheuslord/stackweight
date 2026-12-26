@@ -1,6 +1,6 @@
 """Collection functions.
 
-Sets are represented as lists. Terraform orders sets of strings lexically and sets of numbers
+Sets are ``HclSet``, a list whose elements have no index. Terraform orders sets of strings lexically and sets of numbers
 numerically, so set results here are sorted the same way; other sets keep first-seen order.
 Functions that only rearrange their arguments accept collections with unknowns inside: the
 rest of the result, its length and its keys are known.
@@ -18,6 +18,7 @@ from stackweight.parsers.terraform.fnbase import HclFunction, arity, fn
 from stackweight.parsers.terraform.hclvalues import (
     ComputedObject,
     EvalError,
+    HclSet,
     HclValue,
     equal,
     find_unknown,
@@ -63,17 +64,17 @@ def _int(name: str, value: HclValue) -> int:
     return number
 
 
-def set_of(items: list[HclValue]) -> list[HclValue]:
+def set_of(items: list[HclValue]) -> HclSet:
     """Deduplicate ``items`` and order them as Terraform orders a set."""
     seen: dict[str, HclValue] = {}
     for item in items:
         seen.setdefault(json.dumps(to_json_value(item), sort_keys=True), item)
     values = list(seen.values())
     if all(isinstance(v, str) for v in values):
-        return sorted(values, key=str)
+        return HclSet(sorted(values, key=str))
     if all(isinstance(v, int | float) and not isinstance(v, bool) for v in values):
-        return sorted(values, key=to_number)
-    return values
+        return HclSet(sorted(values, key=to_number))
+    return HclSet(values)
 
 
 def _decided(name: str, value: HclValue, *, decides: bool) -> bool | Unknown:
@@ -302,7 +303,8 @@ def _setproduct(*args: HclValue) -> HclValue:
     lists = [as_list("setproduct", a) for a in args]
     if math.prod(len(items) for items in lists) > MAX_PRODUCT_ELEMENTS:
         raise EvalError(f"setproduct: more than {MAX_PRODUCT_ELEMENTS} combinations")
-    return [list(combo) for combo in itertools.product(*lists)]
+    combos = [list(combo) for combo in itertools.product(*lists)]
+    return HclSet(combos) if all(isinstance(items, HclSet) for items in lists) else combos
 
 
 @fn("setsubtract")
