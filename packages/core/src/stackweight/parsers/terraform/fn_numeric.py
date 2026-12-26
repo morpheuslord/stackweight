@@ -91,8 +91,8 @@ def _of_float(value: float) -> int | float:
 @fn("signum")
 def _signum(*args: HclValue) -> HclValue:
     arity("signum", args, 1)
-    number = to_number(args[0])
-    return (number > 0) - (number < 0)
+    value = to_number(args[0])
+    return (value > 0) - (value < 0)
 
 
 FUNCTIONS: list[HclFunction] = [_abs, _ceil, _floor, _log, _max, _min, _parseint, _pow, _signum]

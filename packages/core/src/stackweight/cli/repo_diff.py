@@ -432,18 +432,23 @@ def _life(session: Session, start: Commit, address: str) -> list[tuple[Commit, R
     It is followed through other names, modules and frameworks.
     """
     out: list[tuple[Commit, Resource | None]] = []
-    later: tuple[ParsedStack, Resource] | None = None
+    after: ParsedStack | None = None
+    later: Resource | None = None
     for commit in line(session.store, start.id):
         stack = session.stack(commit)
         found = next((r for r in stack.resources if r.address == address), None)
-        if later is not None and (found is None or found.deployment != later[1].deployment):
-            names = {b: a for a, b in match_stacks(stack, later[0]).pairs.items()}
-            address = names.get(later[1].address, "")
+        if (
+            after is not None
+            and later is not None
+            and (found is None or found.deployment != later.deployment)
+        ):
+            names = {b: a for a, b in match_stacks(stack, after).pairs.items()}
+            address = names.get(later.address, "")
             found = next((r for r in stack.resources if r.address == address), None)
         out.append((commit, found))
         if found is None:
             break
-        later = stack, found
+        after, later = stack, found
     return out
 
 
