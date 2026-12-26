@@ -37,6 +37,8 @@ __all__ = ["Pauses", "Standstill", "standstill"]
 
 _FEW: Final = 12
 """Sums of so many periods are taken one by one, longer ones in growing steps."""
+_WIDER: Final = 0.2
+"""How much longer each of those steps is than the ones before it."""
 _MOMENTS: Final = 10
 """Moments of a period that are looked at."""
 _COUNTED: Final = 20
@@ -307,10 +309,9 @@ def _standstill(
     )
     length = share * period / ends
     varies = min(max(square * period / ends / (length * length) - 1, 0.02), 1.0)
-    # Requests that came during the standstill have all of their work before them, those that
-    # were stopped a part of it.
-    fresh = arriving * share * length * (1 + varies) / 2
-    held = max(frozen - fresh * work, 0.0) / (work * (1 + spread) / 2) + fresh
+    # Whatever shares a CPU evenly is met at every point of its work with the same chance, so what
+    # it has left is that of a renewal process seen at a random moment.
+    held = frozen / (work * (1 + spread) / 2)
     return Standstill(
         min(held / arriving, _smooth(limit, work, use, period)), share, length, varies, chance
     )
@@ -321,8 +322,11 @@ def _carried(
 ) -> tuple[float, float]:
     """Return the chance that a period leaves work to the next, and the average of it."""
     over = left = 0.0
-    k, width = 1.0, 1.0
-    while k < 5000:
+    begin = 0.5  # one term of a sum is as much as half a step to both sides of it
+    while begin < 5000:
+        width = 1.0 if begin < _FEW else begin * _WIDER
+        k = begin + width / 2
+        begin += width
         most = k * allowed
         above, beyond = _above(*_window(arriving, work, spread, k * period), most)
         carried = max(beyond - most * above, 0.0)
@@ -330,8 +334,6 @@ def _carried(
         left += width * carried / k
         if width * carried / k < 1e-4 * left or above < 1e-9:
             break
-        k += width if k < _FEW else (width + max(1.0, k / 4)) / 2
-        width = 1.0 if k < _FEW else max(1.0, k / 4)
     chance = 1 - math.exp(-over)
     return chance, left / chance if chance > 0 else 0.0
 

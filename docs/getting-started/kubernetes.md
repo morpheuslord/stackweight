@@ -443,9 +443,9 @@ stackweight load packages/core/tests/fixtures/stacks/kubernetes/shop --prices aw
 
 ```text
 ...
-Breaks first: kubernetes.kubernetes_deployment.shop/web: memory: the limit of 512 MB is reached at 00:00 for 39 min; 1324% of it is needed and the rest is refused.
+Breaks first: kubernetes.kubernetes_deployment.shop/catalogue: CPU is over capacity from 00:00 for 44 min, needing 137% at the worst. Nothing adds instances.
 ...
-  14:35  BREAKS  kubernetes.kubernetes_deployment.shop/catalogue: CPU is over capacity from 14:35 for 4.5 h, needing 200% at the worst. Nothing adds instances.
+  00:00  BREAKS  kubernetes.kubernetes_deployment.shop/catalogue: CPU is over capacity from 00:00 for 44 min, needing 137% at the worst. Nothing adds instances.
                  try: kubernetes.kubernetes_deployment.shop/catalogue: run 6 instances instead of 2, at the same cost per month: holds
 ...
 ```
@@ -496,7 +496,7 @@ stackweight load packages/core/tests/fixtures/stacks/kubernetes/clouds/overlays/
 Response time in ms, steady load:
 ACTION  LOAD     PER S  IDLE  MEAN   P50   P95  P99
 browse  average     50  27.0  31.1  25.1  68.0  132
-browse  peak       100  27.0  39.7  28.8   105  184
+browse  peak       100  27.0  39.6  28.8   105  184
 
 Limits (2 of 2, the first to be full on top):
 RESOURCE                                         LIMIT  AVERAGE   PEAK  HOLDS UNTIL
@@ -506,12 +506,12 @@ Holds until: the multiple of the average load at which it is full, with every
 instance its scaling may add.
 
 Profile: spike, 1.6 h in steps of 4 s, peak 5x the average at 00:32
-Requests: 693,000, 174,820 failed (25.2%)
-Breaks first: kubernetes.kubernetes_deployment.store/catalog: CPU is over capacity from 00:31 for 33 min, needing 224% at the worst. Nothing adds instances.
+Requests: 693,000, 174,850 failed (25.2%)
+Breaks first: kubernetes.kubernetes_deployment.store/catalog: CPU is over capacity from 00:31 for 33 min, needing 221% at the worst. Nothing adds instances.
 
 ...
 What happens:
-  00:31  BREAKS  kubernetes.kubernetes_deployment.store/catalog: CPU is over capacity from 00:31 for 33 min, needing 224% at the worst. Nothing adds instances.
+  00:31  BREAKS  kubernetes.kubernetes_deployment.store/catalog: CPU is over capacity from 00:31 for 33 min, needing 221% at the worst. Nothing adds instances.
                  try: kubernetes.kubernetes_deployment.store/catalog: run 7 instances instead of 2, 79.24 USD more per month: holds
   00:31  BREAKS  kubernetes.kubernetes_deployment.store/frontend: CPU is over capacity from 00:31 for 4 s, needing 103% at the worst. Scaling reacts 4 s later and a new instance needs another 30 s to serve.
   00:32  BREAKS  browse: up to 100% of requests fail from 00:32 for 32 min.
