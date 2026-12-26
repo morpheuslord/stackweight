@@ -93,6 +93,16 @@
   why: its scale rules, or ten requests a second for each when it has none
   source: https://github.com/MicrosoftDocs/azure-docs/blob/main/articles/container-apps/scale-app.md
   read: 2026-12-26
+- type: azurerm_container_app_job
+  what: executions for events
+  state: named
+  when: event_trigger_config
+  least: event_trigger_config.scale.min_executions
+  most: event_trigger_config.scale.max_executions
+  unit: executions at each look
+  why: a job starts them by its scale rules, but it takes no requests, and it has no price here so far
+  source: https://github.com/hashicorp/terraform-provider-azurerm/blob/main/website/docs/r/container_app_job.html.markdown
+  read: 2026-12-26
 - type: azurerm_mssql_database
   what: vCores
   state: followed

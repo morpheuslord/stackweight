@@ -330,6 +330,12 @@ def _asks(profile: Mapping[str, Any]) -> list[_Rule | str]:
 # Container Apps -----------------------------------------------------------------------------------
 
 
+_OWN_KINDS: Final[Mapping[str, tuple[str, str]]] = {
+    "http": ("requests", "concurrentRequests"),
+    "tcp": ("concurrency", "concurrentConnections"),
+}
+
+
 def _at_once(rule: Mapping[str, Any]) -> float:
     each = number(rule.get("concurrent_requests"))
     return each if each is not None else value_of("containerapps.requests")
@@ -354,13 +360,20 @@ def _triggers(template: Mapping[str, Any]) -> Iterator[Mapping[str, Any]]:
         yield {"kind": "concurrency", "name": "tcp", "value": _at_once(rule)}
     queues = (b for r in listed for b in blocks(r, "azure_queue"))
     for rule in [*blocks(template, "azure_queue_scale_rule"), *queues]:
-        length = number(rule.get("queue_length"))
-        yield {"kind": "queue", "name": "azure-queue", "value": length}
+        # It is KEDA's azure-queue scaler, which counts messages in work too unless told otherwise.
+        details = {"queueLength": rule.get("queue_length"), "queueName": rule.get("queue_name")}
+        yield trigger_metric("azure-queue", details)
     custom = (r for r in listed if "custom_rule_type" in r)
     for rule in [*blocks(template, "custom_scale_rule"), *custom]:
-        details = rule.get("metadata")
+        given = rule.get("metadata")
+        details = given if isinstance(given, Mapping) else {}
         kind = text(rule.get("custom_rule_type")) or "custom"
-        yield trigger_metric(kind, details if isinstance(details, Mapping) else {})
+        if kind in _OWN_KINDS:  # the platform's own rules, written as custom ones
+            name, key = _OWN_KINDS[kind]
+            yield {"kind": name, "name": kind, "value": _at_once({"concurrent_requests":
+                                                                 details.get(key)})}  # fmt: skip
+        else:
+            yield trigger_metric(kind, details)
 
 
 def container_app(address: str, links: Links) -> Scaling | None:

@@ -200,6 +200,18 @@ types:
       replica_timeout_in_seconds: properties.configuration.replicaTimeout
       schedule_trigger_config:
         object: {cron_expression: properties.configuration.scheduleTriggerConfig.cronExpression, parallelism: properties.configuration.scheduleTriggerConfig.parallelism}
+      event_trigger_config:
+        object:
+          parallelism: properties.configuration.eventTriggerConfig.parallelism
+          replica_completion_count: properties.configuration.eventTriggerConfig.replicaCompletionCount
+          scale:
+            object:
+              min_executions: properties.configuration.eventTriggerConfig.scale.minExecutions
+              max_executions: properties.configuration.eventTriggerConfig.scale.maxExecutions
+              polling_interval_in_seconds: properties.configuration.eventTriggerConfig.scale.pollingInterval
+              rules:
+                each: properties.configuration.eventTriggerConfig.scale.rules
+                object: {name: name, custom_rule_type: type, metadata: metadata}
       template:
         object:
           container:

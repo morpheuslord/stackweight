@@ -723,3 +723,81 @@ def test_the_habits_of_a_node_autoscaler() -> None:
     told = {"scale-down-unneeded-time": "2m", "scale-down-utilization-threshold": "0.7"}
     own = _habits({}, None, told)
     assert (own.keeps, own.threshold, own.at_once(40)) == (120, 0.7, 1)
+
+
+# Azure Container Apps -----------------------------------------------------------------------------
+
+_APP = """
+resource "azurerm_container_app" "work" {
+  name          = "work"
+  revision_mode = "Single"
+  template {
+    max_replicas = 9
+    container {
+      name   = "work"
+      image  = "work:1"
+      cpu    = 0.5
+      memory = "1Gi"
+    }
+    %s
+  }
+}
+"""
+_CUSTOM = """custom_scale_rule {
+      name             = "q"
+      custom_rule_type = "%s"
+      metadata         = { %s }
+    }"""
+_BUILT_IN = """azure_queue_scale_rule {
+      name         = "q"
+      queue_name   = "jobs"
+      queue_length = 20
+      authentication {
+        secret_name       = "s"
+        trigger_parameter = "connection"
+      }
+    }"""
+
+
+@pytest.mark.parametrize(
+    ("rule", "metric", "target"),
+    [
+        (_BUILT_IN, "backlog", 20),
+        (_CUSTOM % ("azure-queue", 'queueName = "jobs", queueLength = "20"'), "backlog", 20),
+        (_CUSTOM % ("azure-queue", 'queueLength = "20", queueLengthStrategy = "visibleonly"'),
+         "queue", 20),
+        (_CUSTOM % ("azure-servicebus", 'queueName = "jobs"'), "backlog", 5),
+        (_CUSTOM % ("aws-sqs-queue", 'queueLength = "7", scaleOnInFlight = "false"'), "queue", 7),
+        (_CUSTOM % ("rabbitmq", 'mode = "MessageRate", value = "30"'), "requests", 30),
+        (_CUSTOM % ("http", 'concurrentRequests = "40"'), "requests", 40),
+        (_CUSTOM % ("tcp", 'concurrentConnections = "60"'), "concurrency", 60),
+        (_CUSTOM % ("tcp", ""), "concurrency", 10),
+    ],
+)  # fmt: skip
+def test_the_rules_of_a_container_app_count_as_keda_does(
+    tmp_path: Path, rule: str, metric: str, target: float
+) -> None:
+    """``queueLengthStrategy`` is ``all`` unless set: pkg/scalers/azure_queue_scaler.go."""
+    found = read_scaling(tmp_path, {"terraform": _APP % rule}, "azurerm_container_app")
+    assert (found.metric, found.target, found.unread) == (metric, target, ())
+
+
+def test_a_queue_rule_in_a_template_counts_the_same(tmp_path: Path) -> None:
+    text = """
+resource work 'Microsoft.App/containerApps@2024-03-01' = {
+  name: 'work'
+  location: 'westeurope'
+  properties: { template: {
+    containers: [
+      { name: 'work', image: 'work:1', resources: { cpu: json('0.5'), memory: '1Gi' } }
+    ]
+    scale: {
+      maxReplicas: 9
+      rules: [ { name: 'q', azureQueue: { queueName: 'jobs', queueLength: 20 } } ]
+    }
+  } }
+}
+"""
+    found = read_scaling(tmp_path / "bicep", {"bicep": text}, "azurerm_container_app")
+    same = read_scaling(tmp_path / "tf", {"terraform": _APP % _BUILT_IN}, "azurerm_container_app")
+    assert (found.metric, found.target) == (same.metric, same.target) == ("backlog", 20)
