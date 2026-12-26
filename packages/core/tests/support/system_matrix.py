@@ -45,8 +45,6 @@ from support.shape_simulator import Counted, Places, Program, World
 
 _LIMIT: Final = 0.15
 KNOWN: Final[dict[str, str]] = {
-    "event loops with rare heavy requests, 60% full": "waits in order behind work this uneven on "
-    "several CPUs are shorter than the approximation says",
     "scaled group, quick metric": "three more instances than played; not explained yet",
     "queue, batches of 10, 85%": "a worker takes ten messages at once; the definition can't say so",
     "queue, workers follow its length": "two runs differ by 45% here; the rest is not explained",

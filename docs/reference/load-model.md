@@ -58,6 +58,16 @@ Coffman, Muntz and Trotter (1970) for one CPU, carried over to several and to ot
 `order: in_order` changes a group to first come, first served, which fits a program with one
 event loop.
 
+Served in order, work of very different sizes waits less on several CPUs than the formula above says.
+While a heavy request runs on one of four CPUs, the quick ones still have three. Everybody waits only
+when several heavy requests run at the same moment. So the work is split into quick and heavy requests,
+and the chances of every number of waiting requests are worked out together with the number of CPUs
+that heavy ones hold (the M/H2/c queue, solved with Neuts' matrix-geometric method, 1981). The average,
+the square and the cube of the wait come from it. For work that varies less than an exponential time
+the result is made shorter: with a short line by the time until the first of the CPUs is free, with
+a long one by `(1 + Cs²) / 2`. With one CPU the whole distribution is that of Pollaczek and Khinchine.
+Beyond 12 CPUs the gain is taken to be that of 12.
+
 ### A CPU limit
 
 A container with a limit of half a CPU is not half as fast. Linux lets it run at full speed, on as

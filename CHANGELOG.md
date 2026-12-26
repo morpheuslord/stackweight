@@ -286,6 +286,9 @@ came before it are summed up in its entry.
 
 ### Fixed
 
+- Quick requests in a line for several CPUs (`order: in_order`) no longer wait as if every rare heavy
+  request held all of them. With one request in a hundred that takes fifty times as long, on four CPUs
+  at 60%, the wait was 70% too long. Medians and high percentiles behind such work follow too.
 - Burstable databases (T3, T4g, Aurora too) and EKS nodes pay for the CPU time a load takes above their
   baseline, as machines do. A `db.t4g.medium` that uses one of its two vCPUs is $32.85 a month more
   in Mumbai. The T8i and T9g families are known.
