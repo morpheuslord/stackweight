@@ -84,6 +84,8 @@ Terraform code is read closer to what Terraform itself makes of it:
 
 - A comparison no longer calls a server changed when only the order of its disk blocks, or of the keys in a JSON
   text such as a policy, is another one.
+- When the first Terraform deployment of a system moves to another framework, a comparison no longer takes the
+  resources of the next one for those that were there before.
 
 ## [1.0.2] - 2026-12-26
 

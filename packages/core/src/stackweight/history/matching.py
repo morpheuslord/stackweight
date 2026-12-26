@@ -21,6 +21,7 @@ from stackweight.providers import canonical_type
 
 __all__ = ["Matching", "local_address", "match_stacks"]
 
+_FRAMEWORKS: Final = frozenset({"ansible", "cloudformation", "cdk", "arm", "bicep", "kubernetes"})
 _MOST_PAIRS: Final = 40_000
 """Pairs of one type compared by likeness; beyond this only equal ones are paired."""
 _LIKE_ENOUGH: Final = 0.6
@@ -49,6 +50,18 @@ def local_address(address: str) -> str:
     """Return an address without the root or deployment in front of it."""
     head, mark, rest = address.partition(":")
     return rest if mark and "[" not in head and "#" not in head else address
+
+
+def _homes(stack: ParsedStack) -> dict[str, str]:
+    """Return the deployment of each resource; a system of one leaves it out."""
+    only = stack.deployments[0].name if len(stack.deployments) == 1 else None
+    return {r.address: home for r in stack.resources if (home := r.deployment or only) is not None}
+
+
+def _own_address(address: str) -> str:
+    """Return an address as it is when its deployment stands alone, without the framework."""
+    head, mark, rest = address.partition(".")
+    return local_address(rest if mark and head in _FRAMEWORKS else address)
 
 
 def _unique(
@@ -210,9 +223,34 @@ def match_stacks(before: ParsedStack, after: ParsedStack) -> Matching:
                 pairs[a] = b
                 del old[a], new[b]
 
-    take([(a, a) for a, r in old.items() if a in new and _kind(new[a]) == _kind(r)])
+    homes = _homes(before), _homes(after)
+    both = {*homes[0].values()} & {*homes[1].values()}
+
+    def apart(a: str, b: str) -> bool:
+        """Whether two resources are in two deployments that both versions have.
+
+        The first deployment of a framework has no name in its addresses. When that is another
+        one now, the same address means another resource.
+        """
+        one, two = homes[0].get(a), homes[1].get(b)
+        return one != two and one in both and two in both
+
+    def here(side: int, name: str) -> dict[str, Resource]:
+        left = (old, new)[side]
+        return {a: r for a, r in left.items() if homes[side].get(a) == name}
+
+    take(
+        [
+            (a, a)
+            for a, r in old.items()
+            if a in new and _kind(new[a]) == _kind(r) and not apart(a, a)
+        ]
+    )
     if old and new:
-        take(list(_index_groups(old, new)))
+        for name in sorted(both):
+            mine = here(0, name), here(1, name)
+            take(_unique(*mine, lambda r: (_kind(r), _own_address(r.address))))
+        take([(a, b) for a, b in _index_groups(old, new) if not apart(a, b)])
         take(_unique(old, new, lambda r: (_kind(r), local_address(r.address))))
         take(_unique(old, new, _cloud_key))
         take(_unique(old, new, _tag_key))
