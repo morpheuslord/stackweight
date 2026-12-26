@@ -32,6 +32,7 @@ const HANDS: Record<string, string> = {
   round_robin: "each instance in turn",
   least_requests: "the instance with the fewest requests",
   two_choices: "the better of two instances",
+  two_draws: "the better of two draws, which may be the same instance",
   hash: "always the same instance for a client",
 };
 
