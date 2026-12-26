@@ -51,6 +51,9 @@ Terraform code is read closer to what Terraform itself makes of it:
 - CloudFormation: Bot Control and account takeover prevention of a web ACL, the automatic deployments of an App
   Runner service, and MSK Connect connectors that scale by themselves were not priced.
 - SAM: a function that its condition leaves out no longer makes the definition of a shared API unknown.
+- ARM and Bicep: a SKU, disk type or machine size in another letter case (`premium_LRS`, `standard`,
+  `Standard_D2S_v5`), which Azure takes, is priced like Azure's own spelling. A disk was priced as
+  another kind, and the charges of a load balancer, a cluster's tier or a storage account were left out.
 
 ## [1.0.2] - 2026-12-26
 
