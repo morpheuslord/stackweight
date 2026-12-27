@@ -179,8 +179,7 @@ class Delayed(NamedTuple):
         """Return the transform of the mixture."""
         chance, mean, none = self.chance, self.mean_if_waiting, 1 - self.chance
         if self.shape is not None and mean > 0:
-            waiting: Transform = self.shape
-            return lambda s: none + chance * waiting(s * mean)
+            return _sometimes(self.shape, chance, mean)
         if self.spread == 1.0 or mean <= 0:
             return lambda s: none + chance / (1 + s * mean)
         waited = Gamma(mean, self.spread * mean * mean).transform()
@@ -580,3 +579,9 @@ def slowest(parts: Sequence[Part]) -> Part:
     square = width * width * math.fsum((2 * n + 1) * (1.0 - w) for n, w in enumerate(within))
     longer = max(first + mean - least, 0.0)
     return Sum((Fixed(least), Gamma(longer, max(square - mean * mean, 0.0))))
+
+
+def _sometimes(shape: Transform, chance: float, mean: float) -> Transform:
+    """Return the transform of a time ``mean`` times as long as ``shape``'s, by chance, or else 0."""
+    return lambda s: 1 - chance + chance * shape(s * mean)
+

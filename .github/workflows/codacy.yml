@@ -67,7 +67,8 @@ jobs:
           scan || { echo "::warning::$TOOL failed, trying once more in 30 seconds"; sleep 30; scan; }
       # The CLI can write several runs even for one tool, and code scanning takes one run per
       # category, so the runs are merged: rules by id, results with ruleIndex dropped (it points
-      # into a run's own rule list, which no longer holds once the lists are merged).
+      # into a run's own rule list, which no longer holds once the lists are merged). GitHub works out
+      # the fingerprints; Codacy's own differ, and each brings a warning.
       - name: Merge the runs into one
         id: found
         run: |
