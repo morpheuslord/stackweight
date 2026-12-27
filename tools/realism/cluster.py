@@ -531,7 +531,7 @@ class Result:
         simulated: The simulator with loads and autoscalers of its own, before the run.
         replayed: The simulator with the very requests of each run.
         predicted: What Stackweight says before the run.
-        costs: The CPU time of a request in each run, idle work included.
+        costs: The CPU time of a request in each run.
         afterwards: What Stackweight says with that cost.
         disturbed: What else went on.
     """
@@ -747,7 +747,7 @@ def measure(case: Case, cluster: Cluster, options: argparse.Namespace, watch: Wa
                  sample.failed / max(len(sample.took) + sample.failed, 1),
                  max(s.mean for s in found), found)
         )  # fmt: skip
-        same = _cost_within(sample, use, [at for at, *_ in pods.seen[1:]]) or cost
+        same = _cost_within(sample, use, pods, idle / 2) or cost
         due = sorted([*sample.started, *sample.failed_at])
         result.costs.append(same)
         result.replayed.append(
@@ -762,11 +762,14 @@ def measure(case: Case, cluster: Cluster, options: argparse.Namespace, watch: Wa
     return result
 
 
-def _cost_within(sample: Sample, use: Use, changes: Sequence[float]) -> float:
+def _cost_within(sample: Sample, use: Use, pods: Pods, idle: float) -> float:
     """Return the CPU milliseconds of a request during a run; 0 when nothing can be said.
 
-    What pods use to start is left out, with some seconds around each change.
+    What pods use to start is left out, with some seconds around each change, and so are the
+    ``idle`` milliseconds that each of them uses in a second without a request.
     """
+    changes = [at for at, *_ in pods.seen[1:]]
+    ready = [(at, float(count)) for at, _, count in pods.seen]
     ends = sorted(sample.begun + at + ms / 1000
                   for at, ms in zip(sample.started, sample.took, strict=True))  # fmt: skip
     used = finished = 0.0
@@ -774,6 +777,7 @@ def _cost_within(sample: Sample, use: Use, changes: Sequence[float]) -> float:
         if begin < sample.begun + 5 or any(abs(at - begin) < 6 for at in changes):
             continue
         used += math.fsum(max(ms - before.get(uid, 0.0), 0.0) for uid, ms in after.items())
+        used -= idle * _at(ready, begin) * (end - begin)
         finished += bisect.bisect_left(ends, end) - bisect.bisect_left(ends, begin)
     return used / finished if finished else 0.0
 
