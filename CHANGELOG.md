@@ -356,6 +356,8 @@ simulation of every request gives, and brings the result to pull requests and al
 
 ### Added
 
+- A page of benchmarks in the documentation: how the tests were done, with their code, and what they gave
+  before and after the work on 1.0.2.
 - Scaling through time follows everything a group has. Several rules at once, each with its own metric, period
   and delay: the one that asks for most adds, and instances go only when none needs them. How fast a group may
   change, as the `behavior` of a HorizontalPodAutoscaler says it, worked out as its controller does. Bounds

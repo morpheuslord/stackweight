@@ -582,6 +582,5 @@ def slowest(parts: Sequence[Part]) -> Part:
 
 
 def _sometimes(shape: Transform, chance: float, mean: float) -> Transform:
-    """Return the transform of a time ``mean`` times as long as ``shape``'s, by chance, or else 0."""
+    """Return the transform of ``mean`` times ``shape``'s time, by chance, and of 0 otherwise."""
     return lambda s: 1 - chance + chance * shape(s * mean)
-

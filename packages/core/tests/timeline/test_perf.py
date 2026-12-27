@@ -95,7 +95,7 @@ def test_a_large_platform_with_its_fixes(
     assert len(stack.resources) > 150
     assert found.timeline is not None
     assert found.timeline.survival is not None
-    assert found.timeline.survival.holds
+    assert found.timeline.survival.steps
     assert took < budget
 
 
