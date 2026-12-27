@@ -115,4 +115,5 @@ from the code becomes an unknown with a reason, never a guess and never zero.
   [Python API](reference/python-api.md)
 - [Server configuration](reference/server-configuration.md)
 - [Architecture](architecture.md) and [security model](security-model.md)
+- [Benchmarks](benchmarks/index.md): how close the costs and the load results come, and where they are off
 - [Contributing](project/contributing.md)

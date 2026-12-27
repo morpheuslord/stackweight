@@ -95,7 +95,9 @@ nav:
       - Contributing to the catalog: catalog/CONTRIBUTING-CATALOG.md
       - Coverage: catalog/coverage.md
   - Benchmarks:
-      - Sources: benchmarks/SOURCES.md
+      - How close it comes: benchmarks/index.md
+      - Every combination: benchmarks/matrices.md
+      - Sources of the capacity figures: benchmarks/SOURCES.md
   - Concepts:
       - Architecture: architecture.md
       - Load definitions: definitions.md

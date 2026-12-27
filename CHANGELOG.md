@@ -9,6 +9,11 @@ came before it are summed up in its entry.
 
 ## [Unreleased]
 
+### Added
+
+- Benchmarks in the docs: how the costs and the load results are tested, what came out before and after the work on
+  this release, all 406 named combinations with their result, and where the results are still off.
+
 ### Fixed
 
 - `stackweight compare` said "Nothing differs between these two versions." when the only difference was a
