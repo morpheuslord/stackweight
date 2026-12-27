@@ -57,3 +57,36 @@ def test_work_in_parts_is_held_up_as_long_as_was_played(
     assert action.mean_ms[-1] == pytest.approx(mean, rel=0.1)
     # Parts that follow soon meet the same crowd, but the model takes a new one for each.
     assert action.p95_ms[-1] == pytest.approx(slowest, rel=0.15 if wait > 100 else 0.18)
+
+
+DATABASE = """
+provider "aws" { region = "ap-south-1" }
+resource "aws_instance" "db" {
+  ami           = "ami-1"
+  instance_type = "m6i.large"
+}
+"""
+
+
+@pytest.mark.parametrize("places", [None, 40])
+def test_the_wait_behind_a_container_is_not_cut_to_its_own(
+    tmp_path: Path, places: int | None
+) -> None:
+    """2.4 requests a second need half a second of two CPUs each, after 10 ms in a container."""
+    web: dict[str, object] = {"target": WEB}
+    if places is not None:
+        web["concurrency"] = places
+    steps = [{"do": "compute", "time": "10ms"},
+             {"do": "compute", "time": "500ms", "to": "aws_instance.db"}]  # fmt: skip
+    text = {
+        "version": 1,
+        "drivers": {"rate": {"kind": "rate", "value": 2.4, "every": "second"}},
+        "actions": {"go": {"rate": "drivers.rate", "request": {"at": WEB, "steps": steps}}},
+        "runtime": [web],
+        "load_profile": {"kind": "steady", "duration": "1h", "step": "1m"},
+    }
+    stack = read(write(tmp_path, {"app.yaml": POD, "main.tf": DATABASE}))
+    timeline = evaluate(stack, yaml.safe_dump(text)).timeline
+    assert timeline is not None
+    # Two servers at 60%: a time of 500 / (1 - 0.6 ** 2) for exponential work.
+    assert timeline.actions[0].mean_ms[-1] == pytest.approx(10 + 781, rel=0.06)

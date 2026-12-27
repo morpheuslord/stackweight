@@ -1795,8 +1795,10 @@ class System:
                         2 * spread - self.arrival_scv,
                         min((finished * cpu_ms + rest_ms) / speed, 0.99),
                     )  # fmt: skip
-                    queued = min(queued, found.delay * 1000)
-            at_cpu = cpu_ms + self._share_wait(cpu, cpu_ms, behind, queued, here, places * count)
+            own_wait = self._share_wait(cpu, cpu_ms, behind, queued, here, places * count)
+            if found is not None:  # what waits at the services behind is no part of it
+                own_wait = min(own_wait, found.delay * 1000)
+            at_cpu = cpu_ms + own_wait
             busy.stretch = max(0.0, at_cpu / each - 1) if finished > 0 else 0.0
             busy.use = min(1.0, (finished * cpu_ms + rest_ms) / speed) if speed > 0 else 1.0
             busy.chance = 0.0
