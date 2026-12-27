@@ -38,7 +38,11 @@ def refused(result: Result) -> str:
     [
         ("--usage", b"aws_lb.api: 5", "aws_lb.api: must map usage keys"),
         ("--usage", b"aws_lb.api: {bytes_per_month: 1" + b"0" * 400 + b"}", "is too large"),
-        ("--usage", b"aws_lb.api: {bytes_per_month: '9" + b"9" * 400 + b" GiB'}", "is too large"),
+        (
+            "--usage",
+            b"aws_lb.api: {bytes_per_month: '9" + b"9" * 400 + b" GiB'}",
+            "a finite",
+        ),
         ("--usage", "aws_lb.api: {}".encode("utf-16"), "it is not UTF-8 text"),
         ("--adjustments", b"month_hours: many", "month_hours: "),
         ("--adjustments", b"discount_pct: {awz: 10}", "discount_pct: awz is not one of aws, "),

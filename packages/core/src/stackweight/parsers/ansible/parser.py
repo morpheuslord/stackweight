@@ -17,6 +17,7 @@ import os
 import re
 from collections import ChainMap
 from collections.abc import Callable, Iterable, Iterator, Mapping
+from contextlib import suppress
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from pathlib import Path
@@ -219,14 +220,12 @@ class _Run:
         inside = [task for use in uses for task in use.role.tasks]
         ctx.shown = [*uses, *self._imported([*inside, *play.tasks], set())]
         plain = _Around(when=tuple(play.when), tags=play.tags)
-        try:
+        with suppress(_Ended):
             self._tasks(ctx, sections["pre_tasks"], plain)
             for use in uses:
                 self._role(ctx, use, replace(plain, module_defaults=play.module_defaults))
             self._tasks(ctx, sections["tasks"], plain)
             self._tasks(ctx, sections["post_tasks"], plain)
-        except _Ended:
-            return
 
     def _imported(self, tasks: Iterable[Task], seen: set[str]) -> Iterator[RoleUse]:
         """Yield the roles that tasks import, whose variables the whole play sees."""

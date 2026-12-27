@@ -62,10 +62,13 @@ def _finite_non_negative(value: float) -> float:
 
 
 def _no_switch(value: object) -> object:
-    """Refuse ``true`` and ``on``, which would count as 1."""
+    """Refuse ``true`` and ``on``, which would count as 1, and numbers without an end."""
     if isinstance(value, bool):
         msg = f"give a number, got {str(value).lower()}"
         raise ValueError(msg)  # a validator reports a ValueError
+    if isinstance(value, str) and value.lstrip("+-").lower() in (".inf", ".nan"):
+        msg = f"must be a finite number of zero or more, got {value}"
+        raise ValueError(msg)
     return value
 
 

@@ -142,7 +142,7 @@ def _depths(inventory: Inventory) -> dict[str, int]:
         nxt: list[str] = []
         for group in frontier:
             for child in inventory.groups[group].children if group in inventory.groups else ():
-                if depth[group] < MAX_GROUP_DEPTH and depth.get(child, 0) <= depth[group]:
+                if depth.get(child, 0) <= depth[group] < MAX_GROUP_DEPTH:
                     depth[child] = depth[group] + 1
                     nxt.append(child)
         frontier = nxt
