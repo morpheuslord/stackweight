@@ -14,6 +14,7 @@ components:
     skip_without_usage: true
     when: "!(has(attrs.capabilities) && attrs.capabilities.exists(c, c.name == 'EnableServerless'))"
     filters_checked: 2026-12-25
+    without_allowance: "!((has(attrs.free_tier_enabled) && attrs.free_tier_enabled) || (has(attrs.enable_free_tier) && attrs.enable_free_tier))"
     price:
       service: Azure Cosmos DB
       filters:
@@ -37,6 +38,7 @@ components:
     quantity: "usage.stored_bytes / unit_bytes * (has(attrs.geo_location) ? size(attrs.geo_location) : 1)"
     usage_keys: [stored_bytes]
     filters_checked: 2026-12-25
+    without_allowance: "!((has(attrs.free_tier_enabled) && attrs.free_tier_enabled) || (has(attrs.enable_free_tier) && attrs.enable_free_tier))"
     price:
       service: Azure Cosmos DB
       filters:

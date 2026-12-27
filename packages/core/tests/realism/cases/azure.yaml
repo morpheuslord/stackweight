@@ -401,6 +401,33 @@
   adjustments: {month_hours: 744}
   expect: {total: '0'}
 
+- id: cosmos-free-tier-one-of-two
+  source: https://learn.microsoft.com/en-us/azure/cosmos-db/free-tier
+  read: '2026-12-26'
+  says: 'the free tier is for one account: what it leaves over pays nothing for a second one, whose 100 GB
+    and 900 RU/s for 31 days cost $78.57 as in the estimate below'
+  stack:
+    azurerm_cosmosdb_account.a:
+      offer_type: Standard
+      geo_location:
+      - {location: West US}
+      free_tier_enabled: true
+    azurerm_cosmosdb_sql_container.c0:
+      account_name: {ref: azurerm_cosmosdb_account.a}
+      throughput: 400
+    azurerm_cosmosdb_account.b:
+      offer_type: Standard
+      geo_location:
+      - {location: West US}
+    azurerm_cosmosdb_sql_container.c1:
+      account_name: {ref: azurerm_cosmosdb_account.b}
+      throughput: 900
+  usage:
+    azurerm_cosmosdb_account.a: {stored_bytes: 10737418240}
+    azurerm_cosmosdb_account.b: {stored_bytes: 107374182400}
+  adjustments: {month_hours: 744}
+  expect: {total: '78.57'}
+
 - id: cosmos-proactive-estimate
   source: https://learn.microsoft.com/en-us/azure/cosmos-db/understand-your-bill
   read: '2026-12-24'

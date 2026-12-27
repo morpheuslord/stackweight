@@ -39,6 +39,11 @@
   via: [account_name, cosmosdb_account_id]
   target: azurerm_cosmosdb_account
   value: "((has(attrs.multiple_write_locations_enabled) && attrs.multiple_write_locations_enabled) || (has(attrs.enable_multiple_write_locations) && attrs.enable_multiple_write_locations))"
+- type: azurerm_cosmosdb_sql_database
+  attribute: account_free_tier
+  via: [account_name, cosmosdb_account_id]
+  target: azurerm_cosmosdb_account
+  value: "(has(attrs.free_tier_enabled) && attrs.free_tier_enabled) || (has(attrs.enable_free_tier) && attrs.enable_free_tier)"
 - type: azurerm_cosmosdb_sql_container
   attribute: account_regions
   via: [account_name, cosmosdb_account_id]
@@ -49,6 +54,11 @@
   via: [account_name, cosmosdb_account_id]
   target: azurerm_cosmosdb_account
   value: "((has(attrs.multiple_write_locations_enabled) && attrs.multiple_write_locations_enabled) || (has(attrs.enable_multiple_write_locations) && attrs.enable_multiple_write_locations))"
+- type: azurerm_cosmosdb_sql_container
+  attribute: account_free_tier
+  via: [account_name, cosmosdb_account_id]
+  target: azurerm_cosmosdb_account
+  value: "(has(attrs.free_tier_enabled) && attrs.free_tier_enabled) || (has(attrs.enable_free_tier) && attrs.enable_free_tier)"
 - type: azurerm_cosmosdb_mongo_database
   attribute: account_regions
   via: [account_name, cosmosdb_account_id]
@@ -59,6 +69,11 @@
   via: [account_name, cosmosdb_account_id]
   target: azurerm_cosmosdb_account
   value: "((has(attrs.multiple_write_locations_enabled) && attrs.multiple_write_locations_enabled) || (has(attrs.enable_multiple_write_locations) && attrs.enable_multiple_write_locations))"
+- type: azurerm_cosmosdb_mongo_database
+  attribute: account_free_tier
+  via: [account_name, cosmosdb_account_id]
+  target: azurerm_cosmosdb_account
+  value: "(has(attrs.free_tier_enabled) && attrs.free_tier_enabled) || (has(attrs.enable_free_tier) && attrs.enable_free_tier)"
 - type: azurerm_cosmosdb_mongo_collection
   attribute: account_regions
   via: [account_name, cosmosdb_account_id]
@@ -69,6 +84,11 @@
   via: [account_name, cosmosdb_account_id]
   target: azurerm_cosmosdb_account
   value: "((has(attrs.multiple_write_locations_enabled) && attrs.multiple_write_locations_enabled) || (has(attrs.enable_multiple_write_locations) && attrs.enable_multiple_write_locations))"
+- type: azurerm_cosmosdb_mongo_collection
+  attribute: account_free_tier
+  via: [account_name, cosmosdb_account_id]
+  target: azurerm_cosmosdb_account
+  value: "(has(attrs.free_tier_enabled) && attrs.free_tier_enabled) || (has(attrs.enable_free_tier) && attrs.enable_free_tier)"
 - type: azurerm_cosmosdb_cassandra_keyspace
   attribute: account_regions
   via: [account_name, cosmosdb_account_id]
@@ -79,6 +99,11 @@
   via: [account_name, cosmosdb_account_id]
   target: azurerm_cosmosdb_account
   value: "((has(attrs.multiple_write_locations_enabled) && attrs.multiple_write_locations_enabled) || (has(attrs.enable_multiple_write_locations) && attrs.enable_multiple_write_locations))"
+- type: azurerm_cosmosdb_cassandra_keyspace
+  attribute: account_free_tier
+  via: [account_name, cosmosdb_account_id]
+  target: azurerm_cosmosdb_account
+  value: "(has(attrs.free_tier_enabled) && attrs.free_tier_enabled) || (has(attrs.enable_free_tier) && attrs.enable_free_tier)"
 - type: azurerm_cosmosdb_cassandra_table
   attribute: account_regions
   via: [account_name, cosmosdb_account_id]
@@ -89,6 +114,11 @@
   via: [account_name, cosmosdb_account_id]
   target: azurerm_cosmosdb_account
   value: "((has(attrs.multiple_write_locations_enabled) && attrs.multiple_write_locations_enabled) || (has(attrs.enable_multiple_write_locations) && attrs.enable_multiple_write_locations))"
+- type: azurerm_cosmosdb_cassandra_table
+  attribute: account_free_tier
+  via: [account_name, cosmosdb_account_id]
+  target: azurerm_cosmosdb_account
+  value: "(has(attrs.free_tier_enabled) && attrs.free_tier_enabled) || (has(attrs.enable_free_tier) && attrs.enable_free_tier)"
 - type: azurerm_cosmosdb_gremlin_database
   attribute: account_regions
   via: [account_name, cosmosdb_account_id]
@@ -99,6 +129,11 @@
   via: [account_name, cosmosdb_account_id]
   target: azurerm_cosmosdb_account
   value: "((has(attrs.multiple_write_locations_enabled) && attrs.multiple_write_locations_enabled) || (has(attrs.enable_multiple_write_locations) && attrs.enable_multiple_write_locations))"
+- type: azurerm_cosmosdb_gremlin_database
+  attribute: account_free_tier
+  via: [account_name, cosmosdb_account_id]
+  target: azurerm_cosmosdb_account
+  value: "(has(attrs.free_tier_enabled) && attrs.free_tier_enabled) || (has(attrs.enable_free_tier) && attrs.enable_free_tier)"
 - type: azurerm_cosmosdb_gremlin_graph
   attribute: account_regions
   via: [account_name, cosmosdb_account_id]
@@ -109,6 +144,11 @@
   via: [account_name, cosmosdb_account_id]
   target: azurerm_cosmosdb_account
   value: "((has(attrs.multiple_write_locations_enabled) && attrs.multiple_write_locations_enabled) || (has(attrs.enable_multiple_write_locations) && attrs.enable_multiple_write_locations))"
+- type: azurerm_cosmosdb_gremlin_graph
+  attribute: account_free_tier
+  via: [account_name, cosmosdb_account_id]
+  target: azurerm_cosmosdb_account
+  value: "(has(attrs.free_tier_enabled) && attrs.free_tier_enabled) || (has(attrs.enable_free_tier) && attrs.enable_free_tier)"
 - type: azurerm_cosmosdb_table
   attribute: account_regions
   via: [account_name, cosmosdb_account_id]
@@ -119,6 +159,11 @@
   via: [account_name, cosmosdb_account_id]
   target: azurerm_cosmosdb_account
   value: "((has(attrs.multiple_write_locations_enabled) && attrs.multiple_write_locations_enabled) || (has(attrs.enable_multiple_write_locations) && attrs.enable_multiple_write_locations))"
+- type: azurerm_cosmosdb_table
+  attribute: account_free_tier
+  via: [account_name, cosmosdb_account_id]
+  target: azurerm_cosmosdb_account
+  value: "(has(attrs.free_tier_enabled) && attrs.free_tier_enabled) || (has(attrs.enable_free_tier) && attrs.enable_free_tier)"
 - type: azurerm_linux_function_app
   attribute: plan_size
   via: [service_plan_id]

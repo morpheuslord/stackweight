@@ -250,14 +250,8 @@ Loads over time and the distribution of requests, found by playing thousands of 
   prices fetch azure` now takes along: fetch the prices again.
 - RDS: a disk that has grown by itself by the priced month counts with its new size in the free backup storage
   of the region. The size in the code was used, so backups cost too much.
-
-### Security
-
-- More secrets are hidden in what a scan holds: ARM and Bicep variables and entries of CloudFormation maps whose
-  name says what they are, a password in an address that starts with an encoded sign such as `%24`, and the
-  whole of a password with `&` or `,` in a connection string.
-- A Terraform file of a few lines, whose locals hold each other many times over, no longer takes hours to look
-  through for secrets.
+- Azure Cosmos DB: the free tier covers only the account it is switched on for. In a stack with a second account, it
+  also paid for that account's throughput and storage.
 - Ansible: files of `group_vars` win over the group variables of the inventory itself, those next to the
   playbook over those next to the inventory, and `group_vars` next to a playbook in a folder are read.
 - Ansible: roles and includes run as Ansible runs them. A role runs again for other parameters; a loop on
@@ -323,6 +317,16 @@ Loads over time and the distribution of requests, found by playing thousands of 
   of its machine size. It was priced as a disk of 4 GB.
 - ARM and Bicep: the system disk of a machine or scale set that is kept on the host (`diffDiskSettings`) costs
   nothing. It was priced as a managed disk.
+
+### Security
+
+- Terraform: a password of four words or more that a file holds and the code trims, as in
+  `trimspace(file("password.txt"))`, is hidden like other secrets read from a file.
+- More secrets are hidden in what a scan holds: ARM and Bicep variables and entries of CloudFormation maps whose
+  name says what they are, a password in an address that starts with an encoded sign such as `%24`, and the
+  whole of a password with `&` or `,` in a connection string.
+- A Terraform file of a few lines, whose locals hold each other many times over, no longer takes hours to look
+  through for secrets.
 
 ## [1.0.2] - 2026-12-26
 

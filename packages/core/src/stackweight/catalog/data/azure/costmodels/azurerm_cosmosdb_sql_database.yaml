@@ -11,6 +11,7 @@ components:
     quantity: "month_hours * attrs.throughput / 100.0 * (has(attrs.account_regions) ? attrs.account_regions : 1)"
     when: "has(attrs.throughput)"
     filters_checked: 2026-12-25
+    without_allowance: "has(attrs.account_free_tier) && !attrs.account_free_tier"
     price:
       service: Azure Cosmos DB
       filters:
@@ -23,6 +24,7 @@ components:
     usage_keys: [provisioned_ru_per_s]
     when: "has(attrs.autoscale_settings)"
     filters_checked: 2026-12-25
+    without_allowance: "has(attrs.account_free_tier) && !attrs.account_free_tier"
     price:
       service: Azure Cosmos DB
       filters:
