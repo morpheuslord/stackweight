@@ -50,6 +50,8 @@ def main() -> int:
     parser.add_argument("--keep", type=Path, help="a folder for what was counted")
     parser.add_argument("--play-only", action="store_true", help="count, don't compare")
     given = parser.parse_args()
+    if given.keep:
+        given.keep.mkdir(parents=True, exist_ok=True)
     rows: list[tuple[str, list[str]]] = []
     with multiprocessing.Pool(given.processes) as pool:
         for kind in given.shapes.split(","):
