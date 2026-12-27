@@ -192,8 +192,7 @@ def _lookup(*args: object, **_kwargs: object) -> UnknownValue:
 class _ValueGenerator(NativeCodeGenerator):
     """Generates templates that give their constants as they are: ``{{ [1, 2] }}`` is a list."""
 
-    @staticmethod
-    def _output_const_repr(group: Iterable[Any]) -> str:
+    def _output_const_repr(self, group: Iterable[Any]) -> str:
         held = [value for value in group if value is not None]
         return repr(held[0] if len(held) == 1 else "".join(map(str, held)))
 
