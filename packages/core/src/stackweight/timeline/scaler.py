@@ -678,7 +678,7 @@ class Scaler:
         Who joins at that very moment does not count yet, as nobody has seen it.
         """
         joined = [x for x in self._launching if x[0] < now - _SMALL]
-        ready = self.ready + sum([n for _, _, n in joined])
+        ready = self.ready + sum(n for _, _, n in joined)
         # Before the first instance serves, what waits is counted as if one had it.
         counted = min(self.wanted, 1.0)
         if self.ready > 0:

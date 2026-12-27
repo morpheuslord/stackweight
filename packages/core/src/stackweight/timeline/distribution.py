@@ -178,8 +178,9 @@ class Delayed(NamedTuple):
     def transform(self) -> Transform | None:
         """Return the transform of the mixture."""
         chance, mean, none = self.chance, self.mean_if_waiting, 1 - self.chance
-        if (shape := self.shape) is not None and mean > 0:
-            return lambda s: none + chance * shape(s * mean)
+        if self.shape is not None and mean > 0:
+            waiting: Transform = self.shape
+            return lambda s: none + chance * waiting(s * mean)
         if self.spread == 1.0 or mean <= 0:
             return lambda s: none + chance / (1 + s * mean)
         waited = Gamma(mean, self.spread * mean * mean).transform()

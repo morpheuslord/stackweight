@@ -986,7 +986,7 @@ class _Simulation:
 
     def _arriving(self, p: int, offered: Sequence[float]) -> float:
         """Return the events a second that a pool handles or works on."""
-        return sum([offered[i] for i in self.works_on[p]])
+        return sum(offered[i] for i in self.works_on[p])
 
     def _cut_off(self, outcome: Outcome, step: float) -> None:
         """Fail the requests that take longer than an instance waits for them when it leaves.

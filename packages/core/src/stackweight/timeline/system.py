@@ -1443,7 +1443,7 @@ class System:
 
     def _at_once(self, users: Sequence[int], flow: Sequence[float]) -> int:
         """Return how many requests come at the same moment, on average over the requests."""
-        if all([self.alone[a] for a in users]):
+        if all(self.alone[a] for a in users):
             return 1
         total = sum(flow[a] for a in users)
         if total <= 0:

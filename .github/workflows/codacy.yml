@@ -74,7 +74,7 @@ jobs:
           if [ -s results.sarif ] && [ "$(jq '.runs | length' results.sarif)" -gt 0 ]; then
             jq '.runs as $all | .runs = [$all[0]
                   | .tool.driver.rules = ([$all[].tool.driver.rules[]?] | unique_by(.id))
-                  | .results = [$all[].results[]? | del(.ruleIndex)]]' results.sarif > merged.sarif
+                  | .results = [$all[].results[]? | del(.ruleIndex, .partialFingerprints)]]' results.sarif > merged.sarif
             mv merged.sarif results.sarif
             echo "runs=$(jq '.runs | length' results.sarif) results=$(jq '.runs[0].results | length' results.sarif)"
             echo "results=$(jq '.runs[0].results | length' results.sarif)" >> "$GITHUB_OUTPUT"
