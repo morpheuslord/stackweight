@@ -317,6 +317,7 @@ Loads over time and the distribution of requests, found by playing thousands of 
   of its machine size. It was priced as a disk of 4 GB.
 - ARM and Bicep: the system disk of a machine or scale set that is kept on the host (`diffDiskSettings`) costs
   nothing. It was priced as a managed disk.
+- YAML: a tag with escaped bytes that are no text, such as `!!%c0`, is an error with its line; it ended the scan.
 
 ### Security
 

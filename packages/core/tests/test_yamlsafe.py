@@ -12,6 +12,7 @@ from yaml.nodes import MappingNode
 
 from stackweight.errors import StackweightError
 from stackweight.models.values import Unknown, first_unknown
+from stackweight.parsers.kubernetes.documents import read_documents
 from stackweight.yamlsafe import (
     MAX_YAML_ALIAS_NODES,
     MAX_YAML_ALIASES,
@@ -437,3 +438,10 @@ def test_values_of_every_kind_are_still_read() -> None:
     assert load_yaml(text) == [
         date(2026, 2, 28), 31, 3, 15, 1000, 90, 0.5, "1e3", ".inf", True, 7, 1.0,
     ]  # fmt: skip
+
+
+@pytest.mark.parametrize("text", ['!!%c0%a022: "a"', "a: !<%ff> b", "!e%fe 1"])
+def test_a_tag_with_bytes_that_are_no_text_is_an_error(text: str) -> None:
+    with pytest.raises(YamlLoadError):
+        load_yaml(text)
+    assert [d.problem is not None for d in read_documents(text)] == [True]

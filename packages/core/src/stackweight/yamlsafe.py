@@ -464,17 +464,20 @@ _FAST_LOADERS: dict[type[_LimitedLoader], type[_FastLoader]] = (
 )
 
 
-_READ_DIFFERENTLY = re.compile(r"[\t\ufeff]|!(?![^\s,\]}])")
-"""Tabs, a byte order mark inside the text and a tag that is only ``!``."""
+_BYTE_IN_TAG = re.compile(r"%[89a-fA-F][0-9a-fA-F]")
+"""A byte past ASCII as a tag may write it, which libyaml takes without looking at it."""
+_READ_DIFFERENTLY = re.compile(rf"[\t\ufeff]|!(?![^\s,\]}}])|{_BYTE_IN_TAG.pattern}")
+"""Tabs, a byte order mark inside the text, a tag that is only ``!`` and a byte in a tag."""
 
 
 def reader_for(text: str) -> type[Any]:
     """Return the fastest PyYAML loader for ``text``, to read events or nodes only.
 
     That is libyaml's, except for the halves of characters that JSON may write, which libyaml
-    refuses also where two make a character, and for the character 0.
+    refuses also where two make a character, for the character 0 and for bytes in a tag.
     """
-    return TextLoader if UNSTORABLE.search(text) or not yaml.__with_libyaml__ else yaml.CSafeLoader
+    slow = UNSTORABLE.search(text) or _BYTE_IN_TAG.search(text) or not yaml.__with_libyaml__
+    return TextLoader if slow else yaml.CSafeLoader
 
 
 class _Mark(Protocol):
