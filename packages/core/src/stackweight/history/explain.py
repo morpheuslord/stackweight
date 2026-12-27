@@ -517,6 +517,7 @@ class _Explainer:
         resources = self._resources(first, last, writer.on)
         deployments = self._deployments(first, last)
         scene = self._scene(first, last, writer.fixes, users)
+        differ, renamed = sum(r.status != "same" for r in resources), self.both.matching.renamed
         return Change(
             before=_side(first, self.old.stack),
             after=_side(last, self.new.stack),
@@ -537,11 +538,11 @@ class _Explainer:
             ),
             match=Move(
                 matched=len(self.both.matching.pairs),
-                renamed=self.both.matching.renamed,
+                renamed=renamed,
                 only_before=len(self.both.matching.removed),
                 only_after=len(self.both.matching.added),
             ),
-            summary=_summary(writer.steps, scene, deployments, lost, unknown),
+            summary=_summary(writer.steps, scene, deployments, lost, unknown, differ, renamed),
             lost_price=lost,
             not_known=unknown,
             missing_prices=self._missing_prices(first, last),
@@ -810,8 +811,14 @@ def _summary(
     deployments: list[DeploymentChange],
     lost: Sequence[str],
     unknown: Sequence[str],
+    differ: int,
+    renamed: int,
 ) -> str:
-    """Return a few sentences: the largest rise and saving, and what the system holds now."""
+    """Return a few sentences: the largest rise and saving, and what the system holds now.
+
+    ``differ`` counts the resources that are not the same. Those that cost nothing and change
+    nothing else have no step. ``renamed`` counts those that only have another address.
+    """
     out = [
         f"{d.name} is written in {FRAMEWORK_NAMES[d.framework_after]} now, "
         f"not in {FRAMEWORK_NAMES[d.framework_before]}."
@@ -820,7 +827,14 @@ def _summary(
         and d.framework_after is not None
         and d.framework_before != d.framework_after
     ]
-    if not steps and not unknown:
+    quiet = not steps and not unknown
+    if quiet and differ:
+        what = "1 resource differs" if differ == 1 else f"{differ} resources differ"
+        out.append(f"{what}, at the same price.")
+    elif quiet and renamed and not out:
+        what = "1 resource" if renamed == 1 else f"{renamed} resources"
+        return f"Nothing differs but the address of {what}."
+    elif quiet:
         return " ".join([*out, "Nothing else differs." if out else _NOTHING])
     code = [s for s in steps if s.kind in ("add", "remove", "change") and s.usd]
     pool = [s for s in code or [s for s in steps if s.usd] if not s.lost_price]
@@ -840,7 +854,7 @@ def _summary(
         moved = rises or savings or lost
         so = "the difference leaves out" if moved else "nobody can say"
         out.append(f"{few(unknown)} {what}, so {so} what that costs.")
-    elif not rises and not savings and not lost:
+    elif not rises and not savings and not lost and not quiet:
         out.append("The price is the same.")
     first = [s for s in steps if s.kind == "priced" and s.usd]
     if first:

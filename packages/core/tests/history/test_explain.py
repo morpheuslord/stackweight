@@ -5,6 +5,7 @@ from decimal import Decimal
 from pathlib import Path
 
 import pytest
+from support.estimating import resource
 from support.history import (
     assert_adds_up,
     changed,
@@ -39,6 +40,15 @@ def test_identical_versions_give_no_steps() -> None:
     assert change.delta_usd == 0
     assert change.scenes[0].fixes == []
     assert change.summary == "Nothing differs between these two versions."
+
+
+def test_several_new_resources_that_cost_nothing_are_a_difference() -> None:
+    free = [resource(f"aws_iam_role.{name}", attrs={}) for name in ("one", "two")]
+    more = shop().model_copy(update={"resources": [*shop().resources, *free]})
+    change = explain(version(shop(), shop_load()), version(more, shop_load()))
+    assert [r.status for r in change.resources] == ["added", "added"]
+    assert change.delta_usd == 0
+    assert change.summary.startswith("2 resources differ, at the same price.")
 
 
 def test_the_totals_are_those_of_the_evaluator() -> None:
