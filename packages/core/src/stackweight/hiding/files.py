@@ -17,6 +17,8 @@ from stackweight.yamlsafe import YamlLoadError, load_yaml, load_yaml_all
 __all__ = ["holds_secret", "secrets_of_files"]
 
 _TOKEN: Final = re.compile(r"(?=\S*\d)(?=\S*[A-Za-z])[\w+/=~!@#$%^&*-]{8,}")
+_PHRASE: Final = re.compile(r"(?=.{20})[A-Za-z]+(?:[-_ ][A-Za-z]+){3,}")
+"""A password made of words, as password managers offer it: all that a file holds."""
 _WRITTEN: Final = re.compile(
     r"""([A-Za-z_][\w.-]{0,120})["']?\s{0,8}[:=]\s{0,8}(?:"([^"\n]*)"|'([^'\n]*)')"""
 )
@@ -55,7 +57,12 @@ def _of_file(text: str) -> set[str]:
 
 def secrets_of_files(texts: Iterable[str]) -> frozenset[str]:
     """Return the texts to hide wherever they turn up, from the files the code read."""
-    return frozenset(s for text in texts for s in _of_file(text) if worth_looking_for(s))
+    return frozenset(
+        s
+        for text in texts
+        for s in _of_file(text)
+        if worth_looking_for(s) or (s == text.strip() and _PHRASE.fullmatch(s))
+    )
 
 
 def _is_written_out(name: str, value: str) -> bool:

@@ -68,7 +68,7 @@ and the server all do this, for every format:
 | Resources that hold a secret | The values of Kubernetes Secrets, `SecureString` parameters, Key Vault, Secrets Manager and Secret Manager secrets |
 | Secrets inside a longer text | The login in an address, `Password=` in a connection string, `--password` in a command, private keys, and the tokens of AWS, GitHub, GitLab, Slack, Stripe and others |
 | Scripts | `user_data`, `custom_data` and startup scripts become `(script hidden: 12 lines)` |
-| Files read with `file()` | Secret values in JSON and YAML; any other text whole |
+| Files read with `file()` | Secret values in JSON and YAML; any other text whole, also when the code trims it or puts it in another text |
 | Ansible | Files and values encrypted with Ansible Vault are never read. Tasks with `no_log` keep no environment |
 | Copies | A secret found in one place is hidden everywhere else in the result, warnings and reasons included. One of under 8 characters, or of plain words such as `change-me`, is hidden only where it is marked, since looking for it would hide ordinary text |
 

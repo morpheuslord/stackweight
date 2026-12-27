@@ -14,7 +14,7 @@ from typing import Any, Final
 from urllib.parse import quote
 
 from stackweight.hiding.names import is_secret_name
-from stackweight.hiding.values import HIDDEN, Hider, hide_message, worth_looking_for
+from stackweight.hiding.values import HIDDEN, Hider, hide_message
 from stackweight.models.parsed_stack import ParsedStack
 from stackweight.models.resource import Placement, Resource
 from stackweight.models.values import AttrValue
@@ -124,7 +124,8 @@ def without_secrets(stack: ParsedStack, found: Iterable[str] = ()) -> ParsedStac
 
     Args:
         stack: The parsed stack.
-        found: Secrets the parser met that may be anywhere in it, such as the text of a file.
+        found: Secrets the parser met that may be anywhere in it, such as the text of a file,
+            each worth looking for.
     """
     hider = Hider()
     resources = [_hidden_resource(r, hider) for r in stack.resources]
@@ -138,7 +139,7 @@ def without_secrets(stack: ParsedStack, found: Iterable[str] = ()) -> ParsedStac
     ]
     # A text that is part of an address names something; it is no secret.
     addresses = "\n".join(r.address for r in stack.resources)
-    known = {s for s in (*hider.found, *found) if worth_looking_for(s) and s not in addresses}
+    known = {s for s in (*hider.found, *found) if s not in addresses}
     copies = _Copies(known)
     if known:
         resources = [_swept_resource(r, copies) for r in resources]

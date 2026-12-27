@@ -184,3 +184,29 @@ def test_what_the_code_marks_sensitive_is_hidden_and_the_rest_is_read(tmp_path: 
     tags = attributes["tags"].value
     assert isinstance(tags, dict)
     assert tags["Has"] is True
+
+
+def test_a_password_of_words_is_hidden_when_a_file_holds_nothing_else(tmp_path: Path) -> None:
+    stack = _parsed(
+        tmp_path,
+        {
+            "main.tf": """
+                resource "aws_lambda_function" "api" {
+                  function_name = "api"
+                  environment {
+                    variables = {
+                      A = file("${path.module}/word.txt")
+                      B = trimspace(file("${path.module}/word.txt"))
+                      C = "login ${trimspace(file("${path.module}/word.txt"))}"
+                      D = trimspace(file("${path.module}/name.txt"))
+                    }
+                  }
+                }
+            """,
+            "word.txt": "correct-horse-battery-staple\n",
+            "name.txt": "orders-production\n",
+        },
+    )
+    text = stack.model_dump_json()
+    assert "correct-horse" not in text
+    assert "orders-production" in text
