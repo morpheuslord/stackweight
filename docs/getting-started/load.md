@@ -485,7 +485,7 @@ After the same two tables comes this:
 ```text
 Profile: spike, 1.8 h in steps of 4 s, peak 5x the average at 00:32
 Requests: 983,500, 21,146 failed (2.2%)
-Breaks first: aws_autoscaling_group.api: CPU is over capacity from 00:31 for 6 min, needing 204% at the worst. It was at its minimum of 2 when the load rose. Scaling reacts 4 min later and a new instance needs another 2 min to serve.
+Breaks first: aws_autoscaling_group.api: CPU is over capacity from 00:31 for 5.6 min, needing 204% at the worst. It was at its minimum of 2 when the load rose. Scaling reacts 3.5 min later and a new instance needs another 2 min to serve.
 
 Over time (averages of requests, the worst of the rest):
 TIME   PER S  SERVED  FAILED  P95 MS  FULLEST LIMIT                     USE  aws_instance.worker[0] WAIT  aws_autoscaling_group.api INSTANCES
@@ -494,11 +494,11 @@ TIME   PER S  SERVED  FAILED  P95 MS  FULLEST LIMIT                     USE  aws
 00:17  61.11   61.11    0.0%     118  aws_autoscaling_group.api CPU   27.1%                          1 s                                    2
 00:26  152.1   132.9   25.9%  10,000  aws_autoscaling_group.api CPU  204.3%                          4 s                                    2
 00:34  305.6   278.3   25.9%  10,000  aws_autoscaling_group.api CPU  204.3%                         45 s                                    4
-00:43  305.6   303.7    0.0%     221  aws_autoscaling_group.api CPU   67.7%                        2 min                                    6
+00:43  305.6   303.7    0.0%     221  aws_autoscaling_group.api CPU   67.7%                      1.9 min                                    6
 00:51  305.6   303.7    0.0%     151  aws_db_instance.main CPU        63.9%                        3 min                                    6
-01:00  305.6   303.7    0.0%     151  aws_db_instance.main CPU        63.9%                        4 min                                    6
-01:08  236.7     238    0.0%     151  aws_db_instance.main CPU        63.9%                        5 min                                    6
-01:17  61.14   66.69    0.0%     118  aws_autoscaling_group.api CPU   27.1%                        4 min                                    6
+01:00  305.6   303.7    0.0%     151  aws_db_instance.main CPU        63.9%                      4.2 min                                    6
+01:08  236.7     238    0.0%     151  aws_db_instance.main CPU        63.9%                      5.1 min                                    6
+01:17  61.14   66.69    0.0%     118  aws_autoscaling_group.api CPU   27.1%                      3.9 min                                    6
 01:25  61.11   61.11    0.0%     118  aws_autoscaling_group.api CPU   27.1%                          1 s                                    2
 01:34  61.11   61.11    0.0%     118  aws_autoscaling_group.api CPU   27.1%                          1 s                                    2
 01:43  61.11   61.11    0.0%     118  aws_autoscaling_group.api CPU   27.1%                          1 s                                    2
@@ -512,12 +512,12 @@ TIME   RESOURCE                   COUNT                       WHY               
 
 What happens:
   00:31  SLOWS   place_order: 95% of requests take up to 10,000 ms from 00:31 for 11 min, over the goal of 500 ms (1 other action too).
-  00:31  BREAKS  aws_autoscaling_group.api: CPU is over capacity from 00:31 for 6 min, needing 204% at the worst. It was at its minimum of 2 when the load rose. Scaling reacts 4 min later and a new instance needs another 2 min to serve.
+  00:31  BREAKS  aws_autoscaling_group.api: CPU is over capacity from 00:31 for 5.6 min, needing 204% at the worst. It was at its minimum of 2 when the load rose. Scaling reacts 3.5 min later and a new instance needs another 2 min to serve.
                  try: aws_autoscaling_group.api: keep at least 5 instances ready before the rise (a scheduled action), 221.18 USD more per month: holds
   00:32  SLOWS   aws_instance.worker[0]: every worker is taken from 00:32 for 36 min; the work needs 115% of them.
                  try: aws_instance.worker[0]: run 2 instances instead of 1, 62.78 USD more per month: holds
-  00:32  BREAKS  place_order: up to 26% of requests fail from 00:32 for 5 min (1 other action too).
-  01:15  SLOWS   aws_instance.worker[0]: work waits up to 5 min in the queue from 01:15, over the goal of 5 min.
+  00:32  BREAKS  place_order: up to 26% of requests fail from 00:32 for 4.9 min (1 other action too).
+  01:15  SLOWS   aws_instance.worker[0]: work waits up to 5.1 min in the queue from 01:15, over the goal of 5 min.
                  try: aws_instance.worker[0]: run 2 instances instead of 1, 62.78 USD more per month: holds
 
 What holds together, 283.96 USD more per month:

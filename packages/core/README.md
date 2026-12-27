@@ -99,7 +99,7 @@ It prints response times, every limit, and this, shortened here:
 
 ```text
 Requests: 983,500, 21,146 failed (2.2%)
-Breaks first: aws_autoscaling_group.api: CPU is over capacity from 00:31 for 6 min, needing 204% at the worst. It was at its minimum of 2 when the load rose. Scaling reacts 4 min later and a new instance needs another 2 min to serve.
+Breaks first: aws_autoscaling_group.api: CPU is over capacity from 00:31 for 5.6 min, needing 204% at the worst. It was at its minimum of 2 when the load rose. Scaling reacts 3.5 min later and a new instance needs another 2 min to serve.
 
 What holds together, 283.96 USD more per month:
   1. aws_instance.worker[0]: run 2 instances instead of 1, 62.78 USD more per month

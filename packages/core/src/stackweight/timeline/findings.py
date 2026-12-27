@@ -96,6 +96,8 @@ def span(seconds: float) -> str:
     """Write a length of time in words."""
     if seconds < 90:
         return f"{max(1, round(seconds))} s"
+    if seconds < 600:
+        return f"{round(seconds / 60, 1):g} min"
     if seconds < 5400:
         return f"{round(seconds / 60)} min"
     return f"{seconds / 3600:.1f} h"
@@ -422,9 +424,11 @@ class Reader:
         pool = self.model.pools[f.pool or 0]
         label = pool.label
         if f.kind == "queue_age":
+            goal = self.model.goals.queue_age
+            waits = span(f.worst) if span(f.worst) != span(goal) else f"a little over {span(goal)}"
             return (
-                f"{label}: work waits up to {span(f.worst)} in the queue from {when}, over the "
-                f"goal of {span(self.model.goals.queue_age)}."
+                f"{label}: work waits up to {waits} in the queue from {when}, over the goal of "
+                f"{span(goal)}."
             )
         if f.kind == "too_many_connections":
             target = next(iter(pool.connections))

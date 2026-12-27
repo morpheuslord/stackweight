@@ -227,7 +227,7 @@ stackweight load infra --env prod --prices aws.jsonl.gz --definitions load.yaml 
 ...
 Profile: spike, 1.8 h in steps of 5 s, peak 5x the average at 00:35
 Requests: 1,208,300, 50,300 failed (4.2%)
-Breaks first: aws_autoscaling_group.web: CPU is over capacity from 00:33 for 10 min, needing 156% at the worst. It was at its minimum of 2 when the load rose. Scaling reacts 3 min later and a new instance needs another 2 min to serve.
+Breaks first: aws_autoscaling_group.web: CPU is over capacity from 00:33 for 9.8 min, needing 156% at the worst. It was at its minimum of 2 when the load rose. Scaling reacts 2.5 min later and a new instance needs another 2 min to serve.
 
 Over time (averages of requests, the worst of the rest):
 TIME   PER S  SERVED  FAILED  P95 MS  FULLEST LIMIT                     USE  aws_autoscaling_group.web INSTANCES
@@ -255,7 +255,7 @@ TIME   RESOURCE                   COUNT             WHY                  USD PER
 01:25  aws_autoscaling_group.web  6 to 2 instances  CPU 12.9% under 50%         -0.43
 
 What happens:
-  00:33  BREAKS  aws_autoscaling_group.web: CPU is over capacity from 00:33 for 10 min, needing 156% at the worst. It was at its minimum of 2 when the load rose. Scaling reacts 3 min later and a new instance needs another 2 min to serve.
+  00:33  BREAKS  aws_autoscaling_group.web: CPU is over capacity from 00:33 for 9.8 min, needing 156% at the worst. It was at its minimum of 2 when the load rose. Scaling reacts 2.5 min later and a new instance needs another 2 min to serve.
                  try: aws_autoscaling_group.web: keep at least 4 instances ready before the rise (a scheduled action), 157.63 USD more per month: holds
   00:34  BREAKS  view_page: up to 36% of requests fail from 00:34 for 11 min.
 
@@ -404,7 +404,7 @@ kubernetes.kubernetes_deployment.shop/web      5  3 to 20 pods  CPU over 60%
 
 Profile: spike, 1.8 h in steps of 4 s, peak 5x the average at 00:32
 Requests: 1,170,800, 21,854 failed (1.9%)
-Breaks first: kubernetes.kubernetes_deployment.shop/web: CPU is over capacity from 00:30 for 6 min, needing 208% at the worst. Scaling reacts 10 s later and a new instance needs another 30 s to serve.
+Breaks first: kubernetes.kubernetes_deployment.shop/web: CPU is over capacity from 00:30 for 6.1 min, needing 208% at the worst. Scaling reacts 10 s later and a new instance needs another 30 s to serve.
 ...
 What scales, and when:
 TIME   RESOURCE                                     COUNT                    WHY                          USD PER HOUR
@@ -420,11 +420,11 @@ TIME   RESOURCE                                     COUNT                    WHY
 01:18  kubernetes.kubernetes_deployment.shop/web    20 to 19 pods            CPU 13.9% under 60%
 ...
 What happens:
-  00:30  BREAKS  kubernetes.kubernetes_deployment.shop/web: CPU is over capacity from 00:30 for 6 min, needing 208% at the worst. Scaling reacts 10 s later and a new instance needs another 30 s to serve.
+  00:30  BREAKS  kubernetes.kubernetes_deployment.shop/web: CPU is over capacity from 00:30 for 6.1 min, needing 208% at the worst. Scaling reacts 10 s later and a new instance needs another 30 s to serve.
                  try: kubernetes.kubernetes_deployment.shop/web: let it grow to 21 pods, and kubernetes.kubernetes_cluster.cluster#nodes to 7 nodes, at the same cost per month: does not hold
                  try: kubernetes.kubernetes_deployment.shop/web: let it grow to 21 instances, at the same cost per month: does not hold
                  try: kubernetes.kubernetes_deployment.shop/web: keep at least 15 instances ready before the rise (a scheduled action), 251.33 USD more per month: holds
-  00:32  BREAKS  view_page: up to 52% of requests fail from 00:32 for 6 min.
+  00:32  BREAKS  view_page: up to 52% of requests fail from 00:32 for 5.8 min.
   00:35  RISK    kubernetes.kubernetes_deployment.shop/web: at its maximum of 20 instances from 00:35 for 37 min, still above its scaling target.
   00:35  RISK    kubernetes.kubernetes_cluster.cluster#nodes: at its maximum of 6 nodes, and from 00:35 for 43 min the pods need up to 7, so some wait.
 ...

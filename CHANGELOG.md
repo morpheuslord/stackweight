@@ -11,6 +11,10 @@ came before it are summed up in its entry.
 
 ### Fixed
 
+- `stackweight compare` said "Nothing differs between these two versions." when the only difference was a
+  resource that costs nothing, such as a schedule for scaling. It says how many resources differ.
+- Times under ten minutes keep their first decimal in messages, so "Scaling reacts 2.5 min later" agrees with the
+  table, and a wait just over a goal no longer reads as the goal itself.
 - When a zone is lost and a group starts new instances in the others, the tables, the maps and "What scales, and
   when" say so at that moment. They showed the instances as gone until the zone worked again.
 - "1 instances" and "1 ratio" are gone from the text of `stackweight load`.

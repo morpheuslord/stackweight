@@ -11,7 +11,7 @@ from support.modelled import model_from
 from timeline.conftest import Evaluate
 from timeline.test_scaling_over_time import GROUP, SITE, played
 
-from stackweight.timeline.findings import find_problems, instances
+from stackweight.timeline.findings import find_problems, instances, span
 from stackweight.timeline.fixes import try_fixes
 from stackweight.timeline.model import LoadModel
 from stackweight.timeline.profiles import Curve
@@ -121,4 +121,11 @@ def test_a_higher_maximum_also_counts_in_the_plans(evaluate: Evaluate) -> None:
 def test_one_instance_is_no_instances() -> None:
     assert [instances(n) for n in (1, 2, 2.5, 1000)] == [
         "1 instance", "2 instances", "2.5 instances", "1,000 instances",
+    ]  # fmt: skip
+
+
+def test_short_times_keep_their_halves() -> None:
+    told = [span(s) for s in (0.2, 89, 90, 150, 300, 330, 590, 660, 7200)]
+    assert told == [
+        "1 s", "89 s", "1.5 min", "2.5 min", "5 min", "5.5 min", "9.8 min", "11 min", "2.0 h",
     ]  # fmt: skip

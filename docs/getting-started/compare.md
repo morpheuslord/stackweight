@@ -60,6 +60,9 @@ With a part that has no price: photos, shop-primary, api-1, api-2, api-3, resize
 
 ## How to read it
 
+`34% full` is at the peak, with every instance that the scaling of a part may add. `stackweight load` shows the
+same peak with the instances that are there by then, which is more, and calls it `PEAK`.
+
 Each line is one cause. Stackweight applies the edits one at a time and prices the whole system
 again after each, so the lines always add up to the difference exactly. That also shows what nobody
 edited: the third server takes a third of the replies from the other two, so they send out less.
