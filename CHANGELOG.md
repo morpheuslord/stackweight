@@ -318,6 +318,8 @@ Loads over time and the distribution of requests, found by playing thousands of 
 - ARM and Bicep: the system disk of a machine or scale set that is kept on the host (`diffDiskSettings`) costs
   nothing. It was priced as a managed disk.
 - YAML: a tag with escaped bytes that are no text, such as `!!%c0`, is an error with its line; it ended the scan.
+- Ansible: a setting whose lists double with every variable is unknown at the limit on every machine. On a fast one it got
+  a made-up value, and could take gigabytes of memory.
 
 ### Security
 

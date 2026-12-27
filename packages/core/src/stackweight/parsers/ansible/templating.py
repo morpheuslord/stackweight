@@ -35,6 +35,7 @@ from stackweight.parsers.ansible.sandbox import (
     MAX_RANGE,
     MAX_RENDER_CHARS,
     OMIT,
+    RenderTooLarge,
     SandboxEnvironment,
     TaskResult,
     TemplateBlocked,
@@ -264,6 +265,7 @@ class _Scope(Mapping[str, Any]):
 
     def _render_text(self, source: str) -> Rendered:
         try:
+            self.env.tick()
             template, native = self.templar.compile(source)
             context = template.new_context(self, shared=True)
             if native:
@@ -275,6 +277,8 @@ class _Scope(Mapping[str, Any]):
         except UnknownUsed as exc:
             return exc.unknown
         except TemplateBlocked as exc:
+            if self.stack and isinstance(exc, RenderTooLarge):
+                raise  # or a list that doubles would start again from one unknown value
             return Unknown.of(str(exc))
         except SecurityError as exc:
             return Unknown.of(f"template blocked: {exc}")
@@ -342,7 +346,7 @@ def _from_native(value: object, depth: int = 0, seen: Iterator[int] | None = Non
     seen = itertools.count(1) if seen is None else seen
     if next(seen) > MAX_VALUES:
         msg = f"template blocked: more than {MAX_VALUES} values in lists and mappings"
-        raise TemplateBlocked(msg)
+        raise RenderTooLarge(msg)
     if isinstance(value, UnknownValue):
         return value.unknown
     if isinstance(value, Undefined):

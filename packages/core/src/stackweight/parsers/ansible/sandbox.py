@@ -67,6 +67,10 @@ class TemplateBlocked(Exception):
     """A render broke a sandbox limit; the message starts ``template blocked``."""
 
 
+class RenderTooLarge(TemplateBlocked):
+    """A render took all of its time or room: what it was read for ends with it."""
+
+
 class MissingValue(StrictUndefined):
     """An undefined name: ``default`` replaces it, any other use makes the value unknown."""
 
@@ -251,7 +255,7 @@ class SandboxEnvironment(ImmutableSandboxedEnvironment):
         """End the render when its time budget is spent."""
         if time.monotonic() > self.deadline:
             msg = "template blocked: render took longer than the time budget"
-            raise TemplateBlocked(msg)
+            raise RenderTooLarge(msg)
 
     def _range(self, *args: int) -> range:
         self.tick()
