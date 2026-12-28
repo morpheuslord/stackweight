@@ -318,3 +318,9 @@ def test_a_resource_named_after_itself_is_read(tmp_path: Path) -> None:
     stack = timed(tmp_path, "main.bicep")
     assert len(stack.resources) == 1
     assert "its name depends on itself" in reasons(stack)
+
+
+def test_a_file_that_ends_in_the_word_resource_is_told(tmp_path: Path) -> None:
+    text = "resource a 'Microsoft.Storage/storageAccounts@2023-01-01' = {\n  name: 'a'\n  resource"
+    write(tmp_path, {"main.bicep": text})
+    assert timed(tmp_path, "main.bicep").warnings

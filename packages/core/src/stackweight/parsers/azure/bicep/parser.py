@@ -643,8 +643,8 @@ class _Parser:  # pylint: disable=too-many-public-methods  # one per rule of the
     def starts_resource(self) -> bool:
         if not self.is_word("resource"):
             return False
-        first, second = self.tokens[self.at + 1 : self.at + 3]
-        return first.kind == "word" and second.kind == "string"
+        kinds = [token.kind for token in self.tokens[self.at + 1 : self.at + 3]]
+        return kinds == ["word", "string"]  # shorter where the file ends
 
     def property(self) -> Property:
         key: str | Node
