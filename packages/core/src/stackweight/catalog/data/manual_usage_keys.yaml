@@ -331,3 +331,5 @@
   description: Bytes of images converted to another format each month.
 - key: managed_consents
   description: Average number of active and draft consents over the month.
+- key: uptime_hours_per_month
+  description: Hours the machine is switched on each month.

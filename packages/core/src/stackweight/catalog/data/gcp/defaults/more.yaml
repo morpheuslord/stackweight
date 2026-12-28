@@ -236,3 +236,34 @@
   value: n1-standard-1
   source: default
   reference: https://cloud.google.com/dataflow/pricing
+- type: google_vertex_ai_deployment_resource_pool
+  attribute: dedicated_resources.machine_spec.machine_type
+  value: n1-standard-2
+  source: assumed
+  reason: the code names no machine type; n1-standard-2, the default of online prediction, assumed
+  reference: https://cloud.google.com/products/gemini-enterprise-agent-platform/pricing
+- type: google_colab_notebook_execution
+  attribute: custom_environment_spec.machine_spec.machine_type
+  value: e2-standard-4
+  source: assumed
+  reason: the run takes its machine from a runtime template or the default; e2-standard-4 assumed
+  reference: https://cloud.google.com/colab/pricing
+- type: google_colab_runtime
+  attribute: machine_spec.machine_type
+  value: e2-standard-4
+  source: assumed
+  reason: the machine type is set in a runtime template that is not in the code; e2-standard-4 assumed
+  reference: https://cloud.google.com/colab/pricing
+- type: google_workstations_workstation
+  attribute: host.gce_instance.machine_type
+  value: e2-standard-4
+  source: assumed
+  reason: the configuration of the workstation names no machine type; e2-standard-4 assumed
+  reference: https://registry.terraform.io/providers/hashicorp/google/latest/docs/resources/workstations_workstation_config
+- type: google_workstations_workstation_config
+  attribute: host.gce_instance.machine_type
+  value: e2-standard-4
+  source: assumed
+  reason: the code names no machine type; e2-standard-4 assumed
+  when: "has(attrs.host)"
+  reference: https://registry.terraform.io/providers/hashicorp/google/latest/docs/resources/workstations_workstation_config

@@ -1,0 +1,81 @@
+# google_vertex_ai_custom_job: the machines, GPUs and disks of the worker pools while the job
+# runs. The first 100 GB of a machine's disk come with it.
+type: google_vertex_ai_custom_job
+provider: gcp
+references:
+  - https://cloud.google.com/products/gemini-enterprise-agent-platform/pricing
+tables:
+  family:
+    "e2": "E2 "
+    "n1": "N1 "
+    "n2": "N2 Instance"
+    "c2": "Compute optimized"
+    "n4": "N4 "
+    "a2": "A2 "
+    "a3": "A3 Instance"
+    "a3-mega": "A3Plus"
+    "g2": "G2 "
+  gpus:
+    "NVIDIA_TESLA_T4": "Nvidia Tesla T4"
+    "NVIDIA_TESLA_V100": "Nvidia Tesla V100"
+    "NVIDIA_TESLA_P100": "Nvidia Tesla P100"
+    "NVIDIA_TESLA_P4": "Nvidia Tesla P4"
+    "NVIDIA_TESLA_A100": "Nvidia Tesla A100"
+    "NVIDIA_L4": "Nvidia L4"
+    "NVIDIA_H100_80GB": "NVIDIA H100 80GB"
+    "NVIDIA_H100_MEGA_80GB": "NVIDIA H100 MEGA"
+    "NVIDIA_H200_141GB": "NVIDIA H200"
+components:
+  - id: vcpu_hours
+    unit: vCPU-hour
+    quantity: "usage.job_hours_per_month * attrs.job_spec[0].worker_pool_specs.map(p, has(p.replica_count) ? double(p.replica_count) : 1.0).total() * double(spec.vcpu)"
+    usage_keys: [job_hours_per_month]
+    when: "!(has(attrs.job_spec[0].persistent_resource_id) && attrs.job_spec[0].persistent_resource_id != '') && !(has(attrs.job_spec[0].scheduling) && size(attrs.job_spec[0].scheduling) > 0 && has(attrs.job_spec[0].scheduling[0].strategy) && attrs.job_spec[0].scheduling[0].strategy == 'SPOT') && attrs.job_spec[0].worker_pool_specs.all(p, p.machine_spec[0].machine_type == attrs.job_spec[0].worker_pool_specs[0].machine_spec[0].machine_type)"
+    filters_checked: 2026-12-28
+    price:
+      service: Vertex AI
+      filters:
+        description_prefix: "Vertex AI: Training/Pipelines on ${tables.family[attrs.job_spec[0].worker_pool_specs[0].machine_spec[0].machine_type.capture('^(a3-mega|a3-ultra|[a-z0-9]+)')]}"
+        description_contains: "Core"
+  - id: memory_hours
+    unit: GiB-hour
+    quantity: "usage.job_hours_per_month * attrs.job_spec[0].worker_pool_specs.map(p, has(p.replica_count) ? double(p.replica_count) : 1.0).total() * spec.memory_gib"
+    usage_keys: [job_hours_per_month]
+    when: "!(has(attrs.job_spec[0].persistent_resource_id) && attrs.job_spec[0].persistent_resource_id != '') && !(has(attrs.job_spec[0].scheduling) && size(attrs.job_spec[0].scheduling) > 0 && has(attrs.job_spec[0].scheduling[0].strategy) && attrs.job_spec[0].scheduling[0].strategy == 'SPOT') && attrs.job_spec[0].worker_pool_specs.all(p, p.machine_spec[0].machine_type == attrs.job_spec[0].worker_pool_specs[0].machine_spec[0].machine_type)"
+    filters_checked: 2026-12-28
+    price:
+      service: Vertex AI
+      filters:
+        description_prefix: "Vertex AI: Training/Pipelines on ${tables.family[attrs.job_spec[0].worker_pool_specs[0].machine_spec[0].machine_type.capture('^(a3-mega|a3-ultra|[a-z0-9]+)')]}"
+        description_not_contains: "Core"
+  - id: gpu_hours
+    unit: GPU-hour
+    quantity: "usage.job_hours_per_month * attrs.job_spec[0].worker_pool_specs.map(p, has(p.replica_count) ? double(p.replica_count) : 1.0).total() * double(has(attrs.job_spec[0].worker_pool_specs[0].machine_spec[0].accelerator_count) ? attrs.job_spec[0].worker_pool_specs[0].machine_spec[0].accelerator_count : 1)"
+    usage_keys: [job_hours_per_month]
+    when: "(!(has(attrs.job_spec[0].persistent_resource_id) && attrs.job_spec[0].persistent_resource_id != '') && !(has(attrs.job_spec[0].scheduling) && size(attrs.job_spec[0].scheduling) > 0 && has(attrs.job_spec[0].scheduling[0].strategy) && attrs.job_spec[0].scheduling[0].strategy == 'SPOT') && attrs.job_spec[0].worker_pool_specs.all(p, p.machine_spec[0].machine_type == attrs.job_spec[0].worker_pool_specs[0].machine_spec[0].machine_type)) && (has(attrs.job_spec[0].worker_pool_specs[0].machine_spec[0].accelerator_type))"
+    filters_checked: 2026-12-28
+    price:
+      service: Vertex AI
+      filters:
+        description_prefix: "Vertex AI: Training/Pipelines on ${tables.gpus[attrs.job_spec[0].worker_pool_specs[0].machine_spec[0].accelerator_type]}"
+  - id: disks
+    unit: GiB-month
+    quantity: "usage.job_hours_per_month / month_hours * attrs.job_spec[0].worker_pool_specs.map(p, (has(p.replica_count) ? double(p.replica_count) : 1.0) * (has(p.disk_spec) && size(p.disk_spec) > 0 && has(p.disk_spec[0].boot_disk_size_gb) && p.disk_spec[0].boot_disk_size_gb > 100 ? double(p.disk_spec[0].boot_disk_size_gb) - 100.0 : 0.0)).total()"
+    usage_keys: [job_hours_per_month]
+    when: "attrs.job_spec[0].worker_pool_specs.exists(p, has(p.disk_spec) && size(p.disk_spec) > 0 && has(p.disk_spec[0].boot_disk_size_gb) && p.disk_spec[0].boot_disk_size_gb > 100)"
+    filters_checked: 2026-12-28
+    price:
+      service: Vertex AI
+      filters:
+        description_prefix: "Vertex AI: Training/Pipelines on ${has(attrs.job_spec[0].worker_pool_specs[0].disk_spec) && size(attrs.job_spec[0].worker_pool_specs[0].disk_spec) > 0 && has(attrs.job_spec[0].worker_pool_specs[0].disk_spec[0].boot_disk_type) && attrs.job_spec[0].worker_pool_specs[0].disk_spec[0].boot_disk_type == 'pd-standard' ? 'Storage PD Capacity' : 'SSD backed PD Capacity'}"
+gaps:
+  - id: spot
+    when: "has(attrs.job_spec[0].scheduling) && size(attrs.job_spec[0].scheduling) > 0 && has(attrs.job_spec[0].scheduling[0].strategy) && attrs.job_spec[0].scheduling[0].strategy == 'SPOT'"
+    reason: >-
+      a job on Spot machines pays their Spot price and a management fee; describe its machines as
+      google_compute_instance with a Spot provisioning model
+  - id: mixed_machines
+    when: "!attrs.job_spec[0].worker_pool_specs.all(p, p.machine_spec[0].machine_type == attrs.job_spec[0].worker_pool_specs[0].machine_spec[0].machine_type)"
+    reason: >-
+      the worker pools have different machine types; split the job into one for each type to
+      price it

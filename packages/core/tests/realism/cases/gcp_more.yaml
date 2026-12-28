@@ -364,3 +364,135 @@
   usage:
     google_healthcare_pipeline_job.j: {bytes_processed_per_month: 10737418240}
   expect: {total: '380.00'}
+
+- id: vertex-pool-two-n1-with-t4
+  source: https://cloud.google.com/products/gemini-enterprise-agent-platform/pricing
+  read: '2026-12-28'
+  says: 'by hand for 730 hours: two n1-standard-4, 8 vCPUs at $0.036 (210.24) and 30 GiB at $0.005 (109.50),
+    each with a T4 at $0.402 (586.92)'
+  stack:
+    google_vertex_ai_deployment_resource_pool.p:
+      dedicated_resources:
+      - min_replica_count: 2
+        machine_spec: [{machine_type: n1-standard-4, accelerator_type: NVIDIA_TESLA_T4, accelerator_count: 1}]
+  expect: {total: '906.66'}
+
+- id: vertex-pool-e2
+  source: https://cloud.google.com/products/gemini-enterprise-agent-platform/pricing
+  read: '2026-12-28'
+  says: 'the page: an e2-standard-4 costs $0.1541128 an hour, 730 hours'
+  stack:
+    google_vertex_ai_deployment_resource_pool.p:
+      dedicated_resources: [{min_replica_count: 1, machine_spec: [{machine_type: e2-standard-4}]}]
+  expect: {total: '112.50'}
+
+- id: vertex-model-garden-on-g2
+  source: https://cloud.google.com/products/gemini-enterprise-agent-platform/pricing
+  read: '2026-12-28'
+  says: 'by hand for 730 hours: g2-standard-12, 12 vCPUs at $0.02874 (251.76), 48 GiB at $0.00337 (118.08)
+    and an L4 at $0.64405 (470.16)'
+  stack:
+    google_vertex_ai_endpoint_with_model_garden_deployment.e:
+      publisher_model_name: publishers/google/models/gemma3
+      deploy_config:
+      - dedicated_resources:
+        - min_replica_count: 1
+          machine_spec: [{machine_type: g2-standard-12, accelerator_type: NVIDIA_L4, accelerator_count: 1}]
+  expect: {total: '840.01'}
+
+- id: vertex-custom-job-two-pools
+  source: https://cloud.google.com/products/gemini-enterprise-agent-platform/pricing
+  read: '2026-12-28'
+  says: 'by hand for 10 hours of one chief and three workers n1-standard-8: 320 vCPU-hours at $0.03635265
+    (11.63), 1,200 GiB-hours at $0.00487255 (5.85), 40 T4 hours at $0.4025 (16.10), and 200 GB of SSD
+    above the included 100 for the chief (0.27)'
+  stack:
+    google_vertex_ai_custom_job.j:
+      job_spec:
+      - worker_pool_specs:
+        - replica_count: 1
+          machine_spec: [{machine_type: n1-standard-8, accelerator_type: NVIDIA_TESLA_T4, accelerator_count: 1}]
+          disk_spec: [{boot_disk_type: pd-ssd, boot_disk_size_gb: 200}]
+        - replica_count: 3
+          machine_spec: [{machine_type: n1-standard-8, accelerator_type: NVIDIA_TESLA_T4, accelerator_count: 1}]
+  usage:
+    google_vertex_ai_custom_job.j: {job_hours_per_month: 10}
+  expect: {total: '33.85'}
+
+- id: vertex-persistent-resource
+  source: https://cloud.google.com/products/gemini-enterprise-agent-platform/pricing
+  read: '2026-12-28'
+  says: 'by hand: two e2-standard-4 at the page''s $0.154126276 an hour for training, 730 hours'
+  stack:
+    google_vertex_ai_persistent_resource.r:
+      resource_pools: [{replica_count: 2, machine_spec: [{machine_type: e2-standard-4}]}]
+  expect: {total: '225.02'}
+
+- id: vertex-ray-cluster
+  source: https://cloud.google.com/products/gemini-enterprise-agent-platform/pricing
+  read: '2026-12-28'
+  says: 'the page: n1-standard-8 with Ray costs $0.4559976 an hour; two pools of one, 730 hours'
+  stack:
+    google_vertex_ai_persistent_resource.r:
+      resource_pools:
+      - {replica_count: 1, machine_spec: [{machine_type: n1-standard-8}]}
+      - {autoscaling_spec: [{min_replica_count: 1, max_replica_count: 4}], machine_spec: [{machine_type: n1-standard-8}]}
+      resource_runtime_spec: [{ray_spec: [{image_uri: ray}]}]
+  expect: {total: '665.76'}
+
+- id: colab-notebook-run
+  source: https://cloud.google.com/colab/pricing
+  read: '2026-12-28'
+  says: 'by hand for 20 hours: n1-standard-4, 80 vCPU-hours at $0.0379332 (3.03), 300 GiB-hours at
+    $0.0050844 (1.53), a T4 at $0.42 (8.40) and 100 GB of standard disk (0.13)'
+  stack:
+    google_colab_notebook_execution.n:
+      custom_environment_spec:
+      - machine_spec: [{machine_type: n1-standard-4, accelerator_type: NVIDIA_TESLA_T4, accelerator_count: 1}]
+        persistent_disk_spec: [{disk_type: pd-standard, disk_size_gb: 100}]
+  usage:
+    google_colab_notebook_execution.n: {job_hours_per_month: 20}
+  expect: {total: '13.09'}
+
+- id: colab-runtime-from-template
+  source: https://cloud.google.com/colab/pricing
+  read: '2026-12-28'
+  says: 'by hand: e2-standard-4 for 100 hours, 400 vCPU-hours at $0.026173908 (10.47) and 1,600 GiB-hours at
+    $0.003508236 (5.61), and 100 GB of balanced disk at $0.12 (12.00)'
+  stack:
+    google_colab_runtime_template.t:
+      machine_spec: [{machine_type: e2-standard-4}]
+      data_persistent_disk_spec: [{disk_type: pd-balanced, disk_size_gb: 100}]
+    google_colab_runtime.r:
+      notebook_runtime_template_ref: {ref: google_colab_runtime_template.t}
+  usage:
+    google_colab_runtime.r: {uptime_hours_per_month: 100}
+  expect: {total: '28.08'}
+
+- id: workstations-one-developer
+  source: https://cloud.google.com/workstations/pricing
+  read: '2026-12-28'
+  says: 'the page for a 30-day month: 198 hours of an e2-standard-4 with its fee, $0.32 rounded, a 100 GB
+    balanced disk $10 and the cluster $144. By hand with the hour at $0.334 (66.13) and 50 GB of boot
+    disk while it runs less the free 30 GB (0.00): $220.13'
+  stack:
+    google_workstations_workstation_cluster.c: {workstation_cluster_id: c}
+    google_workstations_workstation_config.g:
+      host: [{gce_instance: [{machine_type: e2-standard-4}]}]
+      persistent_directories: [{gce_pd: [{size_gb: 100, disk_type: pd-balanced}]}]
+    google_workstations_workstation.w:
+      workstation_config_id: {ref: google_workstations_workstation_config.g}
+  usage:
+    google_workstations_workstation.w: {uptime_hours_per_month: 198}
+  adjustments: {month_hours: 720}
+  expect: {total: '220.13'}
+
+- id: workstations-quick-start-pool
+  source: https://cloud.google.com/workstations/pricing
+  read: '2026-12-28'
+  says: 'by hand: two e2-standard-4 kept started, 5,840 vCPU-hours at $0.021811 (127.38) and 23,360 GiB-hours
+    at $0.002923 (68.28)'
+  stack:
+    google_workstations_workstation_config.g:
+      host: [{gce_instance: [{machine_type: e2-standard-4, pool_size: 2}]}]
+  expect: {total: '195.65'}

@@ -334,3 +334,23 @@
   via: [target]
   target: google_alloydb_instance
   value: "'endpoint'"
+- type: google_colab_runtime
+  attribute: machine_spec
+  via: [notebook_runtime_template_ref]
+  target: google_colab_runtime_template
+  value: "attrs.machine_spec"
+- type: google_colab_runtime
+  attribute: data_persistent_disk_spec
+  via: [notebook_runtime_template_ref]
+  target: google_colab_runtime_template
+  value: "attrs.data_persistent_disk_spec"
+- type: google_workstations_workstation
+  attribute: host
+  via: [workstation_config_id]
+  target: google_workstations_workstation_config
+  value: "attrs.host"
+- type: google_workstations_workstation
+  attribute: persistent_directories
+  via: [workstation_config_id]
+  target: google_workstations_workstation_config
+  value: "attrs.persistent_directories"

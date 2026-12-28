@@ -15,13 +15,22 @@ INSTANCE_TYPE_ATTRIBUTES: Mapping[str, tuple[str, ...]] = {
     # instance_class: RDS; node_type: ElastiCache.
     "aws": ("instance_type", "instance_class", "node_type"),
     "azure": ("size", "sku", "vm_size", "default_node_pool.vm_size", "sku.name"),
-    # settings.tier: Cloud SQL. The others: GKE pools, reservations and notebooks.
+    # settings.tier: Cloud SQL. The others: GKE pools, reservations, notebooks, workstations and
+    # the machines of Vertex AI.
     "gcp": (
         "machine_type",
         "settings.tier",
         "node_config.machine_type",
         "specific_reservation.instance_properties.machine_type",
         "gce_setup.machine_type",
+        "host.gce_instance.machine_type",
+        "specific_sku_properties.instance_properties.machine_type",
+        "machine_spec.machine_type",
+        "dedicated_resources.machine_spec.machine_type",
+        "deploy_config.dedicated_resources.machine_spec.machine_type",
+        "job_spec.worker_pool_specs.machine_spec.machine_type",
+        "resource_pools.machine_spec.machine_type",
+        "custom_environment_spec.machine_spec.machine_type",
     ),
 }
 """Attributes that name a machine type, read to look up ``spec`` for component expressions.

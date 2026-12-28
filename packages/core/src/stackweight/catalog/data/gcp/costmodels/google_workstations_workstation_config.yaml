@@ -1,0 +1,26 @@
+# google_workstations_workstation_config: the machines it keeps started so that workstations open
+# faster. Without such a pool the configuration costs nothing; the workstations made from it are
+# priced on their own.
+type: google_workstations_workstation_config
+provider: gcp
+references:
+  - https://cloud.google.com/workstations/pricing
+components:
+  - id: vcpu_hours
+    unit: vCPU-hour
+    quantity: "month_hours * double(attrs.host[0].gce_instance[0].pool_size) * (attrs.host[0].gce_instance[0].machine_type.capture('^(e2-(?:custom-)?(?:micro|small|medium))') in tables.shared_core ? tables.shared_core[attrs.host[0].gce_instance[0].machine_type.capture('^(e2-(?:custom-)?(?:micro|small|medium))')] : double(spec.vcpu))"
+    when: "has(attrs.host) && size(attrs.host) > 0 && has(attrs.host[0].gce_instance) && size(attrs.host[0].gce_instance) > 0 && has(attrs.host[0].gce_instance[0].pool_size) && attrs.host[0].gce_instance[0].pool_size > 0"
+    filters_checked: 2026-12-28
+    price:
+      service: Compute Engine
+      filters:
+        description_prefix: "${tables.machine_family[attrs.host[0].gce_instance[0].machine_type.capture('^(custom|[a-z0-9]+-custom|f1-micro|g1-small|m4-ultramem-224|a3-mega|a3-ultra|[a-z0-9]+)')]} Core running in"
+  - id: memory_hours
+    unit: GiB-hour
+    quantity: "month_hours * double(attrs.host[0].gce_instance[0].pool_size) * spec.memory_gib"
+    when: "has(attrs.host) && size(attrs.host) > 0 && has(attrs.host[0].gce_instance) && size(attrs.host[0].gce_instance) > 0 && has(attrs.host[0].gce_instance[0].pool_size) && attrs.host[0].gce_instance[0].pool_size > 0"
+    filters_checked: 2026-12-28
+    price:
+      service: Compute Engine
+      filters:
+        description_prefix: "${tables.machine_family[attrs.host[0].gce_instance[0].machine_type.capture('^(custom|[a-z0-9]+-custom|f1-micro|g1-small|m4-ultramem-224|a3-mega|a3-ultra|[a-z0-9]+)')]} Ram running in"
