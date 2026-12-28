@@ -24,3 +24,11 @@ What comes after 1.0.2. The order can change, and help with any of it is welcome
       [the guide](https://morpheuslord.github.io/stackweight/getting-started/pull-requests/).
 - [ ] **Policies.** Rules on the tags that resources must have, checked in a build next to the limits on cost and
       users that `--fail-if` has.
+- [ ] **A security map of the running cloud, with cloudg.** An optional step after deployment:
+      [cloudg](https://github.com/morpheuslord/cloudg), an open-source tool that maps AWS, Azure and Google Cloud
+      accounts and gathers security findings, reads the account. Stackweight lays what it found over the map from
+      your code, so that one map shows the attack surface next to cost and load: what is open to the internet, who
+      can reach what, and the paths an attacker could take. It also shows where the running cloud differs from the
+      code, such as a port that somebody opened by hand. It will be off until you switch it on, and everything else
+      keeps working from the code alone, without access to an account. Today `stackweight access` shows who can reach
+      each resource as far as the code says it.
