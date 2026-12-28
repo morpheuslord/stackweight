@@ -84,6 +84,9 @@ Lost a laptop? In the web app, open **Account**, then **Connected terminals**, a
 In your operating system's keyring: Keychain on macOS, Credential Manager on Windows, Secret Service or KWallet
 on Linux. A key is never printed, never written to a log and never put into `.stackweight`.
 
+On a Mac, the one-file executable and the Homebrew install are not signed by Apple, so after an upgrade macOS can
+ask for your password once before the new version reads the key. Choose **Always Allow**.
+
 Many servers have no keyring. The command then asks whether a file is fine, or you name one with
 `--key-file ~/.config/stackweight/key`. Only you can read that file. If its rights are opened up later, the
 key is refused until you close them again with `chmod 600`.

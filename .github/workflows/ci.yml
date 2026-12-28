@@ -298,3 +298,5 @@ jobs:
     permissions:
       contents: read
     uses: ./.github/workflows/agent-build.yml
+    with:
+      platforms: linux-windows

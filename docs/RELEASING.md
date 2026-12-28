@@ -18,6 +18,28 @@ PyPI uploads use Trusted Publishing.
    under the account's Packages tab on GitHub and set their visibility to public. GHCR
    creates new packages as private.
 
+### The Homebrew tap
+
+`brew install morpheuslord/tap/stackweight` reads the public repository `morpheuslord/homebrew-tap`. Everything
+in it is in `packaging/homebrew/tap`, apart from the formula, which the tap takes from each release by itself. Make it
+once, from the folder that holds your clone of this repository:
+
+```sh
+gh repo create morpheuslord/homebrew-tap --public --clone \
+  --description "Homebrew tap of Stackweight"
+cp -R stackweight/packaging/homebrew/tap/. homebrew-tap/
+cd homebrew-tap
+git add --all
+git commit -S -m "feat: add the tap"
+git push -u origin HEAD
+gh workflow run update.yml
+```
+
+The tap needs no secret. Its workflow **Update the formula** looks for a release every six hours, checks the
+build provenance of the release's `stackweight.rb`, installs it on an Apple silicon and an Intel Mac, and commits
+it. GitHub stops scheduled workflows in a public repository after 60 days without a commit. Starting it by hand after a
+release (below) works then too, and **Enable workflow** on its page turns the schedule on again.
+
 ## Dependency licences
 
 Every runtime dependency must allow distribution with an Apache-2.0 project. CI checks this on
@@ -72,6 +94,8 @@ script's list and to the notices.
 5. Check the result: `pip install stackweight==X.Y.Z && stackweight --version`. The images are there when
    `docker buildx imagetools inspect ghcr.io/morpheuslord/stackweight-server:X.Y.Z` lists `linux/amd64`
    and `linux/arm64`; do the same for `stackweight-web`.
+6. Bring the release to Homebrew now, or leave it to the tap, which looks every six hours:
+   `gh workflow run update.yml --repo morpheuslord/homebrew-tap`. It takes no pre-releases.
 
 The workflow runs these jobs, and each one waits for the jobs it depends on:
 
@@ -79,11 +103,11 @@ The workflow runs these jobs, and each one waits for the jobs it depends on:
 | --- | --- |
 | `verify` | Checks the tag against the package version and the changelog section, then checks that the CI workflow already passed on the tagged commit from a push to `main` (it waits up to 45 minutes if that run is still going). The tests are not run a second time, so tag a commit on `main` that CI has checked |
 | `build-python` | Builds the wheel and sdist and checks them with `twine check --strict` |
-| `build-agents` | Builds the agent executables with PyInstaller on Linux (x86_64 and arm64) and Windows runners. No macOS executable is built for now |
+| `build-agents` | Builds the agent executables with PyInstaller on Linux (x86_64 and arm64), Windows and macOS (Apple silicon and Intel) runners. On macOS it also checks that every part runs on macOS 11 and installs the file with the Homebrew formula |
 | `sbom` | Writes CycloneDX SBOMs: `cyclonedx-py` for the core package and the server, `@cyclonedx/cyclonedx-npm` for the web app's production dependencies |
 | `contracts` | Generates the OpenAPI document and the `ParsedStack` JSON Schema from the tag and checks that both match the committed copies |
 | `prices` | Fetches every service the catalog prices from the public AWS and Azure price lists into verified snapshot files, and from GCP when the `GCP_PRICING_API_KEY` secret is set |
-| `sign` | Writes `SHA256SUMS` over every asset, signs each asset and the checksums with Sigstore (keyless), and creates a build provenance attestation |
+| `sign` | Writes the Homebrew formula with the checksums of the macOS executables, and `SHA256SUMS` over every asset, signs each asset and the checksums with Sigstore (keyless), and creates a build provenance attestation |
 | `build-images` | Builds the server and web images for amd64 on an x86_64 runner and for arm64 on a native arm64 runner (no QEMU emulation), scans each build with Trivy (it fails on HIGH or CRITICAL findings that have a fix, and uploads the findings to code scanning), then pushes each build by digest with SBOM and provenance attestations |
 | `publish-images` | Joins the amd64 and arm64 builds into one image, tags it in `ghcr.io/morpheuslord/stackweight-server` and `ghcr.io/morpheuslord/stackweight-web` (with the version, plus `latest` for releases that are not pre-releases) and signs it with cosign keyless |
 | `github-release` | Publishes a GitHub release with the changelog section as its notes and every signed asset attached. If you already made the release in the GitHub UI (which also creates the tag), it keeps your title and notes and adds the assets |
@@ -93,7 +117,9 @@ Release assets, where `X.Y.Z` is the version:
 
 - `stackweight-X.Y.Z-py3-none-any.whl`, `stackweight-X.Y.Z.tar.gz`
 - `stackweight-agent-linux-x86_64`, `stackweight-agent-linux-aarch64`,
-  `stackweight-agent-windows-x86_64.exe`
+  `stackweight-agent-windows-x86_64.exe`, `stackweight-agent-macos-arm64`,
+  `stackweight-agent-macos-x86_64`
+- `stackweight.rb`, the Homebrew formula
 - `stackweight-X.Y.Z.cdx.json`, `stackweight-server-X.Y.Z.cdx.json`,
   `stackweight-web-X.Y.Z.cdx.json` (CycloneDX 1.6 JSON)
 - `stackweight-openapi-X.Y.Z.json`, `stackweight-parsed-stack-X.Y.Z.schema.json`

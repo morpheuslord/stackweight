@@ -9,6 +9,12 @@ came before it are summed up in its entry.
 
 ## [Unreleased]
 
+### Added
+
+- macOS executables in every release, for Apple silicon and for Intel. They need no Python and are signed like the
+  others. See [Get the command](https://morpheuslord.github.io/stackweight/getting-started/agent/#get-the-command).
+- `brew install morpheuslord/tap/stackweight` on a Mac, with tab completion for bash, zsh and fish.
+
 ### Fixed
 
 - `stackweight prices fetch` and the server's price refresh gave up after half a minute when a price site said that
