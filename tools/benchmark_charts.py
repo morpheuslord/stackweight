@@ -11,7 +11,7 @@ import json
 import sys
 from pathlib import Path
 from typing import Any
-from xml.sax.saxutils import escape
+from xml.sax.saxutils import escape  # nosec B406  # writes text, parses nothing
 
 FOLDER = Path(__file__).resolve().parents[1] / "docs" / "benchmarks" / "charts"
 WIDTH = 402

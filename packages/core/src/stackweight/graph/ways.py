@@ -35,7 +35,7 @@ _AWS_SERVICES: Final = {
     "aws_cloudwatch_event_bus": "events",
     "aws_lambda_function": "lambda",
     "aws_sfn_state_machine": "states",
-    "aws_secretsmanager_secret": "secretsmanager",
+    "aws_secretsmanager_secret": "secretsmanager",  # nosec B105  # a service, not a password
     "aws_ssm_parameter": "ssm",
     "aws_kms_key": "kms",
     "aws_ecr_repository": "ecr.dkr",
