@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime
-from pathlib import Path
+from pathlib import Path, PurePosixPath, PureWindowsPath
 from textwrap import dedent
 
 import pytest
@@ -26,6 +26,7 @@ from stackweight.history.system import (
     live_stack,
     short_names,
     suggest_copies,
+    with_roots,
 )
 from stackweight.kubernetes.pools import Cluster, find_clusters
 from stackweight.models.parsed_stack import ParsedStack
@@ -654,3 +655,24 @@ def test_another_deployment_that_comes_first_is_not_taken_for_the_one_before(
         "added",
         "same",
     ]
+
+
+@pytest.mark.parametrize("kind", [PurePosixPath, PureWindowsPath])
+def test_each_template_has_its_resources_on_every_system(
+    tmp_path: Path, kind: type[PurePosixPath] | type[PureWindowsPath]
+) -> None:
+    template = """\
+        Resources:
+          Data:
+            Type: AWS::EC2::Volume
+            Properties: {Size: 100, AvailabilityZone: ap-south-1a}
+    """
+    names = ("stacks/a/one.yaml", "stacks/b/two.yaml")
+    for name in names:
+        (tmp_path / name).parent.mkdir(parents=True)
+        (tmp_path / name).write_text(dedent(template), encoding="utf-8")
+    stack = parse_stack(tmp_path, ParseOptions())
+    # The roots as pathlib gives them on Linux and macOS, and on Windows.
+    found = with_roots(stack, {"cloudformation": [kind(n) for n in names]}, SystemSettings())
+    assert sorted(d.root for d in found.deployments) == list(names)
+    assert {r.deployment for r in found.resources} == {d.name for d in found.deployments}
