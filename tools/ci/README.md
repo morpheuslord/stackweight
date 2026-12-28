@@ -39,7 +39,7 @@ when the two differ.
 `homebrew_formula.py` writes the formula that a release publishes, from the checksums of the macOS executables.
 `homebrew-try.sh` installs a formula on a Mac from a tap of its own, with Homebrew's audit and the formula's test.
 `macos_versions.py` fails when a library inside an executable asks for a newer macOS than the one we support.
-`agent-build.yml` runs all three; `macos.yml` starts it when something they depend on changes.
+`agent-build.yml` runs all three; `macos.yml` starts it when one of them changes, and once a week.
 
 ## Core and server tests in parts
 

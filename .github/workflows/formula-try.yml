@@ -1,0 +1,26 @@
+name: Formula try
+on:
+  push:
+    branches: [macos-homebrew]
+permissions:
+  contents: read
+jobs:
+  look:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: |
+          eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv)"
+          brew --version
+          printf '%064d  %s\n' 1 stackweight-agent-macos-arm64 2 stackweight-agent-macos-x86_64 > sums
+          python3 tools/ci/homebrew_formula.py sums https://github.com/morpheuslord/stackweight/releases/download/v1.0.2 > stackweight.rb
+          export HOMEBREW_NO_AUTO_UPDATE=1
+          brew tap-new --no-git stackweight/try
+          cp stackweight.rb "$(brew --repository stackweight/try)/Formula/"
+          brew trust stackweight/try
+          brew style stackweight/try/stackweight || echo STYLE FAILED
+          brew audit --strict --formula stackweight/try/stackweight || echo AUDIT FAILED
+          brew readall stackweight/try || echo READALL FAILED
+          brew livecheck --formula stackweight/try/stackweight || echo LIVECHECK FAILED

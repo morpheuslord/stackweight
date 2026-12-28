@@ -31,12 +31,14 @@ class Stackweight < Formula
   license "Apache-2.0"
 
   livecheck do
-    url "https://github.com/morpheuslord/stackweight"
+    url :stable
     strategy :github_latest
   end
 
   depends_on :macos
 
+  # The rule allows no download per chip, since Homebrew's own formulae build from source.
+  # rubocop:disable FormulaAudit/ComponentsOrder
   on_arm do
     url "{base_url}/{arm}"
     sha256 "{arm_digest}"
@@ -46,13 +48,13 @@ class Stackweight < Formula
     url "{base_url}/{intel}"
     sha256 "{intel_digest}"
   end
+  # rubocop:enable FormulaAudit/ComponentsOrder
 
   def install
     executable = Dir["stackweight-agent-macos-*"].first
     chmod 0755, executable
     bin.install executable => "stackweight"
-    generate_completions_from_executable bin/"stackweight", "completion",
-                                         shells: [:bash, :zsh, :fish]
+    generate_completions_from_executable(bin/"stackweight", "completion")
   end
 
   test do

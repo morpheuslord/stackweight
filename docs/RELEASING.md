@@ -135,3 +135,7 @@ each asset is in [Verifying releases](verifying-releases.md).
 
 The workflow stops at the first failing job. A tag that does not match the package version
 fails the `verify` job before anything is built.
+
+GitHub's Macs are sometimes all taken. It then cancels a macOS build after about 15 minutes with "The job was not
+acquired by Runner". Choose **Re-run failed jobs** on the run, or `gh run rerun <run id> --failed`: only that build and what
+waits for it run again, and the price files stay.
