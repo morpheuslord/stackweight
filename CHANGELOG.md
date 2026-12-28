@@ -22,6 +22,12 @@ came before it are summed up in its entry.
 - A file that can't be read no longer stops a scan or a push when it is in a folder that the project ignores,
   or outside the folders asked for. A pattern in `ignore` that names a folder, such as `*/examples`, now leaves
   out everything below it too.
+- A CloudFormation parameter file written as a list, as the AWS CLI takes it, stopped the scan of a project that
+  also has Terraform. Terraform now leaves it to the templates. A `.tfvars.json` file that holds no object is named
+  in a warning.
+- A Lambda function that a load never calls had no price, because its run time was not known. It costs nothing.
+- The logs of a Lambda function or a flow log were asked for twice, there and on their log group, so one of the two
+  stayed without a price. The figure on either of them is now enough.
 
 ## [1.0.2] - 2026-12-28
 
