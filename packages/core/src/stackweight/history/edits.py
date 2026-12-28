@@ -142,7 +142,7 @@ class Both:
         edges = [
             edge
             for address, side in chosen
-            for edge in side.edges.get(address, ())
+            for edge in (*side.edges.get(address, ()), *self._with_target(address, side))
             if edge.target in resources
         ]
         unknowns = [u for address, side in chosen for u in side.unknowns.get(address, ())]
@@ -157,6 +157,17 @@ class Both:
                 "deployments": [*self.template.deployments, *left],
             }
         )
+
+    def _with_target(self, address: str, side: _Side) -> list[Edge]:
+        """Return the edges of a resource no one edited to what only the other version has.
+
+        They come and go with their target, whichever version is the earlier one.
+        """
+        other = self.before if side is self.after else self.after
+        mine, theirs = side.resources[address], other.resources.get(address)
+        if theirs is None or mine.attributes != theirs.attributes:
+            return []
+        return [e for e in other.edges.get(address, ()) if e.target not in side.resources]
 
 
 def framework_of(stack: ParsedStack) -> Callable[[Resource], str]:
