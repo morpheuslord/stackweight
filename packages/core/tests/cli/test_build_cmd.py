@@ -99,7 +99,7 @@ def test_tags_need_no_server(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) ->
         result = call("ci", "--require-tag", "owner for aws_instance")
         assert result.exit_code == 5, result.output
         body = host.rows[0]["body"]
-    assert "**Tags to fix:**" in body
+    assert "\n### Tags of the resources\n\n**Tags to fix:**\n" in body
     assert "infra/main.tf:6" in body
     assert "tags to fix: api-1 in base and 1 more like it (infra/main.tf:6): no" in result.stderr
 

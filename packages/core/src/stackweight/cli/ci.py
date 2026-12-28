@@ -216,6 +216,8 @@ class Build(NamedTuple):
         if self.markdown is None and self.comment is None:
             return
         text = look_markdown(look, snapshots, remote)
+        if self.tags and not (self.gates or look.priced or look.session.tip is not None):
+            text = "### Tags of the resources\n"  # nobody asked for more, and nothing is known
         if self.markdown is not None:
             write_atomic(self.markdown, text.encode("utf-8"))
         if self.comment is None:
