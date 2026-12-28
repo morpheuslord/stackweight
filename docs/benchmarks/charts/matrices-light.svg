@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-4 0 410 538" width="410" height="538" role="img" font-family="Roboto, Helvetica, Arial, sans-serif">
+<title>Named combinations that are right</title>
+<defs><pattern id="before" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="5" height="5" fill="#ffffff"/><rect width="1.4" height="5" fill="#111111"/></pattern></defs>
+<text paint-order="stroke" stroke="#ffffff" stroke-width="4" x="0" y="20" font-size="17" fill="#111111" font-weight="700">Named combinations that are right</text>
+<rect x="0.75" y="34.75" width="24.5" height="11.5" fill="url(#before)" stroke="#111111" stroke-width="1.5"/>
+<text paint-order="stroke" stroke="#ffffff" stroke-width="4" x="34" y="45" font-size="14" fill="#111111">Before</text>
+<rect x="0.75" y="55.75" width="24.5" height="11.5" fill="#111111" stroke="#111111" stroke-width="1.5"/>
+<text paint-order="stroke" stroke="#ffffff" stroke-width="4" x="34" y="66" font-size="14" fill="#111111">Now</text>
+<line x1="0.5" x2="0.5" y1="86" y2="464" stroke="#d9d9d9" stroke-width="1.5"/>
+<line x1="65.5" x2="65.5" y1="86" y2="464" stroke="#d9d9d9" stroke-width="1"/>
+<line x1="130.5" x2="130.5" y1="86" y2="464" stroke="#d9d9d9" stroke-width="1"/>
+<line x1="195.5" x2="195.5" y1="86" y2="464" stroke="#d9d9d9" stroke-width="1"/>
+<line x1="260.5" x2="260.5" y1="86" y2="464" stroke="#d9d9d9" stroke-width="1"/>
+<text paint-order="stroke" stroke="#ffffff" stroke-width="4" x="0" y="100" font-size="14" fill="#111111" font-weight="500">1. Loads over time</text>
+<rect x="0.75" y="107.75" width="207.9" height="11.5" fill="url(#before)" stroke="#111111" stroke-width="1.5"/>
+<text paint-order="stroke" stroke="#ffffff" stroke-width="4" x="216.44444444444446" y="118.5" font-size="13" fill="#555555">81%  (58 of 72)</text>
+<rect x="0.75" y="123.75" width="258.5" height="11.5" fill="#111111" stroke="#111111" stroke-width="1.5"/>
+<text paint-order="stroke" stroke="#ffffff" stroke-width="4" x="267.0" y="134.5" font-size="13" fill="#111111">100%  (72 of 72)</text>
+<text paint-order="stroke" stroke="#ffffff" stroke-width="4" x="0" y="163" font-size="14" fill="#111111" font-weight="500">2. Shapes of systems</text>
+<rect x="0.75" y="170.75" width="224.1" height="11.5" fill="url(#before)" stroke="#111111" stroke-width="1.5"/>
+<text paint-order="stroke" stroke="#ffffff" stroke-width="4" x="232.58823529411765" y="181.5" font-size="13" fill="#555555">87%  (59 of 68)</text>
+<rect x="0.75" y="186.75" width="258.5" height="11.5" fill="#111111" stroke="#111111" stroke-width="1.5"/>
+<text paint-order="stroke" stroke="#ffffff" stroke-width="4" x="267.0" y="197.5" font-size="13" fill="#111111">100%  (68 of 68)</text>
+<text paint-order="stroke" stroke="#ffffff" stroke-width="4" x="0" y="226" font-size="14" fill="#111111" font-weight="500">3. Formats and clouds</text>
+<rect x="0.75" y="233.75" width="199.4" height="11.5" fill="url(#before)" stroke="#111111" stroke-width="1.5"/>
+<text paint-order="stroke" stroke="#ffffff" stroke-width="4" x="207.9090909090909" y="244.5" font-size="13" fill="#555555">77%  (51 of 66)</text>
+<rect x="0.75" y="249.75" width="258.5" height="11.5" fill="#111111" stroke="#111111" stroke-width="1.5"/>
+<text paint-order="stroke" stroke="#ffffff" stroke-width="4" x="267.0" y="260.5" font-size="13" fill="#111111">100%  (66 of 66)</text>
+<text paint-order="stroke" stroke="#ffffff" stroke-width="4" x="0" y="289" font-size="14" fill="#111111" font-weight="500">4. When things go wrong</text>
+<rect x="0.75" y="296.75" width="205.8" height="11.5" fill="url(#before)" stroke="#111111" stroke-width="1.5"/>
+<text paint-order="stroke" stroke="#ffffff" stroke-width="4" x="214.34177215189874" y="307.5" font-size="13" fill="#555555">80%  (63 of 79)</text>
+<rect x="0.75" y="312.75" width="258.5" height="11.5" fill="#111111" stroke="#111111" stroke-width="1.5"/>
+<text paint-order="stroke" stroke="#ffffff" stroke-width="4" x="267.0" y="323.5" font-size="13" fill="#111111">100%  (79 of 79)</text>
+<text paint-order="stroke" stroke="#ffffff" stroke-width="4" x="0" y="352" font-size="14" fill="#111111" font-weight="500">5. Versions and comparisons</text>
+<rect x="0.75" y="359.75" width="220.1" height="11.5" fill="url(#before)" stroke="#111111" stroke-width="1.5"/>
+<text paint-order="stroke" stroke="#ffffff" stroke-width="4" x="228.63934426229508" y="370.5" font-size="13" fill="#555555">85%  (52 of 61)</text>
+<rect x="0.75" y="375.75" width="258.5" height="11.5" fill="#111111" stroke="#111111" stroke-width="1.5"/>
+<text paint-order="stroke" stroke="#ffffff" stroke-width="4" x="267.0" y="386.5" font-size="13" fill="#111111">100%  (61 of 61)</text>
+<text paint-order="stroke" stroke="#ffffff" stroke-width="4" x="0" y="415" font-size="14" fill="#111111" font-weight="500">6. Stacks that scale</text>
+<rect x="0.75" y="422.75" width="41.8" height="11.5" fill="url(#before)" stroke="#111111" stroke-width="1.5"/>
+<text paint-order="stroke" stroke="#ffffff" stroke-width="4" x="50.333333333333336" y="433.5" font-size="13" fill="#555555">17%  (10 of 60)</text>
+<rect x="0.75" y="438.75" width="258.5" height="11.5" fill="#111111" stroke="#111111" stroke-width="1.5"/>
+<text paint-order="stroke" stroke="#ffffff" stroke-width="4" x="267.0" y="449.5" font-size="13" fill="#111111">100%  (60 of 60)</text>
+<text paint-order="stroke" stroke="#ffffff" stroke-width="4" x="0.0" y="480" font-size="12" fill="#555555" text-anchor="start">0%</text>
+<text paint-order="stroke" stroke="#ffffff" stroke-width="4" x="130.0" y="480" font-size="12" fill="#555555" text-anchor="middle">50%</text>
+<text paint-order="stroke" stroke="#ffffff" stroke-width="4" x="260.0" y="480" font-size="12" fill="#555555" text-anchor="middle">100%</text>
+<text paint-order="stroke" stroke="#ffffff" stroke-width="4" x="0" y="502" font-size="13" fill="#555555">Right: every check of the combination holds. They were used</text>
+<text paint-order="stroke" stroke="#ffffff" stroke-width="4" x="0" y="520" font-size="13" fill="#555555">to find faults.</text>
+</svg>

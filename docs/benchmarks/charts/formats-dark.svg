@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-4 0 410 664" width="410" height="664" role="img" font-family="Roboto, Helvetica, Arial, sans-serif">
+<title>Random systems: cases that fail</title>
+<defs><pattern id="before" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="5" height="5" fill="#1e2129"/><rect width="1.4" height="5" fill="#f2f2f2"/></pattern></defs>
+<text paint-order="stroke" stroke="#1e2129" stroke-width="4" x="0" y="20" font-size="17" fill="#f2f2f2" font-weight="700">Random systems: cases that fail</text>
+<rect x="0.75" y="34.75" width="24.5" height="11.5" fill="url(#before)" stroke="#f2f2f2" stroke-width="1.5"/>
+<text paint-order="stroke" stroke="#1e2129" stroke-width="4" x="34" y="45" font-size="14" fill="#f2f2f2">Before, 26 December</text>
+<rect x="0.75" y="55.75" width="24.5" height="11.5" fill="#f2f2f2" stroke="#f2f2f2" stroke-width="1.5"/>
+<text paint-order="stroke" stroke="#1e2129" stroke-width="4" x="34" y="66" font-size="14" fill="#f2f2f2">Now, 27 December</text>
+<line x1="0.5" x2="0.5" y1="86" y2="590" stroke="#4a4a4a" stroke-width="1.5"/>
+<line x1="65.5" x2="65.5" y1="86" y2="590" stroke="#4a4a4a" stroke-width="1"/>
+<line x1="130.5" x2="130.5" y1="86" y2="590" stroke="#4a4a4a" stroke-width="1"/>
+<line x1="195.5" x2="195.5" y1="86" y2="590" stroke="#4a4a4a" stroke-width="1"/>
+<line x1="260.5" x2="260.5" y1="86" y2="590" stroke="#4a4a4a" stroke-width="1"/>
+<text paint-order="stroke" stroke="#1e2129" stroke-width="4" x="0" y="100" font-size="14" fill="#f2f2f2" font-weight="500">Terraform</text>
+<rect x="0.75" y="107.75" width="88.9" height="11.5" fill="url(#before)" stroke="#f2f2f2" stroke-width="1.5"/>
+<text paint-order="stroke" stroke="#1e2129" stroke-width="4" x="97.42707860063608" y="118.5" font-size="13" fill="#b3b3b3">35%  (1,531 of 4,402)</text>
+<text paint-order="stroke" stroke="#1e2129" stroke-width="4" x="5" y="134.5" font-size="13" fill="#f2f2f2">0%  (0 of 4,402)</text>
+<text paint-order="stroke" stroke="#1e2129" stroke-width="4" x="0" y="163" font-size="14" fill="#f2f2f2" font-weight="500">Ansible</text>
+<rect x="0.75" y="170.75" width="185.9" height="11.5" fill="url(#before)" stroke="#f2f2f2" stroke-width="1.5"/>
+<text paint-order="stroke" stroke="#1e2129" stroke-width="4" x="194.3684210526316" y="181.5" font-size="13" fill="#b3b3b3">72%  (1,424 of 1,976)</text>
+<text paint-order="stroke" stroke="#1e2129" stroke-width="4" x="5" y="197.5" font-size="13" fill="#f2f2f2">0%  (0 of 1,976)</text>
+<text paint-order="stroke" stroke="#1e2129" stroke-width="4" x="0" y="226" font-size="14" fill="#f2f2f2" font-weight="500">CloudFormation, SAM and CDK</text>
+<rect x="0.75" y="233.75" width="9.2" height="11.5" fill="url(#before)" stroke="#f2f2f2" stroke-width="1.5"/>
+<text paint-order="stroke" stroke="#1e2129" stroke-width="4" x="17.651142733937043" y="244.5" font-size="13" fill="#b3b3b3">4%  (95 of 2,319)</text>
+<text paint-order="stroke" stroke="#1e2129" stroke-width="4" x="5" y="260.5" font-size="13" fill="#f2f2f2">0%  (0 of 2,319)</text>
+<text paint-order="stroke" stroke="#1e2129" stroke-width="4" x="0" y="289" font-size="14" fill="#f2f2f2" font-weight="500">ARM and Bicep</text>
+<rect x="0.75" y="296.75" width="10.8" height="11.5" fill="url(#before)" stroke="#f2f2f2" stroke-width="1.5"/>
+<text paint-order="stroke" stroke="#1e2129" stroke-width="4" x="19.318548387096776" y="307.5" font-size="13" fill="#b3b3b3">5%  (188 of 3,968)</text>
+<text paint-order="stroke" stroke="#1e2129" stroke-width="4" x="5" y="323.5" font-size="13" fill="#f2f2f2">0%  (0 of 3,968)</text>
+<text paint-order="stroke" stroke="#1e2129" stroke-width="4" x="0" y="352" font-size="14" fill="#f2f2f2" font-weight="500">Kubernetes, Helm and Kustomize</text>
+<rect x="0.75" y="359.75" width="28.5" height="11.5" fill="url(#before)" stroke="#f2f2f2" stroke-width="1.5"/>
+<text paint-order="stroke" stroke="#1e2129" stroke-width="4" x="36.99746707193516" y="370.5" font-size="13" fill="#b3b3b3">12%  (911 of 7,896)</text>
+<rect x="0.75" y="375.75" width="0.5" height="11.5" fill="#f2f2f2" stroke="#f2f2f2" stroke-width="1.5"/>
+<text paint-order="stroke" stroke="#1e2129" stroke-width="4" x="7.3292806484295845" y="386.5" font-size="13" fill="#f2f2f2">0.1%  (10 of 7,896)</text>
+<text paint-order="stroke" stroke="#1e2129" stroke-width="4" x="0" y="415" font-size="14" fill="#f2f2f2" font-weight="500">Costs</text>
+<rect x="0.75" y="422.75" width="75.0" height="11.5" fill="url(#before)" stroke="#f2f2f2" stroke-width="1.5"/>
+<text paint-order="stroke" stroke="#1e2129" stroke-width="4" x="83.54078865011475" y="433.5" font-size="13" fill="#b3b3b3">29%  (1,411 of 4,793)</text>
+<rect x="0.75" y="438.75" width="0.5" height="11.5" fill="#f2f2f2" stroke="#f2f2f2" stroke-width="1.5"/>
+<text paint-order="stroke" stroke="#1e2129" stroke-width="4" x="8.898602128103484" y="449.5" font-size="13" fill="#f2f2f2">0.7%  (35 of 4,793)</text>
+<text paint-order="stroke" stroke="#1e2129" stroke-width="4" x="0" y="478" font-size="14" fill="#f2f2f2" font-weight="500">History, and rules</text>
+<rect x="0.75" y="485.75" width="10.8" height="11.5" fill="url(#before)" stroke="#f2f2f2" stroke-width="1.5"/>
+<text paint-order="stroke" stroke="#1e2129" stroke-width="4" x="19.288557213930346" y="496.5" font-size="13" fill="#b3b3b3">5%  (38 of 804)</text>
+<text paint-order="stroke" stroke="#1e2129" stroke-width="4" x="5" y="512.5" font-size="13" fill="#f2f2f2">0%  (0 of 804)</text>
+<text paint-order="stroke" stroke="#1e2129" stroke-width="4" x="0" y="541" font-size="14" fill="#f2f2f2" font-weight="500">Broken and extreme input</text>
+<rect x="0.75" y="548.75" width="43.4" height="11.5" fill="url(#before)" stroke="#f2f2f2" stroke-width="1.5"/>
+<text paint-order="stroke" stroke="#1e2129" stroke-width="4" x="51.90500863557858" y="559.5" font-size="13" fill="#b3b3b3">17%  (200 of 1,158)</text>
+<text paint-order="stroke" stroke="#1e2129" stroke-width="4" x="5" y="575.5" font-size="13" fill="#f2f2f2">0%  (0 of 1,158)</text>
+<text paint-order="stroke" stroke="#1e2129" stroke-width="4" x="0.0" y="606" font-size="12" fill="#b3b3b3" text-anchor="start">0%</text>
+<text paint-order="stroke" stroke="#1e2129" stroke-width="4" x="130.0" y="606" font-size="12" fill="#b3b3b3" text-anchor="middle">50%</text>
+<text paint-order="stroke" stroke="#1e2129" stroke-width="4" x="260.0" y="606" font-size="12" fill="#b3b3b3" text-anchor="middle">100%</text>
+<text paint-order="stroke" stroke="#1e2129" stroke-width="4" x="0" y="628" font-size="13" fill="#b3b3b3">The same 27,316 cases for both programs. A case fails when</text>
+<text paint-order="stroke" stroke="#1e2129" stroke-width="4" x="0" y="646" font-size="13" fill="#b3b3b3">one detail of it is off.</text>
+</svg>

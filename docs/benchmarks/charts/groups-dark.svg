@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-4 0 410 601" width="410" height="601" role="img" font-family="Roboto, Helvetica, Arial, sans-serif">
+<title>60 random groups that scale: right</title>
+<defs><pattern id="before" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="5" height="5" fill="#1e2129"/><rect width="1.4" height="5" fill="#f2f2f2"/></pattern></defs>
+<text paint-order="stroke" stroke="#1e2129" stroke-width="4" x="0" y="20" font-size="17" fill="#f2f2f2" font-weight="700">60 random groups that scale: right</text>
+<rect x="0.75" y="34.75" width="24.5" height="11.5" fill="url(#before)" stroke="#f2f2f2" stroke-width="1.5"/>
+<text paint-order="stroke" stroke="#1e2129" stroke-width="4" x="34" y="45" font-size="14" fill="#f2f2f2">Before</text>
+<rect x="0.75" y="55.75" width="24.5" height="11.5" fill="#f2f2f2" stroke="#f2f2f2" stroke-width="1.5"/>
+<text paint-order="stroke" stroke="#1e2129" stroke-width="4" x="34" y="66" font-size="14" fill="#f2f2f2">After</text>
+<line x1="0.5" x2="0.5" y1="86" y2="527" stroke="#4a4a4a" stroke-width="1.5"/>
+<line x1="65.5" x2="65.5" y1="86" y2="527" stroke="#4a4a4a" stroke-width="1"/>
+<line x1="130.5" x2="130.5" y1="86" y2="527" stroke="#4a4a4a" stroke-width="1"/>
+<line x1="195.5" x2="195.5" y1="86" y2="527" stroke="#4a4a4a" stroke-width="1"/>
+<line x1="260.5" x2="260.5" y1="86" y2="527" stroke="#4a4a4a" stroke-width="1"/>
+<text paint-order="stroke" stroke="#1e2129" stroke-width="4" x="0" y="100" font-size="14" fill="#f2f2f2" font-weight="500">Every check</text>
+<rect x="0.75" y="107.75" width="119.8" height="11.5" fill="url(#before)" stroke="#f2f2f2" stroke-width="1.5"/>
+<text paint-order="stroke" stroke="#1e2129" stroke-width="4" x="128.33333333333331" y="118.5" font-size="13" fill="#b3b3b3">47%  (28 of 60)</text>
+<rect x="0.75" y="123.75" width="236.8" height="11.5" fill="#f2f2f2" stroke="#f2f2f2" stroke-width="1.5"/>
+<text paint-order="stroke" stroke="#1e2129" stroke-width="4" x="245.33333333333334" y="134.5" font-size="13" fill="#f2f2f2">92%  (55 of 60)</text>
+<text paint-order="stroke" stroke="#1e2129" stroke-width="4" x="0" y="163" font-size="14" fill="#f2f2f2" font-weight="500">Instances over time</text>
+<rect x="0.75" y="170.75" width="184.8" height="11.5" fill="url(#before)" stroke="#f2f2f2" stroke-width="1.5"/>
+<text paint-order="stroke" stroke="#1e2129" stroke-width="4" x="193.33333333333334" y="181.5" font-size="13" fill="#b3b3b3">72%  (43 of 60)</text>
+<rect x="0.75" y="186.75" width="258.5" height="11.5" fill="#f2f2f2" stroke="#f2f2f2" stroke-width="1.5"/>
+<text paint-order="stroke" stroke="#1e2129" stroke-width="4" x="267.0" y="197.5" font-size="13" fill="#f2f2f2">100%  (60 of 60)</text>
+<text paint-order="stroke" stroke="#1e2129" stroke-width="4" x="0" y="226" font-size="14" fill="#f2f2f2" font-weight="500">Most instances</text>
+<rect x="0.75" y="233.75" width="197.8" height="11.5" fill="url(#before)" stroke="#f2f2f2" stroke-width="1.5"/>
+<text paint-order="stroke" stroke="#1e2129" stroke-width="4" x="206.33333333333334" y="244.5" font-size="13" fill="#b3b3b3">77%  (46 of 60)</text>
+<rect x="0.75" y="249.75" width="258.5" height="11.5" fill="#f2f2f2" stroke="#f2f2f2" stroke-width="1.5"/>
+<text paint-order="stroke" stroke="#1e2129" stroke-width="4" x="267.0" y="260.5" font-size="13" fill="#f2f2f2">100%  (60 of 60)</text>
+<text paint-order="stroke" stroke="#1e2129" stroke-width="4" x="0" y="289" font-size="14" fill="#f2f2f2" font-weight="500">Average, up to 90% load</text>
+<rect x="0.75" y="296.75" width="245.5" height="11.5" fill="url(#before)" stroke="#f2f2f2" stroke-width="1.5"/>
+<text paint-order="stroke" stroke="#1e2129" stroke-width="4" x="254.0" y="307.5" font-size="13" fill="#b3b3b3">95%  (57 of 60)</text>
+<rect x="0.75" y="312.75" width="258.5" height="11.5" fill="#f2f2f2" stroke="#f2f2f2" stroke-width="1.5"/>
+<text paint-order="stroke" stroke="#1e2129" stroke-width="4" x="267.0" y="323.5" font-size="13" fill="#f2f2f2">100%  (60 of 60)</text>
+<text paint-order="stroke" stroke="#1e2129" stroke-width="4" x="0" y="352" font-size="14" fill="#f2f2f2" font-weight="500">95th percentile, up to 90% load</text>
+<rect x="0.75" y="359.75" width="241.2" height="11.5" fill="url(#before)" stroke="#f2f2f2" stroke-width="1.5"/>
+<text paint-order="stroke" stroke="#1e2129" stroke-width="4" x="249.66666666666666" y="370.5" font-size="13" fill="#b3b3b3">93%  (56 of 60)</text>
+<rect x="0.75" y="375.75" width="258.5" height="11.5" fill="#f2f2f2" stroke="#f2f2f2" stroke-width="1.5"/>
+<text paint-order="stroke" stroke="#1e2129" stroke-width="4" x="267.0" y="386.5" font-size="13" fill="#f2f2f2">100%  (60 of 60)</text>
+<text paint-order="stroke" stroke="#1e2129" stroke-width="4" x="0" y="415" font-size="14" fill="#f2f2f2" font-weight="500">Cost of the time</text>
+<rect x="0.75" y="422.75" width="171.8" height="11.5" fill="url(#before)" stroke="#f2f2f2" stroke-width="1.5"/>
+<text paint-order="stroke" stroke="#1e2129" stroke-width="4" x="180.33333333333334" y="433.5" font-size="13" fill="#b3b3b3">67%  (22 of 33)</text>
+<rect x="0.75" y="438.75" width="250.6" height="11.5" fill="#f2f2f2" stroke="#f2f2f2" stroke-width="1.5"/>
+<text paint-order="stroke" stroke="#1e2129" stroke-width="4" x="259.1212121212121" y="449.5" font-size="13" fill="#f2f2f2">97%  (32 of 33)</text>
+<text paint-order="stroke" stroke="#1e2129" stroke-width="4" x="0" y="478" font-size="14" fill="#f2f2f2" font-weight="500">First added instance serves</text>
+<rect x="0.75" y="485.75" width="253.3" height="11.5" fill="url(#before)" stroke="#f2f2f2" stroke-width="1.5"/>
+<text paint-order="stroke" stroke="#1e2129" stroke-width="4" x="261.8" y="496.5" font-size="13" fill="#b3b3b3">98%  (49 of 50)</text>
+<rect x="0.75" y="501.75" width="237.7" height="11.5" fill="#f2f2f2" stroke="#f2f2f2" stroke-width="1.5"/>
+<text paint-order="stroke" stroke="#1e2129" stroke-width="4" x="246.2" y="512.5" font-size="13" fill="#f2f2f2">92%  (46 of 50)</text>
+<text paint-order="stroke" stroke="#1e2129" stroke-width="4" x="0.0" y="543" font-size="12" fill="#b3b3b3" text-anchor="start">0%</text>
+<text paint-order="stroke" stroke="#1e2129" stroke-width="4" x="130.0" y="543" font-size="12" fill="#b3b3b3" text-anchor="middle">50%</text>
+<text paint-order="stroke" stroke="#1e2129" stroke-width="4" x="260.0" y="543" font-size="12" fill="#b3b3b3" text-anchor="middle">100%</text>
+<text paint-order="stroke" stroke="#1e2129" stroke-width="4" x="0" y="565" font-size="13" fill="#b3b3b3">The same 60 groups for both programs. Averages and</text>
+<text paint-order="stroke" stroke="#1e2129" stroke-width="4" x="0" y="583" font-size="13" fill="#b3b3b3">percentiles count as right within 15%, costs within 2%.</text>
+</svg>

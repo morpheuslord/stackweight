@@ -1,0 +1,80 @@
+{
+  "short": {
+    "title": "What is right, before and now",
+    "note": "The last pair are not the same systems. All the others are the same cases for both programs.",
+    "alt": "Bars with the share that is right before and now: price examples 24% and 100%, named combinations 82% and 100%, stacks that scale 17% and 100%, totals of random systems 84% and 99.8%, random groups 47% and 92%, whole systems under load 54% and 73%.",
+    "bars": ["Before", "Now"],
+    "rows": [
+      ["Price examples of the providers", [32, 133], [133, 133]],
+      ["Named combinations", [283, 346], [346, 346]],
+      ["Named stacks that scale", [10, 60], [60, 60]],
+      ["Totals of random AWS and Azure systems", [958, 1143], [1141, 1143]],
+      ["Random groups that scale", [28, 60], [55, 60]],
+      ["Random whole systems under load", [28, 52], [64, 88]]
+    ]
+  },
+  "formats": {
+    "title": "Random systems: cases that fail",
+    "note": "The same 27,316 cases for both programs. A case fails when one detail of it is off.",
+    "alt": "Bars with the share of cases that fail in each area, before and now. Now is at or near none everywhere.",
+    "bars": ["Before, 26 December", "Now, 27 December"],
+    "rows": [
+      ["Terraform", [1531, 4402], [0, 4402]],
+      ["Ansible", [1424, 1976], [0, 1976]],
+      ["CloudFormation, SAM and CDK", [95, 2319], [0, 2319]],
+      ["ARM and Bicep", [188, 3968], [0, 3968]],
+      ["Kubernetes, Helm and Kustomize", [911, 7896], [10, 7896]],
+      ["Costs", [1411, 4793], [35, 4793]],
+      ["History, and rules", [38, 804], [0, 804]],
+      ["Broken and extreme input", [200, 1158], [0, 1158]]
+    ]
+  },
+  "matrices": {
+    "title": "Named combinations that are right",
+    "note": "Right: every check of the combination holds. They were used to find faults.",
+    "alt": "Bars with the share of combinations that are right in each of the six matrices, before and now. Now it is all of them.",
+    "bars": ["Before", "Now"],
+    "rows": [
+      ["1. Loads over time", [58, 72], [72, 72]],
+      ["2. Shapes of systems", [59, 68], [68, 68]],
+      ["3. Formats and clouds", [51, 66], [66, 66]],
+      ["4. When things go wrong", [63, 79], [79, 79]],
+      ["5. Versions and comparisons", [52, 61], [61, 61]],
+      ["6. Stacks that scale", [10, 60], [60, 60]]
+    ]
+  },
+  "groups": {
+    "title": "60 random groups that scale: right",
+    "note": "The same 60 groups for both programs. Averages and percentiles count as right within 15%, costs within 2%.",
+    "alt": "Bars with the share of 60 random groups that are right in each check, before and after. All checks but one got better.",
+    "bars": ["Before", "After"],
+    "rows": [
+      ["Every check", [28, 60], [55, 60]],
+      ["Instances over time", [43, 60], [60, 60]],
+      ["Most instances", [46, 60], [60, 60]],
+      ["Average, up to 90% load", [57, 60], [60, 60]],
+      ["95th percentile, up to 90% load", [56, 60], [60, 60]],
+      ["Cost of the time", [22, 33], [32, 33]],
+      ["First added instance serves", [49, 50], [46, 50]]
+    ]
+  },
+  "systems": {
+    "title": "Random whole systems: right",
+    "note": "Not a clean comparison: other systems in each round, and the simulators were corrected in between. Averages and percentiles count as right within 15%, costs within 2%.",
+    "alt": "Bars with the share of whole systems that are right, in the first and the last round, for every check at once and for each check. Every check at once went from 54% to 73%. The share of requests that fail and the most messages waiting went down.",
+    "bars": ["First round, 52 systems", "Last round, 88 other systems"],
+    "rows": [
+      ["Every check at once", [28, 52], [64, 88]],
+      ["What fails first", [17, 17], [43, 43]],
+      ["When it begins to fail", [17, 17], [43, 43]],
+      ["Nothing breaks where nothing should", [11, 11], [12, 12]],
+      ["Average, up to 90% load", [51, 52], [82, 85]],
+      ["95th percentile, up to 90% load", [51, 52], [80, 85]],
+      ["Most instances", [122, 125], [188, 198]],
+      ["Instances over time", [120, 125], [192, 198]],
+      ["Share of requests that fail", [49, 52], [79, 86]],
+      ["Cost of the time", [20, 37], [56, 63]],
+      ["Most messages waiting", [14, 15], [8, 10]]
+    ]
+  }
+}

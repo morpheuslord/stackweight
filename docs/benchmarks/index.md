@@ -10,6 +10,9 @@ comparison, or where nobody wrote down a "before", the page says so.
 
 ## In short
 
+![Bars with the share that is right before and now: price examples 24% and 100%, named combinations 82% and 100%, stacks that scale 17% and 100%, totals of random systems 84% and 99.8%, random groups 47% and 92%, whole systems under load 54% and 73%.](charts/short-light.svg#only-light)
+![Bars with the share that is right before and now: price examples 24% and 100%, named combinations 82% and 100%, stacks that scale 17% and 100%, totals of random systems 84% and 99.8%, random groups 47% and 92%, whole systems under load 54% and 73%.](charts/short-dark.svg#only-dark)
+
 | What | Compared with | Before | Now |
 | --- | --- | ---: | ---: |
 | Price examples within their limit, 1% for most | 133 examples and price tables of AWS, Azure and Google Cloud | 32 | 133 |
@@ -38,11 +41,11 @@ These were set before the last rounds were played:
 
 | Figure | Right when |
 | --- | --- |
-| Cost | within 1% of a published example, 2% of what the simulated instances cost |
+| Cost | within 1% of a published example, 2% of what the simulated instances cost, 5% for Cloud Run |
 | What fails first | the same part |
 | Breaking point | within 10% of the load |
 | Average and 95th percentile, up to 90% load | within 15%, plus what chance explains (two standard errors of the simulator's own figure) |
-| The same above 90% load | the range that Stackweight shows holds the measurements |
+| The same above 90% load | the range that Stackweight shows holds at least 5 of 10 plays |
 | Instances over time | as played in 95% of the minutes |
 | Share of requests that fail | within 2 points or 5% of it, plus what chance explains |
 
@@ -135,6 +138,9 @@ if off(total_engine, total_bill, 0.02):
 51 checks were run on the same new systems with both programs: before is commit `0716d5ed` of 26 December, when this
 round began, and now is `927cb6ec` of 27 December.
 
+![Bars with the share of cases that fail in each area, before and now. Now is at or near none everywhere.](charts/formats-light.svg#only-light)
+![Bars with the share of cases that fail in each area, before and now. Now is at or near none everywhere.](charts/formats-dark.svg#only-dark)
+
 | Area | Cases | Failed before | Failed now |
 | --- | ---: | ---: | ---: |
 | Terraform | 4,402 | 1,531 | 0 |
@@ -173,8 +179,8 @@ of AWS that Stackweight follows.
 - **Scaling costs** were compared with a range and not with one figure, because a group follows its load with a delay.
 - **Your own bill** also has taxes, support plans and private terms. [Pricing gaps](../reference/pricing-gaps.md)
   lists what stays open.
-- **AWS and Azure, not checked at all:** transit gateways and peering, a content delivery network in the path of a load, the cost of
-  autoscaling on Azure, Aurora Serverless, and step scaling policies.
+- **AWS and Azure, not checked at all:** transit gateways and peering, a content delivery network in the path of a load, the
+  cost of autoscaling on Azure, Aurora Serverless, and step scaling policies.
 
 ## Load
 
@@ -276,6 +282,9 @@ The matrices make sure that nothing is forgotten: every kind of load at every le
 format on every cloud, every way to fail. Each combination has a name and an expectation from outside the program.
 [Every combination](matrices.md) with its result before and now is on a page of its own.
 
+![Bars with the share of combinations that are right in each of the six matrices, before and now. Now it is all of them.](charts/matrices-light.svg#only-light)
+![Bars with the share of combinations that are right in each of the six matrices, before and now. Now it is all of them.](charts/matrices-dark.svg#only-dark)
+
 | Matrix | Combinations | Before | Now |
 | --- | ---: | ---: | ---: |
 | 1. Loads over time, from none to three times too much | 72 | 58 | 72 |
@@ -320,6 +329,9 @@ never sees what Stackweight read. For a system of web servers that hand work to 
 
 60 random groups that nobody had used for a fix, given to both programs:
 
+![Bars with the share of 60 random groups that are right in each check, before and after. All checks but one got better.](charts/groups-light.svg#only-light)
+![Bars with the share of 60 random groups that are right in each check, before and after. All checks but one got better.](charts/groups-dark.svg#only-dark)
+
 | What is compared | Before, `31883212` | Now, `32d6e06a` |
 | --- | ---: | ---: |
 | **Every check right** | **28 of 60** | **55 of 60** |
@@ -363,11 +375,15 @@ Before 1.0.2 was closed, 2,284 random setups that nobody had seen were played on
 | Cloud Run * | 2 of 120 (2%) | 95 of 100 (95%) |
 
 Rows marked with * had their first round after 38 to 50 fixes. "The same system said another way" is the strictest
-test: one group is written as two halves, and every figure has to stay the same up to rounding. It nearly always moves
-by a few percent.
+test: one group is written as two halves, and every figure has to stay the same up to rounding. Most figures move by
+a few percent. In 3 of the 30 systems the share of requests that fail changed a lot, in the worst from 8% to 46%. Two
+of the 28 misses ran into a time limit.
 
 A whole system counts only when each of its 13 or so checks is right. Seen one by one, they say more about what to
 trust:
+
+![Bars with the share of whole systems that are right, in the first and the last round, for every check at once and for each check. Every check at once went from 54% to 73%. The share of requests that fail and the most messages waiting went down.](charts/systems-light.svg#only-light)
+![Bars with the share of whole systems that are right, in the first and the last round, for every check at once and for each check. Every check at once went from 54% to 73%. The share of requests that fail and the most messages waiting went down.](charts/systems-dark.svg#only-dark)
 
 | Check | First round, `0716d5ed` | Last round, `4f38461a` |
 | --- | ---: | ---: |
@@ -473,6 +489,8 @@ Costs of a load:
   GB is missing unless the step names the gateway with `via`. In one example that is 156 dollars a month instead of 376.
 - **A gateway in another zone**: the traffic between the zones is charged one way and not both.
 - **SQS messages over 64 KB** count as one request each.
+- **DynamoDB and Keyspaces with a scheduled change of their limits**: 3 cases were off, in one the cost was less than half
+  of what it should be.
 - **An S3 lifecycle rule that deletes data** doesn't stop the growth, so later months come out too dear.
 - **Cross-zone balancing that is set on the target group** and not on the load balancer isn't seen.
 
@@ -485,8 +503,8 @@ Load and scaling:
 - **Database replicas that follow a target**: 11 of 38 for RDS and 4 of 37 for Neptune were off, with a cost up to 37%
   too low.
 - **Pods whose CPU stays just under the target of their autoscaler**: they are added late or not at all.
-- **Containers with a CPU limit that take 2 to 5 requests at once**: 3 of 26 break up to a third later than the
-  simulator says.
+- **Containers with a CPU limit**: in 16 of 58 cases under steady load the response times were off, mostly too long, the
+  95th percentile by up to 87%. With only 2 to 5 requests at once, three were said to break 11 to 32% sooner than they do.
 - **Response times on Kubernetes while the load jumps**, as measured above.
 - **Clients that stay with their instance**, when there are only a few of them: which instance gets most is luck.
 - **What you don't describe isn't there**: locks, garbage collection, slow neighbours.

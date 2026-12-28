@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-4 0 410 871" width="410" height="871" role="img" font-family="Roboto, Helvetica, Arial, sans-serif">
+<title>Random whole systems: right</title>
+<defs><pattern id="before" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="5" height="5" fill="#ffffff"/><rect width="1.4" height="5" fill="#111111"/></pattern></defs>
+<text paint-order="stroke" stroke="#ffffff" stroke-width="4" x="0" y="20" font-size="17" fill="#111111" font-weight="700">Random whole systems: right</text>
+<rect x="0.75" y="34.75" width="24.5" height="11.5" fill="url(#before)" stroke="#111111" stroke-width="1.5"/>
+<text paint-order="stroke" stroke="#ffffff" stroke-width="4" x="34" y="45" font-size="14" fill="#111111">First round, 52 systems</text>
+<rect x="0.75" y="55.75" width="24.5" height="11.5" fill="#111111" stroke="#111111" stroke-width="1.5"/>
+<text paint-order="stroke" stroke="#ffffff" stroke-width="4" x="34" y="66" font-size="14" fill="#111111">Last round, 88 other systems</text>
+<line x1="0.5" x2="0.5" y1="86" y2="779" stroke="#d9d9d9" stroke-width="1.5"/>
+<line x1="65.5" x2="65.5" y1="86" y2="779" stroke="#d9d9d9" stroke-width="1"/>
+<line x1="130.5" x2="130.5" y1="86" y2="779" stroke="#d9d9d9" stroke-width="1"/>
+<line x1="195.5" x2="195.5" y1="86" y2="779" stroke="#d9d9d9" stroke-width="1"/>
+<line x1="260.5" x2="260.5" y1="86" y2="779" stroke="#d9d9d9" stroke-width="1"/>
+<text paint-order="stroke" stroke="#ffffff" stroke-width="4" x="0" y="100" font-size="14" fill="#111111" font-weight="500">Every check at once</text>
+<rect x="0.75" y="107.75" width="138.5" height="11.5" fill="url(#before)" stroke="#111111" stroke-width="1.5"/>
+<text paint-order="stroke" stroke="#ffffff" stroke-width="4" x="147.0" y="118.5" font-size="13" fill="#555555">54%  (28 of 52)</text>
+<rect x="0.75" y="123.75" width="187.6" height="11.5" fill="#111111" stroke="#111111" stroke-width="1.5"/>
+<text paint-order="stroke" stroke="#ffffff" stroke-width="4" x="196.0909090909091" y="134.5" font-size="13" fill="#111111">73%  (64 of 88)</text>
+<text paint-order="stroke" stroke="#ffffff" stroke-width="4" x="0" y="163" font-size="14" fill="#111111" font-weight="500">What fails first</text>
+<rect x="0.75" y="170.75" width="258.5" height="11.5" fill="url(#before)" stroke="#111111" stroke-width="1.5"/>
+<text paint-order="stroke" stroke="#ffffff" stroke-width="4" x="267.0" y="181.5" font-size="13" fill="#555555">100%  (17 of 17)</text>
+<rect x="0.75" y="186.75" width="258.5" height="11.5" fill="#111111" stroke="#111111" stroke-width="1.5"/>
+<text paint-order="stroke" stroke="#ffffff" stroke-width="4" x="267.0" y="197.5" font-size="13" fill="#111111">100%  (43 of 43)</text>
+<text paint-order="stroke" stroke="#ffffff" stroke-width="4" x="0" y="226" font-size="14" fill="#111111" font-weight="500">When it begins to fail</text>
+<rect x="0.75" y="233.75" width="258.5" height="11.5" fill="url(#before)" stroke="#111111" stroke-width="1.5"/>
+<text paint-order="stroke" stroke="#ffffff" stroke-width="4" x="267.0" y="244.5" font-size="13" fill="#555555">100%  (17 of 17)</text>
+<rect x="0.75" y="249.75" width="258.5" height="11.5" fill="#111111" stroke="#111111" stroke-width="1.5"/>
+<text paint-order="stroke" stroke="#ffffff" stroke-width="4" x="267.0" y="260.5" font-size="13" fill="#111111">100%  (43 of 43)</text>
+<text paint-order="stroke" stroke="#ffffff" stroke-width="4" x="0" y="289" font-size="14" fill="#111111" font-weight="500">Nothing breaks where nothing should</text>
+<rect x="0.75" y="296.75" width="258.5" height="11.5" fill="url(#before)" stroke="#111111" stroke-width="1.5"/>
+<text paint-order="stroke" stroke="#ffffff" stroke-width="4" x="267.0" y="307.5" font-size="13" fill="#555555">100%  (11 of 11)</text>
+<rect x="0.75" y="312.75" width="258.5" height="11.5" fill="#111111" stroke="#111111" stroke-width="1.5"/>
+<text paint-order="stroke" stroke="#ffffff" stroke-width="4" x="267.0" y="323.5" font-size="13" fill="#111111">100%  (12 of 12)</text>
+<text paint-order="stroke" stroke="#ffffff" stroke-width="4" x="0" y="352" font-size="14" fill="#111111" font-weight="500">Average, up to 90% load</text>
+<rect x="0.75" y="359.75" width="253.5" height="11.5" fill="url(#before)" stroke="#111111" stroke-width="1.5"/>
+<text paint-order="stroke" stroke="#ffffff" stroke-width="4" x="262.0" y="370.5" font-size="13" fill="#555555">98%  (51 of 52)</text>
+<rect x="0.75" y="375.75" width="249.3" height="11.5" fill="#111111" stroke="#111111" stroke-width="1.5"/>
+<text paint-order="stroke" stroke="#ffffff" stroke-width="4" x="257.8235294117647" y="386.5" font-size="13" fill="#111111">96%  (82 of 85)</text>
+<text paint-order="stroke" stroke="#ffffff" stroke-width="4" x="0" y="415" font-size="14" fill="#111111" font-weight="500">95th percentile, up to 90% load</text>
+<rect x="0.75" y="422.75" width="253.5" height="11.5" fill="url(#before)" stroke="#111111" stroke-width="1.5"/>
+<text paint-order="stroke" stroke="#ffffff" stroke-width="4" x="262.0" y="433.5" font-size="13" fill="#555555">98%  (51 of 52)</text>
+<rect x="0.75" y="438.75" width="243.2" height="11.5" fill="#111111" stroke="#111111" stroke-width="1.5"/>
+<text paint-order="stroke" stroke="#ffffff" stroke-width="4" x="251.7058823529412" y="449.5" font-size="13" fill="#111111">94%  (80 of 85)</text>
+<text paint-order="stroke" stroke="#ffffff" stroke-width="4" x="0" y="478" font-size="14" fill="#111111" font-weight="500">Most instances</text>
+<rect x="0.75" y="485.75" width="252.3" height="11.5" fill="url(#before)" stroke="#111111" stroke-width="1.5"/>
+<text paint-order="stroke" stroke="#ffffff" stroke-width="4" x="260.76" y="496.5" font-size="13" fill="#555555">98%  (122 of 125)</text>
+<rect x="0.75" y="501.75" width="245.4" height="11.5" fill="#111111" stroke="#111111" stroke-width="1.5"/>
+<text paint-order="stroke" stroke="#ffffff" stroke-width="4" x="253.86868686868686" y="512.5" font-size="13" fill="#111111">95%  (188 of 198)</text>
+<text paint-order="stroke" stroke="#ffffff" stroke-width="4" x="0" y="541" font-size="14" fill="#111111" font-weight="500">Instances over time</text>
+<rect x="0.75" y="548.75" width="248.1" height="11.5" fill="url(#before)" stroke="#111111" stroke-width="1.5"/>
+<text paint-order="stroke" stroke="#ffffff" stroke-width="4" x="256.6" y="559.5" font-size="13" fill="#555555">96%  (120 of 125)</text>
+<rect x="0.75" y="564.75" width="250.6" height="11.5" fill="#111111" stroke="#111111" stroke-width="1.5"/>
+<text paint-order="stroke" stroke="#ffffff" stroke-width="4" x="259.1212121212121" y="575.5" font-size="13" fill="#111111">97%  (192 of 198)</text>
+<text paint-order="stroke" stroke="#ffffff" stroke-width="4" x="0" y="604" font-size="14" fill="#111111" font-weight="500">Share of requests that fail</text>
+<rect x="0.75" y="611.75" width="243.5" height="11.5" fill="url(#before)" stroke="#111111" stroke-width="1.5"/>
+<text paint-order="stroke" stroke="#ffffff" stroke-width="4" x="252.0" y="622.5" font-size="13" fill="#555555">94%  (49 of 52)</text>
+<rect x="0.75" y="627.75" width="237.3" height="11.5" fill="#111111" stroke="#111111" stroke-width="1.5"/>
+<text paint-order="stroke" stroke="#ffffff" stroke-width="4" x="245.8372093023256" y="638.5" font-size="13" fill="#111111">92%  (79 of 86)</text>
+<text paint-order="stroke" stroke="#ffffff" stroke-width="4" x="0" y="667" font-size="14" fill="#111111" font-weight="500">Cost of the time</text>
+<rect x="0.75" y="674.75" width="139.0" height="11.5" fill="url(#before)" stroke="#111111" stroke-width="1.5"/>
+<text paint-order="stroke" stroke="#ffffff" stroke-width="4" x="147.54054054054055" y="685.5" font-size="13" fill="#555555">54%  (20 of 37)</text>
+<rect x="0.75" y="690.75" width="229.6" height="11.5" fill="#111111" stroke="#111111" stroke-width="1.5"/>
+<text paint-order="stroke" stroke="#ffffff" stroke-width="4" x="238.11111111111111" y="701.5" font-size="13" fill="#111111">89%  (56 of 63)</text>
+<text paint-order="stroke" stroke="#ffffff" stroke-width="4" x="0" y="730" font-size="14" fill="#111111" font-weight="500">Most messages waiting</text>
+<rect x="0.75" y="737.75" width="241.2" height="11.5" fill="url(#before)" stroke="#111111" stroke-width="1.5"/>
+<text paint-order="stroke" stroke="#ffffff" stroke-width="4" x="249.66666666666666" y="748.5" font-size="13" fill="#555555">93%  (14 of 15)</text>
+<rect x="0.75" y="753.75" width="206.5" height="11.5" fill="#111111" stroke="#111111" stroke-width="1.5"/>
+<text paint-order="stroke" stroke="#ffffff" stroke-width="4" x="215.0" y="764.5" font-size="13" fill="#111111">80%  (8 of 10)</text>
+<text paint-order="stroke" stroke="#ffffff" stroke-width="4" x="0.0" y="795" font-size="12" fill="#555555" text-anchor="start">0%</text>
+<text paint-order="stroke" stroke="#ffffff" stroke-width="4" x="130.0" y="795" font-size="12" fill="#555555" text-anchor="middle">50%</text>
+<text paint-order="stroke" stroke="#ffffff" stroke-width="4" x="260.0" y="795" font-size="12" fill="#555555" text-anchor="middle">100%</text>
+<text paint-order="stroke" stroke="#ffffff" stroke-width="4" x="0" y="817" font-size="13" fill="#555555">Not a clean comparison: other systems in each round, and the</text>
+<text paint-order="stroke" stroke="#ffffff" stroke-width="4" x="0" y="835" font-size="13" fill="#555555">simulators were corrected in between. Averages and</text>
+<text paint-order="stroke" stroke="#ffffff" stroke-width="4" x="0" y="853" font-size="13" fill="#555555">percentiles count as right within 15%, costs within 2%.</text>
+</svg>
