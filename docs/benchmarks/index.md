@@ -154,9 +154,9 @@ round began, and now is `927cb6ec` of 27 December.
 | **All** | **27,316** | **5,798** | **45** |
 
 A failed case isn't always a wrong price. One case is a whole system or a set of expressions, and one detail fails it.
-Often it was a value that Stackweight said it did not know. Of the 45 that are left, 34 are one open fault in the
-traffic to a gateway in another zone, 10 are ways in which Helm prints a number, which change no price, and in one the
-test itself stopped. How many version 1.0.1 failed was not recorded.
+Often it was a value that Stackweight said it did not know. Of the 45 that are left, 34 are one fault in the
+traffic to a gateway in another zone, [fixed since](#the-nat-gateway-fix), 10 are ways in which Helm prints a number,
+which change no price, and in one the test itself stopped. How many version 1.0.1 failed was not recorded.
 
 The AWS prices are the public lists of three regions, fetched on 26 December. The Azure prices are of 24 December. For
 Google Cloud, only what is read from the code was checked, not what it costs. No real invoice was compared.
@@ -171,6 +171,28 @@ The totals, against the separate bill:
 
 The two that are left are off by up to 3.4%. Both hold a Kinesis stream, for which the separate bill had missed a rule
 of AWS that Stackweight follows.
+
+### The NAT gateway fix
+
+The largest known miss in the costs of a load was this one. A private server that reached S3, SQS, DynamoDB or another
+region through a NAT gateway paid nothing for each GB in the gateway, unless the step named it with `via`. And the way to
+a gateway in another zone was charged in one direction only. Both were fixed on 28 December, in commit `771860e6`, and
+tried on new random AWS systems:
+
+| Check | Cases | Failed before, `36bbe423` | Failed now, `771860e6` |
+| --- | ---: | ---: | ---: |
+| Costs of the traffic, in three regions | 150 | 93 | 0 |
+| The same in six more regions | 150 | 93 | 0 |
+
+These 300 cases are not part of the 27,316. They are stricter: a step that doesn't name its gateway was left out of the
+count there. What 50 reads of 40 KB a second from a private server cost in a month:
+
+| Example | Before | Now |
+| --- | ---: | ---: |
+| AWS, S3 through a NAT gateway | $156.13 | $376.41 |
+| Azure, Blob Storage through a NAT Gateway | $173.30 | $393.58 |
+
+Azure was checked with tests by hand and with this example, not with random systems.
 
 ### What the cost checks don't cover
 
@@ -485,9 +507,6 @@ decide whether a queue grows. This is not solved.
 
 Costs of a load:
 
-- **A private server that reaches S3, SQS, DynamoDB or another region through a NAT gateway.** The gateway's charge per
-  GB is missing unless the step names the gateway with `via`. In one example that is 156 dollars a month instead of 376.
-- **A gateway in another zone**: the traffic between the zones is charged one way and not both.
 - **SQS messages over 64 KB** count as one request each.
 - **DynamoDB and Keyspaces with a scheduled change of their limits**: 3 cases were off, in one the cost was less than half
   of what it should be.
