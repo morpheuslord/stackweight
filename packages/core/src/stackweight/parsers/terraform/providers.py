@@ -213,6 +213,8 @@ class ProviderConfigs:
             return {}
         given = config.tags
         name, own_name = _ALL_TAGS[cloud]
+        if given.is_unknown and given.value is None:
+            return {name: given}
         mine = own.get(own_name)
         values = {**given.value} if isinstance(given.value, dict) else {}
         if mine is not None and isinstance(mine.value, dict):
@@ -260,7 +262,9 @@ def _default_tags(block: RawBlock, scope: Scope, evaluator: TerraformEvaluator) 
         return None
     first = found.value[0]
     tags = first.get("tags") if isinstance(first, dict) else None
-    return found.model_copy(update={"value": tags}) if isinstance(tags, dict) else None
+    if isinstance(tags, dict) or found.is_unknown:
+        return found.model_copy(update={"value": tags})
+    return None
 
 
 def _function_region(config: AttrValue | None) -> AttrValue | None:

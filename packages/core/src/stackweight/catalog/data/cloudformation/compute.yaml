@@ -66,7 +66,7 @@ types:
       instance_market_options: {object: {market_type: LaunchTemplateData.InstanceMarketOptions.MarketType}}
       credit_specification: {object: {cpu_credits: LaunchTemplateData.CreditSpecification.CpuCredits}}
       user_data: LaunchTemplateData.UserData
-      tags: {hook: template_tags, reads: [LaunchTemplateData.TagSpecifications]}
+      tags: {hook: template_tags, reads: [LaunchTemplateData.TagSpecifications, TagSpecifications]}
   AWS::AutoScaling::LaunchConfiguration:
     docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-autoscaling-launchconfiguration.html
     type: aws_launch_configuration
