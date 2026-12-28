@@ -40,6 +40,8 @@ READY: Final = 20.0
 PODS: Final = ((0.0, 1.0), (600.0, 1.0), (660.0, 6.0), (1500.0, 6.0), (1560.0, 1.0), (2880.0, 1.0))
 """Ten minutes as usual, a minute to rise to six times as much, 14 there, and back."""
 CPU: Final = PodMetric("cpu", 60, 0.5)
+_MANY: Final = 24
+"""Runs where the average hangs on one minute: on how soon the autoscaler notices the rise."""
 
 
 def pods(world: World, **given: Any) -> Fleet:
@@ -295,6 +297,7 @@ def _behaviours() -> list[Scene]:
             "HPA behavior, one pod a minute down, Helm", "8 to 2 in six steps of a minute",
             helm(slow), _at(), USUAL, PODS,
             (workload(down=Behaviour((("Pods", 1, 60),), 300.0)),), env="prod", reading=30,
+            runs=_MANY,
         ),
         Scene(
             "HPA behavior, two pods a minute up, Kustomize",
@@ -309,7 +312,7 @@ def _behaviours() -> list[Scene]:
             "HPA behavior, never down", "8 pods until the end",
             _plain(code.deployment(), code.service(), code.hpa(behavior=fixed)), _at(), USUAL,
             PODS, (workload(down=Behaviour((("Percent", 100, 15),), 300.0, "Disabled")),),
-            more=_never_removes, reading=30,
+            more=_never_removes, reading=30, runs=_MANY,
         ),
     ]  # fmt: skip
 

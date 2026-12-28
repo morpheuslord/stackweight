@@ -73,6 +73,9 @@ USES: Final = (
 )  # fmt: skip
 """Shares of the limit that are worked out; between them the figures are interpolated."""
 _NONE: Final = 1e-12
+_PERIODS: Final = 1e8
+"""Most periods that are looked back on for work left over. Near a full limit it takes about
+``1 / (1 - use) ** 2`` of them, times the periods that a request takes."""
 
 
 class Standstill(NamedTuple):
@@ -443,7 +446,7 @@ def carried_over(
     """Return the chance that a period leaves work to the next, and the average of it."""
     over = left = 0.0
     begin = 0.5  # one term of a sum is as much as half a step to both sides of it
-    while begin < 5000:
+    while begin < _PERIODS:
         width = 1.0 if begin < _FEW else begin * _WIDER
         k = begin + width / 2
         begin += width

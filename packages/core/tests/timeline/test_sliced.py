@@ -103,3 +103,16 @@ def test_a_crowd_that_thins_out_lets_a_shared_request_go_earlier() -> None:
     assert steady[0] == pytest.approx(1.0)
     thinning = _sharing([60_000.0] * 2 + [5000.0] * 18, 10.0)
     assert thinning[0] < 0.4
+
+
+@pytest.mark.parametrize("work", [0.005, 0.03, 0.2])
+@pytest.mark.parametrize("limit", [0.25, 0.5, 2.0])
+def test_close_to_a_full_limit_requests_wait_as_at_a_slower_cpu(limit: float, work: float) -> None:
+    """The line behind 99.5% of a limit is made over tens of thousands of periods.
+
+    A container with CPU time left is ahead of the slower CPU by a period or two.
+    """
+    for use in (0.98, 0.99, 0.995):
+        slower = work / limit / (1 - use)
+        found = standstill(limit, work, 1.0, use, 0.1)
+        assert slower * 0.95 - 0.2 < found.delay < slower * 1.05

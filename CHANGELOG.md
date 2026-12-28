@@ -1082,6 +1082,9 @@ Loads over time and the distribution of requests, found by playing thousands of 
 - YAML: a tag with escaped bytes that are no text, such as `!!%c0`, is an error with its line; it ended the scan.
 - Ansible: a setting whose lists double with every variable is unknown at the limit on every machine. On a fast one it got
   a made-up value, and could take gigabytes of memory.
+- Containers close to or above their CPU limit under a load that rises, such as pods before new ones are ready:
+  the queue was taken as shorter than it is just below the limit, so too few requests were refused and response
+  times at the peak came out up to a quarter too high.
 
 ### Security
 
