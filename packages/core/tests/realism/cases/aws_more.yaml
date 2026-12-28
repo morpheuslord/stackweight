@@ -1,0 +1,476 @@
+# AWS: more worked examples, from its pricing pages or worked out by hand from the prices they show.
+- id: agentcore-browser-travel
+  source: https://aws.amazon.com/bedrock/agentcore/pricing/
+  read: '2026-12-28'
+  says: 100,000 sessions of 10 minutes, 120 s of 2 vCPU and 4 GB for 600 s each. The page's total is $1,226.67.
+  stack: {aws_bedrockagentcore_browser.b: {name: b, network_configuration: [{network_mode: PUBLIC}]}}
+  usage: {aws_bedrockagentcore_browser.b: {vcpu_hours_per_month: 6666.6667, memory_gb_hours_per_month: 66666.667}}
+  expect: {total: '1226.67'}
+
+- id: agentcore-code-interpreter-analysis
+  source: https://aws.amazon.com/bedrock/agentcore/pricing/
+  read: '2026-12-28'
+  says: 30,000 runs of 2 minutes, 48 s of 2 vCPU and 4 GB for 120 s each. The page's total is $109.40.
+  stack: {aws_bedrockagentcore_code_interpreter.c: {name: c}}
+  usage: {aws_bedrockagentcore_code_interpreter.c: {vcpu_hours_per_month: 800, memory_gb_hours_per_month: 4000}}
+  expect: {total: '109.40'}
+
+- id: agentcore-runtime-v2-support-agent
+  source: https://aws.amazon.com/bedrock/agentcore/pricing/
+  read: '2026-12-28'
+  says: A million sessions of 60 s of one vCPU and 300 s at 1 GB, 150 s at 2 GB and 150 s at 2.5 GB. The page's total is $6,703.
+  stack: {aws_bedrockagentcore_agent_runtime.r: {agent_runtime_name: r}}
+  usage: {aws_bedrockagentcore_agent_runtime.r: {vcpu_hours_per_month: 16666.6667, memory_gb_hours_per_month: 270833.333}}
+  expect: {total: '6703'}
+
+- id: agentcore-runtime-v1-and-x86
+  source: https://aws.amazon.com/bedrock/agentcore/pricing/
+  read: '2026-12-28'
+  says: 100 vCPU hours and 200 GB hours. V1 100 x 0.0895 + 200 x 0.00945 = 10.84, V2 on x86 100 x 0.1505 + 200 x 0.0199 = 19.03.
+  stack:
+    aws_bedrockagentcore_agent_runtime.old: {platform_version: V1}
+    aws_bedrockagentcore_agent_runtime.x86: {cpu_configurations: [{architecture: X86_64}]}
+  usage:
+    aws_bedrockagentcore_agent_runtime.old: {vcpu_hours_per_month: 100, memory_gb_hours_per_month: 200}
+    aws_bedrockagentcore_agent_runtime.x86: {vcpu_hours_per_month: 100, memory_gb_hours_per_month: 200}
+  expect: {total: '29.87'}
+
+- id: agentcore-harness
+  source: https://aws.amazon.com/bedrock/agentcore/pricing/
+  read: '2026-12-28'
+  says: 100 vCPU hours x 0.1276 and 200 GB hours x 0.0169 of the runtime below it, 16.14.
+  stack: {aws_bedrockagentcore_harness.h: {harness_name: h}}
+  usage: {aws_bedrockagentcore_harness.h: {vcpu_hours_per_month: 100, memory_gb_hours_per_month: 200}}
+  expect: {total: '16.14'}
+
+- id: agentcore-gateway-hr-assistant
+  source: https://aws.amazon.com/bedrock/agentcore/pricing/
+  read: '2026-12-28'
+  says: 200 tools indexed ($0.04), 50 million searches ($1,250) and 200 million calls ($1,000). The page's total is $2,250.04.
+  stack: {aws_bedrockagentcore_gateway.g: {authorizer_type: AWS_IAM, protocol_type: MCP, protocol_configuration: [{mcp: [{search_type: SEMANTIC}]}]}}
+  usage: {aws_bedrockagentcore_gateway.g: {requests_per_month: 200000000, search_requests_per_month: 50000000, indexed_tools: 200}}
+  expect: {total: '2250.04', lines: {indexed_tools: '0.04'}}
+
+- id: agentcore-gateway-without-search
+  source: https://aws.amazon.com/bedrock/agentcore/pricing/
+  read: '2026-12-28'
+  says: 3,000 calls at 0.005 per 1,000 and 100 GB to a private network at 0.006, 0.015 + 0.60.
+  stack: {aws_bedrockagentcore_gateway.g: {authorizer_type: AWS_IAM, protocol_type: MCP}}
+  usage: {aws_bedrockagentcore_gateway.g: {requests_per_month: 3000, bytes_to_vpc_per_month: 107374182400}}
+  expect: {total: '0.615'}
+
+- id: agentcore-memory-coding-assistant
+  source: https://aws.amazon.com/bedrock/agentcore/pricing/
+  read: '2026-12-28'
+  says: >-
+    100,000 events of 3 KB billed as 12 KB ($1.20), read once ($0.24), kept 30 days ($0.03), 10,000 records ($7.50) and
+    20,000 retrievals ($10). The page's total is $18.97.
+  stack:
+    aws_bedrockagentcore_memory.m: {event_expiry_duration: 30}
+    aws_bedrockagentcore_memory_strategy.s: {type: SEMANTIC}
+  usage:
+    aws_bedrockagentcore_memory.m: {events_per_month: 100000, events_read_per_month: 100000, avg_event_bytes: 3000, records_retrieved_per_month: 20000}
+    aws_bedrockagentcore_memory_strategy.s: {stored_records: 10000}
+  adjustments: {month_hours: 744}
+  expect: {total: '18.97'}
+
+- id: agentcore-memory-own-strategy
+  source: https://aws.amazon.com/bedrock/agentcore/pricing/
+  read: '2026-12-28'
+  says: 10,000 records of a custom strategy at 0.25 per 1,000 and month, 2.50.
+  stack: {aws_bedrockagentcore_memory_strategy.s: {type: CUSTOM}}
+  usage: {aws_bedrockagentcore_memory_strategy.s: {stored_records: 10000}}
+  adjustments: {month_hours: 744}
+  expect: {total: '2.50'}
+
+- id: agentcore-policy-procurement
+  source: https://aws.amazon.com/bedrock/agentcore/pricing/
+  read: '2026-12-28'
+  says: 500,000 authorization requests. The page's total is $12.50.
+  stack: {aws_bedrockagentcore_policy_engine.p: {name: p}}
+  usage: {aws_bedrockagentcore_policy_engine.p: {requests_per_month: 500000}}
+  expect: {total: '12.50'}
+
+- id: agent-registry-second-month
+  source: https://aws.amazon.com/bedrock/agentcore/pricing/
+  read: '2026-12-28'
+  says: 17,000 records ($4.80), 3 million searches ($40) and 7.5 million reads ($22). The page's total is $66.80 after what is free.
+  stack: {aws_agentregistry_registry.r: {name: r}}
+  usage: {aws_agentregistry_registry.r: {stored_records: 17000, search_requests_per_month: 3000000, read_requests_per_month: 7500000}}
+  expect: {total: '66.80', lines: {records: '4.80', searches: '40.00', reads: '22.00'}}
+
+- id: bedrock-guardrail-topics-and-personal-data
+  source: https://aws.amazon.com/bedrock/pricing/
+  read: '2026-12-28'
+  says: A million text units through content filters (150), denied topics (150) and personal data (100); words and patterns are free.
+  stack:
+    aws_bedrock_guardrail.g:
+      content_policy_config: [{filters_config: [{type: HATE, input_strength: HIGH, output_strength: HIGH}]}]
+      topic_policy_config: [{topics_config: [{name: t, type: DENY, definition: d}]}]
+      sensitive_information_policy_config: [{pii_entities_config: [{type: NAME, action: BLOCK}]}]
+      word_policy_config: [{words_config: [{text: w}]}]
+  usage: {aws_bedrock_guardrail.g: {text_units_per_month: 1000000}}
+  expect: {total: '400'}
+
+- id: bedrock-guardrail-images-and-grounding
+  source: https://aws.amazon.com/bedrock/pricing/
+  read: '2026-12-28'
+  says: 100,000 text units of content (15) and grounding (10), 10,000 images (7.50); a pattern alone is free.
+  stack:
+    aws_bedrock_guardrail.g:
+      content_policy_config: [{filters_config: [{type: HATE}]}]
+      contextual_grounding_policy_config: [{filters_config: [{type: GROUNDING, threshold: 0.7}]}]
+      sensitive_information_policy_config: [{regexes_config: [{name: r, action: BLOCK, pattern: x}]}]
+  usage: {aws_bedrock_guardrail.g: {text_units_per_month: 100000, images_per_month: 10000}}
+  expect: {total: '32.50'}
+
+- id: bedrock-knowledge-base-managed
+  source: https://aws.amazon.com/bedrock/pricing/
+  read: '2026-12-28'
+  says: 50 GB of documents at $5 and 10,000 questions at $1 per 1,000, $260.
+  stack: {aws_bedrockagent_knowledge_base.k: {knowledge_base_configuration: [{type: MANAGED}]}}
+  usage: {aws_bedrockagent_knowledge_base.k: {stored_bytes: 53687091200, requests_per_month: 10000}}
+  expect: {total: '260'}
+
+- id: bedrock-knowledge-base-of-each-other-kind
+  source: https://aws.amazon.com/bedrock/pricing/
+  read: '2026-12-28'
+  says: 10,000 questions turned into SQL at $2 per 1,000 (20), and 500 million tokens of Titan V2 embeddings at $0.02 a million (10).
+  stack:
+    aws_bedrockagent_knowledge_base.sql: {knowledge_base_configuration: [{type: SQL}]}
+    aws_bedrockagent_knowledge_base.v:
+      knowledge_base_configuration:
+      - {type: VECTOR, vector_knowledge_base_configuration: [{embedding_model_arn: 'arn:aws:bedrock:us-east-1::foundation-model/amazon.titan-embed-text-v2:0'}]}
+  usage:
+    aws_bedrockagent_knowledge_base.sql: {requests_per_month: 10000}
+    aws_bedrockagent_knowledge_base.v: {input_tokens_per_month: 500000000}
+  expect: {total: '30'}
+
+- id: bedrock-flow
+  source: https://aws.amazon.com/bedrock/pricing/
+  read: '2026-12-28'
+  says: 2 million node transitions at $0.035 per 1,000, $70.
+  stack: {aws_bedrockagent_flow.f: {name: f}}
+  usage: {aws_bedrockagent_flow.f: {state_transitions_per_month: 2000000}}
+  expect: {total: '70'}
+
+- id: bedrock-data-automation
+  source: https://aws.amazon.com/bedrock/pricing/
+  read: '2026-12-28'
+  says: 10,000 pages at $0.010, 2,000 with a blueprint at $0.040, 100 minutes of video at $0.050 and 1,000 of audio at $0.006, 191.
+  stack: {aws_bedrockdataautomation_project.p: {name: p}}
+  usage: {aws_bedrockdataautomation_project.p: {pages_per_month: 10000, blueprint_pages_per_month: 2000, video_minutes_per_month: 100, audio_minutes_per_month: 1000}}
+  expect: {total: '191'}
+
+- id: bedrock-provisioned-throughput
+  source: https://aws.amazon.com/bedrock/pricing/
+  read: '2026-12-28'
+  region: us-east-1
+  says: Two units of Titan Text Express without a term, 2 x 730 x 20.50 = 29930, and one of Nova Pro for a month, 730 x 55 = 40150.
+  stack:
+    aws_bedrock_provisioned_model_throughput.a: {model_arn: 'arn:aws:bedrock:us-east-1::foundation-model/amazon.titan-text-express-v1', model_units: 2}
+    aws_bedrock_provisioned_model_throughput.b: {model_arn: 'arn:aws:bedrock:us-east-1::foundation-model/amazon.nova-pro-v1:0', model_units: 1, commitment_duration: OneMonth}
+  expect: {total: '70080'}
+
+- id: bedrock-custom-model
+  source: https://aws.amazon.com/bedrock/pricing/
+  read: '2026-12-28'
+  region: us-east-1
+  says: Storage of two custom models at $1.95, and 5 million tokens to train Nova Micro at $0.001 per 1,000, 8.90.
+  stack:
+    aws_bedrock_custom_model.micro: {base_model_identifier: 'arn:aws:bedrock:us-east-1::foundation-model/amazon.nova-micro-v1:0:128k'}
+    aws_bedrock_custom_model.titan: {base_model_identifier: 'arn:aws:bedrock:us-east-1::foundation-model/amazon.titan-text-express-v1'}
+  usage: {aws_bedrock_custom_model.micro: {trained_tokens_per_month: 5000000}}
+  expect: {total: '8.90'}
+
+- id: bedrock-batch-nova
+  source: https://aws.amazon.com/bedrock/pricing/
+  read: '2026-12-28'
+  says: Half the price of a direct call. 100 million tokens in at $0.0175 and 20 million out at $0.07 per million for Nova Micro, 3.15.
+  stack: {aws_bedrock_model_invocation_job.j: {model_id: 'amazon.nova-micro-v1:0'}}
+  usage: {aws_bedrock_model_invocation_job.j: {input_tokens_per_month: 100000000, output_tokens_per_month: 20000000}}
+  expect: {total: '3.15'}
+
+- id: bedrock-batch-claude-in-one-region-and-anywhere
+  source: https://aws.amazon.com/bedrock/pricing/
+  read: '2026-12-28'
+  says: 100 million tokens in and 20 million out of Claude Sonnet 4.5, 165 + 165 in one region and 150 + 150 through the global profile.
+  stack:
+    aws_bedrock_model_invocation_job.us: {model_id: 'us.anthropic.claude-sonnet-4-5-20250929-v1:0'}
+    aws_bedrock_model_invocation_job.any: {model_id: 'global.anthropic.claude-sonnet-4-5-20250929-v1:0'}
+  usage:
+    aws_bedrock_model_invocation_job.us: {input_tokens_per_month: 100000000, output_tokens_per_month: 20000000}
+    aws_bedrock_model_invocation_job.any: {input_tokens_per_month: 100000000, output_tokens_per_month: 20000000}
+  expect: {total: '630'}
+
+- id: appstream-hundred-windows-users
+  source: https://aws.amazon.com/appstream2/pricing/
+  read: '2026-12-28'
+  says: >-
+    100 users with 100 hours of streaming (1,000) and 20 hours of waiting (50) each, 100 user fees (419) and 5 hours of an image
+    builder (0.50). The page's total is $1,469.50.
+  stack:
+    aws_appstream_fleet.f: {instance_type: stream.standard.medium, fleet_type: ON_DEMAND, operating_system: Windows, compute_capacity: [{desired_instances: 100}]}
+    aws_appstream_image_builder.b: {instance_type: stream.standard.medium, operating_system: Windows}
+  usage:
+    aws_appstream_fleet.f: {streaming_hours_per_month: 10000, active_users: 100}
+    aws_appstream_image_builder.b: {running_hours_per_month: 5}
+  adjustments: {month_hours: 120}
+  expect: {total: '1469.50'}
+
+- id: appstream-linux-always-on-with-public-address
+  source: https://aws.amazon.com/appstream2/pricing/
+  read: '2026-12-28'
+  says: Two Amazon Linux instances all month, 2 x 730 x 0.084 = 122.64, and their addresses at 0.005 (7.30). No user fee.
+  stack:
+    aws_appstream_fleet.f: {instance_type: stream.standard.medium, fleet_type: ALWAYS_ON, image_name: AppStream-AmazonLinux2-10-05-2026, enable_default_internet_access: true, compute_capacity: [{desired_instances: 2}]}
+  expect: {total: '129.94'}
+
+- id: appstream-multi-session
+  source: https://aws.amazon.com/appstream2/pricing/
+  read: '2026-12-28'
+  says: 20 sessions with 5 on each instance need 4, 4 x 730 x 0.10 = 292, and 20 user fees at 6.42 = 128.40.
+  stack:
+    aws_appstream_fleet.f: {instance_type: stream.standard.medium, fleet_type: ALWAYS_ON, max_sessions_per_instance: 5, compute_capacity: [{desired_sessions: 20}]}
+  usage: {aws_appstream_fleet.f: {active_users: 20}}
+  expect: {total: '420.40'}
+
+- id: secure-browser-two-sizes
+  source: https://aws.amazon.com/workspaces-family/secure-browser/pricing/
+  read: '2026-12-28'
+  says: 10 users of the regular size ($70, the page's example) and 3 of the large one ($60, the page's example).
+  stack:
+    aws_workspacesweb_portal.a: {display_name: a}
+    aws_workspacesweb_portal.b: {instance_type: standard.large}
+  usage: {aws_workspacesweb_portal.a: {active_users: 10}, aws_workspacesweb_portal.b: {active_users: 3}}
+  expect: {total: '130'}
+
+- id: connect-with-a-number
+  source: https://aws.amazon.com/connect/pricing/
+  read: '2026-12-28'
+  says: >-
+    10,000 minutes at 0.038 (380), 5,000 chat messages at 0.010 (50), 200 emails at 0.080 (16), a US number for 30 days at 0.03 (0.90)
+    and its minutes at 0.0022 (22), and a toll-free one at 0.06 a day (1.80) with 1,000 minutes at 0.012 (12).
+  stack:
+    aws_connect_instance.i: {identity_management_type: CONNECT_MANAGED, inbound_calls_enabled: true, outbound_calls_enabled: true}
+    aws_connect_phone_number.did: {country_code: US, type: DID}
+    aws_connect_phone_number.free: {country_code: US, type: TOLL_FREE}
+  usage:
+    aws_connect_instance.i: {voice_minutes_per_month: 10000, messages_per_month: 5000, emails_per_month: 200}
+    aws_connect_phone_number.did: {voice_minutes_per_month: 10000}
+    aws_connect_phone_number.free: {voice_minutes_per_month: 1000}
+  adjustments: {month_hours: 720}
+  expect: {total: '482.70'}
+
+- id: location-trackers-and-geofences
+  source: https://aws.amazon.com/location/pricing/
+  read: '2026-12-28'
+  says: >-
+    A million positions written, 500,000 x 0.05 and 500,000 x 0.035 per 1,000 (42.50). 500,000 evaluated, 250,000 x 0.16 and 250,000 x 0.11
+    (67.50), and 1,000 geofences kept at 0.20 per 1,000 (0.20).
+  stack: {aws_location_tracker.t: {tracker_name: t}, aws_location_geofence_collection.g: {collection_name: g}}
+  usage:
+    aws_location_tracker.t: {positions_written_per_month: 1000000}
+    aws_location_geofence_collection.g: {positions_evaluated_per_month: 500000, stored_geofences: 1000}
+  expect: {total: '110.20'}
+
+- id: location-maps-places-and-routes
+  source: https://aws.amazon.com/location/pricing/
+  read: '2026-12-28'
+  says: >-
+    A million Esri tiles at 0.04 per 1,000 (40) and of open data at 0.035 (35), 100,000 searches at 0.50 (50), 10,000 whose results are
+    stored at 4 (40), 20,000 routes at 0.50 (10).
+  stack:
+    aws_location_map.esri: {configuration: [{style: VectorEsriStreets}]}
+    aws_location_map.open: {configuration: [{style: VectorOpenDataStandardLight}]}
+    aws_location_place_index.a: {data_source: Here}
+    aws_location_place_index.kept: {data_source: Here, data_source_configuration: [{intended_use: Storage}]}
+    aws_location_route_calculator.r: {data_source: Here}
+  usage:
+    aws_location_map.esri: {tiles_per_month: 1000000}
+    aws_location_map.open: {tiles_per_month: 1000000}
+    aws_location_place_index.a: {requests_per_month: 100000}
+    aws_location_place_index.kept: {requests_per_month: 10000}
+    aws_location_route_calculator.r: {requests_per_month: 20000}
+  expect: {total: '175'}
+
+- id: lightsail-databases
+  source: https://aws.amazon.com/lightsail/pricing/
+  read: '2026-12-28'
+  says: The page's $15 for 1 GB and $120 for 4 GB with high availability, which are 744 hours.
+  stack: {aws_lightsail_database.a: {bundle_id: micro_1_0}, aws_lightsail_database.b: {bundle_id: medium_ha_1_0}}
+  adjustments: {month_hours: 744}
+  expect: {total: '135'}
+
+- id: lightsail-bucket-and-distribution
+  source: https://aws.amazon.com/lightsail/pricing/
+  read: '2026-12-28'
+  says: >-
+    A $3 bucket with 100 GB, 50 GB more at 0.023 (1.15) and 100 GB of transfer beyond its 250 at 0.09 (9); a $2.50 distribution with
+    50 GB, and 150 GB more at 0.09 (13.50); a $1 bucket within its limits.
+  region: us-east-1
+  stack:
+    aws_lightsail_bucket.a: {bundle_id: medium_1_0}
+    aws_lightsail_bucket.b: {bundle_id: small_1_0}
+    aws_lightsail_distribution.d: {bundle_id: small_1_0}
+  usage:
+    aws_lightsail_bucket.a: {stored_bytes: 161061273600, bytes_out_per_month: 375809638400}
+    aws_lightsail_distribution.d: {bytes_out_per_month: 214748364800}
+  expect: {total: '30.15'}
+
+- id: file-cache-smallest
+  source: https://aws.amazon.com/filecache/pricing/
+  read: '2026-12-28'
+  says: 1,200 GiB of cache and 2,400 GiB of metadata for 240 of 720 hours is $1,596 on the page, so $4,788 for a whole month.
+  stack: {aws_fsx_file_cache.c: {storage_capacity: 1200, file_cache_type: LUSTRE, lustre_configuration: [{deployment_type: CACHE_1, per_unit_storage_throughput: 1000}]}}
+  expect: {total: '4788'}
+
+- id: msk-replicator-between-regions
+  source: https://aws.amazon.com/msk/pricing/
+  read: '2026-12-28'
+  says: 720 hours ($216) and 126,562.5 GB ($10,125), the two lines of the page's example that belong to the replicator.
+  stack: {aws_msk_replicator.r: {replicator_name: r}}
+  usage: {aws_msk_replicator.r: {bytes_processed_per_month: 135895449600000}}
+  adjustments: {month_hours: 720}
+  expect: {total: '10341', lines: {replicator_hours: '216'}}
+
+- id: msk-channels
+  source: https://aws.amazon.com/msk/pricing/
+  read: '2026-12-28'
+  says: 1,000 GB to tables at 0.010 (10) and to a bucket at 0.008 (8).
+  stack: {aws_msk_channel.t: {iceberg_destination: [{catalog: x}]}, aws_msk_channel.b: {s3_destination: [{bucket_arn: x}]}}
+  usage: {aws_msk_channel.t: {bytes_processed_per_month: 1073741824000}, aws_msk_channel.b: {bytes_processed_per_month: 1073741824000}}
+  expect: {total: '18'}
+
+- id: macie-job
+  source: https://aws.amazon.com/macie/pricing/
+  read: '2026-12-28'
+  says: 500 GB of the 600 in the bucket can be read, the page's example 4 is $500.
+  stack: {aws_macie2_classification_job.j: {job_type: ONE_TIME}}
+  usage: {aws_macie2_classification_job.j: {scanned_bytes_per_month: 536870912000}}
+  expect: {total: '500'}
+
+- id: gamelift-fleets
+  source: https://aws.amazon.com/gamelift/servers/pricing/
+  read: '2026-12-28'
+  says: Two c6a.large on Linux, 2 x 730 x 0.099 = 144.54, and one c5.large on Windows, 730 x 0.219 = 159.87.
+  stack:
+    aws_gamelift_fleet.linux: {ec2_instance_type: c6a.large}
+    aws_gamelift_build.w: {operating_system: WINDOWS_2022}
+    aws_gamelift_fleet.windows: {ec2_instance_type: c5.large, build_id: {ref: aws_gamelift_build.w}}
+  usage: {aws_gamelift_fleet.linux: {instance_count: 2}}
+  expect: {total: '304.41'}
+
+- id: gamelift-fleetiq
+  source: https://aws.amazon.com/gamelift/pricing/fleetiq-pricing/
+  read: '2026-12-28'
+  says: Three c5.large, 3 x 730 x (0.085 of EC2 + 0.017 of FleetIQ).
+  stack: {aws_gamelift_game_server_group.g: {balancing_strategy: ON_DEMAND_ONLY, min_size: 3, max_size: 9, instance_definition: [{instance_type: c5.large}, {instance_type: c5a.large}]}}
+  expect: {total: '223.38'}
+
+- id: neptune-analytics
+  source: https://aws.amazon.com/neptune/pricing/
+  read: '2026-12-28'
+  says: 128 m-NCU with the usual replica, 2 x 730 x 3.84, and 16 without one, 730 x 0.48.
+  stack: {aws_neptunegraph_graph.a: {provisioned_memory: 128}, aws_neptunegraph_graph.b: {provisioned_memory: 16, replica_count: 0}}
+  expect: {total: '5956.80'}
+
+- id: ivs-one-standard-stream
+  source: https://aws.amazon.com/ivs/pricing/
+  read: '2026-12-28'
+  says: >-
+    Two hours in ($4), and of the viewers 25 hours in Full HD ($3.60), 100 in HD ($7.20) and 100 in SD ($3.60). The page's total is $18.40.
+  stack: {aws_ivs_channel.c: {type: STANDARD}}
+  usage: {aws_ivs_channel.c: {streaming_hours_per_month: 2, full_hd_viewer_hours_per_month: 25, hd_viewer_hours_per_month: 100, sd_viewer_hours_per_month: 100}}
+  expect: {total: '18.40'}
+
+- id: ivs-basic-stream
+  source: https://aws.amazon.com/ivs/pricing/
+  read: '2026-12-28'
+  says: 100 hours of a basic channel at 0.20 and 1,000 hours of HD at 0.072.
+  stack: {aws_ivs_channel.c: {type: BASIC}}
+  usage: {aws_ivs_channel.c: {streaming_hours_per_month: 100, full_hd_viewer_hours_per_month: 0, hd_viewer_hours_per_month: 1000}}
+  expect: {total: '92'}
+
+- id: ivs-chat
+  source: https://aws.amazon.com/ivs/pricing/
+  read: '2026-12-28'
+  says: 5,000 messages sent and 500,000 delivered. The page's total is $6.80.
+  stack: {aws_ivschat_room.r: {name: r}}
+  usage: {aws_ivschat_room.r: {messages_per_month: 5000, messages_delivered_per_month: 500000}}
+  expect: {total: '6.80'}
+
+- id: kendra-genai-with-units-and-connector
+  source: https://aws.amazon.com/kendra/pricing/
+  read: '2026-12-28'
+  says: Base, 9 storage units, 2 query units and a connector. The page's total is $1,981.20.
+  stack:
+    aws_kendra_index.i: {edition: GEN_AI_ENTERPRISE_EDITION, capacity_units: [{storage_capacity_units: 9, query_capacity_units: 2}]}
+    aws_kendra_data_source.d: {type: S3, index_id: {ref: aws_kendra_index.i}}
+  adjustments: {month_hours: 720}
+  expect: {total: '1981.20'}
+
+- id: kendra-enterprise-with-connector
+  source: https://aws.amazon.com/kendra/pricing/
+  read: '2026-12-28'
+  says: 720 hours at 1.40 with one more storage unit at 0.70 (1,512), 10 hours of sync at 0.35 (3.50) and 2 million documents at 1 a million (2).
+  stack:
+    aws_kendra_index.i: {edition: ENTERPRISE_EDITION, capacity_units: [{storage_capacity_units: 1}]}
+    aws_kendra_data_source.d: {type: TEMPLATE, index_id: {ref: aws_kendra_index.i}}
+    aws_kendra_data_source.own: {type: CUSTOM, index_id: {ref: aws_kendra_index.i}}
+  usage: {aws_kendra_data_source.d: {running_hours_per_month: 10, documents_scanned_per_month: 2000000}}
+  adjustments: {month_hours: 720}
+  expect: {total: '1517.50'}
+
+- id: lex-speech-and-text
+  source: https://aws.amazon.com/lex/pricing/
+  read: '2026-12-28'
+  says: 8,000 speech requests and 2,000 text requests. The page's total is $33.50.
+  stack: {aws_lexv2models_bot.b: {name: b}}
+  usage: {aws_lexv2models_bot.b: {text_requests_per_month: 2000, speech_requests_per_month: 8000}}
+  expect: {total: '33.50'}
+
+- id: recovery-controller
+  source: https://aws.amazon.com/application-recovery-controller/pricing/
+  read: '2026-12-28'
+  says: A cluster at 2.50 an hour (1,825), two readiness checks at 0.045 (65.70) and a region switch plan at 70 a month.
+  region: us-east-1
+  stack:
+    aws_route53recoverycontrolconfig_cluster.c: {name: c}
+    aws_route53recoveryreadiness_readiness_check.a: {readiness_check_name: a}
+    aws_route53recoveryreadiness_readiness_check.b: {readiness_check_name: b}
+    aws_arcregionswitch_plan.p: {name: p}
+  expect: {total: '1960.70'}
+
+- id: audit-manager
+  source: https://aws.amazon.com/audit-manager/pricing/
+  read: '2026-12-28'
+  says: 100,000 resource assessments at $1.25 per 1,000, $125.
+  stack: {aws_auditmanager_assessment.a: {name: a}}
+  usage: {aws_auditmanager_assessment.a: {evaluations_per_month: 100000}}
+  expect: {total: '125'}
+
+- id: appfabric
+  source: https://aws.amazon.com/appfabric/pricing/
+  read: '2026-12-28'
+  says: 225 users at $3, $675 on the page before Firehose.
+  stack: {aws_appfabric_app_bundle.b: {tags: {}}, aws_appfabric_ingestion.i: {app: SLACK}}
+  usage: {aws_appfabric_app_bundle.b: {active_users: 225}}
+  expect: {total: '675'}
+
+- id: budgets-with-actions
+  source: https://aws.amazon.com/aws-cost-management/aws-budgets/pricing/
+  read: '2026-12-28'
+  says: Three budgets with actions, one with two of them, for 31 days. Two are free and the third is $0.10 a day.
+  region: us-east-1
+  stack:
+    aws_budgets_budget.a: {name: a}
+    aws_budgets_budget.b: {name: b}
+    aws_budgets_budget.c: {name: c}
+    aws_budgets_budget.plain: {name: d}
+    aws_budgets_budget_action.a1: {action_type: APPLY_IAM_POLICY, budget_name: {ref: aws_budgets_budget.a}}
+    aws_budgets_budget_action.a2: {action_type: APPLY_IAM_POLICY, budget_name: {ref: aws_budgets_budget.a}}
+    aws_budgets_budget_action.b1: {action_type: APPLY_IAM_POLICY, budget_name: {ref: aws_budgets_budget.b}}
+    aws_budgets_budget_action.c1: {action_type: APPLY_IAM_POLICY, budget_name: {ref: aws_budgets_budget.c}}
+  adjustments: {month_hours: 744}
+  expect: {total: '3.10'}

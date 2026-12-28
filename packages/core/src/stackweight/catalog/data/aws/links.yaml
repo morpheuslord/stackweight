@@ -340,3 +340,25 @@
   via: [image_id]
   target: aws_ssm_parameter
   value: "['/ami-windows-latest/'].filter(p, attrs.name.contains(p))[0].replace('/ami-windows-latest/', 'Windows')"
+- type: aws_gamelift_fleet
+  attribute: operating_system
+  via: [build_id]
+  target: aws_gamelift_build
+  value: "attrs.operating_system"
+- type: aws_kendra_index
+  attribute: connector
+  via: [index_id]
+  reverse: true
+  target: aws_kendra_data_source
+  value: "attrs.type"
+- type: aws_kendra_data_source
+  attribute: index_edition
+  via: [index_id]
+  target: aws_kendra_index
+  value: "has(attrs.edition) ? attrs.edition : 'ENTERPRISE_EDITION'"
+- type: aws_budgets_budget
+  attribute: action_type
+  via: [budget_name]
+  reverse: true
+  target: aws_budgets_budget_action
+  value: "attrs.action_type"

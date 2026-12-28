@@ -1,0 +1,17 @@
+# A budget is free. One with actions costs a price a day however many it has, and the first two
+# of an account are free.
+type: aws_budgets_budget
+provider: aws
+references:
+  - https://aws.amazon.com/aws-cost-management/aws-budgets/pricing/
+components:
+  - id: action_days
+    unit: day
+    quantity: "month_hours / 24.0"
+    when: "has(attrs.action_type)"
+    filters_checked: 2026-12-28
+    price:
+      service: AWSBudgets
+      region: aws-other
+      filters:
+        usagetype: ActionEnabledBudgetsUsage

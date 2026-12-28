@@ -1,0 +1,19 @@
+# Billed while it runs, which is while an image is made.
+type: aws_appstream_image_builder
+provider: aws
+references:
+  - https://aws.amazon.com/appstream2/pricing/
+components:
+  - id: running_hours
+    unit: hour
+    quantity: "usage.running_hours_per_month"
+    usage_keys: [running_hours_per_month]
+    filters_checked: 2026-12-28
+    price:
+      service: AmazonAppStream
+      filters:
+        instanceType: "${attrs.instance_type}"
+        operatingSystem: "${attrs.operating_system}"
+        instanceFunction: ImageBuilder
+        operation_prefix: "Streaming:00"
+        operation_not_contains: Agent

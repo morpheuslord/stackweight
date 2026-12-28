@@ -1,0 +1,26 @@
+# Results that may be stored cost eight times as much as those that may not. A search by
+# coordinates costs the same as one by address.
+type: aws_location_place_index
+provider: aws
+references:
+  - https://aws.amazon.com/location/pricing/
+components:
+  - id: searches
+    unit: request
+    quantity: "usage.requests_per_month"
+    usage_keys: [requests_per_month]
+    filters_checked: 2026-12-28
+    price:
+      service: AmazonLocationService
+      filters:
+        usagetype_name: "Usage-${attrs.data_source}-${has(attrs.data_source_configuration) && has(attrs.data_source_configuration[0].intended_use) && attrs.data_source_configuration[0].intended_use == 'Storage' ? 'Stored' : ''}Geocode"
+  - id: suggestions
+    unit: request
+    quantity: "usage.suggestions_per_month"
+    usage_keys: [suggestions_per_month]
+    skip_without_usage: true
+    filters_checked: 2026-12-28
+    price:
+      service: AmazonLocationService
+      filters:
+        usagetype_name: "Usage-${attrs.data_source}-Suggest"

@@ -1,0 +1,71 @@
+# A managed knowledge base bills what it stores and each question. One with a store of its own
+# bills nothing by itself: the store and the models are billed, and only the embedding model is
+# not a resource of the stack.
+type: aws_bedrockagent_knowledge_base
+provider: aws
+references:
+  - https://aws.amazon.com/bedrock/pricing/
+tables:
+  embedding:
+    titan-embed-text-v1: TitanEmbeddingsG1-Text
+    titan-embed-text-v2: TitanEmbeddingV2-Text
+    titan-embed-image-v1: TitanEmbeddingsG1-Image
+components:
+  - id: managed_storage
+    unit: GB-month
+    unit_bytes: 1073741824
+    quantity: "usage.stored_bytes / unit_bytes"
+    usage_keys: [stored_bytes]
+    when: "attrs.knowledge_base_configuration[0].type == 'MANAGED'"
+    filters_checked: 2026-12-28
+    price:
+      service: AmazonKnowledgeBase
+      filters:
+        usagetype_name: "Knowledge-Base:Consumption-based:Storage"
+  - id: managed_retrievals
+    unit: request
+    quantity: "usage.requests_per_month"
+    usage_keys: [requests_per_month]
+    when: "attrs.knowledge_base_configuration[0].type == 'MANAGED'"
+    filters_checked: 2026-12-28
+    price:
+      service: AmazonKnowledgeBase
+      filters:
+        usagetype_name: "Knowledge-Base:Consumption-based:Retrieval"
+  - id: agentic_retrievals
+    unit: request
+    quantity: "usage.agentic_requests_per_month"
+    usage_keys: [agentic_requests_per_month]
+    skip_without_usage: true
+    when: "attrs.knowledge_base_configuration[0].type == 'MANAGED'"
+    filters_checked: 2026-12-28
+    price:
+      service: AmazonKnowledgeBase
+      filters:
+        usagetype_name: "Knowledge-Base:Consumption-based:AgenticRetrieval"
+  - id: sql_generation
+    unit: request
+    quantity: "usage.requests_per_month"
+    usage_keys: [requests_per_month]
+    when: "attrs.knowledge_base_configuration[0].type == 'SQL'"
+    filters_checked: 2026-12-28
+    price:
+      service: AmazonBedrock
+      filters:
+        usagetype_name: GenerateSQL-StructuredRetrieve
+  - id: embedding_tokens
+    unit: 1K tokens
+    quantity: "usage.input_tokens_per_month / 1000.0"
+    usage_keys: [input_tokens_per_month]
+    when: "attrs.knowledge_base_configuration[0].type == 'VECTOR' && attrs.knowledge_base_configuration[0].vector_knowledge_base_configuration[0].embedding_model_arn.capture('(titan-embed-[a-z]+-v[0-9]|titan-embed-image-v1)') in tables.embedding"
+    filters_checked: 2026-12-28
+    price:
+      service: AmazonBedrock
+      filters:
+        usagetype_name: "${tables.embedding[attrs.knowledge_base_configuration[0].vector_knowledge_base_configuration[0].embedding_model_arn.capture('(titan-embed-[a-z]+-v[0-9]|titan-embed-image-v1)')]}-input-tokens"
+gaps:
+  - id: embedding_model
+    when: "attrs.knowledge_base_configuration[0].type == 'VECTOR' && !(attrs.knowledge_base_configuration[0].vector_knowledge_base_configuration[0].embedding_model_arn.capture('(titan-embed-[a-z]+-v[0-9]|titan-embed-image-v1)') in tables.embedding)"
+    reason: >-
+      the embedding model reads every document once and every question, and its price
+      depends on the model; add its tokens as an outside service

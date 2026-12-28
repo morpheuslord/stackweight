@@ -1,0 +1,14 @@
+type: aws_arcregionswitch_plan
+provider: aws
+references:
+  - https://aws.amazon.com/application-recovery-controller/pricing/
+components:
+  - id: plan
+    unit: plan-month
+    quantity: "1"
+    filters_checked: 2026-12-28
+    price:
+      service: AWSR53AppRecoveryController
+      region: aws-other
+      filters:
+        usagetype: Global-AmazonARCRegionSwitchPlan

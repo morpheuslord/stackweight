@@ -448,3 +448,23 @@
   dimension: cpu_ms_per_s
   usage_key: cpu_ms_per_s
   factor: 1
+- type: aws_location_place_index
+  dimension: requests_per_s
+  usage_key: requests_per_month
+  factor: SECONDS_PER_MONTH
+- type: aws_location_route_calculator
+  dimension: requests_per_s
+  usage_key: requests_per_month
+  factor: SECONDS_PER_MONTH
+- type: aws_bedrockagent_knowledge_base
+  dimension: requests_per_s
+  usage_key: requests_per_month
+  factor: SECONDS_PER_MONTH
+- type: aws_bedrockagentcore_gateway
+  dimension: requests_per_s
+  usage_key: requests_per_month
+  factor: SECONDS_PER_MONTH
+- type: aws_bedrockagentcore_policy_engine
+  dimension: requests_per_s
+  usage_key: requests_per_month
+  factor: SECONDS_PER_MONTH

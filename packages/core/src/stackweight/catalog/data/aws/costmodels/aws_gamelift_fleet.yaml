@@ -1,0 +1,23 @@
+type: aws_gamelift_fleet
+provider: aws
+references:
+  - https://aws.amazon.com/gamelift/servers/pricing/
+  - https://docs.aws.amazon.com/gameliftservers/latest/developerguide/gamelift-intro-pricing.html
+components:
+  - id: instance_hours
+    unit: hour
+    quantity: "month_hours * (has(usage.instance_count) ? usage.instance_count : attrs.desired_ec2_instances)"
+    optional_usage_keys: [instance_count]
+    when: "attrs.fleet_type != 'SPOT'"
+    filters_checked: 2026-12-28
+    price:
+      service: AmazonGameLift
+      filters:
+        usagetype_name: "BoxUsage:${attrs.ec2_instance_type}"
+        operation: "Consume${attrs.operating_system.startsWith('WINDOWS') ? 'Windows' : 'Linux'}GameLiftInstance"
+gaps:
+  - id: spot_price
+    when: "attrs.fleet_type == 'SPOT'"
+    reason: >-
+      the price of a Spot fleet changes through the day and is in no price list; add
+      your average price as an outside service

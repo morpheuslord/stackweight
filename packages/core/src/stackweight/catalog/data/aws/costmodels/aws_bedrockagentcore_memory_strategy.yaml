@@ -1,0 +1,16 @@
+# Records of a strategy with a prompt or a pipeline of your own are billed at a third of the
+# price; the model it uses is billed apart.
+type: aws_bedrockagentcore_memory_strategy
+provider: aws
+references:
+  - https://aws.amazon.com/bedrock/agentcore/pricing/
+components:
+  - id: record_storage
+    unit: record-hour
+    quantity: "usage.stored_records * month_hours"
+    usage_keys: [stored_records]
+    filters_checked: 2026-12-28
+    price:
+      service: AmazonBedrockAgentCore
+      filters:
+        usagetype_name: "Memory:Consumption-based:LTM-Storage:${attrs.type == 'CUSTOM' ? 'Custom' : 'Built-in'}-memory"

@@ -317,3 +317,79 @@
   description: Requests per second a Kubernetes workload answers, for autoscalers that count requests.
 - key: messages_per_s
   description: Queue messages per second a Kubernetes workload handles, for autoscalers that follow a queue.
+- key: search_requests_per_month
+  description: Search requests each month.
+- key: indexed_tools
+  description: Tools indexed for search, on average over the month.
+- key: bytes_to_vpc_per_month
+  description: Bytes sent to targets in a private network each month.
+- key: events_per_month
+  description: Events written or processed each month.
+- key: avg_event_bytes
+  description: Average size of one event in bytes.
+- key: events_read_per_month
+  description: Events read back each month.
+- key: records_retrieved_per_month
+  description: Memory records that searches return each month.
+- key: stored_records
+  description: Records kept, on average over the month.
+- key: read_requests_per_month
+  description: Read requests each month.
+- key: text_units_per_month
+  description: Text units of up to 1,000 characters checked each month, input and output together.
+- key: agentic_requests_per_month
+  description: Questions that a model plans and splits into several searches, each month.
+- key: input_tokens_per_month
+  description: Tokens the model reads each month.
+- key: output_tokens_per_month
+  description: Tokens the model writes each month.
+- key: trained_tokens_per_month
+  description: "Tokens read in training each month: the tokens of the training data times the epochs."
+- key: pages_per_month
+  description: Document pages processed each month.
+- key: audio_minutes_per_month
+  description: Minutes of audio processed each month.
+- key: video_minutes_per_month
+  description: Minutes of video processed each month.
+- key: blueprint_pages_per_month
+  description: Pages read with a blueprint each month.
+- key: blueprint_images_per_month
+  description: Images read with a blueprint each month.
+- key: blueprint_audio_minutes_per_month
+  description: Minutes of audio read with a blueprint each month.
+- key: blueprint_video_minutes_per_month
+  description: Minutes of video read with a blueprint each month.
+- key: streaming_hours_per_month
+  description: Hours users stream each month, over all of them.
+- key: voice_minutes_per_month
+  description: Minutes of calls each month.
+- key: tasks_per_month
+  description: Tasks handled each month.
+- key: outbound_call_minutes_per_month
+  description: Minutes of calls made to customers each month.
+- key: positions_evaluated_per_month
+  description: Device positions checked against geofences each month.
+- key: stored_geofences
+  description: Geofences kept for more than a month.
+- key: positions_written_per_month
+  description: Device positions recorded each month.
+- key: tiles_per_month
+  description: Map tiles loaded each month.
+- key: suggestions_per_month
+  description: Suggestions asked for while somebody types, each month.
+- key: bytes_out_per_month
+  description: Bytes sent out each month.
+- key: full_hd_viewer_hours_per_month
+  description: Hours of Full HD video watched each month, over all viewers.
+- key: hd_viewer_hours_per_month
+  description: Hours of HD video watched each month, over all viewers.
+- key: sd_viewer_hours_per_month
+  description: Hours of SD video watched each month, over all viewers.
+- key: messages_delivered_per_month
+  description: "Messages delivered each month: those sent times the people who get them."
+- key: documents_scanned_per_month
+  description: Documents looked at each month, over all syncs.
+- key: text_requests_per_month
+  description: Text requests each month.
+- key: speech_requests_per_month
+  description: Speech requests each month.

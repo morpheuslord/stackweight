@@ -1,0 +1,25 @@
+type: aws_location_tracker
+provider: aws
+references:
+  - https://aws.amazon.com/location/pricing/
+  - https://docs.aws.amazon.com/location/latest/developerguide/trackers-pricing.html
+components:
+  - id: positions_written
+    unit: position
+    quantity: "usage.positions_written_per_month"
+    usage_keys: [positions_written_per_month]
+    filters_checked: 2026-12-28
+    price:
+      service: AmazonLocationService
+      filters:
+        usagetype_name: Usage-PositionWrite
+  - id: position_reads
+    unit: request
+    quantity: "usage.read_requests_per_month"
+    usage_keys: [read_requests_per_month]
+    skip_without_usage: true
+    filters_checked: 2026-12-28
+    price:
+      service: AmazonLocationService
+      filters:
+        usagetype_name: Usage-PositionRead

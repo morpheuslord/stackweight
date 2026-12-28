@@ -1,0 +1,125 @@
+# Defaults of the smaller services, in the order of their types' names by group.
+- type: aws_bedrockagentcore_agent_runtime
+  attribute: platform_version
+  value: "V2"
+  source: assumed
+  reason: new runtimes are made on platform version V2 since December 2026; a runtime made before keeps V1
+  reference: https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/release-notes.html
+- type: aws_bedrockagentcore_agent_runtime
+  attribute: x86
+  value: true
+  source: default
+  when: "has(attrs.cpu_configurations) && attrs.cpu_configurations.exists(c, c.architecture == 'X86_64')"
+  reference: https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/release-notes.html
+- type: aws_bedrockagentcore_agent_runtime
+  attribute: x86
+  value: false
+  source: default
+  reference: https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/release-notes.html
+- type: aws_appstream_fleet
+  attribute: operating_system
+  value: "Amazon Linux"
+  source: assumed
+  reason: the image's name says that it is a Amazon Linux image
+  when: "(has(attrs.image_name) ? attrs.image_name : has(attrs.image_arn) ? attrs.image_arn : '').contains('AmazonLinux')"
+  reference: https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/appstream_fleet
+- type: aws_appstream_fleet
+  attribute: operating_system
+  value: "Red Hat Enterprise Linux"
+  source: assumed
+  reason: the image's name says that it is a Red Hat Enterprise Linux image
+  when: "(has(attrs.image_name) ? attrs.image_name : has(attrs.image_arn) ? attrs.image_arn : '').contains('RHEL')"
+  reference: https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/appstream_fleet
+- type: aws_appstream_fleet
+  attribute: operating_system
+  value: "Rocky Linux"
+  source: assumed
+  reason: the image's name says that it is a Rocky Linux image
+  when: "(has(attrs.image_name) ? attrs.image_name : has(attrs.image_arn) ? attrs.image_arn : '').contains('Rocky')"
+  reference: https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/appstream_fleet
+- type: aws_appstream_fleet
+  attribute: operating_system
+  value: "Windows"
+  source: assumed
+  reason: most images are Windows, and the image's name does not say otherwise
+  reference: https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/appstream_fleet
+- type: aws_appstream_image_builder
+  attribute: operating_system
+  value: "Amazon Linux"
+  source: assumed
+  reason: the image's name says that it is a Amazon Linux image
+  when: "(has(attrs.image_name) ? attrs.image_name : has(attrs.image_arn) ? attrs.image_arn : '').contains('AmazonLinux')"
+  reference: https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/appstream_image_builder
+- type: aws_appstream_image_builder
+  attribute: operating_system
+  value: "Red Hat Enterprise Linux"
+  source: assumed
+  reason: the image's name says that it is a Red Hat Enterprise Linux image
+  when: "(has(attrs.image_name) ? attrs.image_name : has(attrs.image_arn) ? attrs.image_arn : '').contains('RHEL')"
+  reference: https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/appstream_image_builder
+- type: aws_appstream_image_builder
+  attribute: operating_system
+  value: "Rocky Linux"
+  source: assumed
+  reason: the image's name says that it is a Rocky Linux image
+  when: "(has(attrs.image_name) ? attrs.image_name : has(attrs.image_arn) ? attrs.image_arn : '').contains('Rocky')"
+  reference: https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/appstream_image_builder
+- type: aws_appstream_image_builder
+  attribute: operating_system
+  value: "Windows"
+  source: assumed
+  reason: most images are Windows, and the image's name does not say otherwise
+  reference: https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/appstream_image_builder
+- type: aws_appstream_fleet
+  attribute: fleet_type
+  value: "ON_DEMAND"
+  source: default
+  reference: https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/appstream_fleet
+- type: aws_workspacesweb_portal
+  attribute: instance_type
+  value: "standard.regular"
+  source: default
+  reference: https://docs.aws.amazon.com/workspaces-web/latest/APIReference/API_CreatePortal.html
+- type: aws_fsx_file_cache
+  attribute: lustre_configuration.metadata_configuration
+  value: [{"storage_capacity": 2400}]
+  source: default
+  reference: https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/fsx_file_cache
+- type: aws_gamelift_fleet
+  attribute: operating_system
+  value: "AMAZON_LINUX_2023"
+  source: assumed
+  reason: the build that says so is not in the code; scripts run on Linux
+  reference: https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/gamelift_fleet
+- type: aws_gamelift_fleet
+  attribute: fleet_type
+  value: "ON_DEMAND"
+  source: default
+  reference: https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/gamelift_fleet
+- type: aws_gamelift_fleet
+  attribute: desired_ec2_instances
+  value: 1
+  source: assumed
+  reason: a new fleet starts with one instance, and what scales it is not in the code
+  reference: https://docs.aws.amazon.com/gameliftservers/latest/developerguide/fleets-manage-capacity.html
+- type: aws_gamelift_game_server_group
+  attribute: balancing_strategy
+  value: "SPOT_PREFERRED"
+  source: default
+  reference: https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/gamelift_game_server_group
+- type: aws_neptunegraph_graph
+  attribute: replica_count
+  value: 1
+  source: default
+  reference: https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/neptunegraph_graph
+- type: aws_ivs_channel
+  attribute: type
+  value: "STANDARD"
+  source: default
+  reference: https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/ivs_channel
+- type: aws_kendra_data_source
+  attribute: index_edition
+  value: "ENTERPRISE_EDITION"
+  source: assumed
+  reason: the index that says so is not in the code
+  reference: https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/kendra_data_source

@@ -1,0 +1,15 @@
+# A user counts once a month however many applications of the bundle they use, up to 30.
+type: aws_appfabric_app_bundle
+provider: aws
+references:
+  - https://aws.amazon.com/appfabric/pricing/
+components:
+  - id: users
+    unit: user-month
+    quantity: "usage.active_users"
+    usage_keys: [active_users]
+    filters_checked: 2026-12-28
+    price:
+      service: AWSAppFabric
+      filters:
+        usagetype_name: StandardUser
