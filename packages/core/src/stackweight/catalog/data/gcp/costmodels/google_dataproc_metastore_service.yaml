@@ -1,0 +1,35 @@
+# google_dataproc_metastore_service: by the hour. A service with a scaling configuration is of the
+# second generation and costs its scaling factor times the price of a unit; an autoscaled one is
+# counted at its smallest factor. Any other is of the first generation, at the price of its tier.
+type: google_dataproc_metastore_service
+provider: gcp
+references:
+  - https://cloud.google.com/dataproc-metastore/pricing
+tables:
+  factor:
+    "EXTRA_SMALL": 0.1
+    "SMALL": 0.5
+    "MEDIUM": 1.0
+    "LARGE": 3.0
+    "EXTRA_LARGE": 6.0
+components:
+  - id: service_hours
+    unit: hour
+    quantity: "month_hours"
+    when: "!(has(attrs.scaling_config) && size(attrs.scaling_config) > 0)"
+    filters_checked: 2026-12-28
+    price:
+      service: Dataproc Metastore
+      region: global
+      filters:
+        description: "Dataproc Metastore Service ${has(attrs.tier) && attrs.tier == 'ENTERPRISE' ? 'Enterprise' : 'Developer'} Tier Hours"
+  - id: scaling_unit_hours
+    unit: unit-hour
+    quantity: "month_hours * (has(attrs.scaling_config[0].scaling_factor) ? double(attrs.scaling_config[0].scaling_factor) : has(attrs.scaling_config[0].instance_size) ? tables.factor[attrs.scaling_config[0].instance_size] : has(attrs.scaling_config[0].autoscaling_config) && size(attrs.scaling_config[0].autoscaling_config) > 0 && has(attrs.scaling_config[0].autoscaling_config[0].limit_config) && size(attrs.scaling_config[0].autoscaling_config[0].limit_config) > 0 && has(attrs.scaling_config[0].autoscaling_config[0].limit_config[0].min_scaling_factor) ? double(attrs.scaling_config[0].autoscaling_config[0].limit_config[0].min_scaling_factor) : 0.1)"
+    when: "has(attrs.scaling_config) && size(attrs.scaling_config) > 0"
+    filters_checked: 2026-12-28
+    price:
+      service: Dataproc Metastore
+      region: global
+      filters:
+        description: Dataproc Metastore Service Enterprise Unit

@@ -1,0 +1,13 @@
+# google_compute_region_commitment: a promise to pay for capacity for one or three years.
+type: google_compute_region_commitment
+provider: gcp
+references:
+  - https://cloud.google.com/bigquery/pricing
+  - https://cloud.google.com/compute/vm-instance-pricing
+components: []
+gaps:
+  - id: price
+    when: "true"
+    reason: >-
+      a commitment lowers the price of what the stack already pays for by the hour; set its
+      share and length under commitments in the project settings

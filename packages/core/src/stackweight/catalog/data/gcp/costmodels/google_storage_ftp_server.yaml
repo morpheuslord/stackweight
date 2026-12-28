@@ -1,0 +1,16 @@
+# google_storage_ftp_server: a managed SFTP server in front of buckets, by the hour.
+type: google_storage_ftp_server
+provider: gcp
+references:
+  - https://cloud.google.com/storage/pricing
+  - https://cloud.google.com/skus
+components:
+  - id: server_hours
+    unit: hour
+    quantity: "month_hours"
+    filters_checked: 2026-12-28
+    price:
+      service: Cloud FTP
+      region: global
+      filters:
+        description: SFTP Server Uptime

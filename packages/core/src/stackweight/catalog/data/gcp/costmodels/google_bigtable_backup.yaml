@@ -1,0 +1,17 @@
+# google_bigtable_backup: data a backup keeps, at the price of standard or hot backups.
+type: google_bigtable_backup
+provider: gcp
+references:
+  - https://cloud.google.com/bigtable/pricing
+components:
+  - id: storage
+    unit: GiB-month
+    unit_bytes: 1073741824
+    quantity: "usage.stored_bytes / unit_bytes"
+    usage_keys: [stored_bytes]
+    filters_checked: 2026-12-28
+    price:
+      service: Cloud Bigtable
+      filters:
+        description_prefix: "${has(attrs.backup_type) && attrs.backup_type == 'HOT' ? 'Hot backup storage' : 'Backup storage'}"
+        description_not_contains: trial

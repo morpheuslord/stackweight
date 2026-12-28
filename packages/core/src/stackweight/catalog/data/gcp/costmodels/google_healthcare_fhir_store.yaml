@@ -1,0 +1,49 @@
+# google_healthcare_fhir_store: data kept, and requests by how much work they are. A search is a
+# complex request; an entry of a bundle is one of a multi-operation request.
+type: google_healthcare_fhir_store
+provider: gcp
+references:
+  - https://cloud.google.com/healthcare-api/pricing
+components:
+  - id: storage
+    unit: GiB-month
+    unit_bytes: 1073741824
+    quantity: "usage.stored_bytes / unit_bytes"
+    usage_keys: [stored_bytes]
+    filters_checked: 2026-12-28
+    price: &structured
+      service: Cloud Healthcare
+      filters:
+        description_prefix: Structured Storage
+  - id: requests
+    unit: request
+    quantity: "usage.requests_per_month"
+    usage_keys: [requests_per_month]
+    filters_checked: 2026-12-28
+    price: &standard
+      service: Cloud Healthcare
+      region: global
+      filters:
+        description: Standard Requests
+  - id: complex_requests
+    unit: request
+    quantity: "usage.complex_requests_per_month"
+    usage_keys: [complex_requests_per_month]
+    skip_without_usage: true
+    filters_checked: 2026-12-28
+    price: &complex
+      service: Cloud Healthcare
+      region: global
+      filters:
+        description: Complex Requests
+  - id: multi_operation_requests
+    unit: request
+    quantity: "usage.multi_operation_requests_per_month"
+    usage_keys: [multi_operation_requests_per_month]
+    skip_without_usage: true
+    filters_checked: 2026-12-28
+    price: &multi
+      service: Cloud Healthcare
+      region: global
+      filters:
+        description: Multi-operation Requests

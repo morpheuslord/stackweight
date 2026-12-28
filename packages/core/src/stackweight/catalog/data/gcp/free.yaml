@@ -6,6 +6,11 @@ references:
   - https://cloud.google.com/sql/pricing
   - https://cloud.google.com/resource-manager/docs/creating-managing-projects
   - https://cloud.google.com/pricing/list
+  - https://cloud.google.com/products/managed-service-for-apache-spark/pricing
+  - https://cloud.google.com/dataflow/pricing
+  - https://cloud.google.com/healthcare-api/pricing
+  - https://cloud.google.com/bigtable/pricing
+  - https://cloud.google.com/storage/pricing
 types:
   - google_access_context_manager_access_level
   - google_access_context_manager_access_level_condition
@@ -944,3 +949,10 @@ types:
   - google_workstations_workstation_iam
   - google_workstations_workstation_iam_binding
   - google_workstations_workstation_iam_member
+  - google_dataproc_job
+  - google_dataproc_gdc_application_environment
+  - google_dataflow_config_store_setting
+  - google_healthcare_dataset
+  - google_healthcare_workspace
+  - google_bigtable_materialized_view
+  - google_storage_ftp_user

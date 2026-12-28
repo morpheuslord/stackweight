@@ -1,0 +1,13 @@
+# google_firebase_extensions_instance: an installed extension, which runs functions, storage and
+# other services in the project.
+type: google_firebase_extensions_instance
+provider: gcp
+references:
+  - https://firebase.google.com/pricing
+components: []
+gaps:
+  - id: price
+    when: "true"
+    reason: >-
+      the extension has no price of its own, but the functions, buckets and other services it
+      sets up in your project are billed; describe them as their own resources

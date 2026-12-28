@@ -317,3 +317,17 @@
   description: Requests per second a Kubernetes workload answers, for autoscalers that count requests.
 - key: messages_per_s
   description: Queue messages per second a Kubernetes workload handles, for autoscalers that follow a queue.
+- key: job_hours_per_month
+  description: Hours the job runs each month, all its runs together.
+- key: protected_namespaces
+  description: Namespaces of the cluster that the backup plan protects, without the system's own.
+- key: complex_requests_per_month
+  description: Requests that search or do other heavy work each month, billed at a higher price.
+- key: multi_operation_requests_per_month
+  description: Single operations inside requests that hold several, such as bundle entries or images, each month.
+- key: blob_stored_bytes
+  description: Average bytes of images and other files stored over the month.
+- key: transcoded_bytes_per_month
+  description: Bytes of images converted to another format each month.
+- key: managed_consents
+  description: Average number of active and draft consents over the month.

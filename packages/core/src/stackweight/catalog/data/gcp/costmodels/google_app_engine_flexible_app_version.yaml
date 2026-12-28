@@ -1,0 +1,46 @@
+# google_app_engine_flexible_app_version: the vCPUs, memory and disk of the virtual machines of
+# the version, and their external addresses. Memory counts 0.4 GB for each instance on top of
+# what the app asks for, which the runtime uses. With automatic scaling the least number of
+# instances is counted.
+type: google_app_engine_flexible_app_version
+provider: gcp
+references:
+  - https://cloud.google.com/appengine/pricing
+components:
+  - id: vcpu_hours
+    unit: vCPU-hour
+    quantity: "month_hours * (has(attrs.manual_scaling) && size(attrs.manual_scaling) > 0 ? double(attrs.manual_scaling[0].instances) : double(attrs.automatic_scaling[0].min_total_instances)) * double(attrs.resources[0].cpu)"
+    when: &serving "!has(attrs.serving_status) || attrs.serving_status != 'STOPPED'"
+    filters_checked: 2026-12-28
+    price:
+      service: App Engine
+      filters:
+        description_prefix: Flex Instance Core Hours
+  - id: memory_hours
+    unit: GiB-hour
+    quantity: "month_hours * (has(attrs.manual_scaling) && size(attrs.manual_scaling) > 0 ? double(attrs.manual_scaling[0].instances) : double(attrs.automatic_scaling[0].min_total_instances)) * (double(attrs.resources[0].memory_gb) + 0.4)"
+    when: *serving
+    filters_checked: 2026-12-28
+    price:
+      service: App Engine
+      filters:
+        description_prefix: Flex Instance RAM
+  - id: disks
+    unit: GiB-month
+    quantity: "(has(attrs.manual_scaling) && size(attrs.manual_scaling) > 0 ? double(attrs.manual_scaling[0].instances) : double(attrs.automatic_scaling[0].min_total_instances)) * double(attrs.resources[0].disk_gb)"
+    when: *serving
+    filters_checked: 2026-12-28
+    price:
+      service: Compute Engine
+      filters:
+        description_prefix: Storage PD Capacity
+  - id: external_addresses
+    unit: hour
+    quantity: "month_hours * (has(attrs.manual_scaling) && size(attrs.manual_scaling) > 0 ? double(attrs.manual_scaling[0].instances) : double(attrs.automatic_scaling[0].min_total_instances))"
+    when: "(!has(attrs.serving_status) || attrs.serving_status != 'STOPPED') && !(has(attrs.network) && size(attrs.network) > 0 && has(attrs.network[0].instance_ip_mode) && attrs.network[0].instance_ip_mode == 'INTERNAL')"
+    filters_checked: 2026-12-28
+    price:
+      service: App Engine
+      region: global
+      filters:
+        description: External IP Charge on a Flex Instance

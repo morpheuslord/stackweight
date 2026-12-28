@@ -1,0 +1,28 @@
+# google_firebase_database_instance: data kept in the Realtime Database and data read from it.
+type: google_firebase_database_instance
+provider: gcp
+references:
+  - https://firebase.google.com/pricing
+components:
+  - id: storage
+    unit: GiB-month
+    unit_bytes: 1073741824
+    quantity: "usage.stored_bytes / unit_bytes"
+    usage_keys: [stored_bytes]
+    filters_checked: 2026-12-28
+    price:
+      service: Firebase Realtime Database
+      region: global
+      filters:
+        description: Storage
+  - id: data_out
+    unit: GiB
+    unit_bytes: 1073741824
+    quantity: "usage.bytes_out_per_month / unit_bytes"
+    usage_keys: [bytes_out_per_month]
+    filters_checked: 2026-12-28
+    price:
+      service: Firebase Realtime Database
+      region: global
+      filters:
+        description: Outgoing Bandwidth

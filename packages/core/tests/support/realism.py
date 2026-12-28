@@ -104,9 +104,10 @@ class Case(BaseModel):
 
 
 def read_cases(name: str) -> list[Case]:
-    """Read ``realism/cases/<name>.yaml``."""
-    text = (REALISM / "cases" / f"{name}.yaml").read_text(encoding="utf-8")
-    return [Case.model_validate(item) for item in yaml.safe_load(text)]
+    """Read ``realism/cases/<name>.yaml`` and ``<name>_more.yaml`` where there is one."""
+    files = [REALISM / "cases" / f"{name}{part}.yaml" for part in ("", "_more")]
+    texts = [path.read_text(encoding="utf-8") for path in files if path.exists()]
+    return [Case.model_validate(item) for text in texts for item in yaml.safe_load(text)]
 
 
 @cache

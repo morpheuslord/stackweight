@@ -1,0 +1,12 @@
+# google_data_pipeline_pipeline: a schedule that starts Dataflow jobs.
+type: google_data_pipeline_pipeline
+provider: gcp
+references:
+  - https://cloud.google.com/dataflow/pricing
+components: []
+gaps:
+  - id: price
+    when: "true"
+    reason: >-
+      the pipeline has no price of its own, but every Dataflow job it starts is billed for its
+      workers; describe the job as google_dataflow_flex_template_job

@@ -1,0 +1,26 @@
+# google_gke_backup_backup_plan: a monthly price for each namespace the plan protects, and the
+# data its backups keep.
+type: google_gke_backup_backup_plan
+provider: gcp
+references:
+  - https://cloud.google.com/kubernetes-engine/pricing
+components:
+  - id: management
+    unit: namespace-month
+    quantity: "usage.protected_namespaces"
+    usage_keys: [protected_namespaces]
+    filters_checked: 2026-12-28
+    price:
+      service: Backup for GKE
+      filters:
+        description_prefix: Backup for GKE management V2 in
+  - id: storage
+    unit: GiB-month
+    unit_bytes: 1073741824
+    quantity: "usage.backup_stored_bytes / unit_bytes"
+    usage_keys: [backup_stored_bytes]
+    filters_checked: 2026-12-28
+    price:
+      service: Backup for GKE
+      filters:
+        description_prefix: Standard storage consumed by backups in
