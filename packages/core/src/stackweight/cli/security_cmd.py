@@ -1,0 +1,278 @@
+"""``stackweight security``: what runs in the cloud, laid over the code.
+
+An optional step after a deployment. Every other command works from the code alone, without access
+to an account; this one shows what cloudg read from it.
+
+Exit codes: 0 on success, 1 when something cannot be read, sent or written, or when ``--fail-on``
+finds something, 2 for a usage error, 3 when the server refuses or cannot be reached.
+"""
+
+from __future__ import annotations
+
+import tempfile
+from collections.abc import Iterator, Sequence
+from contextlib import contextmanager
+from enum import StrEnum
+from pathlib import Path
+from typing import Annotated, Final
+
+import typer
+from pydantic import ValidationError
+
+from stackweight.cli.parse_cmd import (
+    ClusterSettings,
+    EnvironmentName,
+    ExtraVars,
+    VarFiles,
+    Vars,
+    Workspace,
+    parse_options,
+)
+from stackweight.cli.repo_basics import answering
+from stackweight.cli.repo_common import connect, opened
+from stackweight.cli.security_run import CLOUDG_INSTALL, run_cloudg, scope_of
+from stackweight.cli.security_table import render_security, summary_line
+from stackweight.cli.stack_inputs import (
+    EXIT_ERROR,
+    InputFailure,
+    OutputFormat,
+    load_catalog,
+    load_stack,
+    write_output,
+)
+from stackweight.errors import StackweightError
+from stackweight.graph.build import build_graph
+from stackweight.models.parsed_stack import ParsedStack
+from stackweight.security import (
+    LiveCloud,
+    SecurityMap,
+    read_cloudg,
+    read_state,
+    security_map,
+    with_state,
+)
+from stackweight.security.model import SEVERITIES
+
+__all__ = ["security_cmd"]
+
+EXIT_USAGE: Final = 2
+_HOW: Final = (
+    "give what cloudg wrote with --cloud FOLDER, or have it read the account now with --run.\n"
+    "This step is optional, and the only one that needs access to an account. cloudg is a program "
+    f"of its own:\n  {CLOUDG_INSTALL}\n"
+    "It signs in with your usual cloud credentials and only reads."
+)
+
+
+class FailOn(StrEnum):
+    """The least severe difference, finding or path that makes the command fail."""
+
+    CRITICAL = "critical"
+    HIGH = "high"
+    MEDIUM = "medium"
+    LOW = "low"
+    NEVER = "never"
+
+
+def security_cmd(
+    path: Annotated[
+        Path,
+        typer.Argument(
+            help="Stack directory, .zip archive, or ParsedStack JSON file from stackweight parse.",
+            exists=True,
+        ),
+    ] = Path(),
+    cloud: Annotated[
+        Path | None,
+        typer.Option(
+            "--cloud",
+            help="The folder that cloudg wrote its reports to, or a file made with --save.",
+            metavar="FOLDER",
+        ),
+    ] = None,
+    run: Annotated[
+        bool,
+        typer.Option(
+            "--run",
+            help="Have cloudg read the account now, in the clouds and regions of the code. "
+            "With --cloud, what it writes is kept there.",
+        ),
+    ] = False,
+    regions: Annotated[
+        str | None,
+        typer.Option("--regions", help="With --run: read these regions, or all.", metavar="LIST"),
+    ] = None,
+    profile: Annotated[
+        str | None, typer.Option("--profile", help="With --run: the AWS profile to sign in with.")
+    ] = None,
+    subscription: Annotated[
+        str | None,
+        typer.Option("--subscription", help="With --run: the Azure subscription to read."),
+    ] = None,
+    project_id: Annotated[
+        str | None,
+        typer.Option("--project-id", help="With --run: the Google Cloud project to read."),
+    ] = None,
+    state: Annotated[
+        Path | None,
+        typer.Option(
+            "--state",
+            help="Terraform state, as terraform state pull prints it. It says which running "
+            "resource is which. Only identifiers are read from it.",
+            exists=True,
+            dir_okay=False,
+        ),
+    ] = None,
+    output_format: Annotated[
+        OutputFormat, typer.Option("--format", help="Output format.")
+    ] = OutputFormat.TABLE,
+    out: Annotated[
+        Path | None,
+        typer.Option("--out", help="Write the output to this file instead of standard output."),
+    ] = None,
+    save: Annotated[
+        Path | None,
+        typer.Option(
+            "--save",
+            help="Also write what the map needs of the running cloud to this file. It holds no "
+            "secrets and is what --push sends.",
+            dir_okay=False,
+        ),
+    ] = None,
+    push: Annotated[
+        bool,
+        typer.Option(
+            "--push",
+            help="Also send it to the project on the server, where the web app shows it. The "
+            "project has to have the security map switched on.",
+        ),
+    ] = False,
+    fail_on: Annotated[
+        FailOn,
+        typer.Option(
+            "--fail-on",
+            help="Exit with 1 when something on this code's resources is at least this severe.",
+        ),
+    ] = FailOn.NEVER,
+    catalog: Annotated[
+        Path | None,
+        typer.Option(
+            "--catalog",
+            help="Catalog directory to use instead of the one shipped with the package.",
+            file_okay=False,
+        ),
+    ] = None,
+    var_file: VarFiles = None,
+    var: Vars = None,
+    workspace: Workspace = "default",
+    extra_var: ExtraVars = None,
+    cluster: ClusterSettings = None,
+    env: EnvironmentName = None,
+) -> None:
+    """Show what runs in the cloud over the code: what is open, and what differs.
+
+    cloudg, an open-source tool, reads the account; Stackweight shows what it found on the
+    resources of your code.
+    """
+    if cloud is None and not run:
+        typer.echo(f"error: {_HOW}", err=True)
+        raise typer.Exit(code=EXIT_USAGE)
+    account = [
+        part
+        for name, value in (
+            ("--profile", profile),
+            ("--subscription-id", subscription),
+            ("--project-id", project_id),
+        )
+        if value is not None
+        for part in (name, value)
+    ]
+    if not run and (account or regions is not None):
+        typer.echo("error: --regions and the accounts are for --run", err=True)
+        raise typer.Exit(code=EXIT_USAGE)
+    options = parse_options(var_file, var, workspace, extra_var, cluster, env)
+    flags_given = bool(var_file or var or extra_var or cluster or env) or workspace != "default"
+    try:
+        stack = load_stack(path, options, flags_given)
+        graph = build_graph(stack, load_catalog(catalog))
+        live = _live(stack, cloud, run=run, regions=regions, account=account)
+        if state is not None:
+            live = with_state(live, read_state(state))
+        found = security_map(graph, live)
+        if save is not None:
+            save.write_text(live.model_dump_json(indent=2) + "\n", encoding="utf-8")
+    except (StackweightError, InputFailure, OSError) as exc:
+        typer.echo(f"error: {exc}", err=True)
+        raise typer.Exit(code=EXIT_ERROR) from None
+    is_json = output_format is OutputFormat.JSON
+    text = found.model_dump_json(indent=2) + "\n" if is_json else render_security(found)
+    write_output(text, out, summary_line(found))
+    if push:
+        _push(path, live, env)
+    if fail_on is not FailOn.NEVER and _worst(found, fail_on):
+        raise typer.Exit(code=EXIT_ERROR)
+
+
+def _live(
+    stack: ParsedStack,
+    cloud: Path | None,
+    *,
+    run: bool,
+    regions: str | None,
+    account: Sequence[str],
+) -> LiveCloud:
+    """Return the running cloud from a file made with ``--save``, or from what cloudg wrote."""
+    if run:
+        with _folder(cloud) as folder:
+            run_cloudg(scope_of(stack, regions, account), folder)
+            return read_cloudg(folder)
+    if cloud is None or not cloud.exists():
+        msg = f"there is no {cloud}"
+        raise InputFailure(msg)
+    if cloud.is_file():
+        saved = _saved(cloud)
+        if saved is not None:
+            return saved
+    return read_cloudg(cloud)
+
+
+@contextmanager
+def _folder(given: Path | None) -> Iterator[Path]:
+    """Yield the folder for cloudg's files: the one given, or one that is deleted afterwards."""
+    if given is not None:
+        yield given
+        return
+    with tempfile.TemporaryDirectory(prefix="stackweight-cloudg-") as name:
+        yield Path(name)
+
+
+def _saved(path: Path) -> LiveCloud | None:
+    """Return what ``--save`` wrote, or ``None`` when the file is not of that format."""
+    try:
+        text = path.read_text(encoding="utf-8")
+        return LiveCloud.model_validate_json(text) if '"read_at"' in text else None
+    except (OSError, UnicodeDecodeError):
+        return None
+    except ValidationError as exc:
+        where = ".".join(str(p) for p in exc.errors(include_url=False)[0]["loc"])
+        msg = f"{path} is not what --save writes: {where} is wrong"
+        raise InputFailure(msg) from None
+
+
+def _push(path: Path, live: LiveCloud, env: str | None) -> None:
+    with answering():
+        session = opened(path if path.is_dir() else path.parent)
+        remote = connect(session.project)
+        if remote is not None:
+            remote.set_live_cloud(live, env)
+            typer.echo(f"Sent to {session.project.server}.", err=True)
+
+
+def _worst(found: SecurityMap, limit: FailOn) -> bool:
+    """Whether a difference, a finding or a path on the code's resources is severe enough."""
+    bad = set(SEVERITIES[: SEVERITIES.index(limit.value) + 1])
+    return (
+        any(d.severity in bad for d in found.differences)
+        or any(f.severity in bad and f.address is not None for f in found.findings)
+        or any(p.severity in bad and any(s.address for s in p.steps) for p in found.paths)
+    )
