@@ -9,346 +9,7 @@ came before it are summed up in its entry.
 
 ## [Unreleased]
 
-### Added
-
-- Benchmarks in the docs: how the costs and the load results are tested, what came out before and after the work on
-  this release, with charts, all 406 named combinations with their result, and where the results are still off.
-
-### Fixed
-
-- A Bicep resource that uses itself as its own name stopped the whole read with an error. The name is shown as not
-  known, with the reason.
-- Traffic of a private server to S3, DynamoDB, SQS, another region and the like left out what the NAT gateway
-  charges for each GB, unless the load definition named the gateway. The way is now read from the route tables on AWS
-  and from the subnet on Azure: a gateway or service endpoint is free, an interface or private endpoint has its own
-  price, and a way that cannot be read gives a warning. 50 reads of 40 KB a second cost 376 dollars a month in
-  the example, where it said 156.
-- A step with `via` pays the way to a gateway in another zone in both directions, not in one.
-- `stackweight compare` said "Nothing differs between these two versions." when the only difference was a
-  resource that costs nothing, such as a schedule for scaling. It says how many resources differ.
-- Times under ten minutes keep their first decimal in messages, so "Scaling reacts 2.5 min later" agrees with the
-  table, and a wait just over a goal no longer reads as the goal itself.
-- When a zone is lost and a group starts new instances in the others, the tables, the maps and "What scales, and
-  when" say so at that moment. They showed the instances as gone until the zone worked again.
-- "1 instances" and "1 ratio" are gone from the text of `stackweight load`.
-- `stackweight load` took all memory when pods that go down to none, as KEDA's with `minReplicaCount: 0`, had a
-  number of requests at once in the load definition. Such a group has one pod for work that never stops, and the
-  table says "none there" where it starts with nothing.
-- Nothing on a page is cut off or lies over another part from 320 pixels wide to a large screen. On a phone,
-  the steps of a figure fit the screen.
-- Moving or closing a panel while it is still opening no longer leaves it half shown.
-- A scan that couldn't be read shows no price instead of $0, and the number of resources is the same on every page.
-- Messages and links say in plain words what they do and where they lead.
-- A scan that a worker had just taken when Redis went away stayed at "Parsing" for ever. It is taken up again
-  after 21 minutes, the longest that a job may take.
-- The first estimates after PostgreSQL was restarted ended with "Internal server error". The connection is
-  made anew without anybody noticing.
-- A folded box on the map says everything it shows to a screen reader: its cost a month too.
-- A guide on [autoscaling and load distribution](https://morpheuslord.github.io/stackweight/getting-started/scaling/):
-  from the code to the number of instances at each hour, what they cost, and which group and zone gets a request.
-- A list or a mapping where a duration or a size belongs, or a number with hundreds of digits, stopped the
-  command line with an error trace and the server with "Internal server error". The message names what was
-  given.
-- The API closed idle connections after five seconds, just before a proxy or the agent sent the next request
-  on one. It keeps them longer than Caddy does.
-- Two tabs with the same load definition: the second save silently took back what the first one changed. It
-  is refused now and says which version was saved meanwhile; saving again puts it on top.
-- Two people who changed two different settings of a project or an organisation in the same moment: the
-  later save took the other one back, two-factor sign-in for everybody included.
-- A scan stayed at "Parsing" or "Evaluating" for ever when Redis was away in the moment it was handed to a
-  worker, or lost its last second. Every minute, scans that no job speaks of get a new one. The jobs of a
-  worker that was killed are taken over within a minute, not after twenty. A scan that stops its worker
-  three times, or takes longer than the limit, is marked as failed with the reason.
-- When somebody removed a team, an alert or a project in the moment another person changed it, the second
-  got "Internal server error". They are told that it changed meanwhile. While PostgreSQL or Redis is away,
-  every answer says so and that it can be tried again, and no longer reads like a fault of the server.
-- Two scans could not be compared on the server when a provider in them had no price list, such as Google
-  Cloud without an API key. They are compared now, with that provider's parts named as not priced.
-- What a free allowance or a plan's credit takes off is counted with the kind of cost it covers. A stack
-  whose only traffic was free showed a negative sum under `usage` in `by_category`.
-Terraform code is read closer to what Terraform itself makes of it:
-
-- Resources inside a module are linked to what the module gets as input: a server to its subnet, a group to its
-  launch template, a node group to its cluster. Before, a group whose template came from outside its module had
-  no price. A link through a table of settings goes to the one row that is meant, no longer to all of them.
-- A map or list in which one value is known only after apply keeps the rest. `merge`, `flatten`, `lookup` and
-  the like no longer turn a whole `for_each` into one placeholder because of a subnet's id.
-- Numbers are counted with Terraform's precision: `ceil(100 * 1.1)` is 110, not 111. New function: `log`.
-- Sets are sets: in a loop over one, the key is the element, not a number.
-- In `.tf.json` files, types, provider names and dependencies are read. Before, a variable with a type was
-  unknown and a resource with a `provider` got the region of the default one.
-- `nullable = false` gives the default for null. `count = "2"`, the types `list` and `map`, and null for a
-  required attribute are read.
-- A provider passed to an alias that a module declares, and OpenTofu's `for_each` in `provider`, give their
-  region. `enabled = false` in OpenTofu's `lifecycle` leaves a block out.
-- An override file replaces blocks that `dynamic` makes, instead of adding to them.
-- Heredocs with quotes inside `${...}` are read, and `~}` strips no further than the end of the line there.
-- `yamldecode` reads `010` as ten and `22:30` as text, as Terraform does.
-- An index after `.*`, a splat inside a splat, a negative index for `element` and references that start with
-  `resource.` are read.
-
-Other fixes:
-
-- Terraform: modules that are called from a linked file (`shared.tf -> ../shared.tf`) are read as part of the
-  stack that calls them. Before, their folders were read as stacks of their own as well, and counted twice.
-- A Kustomize file of replacements with an error, a Bicep file that can't be imported and an Ansible inventory that
-  is not UTF-8 text are told. Before, what they say was left out without a word.
-- Command line: a message about a usage, adjustments, scenario, profile or benchmark file names the file. Files
-  that begin with a byte order mark, as Excel and Notepad save them, are read. A discount or credit for a cloud
-  with a typo in its name, and a catalog or benchmark folder with nothing in it, are refused; before, they changed
-  nothing without a word. A damaged price file, a benchmark file that is not text and figures too large to count
-  with give a message instead of an internal error.
-- Terraform and Ansible code that doubles with every line, such as a local that holds the last one twice, a module
-  that calls the next one twice or a task file that imports itself twice, ends at a limit that is told. Before,
-  the scan took all memory or never ended. The limits: 50,000 modules and resources in one root, 16 MiB of text or
-  500,000 values in one Terraform value, 5,000 task files, and 5 MiB in one `.tf` file, as in other formats.
-- Ansible: a play with a keyword that Ansible does not know, such as `task` for `tasks`, is told. Before, its tasks
-  were missing without a word.
-- Files that look like infrastructure code and can't be read are named, and count as left out: a template or
-  manifest saved as UTF-16 without a mark or in another encoding, one over 5 MiB, a symbolic link, and a
-  template, manifest or playbook with an error in the very line that says what it is. Before, everything in them was missing without a word.
-  When nothing else is there, the error says why instead of only `no infrastructure code found`. Manifests that
-  PowerShell saved as UTF-16 are read.
-- Two resources with the same name in Terraform or CloudFormation are told, and so is a CloudFormation resource
-  without a `Type` or with something beside it that no resource has, as when the next one is indented too far.
-- Helm: a syntax error in `Chart.yaml` or a values file is told. Before, the chart was left out, or its values
-  were taken as empty, without a word.
-- `.inf`, `.nan` and numbers too large to hold no longer end the scan with an internal error, and neither does an
-  Azure parameter file that is not text.
-- Terraform: an argument that a module has no variable for is told: a typo, or a file of the module is missing.
-- Terraform: a module whose `count` or `for_each` is not known is listed as unknown. Before, everything in it was
-  counted once without a word.
-- Ansible: a value under `[group:vars]` of an INI inventory is read as Ansible reads it. `region="eu-west-1"`
-  kept its quotes, and `count=2` was text.
-- CloudFormation: a nested stack's template was also counted as a stack of its own, so everything in it was
-  counted twice, when the template that nests it is JSON on one line, has more than 600 characters after
-  `TemplateURL`, or takes the location from a parameter, a map or `Fn::Join`.
-- ECS services that run on their cluster's default capacity providers were free in Terraform, where those are
-  set by `aws_ecs_cluster_capacity_providers`. A service's own providers now win over the cluster's.
-- CloudFormation: tasks on `FARGATE_SPOT` were priced as tasks on demand.
-- ElastiCache replication groups with only `ReplicasPerNodeGroup`, or whose shards have different numbers of
-  replicas, were priced without their replicas.
-- Terraform and Ansible: an Auto Scaling group with a mixed instances policy was priced as the type of its
-  launch template instead of the first of its overrides, as it already was from CloudFormation.
-- CloudFormation: the resources of a file that `AWS::Include` puts at the top of a template, named in its
-  `Transform` section, were left out without a warning.
-- CloudFormation: a DynamoDB global table was priced with the read capacity of the replica that comes first, not
-  of the one in its own region, and without the capacity of its indexes.
-- CloudFormation: databases whose engine is written with capitals (`Engine: MySQL`) were not priced.
-- CloudFormation: Bot Control and account takeover prevention of a web ACL, the automatic deployments of an App
-  Runner service, and MSK Connect connectors that scale by themselves were not priced.
-- SAM: a function that its condition leaves out no longer makes the definition of a shared API unknown.
-- ARM and Bicep: a SKU, disk type or machine size in another letter case (`premium_LRS`, `standard`,
-  `Standard_D2S_v5`), which Azure takes, is priced like Azure's own spelling. A disk was priced as
-  another kind, and the charges of a load balancer, a cluster's tier or a storage account were left out.
-- ARM and Bicep: the nodes of an AKS pool and the data disks of a machine are read whatever the case of
-  their property names (`"Count": 5`). A pool counted as one node.
-- ARM and Bicep: a number or flag written as text, as string parameters give it (`"storageSizeGB": "128"`,
-  `"reserved": "true"`), is read as Azure reads it.
-- Bicep: `loadYamlContent` reads YAML 1.2, as Bicep does. A key or value `on`, `off`, `yes` or `no` was
-  taken for true or false, so a condition on it could not be decided and its resource was billed.
-- ARM and Bicep: an `existing` resource no longer lists the size or kind it was made with elsewhere as unknown.
-- ARM and Bicep: an AKS pool with `osDiskSizeGB: 0`, as the published templates have it, gets the default disk
-  of its machine size. It was priced as a disk of 4 GB.
-- ARM and Bicep: the system disk of a machine or scale set that is kept on the host (`diffDiskSettings`) costs
-  nothing. It was priced as a managed disk.
-- Bicep: an ARM template that a Bicep file deploys as a module (`module a 'a.json'`) was read a second time as a
-  template of its own, and its resources counted twice.
-- ARM and Bicep: a resource that two modules or nested templates of one deployment declare under the same name
-  and group is one resource, as in Azure, with the settings of the last. It was priced twice.
-- ARM: a linked template is found when a SAS token in a plain string parameter ends its address.
-- Azure: the data disks of a scale set (`data_disk`, `dataDisks`) are priced, one for each instance. They were
-  left out of the total without a word, in every format.
-- A comparison no longer calls a server changed when only the order of its disk blocks, or of the keys in a JSON
-  text such as a policy, is another one.
-- When the first Terraform deployment of a system moves to another framework, a comparison no longer takes the
-  resources of the next one for those that were there before.
-- `scan` and `push` see a resource that only got another name or moved to a module, and say so. Before, `push` said
-  that nothing changed and recorded nothing, also when the load definition no longer found the resource.
-- `blame` follows a resource through other names, modules and frameworks.
-- **EBS volumes written inside an instance** (`ebs_block_device`), and the data volumes of a launch template,
-  were left out without a word. They are billed now, and so are the IOPS and throughput of root volumes. An
-  `io2` root volume has a price.
-- **Azure SQL** General Purpose and Business Critical storage was 23% too low: Azure bills 30% more than the
-  maximum size, for the log.
-- **Azure load balancers** are charged by the rules in the code: nothing without one, and each rule after the
-  fifth. The figure `rules_beyond_included` is gone. An **AKS** cluster pays for the load balancer it makes, 18.25
-  dollars a month, also when its workloads are not in the stack.
-- **SNS FIFO topics** pay their own rates, for requests and for the payload (`received_bytes_per_month`).
-- **Kinesis** streams pay for data they keep longer than a day, which costs more than the shard itself. Kinesis
-  and Firehose round up each record, not the sum.
-- **EFS** provisioned throughput is billed above what the stored data earns.
-- **OpenSearch** `io1` storage had the price of an IOPS, about half. Extra `gp3` throughput is billed.
-- **FSx for Windows** pays for provisioned SSD IOPS.
-- An ECS service on **Fargate Spot** was shown as priced, at nothing. It is named as not priced now, and a mix
-  pays for its tasks on demand. Public addresses of tasks are billed.
-- RDS databases with **extended support** switched off no longer pay for it.
-- A **commitment** given as a percentage covers the memory of Fargate tasks, dedicated instances and mirrored SQL
-  Server databases, and no longer the extra storage of a task, spot machines of Azure or serverless databases. The
-  rate of an Azure savings plan is found for serverless databases.
-- **RDS** never takes the price of reserved capacity that stands unused for that of an instance.
-- **Dedicated instances** name the 2 dollars an hour that AWS adds once for the region. It is not in the total.
-- An AWS image that is looked up by a **Windows, RHEL or SUSE** name brings its licence.
-- A load that goes down to nothing no longer ends with a moment in which all requests are said to fail.
-
-Loads over time and the distribution of requests, found by playing thousands of random groups:
-
-- Ansible: thresholds and the timeout of a target group's health check count when no interval is given.
-- Terraform: `probe_threshold` of an Azure load balancer's probe is read.
-- Kubernetes: `target-group-attributes` of an ingress are read when there are spaces after the commas.
-- Google: clients stay with their backend with `CLIENT_IP_NO_DESTINATION`, and don't with `CLIENT_IP_PORT_PROTO`.
-- CloudFormation: stickiness policies of a classic load balancer are read, and so is how long their cookie holds.
-- Istio: the policy of a DestinationRule (round robin, random, by a header or cookie, warm-up) decides which pod gets a request.
-- Gateway API: Traefik, HAProxy, Contour and GKE hand out requests in turn; for other controllers the result says that a pod is taken at random.
-- Errors and response times no longer rise in the minutes before an event starts: steps that are played together are not joined to the event by a line.
-- Without cross-zone balancing, a zone that goes takes its zone's share of the requests with it, however few instances it has; instances that come back stand where they were.
-- When instances leave and those left are too busy, only the requests of the leaving ones that outlast the drain time fail, not as many as the crowd that follows suggests.
-- An instance that is back before its balancer noticed gets requests at once, not after passing its health checks.
-- Requests in progress on an instance that goes at once fail, besides those that still come to it.
-- A container with a CPU limit such as 1.5 and few requests at once is no longer taken to be slower than one CPU for a request that has it alone.
-- When several instances die at once, each is noticed by checks of its own, and those not noticed yet get more of the requests: more of them fail than half a check period would give.
-- Clients that a balancer keeps by a hash, such as client IP affinity, and that leave after a while no longer count as an overload for good when one instance has more of them for a time.
-- An autoscaler whose fewest and most instances are the same number sets the size of its group. It was left
-  out, so a managed instance group, ECS service, scale set or Deployment was played with the count of its own
-  code. The same goes for `min` and `max` under `scaling` in a definition.
-- A `min` above zero under `scaling` also holds for a group that the code lets go to zero.
-- A managed instance group on Google Cloud grows by whole instances: from three to five, not to 4.5.
-- An Azure rule whose average hovers around its threshold is read every period. With short steps it could add
-  instances minutes late, or never.
-- Figures of long quiet stretches stay whole when a group shrinks further than its load allows: errors under
-  zero and fewer attempts than requests came out for some steps.
-- Workers that scale on the length of a queue are followed in short steps after every change. Eight messages a
-  second kept 7 to 11 pods running, depending on `step`, where KEDA runs 3.4.
-- `scale_in` under `scaling` counts for a group whose code has step scaling too, instead of the code's own rule.
-- Rules on the length of a queue take into account that it goes up and down by chance, as those on CPU and
-  requests do. With few messages for each pod a quarter of the pods was missing.
-- Groups that scale on their response time are followed in short steps after a change too. Their count depended
-  on `step` by up to a fifth.
-- What a table, a stream, an API or a function refuses costs nothing in a load over time.
-- Throughput units of Event Hubs and shards of Kinesis take 1 MB a second or 1,000 messages, whichever comes first.
-- API Management adds no unit while the last one is still being added.
-- Messages wait while a queue's Lambda function grows by its 300 runs a minute, also within a long step.
-- Tables of DynamoDB and Keyspaces with auto scaling follow what AWS documents. What is refused no longer counts
-  as consumed, so a full table grows step by step; units go once the use is 20 points under the target; a
-  smaller size takes as long to apply as a larger one; and a table is made smaller four times, then once an hour.
-- A node of Redis or Valkey in ElastiCache does its commands on one core, however many CPUs it has.
-- The cooldowns of a table's policy count, and a table that only has scheduled actions follows them.
-- A request that asks several services one after the other no longer asks the later ones when an earlier one
-  refused it, whatever the services are called and whether the calls are steps or `then` with `wait`. Before,
-  the names decided it: a service that nobody reached any more could get, and scale for, the full load.
-- A managed instance group on Google Cloud that is full grows by half of the instances whose CPU it knows, and
-  one that isn't full gets all it needs.
-- The cooldown of a simple scaling policy starts when what it added serves.
-- Rules that ask for several low readings in a row wait longer when the readings vary by chance. Memory and
-  network traffic vary too when a few large requests make them up.
-- A reading leaves out the seconds of instances that came or went within it, and an instance stays in its
-  warm-up until that is over, also within a long step.
-- A HorizontalPodAutoscaler counts a new pod with the first full window of its CPU, 15 seconds earlier.
-- A container with a CPU limit that works, asks another service and works again was held up for twice as long
-  as it should be. Each part of the work now waits for itself only.
-- Pods of two workloads that ask for room on the same nodes at once get it in the order in which requests come
-  to them, and no longer by the names of their actions.
-- Cloud Run costs for the time in which its instances have a request, whatever the number that overlap, and
-  the instances kept as the minimum cost the idle price for the rest. A load over time used to share the
-  requests' time by a quarter of the concurrency, which came out at half the bill or less. A service
-  without a minimum costs nothing once its last instance is gone.
-- What a request waits for when it asks several services at once is worked out about fifteen times quicker, and
-  is right when one of them is rarely needed but slow: the average came out up to a fifth too low.
-- A service with a CPU limit and a limit on its requests let the work of the services behind it wait no longer than
-  its own CPU does, so response times came out up to a third too short.
-- AWS: data between servers in several zones and a service without zones (Kinesis, Firehose, Step Functions,
-  API Gateway, ECR, Secrets Manager and others) was charged as traffic between zones.
-- Data that a NAT gateway takes in from another region was processed at the price of that region instead of
-  the gateway's own.
-- AWS: a network load balancer with cross-zone load balancing pays for the data it sends to other zones, and a
-  function in a VPC for its data to a database or cache in another zone. Both were left out.
-- Azure: data from North America or Europe to a region on another continent costs 0.05 dollars per GB, not the
-  0.02 of a region nearby. The price is in the group `Intercontinental` of the price list, which `stackweight
-  prices fetch azure` now takes along: fetch the prices again.
-- RDS: a disk that has grown by itself by the priced month counts with its new size in the free backup storage
-  of the region. The size in the code was used, so backups cost too much.
-- Azure Cosmos DB: the free tier covers only the account it is switched on for. In a stack with a second account, it
-  also paid for that account's throughput and storage.
-- Ansible: files of `group_vars` win over the group variables of the inventory itself, those next to the
-  playbook over those next to the inventory, and `group_vars` next to a playbook in a folder are read.
-- Ansible: roles and includes run as Ansible runs them. A role runs again for other parameters; a loop on
-  `include_role` or `include_tasks` runs it for each item; a role that is not to run leaves out the roles it
-  depends on, which take its parameters; `tasks_from`, `vars_from`, `defaults_from` and `public` count; the
-  variables of a play's roles are seen by the whole play; `set_fact` can build a list in a loop.
-- Ansible on AWS: every volume of `ec2_instance` counts, not only the first, and so do its public address,
-  detailed monitoring, tenancy and CPU credits; the provisioned IOPS and throughput of `rds_instance`; the
-  address that `ec2_vpc_nat_gateway` makes by itself; Aurora clusters (`rds_cluster`) and their instances; and
-  the other names the modules take for their arguments (`class`, `username`, `subnet_id`).
-- Ansible on Azure: the compute of `azure_rm_postgresqlflexibleserver` had no price, and its standby was not
-  seen. The data disks of a virtual machine count, and so does the public address the module makes for one
-  without a network interface. A load balancer links to its public address.
-- Ansible on Google Cloud: the disks, local SSDs, GPUs and public address of `gcp_compute_instance` count, and
-  so does `preemptible`.
-- Ansible: `with_nested`, `with_subelements`, `with_sequence` and `with_flattened`; the tests `version`, `match`,
-  `search`, `contains`, `subset` and others; the filters `product`, `subelements`, `format`, `human_to_bytes` and
-  others; and names in full, such as `ansible.builtin.combine`. What used them was unknown before.
-- Ansible: `subnets.results | map(attribute='subnet.id')` gave the first subnet only, so a load balancer over
-  several zones was charged for one. The results of a loop keep their items, so `selectattr('item', ...)`,
-  `is skipped` and maps made from them have the right part.
-- Ansible: the root volume of an `ec2_launch_template` was read as 8 GB of gp3 whatever it said, and a size
-  written as text (`storage_size_gb: "64"`) was repeated, not multiplied. `module_defaults` may name a group
-  in full (`group/amazon.aws.aws`).
-- Ansible: sizes and switches written as text, as `multi_az=yes` and `allocated_storage=100` are, count as the
-  module reads them. A database in two zones was priced as one.
-- Ansible: a list or a number between `{% if %}` and `{% endif %}`, or before a line end (`loop: |`), stays one and
-  is not text; `default(omit)` leaves out a setting inside a list or a map too, such as the `iops` of a volume.
-- Ansible: what does not run makes nothing: tasks, blocks and roles tagged `never`, those with `check_mode: true`,
-  what comes after `meta: end_play` or `end_role`, and a playbook whose `import_playbook` has a `when` that is
-  not met. Its `vars` count, and so do the defaults of `vars_prompt` and a list of names in `vars_files`. A
-  cloud module in a handler gets a warning.
-- Ansible: the inventory and the roles are also found next to a folder of playbooks, without an `ansible.cfg`.
-- CloudFormation: a nested stack's template was also counted as a stack of its own, so everything in it was
-  counted twice, when the template that nests it is JSON on one line, has more than 600 characters after
-  `TemplateURL`, or takes the location from a parameter, a map or `Fn::Join`.
-- ECS services that run on their cluster's default capacity providers were free in Terraform, where those are
-  set by `aws_ecs_cluster_capacity_providers`. A service's own providers now win over the cluster's.
-- CloudFormation: tasks on `FARGATE_SPOT` were priced as tasks on demand.
-- ElastiCache replication groups with only `ReplicasPerNodeGroup`, or whose shards have different numbers of
-  replicas, were priced without their replicas.
-- Terraform and Ansible: an Auto Scaling group with a mixed instances policy was priced as the type of its
-  launch template instead of the first of its overrides, as it already was from CloudFormation.
-- CloudFormation: the resources of a file that `AWS::Include` puts at the top of a template, named in its
-  `Transform` section, were left out without a warning.
-- CloudFormation: a DynamoDB global table was priced with the read capacity of the replica that comes first, not
-  of the one in its own region, and without the capacity of its indexes.
-- CloudFormation: databases whose engine is written with capitals (`Engine: MySQL`) were not priced.
-- CloudFormation: Bot Control and account takeover prevention of a web ACL, the automatic deployments of an App
-  Runner service, and MSK Connect connectors that scale by themselves were not priced.
-- SAM: a function that its condition leaves out no longer makes the definition of a shared API unknown.
-- ARM and Bicep: a SKU, disk type or machine size in another letter case (`premium_LRS`, `standard`,
-  `Standard_D2S_v5`), which Azure takes, is priced like Azure's own spelling. A disk was priced as
-  another kind, and the charges of a load balancer, a cluster's tier or a storage account were left out.
-- ARM and Bicep: the nodes of an AKS pool and the data disks of a machine are read whatever the case of
-  their property names (`"Count": 5`). A pool counted as one node.
-- ARM and Bicep: a number or flag written as text, as string parameters give it (`"storageSizeGB": "128"`,
-  `"reserved": "true"`), is read as Azure reads it.
-- Bicep: `loadYamlContent` reads YAML 1.2, as Bicep does. A key or value `on`, `off`, `yes` or `no` was
-  taken for true or false, so a condition on it could not be decided and its resource was billed.
-- ARM and Bicep: an `existing` resource no longer lists the size or kind it was made with elsewhere as unknown.
-- ARM and Bicep: an AKS pool with `osDiskSizeGB: 0`, as the published templates have it, gets the default disk
-  of its machine size. It was priced as a disk of 4 GB.
-- ARM and Bicep: the system disk of a machine or scale set that is kept on the host (`diffDiskSettings`) costs
-  nothing. It was priced as a managed disk.
-- YAML: a tag with escaped bytes that are no text, such as `!!%c0`, is an error with its line; it ended the scan.
-- Ansible: a setting whose lists double with every variable is unknown at the limit on every machine. On a fast one it got
-  a made-up value, and could take gigabytes of memory.
-
-### Security
-
-- Terraform: a password of four words or more that a file holds and the code trims, as in
-  `trimspace(file("password.txt"))`, is hidden like other secrets read from a file.
-- More secrets are hidden in what a scan holds: ARM and Bicep variables and entries of CloudFormation maps whose
-  name says what they are, a password in an address that starts with an encoded sign such as `%24`, and the
-  whole of a password with `&` or `,` in a connection string.
-- A Terraform file of a few lines, whose locals hold each other many times over, no longer takes hours to look
-  through for secrets.
-
-## [1.0.2] - 2026-12-26
+## [1.0.2] - 2026-12-28
 
 Reads CloudFormation, CDK, Azure Resource Manager, Bicep and Kubernetes. Keeps every scan like a commit,
 with branches, comparisons and an agent that works like git. Plays loads over time close to what a
@@ -356,8 +17,6 @@ simulation of every request gives, and brings the result to pull requests and al
 
 ### Added
 
-- A page of benchmarks in the documentation: how the tests were done, with their code, and what they gave
-  before and after the work on 1.0.2.
 - Scaling through time follows everything a group has. Several rules at once, each with its own metric, period
   and delay: the one that asks for most adds, and instances go only when none needs them. How fast a group may
   change, as the `behavior` of a HorizontalPodAutoscaler says it, worked out as its controller does. Bounds
@@ -700,6 +359,8 @@ simulation of every request gives, and brings the result to pull requests and al
   change projects too. With their yes `stackweight live`, `project rename` and `project
   deployment` work on the server, as far as their role goes. It is listed and taken back on the
   Access page and named in the audit log.
+- Benchmarks in the docs: how the costs and the load results are tested, what came out before and after the work on
+  this release, with charts, all 406 named combinations with their result, and where the results are still off.
 
 ### Changed
 
@@ -767,6 +428,7 @@ simulation of every request gives, and brings the result to pull requests and al
 
 ### Fixed
 
+- A Bicep file that ends in the word `resource` gets a warning; it ended the scan.
 - CloudFormation: a template with a location of some thousand characters that names no template kept a scan
   busy for half a minute and longer. It is read at once.
 - What a suggested change adds to the bill held a rounding difference of all the other groups, up to a few
@@ -1099,6 +761,327 @@ simulation of every request gives, and brings the result to pull requests and al
   instance with something that is hardly used.
 - An event that stops a busy group with `concurrency` ends with an answer and no longer with an error, and a
   queue keeps the messages its workers had.
+- A Bicep resource that uses itself as its own name stopped the whole read with an error. The name is shown as not
+  known, with the reason.
+- Traffic of a private server to S3, DynamoDB, SQS, another region and the like left out what the NAT gateway
+  charges for each GB, unless the load definition named the gateway. The way is now read from the route tables on AWS
+  and from the subnet on Azure: a gateway or service endpoint is free, an interface or private endpoint has its own
+  price, and a way that cannot be read gives a warning. 50 reads of 40 KB a second cost 376 dollars a month in
+  the example, where it said 156.
+- A step with `via` pays the way to a gateway in another zone in both directions, not in one.
+- `stackweight compare` said "Nothing differs between these two versions." when the only difference was a
+  resource that costs nothing, such as a schedule for scaling. It says how many resources differ.
+- Times under ten minutes keep their first decimal in messages, so "Scaling reacts 2.5 min later" agrees with the
+  table, and a wait just over a goal no longer reads as the goal itself.
+- When a zone is lost and a group starts new instances in the others, the tables, the maps and "What scales, and
+  when" say so at that moment. They showed the instances as gone until the zone worked again.
+- "1 instances" and "1 ratio" are gone from the text of `stackweight load`.
+- `stackweight load` took all memory when pods that go down to none, as KEDA's with `minReplicaCount: 0`, had a
+  number of requests at once in the load definition. Such a group has one pod for work that never stops, and the
+  table says "none there" where it starts with nothing.
+- Nothing on a page is cut off or lies over another part from 320 pixels wide to a large screen. On a phone,
+  the steps of a figure fit the screen.
+- Moving or closing a panel while it is still opening no longer leaves it half shown.
+- A scan that couldn't be read shows no price instead of $0, and the number of resources is the same on every page.
+- Messages and links say in plain words what they do and where they lead.
+- A scan that a worker had just taken when Redis went away stayed at "Parsing" for ever. It is taken up again
+  after 21 minutes, the longest that a job may take.
+- The first estimates after PostgreSQL was restarted ended with "Internal server error". The connection is
+  made anew without anybody noticing.
+- A folded box on the map says everything it shows to a screen reader: its cost a month too.
+- A guide on [autoscaling and load distribution](https://morpheuslord.github.io/stackweight/getting-started/scaling/):
+  from the code to the number of instances at each hour, what they cost, and which group and zone gets a request.
+- A list or a mapping where a duration or a size belongs, or a number with hundreds of digits, stopped the
+  command line with an error trace and the server with "Internal server error". The message names what was
+  given.
+- The API closed idle connections after five seconds, just before a proxy or the agent sent the next request
+  on one. It keeps them longer than Caddy does.
+- Two tabs with the same load definition: the second save silently took back what the first one changed. It
+  is refused now and says which version was saved meanwhile; saving again puts it on top.
+- Two people who changed two different settings of a project or an organisation in the same moment: the
+  later save took the other one back, two-factor sign-in for everybody included.
+- A scan stayed at "Parsing" or "Evaluating" for ever when Redis was away in the moment it was handed to a
+  worker, or lost its last second. Every minute, scans that no job speaks of get a new one. The jobs of a
+  worker that was killed are taken over within a minute, not after twenty. A scan that stops its worker
+  three times, or takes longer than the limit, is marked as failed with the reason.
+- When somebody removed a team, an alert or a project in the moment another person changed it, the second
+  got "Internal server error". They are told that it changed meanwhile. While PostgreSQL or Redis is away,
+  every answer says so and that it can be tried again, and no longer reads like a fault of the server.
+- Two scans could not be compared on the server when a provider in them had no price list, such as Google
+  Cloud without an API key. They are compared now, with that provider's parts named as not priced.
+- What a free allowance or a plan's credit takes off is counted with the kind of cost it covers. A stack
+  whose only traffic was free showed a negative sum under `usage` in `by_category`.
+Terraform code is read closer to what Terraform itself makes of it:
+
+- Resources inside a module are linked to what the module gets as input: a server to its subnet, a group to its
+  launch template, a node group to its cluster. Before, a group whose template came from outside its module had
+  no price. A link through a table of settings goes to the one row that is meant, no longer to all of them.
+- A map or list in which one value is known only after apply keeps the rest. `merge`, `flatten`, `lookup` and
+  the like no longer turn a whole `for_each` into one placeholder because of a subnet's id.
+- Numbers are counted with Terraform's precision: `ceil(100 * 1.1)` is 110, not 111. New function: `log`.
+- Sets are sets: in a loop over one, the key is the element, not a number.
+- In `.tf.json` files, types, provider names and dependencies are read. Before, a variable with a type was
+  unknown and a resource with a `provider` got the region of the default one.
+- `nullable = false` gives the default for null. `count = "2"`, the types `list` and `map`, and null for a
+  required attribute are read.
+- A provider passed to an alias that a module declares, and OpenTofu's `for_each` in `provider`, give their
+  region. `enabled = false` in OpenTofu's `lifecycle` leaves a block out.
+- An override file replaces blocks that `dynamic` makes, instead of adding to them.
+- Heredocs with quotes inside `${...}` are read, and `~}` strips no further than the end of the line there.
+- `yamldecode` reads `010` as ten and `22:30` as text, as Terraform does.
+- An index after `.*`, a splat inside a splat, a negative index for `element` and references that start with
+  `resource.` are read.
+
+Other fixes:
+
+- Terraform: modules that are called from a linked file (`shared.tf -> ../shared.tf`) are read as part of the
+  stack that calls them. Before, their folders were read as stacks of their own as well, and counted twice.
+- A Kustomize file of replacements with an error, a Bicep file that can't be imported and an Ansible inventory that
+  is not UTF-8 text are told. Before, what they say was left out without a word.
+- Command line: a message about a usage, adjustments, scenario, profile or benchmark file names the file. Files
+  that begin with a byte order mark, as Excel and Notepad save them, are read. A discount or credit for a cloud
+  with a typo in its name, and a catalog or benchmark folder with nothing in it, are refused; before, they changed
+  nothing without a word. A damaged price file, a benchmark file that is not text and figures too large to count
+  with give a message instead of an internal error.
+- Terraform and Ansible code that doubles with every line, such as a local that holds the last one twice, a module
+  that calls the next one twice or a task file that imports itself twice, ends at a limit that is told. Before,
+  the scan took all memory or never ended. The limits: 50,000 modules and resources in one root, 16 MiB of text or
+  500,000 values in one Terraform value, 5,000 task files, and 5 MiB in one `.tf` file, as in other formats.
+- Ansible: a play with a keyword that Ansible does not know, such as `task` for `tasks`, is told. Before, its tasks
+  were missing without a word.
+- Files that look like infrastructure code and can't be read are named, and count as left out: a template or
+  manifest saved as UTF-16 without a mark or in another encoding, one over 5 MiB, a symbolic link, and a
+  template, manifest or playbook with an error in the very line that says what it is. Before, everything in them was missing without a word.
+  When nothing else is there, the error says why instead of only `no infrastructure code found`. Manifests that
+  PowerShell saved as UTF-16 are read.
+- Two resources with the same name in Terraform or CloudFormation are told, and so is a CloudFormation resource
+  without a `Type` or with something beside it that no resource has, as when the next one is indented too far.
+- Helm: a syntax error in `Chart.yaml` or a values file is told. Before, the chart was left out, or its values
+  were taken as empty, without a word.
+- `.inf`, `.nan` and numbers too large to hold no longer end the scan with an internal error, and neither does an
+  Azure parameter file that is not text.
+- Terraform: an argument that a module has no variable for is told: a typo, or a file of the module is missing.
+- Terraform: a module whose `count` or `for_each` is not known is listed as unknown. Before, everything in it was
+  counted once without a word.
+- Ansible: a value under `[group:vars]` of an INI inventory is read as Ansible reads it. `region="eu-west-1"`
+  kept its quotes, and `count=2` was text.
+- CloudFormation: a nested stack's template was also counted as a stack of its own, so everything in it was
+  counted twice, when the template that nests it is JSON on one line, has more than 600 characters after
+  `TemplateURL`, or takes the location from a parameter, a map or `Fn::Join`.
+- ECS services that run on their cluster's default capacity providers were free in Terraform, where those are
+  set by `aws_ecs_cluster_capacity_providers`. A service's own providers now win over the cluster's.
+- CloudFormation: tasks on `FARGATE_SPOT` were priced as tasks on demand.
+- ElastiCache replication groups with only `ReplicasPerNodeGroup`, or whose shards have different numbers of
+  replicas, were priced without their replicas.
+- Terraform and Ansible: an Auto Scaling group with a mixed instances policy was priced as the type of its
+  launch template instead of the first of its overrides, as it already was from CloudFormation.
+- CloudFormation: the resources of a file that `AWS::Include` puts at the top of a template, named in its
+  `Transform` section, were left out without a warning.
+- CloudFormation: a DynamoDB global table was priced with the read capacity of the replica that comes first, not
+  of the one in its own region, and without the capacity of its indexes.
+- CloudFormation: databases whose engine is written with capitals (`Engine: MySQL`) were not priced.
+- CloudFormation: Bot Control and account takeover prevention of a web ACL, the automatic deployments of an App
+  Runner service, and MSK Connect connectors that scale by themselves were not priced.
+- SAM: a function that its condition leaves out no longer makes the definition of a shared API unknown.
+- ARM and Bicep: a SKU, disk type or machine size in another letter case (`premium_LRS`, `standard`,
+  `Standard_D2S_v5`), which Azure takes, is priced like Azure's own spelling. A disk was priced as
+  another kind, and the charges of a load balancer, a cluster's tier or a storage account were left out.
+- ARM and Bicep: the nodes of an AKS pool and the data disks of a machine are read whatever the case of
+  their property names (`"Count": 5`). A pool counted as one node.
+- ARM and Bicep: a number or flag written as text, as string parameters give it (`"storageSizeGB": "128"`,
+  `"reserved": "true"`), is read as Azure reads it.
+- Bicep: `loadYamlContent` reads YAML 1.2, as Bicep does. A key or value `on`, `off`, `yes` or `no` was
+  taken for true or false, so a condition on it could not be decided and its resource was billed.
+- ARM and Bicep: an `existing` resource no longer lists the size or kind it was made with elsewhere as unknown.
+- ARM and Bicep: an AKS pool with `osDiskSizeGB: 0`, as the published templates have it, gets the default disk
+  of its machine size. It was priced as a disk of 4 GB.
+- ARM and Bicep: the system disk of a machine or scale set that is kept on the host (`diffDiskSettings`) costs
+  nothing. It was priced as a managed disk.
+- Bicep: an ARM template that a Bicep file deploys as a module (`module a 'a.json'`) was read a second time as a
+  template of its own, and its resources counted twice.
+- ARM and Bicep: a resource that two modules or nested templates of one deployment declare under the same name
+  and group is one resource, as in Azure, with the settings of the last. It was priced twice.
+- ARM: a linked template is found when a SAS token in a plain string parameter ends its address.
+- Azure: the data disks of a scale set (`data_disk`, `dataDisks`) are priced, one for each instance. They were
+  left out of the total without a word, in every format.
+- A comparison no longer calls a server changed when only the order of its disk blocks, or of the keys in a JSON
+  text such as a policy, is another one.
+- When the first Terraform deployment of a system moves to another framework, a comparison no longer takes the
+  resources of the next one for those that were there before.
+- `scan` and `push` see a resource that only got another name or moved to a module, and say so. Before, `push` said
+  that nothing changed and recorded nothing, also when the load definition no longer found the resource.
+- `blame` follows a resource through other names, modules and frameworks.
+- **EBS volumes written inside an instance** (`ebs_block_device`), and the data volumes of a launch template,
+  were left out without a word. They are billed now, and so are the IOPS and throughput of root volumes. An
+  `io2` root volume has a price.
+- **Azure SQL** General Purpose and Business Critical storage was 23% too low: Azure bills 30% more than the
+  maximum size, for the log.
+- **Azure load balancers** are charged by the rules in the code: nothing without one, and each rule after the
+  fifth. The figure `rules_beyond_included` is gone. An **AKS** cluster pays for the load balancer it makes, 18.25
+  dollars a month, also when its workloads are not in the stack.
+- **SNS FIFO topics** pay their own rates, for requests and for the payload (`received_bytes_per_month`).
+- **Kinesis** streams pay for data they keep longer than a day, which costs more than the shard itself. Kinesis
+  and Firehose round up each record, not the sum.
+- **EFS** provisioned throughput is billed above what the stored data earns.
+- **OpenSearch** `io1` storage had the price of an IOPS, about half. Extra `gp3` throughput is billed.
+- **FSx for Windows** pays for provisioned SSD IOPS.
+- An ECS service on **Fargate Spot** was shown as priced, at nothing. It is named as not priced now, and a mix
+  pays for its tasks on demand. Public addresses of tasks are billed.
+- RDS databases with **extended support** switched off no longer pay for it.
+- A **commitment** given as a percentage covers the memory of Fargate tasks, dedicated instances and mirrored SQL
+  Server databases, and no longer the extra storage of a task, spot machines of Azure or serverless databases. The
+  rate of an Azure savings plan is found for serverless databases.
+- **RDS** never takes the price of reserved capacity that stands unused for that of an instance.
+- **Dedicated instances** name the 2 dollars an hour that AWS adds once for the region. It is not in the total.
+- An AWS image that is looked up by a **Windows, RHEL or SUSE** name brings its licence.
+- A load that goes down to nothing no longer ends with a moment in which all requests are said to fail.
+
+Loads over time and the distribution of requests, found by playing thousands of random groups:
+
+- Ansible: thresholds and the timeout of a target group's health check count when no interval is given.
+- Terraform: `probe_threshold` of an Azure load balancer's probe is read.
+- Kubernetes: `target-group-attributes` of an ingress are read when there are spaces after the commas.
+- Google: clients stay with their backend with `CLIENT_IP_NO_DESTINATION`, and don't with `CLIENT_IP_PORT_PROTO`.
+- CloudFormation: stickiness policies of a classic load balancer are read, and so is how long their cookie holds.
+- Istio: the policy of a DestinationRule (round robin, random, by a header or cookie, warm-up) decides which pod gets a request.
+- Gateway API: Traefik, HAProxy, Contour and GKE hand out requests in turn; for other controllers the result says that a pod is taken at random.
+- Errors and response times no longer rise in the minutes before an event starts: steps that are played together are not joined to the event by a line.
+- Without cross-zone balancing, a zone that goes takes its zone's share of the requests with it, however few instances it has; instances that come back stand where they were.
+- When instances leave and those left are too busy, only the requests of the leaving ones that outlast the drain time fail, not as many as the crowd that follows suggests.
+- An instance that is back before its balancer noticed gets requests at once, not after passing its health checks.
+- Requests in progress on an instance that goes at once fail, besides those that still come to it.
+- A container with a CPU limit such as 1.5 and few requests at once is no longer taken to be slower than one CPU for a request that has it alone.
+- When several instances die at once, each is noticed by checks of its own, and those not noticed yet get more of the requests: more of them fail than half a check period would give.
+- Clients that a balancer keeps by a hash, such as client IP affinity, and that leave after a while no longer count as an overload for good when one instance has more of them for a time.
+- An autoscaler whose fewest and most instances are the same number sets the size of its group. It was left
+  out, so a managed instance group, ECS service, scale set or Deployment was played with the count of its own
+  code. The same goes for `min` and `max` under `scaling` in a definition.
+- A `min` above zero under `scaling` also holds for a group that the code lets go to zero.
+- A managed instance group on Google Cloud grows by whole instances: from three to five, not to 4.5.
+- An Azure rule whose average hovers around its threshold is read every period. With short steps it could add
+  instances minutes late, or never.
+- Figures of long quiet stretches stay whole when a group shrinks further than its load allows: errors under
+  zero and fewer attempts than requests came out for some steps.
+- Workers that scale on the length of a queue are followed in short steps after every change. Eight messages a
+  second kept 7 to 11 pods running, depending on `step`, where KEDA runs 3.4.
+- `scale_in` under `scaling` counts for a group whose code has step scaling too, instead of the code's own rule.
+- Rules on the length of a queue take into account that it goes up and down by chance, as those on CPU and
+  requests do. With few messages for each pod a quarter of the pods was missing.
+- Groups that scale on their response time are followed in short steps after a change too. Their count depended
+  on `step` by up to a fifth.
+- What a table, a stream, an API or a function refuses costs nothing in a load over time.
+- Throughput units of Event Hubs and shards of Kinesis take 1 MB a second or 1,000 messages, whichever comes first.
+- API Management adds no unit while the last one is still being added.
+- Messages wait while a queue's Lambda function grows by its 300 runs a minute, also within a long step.
+- Tables of DynamoDB and Keyspaces with auto scaling follow what AWS documents. What is refused no longer counts
+  as consumed, so a full table grows step by step; units go once the use is 20 points under the target; a
+  smaller size takes as long to apply as a larger one; and a table is made smaller four times, then once an hour.
+- A node of Redis or Valkey in ElastiCache does its commands on one core, however many CPUs it has.
+- The cooldowns of a table's policy count, and a table that only has scheduled actions follows them.
+- A request that asks several services one after the other no longer asks the later ones when an earlier one
+  refused it, whatever the services are called and whether the calls are steps or `then` with `wait`. Before,
+  the names decided it: a service that nobody reached any more could get, and scale for, the full load.
+- A managed instance group on Google Cloud that is full grows by half of the instances whose CPU it knows, and
+  one that isn't full gets all it needs.
+- The cooldown of a simple scaling policy starts when what it added serves.
+- Rules that ask for several low readings in a row wait longer when the readings vary by chance. Memory and
+  network traffic vary too when a few large requests make them up.
+- A reading leaves out the seconds of instances that came or went within it, and an instance stays in its
+  warm-up until that is over, also within a long step.
+- A HorizontalPodAutoscaler counts a new pod with the first full window of its CPU, 15 seconds earlier.
+- A container with a CPU limit that works, asks another service and works again was held up for twice as long
+  as it should be. Each part of the work now waits for itself only.
+- Pods of two workloads that ask for room on the same nodes at once get it in the order in which requests come
+  to them, and no longer by the names of their actions.
+- Cloud Run costs for the time in which its instances have a request, whatever the number that overlap, and
+  the instances kept as the minimum cost the idle price for the rest. A load over time used to share the
+  requests' time by a quarter of the concurrency, which came out at half the bill or less. A service
+  without a minimum costs nothing once its last instance is gone.
+- What a request waits for when it asks several services at once is worked out about fifteen times quicker, and
+  is right when one of them is rarely needed but slow: the average came out up to a fifth too low.
+- A service with a CPU limit and a limit on its requests let the work of the services behind it wait no longer than
+  its own CPU does, so response times came out up to a third too short.
+- AWS: data between servers in several zones and a service without zones (Kinesis, Firehose, Step Functions,
+  API Gateway, ECR, Secrets Manager and others) was charged as traffic between zones.
+- Data that a NAT gateway takes in from another region was processed at the price of that region instead of
+  the gateway's own.
+- AWS: a network load balancer with cross-zone load balancing pays for the data it sends to other zones, and a
+  function in a VPC for its data to a database or cache in another zone. Both were left out.
+- Azure: data from North America or Europe to a region on another continent costs 0.05 dollars per GB, not the
+  0.02 of a region nearby. The price is in the group `Intercontinental` of the price list, which `stackweight
+  prices fetch azure` now takes along: fetch the prices again.
+- RDS: a disk that has grown by itself by the priced month counts with its new size in the free backup storage
+  of the region. The size in the code was used, so backups cost too much.
+- Azure Cosmos DB: the free tier covers only the account it is switched on for. In a stack with a second account, it
+  also paid for that account's throughput and storage.
+- Ansible: files of `group_vars` win over the group variables of the inventory itself, those next to the
+  playbook over those next to the inventory, and `group_vars` next to a playbook in a folder are read.
+- Ansible: roles and includes run as Ansible runs them. A role runs again for other parameters; a loop on
+  `include_role` or `include_tasks` runs it for each item; a role that is not to run leaves out the roles it
+  depends on, which take its parameters; `tasks_from`, `vars_from`, `defaults_from` and `public` count; the
+  variables of a play's roles are seen by the whole play; `set_fact` can build a list in a loop.
+- Ansible on AWS: every volume of `ec2_instance` counts, not only the first, and so do its public address,
+  detailed monitoring, tenancy and CPU credits; the provisioned IOPS and throughput of `rds_instance`; the
+  address that `ec2_vpc_nat_gateway` makes by itself; Aurora clusters (`rds_cluster`) and their instances; and
+  the other names the modules take for their arguments (`class`, `username`, `subnet_id`).
+- Ansible on Azure: the compute of `azure_rm_postgresqlflexibleserver` had no price, and its standby was not
+  seen. The data disks of a virtual machine count, and so does the public address the module makes for one
+  without a network interface. A load balancer links to its public address.
+- Ansible on Google Cloud: the disks, local SSDs, GPUs and public address of `gcp_compute_instance` count, and
+  so does `preemptible`.
+- Ansible: `with_nested`, `with_subelements`, `with_sequence` and `with_flattened`; the tests `version`, `match`,
+  `search`, `contains`, `subset` and others; the filters `product`, `subelements`, `format`, `human_to_bytes` and
+  others; and names in full, such as `ansible.builtin.combine`. What used them was unknown before.
+- Ansible: `subnets.results | map(attribute='subnet.id')` gave the first subnet only, so a load balancer over
+  several zones was charged for one. The results of a loop keep their items, so `selectattr('item', ...)`,
+  `is skipped` and maps made from them have the right part.
+- Ansible: the root volume of an `ec2_launch_template` was read as 8 GB of gp3 whatever it said, and a size
+  written as text (`storage_size_gb: "64"`) was repeated, not multiplied. `module_defaults` may name a group
+  in full (`group/amazon.aws.aws`).
+- Ansible: sizes and switches written as text, as `multi_az=yes` and `allocated_storage=100` are, count as the
+  module reads them. A database in two zones was priced as one.
+- Ansible: a list or a number between `{% if %}` and `{% endif %}`, or before a line end (`loop: |`), stays one and
+  is not text; `default(omit)` leaves out a setting inside a list or a map too, such as the `iops` of a volume.
+- Ansible: what does not run makes nothing: tasks, blocks and roles tagged `never`, those with `check_mode: true`,
+  what comes after `meta: end_play` or `end_role`, and a playbook whose `import_playbook` has a `when` that is
+  not met. Its `vars` count, and so do the defaults of `vars_prompt` and a list of names in `vars_files`. A
+  cloud module in a handler gets a warning.
+- Ansible: the inventory and the roles are also found next to a folder of playbooks, without an `ansible.cfg`.
+- CloudFormation: a nested stack's template was also counted as a stack of its own, so everything in it was
+  counted twice, when the template that nests it is JSON on one line, has more than 600 characters after
+  `TemplateURL`, or takes the location from a parameter, a map or `Fn::Join`.
+- ECS services that run on their cluster's default capacity providers were free in Terraform, where those are
+  set by `aws_ecs_cluster_capacity_providers`. A service's own providers now win over the cluster's.
+- CloudFormation: tasks on `FARGATE_SPOT` were priced as tasks on demand.
+- ElastiCache replication groups with only `ReplicasPerNodeGroup`, or whose shards have different numbers of
+  replicas, were priced without their replicas.
+- Terraform and Ansible: an Auto Scaling group with a mixed instances policy was priced as the type of its
+  launch template instead of the first of its overrides, as it already was from CloudFormation.
+- CloudFormation: the resources of a file that `AWS::Include` puts at the top of a template, named in its
+  `Transform` section, were left out without a warning.
+- CloudFormation: a DynamoDB global table was priced with the read capacity of the replica that comes first, not
+  of the one in its own region, and without the capacity of its indexes.
+- CloudFormation: databases whose engine is written with capitals (`Engine: MySQL`) were not priced.
+- CloudFormation: Bot Control and account takeover prevention of a web ACL, the automatic deployments of an App
+  Runner service, and MSK Connect connectors that scale by themselves were not priced.
+- SAM: a function that its condition leaves out no longer makes the definition of a shared API unknown.
+- ARM and Bicep: a SKU, disk type or machine size in another letter case (`premium_LRS`, `standard`,
+  `Standard_D2S_v5`), which Azure takes, is priced like Azure's own spelling. A disk was priced as
+  another kind, and the charges of a load balancer, a cluster's tier or a storage account were left out.
+- ARM and Bicep: the nodes of an AKS pool and the data disks of a machine are read whatever the case of
+  their property names (`"Count": 5`). A pool counted as one node.
+- ARM and Bicep: a number or flag written as text, as string parameters give it (`"storageSizeGB": "128"`,
+  `"reserved": "true"`), is read as Azure reads it.
+- Bicep: `loadYamlContent` reads YAML 1.2, as Bicep does. A key or value `on`, `off`, `yes` or `no` was
+  taken for true or false, so a condition on it could not be decided and its resource was billed.
+- ARM and Bicep: an `existing` resource no longer lists the size or kind it was made with elsewhere as unknown.
+- ARM and Bicep: an AKS pool with `osDiskSizeGB: 0`, as the published templates have it, gets the default disk
+  of its machine size. It was priced as a disk of 4 GB.
+- ARM and Bicep: the system disk of a machine or scale set that is kept on the host (`diffDiskSettings`) costs
+  nothing. It was priced as a managed disk.
+- YAML: a tag with escaped bytes that are no text, such as `!!%c0`, is an error with its line; it ended the scan.
+- Ansible: a setting whose lists double with every variable is unknown at the limit on every machine. On a fast one it got
+  a made-up value, and could take gigabytes of memory.
 
 ### Security
 
@@ -1118,6 +1101,13 @@ simulation of every request gives, and brings the result to pull requests and al
   now names the setting only. If a server of 1.0.1 or earlier failed to start that way, look through its log.
 - A failed database statement no longer puts its values into the error.
 - The web app runs on Next.js 16.5.3, which has the fixes of the Next.js security release of December 2026.
+- Terraform: a password of four words or more that a file holds and the code trims, as in
+  `trimspace(file("password.txt"))`, is hidden like other secrets read from a file.
+- More secrets are hidden in what a scan holds: ARM and Bicep variables and entries of CloudFormation maps whose
+  name says what they are, a password in an address that starts with an encoded sign such as `%24`, and the
+  whole of a password with `&` or `,` in a connection string.
+- A Terraform file of a few lines, whose locals hold each other many times over, no longer takes hours to look
+  through for secrets.
 
 ## [1.0.1] - 2026-12-24
 
