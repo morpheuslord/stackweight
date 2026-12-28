@@ -292,6 +292,7 @@ The [security model](https://github.com/morpheuslord/stackweight/blob/main/docs/
 
 ## Contributing
 
+[ROADMAP.md](https://github.com/morpheuslord/stackweight/blob/main/ROADMAP.md) lists what comes next.
 [CONTRIBUTING.md](https://github.com/morpheuslord/stackweight/blob/main/CONTRIBUTING.md) covers the development setup and the rules every change follows, and
 [Architecture](https://github.com/morpheuslord/stackweight/blob/main/docs/architecture.md) how the parts fit together:
 

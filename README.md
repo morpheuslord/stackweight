@@ -290,6 +290,7 @@ The [security model](docs/security-model.md) has the details. Report a vulnerabi
 
 ## Contributing
 
+[ROADMAP.md](ROADMAP.md) lists what comes next.
 [CONTRIBUTING.md](CONTRIBUTING.md) covers the development setup and the rules every change follows, and
 [Architecture](docs/architecture.md) how the parts fit together:
 
