@@ -1,0 +1,28 @@
+# azurerm_iothub_device_update_instance: a monthly price for the instance and one for each device it
+# updates. An instance of a Free account costs nothing.
+type: azurerm_iothub_device_update_instance
+provider: azure
+references:
+  - https://azure.microsoft.com/en-us/pricing/details/iot-hub/
+components:
+  - id: instance
+    unit: instance-month
+    quantity: "1"
+    when: "!(has(attrs.account_sku) && attrs.account_sku == 'Free')"
+    filters_checked: 2026-12-28
+    price:
+      service: IoT Hub
+      filters:
+        productName: Device Update for IoT Hub
+        meterName: Standard 1 DU instance
+  - id: devices
+    unit: device-month
+    quantity: "usage.registered_devices"
+    usage_keys: [registered_devices]
+    when: "!(has(attrs.account_sku) && attrs.account_sku == 'Free')"
+    filters_checked: 2026-12-28
+    price:
+      service: IoT Hub
+      filters:
+        productName: Device Update for IoT Hub
+        meterName: Standard 1 Device Unit

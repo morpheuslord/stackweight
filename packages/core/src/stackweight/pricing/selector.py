@@ -29,7 +29,9 @@ class PriceSelector(BaseModel):
         region: The place the provider files the price under when it is not the resource's own
             region: ``global`` when it is the same everywhere, ``aws-other`` for AWS prices
             outside its regions (Route 53 hosted zones), ``Global`` and ``Zone 1`` for Azure's.
-            The resource's own region (known or not) then does not matter.
+            The resource's own region (known or not) then does not matter. In the catalog it may
+            hold ``${...}`` templates, as filters do: an ExpressRoute circuit is filed under the
+            billing zone of its peering location.
     """
 
     model_config = ConfigDict(extra="forbid", frozen=True)
@@ -39,4 +41,4 @@ class PriceSelector(BaseModel):
     unit: str | None = None
     term: Literal["on_demand", "reserved", "savings_plan"] = "on_demand"
     tie_break: list[str] = []
-    region: str | None = Field(default=None, min_length=1, max_length=40)
+    region: str | None = Field(default=None, min_length=1, max_length=400)

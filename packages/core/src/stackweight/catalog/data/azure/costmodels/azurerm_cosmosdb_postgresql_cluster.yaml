@@ -1,0 +1,54 @@
+# azurerm_cosmosdb_postgresql_cluster: the coordinator and each worker by their vCores, and the storage
+# of every node. High availability doubles all of it. Backups up to the size of the storage are free.
+# A cluster without workers is a coordinator alone.
+type: azurerm_cosmosdb_postgresql_cluster
+provider: azure
+references:
+  - https://azure.microsoft.com/en-us/pricing/details/cosmos-db/postgresql/
+  - https://learn.microsoft.com/en-us/azure/cosmos-db/postgresql/resources-compute
+components:
+  - id: coordinator_vcores
+    unit: vCore-hour
+    quantity: "month_hours * attrs.coordinator_vcore_count * (has(attrs.ha_enabled) && attrs.ha_enabled ? 2.0 : 1.0)"
+    when: "!has(attrs.coordinator_server_edition) || attrs.coordinator_server_edition == 'GeneralPurpose'"
+    filters_checked: 2026-12-28
+    price:
+      service: Azure Database for PostgreSQL
+      filters:
+        productName: Azure Cosmos DB for PostgreSQL Compute- Coordinator Node
+        skuName: vCore
+  - id: burstable_coordinator
+    unit: node-hour
+    quantity: "month_hours * (has(attrs.ha_enabled) && attrs.ha_enabled ? 2.0 : 1.0)"
+    when: "has(attrs.coordinator_server_edition) && attrs.coordinator_server_edition.startsWith('Burstable')"
+    filters_checked: 2026-12-28
+    price:
+      service: Azure Database for PostgreSQL
+      filters:
+        productName: Azure Cosmos DB for PostgreSQL Compute- Burstable
+        skuName: "${string(int(attrs.coordinator_vcore_count))}${attrs.coordinator_server_edition == 'BurstableMemoryOptimized' ? 'm' : ''} vCore"
+  - id: worker_vcores
+    unit: vCore-hour
+    quantity: "month_hours * attrs.node_count * attrs.node_vcores * (has(attrs.ha_enabled) && attrs.ha_enabled ? 2.0 : 1.0)"
+    when: "attrs.node_count > 0 && (!has(attrs.node_server_edition) || attrs.node_server_edition == 'MemoryOptimized')"
+    filters_checked: 2026-12-28
+    price:
+      service: Azure Database for PostgreSQL
+      filters:
+        productName: Azure Cosmos DB for PostgreSQL Compute- Worker Node
+        skuName: vCore
+  - id: storage
+    unit: GiB-month
+    quantity: "(attrs.coordinator_storage_quota_in_mb + (attrs.node_count > 0 ? attrs.node_count * attrs.node_storage_quota_in_mb : 0.0)) / 1024.0 * (has(attrs.ha_enabled) && attrs.ha_enabled ? 2.0 : 1.0)"
+    filters_checked: 2026-12-28
+    price:
+      service: Azure Database for PostgreSQL
+      filters:
+        productName: Azure Cosmos DB for PostgreSQL General Purpose Storage
+        meterName: General Purpose Data Stored
+gaps:
+  - id: edition
+    when: "(has(attrs.coordinator_server_edition) && attrs.coordinator_server_edition == 'MemoryOptimized') || (attrs.node_count > 0 && has(attrs.node_server_edition) && attrs.node_server_edition != 'MemoryOptimized')"
+    reason: >-
+      the pricing page has rates for general purpose coordinators and memory optimized workers
+      only; add the compute of this edition as an outside service

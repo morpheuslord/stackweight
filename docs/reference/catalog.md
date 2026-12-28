@@ -251,7 +251,7 @@ A catalog file never holds a price. `price` is a selector into a price snapshot:
 | `unit` | The provider's unit the price must be in; any when unset |
 | `term` | `on_demand` (default), `reserved` or `savings_plan` |
 | `tie_break` | Attribute names used in order when several prices match; the lowest value wins |
-| `region` | Where the provider files the price when it belongs to no region: `global`, `aws-other` (AWS prices outside its regions, such as hosted zones), `Global` or `Zone 1` (Azure) |
+| `region` | Where the provider files the price when it belongs to no region: `global`, `aws-other` (AWS prices outside its regions, such as hosted zones), `Global` or `Zone 1` (Azure). It may hold a template, as a filter does: `"${tables.zones[attrs.peering_location]}"` |
 
 Without `region`, the region comes from the resource. A price from another region is never used.
 

@@ -1,0 +1,29 @@
+# azurerm_monitor_workspace: Prometheus and OpenTelemetry metrics by the samples written, and samples
+# read by queries, dashboards and rules. 18 months of retention are included.
+type: azurerm_monitor_workspace
+provider: azure
+references:
+  - https://azure.microsoft.com/en-us/pricing/details/monitor/
+  - https://learn.microsoft.com/en-us/azure/azure-monitor/cost-meters
+components:
+  - id: samples_ingested
+    unit: 10M samples
+    quantity: "usage.metric_samples_per_month / 10000000.0"
+    usage_keys: [metric_samples_per_month]
+    filters_checked: 2026-12-28
+    price:
+      service: Azure Monitor
+      filters:
+        productName: Azure Monitor
+        meterName: Metrics ingestion Metric samples
+  - id: query_samples
+    unit: 10M samples
+    quantity: "usage.query_samples_per_month / 10000000.0"
+    usage_keys: [query_samples_per_month]
+    skip_without_usage: true
+    filters_checked: 2026-12-28
+    price:
+      service: Azure Monitor
+      filters:
+        productName: Azure Monitor
+        meterName: Prometheus Metrics Queries Metric samples

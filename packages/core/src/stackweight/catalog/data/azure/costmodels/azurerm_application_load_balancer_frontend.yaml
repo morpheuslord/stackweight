@@ -1,0 +1,17 @@
+# azurerm_application_load_balancer_frontend: a frontend of Application Gateway for Containers by then# hour.
+# A firewall policy on the gateway moves every meter to a higher rate.
+type: azurerm_application_load_balancer_frontend
+provider: azure
+references:
+  - https://azure.microsoft.com/en-us/pricing/details/application-gateway/
+  - https://learn.microsoft.com/en-us/azure/application-gateway/for-containers/understanding-pricing
+components:
+  - id: frontend
+    unit: hour
+    quantity: "month_hours"
+    filters_checked: 2026-12-28
+    price:
+      service: Application Gateway
+      filters:
+        productName: "${has(attrs.has_firewall) && attrs.has_firewall ? 'Application Gateway for Containers WAF' : 'Application Gateway for Containers'}"
+        meterName: Standard Frontend

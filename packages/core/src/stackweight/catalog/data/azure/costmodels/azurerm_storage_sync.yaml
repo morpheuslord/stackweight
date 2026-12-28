@@ -1,0 +1,18 @@
+# azurerm_storage_sync: Azure File Sync, a monthly fee for each registered server after the first. The
+# files and requests are billed on the storage account.
+type: azurerm_storage_sync
+provider: azure
+references:
+  - https://azure.microsoft.com/en-us/pricing/details/storage/files/
+  - https://learn.microsoft.com/en-us/azure/storage/files/understanding-billing
+components:
+  - id: servers
+    unit: server-month
+    quantity: "usage.registered_servers > 1 ? usage.registered_servers - 1.0 : 0.0"
+    usage_keys: [registered_servers]
+    filters_checked: 2026-12-28
+    price:
+      service: Storage
+      filters:
+        productName: File Sync
+        meterName: Standard Server

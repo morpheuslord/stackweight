@@ -1,0 +1,41 @@
+# azurerm_mongo_cluster: Azure DocumentDB (before, Cosmos DB for MongoDB vCore). Every shard is a node
+# of the tier with its own storage; high availability adds a standby of both. Backups are included.
+# A replica is billed like the cluster it follows, at the rates of its own region.
+type: azurerm_mongo_cluster
+provider: azure
+references:
+  - https://azure.microsoft.com/en-us/pricing/details/document-db/
+  - https://learn.microsoft.com/en-us/azure/documentdb/pricing-explained
+components:
+  - id: node_hours
+    unit: node-hour
+    quantity: "month_hours * (has(attrs.shard_count) ? attrs.shard_count : 1.0) * (has(attrs.high_availability_mode) && attrs.high_availability_mode != 'Disabled' ? 2.0 : 1.0)"
+    when: "attrs.compute_tier != 'Free'"
+    filters_checked: 2026-12-28
+    price:
+      service: Azure Cosmos DB
+      filters:
+        productName: Azure DocumentDB
+        skuName: "${tables.tiers[attrs.compute_tier]}"
+  - id: storage
+    unit: GiB-month
+    quantity: "attrs.storage_size_in_gb * (has(attrs.shard_count) ? attrs.shard_count : 1.0) * (has(attrs.high_availability_mode) && attrs.high_availability_mode != 'Disabled' ? 2.0 : 1.0)"
+    when: "attrs.compute_tier != 'Free'"
+    filters_checked: 2026-12-28
+    price:
+      service: Azure Cosmos DB
+      filters:
+        productName: Azure DocumentDB
+        meterName: General Purpose Storage Data Stored
+tables:
+  # The price list names the burstable tiers by machine and the others by the vCores of a node.
+  tiers:
+    M10: B1MS
+    M20: Burstable 2 vCore
+    M25: B2MS
+    M30: Coordinator Node 2 vCore
+    M40: Coordinator Node 4 vCore
+    M50: Coordinator Node 8 vCore
+    M60: Coordinator Node 16 vCore
+    M80: Coordinator Node 32 vCore
+    M200: Coordinator Node 64 vCore

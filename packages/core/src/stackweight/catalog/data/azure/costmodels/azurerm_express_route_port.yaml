@@ -1,0 +1,25 @@
+# azurerm_express_route_port: an ExpressRoute Direct port pair by the month, by speed and by the
+# billing zone of the peering location. Both ports are in the price.
+type: azurerm_express_route_port
+provider: azure
+references:
+  - https://azure.microsoft.com/en-us/pricing/details/expressroute/
+  - https://learn.microsoft.com/en-us/azure/expressroute/expressroute-locations-providers
+components:
+  - id: port_pair
+    unit: month
+    quantity: "1"
+    when: "attrs.peering_location in tables.expressroute_zones"
+    filters_checked: 2026-12-28
+    price:
+      service: ExpressRoute
+      region: "${tables.expressroute_zones[attrs.peering_location]}"
+      filters:
+        productName: ExpressRoute Direct
+        meterName: "Port ${attrs.peering_location.endsWith(' Metro') ? 'Metro ' : ''}${has(attrs.billing_type) && attrs.billing_type == 'UnlimitedData' ? 'Unlimited ' : ''}${string(int(attrs.bandwidth_in_gbps))} Gbps Port"
+gaps:
+  - id: peering_location
+    when: "!(attrs.peering_location in tables.expressroute_zones)"
+    reason: >-
+      the billing zone of this peering location is not known; add the monthly price from the
+      ExpressRoute page as an outside service

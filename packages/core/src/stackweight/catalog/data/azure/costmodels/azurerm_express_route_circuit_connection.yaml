@@ -1,0 +1,93 @@
+# azurerm_express_route_circuit_connection: Global Reach. Each of the two circuits pays an add-on by
+# its bandwidth and billing zone. Data is billed where it leaves and again where it arrives, at the
+# rates of the circuits' zones; both figures count what this side sends and receives.
+type: azurerm_express_route_circuit_connection
+provider: azure
+references:
+  - https://azure.microsoft.com/en-us/pricing/details/expressroute/
+  - https://learn.microsoft.com/en-us/azure/expressroute/expressroute-faqs
+components:
+  - id: addon
+    unit: month
+    quantity: "1"
+    when: "attrs.peering_location in tables.expressroute_zones"
+    filters_checked: 2026-12-28
+    price:
+      service: ExpressRoute
+      region: "${tables.expressroute_zones[attrs.peering_location]}"
+      filters:
+        productName: ExpressRoute Global Reach
+        meterName: "${(attrs.bandwidth_in_mbps >= 1000 ? string(int(attrs.bandwidth_in_mbps / 1000.0)) + ' Gbps' : string(int(attrs.bandwidth_in_mbps)) + ' Mbps')} Circuit"
+  - id: peer_addon
+    unit: month
+    quantity: "1"
+    when: "attrs.peer_peering_location in tables.expressroute_zones"
+    filters_checked: 2026-12-28
+    price:
+      service: ExpressRoute
+      region: "${tables.expressroute_zones[attrs.peer_peering_location]}"
+      filters:
+        productName: ExpressRoute Global Reach
+        meterName: "${(attrs.peer_bandwidth_in_mbps >= 1000 ? string(int(attrs.peer_bandwidth_in_mbps / 1000.0)) + ' Gbps' : string(int(attrs.peer_bandwidth_in_mbps)) + ' Mbps')} Circuit"
+  - id: data_out
+    unit: GB
+    unit_bytes: 1073741824
+    quantity: "usage.bytes_out_per_month / unit_bytes"
+    usage_keys: [bytes_out_per_month]
+    when: "attrs.peering_location in tables.expressroute_zones"
+    filters_checked: 2026-12-28
+    price:
+      service: ExpressRoute
+      region: "${tables.expressroute_zones[attrs.peering_location]}"
+      filters:
+        productName: ExpressRoute Global Reach
+        skuName: "${(attrs.bandwidth_in_mbps >= 1000 ? string(int(attrs.bandwidth_in_mbps / 1000.0)) + ' Gbps' : string(int(attrs.bandwidth_in_mbps)) + ' Mbps')}"
+        meterName: Data Transfer Out
+  - id: data_out_arriving
+    unit: GB
+    unit_bytes: 1073741824
+    quantity: "usage.bytes_out_per_month / unit_bytes"
+    usage_keys: [bytes_out_per_month]
+    when: "attrs.peer_peering_location in tables.expressroute_zones"
+    filters_checked: 2026-12-28
+    price:
+      service: ExpressRoute
+      region: "${tables.expressroute_zones[attrs.peer_peering_location]}"
+      filters:
+        productName: ExpressRoute Global Reach
+        skuName: "${(attrs.peer_bandwidth_in_mbps >= 1000 ? string(int(attrs.peer_bandwidth_in_mbps / 1000.0)) + ' Gbps' : string(int(attrs.peer_bandwidth_in_mbps)) + ' Mbps')}"
+        meterName: Data Transfer In
+  - id: data_in_leaving
+    unit: GB
+    unit_bytes: 1073741824
+    quantity: "usage.bytes_in_per_month / unit_bytes"
+    usage_keys: [bytes_in_per_month]
+    when: "attrs.peer_peering_location in tables.expressroute_zones"
+    filters_checked: 2026-12-28
+    price:
+      service: ExpressRoute
+      region: "${tables.expressroute_zones[attrs.peer_peering_location]}"
+      filters:
+        productName: ExpressRoute Global Reach
+        skuName: "${(attrs.peer_bandwidth_in_mbps >= 1000 ? string(int(attrs.peer_bandwidth_in_mbps / 1000.0)) + ' Gbps' : string(int(attrs.peer_bandwidth_in_mbps)) + ' Mbps')}"
+        meterName: Data Transfer Out
+  - id: data_in
+    unit: GB
+    unit_bytes: 1073741824
+    quantity: "usage.bytes_in_per_month / unit_bytes"
+    usage_keys: [bytes_in_per_month]
+    when: "attrs.peering_location in tables.expressroute_zones"
+    filters_checked: 2026-12-28
+    price:
+      service: ExpressRoute
+      region: "${tables.expressroute_zones[attrs.peering_location]}"
+      filters:
+        productName: ExpressRoute Global Reach
+        skuName: "${(attrs.bandwidth_in_mbps >= 1000 ? string(int(attrs.bandwidth_in_mbps / 1000.0)) + ' Gbps' : string(int(attrs.bandwidth_in_mbps)) + ' Mbps')}"
+        meterName: Data Transfer In
+gaps:
+  - id: circuits
+    when: "!has(attrs.bandwidth_in_mbps) || !has(attrs.peer_bandwidth_in_mbps) || !has(attrs.peering_location) || !has(attrs.peer_peering_location)"
+    reason: >-
+      a circuit is not in this stack, so its bandwidth and billing zone are not known; add the
+      Global Reach add-on from the ExpressRoute page as an outside service
