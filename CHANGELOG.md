@@ -17,6 +17,11 @@ came before it are summed up in its entry.
 - Containers close to or above their CPU limit under a load that rises, such as pods before new ones are ready:
   the queue was taken as shorter than it is just below the limit, so too few requests were refused and response
   times at the peak came out up to a quarter too high.
+- On Windows, a project with several CloudFormation templates (or several roots of any framework but Terraform)
+  showed each of them empty, at no cost: their paths were written with backslashes, which no address has.
+- A file that can't be read no longer stops a scan or a push when it is in a folder that the project ignores,
+  or outside the folders asked for. A pattern in `ignore` that names a folder, such as `*/examples`, now leaves
+  out everything below it too.
 
 ## [1.0.2] - 2026-12-28
 

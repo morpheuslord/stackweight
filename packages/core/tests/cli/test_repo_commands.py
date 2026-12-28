@@ -615,3 +615,36 @@ def test_status_answers_at_once(shop: Shop) -> None:
 
     args = ["status", "-C", str(shop.folder)]
     assert min(seconds(lambda: CliRunner().invoke(app, args)) for _ in range(3)) < 0.1
+
+
+BROKEN = "Resources:\n  Disk:\n    Type: AWS::EC2::Volume\n    Properties: {Size: [}\n"
+
+
+@pytest.mark.parametrize("ignored", ["old", "old/", "*/templates"])
+def test_a_broken_file_in_an_ignored_folder_does_not_stop_a_push(shop: Shop, ignored: str) -> None:
+    broken = shop.folder / "old" / "templates" / "disk.yaml"
+    broken.parent.mkdir(parents=True)
+    broken.write_text(BROKEN)
+    assert "old/templates/disk.yaml" in shop.run("push", code=1)
+    shop.run("config", "ignore", ignored)
+    assert "disk.yaml" not in shop.run("push")
+    assert len(json.loads(shop.run("log", "--json"))) == 1
+
+
+def test_a_broken_file_counts_only_in_the_folders_asked_for(shop: Shop) -> None:
+    for folder in ("old", "infra/more"):
+        (shop.folder / folder).mkdir(parents=True)
+        (shop.folder / folder / "disk.yaml").write_text(BROKEN)
+    out = CliRunner().invoke(app, ["scan", str(shop.folder / "infra"), "-C", str(shop.folder)])
+    assert "infra/more/disk.yaml" in out.output
+    assert "old/disk.yaml" not in out.output
+
+
+def test_a_folder_pattern_leaves_out_the_code_below_it(shop: Shop) -> None:
+    (shop.folder / "old" / "templates").mkdir(parents=True)
+    (shop.folder / "old" / "templates" / "disk.yaml").write_text(
+        BROKEN.replace("[}", "50, AvailabilityZone: ap-south-1a}")
+    )
+    assert "4 deployments" in shop.run("scan")
+    shop.run("config", "ignore", "*/templates")
+    assert "3 deployments" in shop.run("scan")
