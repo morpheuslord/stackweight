@@ -317,6 +317,10 @@ format on every cloud, every way to fail. Each combination has a name and an exp
 | 6. Stacks that scale and share their load | 60 | 10 | 60 |
 | **All** | **406** | **293** | **406** |
 
+**In version 1.0.2** one of the 406 is off: "pods under a spike, room enough". A change that went in after the count
+above put its highest average response time 25.9% over the simulated one, where that combination allows 25%. It is
+fixed for the next version, at 13.2%.
+
 "Before" is commit `164dc0ef` of 25 December for the first five, as written down at the first run, and `31883212` of 26
 December for the sixth. "Now" is commit `accea9fb` of 27 December. Only the 19 combinations of matrix 5 that need a
 database were not repeated that day: their "now" is from 26 December. A check in these matrices looks like this, and a

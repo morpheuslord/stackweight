@@ -5,6 +5,9 @@ and on 27 December 2026. "Right" means that every check of the combination holds
 **off**. The 19 combinations of matrix 5 that need a database were last played on 26 December. What the checks allow is
 under [the rules](index.md#the-rules).
 
+In version 1.0.2, "pods under a spike, room enough" is off by 25.9% where 25% is allowed. It is fixed for the next
+version.
+
 ## 1. Loads over time
 
 Twelve ways in which a load changes, each with its busiest moment at none, 50, 80, 90, 100 and 300% of what the

@@ -9,6 +9,15 @@ came before it are summed up in its entry.
 
 ## [Unreleased]
 
+### Fixed
+
+- `stackweight prices fetch` and the server's price refresh gave up after half a minute when a price site said that
+  it had too many requests, as Azure's does during a full download. They wait for up to 20 minutes, go slower
+  after it, and the command says that it is waiting.
+- Containers close to or above their CPU limit under a load that rises, such as pods before new ones are ready:
+  the queue was taken as shorter than it is just below the limit, so too few requests were refused and response
+  times at the peak came out up to a quarter too high.
+
 ## [1.0.2] - 2026-12-28
 
 Reads CloudFormation, CDK, Azure Resource Manager, Bicep and Kubernetes. Keeps every scan like a commit,
@@ -428,9 +437,6 @@ simulation of every request gives, and brings the result to pull requests and al
 
 ### Fixed
 
-- `stackweight prices fetch` and the server's price refresh gave up after half a minute when a price site said that
-  it had too many requests, as Azure's does during a full download. They wait for up to 20 minutes, go slower
-  after it, and the command says that it is waiting.
 - A Bicep file that ends in the word `resource` gets a warning; it ended the scan.
 - CloudFormation: a template with a location of some thousand characters that names no template kept a scan
   busy for half a minute and longer. It is read at once.
@@ -1085,9 +1091,6 @@ Loads over time and the distribution of requests, found by playing thousands of 
 - YAML: a tag with escaped bytes that are no text, such as `!!%c0`, is an error with its line; it ended the scan.
 - Ansible: a setting whose lists double with every variable is unknown at the limit on every machine. On a fast one it got
   a made-up value, and could take gigabytes of memory.
-- Containers close to or above their CPU limit under a load that rises, such as pods before new ones are ready:
-  the queue was taken as shorter than it is just below the limit, so too few requests were refused and response
-  times at the peak came out up to a quarter too high.
 
 ### Security
 
