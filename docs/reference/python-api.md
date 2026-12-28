@@ -278,8 +278,8 @@ from stackweight.pricing.errors import FetchError, SnapshotCorrupt
 - `PageFetcher(provider, catalog.price_pages(provider), client)` does the same for the platforms whose
   prices are on pages, such as `cloudflare`. Its `problems` lists what could not be read.
 - AWS offer files are streamed as CSV row by row, so memory stays flat however large the file
-  is. Azure and GCP pages are read with a request rate limit, retries with backoff for 429
-  and 5xx answers, and a 64 MiB cap per page.
+  is. Azure and GCP pages are read with a request rate limit, retries with backoff for
+  5xx answers, long pauses and a slower rate after "too many requests" (429), and a 64 MiB cap per page.
 - A failure raises `FetchError`; `.resume_from` holds where a later run can continue (an
   Azure page URL, `<service id>:<page token>` for GCP, `<service>/<region>` for AWS).
 - `write_snapshot(rows, path, provider=..., source=...)` writes a gzip JSON Lines file whose

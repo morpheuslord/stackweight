@@ -34,7 +34,9 @@ def test_transport_error_then_success(fake_time):
 
 
 @respx.mock
-@pytest.mark.parametrize(("header", "expected"), [("abc", 1.0), ("9999", 1.0), ("0", 1.0)])
+@pytest.mark.parametrize(
+    ("header", "expected"), [("abc", 15.0), ("9999", 15.0), ("0", 15.0), ("40", 40.0)]
+)
 def test_retry_after_ignored_when_unusable(fake_time, header, expected):
     respx.get(URL).mock(
         side_effect=[httpx.Response(429, headers={"Retry-After": header}), httpx.Response(200)]
@@ -146,3 +148,32 @@ def test_gzip_body_is_decoded_once(fake_time):
     with httpx.Client() as client:
         response = PoliteHttp(client, sleep=fake_time.sleep, clock=fake_time.clock).get(URL)
     assert response.json() == {"a": 1}
+
+
+@respx.mock
+def test_too_many_requests_wait_for_minutes_and_slow_down(fake_time):
+    """Azure's price site asked for a pause that was longer than half a minute."""
+    asks = 6
+    respx.get(URL).mock(side_effect=[*[httpx.Response(429)] * asks, *[httpx.Response(200)] * 3])
+    told: list[str] = []
+    with httpx.Client() as client:
+        http = PoliteHttp(
+            client, sleep=fake_time.sleep, clock=fake_time.clock, on_pause=told.append
+        )
+        http.get(URL)
+        assert fake_time.sleeps == [15, 30, 60, 120, 240, 300]
+        assert told[0] == (
+            "api.example.test asks for fewer requests: going on in 15 seconds (pause 1 of up to 8)"
+        )
+        fake_time.sleeps.clear()
+        http.get(URL)
+        http.get(URL)
+    assert fake_time.sleeps == [2.0, 2.0]  # five requests a second before
+
+
+@respx.mock
+def test_too_many_requests_end_after_twenty_minutes(fake_time):
+    respx.get(URL).mock(return_value=httpx.Response(429))
+    with httpx.Client() as client, pytest.raises(FetchError, match="429"):
+        PoliteHttp(client, sleep=fake_time.sleep, clock=fake_time.clock).get(URL)
+    assert 20 * 60 < sum(fake_time.sleeps) < 25 * 60

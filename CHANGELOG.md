@@ -428,6 +428,9 @@ simulation of every request gives, and brings the result to pull requests and al
 
 ### Fixed
 
+- `stackweight prices fetch` and the server's price refresh gave up after half a minute when a price site said that
+  it had too many requests, as Azure's does during a full download. They wait for up to 20 minutes, go slower
+  after it, and the command says that it is waiting.
 - A Bicep file that ends in the word `resource` gets a warning; it ended the scan.
 - CloudFormation: a template with a location of some thousand characters that names no template kept a scan
   busy for half a minute and longer. It is read at once.

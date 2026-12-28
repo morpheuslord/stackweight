@@ -24,7 +24,7 @@ from stackweight.graph.distance import known_regions
 from stackweight.pricing.errors import PricingError
 from stackweight.pricing.fetchers.aws import AwsBulkFetcher
 from stackweight.pricing.fetchers.azure import AzureRetailFetcher
-from stackweight.pricing.fetchers.base import PriceFetcher, PriceRow, build_client
+from stackweight.pricing.fetchers.base import PoliteHttp, PriceFetcher, PriceRow, build_client
 from stackweight.pricing.fetchers.gcp import GcpCatalogFetcher
 from stackweight.pricing.fetchers.pages import PageFetcher
 from stackweight.pricing.snapshot_file import (
@@ -77,18 +77,23 @@ def _fail(message: str) -> typer.Exit:
     return typer.Exit(code=EXIT_ERROR)
 
 
+def _tell(message: str) -> None:
+    typer.echo(message, err=True)
+
+
 def make_fetcher(provider: str, client: httpx.Client) -> PriceFetcher:
     """Return the fetcher for ``provider``, reading the GCP key from the environment.
 
     Raises:
         FetchError: For GCP when ``GCP_PRICING_API_KEY`` is not set.
     """
+    http = PoliteHttp(client, on_pause=_tell)
     if provider == Provider.AWS:
-        return AwsBulkFetcher(client)
+        return AwsBulkFetcher(client, http=http)
     if provider == Provider.AZURE:
-        return AzureRetailFetcher(client)
+        return AzureRetailFetcher(client, http=http)
     if provider == Provider.GCP:
-        return GcpCatalogFetcher(client, os.environ.get(GCP_KEY_ENV, ""))
+        return GcpCatalogFetcher(client, os.environ.get(GCP_KEY_ENV, ""), http=http)
     return PageFetcher(provider, Catalog.load_builtin().price_pages(provider), client)
 
 

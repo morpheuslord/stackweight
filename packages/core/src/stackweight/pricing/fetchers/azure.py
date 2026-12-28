@@ -10,9 +10,9 @@ Requests go to ``https://prices.azure.com/api/retail/prices`` with API version
 ``2023-01-01-preview`` (the version that returns savings plan prices) and an OData
 ``$filter`` on ``serviceName`` and ``armRegionName``. Each answer holds ``Items`` and a
 ``NextPageLink``; the fetcher follows the link until it is empty, at no more than
-``rate_limit_per_s`` requests a second, retrying 429 and 5xx answers with backoff. Some services
-file prices under no region or under a billing zone (Front Door, DNS, internet egress), so
-those are read as well when only some regions are asked for.
+``rate_limit_per_s`` requests a second, retrying 5xx answers with backoff and 429 with long
+pauses. Some services file prices under no region or under a billing zone (Front Door, DNS,
+internet egress), so those are read as well when only some regions are asked for.
 
 Item fields read: ``currencyCode``, ``retailPrice``, ``unitOfMeasure``, ``tierMinimumUnits``,
 ``armRegionName``, ``meterId``, ``type`` (``Consumption`` becomes on-demand, ``Reservation``

@@ -84,15 +84,15 @@ def test_azure_retries_429_with_backoff(recorded, fake_time):
     assert route.call_count == 4
     assert len(rows) == 2
     assert route.calls[0].request.url.params["$filter"] == "serviceName eq 'Virtual Machines'"
-    # Retry-After honoured, then doubling backoff
-    assert fake_time.sleeps == [7.0, 2.0, 4.0]
+    # Long pauses while there are too many requests, a short one for an error of the server.
+    assert fake_time.sleeps == [15.0, 30.0, 1.0]
 
 
 @respx.mock
 def test_azure_gives_up_after_retries_with_resume_point(fake_time):
     respx.get(URL).mock(return_value=httpx.Response(429))
     with httpx.Client() as client, pytest.raises(FetchError, match="429") as info:
-        list(fetcher(client, fake_time, max_retries=2).fetch({"Storage"}, {"westeurope"}))
+        list(fetcher(client, fake_time, max_pauses=2).fetch({"Storage"}, {"westeurope"}))
     assert info.value.resume_from is not None
     assert info.value.resume_from.startswith(URL)
 

@@ -223,7 +223,8 @@ jobs:
     # AWS offer files are large and are streamed region by region.
     timeout-minutes: 300
     strategy:
-      fail-fast: true
+      # A run can be repeated for the one that failed; the others keep their hours of work.
+      fail-fast: false
       matrix:
         provider: [aws, azure, gcp]
     env:

@@ -22,7 +22,12 @@ from stackweight.pricing.money import NonNegativeAmount
 from stackweight.pricing.source import Term
 from stackweight.version import __version__
 
-RETRY_STATUSES: Final = frozenset({429, 500, 502, 503, 504})
+TOO_MANY: Final = 429
+RETRY_STATUSES: Final = frozenset({TOO_MANY, 500, 502, 503, 504})
+FIRST_PAUSE_SECONDS: Final = 15.0
+"""The first wait after "too many requests"; each later one doubles it, up to five minutes."""
+SLOWEST_SECONDS: Final = 2.0
+"""The longest that the time between two requests grows to."""
 MAX_RETRY_AFTER_SECONDS: Final = 300.0
 MAX_PAGE_BYTES: Final = 64 * 1024 * 1024
 """The largest JSON page or index file read into memory (64 MiB)."""
@@ -121,16 +126,20 @@ def build_client(*, timeout: httpx.Timeout = DEFAULT_TIMEOUT) -> httpx.Client:
 class PoliteHttp:
     """GET with a request rate limit, retries with exponential backoff, and ``Retry-After``.
 
+    A server that answers "too many requests" (429) gets longer pauses, about 20 minutes in all,
+    and every one of these answers halves the request rate for good.
+
     Args:
         client: The HTTP client; its timeouts and proxies are the caller's
             (:func:`build_client` sets safe ones).
         rate_limit_per_s: The most requests started per second.
-        max_retries: Retries after the first attempt for 429 and 5xx answers and
-            transport errors.
+        max_retries: Retries after the first attempt for 5xx answers and transport errors.
+        max_pauses: Retries of a request after a 429 answer.
         backoff_s: The first retry delay; each later retry doubles it.
         max_bytes: The largest response body read; a larger one raises :class:`FetchError`.
         sleep: Called to wait; injected so tests do not sleep.
         clock: A monotonic clock in seconds.
+        on_pause: Called with a message before each pause after a 429 answer.
     """
 
     def __init__(
@@ -139,10 +148,12 @@ class PoliteHttp:
         *,
         rate_limit_per_s: float = 5.0,
         max_retries: int = 5,
+        max_pauses: int = 8,
         backoff_s: float = 1.0,
         max_bytes: int = MAX_PAGE_BYTES,
         sleep: Callable[[float], None] = time.sleep,
         clock: Callable[[], float] = time.monotonic,
+        on_pause: Callable[[str], None] | None = None,
     ) -> None:
         """Set up the limiter."""
         if rate_limit_per_s <= 0:
@@ -151,6 +162,8 @@ class PoliteHttp:
         self._client = client
         self._interval = 1.0 / rate_limit_per_s
         self._max_retries = max_retries
+        self._max_pauses = max_pauses
+        self._on_pause = on_pause
         self._backoff = backoff_s
         self._max_bytes = max_bytes
         self._sleep = sleep
@@ -174,7 +187,7 @@ class PoliteHttp:
                 body is larger than ``max_bytes``, or when retries run out.
         """
         require_https(url)
-        attempt = 0
+        attempt = pauses = 0
         while True:
             self._pace()
             try:
@@ -186,7 +199,12 @@ class PoliteHttp:
                 self._sleep(self._backoff * 2**attempt)
                 attempt += 1
                 continue
-            if response.status_code in RETRY_STATUSES and attempt < self._max_retries:
+            if response.status_code == TOO_MANY:
+                if pauses < self._max_pauses:
+                    pauses += 1
+                    self._pause(url, response, pauses)
+                    continue
+            elif response.status_code in RETRY_STATUSES and attempt < self._max_retries:
                 self._sleep(_retry_delay(response, self._backoff * 2**attempt))
                 attempt += 1
                 continue
@@ -194,6 +212,18 @@ class PoliteHttp:
                 return response
             msg = f"{_display(url)} answered HTTP {response.status_code}"
             raise FetchError(msg)
+
+    def _pause(self, url: str, response: httpx.Response, pauses: int) -> None:
+        """Wait as long as a server that has too many requests asks for, and go slower after."""
+        usual = min(FIRST_PAUSE_SECONDS * 2 ** (pauses - 1), MAX_RETRY_AFTER_SECONDS)
+        delay = _retry_delay(response, usual)
+        self._interval = max(self._interval, min(2 * self._interval, SLOWEST_SECONDS))
+        if self._on_pause is not None:
+            self._on_pause(
+                f"{urlsplit(url).hostname} asks for fewer requests: going on in {delay:.0f} "
+                f"seconds (pause {pauses} of up to {self._max_pauses})"
+            )
+        self._sleep(delay)
 
     def _read(self, url: str, params: Mapping[str, str] | None) -> httpx.Response:
         with self._client.stream("GET", url, params=params) as response:
