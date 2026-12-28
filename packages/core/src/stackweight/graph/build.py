@@ -42,6 +42,7 @@ from stackweight.graph.listener_rules import count_listener_rules
 from stackweight.graph.outside import outside_hosts
 from stackweight.graph.platforms import complete_platform
 from stackweight.graph.ready_functions import with_ready_functions
+from stackweight.graph.ways import WayOut, ways_out
 from stackweight.kubernetes.bind import bind_clusters
 from stackweight.models.graph import Edge, EdgeKind
 from stackweight.models.left_out import LeftOut, left_out
@@ -65,6 +66,7 @@ class StackGraph(BaseModel):
             no zone.
         gateways: The NAT gateways a resource's traffic to the internet goes through, for
             the resources that use one.
+        ways: How the traffic of each resource in a subnet of AWS or Azure leaves its network.
         left_out: What the code asks for that is no resource here, since it was not read or is
             not known; no figure holds it.
     """
@@ -75,6 +77,7 @@ class StackGraph(BaseModel):
     edges: list[Edge]
     zonal_types: list[str] = []
     gateways: dict[str, list[str]] = {}
+    ways: dict[str, WayOut] = {}
     left_out: list[LeftOut] = []
 
     def neighbours(self, address: str, kind: EdgeKind | None = None) -> list[str]:
@@ -168,14 +171,18 @@ def build_graph(stack: ParsedStack, catalog: Catalog) -> StackGraph:
     zonal = sorted(
         t for t in types if any(r.kind is EdgeKind.PLACEMENT for r in catalog.edge_rules(t))
     )
-    gateways = internet_gateways(resources, stack.edges)
+    of_subnet: dict[str, list[str]] = {}
+    gateways = internet_gateways(resources, stack.edges, of_subnet)
+    ways = ways_out(resources, stack.edges, gateways, of_subnet)
     # Pods leave the cluster through the gateway of the nodes they run on.
     gateways |= {a: gateways[host] for a, host in sorted(hosts.items()) if host in gateways}
+    ways |= {a: ways[host] for a, host in sorted(hosts.items()) if host in ways}
     return StackGraph(
         resources={a: resources[a] for a in sorted(resources)},
         edges=[unique[k] for k in sorted(unique)],
         zonal_types=zonal,
         gateways=gateways,
+        ways=ways,
         left_out=left_out(stack.warnings),
     )
 

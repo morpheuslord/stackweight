@@ -43,13 +43,14 @@ what it sends and what it receives as two flows, one each way.
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from math import ceil
 from typing import Final, Literal, Protocol
 
 from pydantic import BaseModel, ConfigDict, Field, field_serializer
 
 from stackweight.estimate.model import Flow
+from stackweight.graph.ways import ANY_SERVICE, WayOut, outside_service
 from stackweight.load.definitions import CompiledDefinitions
 from stackweight.load.keys import PairDict, text_keys
 from stackweight.load.operations import (
@@ -74,6 +75,7 @@ from stackweight.load.walk import (
 )
 from stackweight.models.graph import Edge, EdgeKind
 from stackweight.models.resource import Resource
+from stackweight.timeline.names import base_of
 from stackweight.units import SECONDS_PER_MONTH
 
 __all__ = ["DemandFigure", "Hop", "Router", "RoutingGraph", "RoutingResult", "Unserved"]
@@ -223,6 +225,8 @@ class RoutingResult(_Model):
         return text_keys(value)
 
 
+_ENDPOINTS: Final = ("aws_vpc_endpoint", "azurerm_private_endpoint")
+
 type _FlowKey = tuple[str, str, str | None, bool]
 
 
@@ -262,10 +266,13 @@ class _Routing:
         self,
         defs: CompiledDefinitions,
         resolver: TargetResolver,
-        gateways: Mapping[str, Sequence[str]],
+        graph: RoutingGraph,
     ) -> None:
         self.defs = defs
-        self.gateways = gateways
+        self.gateways: Mapping[str, Sequence[str]] = getattr(graph, "gateways", {})
+        self.ways: Mapping[str, WayOut] = getattr(graph, "ways", {})
+        self.resources = graph.resources
+        self.region_of: Callable[[str], str | None] = getattr(graph, "region_of", lambda _: None)
         self.resolver = resolver
         self.contrib: dict[tuple[str, str], dict[tuple[str, str, str], tuple[float, float]]] = {}
         self.op_rates: dict[tuple[str, str], dict[str, float]] = {}
@@ -316,6 +323,51 @@ class _Routing:
         self.flows[key] = self.flows.get(key, 0.0) + bytes_per_s
         by_action = self.flow_bytes.setdefault((source, target), {})
         by_action[self.action] = by_action.get(self.action, 0.0) + bytes_per_s
+
+    def leaving(self, pair: Pair) -> Sequence[str]:
+        """Return what a call goes through when it leaves its network; empty when that is free.
+
+        Where the code does not say it, a warning does.
+        """
+        gateways = self.gateways.get(pair.source, ())
+        source, target = self.resources.get(pair.source), self.resources.get(pair.target)
+        way = self.ways.get(pair.source)
+        if source is None or target is None:
+            return ()
+        leaves = source.provider != target.provider
+        if way is None:
+            return gateways if leaves else ()
+        gateways = way.gateways
+        service = None if leaves else outside_service(target.type)
+        regions = self.region_of(pair.source), self.region_of(pair.target)
+        far = None not in regions and regions[0] != regions[1]
+        if not leaves and service is None and (not far or way.joined):
+            return ()
+        if service is not None:
+            for name in (pair.target, service):
+                if name in way.past and not (far and name == service):
+                    return way.past[name]
+        said = way.unclear
+        if said is None and service is not None and gateways and not far:
+            said = way.notes.get(service) or way.notes.get(ANY_SERVICE)
+        if said is not None:
+            self._open_way(pair, said, counted=bool(gateways))
+        return gateways
+
+    def _open_way(self, pair: Pair, said: str, *, counted: bool) -> None:
+        source, target = base_of(pair.source), base_of(pair.target)
+        end = (
+            "It is counted through the NAT gateway"
+            if counted
+            else "If it goes through a NAT gateway, each GB costs extra and is not counted here"
+        )
+        message = (
+            f"how traffic from {source} to {target} leaves the network is not certain: {said}. "
+            f"{end}; name the way with via"
+        )
+        found = Diagnostic(level="warning", path=f"network.{source}", message=message)
+        if all(d.path != found.path or said not in d.message for d in self.diagnostics):
+            self.diagnostics.append(found)
 
     def same_zone(self, source: str, target: str) -> bool:
         """Whether both ends are resources known to run in one and the same zone.
@@ -470,7 +522,7 @@ class Router:
             Demand, flows, edges and unserved demand.
         """
         resolver = TargetResolver(graph.resources, graph.zone_of, excluded)
-        state = _Routing(defs, resolver, getattr(graph, "gateways", {}))
+        state = _Routing(defs, resolver, graph)
         units = self._units(defs, rates, trace, state)
         by_op: dict[str, list[tuple[int, RelationDef]]] = {}
         for index, relation in enumerate(defs.relations):
@@ -616,13 +668,20 @@ class Router:
             per_unit = 1.0 if carries else each
             if per_unit is None:
                 continue
-            bytes_per_s = value * fraction * per_unit
-            state.demand(via, op, action, node, bytes_per_s, full, Dimension.NETWORK_BPS)
             state.edge(source, via, op)
-            if relation.to is None:
-                Router._via_only(state, op, source, via, bytes_per_s, assumed)
+            if size is not None and relation.to is not None:  # a call, and its answer
+                ways = [(size[0], False), (size[1], True)]
             else:
-                Router._to_via(state, source, via, bytes_per_s, op == Operation.BYTES_OUT, assumed)
+                ways = [(per_unit, op == Operation.BYTES_OUT)]
+            for moved, inbound in ways:
+                if moved <= 0:
+                    continue
+                bytes_per_s = value * fraction * moved
+                state.demand(via, op, action, node, bytes_per_s, full, Dimension.NETWORK_BPS)
+                if relation.to is None:
+                    Router._via_only(state, op, source, via, bytes_per_s, assumed)
+                else:
+                    Router._to_via(state, source, via, bytes_per_s, inbound, assumed)
         reverse = op == Operation.BYTES_OUT
         for pair in walk.pairs:
             state.edge(pair.source, pair.target, op)
@@ -694,14 +753,13 @@ class Router:
         assumed: bool,
         origin: tuple[str, str, float],
     ) -> list[tuple[str, float]]:
-        """Return the NAT gateways traffic to another platform leaves through, with shares.
+        """Return the gateways or endpoints traffic out of the network goes through, with shares.
 
-        They come from the caller's subnet, so a definition need not name them. The gateway
-        gets the bytes as demand, and the leg to it is priced when it is in another zone.
+        They come from the caller's subnet, so a definition need not name them. Each gets the
+        bytes as demand, and the leg to a gateway is priced when it is in another zone.
         """
-        found = state.gateways.get(pair.source, ())
-        found = [g for g in found if g not in state.resolver.excluded]
-        if not found or not state.resolver.other_provider(pair.source, pair.target):
+        found = [g for g in state.leaving(pair) if g not in state.resolver.excluded]
+        if not found:
             return []
         action, node, full = origin
         shares = [(gateway, 1.0 / len(found)) for gateway in found]
@@ -709,7 +767,8 @@ class Router:
             moved = bytes_per_s * share
             state.demand(gateway, op, action, node, moved, full, Dimension.NETWORK_BPS)
             state.edge(pair.source, gateway, op)
-            Router._to_via(state, pair.source, gateway, moved, inbound, assumed)
+            if state.resources[gateway].type not in _ENDPOINTS:  # free across zones
+                Router._to_via(state, pair.source, gateway, moved, inbound, assumed)
         return shares
 
     @staticmethod
@@ -733,6 +792,9 @@ class Router:
         as S3 or CloudWatch Logs reached through a NAT gateway.
         """
         if source == EXTERNAL:
+            return
+        way = state.ways.get(source)
+        if way is not None and way.in_zone and via in way.gateways:
             return
         zone, via_zone = state.resolver.zone(source), state.resolver.zone(via)
         if zone is None or zone != via_zone:

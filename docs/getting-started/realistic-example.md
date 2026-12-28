@@ -51,8 +51,8 @@ With the AWS list prices of 25 December 2026:
 
 ```text
 Scenario: baseline
-Total: 2637.15 USD per month
-Range: 2184.17 to 3347.74 USD per month
+Total: 2637.27 USD per month
+Range: 2184.26 to 3347.92 USD per month
 Coverage: 100% of resources (9 priced, 9 with assumptions, 34 free, 0 not priced, 0 excluded)
 Could save 334.34 USD per month: CloudFront Premium flat-rate plan for aws_cloudfront_distribution.web (1000.00 instead of 1334.34; not in the total)
 Could save 22.63 USD per month: Valkey instead of Redis OSS for aws_elasticache_cluster.cache (90.52 instead of 113.15; not in the total)
@@ -151,7 +151,7 @@ Requests: 876,170, 0 failed (0.0%)
 Breaks first: nothing breaks
 ...
 Cost of this time: 11.67 USD, 5.22 USD more than at the usual load
-Without a profile: 2637.15 USD per month
+Without a profile: 2637.27 USD per month
 ...
 ```
 

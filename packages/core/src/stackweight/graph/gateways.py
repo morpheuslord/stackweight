@@ -13,9 +13,9 @@ from stackweight.models.graph import Edge, EdgeKind
 from stackweight.models.resource import Resource
 from stackweight.models.values import JSONValue
 
-__all__ = ["internet_gateways"]
+__all__ = ["SUBNETS", "References", "internet_gateways", "is_network", "subnets_of"]
 
-_SUBNETS: Final = ("aws_subnet", "azurerm_subnet", "google_compute_subnetwork")
+SUBNETS: Final = ("aws_subnet", "azurerm_subnet", "google_compute_subnetwork")
 _LINKS: Final = {
     "aws_route_table_association": ("aws_route_table",),
     "azurerm_subnet_nat_gateway_association": ("azurerm_nat_gateway",),
@@ -23,10 +23,11 @@ _LINKS: Final = {
 _GATEWAYS: Final = ("aws_nat_gateway", "azurerm_nat_gateway")
 
 
-class _References:
+class References:
     """Reference edges by source and by target, limited to managed resources."""
 
     def __init__(self, resources: Mapping[str, Resource], edges: Iterable[Edge]) -> None:
+        """Index the reference edges between ``resources``."""
         self.resources = resources
         self.out: dict[str, list[str]] = {}
         self.back: dict[str, list[str]] = {}
@@ -46,7 +47,7 @@ class _References:
         return [a for a in found if a in self.resources and self.resources[a].type in types]
 
 
-def _of_subnet(refs: _References, subnet: str) -> list[str]:
+def _of_subnet(refs: References, subnet: str) -> list[str]:
     """Return the NAT gateways a subnet's default route leads to."""
     tables = refs.by(subnet, "aws_route_table")
     for link in refs.by(subnet, *_LINKS):
@@ -62,7 +63,16 @@ def _of_subnet(refs: _References, subnet: str) -> list[str]:
     return found
 
 
-def _is_network(type_: str) -> bool:
+def subnets_of(refs: References, address: str) -> list[str]:
+    """Return the subnets a resource is in, also through its network interfaces."""
+    subnets = refs.to(address, *SUBNETS)
+    if subnets:
+        return subnets
+    nics = refs.to(address, "azurerm_network_interface")
+    return [s for n in nics for s in refs.to(n, *SUBNETS)]
+
+
+def is_network(type_: str) -> bool:
     """Whether a type describes the network itself, not something that sends traffic."""
     return type_.startswith(("aws_route", "aws_lb")) or type_.endswith("_subnet_group")
 
@@ -76,40 +86,39 @@ def _has_public_address(resource: Resource) -> bool:
 
 
 def internet_gateways(
-    resources: Mapping[str, Resource], edges: Iterable[Edge]
+    resources: Mapping[str, Resource],
+    edges: Iterable[Edge],
+    by_subnet: dict[str, list[str]] | None = None,
 ) -> dict[str, list[str]]:
     """Return, per resource, the NAT gateways its traffic to the internet goes through.
 
     Args:
         resources: The graph's resources by address.
         edges: Its edges; only references are read.
+        by_subnet: Where to put the gateways of each subnet that is looked at.
 
     Returns:
         Gateway addresses by resource address. A resource in a public subnet, or whose route
         is not in the code, has no entry.
     """
-    refs = _References(resources, edges)
+    refs = References(resources, edges)
     if not any(r.type in (*_GATEWAYS, "google_compute_router_nat") for r in resources.values()):
         return {}
-    by_subnet: dict[str, list[str]] = {}
+    by_subnet = {} if by_subnet is None else by_subnet
     out: dict[str, list[str]] = {}
     google = [a for a, r in resources.items() if r.type == "google_compute_router_nat"]
     for address, resource in resources.items():
-        if resource.derived_from is not None or resource.type in (*_SUBNETS, *_GATEWAYS):
+        if resource.derived_from is not None or resource.type in (*SUBNETS, *_GATEWAYS):
             continue
         if resource.type == "google_compute_instance":
             if google and not _has_public_address(resource):
                 out[address] = google
             continue
-        subnets = refs.to(address, *_SUBNETS)
-        if not subnets:
-            nics = refs.to(address, "azurerm_network_interface")
-            subnets = [s for n in nics for s in refs.to(n, *_SUBNETS)]
         found: list[str] = []
-        for subnet in subnets:
+        for subnet in subnets_of(refs, address):
             if subnet not in by_subnet:
                 by_subnet[subnet] = _of_subnet(refs, subnet)
             found.extend(by_subnet[subnet])
-        if found and not _is_network(resource.type):
+        if found and not is_network(resource.type):
             out[address] = list(dict.fromkeys(found))
     return out

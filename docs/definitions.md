@@ -254,7 +254,7 @@ relations:
 | `then` | The next hop: `{to, split, weights, then}` |
 | `replicate_to` | Targets that receive a copy of every unit, such as a database standby |
 | `miss_ratio`, `miss_to` | The fraction that misses a cache or CDN and where it goes (set both) |
-| `via` | Gateways the traffic passes through, such as a NAT gateway (targets, as for `to`) |
+| `via` | Gateways the traffic passes through (targets, as for `to`). A NAT gateway is found from the route table: see [The way out](#the-way-out-of-a-private-network) |
 | `bytes_each` | Bytes each unit of a counted operation moves, request and answer together |
 | `consistency` | For `db_read` and `db_write` on a store billed by request units (DynamoDB): `eventual` (default), `strong` or `transactional` |
 | `actions` | Only these actions' units take this relation (see below) |
@@ -273,8 +273,7 @@ assumed size and their lines are marked as assumed:
 
 Set `bytes_each` when the application moves more, such as large result sets or cached pages.
 Replication to a standby or replica (`replicate_to`) is the store's own traffic and makes no
-flow. A relation with `via` and `to` (S3 through a NAT gateway) also pays the leg from the
-source to the gateway when they are in different zones.
+flow.
 
 DynamoDB counts request units from the same size: an eventually consistent read is half a
 unit per 4 KB of item, a strong read one, a write one per 1 KB, and a transaction doubles
@@ -299,6 +298,22 @@ up to 100 ms, those kept as the minimum cost the idle price the rest of the time
     to: {type: aws_lb}
     then: {to: {type: aws_instance, tags: {role: api}}}
 ```
+
+#### The way out of a private network
+
+What a server in a private subnet sends to and gets from a service outside its network, such as
+S3, DynamoDB, SQS, another region or another provider, takes the way that the code of the
+network gives:
+
+| In the code | What is charged |
+| --- | --- |
+| A route to a NAT gateway (AWS), or a NAT gateway on the subnet (Azure) | Each GB, both ways. On AWS also the way to a gateway in another zone, both ways |
+| A gateway endpoint for S3 or DynamoDB in the route table, or a service endpoint on the Azure subnet | Nothing |
+| An interface endpoint with private DNS, or an Azure private endpoint | The endpoint's own price for each GB |
+| A route to an internet gateway | No gateway charge |
+
+Where the code does not give the way, such as a subnet that another stack makes, the result has
+a warning that says so. Name the gateway with `via` there: it wins over what the code gives.
 
 ### Relations for some actions
 
@@ -431,7 +446,7 @@ and these settings:
 | `times` | Calls per request | 1 |
 | `share` | The part of requests that run the step, such as 0.2 for a cache that misses one time in five | 1 |
 | `alongside` | `true`: it runs at the same time as the step before, so only the longer of the two counts towards the time | `false` |
-| `via` | A gateway its traffic goes through | A NAT gateway is found from the subnet's route table when the step leaves the cloud, so this is rarely needed |
+| `via` | A gateway its traffic goes through | Found from the code of the network: see [The way out](#the-way-out-of-a-private-network). Only needed where a warning says that the way cannot be read |
 | `on_miss` | `true`: the step only runs when a cache misses, so `share` is the usual miss ratio. A [simulation](#load-profile) with an empty cache runs it for every request. Take the ratio from a busy hour: where entries expire, more requests keep more of them alive, so the ratio of a quiet hour is too high for the peak and the stack looks full too early | `false` |
 | `then` | Actions the step sets off, such as the workers of the queue it writes to: see [Hand work on](getting-started/request-flow.md#hand-work-on-then) | nothing |
 | `label` | The name shown | made from what the step does |

@@ -76,7 +76,7 @@ def test_an_edit_and_what_followed_from_it() -> None:
     assert follows
     assert {s.caused_by for s in follows} == {gone.id}
     assert follows[0].title == "3 api servers send more through the gateway"
-    assert follows[0].why == "NAT data processing: 444 to 591 GB a month"
+    assert follows[0].why == "NAT data processing: 444 to 592 GB a month"
     # 1 of 4 servers gone: each of the others does a third more, so a quarter fewer users fit.
     scene = change.scenes[0]
     assert scene.before.holds_users is not None

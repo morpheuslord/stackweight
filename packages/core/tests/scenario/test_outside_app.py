@@ -64,7 +64,8 @@ def traces(result: Evaluation) -> dict[str, RequestTrace]:
 def _aws() -> float:
     api_bytes = (200 + 500) + (2000 + 15000)  # what a view sends to and gets from the two stores
     worker_out, worker_in = 3000 + 2 * 4000 + 30000, 5000 + 2 * 500 + 1000
-    through_nat = VIEWS * api_bytes + ORDERS * (worker_out + worker_in)
+    to_queue, from_athena = ORDERS * 2000, REPORTS * 200_000  # no endpoint for either
+    through_nat = VIEWS * api_bytes + ORDERS * (worker_out + worker_in) + to_queue + from_athena
     to_edge = VIEWS * 20000 + ORDERS * 1000
     internet = to_edge + VIEWS * 200 + ORDERS * (3000 + 30000)  # Upstash, Stripe and the mail
     in_region = VIEWS * (500 + 15000) + ORDERS * 2 * (4000 + 500)  # Atlas and Supabase
@@ -78,7 +79,7 @@ def _aws() -> float:
         + through_nat / GIB * 0.056
         + (internet / GIB - 100) * 0.1093  # the first 100 GB are free
         + in_region / GIB * 0.01
-        + VIEWS / 2 * api_bytes / GIB * 0.01 * 2  # half the servers are in the other zone
+        + (VIEWS * api_bytes + to_queue) / 2 / GIB * 0.01 * 2  # half are in the other zone
         + 500 * 0.025  # the lake
         + 100000 * 0.0000004
         + ORDERS * 0.000005
@@ -154,7 +155,9 @@ def test_the_cost_of_a_request_follows_what_it_uses(traces: dict[str, RequestTra
     report = traces["report"]
     scan = report.steps[0]
     assert scan.scan_bytes == 10e9
-    assert float(scan.usd_per_month or 0) == pytest.approx(REPORTS * 10e9 / 1024**4 * 5)
+    assert float(scan.usd_per_month or 0) == pytest.approx(
+        REPORTS * (10e9 / 1024**4 * 5 + 200_000 / GIB * 0.056)  # and the reply through NAT
+    )
     page = traces["open_page"]
     assert page.usd_per_million is not None and page.usd_per_month is not None
     assert float(page.usd_per_month) == pytest.approx(_vercel(), abs=0.01)
@@ -204,9 +207,9 @@ def test_calls_out_of_the_private_subnets_go_through_the_nat_gateway(result: Eva
     legs = [f for f in routing.flows if f.target in outside or f.source in outside]
     assert len(legs) == 6
     assert {f.via for f in legs} == {"aws_nat_gateway.main"}
-    # The bucket and the queue are in AWS: no gateway.
-    near = [f for f in routing.flows if f.target in ("aws_s3_bucket.lake", "aws_sqs_queue.orders")]
-    assert near and {f.via for f in near} == {None}
+    # The queue is outside the network too. The bucket has an endpoint in the route table.
+    near = {f.target: f.via for f in routing.flows if f.target.startswith(("aws_s3", "aws_sqs"))}
+    assert near == {"aws_s3_bucket.lake": None, "aws_sqs_queue.orders": "aws_nat_gateway.main"}
 
 
 def test_a_declared_limit_shows_how_close_the_app_is(result: Evaluation) -> None:

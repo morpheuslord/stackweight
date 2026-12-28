@@ -18,6 +18,12 @@ came before it are summed up in its entry.
 
 - A Bicep resource that uses itself as its own name stopped the whole read with an error. The name is shown as not
   known, with the reason.
+- Traffic of a private server to S3, DynamoDB, SQS, another region and the like left out what the NAT gateway
+  charges for each GB, unless the load definition named the gateway. The way is now read from the route tables on AWS
+  and from the subnet on Azure: a gateway or service endpoint is free, an interface or private endpoint has its own
+  price, and a way that cannot be read gives a warning. 50 reads of 40 KB a second cost 376 dollars a month in
+  the example, where it said 156.
+- A step with `via` pays the way to a gateway in another zone in both directions, not in one.
 - `stackweight compare` said "Nothing differs between these two versions." when the only difference was a
   resource that costs nothing, such as a schedule for scaling. It says how many resources differ.
 - Times under ten minutes keep their first decimal in messages, so "Scaling reacts 2.5 min later" agrees with the

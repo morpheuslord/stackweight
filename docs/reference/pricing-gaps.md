@@ -68,7 +68,7 @@ estimate, as a line of its own or on the resource that causes it.
 | --- | --- |
 | Public IPv4 addresses | AWS charges 0.005 dollars an hour for each one, also on load balancers, NAT gateways and idle ones. Azure and Google Cloud charge too |
 | Extended support | An old version pays from the day standard support ends. EKS goes from 0.10 to 0.60 dollars an hour. RDS, Aurora, DocumentDB, ElastiCache, OpenSearch, Azure Database for PostgreSQL and Cloud SQL charge for each vCPU, node or hour. The dates are in the catalog and are compared with the day of the price snapshot |
-| NAT gateways | Data through the gateway costs as much as the gateway itself after about 730 GB. Traffic to S3 counts unless there is a gateway endpoint |
+| NAT gateways | Data through the gateway costs as much as the gateway itself after about 730 GB. Traffic to S3, SQS and other services counts too, unless there is an endpoint for it. The way is read from the route tables |
 | Traffic between zones | AWS and Google Cloud charge for it, also on the way to a NAT gateway in another zone |
 | Load balancer capacity units | Each hour is billed on its largest dimension, so a peak costs more than the average suggests |
 | CloudFront uploads | Data sent to the origin is billed, up to 0.160 dollars per GB from India |
@@ -120,7 +120,7 @@ not change by itself.
 | 2. CloudFront data to the origin | Closed | Priced per edge location; the same for Front Door |
 | 3. Volume tiers per line | Closed | Tiers run on the account's total for a price |
 | 4. Stored data that grows | Closed | Month N is billed on its average: the starting figure plus the growth up to the middle of the month. Logs and backups follow their retention |
-| 5. Cross-zone leg to a NAT gateway | Closed | Charged for every route through a gateway in another zone |
+| 5. Cross-zone leg to a NAT gateway | Closed | Charged for every route through a gateway in another zone, both ways |
 | 6. Bytes of database and cache calls | Closed | 2 KiB for a read and 1 KiB for a write unless given, shown as assumed |
 | 7. Serverless compute time | Closed | Worked out from the request's time and rate |
 | 8. CloudFront flat-rate plans | Closed | Offered when one is cheaper |
@@ -165,7 +165,7 @@ $ uv run stackweight evaluate packages/core/tests/fixtures/stacks/terraform/aws_
 ```
 
 The hand check recomputes each quantity from the definitions (50,000 daily users, 730 hours) and
-prices it with the published on-demand rates. The estimate is **$2,637.15** a month, the hand check
+prices it with the published on-demand rates. The estimate is **$2,637.27** a month, the hand check
 **$2,636.22**: less than 0.1% apart. The Terraform, Ansible, CloudFormation and CDK versions of the
 stack all come to the same total.
 
@@ -175,8 +175,8 @@ stack all come to the same total.
 | RDS primary (Multi-AZ) | $422.18 | $427.48 | The estimate finds the backups inside the free allowance. The hand check took 60 GB as given. The managed secret adds $0.40 |
 | RDS read replica | $210.89 | $210.89 | |
 | ElastiCache | $113.15 | $113.15 | |
-| 4 API instances | $348.08 | $347.89 | Traffic to the database and cache across zones, on assumed sizes |
-| 2 worker instances | $170.33 | $170.09 | The same |
+| 4 API instances | $348.11 | $347.89 | Traffic to the database and cache across zones, on assumed sizes |
+| 2 worker instances | $170.43 | $170.09 | The same |
 | Load balancer | $45.51 | $45.50 | Capacity units hour by hour |
 | NAT gateway (hours) | $40.88 | $40.88 | |
 | API log group | $36.42 | $36.86 | The hand check leaves out the free 5 GB of storage, and takes the archive as given |

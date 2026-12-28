@@ -103,7 +103,7 @@ not per resource: Stackweight sums the line items on one price before it runs th
 | CloudFront | GB out to viewers, in tiers by edge geography; HTTP and HTTPS requests per 10,000; GB sent to the origin (POST, PUT, uploads) | Origin fetches from AWS origins (S3, EC2, ELB) are free. Data sent to the origin is not: $0.160 per GB from India. |
 | Internet egress | GB out, in tiers | 100 GB per month free, pooled across services and regions. |
 | Cross-zone transfer | $0.01 per GB in each direction | EC2 to RDS, ElastiCache or EC2 in another zone, EC2 to a NAT gateway in another zone, a Lambda function in a VPC to its database or cache, and a network load balancer with cross-zone load balancing. Free: Multi-AZ replication, ALB to targets, VPC endpoints, services without zones (S3, SQS, DynamoDB, Kinesis, CloudWatch Logs and others). |
-| NAT gateway | GB processed, both directions | Includes traffic to S3 and CloudWatch Logs when there is no VPC endpoint. A gateway endpoint for S3 is free. |
+| NAT gateway | GB processed, both directions | Includes traffic to S3, DynamoDB, SQS, CloudWatch Logs and the like when there is no VPC endpoint. A gateway endpoint for S3 or DynamoDB is free. |
 | ALB capacity units | LCU-hours: max of new connections / 25 per s, active connections / 3,000, GB processed per hour / 1 (EC2 targets), rule evaluations / 1,000 per s | Each hour is billed on its own maximum. Rule evaluations count rules beyond the first 10. |
 | S3 requests | PUT, COPY, POST, LIST and GET per 1,000 | Transfer to CloudFront is free. |
 | SQS | requests per million; each 64 KB of payload is one request | First 1 million requests per month free. |

@@ -217,6 +217,7 @@ def load_figures(routing: RoutingResult) -> dict[str, dict[str, float]]:
         out.setdefault(address, {})[f"{op}_bytes_per_s"] = moved
     for (address, op), busy in routing.call_ms.items():
         out.setdefault(address, {})[f"{op}_ms_per_s"] = busy
+    callers = {(edge.source, edge.target) for edge in routing.edges}
     for flow in routing.flows:
         if flow.source in out:
             figures = out[flow.source]
@@ -226,6 +227,11 @@ def load_figures(routing: RoutingResult) -> dict[str, dict[str, float]]:
             figures = out[flow.target]
             got = flow.bytes_per_month / SECONDS_PER_MONTH
             figures[RECEIVED_DIMENSION] = figures.get(RECEIVED_DIMENSION, 0.0) + got
+        if flow.via in out:
+            figures = out[flow.via]
+            out_of_caller = (flow.source, flow.via) in callers
+            name = RECEIVED_DIMENSION if out_of_caller else SENT_DIMENSION
+            figures[name] = figures.get(name, 0.0) + flow.bytes_per_month / SECONDS_PER_MONTH
     for address, behind in _function_bytes(routing).items():
         out.setdefault(address, {})[FUNCTION_BYTES_DIMENSION] = behind
     return out
