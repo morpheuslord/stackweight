@@ -10,7 +10,7 @@ from __future__ import annotations
 import json
 import os
 import re
-from collections.abc import Iterator, Set
+from collections.abc import Callable, Iterator, Set
 from pathlib import Path
 from typing import Final
 
@@ -50,14 +50,22 @@ _ZEROS: Final = 0.3
 class Unread:
     """The files below ``base`` that hold code and that every finder may have to pass over."""
 
-    def __init__(self, base: Path) -> None:
-        """Look at the names, the links and the encoding of every file."""
+    def __init__(self, base: Path, wanted: Callable[[str], bool] | None = None) -> None:
+        """Look at the names, the links and the encoding of every file.
+
+        Args:
+            base: The folder to look in.
+            wanted: Says whether a file, relative to ``base``, is a part of the system; every
+                file is when not given.
+        """
         self._base = base
         self._found: list[StackWarning] = []
         self._signs: dict[str, str] = {}
         self._errors: dict[str, StackWarning | None] = {}
         for path in _entries(base):
-            self._look(path, path.relative_to(base).as_posix())
+            file = path.relative_to(base).as_posix()
+            if wanted is None or wanted(file):
+                self._look(path, file)
 
     def _look(self, path: Path, file: str) -> None:
         if path.is_symlink():

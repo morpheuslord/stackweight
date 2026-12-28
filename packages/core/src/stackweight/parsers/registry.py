@@ -195,6 +195,7 @@ class StackParser:
         allow_external_var_files: bool = False,
         inventory: StackInventory | None = None,
         settings: SystemSettings | None = None,
+        wanted: Callable[[str], bool] | None = None,
     ) -> ParsedStack:
         """Parse every root of every framework under ``root`` into one ``ParsedStack``.
 
@@ -206,6 +207,8 @@ class StackParser:
                 set this for files a person named directly, never for uploaded options.
             inventory: What to parse, when it is already known; else ``root`` is searched.
             settings: What people decided about the deployments, such as their names.
+            wanted: Says whether a file, relative to ``root``, is a part of the system. One that
+                is not is never told as unread. Goes with an ``inventory`` of the same choice.
 
         Returns:
             The merged stack.
@@ -217,7 +220,7 @@ class StackParser:
         created_at = self.clock()
         base = root.resolve()
         inventory = inventory or detect_stack(base)
-        unread = Unread(base)
+        unread = Unread(base, wanted)
         if inventory.kind == "empty":
             msg = f"no infrastructure code found in {root}: looked for {_known_frameworks()}"
             if broken := unread.warnings(frozenset()):
@@ -400,6 +403,7 @@ def parse_stack(
     allow_external_var_files: bool = False,
     inventory: StackInventory | None = None,
     settings: SystemSettings | None = None,
+    wanted: Callable[[str], bool] | None = None,
 ) -> ParsedStack:
     """Parse ``root`` with the default parsers. See :meth:`StackParser.parse`."""
     return StackParser().parse(
@@ -408,6 +412,7 @@ def parse_stack(
         allow_external_var_files=allow_external_var_files,
         inventory=inventory,
         settings=settings,
+        wanted=wanted,
     )
 
 
