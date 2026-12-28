@@ -9,7 +9,20 @@ came before it are summed up in its entry.
 
 ## [Unreleased]
 
+### Added
+
+- A [GitHub Action and a GitLab template](https://morpheuslord.github.io/stackweight/getting-started/pull-requests/): one step
+  or one `include` comments on every pull request, holds it to your limits, and records the scan after the merge. Both run
+  the new command `stackweight ci`, which finds out by itself what the build is for.
+- `--require-tag` on `scan`, `push`, `compare` and `ci` ends a build when a resource misses a tag, next to `--fail-if`:
+  `owner`, `env=prod|staging`, or `backup=daily for aws_db_*` for some types. It works for every format, counts the default
+  tags of a provider, takes labels on Google Cloud and Kubernetes, and needs no server and no prices. The comment names each
+  resource with its file and line.
+
 ### Fixed
+
+- Tags of more CloudFormation types keep their names as written, among them hosted zones, file systems, user pools and launch
+  templates. The list of tags that Ansible's module for Auto Scaling groups takes is read too.
 
 - `stackweight prices fetch` and the server's price refresh gave up after half a minute when a price site said that
   it had too many requests, as Azure's does during a full download. They wait for up to 20 minutes, go slower

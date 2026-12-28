@@ -37,6 +37,7 @@ busy day through the stack, and prices the month from that same load. It runs on
 | Scan from your terminal, the way git works | [Scan from your terminal](getting-started/agent.md) |
 | Let it ask what the code can't say | [Fill in what the code can't tell](getting-started/define.md) |
 | Stop a costly change before it is merged | [Comment on pull requests](getting-started/pull-requests.md) |
+| Make sure every resource has its tags | [Tags that resources must have](getting-started/pull-requests.md#tags-that-resources-must-have) |
 | Hear of it when the price or the load moves | [Alerts](getting-started/alerts.md) |
 | Price a stack without a load | [Estimate monthly cost](getting-started/estimate.md) |
 | See a whole shop worked through | [A realistic example](getting-started/realistic-example.md) |
@@ -97,7 +98,7 @@ from the code becomes an unknown with a reason, never a guess and never zero.
 - [Scan from your terminal](getting-started/agent.md): `scan`, `push`, `diff`, `log`, `branch` and `merge`,
   on your machine alone or with a server, which gets only the result.
 - [Comment on pull requests](getting-started/pull-requests.md): one comment with the price, the reasons and what the
-  system then holds, on GitHub or GitLab, and a check that turns red over a limit.
+  system then holds, on GitHub or GitLab, and a check that turns red over a limit or when tags are missing.
 - [Alerts](getting-started/alerts.md): by mail, to Slack or to a webhook, when a budget is passed, the system holds too
   few users or a price goes up.
 - [Sign in from a terminal](getting-started/sign-in.md): in the browser, with a short code, or with a key
