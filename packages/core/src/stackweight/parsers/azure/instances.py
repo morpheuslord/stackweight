@@ -141,6 +141,7 @@ class Instance:
         "_condition",
         "_id",
         "_name",
+        "_own_name",
         "_props",
         "_type",
         "declared",
@@ -167,7 +168,7 @@ class Instance:
         self.parent = parent
         self.traces: dict[str, Trace] = {}
         self._name, self._type, self._id = Memo(), Memo(), Memo()
-        self._condition, self.opened = Memo(), Memo()
+        self._condition, self.opened, self._own_name = Memo(), Memo(), Memo()
         self._props: dict[str, Memo] = {}
         siblings = {c.symbol: _Later(self, c) for c in declared.children if c.symbol is not None}
         self.env = env.with_names(siblings) if siblings else env
@@ -213,6 +214,9 @@ class Instance:
 
     def own_name(self) -> str:
         """Return the name as the declaration writes it, without the parent's."""
+        return self._told(self._own_name, self._written_name, "its name")
+
+    def _written_name(self) -> str:
         evaluator = self.deployment.engine.evaluator
         if self.declared.name is None:
             return self.declared.symbol or "main"

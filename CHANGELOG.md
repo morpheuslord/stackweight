@@ -12,10 +12,12 @@ came before it are summed up in its entry.
 ### Added
 
 - Benchmarks in the docs: how the costs and the load results are tested, what came out before and after the work on
-  this release, all 406 named combinations with their result, and where the results are still off.
+  this release, with charts, all 406 named combinations with their result, and where the results are still off.
 
 ### Fixed
 
+- A Bicep resource that uses itself as its own name stopped the whole read with an error. The name is shown as not
+  known, with the reason.
 - `stackweight compare` said "Nothing differs between these two versions." when the only difference was a
   resource that costs nothing, such as a schedule for scaling. It says how many resources differ.
 - Times under ten minutes keep their first decimal in messages, so "Scaling reacts 2.5 min later" agrees with the
