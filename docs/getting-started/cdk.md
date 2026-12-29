@@ -76,7 +76,7 @@ cdk.aws_nat_gateway.ShopNetwork/Vpc/PublicSubnet1/NATGateway  hours             
 ...
 
 Total: 1255.93 USD per month
-Range: 1255.79 to 1256.16 USD per month
+Range: 1255.47 to 1301.86 USD per month
   of which worked out: $0.46, between $0.00 and $46.39
 Coverage: 100% of resources (5 priced, 13 with assumptions, 36 free, 0 not priced, 0 excluded)
 Could save 1.22 USD per month: CloudFront Free flat-rate plan for cdk.aws_cloudfront_distribution.ShopApp/Cdn (0.00 instead of 1.22; not in the total)

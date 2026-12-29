@@ -824,7 +824,7 @@ warning: the aws price file has no prices of AWSDataTransfer, so 7 charges are n
 warning: the aws price file has no prices of AWSSecretsManager, so 1 charge is not in the total; add --service AWSSecretsManager to stackweight prices fetch aws
 Scenario: baseline
 Total: 338.60 USD per month
-Range: 326.78 to 358.32 USD per month
+Range: 326.43 to 367.61 USD per month
   of which worked out: $0.50, between $0.00 and $10.04
 Coverage: 95% of resources (6 priced, 5 with assumptions, 4 of them only in part, 26 free, 0 not priced, 0 excluded)
 Not in the total: 11 charges have no price, on resources that are priced otherwise

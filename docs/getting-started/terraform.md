@@ -153,7 +153,7 @@ aws_s3_bucket.media   put_requests         usage    10000 request         0.05
 aws_s3_bucket.media   standard_storage     usage      10 GB-month         0.23
 
 Total: 95.53 USD per month
-Range: 95.44 to 95.69 USD per month
+Range: 95.21 to 111.21 USD per month
   of which worked out: $0.32, between $0.00 and $16.00
 Coverage: 100% of resources (0 priced, 4 with assumptions, 6 free, 0 not priced, 0 excluded)
 Worked out, as nobody gave the figure:

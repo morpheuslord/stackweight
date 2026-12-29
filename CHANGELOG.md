@@ -32,8 +32,8 @@ came before it are summed up in its entry.
 - Usage figures that nobody gave are worked out from the stack and its load, so an estimate leaves far less without a price:
   what AWS Config, GuardDuty, Security Hub, Inspector and Macie look at, the logs and files that resources write to their
   log group, bucket and key, and a stated light use for the rest. The total says how much rests on them, between which
-  lowest and highest cost, and why. Azure and Google Cloud have the same. Your own figure or a load definition always wins;
-  `worked_out_usage: false` switches it off.
+  lowest and highest cost, and why, and its range includes that. Azure and Google Cloud have the same. Your own figure or a
+  load definition always wins; `worked_out_usage: false` switches it off.
 - The protection plans of GuardDuty are priced at the detector: S3, EKS, Lambda, RDS, malware and runtime.
 - Few types are left without a price. Of those that the Terraform providers document, the catalog does not know 112 on AWS
   (266 before), 1 on Azure (162) and 81 on Google Cloud (707). Every other one has a price, is free, or says what to add. New

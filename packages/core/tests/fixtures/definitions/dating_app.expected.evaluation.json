@@ -1180,8 +1180,8 @@
     ],
     "month": 1,
     "range_usd": [
-      "37095.9547453616760250000000",
-      "78001.5144543464486250000000"
+      "37095.7937453616760250",
+      "78030.16945434644862500000"
     ],
     "resource_reasons": {
       "aws_cloudfront_origin_access_control.media": "free: the catalog lists aws_cloudfront_origin_access_control as free",

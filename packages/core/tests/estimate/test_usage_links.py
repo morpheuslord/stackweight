@@ -88,6 +88,16 @@ def test_nothing_of_the_stack_is_left_without_a_price() -> None:
     assert before.resource_reasons[endpoint].startswith("unknown_input: ")
 
 
+def test_the_range_of_the_total_reaches_as_far_as_the_worked_out_figures() -> None:
+    found = _estimate()
+    assert found.worked_out is not None
+    assert found.range_usd is not None
+    total, part = found.totals.total_usd, found.worked_out
+    # Nobody gave a figure here, so nothing but the worked-out part can be off.
+    assert found.range_usd == (total - part.usd + part.low_usd, total - part.usd + part.high_usd)
+    assert found.range_usd[0] < total < found.range_usd[1]
+
+
 def test_a_trail_pays_for_its_logs_at_the_group_and_a_function_at_itself() -> None:
     figures = _figures(_estimate())
     trail = figures[f"{CFN}.aws_cloudwatch_log_group.TrailLogs", "log_bytes_ingested_per_month"]
