@@ -11,7 +11,9 @@ A recipe finds its price in one of two ways:
 - in a table: the heading the table is under (``section``), the ``row`` (its first cell) and
   the ``column`` (its header). ``each_row`` reads one price per row instead, such as one per
   machine size, and keeps the row's first cell as an attribute;
-- in a sentence: ``phrase``, with ``{amount}`` where the price stands.
+- in a sentence: ``phrase``, with ``{amount}`` where the price stands. A ``…`` in it stands for
+  a short text without an amount, so a plan's price can hang on the plan's name and not on the
+  words that praise it.
 
 ``expect`` is text the cell must hold, such as ``/ million requests``. When the provider
 changes the unit or moves the price, the text no longer matches and the recipe reports a
@@ -45,13 +47,14 @@ _MONEY: Final = r"\$\s*(\d[\d,]*(?:\.\d+)?)"
 _PRICE_TAG: Final = re.compile(r"<Price\s+price=\"([^\"]*)\"\s*/?>")
 _FOOTNOTE: Final = re.compile(r"\[\^\d+\]|<sup>.*?</sup>", re.IGNORECASE)
 _LINK: Final = re.compile(r"!?\[((?:[^\[\]]|\[[^\]]*\])*)\]\([^()\s]*(?:\s+\"[^\"]*\")?\)")
-_TAG: Final = re.compile(r"<[^<>]+>")
+_TAG: Final = re.compile(r"""</?[a-zA-Z][^<>"']*(?:"[^"]*"[^<>"']*|'[^']*'[^<>"']*)*>|<[^<>]+>""")
 _ESCAPED: Final = re.compile(r"\\([\\`*_{}\[\]()#+\-.!$|~>])")
 _SPACES: Final = re.compile(r"\s+")
 _HEADING: Final = re.compile(r"^(#{1,6})\s+(.*?)\s*#*\s*$")
 _ANCHOR_HEADING: Final = re.compile(r"<AnchorHeading\s+title=\"([^\"]+)\"")
 _ANCHOR_DEPTH: Final = 6
 _CELL_BREAK: Final = re.compile(r"(?<!\\)\|")
+_GAP: Final = r"\b[^$]{0,250}?"
 _QUOTED: Final = 60
 _SEPARATOR: Final = re.compile(r"^:?-+:?$")
 
@@ -74,7 +77,8 @@ class PagePrice(_Model):
         skip_rows: With ``each_row``, rows whose first cell starts with one of these are
             left out.
         phrase: A sentence with ``{amount}`` in place of the price, instead of a table. With
-            ``section`` it is looked for only under those headings.
+            ``section`` it is looked for only under those headings. ``…`` stands for up to
+            250 characters without an amount.
         expect: Text the cell must hold, ignoring case.
         after: Read the first amount after this text, for a cell with several.
         unit: The unit of the price in the snapshot, such as ``GB-month``.
@@ -287,14 +291,28 @@ def _amount(text: str, recipe: PagePrice) -> Decimal | str:
     return Decimal(match[1].replace(",", "")) / recipe.per
 
 
-def _says_instead(text: str, before: str) -> str:
-    """Quote the page after the start of a phrase, so a change can be read in the message."""
-    words = before.split()
-    for count in range(len(words), 2, -1):
-        start = text.casefold().find(" ".join(words[:count]).casefold())
-        if start >= 0:
-            return f"; it says {text[start : start + len(before) + _QUOTED]!r}"
-    return ""
+def _phrase_pattern(text: str) -> str:
+    """Return a pattern for a part of a phrase, where ``…`` stands for text without an amount."""
+    return _GAP.join(re.escape(part.strip()) for part in plain_text(text).split("…"))
+
+
+def _from_phrase(text: str, phrase: str) -> Decimal | str:
+    """Return the amount in the first place that reads like ``phrase``, or the problem.
+
+    With a ``…`` in the phrase every place that fits must give the same amount, so a name that
+    stands in two plans is a problem and not a wrong price.
+    """
+    before, after = (_phrase_pattern(part) for part in phrase.split("{amount}", 1))
+    start = rf"{before}\s*{_MONEY}"
+    fits = re.finditer(rf"(?={start}\s*{after})", text, re.IGNORECASE)
+    amounts = [Decimal(m[1].replace(",", "")) for m in fits]
+    if not amounts:
+        near = re.search(rf"{start}.{{0,{_QUOTED}}}", text, re.IGNORECASE)
+        instead = f"; it says {near[0]!r}" if near else ""
+        return f"the page no longer says {phrase!r}{instead}"
+    if "…" in phrase and len(set(amounts)) > 1:
+        return f"the page has several amounts for {phrase!r}"
+    return amounts[0]
 
 
 def find_price(markdown: str, recipe: PagePrice) -> list[PriceFound] | str:
@@ -308,13 +326,9 @@ def find_price(markdown: str, recipe: PagePrice) -> list[PriceFound] | str:
         One price, or one per row with ``each_row``; otherwise the problem in plain words.
     """
     if recipe.phrase is not None:
-        before, after = plain_text(recipe.phrase.replace("{amount}", "\0")).split("\0")
-        pattern = re.escape(before) + _MONEY + re.escape(after)
         text = plain_text(_section_text(markdown, recipe.section))
-        match = re.search(pattern, text, re.IGNORECASE)
-        if match is None:
-            return f"the page no longer says {recipe.phrase!r}{_says_instead(text, before)}"
-        return [PriceFound(Decimal(match[1].replace(",", "")) / recipe.per)]
+        amount = _from_phrase(text, recipe.phrase)
+        return amount if isinstance(amount, str) else [PriceFound(amount / recipe.per)]
     problem = f"no table under {' > '.join(recipe.section) or 'the page'}"
     for table in page_tables(markdown):
         column = _column(table, recipe.column or "")

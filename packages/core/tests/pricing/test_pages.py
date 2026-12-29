@@ -10,7 +10,14 @@ from support.platform_prices import PAGE_PROVIDERS, catalog, page_fetcher, platf
 
 from stackweight.pricing.errors import FetchError
 from stackweight.pricing.fetchers import PageFetcher
-from stackweight.pricing.pages import PagePrice, PricePage, find_price, page_tables, plain_text
+from stackweight.pricing.pages import (
+    PagePrice,
+    PriceFound,
+    PricePage,
+    find_price,
+    page_tables,
+    plain_text,
+)
 
 PAGE = """
 # Pricing
@@ -73,15 +80,46 @@ def test_a_sentence_price_is_divided_by_what_it_is_for() -> None:
     assert _find(phrase=phrase, section=["Storage"]) == f"the page no longer says {phrase!r}"
 
 
+def test_a_tag_may_hold_another_in_its_attributes() -> None:
+    icon = (
+        """<div type="SVG" style="mask:url('data:image/svg+xml,<svg a=1><path/></svg>')"></div>"""
+    )
+    assert plain_text(f"<p>per month</p>{icon}<p>Yearly</p>") == "per month Yearly"
+    assert plain_text("under <5 ms and it's > 3 for 'x'") == "under <5 ms and it's > 3 for 'x'"
+
+
+PLANS = """<h3>Home</h3><p>All of Acme Business at home.</p><h2>$15</h2><p>per month</p>
+<h3>Teams</h3><p>{slogan}</p><h2>$5</h2><p>per user</p><p>per month</p>{icon}<p>Yearly -15%</p>
+<h3>Business</h3><p>Most Popular</p><p>Everything in Teams.</p><h2>$10</h2><p>per user</p>
+<p>per month</p>{icon}<p>Yearly -15%</p><h3>Enterprise</h3><h3>Custom</h3><p>per user / month</p>
+"""
+
+
+@pytest.mark.parametrize("slogan", ["For teams that retire their VPN.", "Something new."])
+def test_a_plan_is_found_by_its_name_whatever_its_slogan(slogan: str) -> None:
+    icon = (
+        """<div type="SVG" style="mask:url('data:image/svg+xml,<svg a=1><path/></svg>')"></div>"""
+    )
+    page = PLANS.format(slogan=slogan, icon=icon)
+    for plan, usd in (("Teams", 5), ("Business", 10)):
+        phrase = f"{plan} … {{amount}} per user per month … Yearly"
+        assert find_price(page, PagePrice(sku="a", unit="user", phrase=phrase)) == [
+            PriceFound(Decimal(usd))
+        ]
+
+
+def test_a_name_with_two_amounts_gives_no_price() -> None:
+    page = "Pro has it. Basic $5 per user. Pro $9 per user."
+    found = find_price(page, PagePrice(sku="a", unit="user", phrase="Pro … {amount} per user"))
+    assert found == "the page has several amounts for 'Pro … {amount} per user'"
+
+
 def test_a_changed_sentence_is_quoted_as_the_page_has_it() -> None:
-    recipe = PagePrice(
-        sku="a", unit="user", phrase="for growing small teams. {amount} per user Yearly"
+    found = find_price(
+        "<b>Pro</b> <p>$6</p> per seat",
+        PagePrice(sku="a", unit="user", phrase="Pro {amount} per user"),
     )
-    found = find_price("<p>Made for growing small teams.</p><h2>$6</h2><p>per seat</p>", recipe)
-    assert found == (
-        "the page no longer says 'for growing small teams. {amount} per user Yearly'; "
-        "it says 'for growing small teams. $6 per seat'"
-    )
+    assert found == "the page no longer says 'Pro {amount} per user'; it says 'Pro $6 per seat'"
 
 
 @pytest.mark.parametrize(

@@ -4,8 +4,8 @@ name: Published prices
 # reads each page and fails when a price is no longer where the catalogue looks for it, so a
 # page that changed is fixed before costs that need it show as unknown. It stores no prices.
 #
-# It also reads the price lists of AWS and Azure for one region and compares what the catalogue
-# picks from them with the figures in packages/core/tests/realism/cases, which people read from
+# It also reads the price lists of AWS and Azure for one region (two for AWS, since Device Farm is
+# only in us-west-2) and compares what the catalogue picks from them with the figures in packages/core/tests/realism/cases, which people read from
 # the providers' pages. The same lists show which price filters of the catalogue find nothing any
 # more, with the closest names the list has. Google Cloud's list needs an API key, so it is not
 # checked here.
@@ -41,8 +41,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {provider: aws, region: us-east-1}
-          - {provider: azure, region: eastus}
+          - {provider: aws, regions: us-east-1 us-west-2}
+          - {provider: azure, regions: eastus}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -54,14 +54,15 @@ jobs:
       - name: Read the price list and compare it
         env:
           PROVIDER: ${{ matrix.provider }}
-          REGION: ${{ matrix.region }}
+          REGIONS: ${{ matrix.regions }}
         run: |
           args=()
           while IFS= read -r service; do
             args+=(--service "$service")
           done < <(uv run --no-sync python -I tools/ci/release_price_services.py "$PROVIDER")
           test "${#args[@]}" -gt 0
-          uv run --no-sync stackweight prices fetch "$PROVIDER" "${args[@]}" --region "$REGION" \
+          for region in $REGIONS; do args+=(--region "$region"); done
+          uv run --no-sync stackweight prices fetch "$PROVIDER" "${args[@]}" \
             --out "$RUNNER_TEMP/prices.jsonl.gz"
           uv run --no-sync stackweight prices check \
             "packages/core/tests/realism/cases/$PROVIDER.yaml" \

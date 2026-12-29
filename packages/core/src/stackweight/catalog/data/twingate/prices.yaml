@@ -1,8 +1,10 @@
 # Where Twingate publishes its plans: the pricing page itself, read as text. The amounts are for
-# yearly billing, the choice the page opens with. No amount is written here.
+# yearly billing: the page opens with its "Yearly" box ticked, and paying by the month costs more.
+# Each price hangs on the plan's name, because the words between the two change with every campaign.
+# No amount is written here.
 - url: https://www.twingate.com/pricing
   reference: https://www.twingate.com/pricing
   service: Twingate
   prices:
-    - {sku: teams, phrase: "looking to retire their legacy VPN. {amount} per user per month Yearly", unit: user}
-    - {sku: business, phrase: "security controls for growing teams. {amount} per user per month Yearly", unit: user}
+    - {sku: teams, phrase: "Teams … {amount} per user per month … Yearly", unit: user}
+    - {sku: business, phrase: "Business … {amount} per user per month … Yearly", unit: user}
