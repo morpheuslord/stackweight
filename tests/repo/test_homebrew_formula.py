@@ -35,6 +35,12 @@ def test_each_chip_gets_its_own_file_and_checksum(tmp_path: pathlib.Path) -> Non
     assert f'url "{URL}/#{{executable}}"' in result.stdout
 
 
+def test_only_a_pre_release_names_its_version(tmp_path: pathlib.Path) -> None:
+    assert "\n  version " not in run(tmp_path, SUMS).stdout
+    text = run(tmp_path, SUMS, URL + ".dev1").stdout
+    assert f'url "{URL}.dev1/#{{executable}}"\n  version "1.2.0.dev1"\n  sha256' in text
+
+
 def test_no_placeholder_is_left(tmp_path: pathlib.Path) -> None:
     text = run(tmp_path, SUMS).stdout
     assert "{{" not in text

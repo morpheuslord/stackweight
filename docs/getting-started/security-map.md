@@ -1,7 +1,13 @@
 # Look at the running cloud
 
 Everything else in Stackweight works from your code alone. This step is optional and comes after a
-deployment: it looks at what really runs, and lays it over the map from your code. You see
+deployment: it looks at what really runs, and lays it over the map from your code.
+
+!!! note "An early version"
+    It is new in 1.1.0, off until you use it, and has not run on a real account of ours yet: check a problem before you act on it.
+    [What it does not do yet](#what-it-does-not-do-yet) says what is missing.
+
+You see
 
 - what the internet reaches, and which setting closes the rest,
 - where the running cloud differs from the code, such as a port that somebody opened by hand,

@@ -11,9 +11,41 @@ came before it are summed up in its entry.
 
 ### Added
 
+- The [security map](https://morpheuslord.github.io/stackweight/getting-started/security-map/) works out what the internet reaches on
+  Azure and Google Cloud as well. Before a rule goes away, it says who of your own stack comes through it and what needs a rule of
+  its own first. The ways that cloudg says an attacker could take are checked on AWS step by step, and one step that is closed
+  closes the whole way. What the code tells Terraform to leave alone (`ignore_changes`) is no difference.
+- The security map in the web app: a **Security** tab with what to fix first and why, and a **Security** lens on the diagram
+  that marks what is open now. Both are there once a project has the map on, and it is off by default.
+- [Scans of the running cloud in the background](https://morpheuslord.github.io/stackweight/deploy/security-scan/), off by
+  default: the compose profile `security-scan` starts a container with cloudg, Prowler, Checkov and Trivy, the only part that is
+  signed in to your cloud. Starting a scan returns at once, and it can be watched, cancelled and put on a schedule. A project
+  has one scan at a time, an account too, and a restart of the server or the scanner loses nothing. The last good map stays
+  until a new one is complete. `stackweight security --push` sends a map from a terminal, and `stackweight agent scanner` runs
+  the scanner without a container.
+- `stackweight security --logs` and the scanner's setting `SCANNER_LOGS`, both off by default:
+  [GVA](https://github.com/morpheuslord/GPT_Vuln-analyzer) reads flow logs, load balancer logs and CloudTrail of AWS, and the map
+  says who made a change and whether anybody outside used what is open. Only counts are kept, for 30 days.
+
+### Fixed
+
+- `stackweight security` showed a resource as closed when its subnet sends the internet to a gateway in two halves, or when a
+  firewall rule names a prefix list with everybody in it.
+
+## [1.1.0.dev1] - 2026-12-29
+
+A test release of 1.1.0. It is a pre-release: `pip install stackweight` and the images named `latest` stay on 1.0.2, and
+Homebrew starts with 1.1.0.
+
+Brings Stackweight to the Mac with Homebrew, and to a pull request in one step. Counts work that is always there as
+it is, and says in one line what is wrong with a file. An upgrade from 1.0.2 needs nothing but the new version. See
+[From 1.0.2 to 1.1.0](https://morpheuslord.github.io/stackweight/deploy/backups-and-upgrades/#from-102-to-110).
+
+### Added
+
 - macOS executables in every release, for Apple silicon and for Intel. They need no Python and are signed like the
   others. See [Get the command](https://morpheuslord.github.io/stackweight/getting-started/agent/#get-the-command).
-- `brew install morpheuslord/tap/stackweight` on a Mac, with tab completion for bash, zsh and fish.
+- `brew install morpheuslord/stackweight-tap/stackweight` on a Mac, with tab completion for bash, zsh and fish.
 - A [GitHub Action and a GitLab template](https://morpheuslord.github.io/stackweight/getting-started/pull-requests/): one step
   or one `include` comments on every pull request, holds it to your limits, and records the scan after the merge. Both run
   the new command `stackweight ci`, which finds out by itself what the build is for.
@@ -21,26 +53,15 @@ came before it are summed up in its entry.
   `owner`, `env=prod|staging`, or `backup=daily for aws_db_*` for some types. It works for every format, counts the default
   tags of a provider, takes labels on Google Cloud and Kubernetes, and needs no server and no prices. The comment names each
   resource with its file and line.
-- [`stackweight security`](https://morpheuslord.github.io/stackweight/getting-started/security-map/), an optional step after a
-  deployment: [cloudg](https://github.com/morpheuslord/cloudg) reads your account, and the command shows what runs over your
-  code. It works out on AWS, Azure and Google Cloud whether the internet really reaches a resource (address, route, network
-  rules, firewall and listener all have to be open), says which of them closes it, and lists where the running cloud differs
-  from the code. What cloudg reports and these facts do not bear out is listed apart, with the reason. What was not read is
-  shown as not known, never as closed. Everything that comes from one change is one problem, with what to do about it: fix
-  now, fix soon, look at it, or fine. Before a rule goes away, the map says who of your own stack comes through it, and what
-  needs a rule of its own first. The ways that cloudg says an attacker could take are checked on AWS step by step, and one
-  step that is closed closes the whole way. With `--logs`, [GVA](https://github.com/morpheuslord/GPT_Vuln-analyzer) reads flow logs,
-  load balancer logs and CloudTrail, and the map says who made a change and whether anybody outside used what is open; only
-  counts are kept. With a Terraform state it also says whether the cloud was changed by hand or the code is not
-  applied yet.
-- [Scans of the running cloud in the background](https://morpheuslord.github.io/stackweight/deploy/security-scan/), off by
-  default: the compose profile `security-scan` starts a container with cloudg, Prowler, Checkov and Trivy, the only part that is
-  signed in to your cloud. Starting a scan returns at once, and it can be watched, cancelled and put on a schedule. A project
-  has one scan at a time, an account too, and a restart of the server or the scanner loses nothing. The last good map stays
-  until a new one is complete. `stackweight security --push` sends a map from a terminal, and `stackweight agent scanner` runs
-  the scanner without a container.
-- The security map in the web app: a **Security** tab with what to fix first and why, and a **Security** lens on the diagram
-  that marks what is open now. Both are there once a project has the map on.
+- An early version of [`stackweight security`](https://morpheuslord.github.io/stackweight/getting-started/security-map/), for
+  AWS and on the command line only. It is an optional step after a deployment, and nothing else in Stackweight uses it or
+  needs access to an account: [cloudg](https://github.com/morpheuslord/cloudg) reads your account, and the command shows what runs over your
+  code. It works out on AWS whether the internet really reaches a resource (address, route, network rules, firewall and
+  listener all have to be open), says which of them closes it, and lists where the running cloud differs from the code. What
+  cloudg reports and these facts do not bear out is listed apart, with the reason. What was not read is shown as not known,
+  never as closed. Everything that comes from one change is one problem, with what to do about it: fix now, fix soon, look
+  at it, or fine. With a Terraform state it also says whether the cloud was changed by hand or the code is not applied yet.
+  Azure and Google Cloud have the differences; who reaches what is not worked out there yet.
 
 ### Fixed
 
@@ -66,7 +87,7 @@ came before it are summed up in its entry.
 - A file with values (`--var-file`) goes only to the code that it is for, in every format: a parameter file for
   Azure is no longer a mistake to Terraform, nor a Helm values file one to CloudFormation. One that is for nothing
   in the project is named in a warning, and so is one that no reader can read, once and with what was expected.
-  `stackweight parse` prints these warnings.
+  `stackweight parse`, `scan` and `push` print these warnings.
 - An error that a command did not expect ends in one line that says what was being read, not in a page of
   traceback. `stackweight --traceback` or `STACKWEIGHT_TRACEBACK=1` shows the traceback for a bug report.
 - Objects or lists nested thousands deep in a variable file, or in Terraform's list of modules, stopped a scan.
@@ -77,6 +98,8 @@ came before it are summed up in its entry.
   it was taken to grow with the users. An action whose rate has no count driver in it now stays as it is, as it
   already did in the saturation scale. One with a `steady` shape of its own in the load profile is no busier at the
   peak either, and asks for no more pods or nodes in a cluster then. See [Work that is always there](https://morpheuslord.github.io/stackweight/definitions/#work-that-is-always-there).
+- The line with the version under the sign-in form started in the middle of the page. It is centred now, and a long
+  version no longer makes the page scroll sideways on a phone.
 
 ## [1.0.2] - 2026-12-28
 

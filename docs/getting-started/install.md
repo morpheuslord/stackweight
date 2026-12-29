@@ -9,7 +9,7 @@ line and tries it on a sample stack, which takes a few minutes and works offline
 ### With Homebrew, on a Mac
 
 ```sh
-brew install morpheuslord/tap/stackweight
+brew install morpheuslord/stackweight-tap/stackweight
 stackweight --version
 ```
 
@@ -17,7 +17,7 @@ It works on Apple silicon and on Intel, needs no Python and sets up [tab complet
 Give the whole name, as above, the first time: Homebrew trusts a formula from outside its own list only when
 you name it in full. After that, `brew upgrade stackweight` upgrades it and `brew uninstall stackweight` removes it.
 
-This works from the first release after 1.0.2. With 1.0.2 and older, use `pip` on a Mac too.
+Homebrew starts with 1.1.0. For an older version, use `pip` on a Mac too.
 
 ### With pip
 
