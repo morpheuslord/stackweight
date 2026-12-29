@@ -1,3 +1,8 @@
+# git config core.hooksPath .githooks runs these; so does pre-commit install, which refuses while
+# core.hooksPath is set. Use one of the two.
+default_install_hook_types: [pre-commit, commit-msg, pre-push]
+default_stages: [pre-commit]
+
 repos:
   - repo: https://github.com/pre-commit/pre-commit-hooks
     rev: v6.0.0
@@ -18,11 +23,26 @@ repos:
         args: [--fix]
       - id: ruff-format
   - repo: https://github.com/gitleaks/gitleaks
+    # The version that CI runs. Change it in .github/workflows/ci.yml and .githooks/scan-secrets too.
     rev: v8.30.1
     hooks:
       - id: gitleaks
+        name: secrets in what is committed
+        entry: .githooks/scan-secrets staged
+        always_run: true
+      - id: gitleaks
+        alias: gitleaks-pushed
+        name: secrets in what is pushed
+        entry: .githooks/scan-secrets pushed
+        stages: [pre-push]
+        always_run: true
   - repo: local
     hooks:
+      - id: commit-msg
+        name: commit message
+        entry: .githooks/commit-msg
+        language: script
+        stages: [commit-msg]
       - id: pylint
         name: pylint
         entry: uv run --isolated --only-group pylint pylint --score=n

@@ -1,0 +1,9 @@
+#!/bin/sh
+# The checks of .pre-commit-config.yaml, or at least the scan for secrets where pre-commit is not there.
+here=$(cd "$(dirname "$0")" && pwd)
+if command -v uv > /dev/null 2>&1; then
+    exec uv run --frozen pre-commit hook-impl --config=.pre-commit-config.yaml \
+        --hook-type=pre-commit --hook-dir="$here" -- "$@"
+fi
+echo "pre-commit: uv is not here, so only the scan for secrets runs" >&2
+exec "$here/scan-secrets" staged

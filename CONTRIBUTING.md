@@ -7,6 +7,10 @@ environment, the rules every change follows, and how changes get merged.
 
 - Report bugs and request features through GitHub issues. Include the Stackweight version,
   what you ran, what you expected and what happened.
+- Report a price that is wrong or missing with the
+  [form for it](https://github.com/morpheuslord/stackweight/issues/new?template=wrong_price.yml). A program checks it within
+  minutes. To bring the fix as well, see [how to fix a price](https://morpheuslord.github.io/stackweight/catalog/fix-a-price/).
+- Compare Stackweight with [your own bill](https://morpheuslord.github.io/stackweight/benchmarks/take-part/).
 - Add catalog content: cost models, provider defaults, hidden-cost rules and benchmark entries.
   See `docs/catalog/CONTRIBUTING-CATALOG.md`. Every entry needs a source URL.
 - Fix bugs or build features. For anything larger than a small fix, open an issue first so
@@ -22,9 +26,12 @@ You need Python 3.12 or newer, [uv](https://docs.astral.sh/uv/), Node.js 24 (22.
 git clone https://github.com/morpheuslord/stackweight
 cd stackweight
 uv sync
-git config core.hooksPath .githooks      # enables the commit message check
-uv run pre-commit install                # ruff, pylint, mypy, gitleaks, file checks
+git config core.hooksPath .githooks      # checks every commit and push, see below
 ```
+
+The hooks run ruff, Pylint, mypy, file checks and the commit message check on a commit, and scan for secrets on a commit and
+again on a push, with the Gitleaks that CI uses. `uv run pre-commit install` in place of the second command sets up the
+same checks; it refuses while `core.hooksPath` is set.
 
 Run the checks:
 
@@ -124,7 +131,10 @@ Documentation: `NO_MKDOCS_2_WARNING=1 uv run --group docs mkdocs build --strict`
 - Parameterised SQL only.
 - New dependencies need a reason in the commit message, an active maintenance history and a
   licence compatible with Apache 2.0. Run `pip-audit` (Python) or `pnpm audit` (web) first.
-- Never commit secrets, real keys or real customer stacks. Gitleaks runs in pre-commit and CI.
+- Never commit secrets, real keys or real customer stacks. Gitleaks runs on every commit, every push and in CI.
+- A test that needs a password, key or token builds it when it runs: `made_up("swk_")` from
+  `packages/core/tests/support/made_up.py`. Text that only looks like a secret stops the scan like a real one, and
+  `gitleaks:allow` or a line in `.gitleaksignore` hides the next real one in that place.
 
 ### Writing
 

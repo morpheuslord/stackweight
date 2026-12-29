@@ -9,6 +9,7 @@ from pathlib import Path
 import httpx
 import pytest
 import respx
+from support.made_up import made_up
 from typer.testing import CliRunner
 
 from stackweight.cli import agent_client, agent_config
@@ -34,8 +35,8 @@ FIX = Path(__file__).parents[1] / "fixtures" / "stacks" / "terraform"
 URL = "https://sw.example.test"
 PROJECT = "0193f5a2-7c4e-7a10-8000-000000000001"
 SCAN = "0193f5a2-7c4e-7a10-8000-0000000000aa"
-KEY = "swk_abc123_EXAMPLEEXAMPLEEXAMPLE"  # gitleaks:allow - made-up test token
-KEY_2 = "swk_abc123_KEYRINGKEYRINGKEYRING"  # gitleaks:allow - made-up test token
+KEY = made_up("swk_abc123_")
+KEY_2 = made_up("swk_abc123_", "keyring")
 SUBMIT = f"{URL}/api/v1/projects/{PROJECT}/scans/agent"
 WHOAMI = f"{URL}/api/v1/agent/whoami"
 MARKER = "zq7SECRETMARKERx91"
