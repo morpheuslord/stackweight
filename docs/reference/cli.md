@@ -367,7 +367,7 @@ library's capacities, then the stack is priced with the usage the load produced.
 | `PATH` | yes | A stack directory, a `.zip` archive, or a `ParsedStack` JSON file written by `stackweight parse` |
 | `--prices FILE` | yes | Price snapshot file. Repeat for several providers |
 | `--definitions FILE` | yes | Load definition file: drivers, actions and relations in YAML |
-| `--scenario FILE` | no | YAML or JSON scenario with `name`, `overrides`, `toggles`, `added_resources`, `attribute_fills`, `variable_fills`, `load_inputs` and `pricing`. Without it the baseline (no changes) is evaluated; a file with no `name` is called `scenario` |
+| `--scenario FILE` | no | YAML or JSON scenario with `name`, `overrides`, `toggles`, `added_resources`, `attribute_fills`, `variable_fills`, `usage`, `load_inputs` and `pricing`. Without it the baseline (no changes) is evaluated; a file with no `name` is called `scenario` |
 | `--usage FILE` | no | Usage figures as for `estimate`. Each figure replaces the load's figure for the same address and key, at every sweep scale |
 | `--adjustments FILE` | no | Pricing adjustments as for `estimate`. Replaces the scenario's `pricing` |
 | `--benchmarks DIR` | no | Your own benchmarks: every `*.yaml` file under `DIR`. What you measured (`user_measured`, as `stackweight benchmarks import` writes it) goes before the shipped library, as in a project on a server. Any other entries replace the library |

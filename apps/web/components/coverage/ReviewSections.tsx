@@ -181,7 +181,7 @@ function Figure({
             <p className="mt-0.5 max-w-[72ch] text-caption text-ink-3">
               {row.reason}.{" "}
               {row.reference ? (
-                <a href={row.reference} target="_blank" rel="noreferrer">
+                <a href={row.reference} target="_blank" rel="noreferrer" className="underline">
                   What is counted
                 </a>
               ) : null}
@@ -191,7 +191,12 @@ function Figure({
         {canFill ? (
           <div className="w-[240px] max-w-full">
             <FigureInput
-              name={one ? "Your figure" : "Your figure for each of them"}
+              name={
+                <>
+                  {one ? "Your figure" : "Your figure for each of them"}
+                  <span className="sr-only">: {figureName(row.key)}</span>
+                </>
+              }
               figureKey={row.key}
               field={figureField(row.key)}
               worked={same}
@@ -277,7 +282,7 @@ function OpenValue({
       {item.fill && canFill ? (
         <div className="w-[240px] max-w-full">
           <FillField
-            item={{ ...item, fill: { ...item.fill, label: "Value" } }}
+            item={{ ...item, fill: { ...item.fill, label: `Value of ${item.fill.label}` } }}
             value={value}
             onChange={(v) => {
               onChange(item.id, v);

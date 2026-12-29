@@ -189,8 +189,15 @@ export function review(items: UnknownItem[], estimate: Estimate | undefined): Re
   const leftOut = estimate?.coverage.left_out ?? [];
   const unpriced = estimate?.unpriced_notes ?? [];
   const figures = figureRows(estimate?.line_items ?? [], unpriced);
-  const gaps = gapRows(leftOut, unpriced);
   const values = items.filter((i) => i.group === "variable" || i.group === "attribute");
+  // A charge that waits for one of the open values is told there.
+  const waiting = new Set(
+    estimate ? values.filter((v) => blocksPrice(v, estimate)).flatMap((v) => v.readers) : [],
+  );
+  const gaps = gapRows(
+    leftOut,
+    unpriced.filter((n) => n.code !== "value_unknown" || !waiting.has(n.address)),
+  );
   if (estimate) {
     const rank = (i: UnknownItem) => (blocksPrice(i, estimate) ? 0 : i.read_by === "price" ? 1 : 2);
     values.sort((a, b) => rank(a) - rank(b) || b.readers.length - a.readers.length);

@@ -150,7 +150,9 @@ def review(stack: ParsedStack, catalog: Catalog) -> list[ReviewedUnknown]:
         )
         for name, r in variables.items()
     ]
-    unique = {(u.address, u.attribute, u.variable, u.reason): u for u in [*told, *attributes]}
+    unique: dict[tuple[str | None, ...], ReviewedUnknown] = {}
+    for one in [*told, *attributes]:
+        unique.setdefault((one.address, one.attribute, one.variable, one.reason), one)
     return list(unique.values())
 
 

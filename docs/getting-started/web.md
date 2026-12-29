@@ -49,7 +49,7 @@ If every price reads "Unknown", the server has no prices yet. An administrator s
 | [Agent](agent.md) | `/{org}/p/{project}/agent`, a button on the history | The commands for the terminal, the files for a build, agent keys, what is sent and the ways to sign in. |
 | [Alerts](alerts.md) | `/{org}/p/{project}/alerts` | What to watch, who hears of it, and what was sent. |
 | [Benchmarks](#benchmarks) | `/{org}/p/{project}/benchmarks` | The capacity figures, and your own test results. |
-| [Coverage](#coverage) | `/{org}/p/{project}/coverage` | What has no price and why, and fields to fill the gaps. |
+| [Coverage](#coverage) | `/{org}/p/{project}/coverage` | What the price rests on, what it leaves out, and fields to give your own figures. |
 | [Access](#access-and-agent-keys) | `/{org}/p/{project}/access` | Who can use the project, and its agent keys. |
 | [Project settings](#project-settings) | `/{org}/p/{project}/settings` | Regions, discounts, commitments, credits, uploads. |
 | [Organisation](#the-organisation) | `/{org}/members`, `teams`, `invitations`, `audit`, `settings` | People, teams, invitations, the audit log and the rules. |
@@ -393,17 +393,27 @@ counted as $0: it is named and left out of the total. There are two ways to it. 
 of a project shows the latest scan's baseline. The coverage figure in the bar of the scan workspace
 opens the same list for the scenario you have open.
 
-- **Why some items have no price** gives each reason in a sentence with the resources it
-  concerns: a usage figure is missing, a variable has no value, the provider lists no price in that
-  region, or Stackweight does not price this kind of resource.
-- **Variables without a value**, **Usage not provided** and **Assumptions** have a field where a value
-  can be typed in, or say what to change in the stack. A folder whose name sounds like a test system
-  is pointed out here too, so that you can [mark it as a copy](history.md#test-and-staging-copies).
+Each thing is listed once, the most important first:
+
+- **Usage figures** has one row for each figure that a price needs, such as requests or stored data. A
+  figure that nobody gave is worked out from the stack and its load, and the row says how, with the
+  lowest and highest to expect and what it adds to the bill. Type your own to use it for every resource
+  in the row, or open **One by one** to give a resource its own. Rows without a price come first, then
+  the dearest.
+- **Values the code leaves open** has the variables and settings that a price or a limit depends on.
+  **Blocks a price** marks one that keeps a charge out of the total. The others are priced with what is
+  known, or set a limit.
+- **Not priced** names what the total leaves out, once for each reason, with where it is in the code.
+- **Notes from reading the code** and **Other values the code leaves open** are closed. The second holds
+  names, tags, policies and settings of the application. No price and no limit depends on them, so
+  they are not in the number of items to review. A secret is never asked for. A folder whose name
+  sounds like a test system is among the notes, so that you can
+  [mark it as a copy](history.md#test-and-staging-copies).
 - **If you apply** shows what your values do to the price before you save anything.
 
 **Apply fills** on the Coverage tab saves them as a new scenario; pick it in the scan to see its
-figures. In the workspace they go into your draft. The scan itself stays as it was read. A missing
-usage figure (requests, bytes stored) is better given in the
+figures. In the workspace they go into your draft. The scan itself stays as it was read. A usage
+figure that you know for sure is better given in the
 [load definition](../definitions.md#usage-figures), where every later scan uses it too.
 
 ## The load definition

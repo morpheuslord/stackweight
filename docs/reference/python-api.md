@@ -416,7 +416,7 @@ from stackweight.scenario.compare import compare
 ```
 
 A `Scenario` holds attribute `overrides`, `toggles`, `added_resources` (addresses get the
-`added.` prefix), `attribute_fills`, `variable_fills`, `load_inputs` and `pricing`. A
+`added.` prefix), `attribute_fills`, `variable_fills`, `usage`, `load_inputs` and `pricing`. A
 `count` fill on a placeholder such as `aws_instance.api[*]` creates `[0]` to `[n-1]`; a
 `count` override on a group's base address resizes it; `placement.region` and
 `placement.zone` move a resource. Every value a scenario sets has the source `override`.

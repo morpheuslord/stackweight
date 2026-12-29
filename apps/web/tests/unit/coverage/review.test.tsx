@@ -67,6 +67,7 @@ const estimate: Estimate = {
     note("aws_new_thing.a"),
     note("aws_new_thing.b"),
     note("aws_known_missing.c"),
+    note("aws_instance.api", { code: "value_unknown", message: "It has no value in the code." }),
     note("aws_s3_bucket.b", { code: "usage_not_set", usage_keys: ["stored_bytes"] }),
   ],
   coverage: {
@@ -129,7 +130,7 @@ describe("review", () => {
     const closed = screen.getByText("Other values the code leaves open (1)").closest("details");
     expect(closed).not.toHaveAttribute("open");
     const figures = screen.getByRole("region", { name: "Usage figures" });
-    expect(within(figures).getByLabelText("Your figure for each of them")).toBeInTheDocument();
+    expect(within(figures).getByLabelText(/^Your figure for each of them/)).toBeInTheDocument();
     expect(within(figures).getByTitle("module.x.aws_sns_topic.b[0]")).toBeInTheDocument();
   });
 });

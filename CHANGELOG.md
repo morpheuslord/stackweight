@@ -24,6 +24,14 @@ came before it are summed up in its entry.
   Tailscale or a Cloudflare tunnel, to which resources, and what runs the connector. See
   [Private access](https://morpheuslord.github.io/stackweight/getting-started/private-access/).
 
+- A scenario takes monthly usage figures in `usage`, by address and usage key. The Coverage page and drawer give them for all
+  resources at once or one by one.
+
+### Changed
+
+- The Coverage page lists each thing once and only what a price or a limit depends on: usage figures first, by what they add to
+  the bill, then values the code leaves open, then what has no price. Names, tags, policies and secrets are not asked for.
+
 ### Fixed
 
 - The JSON of `data.aws_iam_policy_document` is worked out from the code in place of "requires live lookup". Only what a

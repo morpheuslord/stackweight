@@ -2,13 +2,18 @@
 
 from __future__ import annotations
 
+from decimal import Decimal
 from pathlib import Path
 
 import pytest
+from support.platform_prices import catalog, price_source
 
+from stackweight.benchmarks.source import LibraryBenchmarks
 from stackweight.catalog.loader import Catalog
 from stackweight.parsers.base import ParseOptions
 from stackweight.parsers.registry import parse_stack
+from stackweight.scenario.evaluator import Evaluator
+from stackweight.scenario.model import Scenario
 from stackweight.scenario.review import ReviewedUnknown, review
 
 TERRAFORM = """
@@ -110,3 +115,16 @@ def test_parameters_of_a_template(tmp_path: Path) -> None:
 def test_each_value_is_told_once(terraform: list[ReviewedUnknown]) -> None:
     keys = [(u.address, u.attribute, u.variable) for u in terraform]
     assert len(keys) == len(set(keys))
+
+
+def test_a_scenario_brings_its_own_usage_figures(tmp_path: Path) -> None:
+    scenario = Scenario(name="s", usage={"twingate_account.plan": {"access_users": 12}})
+    assert "usage" not in Scenario(name="s").model_dump(mode="json")  # hashes stay as they were
+    (tmp_path / "main.tf").write_text(
+        'resource "twingate_remote_network" "a" { name = "a" }', encoding="utf-8"
+    )
+    evaluator = Evaluator(catalog(), price_source(tmp_path), LibraryBenchmarks([]))
+    stack = parse_stack(tmp_path, ParseOptions())
+    found = evaluator.evaluate(stack, scenario, None, with_sweep=False)
+    assert found.estimate.totals.total_usd == Decimal(60)  # 12 people on Teams
+    assert found.estimate.worked_out is None

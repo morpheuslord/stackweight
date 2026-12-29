@@ -735,7 +735,8 @@ curl -sS -H "Authorization: Bearer $KEY" -H 'Content-Type: application/json' \
 
 **What a scenario holds.** All of it is optional: `overrides` (`{address: {attribute: value}}`), `toggles`
 (`{address: false}` switches a resource off), `added_resources`, `attribute_fills` and `variable_fills`
-(values for what the parser could not know), `load_inputs` (`driver_values`, `peak_factor`,
+(values for what the parser could not know), `usage` (monthly usage figures,
+`{address: {usage key: figure}}`), `load_inputs` (`driver_values`, `peak_factor`,
 `load_profile` and others), `pricing` and `definition_set_version_id`. To try a bigger machine for one request:
 `{"overrides": {"aws_instance.api": {"instance_type": "m6i.xlarge"}}}`.
 

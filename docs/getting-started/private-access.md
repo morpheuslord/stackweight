@@ -92,7 +92,7 @@ Twingate's prices are those of yearly billing, which its pricing page shows firs
 month costs more. The largest plans have no public price, so they stay without one.
 
 How many people there are comes from `twingate_user`, the members of the groups, or the people named in
-the tailnet's policy. Say it yourself with `access_users` in a
+the tailnet's policy. When the code names nobody, a small team of five is assumed, with a range. Say it yourself with `access_users` in a
 [usage file](estimate.md#usage-figures), and Tailscale's tagged devices with `tagged_devices`:
 
 ```yaml

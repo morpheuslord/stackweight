@@ -950,6 +950,7 @@ A scenario can have these fields. All are optional:
 | `added_resources` | New resources, in the form they have in [a parsed stack](../reference/parsed-stack.md). Their addresses get `added.` in front |
 | `attribute_fills` | Values for attributes the code leaves unknown, by address |
 | `variable_fills` | Values for variables, used wherever an attribute, or the region of a provider, is exactly that variable |
+| `usage` | Monthly usage figures by address and usage key. They win over the load's and over worked-out ones |
 | `load_inputs` | `driver_values`, `peak_factor`, `scale` (multiplies every count driver), `time_profile`, `load_profile`, `viewers` and `month` |
 | `pricing` | Discounts, commitments and the rest of the [adjustments](estimate.md#adjustments). `--adjustments FILE` replaces it |
 
