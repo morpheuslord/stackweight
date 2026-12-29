@@ -299,19 +299,22 @@ def _phrase_pattern(text: str) -> str:
 def _from_phrase(text: str, phrase: str) -> Decimal | str:
     """Return the amount in the first place that reads like ``phrase``, or the problem.
 
-    With a ``…`` in the phrase every place that fits must give the same amount, so a name that
-    stands in two plans is a problem and not a wrong price.
+    With a ``…`` in the phrase letter case counts, so ``Teams`` is the plan and not any teams, and
+    every place that fits must give the same amount: a name that stands in two plans is a problem
+    and not a wrong price.
     """
     before, after = (_phrase_pattern(part) for part in phrase.split("{amount}", 1))
     start = rf"{before}\s*{_MONEY}"
-    fits = re.finditer(rf"(?={start}\s*{after})", text, re.IGNORECASE)
+    case = re.NOFLAG if "…" in phrase else re.IGNORECASE
+    fits = list(re.finditer(rf"(?={start}\s*{after})", text, case))
     amounts = [Decimal(m[1].replace(",", "")) for m in fits]
     if not amounts:
-        near = re.search(rf"{start}.{{0,{_QUOTED}}}", text, re.IGNORECASE)
+        near = re.search(rf"{start}.{{0,{_QUOTED}}}", text, case)
         instead = f"; it says {near[0]!r}" if near else ""
         return f"the page no longer says {phrase!r}{instead}"
     if "…" in phrase and len(set(amounts)) > 1:
-        return f"the page has several amounts for {phrase!r}"
+        places = ", ".join(repr(text[m.start() : m.end(1)]) for m in fits)
+        return f"the page has several amounts for {phrase!r}: {places}"
     return amounts[0]
 
 

@@ -77,7 +77,7 @@ def test_a_sentence_price_is_divided_by_what_it_is_for() -> None:
     phrase = "then {amount} per billion requests"
     assert _find(phrase=phrase, per=1_000_000_000) == [("0.0000012505", None)]
     assert _find(phrase=phrase, section=["Requests"], per=1) == [("1250.50", None)]
-    assert _find(phrase=phrase, section=["Storage"]) == f"the page no longer says {phrase!r}"
+    assert _find(phrase=phrase, section=["Machines"]) == f"the page no longer says {phrase!r}"
 
 
 def test_a_tag_may_hold_another_in_its_attributes() -> None:
@@ -90,7 +90,7 @@ def test_a_tag_may_hold_another_in_its_attributes() -> None:
 
 PLANS = """<h3>Home</h3><p>All of Acme Business at home.</p><h2>$15</h2><p>per month</p>
 <h3>Teams</h3><p>{slogan}</p><h2>$5</h2><p>per user</p><p>per month</p>{icon}<p>Yearly -15%</p>
-<h3>Business</h3><p>Most Popular</p><p>Everything in Teams.</p><h2>$10</h2><p>per user</p>
+<h3>Business</h3><p>Most Popular</p><p>For growing teams.</p><h2>$10</h2><p>per user</p>
 <p>per month</p>{icon}<p>Yearly -15%</p><h3>Enterprise</h3><h3>Custom</h3><p>per user / month</p>
 """
 
@@ -111,7 +111,10 @@ def test_a_plan_is_found_by_its_name_whatever_its_slogan(slogan: str) -> None:
 def test_a_name_with_two_amounts_gives_no_price() -> None:
     page = "Pro has it. Basic $5 per user. Pro $9 per user."
     found = find_price(page, PagePrice(sku="a", unit="user", phrase="Pro … {amount} per user"))
-    assert found == "the page has several amounts for 'Pro … {amount} per user'"
+    assert found == (
+        "the page has several amounts for 'Pro … {amount} per user': "
+        "'Pro has it. Basic $5', 'Pro $9'"
+    )
 
 
 def test_a_changed_sentence_is_quoted_as_the_page_has_it() -> None:
