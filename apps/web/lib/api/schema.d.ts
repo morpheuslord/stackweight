@@ -5374,6 +5374,8 @@ export interface components {
          *         origin: Where the difference comes from, when a Terraform state tells: ``by_hand`` (the
          *             cloud changed after the code was applied), ``not_applied`` (the code changed since), or
          *             ``both``.
+         *         by: Who made the change, when a log says.
+         *         at: When they made it.
          */
         Difference: {
             /**
@@ -5406,6 +5408,10 @@ export interface components {
             /** Source */
             source?: string | null;
             origin?: components["schemas"]["DriftOrigin"] | null;
+            /** By */
+            by?: string | null;
+            /** At */
+            at?: string | null;
         };
         /**
          * Dimension
@@ -7627,7 +7633,8 @@ export interface components {
          * @description A way that an attacker could take, over the resources of the code.
          *
          *     Attributes:
-         *         verdict: Whether its start holds against what was read.
+         *         verdict: Whether it holds against what was read, step by step. It is as sure as its
+         *             weakest step.
          *         why: Why it was refuted or is not settled.
          */
         MapPath: {
@@ -9429,6 +9436,7 @@ export interface components {
          *         findings: How many findings it has of each severity.
          *         differs: Whether it differs from the code.
          *         on_path: Whether it is on a way that an attacker could take.
+         *         used: What the logs say about connections from the internet to it.
          */
         Running: {
             /** Address */
@@ -9491,6 +9499,8 @@ export interface components {
              * @default false
              */
             on_path: boolean;
+            /** Used */
+            used?: string | null;
         };
         /** @enum {string} */
         SaturationMethod: "linear" | "bisection";

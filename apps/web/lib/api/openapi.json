@@ -19181,6 +19181,29 @@
                 "type": "null"
               }
             ]
+          },
+          "by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "By"
+          },
+          "at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "At"
           }
         },
         "additionalProperties": false,
@@ -19191,7 +19214,7 @@
           "message"
         ],
         "title": "Difference",
-        "description": "One way in which the running cloud differs from the code.\n\nAttributes:\n    kind: ``exposed`` (the internet reaches it, and the code says that it cannot), ``opened``\n        (a firewall lets in something that the code does not), ``closed`` (the code lets in\n        something that the firewall does not), ``missing``, ``not_in_code`` or ``changed`` (a\n        setting has another value).\n    severity: How much it matters.\n    address: The resource of the code; ``None`` for something that is not in the code.\n    id: The running resource.\n    name: What people call the running resource.\n    message: What differs, in a sentence.\n    setting: The setting, for ``changed``.\n    in_code: Its value in the code.\n    running: Its value in the running cloud.\n    affects: Resources of the code behind a firewall that was opened.\n    ports: The ports that were opened or closed.\n    source: Who a rule lets in, as an address range or a name.\n    origin: Where the difference comes from, when a Terraform state tells: ``by_hand`` (the\n        cloud changed after the code was applied), ``not_applied`` (the code changed since), or\n        ``both``."
+        "description": "One way in which the running cloud differs from the code.\n\nAttributes:\n    kind: ``exposed`` (the internet reaches it, and the code says that it cannot), ``opened``\n        (a firewall lets in something that the code does not), ``closed`` (the code lets in\n        something that the firewall does not), ``missing``, ``not_in_code`` or ``changed`` (a\n        setting has another value).\n    severity: How much it matters.\n    address: The resource of the code; ``None`` for something that is not in the code.\n    id: The running resource.\n    name: What people call the running resource.\n    message: What differs, in a sentence.\n    setting: The setting, for ``changed``.\n    in_code: Its value in the code.\n    running: Its value in the running cloud.\n    affects: Resources of the code behind a firewall that was opened.\n    ports: The ports that were opened or closed.\n    source: Who a rule lets in, as an address range or a name.\n    origin: Where the difference comes from, when a Terraform state tells: ``by_hand`` (the\n        cloud changed after the code was applied), ``not_applied`` (the code changed since), or\n        ``both``.\n    by: Who made the change, when a log says.\n    at: When they made it."
       },
       "Dimension": {
         "type": "string",
@@ -24149,7 +24172,7 @@
           "steps"
         ],
         "title": "MapPath",
-        "description": "A way that an attacker could take, over the resources of the code.\n\nAttributes:\n    verdict: Whether its start holds against what was read.\n    why: Why it was refuted or is not settled."
+        "description": "A way that an attacker could take, over the resources of the code.\n\nAttributes:\n    verdict: Whether it holds against what was read, step by step. It is as sure as its\n        weakest step.\n    why: Why it was refuted or is not settled."
       },
       "MapStep": {
         "properties": {
@@ -28029,6 +28052,17 @@
             "type": "boolean",
             "title": "On Path",
             "default": false
+          },
+          "used": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Used"
           }
         },
         "additionalProperties": false,
@@ -28038,7 +28072,7 @@
           "state"
         ],
         "title": "Running",
-        "description": "What runs for one resource of the code.\n\nAttributes:\n    address: The resource of the code.\n    state: ``running``; ``missing`` when cloudg looked where it should be and it is not there;\n        ``unsure`` when nothing says which running resource it is, or cloudg did not look.\n    why: Why it is unsure, in words.\n    id: The running resource.\n    name: What people call it.\n    found_by: How the two were matched: by the Terraform ``state``, by the CloudFormation\n        ``stack``, by ``name``, or by ``links`` to resources that were matched already.\n    internet: Whether the internet can reach it now, straight.\n    ports: The ports that are open to the internet, such as ``22, 443``.\n    because: Why the answer is what it is, in a sentence.\n    gates: What was looked at for the answer, in the order that traffic passes it.\n    through: The load balancers that the internet reaches it through, by their address in the\n        code or their name.\n    disputed: What another tool says that this answer contradicts.\n    code_level: The widest origin that the code lets in; ``None`` when the code does not say.\n    lets_in: What its firewalls let in now.\n    findings: How many findings it has of each severity.\n    differs: Whether it differs from the code.\n    on_path: Whether it is on a way that an attacker could take."
+        "description": "What runs for one resource of the code.\n\nAttributes:\n    address: The resource of the code.\n    state: ``running``; ``missing`` when cloudg looked where it should be and it is not there;\n        ``unsure`` when nothing says which running resource it is, or cloudg did not look.\n    why: Why it is unsure, in words.\n    id: The running resource.\n    name: What people call it.\n    found_by: How the two were matched: by the Terraform ``state``, by the CloudFormation\n        ``stack``, by ``name``, or by ``links`` to resources that were matched already.\n    internet: Whether the internet can reach it now, straight.\n    ports: The ports that are open to the internet, such as ``22, 443``.\n    because: Why the answer is what it is, in a sentence.\n    gates: What was looked at for the answer, in the order that traffic passes it.\n    through: The load balancers that the internet reaches it through, by their address in the\n        code or their name.\n    disputed: What another tool says that this answer contradicts.\n    code_level: The widest origin that the code lets in; ``None`` when the code does not say.\n    lets_in: What its firewalls let in now.\n    findings: How many findings it has of each severity.\n    differs: Whether it differs from the code.\n    on_path: Whether it is on a way that an attacker could take.\n    used: What the logs say about connections from the internet to it."
       },
       "SaturationMethod": {
         "type": "string",
