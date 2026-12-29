@@ -51,6 +51,16 @@ _SHOWN: Final = frozenset({"requests"})
 """Metrics whose total the load gives."""
 
 
+type SteadyUsage = Mapping[str, Mapping[str, float]]
+"""By address and usage key, what of the usage is the same at the peak and at night."""
+
+
+def scaled(value: float, scale: float, steady: float = 0.0) -> float:
+    """Return a figure at ``scale`` times the load, of which ``steady`` stays as it is."""
+    kept = min(steady, value)
+    return (value - kept) * scale + kept
+
+
 @dataclass(frozen=True, slots=True)
 class Use:
     """What the load asks of a workload, at one moment.
@@ -68,13 +78,23 @@ class Use:
     messages: float = 0.0
 
     @classmethod
-    def of(cls, figures: Mapping[str, object], scale: float = 1.0) -> Use:
-        """Read the usage keys the load engine fills, times ``scale``."""
+    def of(
+        cls,
+        figures: Mapping[str, object],
+        scale: float = 1.0,
+        steady: Mapping[str, float] | None = None,
+    ) -> Use:
+        """Read the usage keys the load engine fills, times ``scale``.
+
+        ``steady`` is the part of them that stays the same at any scale.
+        """
+        calm = steady or {}
 
         def read(key: str) -> float:
             value = figures.get(key)
-            known = isinstance(value, int | float) and not isinstance(value, bool)
-            return float(value) * scale if known else 0.0  # type: ignore[arg-type]
+            if isinstance(value, bool) or not isinstance(value, int | float):
+                return 0.0
+            return scaled(float(value), scale, calm.get(key, 0.0))
 
         return cls(
             cpu=read(CPU_KEY) / 1000.0,

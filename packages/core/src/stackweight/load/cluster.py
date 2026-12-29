@@ -49,16 +49,22 @@ class ClusterRows:
         """Whether the graph has a cluster that runs something."""
         return bool(self._fitter.clusters)
 
-    def _at(self, usage: _Usage, scale: float) -> dict[tuple[str, str], ClusterLimit]:
+    def _at(
+        self, usage: _Usage, scale: float, steady: _Usage
+    ) -> dict[tuple[str, str], ClusterLimit]:
         return {
-            (r.address, r.dimension.value): r for r in cluster_limits(self._fitter, usage, scale)
+            (r.address, r.dimension.value): r
+            for r in cluster_limits(self._fitter, usage, scale, steady)
         }
 
-    def pods(self, usage: _Usage, scale: float) -> dict[str, float]:
-        """Return the pods that run at ``scale``, for each workload an autoscaler sizes."""
+    def pods(self, usage: _Usage, scale: float, steady: _Usage) -> dict[str, float]:
+        """Return the pods that run at ``scale``, for each workload an autoscaler sizes.
+
+        ``steady`` is the part of ``usage`` that is the same at any scale.
+        """
         out: dict[str, float] = {}
         for number in range(len(self._fitter.clusters)):
-            moment = self._fitter.moment(number, usage, scale)
+            moment = self._fitter.moment(number, usage, scale, steady)
             out |= {a: float(p.count) for a, p in moment.pods.items() if p.high is not None}
         return out
 
@@ -69,26 +75,29 @@ class ClusterRows:
         usage: _Usage,
         peak: float,
         trace: TraceStore,
+        steady: _Usage,
     ) -> list[Utilisation]:
         """Return ``rows`` with the clusters' own, sorted by address and dimension.
 
         A pair the definitions put demand on already keeps the figure routing gave it.
         """
         taken = {(u.address, u.dimension) for u in rows}
-        average, high = self._at(usage, 1.0), self._at(usage, peak)
+        average, high = self._at(usage, 1.0, steady), self._at(usage, peak, steady)
         out = list(rows)
         for key, row in high.items():
             if key not in taken:
                 out.append(_utilisation(row, average.get(key), routing, trace))
         return sorted(out, key=lambda u: (u.address, u.dimension))
 
-    def peaks(self, usage: _Usage, peak: float, taken: Collection[str]) -> dict[str, float]:
+    def peaks(
+        self, usage: _Usage, peak: float, taken: Collection[str], steady: _Usage
+    ) -> dict[str, float]:
         """Return peak utilisation per pair key, without the pairs in ``taken``."""
         if not self._fitter.clusters:
             return {}
         found = {
             pair_key(*key): row.demand / row.capacity.value
-            for key, row in self._at(usage, peak).items()
+            for key, row in self._at(usage, peak, steady).items()
         }
         return {key: value for key, value in found.items() if key not in taken}
 
