@@ -203,6 +203,7 @@ class UsageContext:
         time_profile: 24 hourly multipliers of average load; ``None`` for a flat day.
         fixed: ``(address, key)`` figures given by hand or in the definitions, which do not
             follow the load hour by hour.
+        steady: The part of the usage that is the same at every hour, by address and key.
         month_hours: Hours the stack runs in the month (see
             :class:`~stackweight.estimate.adjustments.PricingAdjustments`).
     """
@@ -211,6 +212,7 @@ class UsageContext:
     viewers: Mapping[str, float] | None = None
     time_profile: tuple[float, ...] | None = None
     fixed: frozenset[tuple[str, str]] = frozenset()
+    steady: Mapping[str, Mapping[str, float]] = field(default_factory=dict)
     month_hours: int = HOURS_PER_MONTH
 
 

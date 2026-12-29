@@ -221,6 +221,11 @@ and at the peak ten users take 300 MB. The other 3,496 MB are for users, so it h
 lines the containers count three times at the peak and it holds 76. With a rate such as `drivers.users / 600`, the
 containers would grow with the users and it would hold 19.
 
+What scales follows the same rule: pods, nodes and instances are added at the peak for the work that is busier then.
+Say that pods are kept at a quarter of a CPU each, views take half a CPU on average and three times that at the peak,
+and syncs always take one CPU. An autoscaler then runs 10 pods at the peak when the syncs are `steady`, and 18 when
+they are not.
+
 A number works as well as a driver, but write `1.0 / 60`: `1 / 60` divides whole numbers, which gives 0.
 
 ## Operations

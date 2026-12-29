@@ -252,7 +252,9 @@ class EstimateEngine:
         given, usage, assumed = usage, derived.usage, assumed_keys(derived.assumed)
         graph = with_resources(graph, grown_disks(graph, usage))
         fitter = self._fitter(graph, excluded, memo)
-        fitted = fitter.fit(usage, context.time_profile) if fitter is not None else None
+        fitted = (
+            fitter.fit(usage, context.time_profile, context.steady) if fitter is not None else None
+        )
         if fitted is not None:
             graph = with_resources(graph, fitted.resources)
             flows = through_nodes(flows, graph.resources, fitted.hosts)
