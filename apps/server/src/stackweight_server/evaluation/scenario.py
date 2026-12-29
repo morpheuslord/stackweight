@@ -15,6 +15,7 @@ from typing import Annotated
 from pydantic import BaseModel, ConfigDict, Field
 
 from stackweight.estimate.adjustments import Commitment, DisplayCurrency, PricingAdjustments
+from stackweight.estimate.own_prices import OwnPrice
 from stackweight.kubernetes.states import CHOICE_TYPE
 from stackweight.load.drivers import LoadInputs
 from stackweight.models.parsed_stack import ParsedStack
@@ -105,7 +106,13 @@ def default_adjustments(project: ProjectSettings, org: OrgSettings) -> PricingAd
         free_allowances=project.apply_free_allowances,
         credits_usd={str(k): v for k, v in project.credits.items()},
         month_hours=project.month_hours,
+        own_prices=project_prices(project),
     )
+
+
+def project_prices(project: ProjectSettings) -> list[OwnPrice]:
+    """Return the prices people entered for the project, as the estimate takes them."""
+    return [OwnPrice.model_validate(p.model_dump(exclude={"id"})) for p in project.own_prices]
 
 
 def _known(addresses: frozenset[str], address: str) -> bool:

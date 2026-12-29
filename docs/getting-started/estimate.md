@@ -343,6 +343,8 @@ display: {code: EUR, usd_rate: 0.9, rate_date: 2026-12-01}
 free_allowances: true
 ```
 
+The file also takes [prices of your own](own-prices.md) for what has none.
+
 Save it as `adjustments.yaml` and add it to the command with the fixture prices:
 
 ```sh

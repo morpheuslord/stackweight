@@ -136,7 +136,8 @@ types:
       short_name: properties.groupShortName
       enabled: properties.enabled
       email_receiver: {each: properties.emailReceivers, object: {name: name}}
-      sms_receiver: {each: properties.smsReceivers, object: {name: name}}
+      sms_receiver: {each: properties.smsReceivers, object: {name: name, country_code: countryCode}}
+      voice_receiver: {each: properties.voiceReceivers, object: {name: name, country_code: countryCode}}
   Microsoft.Insights/dataCollectionRules:
     docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.insights/datacollectionrules
     type: azurerm_monitor_data_collection_rule

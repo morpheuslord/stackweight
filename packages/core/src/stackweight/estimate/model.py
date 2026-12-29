@@ -169,6 +169,30 @@ _WHEN_THERE: Final = Field(default=None, exclude_if=_is_none, json_schema_extra=
 """Left out of JSON when there is none; without a default in the schema, a reader knows it."""
 
 
+class OwnPriceUse(_Model):
+    """The price a person entered that a line item was priced with.
+
+    Attributes:
+        amount: The price in ``currency``, for ``per`` units.
+        currency: ISO 4217 code; the line itself is in US dollars.
+        unit: What it is paid for.
+        per: How many units the amount is for.
+        note: Where the person has it from.
+        entered_by: Who entered it.
+        entered_on: The day it was entered or last changed.
+        instead_of_pulled: Whether it took the place of a price from the price list.
+    """
+
+    amount: Amount
+    currency: str
+    unit: str
+    per: Amount
+    note: str
+    entered_by: str | None = None
+    entered_on: date | None = None
+    instead_of_pulled: bool = False
+
+
 class LineItem(_Model):
     """One priced (or unpriced) part of the estimate.
 
@@ -197,6 +221,7 @@ class LineItem(_Model):
             several items (see :class:`TierPool`).
         worked_out: Set when the item rests on usage figures nobody gave, which were worked
             out from the stack: its lowest and highest cost and the reasons.
+        own_price: Set when a person entered the price.
     """
 
     address: str
@@ -217,6 +242,7 @@ class LineItem(_Model):
     label: str | None = None
     tier_pool: TierPool | None = None
     worked_out: Annotated[WorkedOutCost | None, _WHEN_THERE] = None
+    own_price: Annotated[OwnPriceUse | None, _WHEN_THERE] = None
 
 
 class Alternative(_Model):

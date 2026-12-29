@@ -30,6 +30,20 @@
   source: assumed
   reason: the OS disk size comes from the image; 30 GiB, the size of most Linux marketplace images, assumed
   reference: https://learn.microsoft.com/en-us/azure/virtual-machines/managed-disks-overview
+- type: azurerm_orchestrated_virtual_machine_scale_set
+  attribute: os_disk.disk_size_gb
+  when: "has(attrs.os_disk) && !(has(attrs.os_profile) && has(attrs.os_profile[0].windows_configuration))"
+  value: 30
+  source: assumed
+  reason: the OS disk size comes from the image; 30 GiB, the size of most Linux marketplace images, assumed
+  reference: https://learn.microsoft.com/en-us/azure/virtual-machines/managed-disks-overview
+- type: azurerm_orchestrated_virtual_machine_scale_set
+  attribute: os_disk.disk_size_gb
+  when: "has(attrs.os_disk) && has(attrs.os_profile) && has(attrs.os_profile[0].windows_configuration)"
+  value: 127
+  source: assumed
+  reason: the OS disk size comes from the image; 127 GiB, the size of Windows Server marketplace images, assumed
+  reference: https://learn.microsoft.com/en-us/azure/virtual-machines/managed-disks-overview
 - type: azurerm_storage_account
   attribute: account_kind
   value: StorageV2

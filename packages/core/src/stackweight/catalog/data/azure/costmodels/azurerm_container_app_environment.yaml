@@ -1,15 +1,52 @@
-# azurerm_container_app_environment: an environment of consumption apps is free; dedicated
-# workload profiles pay for their nodes.
+# azurerm_container_app_environment: dedicated workload profiles, by their nodes, with one management fee.
+# Apps on the Consumption profile are priced on azurerm_container_app.
 type: azurerm_container_app_environment
 provider: azure
 references:
   - https://azure.microsoft.com/en-us/pricing/details/container-apps/
-components: []
+  - https://learn.microsoft.com/en-us/azure/container-apps/billing
+  - https://learn.microsoft.com/en-us/azure/container-apps/workload-profiles-overview
+tables:
+  vcpus: {"D4": 4.0, "D8": 8.0, "D16": 16.0, "D32": 32.0, "E4": 4.0, "E8": 8.0, "E16": 16.0, "E32": 32.0}
+  memory_gib: {"D4": 16.0, "D8": 32.0, "D16": 64.0, "D32": 128.0, "E4": 32.0, "E8": 64.0, "E16": 128.0, "E32": 256.0}
+components:
+  - id: plan_management
+    unit: hour
+    quantity: "month_hours"
+    when: "has(attrs.workload_profile) && attrs.workload_profile.exists(p, !p.workload_profile_type.startsWith('Consumption'))"
+    filters_checked: 2026-12-29
+    price:
+      service: Azure Container Apps
+      filters:
+        productName: Azure Container Apps
+        meterName: Dedicated Plan Management
+  - id: dedicated_vcpu_hours
+    unit: vCPU-hour
+    quantity: "month_hours * attrs.workload_profile.filter(p, p.workload_profile_type in tables.vcpus).map(p, tables.vcpus[p.workload_profile_type] * (has(p.minimum_count) && double(p.minimum_count) > usage.nodes_per_profile ? double(p.minimum_count) : usage.nodes_per_profile)).total()"
+    usage_keys: [nodes_per_profile]
+    when: "has(attrs.workload_profile) && attrs.workload_profile.exists(p, p.workload_profile_type in tables.vcpus)"
+    filters_checked: 2026-12-29
+    price:
+      service: Azure Container Apps
+      filters:
+        productName: Azure Container Apps
+        meterName: Dedicated vCPU Usage
+  - id: dedicated_memory_hours
+    unit: GiB-hour
+    quantity: "month_hours * attrs.workload_profile.filter(p, p.workload_profile_type in tables.memory_gib).map(p, tables.memory_gib[p.workload_profile_type] * (has(p.minimum_count) && double(p.minimum_count) > usage.nodes_per_profile ? double(p.minimum_count) : usage.nodes_per_profile)).total()"
+    usage_keys: [nodes_per_profile]
+    when: "has(attrs.workload_profile) && attrs.workload_profile.exists(p, p.workload_profile_type in tables.memory_gib)"
+    filters_checked: 2026-12-29
+    price:
+      service: Azure Container Apps
+      filters:
+        productName: Azure Container Apps
+        meterName: Dedicated Memory Usage
 gaps:
-  - id: price
-    when: "has(attrs.workload_profile) && attrs.workload_profile.exists(p, p.workload_profile_type != 'Consumption')"
+  - id: gpu_profiles
+    when: "has(attrs.workload_profile) && attrs.workload_profile.exists(p, !p.workload_profile_type.startsWith('Consumption') && !(p.workload_profile_type in tables.vcpus))"
     reason: >-
-      a dedicated workload profile pays a management fee and for its vCPUs and memory; add it
-      as an outside service
+      the nodes of a dedicated profile with GPUs are not priced; add them as an outside service with
+      the rates of the Container Apps page
 no_charge: >-
   an environment of consumption apps is free; the apps are priced on their own

@@ -15,6 +15,7 @@ from typing import Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
+from stackweight.estimate.own_prices import OwnPrice
 from stackweight.pricing.money import NonNegativeAmount
 from stackweight.units import HOURS_PER_MONTH
 
@@ -128,6 +129,7 @@ class PricingAdjustments(BaseModel):
         worked_out_usage: Work out the usage figures nobody gave from the stack and its load
             (see :mod:`stackweight.estimate.worked_out`). Without it, their charges have no
             price until someone gives the figure.
+        own_prices: Prices a person entered (see :mod:`stackweight.estimate.own_prices`).
     """
 
     model_config = ConfigDict(extra="forbid", frozen=True)
@@ -141,6 +143,7 @@ class PricingAdjustments(BaseModel):
     free_allowances: bool = True
     worked_out_usage: bool = True
     month_hours: int = Field(default=HOURS_PER_MONTH, ge=1, le=744)
+    own_prices: list[OwnPrice] = Field(default=[], max_length=500)
 
     @field_validator("discount_pct")
     @classmethod
@@ -153,6 +156,10 @@ class PricingAdjustments(BaseModel):
     def _consistent(self) -> Self:
         if self.range_low > self.range_high:
             msg = "range_low must not be greater than range_high"
+            raise ValueError(msg)
+        entered = [price.applies_to for price in self.own_prices]
+        if twice := next((what for what in entered if entered.count(what) > 1), None):
+            msg = f"more than one own price for {' '.join(part for part in twice if part)}"
             raise ValueError(msg)
         seen: set[tuple[str, str]] = set()
         covered: dict[str, Decimal] = {}

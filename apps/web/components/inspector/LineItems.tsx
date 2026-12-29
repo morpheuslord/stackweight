@@ -1,7 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
+import {
+  EnterPrice,
+  OwnPriceBadge,
+  OwnPriceDetails,
+  type PricedResource,
+} from "@/components/prices/OwnPrices";
+import { useKeepFocus } from "@/components/prices/useKeepFocus";
 import { useMe } from "@/lib/api/hooks/auth";
 import { usePriceRows } from "@/lib/api/hooks/prices";
 import type { PriceProvider } from "@/lib/api/prices-source";
@@ -28,8 +35,9 @@ const SNAPSHOT_ID = /^[0-9a-f-]{36}$/i;
 /**
  * "Price used": the price row a line item was priced with, read when opened. Every signed-in
  * user can read the row; instance administrators also get a link to it on the Prices page.
+ * `action` stands under the row: the way to use another price.
  */
-function PriceUsed({ item }: { item: LineItem }) {
+function PriceUsed({ item, action }: { item: LineItem; action?: ReactNode }) {
   const [open, setOpen] = useState(false);
   const provider = lineProvider(item.address);
   const snapshot = item.snapshot_id && SNAPSHOT_ID.test(item.snapshot_id) ? item.snapshot_id : null;
@@ -102,6 +110,7 @@ function PriceUsed({ item }: { item: LineItem }) {
             Open in Prices
           </Link>
         ) : null}
+        {action ? <div>{action}</div> : null}
       </div>
     </details>
   );
@@ -113,19 +122,66 @@ export function whyText(item: LineItem): string | null {
   return item.reason ? item.reason.replaceAll("_", " ") : null;
 }
 
+/** How the reason of a line starts whose quantity could not be worked out. */
+const AMOUNT_UNKNOWN = /^(unknown_input|invalid_quantity|expression_failed)/;
+
+/**
+ * Whether an own price can price the line: not a hidden cost or an adjustment, and not a line
+ * whose amount is unknown, which needs a usage figure first.
+ */
+export function takesOwnPrice(line: LineItem): boolean {
+  if (line.category === "hidden" || line.component_id.startsWith("adjustment:")) return false;
+  return line.quantity !== null || !AMOUNT_UNKNOWN.test(line.reason ?? "");
+}
+
 /**
  * Cost line items of one resource; hidden-cost items say so, and each unpriced item says why
- * in a plain sentence. `note` explains a resource with no line items at all.
+ * in a plain sentence. `note` explains a resource with no line items at all. With `resource`,
+ * who may change the project's settings can enter a price where there is none, or use another.
  */
-export function LineItems({ items, note }: { items: LineItem[]; note?: UnpricedNote | null }) {
-  if (!items.length)
-    return (
-      <p className="text-caption text-ink-3">
-        {note
-          ? `Not priced. ${note.message}`
-          : "No cost lines. The cost sits in the parent resource."}
-      </p>
-    );
+export function LineItems({
+  items,
+  note,
+  resource = null,
+}: {
+  items: LineItem[];
+  note?: UnpricedNote | null;
+  resource?: PricedResource | null;
+}) {
+  const [box, expectFocus] = useKeepFocus<HTMLDivElement>();
+  return (
+    <div ref={box} tabIndex={-1} role="group" aria-label="Cost lines">
+      {items.length ? (
+        <LinesTable items={items} resource={resource} onSaved={expectFocus} />
+      ) : (
+        <>
+          <p className="text-caption text-ink-3">
+            {note
+              ? `Not priced. ${note.message}`
+              : "No cost lines. The cost sits in the parent resource."}
+          </p>
+          {note && resource?.canPrice ? (
+            <EnterPrice resource={resource} line={null} onSaved={expectFocus} />
+          ) : null}
+        </>
+      )}
+    </div>
+  );
+}
+
+function LinesTable({
+  items,
+  resource,
+  onSaved,
+}: {
+  items: LineItem[];
+  resource: PricedResource | null;
+  onSaved: () => void;
+}) {
+  const enter = (line: LineItem) =>
+    resource?.canPrice && takesOwnPrice(line) ? (
+      <EnterPrice resource={resource} line={line} onSaved={onSaved} />
+    ) : null;
   const total = costTotal(
     items.reduce((s, i) => s + (i.monthly ?? 0), 0),
     items.filter((i) => i.monthly === null).length,
@@ -150,6 +206,7 @@ export function LineItems({ items, note }: { items: LineItem[]; note?: UnpricedN
             <td className="py-1.5">
               {i.description}{" "}
               {i.category === "hidden" ? <SourceBadge source="hidden" reason={i.rule_id} /> : null}
+              {i.own_price ? <OwnPriceBadge /> : null}
               {i.tier_pool ? (
                 <span className="block text-ink-3">
                   Tiers run on {String(i.tier_pool.lines)} lines together:{" "}
@@ -160,7 +217,12 @@ export function LineItems({ items, note }: { items: LineItem[]; note?: UnpricedN
               {i.monthly === null && whyText(i) ? (
                 <span className="block text-ink-3">{whyText(i)}</span>
               ) : null}
-              {i.monthly !== null ? <PriceUsed item={i} /> : null}
+              {i.monthly === null ? enter(i) : null}
+              {i.own_price ? (
+                <OwnPriceDetails line={i} own={i.own_price} resource={resource} onSaved={onSaved} />
+              ) : i.monthly !== null ? (
+                <PriceUsed item={i} action={enter(i)} />
+              ) : null}
             </td>
             <td className={`tnum py-1.5 text-right ${i.monthly === null ? "text-ink-3" : ""}`}>
               {i.monthly === null ? "unknown" : money(i.monthly, { cents: true })}

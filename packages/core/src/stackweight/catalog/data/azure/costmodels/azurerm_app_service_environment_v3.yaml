@@ -1,13 +1,25 @@
-# azurerm_app_service_environment_v3: an environment with no plan in it pays for one I1v2
-# instance; the plans in it carry the rest.
+# azurerm_app_service_environment_v3: its App Service plans (I1v2 and up) carry the price. One with no plan
+# in it pays for one I1v2 Windows instance.
 type: azurerm_app_service_environment_v3
 provider: azure
 references:
-  - https://azure.microsoft.com/en-us/pricing/details/app-service/
-components: []
-gaps:
+  - https://azure.microsoft.com/en-us/pricing/details/app-service/windows/
+  - https://learn.microsoft.com/en-us/azure/app-service/environment/overview#pricing
+components:
   - id: empty_environment
-    when: "true"
+    unit: hour
+    quantity: "month_hours * usage.empty_instances"
+    usage_keys: [empty_instances]
+    when: "!(has(attrs.dedicated_host_count) && attrs.dedicated_host_count > 0)"
+    filters_checked: 2026-12-29
+    price:
+      service: Azure App Service
+      filters:
+        productName: Azure App Service Isolated v2 Plan
+        meterName: I1 v2 App
+gaps:
+  - id: dedicated_hosts
+    when: "has(attrs.dedicated_host_count) && attrs.dedicated_host_count > 0"
     reason: >-
-      the App Service plans in the environment (I1v2 and up) carry its price; an empty one is
-      billed as one I1v2 Windows instance
+      an environment on dedicated hosts pays for the hosts when it is made; add them as an outside service
+      with the price from the App Service page

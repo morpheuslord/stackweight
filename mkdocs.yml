@@ -57,6 +57,7 @@ nav:
       - Parse a Bicep file: getting-started/bicep.md
       - Estimate Kubernetes: getting-started/kubernetes.md
       - Estimate monthly cost: getting-started/estimate.md
+      - Enter your own prices: getting-started/own-prices.md
       - Evaluate load and bottlenecks: getting-started/load.md
       - Autoscaling and load distribution: getting-started/scaling.md
       - Production, staging and the rest: getting-started/environments.md

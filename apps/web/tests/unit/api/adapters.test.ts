@@ -254,6 +254,27 @@ describe("evaluation", () => {
     });
   });
 
+  it("keeps what people said of a price of their own", () => {
+    const out = evaluationOut("100", "73");
+    const first = out.estimate.line_items[0];
+    if (!first) throw new Error("fixture has no line items");
+    const own_price = {
+      amount: "425",
+      currency: "INR",
+      unit: "month",
+      per: "1",
+      note: "Our bill",
+      entered_by: null,
+      entered_on: "2026-12-29",
+      instead_of_pulled: false,
+    };
+    const whole = { ...first, component_id: "own_price", label: null, own_price };
+    out.estimate.line_items = [first, whole];
+    const items = toEvaluation(out, "scn", 2, "now").estimate.line_items;
+    expect(items[0]?.own_price).toBeNull();
+    expect(items[1]).toMatchObject({ description: "Whole resource", own_price });
+  });
+
   it("reads numbers defensively", () => {
     expect(num("1.5")).toBe(1.5);
     expect(num("abc")).toBeNull();

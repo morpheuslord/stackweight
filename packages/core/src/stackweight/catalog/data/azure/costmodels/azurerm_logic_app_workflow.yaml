@@ -1,12 +1,55 @@
-# azurerm_logic_app_workflow: a consumption workflow bills for every action and connector call.
+# azurerm_logic_app_workflow: a Consumption workflow, by what its runs do. Every trigger and action counts,
+# also a trigger that looks for new work and finds none. The first 4,000 built-in actions of a month are free.
 type: azurerm_logic_app_workflow
 provider: azure
 references:
   - https://azure.microsoft.com/en-us/pricing/details/logic-apps/
-components: []
-gaps:
-  - id: price
-    when: "true"
-    reason: >-
-      a workflow pays for each action and connector call; add the number you expect as an
-      outside service with the price from the Logic Apps page
+  - https://learn.microsoft.com/en-us/azure/logic-apps/logic-apps-pricing
+components:
+  - id: built_in_actions
+    unit: action
+    quantity: "usage.built_in_actions_per_month"
+    usage_keys: [built_in_actions_per_month]
+    when: "!(has(attrs.enabled) && !attrs.enabled)"
+    filters_checked: 2026-12-29
+    price:
+      service: Logic Apps
+      filters:
+        productName: Logic Apps
+        meterName: Consumption Built-in Actions
+  - id: standard_connector_calls
+    unit: call
+    quantity: "usage.standard_connector_calls_per_month"
+    usage_keys: [standard_connector_calls_per_month]
+    when: "!(has(attrs.enabled) && !attrs.enabled)"
+    filters_checked: 2026-12-29
+    price:
+      service: Logic Apps
+      filters:
+        productName: Logic Apps
+        meterName: Consumption Standard Connector Actions
+  - id: enterprise_connector_calls
+    unit: call
+    quantity: "usage.enterprise_connector_calls_per_month"
+    usage_keys: [enterprise_connector_calls_per_month]
+    when: "!(has(attrs.enabled) && !attrs.enabled)"
+    filters_checked: 2026-12-29
+    price:
+      service: Logic Apps
+      filters:
+        productName: Logic Apps
+        meterName: Consumption Enterprise Connector Actions
+  - id: run_history
+    unit: GB-month
+    unit_bytes: 1073741824
+    quantity: "usage.stored_bytes / unit_bytes"
+    usage_keys: [stored_bytes]
+    when: "!(has(attrs.enabled) && !attrs.enabled)"
+    filters_checked: 2026-12-29
+    price:
+      service: Logic Apps
+      filters:
+        productName: Logic Apps
+        meterName: Consumption Data Retention
+no_charge: >-
+  a workflow that is switched off runs nothing

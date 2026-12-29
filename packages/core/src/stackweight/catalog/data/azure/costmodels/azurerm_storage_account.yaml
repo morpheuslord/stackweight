@@ -135,12 +135,10 @@ components:
         skuName: "Standard ${attrs.account_replication_type == 'RAGRS' ? 'RA-GRS' : attrs.account_replication_type == 'RAGZRS' ? 'RA-GZRS' : attrs.account_replication_type}"
         meterName_suffix: Data Stored
 gaps:
-  - id: file_shares
-    when: "attrs.account_kind == 'FileStorage'"
-    reason: >-
-      a FileStorage account is priced by the shares in it (azurerm_storage_share)
   - id: premium_page_blobs
     when: "attrs.account_tier == 'Premium' && attrs.account_kind in ['StorageV2', 'Storage']"
     reason: >-
       premium page blobs are billed by the size of each blob; give each disk as
       azurerm_managed_disk
+no_charge: >-
+  a FileStorage account is priced by the shares in it (azurerm_storage_share)

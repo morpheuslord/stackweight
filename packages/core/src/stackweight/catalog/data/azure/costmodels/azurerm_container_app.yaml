@@ -1,6 +1,8 @@
 # azurerm_container_app: vCPU seconds, memory and requests of the Consumption plan. The first
 # 180,000 vCPU seconds, 360,000 GiB seconds and 2 million requests a month are free. Without
-# running hours the smallest number of replicas counts, all month.
+# running hours the smallest number of replicas counts, all month. An app on a dedicated workload
+# profile pays through the nodes of its environment; one on a serverless GPU profile has a GPU for
+# each replica.
 type: azurerm_container_app
 provider: azure
 references:
@@ -8,8 +10,9 @@ references:
 components:
   - id: vcpu_seconds
     unit: vCPU-second
-    quantity: "3600.0 * (has(usage.running_hours_per_month) ? usage.running_hours_per_month : month_hours * (has(attrs.template[0].min_replicas) ? attrs.template[0].min_replicas : 0.0)) * attrs.template[0].container[0].cpu"
+    quantity: "3600.0 * (has(usage.running_hours_per_month) ? usage.running_hours_per_month : month_hours * (has(attrs.template[0].min_replicas) ? attrs.template[0].min_replicas : 0.0)) * attrs.template[0].container.map(c, double(c.cpu)).total()"
     optional_usage_keys: [running_hours_per_month]
+    when: "!(has(attrs.workload_profile_name) && (has(attrs.environment_profiles) ? attrs.environment_profiles.exists(p, p.name == attrs.workload_profile_name && !p.workload_profile_type.startsWith('Consumption')) : attrs.workload_profile_name != 'Consumption'))"
     filters_checked: 2026-12-29
     price:
       service: Azure Container Apps
@@ -18,8 +21,9 @@ components:
         meterName: Standard vCPU Active Usage
   - id: memory_seconds
     unit: GiB-second
-    quantity: "3600.0 * (has(usage.running_hours_per_month) ? usage.running_hours_per_month : month_hours * (has(attrs.template[0].min_replicas) ? attrs.template[0].min_replicas : 0.0)) * double(attrs.template[0].container[0].memory.replace('Gi', ''))"
+    quantity: "3600.0 * (has(usage.running_hours_per_month) ? usage.running_hours_per_month : month_hours * (has(attrs.template[0].min_replicas) ? attrs.template[0].min_replicas : 0.0)) * attrs.template[0].container.map(c, double(c.memory.replace('Gi', ''))).total()"
     optional_usage_keys: [running_hours_per_month]
+    when: "!(has(attrs.workload_profile_name) && (has(attrs.environment_profiles) ? attrs.environment_profiles.exists(p, p.name == attrs.workload_profile_name && !p.workload_profile_type.startsWith('Consumption')) : attrs.workload_profile_name != 'Consumption'))"
     filters_checked: 2026-12-29
     price:
       service: Azure Container Apps
@@ -30,9 +34,29 @@ components:
     unit: million requests
     quantity: "usage.requests_per_month / 1000000.0"
     usage_keys: [requests_per_month]
+    when: "!(has(attrs.workload_profile_name) && (has(attrs.environment_profiles) ? attrs.environment_profiles.exists(p, p.name == attrs.workload_profile_name && !p.workload_profile_type.startsWith('Consumption')) : attrs.workload_profile_name != 'Consumption'))"
     filters_checked: 2026-12-29
     price:
       service: Azure Container Apps
       filters:
         productName: Azure Container Apps
         meterName: Standard Requests
+  - id: gpu_seconds
+    unit: GPU-second
+    quantity: "3600.0 * (has(usage.running_hours_per_month) ? usage.running_hours_per_month : month_hours * (has(attrs.template[0].min_replicas) ? attrs.template[0].min_replicas : 0.0))"
+    optional_usage_keys: [running_hours_per_month]
+    when: "has(attrs.workload_profile_name) && has(attrs.environment_profiles) && attrs.environment_profiles.exists(p, p.name == attrs.workload_profile_name && p.workload_profile_type.startsWith('Consumption-GPU'))"
+    filters_checked: 2026-12-29
+    price:
+      service: Azure Container Apps
+      filters:
+        productName: Azure Container Apps
+        meterName: "Standard ${attrs.environment_profiles.exists(p, p.name == attrs.workload_profile_name && p.workload_profile_type.contains('T4')) ? 'NC T4 v3' : 'NC A100 v4'} GPU Usage"
+gaps:
+  - id: unknown_environment
+    when: "has(attrs.workload_profile_name) && !has(attrs.environment_profiles) && attrs.workload_profile_name != 'Consumption'"
+    reason: >-
+      the app runs on a workload profile of an environment that is not in this stack, and the nodes of
+      that profile carry its price; add the environment, or its nodes as an outside service
+no_charge: >-
+  the app runs on a dedicated workload profile, whose nodes are priced on the environment

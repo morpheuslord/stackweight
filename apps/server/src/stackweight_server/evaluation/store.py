@@ -405,17 +405,24 @@ class Evaluations:
     async def adjustments_for(
         self, scan: Scan, spec: ScenarioSpec, around: Around | None = None
     ) -> PricingAdjustments:
-        """Return the scenario's pricing adjustments, or the project's defaults."""
-        if spec.pricing is not None:
+        """Return the scenario's pricing adjustments, or the project's defaults.
+
+        The prices people entered for the project count in a scenario that names none of its own.
+        """
+        if spec.pricing is not None and spec.pricing.own_prices:
             return spec.pricing
         if around is not None:
-            return default_adjustments(around.project, around.org)
-        project = await self.db.get(Project, scan.project_id)
-        org = await self.db.get(Organisation, project.org_id) if project else None
-        return default_adjustments(
-            ProjectSettings.of(project.settings if project else None),
-            OrgSettings.of(org.settings if org else None),
-        )
+            defaults = default_adjustments(around.project, around.org)
+        else:
+            project = await self.db.get(Project, scan.project_id)
+            org = await self.db.get(Organisation, project.org_id) if project else None
+            defaults = default_adjustments(
+                ProjectSettings.of(project.settings if project else None),
+                OrgSettings.of(org.settings if org else None),
+            )
+        if spec.pricing is None:
+            return defaults
+        return spec.pricing.model_copy(update={"own_prices": defaults.own_prices})
 
     async def evaluate(
         self,

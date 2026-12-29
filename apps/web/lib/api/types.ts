@@ -189,7 +189,54 @@ export interface LineItem {
   worked_out?: { low: number; high: number; figures: UsageFigure[] } | null;
   /** Set when the price tiers ran once on several items' summed quantity. */
   tier_pool?: { quantity: number; lines: number } | null;
+  /** Set when somebody entered this price for the project; what they said of it. */
+  own_price?: OwnPriceUsed | null;
 }
+
+/** A price that somebody entered for a project, as the server takes it. Decimals are strings. */
+export interface OwnPriceIn {
+  type: string;
+  /** The charge it is for; null for the whole resource, whose unit is an hour or a month. */
+  component: string | null;
+  /** The only region it counts in; null for every region. */
+  region: string | null;
+  amount: string;
+  unit: string;
+  /** How many units the amount buys. */
+  per: string;
+  currency: string;
+  /** Units of the currency for one US dollar; null for US dollars. */
+  usd_rate: string | null;
+  /** Where the price comes from. */
+  note: string;
+  /** Whether it wins over a pulled price; otherwise it only fills a gap. */
+  replaces: boolean;
+}
+
+export interface OwnPrice extends OwnPriceIn {
+  id: string;
+  entered_by: string | null;
+  /** YYYY-MM-DD. */
+  entered_on: string | null;
+}
+
+/** An own price among those of every project, for instance administrators. */
+export interface LibraryOwnPrice extends OwnPrice {
+  project_id: string;
+  project_name: string;
+  organisation: string;
+}
+
+/** What a priced line says of the own price it was priced with. */
+export interface OwnPriceUsed extends Pick<
+  OwnPrice,
+  "amount" | "currency" | "unit" | "per" | "note" | "entered_by" | "entered_on"
+> {
+  instead_of_pulled: boolean;
+}
+
+/** Component id of the one line of a resource that has an own price as a whole. */
+export const OWN_PRICE_COMPONENT = "own_price";
 
 /** Component id of a free allowance line (a negative line on `adjustment.<provider>`). */
 export const FREE_ALLOWANCE_COMPONENT = "adjustment:free_allowance";

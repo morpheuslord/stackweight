@@ -144,6 +144,8 @@ class ProjectService:
     ) -> Project:
         """Rename a project or change some of its settings."""
         project = await self.require(project_id, Permission.PROJECT_SETTINGS_UPDATE)
+        if settings and "own_prices" in settings:
+            raise UnprocessableProblem("Own prices are changed at /projects/{id}/own-prices.")
         # Two people can change two settings at once: the second waits and adds to the first.
         await self.ctx.db.refresh(project, with_for_update=True)
         changed: list[str] = []

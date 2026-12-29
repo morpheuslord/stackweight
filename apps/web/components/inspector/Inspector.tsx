@@ -6,7 +6,7 @@ import { BandSwatch } from "@/components/ui/BandSwatch";
 import { Switch } from "@/components/ui/Switch";
 import { panelId, tabId, Tabs } from "@/components/ui/Tabs";
 import { useClassSuggestion } from "@/lib/api/hooks/scans";
-import type { Evaluation, GraphView, JSONValue, ScenarioInput } from "@/lib/api/types";
+import type { Evaluation, GraphView, JSONValue, Project, ScenarioInput } from "@/lib/api/types";
 import { CLASS_ATTRIBUTES } from "@/lib/diagram/classes";
 import { serviceTag } from "@/lib/diagram/tag";
 import { dimensionName } from "@/lib/dimensions";
@@ -15,6 +15,7 @@ import { bandOf } from "@/lib/lenses/bands";
 import type { LensId } from "@/lib/lenses/types";
 import { useDebouncedValue } from "@/lib/scenario/debounce";
 import { EDIT_DEBOUNCE_MS } from "@/lib/scenario/useScenarioEditor";
+import { mayPrice } from "@/components/prices/OwnPrices";
 import { PartScaling } from "@/components/scaling/ScalingView";
 import type { Play } from "@/components/scaling/usePlay";
 import { countOf, countText, partsOf, startOf } from "@/lib/scaling";
@@ -49,6 +50,8 @@ interface InspectorProps {
   onSelect?: (address: string) => void;
   /** The moment of the played load that the map shows. */
   play?: Play | null;
+  /** The project of the scan, for the prices that people enter for it. */
+  project?: Pick<Project, "id" | "my_permissions"> | undefined;
 }
 
 /** Peak utilisation above which the inspector suggests a bigger class. */
@@ -187,6 +190,7 @@ const ResourceInspector = forwardRef<HTMLHeadingElement, InspectorProps>(functio
     onSelect,
     play = null,
     lenses = ["load"],
+    project,
   },
   headingRef,
 ) {
@@ -252,6 +256,7 @@ const ResourceInspector = forwardRef<HTMLHeadingElement, InspectorProps>(functio
     { id: "attributes", label: "Attributes" },
     { id: "why", label: "Why" },
   ];
+  const region = r.placement.region.value;
   const unpricedItems = items.filter((i) => i.monthly === null).length;
   return (
     <div className="px-[18px] pt-4 pb-6">
@@ -396,6 +401,16 @@ const ResourceInspector = forwardRef<HTMLHeadingElement, InspectorProps>(functio
               note={evaluation.estimate.unpriced_notes.find(
                 (n) => n.address === r.address && n.component_id === null,
               )}
+              resource={
+                project
+                  ? {
+                      projectId: project.id,
+                      type: r.type,
+                      region: typeof region === "string" && region ? region : null,
+                      canPrice: mayPrice(project),
+                    }
+                  : null
+              }
             />
           </Section>
         ) : null}

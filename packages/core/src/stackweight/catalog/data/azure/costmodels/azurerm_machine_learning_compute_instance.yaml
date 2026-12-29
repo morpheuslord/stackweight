@@ -1,12 +1,30 @@
-# azurerm_machine_learning_compute_instance: the virtual machine while it runs.
+# azurerm_machine_learning_compute_instance: a virtual machine of the size, all month unless running hours
+# are given, and its P10 disk, which is billed while the machine is stopped too.
 type: azurerm_machine_learning_compute_instance
 provider: azure
 references:
   - https://azure.microsoft.com/en-us/pricing/details/machine-learning/
-components: []
-gaps:
-  - id: price
-    when: "true"
-    reason: >-
-      the machine is billed as a virtual machine of the same size while it runs; describe it
-      as azurerm_linux_virtual_machine or give the hours as an outside service
+  - https://learn.microsoft.com/en-us/azure/machine-learning/how-to-manage-optimize-cost
+components:
+  - id: vm_hours
+    unit: hour
+    quantity: "has(usage.running_hours_per_month) ? usage.running_hours_per_month : month_hours"
+    optional_usage_keys: [running_hours_per_month]
+    filters_checked: 2026-12-29
+    price:
+      service: Virtual Machines
+      unit: "1 Hour"
+      filters:
+        armSkuName_isuffix: "${attrs.virtual_machine_size}"
+        productName_not_contains: Windows|Cloud
+        skuName_not_contains: Spot
+        meterName_not_contains: Low Priority
+  - id: os_disk
+    unit: disk-month
+    quantity: "1"
+    filters_checked: 2026-12-29
+    price:
+      service: Storage
+      filters:
+        productName: Premium SSD Managed Disks
+        meterName: P10 LRS Disk

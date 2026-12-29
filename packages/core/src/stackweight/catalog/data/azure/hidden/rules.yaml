@@ -129,8 +129,8 @@
   title: OS managed disks
   provider: azure
   scope: resource
-  applies_to: [azurerm_linux_virtual_machine, azurerm_windows_virtual_machine, azurerm_linux_virtual_machine_scale_set, azurerm_windows_virtual_machine_scale_set]
-  when: "has(resource.attrs.os_disk) && !has(resource.attrs.os_disk[0].diff_disk_settings)"
+  applies_to: [azurerm_linux_virtual_machine, azurerm_windows_virtual_machine, azurerm_linux_virtual_machine_scale_set, azurerm_windows_virtual_machine_scale_set, azurerm_orchestrated_virtual_machine_scale_set]
+  when: "has(resource.attrs.os_disk) && size(resource.attrs.os_disk) > 0 && !has(resource.attrs.os_disk[0].diff_disk_settings)"
   components:
     - id: os_disk_months
       unit: disk-month
@@ -150,7 +150,7 @@
   title: Data disks of scale sets
   provider: azure
   scope: resource
-  applies_to: [azurerm_linux_virtual_machine_scale_set, azurerm_windows_virtual_machine_scale_set]
+  applies_to: [azurerm_linux_virtual_machine_scale_set, azurerm_windows_virtual_machine_scale_set, azurerm_orchestrated_virtual_machine_scale_set]
   when: "has(resource.attrs.data_disk)"
   components:
     - id: data_disk_0_months
@@ -233,9 +233,110 @@
         filters:
           productName: "${resource.attrs.data_disk[7].storage_account_type.startsWith('Premium') ? 'Premium SSD Managed Disks' : resource.attrs.data_disk[7].storage_account_type.startsWith('StandardSSD') ? 'Standard SSD Managed Disks' : 'Standard HDD Managed Disks'}"
           meterName: "${(resource.attrs.data_disk[7].storage_account_type.startsWith('Premium') ? 'P' : resource.attrs.data_disk[7].storage_account_type.startsWith('StandardSSD') ? 'E' : 'S') + (resource.attrs.data_disk[7].disk_size_gb <= 4 && !resource.attrs.data_disk[7].storage_account_type.startsWith('Standard_') ? '1' : resource.attrs.data_disk[7].disk_size_gb <= 8 && !resource.attrs.data_disk[7].storage_account_type.startsWith('Standard_') ? '2' : resource.attrs.data_disk[7].disk_size_gb <= 16 && !resource.attrs.data_disk[7].storage_account_type.startsWith('Standard_') ? '3' : resource.attrs.data_disk[7].disk_size_gb <= 32 ? '4' : resource.attrs.data_disk[7].disk_size_gb <= 64 ? '6' : resource.attrs.data_disk[7].disk_size_gb <= 128 ? '10' : resource.attrs.data_disk[7].disk_size_gb <= 256 ? '15' : resource.attrs.data_disk[7].disk_size_gb <= 512 ? '20' : resource.attrs.data_disk[7].disk_size_gb <= 1024 ? '30' : resource.attrs.data_disk[7].disk_size_gb <= 2048 ? '40' : resource.attrs.data_disk[7].disk_size_gb <= 4096 ? '50' : resource.attrs.data_disk[7].disk_size_gb <= 8192 ? '60' : resource.attrs.data_disk[7].disk_size_gb <= 16384 ? '70' : '80') + ' ' + (resource.attrs.data_disk[7].storage_account_type.endsWith('ZRS') ? 'ZRS' : 'LRS') + ' Disk'}"
+    - id: v2_capacity
+      unit: GiB-hour
+      quantity: "month_hours * double(resource.attrs.instances) * resource.attrs.data_disk.filter(d, d.storage_account_type == 'PremiumV2_LRS').map(d, double(d.disk_size_gb)).total()"
+      when: "resource.attrs.data_disk.exists(d, d.storage_account_type == 'PremiumV2_LRS')"
+      filters_checked: 2026-12-29
+      price:
+        service: Storage
+        filters:
+          productName: Azure Premium SSD v2
+          meterName: "Premium LRS Provisioned Capacity"
+    - id: v2_iops
+      unit: IOPS-hour
+      quantity: "month_hours * double(resource.attrs.instances) * resource.attrs.data_disk.filter(d, d.storage_account_type == 'PremiumV2_LRS' && has(d.disk_iops_read_write) && d.disk_iops_read_write > 3000).map(d, double(d.disk_iops_read_write) - 3000.0).total()"
+      when: "resource.attrs.data_disk.exists(d, d.storage_account_type == 'PremiumV2_LRS' && has(d.disk_iops_read_write) && d.disk_iops_read_write > 3000)"
+      filters_checked: 2026-12-29
+      price:
+        service: Storage
+        filters:
+          productName: Azure Premium SSD v2
+          meterName: "Premium LRS Provisioned IOPS"
+    - id: v2_throughput
+      unit: MBps-hour
+      quantity: "month_hours * double(resource.attrs.instances) * resource.attrs.data_disk.filter(d, d.storage_account_type == 'PremiumV2_LRS' && has(d.disk_mbps_read_write) && d.disk_mbps_read_write > 125).map(d, double(d.disk_mbps_read_write) - 125.0).total()"
+      when: "resource.attrs.data_disk.exists(d, d.storage_account_type == 'PremiumV2_LRS' && has(d.disk_mbps_read_write) && d.disk_mbps_read_write > 125)"
+      filters_checked: 2026-12-29
+      price:
+        service: Storage
+        filters:
+          productName: Azure Premium SSD v2
+          meterName: "Premium LRS Provisioned Throughput (MBps)"
+    - id: ultra_capacity
+      unit: GiB-hour
+      quantity: "month_hours * double(resource.attrs.instances) * resource.attrs.data_disk.filter(d, d.storage_account_type == 'UltraSSD_LRS').map(d, double(d.disk_size_gb)).total()"
+      when: "resource.attrs.data_disk.exists(d, d.storage_account_type == 'UltraSSD_LRS')"
+      filters_checked: 2026-12-29
+      price:
+        service: Storage
+        filters:
+          productName: Ultra Disks
+          meterName: "Ultra LRS Provisioned Capacity"
+    - id: ultra_iops
+      unit: IOPS-hour
+      quantity: "month_hours * double(resource.attrs.instances) * resource.attrs.data_disk.filter(d, d.storage_account_type == 'UltraSSD_LRS' && has(d.disk_iops_read_write)).map(d, double(d.disk_iops_read_write)).total()"
+      when: "resource.attrs.data_disk.exists(d, d.storage_account_type == 'UltraSSD_LRS' && has(d.disk_iops_read_write))"
+      filters_checked: 2026-12-29
+      price:
+        service: Storage
+        filters:
+          productName: Ultra Disks
+          meterName: "Ultra LRS Provisioned IOPS"
+    - id: ultra_throughput
+      unit: MBps-hour
+      quantity: "month_hours * double(resource.attrs.instances) * resource.attrs.data_disk.filter(d, d.storage_account_type == 'UltraSSD_LRS' && has(d.disk_mbps_read_write)).map(d, double(d.disk_mbps_read_write)).total()"
+      when: "resource.attrs.data_disk.exists(d, d.storage_account_type == 'UltraSSD_LRS' && has(d.disk_mbps_read_write))"
+      filters_checked: 2026-12-29
+      price:
+        service: Storage
+        filters:
+          productName: Ultra Disks
+          meterName: "Ultra LRS Provisioned Throughput (MBps)"
+    - id: flexible_v2_iops
+      unit: IOPS-hour
+      quantity: "month_hours * double(resource.attrs.instances) * resource.attrs.data_disk.filter(d, d.storage_account_type == 'PremiumV2_LRS' && has(d.ultra_ssd_disk_iops_read_write) && d.ultra_ssd_disk_iops_read_write > 3000).map(d, double(d.ultra_ssd_disk_iops_read_write) - 3000.0).total()"
+      when: "resource.attrs.data_disk.exists(d, d.storage_account_type == 'PremiumV2_LRS' && has(d.ultra_ssd_disk_iops_read_write) && d.ultra_ssd_disk_iops_read_write > 3000)"
+      filters_checked: 2026-12-29
+      price:
+        service: Storage
+        filters:
+          productName: Azure Premium SSD v2
+          meterName: "Premium LRS Provisioned IOPS"
+    - id: flexible_v2_throughput
+      unit: MBps-hour
+      quantity: "month_hours * double(resource.attrs.instances) * resource.attrs.data_disk.filter(d, d.storage_account_type == 'PremiumV2_LRS' && has(d.ultra_ssd_disk_mbps_read_write) && d.ultra_ssd_disk_mbps_read_write > 125).map(d, double(d.ultra_ssd_disk_mbps_read_write) - 125.0).total()"
+      when: "resource.attrs.data_disk.exists(d, d.storage_account_type == 'PremiumV2_LRS' && has(d.ultra_ssd_disk_mbps_read_write) && d.ultra_ssd_disk_mbps_read_write > 125)"
+      filters_checked: 2026-12-29
+      price:
+        service: Storage
+        filters:
+          productName: Azure Premium SSD v2
+          meterName: "Premium LRS Provisioned Throughput (MBps)"
+    - id: flexible_ultra_iops
+      unit: IOPS-hour
+      quantity: "month_hours * double(resource.attrs.instances) * resource.attrs.data_disk.filter(d, d.storage_account_type == 'UltraSSD_LRS' && has(d.ultra_ssd_disk_iops_read_write)).map(d, double(d.ultra_ssd_disk_iops_read_write)).total()"
+      when: "resource.attrs.data_disk.exists(d, d.storage_account_type == 'UltraSSD_LRS' && has(d.ultra_ssd_disk_iops_read_write))"
+      filters_checked: 2026-12-29
+      price:
+        service: Storage
+        filters:
+          productName: Ultra Disks
+          meterName: "Ultra LRS Provisioned IOPS"
+    - id: flexible_ultra_throughput
+      unit: MBps-hour
+      quantity: "month_hours * double(resource.attrs.instances) * resource.attrs.data_disk.filter(d, d.storage_account_type == 'UltraSSD_LRS' && has(d.ultra_ssd_disk_mbps_read_write)).map(d, double(d.ultra_ssd_disk_mbps_read_write)).total()"
+      when: "resource.attrs.data_disk.exists(d, d.storage_account_type == 'UltraSSD_LRS' && has(d.ultra_ssd_disk_mbps_read_write))"
+      filters_checked: 2026-12-29
+      price:
+        service: Storage
+        filters:
+          productName: Ultra Disks
+          meterName: "Ultra LRS Provisioned Throughput (MBps)"
   explanation: >-
     Every instance of a scale set gets a managed disk of its own for each data disk of the
-    model, billed at the size tier that holds it. The first eight are priced.
+    model, billed at the size tier that holds it. The first eight are priced. Premium SSD v2 and
+    Ultra Disk pay for their size, IOPS and throughput by the hour.
   reference: https://azure.microsoft.com/en-us/pricing/details/managed-disks/
 - id: azure.aks_automatic_fee
   title: AKS Automatic fee for the nodes

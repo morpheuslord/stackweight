@@ -76,6 +76,7 @@ from stackweight.estimate.model import (
     WorkedOutCost,
     WorkedOutTotal,
 )
+from stackweight.estimate.own_prices import with_own_prices
 from stackweight.estimate.settle import (
     cost_range,
     credit_components,
@@ -212,7 +213,14 @@ class EstimateEngine:
         def reprice(resource: Resource) -> list[LineItem]:
             mine = assumed.get(resource.address, _NONE_ASSUMED)
             hours = adjustments.month_hours
-            found = self._resource(resource, graph, usage, excluded, memo, mine, hours)[2]
+            whole = self._resource(resource, graph, usage, excluded, memo, mine, hours)
+            found = with_own_prices(
+                resource,
+                graph.region_of(resource.address),
+                whole,
+                adjustments.own_prices,
+                hours,
+            )[2]
             hidden = resource_hidden_components(
                 resource, graph, usage, self._catalog, self._prices, hours, memo
             )
@@ -375,6 +383,14 @@ class EstimateEngine:
                 assumed.get(address, _NONE_ASSUMED),
                 month_hours,
             )
+            if adjustments.own_prices:
+                state, reason, priced = with_own_prices(
+                    graph.resources[address],
+                    graph.region_of(address),
+                    (state, reason, priced),
+                    adjustments.own_prices,
+                    month_hours,
+                )
             states[address] = state
             if reason is not None:
                 reasons[address] = reason

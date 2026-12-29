@@ -1,12 +1,36 @@
-# azurerm_machine_learning_compute_cluster: the nodes while jobs run.
+# azurerm_machine_learning_compute_cluster: its nodes as virtual machines of the size, while jobs run. The
+# smallest number of nodes is billed all month. Machine Learning itself adds nothing.
 type: azurerm_machine_learning_compute_cluster
 provider: azure
 references:
   - https://azure.microsoft.com/en-us/pricing/details/machine-learning/
-components: []
-gaps:
-  - id: price
-    when: "true"
-    reason: >-
-      nodes are billed as virtual machines of the same size while jobs run; give the hours as
-      an outside service
+  - https://learn.microsoft.com/en-us/azure/machine-learning/how-to-manage-optimize-cost
+components:
+  - id: node_hours
+    unit: hour
+    quantity: "usage.running_hours_per_month > month_hours * attrs.scale_settings[0].min_node_count ? usage.running_hours_per_month : month_hours * attrs.scale_settings[0].min_node_count"
+    usage_keys: [running_hours_per_month]
+    when: "!(attrs.vm_priority == 'LowPriority')"
+    filters_checked: 2026-12-29
+    price:
+      service: Virtual Machines
+      unit: "1 Hour"
+      filters:
+        armSkuName_isuffix: "${attrs.vm_size}"
+        productName_not_contains: Windows|Cloud
+        skuName_not_contains: Spot
+        meterName_not_contains: Low Priority
+  - id: low_priority_node_hours
+    unit: hour
+    quantity: "usage.running_hours_per_month > month_hours * attrs.scale_settings[0].min_node_count ? usage.running_hours_per_month : month_hours * attrs.scale_settings[0].min_node_count"
+    usage_keys: [running_hours_per_month]
+    when: "attrs.vm_priority == 'LowPriority'"
+    filters_checked: 2026-12-29
+    price:
+      service: Virtual Machines
+      unit: "1 Hour"
+      filters:
+        armSkuName_isuffix: "${attrs.vm_size}"
+        productName_not_contains: Windows|Cloud
+        skuName_not_contains: Spot
+        meterName_contains: Low Priority

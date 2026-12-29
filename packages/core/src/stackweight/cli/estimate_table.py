@@ -9,7 +9,14 @@ from typing import Final
 from stackweight.cli.cluster_table import cluster_lines
 from stackweight.estimate.model import Estimate, LineItem, ResourceState
 
-__all__ = ["money", "not_priced_lines", "render_table", "summary_lines", "worked_out_lines"]
+__all__ = [
+    "money",
+    "not_priced_lines",
+    "own_price_lines",
+    "render_table",
+    "summary_lines",
+    "worked_out_lines",
+]
 
 HEADERS: Final = ("RESOURCE", "COMPONENT", "CATEGORY", "QUANTITY", "MONTHLY USD")
 _CENT: Final = Decimal("0.005")
@@ -148,6 +155,20 @@ def worked_out_lines(estimate: Estimate) -> list[str]:
     return ["Worked out, as nobody gave the figure:", *lines] if lines else []
 
 
+def own_price_lines(estimate: Estimate) -> list[str]:
+    """Return the lines priced with a figure a person entered, and where it comes from."""
+    lines = []
+    for item in estimate.line_items:
+        if (own := item.own_price) is None:
+            continue
+        per = own.unit if own.per == 1 else f"{own.per:f} {own.unit}"
+        by = f", entered by {own.entered_by}" if own.entered_by else ""
+        instead = ", instead of the pulled price" if own.instead_of_pulled else ""
+        price = f"{own.amount:f} {own.currency} per {per}"
+        lines.append(f"  {item.address} {item.component_id}: {price} ({own.note}{by}){instead}")
+    return ["Your own prices:", *lines] if lines else []
+
+
 def render_table(estimate: Estimate, system: Sequence[str] = ()) -> str:
     """Render line items as aligned columns followed by totals, coverage and snapshots.
 
@@ -162,6 +183,7 @@ def render_table(estimate: Estimate, system: Sequence[str] = ()) -> str:
     lines.append("")
     lines.extend(summary_lines(estimate))
     lines.extend(system)
+    lines.extend(own_price_lines(estimate))
     lines.extend(worked_out_lines(estimate))
     lines.extend(not_priced_lines(estimate))
     for cluster in estimate.clusters:

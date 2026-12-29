@@ -61,8 +61,11 @@ def _by_provider(components: Iterable[PricedComponent]) -> dict[str, Decimal]:
 def discount_components(
     components: Iterable[PricedComponent], discount_pct: Mapping[str, Decimal]
 ) -> list[PricedComponent]:
-    """Return one discount line per provider with a non-zero percentage and priced items."""
-    subtotals = _by_provider(components)
+    """Return one discount line per provider with a non-zero percentage and priced items.
+
+    A price a person entered is what they pay, so nothing more comes off it.
+    """
+    subtotals = _by_provider(pc for pc in components if pc.item.own_price is None)
     out: list[PricedComponent] = []
     for provider in sorted(discount_pct):
         pct = discount_pct[provider]

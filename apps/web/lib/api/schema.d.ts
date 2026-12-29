@@ -2623,6 +2623,98 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{project_id}/own-prices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List a project's own prices
+         * @description Return the prices people entered for the project.
+         */
+        get: operations["list_own_prices_api_v1_projects__project_id__own_prices_get"];
+        put?: never;
+        /**
+         * Enter an own price
+         * @description Enter a price for a charge or a whole resource. It fills in what has no price.
+         */
+        post: operations["add_own_price_api_v1_projects__project_id__own_prices_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/own-prices/{price_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change an own price
+         * @description Replace what was entered.
+         */
+        put: operations["change_own_price_api_v1_projects__project_id__own_prices__price_id__put"];
+        post?: never;
+        /**
+         * Remove an own price
+         * @description Remove it; the next estimate goes back to the price list.
+         */
+        delete: operations["remove_own_price_api_v1_projects__project_id__own_prices__price_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/pricing/own": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Price library: the own prices of every project
+         * @description Return the prices people entered in any project, for instance administrators.
+         */
+        get: operations["library_own_prices_api_v1_pricing_own_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/pricing/own/{project_id}/{price_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Price library: change an own price
+         * @description Replace what was entered in any project, for instance administrators.
+         */
+        put: operations["library_change_own_price_api_v1_pricing_own__project_id___price_id__put"];
+        post?: never;
+        /**
+         * Price library: remove an own price
+         * @description Remove a price of any project, for instance administrators.
+         */
+        delete: operations["library_remove_own_price_api_v1_pricing_own__project_id___price_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/users": {
         parameters: {
             query?: never;
@@ -6771,6 +6863,50 @@ export interface components {
             [key: string]: components["schemas"]["JSONValue-Output"];
         } | null;
         /**
+         * KeptPrice
+         * @description A price a person entered, with the id it is changed and removed by.
+         */
+        KeptPrice: {
+            /** Type */
+            type: string;
+            /** Component */
+            component?: string | null;
+            /** Region */
+            region?: string | null;
+            /** Amount */
+            amount: string;
+            /** Unit */
+            unit: string;
+            /**
+             * Per
+             * @default 1
+             */
+            per: string;
+            /**
+             * Currency
+             * @default USD
+             */
+            currency: string;
+            /** Usd Rate */
+            usd_rate?: string | null;
+            /** Note */
+            note: string;
+            /** Entered By */
+            entered_by?: string | null;
+            /** Entered On */
+            entered_on?: string | null;
+            /**
+             * Replaces
+             * @default false
+             */
+            replaces: boolean;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+        };
+        /**
          * LatencyPart
          * @description One part of an action's average response time.
          *
@@ -6828,6 +6964,59 @@ export interface components {
             /** Keep Snapshots */
             keep_snapshots: number;
             disk: components["schemas"]["DiskOut"];
+        };
+        /**
+         * LibraryOwnPriceOut
+         * @description A price someone entered, with the project it is for.
+         */
+        LibraryOwnPriceOut: {
+            /** Type */
+            type: string;
+            /** Component */
+            component?: string | null;
+            /** Region */
+            region?: string | null;
+            /** Amount */
+            amount: string;
+            /** Unit */
+            unit: string;
+            /**
+             * Per
+             * @default 1
+             */
+            per: string;
+            /**
+             * Currency
+             * @default USD
+             */
+            currency: string;
+            /** Usd Rate */
+            usd_rate?: string | null;
+            /** Note */
+            note: string;
+            /**
+             * Replaces
+             * @default false
+             */
+            replaces: boolean;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Entered By */
+            entered_by: string | null;
+            /** Entered On */
+            entered_on: string | null;
+            /**
+             * Project Id
+             * Format: uuid
+             */
+            project_id: string;
+            /** Project Name */
+            project_name: string;
+            /** Organisation */
+            organisation: string;
         };
         /**
          * Limit
@@ -7007,6 +7196,7 @@ export interface components {
          *             several items (see :class:`TierPool`).
          *         worked_out: Set when the item rests on usage figures nobody gave, which were worked
          *             out from the stack: its lowest and highest cost and the reasons.
+         *         own_price: Set when a person entered the price.
          */
         LineItem: {
             /** Address */
@@ -7056,6 +7246,7 @@ export interface components {
             label?: string | null;
             tier_pool?: components["schemas"]["TierPool"] | null;
             worked_out?: components["schemas"]["WorkedOutCost"] | null;
+            own_price?: components["schemas"]["OwnPriceUse"] | null;
         };
         /**
          * LiveAccount
@@ -8114,6 +8305,230 @@ export interface components {
             /** Usd */
             usd: string | null;
         };
+        /**
+         * OwnPrice
+         * @description A price a person entered.
+         *
+         *     Attributes:
+         *         type: The resource type it is for, such as ``azurerm_route_server``.
+         *         component: The charge of that type, by the id its line shows; without it the price is
+         *             for the whole resource.
+         *         region: The region it holds in; everywhere when not given.
+         *         amount: The price in ``currency``, for ``per`` units.
+         *         unit: What it is paid for: the unit the charge's line shows, or ``hour`` or ``month``
+         *             for a whole resource.
+         *         per: How many units the amount is for, such as 1000000 for a price per million.
+         *         currency: ISO 4217 code.
+         *         usd_rate: Units of ``currency`` per US dollar, for any currency but US dollars.
+         *         note: Where the price comes from.
+         *         entered_by: Who entered it.
+         *         entered_on: The day it was entered or last changed.
+         *         replaces: Use it also where a price was pulled.
+         */
+        "OwnPrice-Input": {
+            /** Type */
+            type: string;
+            /** Component */
+            component?: string | null;
+            /** Region */
+            region?: string | null;
+            /** Amount */
+            amount: number | string;
+            /** Unit */
+            unit: string;
+            /**
+             * Per
+             * @default 1
+             */
+            per: number | string;
+            /**
+             * Currency
+             * @default USD
+             */
+            currency: string;
+            /** Usd Rate */
+            usd_rate?: number | string | null;
+            /** Note */
+            note: string;
+            /** Entered By */
+            entered_by?: string | null;
+            /** Entered On */
+            entered_on?: string | null;
+            /**
+             * Replaces
+             * @default false
+             */
+            replaces: boolean;
+        };
+        /**
+         * OwnPrice
+         * @description A price a person entered.
+         *
+         *     Attributes:
+         *         type: The resource type it is for, such as ``azurerm_route_server``.
+         *         component: The charge of that type, by the id its line shows; without it the price is
+         *             for the whole resource.
+         *         region: The region it holds in; everywhere when not given.
+         *         amount: The price in ``currency``, for ``per`` units.
+         *         unit: What it is paid for: the unit the charge's line shows, or ``hour`` or ``month``
+         *             for a whole resource.
+         *         per: How many units the amount is for, such as 1000000 for a price per million.
+         *         currency: ISO 4217 code.
+         *         usd_rate: Units of ``currency`` per US dollar, for any currency but US dollars.
+         *         note: Where the price comes from.
+         *         entered_by: Who entered it.
+         *         entered_on: The day it was entered or last changed.
+         *         replaces: Use it also where a price was pulled.
+         */
+        "OwnPrice-Output": {
+            /** Type */
+            type: string;
+            /** Component */
+            component?: string | null;
+            /** Region */
+            region?: string | null;
+            /** Amount */
+            amount: string;
+            /** Unit */
+            unit: string;
+            /**
+             * Per
+             * @default 1
+             */
+            per: string;
+            /**
+             * Currency
+             * @default USD
+             */
+            currency: string;
+            /** Usd Rate */
+            usd_rate?: string | null;
+            /** Note */
+            note: string;
+            /** Entered By */
+            entered_by?: string | null;
+            /** Entered On */
+            entered_on?: string | null;
+            /**
+             * Replaces
+             * @default false
+             */
+            replaces: boolean;
+        };
+        /**
+         * OwnPriceIn
+         * @description A price as a person enters it; see :class:`~stackweight.estimate.own_prices.OwnPrice`.
+         */
+        OwnPriceIn: {
+            /** Type */
+            type: string;
+            /** Component */
+            component?: string | null;
+            /** Region */
+            region?: string | null;
+            /** Amount */
+            amount: number | string;
+            /** Unit */
+            unit: string;
+            /**
+             * Per
+             * @default 1
+             */
+            per: number | string;
+            /**
+             * Currency
+             * @default USD
+             */
+            currency: string;
+            /** Usd Rate */
+            usd_rate?: number | string | null;
+            /** Note */
+            note: string;
+            /**
+             * Replaces
+             * @default false
+             */
+            replaces: boolean;
+        };
+        /**
+         * OwnPriceOut
+         * @description A price a person entered, with who and when.
+         */
+        OwnPriceOut: {
+            /** Type */
+            type: string;
+            /** Component */
+            component?: string | null;
+            /** Region */
+            region?: string | null;
+            /** Amount */
+            amount: string;
+            /** Unit */
+            unit: string;
+            /**
+             * Per
+             * @default 1
+             */
+            per: string;
+            /**
+             * Currency
+             * @default USD
+             */
+            currency: string;
+            /** Usd Rate */
+            usd_rate?: string | null;
+            /** Note */
+            note: string;
+            /**
+             * Replaces
+             * @default false
+             */
+            replaces: boolean;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Entered By */
+            entered_by: string | null;
+            /** Entered On */
+            entered_on: string | null;
+        };
+        /**
+         * OwnPriceUse
+         * @description The price a person entered that a line item was priced with.
+         *
+         *     Attributes:
+         *         amount: The price in ``currency``, for ``per`` units.
+         *         currency: ISO 4217 code; the line itself is in US dollars.
+         *         unit: What it is paid for.
+         *         per: How many units the amount is for.
+         *         note: Where the person has it from.
+         *         entered_by: Who entered it.
+         *         entered_on: The day it was entered or last changed.
+         *         instead_of_pulled: Whether it took the place of a price from the price list.
+         */
+        OwnPriceUse: {
+            /** Amount */
+            amount: string;
+            /** Currency */
+            currency: string;
+            /** Unit */
+            unit: string;
+            /** Per */
+            per: string;
+            /** Note */
+            note: string;
+            /** Entered By */
+            entered_by?: string | null;
+            /** Entered On */
+            entered_on?: string | null;
+            /**
+             * Instead Of Pulled
+             * @default false
+             */
+            instead_of_pulled: boolean;
+        };
         PairDict_DemandFigure_: {
             [key: string]: components["schemas"]["DemandFigure"];
         };
@@ -8530,6 +8945,7 @@ export interface components {
          *         worked_out_usage: Work out the usage figures nobody gave from the stack and its load
          *             (see :mod:`stackweight.estimate.worked_out`). Without it, their charges have no
          *             price until someone gives the figure.
+         *         own_prices: Prices a person entered (see :mod:`stackweight.estimate.own_prices`).
          */
         "PricingAdjustments-Input": {
             /**
@@ -8577,6 +8993,11 @@ export interface components {
              * @default 730
              */
             month_hours: number;
+            /**
+             * Own Prices
+             * @default []
+             */
+            own_prices: components["schemas"]["OwnPrice-Input"][];
         };
         /**
          * PricingAdjustments
@@ -8602,6 +9023,7 @@ export interface components {
          *         worked_out_usage: Work out the usage figures nobody gave from the stack and its load
          *             (see :mod:`stackweight.estimate.worked_out`). Without it, their charges have no
          *             price until someone gives the figure.
+         *         own_prices: Prices a person entered (see :mod:`stackweight.estimate.own_prices`).
          */
         "PricingAdjustments-Output": {
             /**
@@ -8649,6 +9071,11 @@ export interface components {
              * @default 730
              */
             month_hours: number;
+            /**
+             * Own Prices
+             * @default []
+             */
+            own_prices: components["schemas"]["OwnPrice-Output"][];
         };
         /**
          * PrivateWay
@@ -8840,6 +9267,8 @@ export interface components {
          *         accept_agent_code: Accept the code files an agent sends with a scan, and keep them like
          *             kept uploads. Off by default: the agent then sends results only.
          *         cloud_security: The security map of the running cloud, off by default.
+         *         own_prices: Prices people entered. They have requests of their own, which say who did;
+         *             a change of the settings as a whole leaves them out.
          */
         ProjectSettings: {
             /**
@@ -8894,6 +9323,8 @@ export interface components {
              */
             accept_agent_code: boolean;
             cloud_security?: components["schemas"]["CloudSecurity"];
+            /** Own Prices */
+            own_prices?: components["schemas"]["KeptPrice"][];
         };
         /**
          * ProjectUpdateIn
@@ -20614,6 +21045,431 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["PriceRowsOut"];
                 };
+            };
+            /** @description Not signed in, or the credentials are not valid */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Signed in, but not allowed to do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The object does not exist or you cannot see it */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    list_own_prices_api_v1_projects__project_id__own_prices_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnPriceOut"][];
+                };
+            };
+            /** @description Not signed in, or the credentials are not valid */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Signed in, but not allowed to do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The object does not exist or you cannot see it */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    add_own_price_api_v1_projects__project_id__own_prices_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OwnPriceIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnPriceOut"];
+                };
+            };
+            /** @description Not signed in, or the credentials are not valid */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Signed in, but not allowed to do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The object does not exist or you cannot see it */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description There is an own price for this charge and region already */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    change_own_price_api_v1_projects__project_id__own_prices__price_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+                price_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OwnPriceIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnPriceOut"];
+                };
+            };
+            /** @description Not signed in, or the credentials are not valid */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Signed in, but not allowed to do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The object does not exist or you cannot see it */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description There is an own price for this charge and region already */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    remove_own_price_api_v1_projects__project_id__own_prices__price_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+                price_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not signed in, or the credentials are not valid */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Signed in, but not allowed to do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The object does not exist or you cannot see it */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    library_own_prices_api_v1_pricing_own_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LibraryOwnPriceOut"][];
+                };
+            };
+            /** @description Not signed in, or the credentials are not valid */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Signed in, but not allowed to do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    library_change_own_price_api_v1_pricing_own__project_id___price_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+                price_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OwnPriceIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnPriceOut"];
+                };
+            };
+            /** @description Not signed in, or the credentials are not valid */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Signed in, but not allowed to do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The object does not exist or you cannot see it */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description There is an own price for this charge and region already */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    library_remove_own_price_api_v1_pricing_own__project_id___price_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+                price_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Not signed in, or the credentials are not valid */
             401: {
