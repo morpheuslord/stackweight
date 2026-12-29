@@ -125,6 +125,9 @@ class PricingAdjustments(BaseModel):
             672 to 744 for one calendar month, or fewer for a stack that is switched off at
             night. Everything billed by the hour follows it; usage figures and what is billed
             by the month (storage, a key, a zone) stay as given.
+        worked_out_usage: Work out the usage figures nobody gave from the stack and its load
+            (see :mod:`stackweight.estimate.worked_out`). Without it, their charges have no
+            price until someone gives the figure.
     """
 
     model_config = ConfigDict(extra="forbid", frozen=True)
@@ -136,6 +139,7 @@ class PricingAdjustments(BaseModel):
     range_high: float = Field(default=1.5, ge=0)
     display: DisplayCurrency | None = None
     free_allowances: bool = True
+    worked_out_usage: bool = True
     month_hours: int = Field(default=HOURS_PER_MONTH, ge=1, le=744)
 
     @field_validator("discount_pct")

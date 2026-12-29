@@ -17,6 +17,7 @@ from stackweight.catalog.schema import (
     ExpansionRule,
     FreeTypes,
     HiddenRule,
+    UsageAssumption,
 )
 from stackweight.models.left_out import LeftOut
 from stackweight.models.resource import Placement, Resource
@@ -128,6 +129,7 @@ def make_catalog(
     free: Iterable[str] = (),
     expansions: Iterable[Mapping[str, Any]] = (),
     hidden: Iterable[HiddenRule] = (),
+    worked_out: Iterable[Mapping[str, Any]] = (),
 ) -> Catalog:
     content = CatalogContent()
     content.cost_models = [Located(f"{m.provider}/{m.type}.yaml", m.provider, m) for m in models]
@@ -147,6 +149,14 @@ def make_catalog(
         for e in expansions
     ]
     content.hidden = [Located(f"{h.provider}/hidden/x.yaml", h.provider, h) for h in hidden]
+    content.usage_assumptions = [
+        Located(
+            "aws/usage_assumptions.yaml",
+            "aws",
+            UsageAssumption.model_validate({"reference": REF, "range": [0.5, 2], **rule}),
+        )
+        for rule in worked_out
+    ]
     return Catalog(content)
 
 

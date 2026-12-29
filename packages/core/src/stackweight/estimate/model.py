@@ -10,9 +10,10 @@ import json
 from datetime import date
 from decimal import Decimal
 from enum import StrEnum
-from typing import Annotated, Literal
+from typing import Annotated, Final, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
+from pydantic.config import JsonDict
 
 from stackweight.kubernetes.model import ClusterFit
 from stackweight.models.left_out import LeftOut
@@ -30,7 +31,10 @@ __all__ = [
     "TierPool",
     "Totals",
     "UnpricedReason",
+    "UsageFigure",
     "UsageMap",
+    "WorkedOutCost",
+    "WorkedOutTotal",
     "estimate_json",
 ]
 
@@ -103,6 +107,68 @@ class TierPool(_Model):
     lines: int = Field(ge=2)
 
 
+class UsageFigure(_Model):
+    """A usage figure nobody gave, worked out from the stack and its load.
+
+    Attributes:
+        key: The usage key.
+        value: The monthly figure the cost rests on.
+        low: The lowest figure to expect.
+        high: The highest figure to expect.
+        reason: How it was worked out, in plain words.
+        reference: The page that documents what is counted.
+    """
+
+    key: str
+    value: float
+    low: float
+    high: float
+    reason: str
+    reference: str
+
+
+class WorkedOutCost(_Model):
+    """What a line item costs at the ends of the worked-out figures it rests on.
+
+    Attributes:
+        low_usd: The monthly cost at the lowest figures.
+        high_usd: The monthly cost at the highest figures.
+        figures: The figures, by key.
+    """
+
+    low_usd: Amount
+    high_usd: Amount
+    figures: list[UsageFigure]
+
+
+class WorkedOutTotal(_Model):
+    """The part of the total that rests on worked-out usage figures.
+
+    Attributes:
+        usd: What those figures add to the total, after free allowances and discounts.
+        low_usd: What they add at their lowest.
+        high_usd: What they add at their highest.
+        lines: How many line items rest on them.
+    """
+
+    usd: Amount
+    low_usd: Amount
+    high_usd: Amount
+    lines: int = Field(ge=1)
+
+
+def _is_none(value: object) -> bool:
+    return value is None
+
+
+def _can_be_missing(schema: JsonDict) -> None:
+    schema.pop("default", None)
+
+
+_WHEN_THERE: Final = Field(default=None, exclude_if=_is_none, json_schema_extra=_can_be_missing)
+"""Left out of JSON when there is none; without a default in the schema, a reader knows it."""
+
+
 class LineItem(_Model):
     """One priced (or unpriced) part of the estimate.
 
@@ -129,6 +195,8 @@ class LineItem(_Model):
             CloudFront 1 TB data out``.
         tier_pool: Set when the item's cost comes from tiers run on the summed quantity of
             several items (see :class:`TierPool`).
+        worked_out: Set when the item rests on usage figures nobody gave, which were worked
+            out from the stack: its lowest and highest cost and the reasons.
     """
 
     address: str
@@ -148,6 +216,7 @@ class LineItem(_Model):
     flow: Flow | None = None
     label: str | None = None
     tier_pool: TierPool | None = None
+    worked_out: Annotated[WorkedOutCost | None, _WHEN_THERE] = None
 
 
 class Alternative(_Model):
@@ -239,7 +308,8 @@ class Estimate(_Model):
         line_items: Every line item, sorted by address, category and component.
         resource_states: State per managed resource address.
         resource_reasons: Why a resource is unpriced, free (listed as free, or its cost
-            carried by its parent) or excluded. Priced resources have no entry.
+            carried by its parent) or excluded, or why a charge of a priced one has no price.
+            Resources priced in full have no entry.
         totals: The expected monthly totals.
         coverage: Coverage counts and score.
         range_usd: Totals at the low and high usage multipliers, or ``None`` when not
@@ -253,6 +323,8 @@ class Estimate(_Model):
         clusters: For stacks with Kubernetes workloads: how many nodes the pods need, how full
             the nodes are and each workload's share of their cost. The shares are part of the
             line items, not on top of them. Left out of JSON when there is no cluster.
+        worked_out: The part of the total that rests on usage figures nobody gave, with its
+            lowest and highest cost. Left out of JSON when there is none.
         viewers: Where the users are, as shares per edge geography, when a definition set or
             scenario says; ``None`` when they are near the stack's region.
     """
@@ -268,6 +340,7 @@ class Estimate(_Model):
     alternatives: list[Alternative] = []
     month: int = 1
     viewers: dict[str, float] | None = None
+    worked_out: Annotated[WorkedOutTotal | None, _WHEN_THERE] = None
     clusters: Annotated[
         list[ClusterFit],
         # Without a default in the schema, a reader of the JSON knows it can be missing.

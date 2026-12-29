@@ -419,3 +419,52 @@ def test_shared_tables_serve_every_model_and_hidden_rule(write_catalog, cost_mod
     assert model is not None
     assert model.tables == {"size": {"small": 3}, "family": {"a": "b"}}
     assert catalog.hidden_rules()[0].tables["size"] == {"small": 1, "large": 2}
+
+
+def _worked_out(**more):
+    rule = {
+        "types": ["aws_nat_gateway"],
+        "usage_key": "bytes_processed_per_month",
+        "value": "stack.resources * 2",
+        "range": [0.5, 2],
+        "reason": "Assumed",
+        "reference": REF,
+    }
+    return {**rule, **more}
+
+
+def test_a_rule_that_works_a_figure_out_is_a_source_for_it(write_catalog, cost_model):
+    model = cost_model(
+        quantity="usage.bytes_processed_per_month", usage_keys=["bytes_processed_per_month"]
+    )
+    files = {
+        "aws/costmodels/aws_nat_gateway.yaml": model,
+        "aws/usage_assumptions.yaml": [_worked_out()],
+    }
+    catalog = Catalog.load_dir(write_catalog(files))
+    assert messages(catalog) == []
+    assert [r.value for r in catalog.usage_assumptions("aws_nat_gateway")] == [
+        "stack.resources * 2"
+    ]
+
+
+def test_problems_in_rules_that_work_figures_out(write_catalog, cost_model):
+    rules = [
+        _worked_out(range=[2, 1]),
+        _worked_out(usage_key="unused", value="stack.size + usage.unread"),
+        _worked_out(types=["azurerm_nat_gateway"], usage_key="unused", value="zone"),
+    ]
+    model = cost_model()
+    files = {
+        "aws/costmodels/aws_nat_gateway.yaml": model,
+        "aws/usage_assumptions.yaml": rules,
+    }
+    path = "aws/usage_assumptions.yaml: "
+    found = [m.removeprefix(path) for m in messages(Catalog.load_dir(write_catalog(files)))]
+    assert "usage assumption aws_nat_gateway unused value reads stack.size, which no stack has" in (
+        found
+    )
+    assert "usage assumption for aws_nat_gateway fills unused, which nothing reads" in found
+    assert "type azurerm_nat_gateway does not belong to aws" in found
+    assert any("reads 'zone'; it may read only attrs, month_hours" in m for m in found)
+    assert any(m.startswith("entry 1: range: ") for m in found)
