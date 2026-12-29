@@ -37,16 +37,23 @@ docker run --detach --name "$name" --cap-drop ALL --security-opt no-new-privileg
   --tmpfs /tmp:size=2g,mode=1777 --memory 4g --health-interval 2s \
   --env STACKWEIGHT_AGENT_URL=http://server:8000 --env AWS_PROFILE= \
   --env "STACKWEIGHT_SCANNER_KEYS=swk_smoke_$(printf 'k%.0s' $(seq 40))" "$image" >/dev/null
-i=0
-until [ "$(docker inspect --format '{{.State.Health.Status}}' "$name")" = healthy ]; do
-  i=$((i + 1))
-  if [ "$i" -gt 45 ]; then
-    echo "it did not become healthy" >&2
-    exit 1
-  fi
-  sleep 1
-done
-docker logs "$name" 2>&1 | grep "can't ask for work"
+wait_for() {
+  i=0
+  until eval "$1"; do
+    i=$((i + 1))
+    if [ "$i" -gt 45 ]; then
+      echo "$2" >&2
+      return 1
+    fi
+    sleep 1
+  done
+}
+# shellcheck disable=SC2016  # expanded by wait_for
+wait_for '[ "$(docker inspect --format "{{.State.Health.Status}}" "$name")" = healthy ]' \
+  "it did not become healthy"
+# It tries a few times before it says so.
+# shellcheck disable=SC2016
+wait_for 'docker logs "$name" 2>&1 | grep "can.t ask for work"' "it does not say what it waits for"
 docker stop -t 20 "$name" >/dev/null
 docker logs "$name" 2>&1 | tail -1 | grep -x stopped
 [ "$(docker inspect --format '{{.State.ExitCode}}' "$name")" = 0 ]
