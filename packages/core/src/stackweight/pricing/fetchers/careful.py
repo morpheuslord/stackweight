@@ -4,7 +4,8 @@ A price list is a few hundred files or pages behind one name. Read in one go, on
 fails after an hour loses the hour. :class:`CarefulPull` reads each piece (see
 :class:`~stackweight.pricing.fetchers.base.PricePart`) into a compressed temporary file first and
 passes its rows on once the piece is whole. A piece that breaks off is tried again after all the
-others, from the page it stopped at where the list allows that. What still fails after the last
+others, from the page it stopped at where the list allows that. When several fail in a row the
+whole list is left alone until the next round. What still fails after the last
 round, and what the provider's list does not hold at all, is told in
 :attr:`CarefulPull.outcomes`; the caller decides what stands in for it.
 
@@ -31,6 +32,10 @@ __all__ = ["CarefulPull", "PartOutcome", "part_key"]
 ROUNDS: Final = 3
 """How often a piece is tried, with a pause before each round after the first."""
 PAUSE_SECONDS: Final = 60.0
+GIVE_UP_AFTER: Final = 3
+"""Failures in a row after which the rest of a round is not asked for: the list is not answering,
+and asking on would only add to its load."""
+_NOT_ASKED: Final = "not asked for, since the price list had stopped answering"
 _IN_MEMORY: Final = 8 * 1024 * 1024
 
 type State = Literal["read", "unchanged", "empty", "failed"]
@@ -106,6 +111,7 @@ class CarefulPull:
         self._rounds = rounds
         self._pause = pause_s
         self._sleep = sleep
+        self._failures = 0
         self.outcomes: list[PartOutcome] = []
 
     def __iter__(self) -> Iterator[PriceRow]:
@@ -121,12 +127,17 @@ class CarefulPull:
                     self._sleep(self._pause * 2 ** (turn - 1))
                 retry, waiting = waiting, []
                 unlisted = {}
+                self._failures = 0
                 for reading in retry:
                     yield from self._read(reading, waiting)
                 for service in services:
+                    if self._silent:
+                        unlisted[service] = _NOT_ASKED
+                        continue
                     try:
                         parts = self._fetcher.parts(service, self._regions)
                     except (FetchError, httpx.HTTPError) as exc:
+                        self._failures += 1
                         unlisted[service] = str(exc) or type(exc).__name__
                         continue
                     if not parts:
@@ -143,6 +154,10 @@ class CarefulPull:
             for reading in waiting:
                 reading.store.close()
 
+    @property
+    def _silent(self) -> bool:
+        return self._failures >= GIVE_UP_AFTER
+
     def _note(self, outcome: PartOutcome) -> None:
         self.outcomes.append(outcome)
 
@@ -156,6 +171,10 @@ class CarefulPull:
     def _read(self, reading: _Reading, waiting: list[_Reading]) -> Iterator[PriceRow]:
         """Fill the piece's store; pass the rows on when it is whole, or let it wait its turn."""
         part = reading.part
+        if self._silent:
+            reading.error = reading.error or _NOT_ASKED
+            waiting.append(reading)
+            return
         if not part.resumable or reading.resume_from is None:
             reading.store.close()
             reading.store, reading.rows, reading.resume_from = _store(), 0, None
@@ -166,10 +185,12 @@ class CarefulPull:
                     out.write(row.model_dump_json().encode() + b"\n")
                     reading.rows += 1
         except (FetchError, httpx.HTTPError) as exc:
+            self._failures += 1
             reading.error = str(exc) or type(exc).__name__
             reading.resume_from = getattr(exc, "resume_from", None)
             waiting.append(reading)
             return
+        self._failures = 0
         with reading.store as store:
             store.seek(0)
             with gzip.GzipFile(fileobj=store, mode="rb") as rows:

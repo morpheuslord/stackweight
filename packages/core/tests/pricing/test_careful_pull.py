@@ -122,3 +122,11 @@ def test_a_connection_error_counts_as_a_failure():
 
     _, careful = pull(Down({}), "A")
     assert [(o.state, o.error) for o in careful.outcomes] == [("failed", "ConnectError")]
+
+
+def test_a_list_that_stopped_answering_is_left_alone_until_the_next_round():
+    pages = Pages({(name, 0): 1 for name in "ABC"})
+    rows, careful = pull(pages, *"ABCDE")
+    assert [service for service, page in pages.asked if page == 0] == [*"ABC", *"ABC", *"DE"]
+    assert len(rows) == 15
+    assert set(states(careful).values()) == {"read"}

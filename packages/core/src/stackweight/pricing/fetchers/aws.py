@@ -199,7 +199,8 @@ class AwsBulkFetcher:
             raise FetchError(msg)
         if service == _CLOUDFRONT:
             files = self._region_files(service, None)
-            edition = hashlib.sha256("\n".join(path for _, path in files).encode()).hexdigest()
+            asked = [*(path for _, path in files), *sorted(regions or ())]
+            edition = hashlib.sha256("\n".join(asked).encode()).hexdigest()
             return [PricePart(service, None, lambda _: self._cloudfront(regions), edition[:32])]
 
         def part(region: str, path: str) -> PricePart:
