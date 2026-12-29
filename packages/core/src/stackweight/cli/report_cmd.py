@@ -53,7 +53,8 @@ from stackweight.reports.forms import (
 )
 
 report_app = typer.Typer(
-    help="Write a report of a wrong price, and check reports and fixes.", no_args_is_help=True
+    help="Write a report of a wrong price without private details, and check reports and fixes.",
+    no_args_is_help=True,
 )
 
 EXIT_NOT_A_REPORT: Final = 3
