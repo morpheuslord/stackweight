@@ -23,8 +23,8 @@ def run(*args: str, code: int = 0) -> str:
 
 
 def test_the_table_says_what_is_open_and_what_differs() -> None:
-    text = run(STACK, "--cloud", CHANGED)
-    assert "19 of 20 resources found running, 4 open to the internet, 12 differences" in text
+    text = run(STACK, "--cloud", CHANGED, "--all")
+    assert "19 of 20 resources found running, 4 open to the internet, 4 to fix now" in text
     lines = text.splitlines()
     assert "  aws_db_instance.main  port 5432       closed in the code" in lines
     assert not any(line.startswith("  aws_lb.public  ") for line in lines)  # nothing answers on 80
@@ -34,7 +34,7 @@ def test_the_table_says_what_is_open_and_what_differs() -> None:
 
 
 def test_a_cloud_that_is_as_the_code_says() -> None:
-    text = run(STACK, "--cloud", str(SHOP / "clean"), "--fail-on", "low")
+    text = run(STACK, "--cloud", str(SHOP / "clean"), "--all", "--fail-on", "look")
     assert "Different from the code: nothing" in text
     assert "aws_lb.public  port 443        as in the code" in text
     assert "Findings on this code's resources: none" in text
@@ -42,7 +42,7 @@ def test_a_cloud_that_is_as_the_code_says() -> None:
 
 
 def test_it_can_fail_a_build() -> None:
-    run(STACK, "--cloud", CHANGED, "--fail-on", "critical", code=1)
+    run(STACK, "--cloud", CHANGED, "--fail-on", "now", code=1)
     run(STACK, "--cloud", CHANGED)
 
 
@@ -137,9 +137,9 @@ def test_it_has_cloudg_read_the_regions_of_the_code(
     fake(tmp_path, monkeypatch, COPY)
     kept = tmp_path / "kept"
     text = run(STACK, "--run", "--cloud", str(kept))
-    assert "12 differences" in text
+    assert "4 to fix now" in text
     assert (kept / "inventory-map.json").is_file()
-    assert "12 differences" in run(STACK, "--run", "--regions", "eu-west-1, eu-west-2")
+    assert "4 to fix now" in run(STACK, "--run", "--regions", "eu-west-1, eu-west-2")
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="the stand-in is a script")
