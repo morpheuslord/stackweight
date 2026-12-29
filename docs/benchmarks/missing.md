@@ -30,10 +30,10 @@ it out. The one exception is named below: charges that are left out until you gi
 | --- | ---: | ---: | ---: |
 | Resource types of the Terraform provider | 1,769 | 1,115 | 1,571 |
 | Not known: shown as not priced | 112 | 1 | 81 |
-| Known, but without a price | 20 | 86 | 37 |
-| No price for some settings | 29 | 20 | 22 |
-| Charges in the catalog | 874 | 427 | 486 |
-| Billed by use, figure worked out | 412 | 123 | 189 |
+| Known, but without a price | 20 | 77 | 37 |
+| No price for some settings | 29 | 25 | 22 |
+| Charges in the catalog | 874 | 455 | 486 |
+| Billed by use, figure worked out | 412 | 141 | 189 |
 | Billed by use, figure asked for | 0 | 0 | 0 |
 | Left out until you give a figure | 106 | 16 | 30 |
 | Price filters never compared with a real price row | 0 | 26 | 37 |
@@ -228,24 +228,21 @@ Compared with the documentation of `hashicorp/azurerm` of 2026-12-18, after vers
 
     `azurerm_virtual_network_gateway_nat_rule`
 
-??? note "Types without a price, and what to add: 86"
+??? note "Types without a price, and what to add: 77"
 
     | Type | Why, and what to do |
     | --- | --- |
     | `azurerm_analysis_services_server` | The server has an hourly price by its SKU, once more for each replica; add it with the price from the Analysis Services page as an outside service |
-    | `azurerm_app_service_environment_v3` | The App Service plans in the environment (I1v2 and up) carry its price; an empty one is billed as one I1v2 Windows instance |
     | `azurerm_application_insights_web_test` | A multi-step web test has a fixed monthly price that is on the Azure Monitor page; add it as an outside service, or use an azurerm_application_insights_standard_web_test, which is priced by the run |
     | `azurerm_arc_kubernetes_cluster_extension` | Some extensions, such as Defender, bill the vCPUs of a cluster outside Azure; add the price of this one as an outside service |
     | `azurerm_arc_kubernetes_flux_configuration` | GitOps on an Arc cluster bills each vCPU above six by the month; add the vCPUs with the rate of the Azure Arc page as an outside service |
     | `azurerm_arc_kubernetes_provisioned_cluster` | The cluster runs on machines of your own that pay for Azure Local; add their cores there or as an outside service |
-    | `azurerm_batch_pool` | The pool pays for its nodes as virtual machines; describe the usual number as azurerm_linux_virtual_machine_scale_set |
     | `azurerm_bot_channels_registration`, `azurerm_bot_service_azure_bot`, `azurerm_bot_web_app` | An S1 bot pays for each message on premium channels such as Direct Line; add your monthly messages with the rate of the Bot Service page as an outside service |
     | `azurerm_cdn_frontdoor_edge_action` | Edge actions are in preview and Microsoft lists no price for them yet; add it when it is on the Front Door page as an outside service |
     | `azurerm_cognitive_account` | Each kind of AI service has its own unit; add the calls or tokens you expect as an outside service with the price from its page |
     | `azurerm_cognitive_deployment` | The price depends on the model and its tokens; add it as an outside service with your price per request |
     | `azurerm_communication_service` | The service bills what it sends and has no price of its own; add your messages, minutes and e-mails with the rates of the Communication Services pages as an outside service |
     | `azurerm_confidential_ledger` | A ledger has a daily price; add it as an outside service with the price from its page |
-    | `azurerm_container_app_environment` | A dedicated workload profile pays a management fee and for its vCPUs and memory; add it as an outside service |
     | `azurerm_cosmosdb_cassandra_datacenter` | Each node has an hourly price by its SKU and its P30 disks a monthly one; add node_count nodes with the rates of the Managed Instance for Apache Cassandra page as an outside service |
     | `azurerm_dashboard_grafana` | A Standard workspace has an hourly price for its instance, twice with zone redundancy or size X2, and a monthly one for each active user; add both from the Azure Managed Grafana page as an outside service |
     | `azurerm_data_protection_backup_instance_mysql_flexible_server` | The backup of MySQL flexible servers is in preview and Microsoft lists no price yet for its fee, one for each 250 GB of the database; add it as an outside service when it is on the Azure Backup page |
@@ -257,7 +254,6 @@ Compared with the documentation of `hashicorp/azurerm` of 2026-12-18, after vers
     | `azurerm_digital_twins_instance` | The instance bills operations, messages and query units; add your monthly numbers with the rates of the Digital Twins page as an outside service |
     | `azurerm_dynatrace_monitor` | Dynatrace sets the price and bills it through the Azure marketplace; add the price of your plan as an outside service |
     | `azurerm_elastic_cloud_elasticsearch` | Elastic sets the price and bills it through the Azure marketplace; add the price of your plan as an outside service |
-    | `azurerm_eventgrid_partner_namespace` | Events that come in through the namespace count as Event Grid operations; add your monthly millions with the rate of the Event Grid page as an outside service |
     | `azurerm_fabric_capacity` | The capacity has an hourly price for each capacity unit, 64 of them in an F64; add it with the price from the Microsoft Fabric page as an outside service |
     | `azurerm_fluid_relay_server` | The service bills operations, connection minutes and storage; add your figures with the rates of the Fluid Relay page as an outside service |
     | `azurerm_graph_services_account` | Metered interfaces of Microsoft Graph bill each call or object; add yours with the rates of the page of metered interfaces as an outside service |
@@ -270,10 +266,6 @@ Compared with the documentation of `hashicorp/azurerm` of 2026-12-18, after vers
     | `azurerm_kubernetes_cluster_extension` | The publisher bills this extension through the Azure marketplace; add the price of its plan as an outside service |
     | `azurerm_load_test` | Load testing bills the hours of virtual users beyond those included in a monthly fee; add both from the Azure Load Testing page as an outside service |
     | `azurerm_log_analytics_solution`, `azurerm_sentinel_log_analytics_workspace_onboarding` | The workspace is not in this stack, so its logs are not known; add the GB it takes in each month with the price from the Microsoft Sentinel page as an outside service |
-    | `azurerm_logic_app_workflow` | A workflow pays for each action and connector call; add the number you expect as an outside service with the price from the Logic Apps page |
-    | `azurerm_machine_learning_compute_cluster` | Nodes are billed as virtual machines of the same size while jobs run; give the hours as an outside service |
-    | `azurerm_machine_learning_compute_instance` | The machine is billed as a virtual machine of the same size while it runs; describe it as azurerm_linux_virtual_machine or give the hours as an outside service |
-    | `azurerm_machine_learning_registry` | The registry makes a Premium container registry and a storage account in every region it is in; add an azurerm_container_registry and an azurerm_storage_account for each |
     | `azurerm_maps_account` | Maps bill requests by kind above a free amount; add your monthly transactions with the rates of the Azure Maps page as an outside service |
     | `azurerm_mssql_virtual_machine` | A pay-as-you-go SQL Server licence is billed by vCPU on top of the machine; add it as an outside service, or set the licence to AHUB if you bring your own |
     | `azurerm_new_relic_monitor` | New Relic sets the price and bills it through the Azure marketplace; add the price of your plan as an outside service |
@@ -289,7 +281,6 @@ Compared with the documentation of `hashicorp/azurerm` of 2026-12-18, after vers
     | `azurerm_site_recovery_vmware_replicated_vm` | A machine replicated to Azure has a monthly fee, and its replica disks cost as managed disks; add both from the Site Recovery page as an outside service |
     | `azurerm_spring_cloud_service` | The service is retired in 2028 and bills a base price with vCPUs and memory above it; add your plan from the Azure Spring Apps page as an outside service |
     | `azurerm_stack_hci_cluster` | Azure Local bills every physical core of its machines by the month after 60 days; add your cores with the rate of its page as an outside service |
-    | `azurerm_storage_discovery_workspace` | The Standard plan bills the storage accounts and the objects it analyses; add yours with the rates of its page as an outside service |
     | `azurerm_stream_analytics_cluster` | A cluster has an hourly price for each streaming unit it holds, used or not; add streaming_capacity times the price of a dedicated unit from the Stream Analytics page as an outside service |
     | `azurerm_stream_analytics_job` | A job pays for its streaming units by the hour while it runs; add streaming_units times running hours as an outside service |
     | `azurerm_trusted_signing_account` | The account has a monthly price by tier that includes a number of signatures; add it from the Artifact Signing page as an outside service |
@@ -301,11 +292,16 @@ Compared with the documentation of `hashicorp/azurerm` of 2026-12-18, after vers
     | `azurerm_web_pubsub` | A unit has a daily price; add it as an outside service with the price from its page |
     | `azurerm_workloads_sap_single_node_virtual_instance`, `azurerm_workloads_sap_three_tier_virtual_instance` | The virtual instance makes machines and disks that are not resources of this stack; add them as azurerm_linux_virtual_machine and azurerm_managed_disk with the sizes written here |
 
-??? note "Settings without a price, in 20 other types"
+??? note "Settings without a price, in 25 other types"
 
     | Type | Why, and what to do |
     | --- | --- |
-    | `azurerm_container_group` | Only the first container of the group is counted; add the CPU and memory of the others as an outside service |
+    | `azurerm_app_service_environment_v3` | An environment on dedicated hosts pays for the hosts when it is made; add them as an outside service with the price from the App Service page |
+    | `azurerm_batch_pool` | The data disks of the nodes are not priced; add an azurerm_managed_disk of the size and type for each node |
+    | `azurerm_container_app` | The app runs on a workload profile of an environment that is not in this stack, and the nodes of that profile carry its price; add the environment, or its nodes as an outside service |
+    | `azurerm_container_app_environment` | The nodes of a dedicated profile with GPUs are not priced; add them as an outside service with the rates of the Container Apps page |
+    | `azurerm_container_group` | A group on a dedicated host pays for that host, which is not in the public price list; add it as an outside service |
+    | `azurerm_container_group` | The GPUs of a container are not priced; add them as an outside service with the price from the Container Instances page |
     | `azurerm_cosmosdb_postgresql_cluster` | The pricing page has rates for general purpose coordinators and memory optimized workers only; add the compute of this edition as an outside service |
     | `azurerm_data_factory_integration_runtime_azure_ssis` | The runtime creates a database for the SSIS catalog on the SQL server in catalog_info, billed by its pricing tier; add an azurerm_mssql_database of that tier or an outside service for it |
     | `azurerm_dedicated_hardware_security_module` | A payment HSM has an hourly price by its throughput that is on the Azure Payment HSM page; add it as an outside service |
@@ -315,7 +311,8 @@ Compared with the documentation of `hashicorp/azurerm` of 2026-12-18, after vers
     | `azurerm_kubernetes_automatic_cluster` | The cluster picks its own nodes; say what they usually are with --cluster node_type=, or describe them as azurerm_linux_virtual_machine |
     | `azurerm_linux_virtual_machine_scale_set`, `azurerm_windows_virtual_machine_scale_set` | Only the first eight data disks of an instance are priced |
     | `azurerm_linux_virtual_machine_scale_set`, `azurerm_windows_virtual_machine_scale_set` | Data disks of the kinds Premium SSD v2 and Ultra Disk are not priced on a scale set |
-    | `azurerm_monitor_action_group` | Text messages and calls are billed by country; add the number you expect as an outside service with the price from the Azure Monitor page |
+    | `azurerm_machine_learning_registry` | The storage of a registry on a premium account is not priced; add its size as an outside service |
+    | `azurerm_monitor_action_group` | The receivers are in several countries, each with a price of its own; all messages and calls take the price of the first receiver's country, so put the others in an action group of their own |
     | `azurerm_mssql_database` | The database is in an elastic pool, which carries the price (azurerm_mssql_elasticpool) |
     | `azurerm_mssql_database` | Only Gen5, serverless and DTU sizes are priced so far; add this one as an outside service with the price from the SQL Database page |
     | `azurerm_mysql_flexible_server` | This MySQL version is past the end of Azure's standard support and pays for every vCore hour on top (https://learn.microsoft.com/azure/mysql/concepts-version-policy); the price snapshot has no meter for it yet, so add it under services in the load definitions with the price from the Azure Database for MySQL page |
@@ -363,7 +360,7 @@ Compared with the documentation of `hashicorp/azurerm` of 2026-12-18, after vers
     - `azurerm_security_center_storage_defender`: `storage_account`, `storage_transactions`, `malware_scanning`
     - `azurerm_security_center_subscription_pricing`: `servers`, `sql_servers`, `sql_machines`, `mysql_servers`, `postgresql_servers`, `cosmos_request_units`, `storage_accounts`, `storage_transactions`, `malware_scanning`, `container_vcpus`, `image_scans`, `app_service_instances`, `key_vaults`, `subscription`, `posture`, `dns_queries`
 
-The figures of 123 charges are [worked out](../getting-started/estimate.md#figures-nobody-gave).
+The figures of 141 charges are [worked out](../getting-started/estimate.md#figures-nobody-gave).
 
 ### Google Cloud
 

@@ -15,11 +15,34 @@ components:
       service: Azure Monitor
       filters:
         skuName: Emails
-gaps:
   - id: text_messages
-    when: "has(attrs.sms_receiver) || has(attrs.voice_receiver)"
+    unit: message
+    quantity: "usage.text_messages_per_month"
+    usage_keys: [text_messages_per_month]
+    when: "has(attrs.sms_receiver) && size(attrs.sms_receiver) > 0"
+    filters_checked: 2026-12-29
+    price:
+      service: Azure Monitor
+      region: Global
+      filters:
+        meterName: "SMS Country Code ${attrs.sms_receiver[0].country_code} Notification"
+  - id: voice_calls
+    unit: call
+    quantity: "usage.voice_calls_per_month"
+    usage_keys: [voice_calls_per_month]
+    when: "has(attrs.voice_receiver) && size(attrs.voice_receiver) > 0"
+    filters_checked: 2026-12-29
+    price:
+      service: Azure Monitor
+      region: Global
+      filters:
+        skuName: Voice Calls
+        meterName: "Voice Calls${string(attrs.voice_receiver[0].country_code) in ['1', '1.0'] ? '' : ' Voice Call Country Code ' + string(attrs.voice_receiver[0].country_code)}"
+gaps:
+  - id: more_countries
+    when: "(has(attrs.sms_receiver) && attrs.sms_receiver.exists(r, string(r.country_code) != string(attrs.sms_receiver[0].country_code))) || (has(attrs.voice_receiver) && attrs.voice_receiver.exists(r, string(r.country_code) != string(attrs.voice_receiver[0].country_code)))"
     reason: >-
-      text messages and calls are billed by country; add the number you expect as an outside
-      service with the price from the Azure Monitor page
+      the receivers are in several countries, each with a price of its own; all messages and calls take
+      the price of the first receiver's country, so put the others in an action group of their own
 no_charge: >-
   it sends no email, text message or call

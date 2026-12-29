@@ -1,13 +1,30 @@
-# azurerm_storage_discovery_workspace: storage accounts and objects it looks at. The Free plan costs
-# nothing.
+# azurerm_storage_discovery_workspace: the storage accounts and the objects that the Standard plan analyses.
 type: azurerm_storage_discovery_workspace
 provider: azure
 references:
   - https://learn.microsoft.com/en-us/azure/storage-discovery/pricing
-components: []
-gaps:
-  - id: price
+components:
+  - id: storage_accounts
+    unit: account-month
+    quantity: "usage.analysed_storage_accounts"
+    usage_keys: [analysed_storage_accounts]
     when: "!(has(attrs.sku) && attrs.sku == 'Free')"
-    reason: >-
-      the Standard plan bills the storage accounts and the objects it analyses; add yours with the
-      rates of its page as an outside service
+    filters_checked: 2026-12-29
+    price:
+      service: Storage
+      filters:
+        productName: Storage Discovery
+        meterName: Standard Storage Account
+  - id: objects
+    unit: million objects
+    quantity: "usage.analysed_objects / 1000000.0"
+    usage_keys: [analysed_objects]
+    when: "!(has(attrs.sku) && attrs.sku == 'Free')"
+    filters_checked: 2026-12-29
+    price:
+      service: Storage
+      filters:
+        productName: Storage Discovery
+        meterName: Standard Objects Analyzed
+no_charge: >-
+  the Free plan costs nothing

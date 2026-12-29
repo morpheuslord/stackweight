@@ -392,3 +392,8 @@
   via: [profile_id]
   target: azurerm_traffic_manager_profile
   value: "attrs.monitor_config[0].protocol"
+- type: azurerm_container_app
+  attribute: environment_profiles
+  via: [container_app_environment_id]
+  target: azurerm_container_app_environment
+  value: "has(attrs.workload_profile) ? attrs.workload_profile : []"

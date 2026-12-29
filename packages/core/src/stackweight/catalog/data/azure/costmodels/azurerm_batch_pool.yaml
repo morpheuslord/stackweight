@@ -1,12 +1,117 @@
-# azurerm_batch_pool: the nodes of the pool as virtual machines.
+# azurerm_batch_pool: the nodes of the pool as virtual machines, each with an OS disk: premium where the
+# size takes one, 30 GB for a Linux image and 127 GB for Windows. Batch itself adds nothing.
 type: azurerm_batch_pool
 provider: azure
 references:
   - https://azure.microsoft.com/en-us/pricing/details/batch/
-components: []
+  - https://learn.microsoft.com/en-us/azure/batch/budget
+components:
+  - id: node_hours
+    unit: hour
+    quantity: "month_hours * (has(attrs.fixed_scale) && size(attrs.fixed_scale) > 0 && has(attrs.fixed_scale[0].target_dedicated_nodes) ? double(attrs.fixed_scale[0].target_dedicated_nodes) : 1.0)"
+    when: "!(has(attrs.auto_scale) && size(attrs.auto_scale) > 0) && !(has(attrs.node_agent_sku_id) && attrs.node_agent_sku_id.contains('windows')) && (has(attrs.fixed_scale) && size(attrs.fixed_scale) > 0 && has(attrs.fixed_scale[0].target_dedicated_nodes) ? double(attrs.fixed_scale[0].target_dedicated_nodes) : 1.0) > 0.0"
+    filters_checked: 2026-12-29
+    price:
+      service: Virtual Machines
+      unit: "1 Hour"
+      filters:
+        armSkuName_isuffix: "${attrs.vm_size}"
+        productName_not_contains: Windows|Cloud
+        skuName_not_contains: Spot
+        meterName_not_contains: Low Priority
+  - id: windows_node_hours
+    unit: hour
+    quantity: "month_hours * (has(attrs.fixed_scale) && size(attrs.fixed_scale) > 0 && has(attrs.fixed_scale[0].target_dedicated_nodes) ? double(attrs.fixed_scale[0].target_dedicated_nodes) : 1.0)"
+    when: "!(has(attrs.auto_scale) && size(attrs.auto_scale) > 0) && (has(attrs.node_agent_sku_id) && attrs.node_agent_sku_id.contains('windows')) && (has(attrs.fixed_scale) && size(attrs.fixed_scale) > 0 && has(attrs.fixed_scale[0].target_dedicated_nodes) ? double(attrs.fixed_scale[0].target_dedicated_nodes) : 1.0) > 0.0"
+    filters_checked: 2026-12-29
+    price:
+      service: Virtual Machines
+      unit: "1 Hour"
+      filters:
+        armSkuName_isuffix: "${attrs.vm_size}"
+        productName_contains: Windows
+        skuName_not_contains: Spot
+        meterName_not_contains: Low Priority
+  - id: low_priority_node_hours
+    unit: hour
+    quantity: "month_hours * attrs.fixed_scale[0].target_low_priority_nodes"
+    when: "!(has(attrs.auto_scale) && size(attrs.auto_scale) > 0) && !(has(attrs.node_agent_sku_id) && attrs.node_agent_sku_id.contains('windows')) && has(attrs.fixed_scale) && size(attrs.fixed_scale) > 0 && has(attrs.fixed_scale[0].target_low_priority_nodes) && attrs.fixed_scale[0].target_low_priority_nodes > 0"
+    filters_checked: 2026-12-29
+    price:
+      service: Virtual Machines
+      unit: "1 Hour"
+      filters:
+        armSkuName_isuffix: "${attrs.vm_size}"
+        productName_not_contains: Windows|Cloud
+        skuName_not_contains: Spot
+        meterName_contains: Low Priority
+  - id: windows_low_priority_node_hours
+    unit: hour
+    quantity: "month_hours * attrs.fixed_scale[0].target_low_priority_nodes"
+    when: "!(has(attrs.auto_scale) && size(attrs.auto_scale) > 0) && (has(attrs.node_agent_sku_id) && attrs.node_agent_sku_id.contains('windows')) && has(attrs.fixed_scale) && size(attrs.fixed_scale) > 0 && has(attrs.fixed_scale[0].target_low_priority_nodes) && attrs.fixed_scale[0].target_low_priority_nodes > 0"
+    filters_checked: 2026-12-29
+    price:
+      service: Virtual Machines
+      unit: "1 Hour"
+      filters:
+        armSkuName_isuffix: "${attrs.vm_size}"
+        productName_contains: Windows
+        skuName_not_contains: Spot
+        meterName_contains: Low Priority
+  - id: scaled_node_hours
+    unit: hour
+    quantity: "usage.running_hours_per_month"
+    usage_keys: [running_hours_per_month]
+    when: "has(attrs.auto_scale) && size(attrs.auto_scale) > 0 && !(has(attrs.node_agent_sku_id) && attrs.node_agent_sku_id.contains('windows'))"
+    filters_checked: 2026-12-29
+    price:
+      service: Virtual Machines
+      unit: "1 Hour"
+      filters:
+        armSkuName_isuffix: "${attrs.vm_size}"
+        productName_not_contains: Windows|Cloud
+        skuName_not_contains: Spot
+        meterName_not_contains: Low Priority
+  - id: windows_scaled_node_hours
+    unit: hour
+    quantity: "usage.running_hours_per_month"
+    usage_keys: [running_hours_per_month]
+    when: "has(attrs.auto_scale) && size(attrs.auto_scale) > 0 && (has(attrs.node_agent_sku_id) && attrs.node_agent_sku_id.contains('windows'))"
+    filters_checked: 2026-12-29
+    price:
+      service: Virtual Machines
+      unit: "1 Hour"
+      filters:
+        armSkuName_isuffix: "${attrs.vm_size}"
+        productName_contains: Windows
+        skuName_not_contains: Spot
+        meterName_not_contains: Low Priority
+  - id: os_disks
+    unit: disk-month
+    quantity: "(has(attrs.fixed_scale) && size(attrs.fixed_scale) > 0 && has(attrs.fixed_scale[0].target_dedicated_nodes) ? double(attrs.fixed_scale[0].target_dedicated_nodes) : 1.0) + ((has(attrs.fixed_scale) && size(attrs.fixed_scale) > 0 && has(attrs.fixed_scale[0].target_low_priority_nodes) && attrs.fixed_scale[0].target_low_priority_nodes > 0) ? double(attrs.fixed_scale[0].target_low_priority_nodes) : 0.0)"
+    when: "!(has(attrs.auto_scale) && size(attrs.auto_scale) > 0) && !(has(attrs.os_disk_placement) && attrs.os_disk_placement != '') && (has(attrs.fixed_scale) && size(attrs.fixed_scale) > 0 && has(attrs.fixed_scale[0].target_dedicated_nodes) ? double(attrs.fixed_scale[0].target_dedicated_nodes) : 1.0) + ((has(attrs.fixed_scale) && size(attrs.fixed_scale) > 0 && has(attrs.fixed_scale[0].target_low_priority_nodes) && attrs.fixed_scale[0].target_low_priority_nodes > 0) ? double(attrs.fixed_scale[0].target_low_priority_nodes) : 0.0) > 0.0"
+    filters_checked: 2026-12-29
+    price:
+      service: Storage
+      filters:
+        productName: "${attrs.vm_size.matches('(?i)^standard_([a-z]*s[0-9]|[a-z]+[0-9]+(-[0-9]+)?[a-z]*s)') ? 'Premium SSD' : 'Standard HDD'} Managed Disks"
+        meterName: "${attrs.vm_size.matches('(?i)^standard_([a-z]*s[0-9]|[a-z]+[0-9]+(-[0-9]+)?[a-z]*s)') ? 'P' : 'S'}${(has(attrs.node_agent_sku_id) && attrs.node_agent_sku_id.contains('windows')) ? '10' : '4'} LRS Disk"
+  - id: scaled_os_disks
+    unit: disk-month
+    quantity: "usage.running_hours_per_month / month_hours"
+    usage_keys: [running_hours_per_month]
+    when: "has(attrs.auto_scale) && size(attrs.auto_scale) > 0 && !(has(attrs.os_disk_placement) && attrs.os_disk_placement != '')"
+    filters_checked: 2026-12-29
+    price:
+      service: Storage
+      filters:
+        productName: "${attrs.vm_size.matches('(?i)^standard_([a-z]*s[0-9]|[a-z]+[0-9]+(-[0-9]+)?[a-z]*s)') ? 'Premium SSD' : 'Standard HDD'} Managed Disks"
+        meterName: "${attrs.vm_size.matches('(?i)^standard_([a-z]*s[0-9]|[a-z]+[0-9]+(-[0-9]+)?[a-z]*s)') ? 'P' : 'S'}${(has(attrs.node_agent_sku_id) && attrs.node_agent_sku_id.contains('windows')) ? '10' : '4'} LRS Disk"
 gaps:
-  - id: price
-    when: "true"
+  - id: data_disks
+    when: "has(attrs.data_disks) && size(attrs.data_disks) > 0"
     reason: >-
-      the pool pays for its nodes as virtual machines; describe the usual number as
-      azurerm_linux_virtual_machine_scale_set
+      the data disks of the nodes are not priced; add an azurerm_managed_disk of the size and type for
+      each node
+no_charge: >-
+  the pool has no nodes; an autoscale rule or a target gives it some

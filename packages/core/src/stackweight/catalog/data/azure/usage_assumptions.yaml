@@ -640,3 +640,104 @@
   range: [0, 50]
   reason: "Assumed, light use: a million reads and writes a month"
   reference: https://azure.microsoft.com/en-us/pricing/details/managed-disks/
+
+- types: [azurerm_logic_app_workflow]
+  usage_key: built_in_actions_per_month
+  value: "15000"
+  range: [0, 50]
+  reason: "Assumed, light use: a hundred runs a day with five built-in actions each; 4,000 a month are free"
+  reference: https://azure.microsoft.com/en-us/pricing/details/logic-apps/
+
+- types: [azurerm_logic_app_workflow]
+  usage_key: standard_connector_calls_per_month
+  value: "6000"
+  range: [0, 50]
+  reason: "Assumed, light use: a hundred runs a day with two calls of a standard connector each"
+  reference: https://azure.microsoft.com/en-us/pricing/details/logic-apps/
+
+- types: [azurerm_logic_app_workflow]
+  usage_key: enterprise_connector_calls_per_month
+  value: "has(attrs.logic_app_integration_account_id) ? 3000.0 : 0.0"
+  range: [0, 50]
+  reason: "Assumed: one call in each of a hundred runs a day when the workflow has an integration account, and none without; give your own if it calls SAP or MQ"
+  reference: https://azure.microsoft.com/en-us/pricing/details/logic-apps/
+
+- types: [azurerm_logic_app_workflow]
+  usage_key: stored_bytes
+  value: "1073741824"
+  range: [0, 20]
+  reason: "Assumed, light use: 1 GB of inputs and outputs kept in the run history"
+  reference: https://azure.microsoft.com/en-us/pricing/details/logic-apps/
+
+- types: [azurerm_container_app_environment]
+  usage_key: nodes_per_profile
+  value: "1"
+  range: [0, 10]
+  reason: "Assumed: one node of each dedicated profile runs all month; a higher minimum in the code counts instead"
+  reference: https://learn.microsoft.com/en-us/azure/container-apps/billing
+
+- types: [azurerm_storage_discovery_workspace]
+  usage_key: analysed_storage_accounts
+  value: "stack.types['azurerm_storage_account'] > 0 ? double(stack.types['azurerm_storage_account']) : 1.0"
+  range: [1, 20]
+  reason: "The storage accounts of this stack; others under the roots of the workspace count too"
+  reference: https://learn.microsoft.com/en-us/azure/storage-discovery/pricing
+
+- types: [azurerm_storage_discovery_workspace]
+  usage_key: analysed_objects
+  value: "1000000"
+  range: [0, 1000]
+  reason: "Assumed: a million objects in all the accounts together"
+  reference: https://learn.microsoft.com/en-us/azure/storage-discovery/pricing
+
+- types: [azurerm_eventgrid_partner_namespace]
+  usage_key: messages_per_month
+  value: "100000.0"
+  range: [0, 50]
+  reason: "Assumed, light use: 100,000 events a month, which are free"
+  reference: https://azure.microsoft.com/en-us/pricing/details/event-grid/
+
+- types: [azurerm_monitor_action_group]
+  usage_key: text_messages_per_month
+  when: "has(attrs.sms_receiver) && size(attrs.sms_receiver) > 0"
+  value: "100"
+  range: [0, 20]
+  reason: "Assumed, light use: a hundred alerts by text message a month, all receivers together"
+  reference: https://azure.microsoft.com/en-us/pricing/details/monitor/
+
+- types: [azurerm_monitor_action_group]
+  usage_key: voice_calls_per_month
+  when: "has(attrs.voice_receiver) && size(attrs.voice_receiver) > 0"
+  value: "20"
+  range: [0, 20]
+  reason: "Assumed, light use: twenty calls a month, all receivers together; ten are free"
+  reference: https://azure.microsoft.com/en-us/pricing/details/monitor/
+
+- types: [azurerm_machine_learning_compute_cluster]
+  usage_key: running_hours_per_month
+  value: "100"
+  range: [0, 20]
+  reason: "Assumed, light use: 100 node hours of jobs a month; the smallest number of nodes counts when that is more"
+  reference: https://learn.microsoft.com/en-us/azure/machine-learning/how-to-manage-optimize-cost
+
+- types: [azurerm_batch_pool]
+  usage_key: running_hours_per_month
+  when: "has(attrs.auto_scale) && size(attrs.auto_scale) > 0"
+  value: "100"
+  range: [0, 20]
+  reason: "Assumed, light use: 100 node hours a month in a pool that scales by a formula"
+  reference: https://learn.microsoft.com/en-us/azure/batch/budget
+
+- types: [azurerm_machine_learning_registry]
+  usage_key: stored_bytes
+  value: "10737418240"
+  range: [0, 20]
+  reason: "Assumed: 10 GB of models and other files, kept in every region"
+  reference: https://azure.microsoft.com/en-us/pricing/details/storage/blobs/
+
+- types: [azurerm_app_service_environment_v3]
+  usage_key: empty_instances
+  value: "stack.types['azurerm_service_plan'] > 0 || stack.types['azurerm_app_service_plan'] > 0 ? 0.0 : 1.0"
+  range: [1, 1]
+  reason: "An environment pays for one instance only while no App Service plan is in it; the plans of this stack are taken to be in it"
+  reference: https://learn.microsoft.com/en-us/azure/app-service/environment/overview#pricing

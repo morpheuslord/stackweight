@@ -6,25 +6,42 @@ references:
 components:
   - id: vcpu_hours
     unit: hour
-    quantity: "month_hours * double(attrs.container[0].cpu)"
+    quantity: "month_hours * attrs.container.map(c, double(c.cpu)).total()"
+    when: "!(has(attrs.sku) && attrs.sku == 'Dedicated')"
     filters_checked: 2026-12-29
     price:
       service: Container Instances
       filters:
         productName: Container Instances
-        meterName: "Standard${false ? ' Windows Software' : ''} vCPU Duration"
+        meterName: "${has(attrs.sku) && attrs.sku == 'Confidential' ? 'Confidential containers ACI' : has(attrs.priority) && attrs.priority == 'Spot' ? 'Standard Spot' : 'Standard'} vCPU Duration"
   - id: memory_hours
     unit: hour
-    quantity: "month_hours * double(attrs.container[0].memory)"
+    quantity: "month_hours * attrs.container.map(c, double(c.memory)).total()"
+    when: "!(has(attrs.sku) && attrs.sku == 'Dedicated')"
     filters_checked: 2026-12-29
     price:
       service: Container Instances
       filters:
         productName: Container Instances
-        meterName: Standard Memory Duration
+        meterName: "${has(attrs.sku) && attrs.sku == 'Confidential' ? 'Confidential containers ACI' : has(attrs.priority) && attrs.priority == 'Spot' ? 'Standard Spot' : 'Standard'} Memory Duration"
+  - id: windows_software
+    unit: vCPU-second
+    quantity: "3600.0 * month_hours * attrs.container.map(c, double(c.cpu)).total()"
+    when: "attrs.os_type == 'Windows' && !(has(attrs.sku) && attrs.sku == 'Dedicated')"
+    filters_checked: 2026-12-29
+    price:
+      service: Container Instances
+      filters:
+        productName: Container Instances
+        meterName: Standard Windows Software Duration
 gaps:
-  - id: more_containers
-    when: "size(attrs.container) > 1"
+  - id: dedicated_host
+    when: "has(attrs.sku) && attrs.sku == 'Dedicated'"
     reason: >-
-      only the first container of the group is counted; add the CPU and memory of the others
-      as an outside service
+      a group on a dedicated host pays for that host, which is not in the public price list; add it as an
+      outside service
+  - id: gpus
+    when: "attrs.container.exists(c, (has(c.gpu) && size(c.gpu) > 0) || (has(c.gpu_limit) && size(c.gpu_limit) > 0))"
+    reason: >-
+      the GPUs of a container are not priced; add them as an outside service with the price from the
+      Container Instances page
