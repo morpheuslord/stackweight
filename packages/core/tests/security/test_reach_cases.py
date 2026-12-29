@@ -1,9 +1,13 @@
-"""Whether the internet reaches a resource, in 70 cases written without a look at the engine.
+"""Whether the internet reaches a resource, in 118 cases written without a look at the engine.
 
 Who wrote them saw cloudg's file format and the rules of the clouds, and nothing of Stackweight.
 Each case says which rule decides. The first time, the engine had 26 of the 30 on AWS right, and 29
 of the 40 on Azure and Google Cloud. The cases on AWS change the shop's account; the others are
-accounts of their own, written by cloudg itself from made-up answers of the two clouds.
+accounts of their own, written by cloudg itself from made-up answers of the clouds.
+
+The 48 later ones are about what cloudg wrote down only after 1.0.2: policies with conditions,
+blocks, the own firewalls of databases and queues, firewall policies and groups. The first time,
+29 of 36 were right, and after the fixes for those 10 of 12 new ones.
 """
 
 from __future__ import annotations
@@ -22,7 +26,9 @@ from stackweight.security.ports import EVERY_PORT, NO_PORT, Ports
 
 _FILE: Final = json.loads((SHOP.parent / "reach" / "cases.json").read_text(encoding="utf-8"))
 _OTHERS: Final = json.loads((SHOP.parent / "reach" / "others.json").read_text(encoding="utf-8"))
+_LATER: Final = json.loads((SHOP.parent / "reach" / "later.json").read_text(encoding="utf-8"))
 OTHERS: Final[dict[str, dict[str, Any]]] = {c["case"]: c for c in _OTHERS}
+LATER: Final[dict[str, dict[str, Any]]] = {c["case"]: c for c in _LATER}
 CASES: Final[dict[str, dict[str, Any]]] = {c["case"]: c for c in _FILE["cases"]}
 
 
@@ -65,14 +71,25 @@ def test_the_internet_gets_in_where_the_rules_of_aws_say_so(name: str, tmp_path:
 
 @pytest.mark.parametrize("name", OTHERS)
 def test_the_rules_of_azure_and_google_cloud_decide_as_well(name: str, tmp_path: Path) -> None:
-    case = OTHERS[name]
+    decide(OTHERS[name], _whole(OTHERS[name]), tmp_path)
+
+
+@pytest.mark.parametrize("name", LATER)
+def test_what_newer_files_of_cloudg_say_decides_as_well(name: str, tmp_path: Path) -> None:
+    decide(LATER[name], _whole(LATER[name]), tmp_path)
+
+
+def _whole(case: dict[str, Any]) -> dict[str, Any]:
+    """Return the account of a case that has one of its own."""
     services = [{"service": s, "status": how} for s, how in case["status"].items()]
-    account = {
+    names = ("source_id", "target_id", "edge_type")
+    return {
         "assets": case["assets"],
-        "edges": [{"source_id": s, "target_id": t, "edge_type": k} for s, t, k in case["edges"]],
+        "edges": [
+            e if isinstance(e, dict) else dict(zip(names, e, strict=True)) for e in case["edges"]
+        ],
         "coverage": [{"provider": case["provider"], "services": services}],
     }
-    decide(case, account, tmp_path)
 
 
 def decide(case: dict[str, Any], account: dict[str, Any], folder: Path) -> None:

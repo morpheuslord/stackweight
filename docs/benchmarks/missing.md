@@ -594,13 +594,13 @@ the reason, never as closed. The full list is under
 
 | Cloud | What stays open | Why |
 | --- | --- | --- |
-| AWS | Whether VPC Block Public Access closes what the map shows as open | cloudg does not read it |
-| AWS | OpenSearch domains with a public address, and machines that only IPv6 could reach | What decides them is not written down |
+| AWS | With cloudg 1.0.2: Block Public Access of a network, conditions in policies, OpenSearch domains with a public address, machines that only IPv6 could reach | Only a newer cloudg writes them down |
+| AWS | Who a web firewall lets in when it blocks everybody else | Its rules are not read |
 | AWS | What a role may do on an attacker's way | It is cloudg's word: only the network part of a way is checked |
-| Azure | The firewall lists of SQL in most scans, and of PostgreSQL, MySQL, Redis, Service Bus and Event Hubs; the rules of a network manager | cloudg does not write them down |
-| Google Cloud | Firewall policies, who is in an instance group, and the DNS address of a GKE control plane | cloudg does not write them down |
+| Azure | The rules of a network manager; with cloudg 1.0.2 also the firewall lists of databases, Redis, Service Bus and Event Hubs | cloudg does not write them down |
+| Google Cloud | Groups that were filled by hand, rules for secure tags, countries and address groups; with cloudg 1.0.2 also every firewall policy, every group and the DNS address of a GKE control plane | cloudg does not write them down |
 | Azure and Google Cloud | Ways from one resource to the next, and what logs say | Not built yet |
-| All | Web application firewalls: what is behind one is shown as open | Not built yet |
+| Azure and Google Cloud | Web application firewalls: what is behind one is shown as open | Not built yet |
 
 Not tried:
 

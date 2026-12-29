@@ -108,11 +108,25 @@ only when the same port gets through everything in its way:
 | Address | the resource has no public address |
 | Route | its subnet has no route to an internet gateway |
 | Network rules | the network ACL of its subnet stops the port, or the replies |
-| Firewall | no security group lets the internet in. Two rules for half of all addresses each count as the internet, and so does a prefix list that adds up to that. A list that cloudg can't read, such as one that belongs to AWS, leaves the answer open |
+| Firewall | no security group lets the internet in. Two rules for half of all addresses each count as the internet, and so does a prefix list that adds up to that. A list that cloudg can't read leaves the answer open |
 | Listener | it is a load balancer that does not listen on the port |
 
-One of them that is closed is enough, and the result names it. Services without a network of their own, such as S3, SQS and
-Lambda, depend on one setting, which cloudg reads.
+One of them that is closed is enough, and the result names it. Two more things can be on the way. **Block Public Access** of a
+network closes everything behind its internet gateway, except where an exclusion lets it in. A **web firewall** in front that
+blocks whatever it does not know leaves the answer at "not known", because who gets in is in its rules; one that lets
+everything else through closes nothing, and the map says that it is there.
+
+Services without a network of their own depend on who their policy lets in: buckets, queues, topics, functions, image
+repositories, OpenSearch domains with a public address and REST APIs. The map reads what the policy says to a stranger,
+condition by condition. "Only from this organization" lets no stranger in, "only over HTTPS" stops nobody, a refusal wins over
+what lets them in, and a condition that the map does not know leaves the answer open. For a bucket the access list and Block
+Public Access count too.
+
+!!! note "This needs a cloudg newer than 1.0.2"
+
+    cloudg 1.0.2 writes down only "open" or "not open" for a policy, and nothing about Block Public Access, IPv6 addresses, the
+    listeners of classic load balancers, the firewalls of databases and queues on Azure, and the order of firewall policies on
+    Google Cloud. With its files the map says what cloudg says, or "not known", with the reason.
 
 Azure and Google Cloud work the same way, with their own rules:
 
@@ -120,9 +134,9 @@ Azure and Google Cloud work the same way, with their own rules:
 | --- | --- | --- |
 | Address | a public address on one of its network cards, or a load balancer in front that has one | an external address, or a load balancer in front that passes packets on |
 | Route | the route table of its subnet does not drop the replies | its network has a route to the internet, for the tags it has |
-| Firewall | the security groups of the subnet and of the network card both let the port in, by priority. Rules for an application security group or for one address count only for the machines they name | the firewall rules of the network that are for its tags or its service account, by priority; a deny wins over an allow with the same one |
+| Firewall | the security groups of the subnet and of the network card both let the port in, by priority. Rules for an application security group or for one address count only for the machines they name | the firewall rules of the network that are for its tags or its service account, by priority; a deny wins over an allow with the same one. Firewall policies of the organization and its folders come before them, and the policy of the network after or before them, as the network says |
 | No firewall at all | a Standard address lets nobody in, a Basic one everybody | nobody gets in |
-| Services | the switch for the public address and the service's own list: SQL, PostgreSQL, storage, Key Vault, Cosmos DB, web apps, container apps, AKS | the same for Cloud SQL, Cloud Run, GKE and buckets |
+| Services | the switch for the public address and the service's own list: SQL, PostgreSQL, MySQL, Redis, storage, Key Vault, Cosmos DB, Service Bus, Event Hubs, web apps, container apps, AKS | the same for Cloud SQL, Cloud Run, GKE and buckets |
 
 A service that asks for a sign-in after that still counts as open: the question is who can knock.
 
@@ -139,7 +153,7 @@ each of them step by step, and one step that is closed closes the whole way:
 
 What was not read never closes a way. That a role may do something is what cloudg says; the map does not work it out again.
 
-[Benchmarks](../benchmarks/security-map.md) has 90 cases with known answers, and how often the map was right about them.
+[Benchmarks](../benchmarks/security-map.md) has 138 cases with known answers, and how often the map was right about them.
 
 Other parts of the result:
 
@@ -227,16 +241,16 @@ Either way, the web app then shows the map on the project's **Security** tab, an
 
 ## What it does not do yet
 
-- Some answers stay open because cloudg does not write down what decides them: on Azure the firewall lists of SQL (in most
-  scans), PostgreSQL, MySQL, Redis, Service Bus and Event Hubs, and the rules of a network manager; on Google Cloud firewall
-  policies, who is in an instance group, and whether the DNS address of a GKE control plane is open. The map says "not known"
-  and why.
-- A web application firewall, such as AWS WAF or Cloud Armor, is not weighed: what is behind one is still shown as open.
+- Some answers stay open because the file does not say what decides them: on Azure the rules of a network manager, and a
+  Service Bus or Event Hubs list without an address in it, which may name networks; on Google Cloud who is in an instance group
+  that was filled by hand, and rules for secure tags, whole countries or an address group. The map says "not known" and why.
+- A web firewall counts on AWS only, by what it does with a request that no rule names. Its rules are not read. What is behind
+  Cloud Armor or a web application firewall on Azure is shown as open.
+- A function URL that anyone may use is shown as open also when the policy lacks the second permission that AWS asks for on newer
+  ones.
 - A Cloud SQL server with a public address also answers its own proxy on port 3307, whatever its list says. That port is not shown.
-- cloudg does not read VPC Block Public Access. Where that is on, what is shown as open may be closed.
-- Classic load balancers are looked at without their listeners, OpenSearch domains with a public address are shown as not known,
-  and so is a machine that only IPv6 could reach.
-- A finding that two scanners report in different words counts twice, unless cloudg knows that they are the same.
+- A finding that two scanners report in different words counts once only for topics that are easy to tell, such as logging,
+  versioning, MFA or encryption, and when each scanner has one finding about it. In doubt it counts twice.
 - What you accept in the terminal and what you leave as it is in the web app are two lists: the file belongs to the terminal, the
   project's list to the server.
 - On a way from one resource to the next, what a security group lets out is not looked at, and neither is whether two networks are

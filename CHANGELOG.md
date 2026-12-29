@@ -63,6 +63,12 @@ it is, and says in one line what is wrong with a file. An upgrade from 1.0.2 nee
 - `stackweight security --logs` and the scanner's setting `SCANNER_LOGS`, both off by default:
   [GVA](https://github.com/morpheuslord/GPT_Vuln-analyzer) reads flow logs, load balancer logs and CloudTrail of AWS, and the map
   says who made a change and whether anybody outside used what is open. Only counts are kept, for 30 days.
+- With a cloudg newer than 1.0.2, the security map settles far more by itself: who a policy with conditions lets in to a bucket,
+  queue, topic, function, image repository, OpenSearch domain or REST API; Block Public Access of a network with its
+  exclusions; machines with an IPv6 address; the address lists that AWS keeps; the ranges of an EKS control plane; the own
+  firewalls of Azure's databases, Redis, Service Bus and Event Hubs; firewall policies on Google Cloud in their order, instance
+  groups behind a load balancer and the DNS address of a GKE cluster. AWS WAF is shown on the way in. What two scanners say
+  about one resource counts once when it is plainly the same thing.
 - A problem of the security map can be left as it is, with a reason and an end date: `stackweight security --accept` in the
   terminal, **Leave it as it is** in the web app. It is a problem again when it changes, gets worse, or its day is over.
 - Usage figures that nobody gave are worked out from the stack and its load, so an estimate leaves far less without a price:

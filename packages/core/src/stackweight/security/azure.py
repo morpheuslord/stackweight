@@ -32,8 +32,10 @@ _PORTS: Final[Mapping[str, str]] = {
     "microsoft.dbforpostgresql/flexibleservers": "5432",
     "microsoft.dbformysql/flexibleservers": "3306",
     "microsoft.cache/redis": "6379, 6380",
+    "microsoft.servicebus/namespaces": "443, 5671-5672",
+    "microsoft.eventhub/namespaces": "443, 5671-5672, 9093",
 }
-"""The port of a database. Every other service answers on 443."""
+"""The ports of a database or a queue. Every other service answers on 443."""
 
 _LISTED: Final = frozenset(
     {
@@ -43,8 +45,12 @@ _LISTED: Final = frozenset(
 )
 """Services that say in their own settings whom they let in, and let everyone in without a list."""
 
-_SEPARATE: Final = frozenset({"microsoft.servicebus/namespaces", "microsoft.eventhub/namespaces"})
-"""Services whose list is a resource of its own, which cloudg does not read."""
+
+_WITH_SPANS: Final = frozenset(_PORTS) - {
+    "microsoft.servicebus/namespaces",
+    "microsoft.eventhub/namespaces",
+}
+"""Databases, whose list has the first and the last address of each rule."""
 
 
 @dataclass(slots=True)
@@ -93,7 +99,7 @@ class Azure:
             "microsoft.cdn/profiles": self._profile,
         }
         work = kinds.get(asset.native)
-        if work is None and (asset.native in _PORTS or asset.native in _LISTED | _SEPARATE):
+        if work is None and (asset.native in _PORTS or asset.native in _LISTED):
             work = self._service
         return None if work is None else list(work(asset))
 
@@ -259,7 +265,7 @@ class Azure:
             address=public,
             address_note=_switch(public),
             walls=[LiveWall(name="firewall", what="its own firewall", rules=_own_list(asset))],
-            listens=_PORTS.get(asset.native, "443"),
+            listens=_service_ports(asset),
         )
 
     def _site(self, asset: Asset) -> Iterator[LiveDoor]:
@@ -422,19 +428,30 @@ def _allowed(ranges: Iterable[str]) -> list[LiveNetworkRule]:
     return [LiveNetworkRule(allow=True, source=_source(r)) for r in ranges]
 
 
+def _service_ports(asset: Asset) -> str:
+    if asset.native == "microsoft.cache/redis" and _properties(asset):
+        return "6379, 6380" if _properties(asset).get("enableNonSslPort") is True else "6380"
+    return _PORTS.get(asset.native, "443")
+
+
 def _own_list(asset: Asset) -> list[LiveNetworkRule] | None:
     """Return the list that a service keeps itself, or ``None`` when it was not read."""
     data = asset.metadata
     ranges = strings(data.get("ip_rules"))
-    if asset.native == "microsoft.sql/servers":
+    if asset.native in _WITH_SPANS:
         listed = data.get("firewall_rules")
-        spans = objects(listed) if isinstance(listed, list) else None
-        return None if spans is None else [r for s in spans for r in _allowed(_span(s))]
+        if not isinstance(listed, list):
+            return None
+        if not listed and asset.native == "microsoft.cache/redis":
+            return [_EVERYBODY]  # without a rule, a cache lets everybody in
+        return [r for s in objects(listed) for r in _allowed(_span(s))]
     if asset.native == "microsoft.documentdb/databaseaccounts":
         return _allowed(ranges) if ranges or data.get("vnet_filter") else [_EVERYBODY]
     said = str(data.get("network_default_action")).lower()
     if said == "deny":
-        return _allowed(ranges)
+        # A queue uses its list only once there is something in it, and which networks are in it
+        # is not in cloudg's list.
+        return None if not ranges and asset.native not in _LISTED else _allowed(ranges)
     return [_EVERYBODY] if said == "allow" or asset.native in _LISTED else None
 
 

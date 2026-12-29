@@ -6212,8 +6212,9 @@ export interface components {
          *
          *     Attributes:
          *         name: What it is: its public ``address``, the ``route`` of its subnet, the ``network``
-         *             rules of its subnet, the ``firewall`` in front of it, what it ``listens`` on, or a
-         *             ``setting`` of a service that has no network of its own.
+         *             rules of its subnet, the ``firewall`` in front of it, what it ``listens`` on, a
+         *             web ``filter`` in front of it, or a ``setting`` of a service that has no network of
+         *             its own.
          *         state: ``unknown`` when it was not read. That is never taken for closed.
          *         ports: The ports that get through.
          *         note: What was found, in words.
@@ -6225,7 +6226,7 @@ export interface components {
              * Name
              * @enum {string}
              */
-            name: "address" | "route" | "network" | "firewall" | "listens" | "setting";
+            name: "address" | "route" | "network" | "firewall" | "listens" | "filter" | "setting";
             /**
              * State
              * @enum {string}

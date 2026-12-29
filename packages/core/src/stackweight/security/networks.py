@@ -46,6 +46,9 @@ class Networks:
     holding: dict[str, list[str]] = field(default_factory=dict)
     instances: dict[str, Asset] = field(default_factory=dict)
     target_groups: dict[str, list[Asset]] = field(default_factory=dict)
+    straight: dict[str, list[Asset]] = field(default_factory=dict)
+    """The machines behind a load balancer that has no target groups."""
+
     whole: bool = True
 
     @classmethod
@@ -74,6 +77,12 @@ class Networks:
                 out.holding.setdefault(target.id, []).append(source.id)
             if target.native == "elasticloadbalancing:targetgroup" and kind.startswith("LOAD_"):
                 out.target_groups.setdefault(source.id, []).append(target)
+            if (
+                source.native == "elasticloadbalancing:loadbalancer"
+                and target.native == "ec2:instance"
+                and kind == "LOAD_BALANCER_TARGET"
+            ):
+                out.straight.setdefault(source.id, []).append(target)
         return out
 
     # -- a resource --------------------------------------------------------------------------------
@@ -110,6 +119,10 @@ class Networks:
                 if machine is not None and isinstance(port, int):
                     known = out.get(machine.id)
                     out[machine.id] = f"{known}, {port}" if known else str(port)
+        rows = _objects(asset.metadata.get("listeners"))
+        listed = {p for x in rows if (p := x.get("target_port"))}
+        for machine in self.straight.get(asset.id, ()) if listed else ():
+            out.setdefault(machine.id, ", ".join(str(p) for p in sorted(listed, key=str)))
         return out
 
     # -- a subnet ----------------------------------------------------------------------------------
@@ -124,6 +137,7 @@ class Networks:
                 outside=self._outside(short, asset),
                 inbound=self._rules(short, egress=False),
                 outbound=self._rules(short, egress=True),
+                blocked=_blocked(asset),
             )
             for short, asset in sorted(self.subnets.items())
         ]
@@ -173,6 +187,17 @@ class Networks:
                     )
                 )
         return out
+
+
+def _blocked(subnet: Asset) -> Literal["yes", "no", "unread"] | None:
+    """Return whether Block Public Access stops what comes in, an exclusion counted."""
+    if "internet_gateway_block_mode" not in subnet.metadata:
+        return None
+    mode = subnet.metadata["internet_gateway_block_mode"]
+    if not isinstance(mode, str):
+        return "unread"
+    excluded = subnet.metadata.get("internet_gateway_exclusion") == "allow-bidirectional"
+    return "no" if mode == "off" or excluded else "yes"
 
 
 def _sent_out[N: (ipaddress.IPv4Network, ipaddress.IPv6Network)](

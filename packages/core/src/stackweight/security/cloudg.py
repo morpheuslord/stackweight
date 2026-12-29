@@ -24,6 +24,7 @@ from stackweight.characters import storable
 from stackweight.errors import StackweightError
 from stackweight.hiding.values import hide_message
 from stackweight.security import assets as facts
+from stackweight.security import policies
 from stackweight.security.assets import Asset, text
 from stackweight.security.azure import Azure
 from stackweight.security.google import Google
@@ -39,6 +40,7 @@ from stackweight.security.model import (
     RiskSeverity,
 )
 from stackweight.security.networks import Networks
+from stackweight.security.topics import merged
 
 __all__ = ["INTERNET", "MAX_FILE_BYTES", "CloudgError", "read_cloudg"]
 
@@ -208,13 +210,15 @@ def read_cloudg(where: Path) -> LiveCloud:
     paths = _paths(read)
     named = {f.resource for f in findings} | {s.id for p in paths for s in p.steps}
     links = list(_links(read))
-    around = facts.Around.of(own.values(), links)
+    around = facts.Around.of(own.values(), links, dict(_lists(read)))
     inventory = read.files.get("inventory-map.json")
     accounts = _accounts(inventory if isinstance(inventory, Mapping) else {}, own.values())
     whole = not any("route_tables" in a.failed for a in accounts)
     managed = not any("network_manager" in a.failed for a in accounts)
     networks = Networks.of(own.values(), links, whole=whole)
+    domains = policies.names(links)
     ways = {
+        "aws": lambda asset: policies.doors(asset, domains),
         "azure": Azure.of(own.values(), managed=managed).doors,
         "gcp": Google.of(own.values(), links).doors,
     }
@@ -237,7 +241,19 @@ def read_cloudg(where: Path) -> LiveCloud:
 
 
 def _no_doors(_: Asset) -> None:
-    """On AWS the gates are worked out from the networks; a cluster is not looked at."""
+    """A Kubernetes cluster is not looked at."""
+
+
+def _lists(read: _Read) -> Iterator[tuple[str, tuple[str, ...]]]:
+    """Yield the prefix lists that firewall rules name, from the edges: AWS's own are only there."""
+    for edge in read.edges:
+        said = edge.get("properties")
+        if not isinstance(said, Mapping) or said.get("source_kind") != "prefix_list":
+            continue
+        ranges = facts.strings(said.get("prefix_list_cidrs"))
+        name = text(said.get("prefix_list_id"), 100)
+        if name and said.get("resolved") is True and not said.get("truncated"):
+            yield name, tuple(ranges)
 
 
 def _resource(
@@ -257,8 +273,10 @@ def _resource(
         settings=facts.settings(asset, kind.same.values() if kind else ()),
         exposed=asset.exposed,
         public_address=around.public_address(asset),
+        sixth_address=around.sixth_address(asset),
         subnets=networks.of_asset(asset),
         listens=networks.listens(asset),
+        filter=around.filter(asset),
         sends_to=networks.sends_to(asset),
         groups=around.groups(asset),
         rules=facts.rules(asset, around),
@@ -303,6 +321,7 @@ def _findings(read: _Read) -> list[LiveFinding]:
         for f in found.values()
         if not (f.code == "CLOUDG-NET-001" and f.resource in exact)
     ]
+    kept = merged(kept)
     kept.sort(key=lambda f: (_ORDER[f.severity], f.code or "", f.title, f.resource or ""))
     return kept[:MAX_FINDINGS]
 
