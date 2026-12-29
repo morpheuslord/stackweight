@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import difflib
 import os
+import time
 from collections import Counter
 from collections.abc import Iterator
 from enum import StrEnum
@@ -27,7 +28,14 @@ from stackweight.graph.distance import known_regions
 from stackweight.pricing.errors import PricingError
 from stackweight.pricing.fetchers.aws import AwsBulkFetcher
 from stackweight.pricing.fetchers.azure import AzureRetailFetcher
-from stackweight.pricing.fetchers.base import PoliteHttp, PriceFetcher, PriceRow, build_client
+from stackweight.pricing.fetchers.base import (
+    PartFetcher,
+    PoliteHttp,
+    PriceFetcher,
+    PriceRow,
+    build_client,
+)
+from stackweight.pricing.fetchers.careful import CarefulPull
 from stackweight.pricing.fetchers.gcp import GcpCatalogFetcher
 from stackweight.pricing.fetchers.pages import PageFetcher
 from stackweight.pricing.snapshot_file import (
@@ -100,6 +108,40 @@ def make_fetcher(provider: str, client: httpx.Client) -> PriceFetcher:
     return PageFetcher(provider, Catalog.load_builtin().price_pages(provider), client)
 
 
+def _wait(seconds: float) -> None:
+    _tell(f"asking again in {seconds:.0f} seconds for what could not be read")
+    time.sleep(seconds)
+
+
+def _told_when_nothing(pull: CarefulPull) -> Iterator[PriceRow]:
+    """Pass the rows on; say why at the end when there is none and something failed.
+
+    Raises:
+        PricingError: No row came, and a service could not be read.
+    """
+    got = False
+    for row in pull:
+        got = True
+        yield row
+    failed = [o.error for o in pull.outcomes if o.state == "failed" and o.error]
+    if failed and not got:
+        raise PricingError("; ".join(failed[:3]))
+
+
+def _unread(pull: CarefulPull | None, fetcher: PriceFetcher) -> list[str]:
+    """Say what the price file lacks, one sentence each."""
+    if pull is None:
+        return list(getattr(fetcher, "problems", ()))
+    read = {o.service for o in pull.outcomes if o.state == "read"}
+    out = []
+    for outcome in pull.outcomes:
+        place = f" in {outcome.region}" if outcome.region else ""
+        if outcome.state == "failed":
+            out.append(f"{outcome.service}{place} is not in the file: {outcome.error}")
+    empty = {o.service for o in pull.outcomes if o.state == "empty"} - read
+    return out + [f"the price list has no prices of {name}" for name in sorted(empty)]
+
+
 def _in_regions(rows: Iterator[PriceRow], provider: str, asked: set[str]) -> Iterator[PriceRow]:
     """Pass the rows on, and stop at the end when a region that was asked for is misspelt.
 
@@ -156,7 +198,9 @@ def fetch_cmd(
 ) -> None:
     """Fetch public list prices over HTTPS and write them to a snapshot file.
 
-    GCP needs an API key in the GCP_PRICING_API_KEY environment variable.
+    GCP needs an API key in the GCP_PRICING_API_KEY environment variable. A service that cannot
+    be read is asked for again after the others. If it still fails, the file holds the rest, the
+    command names what is missing, and it ends with an error.
     """
     name = provider.value
     services = set(service or ())
@@ -168,16 +212,23 @@ def fetch_cmd(
     try:
         with build_client() as client:
             fetcher = make_fetcher(name, client)
-            rows = fetcher.fetch(services, set(region) if region else None)
+            wanted = set(region) if region else None
+            pull = None
+            if isinstance(fetcher, PartFetcher):
+                pull = CarefulPull(fetcher, services, wanted, sleep=_wait)
+                rows = _told_when_nothing(pull)
+            else:
+                rows = fetcher.fetch(services, wanted)
             if region:
                 rows = _in_regions(rows, name, set(region))
             header = _write(rows, out, name, SOURCES.get(name, PAGES_SOURCE))
     except PricingError as exc:
         raise _fail(str(exc)) from None
-    if isinstance(fetcher, PageFetcher | GcpCatalogFetcher):
-        for problem in fetcher.problems:
-            typer.echo(f"warning: {problem}", err=True)
+    for problem in _unread(pull, fetcher):
+        _tell(f"warning: {problem}")
     typer.echo(f"wrote {out}: {header.row_count} {provider.value} price rows")
+    if pull is not None and any(o.state == "failed" for o in pull.outcomes):
+        raise _fail("the file is not complete; fetch again to get the rest")
 
 
 @prices_app.command("check-pages")

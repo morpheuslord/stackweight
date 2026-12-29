@@ -163,7 +163,7 @@ class AzureRetailFetcher:
             try:
                 page = decode_json_object(self._http.get(url), "Azure price page")
             except FetchError as exc:
-                raise FetchError(str(exc), resume_from=url) from exc
+                raise FetchError(str(exc), resume_from=url, final=exc.final) from exc
             items = page.get("Items", [])
             if not isinstance(items, list):
                 msg = "Azure price page has no Items list"

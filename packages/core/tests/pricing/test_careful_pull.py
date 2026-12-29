@@ -130,3 +130,24 @@ def test_a_list_that_stopped_answering_is_left_alone_until_the_next_round():
     assert [service for service, page in pages.asked if page == 0] == [*"ABC", *"ABC", *"DE"]
     assert len(rows) == 15
     assert set(states(careful).values()) == {"read"}
+
+
+def test_what_the_provider_refuses_is_not_asked_for_again():
+    class Refused(Pages):
+        def parts(self, service: str, regions: set[str] | None) -> list[PricePart]:
+            self.asked.append((service, 0))
+            if service == "A":
+                raise FetchError("answered HTTP 403", final=True)
+
+            def read(_: str | None) -> Iterator[PriceRow]:
+                self.asked.append((service, 1))
+                yield row(service, "p")
+                raise FetchError("answered HTTP 404", final=True)
+
+            return [PricePart(service, None, read)]
+
+    pages = Refused({})
+    rows, careful = pull(pages, "A", "B")
+    assert rows == []
+    assert pages.asked == [("A", 0), ("B", 0), ("B", 1)]
+    assert states(careful) == {"A": "failed", "B": "failed"}

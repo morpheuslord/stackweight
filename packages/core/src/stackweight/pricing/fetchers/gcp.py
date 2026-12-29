@@ -100,18 +100,18 @@ class GcpCatalogFetcher:
             yield from self.resume(ids[name], name, regions)
 
     def parts(self, service: str, regions: set[str] | None) -> list[PricePart]:
-        """Return the one piece that holds ``service``; a read goes on at the page it stopped at.
+        """Return the one piece that holds ``service``, or none when Google does not list it.
+
+        A read goes on at the page it stopped at.
 
         Raises:
-            FetchError: When the list of services cannot be read, or Google does not list
-                ``service``.
+            FetchError: When the list of services cannot be read.
         """
         if self._listed is None:
             self._listed = self._all_service_ids()
         service_id = self._listed.get(service)
         if service_id is None:
-            msg = f"GCP services not found in the billing catalog: {service}"
-            raise FetchError(msg)
+            return []
 
         def read(resume_from: str | None) -> Iterator[PriceRow]:
             token = (resume_from or "").partition(":")[2] or None
@@ -148,7 +148,7 @@ class GcpCatalogFetcher:
                 )
             except FetchError as exc:
                 where = f"{service_id}:{token or ''}"
-                raise FetchError(str(exc), resume_from=where) from exc
+                raise FetchError(str(exc), resume_from=where, final=exc.final) from exc
             for sku in _list(page, "skus"):
                 yield from _rows(sku, service, regions)
             token = text(page.get("nextPageToken")) or None

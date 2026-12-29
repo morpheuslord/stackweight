@@ -251,7 +251,7 @@ class PoliteHttp:
             if response.is_success:
                 return response
             msg = f"{_display(url)} answered HTTP {response.status_code}"
-            raise FetchError(msg)
+            raise FetchError(msg, final=response.status_code not in RETRY_STATUSES)
 
     def _pause(self, url: str, response: httpx.Response, pauses: int) -> None:
         """Wait as long as a server that has too many requests asks for, and go slower after."""

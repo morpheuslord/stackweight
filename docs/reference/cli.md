@@ -7,7 +7,7 @@ current version, with its options and exit codes. The guides show how to use the
 | To | Command | Guide |
 | --- | --- | --- |
 | Check that a stack can be read | [`parse`](#stackweight-parse) | The guide of its format, such as [Terraform](../getting-started/terraform.md) |
-| Get prices | [`prices fetch`](#stackweight-prices-fetch), [`import`](#stackweight-prices-import), [`verify`](#stackweight-prices-verify), [`check-pages`](#stackweight-prices-check-pages) | [Price snapshots](../getting-started/estimate.md#price-snapshots) |
+| Get prices | [`prices fetch`](#stackweight-prices-fetch), [`import`](#stackweight-prices-import), [`verify`](#stackweight-prices-verify), [`check`](#stackweight-prices-check), [`check-pages`](#stackweight-prices-check-pages) | [Price snapshots](../getting-started/estimate.md#price-snapshots) |
 | Know what a stack costs | [`estimate`](#stackweight-estimate) | [Estimate monthly cost](../getting-started/estimate.md) |
 | Know what it costs and holds under a load | [`evaluate`](#stackweight-evaluate) | [Evaluate load and bottlenecks](../getting-started/load.md) |
 | See response times, limits and what a spike does | [`load`](#stackweight-load) | [Load over time](../getting-started/load.md#load-over-time) |
@@ -282,8 +282,30 @@ Output: `wrote FILE: N PROVIDER price rows` on standard output.
 | Exit code | When |
 |---|---|
 | 0 | The snapshot was written |
-| 1 | The price list could not be read (the HTTP status or error is printed), the GCP key is missing, nothing matched the services and regions given, a region does not exist (the nearest name is offered), or the file could not be written. No file is left behind |
+| 1 | The price list could not be read (the HTTP status or error is printed), the GCP key is missing, nothing matched the services and regions given, a region does not exist (the nearest name is offered), or the file could not be written. No file is left behind, except when only some services failed: the file then holds the others and the missing ones are named |
 | 2 | Usage error: unknown provider, `--out` missing, or `--service` missing for `aws`, `azure` or `gcp` |
+
+## `stackweight prices check`
+
+```text
+stackweight prices check CASES... --prices FILE [--prices FILE]... [--all]
+```
+
+Compares what a price file gives with figures that somebody read on the providers' own pricing
+pages. A case is a small stack, its usage, what the page says it costs, the page's address and
+the day it was read. The repository keeps its cases in `packages/core/tests/realism/cases`, and
+prices none of them itself. To run them against prices of today:
+
+```bash
+stackweight prices fetch aws --service AmazonEC2 --service AWSLambda --region us-east-1 --out aws.jsonl.gz
+stackweight prices check packages/core/tests/realism/cases/aws.yaml --prices aws.jsonl.gz
+```
+
+`python tools/ci/release_price_services.py aws` prints every service the catalog reads. A case that differs
+means that a filter picks the wrong price, or that the page has changed since. Cases whose page
+works with sample prices of its own are skipped. `--all` lists the figures that agree as well.
+
+Exit code 0 when every figure agrees, 1 when one differs or a charge has no price.
 
 ## `stackweight prices check-pages`
 
@@ -947,7 +969,7 @@ The message is on standard error. Each command's section says exactly when.
 | Code | Meaning |
 |---|---|
 | 0 | Success |
-| 1 | An input could not be used or an output could not be written. Also `access --fail-on-findings` with a warning, and a check that found something (`catalog validate`, `benchmarks validate`, `prices verify`, `prices check-pages`) |
+| 1 | An input could not be used or an output could not be written. Also `access --fail-on-findings` with a warning, and a check that found something (`catalog validate`, `benchmarks validate`, `prices verify`, `prices check`, `prices check-pages`) |
 | 2 | Usage error: an unknown option, a missing one, or a file that does not exist |
 | 3 | `load --check`: something breaks or a goal is missed. Commands that talk to a server: it could not be reached or refused the request |
 | 4 | `agent scan --wait`: the scan failed on the server |

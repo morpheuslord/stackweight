@@ -4,7 +4,8 @@ A price list is a few hundred files or pages behind one name. Read in one go, on
 fails after an hour loses the hour. :class:`CarefulPull` reads each piece (see
 :class:`~stackweight.pricing.fetchers.base.PricePart`) into a compressed temporary file first and
 passes its rows on once the piece is whole. A piece that breaks off is tried again after all the
-others, from the page it stopped at where the list allows that. When several fail in a row the
+others, from the page it stopped at where the list allows that, unless the provider refused it.
+When several fail in a row the
 whole list is left alone until the next round. What still fails after the last
 round, and what the provider's list does not hold at all, is told in
 :attr:`CarefulPull.outcomes`; the caller decides what stands in for it.
@@ -138,7 +139,11 @@ class CarefulPull:
                         parts = self._fetcher.parts(service, self._regions)
                     except (FetchError, httpx.HTTPError) as exc:
                         self._failures += 1
-                        unlisted[service] = str(exc) or type(exc).__name__
+                        error = str(exc) or type(exc).__name__
+                        if getattr(exc, "final", False):
+                            self._note(PartOutcome(service, None, "failed", error=error))
+                        else:
+                            unlisted[service] = error
                         continue
                     if not parts:
                         self._note(PartOutcome(service, None, "empty"))
@@ -188,7 +193,11 @@ class CarefulPull:
             self._failures += 1
             reading.error = str(exc) or type(exc).__name__
             reading.resume_from = getattr(exc, "resume_from", None)
-            waiting.append(reading)
+            if getattr(exc, "final", False):
+                reading.store.close()
+                self._note(PartOutcome(part.service, part.region, "failed", error=reading.error))
+            else:
+                waiting.append(reading)
             return
         self._failures = 0
         with reading.store as store:

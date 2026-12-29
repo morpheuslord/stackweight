@@ -101,6 +101,38 @@ today.
 The largest differences now are 0.88% for Azure Front Door, whose page rounds a price that the price list has more
 exactly, 0.50% for a DynamoDB table and 0.39% for an EBS volume, whose pages round in the middle of the calculation.
 
+### The price lists as they are pulled
+
+The cases above are priced with extracts, so they can't show a filter that finds the wrong row among all the others.
+[`stackweight prices check`](../reference/cli.md#stackweight-prices-check) prices cases with a whole price file and compares
+the result with the page. On 29 December the lists were AWS's as pulled that day (1.2 million rows), Azure's of
+28 December (1 million rows) and Google Cloud's public SKU list of 28 and 29 December.
+
+| Figures read from the provider's pages | Cases compared | Same before | Same now |
+| --- | ---: | ---: | ---: |
+| AWS, worked examples read on 24 December | 65 | 65 | 65 |
+| Azure, worked examples read on 24 and 25 December | 21 | 21 | 21 |
+| Google Cloud, 54 single prices read on 29 December | 42 | 37 | 42 |
+
+"Before" is the main branch of that day. It took a thirtieth of the price of three storage classes and twice the price of a
+Firestore write, and it did not find the renamed key management service. Every single price of Google Cloud is within 0.1% of
+its page. Beside these cases, all 384 machine types on its
+[general-purpose page](https://cloud.google.com/products/compute/pricing/general-purpose) were compared one by one, with no
+difference above 0.3%.
+
+The same day every price filter of the catalog that names a fixed price, and those of every case, looked its price up in
+three regions of each cloud:
+
+| Provider | Lookups | Found one price | Several prices, the lowest that charges taken | Not found |
+| --- | ---: | ---: | ---: | ---: |
+| AWS | 1,195 | 1,180 | 9 | 6 |
+| Azure | 367 | 359 | 0 | 8 |
+| Google Cloud | 913 | 886 | 9 | 18 |
+
+What this doesn't show: the pages of AWS and Azure could not be read again on 29 December, so their figures are the ones
+recorded with the cases, for one region each. The figures of Google Cloud are those of Iowa. Its list came from the public
+SKU page and not from the Billing API that an installation reads with its key; the two have not been compared.
+
 ### Published bills
 
 People have published bills with the usage behind them. 17 amounts of 9 bills could be built again; 14 come within 1%.

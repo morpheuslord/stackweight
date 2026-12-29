@@ -353,7 +353,7 @@ class AwsBulkFetcher:
             if not again or tries > self._max_resumes:
                 retry = " (try again later)" if again and "HTTP" in problem else ""
                 msg = f"offer file for {service} in {region} {problem}{retry}"
-                raise FetchError(msg, resume_from=where)
+                raise FetchError(msg, resume_from=where, final=not again)
             self._sleep(min(2.0**tries, 60.0))
 
 
