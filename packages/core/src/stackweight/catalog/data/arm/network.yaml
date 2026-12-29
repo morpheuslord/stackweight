@@ -753,6 +753,10 @@ types:
     docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.network/networkvirtualappliances
     type: azurerm_palo_alto_virtual_network_appliance
     attributes: {virtual_hub_id: properties.virtualHub.id}
+  Microsoft.Network/securityPartnerProviders:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.network/securitypartnerproviders
+    type: azurerm_virtual_hub_security_partner_provider
+    attributes: {virtual_hub_id: properties.virtualHub.id, security_provider_name: properties.securityProviderName}
 free:
   - Microsoft.Network/privateEndpoints/privateDnsZoneGroups
   - Microsoft.Network/privateDnsZones/TXT

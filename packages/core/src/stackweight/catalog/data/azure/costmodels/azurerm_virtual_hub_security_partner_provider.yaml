@@ -1,0 +1,13 @@
+# azurerm_virtual_hub_security_partner_provider: a virtual hub secured by a partner pays Firewall
+# Manager by the hour. The partner bills its own service.
+type: azurerm_virtual_hub_security_partner_provider
+provider: azure
+references:
+  - https://azure.microsoft.com/en-us/pricing/details/firewall-manager/
+components: []
+gaps:
+  - id: price
+    when: "true"
+    reason: >-
+      a hub with a partner's security has an hourly price on the Firewall Manager page and the
+      partner bills its own service; add both as an outside service

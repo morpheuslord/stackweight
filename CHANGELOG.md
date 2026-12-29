@@ -19,8 +19,15 @@ came before it are summed up in its entry.
   tags of a provider, takes labels on Google Cloud and Kubernetes, and needs no server and no prices. The comment names each
   resource with its file and line.
 
+- Every Azure type of Terraform has a price, is free, or says what to add: Defender for Cloud plans counted from the stack,
+  Microsoft Sentinel, ExpressRoute by billing zone, backups, DocumentDB, Service Fabric, OpenShift machines, DevTest labs and
+  more. Usage that nobody gave is worked out from the stack with a range and a reason.
+
 ### Fixed
 
+- Azure prices that were not found or were taken from the wrong row: API Management v2, protected machines and vault storage
+  of Backup, HDInsight nodes, most series of MySQL flexible servers, Traffic Manager, ExpressRoute gateways, and Linux
+  machines of sizes that Cloud Services sells too. The free amounts of Container Apps are taken off.
 - Tags of more CloudFormation types keep their names as written, among them hosted zones, file systems, user pools and launch
   templates. The list of tags that Ansible's module for Auto Scaling groups takes is read too.
 - `stackweight prices fetch` and the server's price refresh gave up after half a minute when a price site said that
