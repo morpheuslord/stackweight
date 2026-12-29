@@ -78,6 +78,9 @@ script's list and to the notices.
    - the commands in `docs/verifying-releases.md` and `docs/index.md`;
    - the line in `ci/gitlab.yml` that installs it. A test compares it.
 
+   For a pre-release, leave the Komodo files and the commands in the docs on the last full release, so that nobody
+   gets a test build by copying them.
+
    Commit everything to `main`.
 2. Wait for CI on that commit to pass. Start the workflow **Test matrices** on it too, and wait
    for it: it runs every named combination, most of which also run with each build.

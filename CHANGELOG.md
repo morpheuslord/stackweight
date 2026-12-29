@@ -9,11 +9,14 @@ came before it are summed up in its entry.
 
 ## [Unreleased]
 
-## [1.0.3] - 2026-12-29
+## [1.1.0.dev1] - 2026-12-29
+
+A test release of 1.1.0. It is a pre-release: `pip install stackweight` and the images named `latest` stay on 1.0.2, and
+Homebrew starts with 1.1.0.
 
 Brings Stackweight to the Mac with Homebrew, and to a pull request in one step. Counts work that is always there as
 it is, and says in one line what is wrong with a file. An upgrade from 1.0.2 needs nothing but the new version. See
-[From 1.0.2 to 1.0.3](https://morpheuslord.github.io/stackweight/deploy/backups-and-upgrades/#from-102-to-103).
+[From 1.0.2 to 1.1.0](https://morpheuslord.github.io/stackweight/deploy/backups-and-upgrades/#from-102-to-110).
 
 ### Added
 

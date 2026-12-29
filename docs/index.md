@@ -23,7 +23,8 @@ busy day through the stack, and prices the month from that same load. It runs on
 ![A scan under load: what the users do on the left, the stack in the middle with a meter on every resource, and on the right the primary database at 208 percent of the writes it can take.](assets/screenshots/workspace-load-light.png)
 
 !!! note "Status"
-    These pages describe 1.0.3. The [changelog](project/changelog.md) says what is new in it.
+    These pages describe 1.0.2, and what the test release 1.1.0.dev1 adds to it. The
+    [changelog](project/changelog.md) says what is new in each.
 
 ## Start here
 

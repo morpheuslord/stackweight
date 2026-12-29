@@ -4,7 +4,7 @@ A build can write what a change costs, and why, on the pull request it runs for,
 your limits or when a resource misses a tag. There is one comment. Every later build changes it instead of adding
 another. After the merge the same build records the scan, so the next pull request is compared with it.
 
-On GitHub it is an action, on GitLab a template. Both need 1.0.3 or newer. It works from your build alone:
+On GitHub it is an action, on GitLab a template. Both need 1.1.0, or its test release 1.1.0.dev1. It works from your build alone:
 the build's own token writes the comment. Your Stackweight server needs no access to your repository, and never gets
 any.
 
@@ -66,7 +66,7 @@ To keep a change from being merged over a limit, make `stackweight` a required c
 | `github-token` | What writes the comment. It is the build's own token unless you give another |
 
 The action runs on Linux and Windows, brings its own Python and leaves the one of your build alone. The same text is on
-the summary page of the build. A tag such as `v1.0.3` can be moved, so for a stricter build write the commit of the
+the summary page of the build. A tag such as `v1.1.0` can be moved, so for a stricter build write the commit of the
 release after the `@` instead.
 
 ## GitLab

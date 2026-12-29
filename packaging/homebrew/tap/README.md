@@ -5,7 +5,7 @@ This repository tells [Homebrew](https://brew.sh) how to install
 how many users it holds, what is full first and what it costs. The app itself is not kept here.
 
 > [!NOTE]
-> The first formula comes with Stackweight 1.0.3. Until it is in the [Formula](Formula) folder, the command below finds
+> The first formula comes with Stackweight 1.1.0. Until it is in the [Formula](Formula) folder, the command below finds
 > nothing, and `pip install stackweight` is the way on a Mac.
 
 ```sh

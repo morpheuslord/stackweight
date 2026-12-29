@@ -118,7 +118,7 @@ Install the package (or keep using the clone with `uv run`; `load`, `compare` an
 work like git need 1.0.2 or newer) and fetch the published prices of the services you use:
 
 ```sh
-pip install stackweight   # on a Mac also: brew install morpheuslord/stackweight-tap/stackweight
+pip install stackweight   # on a Mac, from 1.1.0 on: brew install morpheuslord/stackweight-tap/stackweight
 stackweight prices fetch aws --region eu-west-1 --out aws.jsonl.gz \
   --service AmazonEC2 --service AmazonRDS --service AWSELB \
   --service AmazonVPC --service AWSDataTransfer

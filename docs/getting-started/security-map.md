@@ -4,7 +4,7 @@ Everything else in Stackweight works from your code alone. This step is optional
 deployment: it looks at what really runs, and lays it over the map from your code.
 
 !!! note "An early version"
-    It came with 1.0.3, works in the terminal only, and knows AWS best. [What it does not do yet](#what-it-does-not-do-yet)
+    It comes with 1.1.0, works in the terminal only, and knows AWS best. [What it does not do yet](#what-it-does-not-do-yet)
     says what is missing. Nothing else in Stackweight uses it.
 
 You see
