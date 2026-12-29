@@ -6,6 +6,21 @@ line and tries it on a sample stack, which takes a few minutes and works offline
 
 ## Install it
 
+### With Homebrew, on a Mac
+
+```sh
+brew install morpheuslord/tap/stackweight
+stackweight --version
+```
+
+It works on Apple silicon and on Intel, needs no Python and sets up [tab completion](agent.md#tab-completion).
+Give the whole name, as above, the first time: Homebrew trusts a formula from outside its own list only when
+you name it in full. After that, `brew upgrade stackweight` upgrades it and `brew uninstall stackweight` removes it.
+
+This works from the first release after 1.0.2. With 1.0.2 and older, use `pip` on a Mac too.
+
+### With pip
+
 You need Python 3.12 or newer.
 
 ```sh
@@ -15,6 +30,8 @@ stackweight --version
 
 With [uv](https://docs.astral.sh/uv/), `uv tool install stackweight` keeps it apart from your other
 Python packages. To upgrade, use `pip install --upgrade stackweight` or `uv tool upgrade stackweight`.
+
+There is also [one file per platform](agent.md#get-the-command) that needs no Python.
 
 `stackweight load`, `stackweight compare` and the formats other than Terraform and Ansible need 1.0.2
 or newer. To use what is on the `main` branch before it is released, run it from a clone.

@@ -1,39 +1,56 @@
 name: Agent executables
 
 # Builds the standalone stackweight-agent executables with PyInstaller, one per platform, and
-# smoke tests each one. CI and the release workflow call this workflow; it can also be run by
-# hand on a branch.
+# smoke tests each one. The macOS ones are also installed with the Homebrew formula that a release
+# would get. The release workflow builds them all, ci.yml those for Linux and Windows, and macos.yml
+# those for macOS, because hosted macOS runners can take long to become free. It can also be run
+# by hand on a branch.
 
 on:
   workflow_call:
+    inputs:
+      platforms:
+        description: all, linux-windows or macos
+        type: string
+        default: all
   workflow_dispatch:
+    inputs:
+      platforms:
+        description: The platforms to build for
+        type: choice
+        options: [all, linux-windows, macos]
+        default: all
 
 permissions:
   contents: read
 
-# Linux and Windows only. macOS executables are not built for now: hosted macOS runners can
-# wait a long time for a machine. Running from source (pip install stackweight) still works there.
 jobs:
   build:
-    name: Build ${{ matrix.asset }}
-    runs-on: ${{ matrix.os }}
+    name: Build ${{ matrix.platform }}
+    runs-on: >-
+      ${{ fromJSON('{
+        "linux-x86_64": "ubuntu-latest",
+        "linux-aarch64": "ubuntu-24.04-arm",
+        "windows-x86_64": "windows-latest",
+        "macos-arm64": "macos-15",
+        "macos-x86_64": "macos-15-intel"
+      }')[matrix.platform] }}
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - os: ubuntu-latest
-            asset: stackweight-agent-linux-x86_64
-          - os: ubuntu-24.04-arm
-            asset: stackweight-agent-linux-aarch64
-          - os: windows-latest
-            asset: stackweight-agent-windows-x86_64.exe
+        platform: >-
+          ${{ fromJSON(
+            inputs.platforms == 'macos' && '["macos-arm64", "macos-x86_64"]'
+            || inputs.platforms == 'linux-windows' && '["linux-x86_64", "linux-aarch64", "windows-x86_64"]'
+            || '["linux-x86_64", "linux-aarch64", "windows-x86_64", "macos-arm64", "macos-x86_64"]'
+          ) }}
     defaults:
       run:
         shell: bash
     env:
       UV_FROZEN: "1"
-      ASSET: ${{ matrix.asset }}
+      ASSET: stackweight-agent-${{ matrix.platform }}${{ startsWith(matrix.platform, 'windows') && '.exe' || '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -55,12 +72,17 @@ jobs:
           else
             mv build/agent/stackweight-agent "dist/${ASSET}"
           fi
+      # The executable runs on no older macOS than the newest one that a part of it asks for.
+      - name: Every part runs on macOS 11
+        if: runner.os == 'macOS'
+        run: uv run --no-sync python tools/ci/macos_versions.py "dist/${ASSET}" 11.0
       - name: Smoke test --version
         run: |
           expected=$(uv run --no-sync python -c "import stackweight; print(stackweight.__version__)")
           actual=$("./dist/${ASSET}" --version)
           echo "${actual}"
           test "${actual}" = "stackweight ${expected}"
+          echo "VERSION=${expected}" >> "$GITHUB_ENV"
       - name: Smoke test parse
         run: |
           "./dist/${ASSET}" parse packages/core/tests/fixtures/stacks/terraform/aws_dating_app \
@@ -87,9 +109,36 @@ jobs:
           jsonschema.Draft202012Validator(schema).validate(document)
           print("out.json matches the schema")
           ' packages/core/src/stackweight/schema/parsed_stack.schema.json "$RUNNER_TEMP/out.json"
+      # Nothing listens at the address: the command says where it found the key before it connects.
+      - name: Smoke test the keychain
+        if: runner.os == 'macOS'
+        env:
+          STACKWEIGHT_AGENT_CONFIG: ${{ runner.temp }}/agent.toml
+        run: |
+          echo swk_smoke_test | "./dist/${ASSET}" agent login --url https://localhost:9 \
+            --project 01900000-0000-7000-8000-000000000000 --store-key
+          "./dist/${ASSET}" agent status | tee "$RUNNER_TEMP/status.txt" || true
+          security delete-generic-password -s stackweight > /dev/null
+          grep -q "key from: operating system keyring" "$RUNNER_TEMP/status.txt"
+      # The checksum of the other chip's file is made up here: Homebrew reads only its own. The folder
+      # is named like the address of a release, because Homebrew reads the version from that.
+      - name: Install it with the Homebrew formula
+        if: runner.os == 'macOS'
+        run: |
+          release="$RUNNER_TEMP/github.com/${GITHUB_REPOSITORY}/releases/download/v${VERSION}"
+          mkdir -p "$release"
+          cp "dist/${ASSET}" "$release/"
+          cd "$RUNNER_TEMP"
+          { (cd "$release" && shasum -a 256 -- *)
+            for name in stackweight-agent-macos-arm64 stackweight-agent-macos-x86_64; do
+              if [ "$name" != "$ASSET" ]; then echo "$(printf '0%.0s' {1..64})  ${name}"; fi
+            done; } | tee macos.sums
+          python3 "$GITHUB_WORKSPACE/tools/ci/homebrew_formula.py" macos.sums "file://$release" > stackweight.rb
+          cat stackweight.rb
+          "$GITHUB_WORKSPACE/tools/ci/homebrew-try.sh" stackweight.rb
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: agent-${{ matrix.asset }}
-          path: dist/${{ matrix.asset }}
+          name: agent-${{ env.ASSET }}
+          path: dist/${{ env.ASSET }}
           if-no-files-found: error
           retention-days: 7

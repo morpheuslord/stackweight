@@ -1,0 +1,54 @@
+name: macOS
+
+# Builds the macOS executables, installs each one with Homebrew and runs the core tests on a Mac.
+# Apart from ci.yml, because hosted macOS runners can take long to become free, or not become free
+# at all, and nothing should wait for them: not a pull request that changes nothing here, and not
+# a release tag.
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - .github/workflows/agent-build.yml
+      - .github/workflows/macos.yml
+      - packaging/**
+      - tools/ci/homebrew*
+      - tools/ci/macos_versions.py
+      - tools/ci/pyinstaller.txt
+  schedule:
+    - cron: "40 3 * * 2"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: macos-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  agent-executables:
+    name: Agent executables
+    permissions:
+      contents: read
+    uses: ./.github/workflows/agent-build.yml
+    with:
+      platforms: macos
+
+  test-core:
+    name: Core tests on macOS
+    runs-on: macos-26
+    timeout-minutes: 60
+    env:
+      UV_FROZEN: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: "3.13"
+      - run: uv sync
+      - name: Core tests in three processes
+        run: >
+          uv run python tools/ci/shard_tests.py run core 1/1 --processes 3 -- -m "not perf"
