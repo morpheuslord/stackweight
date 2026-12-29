@@ -148,20 +148,23 @@ aws_instance.api[0]   root_volume_storage  hidden     30 GB-month         2.64
 aws_instance.api[1]   instance_hours       fixed         730 hour        13.43
 aws_instance.api[1]   cpu_credits          usage      0 vCPU-hour         0.00
 aws_instance.api[1]   root_volume_storage  hidden     30 GB-month         2.64
-aws_s3_bucket.media   get_requests         usage                -            -
-aws_s3_bucket.media   put_requests         usage                -            -
-aws_s3_bucket.media   standard_storage     usage                -            -
+aws_s3_bucket.media   get_requests         usage   100000 request         0.04
+aws_s3_bucket.media   put_requests         usage    10000 request         0.05
+aws_s3_bucket.media   standard_storage     usage      10 GB-month         0.23
 
-Total: 95.21 USD per month
-Range: 95.21 to 95.21 USD per month
-Coverage: 90% of resources (0 priced, 3 with assumptions, 6 free, 1 not priced, 0 excluded)
-Not priced:
-  aws_s3_bucket.media: unknown_input: usage figure stored_bytes is not set for aws_s3_bucket.media
+Total: 95.53 USD per month
+Range: 95.44 to 95.69 USD per month
+  of which worked out: $0.32, between $0.00 and $16.00
+Coverage: 100% of resources (0 priced, 4 with assumptions, 6 free, 0 not priced, 0 excluded)
+Worked out, as nobody gave the figure:
+  get_requests_per_month of aws_s3_bucket.media ($0.04): Assumed, light use: 100,000 objects read a month
+  put_requests_per_month of aws_s3_bucket.media ($0.05): Assumed, light use: 10,000 objects written a month
+  stored_bytes of aws_s3_bucket.media ($0.23): Assumed, light use: 10 GB stored
 Prices: aws aws-20261225T163441Z-0e861cefaf0d
 ```
 
-These are the AWS list prices of 25 December 2026. The bucket has no price because the code cannot
-say how much is stored in it. [Usage figures](estimate.md#usage-figures) says how to add that. The note is there because the code asks for
+These are the AWS list prices of 25 December 2026. The code cannot say how much is stored
+in the bucket, so it is priced for a light use. [Usage figures](estimate.md#usage-figures) says how to give your own. The note is there because the code asks for
 an environment called `production`: see [Production, staging and the rest](environments.md).
 
 ## Give variables their values
@@ -332,6 +335,8 @@ jq -r '.warnings[] | "\(.code): \(.message)"' shop.json
 | `unsupported_provider` | Resources of a provider that is not covered. They are left out |
 | `unknown_parameter` | A `--var` for a variable that the code does not declare |
 | `var_file_missing`, `var_file_outside_stack` | A `--var-file` was not found or not used |
+| `var_file_unreadable` | A file with values has a mistake in it. The message says what and where. None of its values is used |
+| `var_file_unused` | A `--var-file` is for a format that the stack does not have, such as a `.tfvars` file beside CloudFormation alone |
 
 `parse` ends with exit code 1 and `no infrastructure code found` when the directory has no `.tf` or
 `.tf.json` file. See the [command-line reference](../reference/cli.md#stackweight-parse) for the

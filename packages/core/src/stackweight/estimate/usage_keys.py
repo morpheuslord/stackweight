@@ -51,6 +51,7 @@ def keys_taken(resource: Resource, catalog: Catalog) -> frozenset[str] | None:
         return None
     found = set(_read(model.components))
     found.update(m.usage_key for m in catalog.usage_mappings(resource.type))
+    found.update(r.usage_key for r in catalog.usage_assumptions(resource.type))
     for scope in ("resource", "flow"):
         for rule in catalog.hidden_rules_for(resource.provider, scope, resource.type):
             found.update(_read(rule.components))

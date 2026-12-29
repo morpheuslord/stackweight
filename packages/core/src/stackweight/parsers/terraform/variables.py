@@ -26,7 +26,12 @@ from stackweight.parsers.terraform.hclvalues import (
     from_json_value,
 )
 from stackweight.parsers.terraform.hclvalues import to_json_value as plain
-from stackweight.parsers.terraform.loader import BlockKind, ModuleConfig, load_tfvars
+from stackweight.parsers.terraform.loader import (
+    BlockKind,
+    ModuleConfig,
+    load_tfvars,
+    syntax_message,
+)
 from stackweight.parsers.terraform.references import reference_keys
 from stackweight.parsers.terraform.scope import Scope
 from stackweight.parsers.terraform.syntax import GetAttr, Name
@@ -43,7 +48,7 @@ def resolve_variables(
     options: ParseOptions,
     evaluator: TerraformEvaluator,
     hider: Hider | None = None,
-    broken: list[Path] | None = None,
+    broken: dict[Path, str] | None = None,
 ) -> dict[str, AttrValue]:
     """Return the value of every variable declared in ``module``, the root module.
 
@@ -53,7 +58,7 @@ def resolve_variables(
         options: var files and overrides chosen by the user.
         evaluator: evaluates tfvars expressions and ``optional()`` defaults.
         hider: hides the values of secret variables and remembers them.
-        broken: gets the value files that could not be read.
+        broken: gets the value files that could not be read, each with the reason.
 
     A variable with no value anywhere becomes ``AttrValue.unknown("variable has no value: x")``.
     A value that does not match the declared type becomes unknown with the reason.
@@ -77,10 +82,11 @@ def resolve_variables(
             values[name] = (default, Source.DEFAULT, block.origin)
     defaults = dict(values)
     for path in value_files(module.path, options):
-        assignments = _read_tfvars(path)
-        if assignments is None:
+        try:
+            assignments = load_tfvars(path)
+        except (LarkError, ValueError, RuntimeError, OSError) as exc:
             if broken is not None:
-                broken.append(path)
+                broken[path] = _what_is_wrong(exc)
             continue
         file_origin = Origin(file=_relative(path, root))
         for name, expr in assignments.items():
@@ -149,11 +155,12 @@ def value_files(module_dir: Path, options: ParseOptions) -> list[Path]:
     return [p for p in files if p.is_file()]
 
 
-def _read_tfvars(path: Path) -> dict[str, object] | None:
-    try:
-        return load_tfvars(path)
-    except (LarkError, ValueError, RuntimeError, OSError):
-        return None
+def _what_is_wrong(exc: Exception) -> str:
+    if isinstance(exc, UnicodeDecodeError):
+        return "it is not UTF-8 text"
+    if isinstance(exc, OSError):
+        return exc.strerror or "it cannot be read"
+    return syntax_message(exc).removeprefix("could not parse file: ")
 
 
 def _relative(path: Path, root: Path) -> str:

@@ -185,6 +185,12 @@
   description: Kubernetes audit log events each month.
 - key: monitored_vcpus
   description: vCPUs watched by the runtime agent.
+- key: monitored_database_vcpus
+  description: vCPUs of the databases whose sign-ins are watched.
+- key: function_log_bytes_analysed_per_month
+  description: Bytes of the network logs of functions analysed each month.
+- key: malware_scanned_bytes_per_month
+  description: Bytes that malware scanning reads each month, of disks after a finding or of uploaded files.
 - key: security_checks_per_month
   description: "Security checks run each month: controls times the resources each one looks at, about daily."
 - key: findings_per_month
@@ -361,7 +367,5 @@
   description: Storage transactions each month above the 73 million of each account that the Defender plan includes.
 - key: image_scans_over_limit_per_month
   description: Container images scanned each month above the 20 for each vCPU that the Defender plan includes.
-- key: malware_scanned_bytes_per_month
-  description: Bytes of uploaded blobs that malware scanning reads each month.
 - key: workspace_packs
   description: Packs of five API Management workspaces beyond the five that a gateway includes.

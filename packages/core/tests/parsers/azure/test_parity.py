@@ -47,11 +47,11 @@ STACKS = FIXTURES / "stacks"
 CATALOG_DATA = Path(__file__).parents[3] / "src" / "stackweight" / "catalog" / "data"
 
 BASELINES = {
-    "azure_aks_platform": Decimal("2252.16"),
-    "azure_events": Decimal("53.68"),
+    "azure_aks_platform": Decimal("2247.75"),
+    "azure_events": Decimal("53.66"),
     "azure_hub_spoke": Decimal("2056.01"),
-    "azure_scale_set": Decimal("1213.42"),  # with 3 data disks of 256 GB at 36.75
-    "azure_web": Decimal("268.97"),
+    "azure_scale_set": Decimal("1209.37"),  # with 3 data disks of 256 GB at 36.75
+    "azure_web": Decimal("265.25"),
     "azure_web_sql": Decimal("2670.55"),
 }
 """What every version of a stack costs a month with the fixture prices and no figures given."""

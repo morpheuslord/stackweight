@@ -241,8 +241,15 @@ class _Loader:
     def told(self, text: str | None, name: str) -> None:
         """Say why a file of values cannot be read; Helm would stop there."""
         for document in read_documents(text) if text is not None else ():
-            if document.problem is not None:
-                why = f"the values in {name} were not read: {document.problem}"
+            problem = document.problem
+            if (
+                problem is None
+                and document.data is not None
+                and not isinstance(document.data, dict)
+            ):
+                problem = "expected names with values"
+            if problem is not None:
+                why = f"the values in {name} were not read: {problem}"
                 self.out.warn(LEFT_OUT, why, name, document.line)
 
     def chart(self, name: str, files: dict[str, str], depth: int = 0) -> _Chart | None:

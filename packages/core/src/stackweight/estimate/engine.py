@@ -63,7 +63,6 @@ from stackweight.estimate.inputs import (
     usage_activation,
     with_resources,
 )
-from stackweight.estimate.log_links import LogLinks
 from stackweight.estimate.machine import machine_spec
 from stackweight.estimate.memo import PricedResource, PricingMemo, usage_key
 from stackweight.estimate.model import (
@@ -85,6 +84,7 @@ from stackweight.estimate.settle import (
     total_without,
 )
 from stackweight.estimate.storage_growth import grown_disks
+from stackweight.estimate.usage_links import usage_links
 from stackweight.estimate.worked_out import Finding, StackFacts, work_out
 from stackweight.expr import ExpressionError
 from stackweight.graph.outside import DECLARED_PRICE, OUTSIDE_TYPE
@@ -306,7 +306,7 @@ class EstimateEngine:
         if not adjustments.worked_out_usage:
             return _Figures(usage, {"mid": derived.usage}, assumed, {})
         if memo.stack_facts is None:
-            links = [LogLinks(targets, context.month)]
+            links = usage_links(graph, targets, context.month)
             memo.stack_facts = StackFacts(graph, self._catalog, self._prices, excluded, links)
         out = work_out(
             memo.stack_facts,
@@ -340,7 +340,9 @@ class EstimateEngine:
         given, usage, assumed = figures
         graph = with_resources(graph, grown_disks(graph, usage))
         fitter = self._fitter(graph, excluded, memo)
-        fitted = fitter.fit(usage, context.time_profile) if fitter is not None else None
+        fitted = (
+            fitter.fit(usage, context.time_profile, context.steady) if fitter is not None else None
+        )
         if fitted is not None:
             graph = with_resources(graph, fitted.resources)
             flows = through_nodes(flows, graph.resources, fitted.hosts)

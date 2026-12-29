@@ -8,7 +8,7 @@ from textwrap import dedent
 
 import pytest
 from support.fixture_snapshot import PHOTO_SHOP
-from support.history import assert_adds_up, shop_evaluator, version
+from support.history import GIVEN_ONLY, assert_adds_up, shop_evaluator, version
 
 from stackweight.catalog.loader import Catalog
 from stackweight.graph.build import StackGraph, build_graph
@@ -480,7 +480,7 @@ def test_marking_a_deployment_as_a_copy_takes_it_out_of_the_price(tmp_path: Path
     nat = '\nresource "aws_eip" "nat" { domain = "vpc" }\n'
     stack = parse(tmp_path, {"envs/prod/main.tf": BASE, "envs/staging/main.tf": BASE + nat})
     marked = arrange(stack, SystemSettings(roles={"staging": "copy"}))
-    change = explain(version(stack), version(marked))
+    change = explain(version(stack, scenario=GIVEN_ONLY), version(marked, scenario=GIVEN_ONLY))
     assert_adds_up(change)
     assert {s.kind for s in change.steps} == {"remove"}
 
@@ -492,7 +492,7 @@ def test_a_second_deployment_only_adds(tmp_path: Path) -> None:
     """A second root puts a prefix on every address; nothing that was there was edited."""
     alone = parse(tmp_path / "a", {"infra/main.tf": BASE})
     together = parse(tmp_path / "b", {"infra/main.tf": BASE, "photos/main.tf": PHOTOS})
-    change = explain(version(alone), version(together))
+    change = explain(version(alone, scenario=GIVEN_ONLY), version(together, scenario=GIVEN_ONLY))
     assert_adds_up(change)
     assert change.match.only_before == 0
     moved = [r for r in change.resources if r.status == "same"]

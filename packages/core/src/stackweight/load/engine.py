@@ -10,7 +10,7 @@ need cost per point, so the evaluator computes them (:mod:`stackweight.scenario.
 from __future__ import annotations
 
 import math
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -21,6 +21,7 @@ from stackweight.estimate.model import UsageMap
 from stackweight.estimate.platform_traffic import PlatformTraffic
 from stackweight.graph.build import StackGraph
 from stackweight.kubernetes.limits import PodLimits
+from stackweight.load.always import Staying, growth, steady_actions
 from stackweight.load.bottlenecks import (
     Bottleneck,
     rank_bottlenecks,
@@ -139,15 +140,28 @@ class LoadResult(BaseModel):
         return {address: dict(keys) for address, keys in self.usage.items()}
 
 
-def time_of_day(utils: Sequence[Utilisation], profile: Sequence[float]) -> list[TimeOfDayPoint]:
-    """Return the highest utilisation at each hour, from average demand x the hour's multiplier."""
+def time_of_day(
+    utils: Sequence[Utilisation], profile: Sequence[float], steady: Collection[str] = ()
+) -> list[TimeOfDayPoint]:
+    """Return the highest utilisation at each hour, from average demand x the hour's multiplier.
+
+    The ``steady`` actions are the same at every hour.
+    """
+
+    def calm(u: Utilisation) -> float:
+        whole = u.demand.per_s_avg
+        kept = sum(u.demand.by_action.get(action, 0.0) for action in steady)
+        return kept / whole if whole > 0 else 0.0
+
+    calms = {id(u): calm(u) for u in utils} if steady else {}
     points: list[TimeOfDayPoint] = []
     for hour, scale in enumerate(profile):
         best: tuple[float, str] | None = None
         for u in utils:
             if u.capacity is None or u.util_avg is None:
                 continue
-            value = u.util_avg * scale
+            kept = calms.get(id(u), 0.0)
+            value = u.util_avg * (kept + (1 - kept) * scale)
             if best is None or value > best[0] or (value == best[0] and u.address < best[1]):
                 best = (value, u.address)
         points.append(
@@ -204,8 +218,11 @@ class LoadEngine:
         sizes = self.sizes(graph, defs, inputs, excluded)
         first = at_start(sizes)
         unit = trace.add("one event per second", 1.0, "events/s")
+        steady = steady_actions(defs, inputs)
         routings = {
-            action: Router().route(defs, {action: (1.0, unit)}, graph, excluded, peak, trace)
+            action: Router().route(
+                defs, {action: (1.0, unit)}, graph, excluded, peak, trace, steady
+            )
             for action in sorted(defs.rates)
         }
         return LoadBasis.build(
@@ -238,17 +255,36 @@ class LoadEngine:
         drivers = resolve_drivers(defs, inputs, trace)
         rates = action_rates(defs, drivers, trace)
         peak = resolve_peak_factor(defs, inputs)
-        routed = Router().route(defs, rates, graph, excluded, peak, trace)
+        steady = steady_actions(defs, inputs)
+        routed = Router().route(defs, rates, graph, excluded, peak, trace, steady)
         if sizes is None:
             sizes = self.sizes(graph, defs, inputs, excluded, routed)
         rows = clusters or self.clusters(graph, excluded)
         usage = self._usage(graph, defs, routed) if rows else {}
-        return routed, self._utils(graph, routed, trace, sizes, rows, usage, peak)
+        calm = self.steady_usage(graph, defs, inputs, excluded) if rows else {}
+        return routed, self._utils(graph, routed, trace, sizes, rows, usage, peak, calm)
 
     def _usage(
         self, graph: StackGraph, defs: CompiledDefinitions, routed: RoutingResult
     ) -> dict[str, dict[str, float]]:
         return with_definition_usage(usage_from_load(routed, graph, self._catalog), defs, graph)
+
+    def steady_usage(
+        self,
+        graph: StackGraph,
+        defs: CompiledDefinitions,
+        inputs: LoadInputs,
+        excluded: frozenset[str],
+    ) -> dict[str, dict[str, float]]:
+        """Return the part of the usage that is the same at the peak, for what follows the load."""
+        steady = steady_actions(defs, inputs)
+        if not steady:
+            return {}
+        trace = TraceStore()
+        rates = action_rates(defs, resolve_drivers(defs, inputs, trace), trace)
+        calm = {a: (rate if a in steady else 0.0, node) for a, (rate, node) in rates.items()}
+        routed = Router().route(defs, calm, graph, excluded, 1.0, trace, steady)
+        return usage_from_load(routed, graph, self._catalog)
 
     def _utils(
         self,
@@ -259,10 +295,11 @@ class LoadEngine:
         rows: ClusterRows,
         usage: Mapping[str, Mapping[str, float]],
         peak: float,
+        steady: Mapping[str, Mapping[str, float]],
     ) -> list[Utilisation]:
         """Compare routed demand with the capacities, the clusters' own rows included."""
         utils = utilisation(routed, graph, self._benchmarks, self._prices, trace, sizes)
-        return rows.added(utils, routed, usage, peak, trace) if rows else utils
+        return rows.added(utils, routed, usage, peak, trace, steady) if rows else utils
 
     def sizes(
         self,
@@ -277,8 +314,7 @@ class LoadEngine:
         They depend on the load only by the instances that scaling adds for it.
         """
         model = self.model(graph, defs, inputs, excluded, routed=routed)
-        peak = resolve_peak_factor(defs, inputs)
-        return sizes_of(model, *self._settled(model, peak, {}, {}))
+        return sizes_of(model, *self._settled(model, self._staying(defs, inputs), {}, {}))
 
     def _routed(
         self,
@@ -290,9 +326,8 @@ class LoadEngine:
     ) -> RoutingResult:
         trace = trace if trace is not None else TraceStore()
         rates = action_rates(defs, resolve_drivers(defs, inputs, trace), trace)
-        return Router().route(
-            defs, rates, graph, excluded, resolve_peak_factor(defs, inputs), trace
-        )
+        peak, steady = resolve_peak_factor(defs, inputs), steady_actions(defs, inputs)
+        return Router().route(defs, rates, graph, excluded, peak, trace, steady)
 
     def clusters(self, graph: StackGraph, excluded: frozenset[str]) -> ClusterRows:
         """Return what tells how close the graph's Kubernetes clusters are to their limits."""
@@ -364,9 +399,12 @@ class LoadEngine:
         routed = self._routed(graph, defs, inputs, excluded, trace)
         usage = self._usage(graph, defs, routed)
         model = self.model(graph, defs, inputs, excluded, routed=routed, stored=stored_bytes(usage))
-        settled = self._settled(model, peak, clusters.pods(usage, 1.0), clusters.pods(usage, peak))
+        staying = self._staying(defs, inputs)
+        calm = self.steady_usage(graph, defs, inputs, excluded) if clusters else {}
+        pods = clusters.pods(usage, 1.0, calm), clusters.pods(usage, peak, calm)
+        settled = self._settled(model, staying, *pods)
         sizes = sizes_of(model, *settled)
-        utils = self._utils(graph, routed, trace, sizes, clusters, usage, peak)
+        utils = self._utils(graph, routed, trace, sizes, clusters, usage, peak, calm)
         if on_step is not None:
             on_step("load", 1, 1)
         left = {pair: size.most / size.peak for pair, size in sizes.items()}
@@ -395,7 +433,7 @@ class LoadEngine:
         ]
         diagnostics += [d for d in routed.diagnostics if d not in diagnostics]
         profile = inputs.time_profile or defs.doc.time_profile
-        latency, limits = self._waits(model, peak, *settled)
+        latency, limits = self._waits(model, staying, *settled)
         rates = self.action_rates(defs, inputs)
         return LoadResult(
             routing=routed,
@@ -407,17 +445,26 @@ class LoadEngine:
             diagnostics=diagnostics,
             requests=request_traces(defs, rates, graph),
             handoffs=handoff_traces(defs, rates, graph),
-            time_of_day=time_of_day(utils, profile) if profile is not None else None,
+            time_of_day=time_of_day(utils, profile, routed.steady) if profile is not None else None,
             latency=latency,
             limits=limits,
             hop_shares=hop_shares(defs),
             balancing=handed_out(model),
         )
 
+    def _staying(self, defs: CompiledDefinitions, inputs: LoadInputs) -> Staying:
+        """Return what of the load stays at the peak, and when the users grow."""
+        twice = inputs.model_copy(update={"scale": inputs.scale * 2})
+        return Staying(
+            peak=resolve_peak_factor(defs, inputs),
+            steady=steady_actions(defs, inputs),
+            follows=growth(self.action_rates(defs, inputs), self.action_rates(defs, twice)),
+        )
+
     @staticmethod
     def _settled(
         model: LoadModel,
-        peak: float,
+        staying: Staying,
         usual_pods: Mapping[str, float],
         most_pods: Mapping[str, float],
     ) -> tuple[Settled, Settled]:
@@ -433,19 +480,23 @@ class LoadEngine:
         known = {p for p, pool in enumerate(model.pools) if most_pods.keys() >= set(pool.members)}
         average = [a.rate for a in model.actions]
         low = settled_with_scaling(model, average, fixed=known)
-        if peak == 1:
+        if staying.peak == 1:
             return low, low
-        return low, settled_with_scaling(model, [r * peak for r in average], at_peak, known)
+        return low, settled_with_scaling(model, _peak_rates(model, staying), at_peak, known)
 
     @staticmethod
     def _waits(
-        model: LoadModel, peak: float, low: Settled, high: Settled
+        model: LoadModel, staying: Staying, low: Settled, high: Settled
     ) -> tuple[list[ActionLatency], list[LimitUse]]:
         """Return the response times and the limits at average and peak load."""
         average = [a.rate for a in model.actions]
         latency = steady_latency(model, average, "average", low)
-        latency += steady_latency(model, [r * peak for r in average], "peak", high)
-        return latency, limits_at(model, low, high)
+        latency += steady_latency(model, _peak_rates(model, staying), "peak", high)
+        return latency, limits_at(model, low, high, staying)
+
+
+def _peak_rates(model: LoadModel, staying: Staying) -> list[float]:
+    return [a.rate * staying.at_peak(a.name) for a in model.actions]
 
 
 def _running(pool: Pool, pods: Mapping[str, float]) -> float:

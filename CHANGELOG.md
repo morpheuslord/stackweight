@@ -18,16 +18,23 @@ came before it are summed up in its entry.
   `owner`, `env=prod|staging`, or `backup=daily for aws_db_*` for some types. It works for every format, counts the default
   tags of a provider, takes labels on Google Cloud and Kubernetes, and needs no server and no prices. The comment names each
   resource with its file and line.
-
+- Usage figures that nobody gave are worked out from the stack and its load, so an estimate leaves far less without a price:
+  what AWS Config, GuardDuty, Security Hub, Inspector and Macie look at, the logs and files that resources write to their
+  log group, bucket and key, and a stated light use for the rest. The total says how much rests on them, between which
+  lowest and highest cost, and why. Your own figure or a load definition always wins; `worked_out_usage: false` switches it off.
+- The protection plans of GuardDuty are priced at the detector: S3, EKS, Lambda, RDS, malware and runtime.
 - Every Azure type of Terraform has a price, is free, or says what to add: Defender for Cloud plans counted from the stack,
   Microsoft Sentinel, ExpressRoute by billing zone, backups, DocumentDB, Service Fabric, OpenShift machines, DevTest labs and
-  more. Usage that nobody gave is worked out from the stack with a range and a reason.
+  more.
 
 ### Fixed
 
 - Azure prices that were not found or were taken from the wrong row: API Management v2, protected machines and vault storage
   of Backup, HDInsight nodes, most series of MySQL flexible servers, Traffic Manager, ExpressRoute gateways, and Linux
   machines of sizes that Cloud Services sells too. The free amounts of Container Apps are taken off.
+- A resource with a price for some of its charges, such as the hours of an interface endpoint, was counted as not priced. It
+  is counted as priced, and as one of those priced only in part, which take their share off the coverage.
+- A load balancer under a load had no price for its capacity units until someone gave its open connections.
 - Tags of more CloudFormation types keep their names as written, among them hosted zones, file systems, user pools and launch
   templates. The list of tags that Ansible's module for Auto Scaling groups takes is read too.
 - `stackweight prices fetch` and the server's price refresh gave up after half a minute when a price site said that
@@ -47,6 +54,20 @@ came before it are summed up in its entry.
 - A Lambda function that a load never calls had no price, because its run time was not known. It costs nothing.
 - The logs of a Lambda function or a flow log were asked for twice, there and on their log group, so one of the two
   stayed without a price. The figure on either of them is now enough.
+- A file with values (`--var-file`) goes only to the code that it is for, in every format: a parameter file for
+  Azure is no longer a mistake to Terraform, nor a Helm values file one to CloudFormation. One that is for nothing
+  in the project is named in a warning, and so is one that no reader can read, once and with what was expected.
+  `stackweight parse` prints these warnings.
+- An error that a command did not expect ends in one line that says what was being read, not in a page of
+  traceback. `stackweight --traceback` or `STACKWEIGHT_TRACEBACK=1` shows the traceback for a bug report.
+- Objects or lists nested thousands deep in a variable file, or in Terraform's list of modules, stopped a scan.
+- Scans and projects that 1.0.2 or older saved on Windows with backslashes in the folders of their deployments are
+  read as if they had slashes, and each deployment has its resources again.
+- `stackweight parse` stopped on Windows when a stack has characters that the system's own code page lacks.
+- How many users a system holds was too low with work that is always there, such as containers that run all day:
+  it was taken to grow with the users. An action whose rate has no count driver in it now stays as it is, as it
+  already did in the saturation scale. One with a `steady` shape of its own in the load profile is no busier at the
+  peak either, and asks for no more pods or nodes in a cluster then. See [Work that is always there](https://morpheuslord.github.io/stackweight/definitions/#work-that-is-always-there).
 
 ## [1.0.2] - 2026-12-28
 

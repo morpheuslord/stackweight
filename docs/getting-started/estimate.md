@@ -42,24 +42,26 @@ aws_cloudfront_distribution.media                 data_out                      
 ...
 aws_nat_gateway.a                                 hours                                               fixed            730 hour        35.04
 ...
-module.logs.aws_cloudwatch_log_group.this["alb"]  ingestion                                           usage                   -            -
-module.logs.aws_cloudwatch_log_group.this["alb"]  storage                                             usage                   -            -
+module.logs.aws_cloudwatch_log_group.this["alb"]  ingestion                                           usage                1 GB         0.50
+module.logs.aws_cloudwatch_log_group.this["alb"]  storage                                             usage      0.075 GB-month         0.00
 module.logs.aws_cloudwatch_log_group.this["api"]  ingestion                                           usage               30 GB        15.00
 ...
 
-Total: 338.10 USD per month
-Range: 326.43 to 357.56 USD per month
-Coverage: 97% of resources (6 priced, 4 with assumptions, 26 free, 1 not priced, 0 excluded)
+Total: 338.60 USD per month
+Range: 326.78 to 358.32 USD per month
+  of which worked out: $0.50, between $0.00 and $10.04
+Coverage: 99% of resources (6 priced, 5 with assumptions, 1 of them only in part, 26 free, 0 not priced, 0 excluded)
 Not in the total: 1 charge has no price, on resources that are priced otherwise
 Could save 8.00 USD per month: CloudFront Pro flat-rate plan for aws_cloudfront_distribution.media (15.00 instead of 23.00; not in the total)
+Worked out, as nobody gave the figure:
+  log_bytes_ingested_per_month of module.logs.aws_cloudwatch_log_group.this["alb"] ($0.50): Assumed: 1 GB of logs a month, as nothing in the code says what writes here
 Not priced:
-  module.logs.aws_cloudwatch_log_group.this["alb"]: unknown_input: usage figure log_bytes_ingested_per_month is not set for module.logs.aws_cloudwatch_log_group.this["alb"]
   aws_db_instance.main (aws.rds_managed_secret): price_not_found: AWSSecretsManager {productFamily=Secret} in eu-west-1
 Prices: aws aws-20261226T172446Z-42590db34641
 ```
 
 The `alb` log group has no usage figure in the fixture on purpose, so it shows how a
-missing figure is reported. The secret has no price because the made-up price file does not
+missing figure is [worked out](#figures-nobody-gave). The secret has no price because the made-up price file does not
 hold one. "Could save" lists [cheaper settings and plans](#cheaper-ways-to-run-the-same-thing).
 [Reading the result](#reading-the-result) explains the rest.
 
@@ -259,14 +261,36 @@ stack](outside-services.md) is an example with six platforms.
 
 ## Usage figures
 
-Some costs depend on how much is used: storage, requests, data out. The code does not say it, so you
-do. Run the estimate without figures first. The "Not priced" list names each resource and the key it
-needs:
+Some costs depend on how much is used: storage, requests, data out. The code does not say it. Without
+a figure from you or from a load definition, the estimate works one out from the stack and says so.
+
+### Figures nobody gave
+
+A figure that nobody gave comes from what the stack holds (Amazon Macie watches its buckets, a
+security service checks its resources), from what one resource writes to another (a trail's logs
+to their bucket and log group, for as long as those keep them), or else from a stated light use. Under the
+total stands what rests on such figures, with the lowest and highest cost to expect, and below that each
+figure with its reason:
 
 ```text
-  aws_s3_bucket.media: unknown_input: usage figure stored_bytes is not set for aws_s3_bucket.media
-  aws_lb.api (aws.lb_capacity_units): unknown_input: usage figure active_connections is not set for aws_lb.api; ...
+Total: 271.35 USD per month
+Range: 267.13 to 278.40 USD per month
+  of which worked out: $14.09, between $5.59 and $183.28
+...
+Worked out, as nobody gave the figure:
+  security_checks_per_month of cloudformation.aws_securityhub_account.Hub ($8.28): Assumed: a hundred checks of the account and four of each resource of the stack, once a day
+  stored_bytes of aws_s3_bucket.reports ($0.24): Assumed, light use: 10 GB stored
 ```
+
+A reason that starts with "Assumed" holds a number that is Stackweight's own, not the provider's. When
+the high end is far from the total, look for the figure with the largest cost and give the real one. Yours always
+wins, and so does one from a load definition. A resource whose figure cannot be worked out is listed under
+"Not priced" with the key it needs.
+
+`worked_out_usage: false` in the [adjustments](#adjustments) switches this off: then every such
+charge has no price until someone gives its figure.
+
+### Give your own
 
 Put the figures in a YAML or JSON file, by the resource's address and the key, and give it with
 `--usage usage.yaml`:
@@ -353,6 +377,7 @@ range scales usage-based quantities by `range_low` and `range_high`.
 | `discount_pct` | Percentage off per provider, taken after commitments. |
 | `credits_usd` | Dollars of credit per provider in the month, taken last and never more than the bill. |
 | `free_allowances` | Take off what every account gets free each month. On by default. |
+| `worked_out_usage` | [Work out usage figures nobody gave](#figures-nobody-gave). On by default. |
 | `range_low`, `range_high` | Usage multipliers of the low and high end of the range. |
 | `display` | A second currency at a rate you give. |
 
@@ -467,13 +492,15 @@ Every resource ends up in one state:
 
 | State | Meaning |
 | --- | --- |
-| `priced` | Every cost component has a price |
+| `priced` | It has a price, for every charge or for some of them |
 | `priced_with_assumptions` | Priced, but at least one input is an assumed value, not code |
 | `free` | The catalog lists the type as free, or its cost is carried by its parent (a database standby, a root volume) |
-| `unpriced` | A component could not be priced; the reason says why |
+| `unpriced` | Nothing it costs could be priced; the reason says why |
 | `excluded` | Left out of the estimate |
 
-A `hidden` line without a price does not change the resource's state, but it is under "Not priced".
+A resource with a price for one charge and none for another, such as the hours of an endpoint without
+its data, is priced in part: the coverage line counts it as "only in part", and the charge without a price is
+under "Not priced".
 Coverage is `(priced + priced_with_assumptions + free) / (total - excluded)`, and a priced resource
 counts only for the share of its lines that have a price. So a total that leaves something out never
 has a coverage of 1. The table rounds the percentage, and "Not in the total" says how many lines are missing.

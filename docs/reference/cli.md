@@ -26,13 +26,22 @@ Each command also prints its options with `--help`.
 ## `stackweight`
 
 ```text
-stackweight [--version] [--help] COMMAND [ARGS]...
+stackweight [--version] [--traceback] [--help] COMMAND [ARGS]...
 ```
 
 | Option | Effect |
 |---|---|
 | `--version` | Prints `stackweight <version>` and exits with code 0 |
+| `--traceback` | Shows the whole traceback of an unexpected error, for a bug report. `STACKWEIGHT_TRACEBACK=1` in the environment does the same |
 | `--help` | Prints usage and exits with code 0 |
+
+A file that cannot be read ends a command with one line that names it and says what is wrong, and exit code 1.
+An error that Stackweight did not expect ends in one line too. It says what was being read and how to see the
+traceback:
+
+```text
+error: stopped while reading the Terraform in live, with the values in prod.tfvars (AttributeError: ...). This is a bug in Stackweight: to report it, run the command again as stackweight --traceback ... and send what it prints to https://github.com/morpheuslord/stackweight/issues
+```
 
 Running `stackweight` with no command prints usage and exits with code 2.
 
@@ -132,7 +141,7 @@ Kustomize overlays by Stackweight's own readers, and a CDK app is read from the 
 | `PATH` | yes | A stack directory or a `.zip` archive. A zip is checked and extracted into a temporary directory that is removed afterwards. A Kustomize overlay's own directory is read with the bases it names beside it |
 | `--out FILE` | yes | File to write the JSON to. Its directory must exist; an existing file is replaced |
 | `--env NAME` | no | The environment to read the code for, such as `prod`: its value files, overlay, parameters, `samconfig.toml` section or inventory, in every format at once. An unknown name ends the command. See [Production, staging and the rest](../getting-started/environments.md) |
-| `--var-file F`, `--values F`, `-f F` | no | Goes over the files of `--env`. Terraform variable file (`.tfvars`, `.tfvars.json`), a parameter file for CloudFormation, SAM and CDK (`.json`, `.yaml`, `samconfig.toml`) or for ARM and Bicep (`.json`, `.bicepparam`), or a Helm values file (`.yaml`, `.yml`). A path that exists from the current directory is used as given; otherwise it is looked up from each root inside the stack (Helm values files from the stack itself) and must stay inside it. Repeat for several files, applied in order |
+| `--var-file F`, `--values F`, `-f F` | no | Goes over the files of `--env`. Terraform variable file (`.tfvars`, `.tfvars.json`), a parameter file for CloudFormation, SAM and CDK (`.json`, `.yaml`, `samconfig.toml`) or for ARM and Bicep (`.json`, `.bicepparam`), or a Helm values file (`.yaml`, `.yml`). A path that exists from the current directory is used as given; otherwise it is looked up from each root inside the stack (Helm values files from the stack itself) and must stay inside it. Repeat for several files, applied in order. Each file goes only to the code it is for, by its name and what it holds, so a project with several formats can be given the files of all of them. One that is for none of them, or that cannot be read, is named in a warning |
 | `--var KEY=VALUE` | no | Terraform variable, template parameter or Helm value (`image.tag=1.2`) that wins over every file. `AWS::Region`, `AWS::AccountId` and `AWS::StackName` can be given too, and for ARM and Bicep `location`, which also sets where the resource group is. In a stack of several formats, each takes the names it knows. A value starting with `[` or `{` is read as JSON; anything else is a string |
 | `--workspace W` | no | Value of `terraform.workspace`; default `default` |
 | `--extra-var KEY=VALUE` | no | Ansible extra var that wins over every other Ansible variable. Values are read the same way as `--var` |
@@ -310,7 +319,7 @@ cost](../getting-started/estimate.md) for a walk-through.
 | `PATH` | yes | A stack directory, a `.zip` archive, or a `ParsedStack` JSON file written by `stackweight parse` |
 | `--prices FILE` | yes | Price snapshot file. Repeat for several providers; two files for one provider are an error |
 | `--usage FILE` | no | YAML or JSON mapping of resource address to usage key to monthly figure. Keys about bytes also take size literals such as `500 GiB` |
-| `--adjustments FILE` | no | YAML or JSON with `discount_pct`, `commitments`, `credits_usd`, `month_hours`, `range_low`, `range_high`, `display` and `free_allowances`; see [Adjustments](../getting-started/estimate.md#adjustments) |
+| `--adjustments FILE` | no | YAML or JSON with `discount_pct`, `commitments`, `credits_usd`, `month_hours`, `range_low`, `range_high`, `display`, `free_allowances` and `worked_out_usage`; see [Adjustments](../getting-started/estimate.md#adjustments) |
 | `--format` | no | `table` (default) or `json`. JSON has sorted keys and is the same, byte for byte, for the same inputs |
 | `--out FILE` | no | Write the output to `FILE`; standard output then gets `wrote FILE: total X USD per month` |
 | `--catalog DIRECTORY` | no | Use this catalog directory instead of the shipped one. It must pass `catalog validate` |

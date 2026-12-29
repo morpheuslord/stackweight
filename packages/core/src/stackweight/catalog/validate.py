@@ -50,6 +50,17 @@ STACK_FACTS: Final = frozenset(
     }
 )
 """What such a rule may read of ``stack``."""
+LINKED_KEYS: Final = frozenset(
+    {
+        "delivered_log_bytes_per_month",
+        "delivered_log_objects_per_month",
+        "sent_log_bytes_per_month",
+    }
+)
+"""What a resource writes to a bucket or a log group, which no charge of its own reads.
+
+The estimate adds it up at the other end (``estimate/usage_links``).
+"""
 EXPANSION_ROOTS: Final = frozenset({"attrs", "region", "zone"})
 """Names an expansion rule's ``when`` may read."""
 
@@ -434,7 +445,8 @@ def _check_usage_keys(content: CatalogContent) -> list[CatalogIssue]:
         read |= {(t, key) for t in worked.item.types for key in _figures_read(worked.item)}
     for worked in content.usage_assumptions:
         for type_name in worked.item.types:
-            if (type_name, worked.item.usage_key) not in read:
+            key = worked.item.usage_key
+            if key not in LINKED_KEYS and (type_name, key) not in read:
                 msg = (
                     f"usage assumption for {type_name} fills {worked.item.usage_key}, "
                     "which nothing reads"

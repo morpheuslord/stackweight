@@ -27,6 +27,7 @@ from support.realism import REALISM
 
 from stackweight.benchmarks.source import LibraryBenchmarks
 from stackweight.catalog import Catalog
+from stackweight.estimate.adjustments import PricingAdjustments
 from stackweight.estimate.model import Estimate
 from stackweight.history.merge import MergeSide, merge_systems
 from stackweight.history.system import Part, SystemSettings, assemble
@@ -87,7 +88,9 @@ def _evaluator() -> Evaluator:
 
 
 def _estimate(stack: ParsedStack, load: CompiledDefinitions | None = None) -> Estimate:
-    baseline = Scenario(name="baseline", is_baseline=True)
+    # The totals are worked out by hand from the figures that are given.
+    given = PricingAdjustments(worked_out_usage=False)
+    baseline = Scenario(name="baseline", is_baseline=True, pricing=given)
     return _evaluator().evaluate(stack, baseline, load, with_sweep=False).estimate
 
 
@@ -128,7 +131,7 @@ def _system(*parts: Part) -> ParsedStack:
     ("versions", "load", "at_rest", "with_load"),
     [
         (SHOP, "aws_realistic", "1254.58", "2637.27"),
-        (SITE, "azure_web", "257.07", "259.37"),
+        (SITE, "azure_web", "253.64", "259.37"),
     ],
     ids=["shop", "site"],
 )

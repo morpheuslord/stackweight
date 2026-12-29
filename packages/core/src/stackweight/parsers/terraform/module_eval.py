@@ -196,17 +196,17 @@ class ModuleEvaluator:
         config, state = self.call.config, self.state
         converter = TypeConverter(lambda node: self.ev.evaluate_node(node, Scope()))
         if self.call.inputs is None:
-            broken: list[Path] = []
+            broken: dict[Path, str] = {}
             values = resolve_variables(
                 config, state.root, state.options, self.ev, state.hider, broken
             )
             state.warnings.extend(
                 StackWarning(
                     code="var_file_unreadable",
-                    message="the variable file has a mistake in it, so none of its values is used",
+                    message=f"none of the values in variable file {p.name} is used: {why}",
                     origin=Origin(file=_rel(p, state.root)),
                 )
-                for p in broken
+                for p, why in broken.items()
             )
             state.files_parsed.update(
                 _rel(p, state.root)
