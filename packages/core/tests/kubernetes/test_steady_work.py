@@ -192,3 +192,16 @@ def test_instances_of_other_groups_at_the_peak(tmp_path: Path, address: str) -> 
         limit = next(u for u in found.load.limits if u.limit == "cpu_ms_per_s")
         ready[name] = limit.instances
     assert ready == {"before": 18, "after": 10}
+
+
+def test_steady_work_costs_the_same_at_every_hour(tmp_path: Path) -> None:
+    """Twelve hours without views need the nodes of the syncs, and twelve busy ones more."""
+    files = {"main.tf": CLUSTER, "k8s/app.yaml": OBJECTS}
+    day = f"\ntime_profile: [{', '.join(['0'] * 12 + ['2'] * 12)}]"
+    nodes = {}
+    for name, per in (("before", ""), ("after", STEADY)):
+        found = evaluated(tmp_path / name, files, WEB, day, per)
+        pool = found.estimate.clusters[0].pools[0]
+        nodes[name] = pool.nodes_lowest, pool.nodes_highest
+    # 0 and 3 CPUs ask for 1 and 12 pods. With 1 CPU always there it is 4 and 8. Three fit a node.
+    assert nodes == {"before": (1, 4), "after": (2, 3)}
