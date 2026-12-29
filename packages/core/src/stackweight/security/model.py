@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import gzip
 import json
-from datetime import datetime
+from datetime import date, datetime
 from typing import Annotated, Final, Literal, Self
 
 from pydantic import BaseModel, ConfigDict, StringConstraints
@@ -24,6 +24,8 @@ __all__ = [
     "ACTIONS",
     "LIVE_FORMAT",
     "SEVERITIES",
+    "Accepted",
+    "AcceptedProblem",
     "Action",
     "Difference",
     "DriftOrigin",
@@ -642,6 +644,35 @@ class SecurityProblem(_Model):
     paths: list[int] = []
 
 
+class Accepted(_Model):
+    """A problem that somebody looked at and leaves as it is.
+
+    It holds for the problem as it was then: with other words, which is what another port or another
+    resource makes of it, or when it is more pressing now, it is a problem again.
+
+    Attributes:
+        key: The problem's key.
+        title: Its title then.
+        action: What there was to do about it then.
+        reason: Why it may stay.
+        until: The last day on which it may; ``None`` for as long as nothing changes.
+    """
+
+    key: _Name
+    title: _Text
+    action: Action
+    reason: Annotated[str, StringConstraints(strip_whitespace=True, min_length=3, max_length=500)]
+    until: date | None = None
+
+
+class AcceptedProblem(_Model):
+    """A problem that is there and accepted, with why."""
+
+    problem: SecurityProblem
+    reason: str
+    until: date | None = None
+
+
 class SecurityCounts(_Model):
     """The map in numbers.
 
@@ -668,13 +699,17 @@ class SecurityCounts(_Model):
 
 
 class SecurityMap(_Model):
-    """The running cloud over the map from the code."""
+    """The running cloud over the map from the code.
+
+    ``problems`` has none that somebody accepted; those are in ``accepted``, and are not counted.
+    """
 
     read_at: datetime
     tool: str
     accounts: list[LiveAccount] = []
     counts: SecurityCounts = SecurityCounts()
     problems: list[SecurityProblem] = []
+    accepted: list[AcceptedProblem] = []
     resources: list[Running] = []
     differences: list[Difference] = []
     findings: list[MapFinding] = []

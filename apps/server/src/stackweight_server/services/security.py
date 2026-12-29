@@ -197,7 +197,11 @@ class SecurityService:
             )
         graph = await evaluation.drawn(scan, None)
         return await asyncio.to_thread(
-            lambda: security_map(graph, LiveCloud.unpacked(reading.document))
+            lambda: security_map(
+                graph,
+                LiveCloud.unpacked(reading.document),
+                cloud_scans.settings_of(project).accepted,
+            )
         )
 
     async def _audit(self, action: str, project: Project, target: uuid.UUID | None) -> None:

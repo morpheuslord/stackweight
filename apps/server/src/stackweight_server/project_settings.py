@@ -11,6 +11,7 @@ from pydantic import AfterValidator, BaseModel, ConfigDict, Field
 from stackweight.load.drivers import MAX_MONTH
 from stackweight.pricing.edge import check_viewers
 from stackweight.providers import ProviderName
+from stackweight.security.model import Accepted
 from stackweight.units import HOURS_PER_MONTH
 
 Cloud = Literal["aws", "azure", "gcp"]
@@ -66,6 +67,7 @@ class CloudSecurity(BaseModel):
             come with it, which takes much longer.
         schedule: How often the cloud is read without anybody asking.
         regions: The regions to read; those of the newest scan when empty.
+        accepted: Problems of the map that may stay as they are, with the reason.
     """
 
     model_config = ConfigDict(extra="forbid")
@@ -74,6 +76,7 @@ class CloudSecurity(BaseModel):
     depth: Literal["map", "full"] = "map"
     schedule: Literal["off", "daily", "weekly"] = "off"
     regions: list[Region] = Field(default_factory=list, max_length=50)
+    accepted: list[Accepted] = Field(default_factory=list, max_length=200)
 
 
 class ProjectSettings(BaseModel):

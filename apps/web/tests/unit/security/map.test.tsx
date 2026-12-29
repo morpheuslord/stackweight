@@ -136,6 +136,29 @@ describe("the Security page", () => {
     });
   });
 
+  it("leaves a problem as it is with a reason, and shows it again", async () => {
+    const user = userEvent.setup();
+    const { container } = open();
+    const now = await screen.findByRole("region", { name: "Fix now" });
+    const title = "aws_db_instance.main is open to the internet on port 5432.";
+    await user.click(within(now).getByRole("button", { name: `Leave it as it is: ${title}` }));
+    const leave = within(now).getByRole("button", { name: "Leave it" });
+    expect(leave).toBeDisabled();
+    await user.type(within(now).getByLabelText("Why it may stay"), "Moves behind the VPN");
+    await user.type(within(now).getByLabelText("Until"), "2027-02-01");
+    await user.click(leave);
+    const left = await screen.findByRole("region", { name: "Left as it is" });
+    expect(left).toHaveTextContent(title);
+    expect(left).toHaveTextContent("Moves behind the VPN (until 1 Feb 2027)");
+    expect(within(now).getAllByRole("heading", { level: 3 })).toHaveLength(3);
+    expect(await serious(container)).toEqual([]);
+    await user.click(within(left).getByRole("button", { name: /^Show it as a problem again/ }));
+    await waitFor(() => {
+      expect(screen.queryByRole("region", { name: "Left as it is" })).toBeNull();
+    });
+    expect(within(now).getAllByRole("heading", { level: 3 })).toHaveLength(4);
+  });
+
   it("shows what the server says when a scan can't start", async () => {
     vi.spyOn(securitySource, "start").mockRejectedValue(
       problem(409, "Conflict", "This cloud is being read already.", "scan_active"),

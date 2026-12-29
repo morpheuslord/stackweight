@@ -14,6 +14,7 @@ import re
 from collections import Counter
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
+from datetime import date
 from typing import Final
 
 from stackweight.security.after import After, User
@@ -21,6 +22,8 @@ from stackweight.security.drift import ANYONE, HOLDS_DATA, Sides
 from stackweight.security.evidence import moment
 from stackweight.security.model import (
     ACTIONS,
+    Accepted,
+    AcceptedProblem,
     Action,
     Difference,
     DriftOrigin,
@@ -32,7 +35,7 @@ from stackweight.security.model import (
 )
 from stackweight.security.ports import Ports
 
-__all__ = ["counts", "problems"]
+__all__ = ["counts", "problems", "without_accepted"]
 
 type Spot = Running | NotInCode
 
@@ -95,6 +98,27 @@ def problems(
     """
     read = _Read(sides, running, beside, differences, findings, paths)
     return _Grouping(read).all()
+
+
+def without_accepted(
+    found: Sequence[SecurityProblem], accepted: Iterable[Accepted], today: date
+) -> tuple[list[SecurityProblem], list[AcceptedProblem]]:
+    """Take out the problems that somebody leaves as they are, as long as that holds."""
+    said = {a.key: a for a in accepted if a.until is None or a.until >= today}
+    left, held = [], []
+    for problem in found:
+        one = said.get(problem.key)
+        same = one is not None and one.title == problem.title
+        if (
+            one is None
+            or not same
+            or (ACTIONS.index(problem.action) < ACTIONS.index(one.action))
+            or problem.action == "fine"
+        ):
+            left.append(problem)
+        else:
+            held.append(AcceptedProblem(problem=problem, reason=one.reason, until=one.until))
+    return left, held
 
 
 class _Grouping:

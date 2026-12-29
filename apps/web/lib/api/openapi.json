@@ -13310,6 +13310,82 @@
         "title": "AcceptOut",
         "description": "The organisation joined, and the new session when an account was created."
       },
+      "Accepted": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "maxLength": 512,
+            "title": "Key"
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 4000,
+            "title": "Title"
+          },
+          "action": {
+            "$ref": "#/components/schemas/Action"
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 3,
+            "title": "Reason"
+          },
+          "until": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Until"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "key",
+          "title",
+          "action",
+          "reason"
+        ],
+        "title": "Accepted",
+        "description": "A problem that somebody looked at and leaves as it is.\n\nIt holds for the problem as it was then: with other words, which is what another port or another\nresource makes of it, or when it is more pressing now, it is a problem again.\n\nAttributes:\n    key: The problem's key.\n    title: Its title then.\n    action: What there was to do about it then.\n    reason: Why it may stay.\n    until: The last day on which it may; ``None`` for as long as nothing changes."
+      },
+      "AcceptedProblem": {
+        "properties": {
+          "problem": {
+            "$ref": "#/components/schemas/SecurityProblem"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason"
+          },
+          "until": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Until"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "problem",
+          "reason"
+        ],
+        "title": "AcceptedProblem",
+        "description": "A problem that is there and accepted, with why."
+      },
       "AccessMap": {
         "properties": {
           "reach": {
@@ -16950,12 +17026,20 @@
             "type": "array",
             "maxItems": 50,
             "title": "Regions"
+          },
+          "accepted": {
+            "items": {
+              "$ref": "#/components/schemas/Accepted"
+            },
+            "type": "array",
+            "maxItems": 200,
+            "title": "Accepted"
           }
         },
         "additionalProperties": false,
         "type": "object",
         "title": "CloudSecurity",
-        "description": "The security map of the running cloud. It is off, and needs a scanner, unless set up.\n\nAttributes:\n    enabled: Whether the project has a security map and its cloud may be read.\n    depth: ``map`` reads the account with cloudg alone. ``full`` also runs the scanners that\n        come with it, which takes much longer.\n    schedule: How often the cloud is read without anybody asking.\n    regions: The regions to read; those of the newest scan when empty."
+        "description": "The security map of the running cloud. It is off, and needs a scanner, unless set up.\n\nAttributes:\n    enabled: Whether the project has a security map and its cloud may be read.\n    depth: ``map`` reads the account with cloudg alone. ``full`` also runs the scanners that\n        come with it, which takes much longer.\n    schedule: How often the cloud is read without anybody asking.\n    regions: The regions to read; those of the newest scan when empty.\n    accepted: Problems of the map that may stay as they are, with the reason."
       },
       "ClusterFit": {
         "properties": {
@@ -29548,6 +29632,14 @@
             "title": "Problems",
             "default": []
           },
+          "accepted": {
+            "items": {
+              "$ref": "#/components/schemas/AcceptedProblem"
+            },
+            "type": "array",
+            "title": "Accepted",
+            "default": []
+          },
           "resources": {
             "items": {
               "$ref": "#/components/schemas/Running"
@@ -29609,7 +29701,7 @@
           "tool"
         ],
         "title": "SecurityMap",
-        "description": "The running cloud over the map from the code."
+        "description": "The running cloud over the map from the code.\n\n``problems`` has none that somebody accepted; those are in ``accepted``, and are not counted."
       },
       "SecurityProblem": {
         "properties": {

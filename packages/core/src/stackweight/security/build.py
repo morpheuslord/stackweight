@@ -6,7 +6,7 @@ import functools
 import operator
 from collections import Counter
 from collections.abc import Mapping, Sequence
-from datetime import datetime
+from datetime import UTC, date, datetime
 from typing import Final
 
 from stackweight.access import access_map
@@ -25,6 +25,7 @@ from stackweight.security.kinds import kinds, kinds_of_type
 from stackweight.security.match import Matches, match
 from stackweight.security.model import (
     SEVERITIES,
+    Accepted,
     LiveAccount,
     LiveCloud,
     LiveFinding,
@@ -62,12 +63,19 @@ _NO_DOOR: Final = frozenset(
 """What nobody connects to: cloudg marks an internet gateway as open, since it leads outside."""
 
 
-def security_map(graph: StackGraph, live: LiveCloud) -> SecurityMap:
+def security_map(
+    graph: StackGraph,
+    live: LiveCloud,
+    accepted: Sequence[Accepted] = (),
+    today: date | None = None,
+) -> SecurityMap:
     """Return the running cloud over the resources of ``graph``.
 
     Args:
         graph: The stack, as :func:`~stackweight.graph.build.build_graph` makes it.
         live: The running cloud.
+        accepted: The problems that somebody leaves as they are.
+        today: The day for which they hold; the current one unless given.
     """
     reader = GraphReader(graph)
     matches = match(reader, live)
@@ -97,7 +105,11 @@ def security_map(graph: StackGraph, live: LiveCloud) -> SecurityMap:
         r.model_copy(update={"differs": True}) if r.address in differs else r for r in running
     ]
     findings = _findings(live, matches, claims)
-    held = grouped.problems(sides, running, beside, found, findings, ways)
+    held, left = grouped.without_accepted(
+        grouped.problems(sides, running, beside, found, findings, ways),
+        accepted,
+        today or datetime.now(UTC).date(),
+    )
     return SecurityMap(
         read_at=live.read_at,
         tool=live.tool,
@@ -114,6 +126,7 @@ def security_map(graph: StackGraph, live: LiveCloud) -> SecurityMap:
             }
         ),
         problems=held,
+        accepted=left,
         resources=running,
         differences=found,
         findings=findings,

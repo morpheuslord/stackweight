@@ -12,6 +12,7 @@ from __future__ import annotations
 import tempfile
 from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
+from datetime import datetime
 from enum import StrEnum
 from pathlib import Path
 from typing import Annotated, Final
@@ -52,6 +53,12 @@ from stackweight.security import (
     security_map,
     with_logs,
     with_state,
+)
+from stackweight.security.accepted import (
+    ACCEPTED_FILE,
+    accept,
+    read_accepted,
+    write_accepted,
 )
 from stackweight.security.model import ACTIONS
 from stackweight.security.running import CLOUDG_INSTALL, run_cloudg, scope_of
@@ -164,6 +171,33 @@ def security_cmd(
             "before. The security map has to be on for the project.",
         ),
     ] = False,
+    accepted: Annotated[
+        Path | None,
+        typer.Option(
+            "--accepted",
+            help="The list of problems that may stay as they are. Without it: "
+            f"{ACCEPTED_FILE} next to the code, when that is there.",
+            dir_okay=False,
+        ),
+    ] = None,
+    accept_: Annotated[
+        str | None,
+        typer.Option(
+            "--accept",
+            help="Put the problem with this resource on that list, with --reason. It is a problem "
+            "again when it changes, or after --until.",
+            metavar="RESOURCE",
+        ),
+    ] = None,
+    reason: Annotated[
+        str | None, typer.Option("--reason", help="With --accept: why it may stay as it is.")
+    ] = None,
+    until: Annotated[
+        datetime | None,
+        typer.Option(
+            "--until", help="With --accept: the last day on which it may.", formats=["%Y-%m-%d"]
+        ),
+    ] = None,
     fail_on: Annotated[
         FailOn,
         typer.Option(
@@ -213,6 +247,9 @@ def security_cmd(
     if not run and ((account and logs is None) or regions is not None):
         typer.echo("error: --regions and the accounts are for --run", err=True)
         raise typer.Exit(code=EXIT_USAGE)
+    if (accept_ is None) != (reason is None) or (accept_ is None and until is not None):
+        typer.echo("error: --accept needs --reason, and --until belongs to them", err=True)
+        raise typer.Exit(code=EXIT_USAGE)
     remote = _server(path) if push else None  # before the long part, in case there is none
     options = parse_options(var_file, var, workspace, extra_var, cluster, env)
     flags_given = bool(var_file or var or extra_var or cluster or env) or workspace != "default"
@@ -225,7 +262,13 @@ def security_cmd(
         if logs is not None:
             signed_in = {"profile": profile} if profile is not None else {}
             live = with_logs(live, count_logs(logs, logs_days, signed_in))
-        found = security_map(graph, live)
+        listed = accepted or (path if path.is_dir() else path.parent) / ACCEPTED_FILE
+        held = read_accepted(listed)
+        found = security_map(graph, live, held)
+        if accept_ is not None:
+            held = accept(found, accept_, reason or "", until.date() if until else None, held)
+            write_accepted(listed, held)
+            found = security_map(graph, live, held)
         if save is not None:
             save.write_text(live.model_dump_json(indent=2) + "\n", encoding="utf-8")
     except (StackweightError, InputFailure, OSError) as exc:

@@ -180,10 +180,28 @@ whoever changed something. No address of a visitor, no request and no line of a 
 goes to an AI provider: GVA's AI is not used here, and it is started without any key but the ones for AWS. What logs said counts
 for 30 days.
 
+## Leave a problem as it is
+
+Some problems are wanted, or wait for next week. Say so, with a reason, and they are listed apart and no longer counted:
+
+```bash
+stackweight security . --cloud reports --accept aws_sqs_queue.orders --reason "Made by hand next week" --until 2027-01-31
+```
+
+That writes `security-accepted.yaml` next to the code, to be committed and reviewed like the rest. `--accept` takes a resource, or
+the name of one problem where a resource has several; the command then lists the names. `--accepted FILE` uses another file. To
+take one back, delete its lines.
+
+In the web app, a maintainer finds **Leave it as it is** under each problem, and **Show it again** in the list of those that were
+left.
+
+It holds for the problem as it was. When another port opens, another resource is part of it or it presses more than before, it is a
+problem again, and so it is after the day given with `--until`.
+
 ## Hold a deployment to it
 
 `--fail-on soon` ends with exit code 1 when there is something to fix now or soon. `--fail-on now` waits for the worst, and
-`--fail-on look` takes everything but what is fine.
+`--fail-on look` takes everything but what is fine. What you left as it is does not count.
 
 ```bash
 stackweight security . --run --fail-on soon
@@ -219,7 +237,8 @@ Either way, the web app then shows the map on the project's **Security** tab, an
 - Classic load balancers are looked at without their listeners, OpenSearch domains with a public address are shown as not known,
   and so is a machine that only IPv6 could reach.
 - A finding that two scanners report in different words counts twice, unless cloudg knows that they are the same.
-- There is no way yet to accept a difference for good, other than `ignore_changes` in Terraform.
+- What you accept in the terminal and what you leave as it is in the web app are two lists: the file belongs to the terminal, the
+  project's list to the server.
 - On a way from one resource to the next, what a security group lets out is not looked at, and neither is whether two networks are
   joined: a way between two networks stays "not settled". On Azure and Google Cloud only the way in is checked.
 - From logs, only those three kinds on AWS count, and only as files: flow logs that are kept in CloudWatch alone can't be read. A

@@ -8,11 +8,19 @@ import { PageHead } from "@/components/ui/PageHead";
 import { QueryState } from "@/components/ui/QueryState";
 import { SheetFoot } from "@/components/ui/TitleBlock";
 import { useProject } from "@/lib/api/hooks/projects";
-import { isActive, useSecurity, useSecurityMap, useStartCloudScan } from "@/lib/api/hooks/security";
+import {
+  isActive,
+  useSecurity,
+  useSecurityMap,
+  useSecuritySettings,
+  useStartCloudScan,
+} from "@/lib/api/hooks/security";
+import type { Accepted, CloudSecurity } from "@/lib/api/security-source";
 import type { Project } from "@/lib/api/types";
 import { useSettle } from "@/lib/motion";
 import { toast } from "@/lib/toast";
 import { CloudScanStrip } from "./CloudScanStrip";
+import type { Leaving } from "./LeaveIt";
 import { SecurityFindings } from "./SecurityFindings";
 import { SecuritySettings, SwitchOn } from "./SecuritySettings";
 
@@ -52,7 +60,12 @@ export function SecurityScreen({ org, slug }: { org: string; slug: string }) {
           security.data.settings.enabled ? (
             <div className="flex flex-col gap-[18px]">
               <CloudScanStrip project={p} state={security.data} />
-              <Map org={org} project={p} readAt={security.data.reading?.read_at} />
+              <Map
+                org={org}
+                project={p}
+                readAt={security.data.reading?.read_at}
+                settings={security.data.settings}
+              />
               <SecuritySettings org={org} project={p} settings={security.data.settings} />
             </div>
           ) : (
@@ -89,19 +102,49 @@ function Map({
   org,
   project,
   readAt,
+  settings,
 }: {
   org: string;
   project: Project;
   readAt: string | undefined;
+  settings: CloudSecurity;
 }) {
   const scan = project.latest_scan;
-  const map = useSecurityMap(scan?.id, readAt);
+  const save = useSecuritySettings(org, project.slug, project.id);
+  const said = settings.accepted ?? [];
+  const map = useSecurityMap(scan?.id, readAt, said);
+  const put = (accepted: Accepted[], done?: () => void) => {
+    save.mutate(
+      { ...settings, accepted },
+      {
+        onError: (e) => {
+          toast({ title: e.message, tone: "err" });
+        },
+        onSuccess: done,
+      },
+    );
+  };
+  const leaving: Leaving | undefined = project.my_permissions.includes("project.settings.update")
+    ? {
+        busy: save.isPending,
+        leave: (one, done) => {
+          put([...said.filter((a) => a.key !== one.key), one], done);
+        },
+        takeBack: (key) => {
+          put(said.filter((a) => a.key !== key));
+        },
+      }
+    : undefined;
   if (!scan) return <Note>Push the code first. The map lays the running cloud over it.</Note>;
   if (!readAt) return null;
   return (
     <QueryState query={map} what="the map" rows={5}>
       {map.data ? (
-        <SecurityFindings map={map.data} diagram={`/${org}/p/${project.slug}/scans/${scan.id}`} />
+        <SecurityFindings
+          map={map.data}
+          diagram={`/${org}/p/${project.slug}/scans/${scan.id}`}
+          leaving={leaving}
+        />
       ) : null}
     </QueryState>
   );

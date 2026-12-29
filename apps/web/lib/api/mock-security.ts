@@ -51,6 +51,19 @@ function current(projectId: string): CloudScan[] {
   return all;
 }
 
+/** The map without the problems that somebody leaves as they are, as the server makes it. */
+function withAccepted(map: SecurityMap): SecurityMap {
+  const said = settingsOf("prj_7f3a").accepted ?? [];
+  const accepted = map.problems.flatMap((problem) => {
+    const one = said.find((a) => a.key === problem.key && a.title === problem.title);
+    return one ? [{ problem, reason: one.reason, until: one.until ?? null }] : [];
+  });
+  const problems = map.problems.filter((p) => !accepted.some((a) => a.problem === p));
+  const counted: Record<string, number> = {};
+  for (const p of problems) counted[p.action] = (counted[p.action] ?? 0) + 1;
+  return { ...map, problems, accepted, counts: { ...map.counts, problems: counted } };
+}
+
 export const mockSecurity: SecuritySource = {
   state: (projectId) => {
     const all = current(projectId);
@@ -89,7 +102,7 @@ export const mockSecurity: SecuritySource = {
     scan.finished_at = new Date().toISOString();
     return delay(scan);
   },
-  map: () => delay(found as unknown as SecurityMap),
+  map: () => delay(withAccepted(found as unknown as SecurityMap)),
   forget: (projectId) => {
     scans.set(projectId, []);
     return delay(undefined);

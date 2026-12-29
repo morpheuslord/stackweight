@@ -9,6 +9,7 @@ from stackweight.history.plain import count_word
 from stackweight.security.model import (
     ACTIONS,
     SEVERITIES,
+    AcceptedProblem,
     Action,
     Difference,
     MapFinding,
@@ -66,6 +67,7 @@ def render_security(found: SecurityMap, *, everything: bool = False) -> str:
         f"The running cloud, read by {found.tool} on {found.read_at:%Y-%m-%d %H:%M} UTC",
         f"  {summary_line(found)}",
         *_problems(found.problems),
+        *_accepted(found.accepted),
         *_open(found),
         *(_lines(found) if everything else ()),
         *_refuted(found),
@@ -89,6 +91,17 @@ def _problems(rows: Sequence[SecurityProblem]) -> Iterator[str]:
             yield from (f"      {b}" for b in row.breaks)
             if row.fix:
                 yield f"      Fix: {row.fix}{f' {row.keeps}' if row.keeps else ''}"
+
+
+def _accepted(rows: Sequence[AcceptedProblem]) -> Iterator[str]:
+    if not rows:
+        return
+    yield ""
+    yield "Accepted, so not counted:"
+    for row in rows:
+        until = f", until {row.until.isoformat()}" if row.until else ""
+        yield f"  {row.problem.title}"
+        yield f"      {row.reason}{until}"
 
 
 def _lines(found: SecurityMap) -> Iterator[str]:

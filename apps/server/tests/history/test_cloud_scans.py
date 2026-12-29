@@ -163,6 +163,30 @@ async def test_a_reading_from_a_terminal_needs_no_scanner(repo: Repo) -> None:
     assert (missing.status_code, missing.json()["code"]) == (404, "no_reading")
 
 
+async def test_a_problem_that_a_maintainer_leaves_is_not_counted(repo: Repo) -> None:
+    await repo.commit(parse_stack(SHOP, ParseOptions()), run=False)
+    await switch_on(repo)
+    async with repo.agent() as http:
+        kept = await http.put(repo.url("live-cloud"), content=gzip.compress(READING))
+        assert kept.status_code == 200, kept.text
+    path = f"/api/v1/scans/{(await repo.get('scans'))[0]['id']}/security"
+    one = next(p for p in (await repo.get(path))["problems"] if p["action"] == "look")
+    said = {k: one[k] for k in ("key", "title", "action")} | {"reason": "Known", "until": None}
+    await switch_on(repo, accepted=[said])
+    found = await repo.get(path)
+    assert found["counts"]["problems"] == {"now": 4, "soon": 1, "look": 2}
+    assert [(a["problem"]["key"], a["reason"]) for a in found["accepted"]] == [
+        (one["key"], "Known")
+    ]
+    await switch_on(repo, accepted=[said | {"until": "2026-01-01"}])
+    assert (await repo.get(path))["counts"]["problems"]["look"] == 3
+    wrong = {"settings": {"cloud_security": {"enabled": True, "accepted": [said | {"reason": ""}]}}}
+    refused = await repo.send(
+        "PATCH", f"/api/v1/projects/{repo.project.id}", wrong, repo.world.maintainer
+    )
+    assert refused.status_code == 422
+
+
 async def test_what_logs_said_is_deleted_after_a_month(repo: Repo) -> None:
     await repo.commit(parse_stack(SHOP, ParseOptions()), run=False)
     await switch_on(repo)
@@ -193,6 +217,7 @@ async def test_it_is_off_until_somebody_switches_it_on(repo: Repo) -> None:
         "depth": "map",
         "schedule": "off",
         "regions": [],
+        "accepted": [],
     }
     refused = await repo.send("POST", "security/scans")
     assert (refused.status_code, refused.json()["code"]) == (409, "security_map_off")

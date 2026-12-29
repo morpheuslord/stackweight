@@ -26,6 +26,8 @@ came before it are summed up in its entry.
 - `stackweight security --logs` and the scanner's setting `SCANNER_LOGS`, both off by default:
   [GVA](https://github.com/morpheuslord/GPT_Vuln-analyzer) reads flow logs, load balancer logs and CloudTrail of AWS, and the map
   says who made a change and whether anybody outside used what is open. Only counts are kept, for 30 days.
+- A problem of the security map can be left as it is, with a reason and an end date: `stackweight security --accept` in the
+  terminal, **Leave it as it is** in the web app. It is a problem again when it changes, gets worse, or its day is over.
 
 ### Fixed
 

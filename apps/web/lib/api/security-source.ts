@@ -9,6 +9,8 @@ export type CloudScan = Schema<"CloudScanOut">;
 export type CloudSecurity = Schema<"CloudSecurity">;
 export type SecurityMap = Schema<"SecurityMap">;
 export type SecurityProblem = Schema<"SecurityProblem">;
+export type Accepted = Schema<"Accepted">;
+export type AcceptedProblem = Schema<"AcceptedProblem">;
 export type Running = Schema<"Running">;
 
 export interface SecuritySource {

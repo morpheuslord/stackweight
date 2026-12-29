@@ -14,9 +14,19 @@ import {
   openOn,
   ORIGIN,
 } from "@/lib/security-map";
+import { LeaveIt, Left, type Leaving } from "./LeaveIt";
 
 /** What a reading found, the most pressing first: problems, what is open, and what is not known. */
-export function SecurityFindings({ map, diagram }: { map: SecurityMap; diagram: string }) {
+export function SecurityFindings({
+  map,
+  diagram,
+  leaving,
+}: {
+  map: SecurityMap;
+  diagram: string;
+  /** Given to those who may say that a problem stays as it is. */
+  leaving?: Leaving | undefined;
+}) {
   const { counts } = map;
   const problems = counts.problems as Partial<Record<Action, number>>;
   const open = map.resources.filter((r) => r.internet === "yes");
@@ -46,7 +56,7 @@ export function SecurityFindings({ map, diagram }: { map: SecurityMap; diagram: 
       {ACTIONS.map((action) => {
         const rows = map.problems.filter((p) => p.action === action);
         return rows.length ? (
-          <Problems key={action} action={action} rows={rows} diagram={diagram} />
+          <Problems key={action} action={action} rows={rows} diagram={diagram} leaving={leaving} />
         ) : null;
       })}
       {map.problems.length ? null : (
@@ -57,6 +67,19 @@ export function SecurityFindings({ map, diagram }: { map: SecurityMap; diagram: 
           </p>
         </section>
       )}
+      {map.accepted.length ? (
+        <Sheet
+          id="accepted-heading"
+          title="Left as it is"
+          about="Not counted. One that changes, or whose day is over, is a problem again."
+        >
+          <ul>
+            {map.accepted.map((row) => (
+              <Left key={row.problem.key} row={row} leaving={leaving} />
+            ))}
+          </ul>
+        </Sheet>
+      ) : null}
       <Sheet
         id="open-heading"
         title="Open to the internet"
@@ -140,10 +163,12 @@ function Problems({
   action,
   rows,
   diagram,
+  leaving,
 }: {
   action: Action;
   rows: SecurityProblem[];
   diagram: string;
+  leaving: Leaving | undefined;
 }) {
   return (
     <Sheet id={`${action}-heading`} title={ACTION_HEAD[action]} about={ACTION_ABOUT[action]}>
@@ -179,6 +204,7 @@ function Problems({
                 ))}
               </p>
             ) : null}
+            {leaving && action !== "fine" ? <LeaveIt problem={p} leaving={leaving} /> : null}
           </li>
         ))}
       </ul>

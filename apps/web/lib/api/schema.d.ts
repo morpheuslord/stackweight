@@ -2927,6 +2927,42 @@ export interface components {
             session?: components["schemas"]["SessionOut"] | null;
         };
         /**
+         * Accepted
+         * @description A problem that somebody looked at and leaves as it is.
+         *
+         *     It holds for the problem as it was then: with other words, which is what another port or another
+         *     resource makes of it, or when it is more pressing now, it is a problem again.
+         *
+         *     Attributes:
+         *         key: The problem's key.
+         *         title: Its title then.
+         *         action: What there was to do about it then.
+         *         reason: Why it may stay.
+         *         until: The last day on which it may; ``None`` for as long as nothing changes.
+         */
+        Accepted: {
+            /** Key */
+            key: string;
+            /** Title */
+            title: string;
+            action: components["schemas"]["Action"];
+            /** Reason */
+            reason: string;
+            /** Until */
+            until?: string | null;
+        };
+        /**
+         * AcceptedProblem
+         * @description A problem that is there and accepted, with why.
+         */
+        AcceptedProblem: {
+            problem: components["schemas"]["SecurityProblem"];
+            /** Reason */
+            reason: string;
+            /** Until */
+            until?: string | null;
+        };
+        /**
          * AccessMap
          * @description The access map of a stack: reach by address, permissions and findings.
          */
@@ -4358,6 +4394,7 @@ export interface components {
          *             come with it, which takes much longer.
          *         schedule: How often the cloud is read without anybody asking.
          *         regions: The regions to read; those of the newest scan when empty.
+         *         accepted: Problems of the map that may stay as they are, with the reason.
          */
         CloudSecurity: {
             /**
@@ -4379,6 +4416,8 @@ export interface components {
             schedule: "off" | "daily" | "weekly";
             /** Regions */
             regions?: string[];
+            /** Accepted */
+            accepted?: components["schemas"]["Accepted"][];
         };
         /**
          * ClusterFit
@@ -10143,6 +10182,8 @@ export interface components {
         /**
          * SecurityMap
          * @description The running cloud over the map from the code.
+         *
+         *     ``problems`` has none that somebody accepted; those are in ``accepted``, and are not counted.
          */
         SecurityMap: {
             /**
@@ -10179,6 +10220,11 @@ export interface components {
              * @default []
              */
             problems: components["schemas"]["SecurityProblem"][];
+            /**
+             * Accepted
+             * @default []
+             */
+            accepted: components["schemas"]["AcceptedProblem"][];
             /**
              * Resources
              * @default []
