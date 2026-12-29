@@ -115,7 +115,7 @@ def hidden_components(
         if resource.mode == "data" or address in excluded:
             continue
         mine = (assumed or {}).get(address, frozenset())
-        key = memo.key_of(address, usage.get(address, {}), mine)
+        key = usage_key(address, usage.get(address, {}), mine)
         found = memo.hidden.get(key)
         if found is None:
             found = memo.hidden[key] = (

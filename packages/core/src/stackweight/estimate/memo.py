@@ -39,8 +39,13 @@ def usage_key(
     """Return a key for one resource and its usage figures, and which of them are assumed."""
     if not figures and not assumed:
         return address, ()
-    marks = tuple(sorted((k, "assumed") for k in assumed))
-    return address, tuple(sorted((k, repr(v)) for k, v in figures.items())) + marks
+    shown = [(k, repr(v)) for k, v in figures.items()]
+    marks = [(k, "assumed") for k in assumed]
+    if len(shown) > 1:
+        shown.sort()
+    if len(marks) > 1:
+        marks.sort()
+    return address, (*shown, *marks)
 
 
 @dataclass(slots=True)
@@ -104,24 +109,10 @@ class PricingMemo:
     stack_facts: StackFacts | None = None
     region_zones: dict[str, frozenset[str]] | None = None
     fitter: Fitter | None = None
-    keys: dict[str, tuple[Mapping[str, float | Unknown], frozenset[str], UsageKey]] = field(
-        default_factory=dict
-    )
     flows: dict[FlowKey, FlowFacts] = field(default_factory=dict)
     decisions: dict[tuple[str, tuple[object, ...]], list[tuple[HiddenRule, Decision | None]]] = (
         field(default_factory=dict)
     )
-
-    def key_of(
-        self, address: str, figures: Mapping[str, float | Unknown], assumed: frozenset[str]
-    ) -> UsageKey:
-        """Return :func:`usage_key`, made once for a mapping that comes back at each point."""
-        last = self.keys.get(address)
-        if last is not None and last[0] is figures and last[1] == assumed:
-            return last[2]
-        key = usage_key(address, figures, assumed)
-        self.keys[address] = figures, assumed, key
-        return key
 
     def for_another_graph(self) -> PricingMemo:
         """Return a memo for another graph priced with the same catalog, prices and month."""

@@ -16,9 +16,10 @@ from __future__ import annotations
 
 import math
 import re
-from collections.abc import Iterator, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
-from typing import Any, Final, Protocol
+from itertools import islice
+from typing import Any, Final
 
 from stackweight.catalog import Catalog
 from stackweight.catalog.activation import plain_value
@@ -37,8 +38,6 @@ __all__ = ["ENDS", "Finding", "Link", "StackFacts", "WorkedOut", "work_out"]
 
 ENDS: Final = ("mid", "low", "high")
 """The three figures worked out: the expected one, the lowest and the highest."""
-_LOAD: Final = frozenset({"requests_per_month", "bytes_out_per_month"})
-"""What rules read under ``stack`` that follows the load; the rest of it is the stack's own."""
 _USUAL_VCPUS: Final = 2.0
 """vCPUs counted for a machine whose published size is not known."""
 _NAMED_TYPES: Final = re.compile(r"stack\.types\[\s*['\"]([a-z0-9_]+)['\"]\s*\]")
@@ -105,16 +104,8 @@ _PARTS: Final[dict[str, tuple[str, str, str]]] = {
 """Settings written as resources of their own: the type, what names one, and the attribute the
 rules read the names of the enabled ones from."""
 
-
-class Link(Protocol):
-    """Follows links between resources."""
-
-    touches: frozenset[str]
-    """Every resource whose figures it may read or give."""
-
-    def __call__(self, at: Mapping[str, UsageMap], found: set[tuple[str, str]], /) -> list[Finding]:
-        """Return what follows from the usage at each end, given the pairs worked out."""
-        ...
+type Link = Callable[[Mapping[str, UsageMap], set[tuple[str, str]]], list[Finding]]
+"""Follows links between resources: takes the usage at each end and the pairs worked out."""
 
 
 @dataclass(slots=True)
@@ -123,42 +114,6 @@ class WorkedOut:
 
     usage: dict[str, UsageMap]
     found: dict[tuple[str, str], Finding]
-
-
-@dataclass(frozen=True, slots=True)
-class _Rules:
-    """Rules of one resource, and the names of all they read or give.
-
-    Rules read no other resource's figures, so the same figures of their own and the same load
-    always give the same findings.
-    """
-
-    rules: tuple[UsageAssumption, ...]
-    usage: tuple[str, ...]
-    load: tuple[str, ...]
-    given: dict[tuple[object, ...], tuple[Finding, ...]] = field(default_factory=dict)
-    """What they gave before, by the figures and the load they read."""
-
-    @classmethod
-    def of(cls, rules: Sequence[UsageAssumption]) -> _Rules:
-        """Gather what ``rules`` read."""
-        read = [_references(rule) for rule in rules]
-        usage = {name for names in read for name in names["usage"]}
-        return cls(
-            tuple(rules),
-            tuple(sorted(usage | {rule.usage_key for rule in rules})),
-            tuple(sorted({name for names in read for name in names["stack"]} & _LOAD)),
-        )
-
-
-@dataclass(slots=True)
-class _Alone:
-    """A resource that no link touches: its figures follow from its own rules, once and for all."""
-
-    at_once: _Rules
-    waiting: tuple[_Rules, ...]
-    read: _Rules
-    """All of its rules."""
 
 
 class StackFacts:
@@ -186,20 +141,16 @@ class StackFacts:
         self.links = links
         self.facts: dict[str, ResourceFacts] = {}
         self.provider: dict[str, str] = {}
-        self.rules: dict[str, _Rules] = {}
-        """The rules of each resource that a link touches, but for those that test for a figure."""
-        self.waiting: list[dict[str, _Rules]] = []
-        """Rules that test for a figure, in the order of the file, each by resource."""
-        self.alone: dict[str, _Alone] = {}
-        self.loaded: set[str] = set()
-        """Those of them with a rule that reads the load."""
-        self.unloaded: dict[tuple[str, ...], WorkedOut] = {}
-        """What the resources in ``alone`` give that read no load, where nothing was given, by the
-        ends it was worked out for. Shared: never changed."""
+        self.rules: list[tuple[str, UsageAssumption]] = []
+        self.waiting: list[list[tuple[str, UsageAssumption]]] = []
+        """Rules that test for a figure, in the order of the file, each with its resources."""
+        self.values: dict[tuple[object, ...], float | None] = {}
+        self.fixed: dict[tuple[str, int, int], Finding | None] = {}
+        """What the rules give that read neither usage nor load, which no point changes, by the
+        resource, the rule and how many ends were worked out."""
         self._stacks: dict[str, dict[str, Any]] = {}
-        waiting: dict[int, dict[str, _Rules]] = {}
-        touched = frozenset[str]().union(*(link.touches for link in links))
-        order = {id(u.item): i for i, u in enumerate(catalog.content.usage_assumptions)}
+        self._places: dict[int, dict[str, list[int]]] = {}
+        waiting: dict[int, list[tuple[str, UsageAssumption]]] = {}
         named: dict[str, set[str]] = {}
         for located in catalog.content.usage_assumptions:
             texts = f"{located.item.value} {located.item.when or ''}"
@@ -236,21 +187,22 @@ class StackFacts:
                     mine["machines"] += count
             self.facts[address] = facts
             self.provider[address] = resource.provider
-            at_once = _Rules.of([rule for rule in rules if not _waits(rule)])
-            later = [rule for rule in rules if _waits(rule)]
-            if address in touched:
-                self.rules[address] = at_once
-                for rule in later:
-                    waiting.setdefault(id(rule), {})[address] = _Rules.of([rule])
-            elif rules:
-                later.sort(key=lambda rule: order[id(rule)])
-                each = tuple(_Rules.of([rule]) for rule in later)
-                alone = self.alone[address] = _Alone(at_once, each, _Rules.of(rules))
-                if alone.read.load:
-                    self.loaded.add(address)
+            for rule in rules:
+                if _waits(rule):
+                    waiting.setdefault(id(rule), []).append((address, rule))
+                else:
+                    self.rules.append((address, rule))
         for located in catalog.content.usage_assumptions:
             if (applied := waiting.pop(id(located.item), None)) is not None:
                 self.waiting.append(applied)
+
+    def places(self, rules: Sequence[tuple[str, UsageAssumption]]) -> Mapping[str, list[int]]:
+        """Return where the rules of each resource are in one of the lists here."""
+        if id(rules) not in self._places:
+            found = self._places[id(rules)] = {}
+            for index, (address, _) in enumerate(rules):
+                found.setdefault(address, []).append(index)
+        return self._places[id(rules)]
 
     def stack(self, provider: str, load: Mapping[str, float]) -> dict[str, Any]:
         """Return ``stack`` as the rules of ``provider`` read it."""
@@ -281,14 +233,13 @@ def work_out(
     given = {"requests_per_month": requests_per_month, "bytes_out_per_month": bytes_out_per_month}
     load = {name: value for name, value in given.items() if value is not None}
     run = _Run(facts, at, load, month_hours)
-    run.settle_alone()
     # Every round but the last finds a figure, and no figure is found twice.
     while True:
-        new = run.rules(facts.rules, run.untried)
+        new = run.rules(facts.rules)
         for link in facts.links:
             new += run.add(link(at, set(run.found)))
         # A rule that tests for a figure waits until nothing else can still give it.
-        if not new and not any(map(run.rules, facts.waiting, run.untried_waiting)):
+        if not new and not any(run.rules(applied) for applied in facts.waiting):
             break
     return WorkedOut(at, run.found)
 
@@ -302,84 +253,56 @@ class _Run:
     load: dict[str, float]
     month_hours: float
     found: dict[tuple[str, str], Finding] = field(default_factory=dict)
-    untried: set[str] = field(init=False)
-    """Resources whose figures changed since their rules were last tried."""
-    untried_waiting: list[set[str]] = field(init=False)
-    """The same for each rule that waits."""
+    seen: dict[int, int] = field(default_factory=dict)
+    """For each list of rules, how many figures there were when it was last gone through."""
 
-    def __post_init__(self) -> None:
-        """Start with every resource to try."""
-        self.untried = set(self.facts.rules)
-        self.untried_waiting = [set(applied) for applied in self.facts.waiting]
-
-    def rules(self, rules: Mapping[str, _Rules], untried: set[str]) -> int:
-        """Try the rules of the ``untried`` resources once; return how many figures they gave."""
+    def rules(self, rules: Sequence[tuple[str, UsageAssumption]]) -> int:
+        """Try rules on the figures that are missing; return how many gave one."""
+        last = self.seen.get(id(rules))
+        self.seen[id(rules)] = len(self.found)
+        again: Iterable[tuple[str, UsageAssumption]] = rules
+        if last is not None:
+            # A rule reads figures of its own resource only: without a new one it gives the same.
+            places = self.facts.places(rules)
+            changed = {address for address, _ in islice(self.found, last, None)}
+            again = [rules[i] for i in sorted(i for a in changed for i in places.get(a, ()))]
         new = 0
-        tried = sorted(untried)
-        untried.clear()
-        for address in tried:
-            if findings := self._findings(address, rules[address]):
-                new += self.add(findings)
+        usage = self.at["mid"]
+        for address, rule in again:
+            if _known(usage, address, rule.usage_key):
+                continue
+            finding = self._finding(address, rule)
+            if finding is not None:
+                new += self.add([finding])
         return new
 
-    def settle_alone(self) -> None:
-        """Work out the resources that no link touches."""
-        ends = tuple(self.at)
-        kept = self.facts.unloaded.get(ends)
-        if kept is None:
-            kept = self.facts.unloaded[ends] = self._unloaded(ends)
-        given = self.facts.alone.keys() & self.at["mid"].keys()
-        self.found.update(kept.found)
-        for address in given:
-            for key in kept.usage["mid"].get(address, ()):
-                del self.found[address, key]
-        for end, usage in self.at.items():
-            self.at[end] = {**kept.usage[end], **usage}
-        for address in sorted(given | self.facts.loaded):
-            self._settle(address, self.facts.alone[address], self.at, self.found)
+    def _finding(self, address: str, rule: UsageAssumption) -> Finding | None:
+        """Return what a rule gives for a resource, or ``None`` when it does not apply."""
+        read = _references(rule)
+        if read["usage"] or read["stack"]:
+            return self._work_out(address, rule)
+        key = (address, id(rule), len(self.at))
+        if key not in self.facts.fixed:
+            self.facts.fixed[key] = self._work_out(address, rule)
+        return self.facts.fixed[key]
 
-    def _unloaded(self, ends: tuple[str, ...]) -> WorkedOut:
-        out = WorkedOut({end: {} for end in ends}, {})
-        for address, alone in self.facts.alone.items():
-            if address not in self.facts.loaded:
-                self._settle(address, alone, out.usage, out.found)
-        return out
-
-    def _settle(
-        self,
-        address: str,
-        alone: _Alone,
-        at: dict[str, UsageMap],
-        found: dict[tuple[str, str], Finding],
-    ) -> None:
-        """Add what the rules of one resource give to ``at`` and ``found``."""
-        read = alone.read
-        load = tuple(self.load.get(name) for name in read.load)
-        given = {end: usage.get(address) for end, usage in at.items()}
-        key = (load, *(_read(figures, read.usage) for figures in given.values()))
-        findings = read.given.get(key)
-        if findings is None:
-            findings = read.given[key] = tuple(self._settled(address, alone, given))
-        for finding in findings:
-            found[address, finding.key] = finding
-        for end, usage in at.items():
-            if findings:
-                usage[address] = {**(given[end] or {}), **{f.key: f.at(end) for f in findings}}
-
-    def _settled(
-        self, address: str, alone: _Alone, given: Mapping[str, Mapping[str, Any] | None]
-    ) -> Iterator[Finding]:
-        """Try the rules in the order of :func:`work_out` until none gives a figure."""
-        figures = {end: dict(known or {}) for end, known in given.items()}
-        tries = (alone.at_once, *alone.waiting)
-        turn = 0
-        while turn < len(tries):
-            new = list(self._tried(address, tries[turn], figures))
-            for finding in new:
-                for end, known in figures.items():
-                    known[finding.key] = finding.at(end)
-            yield from new
-            turn = 0 if new else turn + 1
+    def _work_out(self, address: str, rule: UsageAssumption) -> Finding | None:
+        values = {end: self._value(address, rule, end) for end in self.at}
+        mid = values["mid"]
+        if mid is None:
+            return None
+        low, high = values.get("low"), values.get("high")
+        low, high = (mid if low is None else low), (mid if high is None else high)
+        low, high = min(low, high, mid), max(low, high, mid)
+        return Finding(
+            address=address,
+            key=rule.usage_key,
+            mid=mid,
+            low=low * rule.range[0],
+            high=high * rule.range[1],
+            reason=rule.reason,
+            reference=str(rule.reference),
+        )
 
     def add(self, findings: Sequence[Finding]) -> int:
         """Keep what is new among ``findings`` and return how many that is."""
@@ -391,54 +314,22 @@ class _Run:
             self.found[finding.address, finding.key] = finding
             for end, usage in self.at.items():
                 usage.setdefault(finding.address, {})[finding.key] = finding.at(end)
-            if finding.address in self.facts.rules:
-                self.untried.add(finding.address)
-            for untried, applied in zip(self.untried_waiting, self.facts.waiting, strict=True):
-                if finding.address in applied:
-                    untried.add(finding.address)
         return new
 
-    def _findings(self, address: str, rules: _Rules) -> tuple[Finding, ...]:
-        """Return what ``rules`` give, worked out once for the same figures and load."""
-        load = tuple(self.load.get(name) for name in rules.load)
-        # Most resources have no figure yet, at any end.
-        key = (load, *(_read(usage.get(address), rules.usage) for usage in self.at.values()))
-        found = rules.given.get(key)
-        if found is None:
-            figures = {end: usage.get(address, {}) for end, usage in self.at.items()}
-            found = rules.given[key] = tuple(self._tried(address, rules, figures))
-        return found
-
-    def _tried(
-        self, address: str, rules: _Rules, given: Mapping[str, Mapping[str, Any]]
-    ) -> Iterator[Finding]:
-        """Try each rule on its missing figure; the next ones read what it gives."""
-        known = {
-            end: {k: v for k, v in figures.items() if v is not None and not isinstance(v, Unknown)}
-            for end, figures in given.items()
-        }
-        for rule in rules.rules:
-            if rule.usage_key in known["mid"]:
-                continue
-            values = {end: self._evaluate(address, rule, known[end]) for end in known}
-            mid = values["mid"]
-            if mid is None:
-                continue
-            low, high = values.get("low"), values.get("high")
-            low, high = (mid if low is None else low), (mid if high is None else high)
-            low, high = min(low, high, mid), max(low, high, mid)
-            finding = Finding(
-                address=address,
-                key=rule.usage_key,
-                mid=mid,
-                low=low * rule.range[0],
-                high=high * rule.range[1],
-                reason=rule.reason,
-                reference=str(rule.reference),
-            )
-            for end, figures in known.items():
-                figures[rule.usage_key] = finding.at(end)
-            yield finding
+    def _value(self, address: str, rule: UsageAssumption, end: str) -> float | None:
+        figures = self.at[end].get(address, _NO_FIGURES)
+        read = _references(rule)
+        # The same figures give the same result, however often a sweep asks.
+        key: tuple[object, ...] = (address, id(rule))
+        if read["usage"]:
+            seen = [figures.get(k) for k in read["usage"]]
+            key += tuple(None if isinstance(v, Unknown) else v for v in seen)
+        if read["stack"]:
+            key += tuple(self.load.get(k) for k in read["stack"])
+        if key not in self.facts.values:
+            known = {k: v for k, v in figures.items() if not isinstance(v, Unknown)}
+            self.facts.values[key] = self._evaluate(address, rule, known)
+        return self.facts.values[key]
 
     def _evaluate(
         self, address: str, rule: UsageAssumption, figures: Mapping[str, object]
@@ -480,15 +371,11 @@ def _enabled(graph: EstimateGraph, part: str, name: str, region: str | None) -> 
     )
 
 
-def _read(figures: Mapping[str, Any] | None, names: tuple[str, ...]) -> tuple[object, ...]:
-    if not figures:
-        return ()
-    values = (figures.get(name) for name in names)
-    return tuple(None if isinstance(value, Unknown) else value for value in values)
+_NO_FIGURES: Final[Mapping[str, float | Unknown]] = {}
 
 
 def _known(usage: UsageMap, address: str, key: str) -> bool:
-    value = usage.get(address, {}).get(key)
+    value = usage.get(address, _NO_FIGURES).get(key)
     return value is not None and not isinstance(value, Unknown)
 
 
