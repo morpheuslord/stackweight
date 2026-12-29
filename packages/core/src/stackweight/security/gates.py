@@ -25,10 +25,12 @@ from stackweight.security.addresses import HALF, Family, network
 from stackweight.security.model import (
     Gate,
     LiveCloud,
+    LiveDoor,
     LiveNetworkRule,
     LiveResource,
     LiveRule,
     LiveSubnet,
+    LiveWall,
 )
 from stackweight.security.ports import EPHEMERAL, EVERY_PORT, NO_PORT, Ports
 
@@ -81,7 +83,8 @@ _BALANCER: Final = "aws/elasticloadbalancing:loadbalancer"
 _OWN_ADDRESSES: Final = frozenset({"aws/ec2:instance", "aws/ecs:service"})
 """What can have a public IPv6 address without a public IPv4 one."""
 
-_PROVIDERS: Final = {"azure": "Azure", "gcp": "Google Cloud", "kubernetes": "a cluster"}
+_SETTLED: Final = frozenset({"azure", "gcp"})
+"""Clouds whose ways in are part of what was read: what has none is nothing to connect to."""
 
 
 _STOPS: Final = {
@@ -186,11 +189,12 @@ class Doors:
                 does not say.
         """
         provider = item.kind.partition("/")[0]
-        if provider in _PROVIDERS:
-            if item.rules is not None:
-                return None
-            where = _PROVIDERS[provider]
-            return Verdict("unknown", f"the way in is not worked out for {where} yet")
+        if item.doors is not None:
+            return _best([_through(_row(d)) for d in item.doors])
+        if provider in _SETTLED or (provider == "kubernetes" and item.rules is not None):
+            return None
+        if provider == "kubernetes":
+            return Verdict("unknown", "the way in is not worked out for a cluster yet")
         if item.kind in _BY_SETTING:
             return _by_setting(item)
         if item.kind == "aws/es:domain":
@@ -384,6 +388,53 @@ def _rules(subnet: LiveSubnet | None, family: Family) -> _Way:
         name="network", state="open" if into else "closed", ports=into.text() or None, note=note
     )
     return _Way(gate, into)
+
+
+def _row(door: LiveDoor) -> list[_Way]:
+    """Return the gates of a way in that is written down with its resource."""
+    row = [_told("address", door.address_note, door.address)]
+    if door.route_note is not None:
+        row.append(_told("route", door.route_note, door.route))
+    row += [_wall(w, door.family) for w in door.walls]
+    if door.listens is not None:
+        row.append(_listens(door.listens))
+    elif door.listens_note is not None:
+        row.append(_told("listens", door.listens_note, None))
+    return row
+
+
+def _told(name: str, note: str, is_open: bool | None) -> _Way:
+    state = "unknown" if is_open is None else "open" if is_open else "closed"
+    gate = Gate.model_validate({"name": name, "state": state, "note": note})
+    return _Way(
+        gate, EVERY_PORT if is_open else NO_PORT, EVERY_PORT if is_open is None else NO_PORT
+    )
+
+
+def _wall(wall: LiveWall, family: Family) -> _Way:
+    """Return what a list of rules lets in from the internet, and what it may let in."""
+    if wall.rules is None:
+        gate = Gate(name=wall.name, state="unknown", note=f"{wall.what} was not read")
+        return _Way(gate, NO_PORT, EVERY_PORT)
+    sure = _decided([r for r in wall.rules if not (r.some and r.allow)], family)
+    maybe = _decided([r for r in wall.rules if not (r.some and not r.allow)], family) - sure
+    if sure:
+        shown = "every port" if sure == EVERY_PORT else sure.text()
+        note = f"{wall.what} lets anyone in on {shown}"
+    elif maybe:
+        note = (
+            f"{wall.what} lets anyone in on {maybe.text()} for some machines, and whether this is "
+            "one of them was not read"
+        )
+    else:
+        note = f"{wall.what} lets nobody in from the internet"
+    gate = Gate(
+        name=wall.name,
+        state="open" if sure else "unknown" if maybe else "closed",
+        ports=sure.text() or None,
+        note=note,
+    )
+    return _Way(gate, sure, maybe)
 
 
 def _listens(text: str) -> _Way:

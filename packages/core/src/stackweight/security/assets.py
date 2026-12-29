@@ -15,11 +15,13 @@ __all__ = [
     "Around",
     "Asset",
     "labels",
+    "objects",
     "policies",
     "port_span",
     "protocol_word",
     "rules",
     "settings",
+    "strings",
     "text",
 ]
 
@@ -71,11 +73,13 @@ def _listed(value: object) -> list[Any]:
     return value if isinstance(value, list) else []
 
 
-def _objects(value: object) -> list[Mapping[str, Any]]:
+def objects(value: object) -> list[Mapping[str, Any]]:
+    """Return the objects of a list; anything else has none."""
     return [v for v in _listed(value) if isinstance(v, Mapping)]
 
 
-def _strings(value: object) -> list[str]:
+def strings(value: object) -> list[str]:
+    """Return the words of a list; anything else has none."""
     return [v for v in _listed(value) if isinstance(v, str) and v]
 
 
@@ -166,7 +170,7 @@ def policies(asset: Asset) -> list[str] | None:
     """Return the names of a role's policies: its own, and those attached to it."""
     if asset.native != "iam:role":
         return None
-    out = _strings(asset.metadata.get("inline_policies"))
+    out = strings(asset.metadata.get("inline_policies"))
     for item in _listed(asset.metadata.get("attached_policies")):
         name = item.get("PolicyName") or item.get("arn") if isinstance(item, Mapping) else item
         if isinstance(name, str):
@@ -209,16 +213,16 @@ def rules(asset: Asset, around: Around) -> list[LiveRule] | None:
 
 
 def _aws_rules(asset: Asset, around: Around) -> Iterator[LiveRule]:
-    for rule in _objects(asset.metadata.get("ingress_rules")):
+    for rule in objects(asset.metadata.get("ingress_rules")):
         protocol = protocol_word(rule.get("IpProtocol"))
         ports = port_span(rule.get("FromPort"), rule.get("ToPort"), protocol)
         sources = [
-            *((r.get("CidrIp"), "address") for r in _objects(rule.get("IpRanges"))),
-            *((r.get("CidrIpv6"), "address") for r in _objects(rule.get("Ipv6Ranges"))),
-            *((r.get("PrefixListId"), "service") for r in _objects(rule.get("PrefixListIds"))),
+            *((r.get("CidrIp"), "address") for r in objects(rule.get("IpRanges"))),
+            *((r.get("CidrIpv6"), "address") for r in objects(rule.get("Ipv6Ranges"))),
+            *((r.get("PrefixListId"), "service") for r in objects(rule.get("PrefixListIds"))),
             *(
                 (around.group_id(str(r.get("GroupId"))), "group")
-                for r in _objects(rule.get("UserIdGroupPairs"))
+                for r in objects(rule.get("UserIdGroupPairs"))
             ),
         ]
         for source, kind in sources:
@@ -235,13 +239,13 @@ def _aws_rules(asset: Asset, around: Around) -> Iterator[LiveRule]:
 
 
 def _azure_rules(asset: Asset) -> Iterator[LiveRule]:
-    for rule in _objects(asset.metadata.get("ingress_rules")):
+    for rule in objects(asset.metadata.get("ingress_rules")):
         if rule.get("default") or str(rule.get("access")).lower() != "allow":
             continue
         protocol = protocol_word(rule.get("protocol"))
-        groups = _strings(rule.get("source_application_security_groups"))
-        sources = _strings(rule.get("source_address_prefixes"))
-        for port in _strings(rule.get("destination_port_ranges")) or ["*"]:
+        groups = strings(rule.get("source_application_security_groups"))
+        sources = strings(rule.get("source_address_prefixes"))
+        for port in strings(rule.get("destination_port_ranges")) or ["*"]:
             for source in dict.fromkeys([*sources, *groups]):
                 kind = "group" if source in groups else _source_kind(source)
                 yield LiveRule.model_validate(
@@ -255,13 +259,13 @@ def _azure_rules(asset: Asset) -> Iterator[LiveRule]:
 
 
 def _google_rules(asset: Asset) -> Iterator[LiveRule]:
-    for rule in _objects(asset.metadata.get("ingress_rules")):
+    for rule in objects(asset.metadata.get("ingress_rules")):
         if rule.get("action") != "allow" or rule.get("disabled"):
             continue
-        sources = [(s, "address") for s in _strings(rule.get("source_ranges"))]
-        sources += [(f"tag {t}", "service") for t in _strings(rule.get("source_tags"))]
-        sources += [(s, "service") for s in _strings(rule.get("source_service_accounts"))]
-        for entry in _objects(rule.get("protocols")):
+        sources = [(s, "address") for s in strings(rule.get("source_ranges"))]
+        sources += [(f"tag {t}", "service") for t in strings(rule.get("source_tags"))]
+        sources += [(s, "service") for s in strings(rule.get("source_service_accounts"))]
+        for entry in objects(rule.get("protocols")):
             protocol = protocol_word(entry.get("protocol"))
             for port in [str(p) for p in _listed(entry.get("ports"))] or ["*"]:
                 for source, kind in sources:
@@ -304,7 +308,7 @@ class Around:
                 out.groups_by_short[asset.id.rpartition("/")[2]] = asset.id
             entries = asset.metadata.get("entries")
             if asset.native == "ec2:prefix-list" and isinstance(entries, list):
-                ranges = (text(e.get("cidr"), 100) for e in _objects(entries))
+                ranges = (text(e.get("cidr"), 100) for e in objects(entries))
                 out.lists[asset.id.rpartition("/")[2]] = tuple(r for r in ranges if r)
         out.own_networks = frozenset(
             str(a.metadata.get("vpc_id"))
@@ -336,16 +340,16 @@ class Around:
         if _is_firewall(asset):
             return []
         said = asset.provider != "aws" or "security_groups" in asset.metadata
-        named = _strings(asset.metadata.get("security_groups"))
+        named = strings(asset.metadata.get("security_groups"))
         network = asset.metadata.get("vpc_config")
         if isinstance(network, Mapping):
-            named += _strings(network.get("SecurityGroupIds"))
+            named += strings(network.get("SecurityGroupIds"))
             said = True
         out = [self.group_id(n) for n in named]
         out += self.firewalls.get(asset.id, [])
         for card in self._cards(asset):
             out += self.firewalls.get(card.id, [])
-            for subnet in _strings(card.metadata.get("subnet_ids")):
+            for subnet in strings(card.metadata.get("subnet_ids")):
                 out += self.firewalls.get(subnet, [])
         return list(dict.fromkeys(out)) if out or said else None
 
@@ -380,7 +384,7 @@ class Around:
 
     def _of_members(self, cluster: Mapping[str, Any]) -> bool | None:
         """Return whether a machine of a database cluster has a public address."""
-        names = set(_strings(cluster.get("members")))
+        names = set(strings(cluster.get("members")))
         said = [
             a.metadata.get("publicly_accessible")
             for a in self.by_id.values()
@@ -412,10 +416,10 @@ class Around:
         ):
             return True
         if asset.native == "ec2:internet-gateway":
-            homes = {str(a.get("VpcId")) for a in _objects(data.get("attachments"))}
+            homes = {str(a.get("VpcId")) for a in objects(data.get("attachments"))}
             return bool(homes & self.own_networks)
         if asset.native == "ec2:route-table":
-            return any(a.get("Main") is True for a in _objects(data.get("associations")))
+            return any(a.get("Main") is True for a in objects(data.get("associations")))
         by_name = asset.native in ("ec2:security-group", "events:event-bus")
         return (
             (by_name and asset.name == "default")

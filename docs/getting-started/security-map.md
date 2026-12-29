@@ -107,6 +107,18 @@ only when the same port gets through everything in its way:
 One of them that is closed is enough, and the result names it. Services without a network of their own, such as S3, SQS and
 Lambda, depend on one setting, which cloudg reads.
 
+Azure and Google Cloud work the same way, with their own rules:
+
+| | Azure | Google Cloud |
+| --- | --- | --- |
+| Address | a public address on one of its network cards, or a load balancer in front that has one | an external address, or a load balancer in front that passes packets on |
+| Route | the route table of its subnet does not drop the replies | its network has a route to the internet, for the tags it has |
+| Firewall | the security groups of the subnet and of the network card both let the port in, by priority. Rules for an application security group or for one address count only for the machines they name | the firewall rules of the network that are for its tags or its service account, by priority; a deny wins over an allow with the same one |
+| No firewall at all | a Standard address lets nobody in, a Basic one everybody | nobody gets in |
+| Services | the switch for the public address and the service's own list: SQL, PostgreSQL, storage, Key Vault, Cosmos DB, web apps, container apps, AKS | the same for Cloud SQL, Cloud Run, GKE and buckets |
+
+A service that asks for a sign-in after that still counts as open: the question is who can knock.
+
 Other parts of the result:
 
 - **Nobody knows whether the internet reaches it**: something in the way could not be read, for example because the role may
@@ -128,7 +140,12 @@ same map again.
 
 ## What it does not do yet
 
-- For Azure and Google Cloud, differences and findings are shown, and whether the internet reaches a resource is not worked out.
+- Some answers stay open because cloudg does not write down what decides them: on Azure the firewall lists of SQL (in most
+  scans), PostgreSQL, MySQL, Redis, Service Bus and Event Hubs, and the rules of a network manager; on Google Cloud firewall
+  policies, who is in an instance group, and whether the DNS address of a GKE control plane is open. The map says "not known"
+  and why.
+- A web application firewall, such as AWS WAF or Cloud Armor, is not weighed: what is behind one is still shown as open.
+- A Cloud SQL server with a public address also answers its own proxy on port 3307, whatever its list says. That port is not shown.
 - cloudg does not read VPC Block Public Access. Where that is on, what is shown as open may be closed.
 - Classic load balancers are looked at without their listeners, OpenSearch domains with a public address are shown as not known,
   and so is a machine that only IPv6 could reach.

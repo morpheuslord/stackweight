@@ -115,12 +115,57 @@ class LiveRule(_Model):
 
 
 class LiveNetworkRule(_Model):
-    """One rule of a network ACL. They are looked at in order, and the first that fits counts."""
+    """One rule of a list that is looked at in order: the first that fits counts.
+
+    Attributes:
+        some: Whether it is only for some of the machines behind the list, and cloudg does not say
+            whether this one is among them.
+    """
 
     allow: bool
     source: _Id
     ports: _Name = "all"
     protocol: _Name = "all"
+    some: bool = False
+
+
+class LiveWall(_Model):
+    """A list of rules that all traffic to a resource has to get through.
+
+    Attributes:
+        name: What it guards: the ``network`` around the resource, or itself (``firewall``).
+        what: What people call it, as the start of a sentence: ``its firewall (web)``.
+        rules: The rules in their order. What fits none of them is stopped. ``None`` when they
+            were not read.
+    """
+
+    name: Literal["network", "firewall"]
+    what: _Name
+    rules: list[LiveNetworkRule] | None = None
+
+
+class LiveDoor(_Model):
+    """One way in to a resource on Azure or Google Cloud, with everything that is on it.
+
+    Attributes:
+        address: Whether the way starts at a public address; ``None`` when that was not read.
+        address_note: The same in words.
+        route: Whether the network sends the replies back to the internet.
+        route_note: The same in words; nothing when there is no choice.
+        walls: The lists of rules on the way. All of them have to let traffic in.
+        listens: The ports that lead somewhere; ``None`` when every port does.
+        listens_note: What was not read, when the ports are not known.
+        family: The kind of address.
+    """
+
+    address: bool | None = None
+    address_note: _Name
+    route: bool | None = True
+    route_note: _Name | None = None
+    walls: list[LiveWall] = []
+    listens: _Name | None = None
+    listens_note: _Name | None = None
+    family: Literal["v4", "v6"] = "v4"
 
 
 class LiveSubnet(_Model):
@@ -162,6 +207,7 @@ class LiveResource(_Model):
         groups: The firewalls in front of it, by id. One that was not read is in no other place.
             ``None`` when cloudg does not say.
         rules: What it lets in, when it is a firewall itself; ``None`` for anything else.
+        doors: The ways in, on Azure and Google Cloud; ``None`` when they were not worked out.
         policies: The permission policies of a role, by name; ``None`` for anything else.
         admin: Whether it is a role that may do everything.
         links: The ids of what it is connected to.
@@ -183,6 +229,7 @@ class LiveResource(_Model):
     sends_to: dict[_Id, _Name] = {}
     groups: list[_Id] | None = None
     rules: list[LiveRule] | None = None
+    doors: list[LiveDoor] | None = None
     policies: list[_Name] | None = None
     admin: bool = False
     links: list[_Id] = []

@@ -20,13 +20,13 @@ came before it are summed up in its entry.
   resource with its file and line.
 - [`stackweight security`](https://morpheuslord.github.io/stackweight/getting-started/security-map/), an optional step after a
   deployment: [cloudg](https://github.com/morpheuslord/cloudg) reads your account, and the command shows what runs over your
-  code. It works out on AWS whether the internet really reaches a resource (address, route, network rules, firewall and
-  listener all have to be open), says which of them closes it, and lists where the running cloud differs from the code. What
-  cloudg reports and these facts do not bear out is listed apart, with the reason. What was not read is shown as not known,
-  never as closed. Everything that comes from one change is one problem, with what to do about it: fix now, fix soon, look at
-  it, or fine. Before a rule goes away, the map says who of your own stack comes through it, and what needs a rule of its own
-  first. With a Terraform state it also says whether the cloud was changed by hand or the code is not applied yet. Azure and
-  Google Cloud have the differences; who reaches what is not worked out there yet.
+  code. It works out on AWS, Azure and Google Cloud whether the internet really reaches a resource (address, route, network
+  rules, firewall and listener all have to be open), says which of them closes it, and lists where the running cloud differs
+  from the code. What cloudg reports and these facts do not bear out is listed apart, with the reason. What was not read is
+  shown as not known, never as closed. Everything that comes from one change is one problem, with what to do about it: fix
+  now, fix soon, look at it, or fine. Before a rule goes away, the map says who of your own stack comes through it, and what
+  needs a rule of its own first. With a Terraform state it also says whether the cloud was changed by hand or the code is not
+  applied yet.
 
 ### Fixed
 

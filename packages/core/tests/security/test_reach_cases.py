@@ -1,8 +1,9 @@
-"""Whether the internet reaches a resource, in 30 cases written without a look at the engine.
+"""Whether the internet reaches a resource, in 70 cases written without a look at the engine.
 
-Who wrote them saw cloudg's file format and AWS's rules, and nothing of Stackweight. The engine had
-26 of them right the first time. Each case changes the shop's account, and says which rule of AWS
-decides.
+Who wrote them saw cloudg's file format and the rules of the clouds, and nothing of Stackweight.
+Each case says which rule decides. The first time, the engine had 26 of the 30 on AWS right, and 29
+of the 40 on Azure and Google Cloud. The cases on AWS change the shop's account; the others are
+accounts of their own, written by cloudg itself from made-up answers of the two clouds.
 """
 
 from __future__ import annotations
@@ -20,6 +21,8 @@ from stackweight.security.gates import Doors
 from stackweight.security.ports import EVERY_PORT, NO_PORT, Ports
 
 _FILE: Final = json.loads((SHOP.parent / "reach" / "cases.json").read_text(encoding="utf-8"))
+_OTHERS: Final = json.loads((SHOP.parent / "reach" / "others.json").read_text(encoding="utf-8"))
+OTHERS: Final[dict[str, dict[str, Any]]] = {c["case"]: c for c in _OTHERS}
 CASES: Final[dict[str, dict[str, Any]]] = {c["case"]: c for c in _FILE["cases"]}
 
 
@@ -49,7 +52,7 @@ def _account(case: dict[str, Any]) -> dict[str, Any]:
 def _ports(wanted: str | None) -> Ports:
     """Return the ports of a case: ``443/tcp``, ``8050-8100/tcp``, or ``all``."""
     out = NO_PORT
-    for one in (wanted or "").split(", "):
+    for one in (wanted or "").replace(" ", "").split(","):
         ports, _, protocol = one.partition("/")
         out |= EVERY_PORT if one == "all" else Ports.of(protocol, ports) if one else NO_PORT
     return out
@@ -57,14 +60,31 @@ def _ports(wanted: str | None) -> Ports:
 
 @pytest.mark.parametrize("name", CASES)
 def test_the_internet_gets_in_where_the_rules_of_aws_say_so(name: str, tmp_path: Path) -> None:
-    case = CASES[name]
-    (tmp_path / "inventory-map.json").write_text(json.dumps(_account(case)), encoding="utf-8")
-    live = read_cloudg(tmp_path)
+    decide(CASES[name], _account(CASES[name]), tmp_path)
+
+
+@pytest.mark.parametrize("name", OTHERS)
+def test_the_rules_of_azure_and_google_cloud_decide_as_well(name: str, tmp_path: Path) -> None:
+    case = OTHERS[name]
+    services = [{"service": s, "status": how} for s, how in case["status"].items()]
+    account = {
+        "assets": case["assets"],
+        "edges": [{"source_id": s, "target_id": t, "edge_type": k} for s, t, k in case["edges"]],
+        "coverage": [{"provider": case["provider"], "services": services}],
+    }
+    decide(case, account, tmp_path)
+
+
+def decide(case: dict[str, Any], account: dict[str, Any], folder: Path) -> None:
+    """Check the answer of the engine against the right one."""
+    (folder / "inventory-map.json").write_text(json.dumps(account), encoding="utf-8")
+    live = read_cloudg(folder)
     doors = Doors(live)
     [found] = [
         verdict
         for r in live.resources
         if case["resource"] in (r.name, r.id.rpartition("/")[2]) and r.rules is None
+        if "kind" not in case or r.kind.partition("/")[2].lower() == case["kind"].lower()
         if (verdict := doors.verdict(r)) is not None
     ]
     assert found.internet == case["internet"], f"{found.because}, but {case['why']}"
