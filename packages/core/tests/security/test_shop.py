@@ -129,4 +129,6 @@ def test_the_terraform_state_gives_the_same_answer_as_the_names(state: str) -> N
         r.address: r.id for r in by_name.resources
     }
     assert "state" in {r.found_by for r in found.resources}
-    assert told(found) == told(by_name)
+    assert [(d.kind, d.address) for d in found.differences] == [
+        (d.kind, d.address) for d in by_name.differences
+    ]

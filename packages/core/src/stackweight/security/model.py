@@ -19,11 +19,14 @@ from pydantic import BaseModel, ConfigDict, StringConstraints
 from stackweight.access.model import AccessOrigin, ReachLevel
 
 __all__ = [
+    "ACTIONS",
     "LIVE_FORMAT",
     "SEVERITIES",
+    "Action",
     "Difference",
     "Gate",
     "LiveAccount",
+    "LiveApplied",
     "LiveCloud",
     "LiveFinding",
     "LiveNetworkRule",
@@ -36,6 +39,8 @@ __all__ = [
     "MapPath",
     "MapStep",
     "NotInCode",
+    "Origin",
+    "Problem",
     "Running",
     "SecurityCounts",
     "SecurityMap",
@@ -51,6 +56,12 @@ SEVERITIES: Final[tuple[Severity, ...]] = ("critical", "high", "medium", "low", 
 
 type Verdict = Literal["holds", "refuted", "unsettled", "unchecked"]
 """Whether what another tool says holds against the facts."""
+
+type Origin = Literal["by_hand", "not_applied", "both"]
+"""Who a difference comes from: the running cloud changed, the code did, or both."""
+
+type Action = Literal["now", "soon", "look", "fine"]
+ACTIONS: Final[tuple[Action, ...]] = ("now", "soon", "look", "fine")
 
 _Id = Annotated[str, StringConstraints(min_length=1, max_length=2048)]
 _Name = Annotated[str, StringConstraints(max_length=512)]
@@ -215,6 +226,28 @@ class LivePath(_Model):
     steps: list[LiveStep]
 
 
+class LiveApplied(_Model):
+    """What a Terraform state remembers of a resource from the last time the code was applied.
+
+    Nothing else is taken from a state, which holds passwords as well.
+
+    Attributes:
+        settings: The settings of ``kinds.yaml``, by their name in the code.
+        rules: What the code let into a firewall, each rule with a resource of its own. A rule for
+            another firewall names its address in the code.
+        inline: The rules noted with the firewall itself. When the code gives it none, Terraform
+            writes down here whatever it found, so they do not say who made them.
+        policies: The policies that the code gave a role, by name.
+        seen: Those noted with the role itself, like ``inline``.
+    """
+
+    settings: dict[_Name, _Setting] = {}
+    rules: list[LiveRule] = []
+    inline: list[LiveRule] = []
+    policies: list[_Name] = []
+    seen: list[_Name] = []
+
+
 class LiveCloud(_Model):
     """The running cloud, as cloudg read it.
 
@@ -231,6 +264,7 @@ class LiveCloud(_Model):
         others: How many resources of kinds that the map does not know were left out.
         addresses: The running resource of an address of the code, by its id, where a Terraform
             state said so.
+        applied: What the state remembers of each address; ``None`` when no state was given.
     """
 
     format: Literal[1] = LIVE_FORMAT
@@ -244,6 +278,7 @@ class LiveCloud(_Model):
     paths_read: bool = False
     others: int = 0
     addresses: dict[_Id, _Id] = {}
+    applied: dict[_Id, LiveApplied] | None = None
 
 
 # -- the map ------------------------------------------------------------------------------------
@@ -332,6 +367,11 @@ class Difference(_Model):
         in_code: Its value in the code.
         running: Its value in the running cloud.
         affects: Resources of the code behind a firewall that was opened.
+        ports: The ports that were opened or closed.
+        source: Who a rule lets in, as an address range or a name.
+        origin: Where the difference comes from, when a Terraform state tells: ``by_hand`` (the
+            cloud changed after the code was applied), ``not_applied`` (the code changed since), or
+            ``both``.
     """
 
     kind: Literal["exposed", "opened", "closed", "missing", "not_in_code", "changed"]
@@ -344,6 +384,9 @@ class Difference(_Model):
     in_code: str | None = None
     running: str | None = None
     affects: list[str] = []
+    ports: str | None = None
+    source: str | None = None
+    origin: Origin | None = None
 
 
 class MapFinding(_Model):
@@ -408,12 +451,50 @@ class NotInCode(_Model):
     beside: list[str] = []
 
 
+class Problem(_Model):
+    """Everything that comes from one cause, as one thing to look at.
+
+    Attributes:
+        key: The same in every reading while the cause is there.
+        action: What to do about it: ``now``, ``soon``, ``look`` (at it, and decide) or ``fine``
+            (nothing gets through as it is).
+        title: What is wrong, in a sentence.
+        sure: Whether everything that decides was read.
+        missing: What was not read, when it is not sure.
+        why: Why it matters, or why it does not.
+        fix: What puts it right.
+        origin: Where it comes from, as for a difference.
+        resources: The resources of the code it is about.
+        names: What it is about that is not in the code.
+        differences: Its lines in the map's ``differences``, counted from 0.
+        findings: Its lines in ``findings``.
+        paths: Its lines in ``paths``.
+    """
+
+    key: str
+    action: Action
+    title: str
+    sure: bool = True
+    missing: list[str] = []
+    why: list[str] = []
+    fix: str | None = None
+    origin: Origin | None = None
+    resources: list[str] = []
+    names: list[str] = []
+    differences: list[int] = []
+    findings: list[int] = []
+    paths: list[int] = []
+
+
 class SecurityCounts(_Model):
     """The map in numbers.
 
     Attributes:
         elsewhere: What runs in the same accounts with no connection to the code's resources.
         refuted: Findings and ways of other tools that do not hold. They are not in ``findings``.
+        expected: What runs without being in the code, as it should: machines of a scaling group,
+            and what a cluster or the provider makes by itself.
+        problems: How many problems there are for each thing to do.
     """
 
     in_code: int = 0
@@ -425,7 +506,9 @@ class SecurityCounts(_Model):
     not_in_code: int = 0
     elsewhere: int = 0
     refuted: int = 0
+    expected: int = 0
     findings: dict[Severity, int] = {}
+    problems: dict[Action, int] = {}
 
 
 class SecurityMap(_Model):
@@ -435,6 +518,7 @@ class SecurityMap(_Model):
     tool: str
     accounts: list[LiveAccount] = []
     counts: SecurityCounts = SecurityCounts()
+    problems: list[Problem] = []
     resources: list[Running] = []
     differences: list[Difference] = []
     findings: list[MapFinding] = []

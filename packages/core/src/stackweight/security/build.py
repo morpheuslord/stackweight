@@ -14,9 +14,10 @@ from stackweight.access.origins import address_origins
 from stackweight.access.reader import GraphReader
 from stackweight.graph.build import StackGraph
 from stackweight.models.resource import Resource
+from stackweight.security import problems as grouped
 from stackweight.security.claims import CARDS, Claims
 from stackweight.security.code_rules import rules_in
-from stackweight.security.drift import Sides, differences
+from stackweight.security.drift import Sides, differences, older_state
 from stackweight.security.gates import Doors, Verdict
 from stackweight.security.kinds import kinds, kinds_of_type
 from stackweight.security.match import Matches, match
@@ -93,6 +94,8 @@ def security_map(graph: StackGraph, live: LiveCloud) -> SecurityMap:
     running = [
         r.model_copy(update={"differs": True}) if r.address in differs else r for r in running
     ]
+    findings = _findings(live, matches, claims)
+    held = grouped.problems(sides, running, beside, found, findings, ways)
     return SecurityMap(
         read_at=live.read_at,
         tool=live.tool,
@@ -102,15 +105,20 @@ def security_map(graph: StackGraph, live: LiveCloud) -> SecurityMap:
                 "differences": len(found),
                 "not_in_code": len(beside),
                 "elsewhere": elsewhere,
+                "expected": sum(
+                    1 for r in live.resources if r.holder and r.id not in matches.by_id
+                ),
+                "problems": grouped.counts(held),
             }
         ),
+        problems=held,
         resources=running,
         differences=found,
-        findings=_findings(live, matches, claims),
+        findings=findings,
         paths=ways,
         paths_read=live.paths_read,
         not_in_code=beside,
-        gaps=_gaps(graph, live),
+        gaps=[*_gaps(graph, live), *_older(sides)],
     )
 
 
@@ -370,6 +378,17 @@ def _counts(
         refuted=len(live.findings) - len(kept),
         findings={s: severities[s] for s in SEVERITIES if severities[s]},
     )
+
+
+def _older(sides: Sides) -> list[str]:
+    behind = older_state(sides)
+    if not behind:
+        return []
+    many = "setting is" if behind == 1 else "settings are"
+    return [
+        f"The Terraform state is old: {behind} {many} the same in the code and the running cloud, "
+        "and something else in the state. Give a newer one."
+    ]
 
 
 def _gaps(graph: StackGraph, live: LiveCloud) -> list[str]:
