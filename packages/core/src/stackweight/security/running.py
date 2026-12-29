@@ -17,11 +17,24 @@ from typing import Final
 from stackweight.errors import StackweightError
 from stackweight.models.parsed_stack import ParsedStack
 
-__all__ = ["CLOUDG_INSTALL", "CloudgRun", "Scope", "command", "run_cloudg", "scope_of"]
+__all__ = [
+    "CLOUDG_INSTALL",
+    "SCANNERS",
+    "CloudgRun",
+    "Scope",
+    "command",
+    "full_command",
+    "run_cloudg",
+    "scope_of",
+    "write_config",
+]
 
 CLOUDG_INSTALL: Final = 'pipx install "cloudg[all]"'
 _CONFIG: Final = "aws:\n  extended_network_edges: true\n  iam_policy_documents: true\n"
 """Two readings that cloudg leaves out by default: rules for other groups, and role policies."""
+
+SCANNERS: Final = ("prowler", "checkov", "trivy", "iam")
+"""What a full scan runs besides cloudg itself. cloudg leaves out what is not installed."""
 
 _CLOUDS: Final = {"aws": "aws", "azure": "azure", "gcp": "gcp"}
 
@@ -70,17 +83,43 @@ def scope_of(stack: ParsedStack, regions: str | None, account: Sequence[str]) ->
     return Scope(tuple(providers), tuple(found), clusters, tuple(account))
 
 
-def command(program: str, scope: Scope, config: Path, out: Path) -> list[str]:
-    """Return the whole command, for running it and for showing it."""
-    line = [program, "-c", str(config), "map"]
-    for provider in scope.providers:
-        line += ["-p", provider]
+def _where(scope: Scope) -> list[str]:
+    line = [part for provider in scope.providers for part in ("-p", provider)]
     if scope.regions:
         line += ["--regions", ",".join(scope.regions)]
+    return line
+
+
+def command(program: str, scope: Scope, config: Path, out: Path) -> list[str]:
+    """Return the whole command, for running it and for showing it."""
+    line = [program, "-c", str(config), "map", *_where(scope)]
     line += ["--attack-paths", "--identity-paths", "--exact-reachability", "--no-cloud-control"]
     if not scope.clusters:
         line.append("--no-kubernetes")
     return [*line, *scope.account, "-o", str(out)]
+
+
+def full_command(
+    program: str, scope: Scope, config: Path, out: Path, images: Sequence[str]
+) -> list[str]:
+    """Return the command that has the other scanners look as well, after :func:`command`.
+
+    Prowler asks the account, Checkov looks at Terraform that cloudg writes from what runs, and
+    Trivy at the container images that run.
+    """
+    line = [program, "-c", str(config), "run", *_where(scope), "--terraform"]
+    line += ["--no-ontology", "--no-rag-export", "--scanners", ",".join(SCANNERS)]
+    if images:
+        line += ["--images", ",".join(images)]
+    return [*line, *scope.account, "-o", str(out)]
+
+
+def write_config(folder: Path) -> Path:
+    """Write cloudg's settings to a folder and return the file."""
+    folder.mkdir(parents=True, exist_ok=True)
+    config = folder / "cloudg.yaml"
+    config.write_text(_CONFIG, encoding="utf-8")
+    return config
 
 
 def run_cloudg(scope: Scope, out: Path) -> None:
@@ -93,10 +132,7 @@ def run_cloudg(scope: Scope, out: Path) -> None:
     if program is None:
         msg = f"cloudg is not installed. Install it with: {CLOUDG_INSTALL}"
         raise CloudgRun(msg)
-    out.mkdir(parents=True, exist_ok=True)
-    config = out / "cloudg.yaml"
-    config.write_text(_CONFIG, encoding="utf-8")
-    line = command(program, scope, config, out)
+    line = command(program, scope, write_config(out), out)
     try:
         # The arguments are a list, and none of them is run by a shell.
         done = subprocess.run(  # noqa: S603  # nosec B603

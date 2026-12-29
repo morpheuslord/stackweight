@@ -80,10 +80,11 @@ def test_push_sends_what_save_writes(tmp_path: Path, monkeypatch: pytest.MonkeyP
     assert "there is no Stackweight project" in text
     (folder / ".stackweight").mkdir()
     (folder / ".stackweight" / "project").write_text(
-        f'name = "shop"\nserver = "https://sw.example.com"\nproject = "{uuid.uuid4()}"\n',
+        f'name = "shop"\nserver = "https://sw.example.com"\nproject_id = "{uuid.uuid4()}"\n',
         encoding="utf-8",
     )
-    monkeypatch.setenv("STACKWEIGHT_AGENT_KEY", "swa_" + "k" * 43)
+    monkeypatch.setenv("STACKWEIGHT_AGENT_KEY", "swk_abc_" + "k" * 40)
+    monkeypatch.setenv("STACKWEIGHT_AGENT_URL", "https://sw.example.com")
     sent: list[httpx.Request] = []
 
     def answer(request: httpx.Request) -> httpx.Response:

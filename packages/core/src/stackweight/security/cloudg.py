@@ -145,6 +145,17 @@ def _files(where: Path) -> dict[str, Any]:
     return {n: _load(folder / n) for n in names if (folder / n).is_file()}
 
 
+def _refused(inventory: object) -> str | None:
+    """Return why a step failed, of a map with nothing in it: often there was no sign-in."""
+    records = inventory.get("coverage") if isinstance(inventory, Mapping) else None
+    for record in records if isinstance(records, list) else ():
+        services = record.get("services") if isinstance(record, Mapping) else None
+        for step in services if isinstance(services, list) else ():
+            if isinstance(step, Mapping) and isinstance(step.get("error"), str) and step["error"]:
+                return hide_message(step["error"])[:300]
+    return None
+
+
 def _gather(where: Path) -> _Read:
     out = _Read(_files(where))
     main = next(
@@ -152,6 +163,10 @@ def _gather(where: Path) -> _Read:
         None,
     )
     if main is None:
+        refused = _refused(out.files.get("inventory-map.json"))
+        if refused is not None:
+            msg = f"cloudg could read nothing of the account. The first reason: {refused}"
+            raise CloudgError(msg)
         msg = (
             f"there is no map of a cloud in {where}. Run cloudg first, for example: "
             f"cloudg map -p aws --regions eu-west-1 --attack-paths --exact-reachability -o {where}"

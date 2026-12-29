@@ -263,6 +263,7 @@ class LiveCloud(_Model):
         findings: What the scanners found.
         paths: The ways an attacker could take, the most likely first.
         paths_read: Whether cloudg looked for such ways at all.
+        missed: What a full scan was asked to look at and could not, in words.
         others: How many resources of kinds that the map does not know were left out.
         addresses: The running resource of an address of the code, by its id, where a Terraform
             state said so.
@@ -278,6 +279,7 @@ class LiveCloud(_Model):
     findings: list[LiveFinding] = []
     paths: list[LivePath] = []
     paths_read: bool = False
+    missed: list[_Name] = []
     others: int = 0
     addresses: dict[_Id, _Id] = {}
     applied: dict[_Id, LiveApplied] | None = None

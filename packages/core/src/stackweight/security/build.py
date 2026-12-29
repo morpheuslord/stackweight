@@ -412,4 +412,4 @@ def _gaps(graph: StackGraph, live: LiveCloud) -> list[str]:
         )
     if not live.paths_read:
         out.append("cloudg did not look for attack paths. Run it with --attack-paths.")
-    return out
+    return [*out, *live.missed]

@@ -3,10 +3,13 @@
 import asyncio
 import gzip
 import json
+import os
+import sys
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
+import httpx
 import pytest
 from httpx import Response
 from server_support.actors import services
@@ -14,6 +17,9 @@ from server_support.history import Repo
 from server_support.scans import agent_token, bearer
 from sqlalchemy import select, update
 
+from stackweight.cli.agent_config import AgentConfig
+from stackweight.cli.scanner_cmd import Scanner as RealScanner
+from stackweight.cli.scanner_cmd import ScannerClient
 from stackweight.parsers.base import ParseOptions
 from stackweight.parsers.registry import parse_stack
 from stackweight.security import read_cloudg
@@ -363,3 +369,52 @@ async def test_what_is_kept_holds_no_secret(repo: Repo, scanner: Scanner) -> Non
         text = gzip.decompress(reading.document).decode()
     assert json.loads(text)["format"] == 1
     assert "DB_PASSWORD" not in text
+
+
+# -- the real scanner -------------------------------------------------------------------------
+
+
+class Bridge(httpx.BaseTransport):
+    """Lets the scanner, which waits for each answer, talk to the server of these tests."""
+
+    def __init__(self, repo: Repo, token: str) -> None:
+        self.loop = asyncio.get_running_loop()
+        self.http = bearer(repo.app, token)
+
+    def handle_request(self, request: httpx.Request) -> httpx.Response:
+        async def ask() -> Response:
+            return await self.http.request(
+                request.method,
+                request.url.path,
+                content=request.content,
+                headers={"Content-Type": request.headers.get("Content-Type", "")},
+            )
+
+        found = asyncio.run_coroutine_threadsafe(ask(), self.loop).result(30)
+        return httpx.Response(found.status_code, content=found.content)
+
+
+async def test_the_scanner_and_the_server_understand_each_other(
+    repo: Repo, scanner: Scanner, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    program = repo.tmp / "cloudg"
+    program.write_text(
+        f"#!{sys.executable}\nimport shutil, sys\n"
+        f"shutil.copytree({str(SHOP / 'changed')!r}, sys.argv[sys.argv.index('-o') + 1])\n"
+    )
+    program.chmod(0o755)
+    monkeypatch.setenv("PATH", f"{repo.tmp}{os.pathsep}{os.environ['PATH']}")
+    config = AgentConfig.model_validate(
+        {"url": "http://server:8000", "project_id": str(repo.project.id), "inside": True}
+    )
+    bridge = Bridge(repo, scanner.token)
+    client = ScannerClient(config, scanner.token, transport=bridge)
+    real = RealScanner([client], ["aws"], say=lambda _: None)
+    assert not await asyncio.to_thread(real.turn)
+    await start(repo)
+    assert await asyncio.to_thread(real.turn)
+    state = await repo.get("security")
+    assert (state["scan"]["status"], state["scan"]["error"]) == ("done", None)
+    newest = (await repo.get("scans"))[0]["id"]
+    found = await repo.get(f"/api/v1/scans/{newest}/security")
+    assert found["counts"]["problems"]["now"] == 4
