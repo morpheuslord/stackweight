@@ -14,6 +14,7 @@ IPv4 and IPv6, and each subnet of a resource, are ways of their own: one that is
 
 from __future__ import annotations
 
+import dataclasses
 import ipaddress
 import itertools
 from collections.abc import Iterable, Mapping, Sequence
@@ -78,6 +79,8 @@ _BY_SETTING: Final[Mapping[str, tuple[str, str, str | None]]] = {
 }
 """What has no firewall of its own: one setting decides, and cloudg reads it. For each kind what it
 means when that is open, what it means when it is closed, and the ports."""
+
+_BALANCER: Final = "aws/elasticloadbalancing:loadbalancer"
 
 _OWN_ADDRESSES: Final = frozenset({"aws/ec2:instance", "aws/ecs:service"})
 """What can have a public IPv6 address without a public IPv4 one."""
@@ -221,7 +224,12 @@ class Doors:
                 if item.listens is not None:
                     row.append(_listens(item.listens))
                 tries.append(_through(row))
-        return _best(tries)
+        best = _best(tries)
+        if item.listens is None and item.kind == _BALANCER and best.internet == "yes":
+            return dataclasses.replace(
+                best, because=f"{best.because}; which ports it listens on was not read"
+            )
+        return best
 
     def _firewall(self, item: LiveResource, family: Family) -> _Way:
         if item.groups is None:

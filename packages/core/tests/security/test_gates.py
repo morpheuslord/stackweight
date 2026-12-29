@@ -181,6 +181,10 @@ CASES: dict[str, tuple[Account, str, str, str | None, str]] = {
         balancer(scheme="internet-facing", listeners=[]),
         *(BALANCER, "no", None, "it listens on no port"),
     ),
+    "a load balancer whose listeners were not read": (
+        balancer(scheme="internet-facing", listeners=None),
+        *(BALANCER, "yes", "443", "which ports it listens on was not read"),
+    ),
     "a load balancer for the inside": (
         balancer(scheme="internal"),
         *(BALANCER, "no", None, "it has no public address"),
