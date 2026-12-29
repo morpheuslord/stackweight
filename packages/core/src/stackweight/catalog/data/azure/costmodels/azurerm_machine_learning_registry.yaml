@@ -28,8 +28,15 @@ components:
       filters:
         productName: General Block Blob v2
         meterName: "Hot ${has(attrs.system_created_storage_account_type) ? attrs.system_created_storage_account_type.part('_', 1).replace('RAG', 'RA-G') : 'LRS'} Data Stored"
-gaps:
-  - id: premium_storage
+  - id: premium_stored_data
+    unit: GB-month
+    unit_bytes: 1073741824
+    quantity: "usage.stored_bytes / unit_bytes * (1.0 + (has(attrs.replication_region) ? size(attrs.replication_region) : 0.0))"
+    usage_keys: [stored_bytes]
     when: "has(attrs.system_created_storage_account_type) && attrs.system_created_storage_account_type.startsWith('Premium')"
-    reason: >-
-      the storage of a registry on a premium account is not priced; add its size as an outside service
+    filters_checked: 2026-12-29
+    price:
+      service: Storage
+      filters:
+        productName: Premium Block Blob
+        meterName: "Premium ${attrs.system_created_storage_account_type.part('_', 1)} Data Stored"

@@ -19,6 +19,9 @@ came before it are summed up in its entry.
   to come out, with it the right one, also with the whole official list.
 - A form and a [guide](https://morpheuslord.github.io/stackweight/benchmarks/take-part/) to compare Stackweight with a real bill or
   a real load, and `stackweight report bill`, which writes the lines for it.
+- Prices for more of Azure: Logic Apps, Batch pools, Machine Learning compute and registries, dedicated profiles of Container
+  Apps, WCF relays, alerts by text message and call, every hardware of SQL Database, the second burstable series of PostgreSQL
+  and the extended support of MySQL. A container group or app now counts all of its containers.
 
 ## [1.1.0.dev1] - 2026-12-29
 

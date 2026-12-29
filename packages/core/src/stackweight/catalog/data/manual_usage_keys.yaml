@@ -573,3 +573,5 @@
   description: Alerts sent as phone calls a month, all receivers counted
 - key: empty_instances
   description: 1 when no App Service plan is in the environment, otherwise 0
+- key: relay_hours_per_month
+  description: Hours that WCF relays are open a month, all relays added up

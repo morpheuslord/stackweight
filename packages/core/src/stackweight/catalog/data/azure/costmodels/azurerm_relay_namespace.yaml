@@ -1,11 +1,27 @@
-# azurerm_relay_namespace: listeners by the hour and messages.
+# azurerm_relay_namespace: the WCF relays that programs open in it, by hours and messages. Hybrid connections
+# are priced on azurerm_relay_hybrid_connection.
 type: azurerm_relay_namespace
 provider: azure
 references:
   - https://azure.microsoft.com/en-us/pricing/details/service-bus/
-components: []
-gaps:
-  - id: price
-    when: "true"
-    reason: >-
-      each listener pays by the hour; add it as an outside service
+components:
+  - id: wcf_relay_hours
+    unit: 100 relay hours
+    quantity: "usage.relay_hours_per_month / 100.0"
+    usage_keys: [relay_hours_per_month]
+    filters_checked: 2026-12-29
+    price:
+      service: Service Bus
+      filters:
+        productName: Service Bus
+        meterName: WCF Relay
+  - id: wcf_relay_messages
+    unit: 10K messages
+    quantity: "usage.messages_per_month / 10000.0"
+    usage_keys: [messages_per_month]
+    filters_checked: 2026-12-29
+    price:
+      service: Service Bus
+      filters:
+        productName: Service Bus
+        meterName: WCF Relay Message

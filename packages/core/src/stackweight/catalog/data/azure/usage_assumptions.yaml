@@ -749,3 +749,17 @@
   range: [0.1, 50]
   reason: "Assumed, light use: 100 GB of data in all the databases of a Hyperscale pool"
   reference: https://azure.microsoft.com/en-us/pricing/details/azure-sql-database/elastic/
+
+- types: [azurerm_relay_namespace]
+  usage_key: relay_hours_per_month
+  value: "stack.types['azurerm_relay_hybrid_connection'] > 0 ? 0.0 : month_hours"
+  range: [0, 20]
+  reason: "Assumed: one WCF relay open all month, or none when the stack has hybrid connections, which are priced on their own"
+  reference: https://azure.microsoft.com/en-us/pricing/details/service-bus/
+
+- types: [azurerm_relay_namespace]
+  usage_key: messages_per_month
+  value: "stack.types['azurerm_relay_hybrid_connection'] > 0 ? 0.0 : 100000.0"
+  range: [0, 50]
+  reason: "Assumed, light use: 100,000 messages through WCF relays, or none when the stack has hybrid connections"
+  reference: https://azure.microsoft.com/en-us/pricing/details/service-bus/

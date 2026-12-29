@@ -30,10 +30,10 @@ it out. The one exception is named below: charges that are left out until you gi
 | --- | ---: | ---: | ---: |
 | Resource types of the Terraform provider | 1,769 | 1,115 | 1,571 |
 | Not known: shown as not priced | 112 | 1 | 81 |
-| Known, but without a price | 20 | 77 | 37 |
-| No price for some settings | 29 | 25 | 22 |
-| Charges in the catalog | 874 | 461 | 486 |
-| Billed by use, figure worked out | 412 | 143 | 189 |
+| Known, but without a price | 20 | 76 | 37 |
+| No price for some settings | 29 | 24 | 22 |
+| Charges in the catalog | 874 | 469 | 486 |
+| Billed by use, figure worked out | 412 | 148 | 189 |
 | Billed by use, figure asked for | 0 | 0 | 0 |
 | Left out until you give a figure | 106 | 16 | 30 |
 | Price filters never compared with a real price row | 0 | 26 | 37 |
@@ -228,7 +228,7 @@ Compared with the documentation of `hashicorp/azurerm` of 2026-12-18, after vers
 
     `azurerm_virtual_network_gateway_nat_rule`
 
-??? note "Types without a price, and what to add: 77"
+??? note "Types without a price, and what to add: 76"
 
     | Type | Why, and what to do |
     | --- | --- |
@@ -275,7 +275,6 @@ Compared with the documentation of `hashicorp/azurerm` of 2026-12-18, after vers
     | `azurerm_playwright_workspace` | A workspace bills the minutes of its browsers by operating system; add your monthly minutes with the rates of its page as an outside service |
     | `azurerm_purview_account` | Purview pays for capacity units and scans; add them as an outside service |
     | `azurerm_qumulo_file_system` | Qumulo sets the price and bills it through the Azure marketplace; add the price of your plan as an outside service |
-    | `azurerm_relay_namespace` | Each listener pays by the hour; add it as an outside service |
     | `azurerm_route_server` | A route server has an hourly price; add it as an outside service with the price from its page |
     | `azurerm_site_recovery_replicated_vm` | A replicated machine has a monthly price after its first 31 days, and its replica disks cost as managed disks; add both |
     | `azurerm_site_recovery_vmware_replicated_vm` | A machine replicated to Azure has a monthly fee, and its replica disks cost as managed disks; add both from the Site Recovery page as an outside service |
@@ -292,19 +291,19 @@ Compared with the documentation of `hashicorp/azurerm` of 2026-12-18, after vers
     | `azurerm_web_pubsub` | A unit has a daily price; add it as an outside service with the price from its page |
     | `azurerm_workloads_sap_single_node_virtual_instance`, `azurerm_workloads_sap_three_tier_virtual_instance` | The virtual instance makes machines and disks that are not resources of this stack; add them as azurerm_linux_virtual_machine and azurerm_managed_disk with the sizes written here |
 
-??? note "Settings without a price, in 25 other types"
+??? note "Settings without a price, in 24 other types"
 
     | Type | Why, and what to do |
     | --- | --- |
     | `azurerm_app_service_environment_v3` | An environment on dedicated hosts pays for the hosts when it is made; add them as an outside service with the price from the App Service page |
     | `azurerm_batch_pool` | The system of the nodes is not known, so they are priced as Linux; Windows nodes cost more, and node_agent_sku_id says which one it is |
-    | `azurerm_batch_pool` | The data disks of the nodes are not priced; add an azurerm_managed_disk of the size and type for each node |
+    | `azurerm_batch_pool` | Only the first two data disks of a node are priced |
     | `azurerm_container_app` | The app runs on a workload profile of an environment that is not in this stack, and the nodes of that profile carry its price; add the environment, or its nodes as an outside service |
     | `azurerm_container_app_environment` | The nodes of a dedicated profile with GPUs are not priced; add them as an outside service with the rates of the Container Apps page |
     | `azurerm_container_group` | A group on a dedicated host pays for that host, which is not in the public price list; add it as an outside service |
     | `azurerm_container_group` | The GPUs of a container are not priced; add them as an outside service with the price from the Container Instances page |
     | `azurerm_cosmosdb_postgresql_cluster` | The pricing page has rates for general purpose coordinators and memory optimized workers only; add the compute of this edition as an outside service |
-    | `azurerm_data_factory_integration_runtime_azure_ssis` | The runtime creates a database for the SSIS catalog on the SQL server in catalog_info, billed by its pricing tier; add an azurerm_mssql_database of that tier or an outside service for it |
+    | `azurerm_data_factory_integration_runtime_azure_ssis` | The runtime creates a database for the SSIS catalog on the SQL server in catalog_info, billed by its pricing tier; only Basic, Standard and Premium tiers are priced here, so add an azurerm_mssql_database of this tier |
     | `azurerm_dedicated_hardware_security_module` | A payment HSM has an hourly price by its throughput that is on the Azure Payment HSM page; add it as an outside service |
     | `azurerm_express_route_circuit`, `azurerm_express_route_port` | The billing zone of this peering location is not known; add the monthly price from the ExpressRoute page as an outside service |
     | `azurerm_express_route_circuit_connection` | A circuit is not in this stack, so its bandwidth and billing zone are not known; add the Global Reach add-on from the ExpressRoute page as an outside service |
@@ -312,7 +311,6 @@ Compared with the documentation of `hashicorp/azurerm` of 2026-12-18, after vers
     | `azurerm_kubernetes_automatic_cluster` | The cluster picks its own nodes; say what they usually are with --cluster node_type=, or describe them as azurerm_linux_virtual_machine |
     | `azurerm_linux_virtual_machine_scale_set`, `azurerm_orchestrated_virtual_machine_scale_set`, `azurerm_windows_virtual_machine_scale_set` | Only the first eight data disks of an instance are priced |
     | `azurerm_linux_virtual_machine_scale_set`, `azurerm_windows_virtual_machine_scale_set` | The code does not say how many IOPS and MB per second an Ultra Disk has, so only its size is priced; set disk_iops_read_write and disk_mbps_read_write |
-    | `azurerm_machine_learning_registry` | The storage of a registry on a premium account is not priced; add its size as an outside service |
     | `azurerm_monitor_action_group` | The receivers are in several countries, each with a price of its own; all messages and calls take the price of the first receiver's country, so put the others in an action group of their own |
     | `azurerm_mssql_database` | The database is in an elastic pool, which carries the price (azurerm_mssql_elasticpool) |
     | `azurerm_mssql_database` | This hardware is not priced: Gen4 is retired, and the price list has no serverless rate for other hardware than Gen5 that fits every region; move to Gen5, or add your price as an outside service |
@@ -359,7 +357,7 @@ Compared with the documentation of `hashicorp/azurerm` of 2026-12-18, after vers
     - `azurerm_security_center_storage_defender`: `storage_account`, `storage_transactions`, `malware_scanning`
     - `azurerm_security_center_subscription_pricing`: `servers`, `sql_servers`, `sql_machines`, `mysql_servers`, `postgresql_servers`, `cosmos_request_units`, `storage_accounts`, `storage_transactions`, `malware_scanning`, `container_vcpus`, `image_scans`, `app_service_instances`, `key_vaults`, `subscription`, `posture`, `dns_queries`
 
-The figures of 143 charges are [worked out](../getting-started/estimate.md#figures-nobody-gave).
+The figures of 148 charges are [worked out](../getting-started/estimate.md#figures-nobody-gave).
 
 ### Google Cloud
 

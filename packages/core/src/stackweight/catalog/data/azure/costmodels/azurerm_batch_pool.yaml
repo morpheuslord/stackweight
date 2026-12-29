@@ -107,16 +107,56 @@ components:
       filters:
         productName: "${attrs.vm_size.matches('(?i)^standard_([a-z]*s[0-9]|[a-z]+[0-9]+(-[0-9]+)?[a-z]*s)') ? 'Premium SSD' : 'Standard HDD'} Managed Disks"
         meterName: "${attrs.vm_size.matches('(?i)^standard_([a-z]*s[0-9]|[a-z]+[0-9]+(-[0-9]+)?[a-z]*s)') ? 'P' : 'S'}${(has(attrs.node_agent_sku_id) && attrs.node_agent_sku_id.contains('windows')) ? '10' : '4'} LRS Disk"
+  - id: data_disk_0
+    unit: disk-month
+    quantity: "(has(attrs.fixed_scale) && size(attrs.fixed_scale) > 0 && has(attrs.fixed_scale[0].target_dedicated_nodes) ? double(attrs.fixed_scale[0].target_dedicated_nodes) : 1.0) + ((has(attrs.fixed_scale) && size(attrs.fixed_scale) > 0 && has(attrs.fixed_scale[0].target_low_priority_nodes) && attrs.fixed_scale[0].target_low_priority_nodes > 0) ? double(attrs.fixed_scale[0].target_low_priority_nodes) : 0.0)"
+    when: "!(has(attrs.auto_scale) && size(attrs.auto_scale) > 0) && has(attrs.data_disks) && size(attrs.data_disks) > 0"
+    filters_checked: 2026-12-29
+    price:
+      service: Storage
+      filters:
+        productName: "${(has(attrs.data_disks[0].storage_account_type) && attrs.data_disks[0].storage_account_type.startsWith('Premium')) ? 'Premium SSD' : 'Standard HDD'} Managed Disks"
+        meterName: "${(has(attrs.data_disks[0].storage_account_type) && attrs.data_disks[0].storage_account_type.startsWith('Premium')) ? 'P' : 'S'}${attrs.data_disks[0].disk_size_gb <= 32 ? '4' : attrs.data_disks[0].disk_size_gb <= 64 ? '6' : attrs.data_disks[0].disk_size_gb <= 128 ? '10' : attrs.data_disks[0].disk_size_gb <= 256 ? '15' : attrs.data_disks[0].disk_size_gb <= 512 ? '20' : attrs.data_disks[0].disk_size_gb <= 1024 ? '30' : attrs.data_disks[0].disk_size_gb <= 2048 ? '40' : attrs.data_disks[0].disk_size_gb <= 4096 ? '50' : attrs.data_disks[0].disk_size_gb <= 8192 ? '60' : attrs.data_disks[0].disk_size_gb <= 16384 ? '70' : '80'} LRS Disk"
+  - id: scaled_data_disk_0
+    unit: disk-month
+    quantity: "usage.running_hours_per_month / month_hours"
+    usage_keys: [running_hours_per_month]
+    when: "has(attrs.auto_scale) && size(attrs.auto_scale) > 0 && has(attrs.data_disks) && size(attrs.data_disks) > 0"
+    filters_checked: 2026-12-29
+    price:
+      service: Storage
+      filters:
+        productName: "${(has(attrs.data_disks[0].storage_account_type) && attrs.data_disks[0].storage_account_type.startsWith('Premium')) ? 'Premium SSD' : 'Standard HDD'} Managed Disks"
+        meterName: "${(has(attrs.data_disks[0].storage_account_type) && attrs.data_disks[0].storage_account_type.startsWith('Premium')) ? 'P' : 'S'}${attrs.data_disks[0].disk_size_gb <= 32 ? '4' : attrs.data_disks[0].disk_size_gb <= 64 ? '6' : attrs.data_disks[0].disk_size_gb <= 128 ? '10' : attrs.data_disks[0].disk_size_gb <= 256 ? '15' : attrs.data_disks[0].disk_size_gb <= 512 ? '20' : attrs.data_disks[0].disk_size_gb <= 1024 ? '30' : attrs.data_disks[0].disk_size_gb <= 2048 ? '40' : attrs.data_disks[0].disk_size_gb <= 4096 ? '50' : attrs.data_disks[0].disk_size_gb <= 8192 ? '60' : attrs.data_disks[0].disk_size_gb <= 16384 ? '70' : '80'} LRS Disk"
+  - id: data_disk_1
+    unit: disk-month
+    quantity: "(has(attrs.fixed_scale) && size(attrs.fixed_scale) > 0 && has(attrs.fixed_scale[0].target_dedicated_nodes) ? double(attrs.fixed_scale[0].target_dedicated_nodes) : 1.0) + ((has(attrs.fixed_scale) && size(attrs.fixed_scale) > 0 && has(attrs.fixed_scale[0].target_low_priority_nodes) && attrs.fixed_scale[0].target_low_priority_nodes > 0) ? double(attrs.fixed_scale[0].target_low_priority_nodes) : 0.0)"
+    when: "!(has(attrs.auto_scale) && size(attrs.auto_scale) > 0) && has(attrs.data_disks) && size(attrs.data_disks) > 1"
+    filters_checked: 2026-12-29
+    price:
+      service: Storage
+      filters:
+        productName: "${(has(attrs.data_disks[1].storage_account_type) && attrs.data_disks[1].storage_account_type.startsWith('Premium')) ? 'Premium SSD' : 'Standard HDD'} Managed Disks"
+        meterName: "${(has(attrs.data_disks[1].storage_account_type) && attrs.data_disks[1].storage_account_type.startsWith('Premium')) ? 'P' : 'S'}${attrs.data_disks[1].disk_size_gb <= 32 ? '4' : attrs.data_disks[1].disk_size_gb <= 64 ? '6' : attrs.data_disks[1].disk_size_gb <= 128 ? '10' : attrs.data_disks[1].disk_size_gb <= 256 ? '15' : attrs.data_disks[1].disk_size_gb <= 512 ? '20' : attrs.data_disks[1].disk_size_gb <= 1024 ? '30' : attrs.data_disks[1].disk_size_gb <= 2048 ? '40' : attrs.data_disks[1].disk_size_gb <= 4096 ? '50' : attrs.data_disks[1].disk_size_gb <= 8192 ? '60' : attrs.data_disks[1].disk_size_gb <= 16384 ? '70' : '80'} LRS Disk"
+  - id: scaled_data_disk_1
+    unit: disk-month
+    quantity: "usage.running_hours_per_month / month_hours"
+    usage_keys: [running_hours_per_month]
+    when: "has(attrs.auto_scale) && size(attrs.auto_scale) > 0 && has(attrs.data_disks) && size(attrs.data_disks) > 1"
+    filters_checked: 2026-12-29
+    price:
+      service: Storage
+      filters:
+        productName: "${(has(attrs.data_disks[1].storage_account_type) && attrs.data_disks[1].storage_account_type.startsWith('Premium')) ? 'Premium SSD' : 'Standard HDD'} Managed Disks"
+        meterName: "${(has(attrs.data_disks[1].storage_account_type) && attrs.data_disks[1].storage_account_type.startsWith('Premium')) ? 'P' : 'S'}${attrs.data_disks[1].disk_size_gb <= 32 ? '4' : attrs.data_disks[1].disk_size_gb <= 64 ? '6' : attrs.data_disks[1].disk_size_gb <= 128 ? '10' : attrs.data_disks[1].disk_size_gb <= 256 ? '15' : attrs.data_disks[1].disk_size_gb <= 512 ? '20' : attrs.data_disks[1].disk_size_gb <= 1024 ? '30' : attrs.data_disks[1].disk_size_gb <= 2048 ? '40' : attrs.data_disks[1].disk_size_gb <= 4096 ? '50' : attrs.data_disks[1].disk_size_gb <= 8192 ? '60' : attrs.data_disks[1].disk_size_gb <= 16384 ? '70' : '80'} LRS Disk"
 gaps:
   - id: unknown_system
     when: "!has(attrs.node_agent_sku_id)"
     reason: >-
       the system of the nodes is not known, so they are priced as Linux; Windows nodes cost more, and
       node_agent_sku_id says which one it is
-  - id: data_disks
-    when: "has(attrs.data_disks) && size(attrs.data_disks) > 0"
-    reason: >-
-      the data disks of the nodes are not priced; add an azurerm_managed_disk of the size and type for
-      each node
+  - id: many_data_disks
+    when: "has(attrs.data_disks) && size(attrs.data_disks) > 2"
+    reason: only the first two data disks of a node are priced
 no_charge: >-
   the pool has no nodes; an autoscale rule or a target gives it some

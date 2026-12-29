@@ -1725,7 +1725,7 @@ Free types (no charge of their own):
 | `azurerm_backup_protected_file_share` | `snapshot_instance` (usage), `vaulted_instance` (usage) |
 | `azurerm_backup_protected_vm` | `protected_instance` (usage) |
 | `azurerm_bastion_host` | `host_hours` (fixed), `data_out` (usage) |
-| `azurerm_batch_pool` | `node_hours` (fixed), `windows_node_hours` (fixed), `low_priority_node_hours` (fixed), `windows_low_priority_node_hours` (fixed), `scaled_node_hours` (usage), `windows_scaled_node_hours` (usage), `os_disks` (fixed), `scaled_os_disks` (usage) |
+| `azurerm_batch_pool` | `node_hours` (fixed), `windows_node_hours` (fixed), `low_priority_node_hours` (fixed), `windows_low_priority_node_hours` (fixed), `scaled_node_hours` (usage), `windows_scaled_node_hours` (usage), `os_disks` (fixed), `scaled_os_disks` (usage), `data_disk_0` (fixed), `scaled_data_disk_0` (usage), `data_disk_1` (fixed), `scaled_data_disk_1` (usage) |
 | `azurerm_bot_channels_registration` |  |
 | `azurerm_bot_service_azure_bot` |  |
 | `azurerm_bot_web_app` |  |
@@ -1759,7 +1759,7 @@ Free types (no charge of their own):
 | `azurerm_dashboard_grafana` |  |
 | `azurerm_data_factory` | `activity_runs` (usage), `data_movement` (usage), `pipeline_activities` (usage) |
 | `azurerm_data_factory_integration_runtime_azure` | `data_flow_vcores` (usage) |
-| `azurerm_data_factory_integration_runtime_azure_ssis` | `node_hours` (usage) |
+| `azurerm_data_factory_integration_runtime_azure_ssis` | `node_hours` (usage), `catalog_database` (fixed) |
 | `azurerm_data_protection_backup_instance_blob_storage` | `protected_instance` (usage), `writes` (usage) |
 | `azurerm_data_protection_backup_instance_cosmosdb_account` | `protected_instance` (usage) |
 | `azurerm_data_protection_backup_instance_data_lake_storage` | `protected_instance` (usage), `writes` (usage) |
@@ -1841,7 +1841,7 @@ Free types (no charge of their own):
 | `azurerm_logic_app_workflow` | `built_in_actions` (usage), `standard_connector_calls` (usage), `enterprise_connector_calls` (usage), `run_history` (usage) |
 | `azurerm_machine_learning_compute_cluster` | `node_hours` (usage), `low_priority_node_hours` (usage) |
 | `azurerm_machine_learning_compute_instance` | `vm_hours` (usage), `os_disk` (fixed) |
-| `azurerm_machine_learning_registry` | `registry_days` (fixed), `stored_data` (usage) |
+| `azurerm_machine_learning_registry` | `registry_days` (fixed), `stored_data` (usage), `premium_stored_data` (usage) |
 | `azurerm_managed_devops_pool` | `linux_agent_hours` (usage), `windows_agent_hours` (usage) |
 | `azurerm_managed_disk` | `disk_months` (fixed), `operations` (usage), `v2_capacity` (fixed), `v2_iops` (fixed), `v2_throughput` (fixed), `ultra_capacity` (fixed), `ultra_iops` (fixed), `ultra_throughput` (fixed), `bursting` (fixed) |
 | `azurerm_managed_lustre_file_system` | `capacity` (fixed) |
@@ -1908,7 +1908,7 @@ Free types (no charge of their own):
 | `azurerm_redhat_openshift_cluster` | `main_vm_hours` (fixed), `worker_vm_hours` (fixed), `main_disks` (fixed), `worker_disks` (fixed) |
 | `azurerm_redis_cache` | `cache_hours` (fixed), `extra_replica_hours` (fixed) |
 | `azurerm_relay_hybrid_connection` | `listeners` (usage), `data` (usage) |
-| `azurerm_relay_namespace` |  |
+| `azurerm_relay_namespace` | `wcf_relay_hours` (usage), `wcf_relay_messages` (usage) |
 | `azurerm_resource_deployment_script_azure_cli` | `vcpu_hours` (usage), `memory_hours` (usage) |
 | `azurerm_resource_deployment_script_azure_power_shell` | `vcpu_hours` (usage), `memory_hours` (usage) |
 | `azurerm_route_server` |  |

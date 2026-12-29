@@ -1160,3 +1160,37 @@
     azurerm_orchestrated_virtual_machine_scale_set.w: {sku_name: Standard_D2s_v3, instances: 2, priority: Spot, os_profile: [{windows_configuration: [{}]}], os_disk: [{storage_account_type: StandardSSD_LRS, disk_size_gb: 127}], data_disk: [{storage_account_type: Premium_LRS, disk_size_gb: 100}]}
     azurerm_orchestrated_virtual_machine_scale_set.e: {}
   expect: {total: '643.06'}
+- id: wcf-relays
+  source: https://azure.microsoft.com/en-us/pricing/details/service-bus/
+  read: '2026-12-29'
+  says: "Two WCF relays open all month at 0.10 dollars for 100 hours, and a million messages at 0.01 for 10,000. By hand from the price list."
+  stack:
+    azurerm_relay_namespace.n: {}
+  usage:
+    azurerm_relay_namespace.n: {relay_hours_per_month: 1460, messages_per_month: 1000000}
+  expect: {total: '2.46'}
+- id: ssis-with-its-catalog
+  source: https://azure.microsoft.com/en-us/pricing/details/data-factory/ssis/
+  read: '2026-12-29'
+  says: "100 hours of a D4 v3 node with its licence at 0.969 dollars and an S1 database for the catalog at 0.9677 a day. By hand from the price list."
+  stack:
+    azurerm_data_factory_integration_runtime_azure_ssis.s: {node_size: Standard_D4_v3, number_of_nodes: 1, catalog_info: [{pricing_tier: S1}]}
+  usage:
+    azurerm_data_factory_integration_runtime_azure_ssis.s: {running_hours_per_month: 100}
+  expect: {total: '126.33'}
+- id: batch-nodes-with-data-disks
+  source: https://learn.microsoft.com/en-us/azure/batch/plan-to-manage-costs
+  read: '2026-12-29'
+  says: "Two Linux nodes D2s v3 at 0.096 dollars an hour, each with a P4 system disk at 5.28, a P10 data disk at 19.71 and an S6 one at 3.008. By hand from the price list."
+  stack:
+    azurerm_batch_pool.d: {vm_size: Standard_D2s_v3, node_agent_sku_id: batch.node.ubuntu 22.04, fixed_scale: [{target_dedicated_nodes: 2}], data_disks: [{disk_size_gb: 100, storage_account_type: Premium_LRS}, {disk_size_gb: 64}]}
+  expect: {total: '196.16'}
+- id: machine-learning-registry-on-premium-storage
+  source: https://azure.microsoft.com/en-us/pricing/details/storage/blobs/
+  read: '2026-12-29'
+  says: "A Premium container registry at 1.6666 dollars a day and 100 GB of premium block blobs at 0.15. By hand from the price list."
+  stack:
+    azurerm_machine_learning_registry.p: {system_created_storage_account_type: Premium_LRS}
+  usage:
+    azurerm_machine_learning_registry.p: {stored_bytes: 107374182400}
+  expect: {total: '65.69'}
