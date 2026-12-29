@@ -12,6 +12,7 @@ SCAN = ROOT / ".githooks" / "scan-secrets"
 FAKE = """#!/bin/sh
 [ "$1" = version ] && { echo 8.30.1; exit 0; }
 echo "$@" >> "$ASKED"
+echo "$SAYS"
 exit "$FOUND"
 """
 
@@ -23,7 +24,7 @@ def scan(tmp_path: pathlib.Path, *args: str, found: int = 0, **env: str):
     if found >= 0:
         (tools / "gitleaks").write_text(FAKE)
         (tools / "gitleaks").chmod(0o755)
-    for name in ("git", "awk", "cat"):
+    for name in ("git", "awk", "cat", "grep"):
         path = subprocess.run(["which", name], capture_output=True, text=True, check=True).stdout
         (tools / name).symlink_to(path.strip())
     asked = tmp_path / "asked"
@@ -31,7 +32,13 @@ def scan(tmp_path: pathlib.Path, *args: str, found: int = 0, **env: str):
     run = subprocess.run(
         ["/bin/sh", str(SCAN), *args],
         cwd=ROOT,
-        env={"PATH": str(tools), "HOME": str(tmp_path), "ASKED": str(asked), "FOUND": str(found)}
+        env={
+            "PATH": str(tools),
+            "HOME": str(tmp_path),
+            "ASKED": str(asked),
+            "FOUND": str(found),
+            "SAYS": "",
+        }
         | env,
         capture_output=True,
         text=True,
@@ -73,12 +80,19 @@ def test_a_push_scans_every_ref_and_no_deletion(tmp_path: pathlib.Path) -> None:
     refs = f"refs/heads/a aaa refs/heads/a bbb\n(delete) {'0' * 40} refs/heads/b ccc\nx ddd x eee"
     run, asked = scan(tmp_path, "pushed", SCAN_REFS=refs)
     assert run.returncode == 0
-    assert "--log-opts=aaa ddd  --not --remotes" in asked
+    assert "--log-opts=aaa ddd --not --remotes" in asked
 
 
 def test_deleting_a_branch_scans_nothing(tmp_path: pathlib.Path) -> None:
     run, asked = scan(tmp_path, "pushed", found=1, SCAN_REFS=f"(delete) {'0' * 40} b ccc")
     assert (run.returncode, asked) == (0, "")
+
+
+def test_a_scan_that_read_nothing_is_no_pass(tmp_path: pathlib.Path) -> None:
+    said = '6:19AM ERR error="stderr is not empty"'
+    run, _ = scan(tmp_path, "pushed", SCAN_REFS="a aaa a bbb", SAYS=said)
+    assert run.returncode == 1
+    assert "could not read" in run.stderr
 
 
 @pytest.mark.parametrize("what", ["staged", "pushed"])
