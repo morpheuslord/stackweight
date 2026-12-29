@@ -30,6 +30,7 @@ class Permission(StrEnum):
     BENCHMARKS_IMPORT = "benchmarks.import"
     HISTORY_WRITE = "history.write"
     SCAN_SUBMIT = "scan.submit"
+    SECURITY_SCAN = "security.scan"
     INSTANCE_PRICING_REFRESH = "instance.pricing.refresh"
     INSTANCE_SETTINGS_UPDATE = "instance.settings.update"
     INSTANCE_ORGS_CREATE = "instance.orgs.create"
@@ -73,3 +74,6 @@ class AgentKeyScope(StrEnum):
     PROJECT_SETTINGS = "project.settings"
     """Change a project's name, settings, deployments and live mark. Only a personal key can have
     it, when its person allowed that at the sign-in; their role is checked on every call."""
+    SECURITY_SCAN = "security.scan"
+    """Take the project's cloud scans and answer them, for the security scanner. It reads nothing
+    else of the project and changes nothing else."""

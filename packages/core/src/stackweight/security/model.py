@@ -11,8 +11,10 @@ differs from the code.
 
 from __future__ import annotations
 
+import gzip
+import json
 from datetime import datetime
-from typing import Annotated, Final, Literal
+from typing import Annotated, Final, Literal, Self
 
 from pydantic import BaseModel, ConfigDict, StringConstraints
 
@@ -24,6 +26,7 @@ __all__ = [
     "SEVERITIES",
     "Action",
     "Difference",
+    "DriftOrigin",
     "Gate",
     "LiveAccount",
     "LiveApplied",
@@ -39,25 +42,24 @@ __all__ = [
     "MapPath",
     "MapStep",
     "NotInCode",
-    "Origin",
-    "Problem",
+    "RiskSeverity",
     "Running",
     "SecurityCounts",
     "SecurityMap",
-    "Severity",
+    "SecurityProblem",
     "Verdict",
 ]
 
 LIVE_FORMAT: Final = 1
 """The version of :class:`LiveCloud`. A newer one is refused by an older reader."""
 
-type Severity = Literal["critical", "high", "medium", "low", "info"]
-SEVERITIES: Final[tuple[Severity, ...]] = ("critical", "high", "medium", "low", "info")
+type RiskSeverity = Literal["critical", "high", "medium", "low", "info"]
+SEVERITIES: Final[tuple[RiskSeverity, ...]] = ("critical", "high", "medium", "low", "info")
 
 type Verdict = Literal["holds", "refuted", "unsettled", "unchecked"]
 """Whether what another tool says holds against the facts."""
 
-type Origin = Literal["by_hand", "not_applied", "both"]
+type DriftOrigin = Literal["by_hand", "not_applied", "both"]
 """Who a difference comes from: the running cloud changed, the code did, or both."""
 
 type Action = Literal["now", "soon", "look", "fine"]
@@ -189,7 +191,7 @@ class LiveResource(_Model):
 class LiveFinding(_Model):
     """Something a scanner found, in its own words. What it quotes as evidence is left out."""
 
-    severity: Severity
+    severity: RiskSeverity
     title: _Text
     advice: _Text | None = None
     tool: _Name
@@ -280,6 +282,17 @@ class LiveCloud(_Model):
     addresses: dict[_Id, _Id] = {}
     applied: dict[_Id, LiveApplied] | None = None
 
+    def packed(self) -> bytes:
+        """Return it as compressed JSON, for sending and keeping, without its defaults."""
+        held = {"format": self.format, **self.model_dump(mode="json", exclude_defaults=True)}
+        raw = json.dumps(held, separators=(",", ":")).encode("utf-8", "surrogatepass")
+        return gzip.compress(raw, 6, mtime=0)
+
+    @classmethod
+    def unpacked(cls, packed: bytes) -> Self:
+        """Return what :meth:`packed` made."""
+        return cls.model_validate_json(gzip.decompress(packed))
+
 
 # -- the map ------------------------------------------------------------------------------------
 
@@ -345,7 +358,7 @@ class Running(_Model):
     disputed: str | None = None
     code_level: ReachLevel | None = None
     lets_in: list[AccessOrigin] = []
-    findings: dict[Severity, int] = {}
+    findings: dict[RiskSeverity, int] = {}
     differs: bool = False
     on_path: bool = False
 
@@ -375,7 +388,7 @@ class Difference(_Model):
     """
 
     kind: Literal["exposed", "opened", "closed", "missing", "not_in_code", "changed"]
-    severity: Severity
+    severity: RiskSeverity
     address: str | None = None
     id: str | None = None
     name: str | None = None
@@ -386,7 +399,7 @@ class Difference(_Model):
     affects: list[str] = []
     ports: str | None = None
     source: str | None = None
-    origin: Origin | None = None
+    origin: DriftOrigin | None = None
 
 
 class MapFinding(_Model):
@@ -398,7 +411,7 @@ class MapFinding(_Model):
         why: Why it was refuted or is not settled.
     """
 
-    severity: Severity
+    severity: RiskSeverity
     title: str
     advice: str | None = None
     tool: str
@@ -427,7 +440,7 @@ class MapPath(_Model):
 
     id: str
     score: float
-    severity: Severity
+    severity: RiskSeverity
     target: str
     steps: list[MapStep]
     verdict: Verdict = "unchecked"
@@ -451,7 +464,7 @@ class NotInCode(_Model):
     beside: list[str] = []
 
 
-class Problem(_Model):
+class SecurityProblem(_Model):
     """Everything that comes from one cause, as one thing to look at.
 
     Attributes:
@@ -478,7 +491,7 @@ class Problem(_Model):
     missing: list[str] = []
     why: list[str] = []
     fix: str | None = None
-    origin: Origin | None = None
+    origin: DriftOrigin | None = None
     resources: list[str] = []
     names: list[str] = []
     differences: list[int] = []
@@ -507,7 +520,7 @@ class SecurityCounts(_Model):
     elsewhere: int = 0
     refuted: int = 0
     expected: int = 0
-    findings: dict[Severity, int] = {}
+    findings: dict[RiskSeverity, int] = {}
     problems: dict[Action, int] = {}
 
 
@@ -518,7 +531,7 @@ class SecurityMap(_Model):
     tool: str
     accounts: list[LiveAccount] = []
     counts: SecurityCounts = SecurityCounts()
-    problems: list[Problem] = []
+    problems: list[SecurityProblem] = []
     resources: list[Running] = []
     differences: list[Difference] = []
     findings: list[MapFinding] = []

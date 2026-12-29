@@ -32,7 +32,7 @@ from stackweight.security.model import (
     LivePath,
     LiveResource,
     LiveStep,
-    Severity,
+    RiskSeverity,
 )
 from stackweight.security.networks import Networks
 
@@ -50,7 +50,7 @@ INTERNET: Final = "internet"
 _INVENTORY: Final = ("inventory-map.json", "findings.json")
 _BY_PROVIDER: Final = tuple(f"inventory-{p}.json" for p in ("aws", "azure", "gcp"))
 _FINDINGS: Final = ("findings.json", "raw-findings.json", "paths-findings.json")
-_SEVERITY: Final[Mapping[str, Severity]] = {
+_SEVERITY: Final[Mapping[str, RiskSeverity]] = {
     "CRITICAL": "critical",
     "HIGH": "high",
     "MEDIUM": "medium",

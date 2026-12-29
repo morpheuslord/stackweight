@@ -64,7 +64,10 @@ class RequestContextMiddleware:
                 )
 
 
-_STREAMED_BODIES = re.compile(r"^/api/v1/(projects/[^/]+/scans/(upload|agent)|pricing/import)$")
+_STREAMED_BODIES = re.compile(
+    r"^/api/v1/(projects/[^/]+/(scans/(upload|agent)|live-cloud)|pricing/import"
+    r"|scanner/scans/[^/]+/result)$"
+)
 """Endpoints that stream their bodies and enforce their own, larger limits."""
 
 

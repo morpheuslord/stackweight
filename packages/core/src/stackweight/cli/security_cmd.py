@@ -3,8 +3,8 @@
 An optional step after a deployment. Every other command works from the code alone, without access
 to an account; this one shows what cloudg read from it.
 
-Exit codes: 0 on success, 1 when something cannot be read, written, or when ``--fail-on``
-finds something, 2 for a usage error.
+Exit codes: 0 on success, 1 when something cannot be read, sent or written, or when
+``--fail-on`` finds something, 2 for a usage error, 3 when the server refuses or is not there.
 """
 
 from __future__ import annotations
@@ -28,7 +28,8 @@ from stackweight.cli.parse_cmd import (
     Workspace,
     parse_options,
 )
-from stackweight.cli.security_run import CLOUDG_INSTALL, run_cloudg, scope_of
+from stackweight.cli.repo_basics import answering
+from stackweight.cli.repo_common import connect, opened
 from stackweight.cli.security_table import render_security, summary_line
 from stackweight.cli.stack_inputs import (
     EXIT_ERROR,
@@ -41,6 +42,7 @@ from stackweight.cli.stack_inputs import (
 from stackweight.errors import StackweightError
 from stackweight.graph.build import build_graph
 from stackweight.models.parsed_stack import ParsedStack
+from stackweight.repo.remote import Remote
 from stackweight.security import (
     LiveCloud,
     SecurityMap,
@@ -50,6 +52,7 @@ from stackweight.security import (
     with_state,
 )
 from stackweight.security.model import ACTIONS
+from stackweight.security.running import CLOUDG_INSTALL, run_cloudg, scope_of
 
 __all__ = ["security_cmd"]
 
@@ -133,10 +136,18 @@ def security_cmd(
         typer.Option(
             "--save",
             help="Also write what the map needs of the running cloud to this file. It holds no "
-            "secrets.",
+            "secrets and is what --push sends.",
             dir_okay=False,
         ),
     ] = None,
+    push: Annotated[
+        bool,
+        typer.Option(
+            "--push",
+            help="Also send it to the project on the server, which keeps it in place of the one "
+            "before. The security map has to be on for the project.",
+        ),
+    ] = False,
     fail_on: Annotated[
         FailOn,
         typer.Option(
@@ -186,6 +197,7 @@ def security_cmd(
     if not run and (account or regions is not None):
         typer.echo("error: --regions and the accounts are for --run", err=True)
         raise typer.Exit(code=EXIT_USAGE)
+    remote = _server(path) if push else None  # before the long part, in case there is none
     options = parse_options(var_file, var, workspace, extra_var, cluster, env)
     flags_given = bool(var_file or var or extra_var or cluster or env) or workspace != "default"
     try:
@@ -207,6 +219,10 @@ def security_cmd(
         else render_security(found, everything=everything)
     )
     write_output(text, out, summary_line(found))
+    if remote is not None:
+        with answering():
+            remote.set_live_cloud(live)
+        typer.echo(f"Sent to {remote.config.base_url}.", err=True)
     if fail_on is not FailOn.NEVER and _worst(found, fail_on):
         raise typer.Exit(code=EXIT_ERROR)
 
@@ -255,6 +271,12 @@ def _saved(path: Path) -> LiveCloud | None:
         where = ".".join(str(p) for p in exc.errors(include_url=False)[0]["loc"])
         msg = f"{path} is not what --save writes: {where} is wrong"
         raise InputFailure(msg) from None
+
+
+def _server(path: Path) -> Remote | None:
+    """Return the server of the project that the code belongs to, or say what is missing."""
+    with answering():
+        return connect(opened(path if path.is_dir() else path.parent).project)
 
 
 def _worst(found: SecurityMap, limit: FailOn) -> bool:

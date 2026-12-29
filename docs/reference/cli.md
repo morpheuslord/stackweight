@@ -232,7 +232,7 @@ Exit code 0 on success; 1 when the stack cannot be used, the output cannot be wr
 ## `stackweight security`
 
 ```text
-stackweight security [PATH] (--cloud FOLDER | --run) [--regions LIST] [--profile NAME] [--subscription ID] [--project-id ID] [--state FILE] [--save FILE] [--all] [--format table|json] [--out FILE] [--fail-on now|soon|look|never] [--catalog DIRECTORY] [--env NAME] [--var-file F]... [--var KEY=VALUE]... [--workspace W] [--extra-var KEY=VALUE]... [--cluster [ROOT:]KEY=VALUE,...]...
+stackweight security [PATH] (--cloud FOLDER | --run) [--regions LIST] [--profile NAME] [--subscription ID] [--project-id ID] [--state FILE] [--save FILE] [--push] [--all] [--format table|json] [--out FILE] [--fail-on now|soon|look|never] [--catalog DIRECTORY] [--env NAME] [--var-file F]... [--var KEY=VALUE]... [--workspace W] [--extra-var KEY=VALUE]... [--cluster [ROOT:]KEY=VALUE,...]...
 ```
 
 Shows what runs in the cloud over the code: what the internet reaches, and what differs. This is an
@@ -249,6 +249,7 @@ optional step after a deployment, and the only command that needs access to an a
 | `--profile NAME`, `--subscription ID`, `--project-id ID` | no | With `--run`: the AWS profile, Azure subscription or Google Cloud project |
 | `--state FILE` | no | Terraform state, as `terraform state pull` prints it. It says which running resource is which, and what was applied. Only identifiers, the settings that the map compares, firewall rules and policy names are read from it |
 | `--save FILE` | no | Also write what the map needs of the running cloud to this file, without secrets |
+| `--push` | no | Also send that to the project on the server, which keeps it in place of the one before. The security map has to be on for the project |
 | `--format FORMAT` | no | `table` (the default) or `json` |
 | `--out FILE` | no | Write to this file instead of standard output |
 | `--all` | no | Also list every difference, way and finding that the problems sum up |
@@ -257,7 +258,8 @@ optional step after a deployment, and the only command that needs access to an a
 | `--env`, `--var-file`, `--var`, `--workspace`, `--extra-var`, `--cluster` | no | As for `stackweight parse` |
 
 Exit code 0 on success; 1 when cloudg fails, something cannot be read or written, or `--fail-on`
-finds something; 2 for a usage error, such as neither `--cloud` nor `--run`.
+finds something; 2 for a usage error, such as neither `--cloud` nor `--run`, or `--push` outside a project; 3 when the
+server refuses or cannot be reached.
 
 ## `stackweight prices fetch`
 

@@ -31,10 +31,10 @@ from stackweight.security.model import (
     MapPath,
     MapStep,
     NotInCode,
+    RiskSeverity,
     Running,
     SecurityCounts,
     SecurityMap,
-    Severity,
 )
 from stackweight.security.ports import Ports
 
@@ -76,7 +76,7 @@ def security_map(graph: StackGraph, live: LiveCloud) -> SecurityMap:
     kept = [f for f in live.findings if claims.finding(f)[0] != "refuted"]
     ways = _paths(live, matches, claims)
     on_path = {s.address for p in ways if p.verdict != "refuted" for s in p.steps}
-    counted: dict[str, Counter[Severity]] = {}
+    counted: dict[str, Counter[RiskSeverity]] = {}
     for finding in kept:
         if finding.resource is not None:
             counted.setdefault(finding.resource, Counter())[finding.severity] += 1
@@ -155,10 +155,10 @@ class _Internet:
 
 
 def _by_severity(
-    sides: Sides, resource: Resource, counted: Mapping[str, Counter[Severity]]
-) -> dict[Severity, int]:
+    sides: Sides, resource: Resource, counted: Mapping[str, Counter[RiskSeverity]]
+) -> dict[RiskSeverity, int]:
     live = sides.matches.live(resource.address)
-    found = counted.get(live.id, Counter()) if live is not None else Counter[Severity]()
+    found = counted.get(live.id, Counter()) if live is not None else Counter[RiskSeverity]()
     return {s: found[s] for s in SEVERITIES if found[s]}
 
 
@@ -325,9 +325,9 @@ def _findings(live: LiveCloud, matches: Matches, claims: Claims) -> list[MapFind
     ]
 
 
-def _severity(score: float) -> Severity:
+def _severity(score: float) -> RiskSeverity:
     """Return cloudg's word for a score."""
-    limits: tuple[tuple[float, Severity], ...] = ((9, "critical"), (7, "high"), (4, "medium"))
+    limits: tuple[tuple[float, RiskSeverity], ...] = ((9, "critical"), (7, "high"), (4, "medium"))
     return next((word for least, word in limits if score >= least), "low")
 
 

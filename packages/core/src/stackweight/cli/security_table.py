@@ -13,8 +13,8 @@ from stackweight.security.model import (
     Difference,
     MapFinding,
     MapPath,
-    Problem,
     SecurityMap,
+    SecurityProblem,
 )
 
 __all__ = ["render_security", "summary_line"]
@@ -75,7 +75,7 @@ def render_security(found: SecurityMap, *, everything: bool = False) -> str:
     return "\n".join(lines) + "\n"
 
 
-def _problems(rows: Sequence[Problem]) -> Iterator[str]:
+def _problems(rows: Sequence[SecurityProblem]) -> Iterator[str]:
     for action in ACTIONS:
         for n, row in enumerate(r for r in rows if r.action == action):
             if n == 0:

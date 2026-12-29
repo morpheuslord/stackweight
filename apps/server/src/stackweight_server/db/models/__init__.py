@@ -28,6 +28,7 @@ from stackweight_server.db.models.scan import (
     Scan,
     ScenarioRecord,
 )
+from stackweight_server.db.models.security import CloudReading, CloudScan
 
 __all__ = [
     "AgentKey",
@@ -40,6 +41,8 @@ __all__ = [
     "BenchmarkEntry",
     "Branch",
     "ChangeRecord",
+    "CloudReading",
+    "CloudScan",
     "DefinitionSet",
     "DefinitionSetVersion",
     "DeploymentSettings",

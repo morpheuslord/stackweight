@@ -3,15 +3,20 @@
 from __future__ import annotations
 
 import json
+import shutil
 import sys
+import uuid
 from pathlib import Path
 
+import httpx
 import pytest
 from support.running import SHOP, asset, write
 from typer.testing import CliRunner
 
 from stackweight.cli.app import app
-from stackweight.cli.security_run import Scope, command
+from stackweight.repo.remote import Remote
+from stackweight.security import LiveCloud, read_cloudg
+from stackweight.security.running import Scope, command
 
 STACK, CHANGED = str(SHOP), str(SHOP / "changed")
 
@@ -67,6 +72,35 @@ def test_what_is_saved_gives_the_same_map(tmp_path: Path) -> None:
     text = saved.read_text()
     assert "kept-in-the-state-only" not in text
     assert "DB_PASSWORD" not in text
+
+
+def test_push_sends_what_save_writes(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    folder = Path(shutil.copytree(SHOP, tmp_path / "shop"))
+    text = run(str(folder), "--cloud", CHANGED, "--push", code=2)
+    assert "there is no Stackweight project" in text
+    (folder / ".stackweight").mkdir()
+    (folder / ".stackweight" / "project").write_text(
+        f'name = "shop"\nserver = "https://sw.example.com"\nproject = "{uuid.uuid4()}"\n',
+        encoding="utf-8",
+    )
+    monkeypatch.setenv("STACKWEIGHT_AGENT_KEY", "swa_" + "k" * 43)
+    sent: list[httpx.Request] = []
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        sent.append(request)
+        return httpx.Response(status, json={"code": "security_map_off", "detail": "It is off."})
+
+    transport = httpx.MockTransport(answer)
+    of = Remote.of
+    monkeypatch.setattr(Remote, "of", lambda project, key: of(project, key, transport=transport))
+    status = 200
+    text = run(str(folder), "--cloud", CHANGED, "--push")
+    assert "4 to fix now" in text
+    assert "Sent to https://sw.example.com." in text
+    assert (sent[0].method, sent[0].url.path.rsplit("/", 1)[1]) == ("PUT", "live-cloud")
+    assert LiveCloud.unpacked(sent[0].content) == read_cloudg(SHOP / "changed")
+    status = 409
+    assert "It is off." in run(str(folder), "--cloud", CHANGED, "--push", code=3)
 
 
 def test_without_a_cloud_it_says_that_the_step_is_optional() -> None:
