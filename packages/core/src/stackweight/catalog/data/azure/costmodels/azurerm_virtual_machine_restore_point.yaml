@@ -1,0 +1,19 @@
+# azurerm_virtual_machine_restore_point: snapshots of the machine's disks. The first of a collection is
+# a full copy, the next ones hold the changes. Without a figure for the stored data it is not priced.
+type: azurerm_virtual_machine_restore_point
+provider: azure
+references:
+  - https://azure.microsoft.com/en-us/pricing/details/managed-disks/
+  - https://learn.microsoft.com/en-us/azure/virtual-machines/virtual-machines-create-restore-points
+components:
+  - id: storage
+    unit: GB-month
+    unit_bytes: 1073741824
+    quantity: "usage.snapshot_stored_bytes / unit_bytes"
+    usage_keys: [snapshot_stored_bytes]
+    filters_checked: 2026-12-28
+    price:
+      service: Storage
+      filters:
+        productName: Standard HDD Managed Disks
+        meterName: LRS Snapshots

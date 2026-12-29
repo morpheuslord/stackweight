@@ -29,6 +29,8 @@ export type Provider =
   | "rediscloud"
   | "snowflake"
   | "databricks"
+  | "twingate"
+  | "tailscale"
   | "kubernetes"
   | "outside";
 
@@ -152,6 +154,7 @@ export type AccessMap = Schema<"AccessMap">;
 export type Reach = Schema<"Reach">;
 export type ReachLevel = Schema<"ReachLevel">;
 export type RolePermission = Schema<"RolePermission">;
+export type PrivateWay = Schema<"PrivateWay">;
 export type AccessFinding = Schema<"Finding">;
 /** Whether the stack's rules allow one step the load takes. */
 export type PathCheck = Schema<"PathCheck">;
@@ -159,6 +162,9 @@ export type PathCheck = Schema<"PathCheck">;
 /* ---------- Estimate (section 9) ---------- */
 
 export type PricingState = "priced" | "priced_with_assumptions" | "free" | "excluded" | "unpriced";
+
+/** A usage figure worked out from the stack and its load, with the range to expect. */
+export type UsageFigure = Schema<"UsageFigure">;
 
 export interface LineItem {
   address: string;
@@ -179,6 +185,8 @@ export interface LineItem {
   why: string | null;
   /** Plain name of an adjustment line, such as "AWS free allowance: CloudFront 1 TB data out". */
   label?: string | null;
+  /** Set when it rests on usage figures nobody gave: their values, and its cost at their ends. */
+  worked_out?: { low: number; high: number; figures: UsageFigure[] } | null;
   /** Set when the price tiers ran once on several items' summed quantity. */
   tier_pool?: { quantity: number; lines: number } | null;
 }
@@ -231,6 +239,11 @@ export interface Estimate {
   currency: string;
   total_monthly: number;
   range: { low: number; high: number };
+  /**
+   * The part of the total that rests on usage figures nobody gave, worked out from the stack, with
+   * its lowest and highest cost; null when there is none.
+   */
+  worked_out: { total: number; low: number; high: number } | null;
   /** The total in the organisation's own currency, at the rate it set; null for US dollars. */
   display: { code: string; total: number; rate: string; note: string } | null;
   totals_by_provider: Record<string, number>;
@@ -642,6 +655,8 @@ export interface Scenario {
     attributes: Record<string, Record<string, JSONValue>>;
     variables: Record<string, JSONValue>;
   };
+  /** Monthly usage figures by address and usage key; they win over worked-out ones. */
+  usage?: Record<string, Record<string, number>>;
   load_inputs: LoadInputs;
   pricing_adjustments: Record<string, JSONValue> | null;
 }
@@ -663,8 +678,11 @@ export interface Comparison {
 
 /* ---------- Unknowns (GET /scans/{scan_id}/unknowns) ---------- */
 
-export type UnknownGroupReason =
-  "variable_without_value" | "usage_not_provided" | "not_priced" | "assumption";
+/**
+ * Why a value is listed: a variable without a value, an attribute the code leaves open, a note
+ * from reading the code, or one that no price or limit reads.
+ */
+export type UnknownGroupReason = "variable" | "attribute" | "note" | "other";
 
 export interface UnknownItem {
   id: string;
@@ -672,7 +690,10 @@ export interface UnknownItem {
   address: string | null;
   attribute: string | null;
   variable: string | null;
-  depends_on_vars: string[];
+  /** The resources whose price or limit depends on it. */
+  readers: string[];
+  /** What it decides: a price, or only a limit or a count. */
+  read_by: "price" | "capacity" | null;
   title: string;
   detail: string;
   fill: { label: string; unit: string | null; kind: "number" | "text" | "count" } | null;

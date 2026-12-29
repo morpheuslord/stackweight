@@ -1,0 +1,13 @@
+# google_compute_future_reservation: from its start time the machines are billed like instances,
+# used or not.
+type: google_compute_future_reservation
+provider: gcp
+references:
+  - https://cloud.google.com/products/compute/pricing/general-purpose
+components: []
+gaps:
+  - id: reserved_machines
+    when: "true"
+    reason: >-
+      the machines are billed as a reservation from the start time on; model them as
+      google_compute_reservation, or add them under services in the load definitions

@@ -448,3 +448,45 @@
   dimension: cpu_ms_per_s
   usage_key: cpu_ms_per_s
   factor: 1
+- type: aws_location_place_index
+  dimension: requests_per_s
+  usage_key: requests_per_month
+  factor: SECONDS_PER_MONTH
+- type: aws_location_route_calculator
+  dimension: requests_per_s
+  usage_key: requests_per_month
+  factor: SECONDS_PER_MONTH
+- type: aws_bedrockagent_knowledge_base
+  dimension: requests_per_s
+  usage_key: requests_per_month
+  factor: SECONDS_PER_MONTH
+- type: aws_bedrockagentcore_gateway
+  dimension: requests_per_s
+  usage_key: requests_per_month
+  factor: SECONDS_PER_MONTH
+- type: aws_bedrockagentcore_policy_engine
+  dimension: requests_per_s
+  usage_key: requests_per_month
+  factor: SECONDS_PER_MONTH
+- type: aws_lambdaweb_function
+  dimension: requests_per_s
+  usage_key: requests_per_month
+  factor: SECONDS_PER_MONTH
+- type: aws_cloudfront_multitenant_distribution
+  dimension: object_get_per_s
+  usage_key: requests_per_month
+  factor: SECONDS_PER_MONTH
+# API requests through a distribution are requests too, cached or not.
+- type: aws_cloudfront_multitenant_distribution
+  dimension: api_request_per_s
+  usage_key: requests_per_month
+  factor: SECONDS_PER_MONTH
+- type: aws_cloudfront_multitenant_distribution
+  dimension: bytes_out_per_s
+  usage_key: bytes_out_per_month
+  factor: SECONDS_PER_MONTH
+# Bytes viewers send through a distribution (uploads, request bodies) go on to the origin.
+- type: aws_cloudfront_multitenant_distribution
+  dimension: bytes_in_per_s
+  usage_key: bytes_to_origin_per_month
+  factor: SECONDS_PER_MONTH

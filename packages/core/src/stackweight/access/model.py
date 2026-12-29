@@ -10,12 +10,15 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict
 
+from stackweight.private_access import AccessService
+
 __all__ = [
     "AccessMap",
     "AccessOrigin",
     "Finding",
     "OriginKind",
     "PathCheck",
+    "PrivateWay",
     "Reach",
     "ReachLevel",
     "RolePermission",
@@ -138,10 +141,35 @@ class PathCheck(_Model):
         return "no" if "no" in answers else "unknown" if "unknown" in answers else "yes"
 
 
+class PrivateWay(_Model):
+    """A way into the network that is not open to the internet.
+
+    Attributes:
+        service: The service that lets people in: ``twingate``, ``tailscale`` or ``cloudflare``.
+        address: The resource that says so, or what runs the service's program.
+        who: Groups, people or accounts that may use it, by name.
+        reaches: The address, name or range it leads to, as the code has it.
+        ports: The ports it leads to, or ``all``.
+        targets: Resources of the stack at that address or in that range.
+        runs_on: Machines and containers of the stack that run the service's program.
+        note: What the code leaves open, in plain words.
+    """
+
+    service: AccessService
+    address: str
+    who: list[str] = []
+    reaches: str | None = None
+    ports: str = "all"
+    targets: list[str] = []
+    runs_on: list[str] = []
+    note: str | None = None
+
+
 class AccessMap(_Model):
-    """The access map of a stack: reach by address, permissions and findings."""
+    """The access map of a stack: reach by address, private ways in, permissions and findings."""
 
     reach: list[Reach] = []
+    private: list[PrivateWay] = []
     permissions: list[RolePermission] = []
     findings: list[Finding] = []
 

@@ -7,7 +7,7 @@ import type { Schema } from "./api/paths";
 export type ProviderName = Schema<"ProviderName">;
 /** The providers whose prices the server downloads. */
 export type PricedProvider = Schema<"PricedProvider">;
-export type PlatformKind = "cloud" | "edge" | "hosting" | "data" | "cluster" | "outside";
+export type PlatformKind = "cloud" | "edge" | "hosting" | "data" | "access" | "cluster" | "outside";
 
 interface Platform {
   label: string;
@@ -30,6 +30,8 @@ export const PLATFORMS: Record<ProviderName, Platform> = {
   rediscloud: { label: "Redis Cloud", kind: "data", prefixes: ["rediscloud_"] },
   snowflake: { label: "Snowflake", kind: "data", prefixes: ["snowflake_"] },
   databricks: { label: "Databricks", kind: "data", prefixes: ["databricks_"] },
+  twingate: { label: "Twingate", kind: "access", prefixes: ["twingate_"] },
+  tailscale: { label: "Tailscale", kind: "access", prefixes: ["tailscale_"] },
   kubernetes: {
     label: "Kubernetes",
     kind: "cluster",
@@ -52,6 +54,8 @@ export const PRICED_PROVIDERS: PricedProvider[] = [
   "neon",
   "mongodbatlas",
   "upstash",
+  "twingate",
+  "tailscale",
 ];
 
 export function isPriced(provider: string | null | undefined): provider is PricedProvider {

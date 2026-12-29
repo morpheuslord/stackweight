@@ -12,6 +12,7 @@ components:
       service: Networking
       filters:
         description: Networking Cloud Armor Policy
+    filters_checked: 2026-12-29
   - id: rules
     unit: rule-month
     quantity: "double(size(attrs.rule))"
@@ -20,6 +21,7 @@ components:
       service: Networking
       filters:
         description: Networking Cloud Armor Rule
+    filters_checked: 2026-12-29
   - id: requests
     unit: request
     quantity: "usage.requests_per_month"
@@ -28,3 +30,4 @@ components:
       service: Networking
       filters:
         description: Networking Cloud Armor Requests
+    filters_checked: 2026-12-29

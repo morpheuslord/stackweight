@@ -77,6 +77,7 @@ function sameContent(saved: Scenario, input: ScenarioInput): boolean {
       s.toggles,
       s.added_resources,
       s.unknown_fills,
+      s.usage ?? {},
       s.load_inputs,
       s.pricing_adjustments,
     ]);

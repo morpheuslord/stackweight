@@ -219,7 +219,7 @@ current:
     - `cloudbilling.googleapis.com` for GCP, with an API key,
     - `raw.githubusercontent.com` and `www.cloudflare.com` for Cloudflare,
       `raw.githubusercontent.com` for Supabase and Neon, `vercel.com`, `netlify.com`,
-      `www.mongodb.com` and `upstash.com`: their pricing pages, a few dozen in all.
+      `www.mongodb.com`, `upstash.com`, `www.twingate.com` and `tailscale.com`: their pricing pages, a few dozen in all.
 
 AWS and Azure prices are downloaded for every region unless `PRICING_REGIONS` in `.env`
 narrows them. All regions take about half an hour for AWS and five minutes for Azure, and about 17 GB

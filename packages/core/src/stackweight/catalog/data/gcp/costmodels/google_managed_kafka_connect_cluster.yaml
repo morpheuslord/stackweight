@@ -11,3 +11,4 @@ components:
       service: Managed Service for Apache Kafka
       filters:
         description_prefix: Managed Kafka Connect Data Compute Units in
+    filters_checked: 2026-12-29

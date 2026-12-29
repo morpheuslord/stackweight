@@ -12,3 +12,4 @@ components:
       service: Vertex AI
       filters:
         description_prefix: "Vector Search Index Serving ${has(attrs.dedicated_resources) && size(attrs.dedicated_resources) > 0 ? attrs.dedicated_resources[0].machine_spec[0].machine_type : 'e2-standard-16'} in"
+    filters_checked: 2026-12-29

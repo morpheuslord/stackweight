@@ -1,0 +1,12 @@
+# azurerm_healthcare_medtech_service: messages it turns into FHIR observations.
+type: azurerm_healthcare_medtech_service
+provider: azure
+references:
+  - https://azure.microsoft.com/en-us/pricing/details/health-data-services/
+components: []
+gaps:
+  - id: price
+    when: "true"
+    reason: >-
+      the MedTech service bills the messages it reads and normalizes; add your monthly number with
+      the rate of the Azure Health Data Services page as an outside service

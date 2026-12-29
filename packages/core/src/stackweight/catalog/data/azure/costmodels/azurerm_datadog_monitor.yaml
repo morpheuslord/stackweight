@@ -1,0 +1,12 @@
+# azurerm_datadog_monitor: a service of Datadog, billed through the Azure marketplace by its plan.
+type: azurerm_datadog_monitor
+provider: azure
+references:
+  - https://azuremarketplace.microsoft.com/
+components: []
+gaps:
+  - id: price
+    when: "true"
+    reason: >-
+      Datadog sets the price and bills it through the Azure marketplace; add the price of your plan
+      as an outside service

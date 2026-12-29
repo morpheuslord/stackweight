@@ -1,0 +1,41 @@
+# GameLift starts EC2 instances for the group, of which the code names no other resource, and
+# asks a fee for each hour of an instance. Linux and the first instance type are assumed.
+type: aws_gamelift_game_server_group
+provider: aws
+references:
+  - https://aws.amazon.com/gamelift/pricing/fleetiq-pricing/
+  - https://docs.aws.amazon.com/gameliftservers/latest/developerguide/gamelift-intro-pricing.html
+components:
+  - id: fleetiq_hours
+    unit: hour
+    quantity: "month_hours * (has(usage.instance_count) ? usage.instance_count : attrs.min_size)"
+    optional_usage_keys: [instance_count]
+    when: "attrs.balancing_strategy == 'ON_DEMAND_ONLY'"
+    filters_checked: 2026-12-28
+    price:
+      service: AmazonGameLift
+      filters:
+        usagetype_name: "BoxUsage:${attrs.instance_definition[0].instance_type}"
+        operation: ConsumeLinuxFleetIQOnDemand
+  - id: instance_hours
+    unit: hour
+    quantity: "month_hours * (has(usage.instance_count) ? usage.instance_count : attrs.min_size)"
+    optional_usage_keys: [instance_count]
+    when: "attrs.balancing_strategy == 'ON_DEMAND_ONLY'"
+    filters_checked: 2026-12-28
+    price:
+      service: AmazonEC2
+      filters:
+        instanceType: "${attrs.instance_definition[0].instance_type}"
+        operatingSystem: Linux
+        tenancy: Shared
+        preInstalledSw: NA
+        capacitystatus: Used
+        operation: RunInstances
+gaps:
+  - id: spot_price
+    when: "attrs.balancing_strategy != 'ON_DEMAND_ONLY'"
+    reason: >-
+      the group runs on Spot Instances, and both their price and the fee on top follow
+      the Spot price of each hour, which is in no price list; add your average cost as
+      an outside service

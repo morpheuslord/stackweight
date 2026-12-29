@@ -1,0 +1,14 @@
+# azurerm_dashboard_grafana: an instance by the hour and each user active in the month. The
+# Essential tier is free of the first.
+type: azurerm_dashboard_grafana
+provider: azure
+references:
+  - https://azure.microsoft.com/en-us/pricing/details/managed-grafana/
+components: []
+gaps:
+  - id: price
+    when: "!(has(attrs.sku) && attrs.sku == 'Essential')"
+    reason: >-
+      a Standard workspace has an hourly price for its instance, twice with zone redundancy or size
+      X2, and a monthly one for each active user; add both from the Azure Managed Grafana page as an
+      outside service

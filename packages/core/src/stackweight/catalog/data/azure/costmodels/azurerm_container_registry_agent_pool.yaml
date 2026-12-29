@@ -1,0 +1,20 @@
+# azurerm_container_registry_agent_pool: the vCPUs of its machines for as long as they are allocated, busy
+# or not, at the rate of registry tasks. A pool scaled to 0 costs nothing.
+type: azurerm_container_registry_agent_pool
+provider: azure
+references:
+  - https://azure.microsoft.com/en-us/pricing/details/container-registry/
+  - https://learn.microsoft.com/en-us/azure/container-registry/tasks-agent-pools
+components:
+  - id: vcpu_seconds
+    unit: vCPU-second
+    quantity: "month_hours * 3600.0 * (has(attrs.instance_count) ? attrs.instance_count : 1.0) * tables.vcpus[has(attrs.tier) ? attrs.tier : 'S1']"
+    filters_checked: 2026-12-28
+    price:
+      service: Container Registry
+      filters:
+        productName: Container Registry
+        skuName: Premium
+        meterName: Task vCPU Duration
+tables:
+  vcpus: {S1: 2, S2: 4, S3: 8, I6: 64}

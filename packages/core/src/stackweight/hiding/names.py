@@ -17,7 +17,7 @@ _WORD: Final = re.compile(r"[A-Z]+(?![a-z])|[A-Z]?[a-z]+|[0-9]+")
 _PART: Final = re.compile(
     r"passw|passphrase|passcode|secret|credential|api_?key|connection_?str|conn_?str"
     r"|(?:private|secret|access|auth|shared|signing|encryption|master|license|account|client"
-    r"|session|webhook|instrumentation|ingestion|integration|service|ssh)_?keys?(?:_|$)"
+    r"|session|webhook|instrumentation|ingestion|integration|service|ssh|tailnet|tailscale)_?keys?(?:_|$)"
     r"|(?:^|_)(?:tokens?|jwt|webhooks?|bearer)(?:_|$)|token$"
     r"|(?:^|_)(?:pass|pwd|passwd|creds?|salt|dsn|pin|otp|sas|pat)$"
 )

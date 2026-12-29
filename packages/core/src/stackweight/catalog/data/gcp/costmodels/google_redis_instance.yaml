@@ -15,6 +15,7 @@ components:
       service: Cloud Memorystore for Redis
       filters:
         description_prefix: "Redis Capacity ${attrs.tier == 'STANDARD_HA' ? 'Standard' : 'Basic'} M${attrs.memory_size_gb <= 4 ? '1' : (attrs.memory_size_gb <= 10 ? '2' : (attrs.memory_size_gb <= 35 ? '3' : (attrs.memory_size_gb <= 100 ? '4' : '5')))}"
+    filters_checked: 2026-12-29
   - id: node_capacity
     unit: GiB-hour
     quantity: "month_hours * attrs.memory_size_gb * (1 + (has(attrs.replica_count) ? attrs.replica_count : 2))"
@@ -23,3 +24,4 @@ components:
       service: Cloud Memorystore for Redis
       filters:
         description_prefix: "Redis Standard Node Capacity M${attrs.memory_size_gb <= 4 ? '1' : (attrs.memory_size_gb <= 10 ? '2' : (attrs.memory_size_gb <= 35 ? '3' : (attrs.memory_size_gb <= 100 ? '4' : '5')))}"
+    filters_checked: 2026-12-29

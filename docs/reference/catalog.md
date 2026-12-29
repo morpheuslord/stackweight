@@ -98,6 +98,7 @@ manual_usage_keys.yaml        usage figures entered by hand
     free.yaml                 types with no charge of their own
     edges.yaml                network relationships declared through attributes
     usage_map.yaml            load dimensions turned into usage figures
+    usage_assumptions.yaml    usage figures worked out from the stack when nobody gave them (optional)
     links.yaml                attributes a resource takes from another one (optional)
     tables.yaml               lookup tables shared by the provider's rules (optional)
     assumptions.yaml          assumed values for data sources (optional)
@@ -122,7 +123,7 @@ its provider:
 | `aws` | `aws_` | A price list |
 | `azure` | `azurerm_`, `azapi_` | A price list |
 | `gcp` | `google_` | A price list |
-| `cloudflare`, `vercel`, `netlify`, `supabase`, `neon`, `mongodbatlas`, `upstash` | The folder's name and `_` | [Published pages](#prices-from-a-page) |
+| `cloudflare`, `vercel`, `netlify`, `supabase`, `neon`, `mongodbatlas`, `upstash`, `twingate`, `tailscale` | The folder's name and `_` | [Published pages](#prices-from-a-page) |
 | `rediscloud`, `snowflake`, `databricks` | The folder's name and `_` | Nowhere a program can read. You give them in the [load definitions](../definitions.md#services) |
 | `kubernetes` | `kubernetes_`, `helm_`, `kubectl_` | The cluster's cloud, or what you say your own hardware costs |
 | `outside` | `outside_` | The load definitions |
@@ -212,7 +213,7 @@ components:
 | `quantity` | CEL giving the monthly quantity |
 | `usage_keys` | Usage figures the quantity reads. A component with any is a usage cost, otherwise a fixed cost |
 | `optional_usage_keys` | Usage figures the expressions may read with `has()`; a missing one does not leave the component unpriced |
-| `skip_without_usage` | Leave the component out when one of its `usage_keys` has no figure. For a feature most people do not use; the default shows the missing figure |
+| `skip_without_usage` | Leave the component out when one of its `usage_keys` has no figure. For a charge that no setting in the code causes; the default shows the missing figure. When nothing else shows for the resource, the figure is asked for after all |
 | `when` | CEL; the component is skipped when it is false |
 | `without_allowance` | CEL; where it is true, no free allowance covers the component |
 | `bundle` | For a price that covers several units of an account, such as Google Cloud's first five forwarding rules: `charged`, `covers` and the `beyond` filters of each unit after them |
@@ -233,6 +234,18 @@ gaps:
       definitions
 ```
 
+### Resources that cost nothing by themselves
+
+`no_charge` says why a resource is free while none of its components and gaps applies to it. The
+estimate then lists it as free, with this reason:
+
+```yaml
+no_charge: the first ten tunnels are included in the price of the gateway
+```
+
+A test prices each type with no setting and no usage figure, and fails when one shows neither a
+line nor such a reason.
+
 ### Lookup tables
 
 `tables` in a cost model (or hidden rule) map a value of the code to the name the price list uses
@@ -251,7 +264,7 @@ A catalog file never holds a price. `price` is a selector into a price snapshot:
 | `unit` | The provider's unit the price must be in; any when unset |
 | `term` | `on_demand` (default), `reserved` or `savings_plan` |
 | `tie_break` | Attribute names used in order when several prices match; the lowest value wins |
-| `region` | Where the provider files the price when it belongs to no region: `global`, `aws-other` (AWS prices outside its regions, such as hosted zones), `Global` or `Zone 1` (Azure) |
+| `region` | Where the provider files the price when it belongs to no region: `global`, `aws-other` (AWS prices outside its regions, such as hosted zones), `Global` or `Zone 1` (Azure). It may hold a template, as a filter does, for a place that the code gives: `"${attrs.location}"`, `"${tables.zones[attrs.peering_location]}"`, or `"${attrs.destination_region}"` for a copy in another region |
 
 Without `region`, the region comes from the resource. A price from another region is never used.
 
@@ -268,7 +281,7 @@ rest of the key:
 | `_isuffix` | ends with the value, ignoring letter case (`-kafka.m5.large` matches `APS3-Kafka.m5.large`) |
 | `_name` | is the value once the region code is taken off: `Endpoint-Hour` matches `EU-Endpoint-Hour`, not `EU-Secondary-Endpoint-Hour`. The safest choice for an AWS usage type |
 | `_contains` | holds the value |
-| `_not_contains` | is there and does not hold the value, used to leave out variants such as spot prices |
+| `_not_contains` | is there and does not hold the value, used to leave out variants such as spot prices; `Windows\|Cloud` leaves out both |
 
 A `*` at the start or the end of a value stands for any text there: `*-NatGateway-Hours`. Anywhere
 else it is an error.
@@ -339,6 +352,57 @@ A mapping whose dimension the load engine does not produce, such as `queries_per
 the usage key to manual input. A resource that data passes through as a `via` (a NAT
 gateway) also gets `bytes_processed_per_month` from those flows, unless a mapping already
 fills that key.
+
+### Figures nobody gave
+
+Some charges depend on a figure that no load brings and people seldom know: how many changes AWS
+Config records, how many bytes a flow log writes. `usage_assumptions.yaml` says how to work them
+out from the stack, so that the charge has a price with a range and a reason instead of a gap:
+
+```yaml
+- types: [aws_config_configuration_recorder]
+  usage_key: configuration_items_per_month
+  value: "stack.resources * 6.0"
+  range: [0.3, 3]
+  reason: "Assumed: each resource of the stack is recorded six times a month, for deployments and daily changes"
+  reference: https://docs.aws.amazon.com/config/latest/developerguide/config-concepts.html
+```
+
+| Field | Meaning |
+| --- | --- |
+| `types` | The resource types it fills the figure for |
+| `usage_key` | The figure; a charge of the type, or another rule, must read it |
+| `value` | The monthly figure, an expression |
+| `range` | The lowest and highest figure to expect, as multiples of the value |
+| `when` | Optional condition; the rule applies when it is true |
+| `reason` | Where the figure comes from, shown to people. Start it with "Assumed:" when a number in it is not the provider's |
+| `reference` | The page that says what is counted |
+
+Expressions read `attrs`, `region`, `month_hours`, `usage` (the figures of the same resource known
+so far) and `stack`:
+
+| Name | Value |
+| --- | --- |
+| `stack.resources` | Resources in the code of the same provider, instances counted |
+| `stack.types['aws_s3_bucket']` | How many of them have that type, 0 when none |
+| `stack.vcpus` | vCPUs of its virtual machines and node groups; two for a size with no published figure |
+| `stack.machines` | Its virtual machines, instances of scale sets and groups counted; nodes of Kubernetes clusters are not |
+| `stack.node_vcpus` | vCPUs of the nodes of its Kubernetes clusters |
+| `stack.requests_per_month` | Requests the load brings; not there without a load, so test it with `has()` |
+| `stack.bytes_out_per_month` | Bytes the load sends out of the stack; not there without a load |
+
+- A figure from the load, the load definitions or the usage file always wins.
+- Rules of a type are tried in the order of the file, and the first that gives a figure is used.
+- Rules run again until nothing new is found, so one may use the figure of another. Its low and
+  high end start from the other's low and high, so doubts add up. A rule that tests for a figure
+  with `has(usage.…)` waits until no other rule can still give it.
+- A rule that reads something the resource or the stack does not have gives nothing, and the
+  figure is asked for as before. So does a value below 0 or one that is no number.
+- What follows from the links between resources is worked out by Stackweight itself: logs go to
+  their log group or bucket, and stay there for its retention.
+
+A usage key with a rule needs no entry in `manual_usage_keys.yaml`, but one still helps: its
+description is what people see when they enter their own figure.
 
 ## Provider defaults
 

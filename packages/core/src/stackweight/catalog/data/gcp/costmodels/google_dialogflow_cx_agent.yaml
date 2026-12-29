@@ -1,0 +1,25 @@
+# google_dialogflow_cx_agent: text queries that the agent answers. Voice is billed by the second.
+type: google_dialogflow_cx_agent
+provider: gcp
+references:
+  - https://cloud.google.com/dialogflow/pricing
+components:
+  - id: queries
+    unit: request
+    quantity: "usage.requests_per_month"
+    usage_keys: [requests_per_month]
+    filters_checked: 2026-12-29
+    price:
+      service: Cloud Dialogflow API
+      filters:
+        description: "Text query operation for interacting with Dialogflow CX agents"
+  - id: voice
+    unit: second
+    quantity: "usage.audio_seconds_per_month"
+    usage_keys: [audio_seconds_per_month]
+    skip_without_usage: true
+    filters_checked: 2026-12-29
+    price:
+      service: Cloud Dialogflow API
+      filters:
+        description: "Audio interactions with Dialogflow CX agents"

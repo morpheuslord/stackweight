@@ -111,6 +111,10 @@ types:
     type: aws_s3tables_table_bucket
     name_from: [TableBucketName]
     attributes: {name: TableBucketName}
+    children:
+      - type: aws_s3tables_table_bucket_replication
+        when: ReplicationConfiguration.Rules
+        link: table_bucket_arn
   AWS::EFS::FileSystem:
     docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-efs-filesystem.html
     type: aws_efs_file_system

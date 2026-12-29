@@ -1,0 +1,56 @@
+# An index that is a resource of its own: capacity or requests, and the copy of the data it
+# keeps, at the rates of its table's class.
+type: aws_dynamodb_global_secondary_index
+provider: aws
+references:
+  - https://aws.amazon.com/dynamodb/pricing/on-demand/
+  - https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/dynamodb_global_secondary_index
+components:
+  - id: read_capacity
+    unit: RCU-hour
+    quantity: "month_hours * attrs.provisioned_throughput[0].read_capacity_units"
+    when: "has(attrs.provisioned_throughput)"
+    filters_checked: 2026-12-29
+    price:
+      service: AmazonDynamoDB
+      filters:
+        usagetype_name: "${has(attrs.table_class) && attrs.table_class == 'STANDARD_INFREQUENT_ACCESS' ? 'IA-ReadCapacityUnit-Hrs' : 'ReadCapacityUnit-Hrs'}"
+  - id: write_capacity
+    unit: WCU-hour
+    quantity: "month_hours * attrs.provisioned_throughput[0].write_capacity_units"
+    when: "has(attrs.provisioned_throughput)"
+    filters_checked: 2026-12-29
+    price:
+      service: AmazonDynamoDB
+      filters:
+        usagetype_name: "${has(attrs.table_class) && attrs.table_class == 'STANDARD_INFREQUENT_ACCESS' ? 'IA-WriteCapacityUnit-Hrs' : 'WriteCapacityUnit-Hrs'}"
+  - id: read_requests
+    unit: request
+    quantity: "usage.read_request_units_per_month"
+    usage_keys: [read_request_units_per_month]
+    when: "!has(attrs.provisioned_throughput)"
+    filters_checked: 2026-12-29
+    price:
+      service: AmazonDynamoDB
+      filters:
+        usagetype_name: "${has(attrs.table_class) && attrs.table_class == 'STANDARD_INFREQUENT_ACCESS' ? 'IA-ReadRequestUnits' : 'ReadRequestUnits'}"
+  - id: write_requests
+    unit: request
+    quantity: "usage.write_request_units_per_month"
+    usage_keys: [write_request_units_per_month]
+    when: "!has(attrs.provisioned_throughput)"
+    filters_checked: 2026-12-29
+    price:
+      service: AmazonDynamoDB
+      filters:
+        usagetype_name: "${has(attrs.table_class) && attrs.table_class == 'STANDARD_INFREQUENT_ACCESS' ? 'IA-WriteRequestUnits' : 'WriteRequestUnits'}"
+  - id: storage
+    unit: GB-month
+    unit_bytes: 1073741824
+    quantity: "usage.stored_bytes / unit_bytes"
+    usage_keys: [stored_bytes]
+    filters_checked: 2026-12-29
+    price:
+      service: AmazonDynamoDB
+      filters:
+        usagetype_name: "${has(attrs.table_class) && attrs.table_class == 'STANDARD_INFREQUENT_ACCESS' ? 'IA-TimedStorage-ByteHrs' : 'TimedStorage-ByteHrs'}"

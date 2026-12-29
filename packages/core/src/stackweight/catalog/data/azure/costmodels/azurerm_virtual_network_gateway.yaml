@@ -12,6 +12,7 @@ components:
     unit: hour
     quantity: "month_hours"
     when: "!(has(attrs.type) && attrs.type == 'ExpressRoute')"
+    filters_checked: 2026-12-29
     price:
       service: VPN Gateway
       filters:
@@ -20,18 +21,20 @@ components:
     unit: hour
     quantity: "month_hours"
     when: "has(attrs.type) && attrs.type == 'ExpressRoute'"
+    filters_checked: 2026-12-29
     price:
       service: ExpressRoute
       filters:
-        productName: ExpressRoute Gateway
-        meterName: "${attrs.sku} Gateway"
+        meterName: "${attrs.sku == 'HighPerformance' ? 'High Performance Gateway' : attrs.sku == 'UltraPerformance' ? 'Ultra High Performance Gateway' : attrs.sku == 'ErGwScale' ? 'ErGwScale Unit' : attrs.sku + ' Gateway'}"
   - id: extra_point_to_site
     unit: connection-hour
     quantity: "usage.connections_beyond_included * month_hours"
     usage_keys: [connections_beyond_included]
     skip_without_usage: true
+    when: "!(has(attrs.type) && attrs.type == 'ExpressRoute')"
+    filters_checked: 2026-12-29
     price:
       service: VPN Gateway
       filters:
-        skuName: "${attrs.sku}"
+        skuName: "${attrs.sku in ['VpnGw4AZ', 'VpnGw5AZ'] ? attrs.sku.replace('AZ', '') : attrs.sku}"
         meterName_contains: P2S Connection

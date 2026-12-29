@@ -1,0 +1,17 @@
+# azurerm_automation_watcher: the hours the watcher runs, all month. The first 744 hours a month of a
+# subscription are free, one watcher's worth.
+type: azurerm_automation_watcher
+provider: azure
+references:
+  - https://azure.microsoft.com/en-us/pricing/details/automation/
+components:
+  - id: watcher_hours
+    unit: hour
+    quantity: "month_hours"
+    filters_checked: 2026-12-28
+    price:
+      service: Automation
+      filters:
+        productName: Process Automation
+        skuName: Basic
+        meterName: Watcher

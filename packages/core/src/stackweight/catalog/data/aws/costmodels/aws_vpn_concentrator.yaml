@@ -1,0 +1,35 @@
+# The concentrator and its attachment to the transit gateway. Each VPN connection behind it is
+# billed on its own.
+type: aws_vpn_concentrator
+provider: aws
+references:
+  - https://aws.amazon.com/vpn/pricing/
+components:
+  - id: concentrator_hours
+    unit: hour
+    quantity: "month_hours"
+    filters_checked: 2026-12-29
+    price:
+      service: AmazonVPC
+      filters:
+        usagetype_name: "VPN-concentrator-Usage-Hours:${attrs.type}"
+  - id: attachment_hours
+    unit: hour
+    quantity: "month_hours"
+    filters_checked: 2026-12-29
+    price:
+      service: AmazonVPC
+      filters:
+        usagetype_name: TransitGateway-Hours
+        operation: TransitGatewayConcentratorVPN
+  - id: data
+    unit: GB
+    unit_bytes: 1073741824
+    quantity: "usage.bytes_processed_per_month / unit_bytes"
+    usage_keys: [bytes_processed_per_month]
+    filters_checked: 2026-12-29
+    price:
+      service: AmazonVPC
+      filters:
+        usagetype_name: TransitGateway-Bytes
+        operation: TransitGatewayConcentratorVPN

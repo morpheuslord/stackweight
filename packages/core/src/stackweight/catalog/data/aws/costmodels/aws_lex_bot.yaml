@@ -1,0 +1,11 @@
+type: aws_lex_bot
+provider: aws
+references:
+  - https://docs.aws.amazon.com/lex/latest/dg/what-is.html
+components: []
+gaps:
+  - id: retired
+    when: "true"
+    reason: >-
+      AWS ended Amazon Lex V1 on 15 September 2025; use aws_lexv2models_bot, which has a
+      price

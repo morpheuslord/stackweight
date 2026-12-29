@@ -1,0 +1,24 @@
+# Each request for the configuration, and each time a client gets a new one.
+type: aws_appconfig_deployment
+provider: aws
+references:
+  - https://aws.amazon.com/systems-manager/pricing/
+components:
+  - id: requests
+    unit: request
+    quantity: "usage.configuration_requests_per_month"
+    usage_keys: [configuration_requests_per_month]
+    filters_checked: 2026-12-29
+    price:
+      service: AWSSystemsManager
+      filters:
+        usagetype_name: AppConfig-Requests
+  - id: received
+    unit: configuration
+    quantity: "usage.configurations_received_per_month"
+    usage_keys: [configurations_received_per_month]
+    filters_checked: 2026-12-29
+    price:
+      service: AWSSystemsManager
+      filters:
+        usagetype_name: AppConfig-Deployments

@@ -1,0 +1,15 @@
+# google_transcoder_job: minutes of video, at the price of high definition.
+type: google_transcoder_job
+provider: gcp
+references:
+  - https://cloud.google.com/transcoder/pricing
+components:
+  - id: minutes
+    unit: minute
+    quantity: "usage.video_minutes_per_month"
+    usage_keys: [video_minutes_per_month]
+    filters_checked: 2026-12-29
+    price:
+      service: Transcoder API
+      filters:
+        description: "HD Video Transcode"

@@ -1,0 +1,13 @@
+# azurerm_eventgrid_partner_namespace: events that a partner publishes, once for each and each
+# delivery.
+type: azurerm_eventgrid_partner_namespace
+provider: azure
+references:
+  - https://azure.microsoft.com/en-us/pricing/details/event-grid/
+components: []
+gaps:
+  - id: price
+    when: "true"
+    reason: >-
+      events that come in through the namespace count as Event Grid operations; add your monthly
+      millions with the rate of the Event Grid page as an outside service

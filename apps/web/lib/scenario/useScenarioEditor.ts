@@ -12,6 +12,7 @@ import type {
   Sweep,
 } from "../api/types";
 import type { CalcProgress } from "../progress";
+import { mergeUsage } from "../review";
 import { useDebouncedValue } from "./debounce";
 
 export const EDIT_DEBOUNCE_MS = 250;
@@ -23,6 +24,7 @@ export function inputOf(s: Scenario): ScenarioInput {
     toggles: s.toggles,
     added_resources: s.added_resources,
     unknown_fills: s.unknown_fills,
+    usage: s.usage ?? {},
     load_inputs: s.load_inputs,
     pricing_adjustments: s.pricing_adjustments,
   };
@@ -49,6 +51,7 @@ export interface ScenarioEditor {
   fill: (fills: {
     attributes?: Record<string, Record<string, JSONValue>>;
     variables?: Record<string, JSONValue>;
+    usage?: Record<string, Record<string, number>>;
   }) => void;
   reset: () => void;
   /** Keeps the edits made so far when the scenario gets another name. */
@@ -167,6 +170,7 @@ export function useScenarioEditor(
           attributes: { ...i.unknown_fills.attributes, ...fills.attributes },
           variables: { ...i.unknown_fills.variables, ...fills.variables },
         },
+        usage: mergeUsage(i.usage, fills.usage),
       }));
     },
     reset: () => {

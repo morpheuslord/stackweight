@@ -20,7 +20,7 @@ describe("instance administration", () => {
     expect(within(gcp).getByText(/active snapshot stays in use/)).toBeInTheDocument();
     expect(screen.getByTestId("next-pull")).toHaveTextContent("0 2 * * *");
     const kept = screen.getByRole("table", { name: "Kept price snapshots, newest first" });
-    expect(within(kept).getAllByRole("row")).toHaveLength(13);
+    expect(within(kept).getAllByRole("row")).toHaveLength(15);
   });
 
   it("Pull now queues one provider and shows the pull in progress", async () => {
@@ -42,7 +42,17 @@ describe("instance administration", () => {
       within(table)
         .getAllByRole("rowheader")
         .map((h) => h.textContent),
-    ).toEqual(["Cloudflare", "Vercel", "Netlify", "Supabase", "Neon", "MongoDB Atlas", "Upstash"]);
+    ).toEqual([
+      "Cloudflare",
+      "Vercel",
+      "Netlify",
+      "Supabase",
+      "Neon",
+      "MongoDB Atlas",
+      "Upstash",
+      "Twingate",
+      "Tailscale",
+    ]);
     const upstash = within(table).getByRole("row", { name: /^Upstash/ });
     expect(within(upstash).getByText("1 not found on the page")).toBeInTheDocument();
     await userEvent.click(within(table).getByRole("button", { name: "Pull now: Neon prices" }));
@@ -56,7 +66,7 @@ describe("instance administration", () => {
     const form = screen.getByRole("form", { name: "Pull prices" });
     await userEvent.click(within(form).getByRole("checkbox", { name: "AWS" }));
     await userEvent.click(within(form).getByRole("button", { name: "Pull prices" }));
-    expect(await within(form).findByText(/Queued 9 jobs/)).toBeInTheDocument();
+    expect(await within(form).findByText(/Queued 11 jobs/)).toBeInTheDocument();
   });
 
   it("coverage lists services and regions, and a name opens the search", async () => {

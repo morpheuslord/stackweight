@@ -7,6 +7,7 @@ from support.fixture_prices import FixturePriceSource
 from stackweight.pricing.matcher import TierError, filters_match, select_price, tiered_cost
 from stackweight.pricing.selector import PriceSelector
 from stackweight.pricing.source import InstanceSpec, PricePoint, PriceQuery
+from stackweight.providers import region_code
 
 FIXTURES = Path(__file__).parent.parent / "fixtures" / "pricing"
 
@@ -464,3 +465,24 @@ def test_a_gp3a_volume_starts_at_the_standard_rate() -> None:
     picked = select_price(rows, PriceSelector(service="s", filters={"volumeApiName": "gp3a"}))
     assert picked is not None
     assert picked.tiers[0].sku == "first500"
+
+
+def test_not_contains_leaves_out_each_of_several_texts():
+    linux = {"productName_not_contains": "Windows|Cloud"}
+    assert filters_match({"productName": "Virtual Machines Dasv5 Series"}, linux)
+    assert not filters_match({"productName": "Virtual Machines Dasv5 Series Windows"}, linux)
+    assert not filters_match({"productName": "Dasv5 Series Cloud Services"}, linux)
+
+
+@pytest.mark.parametrize(
+    ("provider", "name", "filed"),
+    [
+        ("azure", "West Europe", "westeurope"),
+        ("azure", "Zone 1", "Zone 1"),
+        ("azure", "US Gov Zone 2", "US Gov Zone 2"),
+        ("gcp", "US-CENTRAL1", "us-central1"),
+        ("aws", "eu-west-1", "eu-west-1"),
+    ],
+)
+def test_a_region_is_written_as_its_prices_are_filed(provider: str, name: str, filed: str) -> None:
+    assert region_code(provider, name) == filed

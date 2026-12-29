@@ -1,0 +1,17 @@
+# google_storage_insights_dataset_config: datasets come with Storage Intelligence, which is billed
+# for each object it looks after, by the second. The tables it writes are BigQuery storage.
+type: google_storage_insights_dataset_config
+provider: gcp
+references:
+  - https://cloud.google.com/storage/pricing
+components:
+  - id: object_management
+    unit: object-second
+    quantity: "usage.monitored_objects * month_hours * 3600.0"
+    usage_keys: [monitored_objects]
+    filters_checked: 2026-12-28
+    price:
+      service: Cloud Storage
+      region: global
+      filters:
+        description: Storage Intelligence Standard Object Management Fee

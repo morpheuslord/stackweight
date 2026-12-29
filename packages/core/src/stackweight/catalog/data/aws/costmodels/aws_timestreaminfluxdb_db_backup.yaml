@@ -1,0 +1,17 @@
+# At the rate of InfluxDB 2.
+type: aws_timestreaminfluxdb_db_backup
+provider: aws
+references:
+  - https://aws.amazon.com/timestream/pricing/
+components:
+  - id: storage
+    unit: GB-month
+    unit_bytes: 1073741824
+    quantity: "usage.backup_stored_bytes / unit_bytes"
+    usage_keys: [backup_stored_bytes]
+    filters_checked: 2026-12-29
+    price:
+      service: AmazonTimestream
+      filters:
+        usagetype_name: InfluxDBBackup-Storage
+        operation: "Backup:001"

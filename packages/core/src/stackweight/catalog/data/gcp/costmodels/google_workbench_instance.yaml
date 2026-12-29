@@ -13,6 +13,7 @@ components:
       service: Compute Engine
       filters:
         description_prefix: "${tables.machine_family[attrs.gce_setup[0].machine_type.capture('^(custom|[a-z0-9]+-custom|f1-micro|g1-small|m4-ultramem-224|a3-mega|a3-ultra|[a-z0-9]+)')]} Core running in"
+    filters_checked: 2026-12-29
   - id: memory_hours
     unit: GiB-hour
     quantity: "month_hours * (attrs.gce_setup[0].machine_type.endsWith('-ext') ? tables.extended_above_gib[attrs.gce_setup[0].machine_type.capture('^(custom|[a-z0-9]+-custom|f1-micro|g1-small|m4-ultramem-224|a3-mega|a3-ultra|[a-z0-9]+)')] * double(spec.vcpu) : spec.memory_gib)"
@@ -21,6 +22,7 @@ components:
       service: Compute Engine
       filters:
         description_prefix: "${tables.machine_family[attrs.gce_setup[0].machine_type.capture('^(custom|[a-z0-9]+-custom|f1-micro|g1-small|m4-ultramem-224|a3-mega|a3-ultra|[a-z0-9]+)')]} Ram running in"
+    filters_checked: 2026-12-29
   - id: extended_memory_hours
     unit: GiB-hour
     quantity: "month_hours * (spec.memory_gib - tables.extended_above_gib[attrs.gce_setup[0].machine_type.capture('^(custom|[a-z0-9]+-custom|f1-micro|g1-small|m4-ultramem-224|a3-mega|a3-ultra|[a-z0-9]+)')] * double(spec.vcpu))"
@@ -45,6 +47,7 @@ components:
       service: Compute Engine
       filters:
         description_prefix: Memory Optimized Upgrade Premium for Memory-optimized Instance Core
+    filters_checked: 2026-12-29
   - id: large_memory_premium
     unit: GiB-hour
     quantity: "month_hours * spec.memory_gib"
@@ -53,6 +56,7 @@ components:
       service: Compute Engine
       filters:
         description_prefix: Memory Optimized Upgrade Premium for Memory-optimized Instance Ram
+    filters_checked: 2026-12-29
   - id: machine_gpu_hours
     unit: GPU-hour
     quantity: "month_hours * tables.bundled_gpus[attrs.gce_setup[0].machine_type]"
@@ -69,6 +73,7 @@ components:
       service: Compute Engine
       filters:
         description_prefix: "${attrs.gce_setup[0].machine_type.capture('^(custom|[a-z0-9]+-custom|f1-micro|g1-small|m4-ultramem-224|a3-mega|a3-ultra|[a-z0-9]+)') in tables.local_ssd ? tables.local_ssd[attrs.gce_setup[0].machine_type.capture('^(custom|[a-z0-9]+-custom|f1-micro|g1-small|m4-ultramem-224|a3-mega|a3-ultra|[a-z0-9]+)')] : 'SSD backed Local Storage'}"
+        description_not_contains: Spot
   - id: boot_disk
     unit: GiB-month
     quantity: "has(attrs.gce_setup[0].boot_disk) && size(attrs.gce_setup[0].boot_disk) > 0 && has(attrs.gce_setup[0].boot_disk[0].disk_size_gb) ? double(attrs.gce_setup[0].boot_disk[0].disk_size_gb) : 150.0"
@@ -76,6 +81,7 @@ components:
       service: Compute Engine
       filters:
         description_prefix: Balanced PD Capacity
+    filters_checked: 2026-12-29
   - id: data_disk
     unit: GiB-month
     quantity: "has(attrs.gce_setup[0].data_disks) && size(attrs.gce_setup[0].data_disks) > 0 && has(attrs.gce_setup[0].data_disks[0].disk_size_gb) ? double(attrs.gce_setup[0].data_disks[0].disk_size_gb) : 100.0"
@@ -83,6 +89,7 @@ components:
       service: Compute Engine
       filters:
         description_prefix: Balanced PD Capacity
+    filters_checked: 2026-12-29
 gaps:
   - id: gpus
     when: "has(attrs.gce_setup[0].accelerator_configs) && size(attrs.gce_setup[0].accelerator_configs) > 0"

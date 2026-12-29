@@ -11,18 +11,20 @@ components:
     unit: hour
     quantity: "month_hours"
     when: "!(has(attrs.os_profile_windows_config) || (has(attrs.storage_os_disk) && has(attrs.storage_os_disk[0].os_type) && attrs.storage_os_disk[0].os_type == 'Windows'))"
+    filters_checked: 2026-12-29
     price:
       service: Virtual Machines
       unit: "1 Hour"
       filters:
         armSkuName: "${attrs.vm_size}"
-        productName_not_contains: Windows
+        productName_not_contains: Windows|Cloud
         skuName_not_contains: Spot
         meterName_not_contains: Low Priority
   - id: windows_vm_hours
     unit: hour
     quantity: "month_hours"
     when: "(has(attrs.os_profile_windows_config) || (has(attrs.storage_os_disk) && has(attrs.storage_os_disk[0].os_type) && attrs.storage_os_disk[0].os_type == 'Windows')) && !(has(attrs.license_type) && attrs.license_type in ['Windows_Server', 'Windows_Client'])"
+    filters_checked: 2026-12-29
     price:
       service: Virtual Machines
       unit: "1 Hour"
@@ -35,18 +37,20 @@ components:
     unit: hour
     quantity: "month_hours"
     when: "(has(attrs.os_profile_windows_config) || (has(attrs.storage_os_disk) && has(attrs.storage_os_disk[0].os_type) && attrs.storage_os_disk[0].os_type == 'Windows')) && has(attrs.license_type) && attrs.license_type in ['Windows_Server', 'Windows_Client']"
+    filters_checked: 2026-12-29
     price:
       service: Virtual Machines
       unit: "1 Hour"
       filters:
         armSkuName: "${attrs.vm_size}"
-        productName_not_contains: Windows
+        productName_not_contains: Windows|Cloud
         skuName_not_contains: Spot
         meterName_not_contains: Low Priority
   - id: os_disk_months
     unit: disk-month
     quantity: "1"
     when: "has(attrs.storage_os_disk[0].managed_disk_type) && has(attrs.storage_os_disk[0].disk_size_gb)"
+    filters_checked: 2026-12-29
     price:
       service: Storage
       filters:
@@ -56,6 +60,7 @@ components:
     unit: disk-month
     quantity: "1"
     when: "has(attrs.storage_data_disk) && size(attrs.storage_data_disk) > 0 && has(attrs.storage_data_disk[0].managed_disk_type) && has(attrs.storage_data_disk[0].disk_size_gb)"
+    filters_checked: 2026-12-29
     price:
       service: Storage
       filters:
@@ -65,6 +70,7 @@ components:
     unit: disk-month
     quantity: "1"
     when: "has(attrs.storage_data_disk) && size(attrs.storage_data_disk) > 1 && has(attrs.storage_data_disk[1].managed_disk_type) && has(attrs.storage_data_disk[1].disk_size_gb)"
+    filters_checked: 2026-12-29
     price:
       service: Storage
       filters:
@@ -74,6 +80,7 @@ components:
     unit: disk-month
     quantity: "1"
     when: "has(attrs.storage_data_disk) && size(attrs.storage_data_disk) > 2 && has(attrs.storage_data_disk[2].managed_disk_type) && has(attrs.storage_data_disk[2].disk_size_gb)"
+    filters_checked: 2026-12-29
     price:
       service: Storage
       filters:
@@ -83,6 +90,7 @@ components:
     unit: disk-month
     quantity: "1"
     when: "has(attrs.storage_data_disk) && size(attrs.storage_data_disk) > 3 && has(attrs.storage_data_disk[3].managed_disk_type) && has(attrs.storage_data_disk[3].disk_size_gb)"
+    filters_checked: 2026-12-29
     price:
       service: Storage
       filters:

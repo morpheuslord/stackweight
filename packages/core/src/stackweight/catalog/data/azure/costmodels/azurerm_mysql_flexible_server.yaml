@@ -8,26 +8,30 @@ references:
   - https://azure.microsoft.com/en-us/pricing/details/mysql/flexible-server/
 components:
   - id: vcore_hours
-    unit: hour
-    quantity: "month_hours * (has(attrs.high_availability) && size(attrs.high_availability) > 0 ? 2.0 : 1.0)"
+    unit: vCore-hour
+    quantity: "month_hours * (attrs.sku_name.matches('Standard_E[0-9]+i?ds_v5$') ? 1.0 : double(attrs.sku_name.capture('Standard_[DE]([0-9]+)'))) * (has(attrs.high_availability) && size(attrs.high_availability) > 0 ? 2.0 : 1.0)"
     when: "!attrs.sku_name.startsWith('B_')"
+    filters_checked: 2026-12-29
     price:
       service: Azure Database for MySQL
       filters:
-        productName: "Azure Database for MySQL Flexible Server ${attrs.sku_name.startsWith('GP_') ? 'General Purpose' : 'Memory Optimized'} ${attrs.sku_name.capture('Standard_([DE])[0-9]') + attrs.sku_name.capture('Standard_[DE][0-9]+([a-z]+)') + attrs.sku_name.capture('_(v[0-9]+)$')} Series Compute"
-        skuName: "${attrs.sku_name.capture('Standard_[DE]([0-9]+)')} vCore"
+        # The list has one price for a vCore of most series, and one for each size of Edsv5.
+        productName: "Azure Database for MySQL Flexible Server ${attrs.sku_name.startsWith('GP_') ? 'General Purpose' : 'Memory Optimized'} ${attrs.sku_name.endsWith('_v4') ? '' : attrs.sku_name.capture('Standard_([DE])[0-9]') + attrs.sku_name.capture('Standard_[DE][0-9]+i?([a-z]+)_') + attrs.sku_name.capture('_(v[0-9]+)$') + ' '}Series Compute"
+        skuName: "${attrs.sku_name.matches('Standard_E[0-9]+i?ds_v5$') ? attrs.sku_name.part('_', 1) + '_' + attrs.sku_name.part('_', 2).replace('ds', 'd') + '_v5' : '1 vCore'}"
   - id: burstable_hours
     unit: hour
     quantity: "month_hours"
     when: "attrs.sku_name.startsWith('B_')"
+    filters_checked: 2026-12-29
     price:
       service: Azure Database for MySQL
       filters:
         productName_contains: Flexible Server Burstable BS Series Compute
-        skuName_isuffix: "${attrs.sku_name.part('_', -1)}"
+        meterName_isuffix: "${attrs.sku_name.part('_', -1)}"
   - id: storage
     unit: GB-month
     quantity: "(has(attrs.storage) && has(attrs.storage[0].size_gb) ? attrs.storage[0].size_gb : 20.0) * (has(attrs.high_availability) && size(attrs.high_availability) > 0 ? 2.0 : 1.0)"
+    filters_checked: 2026-12-29
     price:
       service: Azure Database for MySQL
       filters:
@@ -39,6 +43,7 @@ components:
     quantity: "usage.backup_stored_bytes / unit_bytes"
     usage_keys: [backup_stored_bytes]
     skip_without_usage: true
+    filters_checked: 2026-12-29
     price:
       service: Azure Database for MySQL
       filters:

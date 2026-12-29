@@ -107,7 +107,8 @@ class Now:
         why: What moved them last, in words.
         load: What it holds, when a rule asks for it.
         last: The newest scan of the branch that came to an end, failed ones too.
-        prices: When the price list of each provider it uses was read.
+        prices: When the prices of each provider it uses were read, by provider and service.
+            The service is empty but for those that the last pulls could not read.
         at: The time.
     """
 
@@ -118,7 +119,7 @@ class Now:
     why: str = ""
     load: Load = field(default_factory=Load)
     last: Scan | None = None
-    prices: dict[str, datetime] = field(default_factory=dict)
+    prices: dict[tuple[str, str], datetime] = field(default_factory=dict)
 
 
 # -- what is true now --------------------------------------------------------------------------
@@ -159,14 +160,20 @@ async def _load_now(db: AsyncSession, head: Scan, event: HistoryEvent | None) ->
     return await asyncio.to_thread(work)
 
 
-async def _prices(db: AsyncSession, head: Scan) -> dict[str, datetime]:
+async def _prices(db: AsyncSession, head: Scan) -> dict[tuple[str, str], datetime]:
     rows = await db.execute(
-        select(PriceSnapshot.provider, PriceSnapshot.started_at).where(
+        select(PriceSnapshot.provider, PriceSnapshot.started_at, PriceSnapshot.meta).where(
             PriceSnapshot.status == SnapshotStatus.ACTIVE,
             PriceSnapshot.provider.in_(list((head.system or {}).get("providers", []))),
         )
     )
-    return dict(rows.all())
+    out: dict[tuple[str, str], datetime] = {}
+    for provider, started, meta in rows.all():
+        out[provider, ""] = started
+        for service, state in ((meta or {}).get("service_states") or {}).items():
+            if state.get("state") in {"kept", "partly"} and state.get("read_at"):
+                out[provider, service] = datetime.fromisoformat(state["read_at"])
+    return out
 
 
 async def _state(db: AsyncSession, project_id: uuid.UUID, kinds: set[AlertKind]) -> Now:
@@ -318,13 +325,13 @@ def _first_limit(rule: AlertRule, now: Now, open_alert: Alert | None) -> Finding
 def _old_prices(rule: AlertRule, now: Now) -> Finding:
     if not now.prices or rule.amount is None:
         return None
-    provider, at = min(now.prices.items(), key=lambda row: row[1])
+    (provider, service), at = min(now.prices.items(), key=lambda row: row[1])
     age = (now.at - at) / timedelta(days=1)
     name = _PROVIDERS.get(provider, provider.capitalize())
     if age <= float(rule.amount):
         return Over("The prices are up to date again.")
     return Found(
-        f"The {name} prices are {int(age)} days old",
+        f"The {name} prices{f' of {service}' if service else ''} are {int(age)} days old",
         "New ones are read every night. When that fails, an administrator sees why under "
         "Admin, Prices.",
         "prices",

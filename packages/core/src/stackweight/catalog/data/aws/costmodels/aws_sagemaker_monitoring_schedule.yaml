@@ -1,0 +1,29 @@
+# The machines of the monitoring jobs, when the schedule describes them itself. When it names a
+# job definition, they are billed there.
+type: aws_sagemaker_monitoring_schedule
+provider: aws
+references:
+  - https://aws.amazon.com/sagemaker/ai/pricing/
+components:
+  - id: instance_hours
+    unit: hour
+    quantity: "usage.running_hours_per_month * attrs.monitoring_schedule_config[0].monitoring_job_definition[0].monitoring_resources[0].cluster_config[0].instance_count"
+    usage_keys: [running_hours_per_month]
+    when: "has(attrs.monitoring_schedule_config) && has(attrs.monitoring_schedule_config[0].monitoring_job_definition) && has(attrs.monitoring_schedule_config[0].monitoring_job_definition[0].monitoring_resources) && has(attrs.monitoring_schedule_config[0].monitoring_job_definition[0].monitoring_resources[0].cluster_config) && has(attrs.monitoring_schedule_config[0].monitoring_job_definition[0].monitoring_resources[0].cluster_config[0].instance_type)"
+    filters_checked: 2026-12-29
+    price:
+      service: AmazonSageMaker
+      filters:
+        usagetype_name: "Processing:${attrs.monitoring_schedule_config[0].monitoring_job_definition[0].monitoring_resources[0].cluster_config[0].instance_type}"
+  - id: volume
+    unit: GB-month
+    quantity: "usage.running_hours_per_month / month_hours * attrs.monitoring_schedule_config[0].monitoring_job_definition[0].monitoring_resources[0].cluster_config[0].instance_count * attrs.monitoring_schedule_config[0].monitoring_job_definition[0].monitoring_resources[0].cluster_config[0].volume_size_in_gb"
+    usage_keys: [running_hours_per_month]
+    when: "has(attrs.monitoring_schedule_config) && has(attrs.monitoring_schedule_config[0].monitoring_job_definition) && has(attrs.monitoring_schedule_config[0].monitoring_job_definition[0].monitoring_resources) && has(attrs.monitoring_schedule_config[0].monitoring_job_definition[0].monitoring_resources[0].cluster_config) && has(attrs.monitoring_schedule_config[0].monitoring_job_definition[0].monitoring_resources[0].cluster_config[0].volume_size_in_gb)"
+    filters_checked: 2026-12-29
+    price:
+      service: AmazonSageMaker
+      filters:
+        usagetype_name: "Processing:VolumeUsage.gp2"
+no_charge: >-
+  the machine is set on the job definition it names, which is priced there

@@ -21,6 +21,14 @@ references:
   - https://aws.amazon.com/waf/pricing/
   - https://aws.amazon.com/cloudformation/pricing/
   - https://aws.amazon.com/autoscaling/pricing/
+  - https://aws.amazon.com/bedrock/agentcore/pricing/
+  - https://aws.amazon.com/workspaces-family/workspaces/pricing/
+  - https://aws.amazon.com/appfabric/pricing/
+  - https://aws.amazon.com/aws-cost-management/aws-budgets/pricing/
+  - https://aws.amazon.com/workmail/pricing/
+  - https://aws.amazon.com/network-firewall/pricing/
+  - https://aws.amazon.com/security-lake/pricing/
+  - https://aws.amazon.com/route53/pricing/
 types:
   - aws_accessanalyzer_archive_rule
   - aws_account_alternate_contact
@@ -84,6 +92,10 @@ types:
   - aws_appconfig_extension
   - aws_appconfig_extension_association
   - aws_appconfig_hosted_configuration_version
+  - aws_appfabric_app_authorization
+  - aws_appfabric_app_authorization_connection
+  - aws_appfabric_ingestion
+  - aws_appfabric_ingestion_destination
   - aws_appflow_connector_profile
   - aws_appintegrations_data_integration
   - aws_appintegrations_event_integration
@@ -169,16 +181,18 @@ types:
   - aws_bedrockagentcore_agent_runtime_endpoint
   - aws_bedrockagentcore_api_key_credential_provider
   - aws_bedrockagentcore_browser_profile
+  - aws_bedrockagentcore_evaluator
   - aws_bedrockagentcore_gateway_rule
   - aws_bedrockagentcore_gateway_target
   - aws_bedrockagentcore_oauth2_credential_provider
+  - aws_bedrockagentcore_policy
   - aws_bedrockagentcore_resource_policy
   - aws_bedrockagentcore_token_vault_cmk
   - aws_bedrockagentcore_workload_identity
   - aws_bedrockdataautomation_blueprint
   - aws_bedrockdataautomation_library
   - aws_billing_view
-  - aws_budgets_budget
+  - aws_budgets_budget_action
   - aws_ce_anomaly_monitor
   - aws_ce_anomaly_subscription
   - aws_ce_cost_allocation_tag
@@ -545,6 +559,8 @@ types:
   - aws_grafana_workspace_saml_configuration
   - aws_grafana_workspace_service_account
   - aws_grafana_workspace_service_account_token
+  # A protection plan is billed on its detector, by what it reads.
+  - aws_guardduty_detector_feature
   - aws_guardduty_filter
   - aws_guardduty_invite_accepter
   - aws_guardduty_ipset
@@ -751,6 +767,7 @@ types:
   - aws_networkfirewall_logging_configuration
   - aws_networkfirewall_resource_policy
   - aws_networkfirewall_rule_group
+  - aws_networkfirewall_tls_inspection_configuration
   - aws_networkflowmonitor_scope
   - aws_networkmanager_attachment_accepter
   - aws_networkmanager_attachment_routing_policy_label
@@ -932,6 +949,7 @@ types:
   - aws_route53_vpc_association_authorization
   - aws_route53_zone_association
   - aws_route53domains_delegation_signer_record
+  - aws_route53profiles_association
   - aws_route53profiles_resource_association
   - aws_route53recoverycontrolconfig_control_panel
   - aws_route53recoverycontrolconfig_routing_control
@@ -1035,6 +1053,8 @@ types:
   - aws_securityhub_standards_control
   - aws_securityhub_standards_control_association
   - aws_securityhub_standards_subscription
+  - aws_securitylake_aws_log_source
+  - aws_securitylake_custom_log_source
   - aws_securitylake_subscriber
   - aws_securitylake_subscriber_notification
   - aws_serverlessapplicationrepository_cloudformation_stack
@@ -1248,7 +1268,9 @@ types:
   - aws_workmail_default_domain
   - aws_workmail_domain
   - aws_workmail_group
+  - aws_workmail_organization
   - aws_workspaces_connection_alias
+  - aws_workspaces_directory
   - aws_workspaces_ip_group
   - aws_workspacesweb_browser_settings
   - aws_workspacesweb_browser_settings_association

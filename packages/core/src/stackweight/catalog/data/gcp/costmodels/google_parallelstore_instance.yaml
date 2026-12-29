@@ -1,0 +1,15 @@
+# google_parallelstore_instance: capacity by the hour; a persistent instance has a price of its
+# own.
+type: google_parallelstore_instance
+provider: gcp
+references:
+  - https://cloud.google.com/parallelstore/pricing
+components:
+  - id: capacity
+    unit: GiB-hour
+    quantity: "month_hours * double(attrs.capacity_gib)"
+    filters_checked: 2026-12-29
+    price:
+      service: Parallelstore
+      filters:
+        description_prefix: "Parallelstore ${has(attrs.deployment_type) && attrs.deployment_type == 'PERSISTENT' ? 'Persistent ' : ''}capacity fee"

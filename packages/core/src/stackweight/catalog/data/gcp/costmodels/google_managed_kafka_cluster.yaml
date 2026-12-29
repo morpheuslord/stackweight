@@ -12,6 +12,7 @@ components:
       service: Managed Service for Apache Kafka
       filters:
         description_prefix: Data Compute Units in
+    filters_checked: 2026-12-29
   - id: local_storage
     unit: GiB-month
     quantity: "100.0 * double(attrs.capacity_config[0].vcpu_count)"
@@ -19,6 +20,7 @@ components:
       service: Managed Service for Apache Kafka
       filters:
         description_prefix: Local Storage in
+    filters_checked: 2026-12-29
   - id: storage
     unit: GiB-month
     unit_bytes: 1073741824
@@ -28,3 +30,4 @@ components:
       service: Managed Service for Apache Kafka
       filters:
         description_prefix: Long Term Regional Storage in
+    filters_checked: 2026-12-29

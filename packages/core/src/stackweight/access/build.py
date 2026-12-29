@@ -14,6 +14,7 @@ from stackweight.access.fronts import fronts_of
 from stackweight.access.model import AccessMap, Finding, PathCheck, Reach, RolePermission
 from stackweight.access.paths import check_path, way_out
 from stackweight.access.permissions import permissions
+from stackweight.access.private import private_ways
 from stackweight.access.reach import reach_of
 from stackweight.access.reader import GraphReader
 from stackweight.graph.build import StackGraph
@@ -68,7 +69,10 @@ def access_map(
     order = {"warning": 0, "info": 1}
     unique = {(f.code, f.address, f.message): f for f in findings}
     ranked = sorted(unique.values(), key=lambda f: (order[f.severity], f.code, f.address))
-    return AccessMap(reach=reaches, permissions=allowed, findings=ranked), checks
+    found_map = AccessMap(
+        reach=reaches, private=private_ways(reader), permissions=allowed, findings=ranked
+    )
+    return found_map, checks
 
 
 def _reach_findings(graph: StackGraph, reach: Reach) -> Iterable[Finding]:

@@ -19,8 +19,10 @@ Term attributes, as each provider's price list writes them:
 - AWS (Price List Bulk API): ``leaseContractLength`` (``1yr``/``3yr``),
   ``purchaseOption`` (``No Upfront``, ``Partial Upfront``, ``All Upfront``) and
   ``offeringClass`` ``standard``. An upfront fee is a row in unit ``Quantity`` and is spread
-  over the term's hours. AWS publishes Savings Plans rates apart, in files of several hundred
-  megabytes for each region; they are not in snapshots, so a plan needs its ``discount_pct``.
+  over the term's hours. Compute Savings Plans rates are filed under a service of their own
+  (``AWSComputeSavingsPlan``), each with the on-demand SKU that it discounts. A rate is the whole
+  hourly price for every payment option. Without that service in the price file a plan needs its
+  ``discount_pct``.
 - Azure (Retail Prices API): ``reservationTerm`` (``1 Year``/``3 Years``); a reservation
   price is for the whole term and is spread over its hours. Savings plan rows carry
   ``savingsPlanTerm`` and are hourly. Azure prices do not depend on the payment option.
@@ -48,6 +50,7 @@ from stackweight.estimate.components import PricedComponent
 from stackweight.estimate.model import LineItem, UnpricedReason
 from stackweight.pricing.matcher import filters_match, select_price
 from stackweight.pricing.selector import PriceSelector
+from stackweight.pricing.services import SAVINGS_PLANS
 from stackweight.pricing.source import PricePoint, PriceQuery, PriceSource
 from stackweight.units import HOURS_PER_MONTH
 
@@ -93,13 +96,11 @@ def term_filters(commitment: Commitment) -> dict[str, str] | None:
     """
     years = commitment.term_years
     if commitment.provider == "aws":
-        if commitment.kind == "savings_plan":
-            return None
-        return {
+        term = {
             "leaseContractLength": f"{years}yr",
             "purchaseOption": _AWS_PAYMENT[commitment.payment],
-            "offeringClass": "standard",
         }
+        return term if commitment.kind == "savings_plan" else {**term, "offeringClass": "standard"}
     label = "1 Year" if years == 1 else "3 Years"
     if commitment.provider == "azure":
         key = "reservationTerm" if commitment.kind == "reserved" else "savingsPlanTerm"
@@ -239,10 +240,15 @@ def _line(
         or not pc.tiers
     ):
         return None
-    od_unit = pc.tiers[0].unit
+    od_unit: str | None = pc.tiers[0].unit
+    service = pc.service
+    if (commitment.provider, commitment.kind) == ("aws", "savings_plan"):
+        service, od_unit = SAVINGS_PLANS, None
+        term = term_filters(commitment) or {}
+        wanted = {"discountedSku": pc.tiers[0].sku.split(".", 1)[0], **term}
     query = PriceQuery(
         provider=pc.provider,
-        service=pc.service,
+        service=service,
         region=pc.region,
         unit=None,
         filters=wanted,
@@ -250,7 +256,15 @@ def _line(
     )
     candidates = prices.find(query)
     selector = pc.selector.model_copy(
-        update={"filters": wanted, "term": commitment.kind, "unit": od_unit}
+        update={
+            "filters": wanted,
+            "service": service,
+            "term": commitment.kind,
+            "unit": od_unit,
+            "tie_break": [],
+        }
+        if service != pc.service
+        else {"filters": wanted, "term": commitment.kind, "unit": od_unit}
     )
     hourly = select_price(candidates, selector)
     if hourly is None:
@@ -290,11 +304,13 @@ def _upfront(candidates: list[PricePoint], selector: PriceSelector) -> PricePoin
 
 def _not_found(commitment: Commitment, eligible: int, no_term: bool) -> PricedComponent:
     kind = commitment.kind
-    detail = (
-        f"{commitment.provider} price lists have no {kind} term; give the plan's discount_pct"
-        if no_term
-        else f"no {kind} prices for any of {eligible} eligible components"
-    )
+    detail = f"no {kind} prices for any of {eligible} eligible components"
+    if no_term:
+        detail = (
+            f"{commitment.provider} price lists have no {kind} term; give the plan's discount_pct"
+        )
+    elif (commitment.provider, kind) == ("aws", "savings_plan"):
+        detail += f"; add the service {SAVINGS_PLANS} to the prices or give the plan's discount_pct"
     item = LineItem(
         address=f"adjustment.{commitment.provider}",
         component_id=f"adjustment:{kind}",

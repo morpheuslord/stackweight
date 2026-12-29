@@ -10,6 +10,7 @@ components:
   - id: vcpu_hours
     unit: vCPU-hour
     quantity: "month_hours * attrs.pods * attrs.vcpu"
+    filters_checked: 2026-12-29
     price:
       service: Container Instances
       filters:
@@ -18,6 +19,7 @@ components:
   - id: memory_hours
     unit: GB-hour
     quantity: "month_hours * attrs.pods * attrs.memory_gb"
+    filters_checked: 2026-12-29
     price:
       service: Container Instances
       filters:

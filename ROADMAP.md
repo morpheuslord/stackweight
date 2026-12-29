@@ -12,10 +12,11 @@ What comes after 1.0.2. What is ticked is in 1.1.0, whose test release is 1.1.0.
       install, upgrade, sign in, upload, scan, compare, alerts, backup and restore. Look at how clear and quick each
       screen is, find bugs that the tests missed, and publish how fast the app is and how it holds up with many
       projects, scans and people.
-- [ ] **Benchmarks for Google Cloud.** Test its costs against the published price list, as was done for AWS and
-      Azure. So far only the examples on its own price pages were checked.
-- [ ] **More resource types with a price.** Work through the types that an estimate shows without a cost model,
-      the most used first, on AWS, Azure and Google Cloud. The
+- [x] **Benchmarks for Google Cloud.** Its costs are tested against a separate bill made from the public price list, as
+      those of AWS and Azure are.
+- [ ] **The last resource types without a price.** Nearly every type of AWS, Azure and Google Cloud has a price, is free,
+      or says what to add. [What is missing](https://morpheuslord.github.io/stackweight/benchmarks/missing/) lists the
+      rest: new services, prices that no public list holds, and price names that nobody could check yet. The
       [catalog guide](https://morpheuslord.github.io/stackweight/catalog/CONTRIBUTING-CATALOG/) explains how to
       add one without writing Python.
 - [x] **Homebrew and macOS.** Every release from 1.1.0 on has a macOS executable for Apple silicon and one for Intel,

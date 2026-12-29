@@ -15,6 +15,7 @@ components:
   - id: registry_days
     unit: day
     quantity: "month_hours / 24.0 * (1.0 + (has(attrs.georeplications) ? size(attrs.georeplications) : 0.0))"
+    filters_checked: 2026-12-29
     price:
       service: Container Registry
       filters:
@@ -26,6 +27,7 @@ components:
     quantity: "usage.stored_bytes / unit_bytes > tables.included_gb[attrs.sku] ? usage.stored_bytes / unit_bytes - tables.included_gb[attrs.sku] : 0.0"
     usage_keys: [stored_bytes]
     skip_without_usage: true
+    filters_checked: 2026-12-29
     price:
       service: Container Registry
       filters:

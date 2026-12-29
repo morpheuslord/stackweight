@@ -1,0 +1,27 @@
+# A connector is billed while it syncs and for each document it looks at. The GenAI edition has
+# a fee a month for the index instead.
+type: aws_kendra_data_source
+provider: aws
+references:
+  - https://aws.amazon.com/kendra/pricing/
+components:
+  - id: sync_hours
+    unit: hour
+    quantity: "usage.running_hours_per_month"
+    usage_keys: [running_hours_per_month]
+    when: "attrs.type != 'CUSTOM' && attrs.index_edition != 'GEN_AI_ENTERPRISE_EDITION'"
+    filters_checked: 2026-12-28
+    price:
+      service: AmazonKendra
+      filters:
+        usagetype_name: ConnectorSync
+  - id: documents_scanned
+    unit: document
+    quantity: "usage.documents_scanned_per_month"
+    usage_keys: [documents_scanned_per_month]
+    when: "attrs.type != 'CUSTOM' && attrs.index_edition != 'GEN_AI_ENTERPRISE_EDITION'"
+    filters_checked: 2026-12-28
+    price:
+      service: AmazonKendra
+      filters:
+        usagetype_name: DocumentsScanned

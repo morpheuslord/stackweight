@@ -1,0 +1,23 @@
+# google_cloud_run_v2_instance: a single container that runs all month, billed for its CPU and
+# memory at the rate of Cloud Run instances.
+type: google_cloud_run_v2_instance
+provider: gcp
+references:
+  - https://cloud.google.com/run/pricing
+components:
+  - id: vcpu_seconds
+    unit: vCPU-second
+    quantity: "(month_hours * 3600.0) * (string(attrs.containers[0].resources[0].limits.cpu).endsWith('m') ? double(string(attrs.containers[0].resources[0].limits.cpu).replace('m', '')) / 1000.0 : double(attrs.containers[0].resources[0].limits.cpu))"
+    filters_checked: 2026-12-28
+    price:
+      service: Cloud Run
+      filters:
+        description_prefix: Instances CPU in
+  - id: memory_seconds
+    unit: GiB-second
+    quantity: "(month_hours * 3600.0) * (attrs.containers[0].resources[0].limits.memory.endsWith('Gi') ? double(attrs.containers[0].resources[0].limits.memory.replace('Gi', '')) : (attrs.containers[0].resources[0].limits.memory.endsWith('Mi') ? double(attrs.containers[0].resources[0].limits.memory.replace('Mi', '')) / 1024.0 : (attrs.containers[0].resources[0].limits.memory.endsWith('G') ? double(attrs.containers[0].resources[0].limits.memory.replace('G', '')) / 1.073741824 : (attrs.containers[0].resources[0].limits.memory.endsWith('M') ? double(attrs.containers[0].resources[0].limits.memory.replace('M', '')) / 1073.741824 : double(attrs.containers[0].resources[0].limits.memory) / 1073741824.0))))"
+    filters_checked: 2026-12-28
+    price:
+      service: Cloud Run
+      filters:
+        description_prefix: Instances Memory in

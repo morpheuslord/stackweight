@@ -1,0 +1,52 @@
+# google_app_engine_standard_app_version: instance hours. A larger instance class counts as
+# several hours of the smallest one, as the bill shows it. With automatic or basic scaling the
+# hours follow the traffic; a minimum number of instances runs all month.
+type: google_app_engine_standard_app_version
+provider: gcp
+references:
+  - https://cloud.google.com/appengine/pricing
+tables:
+  units:
+    "F1": 1.0
+    "F2": 2.0
+    "F4": 4.0
+    "F4_1G": 6.0
+    "B1": 1.0
+    "B2": 2.0
+    "B4": 4.0
+    "B4_1G": 6.0
+    "B8": 8.0
+components:
+  - id: manual_instance_hours
+    unit: hour
+    quantity: "month_hours * double(attrs.manual_scaling[0].instances) * tables.units[attrs.instance_class]"
+    when: "has(attrs.manual_scaling) && size(attrs.manual_scaling) > 0"
+    filters_checked: 2026-12-28
+    price: &backend
+      service: App Engine
+      filters:
+        description_prefix: Backend Instances
+  - id: basic_instance_hours
+    unit: hour
+    quantity: "usage.active_instance_hours_per_month * tables.units[attrs.instance_class]"
+    usage_keys: [active_instance_hours_per_month]
+    when: "has(attrs.basic_scaling) && size(attrs.basic_scaling) > 0"
+    filters_checked: 2026-12-28
+    price: *backend
+  - id: minimum_instance_hours
+    unit: hour
+    optional_usage_keys: [active_instance_hours_per_month]
+    quantity: "(has(usage.active_instance_hours_per_month) && usage.active_instance_hours_per_month > month_hours * double(attrs.automatic_scaling[0].standard_scheduler_settings[0].min_instances) ? usage.active_instance_hours_per_month : month_hours * double(attrs.automatic_scaling[0].standard_scheduler_settings[0].min_instances)) * tables.units[attrs.instance_class]"
+    when: "has(attrs.automatic_scaling) && size(attrs.automatic_scaling) > 0 && has(attrs.automatic_scaling[0].standard_scheduler_settings) && size(attrs.automatic_scaling[0].standard_scheduler_settings) > 0 && has(attrs.automatic_scaling[0].standard_scheduler_settings[0].min_instances) && attrs.automatic_scaling[0].standard_scheduler_settings[0].min_instances > 0"
+    filters_checked: 2026-12-28
+    price: &frontend
+      service: App Engine
+      filters:
+        description_prefix: Frontend Instances
+  - id: automatic_instance_hours
+    unit: hour
+    quantity: "usage.active_instance_hours_per_month * tables.units[attrs.instance_class]"
+    usage_keys: [active_instance_hours_per_month]
+    when: "!(has(attrs.manual_scaling) && size(attrs.manual_scaling) > 0) && !(has(attrs.basic_scaling) && size(attrs.basic_scaling) > 0) && !(has(attrs.automatic_scaling) && size(attrs.automatic_scaling) > 0 && has(attrs.automatic_scaling[0].standard_scheduler_settings) && size(attrs.automatic_scaling[0].standard_scheduler_settings) > 0 && has(attrs.automatic_scaling[0].standard_scheduler_settings[0].min_instances) && attrs.automatic_scaling[0].standard_scheduler_settings[0].min_instances > 0)"
+    filters_checked: 2026-12-28
+    price: *frontend

@@ -12,3 +12,4 @@ components:
       service: Eventarc
       filters:
         description_prefix: Events Published to an Eventarc Bus
+    filters_checked: 2026-12-29

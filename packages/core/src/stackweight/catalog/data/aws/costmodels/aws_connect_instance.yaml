@@ -1,0 +1,57 @@
+# The instance is free, and contacts are billed. These are the prices of the page, with every AI
+# feature in them; without those a minute costs about half and some features are billed one by
+# one. Outbound calls are taken to go to the United States.
+type: aws_connect_instance
+provider: aws
+references:
+  - https://aws.amazon.com/connect/pricing/
+components:
+  - id: voice_minutes
+    unit: minute
+    quantity: "usage.voice_minutes_per_month"
+    usage_keys: [voice_minutes_per_month]
+    filters_checked: 2026-12-28
+    price:
+      service: AmazonConnect
+      filters:
+        usagetype_name: ai-end-customer-mins
+  - id: chat_messages
+    unit: message
+    quantity: "usage.messages_per_month"
+    usage_keys: [messages_per_month]
+    skip_without_usage: true
+    filters_checked: 2026-12-28
+    price:
+      service: AmazonConnect
+      filters:
+        usagetype_name: ai-chat-message
+  - id: emails
+    unit: email
+    quantity: "usage.emails_per_month"
+    usage_keys: [emails_per_month]
+    skip_without_usage: true
+    filters_checked: 2026-12-28
+    price:
+      service: AmazonConnect
+      filters:
+        usagetype_name: ai-email-message
+  - id: tasks
+    unit: task
+    quantity: "usage.tasks_per_month"
+    usage_keys: [tasks_per_month]
+    skip_without_usage: true
+    filters_checked: 2026-12-28
+    price:
+      service: AmazonConnect
+      filters:
+        usagetype_name: ai-tasks
+  - id: outbound_call_minutes
+    unit: minute
+    quantity: "usage.outbound_call_minutes_per_month"
+    usage_keys: [outbound_call_minutes_per_month]
+    skip_without_usage: true
+    filters_checked: 2026-12-28
+    price:
+      service: ContactCenterTelecomm
+      filters:
+        usagetype_name: US-outbound-mins

@@ -1,0 +1,9 @@
+# Where Tailscale publishes its plans: the pricing page itself, read as text. No amount is written
+# here.
+- url: https://tailscale.com/pricing
+  reference: https://tailscale.com/pricing
+  service: Tailscale
+  prices:
+    - {sku: standard, phrase: "as a secure connectivity solution and more. {amount} Per user, per month", unit: user}
+    - {sku: premium, phrase: "heavy ephemeral resource use, and AI security. {amount} Per user, per month", unit: user}
+    - {sku: tagged_device, phrase: "beyond the 50 tagged resources given free each month. {amount} Per month for every tagged resource", unit: device}

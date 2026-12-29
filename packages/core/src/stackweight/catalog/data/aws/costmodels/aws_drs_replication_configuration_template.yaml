@@ -1,0 +1,21 @@
+type: aws_drs_replication_configuration_template
+provider: aws
+references:
+  - https://aws.amazon.com/disaster-recovery/pricing/
+components:
+  - id: replicating_servers
+    unit: server-hour
+    quantity: "month_hours * usage.replicating_servers"
+    usage_keys: [replicating_servers]
+    filters_checked: 2026-12-29
+    price:
+      service: AWSElasticDisasterRecovery
+      filters:
+        usagetype_name: DRS-Replication
+gaps:
+  - id: staging_area
+    when: "true"
+    reason: >-
+      the replication machines, disks and snapshots of the staging area are billed as
+      EC2 and EBS, by the size of the disks that are copied; add them as an outside
+      service

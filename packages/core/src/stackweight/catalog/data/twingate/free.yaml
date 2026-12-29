@@ -1,0 +1,22 @@
+# Twingate resources that carry no charge of their own: the account is billed for its people. The
+# machine or container a connector or gateway runs on is billed by the cloud it is in.
+references:
+  - https://www.twingate.com/pricing
+types:
+  - twingate_connector
+  - twingate_connector_tokens
+  - twingate_dns_filtering_profile
+  - twingate_gateway
+  - twingate_group
+  - twingate_kubernetes_resource
+  - twingate_postgresql_resource
+  - twingate_remote_network
+  - twingate_resource
+  - twingate_resource_access
+  - twingate_service_account
+  - twingate_service_account_key
+  - twingate_ssh_certificate_authority
+  - twingate_ssh_resource
+  - twingate_user
+  - twingate_web_app_resource
+  - twingate_x509_certificate_authority

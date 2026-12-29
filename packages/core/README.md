@@ -233,8 +233,8 @@ One system can mix them. A Terraform base, a CloudFormation stage and an archive
 staging copy gets a total of its own.
 
 Prices come from the public lists of AWS, Azure and Google Cloud, and from the pricing pages of
-Cloudflare, Vercel, Netlify, Supabase, Neon, MongoDB Atlas and Upstash. Google Cloud's list needs a free
-API key. Services that your app only calls, such as a payment provider, can be
+Cloudflare, Vercel, Netlify, Supabase, Neon, MongoDB Atlas, Upstash, Twingate and Tailscale. Google Cloud's list needs
+a free API key. Services that your app only calls, such as a payment provider, can be
 [given a price and a limit](https://github.com/morpheuslord/stackweight/blob/main/docs/getting-started/outside-services.md).
 [Catalog coverage](https://github.com/morpheuslord/stackweight/blob/main/docs/catalog/coverage.md) lists every resource type.
 

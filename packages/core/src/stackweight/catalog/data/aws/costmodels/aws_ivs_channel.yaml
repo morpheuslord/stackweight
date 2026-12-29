@@ -1,0 +1,49 @@
+# An hour of a stream is billed once when it comes in, and once for each viewer who watches it.
+# Viewers are taken to be in North America or Europe, where prices are the lowest.
+type: aws_ivs_channel
+provider: aws
+references:
+  - https://aws.amazon.com/ivs/pricing/
+components:
+  - id: video_input
+    unit: hour
+    quantity: "usage.streaming_hours_per_month"
+    usage_keys: [streaming_hours_per_month]
+    filters_checked: 2026-12-28
+    price:
+      service: AmazonIVS
+      region: aws-other
+      filters:
+        usagetype: "NA-Input-${attrs.type == 'BASIC' ? 'Basic' : attrs.type == 'ADVANCED_SD' ? 'AdvancedSD' : attrs.type == 'ADVANCED_HD' ? 'AdvancedHD' : 'Standard'}-Hours"
+  - id: full_hd_output
+    unit: hour
+    quantity: "usage.full_hd_viewer_hours_per_month"
+    usage_keys: [full_hd_viewer_hours_per_month]
+    filters_checked: 2026-12-28
+    price:
+      service: AmazonIVS
+      region: aws-other
+      filters:
+        usagetype: NA-Output-FullHD-Hours
+  - id: hd_output
+    unit: hour
+    quantity: "usage.hd_viewer_hours_per_month"
+    usage_keys: [hd_viewer_hours_per_month]
+    skip_without_usage: true
+    filters_checked: 2026-12-28
+    price:
+      service: AmazonIVS
+      region: aws-other
+      filters:
+        usagetype: NA-Output-HD-Hours
+  - id: sd_output
+    unit: hour
+    quantity: "usage.sd_viewer_hours_per_month"
+    usage_keys: [sd_viewer_hours_per_month]
+    skip_without_usage: true
+    filters_checked: 2026-12-28
+    price:
+      service: AmazonIVS
+      region: aws-other
+      filters:
+        usagetype: NA-Output-SD-Hours

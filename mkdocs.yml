@@ -65,6 +65,7 @@ nav:
       - Follow a request: getting-started/request-flow.md
       - "A realistic example: a shop": getting-started/realistic-example.md
       - Map everything outside the stack: getting-started/outside-services.md
+      - Private access: getting-started/private-access.md
       - Look at the running cloud: getting-started/security-map.md
       - Scan from your terminal: getting-started/agent.md
       - Fill in what the code can't tell: getting-started/define.md
@@ -101,6 +102,7 @@ nav:
       - Coverage: catalog/coverage.md
   - Benchmarks:
       - How close it comes: benchmarks/index.md
+      - What is missing: benchmarks/missing.md
       - Every combination: benchmarks/matrices.md
       - The security map: benchmarks/security-map.md
       - Compare with your own bill: benchmarks/take-part.md

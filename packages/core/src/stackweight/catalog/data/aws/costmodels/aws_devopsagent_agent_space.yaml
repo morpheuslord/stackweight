@@ -1,0 +1,14 @@
+type: aws_devopsagent_agent_space
+provider: aws
+references:
+  - https://aws.amazon.com/devops-agent/pricing/
+components:
+  - id: agent_hours
+    unit: hour
+    quantity: "usage.agent_hours_per_month"
+    usage_keys: [agent_hours_per_month]
+    filters_checked: 2026-12-29
+    price:
+      service: DevOpsAgent
+      filters:
+        usagetype_name: investigation

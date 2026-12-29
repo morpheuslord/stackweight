@@ -79,6 +79,7 @@ components:
     unit: hour
     quantity: "month_hours * attrs.worker_count * tables.vcpu[attrs.sku_name]"
     when: "attrs.sku_name.startsWith('WS')"
+    filters_checked: 2026-12-29
     price:
       service: Logic Apps
       filters:
@@ -87,6 +88,7 @@ components:
     unit: hour
     quantity: "month_hours * attrs.worker_count * tables.memory_gib[attrs.sku_name]"
     when: "attrs.sku_name.startsWith('WS')"
+    filters_checked: 2026-12-29
     price:
       service: Logic Apps
       filters:

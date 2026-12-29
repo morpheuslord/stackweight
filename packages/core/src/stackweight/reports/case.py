@@ -204,7 +204,9 @@ def estimate_case(case: Case, catalog: Catalog, prices: PriceSource) -> Estimate
     """
     try:
         settings = PricingAdjustments.model_validate(
-            exact_decimals({"free_allowances": False, **case.adjustments})
+            exact_decimals(
+                {"free_allowances": False, "worked_out_usage": False, **case.adjustments}
+            )
         )
         graph = build_graph(_parsed(case), catalog)
         usage: UsageMap = {address: dict(figures) for address, figures in case.usage.items()}

@@ -1,0 +1,16 @@
+# A user who signs in once is billed for the month, with 200 hours of streaming in it. Hours
+# beyond those are in no price list.
+type: aws_workspacesweb_portal
+provider: aws
+references:
+  - https://aws.amazon.com/workspaces-family/secure-browser/pricing/
+components:
+  - id: active_users
+    unit: user-month
+    quantity: "usage.active_users"
+    usage_keys: [active_users]
+    filters_checked: 2026-12-28
+    price:
+      service: AmazonWorkSpacesWeb
+      filters:
+        usagetype_name: "WORKSPACES-WEB-ST${attrs.instance_type == 'standard.regular' ? '' : attrs.instance_type == 'standard.large' ? '-LARGE' : '-XLARGE'}"

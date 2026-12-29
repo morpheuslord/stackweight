@@ -1,5 +1,6 @@
 /** Words and checks for the access map, shared by the lens, the inspector and the summary. */
-import type { AccessMap, PathCheck, Reach, ReachLevel, Schema } from "./api/types";
+import type { AccessMap, PathCheck, PrivateWay, Reach, ReachLevel, Schema } from "./api/types";
+import { providerLabel } from "./providers";
 
 /** Who can reach a resource, short enough for a diagram node. */
 export const REACH_WORD: Record<ReachLevel, string> = {
@@ -48,6 +49,19 @@ export function portsText(ports: string): string {
 
 export function reachOf(access: AccessMap | null, address: string): Reach | null {
   return access?.reach.find((r) => r.address === address) ?? null;
+}
+
+/** The ways in that are not open to the internet and that lead to, or run on, a resource. */
+export function privateWaysOf(access: AccessMap | null, address: string): PrivateWay[] {
+  return (access?.private ?? []).filter(
+    (w) => w.address === address || w.targets.includes(address) || w.runs_on.includes(address),
+  );
+}
+
+/** "Developers, through Twingate": who one private way lets in. */
+export function wayText(way: PrivateWay): string {
+  const who = way.who.length ? way.who.join(", ") : "People the code does not name";
+  return `${who}, through ${providerLabel(way.service)}`;
 }
 
 /** The network and permission answers together: one no is a no, then one unknown is unknown. */

@@ -1,0 +1,12 @@
+# azurerm_maps_account: transactions, some thousands of them free each month.
+type: azurerm_maps_account
+provider: azure
+references:
+  - https://azure.microsoft.com/en-us/pricing/details/azure-maps/
+components: []
+gaps:
+  - id: price
+    when: "true"
+    reason: >-
+      maps bill requests by kind above a free amount; add your monthly transactions with the rates
+      of the Azure Maps page as an outside service

@@ -1,0 +1,13 @@
+# google_vertex_ai_pipeline_job: a fee for the run and the machines that its steps use, which the
+# pipeline file names.
+type: google_vertex_ai_pipeline_job
+provider: gcp
+references:
+  - https://cloud.google.com/vertex-ai/pricing
+components: []
+gaps:
+  - id: run
+    when: "true"
+    reason: >-
+      the fee of a pipeline run is not in the price list that Stackweight reads, and the machines
+      of its steps are in the pipeline file; add both under services in the load definitions

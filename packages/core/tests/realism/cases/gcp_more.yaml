@@ -1,0 +1,1253 @@
+# Google Cloud, further types: examples of the pricing pages, or totals worked out by hand from
+# the prices the pages give, in us-central1 unless a region is named.
+- id: cloud-run-instance-two-vcpus
+  source: https://cloud.google.com/run/pricing
+  read: '2026-12-28'
+  says: 'by hand: 2,628,000 seconds of 2 vCPUs at $0.00000027 (1.42) and 4 GiB at $0.00000193 (20.29)'
+  stack:
+    google_cloud_run_v2_instance.i:
+      containers: [{resources: [{limits: {cpu: "2", memory: 4Gi}}]}]
+  expect: {total: '21.71'}
+
+- id: cloud-run-instance-without-limits
+  source: https://cloud.google.com/run/pricing
+  read: '2026-12-28'
+  says: 'by hand: 2,628,000 seconds of 1 vCPU (0.71) and 0.5 GiB (2.54)'
+  stack:
+    google_cloud_run_v2_instance.i:
+      containers: [{image: app}]
+  expect: {total: '3.25'}
+
+- id: app-engine-standard-manual-b4
+  source: https://cloud.google.com/appengine/pricing
+  read: '2026-12-28'
+  says: 'by hand: two B4 instances count 4 hours each hour, 5,840 hours less 9 free a day (273.75), at $0.05'
+  stack:
+    google_app_engine_standard_app_version.v:
+      instance_class: B4
+      manual_scaling: [{instances: 2}]
+  expect: {total: '278.31'}
+
+- id: app-engine-standard-automatic-f2
+  source: https://cloud.google.com/appengine/pricing
+  read: '2026-12-28'
+  says: 'by hand: 1,000 hours of F2 are 2,000 hours less 28 free a day (851.67), at $0.05'
+  stack:
+    google_app_engine_standard_app_version.v:
+      instance_class: F2
+      automatic_scaling: [{max_concurrent_requests: 20}]
+  usage:
+    google_app_engine_standard_app_version.v: {active_instance_hours_per_month: 1000}
+  expect: {total: '57.42'}
+
+- id: app-engine-standard-minimum-instances
+  source: https://cloud.google.com/appengine/pricing
+  read: '2026-12-28'
+  says: 'by hand: three F1 instances kept running, 2,190 hours less 851.67 free, at $0.05'
+  stack:
+    google_app_engine_standard_app_version.v:
+      automatic_scaling: [{standard_scheduler_settings: [{min_instances: 3}]}]
+  expect: {total: '66.92'}
+
+- id: app-engine-flexible-three-instances
+  source: https://cloud.google.com/appengine/pricing
+  read: '2026-12-28'
+  says: 'by hand for 730 hours: 6 vCPUs at $0.0526 (230.39), 3 x 4.4 GiB at $0.0071 (68.42), 60 GiB of
+    disk less 30 free at $0.04 (1.20) and 3 addresses at $0.004 less the first 730 hours (5.84)'
+  stack:
+    google_app_engine_flexible_app_version.v:
+      manual_scaling: [{instances: 3}]
+      resources: [{cpu: 2, memory_gb: 4, disk_gb: 20}]
+  expect: {total: '305.85'}
+
+- id: app-engine-flexible-defaults
+  source: https://cloud.google.com/appengine/pricing
+  read: '2026-12-28'
+  says: 'by hand for 730 hours: two instances of 1 vCPU (76.80) and 1 GiB (10.37); 20 GiB of disk are
+    free, and internal addresses cost nothing'
+  stack:
+    google_app_engine_flexible_app_version.v:
+      network: [{instance_ip_mode: INTERNAL}]
+  expect: {total: '87.16'}
+
+- id: firebase-hosting-site
+  source: https://cloud.google.com/skus
+  read: '2026-12-28'
+  says: 'by hand: 50 GiB kept less 10 free at $0.026 (1.04) and 200 GiB out less 360 MiB a day (10.69) at $0.15 (28.40)'
+  stack:
+    google_firebase_hosting_site.s: {site_id: shop}
+  usage:
+    google_firebase_hosting_site.s: {stored_bytes: 53687091200, bytes_out_per_month: 214748364800}
+  expect: {total: '29.44'}
+
+- id: firebase-realtime-database
+  source: https://cloud.google.com/skus
+  read: '2026-12-28'
+  says: 'by hand: 5 GiB kept less 1 free at $5 (20.00) and 50 GiB out less 360 MiB a day (10.69) at $1 (39.31)'
+  stack:
+    google_firebase_database_instance.d: {instance_id: d}
+  usage:
+    google_firebase_database_instance.d: {stored_bytes: 5368709120, bytes_out_per_month: 53687091200}
+  expect: {total: '59.31'}
+
+- id: firebase-sql-connect
+  source: https://cloud.google.com/skus
+  read: '2026-12-28'
+  says: 'by hand: 10 million operations less 250,000 free at $0.90 a million'
+  stack:
+    google_firebase_data_connect_service.d: {service_id: d}
+  usage:
+    google_firebase_data_connect_service.d: {operations_per_month: 10000000}
+  expect: {total: '8.78'}
+
+- id: firebase-app-hosting
+  source: https://cloud.google.com/run/pricing
+  read: '2026-12-28'
+  says: 'by hand: 100 GiB out at $0.15 (15.00), 3 million requests less 2 million free at $0.40 a million
+    (0.40), 720,000 vCPU-seconds less 180,000 at $0.000024 (12.96) and 720,000 GiB-seconds less
+    360,000 at $0.0000025 (0.90)'
+  stack:
+    google_firebase_app_hosting_backend.b: {backend_id: web}
+  usage:
+    google_firebase_app_hosting_backend.b: {bytes_out_per_month: 107374182400, requests_per_month: 3000000,
+      vcpu_hours_per_month: 200, memory_gb_hours_per_month: 200}
+  expect: {total: '29.26'}
+
+- id: dataflow-streaming-engine-two-workers
+  source: https://cloud.google.com/dataflow/pricing
+  read: '2026-12-28'
+  says: 'by hand for 730 hours: 8 vCPUs at $0.069 (402.96), 30 GiB at $0.003557 (77.90), 60 GiB of disk at
+    $0.000054 (2.37) and 1,000 GiB streamed at $0.018 (18.00)'
+  stack:
+    google_dataflow_flex_template_job.j: {enable_streaming_engine: true, num_workers: 2}
+  usage:
+    google_dataflow_flex_template_job.j: {bytes_processed_per_month: 1073741824000}
+  expect: {total: '501.23'}
+
+- id: dataflow-batch-one-tib-shuffled
+  source: https://cloud.google.com/dataflow/pricing
+  read: '2026-12-28'
+  says: 'the page counts 1,024 GiB shuffled as 449.5 GiB, at $0.011 (4.94); by hand for 100 hours of 5
+    n1-standard-4 workers: 2,000 vCPU-hours at $0.056 (112.00), 7,500 GiB-hours at $0.003557 (26.68) and
+    12,500 GiB-hours of disk at $0.000054 (0.68)'
+  stack:
+    google_dataflow_flex_template_job.j: {num_workers: 5, machine_type: n1-standard-4}
+  usage:
+    google_dataflow_flex_template_job.j: {job_hours_per_month: 100, bytes_processed_per_month: 1099511627776}
+  expect:
+    total: '144.30'
+    quantities: {shuffle_data: '449.5'}
+
+- id: dataproc-serverless-batch-24-hours
+  source: https://cloud.google.com/products/managed-service-for-apache-spark/pricing
+  read: '2026-12-28'
+  says: 'the page: 12 DCUs for 24 hours at $0.06 cost $17.28; by hand the default 100 GB of shuffle disk
+    for each of 12 cores for a day of a 30-day month at $0.04 (1.60)'
+  stack:
+    google_dataproc_batch.b: {batch_id: b}
+  usage:
+    google_dataproc_batch.b: {job_hours_per_month: 24}
+  adjustments: {month_hours: 720}
+  expect:
+    total: '18.88'
+    lines: {compute_units: '17.28'}
+
+- id: dataproc-serverless-batch-premium-gpus
+  source: https://cloud.google.com/products/managed-service-for-apache-spark/pricing
+  read: '2026-12-28'
+  says: 'the page: two L4 GPUs for 24 hours at $0.672048 cost $32.26; by hand 12 premium DCUs at $0.089
+    (25.63) and 1,200 GB of premium shuffle disk for a day at $0.10 (4.00)'
+  stack:
+    google_dataproc_batch.b:
+      runtime_config:
+      - properties:
+          spark.executor.instances: "2"
+          spark.dataproc.executor.compute.tier: premium
+          spark.dataproc.executor.disk.tier: premium
+          spark.dataproc.executor.resource.accelerator.type: l4
+  usage:
+    google_dataproc_batch.b: {job_hours_per_month: 24}
+  adjustments: {month_hours: 720}
+  expect:
+    total: '61.89'
+    lines: {gpus: '32.26'}
+
+- id: dataproc-metastore-scaling-factor-one
+  source: https://cloud.google.com/dataproc-metastore/pricing
+  read: '2026-12-28'
+  says: 'Enterprise, scaling factor 1, 720 hours: $2462.40'
+  stack:
+    google_dataproc_metastore_service.m:
+      scaling_config: [{instance_size: MEDIUM}]
+  adjustments: {month_hours: 720}
+  expect: {total: '2462.40'}
+
+- id: dataproc-metastore-scaling-factor-tenth
+  source: https://cloud.google.com/dataproc-metastore/pricing
+  read: '2026-12-28'
+  says: 'Enterprise, scaling factor 0.1, one hour: $0.342'
+  stack:
+    google_dataproc_metastore_service.m:
+      scaling_config: [{scaling_factor: 0.1}]
+  adjustments: {month_hours: 1}
+  expect: {total: '0.342'}
+
+- id: dataproc-metastore-developer-tier
+  source: https://cloud.google.com/dataproc-metastore/pricing
+  read: '2026-12-28'
+  says: 'by hand: the Developer tier at $0.34 for 730 hours'
+  stack:
+    google_dataproc_metastore_service.m: {tier: DEVELOPER}
+  expect: {total: '248.20'}
+
+- id: alloydb-backup-500-gib
+  source: https://cloud.google.com/alloydb/pricing
+  read: '2026-12-28'
+  says: 'by hand: 500 GiB for 730 hours at $0.000137'
+  stack:
+    google_alloydb_backup.b: {backup_id: b}
+  usage:
+    google_alloydb_backup.b: {stored_bytes: 536870912000}
+  expect: {total: '50.01'}
+
+- id: bigtable-standard-and-hot-backup
+  source: https://cloud.google.com/bigtable/pricing
+  read: '2026-12-28'
+  says: 'by hand: 1,000 GiB of standard backup at $0.026 (26.00) and 100 GiB of hot backup at $0.12 (12.00)'
+  stack:
+    google_bigtable_backup.standard: {backup_id: a}
+    google_bigtable_backup.hot: {backup_id: b, backup_type: HOT}
+  usage:
+    google_bigtable_backup.standard: {stored_bytes: 1073741824000}
+    google_bigtable_backup.hot: {stored_bytes: 107374182400}
+  expect: {total: '38.00'}
+
+- id: spanner-partition-two-nodes
+  source: https://cloud.google.com/spanner/pricing
+  read: '2026-12-28'
+  says: 'by hand: two Enterprise Plus nodes of three replicas at $0.57 for 730 hours (2,496.60) and 100 GiB
+    in three replicas at $0.10 (30.00)'
+  stack:
+    google_spanner_instance_partition.p: {config: regional-us-central1, node_count: 2}
+  usage:
+    google_spanner_instance_partition.p: {stored_bytes: 107374182400}
+  expect: {total: '2526.60'}
+
+- id: spanner-partition-autoscaled
+  source: https://cloud.google.com/spanner/pricing
+  read: '2026-12-28'
+  says: 'by hand: 2,000 processing units at the least size of the autoscaler are two nodes, for 730 hours'
+  stack:
+    google_spanner_instance_partition.p:
+      autoscaling_config: [{autoscaling_limits: [{min_processing_units: 2000, max_processing_units: 5000}]}]
+  usage:
+    google_spanner_instance_partition.p: {stored_bytes: 0}
+  expect: {total: '2496.60'}
+
+- id: bi-engine-ten-gib
+  source: https://cloud.google.com/bigquery/pricing
+  read: '2026-12-28'
+  says: 'by hand: 10 GiB for 730 hours at $0.0416'
+  stack:
+    google_bigquery_bi_reservation.r: {size: 10737418240}
+  expect: {total: '303.68'}
+
+- id: rapid-cache-one-tib
+  source: https://cloud.google.com/storage/pricing
+  read: '2026-12-28'
+  says: 'by hand: 1,024 GiB for 730 hours at $0.0001233 (92.17), 2,000 GiB written at $0.0032 (6.40),
+    50,000 GiB read at $0.0006 (30.00) and 100 million reads at $0.0002 a thousand (20.00)'
+  stack:
+    google_storage_anywhere_cache.c: {zone: us-central1-a}
+  usage:
+    google_storage_anywhere_cache.c: {stored_bytes: 1099511627776, received_bytes_per_month: 2147483648000,
+      sent_bytes_per_month: 53687091200000, requests_per_month: 100000000}
+  expect: {total: '148.57'}
+
+- id: storage-intelligence-million-objects
+  source: https://cloud.google.com/storage/pricing
+  read: '2026-12-28'
+  says: 'a million objects cost $2.5 a month of 30 days'
+  stack:
+    google_storage_insights_dataset_config.d: {retention_period_days: 30}
+  usage:
+    google_storage_insights_dataset_config.d: {monitored_objects: 1000000}
+  adjustments: {month_hours: 720}
+  expect: {total: '2.50'}
+
+- id: storage-inventory-daily-and-weekly
+  source: https://cloud.google.com/storage/pricing
+  read: '2026-12-28'
+  says: 'by hand for 30 days: 500 million objects listed every day at $0.0025 a million (37.50) and every
+    week (5.36)'
+  stack:
+    google_storage_insights_report_config.daily: {frequency_options: [{frequency: DAILY}]}
+    google_storage_insights_report_config.weekly: {frequency_options: [{frequency: WEEKLY}]}
+  usage:
+    google_storage_insights_report_config.daily: {monitored_objects: 500000000}
+    google_storage_insights_report_config.weekly: {monitored_objects: 500000000}
+  adjustments: {month_hours: 720}
+  expect: {total: '42.86'}
+
+- id: storage-sftp-server
+  source: https://cloud.google.com/skus
+  read: '2026-12-28'
+  says: 'by hand: 730 hours at $0.30'
+  stack:
+    google_storage_ftp_server.s: {access_type: EXTERNAL}
+  expect: {total: '219.00'}
+
+- id: backup-for-gke-eight-namespaces
+  source: https://cloud.google.com/kubernetes-engine/pricing
+  read: '2026-12-28'
+  says: '8 namespaces at $9.00 (72) and 200 GiB of backups (9): $81'
+  stack:
+    google_gke_backup_backup_plan.p: {name: p}
+  usage:
+    google_gke_backup_backup_plan.p: {protected_namespaces: 8, backup_stored_bytes: 214748364800}
+  expect: {total: '81.00'}
+
+- id: healthcare-fhir-25-million-requests
+  source: https://cloud.google.com/healthcare-api/pricing
+  read: '2026-12-28'
+  region: europe-west2
+  says: '20 million standard requests $77.90, 5 million complex requests $34.33 and 1 TB in London $398.97:
+    $511.20'
+  stack:
+    google_healthcare_fhir_store.s: {version: R4}
+  usage:
+    google_healthcare_fhir_store.s: {stored_bytes: 1099511627776, requests_per_month: 20000000,
+      complex_requests_per_month: 5000000}
+  expect: {total: '511.20'}
+
+- id: healthcare-dicom-imaging-center
+  source: https://cloud.google.com/healthcare-api/pricing
+  read: '2026-12-28'
+  says: 'multi-operation requests $1.08, 160 GB of images $3.18, tags and conversion of 320 GB $1.28. The
+    page takes 0.5 GB off the 6.4 GB of tags in place of 1 GB; by hand 5.4 GB at $0.24 are $1.30: $6.84'
+  stack:
+    google_healthcare_dicom_store.s: {name: s}
+  usage:
+    google_healthcare_dicom_store.s: {blob_stored_bytes: 171798691840, stored_bytes: 6871947674,
+      complex_requests_per_month: 3000, multi_operation_requests_per_month: 302000,
+      transcoded_bytes_per_month: 343597383680}
+  expect:
+    total: '6.84'
+    lines: {images: '3.18', converted_data: '1.28', multi_operation_requests: '1.08'}
+
+- id: healthcare-hl7v2-ten-million-messages
+  source: https://cloud.google.com/healthcare-api/pricing
+  read: '2026-12-28'
+  says: '20 million requests $77.90 and 80 GB $18.96: $96.86'
+  stack:
+    google_healthcare_hl7_v2_store.s: {name: s}
+  usage:
+    google_healthcare_hl7_v2_store.s: {stored_bytes: 85899345920, requests_per_month: 20000000}
+  expect: {total: '96.86'}
+
+- id: healthcare-consents
+  source: https://cloud.google.com/healthcare-api/pricing
+  read: '2026-12-28'
+  says: 'by hand: 10,000 consents at $0.05 (500.00) and 11 GiB less 1 free at $0.24 (2.40)'
+  stack:
+    google_healthcare_consent_store.s: {name: s}
+  usage:
+    google_healthcare_consent_store.s: {managed_consents: 10000, stored_bytes: 11811160064}
+  expect: {total: '502.40'}
+
+- id: healthcare-pipeline-ten-gib
+  source: https://cloud.google.com/skus
+  read: '2026-12-28'
+  says: 'by hand: 10 GiB at $38'
+  stack:
+    google_healthcare_pipeline_job.j: {name: j}
+  usage:
+    google_healthcare_pipeline_job.j: {bytes_processed_per_month: 10737418240}
+  expect: {total: '380.00'}
+
+- id: vertex-pool-two-n1-with-t4
+  source: https://cloud.google.com/products/gemini-enterprise-agent-platform/pricing
+  read: '2026-12-28'
+  says: 'by hand for 730 hours: two n1-standard-4, 8 vCPUs at $0.036 (210.24) and 30 GiB at $0.005 (109.50),
+    each with a T4 at $0.402 (586.92)'
+  stack:
+    google_vertex_ai_deployment_resource_pool.p:
+      dedicated_resources:
+      - min_replica_count: 2
+        machine_spec: [{machine_type: n1-standard-4, accelerator_type: NVIDIA_TESLA_T4, accelerator_count: 1}]
+  expect: {total: '906.66'}
+
+- id: vertex-pool-e2
+  source: https://cloud.google.com/products/gemini-enterprise-agent-platform/pricing
+  read: '2026-12-28'
+  says: 'the page: an e2-standard-4 costs $0.1541128 an hour, 730 hours'
+  stack:
+    google_vertex_ai_deployment_resource_pool.p:
+      dedicated_resources: [{min_replica_count: 1, machine_spec: [{machine_type: e2-standard-4}]}]
+  expect: {total: '112.50'}
+
+- id: vertex-model-garden-on-g2
+  source: https://cloud.google.com/products/gemini-enterprise-agent-platform/pricing
+  read: '2026-12-28'
+  says: 'by hand for 730 hours: g2-standard-12, 12 vCPUs at $0.02874 (251.76), 48 GiB at $0.00337 (118.08)
+    and an L4 at $0.64405 (470.16)'
+  stack:
+    google_vertex_ai_endpoint_with_model_garden_deployment.e:
+      publisher_model_name: publishers/google/models/gemma3
+      deploy_config:
+      - dedicated_resources:
+        - min_replica_count: 1
+          machine_spec: [{machine_type: g2-standard-12, accelerator_type: NVIDIA_L4, accelerator_count: 1}]
+  expect: {total: '840.01'}
+
+- id: vertex-custom-job-two-pools
+  source: https://cloud.google.com/products/gemini-enterprise-agent-platform/pricing
+  read: '2026-12-28'
+  says: 'by hand for 10 hours of one chief and three workers n1-standard-8: 320 vCPU-hours at $0.03635265
+    (11.63), 1,200 GiB-hours at $0.00487255 (5.85), 40 T4 hours at $0.4025 (16.10), and 200 GB of SSD
+    above the included 100 for the chief (0.27)'
+  stack:
+    google_vertex_ai_custom_job.j:
+      job_spec:
+      - worker_pool_specs:
+        - replica_count: 1
+          machine_spec: [{machine_type: n1-standard-8, accelerator_type: NVIDIA_TESLA_T4, accelerator_count: 1}]
+          disk_spec: [{boot_disk_type: pd-ssd, boot_disk_size_gb: 200}]
+        - replica_count: 3
+          machine_spec: [{machine_type: n1-standard-8, accelerator_type: NVIDIA_TESLA_T4, accelerator_count: 1}]
+  usage:
+    google_vertex_ai_custom_job.j: {job_hours_per_month: 10}
+  expect: {total: '33.85'}
+
+- id: vertex-persistent-resource
+  source: https://cloud.google.com/products/gemini-enterprise-agent-platform/pricing
+  read: '2026-12-28'
+  says: 'by hand: two e2-standard-4 at the page''s $0.154126276 an hour for training, 730 hours'
+  stack:
+    google_vertex_ai_persistent_resource.r:
+      resource_pools: [{replica_count: 2, machine_spec: [{machine_type: e2-standard-4}]}]
+  expect: {total: '225.02'}
+
+- id: vertex-ray-cluster
+  source: https://cloud.google.com/products/gemini-enterprise-agent-platform/pricing
+  read: '2026-12-28'
+  says: 'the page: n1-standard-8 with Ray costs $0.4559976 an hour; two pools of one, 730 hours'
+  stack:
+    google_vertex_ai_persistent_resource.r:
+      resource_pools:
+      - {replica_count: 1, machine_spec: [{machine_type: n1-standard-8}]}
+      - {autoscaling_spec: [{min_replica_count: 1, max_replica_count: 4}], machine_spec: [{machine_type: n1-standard-8}]}
+      resource_runtime_spec: [{ray_spec: [{image_uri: ray}]}]
+  expect: {total: '665.76'}
+
+- id: colab-notebook-run
+  source: https://cloud.google.com/colab/pricing
+  read: '2026-12-28'
+  says: 'by hand for 20 hours: n1-standard-4, 80 vCPU-hours at $0.0379332 (3.03), 300 GiB-hours at
+    $0.0050844 (1.53), a T4 at $0.42 (8.40) and 100 GB of standard disk (0.13)'
+  stack:
+    google_colab_notebook_execution.n:
+      custom_environment_spec:
+      - machine_spec: [{machine_type: n1-standard-4, accelerator_type: NVIDIA_TESLA_T4, accelerator_count: 1}]
+        persistent_disk_spec: [{disk_type: pd-standard, disk_size_gb: 100}]
+  usage:
+    google_colab_notebook_execution.n: {job_hours_per_month: 20}
+  expect: {total: '13.09'}
+
+- id: colab-runtime-from-template
+  source: https://cloud.google.com/colab/pricing
+  read: '2026-12-28'
+  says: 'by hand: e2-standard-4 for 100 hours, 400 vCPU-hours at $0.026173908 (10.47) and 1,600 GiB-hours at
+    $0.003508236 (5.61), and 100 GB of balanced disk at $0.12 (12.00)'
+  stack:
+    google_colab_runtime_template.t:
+      machine_spec: [{machine_type: e2-standard-4}]
+      data_persistent_disk_spec: [{disk_type: pd-balanced, disk_size_gb: 100}]
+    google_colab_runtime.r:
+      notebook_runtime_template_ref: {ref: google_colab_runtime_template.t}
+  usage:
+    google_colab_runtime.r: {uptime_hours_per_month: 100}
+  expect: {total: '28.08'}
+
+- id: workstations-one-developer
+  source: https://cloud.google.com/workstations/pricing
+  read: '2026-12-28'
+  says: 'the page for a 30-day month: 198 hours of an e2-standard-4 with its fee, $0.32 rounded, a 100 GB
+    balanced disk $10 and the cluster $144. By hand with the hour at $0.334 (66.13) and 50 GB of boot
+    disk while it runs less the free 30 GB (0.00): $220.13'
+  stack:
+    google_workstations_workstation_cluster.c: {workstation_cluster_id: c}
+    google_workstations_workstation_config.g:
+      host: [{gce_instance: [{machine_type: e2-standard-4}]}]
+      persistent_directories: [{gce_pd: [{size_gb: 100, disk_type: pd-balanced}]}]
+    google_workstations_workstation.w:
+      workstation_config_id: {ref: google_workstations_workstation_config.g}
+  usage:
+    google_workstations_workstation.w: {uptime_hours_per_month: 198}
+  adjustments: {month_hours: 720}
+  expect: {total: '220.13'}
+
+- id: workstations-quick-start-pool
+  source: https://cloud.google.com/workstations/pricing
+  read: '2026-12-28'
+  says: 'by hand: two e2-standard-4 kept started, 5,840 vCPU-hours at $0.021811 (127.38) and 23,360 GiB-hours
+    at $0.002923 (68.28)'
+  stack:
+    google_workstations_workstation_config.g:
+      host: [{gce_instance: [{machine_type: e2-standard-4, pool_size: 2}]}]
+  expect: {total: '195.65'}
+
+- id: storage-nearline-belgium
+  source: https://cloud.google.com/storage/pricing
+  read: '2026-12-28'
+  says: 'by hand: 1,000 GiB of Nearline at $0.010, not at the daily price of an early delete'
+  region: europe-west1
+  stack:
+    google_storage_bucket.b: {location: EUROPE-WEST1, storage_class: NEARLINE}
+  usage:
+    google_storage_bucket.b: {stored_bytes: 1073741824000, class_a_operations_per_month: 0, class_b_operations_per_month: 0}
+  expect: {total: '10.00'}
+
+- id: storage-standard-mumbai
+  source: https://cloud.google.com/storage/pricing
+  read: '2026-12-28'
+  says: 'by hand: 1,000 GiB at the $0.023 of Mumbai, not the $0.020 listed for Asia'
+  region: asia-south1
+  stack:
+    google_storage_bucket.b: {location: ASIA-SOUTH1, storage_class: STANDARD}
+  usage:
+    google_storage_bucket.b: {stored_bytes: 1073741824000, class_a_operations_per_month: 0, class_b_operations_per_month: 0}
+  expect: {total: '23.00'}
+
+- id: storage-dual-region-of-two-chosen-regions
+  source: https://cloud.google.com/storage/pricing
+  read: '2026-12-28'
+  says: 'by hand: 1,000 GiB in Iowa and in South Carolina at $0.022 each'
+  region: us
+  stack:
+    google_storage_bucket.b:
+      location: US
+      storage_class: STANDARD
+      custom_placement_config: [{data_locations: [US-CENTRAL1, US-EAST1]}]
+  usage:
+    google_storage_bucket.b: {stored_bytes: 1073741824000, class_a_operations_per_month: 0, class_b_operations_per_month: 0}
+  expect: {total: '44.00'}
+
+- id: functions-second-generation-iowa
+  source: https://cloud.google.com/run/pricing
+  read: '2026-12-28'
+  says: 'by hand: 8 of 10 million calls at $0.40 (3.20); 1,140,000 of 1,500,000 GiB-seconds at $0.0000025,
+    which the price list gives as $0.009 an hour (2.85); 819,000 of 999,000 vCPU-seconds at $0.000024 (19.66)'
+  stack:
+    google_cloudfunctions2_function.f: {service_config: [{available_memory: 512M}]}
+  usage:
+    google_cloudfunctions2_function.f: {invocations_per_month: 10000000, avg_duration_ms: 300, log_bytes_ingested_per_month: 0}
+  expect: {total: '25.71'}
+
+- id: alloydb-storage-by-the-hour
+  source: https://cloud.google.com/alloydb/pricing
+  read: '2026-12-28'
+  says: 'by hand: 100 GiB for 730 hours at $0.0004109 (30.00) and 100 GiB of backups at $0.000137 (10.00)'
+  stack:
+    google_alloydb_cluster.c: {cluster_id: c}
+  usage:
+    google_alloydb_cluster.c: {stored_bytes: 107374182400, backup_bytes: 107374182400}
+  expect: {total: '40.00'}
+
+- id: spot-machine-with-a-gpu-and-local-ssd
+  source: https://cloud.google.com/compute/gpus-pricing
+  read: '2026-12-28'
+  says: 'by hand: a Spot T4 at $0.21 for 730 hours (153.30) and 375 GiB of Spot local SSD at $0.0478 (17.93)'
+  stack:
+    google_compute_instance.i:
+      machine_type: n1-standard-4
+      scheduling: [{provisioning_model: SPOT, preemptible: true}]
+      guest_accelerator: [{type: nvidia-tesla-t4, count: 1}]
+      scratch_disk: [{interface: NVME}]
+      boot_disk: [{initialize_params: [{size: 10, type: pd-balanced}]}]
+  expect:
+    lines: {gpu_hours: '153.30', local_ssd: '17.93'}
+
+- id: cloud-run-in-a-tier-two-region
+  source: https://cloud.google.com/run/pricing
+  read: '2026-12-28'
+  says: 'by hand, in Singapore: 820,000 of 1,000,000 vCPU-seconds at $0.0000336 (27.55) and 140,000 of 500,000
+    GiB-seconds at $0.0000035 (0.49)'
+  region: asia-southeast1
+  stack:
+    google_cloud_run_v2_service.s:
+      template: [{containers: [{resources: [{limits: {cpu: "1", memory: 512Mi}}]}]}]
+  usage:
+    google_cloud_run_v2_service.s: {requests_per_month: 1000000, instance_seconds_per_month: 1000000, log_bytes_ingested_per_month: 0}
+  expect: {total: '28.04'}
+
+- id: private-build-pool-c3
+  source: https://cloud.google.com/build/pricing
+  read: '2026-12-29'
+  says: 'the page: a c3-standard-4 costs $0.01772 a minute; 5,000 minutes (88.60) and 100 GB above the first
+    100 for 83.3 hours at $0.000232877 (1.94)'
+  stack:
+    google_cloudbuild_worker_pool.p: {worker_config: [{machine_type: c3-standard-4, disk_size_gb: 200}]}
+  usage:
+    google_cloudbuild_worker_pool.p: {build_minutes_per_month: 5000}
+  expect: {total: '90.54'}
+
+- id: cloud-sql-c4a-regional
+  source: https://cloud.google.com/sql/pricing
+  read: '2026-12-28'
+  says: 'by hand: 4 vCPUs at $0.108 and 32 GiB at $0.018 for 730 hours (315.36 and 420.48)'
+  stack:
+    google_sql_database_instance.d:
+      database_version: POSTGRES_16
+      settings: [{tier: db-c4a-highmem-4, edition: ENTERPRISE_PLUS, availability_type: REGIONAL, disk_size: 10}]
+  expect:
+    lines: {vcpu_hours: '315.36', memory_hours: '420.48'}
+
+- id: cloud-sql-sql-server-web
+  source: https://cloud.google.com/sql/pricing
+  read: '2026-12-28'
+  says: 'by hand: 8 vCPUs of the Web edition at $0.01134 for 730 hours'
+  stack:
+    google_sql_database_instance.d:
+      database_version: SQLSERVER_2022_WEB
+      settings: [{tier: db-custom-8-30720, disk_size: 10}]
+  expect:
+    lines: {sql_server_web_licence: '66.23'}
+
+- id: cloud-ids-endpoint-with-traffic
+  source: https://cloud.google.com/intrusion-detection-system/pricing
+  read: '2026-12-29'
+  says: 'by hand: 730 hours at $1.50 (1,095.00) and 10,000 GB inspected at $0.07 (700.00)'
+  stack:
+    google_cloud_ids_endpoint.e: {severity: HIGH}
+  usage:
+    google_cloud_ids_endpoint.e: {bytes_processed_per_month: 10000000000000}
+  expect: {total: '1795.00'}
+
+- id: dedicated-interconnect-small-attachment
+  source: https://cloud.google.com/network-connectivity/docs/interconnect/pricing
+  read: '2026-12-29'
+  says: 'the page: attachments of 50 Mbps to 10 Gbps cost $0.10 an hour'
+  stack:
+    google_compute_interconnect_attachment.a: {type: DEDICATED, bandwidth: BPS_1G}
+  expect: {total: '73.00'}
+
+- id: functions-first-generation-256-mb
+  source: https://cloud.google.com/functions/pricing-1stgen
+  read: '2026-12-28'
+  says: 'by hand: 10 million calls of 300 ms at 256 MB and 400 MHz; 8 million calls (3.20), 1,200,000 less 200,000
+    GHz-seconds at $0.00001 (10.00) and 750,000 less 400,000 GiB-seconds at $0.0000025 (0.88)'
+  stack:
+    google_cloudfunctions_function.f: {available_memory_mb: 256}
+  usage:
+    google_cloudfunctions_function.f: {invocations_per_month: 10000000, avg_duration_ms: 300, log_bytes_ingested_per_month: 0}
+  expect: {total: '14.08'}
+
+- id: spanner-regional-in-europe
+  source: https://cloud.google.com/spanner/pricing
+  read: '2026-12-28'
+  says: 'by hand: one Standard node in Belgium, three replicas at $0.30 for 730 hours (657.00) and 100 GiB
+    kept three times at $0.10 (30.00)'
+  region: europe-west1
+  stack:
+    google_spanner_instance.s: {config: regional-europe-west1, num_nodes: 1, edition: STANDARD}
+  usage:
+    google_spanner_instance.s: {stored_bytes: 107374182400}
+  expect: {total: '687.00'}
+
+- id: dns-private-zone-queries
+  source: https://cloud.google.com/dns/pricing
+  read: '2026-12-29'
+  says: 'by hand: the page counts queries of every type of zone: $0.20 for the zone, 10 million at $0.40'
+  stack:
+    google_dns_managed_zone.z: {visibility: private, dns_name: example.internal.}
+  usage:
+    google_dns_managed_zone.z: {queries_per_month: 10000000}
+  expect: {total: '4.20'}
+
+# --- security, storage, network and data services added on 2026-12-29
+
+- id: scc-project-module
+  source: https://cloud.google.com/security-command-center/pricing
+  read: '2026-12-29'
+  says: "by hand: 50 vCPUs for 730 hours at $0.0071 (259.15), a million writes (2.00) and a million reads (0.20) of storage"
+  stack:
+    google_scc_project_custom_module.x: {"enablement_state": "ENABLED"}
+  usage:
+    google_scc_project_custom_module.x: {"monitored_vcpus": 50, "class_a_operations_per_month": 1000000, "class_b_operations_per_month": 1000000, "scanned_bytes_per_month": 0}
+  expect: {total: '261.35'}
+
+- id: scc-organization-module
+  source: https://cloud.google.com/security-command-center/pricing
+  read: '2026-12-29'
+  says: "by hand: 50 vCPUs for 730 hours at the $0.0057 of an organization"
+  stack:
+    google_scc_organization_custom_module.x: {"enablement_state": "ENABLED"}
+  usage:
+    google_scc_organization_custom_module.x: {"monitored_vcpus": 50, "class_a_operations_per_month": 0, "class_b_operations_per_month": 0, "scanned_bytes_per_month": 0}
+  expect: {total: '208.05'}
+
+- id: model-armor-100-million-tokens
+  source: https://cloud.google.com/security-command-center/pricing
+  read: '2026-12-29'
+  says: "by hand: two million of 100 million tokens are free, the rest cost $0.10 a million"
+  stack:
+    google_model_armor_template.x: {}
+  usage:
+    google_model_armor_template.x: {"tokens_per_month": 100000000}
+  expect: {total: '9.80'}
+
+- id: sensitive-data-job-100-gib
+  source: https://cloud.google.com/sensitive-data-protection/pricing
+  read: '2026-12-29'
+  says: "by hand: 99 GiB at $1.00, the first is free"
+  stack:
+    google_data_loss_prevention_job_trigger.x: {}
+  usage:
+    google_data_loss_prevention_job_trigger.x: {"scanned_bytes_per_month": 107374182400}
+  expect: {total: '99.00'}
+
+- id: sensitive-data-discovery-100-gib
+  source: https://cloud.google.com/sensitive-data-protection/pricing
+  read: '2026-12-29'
+  says: "by hand: 100 GiB at $0.03"
+  stack:
+    google_data_loss_prevention_discovery_config.x: {}
+  usage:
+    google_data_loss_prevention_discovery_config.x: {"scanned_bytes_per_month": 107374182400}
+  expect: {total: '3.00'}
+
+- id: recaptcha-half-a-million
+  source: https://cloud.google.com/security/products/recaptcha
+  read: '2026-12-29'
+  says: "by hand: $8 for up to 100,000 assessments and 400,000 at $1 a thousand"
+  stack:
+    google_recaptcha_enterprise_key.x: {}
+  usage:
+    google_recaptcha_enterprise_key.x: {"requests_per_month": 500000}
+  expect: {total: '408.00'}
+
+- id: ngfw-enterprise-endpoint
+  source: https://cloud.google.com/firewall/pricing
+  read: '2026-12-29'
+  says: "by hand: 730 hours at $1.75 (1277.50) and 100 GiB at $0.0193 (1.93)"
+  stack:
+    google_network_security_firewall_endpoint.x: {}
+  usage:
+    google_network_security_firewall_endpoint.x: {"bytes_processed_per_month": 107374182400}
+  expect: {total: '1279.43'}
+
+- id: dns-armor-50-machines
+  source: https://cloud.google.com/dns/pricing
+  read: '2026-12-29'
+  says: "by hand: 36,500 units: 15,000 at $0.01 (150.00) and 21,500 at $0.005 (107.50)"
+  stack:
+    google_network_security_dns_threat_detector.x: {}
+  usage:
+    google_network_security_dns_threat_detector.x: {"monitored_instances": 50}
+  expect: {total: '257.50'}
+
+- id: parameter-manager
+  source: https://cloud.google.com/secret-manager/pricing
+  read: '2026-12-29'
+  says: "by hand: eight versions, six are free, at $0.10 (0.20) and a million reads less 10,000 at $6 a million (5.94)"
+  stack:
+    google_parameter_manager_parameter_version.v0: {}
+    google_parameter_manager_parameter_version.v1: {}
+    google_parameter_manager_parameter_version.v2: {}
+    google_parameter_manager_parameter_version.v3: {}
+    google_parameter_manager_parameter_version.v4: {}
+    google_parameter_manager_parameter_version.v5: {}
+    google_parameter_manager_parameter_version.v6: {}
+    google_parameter_manager_parameter_version.v7: {}
+    google_parameter_manager_parameter.p: {}
+  usage:
+    google_parameter_manager_parameter.p: {"access_operations_per_month": 1000000}
+  expect: {total: '6.14'}
+
+- id: secure-source-manager
+  source: https://cloud.google.com/products/secure-source-manager
+  read: '2026-12-29'
+  says: "by hand: one instance at $1,000 a month"
+  stack:
+    google_secure_source_manager_instance.x: {}
+  expect: {total: '1000.00'}
+
+- id: lustre-18-tb
+  source: https://cloud.google.com/products/managed-lustre/pricing
+  read: '2026-12-29'
+  says: "by hand: 18,000 GiB at the $0.145 of 125 MB/s for each TiB"
+  stack:
+    google_lustre_instance.x: {"capacity_gib": "18000", "per_unit_storage_throughput": "125"}
+  expect: {total: '2610.00'}
+
+- id: parallelstore-scratch
+  source: https://cloud.google.com/parallelstore/pricing
+  read: '2026-12-29'
+  says: "by hand: 12,000 GiB at $0.14 a month"
+  stack:
+    google_parallelstore_instance.x: {"capacity_gib": "12000"}
+  expect: {total: '1680.00'}
+
+- id: netapp-standard-pool
+  source: https://cloud.google.com/netapp/volumes/pricing
+  read: '2026-12-29'
+  says: "by hand: 2,048 GiB at $0.20"
+  stack:
+    google_netapp_storage_pool.x: {"service_level": "STANDARD", "capacity_gib": "2048"}
+  expect: {total: '409.60'}
+
+- id: netapp-backup
+  source: https://cloud.google.com/netapp/volumes/pricing
+  read: '2026-12-29'
+  says: "by hand: 100 GiB at $0.045"
+  stack:
+    google_netapp_backup.x: {}
+  usage:
+    google_netapp_backup.x: {"stored_bytes": 107374182400}
+  expect: {total: '4.50'}
+
+- id: netapp-replication-hourly
+  source: https://cloud.google.com/netapp/volumes/pricing
+  read: '2026-12-29'
+  says: "by hand: 100 GiB at $0.12"
+  stack:
+    google_netapp_volume_replication.x: {"replication_schedule": "HOURLY"}
+  usage:
+    google_netapp_volume_replication.x: {"bytes_processed_per_month": 107374182400}
+  expect: {total: '12.00'}
+
+- id: hyperdisk-storage-pool
+  source: https://cloud.google.com/compute/disks-image-pricing
+  read: '2026-12-29'
+  says: "by hand: 10,240 GiB at $0.08 (819.20), 10,000 IOPS at $0.005 (50.00) and 1,024 MiB/s at $0.04 (40.96)"
+  stack:
+    google_compute_storage_pool.x: {"storage_pool_type": "hyperdisk-balanced", "pool_provisioned_capacity_gb": 10240, "pool_provisioned_iops": 10000, "pool_provisioned_throughput": 1024, "capacity_provisioning_type": "STANDARD", "performance_provisioning_type": "STANDARD"}
+  expect: {total: '910.16'}
+
+- id: instant-snapshot-ssd
+  source: https://cloud.google.com/compute/disks-image-pricing
+  read: '2026-12-29'
+  says: "by hand: one operation (0.05) and 10 GiB at $0.17, the price of an SSD disk"
+  stack:
+    google_compute_instant_snapshot.x: {"disk_type": "pd-ssd"}
+  usage:
+    google_compute_instant_snapshot.x: {"stored_bytes": 10737418240}
+  expect: {total: '1.75'}
+
+- id: secure-web-proxy
+  source: https://cloud.google.com/secure-web-proxy/pricing
+  read: '2026-12-29'
+  says: "by hand: 730 hours at $1.25 (912.50) and 100 GiB at $0.0193 (1.93)"
+  stack:
+    google_network_services_gateway.x: {"type": "SECURE_WEB_GATEWAY"}
+  usage:
+    google_network_services_gateway.x: {"bytes_processed_per_month": 107374182400}
+  expect: {total: '914.43'}
+
+- id: service-extension-plugin
+  source: https://cloud.google.com/service-extensions/pricing
+  read: '2026-12-29'
+  says: "by hand: eight of ten million calls at $0.10 a million"
+  stack:
+    google_network_services_wasm_plugin.x: {}
+  usage:
+    google_network_services_wasm_plugin.x: {"invocations_per_month": 10000000}
+  expect: {total: '0.80'}
+
+- id: service-extension-callouts
+  source: https://cloud.google.com/service-extensions/pricing
+  read: '2026-12-29'
+  says: "by hand: ten million calls at $0.10 a million"
+  stack:
+    google_network_services_lb_traffic_extension.x: {}
+  usage:
+    google_network_services_lb_traffic_extension.x: {"requests_per_month": 10000000}
+  expect: {total: '1.00'}
+
+- id: connector-to-a-business-app
+  source: https://cloud.google.com/integration-connectors/pricing
+  read: '2026-12-29'
+  says: "by hand: three nodes for 730 hours at $0.70 (1533.00) and 100 GiB, 20 free, at $10 (800.00)"
+  stack:
+    google_integration_connectors_connection.x: {"connector_version": "projects/p/locations/global/providers/salesforce/connectors/salesforce/versions/1", "node_config": [{"min_node_count": 3}]}
+  usage:
+    google_integration_connectors_connection.x: {"bytes_processed_per_month": 107374182400}
+  expect: {total: '2333.00'}
+
+- id: document-extractor-pages
+  source: https://cloud.google.com/document-ai/pricing
+  read: '2026-12-29'
+  says: "by hand: 1,000 pages at $30 a thousand"
+  stack:
+    google_document_ai_processor.x: {"type": "CUSTOM_EXTRACTION_PROCESSOR"}
+  usage:
+    google_document_ai_processor.x: {"pages_per_month": 1000}
+  expect: {total: '30.00'}
+
+- id: apigee-intermediate-environment
+  source: https://cloud.google.com/apigee/pricing
+  read: '2026-12-29'
+  says: "by hand: 730 hours at $2.00 (1460.00) and a million calls to extensible proxies at $100 a million"
+  stack:
+    google_apigee_environment.x: {"type": "INTERMEDIATE"}
+  usage:
+    google_apigee_environment.x: {"requests_per_month": 1000000}
+  expect: {total: '1560.00'}
+
+- id: ethereum-full-node
+  source: https://cloud.google.com/blockchain-node-engine
+  read: '2026-12-29'
+  says: "by hand: 730 hours at $0.69"
+  stack:
+    google_blockchain_node_engine_blockchain_nodes.x: {"ethereum_details": [{"node_type": "FULL"}]}
+  expect: {total: '503.70'}
+
+- id: feature-store-two-nodes
+  source: https://cloud.google.com/vertex-ai/pricing
+  read: '2026-12-29'
+  says: "by hand: two nodes for 730 hours at $0.94 (1372.40) and 10 GiB at $0.25 (2.50)"
+  stack:
+    google_vertex_ai_featurestore.x: {"online_serving_config": [{"fixed_node_count": 2}]}
+  usage:
+    google_vertex_ai_featurestore.x: {"stored_bytes": 10737418240}
+  expect: {total: '1374.90'}
+
+- id: feature-online-store-bigtable
+  source: https://cloud.google.com/vertex-ai/pricing
+  read: '2026-12-29'
+  says: "by hand: one node for 730 hours at $0.94 (686.20) and 10 GiB at $0.25 (2.50)"
+  stack:
+    google_vertex_ai_feature_online_store.x: {"bigtable": [{"auto_scaling": [{"min_node_count": 1, "max_node_count": 3}]}]}
+  usage:
+    google_vertex_ai_feature_online_store.x: {"stored_bytes": 10737418240}
+  expect: {total: '688.70'}
+
+- id: tensorboard-10-gib
+  source: https://cloud.google.com/vertex-ai/pricing
+  read: '2026-12-29'
+  says: "by hand: 10 GiB at $10"
+  stack:
+    google_vertex_ai_tensorboard.x: {}
+  usage:
+    google_vertex_ai_tensorboard.x: {"stored_bytes": 10737418240}
+  expect: {total: '100.00'}
+
+- id: vector-search-collection
+  source: https://cloud.google.com/vertex-ai/pricing
+  read: '2026-12-29'
+  says: "by hand: 10 GiB at $0.30 (3.00), a million reads (0.60) and 100,000 writes at $1.80 a million (0.18)"
+  stack:
+    google_vector_search_collection.x: {}
+  usage:
+    google_vector_search_collection.x: {"stored_bytes": 10737418240, "document_reads_per_month": 1000000, "document_writes_per_month": 100000}
+  expect: {total: '3.78'}
+
+- id: transcoder-100-minutes
+  source: https://cloud.google.com/transcoder/pricing
+  read: '2026-12-29'
+  says: "by hand: 100 minutes at $0.03"
+  stack:
+    google_transcoder_job.x: {}
+  usage:
+    google_transcoder_job.x: {"video_minutes_per_month": 100}
+  expect: {total: '3.00'}
+
+- id: dataplex-quality-scan
+  source: https://cloud.google.com/dataplex/pricing
+  read: '2026-12-29'
+  says: "by hand: 100 hours of premium units at $0.089"
+  stack:
+    google_dataplex_datascan.x: {"data_quality_spec": [{}]}
+  usage:
+    google_dataplex_datascan.x: {"dcu_hours_per_month": 100}
+  expect: {total: '8.90'}
+
+- id: dataplex-discovery-scan
+  source: https://cloud.google.com/dataplex/pricing
+  read: '2026-12-29'
+  says: "by hand: 200 hours of standard units, 100 free, at $0.06"
+  stack:
+    google_dataplex_datascan.x: {"data_discovery_spec": [{}]}
+  usage:
+    google_dataplex_datascan.x: {"dcu_hours_per_month": 200}
+  expect: {total: '6.00'}
+
+- id: cloud-deploy-two-pipelines
+  source: https://cloud.google.com/deploy/pricing
+  read: '2026-12-29'
+  says: "by hand: two pipelines with two targets each, the first is free, at $5"
+  stack:
+    google_clouddeploy_delivery_pipeline.a: {"serial_pipeline": [{"stages": [{"target_id": "a"}, {"target_id": "b"}]}]}
+    google_clouddeploy_delivery_pipeline.b: {"serial_pipeline": [{"stages": [{"target_id": "a"}, {"target_id": "b"}]}]}
+  expect: {total: '5.00'}
+
+- id: vmware-engine-three-nodes
+  source: https://cloud.google.com/vmware-engine/pricing
+  read: '2026-12-29'
+  says: "by hand: three nodes for 730 hours at $9.29"
+  stack:
+    google_vmwareengine_cluster.x: {"node_type_configs": [{"node_type_id": "standard-72", "node_count": 3}]}
+  expect: {total: '20345.10'}
+
+- id: gke-on-vmware-workers
+  source: https://cloud.google.com/kubernetes-engine/pricing
+  read: '2026-12-29'
+  says: "by hand: three workers of four vCPUs for 730 hours at $0.03288"
+  stack:
+    google_gkeonprem_vmware_node_pool.x: {"config": [{"cpus": 4, "replicas": 3}]}
+  expect: {total: '288.03'}
+
+- id: gke-on-bare-metal-workers
+  source: https://cloud.google.com/kubernetes-engine/pricing
+  read: '2026-12-29'
+  says: "by hand: twelve vCPUs for 730 hours at $0.03288"
+  stack:
+    google_gkeonprem_bare_metal_node_pool.x: {}
+  usage:
+    google_gkeonprem_bare_metal_node_pool.x: {"cluster_vcpus": 12}
+  expect: {total: '288.03'}
+
+- id: gke-on-aws-workers
+  source: https://cloud.google.com/kubernetes-engine/pricing
+  read: '2026-12-29'
+  says: "by hand: twelve vCPUs for 730 hours at $0.00822"
+  stack:
+    google_container_aws_node_pool.x: {}
+  usage:
+    google_container_aws_node_pool.x: {"cluster_vcpus": 12}
+  expect: {total: '72.01'}
+
+- id: gke-on-azure-workers
+  source: https://cloud.google.com/kubernetes-engine/pricing
+  read: '2026-12-29'
+  says: "by hand: twelve vCPUs for 730 hours at $0.00822"
+  stack:
+    google_container_azure_node_pool.x: {}
+  usage:
+    google_container_azure_node_pool.x: {"cluster_vcpus": 12}
+  expect: {total: '72.01'}
+
+- id: dialogflow-cx-text-and-voice
+  source: https://cloud.google.com/dialogflow/pricing
+  read: '2026-12-29'
+  says: "by hand: 100,000 texts at $0.007 (700.00) and 10,000 seconds of voice at $0.001 (10.00)"
+  stack:
+    google_dialogflow_cx_agent.x: {}
+  usage:
+    google_dialogflow_cx_agent.x: {"requests_per_month": 100000, "audio_seconds_per_month": 10000}
+  expect: {total: '710.00'}
+
+- id: dialogflow-es-text
+  source: https://cloud.google.com/dialogflow/pricing
+  read: '2026-12-29'
+  says: "by hand: 100,000 texts at $0.002"
+  stack:
+    google_dialogflow_agent.x: {}
+  usage:
+    google_dialogflow_agent.x: {"requests_per_month": 100000}
+  expect: {total: '200.00'}
+
+- id: tpu-v5e-8
+  source: https://cloud.google.com/tpu/pricing
+  read: '2026-12-29'
+  says: "by hand: eight chips for 730 hours at $1.20"
+  stack:
+    google_tpu_v2_vm.x: {"accelerator_type": "v5litepod-8"}
+  expect: {total: '7008.00'}
+
+- id: tpu-v5p-8-spot
+  source: https://cloud.google.com/tpu/pricing
+  read: '2026-12-29'
+  says: "by hand: the 8 counts cores, so four chips for 730 hours at the spot price of the list, $0.869055"
+  stack:
+    google_tpu_v2_vm.x: {"accelerator_type": "v5p-8", "scheduling_config": [{"spot": true}]}
+  expect: {total: '2537.64'}
+
+- id: tpu-v3-8
+  source: https://cloud.google.com/tpu/pricing
+  read: '2026-12-29'
+  says: "by hand: one device of eight cores for 730 hours at $8.00"
+  stack:
+    google_tpu_v2_vm.x: {"accelerator_type": "v3-8"}
+  expect: {total: '5840.00'}
+
+- id: tpu-queued-v5e-8
+  source: https://cloud.google.com/tpu/pricing
+  read: '2026-12-29'
+  says: "by hand: eight chips for 730 hours at $1.20"
+  stack:
+    google_tpu_v2_queued_resource.x: {"tpu": [{"node_spec": [{"node": [{"accelerator_type": "v5litepod-8"}]}]}]}
+  expect: {total: '7008.00'}
+
+- id: disk-replication-ssd
+  source: https://cloud.google.com/compute/disks-image-pricing
+  read: '2026-12-29'
+  says: "by hand: 100 GiB at $0.068 (6.80) and 10 GiB sent at $0.02 (0.20)"
+  stack:
+    google_compute_disk_async_replication.x: {"disk_type": "pd-ssd", "disk_size": 100}
+  usage:
+    google_compute_disk_async_replication.x: {"bytes_processed_per_month": 10737418240}
+  expect: {total: '7.00'}
+
+- id: cloud-armor-enterprise-paygo
+  source: https://cloud.google.com/armor/pricing
+  read: '2026-12-29'
+  says: "by hand: $200 for the project and 100 GiB at $0.075 (7.50)"
+  stack:
+    google_compute_project_cloud_armor_tier.x: {"cloud_armor_tier": "CA_ENTERPRISE_PAYGO"}
+  usage:
+    google_compute_project_cloud_armor_tier.x: {"bytes_processed_per_month": 107374182400}
+  expect: {total: '207.50'}
+
+- id: kms-further-hsm-version
+  source: https://cloud.google.com/kms/pricing
+  read: '2026-12-29'
+  says: "by hand: one version of a symmetric key in hardware at $1.00"
+  stack:
+    google_kms_crypto_key_version.x: {"key_level": "HSM", "key_purpose": "ENCRYPT_DECRYPT"}
+  expect: {total: '1.00'}
+
+- id: search-data-store-100-gib
+  source: https://cloud.google.com/generative-ai-app-builder/pricing
+  read: '2026-12-29'
+  says: "by hand: 100 GiB, ten free, at $5"
+  stack:
+    google_discovery_engine_data_store.x: {}
+  usage:
+    google_discovery_engine_data_store.x: {"stored_bytes": 107374182400}
+  expect: {total: '450.00'}
+
+- id: search-enterprise-with-answers
+  source: https://cloud.google.com/generative-ai-app-builder/pricing
+  read: '2026-12-29'
+  says: "by hand: 100,000 queries, 10,000 free, at $4 a thousand (360.00) and 100,000 with answers at $4 a thousand (400.00)"
+  stack:
+    google_discovery_engine_search_engine.x: {"search_engine_config": [{"search_tier": "SEARCH_TIER_ENTERPRISE", "search_add_ons": ["SEARCH_ADD_ON_LLM"]}]}
+  usage:
+    google_discovery_engine_search_engine.x: {"requests_per_month": 100000}
+  expect: {total: '760.00'}
+
+- id: media-recommendations
+  source: https://cloud.google.com/generative-ai-app-builder/pricing
+  read: '2026-12-29'
+  says: "by hand: 100,000 predictions at $0.20 a thousand"
+  stack:
+    google_discovery_engine_recommendation_engine.x: {}
+  usage:
+    google_discovery_engine_recommendation_engine.x: {"requests_per_month": 100000}
+  expect: {total: '20.00'}
+
+- id: gemini-enterprise-ten-seats
+  source: https://cloud.google.com/generative-ai-app-builder/pricing
+  read: '2026-12-29'
+  says: "by hand: ten seats at $30 with a term of a year"
+  stack:
+    google_discovery_engine_license_config.x: {"subscription_tier": "SUBSCRIPTION_TIER_ENTERPRISE", "subscription_term": "SUBSCRIPTION_TERM_ONE_YEAR", "license_count": 10}
+  expect: {total: '300.00'}
+
+- id: insights-with-quality
+  source: https://cloud.google.com/contact-center/insights/pricing
+  read: '2026-12-29'
+  says: "by hand: 10,000 messages at $0.0025 (25.00) and 100 minutes at $0.025 (2.50)"
+  stack:
+    google_contact_center_insights_analysis_rule.x: {"annotator_selector": [{"run_qa_annotator": true}]}
+  usage:
+    google_contact_center_insights_analysis_rule.x: {"requests_per_month": 10000, "audio_seconds_per_month": 6000}
+  expect: {total: '27.50'}
+
+- id: agent-assist-chat-and-voice
+  source: https://cloud.google.com/dialogflow/pricing
+  read: '2026-12-29'
+  says: "by hand: 10,000 messages at $0.002 (20.00) and 100 minutes at $0.03 (3.00)"
+  stack:
+    google_dialogflow_conversation_profile.x: {"human_agent_assistant_config": [{}]}
+  usage:
+    google_dialogflow_conversation_profile.x: {"requests_per_month": 10000, "audio_seconds_per_month": 6000}
+  expect: {total: '23.00'}
+
+- id: lakehouse-catalog-calls
+  source: https://cloud.google.com/products/lakehouse/pricing
+  read: '2026-12-29'
+  says: "by hand: a million writes less 5,001 at $6 a million (5.97) and a million reads less 50,001 at $0.90 a million (0.85)"
+  stack:
+    google_biglake_iceberg_catalog.x: {}
+  usage:
+    google_biglake_iceberg_catalog.x: {"class_a_operations_per_month": 1000000, "class_b_operations_per_month": 1000000}
+  expect: {total: '6.82'}
+
+- id: agent-runtime-two-vcpus
+  source: https://cloud.google.com/vertex-ai/pricing
+  read: '2026-12-29'
+  says: "by hand: 100,000 requests of 3.6 seconds are 100 hours: 200 vCPU-hours at $0.085 (17.00) and 800 GiB-hours at $0.009 (7.20)"
+  stack:
+    google_vertex_ai_reasoning_engine.x: {"spec": [{"deployment_spec": [{"resource_limits": {"cpu": "2", "memory": "8Gi"}}]}]}
+  usage:
+    google_vertex_ai_reasoning_engine.x: {"requests_per_month": 100000, "avg_duration_ms": 3600}
+  expect: {total: '24.20'}
+
+- id: vector-index-in-memory
+  source: https://cloud.google.com/vertex-ai/pricing
+  read: '2026-12-29'
+  says: "by hand: 5 GiB need three units of 2 GiB in each of two replicas, for 730 hours at $0.065"
+  stack:
+    google_vector_search_index.x: {"dedicated_infrastructure": [{}]}
+  usage:
+    google_vector_search_index.x: {"stored_bytes": 5368709120}
+  expect: {total: '284.70'}
+
+- id: vector-index-on-disk
+  source: https://cloud.google.com/vertex-ai/pricing
+  read: '2026-12-29'
+  says: "by hand: one unit in each of three replicas for 730 hours at $2.30"
+  stack:
+    google_vector_search_index.x: {"dedicated_infrastructure": [{"mode": "STORAGE_OPTIMIZED", "autoscaling_spec": [{"min_replica_count": 3}]}]}
+  usage:
+    google_vector_search_index.x: {"stored_bytes": 5368709120}
+  expect: {total: '5037.00'}
+
+- id: data-lineage
+  source: https://cloud.google.com/dataplex/pricing
+  read: '2026-12-29'
+  says: "by hand: 100 hours of premium units at $0.089"
+  stack:
+    google_data_lineage_config.x: {}
+  usage:
+    google_data_lineage_config.x: {"dcu_hours_per_month": 100}
+  expect: {total: '8.90'}
+
+- id: apigee-security-add-on
+  source: https://cloud.google.com/apigee/pricing
+  read: '2026-12-29'
+  says: "by hand: a million calls at $350 a million"
+  stack:
+    google_apigee_addons_config.x: {"addons_config": [{"api_security_config": [{"enabled": true}]}]}
+  usage:
+    google_apigee_addons_config.x: {"requests_per_month": 1000000}
+  expect: {total: '350.00'}
+
+- id: domain-dot-org
+  source: https://cloud.google.com/domains/pricing
+  read: '2026-12-29'
+  says: "by hand: a twelfth of $12"
+  stack:
+    google_clouddomains_registration.x: {"domain_name": "example.org"}
+  expect: {total: '1.00'}
+
+- id: agent-studio-sessions
+  source: https://cloud.google.com/products/conversational-agents
+  read: '2026-12-29'
+  says: "by hand: 1,000 chats and 100 calls at $0.50 a session"
+  stack:
+    google_ces_app.x: {}
+  usage:
+    google_ces_app.x: {"chat_sessions_per_month": 1000, "voice_sessions_per_month": 100}
+  expect: {total: '550.00'}
+
+- id: instance-from-machine-image
+  source: https://cloud.google.com/products/compute/pricing/general-purpose
+  read: '2026-12-29'
+  says: "by hand: an n2-standard-4 for 730 hours: four vCPUs at $0.031611 (92.30) and 16 GiB at $0.004237 (49.49), less the 20 percent of a full month of use"
+  stack:
+    google_compute_instance_from_machine_image.x: {"machine_type": "n2-standard-4"}
+  expect: {total: '113.46'}

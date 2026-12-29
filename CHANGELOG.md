@@ -65,6 +65,38 @@ it is, and says in one line what is wrong with a file. An upgrade from 1.0.2 nee
   says who made a change and whether anybody outside used what is open. Only counts are kept, for 30 days.
 - A problem of the security map can be left as it is, with a reason and an end date: `stackweight security --accept` in the
   terminal, **Leave it as it is** in the web app. It is a problem again when it changes, gets worse, or its day is over.
+- Usage figures that nobody gave are worked out from the stack and its load, so an estimate leaves far less without a price:
+  what AWS Config, GuardDuty, Security Hub, Inspector and Macie look at, the logs and files that resources write to their
+  log group, bucket and key, and a stated light use for the rest. The total says how much rests on them, between which
+  lowest and highest cost, and why, and its range includes that. Azure and Google Cloud have the same. Your own figure or a
+  load definition always wins; `worked_out_usage: false` switches it off.
+- Logs are priced where the code does not say who sends them: what a Log Analytics workspace takes in, with Microsoft Sentinel or
+  without, the network, load balancer and DNS logs of Google Cloud and the bucket or topic its log sinks write to, and the logs
+  an EKS cluster or a database sends to CloudWatch. A type with nothing to bill says why it is free, and a test finds any that
+  shows nothing at all.
+- The protection plans of GuardDuty are priced at the detector: S3, EKS, Lambda, RDS, malware and runtime.
+- Few types are left without a price. Of those that the Terraform providers document, the catalog does not know 112 on AWS
+  (266 before), 1 on Azure (162) and 81 on Google Cloud (707). Every other one has a price, is free, or says what to add. New
+  ones are Bedrock agents, AppStream and Shield Advanced, Defender for Cloud, Microsoft Sentinel and DocumentDB, and Security
+  Command Center, NetApp Volumes and TPUs.
+- Twingate and Tailscale are read from their Terraform providers and priced: one account for the whole stack, on the lowest
+  plan with room for its people, with prices from their pricing pages.
+- `stackweight access` and the Access tab show the ways in that are not open to the internet: who gets in through Twingate,
+  Tailscale or a Cloudflare tunnel, to which resources, and what runs the connector. See
+  [Private access](https://morpheuslord.github.io/stackweight/getting-started/private-access/).
+- A price pull reads each service on its own: one that fails keeps its last prices, with their age, while the others are
+  updated, and files that did not change are not downloaded again. `PRICING_SCHEDULES` gives a provider a time of its own.
+- AWS Compute Savings Plans are priced from the rates AWS publishes, for shared machines and Fargate, without a `discount_pct`.
+- A page that says [what is missing](https://morpheuslord.github.io/stackweight/benchmarks/missing/): types and charges without a
+  price, and what is known to be off. `stackweight catalog missing` writes the part about prices.
+- Google Cloud's costs are in the [benchmarks](https://morpheuslord.github.io/stackweight/benchmarks/), against a separate bill.
+- A scenario takes monthly usage figures in `usage`, by address and usage key. The Coverage page and drawer give them for all
+  resources at once or one by one.
+
+### Changed
+
+- The Coverage page lists each thing once and only what a price or a limit depends on: usage figures first, by what they add to
+  the bill, then values the code leaves open, then what has no price. Names, tags, policies and secrets are not asked for.
 
 ### Fixed
 
@@ -103,6 +135,19 @@ it is, and says in one line what is wrong with a file. An upgrade from 1.0.2 nee
   peak either, and asks for no more pods or nodes in a cluster then. See [Work that is always there](https://morpheuslord.github.io/stackweight/definitions/#work-that-is-always-there).
 - The line with the version under the sign-in form started in the middle of the page. It is centred now, and a long
   version no longer makes the page scroll sideways on a phone.
+- Azure prices that were not found or were taken from the wrong row: API Management v2, protected machines and vault storage
+  of Backup, HDInsight nodes, most series of MySQL flexible servers, Traffic Manager, ExpressRoute gateways, and Linux
+  machines of sizes that Cloud Services sells too. The free amounts of Container Apps are taken off.
+- Google Cloud prices are matched by their real names, units and regions: a price per second or per GiB hour is turned into
+  the unit that is counted, and a region's own price goes before one for a whole continent. An unknown service no longer
+  stops the download of the others.
+- The runs of CloudFront Functions had no price with a real price list, because a price pull left out their row.
+- Members, bindings and policies of IAM on many Google Cloud resources were shown as not priced. They are free.
+- A resource with a price for some of its charges, such as the hours of an interface endpoint, was counted as not priced. It
+  is counted as priced, and as one of those priced only in part, which take their share off the coverage.
+- A load balancer under a load had no price for its capacity units until someone gave its open connections.
+- The JSON of `data.aws_iam_policy_document` is worked out from the code in place of "requires live lookup". Only what a
+  statement does not know, such as the id of the account, stays open.
 
 ## [1.0.2] - 2026-12-28
 

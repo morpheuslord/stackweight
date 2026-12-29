@@ -10,6 +10,7 @@ components:
   - id: watched_metrics
     unit: metric-month
     quantity: "(has(attrs.scopes) ? size(attrs.scopes) : 1) * (has(attrs.criteria) ? size(attrs.criteria) : 1)"
+    filters_checked: 2026-12-29
     price:
       service: Azure Monitor
       filters:

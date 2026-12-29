@@ -147,7 +147,7 @@ TEST_STACK = Pair(
             "put_requests_per_month": 200_000,
         },
     },
-    baseline_total=Decimal("371.03"),
+    baseline_total=Decimal("371.49"),
 )
 
 REALISTIC = Pair(
@@ -230,7 +230,7 @@ REALISTIC = Pair(
         "aws_sqs_queue.jobs": {"requests_per_month": 2_000_000},
         "aws_sqs_queue.jobs_dlq": {"requests_per_month": 50_000},
     },
-    baseline_total=Decimal("1255.47"),
+    baseline_total=Decimal("1255.93"),
 )
 
 PAIRS = {"aws_test_stack": TEST_STACK, "aws_realistic": REALISTIC}
@@ -379,7 +379,7 @@ def test_same_estimate(
 
 
 def test_fixture_totals(pair: Pair, graphs: tuple[StackGraph, StackGraph], tmp_path: Path) -> None:
-    """The figure both versions must reach with the fixture prices and no usage."""
+    """The figure both versions must reach with the fixture prices and no usage given."""
     terraform, _ = graphs
     estimate = _estimate(terraform, pair.snapshot(tmp_path), {})
     assert estimate.totals.total_usd.quantize(Decimal("0.01")) == pair.baseline_total

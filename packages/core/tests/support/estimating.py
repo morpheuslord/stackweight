@@ -17,6 +17,7 @@ from stackweight.catalog.schema import (
     ExpansionRule,
     FreeTypes,
     HiddenRule,
+    UsageAssumption,
 )
 from stackweight.models.left_out import LeftOut
 from stackweight.models.resource import Placement, Resource
@@ -128,6 +129,7 @@ def make_catalog(
     free: Iterable[str] = (),
     expansions: Iterable[Mapping[str, Any]] = (),
     hidden: Iterable[HiddenRule] = (),
+    worked_out: Iterable[Mapping[str, Any]] = (),
 ) -> Catalog:
     content = CatalogContent()
     content.cost_models = [Located(f"{m.provider}/{m.type}.yaml", m.provider, m) for m in models]
@@ -147,6 +149,14 @@ def make_catalog(
         for e in expansions
     ]
     content.hidden = [Located(f"{h.provider}/hidden/x.yaml", h.provider, h) for h in hidden]
+    content.usage_assumptions = [
+        Located(
+            "aws/usage_assumptions.yaml",
+            "aws",
+            UsageAssumption.model_validate({"reference": REF, "range": [0.5, 2], **rule}),
+        )
+        for rule in worked_out
+    ]
     return Catalog(content)
 
 
@@ -205,3 +215,24 @@ class MemoryPrices:
 
     def instance_spec(self, provider: str, instance_type: str, region: str) -> InstanceSpec | None:
         return self.specs.get((provider, instance_type, region))
+
+
+class AnyPrice(MemoryPrices):
+    """Every price asked for is a dollar, as only quantities matter here."""
+
+    def find(self, query: PriceQuery) -> list[PricePoint]:
+        named = {
+            "usagetype" if name.startswith("usagetype") else name: value.strip("*")
+            for name, value in query.filters.items()
+            if not name.endswith("not_contains")
+        }
+        point = PricePoint(
+            sku="any",
+            usd_per_unit=Decimal(1),
+            unit=query.unit or "each",
+            tier_start=Decimal(0),
+            tier_end=None,
+            attributes={"usagetype": "any", **named},
+            snapshot_id="any",
+        )
+        return [point]

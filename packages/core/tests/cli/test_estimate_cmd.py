@@ -81,7 +81,8 @@ def test_table_output(snapshot: Path) -> None:
     assert "Range:" in out
     assert "Coverage:" in out
     assert "Not priced:" in out
-    assert "unknown_input: usage figure log_bytes_ingested_per_month is not set" in out
+    assert "of which worked out: $" in out
+    assert "Worked out, as nobody gave the figure:" in out
     assert "Prices: aws aws-20261201T000000Z-" in out
 
 

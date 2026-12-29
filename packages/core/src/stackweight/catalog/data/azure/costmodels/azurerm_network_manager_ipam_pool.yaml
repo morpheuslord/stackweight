@@ -1,0 +1,18 @@
+# azurerm_network_manager_ipam_pool: each address in use in the virtual networks that take their
+# range from the pool, by the hour.
+type: azurerm_network_manager_ipam_pool
+provider: azure
+references:
+  - https://azure.microsoft.com/en-us/pricing/details/virtual-network-manager/
+components:
+  - id: managed_addresses
+    unit: address-hour
+    quantity: "month_hours * usage.active_ip_addresses"
+    usage_keys: [active_ip_addresses]
+    filters_checked: 2026-12-28
+    price:
+      service: Virtual Network
+      region: Global
+      filters:
+        productName: Azure Virtual Network Manager
+        meterName: Managed IP Management

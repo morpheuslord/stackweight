@@ -1,13 +1,51 @@
-# azurerm_express_route_circuit: a circuit has a monthly port price by bandwidth, tier and
-# billing zone.
+# azurerm_express_route_circuit: a monthly price by bandwidth, tier, data plan and the billing zone
+# of the peering location, and data out on the metered plan. A circuit on your own ExpressRoute
+# Direct ports pays only for the Premium tier and for data; the ports are a resource of their own.
 type: azurerm_express_route_circuit
 provider: azure
 references:
   - https://azure.microsoft.com/en-us/pricing/details/expressroute/
-components: []
-gaps:
+  - https://learn.microsoft.com/en-us/azure/expressroute/expressroute-locations-providers
+components:
   - id: circuit
-    when: "true"
+    unit: month
+    quantity: "1"
+    when: "!has(attrs.express_route_port_id) && attrs.peering_location in tables.expressroute_zones"
+    filters_checked: 2026-12-28
+    price:
+      service: ExpressRoute
+      region: "${tables.expressroute_zones[attrs.peering_location]}"
+      filters:
+        productName: ExpressRoute
+        meterName: "${attrs.sku[0].tier} ${attrs.sku[0].family == 'UnlimitedData' ? 'Unlimited' : 'Metered'} Data ${(attrs.bandwidth_in_mbps >= 1000 ? string(int(attrs.bandwidth_in_mbps / 1000.0)) + ' Gbps' : string(int(attrs.bandwidth_in_mbps)) + ' Mbps')} Circuit"
+  - id: direct_circuit
+    unit: month
+    quantity: "1"
+    when: "has(attrs.express_route_port_id) && attrs.sku[0].tier == 'Premium' && attrs.peering_location in tables.expressroute_zones"
+    filters_checked: 2026-12-28
+    price:
+      service: ExpressRoute
+      region: "${tables.expressroute_zones[attrs.peering_location]}"
+      filters:
+        productName: ExpressRoute Direct
+        meterName: "Premium ${attrs.sku[0].family == 'UnlimitedData' ? 'Unlimited' : 'Metered'} Data ${string(int(attrs.bandwidth_in_gbps))} Gbps Circuit"
+  - id: data_out
+    unit: GB
+    unit_bytes: 1073741824
+    quantity: "usage.bytes_out_per_month / unit_bytes"
+    usage_keys: [bytes_out_per_month]
+    when: "attrs.sku[0].family == 'MeteredData' && attrs.sku[0].tier != 'Local' && attrs.peering_location in tables.expressroute_zones"
+    filters_checked: 2026-12-28
+    price:
+      service: ExpressRoute
+      region: "${tables.expressroute_zones[attrs.peering_location]}"
+      filters:
+        productName: "${has(attrs.express_route_port_id) ? 'ExpressRoute Direct' : 'ExpressRoute'}"
+        skuName: "${has(attrs.express_route_port_id) ? string(int(attrs.bandwidth_in_gbps)) + ' Gbps' : (attrs.bandwidth_in_mbps >= 1000 ? string(int(attrs.bandwidth_in_mbps / 1000.0)) + ' Gbps' : string(int(attrs.bandwidth_in_mbps)) + ' Mbps')} Metered Data"
+        meterName: Metered Data - Data Transfer Out
+gaps:
+  - id: peering_location
+    when: "!(attrs.peering_location in tables.expressroute_zones)"
     reason: >-
-      the monthly price depends on the bandwidth, tier and peering location; add it as an
-      outside service with the price from the ExpressRoute page
+      the billing zone of this peering location is not known; add the monthly price from the
+      ExpressRoute page as an outside service

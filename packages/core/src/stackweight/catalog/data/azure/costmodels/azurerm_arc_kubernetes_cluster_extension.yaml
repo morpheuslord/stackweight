@@ -1,0 +1,15 @@
+# azurerm_arc_kubernetes_cluster_extension: most extensions are free by themselves. Defender,
+# Monitor and data services bill where they work.
+type: azurerm_arc_kubernetes_cluster_extension
+provider: azure
+references:
+  - https://learn.microsoft.com/en-us/azure/azure-arc/kubernetes/extensions
+components: []
+gaps:
+  - id: price
+    when: "attrs.extension_type in ['microsoft.azuredefender.kubernetes', 'microsoft.arcdataservices']"
+    reason: >-
+      some extensions, such as Defender, bill the vCPUs of a cluster outside Azure; add the price of
+      this one as an outside service
+no_charge: >-
+  the extension is free by itself; what it sends or stores is billed where it goes

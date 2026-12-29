@@ -1,0 +1,15 @@
+# Activities that run on AWS once a day or less. An activity that runs more often costs more.
+type: aws_datapipeline_pipeline
+provider: aws
+references:
+  - https://aws.amazon.com/datapipeline/pricing/
+components:
+  - id: activities
+    unit: activity-month
+    quantity: "usage.activities"
+    usage_keys: [activities]
+    filters_checked: 2026-12-29
+    price:
+      service: datapipeline
+      filters:
+        usagetype_name: AWS-Activities-infreq

@@ -1,0 +1,2 @@
+# Which networks a device leads to.
+- {type: tailscale_device_subnet_routes, attribute: routes, kind: network}

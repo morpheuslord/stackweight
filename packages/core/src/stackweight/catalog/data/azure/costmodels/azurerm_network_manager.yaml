@@ -1,0 +1,18 @@
+# azurerm_network_manager: each virtual network that a deployed configuration reaches, by the
+# hour. Managers made before that billing pay by subscription until February 2028.
+type: azurerm_network_manager
+provider: azure
+references:
+  - https://azure.microsoft.com/en-us/pricing/details/virtual-network-manager/
+components:
+  - id: managed_networks
+    unit: network-hour
+    quantity: "month_hours * usage.managed_networks"
+    usage_keys: [managed_networks]
+    filters_checked: 2026-12-28
+    price:
+      service: Virtual Network
+      region: Global
+      filters:
+        productName: Azure Virtual Network Manager
+        meterName: Standard Virtual Network

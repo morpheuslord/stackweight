@@ -14,3 +14,4 @@ components:
       service: Compute Engine
       filters:
         description_prefix: "${has(attrs.snapshot_type) && attrs.snapshot_type == 'ARCHIVE' ? 'Regional Archive Snapshot Data Storage' : 'Storage PD Snapshot'}"
+    filters_checked: 2026-12-29

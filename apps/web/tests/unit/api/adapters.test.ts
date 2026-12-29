@@ -73,13 +73,17 @@ describe("unknowns", () => {
   it("makes fillable variables fillable and lists warnings as not priced", () => {
     const { items } = toUnknowns("scan-1", UNKNOWNS);
     expect(items[0]).toMatchObject({
-      group: "variable_without_value",
+      group: "variable",
       variable: "db_class",
       title: "var.db_class",
       fill: { label: "db_class", kind: "text" },
     });
-    expect(items[1]).toMatchObject({ title: "aws_instance.api[0].ami", fill: null });
-    expect(items[2]).toMatchObject({ group: "not_priced", rescan_hint: "x.tf:9" });
+    expect(items[1]).toMatchObject({
+      title: "aws_instance.api[0].ami",
+      fill: null,
+      group: "other",
+    });
+    expect(items[2]).toMatchObject({ group: "note", rescan_hint: "x.tf:9" });
   });
 
   it.each([
@@ -95,6 +99,8 @@ describe("unknowns", () => {
       variable: null,
       reason: "Not given",
       fillable: true,
+      read_by: "price" as const,
+      secret: false,
     };
     const { items } = toUnknowns("scan-1", { ...UNKNOWNS, unknowns: [one], warnings: [] });
     expect(items[0]?.fill).toMatchObject({ kind });

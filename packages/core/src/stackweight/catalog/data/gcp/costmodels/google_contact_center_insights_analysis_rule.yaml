@@ -1,0 +1,27 @@
+# google_contact_center_insights_analysis_rule: messages of the chats and minutes of the calls
+# that the rule has analysed. Scoring quality needs the enterprise edition.
+type: google_contact_center_insights_analysis_rule
+provider: gcp
+references:
+  - https://cloud.google.com/contact-center/insights/pricing
+components:
+  - id: chat_messages
+    unit: message
+    quantity: "usage.requests_per_month"
+    usage_keys: [requests_per_month]
+    when: "!(has(attrs.active) && attrs.active == false)"
+    filters_checked: 2026-12-29
+    price:
+      service: Conversational Insights
+      filters:
+        description: "Conversational Insights ${has(attrs.annotator_selector) && size(attrs.annotator_selector) > 0 && has(attrs.annotator_selector[0].run_qa_annotator) && attrs.annotator_selector[0].run_qa_annotator == true ? 'enterprise' : 'standard'} analysis for chat conversations"
+  - id: voice_minutes
+    unit: minute
+    quantity: "usage.audio_seconds_per_month / 60.0"
+    usage_keys: [audio_seconds_per_month]
+    when: "!(has(attrs.active) && attrs.active == false)"
+    filters_checked: 2026-12-29
+    price:
+      service: Conversational Insights
+      filters:
+        description: "Conversational Insights ${has(attrs.annotator_selector) && size(attrs.annotator_selector) > 0 && has(attrs.annotator_selector[0].run_qa_annotator) && attrs.annotator_selector[0].run_qa_annotator == true ? 'enterprise' : 'standard'} analysis for voice conversations"

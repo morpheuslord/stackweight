@@ -11,24 +11,14 @@ from __future__ import annotations
 import sys
 
 from stackweight.catalog.loader import Catalog
+from stackweight.pricing.services import needed_services
 
 PROVIDERS = ("aws", "azure", "gcp")
 
 
 def services(catalog: Catalog, provider: str) -> list[str]:
     """Return the sorted service names that ``provider``'s cost models and rules price."""
-    found = {
-        component.price.service
-        for model in catalog.cost_models()
-        if model.provider == provider
-        for component in model.components
-    }
-    found |= {
-        component.price.service
-        for rule in catalog.hidden_rules(provider)
-        for component in rule.components
-    }
-    return sorted(found)
+    return sorted(needed_services(catalog, provider))
 
 
 def main(argv: list[str]) -> int:

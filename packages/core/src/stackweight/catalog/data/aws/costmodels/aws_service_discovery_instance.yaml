@@ -1,0 +1,15 @@
+# An instance of a service that is found by DNS only pays for the hosted zone and its queries.
+type: aws_service_discovery_instance
+provider: aws
+references:
+  - https://aws.amazon.com/cloud-map/pricing/
+components:
+  - id: registration
+    unit: instance-month
+    quantity: "1"
+    when: "!(has(attrs.found_by_dns) && attrs.found_by_dns)"
+    filters_checked: 2026-12-29
+    price:
+      service: AWSCloudMap
+      filters:
+        usagetype_name: Cloud-Map-Resources

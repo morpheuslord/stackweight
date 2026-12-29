@@ -331,7 +331,6 @@ free:
   - AWS::Route53Resolver::ResolverQueryLoggingConfigAssociation
   - AWS::Route53Resolver::ResolverRule
   - AWS::Route53Resolver::ResolverRuleAssociation
-  - AWS::ServiceDiscovery::Instance
   - AWS::WAFv2::IPSet
   - AWS::WAFv2::LoggingConfiguration
   - AWS::WAFv2::RegexPatternSet

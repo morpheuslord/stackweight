@@ -1,0 +1,23 @@
+# azurerm_data_factory_integration_runtime_azure_ssis: its nodes for the hours the runtime is
+# started, with the SQL Server licence or with a licence of your own (Azure Hybrid Benefit).
+type: azurerm_data_factory_integration_runtime_azure_ssis
+provider: azure
+references:
+  - https://azure.microsoft.com/en-us/pricing/details/data-factory/ssis/
+components:
+  - id: node_hours
+    unit: node-hour
+    quantity: "(has(usage.running_hours_per_month) ? usage.running_hours_per_month : month_hours) * (has(attrs.number_of_nodes) ? attrs.number_of_nodes : 1.0)"
+    optional_usage_keys: [running_hours_per_month]
+    filters_checked: 2026-12-28
+    price:
+      service: Azure Data Factory v2
+      filters:
+        productName: "SSIS ${has(attrs.edition) ? attrs.edition : 'Standard'} ${attrs.node_size.capture('^Standard_([A-Z])')}-series ${attrs.node_size.part('_', -1)} VM"
+        meterName: "${attrs.node_size.part('_', 1)} ${attrs.node_size.part('_', -1)} ${has(attrs.license_type) && attrs.license_type == 'BasePrice' ? 'AHB' : 'License Included'}"
+gaps:
+  - id: catalog_database
+    when: "has(attrs.catalog_info) && has(attrs.catalog_info[0].pricing_tier)"
+    reason: >-
+      the runtime creates a database for the SSIS catalog on the SQL server in catalog_info, billed
+      by its pricing tier; add an azurerm_mssql_database of that tier or an outside service for it

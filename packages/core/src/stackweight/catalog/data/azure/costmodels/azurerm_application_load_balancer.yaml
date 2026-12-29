@@ -1,0 +1,28 @@
+# azurerm_application_load_balancer: the gateway itself by the hour and its capacity units (2,500
+# connections or 2.22 Mbps each). Frontends and associations are resources of their own.
+# A firewall policy on the gateway moves every meter to a higher rate.
+type: azurerm_application_load_balancer
+provider: azure
+references:
+  - https://azure.microsoft.com/en-us/pricing/details/application-gateway/
+  - https://learn.microsoft.com/en-us/azure/application-gateway/for-containers/understanding-pricing
+components:
+  - id: gateway
+    unit: hour
+    quantity: "month_hours"
+    filters_checked: 2026-12-28
+    price:
+      service: Application Gateway
+      filters:
+        productName: "${has(attrs.has_firewall) && attrs.has_firewall ? 'Application Gateway for Containers WAF' : 'Application Gateway for Containers'}"
+        meterName: Standard AGC
+  - id: capacity_units
+    unit: capacity-unit-hour
+    quantity: "month_hours * usage.capacity_units"
+    usage_keys: [capacity_units]
+    filters_checked: 2026-12-28
+    price:
+      service: Application Gateway
+      filters:
+        productName: "${has(attrs.has_firewall) && attrs.has_firewall ? 'Application Gateway for Containers WAF' : 'Application Gateway for Containers'}"
+        meterName: Standard Capacity Units

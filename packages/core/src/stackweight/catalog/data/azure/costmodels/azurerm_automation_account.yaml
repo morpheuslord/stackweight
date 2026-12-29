@@ -11,6 +11,7 @@ components:
     quantity: "usage.build_minutes_per_month / 1.0"
     usage_keys: [build_minutes_per_month]
     skip_without_usage: true
+    filters_checked: 2026-12-29
     price:
       service: Automation
       filters:

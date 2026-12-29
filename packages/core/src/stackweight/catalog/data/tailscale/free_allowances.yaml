@@ -1,0 +1,10 @@
+# What every plan includes, subtracted once per account. Amounts are what the page states.
+- id: tagged_devices
+  label: 50 tagged devices
+  service: Tailscale
+  filters: {price: tagged_device}
+  unit: device
+  amount: 50
+  scope: account
+  source: https://tailscale.com/pricing
+  checked: 2026-12-29

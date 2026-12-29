@@ -11,6 +11,7 @@ from typing import Any
 
 from stackweight.benchmarks.source import LibraryBenchmarks
 from stackweight.catalog import Catalog
+from stackweight.estimate.adjustments import PricingAdjustments
 from stackweight.history.explain import Version
 from stackweight.history.model import Change
 from stackweight.load.definitions import CompiledDefinitions, compile_definitions
@@ -28,6 +29,10 @@ from support.fixture_snapshot import (
 )
 
 BASELINE = Scenario(name="Evening peak", is_baseline=True)
+GIVEN_ONLY = Scenario(
+    name="Evening peak", is_baseline=True, pricing=PricingAdjustments(worked_out_usage=False)
+)
+"""Without usage figures worked out from the stack, which share the free allowances."""
 
 
 @functools.cache

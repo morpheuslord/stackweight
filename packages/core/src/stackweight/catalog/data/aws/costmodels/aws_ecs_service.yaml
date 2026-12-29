@@ -73,3 +73,5 @@ gaps:
     reason: >-
       tasks run on Fargate Spot, whose price changes and is not in the price list; only the tasks
       on FARGATE are priced
+no_charge: >-
+  its tasks run on the machines of the cluster, which are priced there

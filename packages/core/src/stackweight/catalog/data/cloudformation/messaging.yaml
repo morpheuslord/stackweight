@@ -189,7 +189,6 @@ free:
   - AWS::MSK::Configuration
   - AWS::SES::ConfigurationSetEventDestination
   - AWS::SES::ReceiptFilter
-  - AWS::SES::ReceiptRule
   - AWS::SES::ReceiptRuleSet
   - AWS::SES::Template
   - AWS::SNS::TopicInlinePolicy

@@ -551,3 +551,436 @@
     azurerm_redis_cache.r: {sku_name: Premium, family: P, capacity: 1, shard_count: 2, replicas_per_primary: 2}
   expect:
     total: 1214.72
+- id: api-management-self-hosted-gateway-in-two-places
+  source: https://azure.microsoft.com/en-us/pricing/details/api-management/
+  read: '2026-12-29'
+  says: "A self-hosted gateway costs 250 dollars a month for each deployment; two of them beside a Premium unit. The gateway of a Developer service is free. By hand from the price list."
+  stack:
+    azurerm_api_management_gateway.g: {service_sku: Premium_1}
+    azurerm_api_management_gateway.dev: {service_sku: Developer_1}
+  usage:
+    azurerm_api_management_gateway.g: {gateway_deployments: 2}
+  expect: {total: '500.00'}
+- id: api-management-workspace-gateway
+  source: https://azure.microsoft.com/en-us/pricing/details/api-management/
+  read: '2026-12-29'
+  says: "Two units of a Premium workspace gateway at 1.91781 dollars an hour. By hand from the price list."
+  stack:
+    azurerm_api_management_standalone_gateway.g: {sku: [{name: WorkspaceGatewayPremium, capacity: 2}]}
+  expect: {total: '2800.00'}
+- id: gateway-for-containers
+  source: https://azure.microsoft.com/en-us/pricing/details/application-gateway/
+  read: '2026-12-29'
+  says: "The gateway 0.017, a frontend 0.01 and an association 0.12 dollars an hour, and three capacity units at 0.008. By hand from the price list."
+  stack:
+    azurerm_application_load_balancer.g: {}
+    azurerm_application_load_balancer_frontend.f: {}
+    azurerm_application_load_balancer_subnet_association.a: {}
+  usage:
+    azurerm_application_load_balancer.g: {capacity_units: 3}
+  expect: {total: '124.83'}
+- id: gateway-for-containers-with-firewall
+  source: https://azure.microsoft.com/en-us/pricing/details/application-gateway/
+  read: '2026-12-29'
+  says: "With a firewall policy every meter has its own higher rate: 0.031, 0.018, 0.216 and 0.014 dollars an hour. By hand from the price list."
+  stack:
+    azurerm_application_load_balancer.g: {has_firewall: true}
+    azurerm_application_load_balancer_frontend.f: {has_firewall: true}
+    azurerm_application_load_balancer_subnet_association.a: {has_firewall: true}
+  usage:
+    azurerm_application_load_balancer.g: {capacity_units: 3}
+  expect: {total: '224.11'}
+- id: automation-second-watcher
+  source: https://azure.microsoft.com/en-us/pricing/details/automation/
+  read: '2026-12-29'
+  says: "Two watchers run 1,460 hours; 744 hours of the subscription are free and the rest costs 0.002 dollars an hour. By hand from the price list."
+  stack:
+    azurerm_automation_watcher.a: {}
+    azurerm_automation_watcher.b: {}
+  expect: {total: '1.43'}
+- id: backup-of-file-shares
+  source: https://azure.microsoft.com/en-us/pricing/details/backup/
+  read: '2026-12-29'
+  says: "Azure Files: an instance is 5 dollars, 60% of it up to 250 GB; a vaulted one is 10 dollars, 60% of it from 100 GB to 1 TB. By hand from the price list."
+  stack:
+    azurerm_backup_protected_file_share.s: {}
+    azurerm_backup_protected_file_share.v: {backup_tier: vault-standard}
+    azurerm_backup_protected_file_share.big: {}
+  usage:
+    azurerm_backup_protected_file_share.s: {protected_bytes: 107374182400}
+    azurerm_backup_protected_file_share.v: {protected_bytes: 214748364800}
+    azurerm_backup_protected_file_share.big: {protected_bytes: 536870912000}
+  expect: {total: '14.00'}
+- id: container-app-job-with-two-replicas
+  source: https://azure.microsoft.com/en-us/pricing/details/container-apps/
+  read: '2026-12-29'
+  says: "10,000 runs of a minute with two replicas of half a vCPU and 1 GiB: 600,000 vCPU-seconds and 1,200,000 GiB-seconds at 0.000024 and 0.000003 dollars, with 180,000 and 360,000 free. By hand from the price list."
+  stack:
+    azurerm_container_app_job.j: {manual_trigger_config: [{parallelism: 2}], template: [{container: [{cpu: 0.5, memory: 1Gi}]}]}
+  usage:
+    azurerm_container_app_job.j: {runs_per_month: 10000, avg_duration_ms: 60000}
+  expect: {total: '12.60'}
+- id: container-registry-agent-pool
+  source: https://azure.microsoft.com/en-us/pricing/details/container-registry/
+  read: '2026-12-29'
+  says: "Two S2 machines of 4 vCPUs all month at 0.0001 dollars a vCPU-second, after the 6,000 free seconds the price list has as its first tier. By hand from the price list."
+  stack:
+    azurerm_container_registry_agent_pool.p: {tier: S2, instance_count: 2}
+  expect: {total: '2101.80'}
+- id: cosmos-postgresql-high-availability
+  source: https://azure.microsoft.com/en-us/pricing/details/cosmos-db/postgresql/
+  read: '2026-12-29'
+  says: "A coordinator of 4 vCores with 512 GiB and two workers of 8 vCores with 1 TiB each, all of it twice for high availability. By hand from the price list."
+  stack:
+    azurerm_cosmosdb_postgresql_cluster.c: {coordinator_vcore_count: 4, coordinator_storage_quota_in_mb: 524288, node_count: 2, node_vcores: 8, node_storage_quota_in_mb: 1048576, ha_enabled: true}
+  expect: {total: '4570.11'}
+- id: cosmos-postgresql-burstable
+  source: https://azure.microsoft.com/en-us/pricing/details/cosmos-db/postgresql/
+  read: '2026-12-29'
+  says: "One burstable vCore at 0.0191 dollars an hour, 128 GiB at 0.115 dollars. By hand from the price list."
+  stack:
+    azurerm_cosmosdb_postgresql_cluster.c: {coordinator_server_edition: BurstableMemoryOptimized, coordinator_vcore_count: 1, coordinator_storage_quota_in_mb: 131072, node_count: 0}
+  expect: {total: '28.66'}
+- id: ssis-two-nodes-for-100-hours
+  source: https://azure.microsoft.com/en-us/pricing/details/data-factory/ssis/
+  read: '2026-12-29'
+  says: "Two D4 v3 Standard nodes with the licence for 100 hours, and one E8 v3 Enterprise node with a licence of your own all month. By hand from the price list."
+  stack:
+    azurerm_data_factory_integration_runtime_azure_ssis.a: {node_size: Standard_D4_v3, number_of_nodes: 2}
+    azurerm_data_factory_integration_runtime_azure_ssis.b: {node_size: Standard_E8_v3, edition: Enterprise, license_type: BasePrice}
+  usage:
+    azurerm_data_factory_integration_runtime_azure_ssis.a: {running_hours_per_month: 100}
+  expect: {total: '1353.04'}
+- id: backup-vault-with-every-kind
+  source: https://azure.microsoft.com/en-us/pricing/details/backup/
+  read: '2026-12-29'
+  says: "Blobs of 500 GB are 60% of a 10 dollar instance with 100,000 writes to a geo-redundant vault (0.10 for 10,000); 600 GB of Cosmos DB are two steps of 500 GB at 25 dollars; 300 GB of PostgreSQL two of 250 GB at 7.50; two Kubernetes namespaces at 12 dollars; 100 GB of disk snapshots at 0.05; 1,000 GB in the vault at 0.0448. By hand from the price list."
+  stack:
+    azurerm_data_protection_backup_vault.v: {redundancy: GeoRedundant}
+    azurerm_data_protection_backup_instance_blob_storage.b: {storage_account_container_names: [a], vault_redundancy: GeoRedundant}
+    azurerm_data_protection_backup_instance_cosmosdb_account.c: {}
+    azurerm_data_protection_backup_instance_postgresql_flexible_server.p: {}
+    azurerm_data_protection_backup_instance_kubernetes_cluster.k: {backup_datasource_parameters: [{included_namespaces: [a, b]}]}
+    azurerm_data_protection_backup_instance_disk.d: {}
+  usage:
+    azurerm_data_protection_backup_vault.v: {backup_stored_bytes: 1073741824000}
+    azurerm_data_protection_backup_instance_blob_storage.b: {protected_bytes: 536870912000, write_operations_per_month: 100000}
+    azurerm_data_protection_backup_instance_cosmosdb_account.c: {protected_bytes: 644245094400}
+    azurerm_data_protection_backup_instance_postgresql_flexible_server.p: {protected_bytes: 322122547200}
+    azurerm_data_protection_backup_instance_disk.d: {snapshot_stored_bytes: 107374182400}
+  expect: {total: '145.80'}
+- id: backup-of-a-data-lake
+  source: https://azure.microsoft.com/en-us/pricing/details/backup/
+  read: '2026-12-29'
+  says: "5 GB are 10% of a 10 dollar instance; a million writes to a locally redundant vault cost 5 dollars. By hand from the price list."
+  stack:
+    azurerm_data_protection_backup_instance_data_lake_storage.d: {vault_redundancy: LocallyRedundant}
+  usage:
+    azurerm_data_protection_backup_instance_data_lake_storage.d: {protected_bytes: 5368709120, write_operations_per_month: 1000000}
+  expect: {total: '6.00'}
+- id: elastic-san
+  source: https://azure.microsoft.com/en-us/pricing/details/elastic-san/
+  read: '2026-12-29'
+  says: "Zone redundant: 2 TiB of base units at 0.12 dollars a GiB and 3 TiB of capacity units at 0.09. By hand from the price list."
+  stack:
+    azurerm_elastic_san.s: {base_size_in_tib: 2, extended_size_in_tib: 3, sku: [{name: Premium_ZRS}]}
+  expect: {total: '522.24'}
+- id: event-grid-namespace
+  source: https://azure.microsoft.com/en-us/pricing/details/event-grid/
+  read: '2026-12-29'
+  says: "Two throughput units at 0.04 dollars an hour, 5 million event operations at 0.60 and 11 million MQTT ones at 1 dollar a million, the first million of each free. By hand from the price list."
+  stack:
+    azurerm_eventgrid_namespace.n: {capacity: 2, topic_spaces_configuration: [{maximum_session_expiry_in_hours: 1}]}
+  usage:
+    azurerm_eventgrid_namespace.n: {operations_per_month: 5000000, mqtt_operations_per_month: 11000000}
+  expect: {total: '70.80'}
+- id: expressroute-circuit-and-direct-port
+  source: https://azure.microsoft.com/en-us/pricing/details/expressroute/
+  read: '2026-12-29'
+  says: "A metered 1 Gbps Standard circuit in Amsterdam (zone 1) with 1,000 GB out, and a pair of 10 Gbps Direct ports. By hand from the price list."
+  stack:
+    azurerm_express_route_circuit.c: {peering_location: Amsterdam, bandwidth_in_mbps: 1000, sku: [{tier: Standard, family: MeteredData}]}
+    azurerm_express_route_port.p: {peering_location: Amsterdam, bandwidth_in_gbps: 10}
+  usage:
+    azurerm_express_route_circuit.c: {bytes_out_per_month: 1073741824000}
+  expect: {total: '6461.00'}
+- id: horizondb-two-nodes
+  source: https://azure.microsoft.com/en-us/pricing/details/horizondb/
+  read: '2026-12-29'
+  says: "Two nodes of 4 vCores at 0.18266 dollars and 100 GB at 0.25. By hand from the price list."
+  stack:
+    azurerm_horizondb_cluster.c: {read_write_pool: [{node_count: 2, compute: [{vcores: 4, processor: AMD}]}]}
+  usage:
+    azurerm_horizondb_cluster.c: {stored_bytes: 107374182400}
+  expect: {total: '1091.73'}
+- id: device-update-instance
+  source: https://azure.microsoft.com/en-us/pricing/details/iot-hub/
+  read: '2026-12-29'
+  says: "An instance at 70 dollars with 1,000 devices at 0.07. An instance of a Free account costs nothing. By hand from the price list."
+  stack:
+    azurerm_iothub_device_update_instance.i: {account_sku: Standard}
+    azurerm_iothub_device_update_instance.f: {account_sku: Free}
+  usage:
+    azurerm_iothub_device_update_instance.i: {registered_devices: 1000}
+  expect: {total: '140.00'}
+- id: log-analytics-cluster-500-gb-a-day
+  source: https://azure.microsoft.com/en-us/pricing/details/monitor/
+  read: '2026-12-29'
+  says: "A commitment of 500 GB a day costs 865 dollars for every day of the month. By hand from the price list."
+  stack:
+    azurerm_log_analytics_cluster.c: {size_gb: 500}
+  expect: {total: '26310.42'}
+- id: integration-account
+  source: https://azure.microsoft.com/en-us/pricing/details/logic-apps/
+  read: '2026-12-29'
+  says: "A Basic account is 300 dollars a month and a Standard one 1,000. A Free one costs nothing. By hand from the price list."
+  stack:
+    azurerm_logic_app_integration_account.b: {sku_name: Basic}
+    azurerm_logic_app_integration_account.s: {sku_name: Standard}
+    azurerm_logic_app_integration_account.f: {sku_name: Free}
+  expect: {total: '1300.00'}
+- id: managed-lustre-16-tib
+  source: https://azure.microsoft.com/en-us/pricing/details/managed-lustre/
+  read: '2026-12-29'
+  says: "16 TiB at the 125 MB/s SKU, 0.000198 dollars a GiB-hour. By hand from the price list."
+  stack:
+    azurerm_managed_lustre_file_system.f: {sku_name: AMLFS-Durable-Premium-125, storage_capacity_in_tb: 16}
+  expect: {total: '2368.14'}
+- id: documentdb-two-shards-with-high-availability
+  source: https://azure.microsoft.com/en-us/pricing/details/documentdb/
+  read: '2026-12-29'
+  says: "M40 at 0.440928 dollars an hour: two shards, each with a standby, are four nodes with 128 GiB each. An M25 with 32 GiB beside it. By hand from the price list."
+  stack:
+    azurerm_mongo_cluster.c: {compute_tier: M40, storage_size_in_gb: 128, shard_count: 2, high_availability_mode: ZoneRedundantPreferred}
+    azurerm_mongo_cluster.s: {compute_tier: M25, storage_size_in_gb: 32}
+  expect: {total: '1431.46'}
+- id: managed-prometheus
+  source: https://azure.microsoft.com/en-us/pricing/details/monitor/
+  read: '2026-12-29'
+  says: "A thousand million samples written at 0.16 dollars for 10 million, 200 million read by queries at 0.001. By hand from the price list."
+  stack:
+    azurerm_monitor_workspace.w: {}
+  usage:
+    azurerm_monitor_workspace.w: {metric_samples_per_month: 1000000000.0, query_samples_per_month: 200000000.0}
+  expect: {total: '16.02'}
+- id: elastic-jobs-agent
+  source: https://azure.microsoft.com/en-us/pricing/details/azure-sql-database/single/
+  read: '2026-12-29'
+  says: "A JA200 agent is twice a JA100, 0.062 dollars an hour. By hand from the price list."
+  stack:
+    azurerm_mssql_job_agent.a: {sku: JA200}
+  expect: {total: '45.26'}
+- id: connection-monitor-of-twelve-tests
+  source: https://azure.microsoft.com/en-us/pricing/details/network-watcher/
+  read: '2026-12-29'
+  says: "Two sources, three destinations and two configurations are 12 tests; ten are free and two cost 0.30 dollars each. By hand from the price list."
+  stack:
+    azurerm_network_connection_monitor.m: {test_group: [{source_endpoints: [a, b], destination_endpoints: [c, d, e], test_configuration_names: [t, u]}]}
+    azurerm_virtual_machine_packet_capture.p: {}
+  expect: {total: '0.60'}
+- id: virtual-network-manager
+  source: https://azure.microsoft.com/en-us/pricing/details/virtual-network-manager/
+  read: '2026-12-29'
+  says: "Ten virtual networks at 0.02 dollars an hour and 200 addresses of a pool at 0.00027. By hand from the price list."
+  stack:
+    azurerm_network_manager.m: {}
+    azurerm_network_manager_ipam_pool.p: {}
+  usage:
+    azurerm_network_manager.m: {managed_networks: 10}
+    azurerm_network_manager_ipam_pool.p: {active_ip_addresses: 200}
+  expect: {total: '185.42'}
+- id: file-sync-three-servers
+  source: https://azure.microsoft.com/en-us/pricing/details/storage/files/
+  read: '2026-12-29'
+  says: "The first registered server is free and two cost 5 dollars each. By hand from the price list."
+  stack:
+    azurerm_storage_sync.s: {}
+  usage:
+    azurerm_storage_sync.s: {registered_servers: 3}
+  expect: {total: '10.00'}
+- id: synapse-data-flow-runtime
+  source: https://azure.microsoft.com/en-us/pricing/details/synapse-analytics/
+  read: '2026-12-29'
+  says: "16 vCores for 50 hours, memory optimized at 0.343005 dollars. By hand from the price list."
+  stack:
+    azurerm_synapse_integration_runtime_azure.r: {core_count: 16, compute_type: MemoryOptimized}
+  usage:
+    azurerm_synapse_integration_runtime_azure.r: {running_hours_per_month: 50}
+  expect: {total: '274.40'}
+- id: vm-restore-point
+  source: https://azure.microsoft.com/en-us/pricing/details/managed-disks/
+  read: '2026-12-29'
+  says: "100 GB of snapshots at 0.05 dollars. By hand from the price list."
+  stack:
+    azurerm_virtual_machine_restore_point.p: {}
+  usage:
+    azurerm_virtual_machine_restore_point.p: {snapshot_stored_bytes: 107374182400}
+  expect: {total: '5.00'}
+- id: flow-logs-with-traffic-analytics
+  source: https://azure.microsoft.com/en-us/pricing/details/network-watcher/
+  read: '2026-12-29'
+  says: "105 GB of flow logs of a virtual network, 5 GB free and the rest at 0.50 dollars, read by Traffic Analytics every ten minutes at 3.50 dollars a GB. 25 GB of a network security group, 5 GB free again on a meter of its own, read every hour at 2.30 dollars a GB. By hand from the price list."
+  stack:
+    azurerm_network_watcher_flow_log.v: {enabled: true, traffic_analytics: [{enabled: true, interval_in_minutes: 10}]}
+    azurerm_network_watcher_flow_log.n: {enabled: true, network_security_group_id: nsg, traffic_analytics: [{enabled: true}]}
+  usage:
+    azurerm_network_watcher_flow_log.v: {log_bytes_ingested_per_month: 112742891520}
+    azurerm_network_watcher_flow_log.n: {log_bytes_ingested_per_month: 26843545600}
+  expect: {total: '485.00'}
+- id: log-analytics-commitment-tier
+  source: https://azure.microsoft.com/en-us/pricing/details/monitor/
+  read: '2026-12-29'
+  says: "A workspace on the tier of 200 GB a day costs 368 dollars for every day of the month. By hand from the price list."
+  stack:
+    azurerm_log_analytics_workspace.w: {sku: CapacityReservation, reservation_capacity_in_gb_per_day: 200, retention_in_days: 30}
+  expect: {total: '11193.33'}
+- id: dedicated-hsm
+  source: https://azure.microsoft.com/en-us/pricing/details/azure-dedicated-hsm/
+  read: '2026-12-29'
+  says: "One module at 4.85 dollars an hour. By hand from the price list."
+  stack:
+    azurerm_dedicated_hardware_security_module.h: {sku_name: SafeNet Luna Network HSM A790}
+  expect: {total: '3540.50'}
+- id: relay-hybrid-connection
+  source: https://azure.microsoft.com/en-us/pricing/details/service-bus/
+  read: '2026-12-29'
+  says: "Two listeners at 0.0134 dollars an hour and 25 GB, 5 GB of them free, at 1 dollar. By hand from the price list."
+  stack:
+    azurerm_relay_hybrid_connection.r: {}
+  usage:
+    azurerm_relay_hybrid_connection.r: {active_connections: 2, bytes_processed_per_month: 26843545600}
+  expect: {total: '39.56'}
+- id: managed-instance-long-term-backups
+  source: https://azure.microsoft.com/en-us/pricing/details/azure-sql-managed-instance/single/
+  read: '2026-12-29'
+  says: "200 GB kept by a yearly policy at 0.05 dollars in geo-redundant storage, and 100 GB of another database at 0.025 in local storage. A database without a policy costs nothing by itself. By hand from the price list."
+  stack:
+    azurerm_mssql_managed_database.g: {long_term_retention_policy: [{yearly_retention: P5Y, weekly_retention: PT0S}], backup_redundancy: GRS}
+    azurerm_mssql_managed_database.l: {long_term_retention_policy: [{weekly_retention: P4W}], backup_redundancy: LRS}
+    azurerm_mssql_managed_database.n: {backup_redundancy: LRS}
+  usage:
+    azurerm_mssql_managed_database.g: {backup_stored_bytes: 214748364800}
+    azurerm_mssql_managed_database.l: {backup_stored_bytes: 107374182400}
+  expect: {total: '12.50'}
+- id: devtest-lab-machines
+  source: https://azure.microsoft.com/en-us/pricing/details/devtest-lab/
+  read: '2026-12-29'
+  says: "A Linux D2s v5 for 200 hours at 0.096 dollars with a P4 disk and a public address; a Windows one all month at 0.188 with an S10 disk and no address. By hand from the price list."
+  stack:
+    azurerm_dev_test_linux_virtual_machine.l: {size: Standard_D2s_v5, storage_type: Premium}
+    azurerm_dev_test_windows_virtual_machine.w: {size: Standard_D2s_v5, storage_type: Standard, disallow_public_ip_address: true}
+  usage:
+    azurerm_dev_test_linux_virtual_machine.l: {running_hours_per_month: 200}
+  expect: {total: '171.26'}
+- id: service-fabric-managed-cluster
+  source: https://azure.microsoft.com/en-us/pricing/details/service-fabric/
+  read: '2026-12-29'
+  says: "Five D2s v5 with 100 GB Premium disks (P10) and three D4s v5 with 256 GB hard disks (S15 at 11.328 dollars), Windows; a P10 system disk for each of the eight, one Standard address and the load balancer of the Standard SKU. By hand from the price list."
+  stack:
+    azurerm_service_fabric_managed_cluster.c: {sku: Standard, node_type: [{vm_size: Standard_D2s_v5, vm_instance_count: 5, data_disk_size_gb: 100, data_disk_type: Premium_LRS}, {vm_size: Standard_D4s_v5, vm_instance_count: 3, data_disk_size_gb: 256}]}
+  expect: {total: '1821.75'}
+- id: deployment-script
+  source: https://azure.microsoft.com/en-us/pricing/details/container-instances/
+  read: '2026-12-29'
+  says: "A hundred runs of six minutes on one vCPU at 0.0405 dollars an hour and 1.5 GB at 0.00445. By hand from the price list."
+  stack:
+    azurerm_resource_deployment_script_azure_cli.s: {}
+  usage:
+    azurerm_resource_deployment_script_azure_cli.s: {runs_per_month: 100, avg_duration_ms: 360000}
+  expect: {total: '0.47'}
+- id: managed-devops-pools
+  source: https://azure.microsoft.com/en-us/pricing/details/virtual-machines/linux/
+  read: '2026-12-29'
+  says: "500 hours of Linux agents on a D2s v5 at 0.096 dollars and 100 hours of Windows ones on a D4s v5 at 0.376. By hand from the price list."
+  stack:
+    azurerm_managed_devops_pool.l: {virtual_machine_scale_set_fabric: [{sku_name: Standard_D2s_v5, image: [{well_known_image_name: ubuntu-22.04}]}]}
+    azurerm_managed_devops_pool.w: {virtual_machine_scale_set_fabric: [{sku_name: Standard_D4s_v5, image: [{well_known_image_name: windows-2022}]}]}
+  usage:
+    azurerm_managed_devops_pool.l: {running_hours_per_month: 500}
+    azurerm_managed_devops_pool.w: {running_hours_per_month: 100}
+  expect: {total: '85.60'}
+- id: api-management-more-workspaces
+  source: https://azure.microsoft.com/en-us/pricing/details/api-management/
+  read: '2026-12-29'
+  says: "Seven workspaces of a Premium service need one pack of five beyond the five that are included, 100 dollars a month. By hand from the price list."
+  stack:
+    azurerm_api_management_workspace.w: {service_sku: Premium_1}
+  usage:
+    azurerm_api_management_workspace.w: {workspace_packs: 1}
+  expect: {total: '100.00'}
+- id: openshift-machines
+  source: https://azure.microsoft.com/en-us/pricing/details/openshift/
+  read: '2026-12-29'
+  says: "Three main nodes D8s v5 with P30 disks and four workers D4s v5 with 128 GB (P10). The OpenShift fee is not in the price list and is left as a gap. By hand from the price list."
+  stack:
+    azurerm_redhat_openshift_cluster.c: {main_profile: [{vm_size: Standard_D8s_v5}], worker_profile: [{disk_size_gb: 128, node_count: 4, vm_size: Standard_D4s_v5}]}
+  expect:
+    total: 1885.95
+    only: [main_vm_hours, worker_vm_hours, main_disks, worker_disks]
+- id: api-management-standard-v2
+  source: https://azure.microsoft.com/en-us/pricing/details/api-management/
+  read: '2026-12-29'
+  says: "Three Standard v2 units: the first 0.9589 dollars an hour, two more 0.68493 each. 60 million calls, 50 million of them included and the rest at 0.025 for 10,000. By hand from the price list."
+  stack:
+    azurerm_api_management.a: {sku_name: StandardV2_3}
+  usage:
+    azurerm_api_management.a: {requests_per_month: 60000000}
+  expect: {total: '1724.99'}
+- id: hdinsight-kafka-with-disks
+  source: https://azure.microsoft.com/en-us/pricing/details/hdinsight/
+  read: '2026-12-29'
+  says: "Two head nodes D3 v2 (0.295), three workers D13 v2 (0.7476) with two S30 disks each (40.96) and three ZooKeeper nodes A4 v2 (0.259). By hand from the price list."
+  stack:
+    azurerm_hdinsight_kafka_cluster.k: {roles: [{head_node: [{vm_size: Standard_D3_V2}], worker_node: [{vm_size: Standard_D13_V2, target_instance_count: 3, number_of_disks_per_node: 2}], zookeeper_node: [{vm_size: Standard_A4_V2}]}]}
+  expect: {total: '2880.91'}
+- id: mysql-flexible-newer-series
+  source: https://azure.microsoft.com/en-us/pricing/details/mysql/flexible-server/
+  read: '2026-12-29'
+  says: "Four vCores of Dadsv5 at 0.0855 dollars with a standby, and an E4ds v5 that has a price of its own, 0.472; 100 GB each at 0.115, the standby pays for its own. By hand from the price list."
+  stack:
+    azurerm_mysql_flexible_server.g: {sku_name: GP_Standard_D4ads_v5, high_availability: [{mode: ZoneRedundant}], storage: [{size_gb: 100}]}
+    azurerm_mysql_flexible_server.m: {sku_name: MO_Standard_E4ds_v5, storage: [{size_gb: 100}]}
+  expect: {total: '878.38'}
+- id: traffic-manager-fast-https-checks
+  source: https://azure.microsoft.com/en-us/pricing/details/traffic-manager/
+  read: '2026-12-29'
+  says: "An Azure endpoint checked every ten seconds over HTTPS pays 0.36, 1.00 and 1.00 dollars; an external one checked the usual way 0.54, and a nested profile 10. Ten million queries at 0.54. By hand from the price list."
+  stack:
+    azurerm_traffic_manager_azure_endpoint.a: {check_interval: 10, check_protocol: HTTPS}
+    azurerm_traffic_manager_external_endpoint.e: {check_interval: 30, check_protocol: HTTP}
+    azurerm_traffic_manager_nested_endpoint.n: {}
+    azurerm_traffic_manager_profile.p: {}
+  usage:
+    azurerm_traffic_manager_profile.p: {queries_per_month: 10000000}
+  expect: {total: '18.30'}
+- id: expressroute-gateways
+  source: https://azure.microsoft.com/en-us/pricing/details/expressroute/
+  read: '2026-12-29'
+  says: "A Standard gateway at 0.19 dollars an hour, a High Performance one at 0.49 and an Ultra Performance one at 1.87. By hand from the price list."
+  stack:
+    azurerm_virtual_network_gateway.g0: {type: ExpressRoute, sku: Standard}
+    azurerm_virtual_network_gateway.g1: {type: ExpressRoute, sku: HighPerformance}
+    azurerm_virtual_network_gateway.g2: {type: ExpressRoute, sku: UltraPerformance}
+  expect: {total: '1861.50'}
+- id: backup-of-two-machines
+  source: https://azure.microsoft.com/en-us/pricing/details/backup/
+  read: '2026-12-29'
+  says: "A machine of 40 GB is half an instance and one of 900 GB two, at 10 dollars; 500 GB in a geo-redundant vault at 0.0448 and 100 GB in one that restores across regions at 0.0569. By hand from the price list."
+  stack:
+    azurerm_backup_protected_vm.s: {}
+    azurerm_backup_protected_vm.l: {}
+    azurerm_recovery_services_vault.v: {storage_mode_type: GeoRedundant}
+    azurerm_recovery_services_vault.r: {storage_mode_type: GeoRedundant, cross_region_restore_enabled: true}
+  usage:
+    azurerm_backup_protected_vm.s: {protected_instances: 0.5}
+    azurerm_backup_protected_vm.l: {protected_instances: 2}
+    azurerm_recovery_services_vault.v: {backup_stored_bytes: 536870912000}
+    azurerm_recovery_services_vault.r: {backup_stored_bytes: 107374182400}
+  expect: {total: '53.09'}
+- id: linux-machine-that-cloud-services-sells-too
+  source: https://azure.microsoft.com/en-us/pricing/details/virtual-machines/linux/
+  read: '2026-12-29'
+  says: "A D4as v5 costs 0.172 dollars an hour as a Linux machine. The list has the size for Cloud Services too, at 0.356. By hand from the price list."
+  stack:
+    azurerm_orchestrated_virtual_machine_scale_set.v: {sku_name: Standard_D4as_v5, instances: 1}
+  expect: {total: '125.56'}

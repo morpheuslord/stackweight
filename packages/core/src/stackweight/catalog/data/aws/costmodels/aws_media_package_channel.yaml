@@ -1,0 +1,25 @@
+type: aws_media_package_channel
+provider: aws
+references:
+  - https://aws.amazon.com/mediapackage/pricing/
+components:
+  - id: ingest
+    unit: GB
+    unit_bytes: 1073741824
+    quantity: "usage.received_bytes_per_month / unit_bytes"
+    usage_keys: [received_bytes_per_month]
+    filters_checked: 2026-12-29
+    price:
+      service: AWSElementalMediaPackage
+      filters:
+        usagetype_name: EMP-ingest-bytes
+  - id: packaging
+    unit: GB
+    unit_bytes: 1073741824
+    quantity: "usage.bytes_out_per_month / unit_bytes"
+    usage_keys: [bytes_out_per_month]
+    filters_checked: 2026-12-29
+    price:
+      service: AWSElementalMediaPackage
+      filters:
+        usagetype_name: EMP-origin-packaging-bytes

@@ -1,0 +1,13 @@
+# azurerm_virtual_machine_implicit_data_disk_from_source: a managed disk whose type comes with the
+# snapshot it is copied from.
+type: azurerm_virtual_machine_implicit_data_disk_from_source
+provider: azure
+references:
+  - https://azure.microsoft.com/en-us/pricing/details/managed-disks/
+components: []
+gaps:
+  - id: price
+    when: "true"
+    reason: >-
+      the code does not name the type of the disk; add an azurerm_managed_disk of its size and type
+      instead

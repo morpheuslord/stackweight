@@ -13,3 +13,4 @@ components:
       service: Compute Engine
       filters:
         description_prefix: Storage Machine Image
+    filters_checked: 2026-12-29

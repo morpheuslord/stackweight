@@ -1,0 +1,44 @@
+type: aws_lightsail_bucket
+provider: aws
+references:
+  - https://aws.amazon.com/lightsail/pricing/
+tables:
+  storage_gb:
+    small: 5
+    medium: 100
+    large: 250
+  transfer_gb:
+    small: 25
+    medium: 250
+    large: 500
+components:
+  - id: bundle
+    unit: bundle-month
+    quantity: "1"
+    filters_checked: 2026-12-28
+    price:
+      service: AmazonLightsail
+      filters:
+        usagetype_name: "Storage-BundleUsage:${string(int(tables.storage_gb[attrs.bundle_id.part('_', 0)]))}GB"
+  - id: storage_overage
+    unit: GB-month
+    unit_bytes: 1073741824
+    quantity: "usage.stored_bytes / unit_bytes > double(tables.storage_gb[attrs.bundle_id.part('_', 0)]) ? usage.stored_bytes / unit_bytes - double(tables.storage_gb[attrs.bundle_id.part('_', 0)]) : 0.0"
+    usage_keys: [stored_bytes]
+    skip_without_usage: true
+    filters_checked: 2026-12-28
+    price:
+      service: AmazonLightsail
+      filters:
+        usagetype_name: "Storage:${string(int(tables.storage_gb[attrs.bundle_id.part('_', 0)]))}GB-StorageOverage-Bytes"
+  - id: transfer_overage
+    unit: GB
+    unit_bytes: 1073741824
+    quantity: "usage.bytes_out_per_month / unit_bytes > double(tables.transfer_gb[attrs.bundle_id.part('_', 0)]) ? usage.bytes_out_per_month / unit_bytes - double(tables.transfer_gb[attrs.bundle_id.part('_', 0)]) : 0.0"
+    usage_keys: [bytes_out_per_month]
+    skip_without_usage: true
+    filters_checked: 2026-12-28
+    price:
+      service: AmazonLightsail
+      filters:
+        usagetype_name: "Storage:${string(int(tables.transfer_gb[attrs.bundle_id.part('_', 0)]))}GB-DataXfer-Out-Overage-Bytes"

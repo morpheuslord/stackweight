@@ -420,3 +420,12 @@ def test_has_still_waits_for_what_may_be_unset() -> None:
     assert compile_expression("has(attrs.a.b)").evaluate({"attrs": {"a": after}}) == after
     read = compile_expression("has(attrs.a) && attrs.a == 'x'")
     assert read.evaluate({"attrs": {"a": after}}) == after
+
+
+def test_a_field_of_a_list_item_that_is_only_asked_for_may_be_known_after_apply() -> None:
+    later = Unknown(reasons=("known after apply: google_compute_address.a.address",))
+    attrs = {"network_interface": [{"access_config": [{"nat_ip": later}, {}]}]}
+    without = "size(attrs.network_interface[0].access_config.filter(a, !has(a.nat_ip)))"
+    assert compile_expression(without).evaluate({"attrs": attrs}) == 1
+    reads = "attrs.network_interface[0].access_config.exists(a, has(a.nat_ip) && a.nat_ip == 'x')"
+    assert isinstance(compile_expression(reads).evaluate({"attrs": attrs}), Unknown)

@@ -52,7 +52,7 @@ These platforms can be read from code, next to AWS, Azure and Google Cloud:
 
 | Platform | Prices |
 | --- | --- |
-| Cloudflare, Vercel, Netlify, Supabase, Neon, MongoDB Atlas, Upstash | `stackweight prices fetch cloudflare`, `vercel`, `netlify`, `supabase`, `neon`, `mongodbatlas`, `upstash` |
+| Cloudflare, Vercel, Netlify, Supabase, Neon, MongoDB Atlas, Upstash, Twingate, Tailscale | `stackweight prices fetch cloudflare`, `vercel`, `netlify`, `supabase`, `neon`, `mongodbatlas`, `upstash`, `twingate`, `tailscale` |
 | Redis Cloud, Snowflake, Databricks | No price list that can be read. [Give them a price](#give-outside-services-a-price) yourself |
 
 [Catalog coverage](../catalog/coverage.md) lists the resource types of each.
@@ -90,6 +90,9 @@ The load balancer reads "Cloudflare only", because its security group takes its 
 from Cloudflare's published ranges. If someone adds a rule for `0.0.0.0/0`, the CDN and its
 firewall can be walked around, and the command says so. The two warnings are about the default of
 Supabase and Upstash, which accept connections from any address.
+
+People who get in through Twingate, Tailscale or a Cloudflare tunnel are listed apart: see
+[private access](private-access.md).
 
 With `--fail-on-findings` the command ends with exit code 1 when there is a warning, to stop such a
 change in CI. `--format json` gives the same map as data. The

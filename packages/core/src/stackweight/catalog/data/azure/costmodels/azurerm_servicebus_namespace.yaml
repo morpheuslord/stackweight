@@ -11,6 +11,7 @@ components:
     unit: hour
     quantity: "month_hours * (has(attrs.capacity) && attrs.capacity > 0 ? attrs.capacity : 1.0)"
     when: "attrs.sku == 'Premium'"
+    filters_checked: 2026-12-29
     price:
       service: Service Bus
       filters:
@@ -20,6 +21,7 @@ components:
     unit: hour
     quantity: "month_hours"
     when: "attrs.sku == 'Standard'"
+    filters_checked: 2026-12-29
     price:
       service: Service Bus
       unit: "1/Hour"
@@ -31,6 +33,7 @@ components:
     quantity: "usage.messages_per_month / 1000000.0"
     usage_keys: [messages_per_month]
     when: "attrs.sku != 'Premium'"
+    filters_checked: 2026-12-29
     price:
       service: Service Bus
       filters:

@@ -46,7 +46,6 @@ import { MockBadge } from "@/components/ui/MockBadge";
 import { ThemeToggle, toggleTheme } from "@/components/ui/ThemeToggle";
 import { useMe, useSignOut } from "@/lib/api/hooks/auth";
 import { useProject, useScans } from "@/lib/api/hooks/projects";
-import { useUnknowns } from "@/lib/api/hooks/scans";
 import type { ScanSummary } from "@/lib/api/types";
 import { useCommands, useRegisterCommands, type Command } from "@/lib/commands";
 import { cn } from "@/lib/cn";
@@ -127,7 +126,6 @@ export function AppHeader() {
   const project = useProject(org ?? "", params.project ?? "");
   const p = params.project ? project.data : undefined;
   const scans = useScans(p?.id);
-  const unknowns = useUnknowns(p?.latest_scan?.id ?? "");
   const { setOpen } = useCommands();
 
   let tabs: Tab[] = [];
@@ -137,9 +135,7 @@ export function AppHeader() {
         ? { ...t, count: scans.data?.length }
         : t.label === "Deployments"
           ? { ...t, count: liveDeployments(scans.data) }
-          : t.label === "Coverage" && p?.latest_scan
-            ? { ...t, count: unknowns.data?.items.length }
-            : t,
+          : t,
     );
   } else if (inOrg && org && !projectBase) {
     tabs = orgTabs(org, pathname);

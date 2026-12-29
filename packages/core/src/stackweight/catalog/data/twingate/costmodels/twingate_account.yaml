@@ -1,0 +1,48 @@
+# twingate_account: the account behind the Twingate resources of a stack, which is billed for its
+# people. The code names no plan: the lowest one with room for the people and with what the code
+# uses is taken. Prices are those of yearly billing, which the page shows.
+type: twingate_account
+provider: twingate
+references:
+  - https://www.twingate.com/pricing
+components:
+  - id: starter_plan
+    unit: user
+    quantity: "0.0 * usage.access_users"
+    usage_keys: [access_users]
+    when: "attrs.least_plan == 'starter' && usage.access_users <= 5.0"
+    price:
+      service: Twingate
+      region: global
+      filters:
+        price: teams
+  - id: teams_plan
+    unit: user
+    quantity: "usage.access_users"
+    usage_keys: [access_users]
+    when: "usage.access_users <= 100.0 && (attrs.least_plan == 'teams' || (attrs.least_plan == 'starter' && usage.access_users > 5.0))"
+    price:
+      service: Twingate
+      region: global
+      filters:
+        price: teams
+  - id: business_plan
+    unit: user
+    quantity: "usage.access_users"
+    usage_keys: [access_users]
+    when: "attrs.least_plan != 'enterprise' && usage.access_users <= 500.0 && (attrs.least_plan == 'business' || usage.access_users > 100.0)"
+    price:
+      service: Twingate
+      region: global
+      filters:
+        price: business
+  - id: enterprise_plan
+    unit: user
+    quantity: "usage.access_users"
+    usage_keys: [access_users]
+    when: "attrs.least_plan == 'enterprise' || usage.access_users > 500.0"
+    price:
+      service: Twingate
+      region: global
+      filters:
+        price: not_published

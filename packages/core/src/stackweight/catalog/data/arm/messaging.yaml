@@ -161,6 +161,33 @@ types:
     docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.communication/emailservices
     type: azurerm_email_communication_service
     attributes: {data_location: properties.dataLocation}
+  Microsoft.DeviceUpdate/accounts:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.deviceupdate/accounts
+    type: azurerm_iothub_device_update_account
+    attributes: {sku: properties.sku}
+  Microsoft.DeviceUpdate/accounts/instances:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.deviceupdate/accounts/instances
+    type: azurerm_iothub_device_update_instance
+    references: [{path: _.parent, type: azurerm_iothub_device_update_account, attribute: device_update_account_id}]
+    attributes: {device_update_account_id: _.parent}
+  Microsoft.EventGrid/partnerNamespaces:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.eventgrid/partnernamespaces
+    type: azurerm_eventgrid_partner_namespace
+  Microsoft.FluidRelay/fluidRelayServers:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.fluidrelay/fluidrelayservers
+    type: azurerm_fluid_relay_server
+  Microsoft.IoTCentral/iotApps:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.iotcentral/iotapps
+    type: azurerm_iotcentral_application
+    attributes: {sku: sku.name}
+  Microsoft.HealthcareApis/workspaces/dicomservices:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.healthcareapis/workspaces/dicomservices
+    type: azurerm_healthcare_dicom_service
+    attributes: {workspace_id: _.parent}
+  Microsoft.HealthcareApis/workspaces/iotconnectors:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.healthcareapis/workspaces/iotconnectors
+    type: azurerm_healthcare_medtech_service
+    attributes: {workspace_id: _.parent}
 free:
   - Microsoft.ServiceBus/namespaces/authorizationRules
   - Microsoft.ServiceBus/namespaces/queues/authorizationRules

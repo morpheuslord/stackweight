@@ -580,23 +580,14 @@
       }
      ]
     },
-    "key_schema": {
+    "hash_key": {
      "origin": {
       "file": "service.json",
       "line": 309
      },
      "reason": null,
      "source": "code",
-     "value": [
-      {
-       "attribute_name": "customer",
-       "key_type": "HASH"
-      },
-      {
-       "attribute_name": "placed",
-       "key_type": "RANGE"
-      }
-     ]
+     "value": "customer"
     },
     "point_in_time_recovery": {
      "origin": {
@@ -610,6 +601,15 @@
        "enabled": true
       }
      ]
+    },
+    "range_key": {
+     "origin": {
+      "file": "service.json",
+      "line": 309
+     },
+     "reason": null,
+     "source": "code",
+     "value": "placed"
     },
     "read_capacity": {
      "origin": {

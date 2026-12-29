@@ -1,0 +1,16 @@
+# google_netapp_volume_replication: data sent to the other region, by how often the copy is
+# brought up to date.
+type: google_netapp_volume_replication
+provider: gcp
+references:
+  - https://cloud.google.com/netapp/volumes/pricing
+components:
+  - id: replicated
+    unit: GiB
+    quantity: "usage.bytes_processed_per_month / 1073741824.0"
+    usage_keys: [bytes_processed_per_month]
+    filters_checked: 2026-12-29
+    price:
+      service: NetApp Volumes
+      filters:
+        description: "NetApp Volumes Cross Region Replication ${attrs.replication_schedule == 'EVERY_10_MINUTES' ? '10 Minutely' : attrs.replication_schedule == 'HOURLY' ? 'Hourly' : 'Daily'}"

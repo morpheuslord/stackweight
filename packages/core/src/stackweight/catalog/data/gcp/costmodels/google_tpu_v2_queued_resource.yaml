@@ -1,0 +1,39 @@
+# google_tpu_v2_queued_resource: chip hours of the nodes asked for, counted from the moment that
+# they run.
+type: google_tpu_v2_queued_resource
+provider: gcp
+references:
+  - https://cloud.google.com/tpu/pricing
+tables:
+  name:
+    "v2": "Tpu-v2"
+    "v3": "Tpu-v3"
+    "v4": "Tpu-v4"
+    "v5litepod": "TpuV5e"
+    "v5p": "TpuV5p"
+    "v6e": "TpuV6e"
+components:
+  - id: device_hours
+    unit: device-hour
+    quantity: "month_hours * double(size(attrs.tpu[0].node_spec)) * double(attrs.tpu[0].node_spec[0].node[0].accelerator_type.capture('-([0-9]+)$')) / 8.0"
+    when: "has(attrs.tpu[0].node_spec[0].node[0].accelerator_type) && attrs.tpu[0].node_spec[0].node[0].accelerator_type.capture('^(v[0-9a-z]+)') in ['v2', 'v3', 'v4']"
+    filters_checked: 2026-12-29
+    price:
+      service: Cloud TPU
+      filters:
+        description_prefix: "${tables.name[attrs.tpu[0].node_spec[0].node[0].accelerator_type.capture('^(v[0-9a-z]+)')]} ${attrs.tpu[0].node_spec[0].node[0].accelerator_type.capture('^(v[0-9a-z]+)') == 'v4' || double(attrs.tpu[0].node_spec[0].node[0].accelerator_type.capture('-([0-9]+)$')) > 8.0 ? 'Pod ' : ''}Accelerator"
+  - id: chip_hours
+    unit: chip-hour
+    quantity: "month_hours * double(size(attrs.tpu[0].node_spec)) * (attrs.tpu[0].node_spec[0].node[0].accelerator_type.capture('^(v[0-9a-z]+)') == 'v5p' ? double(attrs.tpu[0].node_spec[0].node[0].accelerator_type.capture('-([0-9]+)$')) / 2.0 : double(attrs.tpu[0].node_spec[0].node[0].accelerator_type.capture('-([0-9]+)$')))"
+    when: "has(attrs.tpu[0].node_spec[0].node[0].accelerator_type) && attrs.tpu[0].node_spec[0].node[0].accelerator_type.capture('^(v[0-9a-z]+)') in ['v5litepod', 'v5p', 'v6e']"
+    filters_checked: 2026-12-29
+    price:
+      service: Compute Engine
+      filters:
+        description_prefix: "${tables.name[attrs.tpu[0].node_spec[0].node[0].accelerator_type.capture('^(v[0-9a-z]+)')]} running in"
+gaps:
+  - id: accelerator
+    when: "!has(attrs.tpu[0].node_spec[0].node[0].accelerator_type) || !(attrs.tpu[0].node_spec[0].node[0].accelerator_type.capture('^(v[0-9a-z]+)') in tables.name)"
+    reason: >-
+      the number of chips comes from accelerator_type; name one of v2 to v6e, or add the price of
+      the chips under services in the load definitions

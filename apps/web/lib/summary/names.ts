@@ -64,6 +64,12 @@ const KINDS: [RegExp, string, string][] = [
     "hosted front ends",
   ],
   [/^(upstash|rediscloud)_/, "cache", "caches"],
+  [/^twingate_account$/, "Twingate account", "Twingate accounts"],
+  [/^twingate_connector$/, "Twingate connector", "Twingate connectors"],
+  [/^twingate_/, "Twingate setting", "Twingate settings"],
+  [/^tailscale_tailnet$/, "tailnet", "tailnets"],
+  [/^tailscale_/, "Tailscale setting", "Tailscale settings"],
+  [/^cloudflare_zero_trust_tunnel|^cloudflare_tunnel/, "tunnel", "tunnels"],
   [/^snowflake_warehouse|^databricks_/, "data warehouse", "data warehouses"],
   [
     /^cloudflare_d1|^supabase_(project|branch)|^neon_|^mongodbatlas_/,

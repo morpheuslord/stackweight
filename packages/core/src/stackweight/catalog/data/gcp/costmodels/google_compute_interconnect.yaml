@@ -11,3 +11,4 @@ components:
       service: Compute Engine
       filters:
         description_prefix: "Cloud Interconnect - ${attrs.link_type.contains('400G') ? '400Gbps' : (attrs.link_type.contains('100G') ? '100Gbps' : '10Gbps')} Dedicated circuit"
+    filters_checked: 2026-12-29

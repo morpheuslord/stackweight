@@ -220,6 +220,23 @@ describe("costSummary", () => {
     );
   });
 
+  it("says which part rests on usage nobody gave, and what has a price in part", () => {
+    const found: Evaluation = {
+      ...evaluation,
+      estimate: {
+        ...evaluation.estimate,
+        worked_out: { total: 14, low: 6, high: 183 },
+        coverage: { ...evaluation.estimate.coverage, unpriced: 0, partly_priced: 1 },
+      },
+    };
+    const lead = plain(costSummary(graph, found).lead);
+    expect(lead).toMatch(/^At least \$897 a month/);
+    expect(lead).toContain(
+      "$14 of it rests on usage that nobody gave, worked out from the stack: between $6 and $183.",
+    );
+    expect(lead).toContain("1 resource has a charge without a price.");
+  });
+
   it("never shows a partial sum as the cost when nothing is priced", () => {
     const none: Evaluation = {
       ...evaluation,
@@ -329,7 +346,7 @@ describe("costSummary", () => {
     expect(section(s, /Not priced/)).toEqual([
       "waf (web firewall): Stackweight does not price this kind of resource yet.",
       "logs (log group): a value it depends on has no value in the code, such as a variable without a default.",
-      "db primary (database): needs a usage figure to be priced: backup storage gb.",
+      "db primary (database): needs a usage figure to be priced: backup stored bytes.",
     ]);
   });
 
@@ -482,7 +499,7 @@ describe("resourceSummary", () => {
 
   it("says what and where a resource is, how busy it gets and what it costs", () => {
     expect(text("aws_db_instance.main")).toBe(
-      "A database (RDS, db.t3.medium) in private a, az a. At peak it runs at 208% of its capacity for writes per second, over its capacity. It is the first bottleneck. It is already past its limit: it fills up at 0.48× today's load (about 480 users). It costs at least $127 a month, with some usage assumed. 1 part has no price: needs a usage figure to be priced: backup storage gb.",
+      "A database (RDS, db.t3.medium) in private a, az a. At peak it runs at 208% of its capacity for writes per second, over its capacity. It is the first bottleneck. It is already past its limit: it fills up at 0.48× today's load (about 480 users). It costs at least $127 a month, with some usage assumed. 1 part has no price: needs a usage figure to be priced: backup stored bytes.",
     );
   });
 

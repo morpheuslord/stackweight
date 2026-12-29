@@ -66,7 +66,7 @@ from stackweight.pricing.missing import MissingPrices, missing_prices
 from stackweight.pricing.source import PriceSource
 from stackweight.progress import ProgressCallback, ProgressStage, StageReporter
 from stackweight.scenario.apply import apply_scenario
-from stackweight.scenario.costing import RunCosting
+from stackweight.scenario.costing import RunCosting, with_requests
 from stackweight.scenario.model import Scenario, ScenarioError
 from stackweight.timeline.at_rest import scales_of
 from stackweight.timeline.nodes import with_nodes
@@ -175,6 +175,15 @@ def merge_usage(
     for address, keys in (by_hand or {}).items():
         merged.setdefault(address, {}).update(keys)
     return merged
+
+
+def _by_hand(scenario: Scenario, usage: UsageMap | None) -> UsageMap | None:
+    """Return the figures entered by hand: the scenario's win over the others."""
+    if not scenario.usage:
+        return usage
+    return merge_usage(
+        merge_usage(usage or {}, None), {a: {**k} for a, k in scenario.usage.items()}
+    )
 
 
 def usage_context(
@@ -318,6 +327,7 @@ class Evaluator:
             step("scenario", 0, 1)
         source = definitions.source if definitions is not None else None
         whole = stack
+        usage = _by_hand(scenario, usage)
         stack, definitions = _live(stack, definitions)
         services = definitions.doc.services if definitions is not None else None
         graph, excluded = apply_scenario(stack, scenario, self._catalog, services)
@@ -439,6 +449,7 @@ class Evaluator:
         Raises:
             ScenarioError: When the scenario does not fit the stack.
         """
+        usage = _by_hand(scenario, usage)
         stack, definitions = _live(stack, definitions)
         services = definitions.doc.services if definitions is not None else None
         graph, excluded = apply_scenario(stack, scenario, self._catalog, services)
@@ -508,6 +519,7 @@ class Evaluator:
             ScenarioError: When the scenario does not fit the stack or ``address`` is not in
                 its graph.
         """
+        usage = _by_hand(scenario, usage)
         stack, named = _live(stack, definitions)
         definitions = named or definitions
         graph, excluded = apply_scenario(stack, scenario, self._catalog, definitions.doc.services)
@@ -653,8 +665,10 @@ class Evaluator:
         context = usage_context(scenario, definitions, graph, by_hand)
         if definitions is None:
             return context
-        calm = self._load.steady_usage(graph, definitions, scenario.load_inputs, excluded)
-        return replace(context, steady=calm)
+        inputs = scenario.load_inputs
+        calm = self._load.steady_usage(graph, definitions, inputs, excluded)
+        rates = self._load.action_rates(definitions, inputs)
+        return replace(with_requests(context, rates), steady=calm)
 
     def _sweep(
         self,
@@ -682,7 +696,8 @@ class Evaluator:
 
         def at(scale: float) -> tuple[Decimal | None, dict[str, float], int]:
             scaled = inputs.model_copy(update={"scale": inputs.scale * scale})
-            peaks, usage, flows = basis.at(self._load.action_rates(definitions, scaled))
+            rates = self._load.action_rates(definitions, scaled)
+            peaks, usage, flows = basis.at(rates)
             usage = with_definition_usage(usage, definitions, graph)
             calm = self._load.steady_usage(graph, definitions, scaled, excluded)
             peaks |= clusters.peaks(usage, peak, peaks, calm)
@@ -693,7 +708,7 @@ class Evaluator:
                 flows,
                 excluded,
                 memo,
-                replace(context, steady=calm),
+                replace(with_requests(context, rates), steady=calm),
             )
             return total, peaks, unpriced
 

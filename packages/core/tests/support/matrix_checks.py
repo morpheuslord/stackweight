@@ -13,6 +13,7 @@ from typing import Any, Final
 
 from stackweight.benchmarks.source import LibraryBenchmarks
 from stackweight.catalog import Catalog
+from stackweight.estimate.adjustments import PricingAdjustments
 from stackweight.load.definitions import CompiledDefinitions, compile_definitions
 from stackweight.models.parsed_stack import ParsedStack
 from stackweight.parsers.base import ParseOptions
@@ -38,7 +39,10 @@ __all__ = [
     "waits_of_two",
 ]
 
-BASELINE: Final = Scenario(name="baseline", is_baseline=True)
+BASELINE: Final = Scenario(
+    name="baseline", is_baseline=True, pricing=PricingAdjustments(worked_out_usage=False)
+)
+"""Only what is given is priced: the bills to compare with are written by hand."""
 _SNAPSHOTS: Final = Path(__file__).parents[1] / "fixtures" / "pricing" / "snapshots"
 _AT: Final = datetime(2026, 12, 25, tzinfo=UTC)
 

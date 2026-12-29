@@ -33,7 +33,8 @@ components:
     price:
       service: Cloud SQL
       filters:
-        description_prefix: "Cloud SQL for ${attrs.database_version.startsWith('POSTGRES') ? 'PostgreSQL' : (attrs.database_version.startsWith('MYSQL') ? 'MySQL' : 'SQL Server')}: ${attrs.settings[0].availability_type == 'REGIONAL' ? 'Regional' : 'Zonal'} - ${(attrs.settings[0].tier.startsWith('db-perf-optimized') || attrs.settings[0].tier.startsWith('db-c4a')) ? (attrs.settings[0].tier.startsWith('db-c4a') ? 'Enterprise Plus C4A ' : 'Enterprise Plus ' + attrs.settings[0].tier.part('-', 3) + ' ') : ''}vCPU in"
+        description_prefix: "Cloud SQL for ${attrs.settings[0].tier.startsWith('db-c4a') ? (attrs.database_version.startsWith('POSTGRES') ? 'Postgres' : 'My SQL') : attrs.database_version.startsWith('POSTGRES') ? 'PostgreSQL' : (attrs.database_version.startsWith('MYSQL') ? 'MySQL' : 'SQL Server')}: ${attrs.settings[0].availability_type == 'REGIONAL' ? 'Regional' : 'Zonal'} - ${(attrs.settings[0].tier.startsWith('db-perf-optimized') || attrs.settings[0].tier.startsWith('db-c4a')) ? (attrs.settings[0].tier.startsWith('db-c4a') ? 'Enterprise Plus Performance Optimized C4A ' : 'Enterprise Plus ' + attrs.settings[0].tier.part('-', 3) + ' ') : ''}vCPU in"
+    filters_checked: 2026-12-29
   - id: memory_hours
     unit: GiB-hour
     quantity: "month_hours * spec.memory_gib * (has(attrs.instance_type) && attrs.instance_type == 'READ_POOL_INSTANCE' ? (has(attrs.node_count) ? double(attrs.node_count) : has(attrs.settings[0].read_pool_auto_scale_config) && size(attrs.settings[0].read_pool_auto_scale_config) > 0 && has(attrs.settings[0].read_pool_auto_scale_config[0].min_node_count) ? double(attrs.settings[0].read_pool_auto_scale_config[0].min_node_count) : 1.0) : 1.0)"
@@ -42,6 +43,7 @@ components:
       service: Cloud SQL
       filters:
         description_prefix: "Cloud SQL for ${attrs.database_version.startsWith('POSTGRES') ? 'PostgreSQL' : (attrs.database_version.startsWith('MYSQL') ? 'MySQL' : 'SQL Server')}: ${attrs.settings[0].availability_type == 'REGIONAL' ? 'Regional' : 'Zonal'} - ${(attrs.settings[0].tier.startsWith('db-perf-optimized') || attrs.settings[0].tier.startsWith('db-c4a')) ? (attrs.settings[0].tier.startsWith('db-c4a') ? 'Enterprise Plus C4A ' : 'Enterprise Plus ' + attrs.settings[0].tier.part('-', 3) + ' ') : ''}RAM in"
+    filters_checked: 2026-12-29
   - id: instance_hours
     unit: hour
     quantity: "month_hours * (has(attrs.instance_type) && attrs.instance_type == 'READ_POOL_INSTANCE' ? (has(attrs.node_count) ? double(attrs.node_count) : has(attrs.settings[0].read_pool_auto_scale_config) && size(attrs.settings[0].read_pool_auto_scale_config) > 0 && has(attrs.settings[0].read_pool_auto_scale_config[0].min_node_count) ? double(attrs.settings[0].read_pool_auto_scale_config[0].min_node_count) : 1.0) : 1.0)"
@@ -50,6 +52,7 @@ components:
       service: Cloud SQL
       filters:
         description_prefix: "Cloud SQL for ${attrs.database_version.startsWith('POSTGRES') ? 'PostgreSQL' : (attrs.database_version.startsWith('MYSQL') ? 'MySQL' : 'SQL Server')}: ${attrs.settings[0].availability_type == 'REGIONAL' ? 'Regional' : 'Zonal'} - ${attrs.settings[0].tier == 'db-f1-micro' ? 'Micro' : 'Small'} instance in"
+    filters_checked: 2026-12-29
   - id: storage
     unit: GiB-month
     quantity: "double(attrs.settings[0].disk_size) * (has(attrs.instance_type) && attrs.instance_type == 'READ_POOL_INSTANCE' ? (has(attrs.node_count) ? double(attrs.node_count) : has(attrs.settings[0].read_pool_auto_scale_config) && size(attrs.settings[0].read_pool_auto_scale_config) > 0 && has(attrs.settings[0].read_pool_auto_scale_config[0].min_node_count) ? double(attrs.settings[0].read_pool_auto_scale_config[0].min_node_count) : 1.0) : 1.0)"
@@ -57,6 +60,7 @@ components:
       service: Cloud SQL
       filters:
         description_prefix: "Cloud SQL for ${attrs.database_version.startsWith('POSTGRES') ? 'PostgreSQL' : (attrs.database_version.startsWith('MYSQL') ? 'MySQL' : 'SQL Server')}: ${attrs.settings[0].availability_type == 'REGIONAL' ? 'Regional' : 'Zonal'} - ${(attrs.settings[0].tier.startsWith('db-perf-optimized') || attrs.settings[0].tier.startsWith('db-c4a')) ? 'Enterprise Plus Standard Storage in' : (attrs.settings[0].disk_type == 'PD_HDD' ? 'Low cost storage in' : 'Standard storage in')}"
+    filters_checked: 2026-12-29
   - id: backups
     unit: GiB-month
     unit_bytes: 1073741824
@@ -67,6 +71,7 @@ components:
       service: Cloud SQL
       filters:
         description_prefix: "Cloud SQL: Backups in"
+    filters_checked: 2026-12-29
   - id: extended_support
     unit: vCPU-hour
     quantity: "month_hours * spec.vcpu * (has(attrs.instance_type) && attrs.instance_type == 'READ_POOL_INSTANCE' ? (has(attrs.node_count) ? double(attrs.node_count) : has(attrs.settings[0].read_pool_auto_scale_config) && size(attrs.settings[0].read_pool_auto_scale_config) > 0 && has(attrs.settings[0].read_pool_auto_scale_config[0].min_node_count) ? double(attrs.settings[0].read_pool_auto_scale_config[0].min_node_count) : 1.0) : 1.0)"
@@ -75,6 +80,7 @@ components:
       service: Cloud SQL
       filters:
         description_prefix: "Cloud SQL for ${attrs.database_version.startsWith('POSTGRES') ? 'PostgreSQL' : (attrs.database_version.startsWith('MYSQL') ? 'MySQL' : 'SQL Server')}: ${attrs.settings[0].availability_type == 'REGIONAL' ? 'Regional' : 'Zonal'} - ${(attrs.settings[0].tier.startsWith('db-perf-optimized') || attrs.settings[0].tier.startsWith('db-c4a')) ? 'Enterprise Plus ' : ''}Extended support vCPU v${attrs.database_version.capture('([0-9]+_?[0-9]*)$').replace('_', '')} in"
+    filters_checked: 2026-12-29
   - id: extended_support_shared_core
     unit: hour
     quantity: "month_hours * (has(attrs.instance_type) && attrs.instance_type == 'READ_POOL_INSTANCE' ? (has(attrs.node_count) ? double(attrs.node_count) : has(attrs.settings[0].read_pool_auto_scale_config) && size(attrs.settings[0].read_pool_auto_scale_config) > 0 && has(attrs.settings[0].read_pool_auto_scale_config[0].min_node_count) ? double(attrs.settings[0].read_pool_auto_scale_config[0].min_node_count) : 1.0) : 1.0)"
@@ -83,17 +89,31 @@ components:
       service: Cloud SQL
       filters:
         description_prefix: "Cloud SQL for ${attrs.database_version.startsWith('POSTGRES') ? 'PostgreSQL' : 'MySQL'}: ${attrs.settings[0].availability_type == 'REGIONAL' ? 'Regional' : 'Zonal'} - Extended support ${attrs.settings[0].tier.replace('db-', '')} v${attrs.database_version.capture('([0-9]+_?[0-9]*)$').replace('_', '')} in"
+    filters_checked: 2026-12-29
   # Each vCPU needs a licence and an instance at least four; a standby needs none of its own. The
   # price of machines with more than four vCPUs is the one for a single vCPU.
   - id: sql_server_licence
     unit: vCPU-hour
     quantity: "month_hours * (spec.vcpu > 4 ? double(spec.vcpu) : 4.0) * (has(attrs.instance_type) && attrs.instance_type == 'READ_POOL_INSTANCE' ? (has(attrs.node_count) ? double(attrs.node_count) : has(attrs.settings[0].read_pool_auto_scale_config) && size(attrs.settings[0].read_pool_auto_scale_config) > 0 && has(attrs.settings[0].read_pool_auto_scale_config[0].min_node_count) ? double(attrs.settings[0].read_pool_auto_scale_config[0].min_node_count) : 1.0) : 1.0)"
-    when: "!(has(attrs.settings[0].activation_policy) && attrs.settings[0].activation_policy == 'NEVER') && attrs.database_version.startsWith('SQLSERVER') && !attrs.database_version.contains('EXPRESS')"
+    when: "!(has(attrs.settings[0].activation_policy) && attrs.settings[0].activation_policy == 'NEVER') && attrs.database_version.startsWith('SQLSERVER') && !attrs.database_version.contains('EXPRESS') && !attrs.database_version.contains('WEB')"
     price:
       service: Compute Engine
       region: global
       filters:
-        description_prefix: "Licensing Fee for ${attrs.database_version.contains('2017') ? 'CloudSQL SQL Server 2017 ' : 'SQL Server ' + attrs.database_version.part('_', 1) + ' '}${attrs.database_version.contains('ENTERPRISE') ? 'Enterprise' : attrs.database_version.contains('STANDARD') ? 'Standard' : 'Web'}${attrs.database_version.contains('2017') ? '' : ' for Cloud SQL'} on VM with more than 4 VCPU"
+        description_prefix: Licensing Fee for SQL Server
+        description_contains: "${attrs.database_version.contains('ENTERPRISE') ? 'Enterprise' : 'Standard'} for Cloud SQL on VM with more than 4 VCPU"
+    filters_checked: 2026-12-29
+  # The Web edition is listed for a machine of up to four vCPUs, which holds four licences.
+  - id: sql_server_web_licence
+    unit: hour
+    quantity: "month_hours * (spec.vcpu > 4 ? double(spec.vcpu) : 4.0) * (has(attrs.instance_type) && attrs.instance_type == 'READ_POOL_INSTANCE' ? (has(attrs.node_count) ? double(attrs.node_count) : has(attrs.settings[0].read_pool_auto_scale_config) && size(attrs.settings[0].read_pool_auto_scale_config) > 0 && has(attrs.settings[0].read_pool_auto_scale_config[0].min_node_count) ? double(attrs.settings[0].read_pool_auto_scale_config[0].min_node_count) : 1.0) : 1.0) / 4.0"
+    when: "!(has(attrs.settings[0].activation_policy) && attrs.settings[0].activation_policy == 'NEVER') && attrs.database_version.startsWith('SQLSERVER') && attrs.database_version.contains('WEB')"
+    price:
+      service: Compute Engine
+      region: global
+      filters:
+        description_prefix: Licensing Fee for CloudSQL SQL Server 2017 Web on VM with 1 to 4 VCPU
+    filters_checked: 2026-12-29
 gaps:
   - id: data_cache
     when: "has(attrs.settings[0].data_cache_config) && size(attrs.settings[0].data_cache_config) > 0 && has(attrs.settings[0].data_cache_config[0].data_cache_enabled) && attrs.settings[0].data_cache_config[0].data_cache_enabled == true"

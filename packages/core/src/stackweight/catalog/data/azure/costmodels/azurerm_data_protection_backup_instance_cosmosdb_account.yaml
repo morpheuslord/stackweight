@@ -1,0 +1,17 @@
+# azurerm_data_protection_backup_instance_cosmosdb_account: a fee for each 500 GB of the account's data, a started step counted
+# as a whole one. What the vault stores is billed on the vault.
+type: azurerm_data_protection_backup_instance_cosmosdb_account
+provider: azure
+references:
+  - https://azure.microsoft.com/en-us/pricing/details/backup/
+components:
+  - id: protected_instance
+    unit: instance-month
+    quantity: "double(int(usage.protected_bytes / 500.0 / 1073741824.0)) + (usage.protected_bytes / 500.0 / 1073741824.0 > double(int(usage.protected_bytes / 500.0 / 1073741824.0)) ? 1.0 : 0.0)"
+    usage_keys: [protected_bytes]
+    filters_checked: 2026-12-28
+    price:
+      service: Backup
+      filters:
+        productName: Backup
+        meterName: Cosmos DB Protected Instance

@@ -1,0 +1,23 @@
+# Training time and one model kept. What the model reads is billed where it is used.
+type: aws_comprehend_entity_recognizer
+provider: aws
+references:
+  - https://aws.amazon.com/comprehend/pricing/
+components:
+  - id: training
+    unit: second
+    quantity: "usage.training_hours_per_month * 3600.0"
+    usage_keys: [training_hours_per_month]
+    filters_checked: 2026-12-29
+    price:
+      service: comprehend
+      filters:
+        usagetype_name: EntityRecognizer-Time
+  - id: model_storage
+    unit: model-month
+    quantity: "1"
+    filters_checked: 2026-12-29
+    price:
+      service: comprehend
+      filters:
+        usagetype_name: EntityRecognizer-Storage

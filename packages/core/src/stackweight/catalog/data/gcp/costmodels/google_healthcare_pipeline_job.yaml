@@ -1,0 +1,18 @@
+# google_healthcare_pipeline_job: data the Healthcare Data Engine pipelines map or reconcile.
+type: google_healthcare_pipeline_job
+provider: gcp
+references:
+  - https://cloud.google.com/healthcare-api/pricing
+  - https://cloud.google.com/skus
+components:
+  - id: data_processed
+    unit: GiB
+    unit_bytes: 1073741824
+    quantity: "usage.bytes_processed_per_month / unit_bytes"
+    usage_keys: [bytes_processed_per_month]
+    filters_checked: 2026-12-28
+    price:
+      service: Cloud Healthcare
+      region: global
+      filters:
+        description: Pipeline Data Processed

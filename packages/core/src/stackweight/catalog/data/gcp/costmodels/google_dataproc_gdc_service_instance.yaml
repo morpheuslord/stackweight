@@ -1,0 +1,12 @@
+# google_dataproc_gdc_service_instance: Spark on a Google Distributed Cloud cluster.
+type: google_dataproc_gdc_service_instance
+provider: gcp
+references:
+  - https://cloud.google.com/products/managed-service-for-apache-spark/pricing
+components: []
+gaps:
+  - id: price
+    when: "true"
+    reason: >-
+      Google publishes no price for Spark on Google Distributed Cloud; add what your contract
+      says under services in the load definitions

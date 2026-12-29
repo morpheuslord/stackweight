@@ -25,3 +25,5 @@ components:
       service: AWSCloudMap
       filters:
         usagetype_name: Cloud-Map-API-Calls
+no_charge: >-
+  instances found by DNS cost nothing here; the hosted zone and its queries are priced there

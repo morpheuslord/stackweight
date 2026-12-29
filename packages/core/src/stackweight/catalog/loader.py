@@ -14,6 +14,7 @@ Layout of a catalog directory::
         tables.yaml                 SharedTables
         usage_map.yaml              list of UsageMapping
         assumptions.yaml            list of DataSourceAssumption
+        usage_assumptions.yaml      list of UsageAssumption
         free_allowances.yaml        list of FreeAllowance
         plans.yaml                  list of FlatRatePlan
         swaps.yaml                  list of SwapRule
@@ -54,6 +55,7 @@ from stackweight.catalog.schema import (
     ManualUsageKey,
     SharedTables,
     SwapRule,
+    UsageAssumption,
     UsageMapping,
 )
 from stackweight.catalog.validate import validate_content
@@ -73,6 +75,7 @@ _LIST_FILES: Final[dict[str, type[BaseModel]]] = {
     "links.yaml": LinkRule,
     "usage_map.yaml": UsageMapping,
     "assumptions.yaml": DataSourceAssumption,
+    "usage_assumptions.yaml": UsageAssumption,
     "free_allowances.yaml": FreeAllowance,
     "plans.yaml": FlatRatePlan,
     "swaps.yaml": SwapRule,
@@ -86,6 +89,7 @@ _LIST_FILE_ATTRS: Final[dict[str, str]] = {
     "links.yaml": "links",
     "usage_map.yaml": "usage_maps",
     "assumptions.yaml": "assumptions",
+    "usage_assumptions.yaml": "usage_assumptions",
     "free_allowances.yaml": "allowances",
     "plans.yaml": "plans",
     "swaps.yaml": "swaps",
@@ -119,6 +123,10 @@ class Catalog:  # pylint: disable=too-many-public-methods  # one lookup per kind
         for swap in content.swaps:
             for name in dict.fromkeys(swap.item.applies_to):
                 self._swaps.setdefault(name, []).append(swap.item)
+        self._usage_assumptions: dict[str, list[UsageAssumption]] = {}
+        for assumed in content.usage_assumptions:
+            for name in dict.fromkeys(assumed.item.types):
+                self._usage_assumptions.setdefault(name, []).append(assumed.item)
         self._assumptions = {a.item.type: a.item for a in content.assumptions}
         self._free = frozenset(t for f in content.free for t in f.item.types)
         self._hidden = sorted(
@@ -216,6 +224,10 @@ class Catalog:  # pylint: disable=too-many-public-methods  # one lookup per kind
         """Return the usage mappings declared for ``type``."""
         return list(self._usage_maps.get(type, ()))
 
+    def usage_assumptions(self, type: str) -> list[UsageAssumption]:
+        """Return the rules that work out usage figures of ``type``, in file order."""
+        return list(self._usage_assumptions.get(type, ()))
+
     def swaps(self, type: str) -> list[SwapRule]:
         """Return the cheaper settings to offer for ``type``, in file order."""
         return list(self._swaps.get(type, ()))
@@ -278,7 +290,7 @@ class Catalog:  # pylint: disable=too-many-public-methods  # one lookup per kind
 
         Checks: files load and match the schema, every CEL string compiles and reads only
         the names its context provides, ids are unique, types match their provider, and
-        every usage key has a usage mapping or is documented as manual input.
+        every usage key has a usage mapping, a rule that works it out or an entry as manual input.
         """
         issues = list(self._content.issues) + validate_content(self._content)
         return sorted(set(issues), key=lambda i: (i.path, i.message))

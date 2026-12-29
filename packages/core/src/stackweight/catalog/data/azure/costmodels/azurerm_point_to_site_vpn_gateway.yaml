@@ -9,6 +9,7 @@ components:
   - id: scale_unit_hours
     unit: hour
     quantity: "month_hours * attrs.scale_unit"
+    filters_checked: 2026-12-29
     price:
       service: Virtual WAN
       filters:
@@ -18,6 +19,7 @@ components:
     quantity: "usage.connection_minutes_per_month / 60.0"
     usage_keys: [connection_minutes_per_month]
     skip_without_usage: true
+    filters_checked: 2026-12-29
     price:
       service: Virtual WAN
       filters:

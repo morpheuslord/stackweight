@@ -1,0 +1,27 @@
+# azurerm_horizondb_cluster: the vCores of every node, the one that writes and its replicas, and the
+# storage that the data and logs take. Backups up to the size of the cluster are free.
+type: azurerm_horizondb_cluster
+provider: azure
+references:
+  - https://azure.microsoft.com/en-us/pricing/details/horizondb/
+components:
+  - id: vcores
+    unit: vCore-hour
+    quantity: "month_hours * attrs.read_write_pool[0].node_count * attrs.read_write_pool[0].compute[0].vcores"
+    filters_checked: 2026-12-28
+    price:
+      service: Azure Database for PostgreSQL
+      filters:
+        productName: Azure HorizonDB Compute
+        skuName: vCore
+  - id: storage
+    unit: GB-month
+    unit_bytes: 1073741824
+    quantity: "usage.stored_bytes / unit_bytes"
+    usage_keys: [stored_bytes]
+    filters_checked: 2026-12-28
+    price:
+      service: Azure Database for PostgreSQL
+      filters:
+        productName: Azure HorizonDB Storage
+        meterName: HorizonDB Storage Data Stored

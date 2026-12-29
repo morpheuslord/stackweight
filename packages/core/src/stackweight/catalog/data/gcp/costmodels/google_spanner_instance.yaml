@@ -13,20 +13,29 @@ components:
   - id: compute
     unit: replica-hour
     quantity: "month_hours * 3.0 * (has(attrs.processing_units) ? double(attrs.processing_units) / 1000.0 : has(attrs.num_nodes) ? double(attrs.num_nodes) : has(attrs.autoscaling_config) && size(attrs.autoscaling_config) > 0 && has(attrs.autoscaling_config[0].autoscaling_limits) && size(attrs.autoscaling_config[0].autoscaling_limits) > 0 ? (has(attrs.autoscaling_config[0].autoscaling_limits[0].min_nodes) ? double(attrs.autoscaling_config[0].autoscaling_limits[0].min_nodes) : has(attrs.autoscaling_config[0].autoscaling_limits[0].min_processing_units) ? double(attrs.autoscaling_config[0].autoscaling_limits[0].min_processing_units) / 1000.0 : 1.0) : 1.0)"
-    when: "!has(attrs.config) || !(attrs.config.contains('nam') || attrs.config.contains('eur'))"
+    when: "!has(attrs.config) || attrs.config.contains('regional-')"
     price:
       service: Cloud Spanner
       filters:
         usageType: OnDemand
         description_prefix: "${has(attrs.edition) && attrs.edition == 'ENTERPRISE_PLUS' ? 'Read-Write Replica for Enterprise Plus Edition' : has(attrs.edition) && attrs.edition == 'ENTERPRISE' ? 'Read-Write Replica for Enterprise Edition' : 'Read-Write Replica for Standard Edition'}"
+    filters_checked: 2026-12-29
   - id: storage
     unit: GiB-month
     unit_bytes: 1073741824
     quantity: "usage.stored_bytes / unit_bytes * 3.0"
     usage_keys: [stored_bytes]
-    when: "!has(attrs.config) || !(attrs.config.contains('nam') || attrs.config.contains('eur'))"
+    when: "!has(attrs.config) || attrs.config.contains('regional-')"
     price:
       service: Cloud Spanner
       filters:
         usageType: OnDemand
         description_prefix: SSD Storage for Replica
+    filters_checked: 2026-12-29
+gaps:
+  - id: multi_region
+    when: "has(attrs.config) && !attrs.config.contains('regional-')"
+    reason: >-
+      a multi-region configuration bills each replica at the price of its place and the data sent
+      between them; add its price per node from the Spanner page under services in the load
+      definitions

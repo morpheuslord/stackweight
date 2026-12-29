@@ -1,0 +1,20 @@
+type: aws_sagemaker_labeling_job
+provider: aws
+references:
+  - https://aws.amazon.com/sagemaker/groundtruth/pricing/
+components:
+  - id: labeled_objects
+    unit: object
+    quantity: "usage.labeled_objects_per_month"
+    usage_keys: [labeled_objects_per_month]
+    filters_checked: 2026-12-29
+    price:
+      service: AmazonSageMaker
+      filters:
+        usagetype_name: LabeledObject
+gaps:
+  - id: public_workforce
+    when: "has(attrs.human_task_config) && has(attrs.human_task_config[0].public_workforce_task_price)"
+    reason: >-
+      the fee for each task of a public workforce is billed on top, times the workers
+      who see each object; add it as an outside service

@@ -25,3 +25,6 @@ components:
         preInstalledSw: NA
         capacitystatus: Used
         licenseModel: No License required
+no_charge: >-
+  it costs nothing by itself; the machines started from it are priced on their group, or here when
+  you give instance_count

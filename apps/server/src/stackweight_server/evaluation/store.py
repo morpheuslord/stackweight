@@ -100,6 +100,7 @@ def spec_of(record: ScenarioRecord) -> ScenarioSpec:
             added_resources=record.added_resources or [],
             attribute_fills=fills.get("attributes", {}),
             variable_fills=fills.get("variables", {}),
+            usage=fills.get("usage", {}),
             load_inputs=LoadInputs.model_validate(record.load_inputs or {}),
             pricing=(
                 PricingAdjustments.model_validate(record.pricing_adjustments)
@@ -122,6 +123,8 @@ def store_spec(record: ScenarioRecord, spec: ScenarioSpec) -> None:
         "attributes": data["attribute_fills"],
         "variables": data["variable_fills"],
     }
+    if data["usage"]:
+        record.unknown_fills["usage"] = data["usage"]
     record.load_inputs = data["load_inputs"]
     record.pricing_adjustments = data["pricing"] or {}
     record.definition_set_version_id = spec.definition_set_version_id

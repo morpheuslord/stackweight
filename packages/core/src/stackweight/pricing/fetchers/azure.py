@@ -34,6 +34,7 @@ import httpx
 from stackweight.pricing.errors import FetchError
 from stackweight.pricing.fetchers.base import (
     PoliteHttp,
+    PricePart,
     PriceRow,
     require_https,
     require_same_origin,
@@ -47,6 +48,14 @@ _TERMS: Final[dict[str, Term]] = {"Consumption": "on_demand", "Reservation": "re
 PLACELESS_REGIONS: Final = ("", "Global", "Intercontinental", *(f"Zone {n}" for n in range(1, 9)))
 """``armRegionName`` values that are no region: prices that hold everywhere, between continents
 or per billing zone."""
+PLACELESS: Final = "outside any region"
+"""The name of the piece that holds the prices of ``PLACELESS_REGIONS``."""
+ALSO_FILED_AS: Final[dict[str, tuple[str, ...]]] = {
+    # The list gave nothing under this name on 2026-12-28; Azure sells the service under the
+    # other one since Azure Active Directory became Microsoft Entra ID.
+    "Azure Active Directory Domain Services": ("Microsoft Entra Domain Services",),
+}
+"""Other names the price list may file a service under, by the name the catalog uses."""
 _ATTRIBUTES: Final = (
     "armSkuName",
     "skuName",
@@ -103,20 +112,35 @@ class AzureRetailFetcher:
                 URL for :meth:`resume`.
         """
         for service in sorted(services):
-            by_service = f"serviceName eq {odata_string(service)}"
-            clauses = [by_service]
-            if regions is not None:
-                named = sorted(regions - set(PLACELESS_REGIONS))
-                clauses = [
-                    f"{by_service} and armRegionName eq {odata_string(region)}" for region in named
-                ]
-                placeless = (f"armRegionName eq {odata_string(r)}" for r in PLACELESS_REGIONS)
-                clauses.append(f"{by_service} and ({' or '.join(placeless)})")
-            for clause in clauses:
-                first = str(
-                    httpx.URL(self._url, params={"api-version": API_VERSION, "$filter": clause})
-                )
-                yield from self.resume(first, service)
+            for part in self.parts(service, regions):
+                yield from part.read(None)
+
+    def parts(self, service: str, regions: set[str] | None) -> list[PricePart]:
+        """Return one piece for each region of ``service``, or one in all for every region.
+
+        A read that breaks off names the page it stopped at, and goes on from there.
+        """
+        filed_as = (service, *ALSO_FILED_AS.get(service, ()))
+        by_service = " or ".join(f"serviceName eq {odata_string(name)}" for name in filed_as)
+        if len(filed_as) > 1:
+            by_service = f"({by_service})"
+
+        def part(region: str | None, clause: str) -> PricePart:
+            first = str(
+                httpx.URL(self._url, params={"api-version": API_VERSION, "$filter": clause})
+            )
+            return PricePart(
+                service, region, lambda at: self.resume(at or first, service), resumable=True
+            )
+
+        if regions is None:
+            return [part(None, by_service)]
+        named = sorted(regions - set(PLACELESS_REGIONS))
+        placeless = (f"armRegionName eq {odata_string(r)}" for r in PLACELESS_REGIONS)
+        return [
+            *(part(r, f"{by_service} and armRegionName eq {odata_string(r)}") for r in named),
+            part(PLACELESS, f"{by_service} and ({' or '.join(placeless)})"),
+        ]
 
     def resume(self, page_url: str, service: str) -> Iterator[PriceRow]:
         """Yield rows from ``page_url`` and every page after it.
@@ -139,7 +163,7 @@ class AzureRetailFetcher:
             try:
                 page = decode_json_object(self._http.get(url), "Azure price page")
             except FetchError as exc:
-                raise FetchError(str(exc), resume_from=url) from exc
+                raise FetchError(str(exc), resume_from=url, final=exc.final) from exc
             items = page.get("Items", [])
             if not isinstance(items, list):
                 msg = "Azure price page has no Items list"

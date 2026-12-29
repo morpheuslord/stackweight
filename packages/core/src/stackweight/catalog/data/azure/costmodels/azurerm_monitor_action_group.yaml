@@ -10,6 +10,7 @@ components:
     quantity: "usage.emails_per_month"
     usage_keys: [emails_per_month]
     skip_without_usage: true
+    filters_checked: 2026-12-29
     price:
       service: Azure Monitor
       filters:
@@ -20,3 +21,5 @@ gaps:
     reason: >-
       text messages and calls are billed by country; add the number you expect as an outside
       service with the price from the Azure Monitor page
+no_charge: >-
+  it sends no email, text message or call

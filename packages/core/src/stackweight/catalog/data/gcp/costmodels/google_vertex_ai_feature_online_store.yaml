@@ -1,0 +1,36 @@
+# google_vertex_ai_feature_online_store: hours of the nodes that serve, at the price of Bigtable
+# or of optimized serving, and what Bigtable holds. Optimized serving starts with two nodes for
+# each view.
+type: google_vertex_ai_feature_online_store
+provider: gcp
+references:
+  - https://cloud.google.com/vertex-ai/pricing
+components:
+  - id: bigtable_node_hours
+    unit: node-hour
+    quantity: "month_hours * double(attrs.bigtable[0].auto_scaling[0].min_node_count)"
+    when: "has(attrs.bigtable) && size(attrs.bigtable) > 0"
+    filters_checked: 2026-12-29
+    price:
+      service: Vertex AI
+      filters:
+        description_prefix: "Feature Store Bigtable online serving node"
+  - id: bigtable_storage
+    unit: GiB-month
+    quantity: "usage.stored_bytes / 1073741824.0"
+    usage_keys: [stored_bytes]
+    when: "has(attrs.bigtable) && size(attrs.bigtable) > 0"
+    filters_checked: 2026-12-29
+    price:
+      service: Vertex AI
+      filters:
+        description_prefix: "Feature Store storage for Bigtable online serving"
+  - id: optimized_node_hours
+    unit: node-hour
+    quantity: "month_hours * 2.0"
+    when: "!(has(attrs.bigtable) && size(attrs.bigtable) > 0)"
+    filters_checked: 2026-12-29
+    price:
+      service: Vertex AI
+      filters:
+        description_prefix: "Feature Store optimized online serving node"

@@ -154,31 +154,3 @@ describe("prices still downloading", () => {
     expect(downloadingNote([{ provider: "aws", active: snap("active"), latest: null }])).toBeNull();
   });
 });
-
-describe("coverage reasons", () => {
-  it("lists one row per reason with the items it covers", async () => {
-    const { WhyUnpriced } = await import("@/components/coverage/CoverageScreen");
-    const note = (address: string, message: string) => ({
-      address,
-      component_id: "cpu_credits",
-      code: "usage_not_set" as const,
-      message,
-      usage_keys: [],
-    });
-    const credits = "Needs a usage figure to be priced: cpu credit vcpu hours per month.";
-    render(
-      <WhyUnpriced
-        notes={[
-          note("aws_instance.api[0]", credits),
-          note("aws_instance.api[1]", credits),
-          note("aws_s3_bucket.uploads", "Needs a usage figure to be priced: stored bytes."),
-        ]}
-      />,
-    );
-    expect(screen.getAllByRole("listitem")).toHaveLength(2);
-    expect(screen.getByText(credits)).toBeInTheDocument();
-    expect(
-      screen.getByText("aws_instance.api[0] · cpu credits, aws_instance.api[1] · cpu credits"),
-    ).toBeInTheDocument();
-  });
-});

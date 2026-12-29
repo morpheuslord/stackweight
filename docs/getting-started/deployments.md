@@ -38,13 +38,14 @@ uv run stackweight evaluate $SHOP --prices aws.jsonl.gz --prices azure.jsonl.gz 
 
 ```text
 Scenario: baseline
-Total: 4633.15 USD per month
-Range: 3480.60 to 6544.75 USD per month
-Coverage: 82% of resources (3 priced, 3 with assumptions, 5 free, 1 not priced, 0 excluded)
+Total: 4633.19 USD per month
+Range: 3480.60 to 6546.75 USD per month
+  of which worked out: $0.04, between $0.00 and $2.00
+Coverage: 90% of resources (3 priced, 4 with assumptions, 4 of them only in part, 5 free, 0 not priced, 0 excluded)
 Not in the total: 5 charges have no price, on resources that are priced otherwise
 Deployments of the live system:
   base (Terraform): 2304.51 USD per month (3 resources have a part not priced)
-  archive (Terraform): 118.95 USD per month (1 resource has a part not priced)
+  archive (Terraform): 118.99 USD per month
   photos (Terraform): 2224.13 USD per month (1 resource has a part not priced)
   not on one deployment: -14.43 USD per month
 Copy staging (Terraform): 2161.93 USD per month, with the live system's load; holds 198,620 users (not in the total)

@@ -1,13 +1,17 @@
-# azurerm_log_analytics_solution: most solutions are free and only add logs to the workspace;
-# Microsoft Sentinel pays for each GB it analyses.
+# azurerm_log_analytics_solution: most solutions are free and only add logs to the workspace.
+# SecurityInsights is Microsoft Sentinel. Its price for each GB
+# that the workspace takes in is on the workspace, in place of the price of the logs.
 type: azurerm_log_analytics_solution
 provider: azure
 references:
-  - https://azure.microsoft.com/en-us/pricing/details/monitor/
+  - https://azure.microsoft.com/en-us/pricing/details/microsoft-sentinel/
+  - https://learn.microsoft.com/en-us/azure/sentinel/billing
 components: []
 gaps:
-  - id: price
-    when: "attrs.solution_name == 'SecurityInsights'"
+  - id: workspace
+    when: "attrs.solution_name.endsWith('SecurityInsights') && !has(attrs.workspace_sku)"
     reason: >-
-      Sentinel pays for each GB its workspace takes in; add it as an outside service with the
-      price from the Microsoft Sentinel page
+      the workspace is not in this stack, so its logs are not known; add the GB it takes in each month
+      with the price from the Microsoft Sentinel page as an outside service
+no_charge: >-
+  the solution is free by itself; its logs are priced on the workspace

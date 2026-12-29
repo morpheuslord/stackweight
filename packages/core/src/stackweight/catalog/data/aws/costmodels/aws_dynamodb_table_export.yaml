@@ -1,0 +1,16 @@
+# Billed once, when the export is made. What it writes is stored in the bucket.
+type: aws_dynamodb_table_export
+provider: aws
+references:
+  - https://aws.amazon.com/dynamodb/pricing/
+components:
+  - id: exported_data
+    unit: GB
+    unit_bytes: 1073741824
+    quantity: "usage.exported_bytes / unit_bytes"
+    usage_keys: [exported_bytes]
+    filters_checked: 2026-12-29
+    price:
+      service: AmazonDynamoDB
+      filters:
+        usagetype_name: "${has(attrs.export_type) && attrs.export_type == 'INCREMENTAL_EXPORT' ? 'IncrementalExportDataSize-Bytes' : 'ExportDataSize-Bytes'}"

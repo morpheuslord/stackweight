@@ -1,0 +1,32 @@
+# google_compute_storage_pool: capacity, IOPS and throughput bought for the pool; its disks cost
+# nothing more.
+type: google_compute_storage_pool
+provider: gcp
+references:
+  - https://cloud.google.com/compute/disks-image-pricing
+components:
+  - id: capacity
+    unit: GiB-month
+    quantity: "double(attrs.pool_provisioned_capacity_gb)"
+    filters_checked: 2026-12-29
+    price:
+      service: Compute Engine
+      filters:
+        description_prefix: "Hyperdisk ${attrs.storage_pool_type.contains('throughput') ? 'Throughput' : 'Balanced'} Storage Pools ${has(attrs.capacity_provisioning_type) && attrs.capacity_provisioning_type == 'ADVANCED' ? 'Advanced' : 'Standard'} Capacity"
+  - id: iops
+    unit: IOPS-month
+    quantity: "double(attrs.pool_provisioned_iops)"
+    when: "has(attrs.pool_provisioned_iops) && !attrs.storage_pool_type.contains('throughput')"
+    filters_checked: 2026-12-29
+    price:
+      service: Compute Engine
+      filters:
+        description_prefix: "Hyperdisk ${attrs.storage_pool_type.contains('throughput') ? 'Throughput' : 'Balanced'} Storage Pools ${has(attrs.performance_provisioning_type) && attrs.performance_provisioning_type == 'ADVANCED' ? 'Advanced' : 'Standard'} IOPS"
+  - id: throughput
+    unit: MiBps-month
+    quantity: "double(attrs.pool_provisioned_throughput)"
+    filters_checked: 2026-12-29
+    price:
+      service: Compute Engine
+      filters:
+        description_prefix: "Hyperdisk ${attrs.storage_pool_type.contains('throughput') ? 'Throughput' : 'Balanced'} Storage Pools ${has(attrs.performance_provisioning_type) && attrs.performance_provisioning_type == 'ADVANCED' ? 'Advanced' : 'Standard'} Throughput"

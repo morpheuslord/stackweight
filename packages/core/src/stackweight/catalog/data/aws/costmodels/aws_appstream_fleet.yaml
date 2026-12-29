@@ -1,0 +1,98 @@
+# An always-on instance is billed all month. An on-demand one is billed while somebody streams,
+# and at one low price for each hour it waits. A Windows fleet also has a fee for each user of
+# the month.
+type: aws_appstream_fleet
+provider: aws
+references:
+  - https://aws.amazon.com/appstream2/pricing/
+components:
+  - id: always_on_hours
+    unit: hour
+    quantity: "month_hours * (has(attrs.compute_capacity[0].desired_instances) ? attrs.compute_capacity[0].desired_instances : double(int((attrs.compute_capacity[0].desired_sessions + attrs.max_sessions_per_instance - 1.0) / attrs.max_sessions_per_instance)))"
+    when: "attrs.fleet_type == 'ALWAYS_ON'"
+    filters_checked: 2026-12-28
+    price:
+      service: AmazonAppStream
+      filters:
+        instanceType: "${attrs.instance_type}"
+        operatingSystem: "${attrs.operating_system}"
+        instanceFunction: "${has(attrs.max_sessions_per_instance) && attrs.max_sessions_per_instance > 1 ? 'MultiSessionFleet' : 'Fleet'}"
+        operation_prefix: "Streaming:00"
+        operation_not_contains: Agent
+  - id: streaming_hours
+    unit: hour
+    quantity: "usage.streaming_hours_per_month"
+    usage_keys: [streaming_hours_per_month]
+    when: "attrs.fleet_type == 'ON_DEMAND'"
+    filters_checked: 2026-12-28
+    price:
+      service: AmazonAppStream
+      filters:
+        instanceType: "${attrs.instance_type}"
+        operatingSystem: "${attrs.operating_system}"
+        instanceFunction: "${has(attrs.max_sessions_per_instance) && attrs.max_sessions_per_instance > 1 ? 'MultiSessionFleet' : 'Fleet'}"
+        operation_prefix: "Streaming:00"
+        operation_not_contains: Agent
+  - id: stopped_hours
+    unit: hour
+    quantity: "month_hours * (has(attrs.compute_capacity[0].desired_instances) ? attrs.compute_capacity[0].desired_instances : double(int((attrs.compute_capacity[0].desired_sessions + attrs.max_sessions_per_instance - 1.0) / attrs.max_sessions_per_instance))) > usage.streaming_hours_per_month ? month_hours * (has(attrs.compute_capacity[0].desired_instances) ? attrs.compute_capacity[0].desired_instances : double(int((attrs.compute_capacity[0].desired_sessions + attrs.max_sessions_per_instance - 1.0) / attrs.max_sessions_per_instance))) - usage.streaming_hours_per_month : 0.0"
+    usage_keys: [streaming_hours_per_month]
+    when: "attrs.fleet_type == 'ON_DEMAND'"
+    filters_checked: 2026-12-28
+    price:
+      service: AmazonAppStream
+      filters:
+        usagetype_name: StoppedInstance-fl
+  - id: elastic_hours
+    unit: hour
+    quantity: "usage.streaming_hours_per_month"
+    usage_keys: [streaming_hours_per_month]
+    when: "attrs.fleet_type == 'ELASTIC'"
+    filters_checked: 2026-12-28
+    price:
+      service: AmazonAppStream
+      filters:
+        instanceType: "${attrs.instance_type}"
+        operatingSystem: "${attrs.operating_system}"
+        instanceFunction: ElasticFleet
+        operation_prefix: "Streaming:00"
+        operation_not_contains: Agent
+  - id: user_fees
+    unit: user-month
+    quantity: "usage.active_users"
+    usage_keys: [active_users]
+    when: "attrs.operating_system == 'Windows' && !(has(attrs.max_sessions_per_instance) && attrs.max_sessions_per_instance > 1)"
+    filters_checked: 2026-12-28
+    price:
+      service: AmazonAppStream
+      filters:
+        usagetype_name: Win-User
+  - id: multi_session_user_fees
+    unit: user-month
+    quantity: "usage.active_users"
+    usage_keys: [active_users]
+    when: "attrs.operating_system == 'Windows' && has(attrs.max_sessions_per_instance) && attrs.max_sessions_per_instance > 1"
+    filters_checked: 2026-12-28
+    price:
+      service: AmazonAppStream
+      filters:
+        usagetype_name: Win-User-Multi-Session
+  - id: public_addresses
+    unit: hour
+    quantity: "month_hours * (has(attrs.compute_capacity[0].desired_instances) ? attrs.compute_capacity[0].desired_instances : double(int((attrs.compute_capacity[0].desired_sessions + attrs.max_sessions_per_instance - 1.0) / attrs.max_sessions_per_instance)))"
+    when: "attrs.fleet_type == 'ALWAYS_ON' && has(attrs.enable_default_internet_access) && attrs.enable_default_internet_access"
+    filters_checked: 2026-12-28
+    price:
+      service: AmazonVPC
+      filters:
+        usagetype_name: "PublicIPv4:InUseAddress"
+  - id: public_addresses_while_streaming
+    unit: hour
+    quantity: "usage.streaming_hours_per_month"
+    usage_keys: [streaming_hours_per_month]
+    when: "attrs.fleet_type != 'ALWAYS_ON' && has(attrs.enable_default_internet_access) && attrs.enable_default_internet_access"
+    filters_checked: 2026-12-28
+    price:
+      service: AmazonVPC
+      filters:
+        usagetype_name: "PublicIPv4:InUseAddress"

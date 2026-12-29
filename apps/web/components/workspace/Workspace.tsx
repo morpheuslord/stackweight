@@ -31,6 +31,7 @@ import { bandOf, resourceBands } from "@/lib/lenses/bands";
 import { LENS_LABEL, LENS_ORDER, lensesFor, type LensId } from "@/lib/lenses/types";
 import { plural } from "@/lib/summary/text";
 import { percentDone, type CalcProgress } from "@/lib/progress";
+import { review } from "@/lib/review";
 import { EvaluationFailed } from "./EvaluationFailed";
 import { NothingRead } from "./NothingRead";
 import { useWorkspace } from "./useWorkspace";
@@ -223,6 +224,10 @@ export function Workspace({
   }, [resources, loadRes, offered]);
   useRegisterCommands("workspace", commands);
 
+  const toReview = useMemo(
+    () => review(w.unknowns.data?.items ?? [], evaluation?.estimate).count,
+    [w.unknowns.data, evaluation?.estimate],
+  );
   const deltas = useMemo(() => {
     if (!w.comparing || !w.comparison) return null;
     return Object.fromEntries(
@@ -251,7 +256,7 @@ export function Workspace({
         progress={editor.progress}
         dirty={editor.dirty}
         canSave={w.canSave}
-        unknownCount={w.unknowns.data?.items.length ?? 0}
+        unknownCount={toReview}
         onOpenCoverage={() => {
           setDrawerOpen(true);
         }}
@@ -528,7 +533,7 @@ export function Workspace({
           workedOut={view.resources.length - own.length}
           free={own.filter((r) => evaluation.estimate.resources[r.address]?.monthly === 0).length}
           unpriced={withoutPrice(evaluation.estimate.coverage)}
-          assumed={w.unknowns.data?.items.filter((i) => i.group === "assumption").length ?? 0}
+          assumed={evaluation.estimate.coverage.priced_with_assumptions}
           definitions={
             w.definitions.data
               ? `definitions v${String(w.definitions.data.versions[0]?.version ?? 1)}`

@@ -1,0 +1,15 @@
+# google_workstations_workstation_cluster: the control plane, by the hour, whether workstations run
+# or not.
+type: google_workstations_workstation_cluster
+provider: gcp
+references:
+  - https://cloud.google.com/workstations/pricing
+components:
+  - id: control_plane_hours
+    unit: hour
+    quantity: "month_hours"
+    filters_checked: 2026-12-28
+    price:
+      service: Cloud Workstations
+      filters:
+        description_prefix: "Cloud Workstations control plane fee ("

@@ -1,0 +1,17 @@
+# On top of the price of each message, for all that the account sends.
+type: aws_sesv2_account_vdm_attributes
+provider: aws
+references:
+  - https://aws.amazon.com/ses/pricing/
+components:
+  - id: messages
+    unit: message
+    quantity: "usage.messages_per_month"
+    usage_keys: [messages_per_month]
+    when: "attrs.vdm_enabled == 'ENABLED'"
+    filters_checked: 2026-12-29
+    price:
+      service: AmazonSES
+      filters:
+        usagetype_name: Recipients-VirtDelivMgr
+        operation: Send

@@ -2,7 +2,8 @@
 
 A script can hold a secret anywhere, in a form no rule knows. So none of it is kept but the
 addresses it sets (without user, password and path), the ARNs, buckets and queues it names,
-the references to other resources in it, and which kind of Kubernetes it installs.
+the references to other resources in it, which kind of Kubernetes it installs and
+which program for private access.
 """
 
 from __future__ import annotations
@@ -12,6 +13,7 @@ from collections.abc import Iterator
 from typing import Final
 
 from stackweight.kubernetes.start_scripts import decoded_script, install_command
+from stackweight.private_access import clients_in_script, script_note
 
 __all__ = ["hidden_script", "is_script"]
 
@@ -46,6 +48,8 @@ def _kept(script: str) -> Iterator[str]:
     command = install_command(script)
     if command is not None:
         yield command
+    for platform in clients_in_script(script):
+        yield script_note(platform)
     for name, scheme, host in _ASSIGNED.findall(script):
         yield "".join(name.split()) + scheme + host
     yield from _NAMED.findall(script)

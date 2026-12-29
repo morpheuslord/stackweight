@@ -1,0 +1,35 @@
+# A position is billed once however many geofences the collection holds.
+type: aws_location_geofence_collection
+provider: aws
+references:
+  - https://aws.amazon.com/location/pricing/
+  - https://docs.aws.amazon.com/location/latest/developerguide/geofence-price.html
+components:
+  - id: position_evaluations
+    unit: position
+    quantity: "usage.positions_evaluated_per_month"
+    usage_keys: [positions_evaluated_per_month]
+    filters_checked: 2026-12-28
+    price:
+      service: AmazonLocationService
+      filters:
+        usagetype_name: Usage-PositionEvaluation
+  - id: geofence_storage
+    unit: geofence-month
+    quantity: "usage.stored_geofences"
+    usage_keys: [stored_geofences]
+    filters_checked: 2026-12-28
+    price:
+      service: AmazonLocationService
+      filters:
+        usagetype_name: Usage-GeofenceMonth
+  - id: geofence_changes
+    unit: geofence
+    quantity: "usage.write_requests_per_month"
+    usage_keys: [write_requests_per_month]
+    skip_without_usage: true
+    filters_checked: 2026-12-28
+    price:
+      service: AmazonLocationService
+      filters:
+        usagetype_name: Usage-GeofenceCreateReadUpdateDelete

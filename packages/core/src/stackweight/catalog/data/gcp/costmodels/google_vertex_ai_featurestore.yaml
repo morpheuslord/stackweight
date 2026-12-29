@@ -1,0 +1,23 @@
+# google_vertex_ai_featurestore: hours of the nodes that serve online and what they hold.
+type: google_vertex_ai_featurestore
+provider: gcp
+references:
+  - https://cloud.google.com/vertex-ai/pricing
+components:
+  - id: node_hours
+    unit: node-hour
+    quantity: "month_hours * (has(attrs.online_serving_config) && size(attrs.online_serving_config) > 0 ? (has(attrs.online_serving_config[0].fixed_node_count) ? double(attrs.online_serving_config[0].fixed_node_count) : has(attrs.online_serving_config[0].scaling) && size(attrs.online_serving_config[0].scaling) > 0 ? double(attrs.online_serving_config[0].scaling[0].min_node_count) : 0.0) : 0.0)"
+    filters_checked: 2026-12-29
+    price:
+      service: Vertex AI
+      filters:
+        description_prefix: "Feature Store online serving node"
+  - id: online_storage
+    unit: GiB-month
+    quantity: "usage.stored_bytes / 1073741824.0"
+    usage_keys: [stored_bytes]
+    filters_checked: 2026-12-29
+    price:
+      service: Vertex AI
+      filters:
+        description_prefix: "Feature Store online storage"

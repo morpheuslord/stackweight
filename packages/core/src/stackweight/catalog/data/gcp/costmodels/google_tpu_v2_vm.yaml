@@ -1,0 +1,39 @@
+# google_tpu_v2_vm: chip hours by TPU version. The number in the type counts cores for v2 to v5p,
+# two to a chip, and chips for v5e and v6e; versions 2 to 4 have a price for each eight cores.
+type: google_tpu_v2_vm
+provider: gcp
+references:
+  - https://cloud.google.com/tpu/pricing
+tables:
+  name:
+    "v2": "Tpu-v2"
+    "v3": "Tpu-v3"
+    "v4": "Tpu-v4"
+    "v5litepod": "TpuV5e"
+    "v5p": "TpuV5p"
+    "v6e": "TpuV6e"
+components:
+  - id: device_hours
+    unit: device-hour
+    quantity: "month_hours * double(attrs.accelerator_type.capture('-([0-9]+)$')) / 8.0"
+    when: "has(attrs.accelerator_type) && attrs.accelerator_type.capture('^(v[0-9a-z]+)') in ['v2', 'v3', 'v4']"
+    filters_checked: 2026-12-29
+    price:
+      service: Cloud TPU
+      filters:
+        description_prefix: "${tables.name[attrs.accelerator_type.capture('^(v[0-9a-z]+)')]} ${has(attrs.scheduling_config) && size(attrs.scheduling_config) > 0 && ((has(attrs.scheduling_config[0].preemptible) && attrs.scheduling_config[0].preemptible == true) || (has(attrs.scheduling_config[0].spot) && attrs.scheduling_config[0].spot == true)) ? 'Preemptible ' : ''}${attrs.accelerator_type.capture('^(v[0-9a-z]+)') == 'v4' || double(attrs.accelerator_type.capture('-([0-9]+)$')) > 8.0 ? 'Pod ' : ''}Accelerator"
+  - id: chip_hours
+    unit: chip-hour
+    quantity: "month_hours * (attrs.accelerator_type.capture('^(v[0-9a-z]+)') == 'v5p' ? double(attrs.accelerator_type.capture('-([0-9]+)$')) / 2.0 : double(attrs.accelerator_type.capture('-([0-9]+)$')))"
+    when: "has(attrs.accelerator_type) && attrs.accelerator_type.capture('^(v[0-9a-z]+)') in ['v5litepod', 'v5p', 'v6e']"
+    filters_checked: 2026-12-29
+    price:
+      service: Compute Engine
+      filters:
+        description_prefix: "${tables.name[attrs.accelerator_type.capture('^(v[0-9a-z]+)')]} ${has(attrs.scheduling_config) && size(attrs.scheduling_config) > 0 && ((has(attrs.scheduling_config[0].preemptible) && attrs.scheduling_config[0].preemptible == true) || (has(attrs.scheduling_config[0].spot) && attrs.scheduling_config[0].spot == true)) ? 'attached to Spot Preemptible VMs' : 'running in'}"
+gaps:
+  - id: accelerator
+    when: "!has(attrs.accelerator_type) || !(attrs.accelerator_type.capture('^(v[0-9a-z]+)') in tables.name)"
+    reason: >-
+      the number of chips comes from accelerator_type; name one of v2 to v6e, or add the price of
+      the chips under services in the load definitions

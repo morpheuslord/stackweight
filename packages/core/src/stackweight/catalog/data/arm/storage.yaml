@@ -123,6 +123,33 @@ types:
     docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.storagecache/amlfilesystems
     type: azurerm_managed_lustre_file_system
     attributes: {sku_name: sku.name, storage_capacity_in_tb: properties.storageCapacityTiB, subnet_id: properties.filesystemSubnet}
+  Microsoft.DataProtection/backupVaults/backupInstances:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.dataprotection/backupvaults/backupinstances
+    type: azurerm_data_protection_backup_instance_disk
+    type_choice:
+      path: properties.dataSourceInfo.datasourceType
+      values:
+        Microsoft.Storage/storageAccounts/blobServices: azurerm_data_protection_backup_instance_blob_storage
+        Microsoft.Storage/storageAccounts/adlsBlobServices: azurerm_data_protection_backup_instance_data_lake_storage
+        Microsoft.ContainerService/managedClusters: azurerm_data_protection_backup_instance_kubernetes_cluster
+        Microsoft.DBforMySQL/flexibleServers: azurerm_data_protection_backup_instance_mysql_flexible_server
+        Microsoft.DBforPostgreSQL/flexibleServers: azurerm_data_protection_backup_instance_postgresql_flexible_server
+        Microsoft.DocumentDB/databaseAccounts: azurerm_data_protection_backup_instance_cosmosdb_account
+    references:
+      - {path: _.parent, type: azurerm_data_protection_backup_vault, attribute: vault_id}
+      - {path: _.parent, type: azurerm_data_protection_backup_vault, attribute: data_protection_backup_vault_id}
+    attributes:
+      vault_id: _.parent
+      data_protection_backup_vault_id: _.parent
+      storage_account_container_names: properties.policyInfo.policyParameters.backupDatasourceParametersList.0.containersList
+      backup_datasource_parameters: {object: {included_namespaces: properties.policyInfo.policyParameters.backupDatasourceParametersList.0.includedNamespaces}}
+  Qumulo.Storage/fileSystems:
+    docs: https://learn.microsoft.com/en-us/azure/templates/qumulo.storage/filesystems
+    type: azurerm_qumulo_file_system
+  Microsoft.StorageDiscovery/storageDiscoveryWorkspaces:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.storagediscovery/storagediscoveryworkspaces
+    type: azurerm_storage_discovery_workspace
+    attributes: {sku: properties.sku}
 free:
   - Microsoft.Storage/storageAccounts/blobServices
   - Microsoft.Storage/storageAccounts/fileServices

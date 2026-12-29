@@ -18,12 +18,16 @@ class FetchError(PricingError):
 
     Attributes:
         resume_from: Where a later run can continue (a page URL or page token), when known.
+        final: The provider refused the request, so asking again would get the same answer.
     """
 
-    def __init__(self, message: str, *, resume_from: str | None = None) -> None:
+    def __init__(
+        self, message: str, *, resume_from: str | None = None, final: bool = False
+    ) -> None:
         """Build the error with an optional resume point."""
         super().__init__(message)
         self.resume_from = resume_from
+        self.final = final
 
 
 class SnapshotCorrupt(PricingError):

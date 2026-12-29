@@ -1,0 +1,33 @@
+# google_apigee_environment: hours of the environment by its type, in one region. Calls of its
+# APIs are billed on top.
+type: google_apigee_environment
+provider: gcp
+references:
+  - https://cloud.google.com/apigee/pricing
+components:
+  - id: environment_hours
+    unit: hour
+    quantity: "month_hours"
+    when: "has(attrs.type) && attrs.type in ['BASE', 'INTERMEDIATE', 'COMPREHENSIVE']"
+    filters_checked: 2026-12-29
+    price:
+      service: Apigee
+      filters:
+        description: "Apigee Active ${attrs.type == 'COMPREHENSIVE' ? 'Comprehensive' : attrs.type == 'INTERMEDIATE' ? 'Intermediate' : 'Base'} Environment Usage Hours"
+  - id: calls
+    unit: request
+    quantity: "usage.requests_per_month"
+    usage_keys: [requests_per_month]
+    when: "has(attrs.type) && attrs.type in ['BASE', 'INTERMEDIATE', 'COMPREHENSIVE']"
+    filters_checked: 2026-12-29
+    price:
+      service: Apigee
+      filters:
+        description_prefix: "Apigee ${has(attrs.api_proxy_type) && attrs.api_proxy_type == 'CONFIGURABLE' ? 'Standard' : 'Extensible'} API Calls"
+gaps:
+  - id: subscription
+    when: "!(has(attrs.type) && attrs.type in ['BASE', 'INTERMEDIATE', 'COMPREHENSIVE'])"
+    reason: >-
+      the code does not name the type of the environment, as with an organization on a
+      subscription; set type (BASE, INTERMEDIATE or COMPREHENSIVE) to price it, or add the monthly
+      fee under services in the load definitions

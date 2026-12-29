@@ -1,0 +1,16 @@
+# google_bigquery_bi_reservation: memory kept for BI Engine, by the hour. BigQuery commitments
+# bring a little of it at no cost, which is not taken off here.
+type: google_bigquery_bi_reservation
+provider: gcp
+references:
+  - https://cloud.google.com/bigquery/pricing
+components:
+  - id: capacity
+    unit: GiB-hour
+    unit_bytes: 1073741824
+    quantity: "month_hours * double(attrs.size) / unit_bytes"
+    filters_checked: 2026-12-28
+    price:
+      service: BigQuery BI Engine
+      filters:
+        description_prefix: BigQuery BI Engine for

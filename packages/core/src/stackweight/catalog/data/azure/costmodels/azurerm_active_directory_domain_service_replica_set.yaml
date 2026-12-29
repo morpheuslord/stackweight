@@ -1,0 +1,17 @@
+# azurerm_active_directory_domain_service_replica_set: another set of domain controllers of a
+# managed domain, billed like the first one at the tier of the domain and the rate of its own
+# region.
+type: azurerm_active_directory_domain_service_replica_set
+provider: azure
+references:
+  - https://azure.microsoft.com/en-us/pricing/details/active-directory-ds/
+  - https://learn.microsoft.com/en-us/entra/identity/domain-services/concepts-replica-sets
+components:
+  - id: domain_hours
+    unit: hour
+    quantity: "month_hours"
+    price:
+      service: Azure Active Directory Domain Services
+      filters:
+        skuName: "${attrs.domain_sku}"
+        meterName: "${attrs.domain_sku} User Forest"

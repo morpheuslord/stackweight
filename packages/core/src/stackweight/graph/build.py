@@ -25,6 +25,7 @@ The result is deterministic: resources are keyed in address order and edges are 
 
 from __future__ import annotations
 
+from collections import Counter
 from collections.abc import Mapping
 from typing import Final
 
@@ -34,6 +35,7 @@ from stackweight.catalog.defaults import apply_defaults
 from stackweight.catalog.expansions import apply_expansions
 from stackweight.catalog.loader import Catalog
 from stackweight.catalog.schema import EdgeRule
+from stackweight.graph.access_accounts import access_accounts, with_access_client
 from stackweight.graph.balancer_rules import count_balancer_rules
 from stackweight.graph.broker_storage import with_storage_policies
 from stackweight.graph.gateways import internet_gateways
@@ -147,11 +149,15 @@ def build_graph(stack: ParsedStack, catalog: Catalog) -> StackGraph:
     linked = with_storage_policies(linked, stack.edges)
     linked = with_ready_functions(linked, stack.edges)
     linked = count_balancer_rules(linked, stack.edges)
-    resources = {a: complete_platform(apply_defaults(r, catalog)) for a, r in linked.items()}
+    resources = {
+        a: with_access_client(complete_platform(apply_defaults(r, catalog)))
+        for a, r in linked.items()
+    }
     edges = list(stack.edges)
     rule_edges = _rule_edges(stack.edges, resources, catalog)
     edges.extend(rule_edges)
     _resolve_placement(resources, rule_edges, catalog)
+    _place_plans(resources)
     hosts: dict[str, str] = {}
     bound = bind_clusters(resources, edges, lambda r: apply_defaults(r, catalog))
     if bound is not None:
@@ -162,6 +168,10 @@ def build_graph(stack: ParsedStack, catalog: Catalog) -> StackGraph:
     for resource in derived:
         resources[resource.address] = resource
     edges.extend(derived_edges)
+    accounts, account_edges = access_accounts(ordered)
+    for account in accounts:
+        resources[account.address] = account
+    edges.extend(account_edges)
     services, calls = outside_hosts(ordered, edges)
     for service in services:
         resources[service.address] = service
@@ -249,6 +259,28 @@ def _placed(resource: Resource, targets: list[Resource], placement_from: str) ->
     if not update:
         return None
     return resource.model_copy(update={"placement": placement.model_copy(update=update)})
+
+
+_FOR_A_SUBSCRIPTION: Final = frozenset({"azurerm_security_center_subscription_pricing"})
+"""Types without a place of their own that bill the resources of a whole subscription."""
+
+
+def _place_plans(resources: dict[str, Resource]) -> None:
+    """Give a plan for a subscription the region that most of its resources are in."""
+    plans = [r for r in resources.values() if r.type in _FOR_A_SUBSCRIPTION]
+    known = Counter(
+        r.placement.region.value
+        for r in resources.values()
+        if r.provider == "azure" and isinstance(r.placement.region.value, str)
+    )
+    if not plans or not known:
+        return
+    usual = min(known, key=lambda region: (-known[region], str(region)))
+    for plan in plans:
+        if plan.placement.region.is_unknown:
+            place = {"region": AttrValue(value=usual, source=Source.DERIVED)}
+            placement = plan.placement.model_copy(update=place)
+            resources[plan.address] = plan.model_copy(update={"placement": placement})
 
 
 def _target_zones(target: Resource, placement_from: str) -> list[str]:

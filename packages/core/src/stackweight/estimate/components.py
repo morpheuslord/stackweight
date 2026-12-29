@@ -18,7 +18,12 @@ from decimal import Decimal
 from functools import cached_property
 from typing import Any, Final, Literal
 
-from stackweight.catalog.filters import cached_expression, render_filters, template_sources
+from stackweight.catalog.filters import (
+    cached_expression,
+    render_filters,
+    render_value,
+    template_sources,
+)
 from stackweight.catalog.schema import Bundle, CostComponent, CostModel, HiddenRule
 from stackweight.estimate.inputs import ResourceFacts
 from stackweight.estimate.machine import INSTANCE_TYPE_ATTRIBUTES
@@ -31,6 +36,8 @@ from stackweight.pricing.lookup import find_price
 from stackweight.pricing.matcher import tiered_cost
 from stackweight.pricing.selector import PriceSelector
 from stackweight.pricing.source import PricePoint, PriceQuery, PriceSelection, PriceSource
+from stackweight.pricing.units import tiers_in_unit
+from stackweight.providers import region_code
 from stackweight.units import HOURS_PER_MONTH, NUMBER_TEXT
 
 __all__ = [
@@ -42,6 +49,7 @@ __all__ = [
     "component_references",
     "price_component",
     "unpriced_component",
+    "with_item",
 ]
 
 type PoolKey = tuple[str, str, str, str, str]
@@ -137,7 +145,7 @@ def component_references(component: CostComponent) -> frozenset[str]:
         ExpressionError: When an expression does not compile.
     """
     sources = [component.quantity, *component.conditions.values()]
-    for value in component.price.filters.values():
+    for value in (*component.price.filters.values(), component.price.region or ""):
         sources.extend(template_sources(value))
     refs: set[str] = set()
     for source in sources:
@@ -389,13 +397,13 @@ def _seen(activation: Mapping[str, Any], path: tuple[str, ...]) -> object:
 
 def _moved(priced: PricedComponent, address: str) -> PricedComponent:
     """Return the line item another resource gets that is alike in every input."""
-    return _with_item(
+    return with_item(
         priced,
         {"address": address, "input_sources": dict(priced.item.input_sources)},
     )
 
 
-def _with_item(priced: PricedComponent, update: dict[str, object]) -> PricedComponent:
+def with_item(priced: PricedComponent, update: dict[str, object]) -> PricedComponent:
     """Return ``priced`` with fields of its line item replaced."""
     return PricedComponent(
         priced.item.model_copy(update=update),
@@ -415,7 +423,7 @@ def _again(kept: tuple[PricedComponent, bool], request: ComponentRequest) -> Pri
     sources = dict(request.sources)
     if region_assumed:
         sources["price_region"] = Source.ASSUMED
-    return _with_item(
+    return with_item(
         priced, {"address": request.address, "input_sources": sources, "flow": request.flow}
     )
 
@@ -477,6 +485,7 @@ def price_component(
         if quantity is None:
             return unpriced(UnpricedReason.INVALID_QUANTITY, f"quantity is {raw!r}")
         filters = render_filters(component.price.filters, request.activation)
+        filed_under = _filed_under(component, request)
         never_free = component.without_allowance
         paid = never_free is not None and (
             cached_expression(never_free).evaluate(request.activation) is True
@@ -488,12 +497,14 @@ def price_component(
         return unpriced(UnpricedReason.EXPRESSION_FAILED, str(exc))
     if isinstance(filters, Unknown):
         return unpriced(UnpricedReason.UNKNOWN_INPUT, filters.reason_text(), quantity)
+    if isinstance(filed_under, Unknown):
+        return unpriced(UnpricedReason.REGION_UNKNOWN, filed_under.reason_text(), quantity)
     if isinstance(request.region, str) and (apart := _sold_apart(request.provider, request.region)):
         return unpriced(UnpricedReason.PRICE_NOT_FOUND, apart, quantity)
-    region = component.price.region or request.region
+    region = filed_under or request.region
     if isinstance(region, Unknown):
         return unpriced(UnpricedReason.REGION_UNKNOWN, region.reason_text(), quantity)
-    selector = component.price.model_copy(update={"filters": filters})
+    selector = component.price.model_copy(update={"filters": filters, "region": filed_under})
     query = PriceQuery(
         provider=request.provider,
         service=service,
@@ -519,6 +530,10 @@ def price_component(
         if isinstance(tiers, str):
             return unpriced(UnpricedReason.PRICE_NOT_FOUND, tiers, quantity)
         selection = selection.model_copy(update={"tiers": tiers})
+    if request.provider == "gcp":
+        hours = Decimal(str(request.activation.get("month_hours", 730)))
+        in_unit = tiers_in_unit(selection.tiers, component.unit, hours)
+        selection = selection.model_copy(update={"tiers": in_unit})
     try:
         monthly = tiered_cost(quantity, selection.tiers)
     except TierError as exc:
@@ -551,6 +566,17 @@ def price_component(
         scalable=scalable,
         no_allowance=paid,
     )
+
+
+def _filed_under(component: CostComponent, request: ComponentRequest) -> str | Unknown | None:
+    """Return the place the catalog files the price under; ``None`` is the resource's region."""
+    template = component.price.region
+    if template is None:
+        return None
+    place = render_value(template, request.activation)
+    if isinstance(place, Unknown) or place == template:
+        return place
+    return region_code(request.provider, place)
 
 
 def _sold_apart(provider: str, region: str) -> str | None:

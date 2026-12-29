@@ -1,0 +1,136 @@
+# azurerm_service_fabric_managed_cluster: the machines of each node type and a data disk for each of
+# them. Service Fabric itself is free. Its images are Windows Server. System disks, the load
+# balancer and its address are billed too and are in the last two charges.
+type: azurerm_service_fabric_managed_cluster
+provider: azure
+references:
+  - https://azure.microsoft.com/en-us/pricing/details/service-fabric/
+  - https://learn.microsoft.com/en-us/azure/service-fabric/overview-managed-cluster
+components:
+  - id: node_type_0_vm_hours
+    unit: hour
+    quantity: "month_hours * attrs.node_type[0].vm_instance_count"
+    when: "has(attrs.node_type) && size(attrs.node_type) > 0"
+    filters_checked: 2026-12-29
+    price:
+      service: Virtual Machines
+      unit: "1 Hour"
+      filters:
+        armSkuName: "${attrs.node_type[0].vm_size}"
+        productName_contains: Windows
+        skuName_not_contains: Spot
+        meterName_not_contains: Low Priority
+  - id: node_type_0_data_disks
+    unit: disk-month
+    quantity: "attrs.node_type[0].vm_instance_count"
+    when: "has(attrs.node_type) && size(attrs.node_type) > 0"
+    filters_checked: 2026-12-29
+    price:
+      service: Storage
+      filters:
+        productName: "${(has(attrs.node_type[0].data_disk_type) ? attrs.node_type[0].data_disk_type : 'Standard_LRS').startsWith('Premium') ? 'Premium SSD Managed Disks' : (has(attrs.node_type[0].data_disk_type) ? attrs.node_type[0].data_disk_type : 'Standard_LRS').startsWith('StandardSSD') ? 'Standard SSD Managed Disks' : 'Standard HDD Managed Disks'}"
+        meterName: "${(has(attrs.node_type[0].data_disk_type) ? attrs.node_type[0].data_disk_type : 'Standard_LRS').startsWith('Premium') ? 'P' : (has(attrs.node_type[0].data_disk_type) ? attrs.node_type[0].data_disk_type : 'Standard_LRS').startsWith('StandardSSD') ? 'E' : 'S'}${attrs.node_type[0].data_disk_size_gb <= 4 ? ((has(attrs.node_type[0].data_disk_type) ? attrs.node_type[0].data_disk_type : 'Standard_LRS').startsWith('Standard_') ? '4' : '1') : attrs.node_type[0].data_disk_size_gb <= 8 ? ((has(attrs.node_type[0].data_disk_type) ? attrs.node_type[0].data_disk_type : 'Standard_LRS').startsWith('Standard_') ? '4' : '2') : attrs.node_type[0].data_disk_size_gb <= 16 ? ((has(attrs.node_type[0].data_disk_type) ? attrs.node_type[0].data_disk_type : 'Standard_LRS').startsWith('Standard_') ? '4' : '3') : attrs.node_type[0].data_disk_size_gb <= 32 ? '4' : attrs.node_type[0].data_disk_size_gb <= 64 ? '6' : attrs.node_type[0].data_disk_size_gb <= 128 ? '10' : attrs.node_type[0].data_disk_size_gb <= 256 ? '15' : attrs.node_type[0].data_disk_size_gb <= 512 ? '20' : attrs.node_type[0].data_disk_size_gb <= 1024 ? '30' : attrs.node_type[0].data_disk_size_gb <= 2048 ? '40' : attrs.node_type[0].data_disk_size_gb <= 4096 ? '50' : attrs.node_type[0].data_disk_size_gb <= 8192 ? '60' : attrs.node_type[0].data_disk_size_gb <= 16384 ? '70' : '80'} ${(has(attrs.node_type[0].data_disk_type) ? attrs.node_type[0].data_disk_type : 'Standard_LRS').endsWith('ZRS') ? 'ZRS' : 'LRS'} Disk"
+  - id: node_type_1_vm_hours
+    unit: hour
+    quantity: "month_hours * attrs.node_type[1].vm_instance_count"
+    when: "has(attrs.node_type) && size(attrs.node_type) > 1"
+    filters_checked: 2026-12-29
+    price:
+      service: Virtual Machines
+      unit: "1 Hour"
+      filters:
+        armSkuName: "${attrs.node_type[1].vm_size}"
+        productName_contains: Windows
+        skuName_not_contains: Spot
+        meterName_not_contains: Low Priority
+  - id: node_type_1_data_disks
+    unit: disk-month
+    quantity: "attrs.node_type[1].vm_instance_count"
+    when: "has(attrs.node_type) && size(attrs.node_type) > 1"
+    filters_checked: 2026-12-29
+    price:
+      service: Storage
+      filters:
+        productName: "${(has(attrs.node_type[1].data_disk_type) ? attrs.node_type[1].data_disk_type : 'Standard_LRS').startsWith('Premium') ? 'Premium SSD Managed Disks' : (has(attrs.node_type[1].data_disk_type) ? attrs.node_type[1].data_disk_type : 'Standard_LRS').startsWith('StandardSSD') ? 'Standard SSD Managed Disks' : 'Standard HDD Managed Disks'}"
+        meterName: "${(has(attrs.node_type[1].data_disk_type) ? attrs.node_type[1].data_disk_type : 'Standard_LRS').startsWith('Premium') ? 'P' : (has(attrs.node_type[1].data_disk_type) ? attrs.node_type[1].data_disk_type : 'Standard_LRS').startsWith('StandardSSD') ? 'E' : 'S'}${attrs.node_type[1].data_disk_size_gb <= 4 ? ((has(attrs.node_type[1].data_disk_type) ? attrs.node_type[1].data_disk_type : 'Standard_LRS').startsWith('Standard_') ? '4' : '1') : attrs.node_type[1].data_disk_size_gb <= 8 ? ((has(attrs.node_type[1].data_disk_type) ? attrs.node_type[1].data_disk_type : 'Standard_LRS').startsWith('Standard_') ? '4' : '2') : attrs.node_type[1].data_disk_size_gb <= 16 ? ((has(attrs.node_type[1].data_disk_type) ? attrs.node_type[1].data_disk_type : 'Standard_LRS').startsWith('Standard_') ? '4' : '3') : attrs.node_type[1].data_disk_size_gb <= 32 ? '4' : attrs.node_type[1].data_disk_size_gb <= 64 ? '6' : attrs.node_type[1].data_disk_size_gb <= 128 ? '10' : attrs.node_type[1].data_disk_size_gb <= 256 ? '15' : attrs.node_type[1].data_disk_size_gb <= 512 ? '20' : attrs.node_type[1].data_disk_size_gb <= 1024 ? '30' : attrs.node_type[1].data_disk_size_gb <= 2048 ? '40' : attrs.node_type[1].data_disk_size_gb <= 4096 ? '50' : attrs.node_type[1].data_disk_size_gb <= 8192 ? '60' : attrs.node_type[1].data_disk_size_gb <= 16384 ? '70' : '80'} ${(has(attrs.node_type[1].data_disk_type) ? attrs.node_type[1].data_disk_type : 'Standard_LRS').endsWith('ZRS') ? 'ZRS' : 'LRS'} Disk"
+  - id: node_type_2_vm_hours
+    unit: hour
+    quantity: "month_hours * attrs.node_type[2].vm_instance_count"
+    when: "has(attrs.node_type) && size(attrs.node_type) > 2"
+    filters_checked: 2026-12-29
+    price:
+      service: Virtual Machines
+      unit: "1 Hour"
+      filters:
+        armSkuName: "${attrs.node_type[2].vm_size}"
+        productName_contains: Windows
+        skuName_not_contains: Spot
+        meterName_not_contains: Low Priority
+  - id: node_type_2_data_disks
+    unit: disk-month
+    quantity: "attrs.node_type[2].vm_instance_count"
+    when: "has(attrs.node_type) && size(attrs.node_type) > 2"
+    filters_checked: 2026-12-29
+    price:
+      service: Storage
+      filters:
+        productName: "${(has(attrs.node_type[2].data_disk_type) ? attrs.node_type[2].data_disk_type : 'Standard_LRS').startsWith('Premium') ? 'Premium SSD Managed Disks' : (has(attrs.node_type[2].data_disk_type) ? attrs.node_type[2].data_disk_type : 'Standard_LRS').startsWith('StandardSSD') ? 'Standard SSD Managed Disks' : 'Standard HDD Managed Disks'}"
+        meterName: "${(has(attrs.node_type[2].data_disk_type) ? attrs.node_type[2].data_disk_type : 'Standard_LRS').startsWith('Premium') ? 'P' : (has(attrs.node_type[2].data_disk_type) ? attrs.node_type[2].data_disk_type : 'Standard_LRS').startsWith('StandardSSD') ? 'E' : 'S'}${attrs.node_type[2].data_disk_size_gb <= 4 ? ((has(attrs.node_type[2].data_disk_type) ? attrs.node_type[2].data_disk_type : 'Standard_LRS').startsWith('Standard_') ? '4' : '1') : attrs.node_type[2].data_disk_size_gb <= 8 ? ((has(attrs.node_type[2].data_disk_type) ? attrs.node_type[2].data_disk_type : 'Standard_LRS').startsWith('Standard_') ? '4' : '2') : attrs.node_type[2].data_disk_size_gb <= 16 ? ((has(attrs.node_type[2].data_disk_type) ? attrs.node_type[2].data_disk_type : 'Standard_LRS').startsWith('Standard_') ? '4' : '3') : attrs.node_type[2].data_disk_size_gb <= 32 ? '4' : attrs.node_type[2].data_disk_size_gb <= 64 ? '6' : attrs.node_type[2].data_disk_size_gb <= 128 ? '10' : attrs.node_type[2].data_disk_size_gb <= 256 ? '15' : attrs.node_type[2].data_disk_size_gb <= 512 ? '20' : attrs.node_type[2].data_disk_size_gb <= 1024 ? '30' : attrs.node_type[2].data_disk_size_gb <= 2048 ? '40' : attrs.node_type[2].data_disk_size_gb <= 4096 ? '50' : attrs.node_type[2].data_disk_size_gb <= 8192 ? '60' : attrs.node_type[2].data_disk_size_gb <= 16384 ? '70' : '80'} ${(has(attrs.node_type[2].data_disk_type) ? attrs.node_type[2].data_disk_type : 'Standard_LRS').endsWith('ZRS') ? 'ZRS' : 'LRS'} Disk"
+  - id: node_type_3_vm_hours
+    unit: hour
+    quantity: "month_hours * attrs.node_type[3].vm_instance_count"
+    when: "has(attrs.node_type) && size(attrs.node_type) > 3"
+    filters_checked: 2026-12-29
+    price:
+      service: Virtual Machines
+      unit: "1 Hour"
+      filters:
+        armSkuName: "${attrs.node_type[3].vm_size}"
+        productName_contains: Windows
+        skuName_not_contains: Spot
+        meterName_not_contains: Low Priority
+  - id: node_type_3_data_disks
+    unit: disk-month
+    quantity: "attrs.node_type[3].vm_instance_count"
+    when: "has(attrs.node_type) && size(attrs.node_type) > 3"
+    filters_checked: 2026-12-29
+    price:
+      service: Storage
+      filters:
+        productName: "${(has(attrs.node_type[3].data_disk_type) ? attrs.node_type[3].data_disk_type : 'Standard_LRS').startsWith('Premium') ? 'Premium SSD Managed Disks' : (has(attrs.node_type[3].data_disk_type) ? attrs.node_type[3].data_disk_type : 'Standard_LRS').startsWith('StandardSSD') ? 'Standard SSD Managed Disks' : 'Standard HDD Managed Disks'}"
+        meterName: "${(has(attrs.node_type[3].data_disk_type) ? attrs.node_type[3].data_disk_type : 'Standard_LRS').startsWith('Premium') ? 'P' : (has(attrs.node_type[3].data_disk_type) ? attrs.node_type[3].data_disk_type : 'Standard_LRS').startsWith('StandardSSD') ? 'E' : 'S'}${attrs.node_type[3].data_disk_size_gb <= 4 ? ((has(attrs.node_type[3].data_disk_type) ? attrs.node_type[3].data_disk_type : 'Standard_LRS').startsWith('Standard_') ? '4' : '1') : attrs.node_type[3].data_disk_size_gb <= 8 ? ((has(attrs.node_type[3].data_disk_type) ? attrs.node_type[3].data_disk_type : 'Standard_LRS').startsWith('Standard_') ? '4' : '2') : attrs.node_type[3].data_disk_size_gb <= 16 ? ((has(attrs.node_type[3].data_disk_type) ? attrs.node_type[3].data_disk_type : 'Standard_LRS').startsWith('Standard_') ? '4' : '3') : attrs.node_type[3].data_disk_size_gb <= 32 ? '4' : attrs.node_type[3].data_disk_size_gb <= 64 ? '6' : attrs.node_type[3].data_disk_size_gb <= 128 ? '10' : attrs.node_type[3].data_disk_size_gb <= 256 ? '15' : attrs.node_type[3].data_disk_size_gb <= 512 ? '20' : attrs.node_type[3].data_disk_size_gb <= 1024 ? '30' : attrs.node_type[3].data_disk_size_gb <= 2048 ? '40' : attrs.node_type[3].data_disk_size_gb <= 4096 ? '50' : attrs.node_type[3].data_disk_size_gb <= 8192 ? '60' : attrs.node_type[3].data_disk_size_gb <= 16384 ? '70' : '80'} ${(has(attrs.node_type[3].data_disk_type) ? attrs.node_type[3].data_disk_type : 'Standard_LRS').endsWith('ZRS') ? 'ZRS' : 'LRS'} Disk"
+  - id: system_disks
+    unit: disk-month
+    quantity: "(size(attrs.node_type) > 0 ? attrs.node_type[0].vm_instance_count : 0.0) + (size(attrs.node_type) > 1 ? attrs.node_type[1].vm_instance_count : 0.0) + (size(attrs.node_type) > 2 ? attrs.node_type[2].vm_instance_count : 0.0) + (size(attrs.node_type) > 3 ? attrs.node_type[3].vm_instance_count : 0.0)"
+    when: "has(attrs.node_type)"
+    filters_checked: 2026-12-29
+    price:
+      service: Storage
+      filters:
+        productName: Premium SSD Managed Disks
+        meterName: P10 LRS Disk
+  - id: load_balancer
+    unit: hour
+    quantity: "month_hours"
+    when: "has(attrs.sku) && attrs.sku == 'Standard'"
+    filters_checked: 2026-12-29
+    price:
+      service: Load Balancer
+      region: Global
+      filters:
+        productName: Load Balancer
+        meterName: Standard Included LB Rules and Outbound Rules
+  - id: public_address_hours
+    unit: hour
+    quantity: "month_hours"
+    filters_checked: 2026-12-29
+    price:
+      service: Virtual Network
+      filters:
+        productName: IP Addresses
+        meterName: Standard IPv4 Static Public IP
+gaps:
+  - id: more_node_types
+    when: "has(attrs.node_type) && size(attrs.node_type) > 4"
+    reason: >-
+      only the first four node types are priced; add the others as machines of their own

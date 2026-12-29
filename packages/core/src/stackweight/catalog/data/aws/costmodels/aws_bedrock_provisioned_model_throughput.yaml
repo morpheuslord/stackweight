@@ -1,0 +1,41 @@
+type: aws_bedrock_provisioned_model_throughput
+provider: aws
+references:
+  - https://aws.amazon.com/bedrock/pricing/
+tables:
+  models:
+    nova-pro: NovaPro
+    nova-lite: NovaLite
+    nova-micro: NovaMicro
+    nova-canvas: NovaCanvas
+    nova-2-lite: Nova2.0Lite
+    titan-text-express: TitanTextG1-Express
+    titan-text-lite: TitanTextG1-Lite
+    titan-text-premier: TitanText-Premier
+    titan-image-generator-v1: TitanImageGeneratorG1
+    titan-image-generator-v2: TitanImageGeneratorV2
+    titan-embed-image: TitanEmbeddingsG1-Image
+    titan-embed-text-v1: TitanEmbeddingsG1-Text
+    llama3-1-8b: Llama3-1-8B
+    llama3-1-70b: Llama3-1-70B
+    llama3-2-1b: Llama3-2-1B
+    llama3-2-3b: Llama3-2-3B
+    llama3-2-11b: Llama3-2-11B
+    llama3-2-90b: Llama3-2-90B
+components:
+  - id: model_unit_hours
+    unit: hour
+    quantity: "month_hours * attrs.model_units"
+    when: "!attrs.model_arn.contains('custom-model') && attrs.model_arn.capture('(nova-pro|nova-lite|nova-micro|nova-canvas|nova-2-lite|titan-text-express|titan-text-lite|titan-text-premier|titan-image-generator-v1|titan-image-generator-v2|titan-embed-image|titan-embed-text-v1|llama3-1-8b|llama3-1-70b|llama3-2-1b|llama3-2-3b|llama3-2-11b|llama3-2-90b)') in tables.models"
+    filters_checked: 2026-12-28
+    price:
+      service: AmazonBedrock
+      filters:
+        usagetype_name: "${tables.models[attrs.model_arn.capture('(nova-pro|nova-lite|nova-micro|nova-canvas|nova-2-lite|titan-text-express|titan-text-lite|titan-text-premier|titan-image-generator-v1|titan-image-generator-v2|titan-embed-image|titan-embed-text-v1|llama3-1-8b|llama3-1-70b|llama3-2-1b|llama3-2-3b|llama3-2-11b|llama3-2-90b)')]}-ProvisionedThroughput-${tables.models[attrs.model_arn.capture('(nova-pro|nova-lite|nova-micro|nova-canvas|nova-2-lite|titan-text-express|titan-text-lite|titan-text-premier|titan-image-generator-v1|titan-image-generator-v2|titan-embed-image|titan-embed-text-v1|llama3-1-8b|llama3-1-70b|llama3-2-1b|llama3-2-3b|llama3-2-11b|llama3-2-90b)')] == 'TitanText-Premier' ? 'Custom-' : ''}${!has(attrs.commitment_duration) ? 'NoCommit' : attrs.commitment_duration == 'OneMonth' ? '1month' : '6months'}-ModelUnits"
+gaps:
+  - id: model
+    when: "!(!attrs.model_arn.contains('custom-model') && attrs.model_arn.capture('(nova-pro|nova-lite|nova-micro|nova-canvas|nova-2-lite|titan-text-express|titan-text-lite|titan-text-premier|titan-image-generator-v1|titan-image-generator-v2|titan-embed-image|titan-embed-text-v1|llama3-1-8b|llama3-1-70b|llama3-2-1b|llama3-2-3b|llama3-2-11b|llama3-2-90b)') in tables.models)"
+    reason: >-
+      the price of a model unit depends on the model, and the price list has none for
+      this one or the code does not say on which model a custom model is built; add your
+      hourly price as an outside service

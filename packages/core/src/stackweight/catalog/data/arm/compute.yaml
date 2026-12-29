@@ -230,6 +230,39 @@ types:
     attributes:
       virtual_machine_id: properties.virtualMachineResourceId
       sql_license_type: properties.sqlServerLicenseType
+  Microsoft.Compute/restorePointCollections/restorePoints:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.compute/restorepointcollections/restorepoints
+    type: azurerm_virtual_machine_restore_point
+    attributes: {virtual_machine_restore_point_collection_id: _.parent}
+  Microsoft.DevTestLab/labs/virtualmachines:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.devtestlab/labs/virtualmachines
+    type: azurerm_dev_test_linux_virtual_machine
+    type_choice: {path: properties.galleryImageReference.osType, values: {Windows: azurerm_dev_test_windows_virtual_machine}}
+    attributes: {lab_name: _.parentName, size: properties.size, storage_type: properties.storageType, disallow_public_ip_address: properties.disallowPublicIpAddress}
+  Microsoft.DevCenter/projects/pools:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.devcenter/projects/pools
+    type: azurerm_dev_center_project_pool
+    attributes: {dev_center_project_id: _.parent}
+  Microsoft.HardwareSecurityModules/dedicatedHSMs:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.hardwaresecuritymodules/dedicatedhsms
+    type: azurerm_dedicated_hardware_security_module
+    attributes: {sku_name: sku.name}
+  Microsoft.AVS/privateClouds/clusters:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.avs/privateclouds/clusters
+    type: azurerm_vmware_cluster
+    attributes: {vmware_cloud_id: _.parent, cluster_node_count: properties.clusterSize, sku_name: sku.name}
+  Microsoft.AzureStackHCI/clusters:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.azurestackhci/clusters
+    type: azurerm_stack_hci_cluster
+  Microsoft.DataBoxEdge/dataBoxEdgeDevices:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.databoxedge/databoxedgedevices
+    type: azurerm_databox_edge_device
+    attributes: {sku_name: sku.name}
+  Microsoft.Workloads/sapVirtualInstances:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.workloads/sapvirtualinstances
+    type: azurerm_workloads_sap_single_node_virtual_instance
+    type_choice: {path: properties.configuration.infrastructureConfiguration.deploymentType, values: {ThreeTier: azurerm_workloads_sap_three_tier_virtual_instance}}
+    attributes: {environment: properties.environment, sap_product: properties.sapProduct}
 free:
   - Microsoft.Compute/virtualMachines/runCommands
   - Microsoft.DevTestLab/schedules

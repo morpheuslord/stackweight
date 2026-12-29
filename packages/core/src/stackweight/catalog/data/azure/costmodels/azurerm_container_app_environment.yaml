@@ -11,3 +11,5 @@ gaps:
     reason: >-
       a dedicated workload profile pays a management fee and for its vCPUs and memory; add it
       as an outside service
+no_charge: >-
+  an environment of consumption apps is free; the apps are priced on their own

@@ -16,6 +16,7 @@ components:
       service: Cloud Pub/Sub
       filters:
         description: Message Delivery Basic
+    filters_checked: 2026-12-29
   - id: retained_messages
     unit: GiB-month
     unit_bytes: 1073741824
@@ -27,3 +28,4 @@ components:
       service: Cloud Pub/Sub
       filters:
         description: Topics message backlog
+    filters_checked: 2026-12-29
