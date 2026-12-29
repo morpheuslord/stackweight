@@ -1737,7 +1737,7 @@ Free types (no charge of their own):
 | `azurerm_cognitive_deployment` |  |
 | `azurerm_communication_service` |  |
 | `azurerm_confidential_ledger` |  |
-| `azurerm_container_app` | `vcpu_seconds` (usage), `memory_seconds` (usage), `requests` (usage) |
+| `azurerm_container_app` | `vcpu_seconds` (usage), `memory_seconds` (usage), `requests` (usage), `gpu_seconds` (usage) |
 | `azurerm_container_app_environment` | `plan_management` (fixed), `dedicated_vcpu_hours` (usage), `dedicated_memory_hours` (usage) |
 | `azurerm_container_app_job` | `vcpu_seconds` (usage), `memory_seconds` (usage) |
 | `azurerm_container_group` | `vcpu_hours` (fixed), `memory_hours` (fixed), `windows_software` (fixed) |

@@ -1,7 +1,8 @@
 # azurerm_container_app: vCPU seconds, memory and requests of the Consumption plan. The first
 # 180,000 vCPU seconds, 360,000 GiB seconds and 2 million requests a month are free. Without
 # running hours the smallest number of replicas counts, all month. An app on a dedicated workload
-# profile pays through the nodes of its environment.
+# profile pays through the nodes of its environment; one on a serverless GPU profile has a GPU for
+# each replica.
 type: azurerm_container_app
 provider: azure
 references:
@@ -40,6 +41,17 @@ components:
       filters:
         productName: Azure Container Apps
         meterName: Standard Requests
+  - id: gpu_seconds
+    unit: GPU-second
+    quantity: "3600.0 * (has(usage.running_hours_per_month) ? usage.running_hours_per_month : month_hours * (has(attrs.template[0].min_replicas) ? attrs.template[0].min_replicas : 0.0))"
+    optional_usage_keys: [running_hours_per_month]
+    when: "has(attrs.workload_profile_name) && has(attrs.environment_profiles) && attrs.environment_profiles.exists(p, p.name == attrs.workload_profile_name && p.workload_profile_type.startsWith('Consumption-GPU'))"
+    filters_checked: 2026-12-29
+    price:
+      service: Azure Container Apps
+      filters:
+        productName: Azure Container Apps
+        meterName: "Standard ${attrs.environment_profiles.exists(p, p.name == attrs.workload_profile_name && p.workload_profile_type.contains('T4')) ? 'NC T4 v3' : 'NC A100 v4'} GPU Usage"
 gaps:
   - id: unknown_environment
     when: "has(attrs.workload_profile_name) && !has(attrs.environment_profiles) && attrs.workload_profile_name != 'Consumption'"

@@ -32,7 +32,7 @@ it out. The one exception is named below: charges that are left out until you gi
 | Not known: shown as not priced | 112 | 1 | 81 |
 | Known, but without a price | 20 | 76 | 37 |
 | No price for some settings | 29 | 24 | 22 |
-| Charges in the catalog | 874 | 469 | 486 |
+| Charges in the catalog | 874 | 470 | 486 |
 | Billed by use, figure worked out | 412 | 148 | 189 |
 | Billed by use, figure asked for | 0 | 0 | 0 |
 | Left out until you give a figure | 106 | 16 | 30 |

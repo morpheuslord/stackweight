@@ -1194,3 +1194,12 @@
   usage:
     azurerm_machine_learning_registry.p: {stored_bytes: 107374182400}
   expect: {total: '65.69'}
+- id: container-app-with-a-gpu
+  source: https://azure.microsoft.com/en-us/pricing/details/container-apps/
+  read: '2026-12-29'
+  says: "100 hours of one replica with a T4 at 0.000073 dollars a second, and two containers of 6 vCPUs (0.000024) and 52 GiB (0.000003) together. The first 180,000 vCPU seconds and 360,000 GiB seconds are free. By hand from the price list."
+  stack:
+    azurerm_container_app.g: {workload_profile_name: gpu, environment_profiles: [{name: gpu, workload_profile_type: Consumption-GPU-NC8as-T4}], template: [{min_replicas: 0, container: [{cpu: 4, memory: 40Gi}, {cpu: 2, memory: 12Gi}]}]}
+  usage:
+    azurerm_container_app.g: {running_hours_per_month: 100, requests_per_month: 0}
+  expect: {total: '128.88'}
