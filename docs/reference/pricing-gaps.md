@@ -13,7 +13,7 @@ what to add.
 | --- | --- | --- |
 | Taxes (GST, VAT, sales tax) | 0% to 27% on top; 18% for accounts billed in India | Add it to the total yourself. The estimate is before tax, as the providers' pages are |
 | Support plans | From a few dollars to 10% of the bill | Add the plan under `services` in the [load definitions](../definitions.md) |
-| AWS Savings Plans rates | Up to 72% off compute | Give the plan's `discount_pct` ([Commitments](../getting-started/estimate.md#commitments)). Reserved Instances are read from the price list |
+| Rates of AWS Savings Plans other than Compute Savings Plans | Up to 72% off compute | Give the plan's `discount_pct` ([Commitments](../getting-started/estimate.md#commitments)). Compute Savings Plans on shared machines and Fargate, and Reserved Instances, are read from the price list |
 | Spot prices on AWS | Up to 90% off | They change all day and are not in the price list. Price the on-demand machine, or give your average |
 | Services sold on a contract (Looker, Apigee on a contract, Media CDN) | The whole service | Add your fee under `services` |
 | Azure services outside the project's snapshot | Not priced until your snapshot holds them. The meter names of 32 of these services (MySQL, SQL Managed Instance, Container Apps, Service Bus, Event Grid, VPN Gateway, Firewall and others) follow the pricing pages and were not compared with the price list | Fetch them: `stackweight prices fetch azure --service "Container Registry" --region eastus --out azure.jsonl.gz` |

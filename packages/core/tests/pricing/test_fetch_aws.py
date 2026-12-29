@@ -478,3 +478,56 @@ def test_cloudfront_every_region_keeps_the_edge_file_too():
 )
 def test_edge_geography(region: str, code: str) -> None:
     assert edge_geography(region) == code
+
+
+PLANS = "https://pricing.us-east-1.amazonaws.com/savingsPlan/v1.0/aws/AWSComputeSavingsPlan"
+PLAN_HEADER = (
+    "FormatVersion,v1.0\nVersion,20261228193900\nOfferCode,AmazonComputeSavingsPlan\n"
+    "SKU,RateCode,Unit,EffectiveDate,DiscountedRate,Currency,DiscountedSKU,DiscountedServiceCode,"
+    "DiscountedUsageType,DiscountedOperation,PurchaseOption,LeaseContractLength,Product Family\n"
+)
+
+
+def _plan(usage: str, family: str = "ComputeSavingsPlans", rate: str = "0.07") -> str:
+    return (
+        f"PLAN9,PLAN9.OD9,Hrs,2025-10-15T14:37:17Z,{rate},USD,OD9,AmazonEC2,{usage},RunInstances,"
+        f"No Upfront,1,{family}\n"
+    )
+
+
+@respx.mock
+def test_aws_savings_plans_keep_what_a_plan_can_cover():
+    def entry(code: str) -> dict[str, str]:
+        path = f"/savingsPlan/v1.0/aws/AWSComputeSavingsPlan/20261228193900/{code}/index.json"
+        return {"regionCode": code, "versionUrl": path}
+
+    index = {"regions": [entry(r) for r in ("us-west-2", "us-west-2-den-1", "us-gov-west-1")]}
+    respx.get(f"{PLANS}/current/region_index.json").mock(
+        return_value=httpx.Response(200, json=index)
+    )
+    body = (
+        PLAN_HEADER
+        + _plan("USW2-BoxUsage:t9.large")
+        + _plan("USW2-BoxUsage:t9.large", "EC2InstanceSavingsPlans", "0.06")
+        + _plan("USW2-UnusedBox:t9.large")
+        + _plan("USW2-DedicatedUsage:t9.large")
+        + _plan("USW2-Fargate-GB-Hours")
+    )
+    for code in ("us-west-2", "us-gov-west-1"):
+        respx.get(f"{PLANS}/20261228193900/{code}/index.csv").mock(
+            return_value=httpx.Response(200, text=body)
+        )
+    with httpx.Client() as client:
+        rows = list(fetcher(client).fetch({"AWSComputeSavingsPlan"}, None))
+        one = list(fetcher(client).fetch({"AWSComputeSavingsPlan"}, {"us-west-2"}))
+    assert {r.region for r in rows} == {"us-west-2", "us-gov-west-1"}
+    assert [r.attributes["usagetype"] for r in one] == [
+        "USW2-BoxUsage:t9.large",
+        "USW2-Fargate-GB-Hours",
+    ]
+    assert (one[0].sku, one[0].term, one[0].usd_per_unit) == (
+        "OD9.PLAN9",
+        "savings_plan",
+        Decimal("0.07"),
+    )
+    assert one[0].attributes["leaseContractLength"] == "1yr"

@@ -364,12 +364,15 @@ two ways to say what it saves:
 - **From the price list.** Leave `discount_pct` out. Stackweight looks for the committed rate
   of the same machine, with the `term_years` and `payment` given (`no_upfront`,
   `partial_upfront` or `all_upfront`). This works for AWS Reserved Instances (EC2, RDS,
-  ElastiCache and others), Azure reservations, and Google Cloud's resource-based
-  commitments, when the snapshot holds those rows. When it does not, the line says
-  `commitment_price_not_found` and nothing is guessed. Give `discount_pct` then.
-- **From you.** Give `discount_pct`, the percentage the commitment takes off. Use this for an
-  AWS Savings Plan, whose rate files are too large to keep in a snapshot (more than 300 MB
-  for each region), and for Google Cloud's flexible commitments. The
+  ElastiCache and others), AWS Compute Savings Plans on shared machines and Fargate, Azure
+  reservations and savings plans, and Google Cloud's resource-based commitments, when the
+  snapshot holds those rows. The server pulls the Savings Plans rates by itself; for a price file
+  of your own add `--service AWSComputeSavingsPlan` to `stackweight prices fetch aws`. When the
+  rows are not there, the line says `commitment_price_not_found` and nothing is guessed. Give
+  `discount_pct` then.
+- **From you.** Give `discount_pct`, the percentage the commitment takes off. Use this for the
+  other AWS Savings Plans (one instance family, databases, SageMaker) and for Google Cloud's
+  flexible commitments. The
   [Savings Plans page](https://aws.amazon.com/savingsplans/compute-pricing/) and the
   provider's console show the rate for your machine: `100 x (1 - committed rate / on-demand
   rate)`.

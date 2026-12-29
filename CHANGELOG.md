@@ -26,6 +26,9 @@ came before it are summed up in its entry.
   never as closed. Azure and Google Cloud have the differences; who reaches what is not worked out there yet.
 - Prices for most of Google Cloud that had none, among them Security Command Center, Model Armor, NetApp Volumes, TPUs and
   Vertex AI Search. Figures of use that nobody gave are worked out from the stack, and every price filter was checked.
+- A price pull reads each service on its own: one that fails keeps its last prices, with their age, while the others are
+  updated, and files that did not change are not downloaded again. `PRICING_SCHEDULES` gives a provider a time of its own.
+- AWS Compute Savings Plans are priced from the rates AWS publishes, for shared machines and Fargate, without a `discount_pct`.
 
 ### Fixed
 

@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import UTC, date, datetime
 from decimal import Decimal
 
 import pytest
@@ -15,6 +15,9 @@ from support.estimating import (
 from stackweight.estimate.adjustments import Commitment, DisplayCurrency, PricingAdjustments
 from stackweight.estimate.engine import EstimateEngine
 from stackweight.estimate.model import Flow
+from stackweight.pricing.fetchers.base import PriceRow
+from stackweight.pricing.snapshot_file import SnapshotHeader
+from stackweight.pricing.snapshot_source import SnapshotPriceSource
 
 GIB = 1073741824
 
@@ -289,9 +292,65 @@ def test_aws_savings_plan_not_in_price_list_is_reported():
     est = run([web()], PricingAdjustments(commitments=[commitment(kind="savings_plan")]))
     line = next(i for i in est.line_items if i.address == "adjustment.aws")
     assert line.reason == (
-        "commitment_price_not_found: aws price lists have no savings_plan term; "
-        "give the plan's discount_pct"
+        "commitment_price_not_found: no savings_plan prices for any of 1 eligible components; "
+        "add the service AWSComputeSavingsPlan to the prices or give the plan's discount_pct"
     )
+
+
+@pytest.mark.parametrize(
+    ("payment", "years", "rate"),
+    [("no_upfront", 1, "0.07"), ("all_upfront", 3, "0.04")],
+)
+def test_aws_savings_plan_takes_the_rate_filed_for_the_on_demand_price(payment, years, rate):
+    machine = PriceRow(
+        provider="aws",
+        service="AmazonEC2",
+        sku="ONDEMAND9.JRTCKXETXF",
+        region="us-east-1",
+        unit="Hrs",
+        usd_per_unit=Decimal("0.10"),
+        term="on_demand",
+        attributes={"instanceType": "t9.fictional", "usagetype": "BoxUsage:t9.fictional"},
+        effective_from=date(2026, 12, 1),
+    )
+
+    def plan(sku: str, payment: str, years: int, usd: str) -> PriceRow:
+        return machine.model_copy(
+            update={
+                "service": "AWSComputeSavingsPlan",
+                "sku": f"{sku}.PLAN",
+                "usd_per_unit": Decimal(usd),
+                "term": "savings_plan",
+                "attributes": {
+                    "discountedSku": sku,
+                    "leaseContractLength": f"{years}yr",
+                    "purchaseOption": payment,
+                },
+            }
+        )
+
+    rows = [
+        machine,
+        plan("ONDEMAND9", "No Upfront", 1, "0.07"),
+        plan("ONDEMAND9", "All Upfront", 3, "0.04"),
+        plan("OTHER9", "No Upfront", 1, "0.01"),
+        plan("OTHER9", "All Upfront", 3, "0.01"),
+    ]
+    header = SnapshotHeader(
+        provider="aws",
+        source="test",
+        created_at=datetime(2026, 12, 28, tzinfo=UTC),
+        row_count=len(rows),
+        sha256_of_rows="0" * 64,
+    )
+    source = SnapshotPriceSource({"aws": header}, rows)
+    engine = EstimateEngine(make_catalog([INSTANCE]), source)
+    bought = commitment(kind="savings_plan", payment=payment, term_years=years)
+    est = engine.estimate(SimpleGraph([web()]), {}, PricingAdjustments(commitments=[bought]))
+    line = next(i for i in est.line_items if i.component_id == "adjustment:savings_plan")
+    assert (line.quantity, line.unit_price_usd) == (365, Decimal(rate))
+    assert line.monthly_usd == 365 * (Decimal(rate) - Decimal("0.10"))
+    assert line.price_skus == ["ONDEMAND9.PLAN"]
 
 
 def test_azure_reservation_price_spread_over_term():

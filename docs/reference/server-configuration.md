@@ -84,7 +84,7 @@ Changing the password, a reset and disabling the account end remembered sessions
 | `PRICING_REFRESH_CRON` | `0 2 * * *` | When the scheduler queues a price refresh, as a five-field cron expression in UTC. |
 | `PRICING_SCHEDULES` | none | Times of their own for some providers, as a JSON object of five-field cron expressions in UTC, such as `{"azure": "0 5 * * 0", "vercel": "off"}`. `off` pulls only on demand, after the first pull that a new installation makes. The others follow `PRICING_REFRESH_CRON`. The names are `aws`, `azure`, `gcp`, `cloudflare`, `vercel`, `netlify`, `supabase`, `neon`, `mongodbatlas` and `upstash`. |
 | `PRICING_REGIONS` | none | Regions to download AWS, Azure and Google Cloud prices for. All regions when unset. The other platforms are small and always read whole. A stack in a region left out shows its prices as Unknown. |
-| `PRICING_KEEP_SNAPSHOTS` | `3` | Snapshots kept per provider, the active one included. Older ones are deleted with their rows after each refresh. An all-region AWS snapshot is about 17 GB in PostgreSQL, Azure about 0.7 GB. |
+| `PRICING_KEEP_SNAPSHOTS` | `3` | Snapshots kept per provider, the active one included. Older ones are deleted with their rows after each refresh. An all-region AWS snapshot is about 17 GB in PostgreSQL and the Compute Savings Plans rates in it add a few more, Azure about 0.7 GB. |
 | `MAX_PRICE_IMPORT_BYTES` | `4294967296` (4 GiB) | Largest snapshot file accepted by `POST /api/v1/pricing/import`. |
 
 AWS, Azure and Google Cloud price lists are read piece by piece: a file for each service and

@@ -41,8 +41,12 @@ A few prices under a ten-millionth of a dollar are rounded to $0 in some regions
 their description keeps the figure (``USD8.0E-8 per Minutes`` for AppSync connections in Cape
 Town). Those rows take the price from the description.
 
-Savings Plans offer files are not read yet; AWS savings plan prices are therefore not in
-snapshots built by this fetcher.
+Compute Savings Plans rates come from offer files of their own, one per region
+(https://docs.aws.amazon.com/savingsplans/latest/userguide/sp-offer-file.html gives the
+layout). Each row names the on-demand SKU that it discounts, kept as ``discountedSku``. They are
+filed under :data:`SAVINGS_PLANS`. Only what the plans of an estimate can cover is kept: shared
+machines and Fargate. Rates for one instance family (EC2 Instance Savings Plans), for unused
+capacity reservations and for dedicated hosts are left out, as they would double the list.
 """
 
 from __future__ import annotations
@@ -69,6 +73,7 @@ from stackweight.pricing.fetchers.base import (
     require_https,
 )
 from stackweight.pricing.fetchers.textlines import iter_lines
+from stackweight.pricing.services import SAVINGS_PLANS
 from stackweight.pricing.source import Term
 
 DEFAULT_BASE_URL: Final = "https://pricing.us-east-1.amazonaws.com"
@@ -82,6 +87,26 @@ _EDGE_FILE: Final = "aws-other"
 _EDGE_CODES: Final = frozenset(VIEWER_GEOGRAPHIES.values())
 MAX_OFFER_BYTES: Final = 32 * 1024**3
 """The largest offer file read (32 GiB). Files are streamed, so this bounds time, not memory."""
+
+_PLAN_PATH: Final = re.compile(
+    r"^/savingsPlan/v1\.0/aws/AWSComputeSavingsPlan/[0-9]+/[a-z0-9-]+/index\.json$"
+)
+_WHOLE_REGION: Final = re.compile(r"^[a-z]{2}(-[a-z]+)+-[0-9]$")
+_PLAN_USAGE: Final = re.compile(r"^([A-Z0-9]+-)?(BoxUsage:|Fargate-)")
+_PLAN_REQUIRED: Final = (
+    "SKU",
+    "Unit",
+    "EffectiveDate",
+    "DiscountedRate",
+    "Currency",
+    "DiscountedSKU",
+    "DiscountedServiceCode",
+    "DiscountedUsageType",
+    "DiscountedOperation",
+    "PurchaseOption",
+    "LeaseContractLength",
+    "Product Family",
+)
 
 _PRICE_COLUMNS: Final = frozenset(
     {
@@ -179,9 +204,6 @@ class AwsBulkFetcher:
             if not _SERVICE.match(service):
                 msg = f"not an AWS service code: {service!r}"
                 raise FetchError(msg)
-            if service == _CLOUDFRONT:
-                yield from self._cloudfront(regions)
-                continue
             for part in self.parts(service, regions):
                 yield from part.read(None)
 
@@ -197,6 +219,8 @@ class AwsBulkFetcher:
         if not _SERVICE.match(service):
             msg = f"not an AWS service code: {service!r}"
             raise FetchError(msg)
+        if service == SAVINGS_PLANS:
+            return self._savings_plans(regions)
         if service == _CLOUDFRONT:
             files = self._region_files(service, None)
             asked = [*(path for _, path in files), *sorted(regions or ())]
@@ -210,6 +234,36 @@ class AwsBulkFetcher:
 
         wanted = None if regions is None else regions | {_EDGE_FILE}
         return [part(region, path) for region, path in self._region_files(service, wanted)]
+
+    def _savings_plans(self, regions: set[str] | None) -> list[PricePart]:
+        """Return one piece for each region's Compute Savings Plans rates, without local zones."""
+        url = f"{self._base}/savingsPlan/v1.0/aws/{SAVINGS_PLANS}/current/region_index.json"
+        try:
+            listed = {
+                e["regionCode"]: e["versionUrl"] for e in self._http.get(url).json()["regions"]
+            }
+        except (ValueError, KeyError, TypeError) as exc:
+            msg = "the region index of the savings plans is not in the expected format"
+            raise FetchError(msg) from exc
+
+        def part(region: str, path: str) -> PricePart:
+            def read(_: str | None) -> Iterator[PriceRow]:
+                address = f"{self._base}{path.removesuffix('.json')}.csv"
+                chunks = _decoded(self._download(SAVINGS_PLANS, region, address))
+                text = _capped(chunks, self._max_offer_bytes, SAVINGS_PLANS, region)
+                return parse_savings_plans(iter_lines(text), region)
+
+            return PricePart(SAVINGS_PLANS, region, read, path)
+
+        out = []
+        for region, path in sorted(listed.items()):
+            if region not in regions if regions is not None else not _WHOLE_REGION.match(region):
+                continue
+            if not isinstance(path, str) or not _PLAN_PATH.match(path):
+                msg = f"the savings plans index has an unexpected path for {region}"
+                raise FetchError(msg)
+            out.append(part(region, path))
+        return out
 
     def _cloudfront(self, regions: set[str] | None) -> Iterator[PriceRow]:
         files = self._region_files(_CLOUDFRONT, None)
@@ -321,6 +375,68 @@ def _capped(chunks: Iterator[str], limit: int, service: str, region: str) -> Ite
         yield chunk
 
 
+def _header(
+    reader: Iterator[list[str]], service: str, region: str, required: tuple[str, ...]
+) -> list[str]:
+    """Skip the metadata lines and return the column names, all of ``required`` among them."""
+    for _ in range(_MAX_METADATA_LINES):
+        first = next(reader, None)
+        if first is None:
+            break
+        if first and first[0] == "SKU":
+            missing = [c for c in required if c not in first]
+            if missing:
+                msg = f"offer file for {service} in {region} lacks columns: {', '.join(missing)}"
+                raise FetchError(msg)
+            return first
+    msg = f"offer file for {service} in {region} has no SKU header line"
+    raise FetchError(msg)
+
+
+def parse_savings_plans(lines: Iterator[str], region: str) -> Iterator[PriceRow]:
+    """Parse a Compute Savings Plans offer file into the rates of shared machines and Fargate.
+
+    Raises:
+        FetchError: When the header is missing or a row cannot be read.
+    """
+    reader = csv.reader(lines)
+    header = _header(reader, SAVINGS_PLANS, region, _PLAN_REQUIRED)
+    at = {name: header.index(name) for name in _PLAN_REQUIRED}
+    family, usage, currency = at["Product Family"], at["DiscountedUsageType"], at["Currency"]
+    for row in reader:
+        if len(row) != len(header):
+            msg = f"savings plans file for {region} is cut off on line {reader.line_num}"
+            raise FetchError(msg)
+        if row[family] != "ComputeSavingsPlans" or row[currency] != "USD":
+            continue
+        if not _PLAN_USAGE.match(row[usage]):
+            continue
+        try:
+            yield PriceRow(
+                provider="aws",
+                service=SAVINGS_PLANS,
+                sku=f"{row[at['DiscountedSKU']]}.{row[at['SKU']]}",
+                region=region,
+                unit=row[at["Unit"]],
+                usd_per_unit=Decimal(row[at["DiscountedRate"]]),
+                term="savings_plan",
+                attributes={
+                    "discountedSku": row[at["DiscountedSKU"]],
+                    "discountedService": row[at["DiscountedServiceCode"]],
+                    "usagetype": row[usage],
+                    "operation": row[at["DiscountedOperation"]],
+                    "leaseContractLength": f"{row[at['LeaseContractLength']]}yr",
+                    "purchaseOption": row[at["PurchaseOption"]],
+                },
+                effective_from=date.fromisoformat(row[at["EffectiveDate"]][:10]),
+            )
+        except (InvalidOperation, ValueError) as exc:
+            msg = (
+                f"savings plans file for {region} has an unreadable rate on line {reader.line_num}"
+            )
+            raise FetchError(msg) from exc
+
+
 def parse_offer_csv(lines: Iterator[str], service: str, region: str) -> Iterator[PriceRow]:
     """Parse a CSV offer file's lines into rows, skipping the metadata lines first.
 
@@ -333,22 +449,8 @@ def parse_offer_csv(lines: Iterator[str], service: str, region: str) -> Iterator
         FetchError: When the header is missing or a row cannot be read.
     """
     reader = csv.reader(lines)
-    header: list[str] | None = None
-    for _ in range(_MAX_METADATA_LINES):
-        first = next(reader, None)
-        if first is None:
-            break
-        if first and first[0] == "SKU":
-            header = first
-            break
-    if header is None:
-        msg = f"offer file for {service} in {region} has no SKU header line"
-        raise FetchError(msg)
+    header = _header(reader, service, region, _REQUIRED)
     index = {name: i for i, name in enumerate(header)}
-    missing = [c for c in _REQUIRED if c not in index]
-    if missing:
-        msg = f"offer file for {service} in {region} lacks columns: {', '.join(missing)}"
-        raise FetchError(msg)
     attribute_columns = [
         (i, attribute_key(n)) for i, n in enumerate(header) if n not in _PRICE_COLUMNS
     ]
