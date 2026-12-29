@@ -41,6 +41,9 @@ build provenance of the release's `stackweight.rb`, installs it on an Apple sili
 it. GitHub stops scheduled workflows in a public repository after 60 days without a commit. Starting it by hand after a
 release (below) works then too, and **Enable workflow** on its page turns the schedule on again.
 
+A branch rule on the tap may block force pushes and deletions. It must not ask for pull requests or status checks,
+because the workflow commits the formula to `main`. Change the tap's files in `packaging/homebrew/tap` and copy them over.
+
 ## Dependency licences
 
 Every runtime dependency must allow distribution with an Apache-2.0 project. CI checks this on

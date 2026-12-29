@@ -18,3 +18,5 @@ silicon and on Intel, and needs no Python. On Linux and Windows, see
 macOS files. [Update the formula](.github/workflows/update.yml) looks for a new release every six hours, checks
 the formula's build provenance, installs it on both kinds of Mac and commits it. Report problems in the
 [Stackweight repository](https://github.com/morpheuslord/stackweight/issues).
+
+[Contributing](CONTRIBUTING.md) · [Security policy](SECURITY.md) · [Apache-2.0](LICENSE)
