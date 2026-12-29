@@ -459,7 +459,8 @@ change when a logical id does.
 
 Problems with files are warnings. The rest of the stack is still read. `estimate`,
 `evaluate`, `load`, `compare` and `access` print the warnings about what is left out on standard error,
-five at most. `stackweight parse` counts them and writes all of them to its file:
+five at most. `stackweight parse` prints those about files with values, counts the rest and writes all of them to its
+file:
 
 ```sh
 stackweight parse shop --out shop.json

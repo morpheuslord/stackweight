@@ -332,6 +332,8 @@ jq -r '.warnings[] | "\(.code): \(.message)"' shop.json
 | `unsupported_provider` | Resources of a provider that is not covered. They are left out |
 | `unknown_parameter` | A `--var` for a variable that the code does not declare |
 | `var_file_missing`, `var_file_outside_stack` | A `--var-file` was not found or not used |
+| `var_file_unreadable` | A file with values has a mistake in it. The message says what and where. None of its values is used |
+| `var_file_unused` | A `--var-file` is for a format that the stack does not have, such as a `.tfvars` file beside CloudFormation alone |
 
 `parse` ends with exit code 1 and `no infrastructure code found` when the directory has no `.tf` or
 `.tf.json` file. See the [command-line reference](../reference/cli.md#stackweight-parse) for the
