@@ -179,8 +179,8 @@ uv run stackweight catalog missing --out docs/benchmarks/missing.md
 ```
 
 `validate` must print `catalog is valid`. Commit the regenerated pages with the
-change. The lists of a provider's resource types that the second page is compared with are renewed with
-`python tools/provider_types.py CLONE_OF_THE_PROVIDER`.
+change. The lists of a provider's resource types that the second page is compared with are renewed in a
+checkout of the provider, with `git log -1 --format='%h %cs' | python PATH_TO_STACKWEIGHT/tools/provider_types.py .`.
 
 | When this fails | Do this |
 | --- | --- |
