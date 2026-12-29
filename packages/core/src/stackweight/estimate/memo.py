@@ -39,8 +39,13 @@ def usage_key(
     """Return a key for one resource and its usage figures, and which of them are assumed."""
     if not figures and not assumed:
         return address, ()
-    marks = tuple(sorted((k, "assumed") for k in assumed))
-    return address, tuple(sorted((k, repr(v)) for k, v in figures.items())) + marks
+    shown = [(k, repr(v)) for k, v in figures.items()]
+    marks = [(k, "assumed") for k in assumed]
+    if len(shown) > 1:
+        shown.sort()
+    if len(marks) > 1:
+        marks.sort()
+    return address, (*shown, *marks)
 
 
 @dataclass(slots=True)

@@ -47,12 +47,16 @@ After restoring such a dump, [load the prices again](#load-the-prices-again).
 
 ## Restore
 
-Stop everything that uses the database first, so nothing works on it while the dump is loaded:
+Check that the dump can be read (the first command then prints nothing), stop everything that uses the database, so nothing works on it while the dump is
+loaded. The database is emptied first, because a newer version may have added tables that the dump does not know:
 
 ```sh
+docker compose exec -T postgres pg_restore --list < backups/stackweight-2026-12-20.dump > /dev/null
 docker compose stop server worker pricing-worker scheduler
+docker compose exec -T postgres dropdb --username=stackweight --maintenance-db=template1 --force stackweight
+docker compose exec -T postgres createdb --username=stackweight --maintenance-db=template1 stackweight
 docker compose exec -T postgres \
-  pg_restore --username=stackweight --dbname=stackweight --clean --if-exists --no-owner \
+  pg_restore --username=stackweight --dbname=stackweight --no-owner \
   < backups/stackweight-2026-12-20.dump
 docker compose run --rm --no-deps -T worker tar -xzf - -C /data/uploads \
   < backups/uploads-2026-12-20.tar.gz
@@ -74,7 +78,7 @@ tar -xzf backups/secrets-2026-12-20.tar.gz
 docker compose up -d --wait postgres
 ```
 
-Then run the `pg_restore` and `tar` commands above and start everything with `docker compose up -d`, or
+Then run the `dropdb`, `createdb`, `pg_restore` and `tar` commands above and start everything with `docker compose up -d`, or
 `docker compose --profile tls up -d` with Caddy. Check that you can sign in, and open a scan.
 
 ### Load the prices again
@@ -128,14 +132,16 @@ docker compose exec server python -c "import stackweight; print(stackweight.__ve
 
 ### From 1.0.2 to 1.1.0
 
-Change the version and start the stack again. The database stays as it is: there is no migration, no new setting and no
-change of the compose file but the version in it. Leave `COMPOSE_PROFILES=postgres-upgrade` out.
+Take a [backup](#back-up) first: without one there is no way [back to 1.0.2](#from-110-back-to-102). Then change the version
+and start the stack again. The server adds the new tables of the security map when it starts; your data stays as it is.
+Leave `COMPOSE_PROFILES=postgres-upgrade` out.
+
+No new setting is needed. The compose file has a new optional container, [the cloud scanner](security-scan.md), which starts
+only with the profile `security-scan`. Put the new file in place, with your own edits, if you want to use it.
 
 The newest scan of each open branch and the live one are computed again in the background, because 1.1.0 fixes how
 work that is always there and idle functions are counted. How many users a system holds can go up, and what it costs can
 change. The history of the project says so on the scan.
-
-Take a [backup](#back-up) first, so that you can go [back to 1.0.2](#from-110-back-to-102).
 
 ### From PostgreSQL 16 to 19
 
@@ -222,10 +228,8 @@ the upgrade.
 
 ### From 1.1.0 back to 1.0.2
 
-1.0.2 starts on a database that 1.1.0 or its test release has used, and has all projects and scans. It can't open the
-results that the newer version worked out, though: until it has worked out the newest scan of each branch again, pages such
-as the deployments of a project fail with an error, and older results of the newer version stay closed. So
-[restore](#restore) the backup from before the upgrade:
+1.0.2 does not start on a database that 1.1.0 or its test release has used: its server stops with `Can't locate revision`,
+because it does not know the newer tables. So [restore](#restore) the backup from before the upgrade:
 
 1. Stop `server`, `worker`, `pricing-worker` and `scheduler`.
 2. Load the backup, as [Restore](#restore) or [the Komodo stack](#the-komodo-stack) shows.
@@ -257,11 +261,14 @@ docker exec stackweight-postgres-1 \
 Copy `UPLOADS_DIR` with it, and keep the stack's environment, above all `SECRET_KEY_ENCRYPTION`. Do not
 copy the PostgreSQL folder while the database runs: such a copy may not start.
 
-To restore, stop `server`, `worker`, `pricing-worker` and `scheduler`, load the dump, and start them
-again:
+To restore, check that the dump can be read, stop `server`, `worker`, `pricing-worker` and `scheduler`, empty the database,
+load the dump, and start them again:
 
 ```sh
+docker exec -i stackweight-postgres-1 pg_restore --list < stackweight.dump > /dev/null
+docker exec stackweight-postgres-1 dropdb --username=stackweight --maintenance-db=template1 --force stackweight
+docker exec stackweight-postgres-1 createdb --username=stackweight --maintenance-db=template1 stackweight
 docker exec -i stackweight-postgres-1 \
-  pg_restore --username=stackweight --dbname=stackweight --clean --if-exists --no-owner \
+  pg_restore --username=stackweight --dbname=stackweight --no-owner \
   < stackweight.dump
 ```
