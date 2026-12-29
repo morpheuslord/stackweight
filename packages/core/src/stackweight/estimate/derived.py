@@ -97,7 +97,10 @@ __all__ = [
     "DerivedUsage",
     "UsageContext",
     "UsageTargets",
+    "as_number",
+    "attribute",
     "derive_usage",
+    "months_kept",
     "share_key",
 ]
 
@@ -205,6 +208,8 @@ class UsageContext:
             follow the load hour by hour.
         month_hours: Hours the stack runs in the month (see
             :class:`~stackweight.estimate.adjustments.PricingAdjustments`).
+        requests_per_month: Requests the load brings to the stack in a month; ``None`` without
+            a load.
     """
 
     month: int = 1
@@ -212,6 +217,7 @@ class UsageContext:
     time_profile: tuple[float, ...] | None = None
     fixed: frozenset[tuple[str, str]] = frozenset()
     month_hours: int = HOURS_PER_MONTH
+    requests_per_month: float | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -242,7 +248,7 @@ class UsageTargets:
         self.edges: list[tuple[str, str]] = []
         for address, resource in graph.resources.items():
             if resource.type == "aws_lb":
-                dimensions = _CAPACITY_UNITS.get(str(_attr(resource, "load_balancer_type")))
+                dimensions = _CAPACITY_UNITS.get(str(attribute(resource, "load_balancer_type")))
                 if dimensions is not None:
                     self.balancers.append((address, resource, dimensions))
             if resource.mode != "data":
@@ -254,7 +260,7 @@ class UsageTargets:
         kind = resource.type
         if kind in _DATABASES and resource.derived_from is None:
             self.servers.append(address)
-            self._add_burstable(address, str(_attr(resource, "instance_class"))[3:], 1.0)
+            self._add_burstable(address, str(attribute(resource, "instance_class"))[3:], 1.0)
         elif kind == "aws_eks_node_group":
             # Its CPU time is known once the pods have a node; see :func:`node_credits`.
             self._add_burstable(address, _node_machine(resource), 1.0)
@@ -267,7 +273,7 @@ class UsageTargets:
             self.gateways.append(address)
         elif kind in ("aws_instance", "aws_autoscaling_group"):
             self.servers.append(address)
-            size = str(_attr(resource, "instance_type"))
+            size = str(attribute(resource, "instance_type"))
             self._add_burstable(address, size, _machines(resource))
         elif kind in EDGE_TYPES and region is not None:
             self.edges.append((address, region))
@@ -279,7 +285,7 @@ class UsageTargets:
             return
         named: dict[tuple[str, str | None], list[str]] = {}
         for address, group in self.logs:
-            key = (str(_attr(group, "name")), graph.region_of(address))
+            key = (str(attribute(group, "name")), graph.region_of(address))
             named.setdefault(key, []).append(address)
         groups = {address for address, _ in self.logs}
         for address, resource in graph.resources.items():
@@ -327,7 +333,7 @@ def derive_usage(
     return DerivedUsage(usage=out, assumed=frozenset(assumed))
 
 
-def _number(value: object) -> float | None:
+def as_number(value: object) -> float | None:
     """Return a figure or a setting as a number; code may write it as text (``"7"``)."""
     if isinstance(value, str) and NUMBER_TEXT.fullmatch(value):
         return float(value)
@@ -336,23 +342,24 @@ def _number(value: object) -> float | None:
     return float(value)
 
 
-def _attr(resource: Resource, name: str) -> object:
+def attribute(resource: Resource, name: str) -> object:
+    """Return an attribute as a plain value, or ``None`` when the code does not set it."""
     value = resource.attributes.get(name)
     return plain_value(value) if value is not None else None
 
 
 def _growth(usage: UsageMap, month: int) -> None:
     for figures in usage.values():
-        growth = _number(figures.pop(GROWTH_KEY, None))
+        growth = as_number(figures.pop(GROWTH_KEY, None))
         if not growth:
             continue
         start = figures.get(STORED_KEY, 0.0)
         if isinstance(start, Unknown):
             continue
-        figures[STORED_KEY] = start + growth * _months_kept(month)
+        figures[STORED_KEY] = start + growth * months_kept(month)
 
 
-def _months_kept(month: int, limit: float = math.inf) -> float:
+def months_kept(month: int, limit: float = math.inf) -> float:
     """Return the months of steady growth that are there on average over month ``month``.
 
     A provider bills storage on its average over the month. What grows evenly is half a
@@ -382,7 +389,7 @@ def _log_group(resource: Resource) -> str | None:
             group = block.get("log_group") if isinstance(block, dict) else ""
             if group is not None:
                 return group if isinstance(group, str) and group else None
-    name = _attr(resource, "function_name")
+    name = attribute(resource, "function_name")
     return f"/aws/lambda/{name}" if isinstance(name, str) else None
 
 
@@ -400,7 +407,7 @@ def _paid_once(
             for address in writers:
                 usage.setdefault(address, {}).setdefault(LOG_INGESTED_KEY, 0.0)
             continue
-        sent = [_number(usage.get(a, {}).get(LOG_INGESTED_KEY)) for a in writers]
+        sent = [as_number(usage.get(a, {}).get(LOG_INGESTED_KEY)) for a in writers]
         known = [amount for amount in sent if amount is not None]
         if len(known) == len(sent):
             usage.setdefault(group, {})[LOG_INGESTED_KEY] = 0.0
@@ -420,11 +427,11 @@ def _logs(
         figures = usage.get(address)
         if figures is None or LOG_STORED_KEY in figures:
             continue
-        ingested = received.get(address, _number(figures.get(LOG_INGESTED_KEY)))
-        days = _number(_attr(resource, "retention_in_days"))
+        ingested = received.get(address, as_number(figures.get(LOG_INGESTED_KEY)))
+        days = as_number(attribute(resource, "retention_in_days"))
         if ingested is None or days is None:
             continue
-        months = _months_kept(month, days / DAYS_PER_MONTH if days > 0 else math.inf)
+        months = months_kept(month, days / DAYS_PER_MONTH if days > 0 else math.inf)
         figures[LOG_STORED_KEY] = ingested * months * LOG_COMPRESSION_RATIO
         assumed.add((address, LOG_STORED_KEY))
 
@@ -440,7 +447,7 @@ def _backups(targets: UsageTargets, usage: UsageMap, assumed: set[tuple[str, str
         retention = _retention(resource)
         need = 0.0
         if retention > 0:
-            changed = _number(figures.get(CHANGED_KEY)) or 0.0
+            changed = as_number(figures.get(CHANGED_KEY)) or 0.0
             need = storage + changed / DAYS_PER_MONTH * retention
         allowance, needs = pools.get(region, (0.0, {}))
         needs[address] = need
@@ -457,36 +464,36 @@ def _backups(targets: UsageTargets, usage: UsageMap, assumed: set[tuple[str, str
 def _provisioned(resource: Resource, figures: Mapping[str, object]) -> float | None:
     """Return the database storage in bytes that counts towards the free backup allowance."""
     if resource.type == _DB_CLUSTER:
-        return _number(figures.get(STORED_KEY))
+        return as_number(figures.get(STORED_KEY))
     # A disk that grows by itself counts with the size it has by then.
-    gib = grown_size(resource, _number(figures.get(STORED_KEY)) or 0.0)
+    gib = grown_size(resource, as_number(figures.get(STORED_KEY)) or 0.0)
     if gib is None:
-        gib = _number(_attr(resource, "allocated_storage"))
+        gib = as_number(attribute(resource, "allocated_storage"))
     return gib * _GIB if gib is not None else None
 
 
 def _retention(resource: Resource) -> float:
-    days = _number(_attr(resource, "backup_retention_period"))
+    days = as_number(attribute(resource, "backup_retention_period"))
     if days is not None:
         return days
-    if resource.type == _DB_INSTANCE and _attr(resource, "replicate_source_db") is not None:
+    if resource.type == _DB_INSTANCE and attribute(resource, "replicate_source_db") is not None:
         return 0.0
     return float(DEFAULT_BACKUP_RETENTION_DAYS)
 
 
 def _serverless(graph: EstimateGraph, usage: UsageMap, assumed: set[tuple[str, str]]) -> None:
     for address, figures in usage.items():
-        duration = _number(figures.pop(DURATION_KEY, None))
-        serving = _number(figures.pop(SERVING_KEY, None))
+        duration = as_number(figures.pop(DURATION_KEY, None))
+        serving = as_number(figures.pop(SERVING_KEY, None))
         resource = graph.resources.get(address)
-        calls = next((_number(figures.get(k)) for k in _INVOCATION_KEYS if k in figures), None)
+        calls = next((as_number(figures.get(k)) for k in _INVOCATION_KEYS if k in figures), None)
         if calls and duration:
             figures.setdefault("avg_duration_ms", duration / calls)
         elif calls == 0 and resource is not None and resource.type == _FUNCTION:
             figures.setdefault("avg_duration_ms", 0.0)
             figures.setdefault(LOG_INGESTED_KEY, 0.0)
         if serving and resource is not None and "instance_seconds_per_month" not in figures:
-            concurrency = _number(_template_value(resource, "max_instance_request_concurrency"))
+            concurrency = as_number(_template_value(resource, "max_instance_request_concurrency"))
             at_once = max(1.0, (concurrency or _DEFAULT_CONCURRENCY) * CLOUD_RUN_PACKING)
             figures["instance_seconds_per_month"] = serving / 1000 / at_once
             assumed.add((address, "instance_seconds_per_month"))
@@ -500,13 +507,13 @@ def _capacity_units(
         figures = usage.get(address)
         if figures is None:
             continue
-        requests = _number(figures.get(LB_REQUESTS_KEY))
+        requests = as_number(figures.get(LB_REQUESTS_KEY))
         per_s = requests / (context.month_hours * 3600.0) if requests is not None else None
         if NEW_CONNECTIONS_KEY not in figures and per_s is not None:
             figures[NEW_CONNECTIONS_KEY] = per_s * NEW_CONNECTION_RATIO
             assumed.add((address, NEW_CONNECTIONS_KEY))
         if RULES_KEY not in figures:
-            billed = (_number(_attr(resource, LISTENER_RULES)) or 0.0) - FREE_LISTENER_RULES
+            billed = (as_number(attribute(resource, LISTENER_RULES)) or 0.0) - FREE_LISTENER_RULES
             if billed <= 0 or per_s is not None:
                 figures[RULES_KEY] = max(0.0, billed) * (per_s or 0.0)
         values = [
@@ -530,7 +537,7 @@ def _capacity_units(
 
 def _per_hour(figures: Mapping[str, object], key: str, month_hours: int) -> float | None:
     """Return a figure as the capacity units count it: a month's bytes as bytes per hour."""
-    value = _number(figures.get(key))
+    value = as_number(figures.get(key))
     return value / month_hours if value is not None and key == _BYTES_KEY else value
 
 
@@ -546,8 +553,8 @@ def _machines(resource: Resource) -> float:
     """Return how many machines an instance or an Auto Scaling group stands for."""
     if resource.type == "aws_instance":
         return 1.0
-    wanted = _number(_attr(resource, "desired_capacity"))
-    return wanted if wanted is not None else _number(_attr(resource, "min_size")) or 0.0
+    wanted = as_number(attribute(resource, "desired_capacity"))
+    return wanted if wanted is not None else as_number(attribute(resource, "min_size")) or 0.0
 
 
 def _surplus_credits(
@@ -563,7 +570,7 @@ def _surplus_credits(
         figures = usage.setdefault(address, {})
         if CREDITS_KEY in figures:
             continue
-        used = _number(figures.get(CPU_KEY))
+        used = as_number(figures.get(CPU_KEY))
         if used is None:
             figures[CREDITS_KEY] = 0.0
             assumed.add((address, CREDITS_KEY))
@@ -585,7 +592,7 @@ def _above(size: BurstableSize, machines: float, used_ms: float) -> float:
 
 def _node_machine(resource: Resource) -> str:
     """Return the size of the machines of an EKS node group."""
-    sizes = _attr(resource, "instance_types")
+    sizes = attribute(resource, "instance_types")
     return str(sizes[0]) if isinstance(sizes, list) and sizes else ""
 
 
@@ -612,20 +619,20 @@ def node_credits(
 def _private_machines(resource: Resource) -> float:
     """Return how many virtual machines without an address of their own a resource runs."""
     if resource.type == "google_compute_instance":
-        interfaces = _attr(resource, "network_interface")
+        interfaces = attribute(resource, "network_interface")
         cards = interfaces if isinstance(interfaces, list) else []
         return 0.0 if any(isinstance(c, dict) and c.get("access_config") for c in cards) else 1.0
     if resource.type in _MACHINE_GROUPS:
-        return _number(_attr(resource, "target_size")) or 1.0
+        return as_number(attribute(resource, "target_size")) or 1.0
     if resource.type == "google_container_node_pool":
-        places = _attr(resource, "node_locations")
+        places = attribute(resource, "node_locations")
         zones = len(places) if isinstance(places, list) and places else 1
-        return (_number(_attr(resource, "node_count")) or 1.0) * zones
+        return (as_number(attribute(resource, "node_count")) or 1.0) * zones
     return 0.0
 
 
 def _template_value(resource: Resource, name: str) -> object:
-    template = _attr(resource, "template")
+    template = attribute(resource, "template")
     if isinstance(template, list) and template and isinstance(template[0], dict):
         return template[0].get(name)
     return None

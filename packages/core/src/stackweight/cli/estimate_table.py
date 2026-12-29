@@ -9,7 +9,7 @@ from typing import Final
 from stackweight.cli.cluster_table import cluster_lines
 from stackweight.estimate.model import Estimate, LineItem, ResourceState
 
-__all__ = ["money", "not_priced_lines", "render_table", "summary_lines"]
+__all__ = ["money", "not_priced_lines", "render_table", "summary_lines", "worked_out_lines"]
 
 HEADERS: Final = ("RESOURCE", "COMPONENT", "CATEGORY", "QUANTITY", "MONTHLY USD")
 _RIGHT: Final = frozenset({3, 4})
@@ -70,13 +70,22 @@ def summary_lines(estimate: Estimate) -> list[str]:
     elif estimate.range_usd is not None:
         low, high = estimate.range_usd
         lines.append(f"Range: {money(low)} to {money(high)} USD per month")
+    if not nothing and (worked := estimate.worked_out) is not None:
+        lines.append(
+            f"  of which worked out: ${money(worked.usd)}, between ${money(worked.low_usd)} "
+            f"and ${money(worked.high_usd)}"
+        )
     if (display := estimate.display) is not None:
         low, high = display.range
         lines.append(
             f"In {display.code}: {display.total:.2f} ({low:.2f} to {high:.2f}), {display.note}"
         )
     counts = estimate.coverage.counts
-    parts = ", ".join(f"{counts.get(state, 0)} {word}" for state, word in _STATE_WORDS)
+    words = [f"{counts.get(state, 0)} {word}" for state, word in _STATE_WORDS]
+    if partly := estimate.coverage.partly_priced:
+        words.insert(2 if counts.get(ResourceState.PRICED_WITH_ASSUMPTIONS) else 1, "")
+        words[words.index("")] = f"{partly} of them only in part"
+    parts = ", ".join(words)
     lost = estimate.coverage.left_out
     if not estimate.resource_states and not lost:
         return [*lines, "Coverage: the stack has no resources"]
@@ -120,6 +129,24 @@ def not_priced_lines(estimate: Estimate) -> list[str]:
     return ["Not priced:", *lines] if lines else []
 
 
+def worked_out_lines(estimate: Estimate) -> list[str]:
+    """Return the usage figures nobody gave that the total rests on, one line for each reason."""
+    found: dict[tuple[str, str], tuple[Decimal, list[str]]] = {}
+    for item in estimate.line_items:
+        cost = item.worked_out
+        for figure in cost.figures if cost is not None else ():
+            usd, on = found.get((figure.key, figure.reason), (Decimal(0), []))
+            if item.address not in on:
+                on = [*on, item.address]
+            found[figure.key, figure.reason] = (usd + (item.monthly_usd or 0), on)
+    lines = [
+        f"  {key} of {on[0] if len(on) == 1 else f'{len(on)} resources'} (${money(usd)}): {reason}"
+        for (key, reason), (usd, on) in sorted(found.items())
+        if usd
+    ]
+    return ["Worked out, as nobody gave the figure:", *lines] if lines else []
+
+
 def render_table(estimate: Estimate, system: Sequence[str] = ()) -> str:
     """Render line items as aligned columns followed by totals, coverage and snapshots.
 
@@ -134,6 +161,7 @@ def render_table(estimate: Estimate, system: Sequence[str] = ()) -> str:
     lines.append("")
     lines.extend(summary_lines(estimate))
     lines.extend(system)
+    lines.extend(worked_out_lines(estimate))
     lines.extend(not_priced_lines(estimate))
     for cluster in estimate.clusters:
         lines.extend(["", *cluster_lines(cluster), ""])
