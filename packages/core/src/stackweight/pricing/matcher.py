@@ -191,8 +191,8 @@ def select_price(candidates: list[PricePoint], selector: PriceSelector) -> Price
     first (Google lists one price for Asia and another for Mumbai, and Mumbai pays its own), then
     standard rows before variants whose usage type names extended support, a regional NAT gateway
     or annotation requests, then prices that charge before ones that are $0 in every tier (a price
-    list files what is waived for some customers next to what everyone pays), then by the first tier's unit
-    price, then by SKU. The first wins and the rest are recorded as alternatives.
+    list files what is waived for some customers next to what everyone pays), then by the first
+    tier's unit price, then by SKU. The first wins and the rest are recorded as alternatives.
 
     Args:
         candidates: Prices from :meth:`PriceSource.find` for the resource's region.

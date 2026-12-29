@@ -484,11 +484,7 @@ def price_component(
         if quantity is None:
             return unpriced(UnpricedReason.INVALID_QUANTITY, f"quantity is {raw!r}")
         filters = render_filters(component.price.filters, request.activation)
-        filed_under = component.price.region
-        if filed_under is not None:
-            filed_under = render_value(filed_under, request.activation)
-            if isinstance(filed_under, str) and filed_under != component.price.region:
-                filed_under = region_code(request.provider, filed_under)
+        filed_under = _filed_under(component, request)
         never_free = component.without_allowance
         paid = never_free is not None and (
             cached_expression(never_free).evaluate(request.activation) is True
@@ -500,6 +496,8 @@ def price_component(
         return unpriced(UnpricedReason.EXPRESSION_FAILED, str(exc))
     if isinstance(filters, Unknown):
         return unpriced(UnpricedReason.UNKNOWN_INPUT, filters.reason_text(), quantity)
+    if isinstance(filed_under, Unknown):
+        return unpriced(UnpricedReason.REGION_UNKNOWN, filed_under.reason_text(), quantity)
     if isinstance(request.region, str) and (apart := _sold_apart(request.provider, request.region)):
         return unpriced(UnpricedReason.PRICE_NOT_FOUND, apart, quantity)
     region = filed_under or request.region
@@ -567,6 +565,17 @@ def price_component(
         scalable=scalable,
         no_allowance=paid,
     )
+
+
+def _filed_under(component: CostComponent, request: ComponentRequest) -> str | Unknown | None:
+    """Return the place the catalog files the price under; ``None`` is the resource's region."""
+    template = component.price.region
+    if template is None:
+        return None
+    place = render_value(template, request.activation)
+    if isinstance(place, Unknown) or place == template:
+        return place
+    return region_code(request.provider, place)
 
 
 def _sold_apart(provider: str, region: str) -> str | None:
