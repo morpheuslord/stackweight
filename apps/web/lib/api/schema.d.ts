@@ -2093,6 +2093,198 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{project_id}/security": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the state of the security map
+         * @description Return whether the map is on, whether a scanner is connected, and how the last scan went.
+         */
+        get: operations["state_api_v1_projects__project_id__security_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/security/scans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the scans of the cloud
+         * @description Return the 20 newest.
+         */
+        get: operations["scans_api_v1_projects__project_id__security_scans_get"];
+        put?: never;
+        /**
+         * Read the running cloud
+         * @description Ask for a scan and return at once. The scanner takes it within seconds.
+         *
+         *     The map keeps showing the reading before until this one is complete.
+         */
+        post: operations["start_api_v1_projects__project_id__security_scans_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/security/scans/{cloud_scan_id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel a scan of the cloud
+         * @description Stop a scan that waits or runs. One that is over stays as it is.
+         */
+        post: operations["cancel_api_v1_projects__project_id__security_scans__cloud_scan_id__cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/live-cloud": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Send a reading of the running cloud
+         * @description Keep a reading made with ``stackweight security``, in place of the one before.
+         *
+         *     For agent keys with the ``scan.submit`` scope.
+         */
+        put: operations["store_api_v1_projects__project_id__live_cloud_put"];
+        post?: never;
+        /**
+         * Delete the reading of the cloud
+         * @description Delete what was read of the running cloud, and cancel a scan of it.
+         */
+        delete: operations["forget_api_v1_projects__project_id__live_cloud_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/scans/{scan_id}/security": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the security map
+         * @description Return the running cloud over the code of a scan: what is open, what differs, what to do.
+         */
+        get: operations["security_api_v1_scans__scan_id__security_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/scanner/claim": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Take the next scan
+         * @description Hand the waiting scan of the key's project to the scanner. For ``security.scan`` keys.
+         */
+        post: operations["claim_api_v1_scanner_claim_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/scanner/scans/{cloud_scan_id}/progress": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Say how far a scan is
+         * @description Note the progress; the answer says whether to go on.
+         */
+        post: operations["progress_api_v1_scanner_scans__cloud_scan_id__progress_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/scanner/scans/{cloud_scan_id}/result": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Send what a scan read
+         * @description Keep the reading and end the scan. Sending it twice does no harm.
+         */
+        put: operations["result_api_v1_scanner_scans__cloud_scan_id__result_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/scanner/scans/{cloud_scan_id}/failed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Say that a scan failed
+         * @description End the scan with a reason. The reading before stays.
+         */
+        post: operations["failed_api_v1_scanner_scans__cloud_scan_id__failed_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{project_id}/definition-sets": {
         parameters: {
             query?: never;
@@ -2735,6 +2927,42 @@ export interface components {
             session?: components["schemas"]["SessionOut"] | null;
         };
         /**
+         * Accepted
+         * @description A problem that somebody looked at and leaves as it is.
+         *
+         *     It holds for the problem as it was then: with other words, which is what another port or another
+         *     resource makes of it, or when it is more pressing now, it is a problem again.
+         *
+         *     Attributes:
+         *         key: The problem's key.
+         *         title: Its title then.
+         *         action: What there was to do about it then.
+         *         reason: Why it may stay.
+         *         until: The last day on which it may; ``None`` for as long as nothing changes.
+         */
+        Accepted: {
+            /** Key */
+            key: string;
+            /** Title */
+            title: string;
+            action: components["schemas"]["Action"];
+            /** Reason */
+            reason: string;
+            /** Until */
+            until?: string | null;
+        };
+        /**
+         * AcceptedProblem
+         * @description A problem that is there and accepted, with why.
+         */
+        AcceptedProblem: {
+            problem: components["schemas"]["SecurityProblem"];
+            /** Reason */
+            reason: string;
+            /** Until */
+            until?: string | null;
+        };
+        /**
          * AccessMap
          * @description The access map of a stack: reach by address, private ways in, permissions and findings.
          */
@@ -2787,6 +3015,8 @@ export interface components {
         };
         /** @enum {string} */
         AccessService: "twingate" | "tailscale" | "cloudflare";
+        /** @enum {string} */
+        Action: "now" | "soon" | "look" | "fine";
         /**
          * ActionLatency
          * @description How long an action takes at one level of load.
@@ -2990,7 +3220,7 @@ export interface components {
          * @description What an agent key may do on its own project, chosen when the key is made.
          * @enum {string}
          */
-        AgentKeyScope: "scan.submit" | "results.read" | "scans.manage" | "history.write" | "project.settings";
+        AgentKeyScope: "scan.submit" | "results.read" | "scans.manage" | "history.write" | "project.settings" | "security.scan";
         /**
          * AgentProjectIn
          * @description A new project. ``org_id`` may be left out when there is only one organisation.
@@ -3957,6 +4187,38 @@ export interface components {
             frameworks: components["schemas"]["Framework"][];
         };
         /**
+         * ClaimIn
+         * @description What a scanner says when it asks for work.
+         */
+        ClaimIn: {
+            /** Accounts */
+            accounts?: string[];
+            /**
+             * New
+             * @default false
+             */
+            new: boolean;
+        };
+        /**
+         * ClaimOut
+         * @description A scan to do.
+         */
+        ClaimOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Clouds */
+            clouds: string[];
+            /** Regions */
+            regions: string[];
+            /** Clusters */
+            clusters: boolean;
+            /** Depth */
+            depth: string;
+        };
+        /**
          * ClassOption
          * @description One class compared with the current one.
          *
@@ -4072,6 +4334,97 @@ export interface components {
             adds_ms: number | null;
             /** Usd */
             usd: string | null;
+        };
+        /**
+         * CloudReadingOut
+         * @description The newest good reading, which the map shows.
+         */
+        CloudReadingOut: {
+            /**
+             * Read At
+             * Format: date-time
+             */
+            read_at: string;
+            /** Scan Id */
+            scan_id: string | null;
+        };
+        /**
+         * CloudScanOut
+         * @description One reading of the running cloud, from being asked for to its end.
+         */
+        CloudScanOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            status: components["schemas"]["CloudScanStatus"];
+            /** Scheduled */
+            scheduled: boolean;
+            /** Clouds */
+            clouds: string[];
+            /** Regions */
+            regions: string[];
+            /** Depth */
+            depth: string;
+            /** Attempt */
+            attempt: number;
+            /** Step */
+            step: string | null;
+            /** Done */
+            done: number | null;
+            /** Error */
+            error: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Started At */
+            started_at: string | null;
+            /** Finished At */
+            finished_at: string | null;
+        };
+        /**
+         * CloudScanStatus
+         * @description Where a reading of the running cloud is in its life.
+         * @enum {string}
+         */
+        CloudScanStatus: "waiting" | "running" | "done" | "failed" | "cancelled";
+        /**
+         * CloudSecurity
+         * @description The security map of the running cloud. It is off, and needs a scanner, unless set up.
+         *
+         *     Attributes:
+         *         enabled: Whether the project has a security map and its cloud may be read.
+         *         depth: ``map`` reads the account with cloudg alone. ``full`` also runs the scanners that
+         *             come with it, which takes much longer.
+         *         schedule: How often the cloud is read without anybody asking.
+         *         regions: The regions to read; those of the newest scan when empty.
+         *         accepted: Problems of the map that may stay as they are, with the reason.
+         */
+        CloudSecurity: {
+            /**
+             * Enabled
+             * @default false
+             */
+            enabled: boolean;
+            /**
+             * Depth
+             * @default map
+             * @enum {string}
+             */
+            depth: "map" | "full";
+            /**
+             * Schedule
+             * @default off
+             * @enum {string}
+             */
+            schedule: "off" | "daily" | "weekly";
+            /** Regions */
+            regions?: string[];
+            /** Accepted */
+            accepted?: components["schemas"]["Accepted"][];
         };
         /**
          * ClusterFit
@@ -5045,6 +5398,68 @@ export interface components {
             after_usd?: string | null;
         };
         /**
+         * Difference
+         * @description One way in which the running cloud differs from the code.
+         *
+         *     Attributes:
+         *         kind: ``exposed`` (the internet reaches it, and the code says that it cannot), ``opened``
+         *             (a firewall lets in something that the code does not), ``closed`` (the code lets in
+         *             something that the firewall does not), ``missing``, ``not_in_code`` or ``changed`` (a
+         *             setting has another value).
+         *         severity: How much it matters.
+         *         address: The resource of the code; ``None`` for something that is not in the code.
+         *         id: The running resource.
+         *         name: What people call the running resource.
+         *         message: What differs, in a sentence.
+         *         setting: The setting, for ``changed``.
+         *         in_code: Its value in the code.
+         *         running: Its value in the running cloud.
+         *         affects: Resources of the code behind a firewall that was opened.
+         *         ports: The ports that were opened or closed.
+         *         source: Who a rule lets in, as an address range or a name.
+         *         origin: Where the difference comes from, when a Terraform state tells: ``by_hand`` (the
+         *             cloud changed after the code was applied), ``not_applied`` (the code changed since), or
+         *             ``both``.
+         *         by: Who made the change, when a log says.
+         *         at: When they made it.
+         */
+        Difference: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "exposed" | "opened" | "closed" | "missing" | "not_in_code" | "changed";
+            severity: components["schemas"]["RiskSeverity"];
+            /** Address */
+            address?: string | null;
+            /** Id */
+            id?: string | null;
+            /** Name */
+            name?: string | null;
+            /** Message */
+            message: string;
+            /** Setting */
+            setting?: string | null;
+            /** In Code */
+            in_code?: string | null;
+            /** Running */
+            running?: string | null;
+            /**
+             * Affects
+             * @default []
+             */
+            affects: string[];
+            /** Ports */
+            ports?: string | null;
+            /** Source */
+            source?: string | null;
+            origin?: components["schemas"]["DriftOrigin"] | null;
+            /** By */
+            by?: string | null;
+            /** At */
+            at?: string | null;
+        };
+        /**
          * Dimension
          * @description Capacity dimensions that operations put demand on and benchmarks give capacity for.
          * @enum {string}
@@ -5156,6 +5571,8 @@ export interface components {
             /** Usd Per Month */
             usd_per_month?: string[][] | null;
         };
+        /** @enum {string} */
+        DriftOrigin: "by_hand" | "not_applied" | "both";
         /**
          * Edge
          * @description A directed edge between two resource addresses.
@@ -5497,6 +5914,14 @@ export interface components {
             evaluation: components["schemas"]["EvaluationOut"];
         };
         /**
+         * FailedIn
+         * @description Why a scan did not work.
+         */
+        FailedIn: {
+            /** Error */
+            error: string;
+        };
+        /**
          * FigureSource
          * @description Where a capacity figure comes from: a benchmark entry, or a limit someone wrote down.
          *
@@ -5781,6 +6206,42 @@ export interface components {
         };
         /** @enum {string} */
         Framework: "terraform" | "ansible" | "cloudformation" | "cdk" | "arm" | "bicep" | "kubernetes";
+        /**
+         * Gate
+         * @description One thing that has to be open for the internet to reach a resource.
+         *
+         *     Attributes:
+         *         name: What it is: its public ``address``, the ``route`` of its subnet, the ``network``
+         *             rules of its subnet, the ``firewall`` in front of it, what it ``listens`` on, or a
+         *             ``setting`` of a service that has no network of its own.
+         *         state: ``unknown`` when it was not read. That is never taken for closed.
+         *         ports: The ports that get through.
+         *         note: What was found, in words.
+         *         source: Who says so: the running cloud, cloudg's own judgement, or the code where the
+         *             running cloud does not say.
+         */
+        Gate: {
+            /**
+             * Name
+             * @enum {string}
+             */
+            name: "address" | "route" | "network" | "firewall" | "listens" | "setting";
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "open" | "closed" | "unknown";
+            /** Ports */
+            ports?: string | null;
+            /** Note */
+            note: string;
+            /**
+             * Source
+             * @default live
+             * @enum {string}
+             */
+            source: "live" | "cloudg" | "code";
+        };
         /**
          * GrantIn
          * @description One grant in the full list sent to ``PUT /grants``.
@@ -6596,6 +7057,39 @@ export interface components {
             worked_out?: components["schemas"]["WorkedOutCost"] | null;
         };
         /**
+         * LiveAccount
+         * @description An account, a subscription or a project that was read.
+         *
+         *     Attributes:
+         *         provider: ``aws``, ``azure`` or ``gcp``.
+         *         id: Its number or name; ``None`` when cloudg does not say.
+         *         regions: The regions that were read; empty when all of them were, or nobody says.
+         *         steps: The steps of the reading that worked, by their name in cloudg. ``None`` when the
+         *             file does not say, so nothing can be called missing.
+         *         failed: The steps that did not work, or only in part.
+         */
+        LiveAccount: {
+            /**
+             * Provider
+             * @enum {string}
+             */
+            provider: "aws" | "azure" | "gcp";
+            /** Id */
+            id?: string | null;
+            /**
+             * Regions
+             * @default []
+             */
+            regions: string[];
+            /** Steps */
+            steps?: string[] | null;
+            /**
+             * Failed
+             * @default []
+             */
+            failed: string[];
+        };
+        /**
          * LoadChangeOut
          * @description What differs between two load versions, and what that does to one scan.
          */
@@ -7160,6 +7654,70 @@ export interface components {
             error: string | null;
         };
         /**
+         * MapFinding
+         * @description A finding, with the resource of the code it is about.
+         *
+         *     Attributes:
+         *         verdict: Whether it holds against what was read: ``holds``, ``refuted``, ``unsettled``
+         *             when something was not read, or ``unchecked`` when it is about something else.
+         *         why: Why it was refuted or is not settled.
+         */
+        MapFinding: {
+            severity: components["schemas"]["RiskSeverity"];
+            /** Title */
+            title: string;
+            /** Advice */
+            advice?: string | null;
+            /** Tool */
+            tool: string;
+            /** Code */
+            code?: string | null;
+            /** Address */
+            address?: string | null;
+            /** Name */
+            name?: string | null;
+            /** @default unchecked */
+            verdict: components["schemas"]["Verdict"];
+            /** Why */
+            why?: string | null;
+        };
+        /**
+         * MapPath
+         * @description A way that an attacker could take, over the resources of the code.
+         *
+         *     Attributes:
+         *         verdict: Whether it holds against what was read, step by step. It is as sure as its
+         *             weakest step.
+         *         why: Why it was refuted or is not settled.
+         */
+        MapPath: {
+            /** Id */
+            id: string;
+            /** Score */
+            score: number;
+            severity: components["schemas"]["RiskSeverity"];
+            /** Target */
+            target: string;
+            /** Steps */
+            steps: components["schemas"]["MapStep"][];
+            /** @default unchecked */
+            verdict: components["schemas"]["Verdict"];
+            /** Why */
+            why?: string | null;
+        };
+        /**
+         * MapStep
+         * @description A step of an attacker's way, with the resource of the code it is at.
+         */
+        MapStep: {
+            /** Name */
+            name: string;
+            /** Address */
+            address?: string | null;
+            /** How */
+            how?: string | null;
+        };
+        /**
          * MeOut
          * @description The signed-in user, and whether a second factor has to be set up first.
          *
@@ -7321,6 +7879,38 @@ export interface components {
         };
         /** @enum {string} */
         NodeStatus: "added" | "removed" | "changed" | "follows" | "same";
+        /**
+         * NotInCode
+         * @description Something that runs beside the code's own resources and is not in it.
+         *
+         *     Attributes:
+         *         beside: The resources of the code it is connected to.
+         */
+        NotInCode: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Type */
+            type: string;
+            /** Region */
+            region: string;
+            /**
+             * Internet
+             * @default unknown
+             * @enum {string}
+             */
+            internet: "yes" | "no" | "unknown";
+            /** Ports */
+            ports?: string | null;
+            /** Because */
+            because?: string | null;
+            /**
+             * Beside
+             * @default []
+             */
+            beside: string[];
+        };
         /**
          * OidcConfigOut
          * @description Single sign-on as the sign-in page sees it.
@@ -7652,7 +8242,7 @@ export interface components {
          * @description Every permission the server checks.
          * @enum {string}
          */
-        Permission: "org.delete" | "org.owners.manage" | "org.settings.update" | "org.members.manage" | "org.teams.manage" | "org.audit.read" | "org.read" | "project.create" | "project.delete" | "project.settings.update" | "project.access.manage" | "project.read" | "agentkey.manage" | "scan.create" | "scan.delete" | "scan.read" | "scan.update" | "scenario.write" | "definitions.write" | "benchmarks.import" | "history.write" | "scan.submit" | "instance.pricing.refresh" | "instance.settings.update" | "instance.orgs.create" | "instance.users.manage";
+        Permission: "org.delete" | "org.owners.manage" | "org.settings.update" | "org.members.manage" | "org.teams.manage" | "org.audit.read" | "org.read" | "project.create" | "project.delete" | "project.settings.update" | "project.access.manage" | "project.read" | "agentkey.manage" | "scan.create" | "scan.delete" | "scan.read" | "scan.update" | "scenario.write" | "definitions.write" | "benchmarks.import" | "history.write" | "scan.submit" | "security.scan" | "instance.pricing.refresh" | "instance.settings.update" | "instance.orgs.create" | "instance.users.manage";
         Phase: [
             number,
             number,
@@ -8134,6 +8724,24 @@ export interface components {
         /** @enum {string} */
         ProfileKind: "steady" | "day" | "week" | "spike" | "ramp" | "launch" | "points";
         /**
+         * ProgressIn
+         * @description How far a scan is.
+         */
+        ProgressIn: {
+            /** Step */
+            step: string;
+            /** Done */
+            done?: number | null;
+        };
+        /**
+         * ProgressOut
+         * @description Whether to go on with it: not after it was cancelled.
+         */
+        ProgressOut: {
+            /** Go On */
+            go_on: boolean;
+        };
+        /**
          * ProjectBenchmarkOut
          * @description A benchmark entry as a project sees it.
          */
@@ -8230,6 +8838,7 @@ export interface components {
          *             stack's region.
          *         accept_agent_code: Accept the code files an agent sends with a scan, and keep them like
          *             kept uploads. Off by default: the agent then sends results only.
+         *         cloud_security: The security map of the running cloud, off by default.
          */
         ProjectSettings: {
             /**
@@ -8283,6 +8892,7 @@ export interface components {
              * @default false
              */
             accept_agent_code: boolean;
+            cloud_security?: components["schemas"]["CloudSecurity"];
         };
         /**
          * ProjectUpdateIn
@@ -8696,6 +9306,8 @@ export interface components {
              */
             secret: boolean;
         };
+        /** @enum {string} */
+        RiskSeverity: "critical" | "high" | "medium" | "low" | "info";
         /**
          * RoleIn
          * @description A new organisation role.
@@ -8945,6 +9557,97 @@ export interface components {
              * @default []
              */
             steady: string[];
+        };
+        /**
+         * Running
+         * @description What runs for one resource of the code.
+         *
+         *     Attributes:
+         *         address: The resource of the code.
+         *         state: ``running``; ``missing`` when cloudg looked where it should be and it is not there;
+         *             ``unsure`` when nothing says which running resource it is, or cloudg did not look.
+         *         why: Why it is unsure, in words.
+         *         id: The running resource.
+         *         name: What people call it.
+         *         found_by: How the two were matched: by the Terraform ``state``, by the CloudFormation
+         *             ``stack``, by ``name``, or by ``links`` to resources that were matched already.
+         *         internet: Whether the internet can reach it now, straight.
+         *         ports: The ports that are open to the internet, such as ``22, 443``.
+         *         because: Why the answer is what it is, in a sentence.
+         *         gates: What was looked at for the answer, in the order that traffic passes it.
+         *         through: The load balancers that the internet reaches it through, by their address in the
+         *             code or their name.
+         *         disputed: What another tool says that this answer contradicts.
+         *         code_level: The widest origin that the code lets in; ``None`` when the code does not say.
+         *         lets_in: What its firewalls let in now.
+         *         findings: How many findings it has of each severity.
+         *         differs: Whether it differs from the code.
+         *         on_path: Whether it is on a way that an attacker could take.
+         *         used: What the logs say about connections from the internet to it.
+         */
+        Running: {
+            /** Address */
+            address: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "running" | "missing" | "unsure";
+            /** Why */
+            why?: string | null;
+            /** Id */
+            id?: string | null;
+            /** Name */
+            name?: string | null;
+            /** Found By */
+            found_by?: ("state" | "stack" | "name" | "links") | null;
+            /**
+             * Internet
+             * @default unknown
+             * @enum {string}
+             */
+            internet: "yes" | "no" | "unknown";
+            /** Ports */
+            ports?: string | null;
+            /** Because */
+            because?: string | null;
+            /**
+             * Gates
+             * @default []
+             */
+            gates: components["schemas"]["Gate"][];
+            /**
+             * Through
+             * @default []
+             */
+            through: string[];
+            /** Disputed */
+            disputed?: string | null;
+            code_level?: components["schemas"]["ReachLevel"] | null;
+            /**
+             * Lets In
+             * @default []
+             */
+            lets_in: components["schemas"]["AccessOrigin"][];
+            /**
+             * Findings
+             * @default {}
+             */
+            findings: {
+                [key: string]: number;
+            };
+            /**
+             * Differs
+             * @default false
+             */
+            differs: boolean;
+            /**
+             * On Path
+             * @default false
+             */
+            on_path: boolean;
+            /** Used */
+            used?: string | null;
         };
         /** @enum {string} */
         SaturationMethod: "linear" | "bisection";
@@ -9523,6 +10226,258 @@ export interface components {
         SchemaVersion: "1.0" | "1.1";
         "Seconds-Input": number | string;
         "Seconds-Output": number;
+        /**
+         * SecurityCounts
+         * @description The map in numbers.
+         *
+         *     Attributes:
+         *         elsewhere: What runs in the same accounts with no connection to the code's resources.
+         *         refuted: Findings and ways of other tools that do not hold. They are not in ``findings``.
+         *         expected: What runs without being in the code, as it should: machines of a scaling group,
+         *             and what a cluster or the provider makes by itself.
+         *         problems: How many problems there are for each thing to do.
+         */
+        SecurityCounts: {
+            /**
+             * In Code
+             * @default 0
+             */
+            in_code: number;
+            /**
+             * Running
+             * @default 0
+             */
+            running: number;
+            /**
+             * Missing
+             * @default 0
+             */
+            missing: number;
+            /**
+             * Unsure
+             * @default 0
+             */
+            unsure: number;
+            /**
+             * Open
+             * @default 0
+             */
+            open: number;
+            /**
+             * Differences
+             * @default 0
+             */
+            differences: number;
+            /**
+             * Not In Code
+             * @default 0
+             */
+            not_in_code: number;
+            /**
+             * Elsewhere
+             * @default 0
+             */
+            elsewhere: number;
+            /**
+             * Refuted
+             * @default 0
+             */
+            refuted: number;
+            /**
+             * Expected
+             * @default 0
+             */
+            expected: number;
+            /**
+             * Findings
+             * @default {}
+             */
+            findings: {
+                [key: string]: number;
+            };
+            /**
+             * Problems
+             * @default {}
+             */
+            problems: {
+                [key: string]: number;
+            };
+        };
+        /**
+         * SecurityMap
+         * @description The running cloud over the map from the code.
+         *
+         *     ``problems`` has none that somebody accepted; those are in ``accepted``, and are not counted.
+         */
+        SecurityMap: {
+            /**
+             * Read At
+             * Format: date-time
+             */
+            read_at: string;
+            /** Tool */
+            tool: string;
+            /**
+             * Accounts
+             * @default []
+             */
+            accounts: components["schemas"]["LiveAccount"][];
+            /**
+             * @default {
+             *       "in_code": 0,
+             *       "running": 0,
+             *       "missing": 0,
+             *       "unsure": 0,
+             *       "open": 0,
+             *       "differences": 0,
+             *       "not_in_code": 0,
+             *       "elsewhere": 0,
+             *       "refuted": 0,
+             *       "expected": 0,
+             *       "findings": {},
+             *       "problems": {}
+             *     }
+             */
+            counts: components["schemas"]["SecurityCounts"];
+            /**
+             * Problems
+             * @default []
+             */
+            problems: components["schemas"]["SecurityProblem"][];
+            /**
+             * Accepted
+             * @default []
+             */
+            accepted: components["schemas"]["AcceptedProblem"][];
+            /**
+             * Resources
+             * @default []
+             */
+            resources: components["schemas"]["Running"][];
+            /**
+             * Differences
+             * @default []
+             */
+            differences: components["schemas"]["Difference"][];
+            /**
+             * Findings
+             * @default []
+             */
+            findings: components["schemas"]["MapFinding"][];
+            /**
+             * Paths
+             * @default []
+             */
+            paths: components["schemas"]["MapPath"][];
+            /**
+             * Paths Read
+             * @default false
+             */
+            paths_read: boolean;
+            /**
+             * Not In Code
+             * @default []
+             */
+            not_in_code: components["schemas"]["NotInCode"][];
+            /**
+             * Gaps
+             * @default []
+             */
+            gaps: string[];
+        };
+        /**
+         * SecurityProblem
+         * @description Everything that comes from one cause, as one thing to look at.
+         *
+         *     Attributes:
+         *         key: The same in every reading while the cause is there.
+         *         action: What to do about it: ``now``, ``soon``, ``look`` (at it, and decide) or ``fine``
+         *             (nothing gets through as it is).
+         *         title: What is wrong, in a sentence.
+         *         sure: Whether everything that decides was read.
+         *         missing: What was not read, when it is not sure.
+         *         why: Why it matters, or why it does not.
+         *         fix: What puts it right.
+         *         breaks: What of this stack stops working when that is done, unless it gets a rule of its own
+         *             first.
+         *         keeps: Who of this stack still gets in afterwards, when somebody uses it.
+         *         origin: Where it comes from, as for a difference.
+         *         resources: The resources of the code it is about.
+         *         names: What it is about that is not in the code.
+         *         differences: Its lines in the map's ``differences``, counted from 0.
+         *         findings: Its lines in ``findings``.
+         *         paths: Its lines in ``paths``.
+         */
+        SecurityProblem: {
+            /** Key */
+            key: string;
+            action: components["schemas"]["Action"];
+            /** Title */
+            title: string;
+            /**
+             * Sure
+             * @default true
+             */
+            sure: boolean;
+            /**
+             * Missing
+             * @default []
+             */
+            missing: string[];
+            /**
+             * Why
+             * @default []
+             */
+            why: string[];
+            /** Fix */
+            fix?: string | null;
+            /**
+             * Breaks
+             * @default []
+             */
+            breaks: string[];
+            /** Keeps */
+            keeps?: string | null;
+            origin?: components["schemas"]["DriftOrigin"] | null;
+            /**
+             * Resources
+             * @default []
+             */
+            resources: string[];
+            /**
+             * Names
+             * @default []
+             */
+            names: string[];
+            /**
+             * Differences
+             * @default []
+             */
+            differences: number[];
+            /**
+             * Findings
+             * @default []
+             */
+            findings: number[];
+            /**
+             * Paths
+             * @default []
+             */
+            paths: number[];
+        };
+        /**
+         * SecurityStateOut
+         * @description Where a project's security map stands.
+         */
+        SecurityStateOut: {
+            settings: components["schemas"]["CloudSecurity"];
+            /** Scanner Connected */
+            scanner_connected: boolean;
+            /** Scanner Seen At */
+            scanner_seen_at: string | null;
+            scan: components["schemas"]["CloudScanOut"] | null;
+            reading: components["schemas"]["CloudReadingOut"] | null;
+        };
         /**
          * SelectorDef
          * @description A target chosen by resource type and tag values.
@@ -10727,6 +11682,8 @@ export interface components {
             /** Scales */
             scales?: string | null;
         };
+        /** @enum {string} */
+        Verdict: "holds" | "refuted" | "unsettled" | "unchecked";
         /**
          * WaitingPods
          * @description Pods that find no node in the busiest hour, and why.
@@ -17886,6 +18843,711 @@ export interface operations {
                     "application/json": components["schemas"]["ExportOut"];
                     "text/csv": unknown;
                 };
+            };
+            /** @description Not signed in, or the credentials are not valid */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Signed in, but not allowed to do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The object does not exist or you cannot see it */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    state_api_v1_projects__project_id__security_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecurityStateOut"];
+                };
+            };
+            /** @description Not signed in, or the credentials are not valid */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Signed in, but not allowed to do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The object does not exist or you cannot see it */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    scans_api_v1_projects__project_id__security_scans_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CloudScanOut"][];
+                };
+            };
+            /** @description Not signed in, or the credentials are not valid */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Signed in, but not allowed to do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The object does not exist or you cannot see it */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    start_api_v1_projects__project_id__security_scans_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CloudScanOut"];
+                };
+            };
+            /** @description Not signed in, or the credentials are not valid */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Signed in, but not allowed to do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The object does not exist or you cannot see it */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Off, no scanner, nothing to read, or one runs already */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    cancel_api_v1_projects__project_id__security_scans__cloud_scan_id__cancel_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+                cloud_scan_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CloudScanOut"];
+                };
+            };
+            /** @description Not signed in, or the credentials are not valid */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Signed in, but not allowed to do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The object does not exist or you cannot see it */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    store_api_v1_projects__project_id__live_cloud_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        /** @description Gzip-compressed JSON, as `stackweight security --save` writes it. */
+        requestBody: {
+            content: {
+                "application/gzip": string;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CloudReadingOut"];
+                };
+            };
+            /** @description Not signed in, or the credentials are not valid */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Signed in, but not allowed to do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The object does not exist or you cannot see it */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The security map is off for this project */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The payload is too large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    forget_api_v1_projects__project_id__live_cloud_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not signed in, or the credentials are not valid */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Signed in, but not allowed to do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The object does not exist or you cannot see it */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    security_api_v1_scans__scan_id__security_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scan_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecurityMap"];
+                };
+            };
+            /** @description Not signed in, or the credentials are not valid */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Signed in, but not allowed to do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The object does not exist or you cannot see it */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The security map is off for this project */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    claim_api_v1_scanner_claim_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClaimIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClaimOut"];
+                };
+            };
+            /** @description There is nothing to do */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not signed in, or the credentials are not valid */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Signed in, but not allowed to do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    progress_api_v1_scanner_scans__cloud_scan_id__progress_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                cloud_scan_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProgressIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProgressOut"];
+                };
+            };
+            /** @description Not signed in, or the credentials are not valid */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Signed in, but not allowed to do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The object does not exist or you cannot see it */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    result_api_v1_scanner_scans__cloud_scan_id__result_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                cloud_scan_id: string;
+            };
+            cookie?: never;
+        };
+        /** @description Gzip-compressed JSON, as `stackweight security --save` writes it. */
+        requestBody: {
+            content: {
+                "application/gzip": string;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not signed in, or the credentials are not valid */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Signed in, but not allowed to do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The object does not exist or you cannot see it */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The scan was cancelled or given up */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The payload is too large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    failed_api_v1_scanner_scans__cloud_scan_id__failed_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                cloud_scan_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FailedIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Not signed in, or the credentials are not valid */
             401: {

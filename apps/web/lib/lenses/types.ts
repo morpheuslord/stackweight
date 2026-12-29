@@ -1,6 +1,7 @@
 import type { Evaluation, GraphView, ReachLevel } from "../api/types";
 
-export type LensId = "load" | "cost" | "bottlenecks" | "division" | "access";
+export type LensId = "load" | "cost" | "bottlenecks" | "division" | "access" | "security";
+/** The lenses every scan has, from the code alone. */
 export const LENS_ORDER: LensId[] = ["load", "cost", "bottlenecks", "division", "access"];
 export const LENS_LABEL: Record<LensId, string> = {
   load: "Load",
@@ -8,7 +9,12 @@ export const LENS_LABEL: Record<LensId, string> = {
   bottlenecks: "Bottlenecks",
   division: "Division",
   access: "Access",
+  security: "Security",
 };
+
+/** The lenses a scan has: Security only when the running cloud was read. */
+export const lensesFor = (view: Pick<GraphView, "security"> | undefined): LensId[] =>
+  view?.security ? [...LENS_ORDER, "security"] : LENS_ORDER;
 
 export type Band = "low" | "mid" | "high";
 
@@ -47,6 +53,8 @@ export interface NodeReach {
   word: string;
   /** Something about it is worth a look: the rule findings in one string. */
   finding?: string;
+  /** Something about it is open that should not be. */
+  urgent?: boolean;
 }
 
 export interface NodeStyle {

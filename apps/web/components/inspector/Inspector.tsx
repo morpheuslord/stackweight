@@ -20,6 +20,7 @@ import type { Play } from "@/components/scaling/usePlay";
 import { countOf, countText, partsOf, startOf } from "@/lib/scaling";
 import { resourceSummary } from "@/lib/summary";
 import { AccessPanel } from "./AccessPanel";
+import { SecurityPanel } from "./SecurityPanel";
 import { AttributeRow } from "./AttributeRow";
 import { ClassSuggestionCard } from "./ClassSuggestionCard";
 import { LineItems } from "./LineItems";
@@ -86,7 +87,7 @@ function SuggestionSlot({
   return <ClassSuggestionCard suggestion={query.data} canApply={canApply} onApply={onApply} />;
 }
 
-type Tab = "load" | "cost" | "access" | "attributes" | "why";
+type Tab = "load" | "cost" | "access" | "security" | "attributes" | "why";
 
 const Section = ({ title, children }: { title: string; children: ReactNode }) => (
   <section className="pt-4">
@@ -185,11 +186,13 @@ const ResourceInspector = forwardRef<HTMLHeadingElement, InspectorProps>(functio
     settled = true,
     onSelect,
     play = null,
+    lenses = ["load"],
   },
   headingRef,
 ) {
   const [dimension, setDimension] = useState<string | null>(null);
-  const [tab, setTab] = useState<Tab>("load");
+  const [picked, setTab] = useState<Tab>(lenses[0] === "security" ? "security" : "load");
+  const tab = picked === "security" && !view.security ? "load" : picked;
   const r = view.resources.find((x) => x.address === address);
   if (!r) {
     const ext = view.externals.find((x) => x.id === address);
@@ -245,6 +248,7 @@ const ResourceInspector = forwardRef<HTMLHeadingElement, InspectorProps>(functio
     { id: "load", label: "Load" },
     { id: "cost", label: "Cost" },
     { id: "access", label: "Access" },
+    ...(view.security ? [{ id: "security" as const, label: "Security" }] : []),
     { id: "attributes", label: "Attributes" },
     { id: "why", label: "Why" },
   ];
@@ -397,6 +401,9 @@ const ResourceInspector = forwardRef<HTMLHeadingElement, InspectorProps>(functio
         ) : null}
         {tab === "access" ? (
           <AccessPanel view={view} evaluation={evaluation} address={owner} onSelect={onSelect} />
+        ) : null}
+        {tab === "security" && view.security ? (
+          <SecurityPanel map={view.security} address={owner} />
         ) : null}
         {tab === "attributes" ? (
           <Section title="Settings, and where each value comes from">

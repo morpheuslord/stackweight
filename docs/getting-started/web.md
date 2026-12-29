@@ -47,6 +47,7 @@ If every price reads "Unknown", the server has no prices yet. An administrator s
 | [Scan workspace](#the-scan-workspace) | `/{org}/p/{project}/scans/{scan}` | The diagram, drivers, inspector, scenarios and charts of one scan. |
 | [Files of a scan](#managing-scans) | `/{org}/p/{project}/scans/{scan}/files` | Edit the code of an upload and save it as a new scan. |
 | [Agent](agent.md) | `/{org}/p/{project}/agent`, a button on the history | The commands for the terminal, the files for a build, agent keys, what is sent and the ways to sign in. |
+| [Security map](security-map.md) | `/{org}/p/{project}/security` | What really runs in your cloud, over the code. A tab once it is on. |
 | [Alerts](alerts.md) | `/{org}/p/{project}/alerts` | What to watch, who hears of it, and what was sent. |
 | [Benchmarks](#benchmarks) | `/{org}/p/{project}/benchmarks` | The capacity figures, and your own test results. |
 | [Coverage](#coverage) | `/{org}/p/{project}/coverage` | What the price rests on, what it leaves out, and fields to give your own figures. |
@@ -290,6 +291,15 @@ tab lists the rule behind each answer and what the resource's role may do, and w
 [Twingate, Tailscale or a Cloudflare tunnel](private-access.md), and **Whole
 stack** sums it up with the points worth a look. The same map is available as
 [`stackweight access`](../reference/cli.md#stackweight-access) and in the API.
+
+### What really runs
+
+![The Security lens: what is open in the running cloud, with the problems of a database on the right.](../assets/screenshots/workspace-security-light.png)
+
+The **Security** lens (key 6) is there once the [running cloud was read](security-map.md), which is optional. Every resource
+shows whether the internet reaches it now and on which port. A red frame is something open that should not be, an amber one is
+worth a look, and what nobody could tell is "not known", never closed. The **Security** tab of the inspector has what to do about
+the resource, and each thing between it and the internet with what it lets through.
 
 ### Services outside the stack
 
@@ -535,7 +545,7 @@ not exist: they get "not found".
 - **New key** makes a key for the [agent](agent.md) in CI: a name, how long it works (30, 90, 180 or
   365 days) and what it may do. **Send scans** is enough to push. **Read results** lets CI fail a build
   over a limit, **Manage scans** renames and deletes, **Change the history** starts, merges and tags
-  branches. The key is shown once, so copy it then. It works on this project only.
+  branches, and **Read the cloud** is for the [cloud scanner](../deploy/security-scan.md). The key is shown once, so copy it then. It works on this project only.
 - **Revoke** ends a key at once. The list shows when each one was last used.
 - People's terminals that may change the project are in the list too. **Stop its changes** takes that right
   away; the terminal goes on sending and reading scans.

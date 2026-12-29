@@ -3,8 +3,8 @@
 An optional step after a deployment. Every other command works from the code alone, without access
 to an account; this one shows what cloudg read from it.
 
-Exit codes: 0 on success, 1 when something cannot be read, written, or when ``--fail-on``
-finds something, 2 for a usage error.
+Exit codes: 0 on success, 1 when something cannot be read, sent or written, or when
+``--fail-on`` finds something, 2 for a usage error, 3 when the server refuses or is not there.
 """
 
 from __future__ import annotations
@@ -12,6 +12,7 @@ from __future__ import annotations
 import tempfile
 from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
+from datetime import datetime
 from enum import StrEnum
 from pathlib import Path
 from typing import Annotated, Final
@@ -28,7 +29,8 @@ from stackweight.cli.parse_cmd import (
     Workspace,
     parse_options,
 )
-from stackweight.cli.security_run import CLOUDG_INSTALL, run_cloudg, scope_of
+from stackweight.cli.repo_basics import answering
+from stackweight.cli.repo_common import connect, opened
 from stackweight.cli.security_table import render_security, summary_line
 from stackweight.cli.stack_inputs import (
     EXIT_ERROR,
@@ -41,15 +43,25 @@ from stackweight.cli.stack_inputs import (
 from stackweight.errors import StackweightError
 from stackweight.graph.build import build_graph
 from stackweight.models.parsed_stack import ParsedStack
+from stackweight.repo.remote import Remote
 from stackweight.security import (
     LiveCloud,
     SecurityMap,
+    count_logs,
     read_cloudg,
     read_state,
     security_map,
+    with_logs,
     with_state,
 )
+from stackweight.security.accepted import (
+    ACCEPTED_FILE,
+    accept,
+    read_accepted,
+    write_accepted,
+)
 from stackweight.security.model import ACTIONS
+from stackweight.security.running import CLOUDG_INSTALL, run_cloudg, scope_of
 
 __all__ = ["security_cmd"]
 
@@ -121,6 +133,20 @@ def security_cmd(
             dir_okay=False,
         ),
     ] = None,
+    logs: Annotated[
+        str | None,
+        typer.Option(
+            "--logs",
+            help="Also have GVA read flow logs, load balancer logs and CloudTrail of AWS: who "
+            "really got in, and who changed what. Only counts and the names of those who changed "
+            "something are kept.",
+            metavar="FOLDER|s3://...",
+        ),
+    ] = None,
+    logs_days: Annotated[
+        int,
+        typer.Option("--logs-days", help="With --logs: read this many days back.", min=1, max=30),
+    ] = 7,
     output_format: Annotated[
         OutputFormat, typer.Option("--format", help="Output format.")
     ] = OutputFormat.TABLE,
@@ -133,8 +159,43 @@ def security_cmd(
         typer.Option(
             "--save",
             help="Also write what the map needs of the running cloud to this file. It holds no "
-            "secrets.",
+            "secrets and is what --push sends.",
             dir_okay=False,
+        ),
+    ] = None,
+    push: Annotated[
+        bool,
+        typer.Option(
+            "--push",
+            help="Also send it to the project on the server, which keeps it in place of the one "
+            "before. The security map has to be on for the project.",
+        ),
+    ] = False,
+    accepted: Annotated[
+        Path | None,
+        typer.Option(
+            "--accepted",
+            help="The list of problems that may stay as they are. Without it: "
+            f"{ACCEPTED_FILE} next to the code, when that is there.",
+            dir_okay=False,
+        ),
+    ] = None,
+    accept_: Annotated[
+        str | None,
+        typer.Option(
+            "--accept",
+            help="Put the problem with this resource on that list, with --reason. It is a problem "
+            "again when it changes, or after --until.",
+            metavar="RESOURCE",
+        ),
+    ] = None,
+    reason: Annotated[
+        str | None, typer.Option("--reason", help="With --accept: why it may stay as it is.")
+    ] = None,
+    until: Annotated[
+        datetime | None,
+        typer.Option(
+            "--until", help="With --accept: the last day on which it may.", formats=["%Y-%m-%d"]
         ),
     ] = None,
     fail_on: Annotated[
@@ -183,9 +244,13 @@ def security_cmd(
         if value is not None
         for part in (name, value)
     ]
-    if not run and (account or regions is not None):
+    if not run and ((account and logs is None) or regions is not None):
         typer.echo("error: --regions and the accounts are for --run", err=True)
         raise typer.Exit(code=EXIT_USAGE)
+    if (accept_ is None) != (reason is None) or (accept_ is None and until is not None):
+        typer.echo("error: --accept needs --reason, and --until belongs to them", err=True)
+        raise typer.Exit(code=EXIT_USAGE)
+    remote = _server(path) if push else None  # before the long part, in case there is none
     options = parse_options(var_file, var, workspace, extra_var, cluster, env)
     flags_given = bool(var_file or var or extra_var or cluster or env) or workspace != "default"
     try:
@@ -194,7 +259,16 @@ def security_cmd(
         live = _live(stack, cloud, run=run, regions=regions, account=account)
         if state is not None:
             live = with_state(live, read_state(state))
-        found = security_map(graph, live)
+        if logs is not None:
+            signed_in = {"profile": profile} if profile is not None else {}
+            live = with_logs(live, count_logs(logs, logs_days, signed_in))
+        listed = accepted or (path if path.is_dir() else path.parent) / ACCEPTED_FILE
+        held = read_accepted(listed)
+        found = security_map(graph, live, held)
+        if accept_ is not None:
+            held = accept(found, accept_, reason or "", until.date() if until else None, held)
+            write_accepted(listed, held)
+            found = security_map(graph, live, held)
         if save is not None:
             save.write_text(live.model_dump_json(indent=2) + "\n", encoding="utf-8")
     except (StackweightError, InputFailure, OSError) as exc:
@@ -207,6 +281,10 @@ def security_cmd(
         else render_security(found, everything=everything)
     )
     write_output(text, out, summary_line(found))
+    if remote is not None:
+        with answering():
+            remote.set_live_cloud(live)
+        typer.echo(f"Sent to {remote.config.base_url}.", err=True)
     if fail_on is not FailOn.NEVER and _worst(found, fail_on):
         raise typer.Exit(code=EXIT_ERROR)
 
@@ -255,6 +333,12 @@ def _saved(path: Path) -> LiveCloud | None:
         where = ".".join(str(p) for p in exc.errors(include_url=False)[0]["loc"])
         msg = f"{path} is not what --save writes: {where} is wrong"
         raise InputFailure(msg) from None
+
+
+def _server(path: Path) -> Remote | None:
+    """Return the server of the project that the code belongs to, or say what is missing."""
+    with answering():
+        return connect(opened(path if path.is_dir() else path.parent).project)
 
 
 def _worst(found: SecurityMap, limit: FailOn) -> bool:

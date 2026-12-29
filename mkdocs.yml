@@ -81,6 +81,7 @@ nav:
       - Behind a reverse proxy: deploy/reverse-proxy.md
       - Email: deploy/email.md
       - AI explanations: deploy/ai-explanations.md
+      - Read your running cloud: deploy/security-scan.md
       - Backups and upgrades: deploy/backups-and-upgrades.md
   - Reference:
       - Command line: reference/cli.md
@@ -103,6 +104,7 @@ nav:
       - How close it comes: benchmarks/index.md
       - What is missing: benchmarks/missing.md
       - Every combination: benchmarks/matrices.md
+      - The security map: benchmarks/security-map.md
       - Compare with your own bill: benchmarks/take-part.md
       - Sources of the capacity figures: benchmarks/SOURCES.md
   - Concepts:

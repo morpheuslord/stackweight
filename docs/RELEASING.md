@@ -72,7 +72,7 @@ script's list and to the notices.
    vulnerabilities with their advisory or CVE id under `### Security`) and add a fresh
    `## [Unreleased]` heading above it. Four more places hold the version:
 
-   - the image tag in `deploy/komodo/compose.yaml` (twice) and `deploy/komodo/.env.example`;
+   - the image tag in `deploy/komodo/compose.yaml` (three times) and `deploy/komodo/.env.example`;
    - the OpenAPI document. Write it again, or the `contracts` job stops the release:
      `uv run stackweight-server openapi export --out apps/web/lib/api/openapi.json`;
    - the commands in `docs/verifying-releases.md` and `docs/index.md`;
@@ -116,8 +116,8 @@ The workflow runs these jobs, and each one waits for the jobs it depends on:
 | `contracts` | Generates the OpenAPI document and the `ParsedStack` JSON Schema from the tag and checks that both match the committed copies |
 | `prices` | Fetches every service the catalog prices from the public AWS and Azure price lists into verified snapshot files, and from GCP when the `GCP_PRICING_API_KEY` secret is set |
 | `sign` | Writes the Homebrew formula with the checksums of the macOS executables, and `SHA256SUMS` over every asset, signs each asset and the checksums with Sigstore (keyless), and creates a build provenance attestation |
-| `build-images` | Builds the server and web images for amd64 on an x86_64 runner and for arm64 on a native arm64 runner (no QEMU emulation), scans each build with Trivy (it fails on HIGH or CRITICAL findings that have a fix, and uploads the findings to code scanning), then pushes each build by digest with SBOM and provenance attestations |
-| `publish-images` | Joins the amd64 and arm64 builds into one image, tags it in `ghcr.io/morpheuslord/stackweight-server` and `ghcr.io/morpheuslord/stackweight-web` (with the version, plus `latest` for releases that are not pre-releases) and signs it with cosign keyless |
+| `build-images` | Builds the server, web and scanner images for amd64 on an x86_64 runner and for arm64 on a native arm64 runner (no QEMU emulation), scans each build with Trivy (it fails on HIGH or CRITICAL findings that have a fix, and uploads the findings to code scanning; the scanner image is cloudg's with three more scanners in it, so its findings are only printed), then pushes each build by digest with SBOM and provenance attestations |
+| `publish-images` | Joins the amd64 and arm64 builds into one image, tags it in `ghcr.io/morpheuslord/stackweight-server`, `ghcr.io/morpheuslord/stackweight-web` and `ghcr.io/morpheuslord/stackweight-scanner` (with the version, plus `latest` for releases that are not pre-releases) and signs it with cosign keyless |
 | `github-release` | Publishes a GitHub release with the changelog section as its notes and every signed asset attached. If you already made the release in the GitHub UI (which also creates the tag), it keeps your title and notes and adds the assets |
 | `pypi` | Publishes the wheel and sdist to PyPI with PEP 740 attestations, after you approve the `pypi` environment |
 

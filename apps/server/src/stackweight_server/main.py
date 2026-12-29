@@ -40,6 +40,7 @@ from stackweight_server.api.v1 import (
     projects,
     scans,
     scenarios,
+    security,
     teams,
 )
 from stackweight_server.auth.crypto import SecretBox
@@ -181,6 +182,7 @@ def create_app(
     app.include_router(load_versions.router, prefix=API_PREFIX)
     app.include_router(alerts.router, prefix=API_PREFIX)
     app.include_router(scenarios.router, prefix=API_PREFIX)
+    app.include_router(security.router, prefix=API_PREFIX)
     app.include_router(definitions.router, prefix=API_PREFIX)
     app.include_router(benchmarks.router, prefix=API_PREFIX)
     app.include_router(catalog.router, prefix=API_PREFIX)

@@ -13,7 +13,7 @@ from stackweight.graph.build import build_graph
 from stackweight.parsers.base import ParseOptions
 from stackweight.parsers.registry import parse_stack
 from stackweight.security import SecurityMap, State, read_cloudg, read_state, security_map
-from stackweight.security.model import LiveApplied, LiveRule, Problem
+from stackweight.security.model import LiveApplied, LiveRule, SecurityProblem
 from stackweight.security.state import with_state
 
 ACCOUNT = "123456789012"
@@ -39,7 +39,7 @@ resource "aws_instance" "web" {
 """
 
 
-def one(found: SecurityMap, start: str) -> Problem:
+def one(found: SecurityMap, start: str) -> SecurityProblem:
     [match] = [p for p in found.problems if p.key.startswith(start)]
     return match
 

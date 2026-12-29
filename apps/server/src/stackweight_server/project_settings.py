@@ -11,6 +11,7 @@ from pydantic import AfterValidator, BaseModel, ConfigDict, Field
 from stackweight.load.drivers import MAX_MONTH
 from stackweight.pricing.edge import check_viewers
 from stackweight.providers import ProviderName
+from stackweight.security.model import Accepted
 from stackweight.units import HOURS_PER_MONTH
 
 Cloud = Literal["aws", "azure", "gcp"]
@@ -21,7 +22,9 @@ Credit = Annotated[Decimal, Field(ge=0, le=10_000_000)]
 Region = Annotated[str, Field(pattern=r"^[a-z][a-z0-9-]{1,39}$")]
 """A provider region name as the provider writes it: ``ap-south-1``, ``asia-south1``."""
 
-NOT_PRICED: Final = frozenset({"retain_uploads", "accept_agent_code", "display_currency"})
+NOT_PRICED: Final = frozenset(
+    {"retain_uploads", "accept_agent_code", "display_currency", "cloud_security"}
+)
 """Settings that change no estimate; any other has the newest scans worked out again."""
 
 #: Currencies a project can show figures in. Prices are in US dollars and the server has no
@@ -55,6 +58,27 @@ class Commitment(BaseModel):
     used_percent: Annotated[Decimal, Field(gt=0, le=100)] = Decimal(100)
 
 
+class CloudSecurity(BaseModel):
+    """The security map of the running cloud. It is off, and needs a scanner, unless set up.
+
+    Attributes:
+        enabled: Whether the project has a security map and its cloud may be read.
+        depth: ``map`` reads the account with cloudg alone. ``full`` also runs the scanners that
+            come with it, which takes much longer.
+        schedule: How often the cloud is read without anybody asking.
+        regions: The regions to read; those of the newest scan when empty.
+        accepted: Problems of the map that may stay as they are, with the reason.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    enabled: bool = False
+    depth: Literal["map", "full"] = "map"
+    schedule: Literal["off", "daily", "weekly"] = "off"
+    regions: list[Region] = Field(default_factory=list, max_length=50)
+    accepted: list[Accepted] = Field(default_factory=list, max_length=200)
+
+
 class ProjectSettings(BaseModel):
     """Settings one project controls.
 
@@ -81,6 +105,7 @@ class ProjectSettings(BaseModel):
             stack's region.
         accept_agent_code: Accept the code files an agent sends with a scan, and keep them like
             kept uploads. Off by default: the agent then sends results only.
+        cloud_security: The security map of the running cloud, off by default.
     """
 
     model_config = ConfigDict(extra="forbid")
@@ -99,6 +124,7 @@ class ProjectSettings(BaseModel):
         dict[str, Annotated[float, Field(ge=0, le=1)]] | None, AfterValidator(check_viewers)
     ] = None
     accept_agent_code: bool = False
+    cloud_security: CloudSecurity = Field(default_factory=CloudSecurity)
 
     @classmethod
     def of(cls, raw: dict[str, Any] | None) -> ProjectSettings:

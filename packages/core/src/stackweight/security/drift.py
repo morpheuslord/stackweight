@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Iterable, Iterator, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Final
 
 from stackweight.access.model import Reach
@@ -11,21 +11,22 @@ from stackweight.access.reader import GraphReader, blocks, strings
 from stackweight.models.resource import Resource
 from stackweight.models.values import Source
 from stackweight.security.code_rules import CodeRules, code_rules, covers, rule_text, rules_in
+from stackweight.security.evidence import Evidence
 from stackweight.security.kinds import kinds
 from stackweight.security.match import Matches
 from stackweight.security.model import (
     Difference,
+    DriftOrigin,
     LiveApplied,
     LiveCloud,
     LiveResource,
     LiveRule,
     NotInCode,
-    Origin,
+    RiskSeverity,
     Running,
-    Severity,
 )
 
-__all__ = ["ANYONE", "HOLDS_DATA", "Sides", "differences", "older_state", "spoken"]
+__all__ = ["ANYONE", "HOLDS_DATA", "Sides", "differences", "left_alone", "older_state", "spoken"]
 
 ANYONE: Final = frozenset({"0.0.0.0/0", "::/0"})
 _INSIDE: Final = frozenset({"network", "closed", "addresses", "cloudflare", "cloudfront"})
@@ -41,7 +42,7 @@ HOLDS_DATA: Final = frozenset(
 )
 """What holds data."""
 
-_MATTERS: Final[Mapping[tuple[str, bool], Severity]] = {
+_MATTERS: Final[Mapping[tuple[str, bool], RiskSeverity]] = {
     ("storage_encrypted", False): "high",
     ("publicly_accessible", True): "high",
     ("public_blob_access", True): "medium",
@@ -57,6 +58,11 @@ class Sides:
     live: LiveCloud
     matches: Matches
     reach: Mapping[str, Reach]
+    logs: Evidence = field(init=False)
+
+    def __post_init__(self) -> None:
+        """Weigh the logs that came with the running cloud."""
+        self.logs = Evidence(self.live)
 
 
 def spoken(value: object) -> str:
@@ -85,7 +91,7 @@ def differences(
         *_settings(sides),
         *_policies(sides),
     ]
-    found = [_told(d) for d in found]
+    found = [_told(d) for d in found if not _left_alone(sides.reader, d)]
     order = {s: i for i, s in enumerate(("critical", "high", "medium", "low", "info"))}
     kinds_ = ("exposed", "opened", "not_in_code", "missing", "changed", "closed")
     return sorted(
@@ -98,6 +104,31 @@ def differences(
         ),
     )
 
+
+def _left_alone(reader: GraphReader, found: Difference) -> bool:
+    """Whether the code says that Terraform is to leave this as it runs (``ignore_changes``).
+
+    A rule that lets in anyone is told all the same: it is no less open for that.
+    """
+    if found.address is None or found.kind not in ("opened", "closed", "changed"):
+        return False
+    if found.source in ANYONE and found.kind == "opened":
+        return False
+    names = reader.known(reader.graph.resources[found.address], "ignore_changes")
+    if not isinstance(names, list):
+        return False
+    if found.kind == "changed":
+        return found.setting != "policy" and not {"all", found.setting}.isdisjoint(names)
+    return not _RULES.isdisjoint(names)
+
+
+def left_alone(sides: Sides) -> int:
+    """Return how many differences are not told because the code says so."""
+    return sum(_left_alone(sides.reader, d) for d in (*_rules(sides), *_settings(sides)))
+
+
+_RULES: Final = frozenset({"all", "ingress", "security_rule", "allow", "source_ranges"})
+"""The arguments that hold the rules of a firewall."""
 
 _BY_HAND: Final = {
     "opened": "It was added by hand.",
@@ -238,7 +269,7 @@ def _closed(
         )
 
 
-def _who_opened(rule: LiveRule, applied: LiveApplied | None) -> Origin | None:
+def _who_opened(rule: LiveRule, applied: LiveApplied | None) -> DriftOrigin | None:
     """Return who a running rule comes from that is not in the code.
 
     One that was applied was taken out of the code since. One that Terraform only came across, on
@@ -251,7 +282,7 @@ def _who_opened(rule: LiveRule, applied: LiveApplied | None) -> Origin | None:
     return None if any(covers(r, rule) for r in applied.inline) else "by_hand"
 
 
-def _who_closed(rule: LiveRule, applied: LiveApplied | None) -> Origin | None:
+def _who_closed(rule: LiveRule, applied: LiveApplied | None) -> DriftOrigin | None:
     if applied is None:
         return None
     known = any(covers(r, rule) for r in (*applied.rules, *applied.inline))
@@ -269,7 +300,7 @@ def _short(rule: LiveRule) -> str:
 def _missing(sides: Sides, running: Iterable[Running]) -> Iterator[Difference]:
     for item in running:
         if item.state == "missing":
-            origin: Origin | None = None
+            origin: DriftOrigin | None = None
             if sides.live.applied is not None:
                 origin = "by_hand" if item.address in sides.live.applied else "not_applied"
             names = _name(sides.reader, item.address)
@@ -319,7 +350,7 @@ def _settings(sides: Sides) -> Iterator[Difference]:
             wanted, found = _wanted(sides.reader, resource, name), live.settings.get(there)
             if wanted is None or found is None or _agree(name, wanted, found):
                 continue
-            severity: Severity = "low"
+            severity: RiskSeverity = "low"
             if isinstance(found, bool):
                 severity = _MATTERS.get((there, found), "low")
             yield Difference(
@@ -358,7 +389,7 @@ def older_state(sides: Sides) -> int:
 
 def _who_set(
     name: str, wanted: object, found: object, applied: LiveApplied | None
-) -> Origin | None:
+) -> DriftOrigin | None:
     """Return who changed a setting, from what it was when the code was applied last."""
     before = applied.settings.get(name) if applied is not None else None
     if before is None:
@@ -420,7 +451,7 @@ def _policies(sides: Sides) -> Iterator[Difference]:
             )
 
 
-def _who_attached(name: str, applied: LiveApplied | None) -> Origin | None:
+def _who_attached(name: str, applied: LiveApplied | None) -> DriftOrigin | None:
     if applied is None or name in applied.seen:
         return None
     return "not_applied" if name in applied.policies else "by_hand"

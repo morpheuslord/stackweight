@@ -35,6 +35,8 @@ KEYRING_SERVICE = "stackweight"
 """Keyring service name; the keyring user name is the server URL."""
 
 _KEY_PATTERN = re.compile(r"swk_[A-Za-z0-9]+_[A-Za-z0-9]+")
+_NEXT_DOOR = re.compile(r"[a-z][a-z0-9_-]*")
+"""The name of a container on the same network. An address or a name on the internet has a dot."""
 _MAX_KEY_FILE_BYTES = 4096
 _LOOPBACK_NAMES = frozenset({"localhost"})
 
@@ -70,6 +72,9 @@ class AgentConfig(BaseModel):
     project_id: str
     ca_bundle: Path | None = None
     allow_http: bool = False
+    inside: bool = False
+    """Whether the server is a container next to this one, reached by its name and not from
+    outside. Only :mod:`stackweight.cli.scanner_cmd` sets it, and only for such a name."""
 
     @field_validator("project_id")
     @classmethod
@@ -103,7 +108,7 @@ def check_url(config: AgentConfig) -> None:
     if url.query or url.fragment:
         msg = "the server URL must not contain a query string or fragment"
         raise AgentConfigError(msg)
-    if url.scheme == "https":
+    if url.scheme == "https" or (config.inside and _NEXT_DOOR.fullmatch(url.host or "")):
         return
     if not config.allow_http:
         msg = "the server URL must use https; use --allow-http only for a server on localhost"

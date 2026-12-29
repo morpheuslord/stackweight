@@ -9641,6 +9641,904 @@
         }
       }
     },
+    "/api/v1/projects/{project_id}/security": {
+      "get": {
+        "tags": [
+          "security map"
+        ],
+        "summary": "Get the state of the security map",
+        "description": "Return whether the map is on, whether a scanner is connected, and how the last scan went.",
+        "operationId": "state_api_v1_projects__project_id__security_get",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Project Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SecurityStateOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request is not valid",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the credentials are not valid",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in, but not allowed to do this",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The object does not exist or you cannot see it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/projects/{project_id}/security/scans": {
+      "get": {
+        "tags": [
+          "security map"
+        ],
+        "summary": "List the scans of the cloud",
+        "description": "Return the 20 newest.",
+        "operationId": "scans_api_v1_projects__project_id__security_scans_get",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Project Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CloudScanOut"
+                  },
+                  "title": "Response Scans Api V1 Projects  Project Id  Security Scans Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request is not valid",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the credentials are not valid",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in, but not allowed to do this",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The object does not exist or you cannot see it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "security map"
+        ],
+        "summary": "Read the running cloud",
+        "description": "Ask for a scan and return at once. The scanner takes it within seconds.\n\nThe map keeps showing the reading before until this one is complete.",
+        "operationId": "start_api_v1_projects__project_id__security_scans_post",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Project Id"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CloudScanOut"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Off, no scanner, nothing to read, or one runs already",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request is not valid",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the credentials are not valid",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in, but not allowed to do this",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The object does not exist or you cannot see it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/projects/{project_id}/security/scans/{cloud_scan_id}/cancel": {
+      "post": {
+        "tags": [
+          "security map"
+        ],
+        "summary": "Cancel a scan of the cloud",
+        "description": "Stop a scan that waits or runs. One that is over stays as it is.",
+        "operationId": "cancel_api_v1_projects__project_id__security_scans__cloud_scan_id__cancel_post",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Project Id"
+            }
+          },
+          {
+            "name": "cloud_scan_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Cloud Scan Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CloudScanOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request is not valid",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the credentials are not valid",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in, but not allowed to do this",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The object does not exist or you cannot see it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/projects/{project_id}/live-cloud": {
+      "put": {
+        "tags": [
+          "security map"
+        ],
+        "summary": "Send a reading of the running cloud",
+        "description": "Keep a reading made with ``stackweight security``, in place of the one before.\n\nFor agent keys with the ``scan.submit`` scope.",
+        "operationId": "store_api_v1_projects__project_id__live_cloud_put",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Project Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CloudReadingOut"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The security map is off for this project",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The payload is too large",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request is not valid",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the credentials are not valid",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in, but not allowed to do this",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The object does not exist or you cannot see it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "description": "Gzip-compressed JSON, as `stackweight security --save` writes it.",
+          "content": {
+            "application/gzip": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "security map"
+        ],
+        "summary": "Delete the reading of the cloud",
+        "description": "Delete what was read of the running cloud, and cancel a scan of it.",
+        "operationId": "forget_api_v1_projects__project_id__live_cloud_delete",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Project Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "The request is not valid",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the credentials are not valid",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in, but not allowed to do this",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The object does not exist or you cannot see it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/scans/{scan_id}/security": {
+      "get": {
+        "tags": [
+          "security map"
+        ],
+        "summary": "Get the security map",
+        "description": "Return the running cloud over the code of a scan: what is open, what differs, what to do.",
+        "operationId": "security_api_v1_scans__scan_id__security_get",
+        "parameters": [
+          {
+            "name": "scan_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Scan Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SecurityMap"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The security map is off for this project",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request is not valid",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the credentials are not valid",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in, but not allowed to do this",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The object does not exist or you cannot see it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/scanner/claim": {
+      "post": {
+        "tags": [
+          "security map"
+        ],
+        "summary": "Take the next scan",
+        "description": "Hand the waiting scan of the key's project to the scanner. For ``security.scan`` keys.",
+        "operationId": "claim_api_v1_scanner_claim_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClaimIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClaimOut"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "There is nothing to do"
+          },
+          "422": {
+            "description": "The request is not valid",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the credentials are not valid",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in, but not allowed to do this",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/scanner/scans/{cloud_scan_id}/progress": {
+      "post": {
+        "tags": [
+          "security map"
+        ],
+        "summary": "Say how far a scan is",
+        "description": "Note the progress; the answer says whether to go on.",
+        "operationId": "progress_api_v1_scanner_scans__cloud_scan_id__progress_post",
+        "parameters": [
+          {
+            "name": "cloud_scan_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Cloud Scan Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProgressIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProgressOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request is not valid",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the credentials are not valid",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in, but not allowed to do this",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The object does not exist or you cannot see it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/scanner/scans/{cloud_scan_id}/result": {
+      "put": {
+        "tags": [
+          "security map"
+        ],
+        "summary": "Send what a scan read",
+        "description": "Keep the reading and end the scan. Sending it twice does no harm.",
+        "operationId": "result_api_v1_scanner_scans__cloud_scan_id__result_put",
+        "parameters": [
+          {
+            "name": "cloud_scan_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Cloud Scan Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "409": {
+            "description": "The scan was cancelled or given up",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The payload is too large",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request is not valid",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the credentials are not valid",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in, but not allowed to do this",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The object does not exist or you cannot see it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "description": "Gzip-compressed JSON, as `stackweight security --save` writes it.",
+          "content": {
+            "application/gzip": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/scanner/scans/{cloud_scan_id}/failed": {
+      "post": {
+        "tags": [
+          "security map"
+        ],
+        "summary": "Say that a scan failed",
+        "description": "End the scan with a reason. The reading before stays.",
+        "operationId": "failed_api_v1_scanner_scans__cloud_scan_id__failed_post",
+        "parameters": [
+          {
+            "name": "cloud_scan_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Cloud Scan Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FailedIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "The request is not valid",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the credentials are not valid",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in, but not allowed to do this",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The object does not exist or you cannot see it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/projects/{project_id}/definition-sets": {
       "get": {
         "tags": [
@@ -12418,6 +13316,82 @@
         "title": "AcceptOut",
         "description": "The organisation joined, and the new session when an account was created."
       },
+      "Accepted": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "maxLength": 512,
+            "title": "Key"
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 4000,
+            "title": "Title"
+          },
+          "action": {
+            "$ref": "#/components/schemas/Action"
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 3,
+            "title": "Reason"
+          },
+          "until": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Until"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "key",
+          "title",
+          "action",
+          "reason"
+        ],
+        "title": "Accepted",
+        "description": "A problem that somebody looked at and leaves as it is.\n\nIt holds for the problem as it was then: with other words, which is what another port or another\nresource makes of it, or when it is more pressing now, it is a problem again.\n\nAttributes:\n    key: The problem's key.\n    title: Its title then.\n    action: What there was to do about it then.\n    reason: Why it may stay.\n    until: The last day on which it may; ``None`` for as long as nothing changes."
+      },
+      "AcceptedProblem": {
+        "properties": {
+          "problem": {
+            "$ref": "#/components/schemas/SecurityProblem"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason"
+          },
+          "until": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Until"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "problem",
+          "reason"
+        ],
+        "title": "AcceptedProblem",
+        "description": "A problem that is there and accepted, with why."
+      },
       "AccessMap": {
         "properties": {
           "reach": {
@@ -12505,6 +13479,15 @@
           "twingate",
           "tailscale",
           "cloudflare"
+        ]
+      },
+      "Action": {
+        "type": "string",
+        "enum": [
+          "now",
+          "soon",
+          "look",
+          "fine"
         ]
       },
       "ActionLatency": {
@@ -12827,7 +13810,7 @@
               "$ref": "#/components/schemas/AgentKeyScope"
             },
             "type": "array",
-            "maxItems": 5,
+            "maxItems": 6,
             "minItems": 1,
             "title": "Scopes"
           }
@@ -12948,7 +13931,8 @@
           "results.read",
           "scans.manage",
           "history.write",
-          "project.settings"
+          "project.settings",
+          "security.scan"
         ],
         "title": "AgentKeyScope",
         "description": "What an agent key may do on its own project, chosen when the key is made."
@@ -15490,6 +16474,70 @@
         "title": "ChangeSide",
         "description": "One of the two versions."
       },
+      "ClaimIn": {
+        "properties": {
+          "accounts": {
+            "items": {
+              "type": "string",
+              "maxLength": 300,
+              "minLength": 1
+            },
+            "type": "array",
+            "maxItems": 100,
+            "title": "Accounts"
+          },
+          "new": {
+            "type": "boolean",
+            "title": "New",
+            "default": false
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "ClaimIn",
+        "description": "What a scanner says when it asks for work."
+      },
+      "ClaimOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "clouds": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Clouds"
+          },
+          "regions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Regions"
+          },
+          "clusters": {
+            "type": "boolean",
+            "title": "Clusters"
+          },
+          "depth": {
+            "type": "string",
+            "title": "Depth"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "clouds",
+          "regions",
+          "clusters",
+          "depth"
+        ],
+        "title": "ClaimOut",
+        "description": "A scan to do."
+      },
       "ClassOption": {
         "properties": {
           "instance_class": {
@@ -15807,6 +16855,213 @@
         ],
         "title": "CloudCrossing",
         "description": "Data that goes from one cloud to another."
+      },
+      "CloudReadingOut": {
+        "properties": {
+          "read_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Read At"
+          },
+          "scan_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scan Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "read_at",
+          "scan_id"
+        ],
+        "title": "CloudReadingOut",
+        "description": "The newest good reading, which the map shows."
+      },
+      "CloudScanOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "status": {
+            "$ref": "#/components/schemas/CloudScanStatus"
+          },
+          "scheduled": {
+            "type": "boolean",
+            "title": "Scheduled"
+          },
+          "clouds": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Clouds"
+          },
+          "regions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Regions"
+          },
+          "depth": {
+            "type": "string",
+            "title": "Depth"
+          },
+          "attempt": {
+            "type": "integer",
+            "title": "Attempt"
+          },
+          "step": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Step"
+          },
+          "done": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Done"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "status",
+          "scheduled",
+          "clouds",
+          "regions",
+          "depth",
+          "attempt",
+          "step",
+          "done",
+          "error",
+          "created_at",
+          "started_at",
+          "finished_at"
+        ],
+        "title": "CloudScanOut",
+        "description": "One reading of the running cloud, from being asked for to its end."
+      },
+      "CloudScanStatus": {
+        "type": "string",
+        "enum": [
+          "waiting",
+          "running",
+          "done",
+          "failed",
+          "cancelled"
+        ],
+        "title": "CloudScanStatus",
+        "description": "Where a reading of the running cloud is in its life."
+      },
+      "CloudSecurity": {
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled",
+            "default": false
+          },
+          "depth": {
+            "type": "string",
+            "enum": [
+              "map",
+              "full"
+            ],
+            "title": "Depth",
+            "default": "map"
+          },
+          "schedule": {
+            "type": "string",
+            "enum": [
+              "off",
+              "daily",
+              "weekly"
+            ],
+            "title": "Schedule",
+            "default": "off"
+          },
+          "regions": {
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9-]{1,39}$"
+            },
+            "type": "array",
+            "maxItems": 50,
+            "title": "Regions"
+          },
+          "accepted": {
+            "items": {
+              "$ref": "#/components/schemas/Accepted"
+            },
+            "type": "array",
+            "maxItems": 200,
+            "title": "Accepted"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "CloudSecurity",
+        "description": "The security map of the running cloud. It is off, and needs a scanner, unless set up.\n\nAttributes:\n    enabled: Whether the project has a security map and its cloud may be read.\n    depth: ``map`` reads the account with cloudg alone. ``full`` also runs the scanners that\n        come with it, which takes much longer.\n    schedule: How often the cloud is read without anybody asking.\n    regions: The regions to read; those of the newest scan when empty.\n    accepted: Problems of the map that may stay as they are, with the reason."
       },
       "ClusterFit": {
         "properties": {
@@ -17906,6 +19161,167 @@
         "title": "DiagramNode",
         "description": "A resource of either side on the diagram, with what happened to it."
       },
+      "Difference": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "exposed",
+              "opened",
+              "closed",
+              "missing",
+              "not_in_code",
+              "changed"
+            ],
+            "title": "Kind"
+          },
+          "severity": {
+            "$ref": "#/components/schemas/RiskSeverity"
+          },
+          "address": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Address"
+          },
+          "id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          },
+          "setting": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Setting"
+          },
+          "in_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "In Code"
+          },
+          "running": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Running"
+          },
+          "affects": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Affects",
+            "default": []
+          },
+          "ports": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ports"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source"
+          },
+          "origin": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DriftOrigin"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "By"
+          },
+          "at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "At"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "kind",
+          "severity",
+          "message"
+        ],
+        "title": "Difference",
+        "description": "One way in which the running cloud differs from the code.\n\nAttributes:\n    kind: ``exposed`` (the internet reaches it, and the code says that it cannot), ``opened``\n        (a firewall lets in something that the code does not), ``closed`` (the code lets in\n        something that the firewall does not), ``missing``, ``not_in_code`` or ``changed`` (a\n        setting has another value).\n    severity: How much it matters.\n    address: The resource of the code; ``None`` for something that is not in the code.\n    id: The running resource.\n    name: What people call the running resource.\n    message: What differs, in a sentence.\n    setting: The setting, for ``changed``.\n    in_code: Its value in the code.\n    running: Its value in the running cloud.\n    affects: Resources of the code behind a firewall that was opened.\n    ports: The ports that were opened or closed.\n    source: Who a rule lets in, as an address range or a name.\n    origin: Where the difference comes from, when a Terraform state tells: ``by_hand`` (the\n        cloud changed after the code was applied), ``not_applied`` (the code changed since), or\n        ``both``.\n    by: Who made the change, when a log says.\n    at: When they made it."
+      },
       "Dimension": {
         "type": "string",
         "enum": [
@@ -18123,6 +19539,14 @@
         ],
         "title": "DivisionMatrix",
         "description": "Operations per second (and cost) per action and resource.\n\nAttributes:\n    actions: Row labels, sorted.\n    resources: Column labels, sorted.\n    ops_per_s: ``ops_per_s[i][j]``: operations per second action ``i`` causes on\n        resource ``j``, at average load.\n    usd_per_month: The same shape in monthly cost, each resource's cost divided by the\n        actions' shares of its operations; None until the estimate is known."
+      },
+      "DriftOrigin": {
+        "type": "string",
+        "enum": [
+          "by_hand",
+          "not_applied",
+          "both"
+        ]
       },
       "Edge": {
         "properties": {
@@ -18844,6 +20268,23 @@
         "title": "ExportOut",
         "description": "A scenario with its evaluation, for download."
       },
+      "FailedIn": {
+        "properties": {
+          "error": {
+            "type": "string",
+            "maxLength": 4000,
+            "minLength": 1,
+            "title": "Error"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "error"
+        ],
+        "title": "FailedIn",
+        "description": "Why a scan did not work."
+      },
       "FigureSource": {
         "properties": {
           "title": {
@@ -19531,6 +20972,65 @@
           "bicep",
           "kubernetes"
         ]
+      },
+      "Gate": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "enum": [
+              "address",
+              "route",
+              "network",
+              "firewall",
+              "listens",
+              "setting"
+            ],
+            "title": "Name"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "open",
+              "closed",
+              "unknown"
+            ],
+            "title": "State"
+          },
+          "ports": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ports"
+          },
+          "note": {
+            "type": "string",
+            "title": "Note"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "live",
+              "cloudg",
+              "code"
+            ],
+            "title": "Source",
+            "default": "live"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "state",
+          "note"
+        ],
+        "title": "Gate",
+        "description": "One thing that has to be open for the internet to reach a resource.\n\nAttributes:\n    name: What it is: its public ``address``, the ``route`` of its subnet, the ``network``\n        rules of its subnet, the ``firewall`` in front of it, what it ``listens`` on, or a\n        ``setting`` of a service that has no network of its own.\n    state: ``unknown`` when it was not read. That is never taken for closed.\n    ports: The ports that get through.\n    note: What was found, in words.\n    source: Who says so: the running cloud, cloudg's own judgement, or the code where the\n        running cloud does not say."
       },
       "GrantIn": {
         "properties": {
@@ -21159,6 +22659,71 @@
         "title": "LineItem",
         "description": "One priced (or unpriced) part of the estimate.\n\nAttributes:\n    address: The resource address, or ``adjustment.<provider>`` for adjustments that\n        belong to no one resource.\n    component_id: The cost component id; ``adjustment:<kind>`` for adjustments.\n    category: ``fixed``, ``usage`` or ``hidden``.\n    quantity: The monthly quantity in ``unit``; ``None`` when it is not known.\n    unit: The quantity's unit.\n    unit_price_usd: The price per unit; for a tiered price, the average over the\n        quantity. ``None`` when unpriced.\n    monthly_usd: The monthly cost; negative for savings; ``None`` when unpriced.\n    priced: Whether the item has a cost.\n    reason: Why it is unpriced, starting with an :class:`UnpricedReason` value.\n    price_skus: The SKUs of the price used.\n    alternatives: Other SKUs that matched and were not chosen.\n    snapshot_id: The price snapshot the price came from.\n    input_sources: Where each input the item read came from, by input name (attribute\n        name, ``usage.<key>``, ``region``, ``zone``).\n    rule_id: The hidden-cost rule that produced the item.\n    flow: The data flow a flow-scope hidden rule priced.\n    label: A plain-language name for an adjustment line, such as ``AWS free allowance:\n        CloudFront 1 TB data out``.\n    tier_pool: Set when the item's cost comes from tiers run on the summed quantity of\n        several items (see :class:`TierPool`).\n    worked_out: Set when the item rests on usage figures nobody gave, which were worked\n        out from the stack: its lowest and highest cost and the reasons."
       },
+      "LiveAccount": {
+        "properties": {
+          "provider": {
+            "type": "string",
+            "enum": [
+              "aws",
+              "azure",
+              "gcp"
+            ],
+            "title": "Provider"
+          },
+          "id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 512
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id"
+          },
+          "regions": {
+            "items": {
+              "type": "string",
+              "maxLength": 512
+            },
+            "type": "array",
+            "title": "Regions",
+            "default": []
+          },
+          "steps": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string",
+                  "maxLength": 512
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Steps"
+          },
+          "failed": {
+            "items": {
+              "type": "string",
+              "maxLength": 512
+            },
+            "type": "array",
+            "title": "Failed",
+            "default": []
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "provider"
+        ],
+        "title": "LiveAccount",
+        "description": "An account, a subscription or a project that was read.\n\nAttributes:\n    provider: ``aws``, ``azure`` or ``gcp``.\n    id: Its number or name; ``None`` when cloudg does not say.\n    regions: The regions that were read; empty when all of them were, or nobody says.\n    steps: The steps of the reading that worked, by their name in cloudg. ``None`` when the\n        file does not say, so nothing can be called missing.\n    failed: The steps that did not work, or only in part."
+      },
       "LoadChangeOut": {
         "properties": {
           "before": {
@@ -22600,6 +24165,178 @@
         "title": "MailTestOut",
         "description": "The outcome of a test message."
       },
+      "MapFinding": {
+        "properties": {
+          "severity": {
+            "$ref": "#/components/schemas/RiskSeverity"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "advice": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Advice"
+          },
+          "tool": {
+            "type": "string",
+            "title": "Tool"
+          },
+          "code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code"
+          },
+          "address": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Address"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "verdict": {
+            "$ref": "#/components/schemas/Verdict",
+            "default": "unchecked"
+          },
+          "why": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Why"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "severity",
+          "title",
+          "tool"
+        ],
+        "title": "MapFinding",
+        "description": "A finding, with the resource of the code it is about.\n\nAttributes:\n    verdict: Whether it holds against what was read: ``holds``, ``refuted``, ``unsettled``\n        when something was not read, or ``unchecked`` when it is about something else.\n    why: Why it was refuted or is not settled."
+      },
+      "MapPath": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "score": {
+            "type": "number",
+            "title": "Score"
+          },
+          "severity": {
+            "$ref": "#/components/schemas/RiskSeverity"
+          },
+          "target": {
+            "type": "string",
+            "title": "Target"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/MapStep"
+            },
+            "type": "array",
+            "title": "Steps"
+          },
+          "verdict": {
+            "$ref": "#/components/schemas/Verdict",
+            "default": "unchecked"
+          },
+          "why": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Why"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "score",
+          "severity",
+          "target",
+          "steps"
+        ],
+        "title": "MapPath",
+        "description": "A way that an attacker could take, over the resources of the code.\n\nAttributes:\n    verdict: Whether it holds against what was read, step by step. It is as sure as its\n        weakest step.\n    why: Why it was refuted or is not settled."
+      },
+      "MapStep": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "address": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Address"
+          },
+          "how": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "How"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "MapStep",
+        "description": "A step of an attacker's way, with the resource of the code it is at."
+      },
       "MeOut": {
         "properties": {
           "id": {
@@ -22948,6 +24685,76 @@
           "follows",
           "same"
         ]
+      },
+      "NotInCode": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "type": {
+            "type": "string",
+            "title": "Type"
+          },
+          "region": {
+            "type": "string",
+            "title": "Region"
+          },
+          "internet": {
+            "type": "string",
+            "enum": [
+              "yes",
+              "no",
+              "unknown"
+            ],
+            "title": "Internet",
+            "default": "unknown"
+          },
+          "ports": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ports"
+          },
+          "because": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Because"
+          },
+          "beside": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Beside",
+            "default": []
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "type",
+          "region"
+        ],
+        "title": "NotInCode",
+        "description": "Something that runs beside the code's own resources and is not in it.\n\nAttributes:\n    beside: The resources of the code it is connected to."
       },
       "OidcConfigOut": {
         "properties": {
@@ -23658,6 +25465,7 @@
           "benchmarks.import",
           "history.write",
           "scan.submit",
+          "security.scan",
           "instance.pricing.refresh",
           "instance.settings.update",
           "instance.orgs.create",
@@ -24642,6 +26450,50 @@
           "points"
         ]
       },
+      "ProgressIn": {
+        "properties": {
+          "step": {
+            "type": "string",
+            "maxLength": 300,
+            "minLength": 1,
+            "title": "Step"
+          },
+          "done": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 100.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Done"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "step"
+        ],
+        "title": "ProgressIn",
+        "description": "How far a scan is."
+      },
+      "ProgressOut": {
+        "properties": {
+          "go_on": {
+            "type": "boolean",
+            "title": "Go On"
+          }
+        },
+        "type": "object",
+        "required": [
+          "go_on"
+        ],
+        "title": "ProgressOut",
+        "description": "Whether to go on with it: not after it was cancelled."
+      },
       "ProjectBenchmarkOut": {
         "properties": {
           "scope": {
@@ -24895,12 +26747,15 @@
             "type": "boolean",
             "title": "Accept Agent Code",
             "default": false
+          },
+          "cloud_security": {
+            "$ref": "#/components/schemas/CloudSecurity"
           }
         },
         "additionalProperties": false,
         "type": "object",
         "title": "ProjectSettings",
-        "description": "Settings one project controls.\n\nAttributes:\n    retain_uploads: Keep uploaded archives after parsing (deleted by default).\n    discounts: Discount percentage per provider, shown as an adjustment in estimates.\n    commitments: Commitment coverage, shown as an adjustment in estimates.\n    credits: Dollars of credit each provider's bill gets in a month, such as the credit of\n        a new account, shown as an adjustment that pays what is left after the discounts.\n    month_hours: Hours the stack runs in a month: 730, the average month, unless set.\n    default_definition_set_id: Definition set used for new scenarios.\n    default_regions: Per provider, the region priced for a resource whose region the\n        stack does not say. The value is marked as a default in every source badge.\n    display_currency: Currency the project's figures are shown in.\n    apply_free_allowances: Subtract the providers' always-free monthly allowances\n        (CloudFront's first 1 TB, the first 100 GB of internet egress and so on) once per\n        account, as negative line items. Turn off when the cloud account already uses\n        them for something else.\n    estimate_month: Which month of the stack's life scenarios price when they do not\n        say: stored data is the starting figure plus the growth up to the middle\n        of that month.\n    viewers: Where the project's users are, as a share per edge geography adding up to\n        1, for scenarios and definitions that do not say; ``None`` means near the\n        stack's region.\n    accept_agent_code: Accept the code files an agent sends with a scan, and keep them like\n        kept uploads. Off by default: the agent then sends results only."
+        "description": "Settings one project controls.\n\nAttributes:\n    retain_uploads: Keep uploaded archives after parsing (deleted by default).\n    discounts: Discount percentage per provider, shown as an adjustment in estimates.\n    commitments: Commitment coverage, shown as an adjustment in estimates.\n    credits: Dollars of credit each provider's bill gets in a month, such as the credit of\n        a new account, shown as an adjustment that pays what is left after the discounts.\n    month_hours: Hours the stack runs in a month: 730, the average month, unless set.\n    default_definition_set_id: Definition set used for new scenarios.\n    default_regions: Per provider, the region priced for a resource whose region the\n        stack does not say. The value is marked as a default in every source badge.\n    display_currency: Currency the project's figures are shown in.\n    apply_free_allowances: Subtract the providers' always-free monthly allowances\n        (CloudFront's first 1 TB, the first 100 GB of internet egress and so on) once per\n        account, as negative line items. Turn off when the cloud account already uses\n        them for something else.\n    estimate_month: Which month of the stack's life scenarios price when they do not\n        say: stored data is the starting figure plus the growth up to the middle\n        of that month.\n    viewers: Where the project's users are, as a share per edge geography adding up to\n        1, for scenarios and definitions that do not say; ``None`` means near the\n        stack's region.\n    accept_agent_code: Accept the code files an agent sends with a scan, and keep them like\n        kept uploads. Off by default: the agent then sends results only.\n    cloud_security: The security map of the running cloud, off by default."
       },
       "ProjectUpdateIn": {
         "properties": {
@@ -25947,6 +27802,16 @@
         "title": "ReviewedUnknown",
         "description": "An unknown value, with what it matters to.\n\nAttributes:\n    read_by: ``price`` when a cost model reads it, ``capacity`` when only a limit or a count\n        depends on it, ``None`` when no figure does.\n    readers: The resources with a price or a limit that depends on it.\n    secret: Whether it is a secret or names one. It is never asked for."
       },
+      "RiskSeverity": {
+        "type": "string",
+        "enum": [
+          "critical",
+          "high",
+          "medium",
+          "low",
+          "info"
+        ]
+      },
       "RoleIn": {
         "properties": {
           "role": {
@@ -26336,6 +28201,190 @@
         ],
         "title": "RoutingResult",
         "description": "Where every operation went.\n\nAttributes:\n    demand: Demand per ``(address, dimension)``.\n    op_rates: Average rate per ``(address, operation)`` and action, for operations the\n        resource handles as a target (not as a ``via``); byte operations in bytes per\n        second, ``*_ms`` operations in milliseconds per second.\n    flows: Data flows for the estimate engine, in bytes per average month.\n    call_bytes: Bytes per second at average load that counted calls (``db_write``,\n        ``cache_read`` ...) move at each resource that handles them, per\n        ``(address, op)``, from each relation's ``bytes_each`` or the default size; the\n        estimate reads a database's written bytes as its changed data for backups.\n    call_ms: Milliseconds of work per second at average load that ``function_invocation``\n        and ``api_request`` calls take at each resource that handles them, per\n        ``(address, op)``: each action's rate times its ``latency_ms``, rounded up to\n        whole milliseconds per call as serverless platforms bill them.\n    busy_ms: Each action's part of ``call_ms``.\n    request_units: Request units per second at average load per ``(address, op)`` for\n        ``db_read`` and ``db_write``, counted the way DynamoDB counts them from each\n        relation's item size (``bytes_each`` or the default) and ``consistency``.\n    unserved: Demand nobody serves.\n    edges: ``data_flow`` edges between resources; ``attribute`` names the operation.\n    hops: The amount each relation moves from one end to the next, by operation and\n        action, including where it enters from and leaves to ``internet``; the diagram's\n        load flow draws these.\n    flow_bytes: Bytes per second at average load each action moves, per ``(source,\n        target)`` of the data flows; what a flow costs is divided among actions by it.\n    diagnostics: Warnings found while routing.\n    peak_factor: The peak factor used.\n    steady: Actions that are no busier at the peak."
+      },
+      "Running": {
+        "properties": {
+          "address": {
+            "type": "string",
+            "title": "Address"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "running",
+              "missing",
+              "unsure"
+            ],
+            "title": "State"
+          },
+          "why": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Why"
+          },
+          "id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "found_by": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "state",
+                  "stack",
+                  "name",
+                  "links"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Found By"
+          },
+          "internet": {
+            "type": "string",
+            "enum": [
+              "yes",
+              "no",
+              "unknown"
+            ],
+            "title": "Internet",
+            "default": "unknown"
+          },
+          "ports": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ports"
+          },
+          "because": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Because"
+          },
+          "gates": {
+            "items": {
+              "$ref": "#/components/schemas/Gate"
+            },
+            "type": "array",
+            "title": "Gates",
+            "default": []
+          },
+          "through": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Through",
+            "default": []
+          },
+          "disputed": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Disputed"
+          },
+          "code_level": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReachLevel"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "lets_in": {
+            "items": {
+              "$ref": "#/components/schemas/AccessOrigin"
+            },
+            "type": "array",
+            "title": "Lets In",
+            "default": []
+          },
+          "findings": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "propertyNames": {
+              "$ref": "#/components/schemas/RiskSeverity"
+            },
+            "type": "object",
+            "title": "Findings",
+            "default": {}
+          },
+          "differs": {
+            "type": "boolean",
+            "title": "Differs",
+            "default": false
+          },
+          "on_path": {
+            "type": "boolean",
+            "title": "On Path",
+            "default": false
+          },
+          "used": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Used"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "address",
+          "state"
+        ],
+        "title": "Running",
+        "description": "What runs for one resource of the code.\n\nAttributes:\n    address: The resource of the code.\n    state: ``running``; ``missing`` when cloudg looked where it should be and it is not there;\n        ``unsure`` when nothing says which running resource it is, or cloudg did not look.\n    why: Why it is unsure, in words.\n    id: The running resource.\n    name: What people call it.\n    found_by: How the two were matched: by the Terraform ``state``, by the CloudFormation\n        ``stack``, by ``name``, or by ``links`` to resources that were matched already.\n    internet: Whether the internet can reach it now, straight.\n    ports: The ports that are open to the internet, such as ``22, 443``.\n    because: Why the answer is what it is, in a sentence.\n    gates: What was looked at for the answer, in the order that traffic passes it.\n    through: The load balancers that the internet reaches it through, by their address in the\n        code or their name.\n    disputed: What another tool says that this answer contradicts.\n    code_level: The widest origin that the code lets in; ``None`` when the code does not say.\n    lets_in: What its firewalls let in now.\n    findings: How many findings it has of each severity.\n    differs: Whether it differs from the code.\n    on_path: Whether it is on a way that an attacker could take.\n    used: What the logs say about connections from the internet to it."
       },
       "SaturationMethod": {
         "type": "string",
@@ -27724,6 +29773,379 @@
       },
       "Seconds-Output": {
         "type": "number"
+      },
+      "SecurityCounts": {
+        "properties": {
+          "in_code": {
+            "type": "integer",
+            "title": "In Code",
+            "default": 0
+          },
+          "running": {
+            "type": "integer",
+            "title": "Running",
+            "default": 0
+          },
+          "missing": {
+            "type": "integer",
+            "title": "Missing",
+            "default": 0
+          },
+          "unsure": {
+            "type": "integer",
+            "title": "Unsure",
+            "default": 0
+          },
+          "open": {
+            "type": "integer",
+            "title": "Open",
+            "default": 0
+          },
+          "differences": {
+            "type": "integer",
+            "title": "Differences",
+            "default": 0
+          },
+          "not_in_code": {
+            "type": "integer",
+            "title": "Not In Code",
+            "default": 0
+          },
+          "elsewhere": {
+            "type": "integer",
+            "title": "Elsewhere",
+            "default": 0
+          },
+          "refuted": {
+            "type": "integer",
+            "title": "Refuted",
+            "default": 0
+          },
+          "expected": {
+            "type": "integer",
+            "title": "Expected",
+            "default": 0
+          },
+          "findings": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "propertyNames": {
+              "$ref": "#/components/schemas/RiskSeverity"
+            },
+            "type": "object",
+            "title": "Findings",
+            "default": {}
+          },
+          "problems": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "propertyNames": {
+              "$ref": "#/components/schemas/Action"
+            },
+            "type": "object",
+            "title": "Problems",
+            "default": {}
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "SecurityCounts",
+        "description": "The map in numbers.\n\nAttributes:\n    elsewhere: What runs in the same accounts with no connection to the code's resources.\n    refuted: Findings and ways of other tools that do not hold. They are not in ``findings``.\n    expected: What runs without being in the code, as it should: machines of a scaling group,\n        and what a cluster or the provider makes by itself.\n    problems: How many problems there are for each thing to do."
+      },
+      "SecurityMap": {
+        "properties": {
+          "read_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Read At"
+          },
+          "tool": {
+            "type": "string",
+            "title": "Tool"
+          },
+          "accounts": {
+            "items": {
+              "$ref": "#/components/schemas/LiveAccount"
+            },
+            "type": "array",
+            "title": "Accounts",
+            "default": []
+          },
+          "counts": {
+            "$ref": "#/components/schemas/SecurityCounts",
+            "default": {
+              "in_code": 0,
+              "running": 0,
+              "missing": 0,
+              "unsure": 0,
+              "open": 0,
+              "differences": 0,
+              "not_in_code": 0,
+              "elsewhere": 0,
+              "refuted": 0,
+              "expected": 0,
+              "findings": {},
+              "problems": {}
+            }
+          },
+          "problems": {
+            "items": {
+              "$ref": "#/components/schemas/SecurityProblem"
+            },
+            "type": "array",
+            "title": "Problems",
+            "default": []
+          },
+          "accepted": {
+            "items": {
+              "$ref": "#/components/schemas/AcceptedProblem"
+            },
+            "type": "array",
+            "title": "Accepted",
+            "default": []
+          },
+          "resources": {
+            "items": {
+              "$ref": "#/components/schemas/Running"
+            },
+            "type": "array",
+            "title": "Resources",
+            "default": []
+          },
+          "differences": {
+            "items": {
+              "$ref": "#/components/schemas/Difference"
+            },
+            "type": "array",
+            "title": "Differences",
+            "default": []
+          },
+          "findings": {
+            "items": {
+              "$ref": "#/components/schemas/MapFinding"
+            },
+            "type": "array",
+            "title": "Findings",
+            "default": []
+          },
+          "paths": {
+            "items": {
+              "$ref": "#/components/schemas/MapPath"
+            },
+            "type": "array",
+            "title": "Paths",
+            "default": []
+          },
+          "paths_read": {
+            "type": "boolean",
+            "title": "Paths Read",
+            "default": false
+          },
+          "not_in_code": {
+            "items": {
+              "$ref": "#/components/schemas/NotInCode"
+            },
+            "type": "array",
+            "title": "Not In Code",
+            "default": []
+          },
+          "gaps": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Gaps",
+            "default": []
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "read_at",
+          "tool"
+        ],
+        "title": "SecurityMap",
+        "description": "The running cloud over the map from the code.\n\n``problems`` has none that somebody accepted; those are in ``accepted``, and are not counted."
+      },
+      "SecurityProblem": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "action": {
+            "$ref": "#/components/schemas/Action"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "sure": {
+            "type": "boolean",
+            "title": "Sure",
+            "default": true
+          },
+          "missing": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Missing",
+            "default": []
+          },
+          "why": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Why",
+            "default": []
+          },
+          "fix": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fix"
+          },
+          "breaks": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Breaks",
+            "default": []
+          },
+          "keeps": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Keeps"
+          },
+          "origin": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DriftOrigin"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "resources": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Resources",
+            "default": []
+          },
+          "names": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Names",
+            "default": []
+          },
+          "differences": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Differences",
+            "default": []
+          },
+          "findings": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Findings",
+            "default": []
+          },
+          "paths": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Paths",
+            "default": []
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "key",
+          "action",
+          "title"
+        ],
+        "title": "SecurityProblem",
+        "description": "Everything that comes from one cause, as one thing to look at.\n\nAttributes:\n    key: The same in every reading while the cause is there.\n    action: What to do about it: ``now``, ``soon``, ``look`` (at it, and decide) or ``fine``\n        (nothing gets through as it is).\n    title: What is wrong, in a sentence.\n    sure: Whether everything that decides was read.\n    missing: What was not read, when it is not sure.\n    why: Why it matters, or why it does not.\n    fix: What puts it right.\n    breaks: What of this stack stops working when that is done, unless it gets a rule of its own\n        first.\n    keeps: Who of this stack still gets in afterwards, when somebody uses it.\n    origin: Where it comes from, as for a difference.\n    resources: The resources of the code it is about.\n    names: What it is about that is not in the code.\n    differences: Its lines in the map's ``differences``, counted from 0.\n    findings: Its lines in ``findings``.\n    paths: Its lines in ``paths``."
+      },
+      "SecurityStateOut": {
+        "properties": {
+          "settings": {
+            "$ref": "#/components/schemas/CloudSecurity"
+          },
+          "scanner_connected": {
+            "type": "boolean",
+            "title": "Scanner Connected"
+          },
+          "scanner_seen_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scanner Seen At"
+          },
+          "scan": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CloudScanOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reading": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CloudReadingOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "settings",
+          "scanner_connected",
+          "scanner_seen_at",
+          "scan",
+          "reading"
+        ],
+        "title": "SecurityStateOut",
+        "description": "Where a project's security map stands."
       },
       "SelectorDef": {
         "properties": {
@@ -30405,6 +32827,15 @@
         ],
         "title": "ValueSet",
         "description": "A setting of the system's size that an environment's values change.\n\nAttributes:\n    address: The resource, or what a value file adds.\n    attribute: The setting, such as ``max_size``; ``count`` for the number of instances and\n        ``None`` for a resource that is only there with these values.\n    value: What the values make it.\n    now: What it is as the stack was read; ``None`` when that is not known.\n    scales: The resource whose number of instances it is about, when that is another one."
+      },
+      "Verdict": {
+        "type": "string",
+        "enum": [
+          "holds",
+          "refuted",
+          "unsettled",
+          "unchecked"
+        ]
       },
       "WaitingPods": {
         "properties": {

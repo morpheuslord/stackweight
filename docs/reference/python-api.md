@@ -534,4 +534,3 @@ only, and what two deployments declare once.
 the difference exactly. They can have more digits than Python's default decimal context keeps, so add
 them under `decimal.localcontext(prec=400)`. `flow(evaluation, action, scale=1.0)` returns a
 [`Flow`](comparison.md#request-flow) and raises `ValueError` when there is no load or no such action.
-

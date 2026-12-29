@@ -24,6 +24,7 @@ from stackweight.models.parsed_stack import ParsedStack
 from stackweight.repo.errors import EXIT_SERVER, BadProject, RepoError
 from stackweight.repo.pricing import Side
 from stackweight.repo.project import Project
+from stackweight.security.model import LiveCloud
 
 __all__ = [
     "Offline",
@@ -383,6 +384,10 @@ class Remote(AgentClient):  # pylint: disable=too-many-public-methods  # one per
             params={"change": "true"} if change else None,
         )
         return self._read(RemotePreview, response)
+
+    def set_live_cloud(self, live: LiveCloud) -> None:
+        """Send the running cloud for the security map, in place of the one sent before."""
+        self._send("PUT", self._in_project("live-cloud"), packed=live.packed())
 
     def new_branch(self, name: str, start: str) -> RemoteBranch:
         """Start a branch from a scan."""

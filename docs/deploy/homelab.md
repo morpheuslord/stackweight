@@ -38,6 +38,7 @@ The images are the signed ones published for each release
 | `postgres` | `postgres:19-alpine` | Database. |
 | `redis` | `redis:8-alpine` | Sessions, rate limits and the job queue. |
 | `caddy` | `caddy:2-alpine` | Optional HTTPS front door, in the `tls` profile. |
+| `security-scanner` | `stackweight-scanner` | Optional, in the `security-scan` profile: [reads your running cloud](security-scan.md) for the security map. |
 
 Data is kept in named volumes: `postgres-19-data`, `redis-data`, `uploads`, and for Caddy
 `caddy-data` and `caddy-config`. With the default project name they appear as

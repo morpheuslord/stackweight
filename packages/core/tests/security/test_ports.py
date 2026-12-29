@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from stackweight.security.ports import EPHEMERAL, EVERY_PORT, NO_PORT, Ports
+from stackweight.security.ports import EVERY_PORT, NO_PORT, Ports, answered
 
 
 @pytest.mark.parametrize(
@@ -29,5 +29,21 @@ def test_they_can_be_laid_over_each_other_and_cut() -> None:
     assert (low - web).text() == "1-79, 81-442, 444-1023"
     assert not web & Ports.read("udp 80")
     assert (EVERY_PORT - EVERY_PORT) == NO_PORT
-    assert EPHEMERAL & EVERY_PORT == EPHEMERAL
     assert not NO_PORT
+
+
+@pytest.mark.parametrize(
+    ("asked", "back", "sure", "maybe"),
+    [
+        ("443", "all", "443", ""),
+        ("443", "1024-65535", "443", ""),
+        ("443", "32768-65535", "", "443"),
+        ("443", "443", "", ""),
+        ("53, udp 53", "udp all", "udp 53", ""),
+    ],
+)
+def test_a_reply_goes_back_over_the_same_protocol(
+    asked: str, back: str, sure: str, maybe: str
+) -> None:
+    told = answered(Ports.read(asked), Ports.read(back))
+    assert tuple(p.text() for p in told) == (sure, maybe)

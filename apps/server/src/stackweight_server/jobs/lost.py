@@ -27,6 +27,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from stackweight_server.db.models import Scan, ScenarioRecord
 from stackweight_server.db.models.enums import ScanStatus
 from stackweight_server.jobs.broker import DEFAULT_TIME_LIMIT_MS, JobQueue, Pending
+from stackweight_server.services.cloud_scans import look_after
 
 _log = structlog.get_logger(__name__)
 
@@ -134,10 +135,14 @@ async def queue_lost(sessionmaker: async_sessionmaker[AsyncSession], queue: JobQ
 async def run_watch(
     sessionmaker: async_sessionmaker[AsyncSession], queue: JobQueue, every: float = WATCH_SECONDS
 ) -> None:
-    """Look for lost scans, again and again, until the application stops."""
+    """Look for lost scans, and for scans of the cloud that are due, until the application stops."""
     while True:
         await asyncio.sleep(every)
         try:
             await queue_lost(sessionmaker, queue)
         except Exception as exc:  # pylint: disable=broad-exception-caught  # tried again
             _log.warning("lost_scans_unknown", error_type=type(exc).__name__)
+        try:
+            await look_after(sessionmaker)
+        except Exception as exc:  # pylint: disable=broad-exception-caught  # tried again
+            _log.warning("cloud_scans_unknown", error_type=type(exc).__name__)

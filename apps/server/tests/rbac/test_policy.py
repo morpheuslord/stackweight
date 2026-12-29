@@ -29,7 +29,8 @@ def test_permission_matrix_matches_spec() -> None:
             expected = row[role] == "yes"
             assert (perm in PROJECT_ROLE_PERMISSIONS[ProjectRole(role)]) is expected, (perm, role)
     listed = {Permission(r["Permission"].strip("`")) for r in rows}
-    assert listed | SUPERADMIN_PERMISSIONS | AGENT_KEY_PERMISSIONS == set(Permission)
+    for_keys = AGENT_KEY_PERMISSIONS | {Permission.SECURITY_SCAN}
+    assert listed | SUPERADMIN_PERMISSIONS | for_keys == set(Permission)
 
 
 def test_access_control_doc_lists_the_same_table() -> None:

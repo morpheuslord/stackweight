@@ -42,6 +42,7 @@ from stackweight.cli.parse_cmd import (
     parse_path,
 )
 from stackweight.cli.progress_line import ProgressLine, Quiet
+from stackweight.cli.scanner_cmd import scanner_cmd
 from stackweight.errors import StackweightError
 from stackweight.history.plain import count_word
 from stackweight.models.parsed_stack import ParsedStack
@@ -452,3 +453,6 @@ def scans_delete_cmd(
     except AgentError as exc:
         raise _fail(str(exc), EXIT_SERVER_ERROR) from None
     typer.echo(f"deleted scan {scan_id}")
+
+
+agent_app.command("scanner")(scanner_cmd)
