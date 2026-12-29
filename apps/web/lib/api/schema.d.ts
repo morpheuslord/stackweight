@@ -5213,7 +5213,8 @@ export interface components {
          *         line_items: Every line item, sorted by address, category and component.
          *         resource_states: State per managed resource address.
          *         resource_reasons: Why a resource is unpriced, free (listed as free, or its cost
-         *             carried by its parent) or excluded. Priced resources have no entry.
+         *             carried by its parent) or excluded, or why a charge of a priced one has no price.
+         *             Resources priced in full have no entry.
          *         totals: The expected monthly totals.
          *         coverage: Coverage counts and score.
          *         range_usd: Totals at the low and high usage multipliers, or ``None`` when not
@@ -5227,6 +5228,8 @@ export interface components {
          *         clusters: For stacks with Kubernetes workloads: how many nodes the pods need, how full
          *             the nodes are and each workload's share of their cost. The shares are part of the
          *             line items, not on top of them. Left out of JSON when there is no cluster.
+         *         worked_out: The part of the total that rests on usage figures nobody gave, with its
+         *             lowest and highest cost. Left out of JSON when there is none.
          *         viewers: Where the users are, as shares per edge geography, when a definition set or
          *             scenario says; ``None`` when they are near the stack's region.
          */
@@ -5270,6 +5273,7 @@ export interface components {
             viewers?: {
                 [key: string]: number;
             } | null;
+            worked_out?: components["schemas"]["WorkedOutTotal"] | null;
             /** Clusters */
             clusters?: components["schemas"]["ClusterFit"][];
         };
@@ -6532,6 +6536,8 @@ export interface components {
          *             CloudFront 1 TB data out``.
          *         tier_pool: Set when the item's cost comes from tiers run on the summed quantity of
          *             several items (see :class:`TierPool`).
+         *         worked_out: Set when the item rests on usage figures nobody gave, which were worked
+         *             out from the stack: its lowest and highest cost and the reasons.
          */
         LineItem: {
             /** Address */
@@ -6580,6 +6586,7 @@ export interface components {
             /** Label */
             label?: string | null;
             tier_pool?: components["schemas"]["TierPool"] | null;
+            worked_out?: components["schemas"]["WorkedOutCost"] | null;
         };
         /**
          * LoadChangeOut
@@ -7922,6 +7929,9 @@ export interface components {
          *             672 to 744 for one calendar month, or fewer for a stack that is switched off at
          *             night. Everything billed by the hour follows it; usage figures and what is billed
          *             by the month (storage, a key, a zone) stay as given.
+         *         worked_out_usage: Work out the usage figures nobody gave from the stack and its load
+         *             (see :mod:`stackweight.estimate.worked_out`). Without it, their charges have no
+         *             price until someone gives the figure.
          */
         "PricingAdjustments-Input": {
             /**
@@ -7960,6 +7970,11 @@ export interface components {
              */
             free_allowances: boolean;
             /**
+             * Worked Out Usage
+             * @default true
+             */
+            worked_out_usage: boolean;
+            /**
              * Month Hours
              * @default 730
              */
@@ -7986,6 +8001,9 @@ export interface components {
          *             672 to 744 for one calendar month, or fewer for a stack that is switched off at
          *             night. Everything billed by the hour follows it; usage figures and what is billed
          *             by the month (storage, a key, a zone) stay as given.
+         *         worked_out_usage: Work out the usage figures nobody gave from the stack and its load
+         *             (see :mod:`stackweight.estimate.worked_out`). Without it, their charges have no
+         *             price until someone gives the figure.
          */
         "PricingAdjustments-Output": {
             /**
@@ -8023,6 +8041,11 @@ export interface components {
              * @default true
              */
             free_allowances: boolean;
+            /**
+             * Worked Out Usage
+             * @default true
+             */
+            worked_out_usage: boolean;
             /**
              * Month Hours
              * @default 730
@@ -8239,6 +8262,7 @@ export interface components {
             not_configured: string | null;
             /** Regions Limit */
             regions_limit: string[] | null;
+            schedule: components["schemas"]["ScheduleOut"] | null;
             active: components["schemas"]["SnapshotDetailOut"] | null;
             running: components["schemas"]["SnapshotDetailOut"] | null;
             /** Snapshots */
@@ -9422,6 +9446,23 @@ export interface components {
         /** @enum {string} */
         ServiceName: "eks" | "aks" | "gke" | "self-managed";
         /**
+         * ServicePricesOut
+         * @description How current the prices of one service in a snapshot are.
+         */
+        ServicePricesOut: {
+            /** Service */
+            service: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "read" | "unchanged" | "partly" | "kept" | "missing";
+            /** Read At */
+            read_at: string | null;
+            /** Why */
+            why?: string | null;
+        };
+        /**
          * SessionOut
          * @description A started session: the user and the CSRF token to send with unsafe requests.
          */
@@ -9633,6 +9674,8 @@ export interface components {
             problems: string[];
             /** Kept Rows */
             kept_rows: number;
+            /** Service Prices */
+            service_prices: components["schemas"]["ServicePricesOut"][];
             /** Estimated Bytes */
             estimated_bytes: number | null;
         };
@@ -10476,6 +10519,32 @@ export interface components {
             path?: string | null;
         };
         /**
+         * UsageFigure
+         * @description A usage figure nobody gave, worked out from the stack and its load.
+         *
+         *     Attributes:
+         *         key: The usage key.
+         *         value: The monthly figure the cost rests on.
+         *         low: The lowest figure to expect.
+         *         high: The highest figure to expect.
+         *         reason: How it was worked out, in plain words.
+         *         reference: The page that documents what is counted.
+         */
+        UsageFigure: {
+            /** Key */
+            key: string;
+            /** Value */
+            value: number;
+            /** Low */
+            low: number;
+            /** High */
+            high: number;
+            /** Reason */
+            reason: string;
+            /** Reference */
+            reference: string;
+        };
+        /**
          * UserOut
          * @description A user as the API shows it.
          */
@@ -10595,6 +10664,43 @@ export interface components {
             expires_at: string;
             /** Scopes */
             scopes: components["schemas"]["AgentKeyScope"][];
+        };
+        /**
+         * WorkedOutCost
+         * @description What a line item costs at the ends of the worked-out figures it rests on.
+         *
+         *     Attributes:
+         *         low_usd: The monthly cost at the lowest figures.
+         *         high_usd: The monthly cost at the highest figures.
+         *         figures: The figures, by key.
+         */
+        WorkedOutCost: {
+            /** Low Usd */
+            low_usd: string;
+            /** High Usd */
+            high_usd: string;
+            /** Figures */
+            figures: components["schemas"]["UsageFigure"][];
+        };
+        /**
+         * WorkedOutTotal
+         * @description The part of the total that rests on worked-out usage figures.
+         *
+         *     Attributes:
+         *         usd: What those figures add to the total, after free allowances and discounts.
+         *         low_usd: What they add at their lowest.
+         *         high_usd: What they add at their highest.
+         *         lines: How many line items rest on them.
+         */
+        WorkedOutTotal: {
+            /** Usd */
+            usd: string;
+            /** Low Usd */
+            low_usd: string;
+            /** High Usd */
+            high_usd: string;
+            /** Lines */
+            lines: number;
         };
         /**
          * WorkloadFit

@@ -6,9 +6,10 @@ from typing import Any
 
 import dramatiq
 import psycopg
+import pytest
 from dramatiq.brokers.stub import StubBroker
 from psycopg.types.json import Jsonb
-from pydantic import SecretStr
+from pydantic import SecretStr, ValidationError
 
 from stackweight.catalog import Catalog
 from stackweight.providers import CLOUDS, PRICED_PROVIDERS
@@ -70,6 +71,30 @@ def _queued(broker: StubBroker) -> list[tuple[str, tuple[object, ...]]]:
         (m.actor_name, m.args)
         for m in (dramatiq.Message.decode(raw) for raw in list(broker.queues[PRICING_QUEUE].queue))
     ]
+
+
+def test_a_provider_can_have_a_schedule_of_its_own_or_none(settings: Settings) -> None:
+    update = {"pricing_schedules": {"azure": "0 5 * * 0", "vercel": "off"}}
+    custom = settings.model_copy(update=update)
+    broker = StubBroker()
+    broker.declare_queue(PRICING_QUEUE)
+    scheduler = build_scheduler(custom, JobQueue(broker))
+    own = scheduler.get_job(f"{REFRESH_JOB_ID}-1")
+    assert own is not None
+    own.func(*own.args)
+    assert [args[0] for _, args in _queued(broker)] == ["azure"]
+    usual = scheduler.get_job(REFRESH_JOB_ID)
+    usual.func(*usual.args)
+    pulled = [args[0] for _, args in _queued(broker)][1:]
+    assert pulled == [p for p in WITHOUT_KEY if p not in {"azure", "vercel"}]
+
+
+@pytest.mark.parametrize("wrong", [{"oracle": "0 5 * * 0"}, {"aws": "at noon"}])
+def test_a_schedule_that_cannot_be_kept_is_refused(
+    settings: Settings, wrong: dict[str, str]
+) -> None:
+    with pytest.raises(ValidationError):
+        Settings.model_validate({**settings.model_dump(), "pricing_schedules": wrong})
 
 
 def _snapshot(conn: psycopg.Connection[Any], provider: str, status: str, started: datetime) -> None:

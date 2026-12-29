@@ -463,6 +463,12 @@ export function mockLineSku(type: string, component: string, cls: string | null)
   );
 }
 
+const NIGHTLY: PriceLibrary["schedule"] = {
+  cron: "0 2 * * *",
+  timezone: "UTC",
+  next_runs: ["2026-12-20T02:00:00Z", "2026-12-21T02:00:00Z", "2026-12-22T02:00:00Z"],
+};
+
 function snap(
   provider: string,
   id: string,
@@ -495,6 +501,7 @@ function snap(
     forced: false,
     problems: [],
     kept_rows: 0,
+    service_prices: [],
     services:
       status === "failed"
         ? 0
@@ -568,6 +575,7 @@ export function mockLibrary(): PriceLibrary {
         configured: true,
         not_configured: null,
         regions_limit: null,
+        schedule: NIGHTLY,
         active: aws,
         running: running("aws"),
         snapshots: [aws, awsOld],
@@ -580,6 +588,7 @@ export function mockLibrary(): PriceLibrary {
         configured: true,
         not_configured: null,
         regions_limit: null,
+        schedule: NIGHTLY,
         active: azure,
         running: running("azure"),
         snapshots: [azure],
@@ -592,6 +601,7 @@ export function mockLibrary(): PriceLibrary {
         configured: true,
         not_configured: null,
         regions_limit: null,
+        schedule: NIGHTLY,
         active: gcp,
         running: running("gcp"),
         snapshots: [gcpFailed, gcp],
@@ -610,6 +620,7 @@ export function mockLibrary(): PriceLibrary {
           configured: true,
           not_configured: null,
           regions_limit: null,
+          schedule: NIGHTLY,
           active,
           running: running(provider),
           snapshots: [active],
@@ -617,11 +628,7 @@ export function mockLibrary(): PriceLibrary {
         };
       }),
     ],
-    schedule: {
-      cron: "0 2 * * *",
-      timezone: "UTC",
-      next_runs: ["2026-12-20T02:00:00Z", "2026-12-21T02:00:00Z", "2026-12-22T02:00:00Z"],
-    },
+    schedule: NIGHTLY,
     keep_snapshots: 3,
     disk: {
       table_bytes: Math.round(total * 0.74),

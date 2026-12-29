@@ -10,8 +10,9 @@ from __future__ import annotations
 import ipaddress
 import os
 from pathlib import Path
-from typing import Any, ClassVar, Literal
+from typing import Any, ClassVar, Final, Literal
 
+from apscheduler.triggers.cron import CronTrigger
 from cryptography.fernet import Fernet
 from pydantic import (
     Field,
@@ -25,7 +26,11 @@ from pydantic import (
 from pydantic.fields import FieldInfo
 from pydantic_settings import BaseSettings, PydanticBaseSettingsSource, SettingsConfigDict
 
+from stackweight.providers import PRICED_PROVIDERS
 from stackweight_server.errors import ConfigurationError
+
+SCHEDULE_OFF: Final = "off"
+"""The ``PRICING_SCHEDULES`` value of a provider whose prices are pulled only by hand."""
 
 #: Fields that may also be read from ``<NAME>_FILE``.
 FILE_VARIANT_FIELDS: frozenset[str] = frozenset(
@@ -148,6 +153,7 @@ class Settings(BaseSettings):
     # Pricing.
     gcp_pricing_api_key: SecretStr | None = None
     pricing_refresh_cron: str = "0 2 * * *"
+    pricing_schedules: dict[str, str] = {}
     pricing_regions: list[str] | None = None
     pricing_keep_snapshots: int = Field(default=3, ge=1)
     max_price_import_bytes: int = Field(default=4_294_967_296, ge=1)
@@ -223,6 +229,19 @@ class Settings(BaseSettings):
                 ) from exc
         return value
 
+    @field_validator("pricing_schedules")
+    @classmethod
+    def _check_schedules(cls, value: dict[str, str]) -> dict[str, str]:
+        for provider, cron in value.items():
+            if provider not in PRICED_PROVIDERS:
+                raise ValueError(
+                    f"PRICING_SCHEDULES names {provider[:20]!r}; the providers are "
+                    + ", ".join(PRICED_PROVIDERS)
+                )
+            if cron != SCHEDULE_OFF:
+                CronTrigger.from_crontab(cron, timezone="UTC")
+        return value
+
     @field_validator("metrics_allowed_cidrs")
     @classmethod
     def _check_cidrs(cls, value: list[str]) -> list[str]:
@@ -283,6 +302,11 @@ class Settings(BaseSettings):
         if value is not None and (value.username or value.password or value.query):
             raise ValueError("AI_BASE_URL must be a plain http or https URL, without a login")
         return value
+
+    def pricing_cron(self, provider: str) -> str | None:
+        """Return when ``provider``'s prices are pulled, or ``None`` when only by hand."""
+        cron = self.pricing_schedules.get(provider, self.pricing_refresh_cron)
+        return None if cron == SCHEDULE_OFF else cron
 
     @property
     def mail_provider_effective(self) -> MailProvider:

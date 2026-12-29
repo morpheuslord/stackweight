@@ -206,7 +206,7 @@ def test_next_runs_and_failure_text() -> None:
         datetime(2026, 12, 25, 2, 0, tzinfo=UTC),
     ]
     assert next_runs("not cron") == []
-    assert "row count check" in failure_text({"reasons": ["AmazonEC2 has 1 rows"]})
+    assert "could not be used" in failure_text({"reasons": ["AmazonEC2 has 1 rows"]})
     assert "time limit" in failure_text({"error_type": "TimeLimitExceeded"})
 
 
