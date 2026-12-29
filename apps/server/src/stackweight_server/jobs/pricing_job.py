@@ -81,7 +81,10 @@ def refresh_provider(
     services = catalog_services(builtin_catalog(), provider)
     with build_client() as client:
         fetcher = factory(provider, settings, client)
-        return loader.refresh(provider, fetcher, services=services, regions=regions, force=force)
+        result = loader.refresh(provider, fetcher, services=services, regions=regions, force=force)
+    for problem in getattr(fetcher, "problems", ()):
+        _log.warning("pricing_refresh_incomplete", provider=provider, problem=problem)
+    return result
 
 
 def import_upload(

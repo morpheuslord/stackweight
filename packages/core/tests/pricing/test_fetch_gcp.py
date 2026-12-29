@@ -88,6 +88,22 @@ def test_gcp_unknown_service(recorded, fake_time):
 
 
 @respx.mock
+def test_gcp_unknown_service_is_named_and_the_others_are_read(recorded, fake_time):
+    respx.get(SERVICES).mock(
+        return_value=httpx.Response(200, content=(recorded / "gcp/services.json").read_bytes())
+    )
+    respx.get(SKUS).mock(
+        return_value=httpx.Response(200, content=(recorded / "gcp/skus-page2.json").read_bytes())
+    )
+    with httpx.Client() as client:
+        prices = fetcher(client, fake_time)
+        rows = list(prices.fetch({"Compute Engine", "Nope"}, None))
+    assert rows
+    assert {r.service for r in rows} == {"Compute Engine"}
+    assert prices.problems == ["GCP services not found in the billing catalog: Nope"]
+
+
+@respx.mock
 def test_gcp_error_hides_key_and_gives_resume_point(recorded, fake_time):
     respx.get(SERVICES).mock(
         return_value=httpx.Response(200, content=(recorded / "gcp/services.json").read_bytes())

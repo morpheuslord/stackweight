@@ -171,7 +171,7 @@ def fetch_cmd(
             header = _write(rows, out, name, SOURCES.get(name, PAGES_SOURCE))
     except PricingError as exc:
         raise _fail(str(exc)) from None
-    if isinstance(fetcher, PageFetcher):
+    if isinstance(fetcher, PageFetcher | GcpCatalogFetcher):
         for problem in fetcher.problems:
             typer.echo(f"warning: {problem}", err=True)
     typer.echo(f"wrote {out}: {header.row_count} {provider.value} price rows")

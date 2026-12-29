@@ -37,7 +37,7 @@ components:
     optional_usage_keys: [active_key_versions]
     when: "!((has(attrs.version_template) && size(attrs.version_template) > 0 && has(attrs.version_template[0].protection_level) ? attrs.version_template[0].protection_level : 'SOFTWARE') == 'HSM' && (has(attrs.purpose) ? attrs.purpose : 'ENCRYPT_DECRYPT').startsWith('ASYMMETRIC'))"
     price:
-      service: Cloud Key Management Service
+      service: Cloud Key Management Service (KMS)
       filters:
         description: "Active ${tables.version[(has(attrs.version_template) && size(attrs.version_template) > 0 && has(attrs.version_template[0].protection_level) ? attrs.version_template[0].protection_level : 'SOFTWARE') + ' ' + (has(attrs.purpose) ? attrs.purpose : 'ENCRYPT_DECRYPT')]} key versions"
   - id: operations
@@ -46,7 +46,7 @@ components:
     usage_keys: [operations_per_month]
     when: "!((has(attrs.version_template) && size(attrs.version_template) > 0 && has(attrs.version_template[0].protection_level) ? attrs.version_template[0].protection_level : 'SOFTWARE') == 'HSM' && (has(attrs.purpose) ? attrs.purpose : 'ENCRYPT_DECRYPT').startsWith('ASYMMETRIC'))"
     price:
-      service: Cloud Key Management Service
+      service: Cloud Key Management Service (KMS)
       filters:
         description: "${tables.operation[(has(attrs.version_template) && size(attrs.version_template) > 0 && has(attrs.version_template[0].protection_level) ? attrs.version_template[0].protection_level : 'SOFTWARE') + ' ' + (has(attrs.purpose) ? attrs.purpose : 'ENCRYPT_DECRYPT')]}"
   - id: hsm_asymmetric_versions
@@ -55,7 +55,7 @@ components:
     optional_usage_keys: [active_key_versions]
     when: "(has(attrs.version_template) && size(attrs.version_template) > 0 && has(attrs.version_template[0].protection_level) ? attrs.version_template[0].protection_level : 'SOFTWARE') == 'HSM' && (has(attrs.purpose) ? attrs.purpose : 'ENCRYPT_DECRYPT').startsWith('ASYMMETRIC')"
     price:
-      service: Cloud Key Management Service
+      service: Cloud Key Management Service (KMS)
       filters:
         description: "Active HSM ${attrs.version_template[0].algorithm.contains('RSA') ? 'RSA ' + attrs.version_template[0].algorithm.capture('_(2048|3072|4096)') + ' bit' : 'ECDSA ' + (attrs.version_template[0].algorithm.contains('P384') ? 'P-384' : 'P-256')} key versions"
   - id: hsm_asymmetric_operations
@@ -64,6 +64,6 @@ components:
     usage_keys: [operations_per_month]
     when: "(has(attrs.version_template) && size(attrs.version_template) > 0 && has(attrs.version_template[0].protection_level) ? attrs.version_template[0].protection_level : 'SOFTWARE') == 'HSM' && (has(attrs.purpose) ? attrs.purpose : 'ENCRYPT_DECRYPT').startsWith('ASYMMETRIC')"
     price:
-      service: Cloud Key Management Service
+      service: Cloud Key Management Service (KMS)
       filters:
         description_prefix: HSM cryptographic operations with a
