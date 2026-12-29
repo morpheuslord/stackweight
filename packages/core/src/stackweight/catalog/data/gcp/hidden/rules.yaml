@@ -8,6 +8,7 @@
   components:
     - id: ephemeral_addresses
       unit: hour
+      when: "!(has(resource.attrs.desired_status) && resource.attrs.desired_status == 'TERMINATED')"
       quantity: "month_hours * (has(resource.attrs.network_interface) ? size(resource.attrs.network_interface.filter(n, has(n.access_config) && n.access_config.exists(a, !has(a.nat_ip)))) : 0)"
       price:
         service: Compute Engine

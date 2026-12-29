@@ -123,7 +123,7 @@ components:
     price:
       service: Compute Engine
       filters:
-        description_prefix: External IP Charge on a Standard VM
+        description: "External IP Charge on a ${(has(attrs.scheduling) && size(attrs.scheduling) > 0 && ((has(attrs.scheduling[0].preemptible) && attrs.scheduling[0].preemptible == true) || (has(attrs.scheduling[0].provisioning_model) && attrs.scheduling[0].provisioning_model == 'SPOT'))) ? 'Spot Preemptible' : 'Standard'} VM"
   - id: windows_licence
     unit: vCPU-hour
     quantity: "month_hours * (attrs.target_size) * double(spec.vcpu)"

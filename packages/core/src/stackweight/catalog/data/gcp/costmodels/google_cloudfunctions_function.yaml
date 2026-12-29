@@ -1,19 +1,21 @@
-# google_cloudfunctions_function: invocations of a 1st gen function and its vCPU and GiB
-# seconds. The memory setting gives the vCPU; time counts in steps of 100 ms.
+# google_cloudfunctions_function: invocations of a 1st gen function and its GHz and GiB seconds.
+# The memory setting gives the share of the processor: 128 MB run at 200 MHz and 8 GB at 4.8 GHz,
+# where one vCPU is 2.4 GHz. The price list's second of CPU is a GHz-second. Time counts in steps of
+# 100 ms.
 type: google_cloudfunctions_function
 provider: gcp
 references:
   - https://cloud.google.com/functions/pricing-1stgen
   - https://cloud.google.com/run/docs/configuring/services/memory-limits
 tables:
-  vcpu:
-    "128": 0.0833
-    "256": 0.1667
-    "512": 0.3333
-    "1024": 0.5833
-    "2048": 1.0
-    "4096": 2.0
-    "8192": 2.0
+  ghz:
+    "128": 0.2
+    "256": 0.4
+    "512": 0.8
+    "1024": 1.4
+    "2048": 2.4
+    "4096": 4.8
+    "8192": 4.8
 components:
   - id: invocations
     unit: invocation
@@ -23,9 +25,9 @@ components:
       service: Cloud Run Functions
       filters:
         description: "Cloud Run Functions (1st Gen) Invocations"
-  - id: vcpu_seconds
-    unit: vCPU-second
-    quantity: "usage.invocations_per_month * usage.avg_duration_ms / 1000.0 * tables.vcpu[string(attrs.available_memory_mb)]"
+  - id: ghz_seconds
+    unit: GHz-second
+    quantity: "usage.invocations_per_month * usage.avg_duration_ms / 1000.0 * tables.ghz[string(attrs.available_memory_mb)]"
     usage_keys: [invocations_per_month, avg_duration_ms]
     price:
       service: Cloud Run Functions

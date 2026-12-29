@@ -631,3 +631,36 @@
   stack:
     google_compute_interconnect_attachment.a: {type: DEDICATED, bandwidth: BPS_1G}
   expect: {total: '73.00'}
+
+- id: functions-first-generation-256-mb
+  source: https://cloud.google.com/functions/pricing-1stgen
+  read: '2026-12-28'
+  says: 'by hand: 10 million calls of 300 ms at 256 MB and 400 MHz; 8 million calls (3.20), 1,200,000 less 200,000
+    GHz-seconds at $0.00001 (10.00) and 750,000 less 400,000 GiB-seconds at $0.0000025 (0.88)'
+  stack:
+    google_cloudfunctions_function.f: {available_memory_mb: 256}
+  usage:
+    google_cloudfunctions_function.f: {invocations_per_month: 10000000, avg_duration_ms: 300, log_bytes_ingested_per_month: 0}
+  expect: {total: '14.08'}
+
+- id: spanner-regional-in-europe
+  source: https://cloud.google.com/spanner/pricing
+  read: '2026-12-28'
+  says: 'by hand: one Standard node in Belgium, three replicas at $0.30 for 730 hours (657.00) and 100 GiB
+    kept three times at $0.10 (30.00)'
+  region: europe-west1
+  stack:
+    google_spanner_instance.s: {config: regional-europe-west1, num_nodes: 1, edition: STANDARD}
+  usage:
+    google_spanner_instance.s: {stored_bytes: 107374182400}
+  expect: {total: '687.00'}
+
+- id: dns-private-zone-queries
+  source: https://cloud.google.com/dns/pricing
+  read: '2026-12-29'
+  says: 'by hand: the page counts queries of every type of zone: $0.20 for the zone, 10 million at $0.40'
+  stack:
+    google_dns_managed_zone.z: {visibility: private, dns_name: example.internal.}
+  usage:
+    google_dns_managed_zone.z: {queries_per_month: 10000000}
+  expect: {total: '4.20'}

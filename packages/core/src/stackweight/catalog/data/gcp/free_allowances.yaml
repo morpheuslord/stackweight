@@ -86,7 +86,7 @@
   label: Cloud Run functions 2 million invocations
   service: Cloud Run Functions
   filters:
-    description_contains: Invocations
+    description: Cloud Run Functions Invocations
   unit: invocation
   amount: 2000000
   scope: account
@@ -112,6 +112,36 @@
   scope: account
   source: https://cloud.google.com/functions/pricing
   checked: 2026-12-25
+- id: functions_first_gen_invocations
+  label: Cloud Run functions (1st gen) 2 million invocations
+  service: Cloud Run Functions
+  filters:
+    description: Cloud Run Functions (1st Gen) Invocations
+  unit: invocation
+  amount: 2000000
+  scope: account
+  source: https://cloud.google.com/free/docs/free-cloud-features
+  checked: 2026-12-29
+- id: functions_first_gen_cpu
+  label: Cloud Run functions (1st gen) 200,000 GHz-seconds
+  service: Cloud Run Functions
+  filters:
+    description_prefix: Cloud Run functions (1st Gen) CPU
+  unit: GHz-second
+  amount: 200000
+  scope: account
+  source: https://cloud.google.com/free/docs/free-cloud-features
+  checked: 2026-12-29
+- id: functions_first_gen_memory
+  label: Cloud Run functions (1st gen) 400,000 GiB-seconds
+  service: Cloud Run Functions
+  filters:
+    description_prefix: Cloud Run functions (1st Gen) Memory
+  unit: GiB-second
+  amount: 400000
+  scope: account
+  source: https://cloud.google.com/free/docs/free-cloud-features
+  checked: 2026-12-29
 - id: cloud_logging
   label: Cloud Logging 50 GiB
   service: Cloud Logging
@@ -166,7 +196,8 @@
   label: BigQuery 10 GiB stored
   service: BigQuery
   filters:
-    description_prefix: Active Logical Storage
+    description_prefix: Active
+    description_contains: ical Storage
   unit: GiB-month
   amount: 10
   scope: account
