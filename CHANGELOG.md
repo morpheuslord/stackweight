@@ -23,7 +23,6 @@ came before it are summed up in its entry.
 
 - Tags of more CloudFormation types keep their names as written, among them hosted zones, file systems, user pools and launch
   templates. The list of tags that Ansible's module for Auto Scaling groups takes is read too.
-
 - `stackweight prices fetch` and the server's price refresh gave up after half a minute when a price site said that
   it had too many requests, as Azure's does during a full download. They wait for up to 20 minutes, go slower
   after it, and the command says that it is waiting.

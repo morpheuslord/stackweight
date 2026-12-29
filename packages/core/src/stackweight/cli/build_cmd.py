@@ -98,7 +98,7 @@ def ci_cmd(
     require_tag: RequireTag = None,
     folder: Folder = Path(),
 ) -> None:
-    """Do what a build on GitHub or GitLab needs, without being told which kind of build it is.
+    """In a build on GitHub or GitLab: check a pull request, or record the scan after a merge.
 
     On a pull or merge request it compares the code with the newest scan, comments, and ends with
     exit code 5 when a limit is passed or a tag is missing. On the default branch it records the
