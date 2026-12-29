@@ -1,0 +1,63 @@
+name: Stackweight
+description: What a pull request does to cloud cost and load, as a comment, with limits and tags it has to keep.
+author: morpheuslord
+branding:
+  icon: bar-chart-2
+  color: gray-dark
+
+inputs:
+  server:
+    description: Address of your Stackweight server. Without one, only tags are checked.
+    required: false
+  key:
+    description: Agent key of the project that may read results, from a secret.
+    required: false
+  fail-if:
+    description: 'Limits, one on each line, such as "cost>+10%", "cost>2500" or "users<1000".'
+    required: false
+  require-tags:
+    description: >-
+      Tags that resources must have, one on each line, such as "owner", "env=prod|staging" or
+      "backup=daily for aws_db_*".
+    required: false
+  folder:
+    description: The folder of the project, the one with .stackweight in it.
+    required: false
+    default: .
+  github-token:
+    description: 'What writes the comment. The job needs "pull-requests: write" for it.'
+    required: false
+    default: ${{ github.token }}
+
+runs:
+  using: composite
+  steps:
+    - id: python
+      uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+      with:
+        python-version: "3.13"
+        update-environment: false
+    # The code of the version named after the @, in an environment of its own.
+    - id: install
+      name: Install Stackweight
+      shell: bash
+      env:
+        PYTHON: ${{ steps.python.outputs.python-path }}
+      run: |
+        "$PYTHON" -m venv "$RUNNER_TEMP/stackweight"
+        bin="$RUNNER_TEMP/stackweight/bin"
+        [ -d "$bin" ] || bin="$RUNNER_TEMP/stackweight/Scripts"
+        "$bin/python" -m pip install --quiet --disable-pip-version-check \
+          "$GITHUB_ACTION_PATH/packages/core"
+        echo "command=$bin/stackweight" >> "$GITHUB_OUTPUT"
+    - name: Cost, load and tags
+      shell: bash
+      env:
+        COMMAND: ${{ steps.install.outputs.command }}
+        FOLDER: ${{ inputs.folder }}
+        GITHUB_TOKEN: ${{ inputs.github-token }}
+        STACKWEIGHT_AGENT_URL: ${{ inputs.server || env.STACKWEIGHT_AGENT_URL }}
+        STACKWEIGHT_AGENT_KEY: ${{ inputs.key || env.STACKWEIGHT_AGENT_KEY }}
+        STACKWEIGHT_FAIL_IF: ${{ inputs.fail-if }}
+        STACKWEIGHT_REQUIRE_TAGS: ${{ inputs.require-tags }}
+      run: '"$COMMAND" ci -C "$FOLDER"'

@@ -26,12 +26,14 @@ from stackweight.estimate.derived import (
 from stackweight.estimate.engine import EstimateEngine
 from stackweight.estimate.model import Estimate, LineItem, ResourceState
 from stackweight.load.drivers import LoadInputs
-from stackweight.models.values import Source
+from stackweight.models.resource import Resource
+from stackweight.models.values import AttrValue, Source
 from stackweight.pricing.edge import EDGE_GEOGRAPHY, check_viewers, edge_geography
 from stackweight.pricing.snapshot_source import SnapshotPriceSource
 
 GIB = 1024**3
 CDN = "aws_cloudfront_distribution.web"
+NOW = UsageContext()
 
 
 @pytest.fixture(scope="module")
@@ -420,3 +422,96 @@ def test_a_mixed_group_pays_the_price_on_demand_for_that_share_only(
     assert float(line.quantity or 0) == pytest.approx(hours * 730)
     text = found.model_dump_json()
     assert ("runs on Spot capacity (instances_distribution)" in text) == is_told
+
+
+LOGS = "log_bytes_ingested_per_month"
+
+
+def test_a_function_that_is_never_called_runs_for_no_time_and_writes_no_logs() -> None:
+    fn = resource("aws_lambda_function.f")
+    usage = {fn.address: {"invocations_per_month": 0.0}}
+    derived = derive_usage(SimpleGraph([fn]), usage, UsageContext())
+    assert derived.usage[fn.address] == {
+        "invocations_per_month": 0.0,
+        "avg_duration_ms": 0.0,
+        LOGS: 0.0,
+    }
+    assert not derived.assumed
+
+
+def test_a_function_that_is_called_still_needs_its_run_time_and_its_logs() -> None:
+    fn = resource("aws_lambda_function.f")
+    usage = {fn.address: {"invocations_per_month": 10.0}}
+    derived = derive_usage(SimpleGraph([fn]), usage, UsageContext())
+    assert derived.usage[fn.address] == {"invocations_per_month": 10.0}
+
+
+def _writers() -> list[tuple[Resource, Resource]]:
+    """Return what writes logs with the group it writes to, for each way the code says so."""
+    group = "aws_cloudwatch_log_group"
+    return [
+        (
+            resource("aws_lambda_function.f", attrs={"function_name": "resize"}),
+            resource(f"{group}.g", attrs={"name": "/aws/lambda/resize", "retention_in_days": 0}),
+        ),
+        (
+            resource(
+                "aws_lambda_function.f",
+                attrs={"function_name": "resize", "logging_config": [{"log_group": "/shop/f"}]},
+            ),
+            resource(f"{group}.g", attrs={"name": "/shop/f", "retention_in_days": 0}),
+        ),
+        (
+            resource(
+                "module.net.aws_flow_log.vpc",
+                attrs={
+                    "log_destination": AttrValue(
+                        value=f"${{{group}.g.arn}}",
+                        source=Source.UNKNOWN,
+                        reason=f"known after apply: {group}.g.arn",
+                    )
+                },
+            ),
+            resource(f"module.net.{group}.g", attrs={"name": "/vpc", "retention_in_days": 0}),
+        ),
+    ]
+
+
+@pytest.mark.parametrize("pair", range(3))
+def test_the_logs_of_a_group_are_not_asked_for_again_where_they_come_from(pair: int) -> None:
+    source, group = _writers()[pair]
+    derived = derive_usage(SimpleGraph([source, group]), {group.address: {LOGS: GIB}}, NOW)
+    assert derived.usage[source.address][LOGS] == 0.0
+    assert derived.usage[group.address][LOGS] == GIB
+
+
+@pytest.mark.parametrize("pair", range(3))
+def test_a_group_stores_the_logs_whose_source_has_the_figure(pair: int) -> None:
+    source, group = _writers()[pair]
+    derived = derive_usage(SimpleGraph([source, group]), {source.address: {LOGS: GIB}}, NOW)
+    assert derived.usage[source.address][LOGS] == GIB
+    found = derived.usage[group.address]
+    # Its ingestion is paid once, at the source. That nothing else writes there is assumed.
+    assert found[LOGS] == 0.0
+    assert found["log_stored_bytes"] == pytest.approx(GIB * 0.5 * LOG_COMPRESSION_RATIO)
+    assert derived.assumed == {(group.address, LOGS), (group.address, "log_stored_bytes")}
+
+
+def test_a_group_with_a_source_that_has_no_figure_stays_unknown() -> None:
+    group = resource("aws_cloudwatch_log_group.g", attrs={"name": "/shop"})
+    known, other = (
+        resource(f"aws_lambda_function.{n}", attrs={"logging_config": [{"log_group": "/shop"}]})
+        for n in ("known", "other")
+    )
+    usage = {known.address: {LOGS: GIB}}
+    derived = derive_usage(SimpleGraph([group, known, other]), usage, UsageContext())
+    assert derived.usage == usage
+
+
+def test_a_name_that_two_groups_have_links_neither() -> None:
+    fn = resource("aws_lambda_function.f", attrs={"function_name": "f"})
+    groups = [
+        resource(f"aws_cloudwatch_log_group.{n}", attrs={"name": "/aws/lambda/f"}) for n in "ab"
+    ]
+    usage = {groups[0].address: {LOGS: GIB}}
+    assert derive_usage(SimpleGraph([fn, *groups]), usage, NOW).usage == usage

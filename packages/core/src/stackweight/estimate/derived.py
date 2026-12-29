@@ -15,6 +15,12 @@ except that stored data grows from the figure given.
   ``log_stored_bytes`` stores what it ingests each month for as many months as its
   ``retention_in_days`` keeps (for ever when 0), on average over month N, compressed to
   :data:`LOG_COMPRESSION_RATIO` of the ingested size. The ratio is an assumption.
+- **Logs are paid for once.** What a Lambda function or a flow log writes goes to one log
+  group: the one its settings name, or ``/aws/lambda/<name>`` for a function. With a figure for
+  what the group ingests, the function or flow log is charged nothing for it. With a figure for
+  each that writes there and none for the group, the group stores that much and is charged
+  nothing for taking it in; that nothing else writes there is an assumption.
+- **A function that is never called** runs for no time and writes no logs.
 - **Backups beyond the free allowance.** An RDS instance or Aurora cluster with no
   ``backup_stored_bytes`` keeps a full copy of its storage plus each day's changed data
   (its ``changed_bytes_per_month`` from the load) for its ``backup_retention_period``.
@@ -57,6 +63,7 @@ Figures that rest on an assumption (log compression, backup size) are returned i
 from __future__ import annotations
 
 import math
+import re
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Final
@@ -164,6 +171,10 @@ _DB_INSTANCE: Final = "aws_db_instance"
 _DATABASES: Final = frozenset({"aws_db_instance", "aws_rds_cluster_instance"})
 _DB_CLUSTER: Final = "aws_rds_cluster"
 
+_FUNCTION: Final = "aws_lambda_function"
+_FLOW_LOG: Final = "aws_flow_log"
+_GROUP_REFERENCE: Final = re.compile(r"\$\{(aws_cloudwatch_log_group\.[^}]+)\.(?:arn|name|id)\}")
+
 LOG_COMPRESSION_RATIO: Final = 0.15
 """Archived CloudWatch logs are stored compressed; assumed 15% of the ingested size.
 
@@ -221,6 +232,7 @@ class UsageTargets:
     def __init__(self, graph: EstimateGraph) -> None:
         """Go through the graph's resources."""
         self.logs: list[tuple[str, Resource]] = []
+        self.log_writers: dict[str, list[str]] = {}
         self.databases: list[tuple[str, Resource, str]] = []
         self.balancers: list[tuple[str, Resource, tuple[tuple[str, float], ...]]] = []
         self.gateways: list[str] = []
@@ -236,6 +248,7 @@ class UsageTargets:
             if resource.mode != "data":
                 self._add(address, resource, graph.region_of(address))
         self.databases.sort(key=lambda found: found[0])
+        self._link_logs(graph)
 
     def _add(self, address: str, resource: Resource, region: str | None) -> None:
         kind = resource.type
@@ -260,6 +273,30 @@ class UsageTargets:
             self.edges.append((address, region))
         self.machines += _private_machines(resource)
 
+    def _link_logs(self, graph: EstimateGraph) -> None:
+        """Find the log group of each function and flow log, where the code says which it is."""
+        if not self.logs:
+            return
+        named: dict[tuple[str, str | None], list[str]] = {}
+        for address, group in self.logs:
+            key = (str(_attr(group, "name")), graph.region_of(address))
+            named.setdefault(key, []).append(address)
+        groups = {address for address, _ in self.logs}
+        for address, resource in graph.resources.items():
+            if resource.type not in (_FUNCTION, _FLOW_LOG) or resource.mode == "data":
+                continue
+            wanted = _log_group(resource)
+            if wanted is None:
+                continue
+            if (reference := _GROUP_REFERENCE.fullmatch(wanted)) is not None:
+                # A reference is to a group of the same module.
+                before = address[: address.rfind(f"{resource.type}.")]
+                found = [g for g in (f"{before}{reference[1]}",) if g in groups]
+            else:
+                found = named.get((wanted, graph.region_of(address)), [])
+            if len(found) == 1:
+                self.log_writers.setdefault(found[0], []).append(address)
+
     def _add_burstable(self, address: str, size: str, machines: float) -> None:
         if size.startswith(UNLIMITED_AWS) and size in BURSTABLE_AWS:
             self.burstable.append((address, BURSTABLE_AWS[size], machines))
@@ -279,9 +316,9 @@ def derive_usage(
     out = {address: dict(keys) for address, keys in usage.items()}
     assumed: set[tuple[str, str]] = set()
     _growth(out, context.month)
-    _logs(targets, out, context.month, assumed)
-    _backups(targets, out, assumed)
     _serverless(graph, out, assumed)
+    _logs(targets, out, context.month, _paid_once(targets, out, assumed), assumed)
+    _backups(targets, out, assumed)
     _capacity_units(targets, out, context, assumed)
     _nat_machines(targets, out, assumed)
     _surplus_credits(targets, out, context, assumed)
@@ -331,14 +368,59 @@ def _months_kept(month: int, limit: float = math.inf) -> float:
     return growing * (begin + limit) / 2 + (1 - growing) * limit
 
 
+def _log_group(resource: Resource) -> str | None:
+    """Return the name of the log group a resource writes to, or the reference to it."""
+    if resource.type == _FLOW_LOG:
+        given = resource.attributes.get("log_destination")
+        if given is None or given.value is None:
+            given = resource.attributes.get("log_group_name")
+        return given.value if given is not None and isinstance(given.value, str) else None
+    settings = resource.attributes.get("logging_config")
+    if settings is not None:
+        blocks = settings.value if isinstance(settings.value, list) else [None]
+        for block in blocks:
+            group = block.get("log_group") if isinstance(block, dict) else ""
+            if group is not None:
+                return group if isinstance(group, str) and group else None
+    name = _attr(resource, "function_name")
+    return f"/aws/lambda/{name}" if isinstance(name, str) else None
+
+
+def _paid_once(
+    targets: UsageTargets, usage: UsageMap, assumed: set[tuple[str, str]]
+) -> dict[str, float]:
+    """Charge logs at the group or where they come from, whichever has the figure.
+
+    Returns:
+        What each group takes in that is charged where it comes from.
+    """
+    received: dict[str, float] = {}
+    for group, writers in targets.log_writers.items():
+        if LOG_INGESTED_KEY in usage.get(group, {}):
+            for address in writers:
+                usage.setdefault(address, {}).setdefault(LOG_INGESTED_KEY, 0.0)
+            continue
+        sent = [_number(usage.get(a, {}).get(LOG_INGESTED_KEY)) for a in writers]
+        known = [amount for amount in sent if amount is not None]
+        if len(known) == len(sent):
+            usage.setdefault(group, {})[LOG_INGESTED_KEY] = 0.0
+            assumed.add((group, LOG_INGESTED_KEY))
+            received[group] = sum(known)
+    return received
+
+
 def _logs(
-    targets: UsageTargets, usage: UsageMap, month: int, assumed: set[tuple[str, str]]
+    targets: UsageTargets,
+    usage: UsageMap,
+    month: int,
+    received: Mapping[str, float],
+    assumed: set[tuple[str, str]],
 ) -> None:
     for address, resource in targets.logs:
         figures = usage.get(address)
         if figures is None or LOG_STORED_KEY in figures:
             continue
-        ingested = _number(figures.get(LOG_INGESTED_KEY))
+        ingested = received.get(address, _number(figures.get(LOG_INGESTED_KEY)))
         days = _number(_attr(resource, "retention_in_days"))
         if ingested is None or days is None:
             continue
@@ -396,11 +478,13 @@ def _serverless(graph: EstimateGraph, usage: UsageMap, assumed: set[tuple[str, s
     for address, figures in usage.items():
         duration = _number(figures.pop(DURATION_KEY, None))
         serving = _number(figures.pop(SERVING_KEY, None))
-        if duration and "avg_duration_ms" not in figures:
-            calls = next((_number(figures.get(k)) for k in _INVOCATION_KEYS if k in figures), None)
-            if calls:
-                figures["avg_duration_ms"] = duration / calls
         resource = graph.resources.get(address)
+        calls = next((_number(figures.get(k)) for k in _INVOCATION_KEYS if k in figures), None)
+        if calls and duration:
+            figures.setdefault("avg_duration_ms", duration / calls)
+        elif calls == 0 and resource is not None and resource.type == _FUNCTION:
+            figures.setdefault("avg_duration_ms", 0.0)
+            figures.setdefault(LOG_INGESTED_KEY, 0.0)
         if serving and resource is not None and "instance_seconds_per_month" not in figures:
             concurrency = _number(_template_value(resource, "max_instance_request_concurrency"))
             at_once = max(1.0, (concurrency or _DEFAULT_CONCURRENCY) * CLOUD_RUN_PACKING)

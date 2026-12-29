@@ -4,6 +4,7 @@ import json
 import os
 import shutil
 import stat
+import webbrowser
 from collections.abc import Callable, Iterator
 from pathlib import Path
 
@@ -371,3 +372,8 @@ def test_a_folder_is_connected_the_way_the_server_was_reached_when_signing_in(
 def test_a_name_from_the_server_cannot_drive_the_terminal(server: Server) -> None:
     server.keys[KEY] = "C\x1b[2JJ\n"
     assert run("login", URL).stdout == "Signed in as C [2JJ.\n"
+
+
+def test_no_test_opens_a_real_browser() -> None:
+    """On Windows and macOS each test that signs in would open a tab for the person at it."""
+    assert webbrowser.open.__module__ != "webbrowser"

@@ -19,10 +19,12 @@ from stackweight.cli.pull_request import (
     publish,
     with_limits,
 )
+from stackweight.cli.tag_rules import parse_tag_rules, tell_untagged, with_tags
 from stackweight.history.figures import Figures as SideFigures
 from stackweight.history.markdown import change_markdown, escape
 from stackweight.history.model import Change
 from stackweight.history.plain import money, number, whole_users
+from stackweight.policy.tags import TagRule, Untagged, check_tags
 from stackweight.repo.errors import RepoError
 from stackweight.repo.files import write_atomic
 from stackweight.repo.look import Look
@@ -173,23 +175,32 @@ class Build(NamedTuple):
         gates: The limits.
         markdown: Where the text about the change goes.
         comment: The pull request it goes on as well, or why it can't; ``None`` when nobody asked.
+        tags: The tags that resources must have.
     """
 
     gates: Sequence[Gate] = ()
     markdown: Path | None = None
     comment: PullRequest | str | None = None
+    tags: Sequence[TagRule] = ()
 
     @classmethod
     def of(
-        cls, fail_if: Sequence[str] | None, markdown: Path | None, *, comment: bool = False
+        cls,
+        fail_if: Sequence[str] | None,
+        markdown: Path | None,
+        *,
+        require_tag: Sequence[str] | None = None,
+        comment: bool = False,
     ) -> Build:
         """Read the options.
 
         Raises:
             GateError: A limit is not written like one.
+            TagRuleError: A rule about tags is not written like one.
             CommentError: This build should not go on.
         """
-        return cls(parse_gates(fail_if), markdown, find_pull_request() if comment else None)
+        gates, tags = parse_gates(fail_if), parse_tag_rules(require_tag)
+        return cls(gates, markdown, find_pull_request() if comment else None, tags)
 
     def before(self, session: Session, remote: Remote | None) -> None:
         """Check that there is something to compare with, when that matters."""
@@ -205,11 +216,14 @@ class Build(NamedTuple):
         if self.markdown is None and self.comment is None:
             return
         text = look_markdown(look, snapshots, remote)
+        if self.tags and not (self.gates or look.priced or look.session.tip is not None):
+            text = "### Tags of the resources\n"  # nobody asked for more, and nothing is known
         if self.markdown is not None:
             write_atomic(self.markdown, text.encode("utf-8"))
         if self.comment is None:
             return
         if not look.reading.failures:
+            text = with_tags(text, self.tags, self.untagged(look))
             text = with_limits(text, self.passed(look), len(self.gates))
         since = _compared_with(look)
         text += f"\n{since}\n" if since is not None else ""
@@ -229,10 +243,16 @@ class Build(NamedTuple):
         """Return a line for each limit that is passed, for the JSON answer."""
         return broken(self.gates, figures_of_look(look))
 
+    def untagged(self, look: Look) -> list[Untagged]:
+        """Return the resources whose tags are not right."""
+        stack = look.reading.stack
+        return check_tags(self.tags, stack) if stack is not None else []
+
     def end(self, look: Look) -> None:
-        """End with exit code 5 when a limit is passed.
+        """End with exit code 5 when a limit is passed or a tag is missing.
 
         Raises:
             typer.Exit: It is.
         """
-        end_if_broken(self.gates, figures_of_look(look))
+        wrong = tell_untagged(self.tags, look.stack)
+        end_if_broken(self.gates, figures_of_look(look), already=wrong)
