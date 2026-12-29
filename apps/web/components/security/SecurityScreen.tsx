@@ -39,7 +39,7 @@ export function SecurityScreen({ org, slug }: { org: string; slug: string }) {
     <main id="main" ref={ref} className="page">
       <PageHead
         title="Security map"
-        lede="What really runs in your cloud, over your code: what is open, and what somebody changed."
+        lede="What really runs in your cloud, over your code: what is open, and what somebody changed. An early version: check a problem before you act on it."
         actions={
           <>
             <a href={SECURITY_DOCS} className="btn no-underline" rel="noreferrer" target="_blank">

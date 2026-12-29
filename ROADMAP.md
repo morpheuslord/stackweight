@@ -29,6 +29,7 @@ What comes after 1.0.2. What is ticked is in 1.1.0, whose test release is 1.1.0.
       your code, so that one map shows the attack surface next to cost and load: what is open to the internet, who
       can reach what, and the paths an attacker could take. It also shows where the running cloud differs from the
       code, such as a port that somebody opened by hand. Everything else keeps working from the code alone, without
-      access to an account. 1.1.0 has an early version for AWS, on the command line only:
-      [`stackweight security`](https://morpheuslord.github.io/stackweight/getting-started/security-map/). The map in the
-      web app, scans in the background, and who reaches what on Azure and Google Cloud come later.
+      access to an account. 1.1.0 has an early version, off by default: in the terminal with
+      [`stackweight security`](https://morpheuslord.github.io/stackweight/getting-started/security-map/), in the web
+      app, and with scans in the background. Still to come: a trial on real accounts, what an open door costs and
+      carries, ways between resources on Azure and Google Cloud, and their logs.

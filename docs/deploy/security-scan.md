@@ -4,6 +4,10 @@ The [security map](../getting-started/security-map.md) shows what runs in your c
 terminal. This page has the server do it instead: somebody asks for a scan, goes on working, and the map is there when it is
 done.
 
+!!! note "An early version"
+    It is new in 1.1.0 and has not run on a real account of ours yet: check a problem before you act on it.
+    [What it does not do yet](../getting-started/security-map.md#what-it-does-not-do-yet) says what is missing.
+
 It is optional and off. It starts one more container, `security-scanner`, with
 [cloudg](https://github.com/morpheuslord/cloudg) and three more scanners in it: Prowler, Checkov and Trivy. Nothing else in
 Stackweight signs in to your cloud, and everything else works without this.
