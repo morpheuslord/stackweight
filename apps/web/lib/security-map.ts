@@ -35,6 +35,7 @@ export const GATE: Record<string, string> = {
   network: "Network rules",
   firewall: "Firewall",
   listens: "Listener",
+  filter: "Web firewall",
   setting: "Setting",
 };
 

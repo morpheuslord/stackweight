@@ -475,10 +475,12 @@ def _gaps(graph: StackGraph, live: LiveCloud) -> list[str]:
         failed = sorted(steps & set(account.failed))
         if failed:
             out.append(f"cloudg could not read everything{where}: {', '.join(failed)}.")
-    if any(a.provider == "aws" for a in live.accounts):
+    if any(a.provider == "aws" for a in live.accounts) and (
+        not live.subnets or any(s.blocked is None for s in live.subnets)
+    ):
         out.append(
-            "cloudg does not read VPC Block Public Access. Where that is on, what is shown as open "
-            "may be closed."
+            "This cloudg does not read VPC Block Public Access. Where that is on, what is shown "
+            "as open may be closed."
         )
     if not live.paths_read:
         out.append("cloudg did not look for attack paths. Run it with --attack-paths.")

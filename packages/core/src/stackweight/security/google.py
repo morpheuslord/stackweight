@@ -14,8 +14,9 @@ from dataclasses import dataclass, field
 from typing import Any, Final, Self
 
 from stackweight.security.assets import Asset, objects, port_span, protocol_word, strings, text
-from stackweight.security.model import LiveDoor, LiveNetworkRule, LiveWall
-from stackweight.security.ports import Ports
+from stackweight.security.gates import from_anyone
+from stackweight.security.model import LiveDoor, LiveNetworkRule, LiveRule, LiveWall
+from stackweight.security.ports import NO_PORT, Ports
 
 __all__ = ["Google"]
 
@@ -30,6 +31,12 @@ _SERVICES: Final = frozenset(
 )
 _GROUPS: Final = frozenset(
     {"compute.googleapis.com/InstanceGroup", "compute.googleapis.com/RegionInstanceGroup"}
+)
+_MANAGERS: Final = frozenset(
+    {
+        "compute.googleapis.com/InstanceGroupManager",
+        "compute.googleapis.com/RegionInstanceGroupManager",
+    }
 )
 _POLICIES: Final = frozenset(
     {
@@ -51,9 +58,12 @@ class Google:
         rules: The firewall rules of a network, by its id.
         routes: The routes of a network that lead to the internet; no entry when none was read.
         pools: The load balancers that pass a visitor's packets on to a machine, by its id.
-        groups: The groups of machines that such a load balancer sends to. Who is in one is not in
-            cloudg's list.
-        governed: The networks with a firewall policy, which comes before or after the rules.
+        groups: The groups of machines that such a load balancer sends to.
+        managers: What fills each group, by the id of the group: where it is, and its name.
+        above: The firewall policies of the organization and its folders, which come first, each
+            with what it is for.
+        policies: The firewall policies of each network.
+        first: The networks whose policy comes before their rules.
         read: The projects of which any firewall rule was read.
     """
 
@@ -61,7 +71,10 @@ class Google:
     routes: dict[str, list[Asset]] = field(default_factory=dict)
     pools: dict[str, list[Asset]] = field(default_factory=dict)
     groups: list[tuple[Asset, Asset]] = field(default_factory=list)
-    governed: set[str] = field(default_factory=set)
+    managers: dict[str, tuple[str, str]] = field(default_factory=dict)
+    above: list[tuple[Asset, set[str]]] = field(default_factory=list)
+    policies: dict[str, dict[str, Asset]] = field(default_factory=dict)
+    first: set[str] = field(default_factory=set)
     read: set[str | None] = field(default_factory=set)
 
     @classmethod
@@ -72,13 +85,20 @@ class Google:
             if asset.native == _RULE:
                 out.rules.setdefault(str(asset.metadata.get("network")), []).append(asset)
                 out.read.add(asset.account)
+            if asset.native == "compute.googleapis.com/FirewallPolicy" and _rows(asset):
+                out.above.append((asset, _holders(asset)))
+            if asset.metadata.get("firewall_policy_order") == "BEFORE_CLASSIC_FIREWALL":
+                out.first.add(asset.id)
         ahead: dict[str, list[Asset]] = {}
         for source, target, _ in links:
             ahead.setdefault(source.id, []).append(target)
             if source.native == "compute.googleapis.com/Route":
                 out.routes.setdefault(target.id, []).append(source)
-            if source.native in _POLICIES and objects(source.metadata.get("ingress_rules")):
-                out.governed.add(target.id)
+            if source.native in _MANAGERS and target.native in _GROUPS:
+                out.managers[target.id] = (source.region, source.name)
+            is_network = target.native == "compute.googleapis.com/Network"
+            if is_network and source.native in _POLICIES and _rows(source):
+                out.policies.setdefault(target.id, {})[source.id] = source
         for front in assets:
             if front.native in _FRONTS and _is_public(front):
                 for behind in ahead.get(front.id, ()):
@@ -158,13 +178,47 @@ class Google:
         for front in self.pools.get(asset.id, ()):
             yield front, True
         for front, group in self.groups:
-            if asset.region.startswith(group.region):
-                yield front, False
+            if _is_near(asset, group):
+                inside = self._is_in(asset, group)
+                if inside is not False:
+                    yield front, inside is True
+
+    def _is_in(self, machine: Asset, group: Asset) -> bool | None:
+        """Return whether a machine is in a group: one that Google made says who made it."""
+        if "created_by" not in machine.metadata:
+            return None
+        said = str(machine.metadata["created_by"])
+        place, is_made, name = said.partition("/instanceGroupManagers/")
+        made = (place.rpartition("/")[2], name)
+        manager = self.managers.get(group.id)
+        if manager is not None:
+            return made == manager
+        # What fills this group is not in the list. By hand, anything can be in it.
+        return True if is_made and made == (group.region, group.name) else None
+
+    def _governed(self, asset: Asset, network: str) -> LiveWall | None:
+        """Return the firewall policies of a machine together with the rules of its network."""
+        own = list(self.policies.get(network, {}).values())
+        above = _over(asset, self.above)
+        if not own and not above:
+            return None
+        said = [r for p in (*own, *above) for r in _rows(p)]
+        if any("targets" not in r for r in said):
+            return LiveWall(name="firewall", what="the firewall policy of its network")
+        near = [p for p in own if p.region == "global" or _is_near(asset, p)]
+        near.sort(key=lambda p: p.region != "global")
+        rules = _ordered(r for r in self.rules.get(network, ()) if _is_for(r, asset))
+        policies = [r for p in near for r in _policy(p, asset, network)]
+        both = [*policies, *rules] if network in self.first else [*rules, *policies]
+        first = [r for p in above for r in _policy(p, asset, network)]
+        names = ", ".join(p.name for p in (*above, *near))
+        what = f"the firewall policy {names} with the rules of its network"
+        return LiveWall(name="firewall", what=what[:512], rules=[*first, *both])
 
     def _wall(self, asset: Asset, network: str) -> LiveWall:
-        if network in self.governed:
-            what = "the firewall policy of its network"
-            return LiveWall(name="firewall", what=what)
+        governed = self._governed(asset, network)
+        if governed is not None:
+            return governed
         if asset.account not in self.read and network not in self.rules:
             return LiveWall(name="firewall", what="the firewall of its network")
         held = [r for r in self.rules.get(network, ()) if _is_for(r, asset)]
@@ -230,8 +284,13 @@ class Google:
         data = asset.metadata
         said = data.get("public_endpoint")
         public = said if isinstance(said, bool) else None
-        # The other door of the control plane, its DNS address, is not in cloudg's list.
-        yield LiveDoor(address_note="whether its DNS address is open was not read", listens="443")
+        named = data.get("dns_endpoint_external")
+        if not isinstance(named, bool):
+            note = "whether its DNS address is open was not read"
+            yield LiveDoor(address_note=note, listens="443")
+        else:
+            note = f"its DNS address is {'open to' if named else 'closed for'} the internet"
+            yield LiveDoor(address=named, address_note=note, listens="443")
         limited = data.get("master_authorized_networks_enabled")
         ranges = strings(data.get("master_authorized_networks"))
         known = isinstance(limited, bool)
@@ -309,6 +368,108 @@ def _ordered(held: Iterable[Asset]) -> list[LiveNetworkRule]:
                     for s in strings(rule.get("source_ranges"))
                 ]
     return out
+
+
+def _rows(policy: Asset) -> list[Mapping[str, Any]]:
+    return objects(policy.metadata.get("ingress_rules"))
+
+
+def _policy(policy: Asset, machine: Asset, network: str) -> Iterator[LiveNetworkRule]:
+    """Return the rules of a firewall policy that are for a machine, in their order.
+
+    A rule can also pass on to the next list. For what it is about, the rest of this policy says
+    nothing.
+    """
+    passed, unsure = NO_PORT, False
+    for rule in sorted(_rows(policy), key=_place):
+        meant = _is_meant(rule, machine, network)
+        if rule.get("disabled") or meant is False:
+            continue
+        sources, narrow = _from(rule)
+        some = meant is None or narrow or unsure
+        found = [
+            (protocol_word(e.get("protocol")), p)
+            for e in objects(rule.get("protocols"))
+            for p in _spans(e, protocol_word(e.get("protocol")))
+        ]
+        if rule.get("action") == "goto_next":
+            about = [
+                LiveRule(source=s, kind="address", ports=p, protocol=w)
+                for s in sources
+                for w, p in found
+            ]
+            on = from_anyone(about, "v4") | from_anyone(about, "v6")
+            passed |= NO_PORT if some else on
+            unsure = unsure or (some and bool(on))
+            continue
+        for word, port in found:
+            for protocol, low, high in (Ports.of(word, port) - passed).spans:
+                for source in sources:
+                    yield LiveNetworkRule(
+                        allow=rule.get("action") == "allow",
+                        source=source,
+                        ports=port_span(low, high, protocol),
+                        protocol=protocol,
+                        some=some,
+                    )
+
+
+_FEW: Final = frozenset({"srcThreatIntelligences", "srcFqdns", "srcSecureTags"})
+"""What a rule can name besides addresses, and what is never half of the internet."""
+
+_MANY: Final = frozenset({"srcRegionCodes", "srcAddressGroups"})
+"""The same, but it could be: whole countries, or a list that is not in cloudg's file."""
+
+
+def _from(rule: Mapping[str, Any]) -> tuple[list[str], bool]:
+    """Return whom a policy's rule is about, and whether it is about them only in part."""
+    named = set(strings(rule.get("narrowed_by")))
+    toward = strings(rule.get("destination_ranges"))
+    partly = bool(named - _FEW - _MANY) or bool(toward and "0.0.0.0/0" not in toward)
+    ranges = strings(rule.get("source_ranges"))
+    if named & _MANY:
+        return ["0.0.0.0/0", "::/0"], True
+    if ranges or named & _FEW:
+        return ranges, partly
+    return ["0.0.0.0/0", "::/0"], partly
+
+
+def _place(rule: Mapping[str, Any]) -> int:
+    value = str(rule.get("priority"))
+    return int(value) if value.isdecimal() else 2**31
+
+
+def _is_near(asset: Asset, other: Asset) -> bool:
+    """Whether something is in the zone or the region of another."""
+    return asset.region == other.region or asset.region.startswith(f"{other.region}-")
+
+
+def _holders(policy: Asset) -> set[str]:
+    """Return the organization and folders that a policy is for: ``folders/12``."""
+    said = [str(r.get("target")) for r in objects(policy.metadata.get("relations"))]
+    found = ("/".join(s.split("/")[-2:]) for s in said)
+    return {f for f in found if f.startswith(("organizations/", "folders/"))}
+
+
+def _over(asset: Asset, listed: Iterable[tuple[Asset, set[str]]]) -> list[Asset]:
+    """Return the policies over a machine: those of the organization, then those of its folders."""
+    # The nearest folder comes first in the list of cloudg, and last in the order of Google.
+    folders = [f for f in strings(asset.metadata.get("folders")) if f.startswith("folders/")]
+    order = [str(asset.metadata.get("organization")), *reversed(folders)]
+    found = [(n, p) for p, holders in listed for n, name in enumerate(order) if name in holders]
+    return [p for _, p in sorted(found, key=lambda pair: pair[0])]
+
+
+def _is_meant(rule: Mapping[str, Any], machine: Asset, network: str) -> bool | None:
+    """Whether a policy's rule is for a machine; ``None`` when that can't be told."""
+    if nets := strings(rule.get("targets")):
+        short = network.partition("/projects/")[2] or network
+        if not any(n.partition("/projects/")[2] == short or n == network for n in nets):
+            return False
+    if accounts := strings(rule.get("target_service_accounts")):
+        own = {a.lower() for a in strings(machine.metadata.get("service_account_emails"))}
+        return bool(own & {a.lower() for a in accounts})
+    return None if rule.get("target_secure_tags") else True
 
 
 def _priority(rule: Asset) -> tuple[int, bool]:

@@ -21557,6 +21557,7 @@
               "network",
               "firewall",
               "listens",
+              "filter",
               "setting"
             ],
             "title": "Name"
@@ -21604,7 +21605,7 @@
           "note"
         ],
         "title": "Gate",
-        "description": "One thing that has to be open for the internet to reach a resource.\n\nAttributes:\n    name: What it is: its public ``address``, the ``route`` of its subnet, the ``network``\n        rules of its subnet, the ``firewall`` in front of it, what it ``listens`` on, or a\n        ``setting`` of a service that has no network of its own.\n    state: ``unknown`` when it was not read. That is never taken for closed.\n    ports: The ports that get through.\n    note: What was found, in words.\n    source: Who says so: the running cloud, cloudg's own judgement, or the code where the\n        running cloud does not say."
+        "description": "One thing that has to be open for the internet to reach a resource.\n\nAttributes:\n    name: What it is: its public ``address``, the ``route`` of its subnet, the ``network``\n        rules of its subnet, the ``firewall`` in front of it, what it ``listens`` on, a\n        web ``filter`` in front of it, or a ``setting`` of a service that has no network of\n        its own.\n    state: ``unknown`` when it was not read. That is never taken for closed.\n    ports: The ports that get through.\n    note: What was found, in words.\n    source: Who says so: the running cloud, cloudg's own judgement, or the code where the\n        running cloud does not say."
       },
       "GrantIn": {
         "properties": {

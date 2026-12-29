@@ -26,6 +26,7 @@ from stackweight.security.model import (
     Gate,
     LiveCloud,
     LiveDoor,
+    LiveFilter,
     LiveNetworkRule,
     LiveResource,
     LiveRule,
@@ -193,9 +194,13 @@ class Doors:
             said: Whether the code gives it a public address; only asked when the running cloud
                 does not say.
         """
+        found = self._found(item, said)
+        return found if found is None or item.filter is None else _filtered(found, item.filter)
+
+    def _found(self, item: LiveResource, said: bool | None) -> Verdict | None:
         provider = item.kind.partition("/")[0]
         if item.doors is not None:
-            return _best([_through(_row(d)) for d in item.doors])
+            return _best([_by_door(d) for d in item.doors])
         if provider in _SETTLED or (provider == "kubernetes" and item.rules is not None):
             return None
         if provider == "kubernetes":
@@ -226,6 +231,7 @@ class Doors:
                 facts = self.subnets.get(subnet)
                 row = [
                     address if family == "v4" else _sixth(address, item),
+                    *_block(facts),
                     _route(facts, family),
                     _rules(facts, family),
                     firewall,
@@ -293,6 +299,33 @@ class Doors:
         return out
 
 
+def _by_door(door: LiveDoor) -> Verdict:
+    """Return the answer for one way in. A setting without a port has nothing else on its way."""
+    if door.name == "address" or door.walls or door.listens is not None:
+        return _through(_row(door))
+    gate = _told(door.name, door.address_note, door.address).gate
+    answer: Answer = "unknown" if door.address is None else "yes" if door.address else "no"
+    return Verdict(answer, door.address_note, gates=(gate,))
+
+
+def _filtered(found: Verdict, own: LiveFilter) -> Verdict:
+    """Put a web firewall in front of an answer.
+
+    Only one that blocks what it does not know makes a difference: who gets in is in its rules.
+    """
+    if found.internet == "no":
+        return found
+    named = f"the web firewall {own.name}"
+    if own.blocks:
+        note = f"{named} lets in only what one of its rules allows, and those were not read"
+        gate = Gate(name="filter", state="unknown", note=note)
+        maybe = found.ports | found.maybe
+        return Verdict("unknown", note, maybe=maybe, gates=(*found.gates, gate))
+    note = f"{named} looks into every request and stops what its rules name"
+    gate = Gate(name="filter", state="open", note=note)
+    return dataclasses.replace(found, gates=(*found.gates, gate))
+
+
 def _by_setting(item: LiveResource) -> Verdict:
     yes, no, ports = _BY_SETTING[item.kind]
     note = yes if item.exposed else no
@@ -328,11 +361,24 @@ def _address(item: LiveResource, said: bool | None) -> _Way:
 
 
 def _sixth(address: _Way, item: LiveResource) -> _Way:
-    """Return the address gate for IPv6. cloudg does not say which machine has such an address."""
+    """Return the address gate for IPv6."""
+    if item.sixth_address is not None:
+        note = f"it has {'an' if item.sixth_address else 'no'} IPv6 address"
+        return _told("address", note, item.sixth_address)
     if address.gate.state == "closed" and item.kind not in _OWN_ADDRESSES:
         return address  # a private database or load balancer is private on both
     note = "whether it has an IPv6 address was not read"
     return _Way(Gate(name="address", state="unknown", note=note), NO_PORT, EVERY_PORT)
+
+
+def _block(subnet: LiveSubnet | None) -> list[_Way]:
+    """Return the block that a network can have on everything from its internet gateway."""
+    if subnet is None or subnet.blocked in (None, "no"):
+        return []
+    if subnet.blocked == "unread":
+        note = "whether its network blocks public access was not read"
+        return [_told("network", note, None)]
+    return [_told("network", "its network blocks everything that comes from the internet", False)]
 
 
 def _route(subnet: LiveSubnet | None, family: Family) -> _Way:
@@ -401,7 +447,7 @@ def _rules(subnet: LiveSubnet | None, family: Family) -> _Way:
 
 def _row(door: LiveDoor) -> list[_Way]:
     """Return the gates of a way in that is written down with its resource."""
-    row = [_told("address", door.address_note, door.address)]
+    row = [_told(door.name, door.address_note, door.address)]
     if door.route_note is not None:
         row.append(_told("route", door.route_note, door.route))
     row += [_wall(w, door.family) for w in door.walls]
