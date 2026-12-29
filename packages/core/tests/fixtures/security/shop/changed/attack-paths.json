@@ -1,0 +1,1087 @@
+{
+ "schema_version": "1.0",
+ "choke_points": [
+  {
+   "id": "0.0.0.0/0 -> b1e712ea-f007-4c55-8369-84d32df94347 [SECURITY_GROUP_RULE]",
+   "kind": "edge",
+   "label": "SECURITY_GROUP_RULE",
+   "path_count": 8,
+   "path_ids": [
+    "15c0cc32-60ed-5788-bca2-32ac2be6c5bb",
+    "19771562-a417-5c66-9b65-45a16c9eeb12",
+    "4a268978-8e82-5220-809c-e7d35722a5b3",
+    "c269ed02-af78-5799-a74c-1bcd1c2b8f4d",
+    "d48e27a3-9f25-520c-9081-9144c2208a8c",
+    "dc62f64d-5528-5270-9651-1040b047d469",
+    "f137aab1-7818-55bf-847a-9ab8c5820124",
+    "f789ee85-0917-5e9f-817e-36b07d223cba"
+   ],
+   "share": 88.89,
+   "source": "0.0.0.0/0",
+   "target": "b1e712ea-f007-4c55-8369-84d32df94347"
+  },
+  {
+   "id": "b1e712ea-f007-4c55-8369-84d32df94347",
+   "kind": "node",
+   "label": "SECURITY_GROUP",
+   "path_count": 8,
+   "path_ids": [
+    "15c0cc32-60ed-5788-bca2-32ac2be6c5bb",
+    "19771562-a417-5c66-9b65-45a16c9eeb12",
+    "4a268978-8e82-5220-809c-e7d35722a5b3",
+    "c269ed02-af78-5799-a74c-1bcd1c2b8f4d",
+    "d48e27a3-9f25-520c-9081-9144c2208a8c",
+    "dc62f64d-5528-5270-9651-1040b047d469",
+    "f137aab1-7818-55bf-847a-9ab8c5820124",
+    "f789ee85-0917-5e9f-817e-36b07d223cba"
+   ],
+   "share": 88.89,
+   "source": "",
+   "target": ""
+  },
+  {
+   "id": "808ecce0-c3b0-4b22-b67f-6a4d647b6983 -> aws-account-admin:123456789012 [ADMIN_TO]",
+   "kind": "edge",
+   "label": "ADMIN_TO",
+   "path_count": 4,
+   "path_ids": [
+    "19771562-a417-5c66-9b65-45a16c9eeb12",
+    "c269ed02-af78-5799-a74c-1bcd1c2b8f4d",
+    "d48e27a3-9f25-520c-9081-9144c2208a8c",
+    "f789ee85-0917-5e9f-817e-36b07d223cba"
+   ],
+   "share": 44.44,
+   "source": "808ecce0-c3b0-4b22-b67f-6a4d647b6983",
+   "target": "aws-account-admin:123456789012"
+  },
+  {
+   "id": "8c870727-030c-420e-b215-ebbe660d3a75 -> 808ecce0-c3b0-4b22-b67f-6a4d647b6983 [RUNS_AS]",
+   "kind": "edge",
+   "label": "RUNS_AS",
+   "path_count": 4,
+   "path_ids": [
+    "15c0cc32-60ed-5788-bca2-32ac2be6c5bb",
+    "c269ed02-af78-5799-a74c-1bcd1c2b8f4d",
+    "d48e27a3-9f25-520c-9081-9144c2208a8c",
+    "dc62f64d-5528-5270-9651-1040b047d469"
+   ],
+   "share": 44.44,
+   "source": "8c870727-030c-420e-b215-ebbe660d3a75",
+   "target": "808ecce0-c3b0-4b22-b67f-6a4d647b6983"
+  },
+  {
+   "id": "8cd309ae-7b27-467e-ab59-430b87a2c64d -> 808ecce0-c3b0-4b22-b67f-6a4d647b6983 [RUNS_AS]",
+   "kind": "edge",
+   "label": "RUNS_AS",
+   "path_count": 4,
+   "path_ids": [
+    "19771562-a417-5c66-9b65-45a16c9eeb12",
+    "4a268978-8e82-5220-809c-e7d35722a5b3",
+    "f137aab1-7818-55bf-847a-9ab8c5820124",
+    "f789ee85-0917-5e9f-817e-36b07d223cba"
+   ],
+   "share": 44.44,
+   "source": "8cd309ae-7b27-467e-ab59-430b87a2c64d",
+   "target": "808ecce0-c3b0-4b22-b67f-6a4d647b6983"
+  },
+  {
+   "id": "808ecce0-c3b0-4b22-b67f-6a4d647b6983",
+   "kind": "node",
+   "label": "IAM_ROLE",
+   "path_count": 4,
+   "path_ids": [
+    "19771562-a417-5c66-9b65-45a16c9eeb12",
+    "c269ed02-af78-5799-a74c-1bcd1c2b8f4d",
+    "d48e27a3-9f25-520c-9081-9144c2208a8c",
+    "f789ee85-0917-5e9f-817e-36b07d223cba"
+   ],
+   "share": 44.44,
+   "source": "",
+   "target": ""
+  },
+  {
+   "id": "8c870727-030c-420e-b215-ebbe660d3a75",
+   "kind": "node",
+   "label": "EC2",
+   "path_count": 4,
+   "path_ids": [
+    "15c0cc32-60ed-5788-bca2-32ac2be6c5bb",
+    "c269ed02-af78-5799-a74c-1bcd1c2b8f4d",
+    "d48e27a3-9f25-520c-9081-9144c2208a8c",
+    "dc62f64d-5528-5270-9651-1040b047d469"
+   ],
+   "share": 44.44,
+   "source": "",
+   "target": ""
+  },
+  {
+   "id": "8cd309ae-7b27-467e-ab59-430b87a2c64d",
+   "kind": "node",
+   "label": "EC2",
+   "path_count": 4,
+   "path_ids": [
+    "19771562-a417-5c66-9b65-45a16c9eeb12",
+    "4a268978-8e82-5220-809c-e7d35722a5b3",
+    "f137aab1-7818-55bf-847a-9ab8c5820124",
+    "f789ee85-0917-5e9f-817e-36b07d223cba"
+   ],
+   "share": 44.44,
+   "source": "",
+   "target": ""
+  },
+  {
+   "id": "2f39dbd9-a4b0-4f6b-b2cf-eb14fcb523d4 -> 8cd309ae-7b27-467e-ab59-430b87a2c64d [ATTACHED_TO]",
+   "kind": "edge",
+   "label": "ATTACHED_TO",
+   "path_count": 2,
+   "path_ids": [
+    "19771562-a417-5c66-9b65-45a16c9eeb12",
+    "4a268978-8e82-5220-809c-e7d35722a5b3"
+   ],
+   "share": 22.22,
+   "source": "2f39dbd9-a4b0-4f6b-b2cf-eb14fcb523d4",
+   "target": "8cd309ae-7b27-467e-ab59-430b87a2c64d"
+  },
+  {
+   "id": "b1e712ea-f007-4c55-8369-84d32df94347 -> 2f39dbd9-a4b0-4f6b-b2cf-eb14fcb523d4 [ATTACHED_TO]",
+   "kind": "edge",
+   "label": "ATTACHED_TO",
+   "path_count": 2,
+   "path_ids": [
+    "19771562-a417-5c66-9b65-45a16c9eeb12",
+    "4a268978-8e82-5220-809c-e7d35722a5b3"
+   ],
+   "share": 22.22,
+   "source": "b1e712ea-f007-4c55-8369-84d32df94347",
+   "target": "2f39dbd9-a4b0-4f6b-b2cf-eb14fcb523d4"
+  },
+  {
+   "id": "b1e712ea-f007-4c55-8369-84d32df94347 -> 8c870727-030c-420e-b215-ebbe660d3a75 [ATTACHED_TO]",
+   "kind": "edge",
+   "label": "ATTACHED_TO",
+   "path_count": 2,
+   "path_ids": [
+    "c269ed02-af78-5799-a74c-1bcd1c2b8f4d",
+    "dc62f64d-5528-5270-9651-1040b047d469"
+   ],
+   "share": 22.22,
+   "source": "b1e712ea-f007-4c55-8369-84d32df94347",
+   "target": "8c870727-030c-420e-b215-ebbe660d3a75"
+  },
+  {
+   "id": "b1e712ea-f007-4c55-8369-84d32df94347 -> 8cd309ae-7b27-467e-ab59-430b87a2c64d [ATTACHED_TO]",
+   "kind": "edge",
+   "label": "ATTACHED_TO",
+   "path_count": 2,
+   "path_ids": [
+    "f137aab1-7818-55bf-847a-9ab8c5820124",
+    "f789ee85-0917-5e9f-817e-36b07d223cba"
+   ],
+   "share": 22.22,
+   "source": "b1e712ea-f007-4c55-8369-84d32df94347",
+   "target": "8cd309ae-7b27-467e-ab59-430b87a2c64d"
+  },
+  {
+   "id": "b1e712ea-f007-4c55-8369-84d32df94347 -> b3b48c0f-38ef-4be0-ae2b-bd72fac00a1b [ATTACHED_TO]",
+   "kind": "edge",
+   "label": "ATTACHED_TO",
+   "path_count": 2,
+   "path_ids": [
+    "15c0cc32-60ed-5788-bca2-32ac2be6c5bb",
+    "d48e27a3-9f25-520c-9081-9144c2208a8c"
+   ],
+   "share": 22.22,
+   "source": "b1e712ea-f007-4c55-8369-84d32df94347",
+   "target": "b3b48c0f-38ef-4be0-ae2b-bd72fac00a1b"
+  },
+  {
+   "id": "b3b48c0f-38ef-4be0-ae2b-bd72fac00a1b -> 8c870727-030c-420e-b215-ebbe660d3a75 [ATTACHED_TO]",
+   "kind": "edge",
+   "label": "ATTACHED_TO",
+   "path_count": 2,
+   "path_ids": [
+    "15c0cc32-60ed-5788-bca2-32ac2be6c5bb",
+    "d48e27a3-9f25-520c-9081-9144c2208a8c"
+   ],
+   "share": 22.22,
+   "source": "b3b48c0f-38ef-4be0-ae2b-bd72fac00a1b",
+   "target": "8c870727-030c-420e-b215-ebbe660d3a75"
+  },
+  {
+   "id": "2f39dbd9-a4b0-4f6b-b2cf-eb14fcb523d4",
+   "kind": "node",
+   "label": "NETWORK_INTERFACE",
+   "path_count": 2,
+   "path_ids": [
+    "19771562-a417-5c66-9b65-45a16c9eeb12",
+    "4a268978-8e82-5220-809c-e7d35722a5b3"
+   ],
+   "share": 22.22,
+   "source": "",
+   "target": ""
+  },
+  {
+   "id": "b3b48c0f-38ef-4be0-ae2b-bd72fac00a1b",
+   "kind": "node",
+   "label": "NETWORK_INTERFACE",
+   "path_count": 2,
+   "path_ids": [
+    "15c0cc32-60ed-5788-bca2-32ac2be6c5bb",
+    "d48e27a3-9f25-520c-9081-9144c2208a8c"
+   ],
+   "share": 22.22,
+   "source": "",
+   "target": ""
+  },
+  {
+   "id": "0.0.0.0/0 -> 54e66d7d-18d3-45fa-99a1-1abbe5689897 [SECURITY_GROUP_RULE]",
+   "kind": "edge",
+   "label": "SECURITY_GROUP_RULE",
+   "path_count": 1,
+   "path_ids": [
+    "d578ea6f-b7bc-5aa8-875d-b106f9730b2d"
+   ],
+   "share": 11.11,
+   "source": "0.0.0.0/0",
+   "target": "54e66d7d-18d3-45fa-99a1-1abbe5689897"
+  },
+  {
+   "id": "54e66d7d-18d3-45fa-99a1-1abbe5689897 -> 4ca9d44f-3cd6-4a43-9f47-fcfb33c482ff [ATTACHED_TO]",
+   "kind": "edge",
+   "label": "ATTACHED_TO",
+   "path_count": 1,
+   "path_ids": [
+    "d578ea6f-b7bc-5aa8-875d-b106f9730b2d"
+   ],
+   "share": 11.11,
+   "source": "54e66d7d-18d3-45fa-99a1-1abbe5689897",
+   "target": "4ca9d44f-3cd6-4a43-9f47-fcfb33c482ff"
+  },
+  {
+   "id": "54e66d7d-18d3-45fa-99a1-1abbe5689897",
+   "kind": "node",
+   "label": "SECURITY_GROUP",
+   "path_count": 1,
+   "path_ids": [
+    "d578ea6f-b7bc-5aa8-875d-b106f9730b2d"
+   ],
+   "share": 11.11,
+   "source": "",
+   "target": ""
+  }
+ ],
+ "note": "Likelihoods multiply per-step defaults that assume independent steps; they rank paths and are not calibrated probabilities.",
+ "parameters": {
+  "attack_paths": true,
+  "crown_jewels": [],
+  "exact": true,
+  "identity": true,
+  "k": 10,
+  "max_hops": 8,
+  "ports": true,
+  "providers": null,
+  "target_types": [],
+  "time_budget_s": 30.0
+ },
+ "paths": [
+  {
+   "edges": [
+    {
+     "confidence": "",
+     "label": "SECURITY_GROUP_RULE",
+     "layer": "network",
+     "likelihood": 1.0,
+     "primitive_id": "",
+     "reversed": false,
+     "source": "0.0.0.0/0",
+     "target": "b1e712ea-f007-4c55-8369-84d32df94347"
+    },
+    {
+     "confidence": "",
+     "label": "ATTACHED_TO",
+     "layer": "network",
+     "likelihood": 0.6,
+     "primitive_id": "",
+     "reversed": true,
+     "source": "b1e712ea-f007-4c55-8369-84d32df94347",
+     "target": "8c870727-030c-420e-b215-ebbe660d3a75"
+    },
+    {
+     "confidence": "definite",
+     "label": "RUNS_AS",
+     "layer": "identity",
+     "likelihood": 0.95,
+     "primitive_id": "",
+     "reversed": false,
+     "source": "8c870727-030c-420e-b215-ebbe660d3a75",
+     "target": "808ecce0-c3b0-4b22-b67f-6a4d647b6983"
+    }
+   ],
+   "explanation": [
+    "0.0.0.0/0 -> shop-api: SECURITY_GROUP_RULE [network] p=1.00",
+    "shop-api -> shop-api: ATTACHED_TO (reversed) [network] p=0.60",
+    "shop-api -> shop-api: RUNS_AS [identity] p=0.95",
+    "likelihood 0.570 x impact 10 (tier_zero) = score 5.70"
+   ],
+   "hops": 3,
+   "id": "dc62f64d-5528-5270-9651-1040b047d469",
+   "impact": 10.0,
+   "likelihood": 0.57,
+   "nodes": [
+    "0.0.0.0/0",
+    "b1e712ea-f007-4c55-8369-84d32df94347",
+    "8c870727-030c-420e-b215-ebbe660d3a75",
+    "808ecce0-c3b0-4b22-b67f-6a4d647b6983"
+   ],
+   "score": 5.7,
+   "source": "0.0.0.0/0",
+   "target": "808ecce0-c3b0-4b22-b67f-6a4d647b6983",
+   "target_class": "tier_zero"
+  },
+  {
+   "edges": [
+    {
+     "confidence": "",
+     "label": "SECURITY_GROUP_RULE",
+     "layer": "network",
+     "likelihood": 1.0,
+     "primitive_id": "",
+     "reversed": false,
+     "source": "0.0.0.0/0",
+     "target": "b1e712ea-f007-4c55-8369-84d32df94347"
+    },
+    {
+     "confidence": "",
+     "label": "ATTACHED_TO",
+     "layer": "network",
+     "likelihood": 0.6,
+     "primitive_id": "",
+     "reversed": true,
+     "source": "b1e712ea-f007-4c55-8369-84d32df94347",
+     "target": "8cd309ae-7b27-467e-ab59-430b87a2c64d"
+    },
+    {
+     "confidence": "definite",
+     "label": "RUNS_AS",
+     "layer": "identity",
+     "likelihood": 0.95,
+     "primitive_id": "",
+     "reversed": false,
+     "source": "8cd309ae-7b27-467e-ab59-430b87a2c64d",
+     "target": "808ecce0-c3b0-4b22-b67f-6a4d647b6983"
+    }
+   ],
+   "explanation": [
+    "0.0.0.0/0 -> shop-api: SECURITY_GROUP_RULE [network] p=1.00",
+    "shop-api -> shop-api: ATTACHED_TO (reversed) [network] p=0.60",
+    "shop-api -> shop-api: RUNS_AS [identity] p=0.95",
+    "likelihood 0.570 x impact 10 (tier_zero) = score 5.70"
+   ],
+   "hops": 3,
+   "id": "f137aab1-7818-55bf-847a-9ab8c5820124",
+   "impact": 10.0,
+   "likelihood": 0.57,
+   "nodes": [
+    "0.0.0.0/0",
+    "b1e712ea-f007-4c55-8369-84d32df94347",
+    "8cd309ae-7b27-467e-ab59-430b87a2c64d",
+    "808ecce0-c3b0-4b22-b67f-6a4d647b6983"
+   ],
+   "score": 5.7,
+   "source": "0.0.0.0/0",
+   "target": "808ecce0-c3b0-4b22-b67f-6a4d647b6983",
+   "target_class": "tier_zero"
+  },
+  {
+   "edges": [
+    {
+     "confidence": "",
+     "label": "SECURITY_GROUP_RULE",
+     "layer": "network",
+     "likelihood": 1.0,
+     "primitive_id": "",
+     "reversed": false,
+     "source": "0.0.0.0/0",
+     "target": "b1e712ea-f007-4c55-8369-84d32df94347"
+    },
+    {
+     "confidence": "",
+     "label": "ATTACHED_TO",
+     "layer": "network",
+     "likelihood": 1.0,
+     "primitive_id": "",
+     "reversed": true,
+     "source": "b1e712ea-f007-4c55-8369-84d32df94347",
+     "target": "2f39dbd9-a4b0-4f6b-b2cf-eb14fcb523d4"
+    },
+    {
+     "confidence": "",
+     "label": "ATTACHED_TO",
+     "layer": "network",
+     "likelihood": 0.6,
+     "primitive_id": "",
+     "reversed": false,
+     "source": "2f39dbd9-a4b0-4f6b-b2cf-eb14fcb523d4",
+     "target": "8cd309ae-7b27-467e-ab59-430b87a2c64d"
+    },
+    {
+     "confidence": "definite",
+     "label": "RUNS_AS",
+     "layer": "identity",
+     "likelihood": 0.95,
+     "primitive_id": "",
+     "reversed": false,
+     "source": "8cd309ae-7b27-467e-ab59-430b87a2c64d",
+     "target": "808ecce0-c3b0-4b22-b67f-6a4d647b6983"
+    }
+   ],
+   "explanation": [
+    "0.0.0.0/0 -> shop-api: SECURITY_GROUP_RULE [network] p=1.00",
+    "shop-api -> eni-f7eb66b04ac08c81f: ATTACHED_TO (reversed) [network] p=1.00",
+    "eni-f7eb66b04ac08c81f -> shop-api: ATTACHED_TO [network] p=0.60",
+    "shop-api -> shop-api: RUNS_AS [identity] p=0.95",
+    "likelihood 0.570 x impact 10 (tier_zero) = score 5.70"
+   ],
+   "hops": 4,
+   "id": "4a268978-8e82-5220-809c-e7d35722a5b3",
+   "impact": 10.0,
+   "likelihood": 0.57,
+   "nodes": [
+    "0.0.0.0/0",
+    "b1e712ea-f007-4c55-8369-84d32df94347",
+    "2f39dbd9-a4b0-4f6b-b2cf-eb14fcb523d4",
+    "8cd309ae-7b27-467e-ab59-430b87a2c64d",
+    "808ecce0-c3b0-4b22-b67f-6a4d647b6983"
+   ],
+   "score": 5.7,
+   "source": "0.0.0.0/0",
+   "target": "808ecce0-c3b0-4b22-b67f-6a4d647b6983",
+   "target_class": "tier_zero"
+  },
+  {
+   "edges": [
+    {
+     "confidence": "",
+     "label": "SECURITY_GROUP_RULE",
+     "layer": "network",
+     "likelihood": 1.0,
+     "primitive_id": "",
+     "reversed": false,
+     "source": "0.0.0.0/0",
+     "target": "b1e712ea-f007-4c55-8369-84d32df94347"
+    },
+    {
+     "confidence": "",
+     "label": "ATTACHED_TO",
+     "layer": "network",
+     "likelihood": 0.6,
+     "primitive_id": "",
+     "reversed": true,
+     "source": "b1e712ea-f007-4c55-8369-84d32df94347",
+     "target": "8c870727-030c-420e-b215-ebbe660d3a75"
+    },
+    {
+     "confidence": "definite",
+     "label": "RUNS_AS",
+     "layer": "identity",
+     "likelihood": 0.95,
+     "primitive_id": "",
+     "reversed": false,
+     "source": "8c870727-030c-420e-b215-ebbe660d3a75",
+     "target": "808ecce0-c3b0-4b22-b67f-6a4d647b6983"
+    },
+    {
+     "confidence": "definite",
+     "label": "ADMIN_TO",
+     "layer": "identity",
+     "likelihood": 1.0,
+     "primitive_id": "admin-policy",
+     "reversed": false,
+     "source": "808ecce0-c3b0-4b22-b67f-6a4d647b6983",
+     "target": "aws-account-admin:123456789012"
+    }
+   ],
+   "explanation": [
+    "0.0.0.0/0 -> shop-api: SECURITY_GROUP_RULE [network] p=1.00",
+    "shop-api -> shop-api: ATTACHED_TO (reversed) [network] p=0.60",
+    "shop-api -> shop-api: RUNS_AS [identity] p=0.95",
+    "shop-api -> Administrator of AWS account 123456789012: ADMIN_TO [identity] p=1.00",
+    "likelihood 0.570 x impact 10 (tier_zero) = score 5.70"
+   ],
+   "hops": 4,
+   "id": "c269ed02-af78-5799-a74c-1bcd1c2b8f4d",
+   "impact": 10.0,
+   "likelihood": 0.57,
+   "nodes": [
+    "0.0.0.0/0",
+    "b1e712ea-f007-4c55-8369-84d32df94347",
+    "8c870727-030c-420e-b215-ebbe660d3a75",
+    "808ecce0-c3b0-4b22-b67f-6a4d647b6983",
+    "aws-account-admin:123456789012"
+   ],
+   "score": 5.7,
+   "source": "0.0.0.0/0",
+   "target": "aws-account-admin:123456789012",
+   "target_class": "tier_zero"
+  },
+  {
+   "edges": [
+    {
+     "confidence": "",
+     "label": "SECURITY_GROUP_RULE",
+     "layer": "network",
+     "likelihood": 1.0,
+     "primitive_id": "",
+     "reversed": false,
+     "source": "0.0.0.0/0",
+     "target": "b1e712ea-f007-4c55-8369-84d32df94347"
+    },
+    {
+     "confidence": "",
+     "label": "ATTACHED_TO",
+     "layer": "network",
+     "likelihood": 0.6,
+     "primitive_id": "",
+     "reversed": true,
+     "source": "b1e712ea-f007-4c55-8369-84d32df94347",
+     "target": "8cd309ae-7b27-467e-ab59-430b87a2c64d"
+    },
+    {
+     "confidence": "definite",
+     "label": "RUNS_AS",
+     "layer": "identity",
+     "likelihood": 0.95,
+     "primitive_id": "",
+     "reversed": false,
+     "source": "8cd309ae-7b27-467e-ab59-430b87a2c64d",
+     "target": "808ecce0-c3b0-4b22-b67f-6a4d647b6983"
+    },
+    {
+     "confidence": "definite",
+     "label": "ADMIN_TO",
+     "layer": "identity",
+     "likelihood": 1.0,
+     "primitive_id": "admin-policy",
+     "reversed": false,
+     "source": "808ecce0-c3b0-4b22-b67f-6a4d647b6983",
+     "target": "aws-account-admin:123456789012"
+    }
+   ],
+   "explanation": [
+    "0.0.0.0/0 -> shop-api: SECURITY_GROUP_RULE [network] p=1.00",
+    "shop-api -> shop-api: ATTACHED_TO (reversed) [network] p=0.60",
+    "shop-api -> shop-api: RUNS_AS [identity] p=0.95",
+    "shop-api -> Administrator of AWS account 123456789012: ADMIN_TO [identity] p=1.00",
+    "likelihood 0.570 x impact 10 (tier_zero) = score 5.70"
+   ],
+   "hops": 4,
+   "id": "f789ee85-0917-5e9f-817e-36b07d223cba",
+   "impact": 10.0,
+   "likelihood": 0.57,
+   "nodes": [
+    "0.0.0.0/0",
+    "b1e712ea-f007-4c55-8369-84d32df94347",
+    "8cd309ae-7b27-467e-ab59-430b87a2c64d",
+    "808ecce0-c3b0-4b22-b67f-6a4d647b6983",
+    "aws-account-admin:123456789012"
+   ],
+   "score": 5.7,
+   "source": "0.0.0.0/0",
+   "target": "aws-account-admin:123456789012",
+   "target_class": "tier_zero"
+  },
+  {
+   "edges": [
+    {
+     "confidence": "",
+     "label": "SECURITY_GROUP_RULE",
+     "layer": "network",
+     "likelihood": 1.0,
+     "primitive_id": "",
+     "reversed": false,
+     "source": "0.0.0.0/0",
+     "target": "b1e712ea-f007-4c55-8369-84d32df94347"
+    },
+    {
+     "confidence": "",
+     "label": "ATTACHED_TO",
+     "layer": "network",
+     "likelihood": 1.0,
+     "primitive_id": "",
+     "reversed": true,
+     "source": "b1e712ea-f007-4c55-8369-84d32df94347",
+     "target": "b3b48c0f-38ef-4be0-ae2b-bd72fac00a1b"
+    },
+    {
+     "confidence": "",
+     "label": "ATTACHED_TO",
+     "layer": "network",
+     "likelihood": 0.6,
+     "primitive_id": "",
+     "reversed": false,
+     "source": "b3b48c0f-38ef-4be0-ae2b-bd72fac00a1b",
+     "target": "8c870727-030c-420e-b215-ebbe660d3a75"
+    },
+    {
+     "confidence": "definite",
+     "label": "RUNS_AS",
+     "layer": "identity",
+     "likelihood": 0.95,
+     "primitive_id": "",
+     "reversed": false,
+     "source": "8c870727-030c-420e-b215-ebbe660d3a75",
+     "target": "808ecce0-c3b0-4b22-b67f-6a4d647b6983"
+    }
+   ],
+   "explanation": [
+    "0.0.0.0/0 -> shop-api: SECURITY_GROUP_RULE [network] p=1.00",
+    "shop-api -> eni-90157cdc8590ef15f: ATTACHED_TO (reversed) [network] p=1.00",
+    "eni-90157cdc8590ef15f -> shop-api: ATTACHED_TO [network] p=0.60",
+    "shop-api -> shop-api: RUNS_AS [identity] p=0.95",
+    "likelihood 0.570 x impact 10 (tier_zero) = score 5.70"
+   ],
+   "hops": 4,
+   "id": "15c0cc32-60ed-5788-bca2-32ac2be6c5bb",
+   "impact": 10.0,
+   "likelihood": 0.57,
+   "nodes": [
+    "0.0.0.0/0",
+    "b1e712ea-f007-4c55-8369-84d32df94347",
+    "b3b48c0f-38ef-4be0-ae2b-bd72fac00a1b",
+    "8c870727-030c-420e-b215-ebbe660d3a75",
+    "808ecce0-c3b0-4b22-b67f-6a4d647b6983"
+   ],
+   "score": 5.7,
+   "source": "0.0.0.0/0",
+   "target": "808ecce0-c3b0-4b22-b67f-6a4d647b6983",
+   "target_class": "tier_zero"
+  },
+  {
+   "edges": [
+    {
+     "confidence": "",
+     "label": "SECURITY_GROUP_RULE",
+     "layer": "network",
+     "likelihood": 1.0,
+     "primitive_id": "",
+     "reversed": false,
+     "source": "0.0.0.0/0",
+     "target": "b1e712ea-f007-4c55-8369-84d32df94347"
+    },
+    {
+     "confidence": "",
+     "label": "ATTACHED_TO",
+     "layer": "network",
+     "likelihood": 1.0,
+     "primitive_id": "",
+     "reversed": true,
+     "source": "b1e712ea-f007-4c55-8369-84d32df94347",
+     "target": "2f39dbd9-a4b0-4f6b-b2cf-eb14fcb523d4"
+    },
+    {
+     "confidence": "",
+     "label": "ATTACHED_TO",
+     "layer": "network",
+     "likelihood": 0.6,
+     "primitive_id": "",
+     "reversed": false,
+     "source": "2f39dbd9-a4b0-4f6b-b2cf-eb14fcb523d4",
+     "target": "8cd309ae-7b27-467e-ab59-430b87a2c64d"
+    },
+    {
+     "confidence": "definite",
+     "label": "RUNS_AS",
+     "layer": "identity",
+     "likelihood": 0.95,
+     "primitive_id": "",
+     "reversed": false,
+     "source": "8cd309ae-7b27-467e-ab59-430b87a2c64d",
+     "target": "808ecce0-c3b0-4b22-b67f-6a4d647b6983"
+    },
+    {
+     "confidence": "definite",
+     "label": "ADMIN_TO",
+     "layer": "identity",
+     "likelihood": 1.0,
+     "primitive_id": "admin-policy",
+     "reversed": false,
+     "source": "808ecce0-c3b0-4b22-b67f-6a4d647b6983",
+     "target": "aws-account-admin:123456789012"
+    }
+   ],
+   "explanation": [
+    "0.0.0.0/0 -> shop-api: SECURITY_GROUP_RULE [network] p=1.00",
+    "shop-api -> eni-f7eb66b04ac08c81f: ATTACHED_TO (reversed) [network] p=1.00",
+    "eni-f7eb66b04ac08c81f -> shop-api: ATTACHED_TO [network] p=0.60",
+    "shop-api -> shop-api: RUNS_AS [identity] p=0.95",
+    "shop-api -> Administrator of AWS account 123456789012: ADMIN_TO [identity] p=1.00",
+    "likelihood 0.570 x impact 10 (tier_zero) = score 5.70"
+   ],
+   "hops": 5,
+   "id": "19771562-a417-5c66-9b65-45a16c9eeb12",
+   "impact": 10.0,
+   "likelihood": 0.57,
+   "nodes": [
+    "0.0.0.0/0",
+    "b1e712ea-f007-4c55-8369-84d32df94347",
+    "2f39dbd9-a4b0-4f6b-b2cf-eb14fcb523d4",
+    "8cd309ae-7b27-467e-ab59-430b87a2c64d",
+    "808ecce0-c3b0-4b22-b67f-6a4d647b6983",
+    "aws-account-admin:123456789012"
+   ],
+   "score": 5.7,
+   "source": "0.0.0.0/0",
+   "target": "aws-account-admin:123456789012",
+   "target_class": "tier_zero"
+  },
+  {
+   "edges": [
+    {
+     "confidence": "",
+     "label": "SECURITY_GROUP_RULE",
+     "layer": "network",
+     "likelihood": 1.0,
+     "primitive_id": "",
+     "reversed": false,
+     "source": "0.0.0.0/0",
+     "target": "b1e712ea-f007-4c55-8369-84d32df94347"
+    },
+    {
+     "confidence": "",
+     "label": "ATTACHED_TO",
+     "layer": "network",
+     "likelihood": 1.0,
+     "primitive_id": "",
+     "reversed": true,
+     "source": "b1e712ea-f007-4c55-8369-84d32df94347",
+     "target": "b3b48c0f-38ef-4be0-ae2b-bd72fac00a1b"
+    },
+    {
+     "confidence": "",
+     "label": "ATTACHED_TO",
+     "layer": "network",
+     "likelihood": 0.6,
+     "primitive_id": "",
+     "reversed": false,
+     "source": "b3b48c0f-38ef-4be0-ae2b-bd72fac00a1b",
+     "target": "8c870727-030c-420e-b215-ebbe660d3a75"
+    },
+    {
+     "confidence": "definite",
+     "label": "RUNS_AS",
+     "layer": "identity",
+     "likelihood": 0.95,
+     "primitive_id": "",
+     "reversed": false,
+     "source": "8c870727-030c-420e-b215-ebbe660d3a75",
+     "target": "808ecce0-c3b0-4b22-b67f-6a4d647b6983"
+    },
+    {
+     "confidence": "definite",
+     "label": "ADMIN_TO",
+     "layer": "identity",
+     "likelihood": 1.0,
+     "primitive_id": "admin-policy",
+     "reversed": false,
+     "source": "808ecce0-c3b0-4b22-b67f-6a4d647b6983",
+     "target": "aws-account-admin:123456789012"
+    }
+   ],
+   "explanation": [
+    "0.0.0.0/0 -> shop-api: SECURITY_GROUP_RULE [network] p=1.00",
+    "shop-api -> eni-90157cdc8590ef15f: ATTACHED_TO (reversed) [network] p=1.00",
+    "eni-90157cdc8590ef15f -> shop-api: ATTACHED_TO [network] p=0.60",
+    "shop-api -> shop-api: RUNS_AS [identity] p=0.95",
+    "shop-api -> Administrator of AWS account 123456789012: ADMIN_TO [identity] p=1.00",
+    "likelihood 0.570 x impact 10 (tier_zero) = score 5.70"
+   ],
+   "hops": 5,
+   "id": "d48e27a3-9f25-520c-9081-9144c2208a8c",
+   "impact": 10.0,
+   "likelihood": 0.57,
+   "nodes": [
+    "0.0.0.0/0",
+    "b1e712ea-f007-4c55-8369-84d32df94347",
+    "b3b48c0f-38ef-4be0-ae2b-bd72fac00a1b",
+    "8c870727-030c-420e-b215-ebbe660d3a75",
+    "808ecce0-c3b0-4b22-b67f-6a4d647b6983",
+    "aws-account-admin:123456789012"
+   ],
+   "score": 5.7,
+   "source": "0.0.0.0/0",
+   "target": "aws-account-admin:123456789012",
+   "target_class": "tier_zero"
+  },
+  {
+   "edges": [
+    {
+     "confidence": "",
+     "label": "SECURITY_GROUP_RULE",
+     "layer": "network",
+     "likelihood": 1.0,
+     "primitive_id": "",
+     "reversed": false,
+     "source": "0.0.0.0/0",
+     "target": "54e66d7d-18d3-45fa-99a1-1abbe5689897"
+    },
+    {
+     "confidence": "",
+     "label": "ATTACHED_TO",
+     "layer": "network",
+     "likelihood": 0.6,
+     "primitive_id": "",
+     "reversed": true,
+     "source": "54e66d7d-18d3-45fa-99a1-1abbe5689897",
+     "target": "4ca9d44f-3cd6-4a43-9f47-fcfb33c482ff"
+    }
+   ],
+   "explanation": [
+    "0.0.0.0/0 -> shop-db: SECURITY_GROUP_RULE [network] p=1.00",
+    "shop-db -> shop-main: ATTACHED_TO (reversed) [network] p=0.60",
+    "likelihood 0.600 x impact 8 (data_store) = score 4.80"
+   ],
+   "hops": 2,
+   "id": "d578ea6f-b7bc-5aa8-875d-b106f9730b2d",
+   "impact": 8.0,
+   "likelihood": 0.6,
+   "nodes": [
+    "0.0.0.0/0",
+    "54e66d7d-18d3-45fa-99a1-1abbe5689897",
+    "4ca9d44f-3cd6-4a43-9f47-fcfb33c482ff"
+   ],
+   "score": 4.8,
+   "source": "0.0.0.0/0",
+   "target": "4ca9d44f-3cd6-4a43-9f47-fcfb33c482ff",
+   "target_class": "data_store"
+  }
+ ],
+ "port_reachability": {
+  "nodes": [
+   {
+    "asset_key": "arn:aws:ec2:eu-west-1:123456789012:instance/i-1d84db1d8a32b894d",
+    "asset_type": "EC2",
+    "id": "0dcc67e1-2f77-4292-a24d-3b6a2ab93a43",
+    "name": "debug-box",
+    "ports": {
+     "tcp": [
+      "22"
+     ]
+    },
+    "summary": "tcp:22"
+   },
+   {
+    "asset_key": "arn:aws:elasticloadbalancing:eu-west-1:123456789012:targetgroup/shop-api/bb26d321e29d69e8",
+    "asset_type": "TARGET_GROUP",
+    "id": "2e29b5e7-7b1d-4c93-8fe6-25411e3817ad",
+    "name": "shop-api",
+    "ports": {
+     "tcp": [
+      "80"
+     ]
+    },
+    "summary": "tcp:80"
+   },
+   {
+    "asset_key": "arn:aws:ec2:eu-west-1:123456789012:network-interface/eni-f7eb66b04ac08c81f",
+    "asset_type": "NETWORK_INTERFACE",
+    "id": "2f39dbd9-a4b0-4f6b-b2cf-eb14fcb523d4",
+    "name": "eni-f7eb66b04ac08c81f",
+    "ports": {
+     "tcp": [
+      "22"
+     ]
+    },
+    "summary": "tcp:22"
+   },
+   {
+    "asset_key": "arn:aws:ec2:eu-west-1:123456789012:network-acl/acl-2685dd67aa3dffd83",
+    "asset_type": "NACL",
+    "id": "34b30a26-41d9-4d26-abe7-44d8055cbef9",
+    "name": "acl-2685dd67aa3dffd83",
+    "ports": {
+     "ah": [],
+     "esp": [],
+     "gre": [],
+     "icmp": [],
+     "icmpv6": [],
+     "ipip": [],
+     "other": [],
+     "sctp": [
+      "0-65535"
+     ],
+     "tcp": [
+      "0-65535"
+     ],
+     "udp": [
+      "0-65535"
+     ]
+    },
+    "summary": "tcp:0-65535;udp:0-65535;sctp:0-65535;icmp;icmpv6;esp;ah;gre;ipip;other"
+   },
+   {
+    "asset_key": "arn:aws:rds:eu-west-1:123456789012:db:shop-main",
+    "asset_type": "RDS_INSTANCE",
+    "id": "4ca9d44f-3cd6-4a43-9f47-fcfb33c482ff",
+    "name": "shop-main",
+    "ports": {
+     "tcp": [
+      "5432"
+     ]
+    },
+    "summary": "tcp:5432"
+   },
+   {
+    "asset_key": "arn:aws:ec2:eu-west-1:123456789012:security-group/sg-52647973b8d133ac6",
+    "asset_type": "SECURITY_GROUP",
+    "id": "54e66d7d-18d3-45fa-99a1-1abbe5689897",
+    "name": "shop-db",
+    "ports": {
+     "tcp": [
+      "5432"
+     ]
+    },
+    "summary": "tcp:5432"
+   },
+   {
+    "asset_key": "arn:aws:ec2:eu-west-1:123456789012:instance/i-2ba669180a3720f80",
+    "asset_type": "EC2",
+    "id": "8c870727-030c-420e-b215-ebbe660d3a75",
+    "name": "shop-api",
+    "ports": {
+     "tcp": [
+      "22",
+      "80"
+     ]
+    },
+    "summary": "tcp:22,80"
+   },
+   {
+    "asset_key": "arn:aws:ec2:eu-west-1:123456789012:instance/i-9fdc279e8e1675518",
+    "asset_type": "EC2",
+    "id": "8cd309ae-7b27-467e-ab59-430b87a2c64d",
+    "name": "shop-api",
+    "ports": {
+     "tcp": [
+      "22",
+      "80"
+     ]
+    },
+    "summary": "tcp:22,80"
+   },
+   {
+    "asset_key": "arn:aws:elasticloadbalancing:eu-west-1:123456789012:loadbalancer/app/shop-public/d7f0aacfccc9f769",
+    "asset_type": "LOAD_BALANCER",
+    "id": "9fd56645-fef2-4b4c-a901-ae5eb96fe6b1",
+    "name": "shop-public",
+    "ports": {
+     "tcp": [
+      "80"
+     ]
+    },
+    "summary": "tcp:80"
+   },
+   {
+    "asset_key": "arn:aws:ec2:eu-west-1:123456789012:security-group/sg-268d5fdb9625dbd60",
+    "asset_type": "SECURITY_GROUP",
+    "id": "b1e712ea-f007-4c55-8369-84d32df94347",
+    "name": "shop-api",
+    "ports": {
+     "tcp": [
+      "22"
+     ]
+    },
+    "summary": "tcp:22"
+   },
+   {
+    "asset_key": "arn:aws:ec2:eu-west-1:123456789012:network-interface/eni-90157cdc8590ef15f",
+    "asset_type": "NETWORK_INTERFACE",
+    "id": "b3b48c0f-38ef-4be0-ae2b-bd72fac00a1b",
+    "name": "eni-90157cdc8590ef15f",
+    "ports": {
+     "tcp": [
+      "22"
+     ]
+    },
+    "summary": "tcp:22"
+   },
+   {
+    "asset_key": "arn:aws:ec2:eu-west-1:123456789012:network-interface/eni-f30c194a717458312",
+    "asset_type": "NETWORK_INTERFACE",
+    "id": "d673cff6-1e3b-4cf8-bcc2-258e3b3a9321",
+    "name": "eni-f30c194a717458312",
+    "ports": {
+     "tcp": [
+      "22"
+     ]
+    },
+    "summary": "tcp:22"
+   },
+   {
+    "asset_key": "arn:aws:ec2:eu-west-1:123456789012:network-acl/acl-252869e6166442937",
+    "asset_type": "NACL",
+    "id": "dccbcf49-e8b5-4450-a158-4ae2472c0dbf",
+    "name": "acl-252869e6166442937",
+    "ports": {
+     "ah": [],
+     "esp": [],
+     "gre": [],
+     "icmp": [],
+     "icmpv6": [],
+     "ipip": [],
+     "other": [],
+     "sctp": [
+      "0-65535"
+     ],
+     "tcp": [
+      "0-65535"
+     ],
+     "udp": [
+      "0-65535"
+     ]
+    },
+    "summary": "tcp:0-65535;udp:0-65535;sctp:0-65535;icmp;icmpv6;esp;ah;gre;ipip;other"
+   },
+   {
+    "asset_key": "arn:aws:ec2:eu-west-1:123456789012:security-group/sg-9b3756f630480cdd7",
+    "asset_type": "SECURITY_GROUP",
+    "id": "ead5a652-7320-43f1-8a5c-4f18b1b49202",
+    "name": "shop-alb",
+    "ports": {
+     "tcp": [
+      "80"
+     ]
+    },
+    "summary": "tcp:80"
+   }
+  ],
+  "source_tool": "cloudg-reachability-ports",
+  "tier": "A"
+ },
+ "search": {
+  "pruned_edges": 26,
+  "pruned_nodes": 15,
+  "sources": 2,
+  "targets": 4,
+  "truncated": false
+ },
+ "sources": [
+  "0.0.0.0/0",
+  "1fe8d061-397d-4910-bae1-d77087314fe9"
+ ],
+ "targets": {
+  "4ca9d44f-3cd6-4a43-9f47-fcfb33c482ff": "data_store",
+  "808ecce0-c3b0-4b22-b67f-6a4d647b6983": "tier_zero",
+  "aceb46fb-f746-4c0e-8024-11a85d019f5b": "data_store",
+  "aws-account-admin:123456789012": "tier_zero"
+ },
+ "tier_zero_exposure": {
+  "exposed": [],
+  "exposed_count": 0,
+  "principals": 1,
+  "share": 0.0,
+  "targets": [
+   "808ecce0-c3b0-4b22-b67f-6a4d647b6983",
+   "aws-account-admin:123456789012"
+  ]
+ }
+}

@@ -1,0 +1,848 @@
+{
+ "schema_version": "1.0",
+ "counts": {
+  "approximate": 2,
+  "definite_nodes": 6,
+  "exact": 6,
+  "nodes": 14,
+  "unmodelled": 6
+ },
+ "nodes": [
+  {
+   "asset_key": "arn:aws:ec2:eu-west-1:123456789012:instance/i-1d84db1d8a32b894d",
+   "asset_type": "EC2",
+   "blocked": {},
+   "decisions": {
+    "blocked": [],
+    "definite": [
+     {
+      "chain": [
+       {
+        "action": "allow",
+        "detail": "all traffic from 0.0.0.0/0",
+        "filter": "nacl-inbound",
+        "filter_id": "acl-2685dd67aa3dffd83",
+        "provider": "aws",
+        "rule": "100"
+       },
+       {
+        "action": "allow",
+        "detail": "all traffic to 0.0.0.0/0",
+        "filter": "nacl-outbound",
+        "filter_id": "acl-2685dd67aa3dffd83",
+        "provider": "aws",
+        "rule": "100"
+       },
+       {
+        "action": "allow",
+        "detail": "tcp:22 from 0.0.0.0/0",
+        "filter": "security-group",
+        "filter_id": "sg-268d5fdb9625dbd60",
+        "provider": "aws",
+        "rule": "inbound"
+       }
+      ],
+      "note": "",
+      "ports": {
+       "tcp": [
+        "22"
+       ]
+      },
+      "summary": "tcp:22"
+     }
+    ],
+    "possible": []
+   },
+   "definite": {
+    "tcp": [
+     "22"
+    ]
+   },
+   "id": "0dcc67e1-2f77-4292-a24d-3b6a2ab93a43",
+   "name": "debug-box",
+   "notes": [],
+   "possible": {},
+   "status": "exact",
+   "summary": {
+    "blocked": "",
+    "definite": "tcp:22",
+    "possible": ""
+   },
+   "tier_a": "tcp:22"
+  },
+  {
+   "asset_key": "arn:aws:elasticloadbalancing:eu-west-1:123456789012:targetgroup/shop-api/bb26d321e29d69e8",
+   "asset_type": "TARGET_GROUP",
+   "blocked": {},
+   "decisions": {
+    "blocked": [],
+    "definite": [],
+    "possible": [
+     {
+      "chain": [],
+      "note": "cloudg has no provider model for this kind of resource; Tier A applies",
+      "ports": {
+       "tcp": [
+        "80"
+       ]
+      },
+      "summary": "tcp:80"
+     }
+    ]
+   },
+   "definite": {},
+   "id": "2e29b5e7-7b1d-4c93-8fe6-25411e3817ad",
+   "name": "shop-api",
+   "notes": [
+    "cloudg has no provider model for this kind of resource; Tier A applies"
+   ],
+   "possible": {
+    "tcp": [
+     "80"
+    ]
+   },
+   "status": "unmodelled",
+   "summary": {
+    "blocked": "",
+    "definite": "",
+    "possible": "tcp:80"
+   },
+   "tier_a": "tcp:80"
+  },
+  {
+   "asset_key": "arn:aws:ec2:eu-west-1:123456789012:network-interface/eni-f7eb66b04ac08c81f",
+   "asset_type": "NETWORK_INTERFACE",
+   "blocked": {},
+   "decisions": {
+    "blocked": [],
+    "definite": [
+     {
+      "chain": [
+       {
+        "action": "allow",
+        "detail": "all traffic from 0.0.0.0/0",
+        "filter": "nacl-inbound",
+        "filter_id": "acl-2685dd67aa3dffd83",
+        "provider": "aws",
+        "rule": "100"
+       },
+       {
+        "action": "allow",
+        "detail": "all traffic to 0.0.0.0/0",
+        "filter": "nacl-outbound",
+        "filter_id": "acl-2685dd67aa3dffd83",
+        "provider": "aws",
+        "rule": "100"
+       },
+       {
+        "action": "allow",
+        "detail": "tcp:22 from 0.0.0.0/0",
+        "filter": "security-group",
+        "filter_id": "sg-268d5fdb9625dbd60",
+        "provider": "aws",
+        "rule": "inbound"
+       }
+      ],
+      "note": "",
+      "ports": {
+       "tcp": [
+        "22"
+       ]
+      },
+      "summary": "tcp:22"
+     }
+    ],
+    "possible": []
+   },
+   "definite": {
+    "tcp": [
+     "22"
+    ]
+   },
+   "id": "2f39dbd9-a4b0-4f6b-b2cf-eb14fcb523d4",
+   "name": "eni-f7eb66b04ac08c81f",
+   "notes": [],
+   "possible": {},
+   "status": "exact",
+   "summary": {
+    "blocked": "",
+    "definite": "tcp:22",
+    "possible": ""
+   },
+   "tier_a": "tcp:22"
+  },
+  {
+   "asset_key": "arn:aws:ec2:eu-west-1:123456789012:network-acl/acl-2685dd67aa3dffd83",
+   "asset_type": "NACL",
+   "blocked": {},
+   "decisions": {
+    "blocked": [],
+    "definite": [],
+    "possible": [
+     {
+      "chain": [],
+      "note": "cloudg has no provider model for this kind of resource; Tier A applies",
+      "ports": {
+       "ah": [],
+       "esp": [],
+       "gre": [],
+       "icmp": [],
+       "icmpv6": [],
+       "ipip": [],
+       "other": [],
+       "sctp": [
+        "0-65535"
+       ],
+       "tcp": [
+        "0-65535"
+       ],
+       "udp": [
+        "0-65535"
+       ]
+      },
+      "summary": "tcp:0-65535;udp:0-65535;sctp:0-65535;icmp;icmpv6;esp;ah;gre;ipip;other"
+     }
+    ]
+   },
+   "definite": {},
+   "id": "34b30a26-41d9-4d26-abe7-44d8055cbef9",
+   "name": "acl-2685dd67aa3dffd83",
+   "notes": [
+    "cloudg has no provider model for this kind of resource; Tier A applies"
+   ],
+   "possible": {
+    "ah": [],
+    "esp": [],
+    "gre": [],
+    "icmp": [],
+    "icmpv6": [],
+    "ipip": [],
+    "other": [],
+    "sctp": [
+     "0-65535"
+    ],
+    "tcp": [
+     "0-65535"
+    ],
+    "udp": [
+     "0-65535"
+    ]
+   },
+   "status": "unmodelled",
+   "summary": {
+    "blocked": "",
+    "definite": "",
+    "possible": "tcp:0-65535;udp:0-65535;sctp:0-65535;icmp;icmpv6;esp;ah;gre;ipip;other"
+   },
+   "tier_a": "tcp:0-65535;udp:0-65535;sctp:0-65535;icmp;icmpv6;esp;ah;gre;ipip;other"
+  },
+  {
+   "asset_key": "arn:aws:rds:eu-west-1:123456789012:db:shop-main",
+   "asset_type": "RDS_INSTANCE",
+   "blocked": {},
+   "decisions": {
+    "blocked": [],
+    "definite": [],
+    "possible": [
+     {
+      "chain": [
+       {
+        "action": "allow",
+        "detail": "tcp:5432 from 0.0.0.0/0",
+        "filter": "security-group",
+        "filter_id": "sg-52647973b8d133ac6",
+        "provider": "aws",
+        "rule": "inbound"
+       }
+      ],
+      "note": "no subnet recorded, so the network ACL in front of it is unknown",
+      "ports": {
+       "tcp": [
+        "5432"
+       ]
+      },
+      "summary": "tcp:5432"
+     }
+    ]
+   },
+   "definite": {},
+   "id": "4ca9d44f-3cd6-4a43-9f47-fcfb33c482ff",
+   "name": "shop-main",
+   "notes": [
+    "no subnet recorded, so the network ACL in front of it is unknown"
+   ],
+   "possible": {
+    "tcp": [
+     "5432"
+    ]
+   },
+   "status": "approximate",
+   "summary": {
+    "blocked": "",
+    "definite": "",
+    "possible": "tcp:5432"
+   },
+   "tier_a": "tcp:5432"
+  },
+  {
+   "asset_key": "arn:aws:ec2:eu-west-1:123456789012:security-group/sg-52647973b8d133ac6",
+   "asset_type": "SECURITY_GROUP",
+   "blocked": {},
+   "decisions": {
+    "blocked": [],
+    "definite": [],
+    "possible": [
+     {
+      "chain": [],
+      "note": "cloudg has no provider model for this kind of resource; Tier A applies",
+      "ports": {
+       "tcp": [
+        "5432"
+       ]
+      },
+      "summary": "tcp:5432"
+     }
+    ]
+   },
+   "definite": {},
+   "id": "54e66d7d-18d3-45fa-99a1-1abbe5689897",
+   "name": "shop-db",
+   "notes": [
+    "cloudg has no provider model for this kind of resource; Tier A applies"
+   ],
+   "possible": {
+    "tcp": [
+     "5432"
+    ]
+   },
+   "status": "unmodelled",
+   "summary": {
+    "blocked": "",
+    "definite": "",
+    "possible": "tcp:5432"
+   },
+   "tier_a": "tcp:5432"
+  },
+  {
+   "asset_key": "arn:aws:ec2:eu-west-1:123456789012:instance/i-2ba669180a3720f80",
+   "asset_type": "EC2",
+   "blocked": {
+    "tcp": [
+     "80"
+    ]
+   },
+   "decisions": {
+    "blocked": [
+     {
+      "chain": [
+       {
+        "action": "allow",
+        "detail": "all traffic from 0.0.0.0/0",
+        "filter": "nacl-inbound",
+        "filter_id": "acl-2685dd67aa3dffd83",
+        "provider": "aws",
+        "rule": "100"
+       },
+       {
+        "action": "allow",
+        "detail": "all traffic to 0.0.0.0/0",
+        "filter": "nacl-outbound",
+        "filter_id": "acl-2685dd67aa3dffd83",
+        "provider": "aws",
+        "rule": "100"
+       },
+       {
+        "action": "deny",
+        "detail": "no inbound rule allows it",
+        "filter": "security-group",
+        "filter_id": "sg-268d5fdb9625dbd60",
+        "provider": "aws",
+        "rule": "none"
+       }
+      ],
+      "note": "",
+      "ports": {
+       "tcp": [
+        "80"
+       ]
+      },
+      "summary": "tcp:80"
+     }
+    ],
+    "definite": [
+     {
+      "chain": [
+       {
+        "action": "allow",
+        "detail": "all traffic from 0.0.0.0/0",
+        "filter": "nacl-inbound",
+        "filter_id": "acl-2685dd67aa3dffd83",
+        "provider": "aws",
+        "rule": "100"
+       },
+       {
+        "action": "allow",
+        "detail": "all traffic to 0.0.0.0/0",
+        "filter": "nacl-outbound",
+        "filter_id": "acl-2685dd67aa3dffd83",
+        "provider": "aws",
+        "rule": "100"
+       },
+       {
+        "action": "allow",
+        "detail": "tcp:22 from 0.0.0.0/0",
+        "filter": "security-group",
+        "filter_id": "sg-268d5fdb9625dbd60",
+        "provider": "aws",
+        "rule": "inbound"
+       }
+      ],
+      "note": "",
+      "ports": {
+       "tcp": [
+        "22"
+       ]
+      },
+      "summary": "tcp:22"
+     }
+    ],
+    "possible": []
+   },
+   "definite": {
+    "tcp": [
+     "22"
+    ]
+   },
+   "id": "8c870727-030c-420e-b215-ebbe660d3a75",
+   "name": "shop-api",
+   "notes": [],
+   "possible": {},
+   "status": "exact",
+   "summary": {
+    "blocked": "tcp:80",
+    "definite": "tcp:22",
+    "possible": ""
+   },
+   "tier_a": "tcp:22,80"
+  },
+  {
+   "asset_key": "arn:aws:ec2:eu-west-1:123456789012:instance/i-9fdc279e8e1675518",
+   "asset_type": "EC2",
+   "blocked": {
+    "tcp": [
+     "80"
+    ]
+   },
+   "decisions": {
+    "blocked": [
+     {
+      "chain": [
+       {
+        "action": "allow",
+        "detail": "all traffic from 0.0.0.0/0",
+        "filter": "nacl-inbound",
+        "filter_id": "acl-2685dd67aa3dffd83",
+        "provider": "aws",
+        "rule": "100"
+       },
+       {
+        "action": "allow",
+        "detail": "all traffic to 0.0.0.0/0",
+        "filter": "nacl-outbound",
+        "filter_id": "acl-2685dd67aa3dffd83",
+        "provider": "aws",
+        "rule": "100"
+       },
+       {
+        "action": "deny",
+        "detail": "no inbound rule allows it",
+        "filter": "security-group",
+        "filter_id": "sg-268d5fdb9625dbd60",
+        "provider": "aws",
+        "rule": "none"
+       }
+      ],
+      "note": "",
+      "ports": {
+       "tcp": [
+        "80"
+       ]
+      },
+      "summary": "tcp:80"
+     }
+    ],
+    "definite": [
+     {
+      "chain": [
+       {
+        "action": "allow",
+        "detail": "all traffic from 0.0.0.0/0",
+        "filter": "nacl-inbound",
+        "filter_id": "acl-2685dd67aa3dffd83",
+        "provider": "aws",
+        "rule": "100"
+       },
+       {
+        "action": "allow",
+        "detail": "all traffic to 0.0.0.0/0",
+        "filter": "nacl-outbound",
+        "filter_id": "acl-2685dd67aa3dffd83",
+        "provider": "aws",
+        "rule": "100"
+       },
+       {
+        "action": "allow",
+        "detail": "tcp:22 from 0.0.0.0/0",
+        "filter": "security-group",
+        "filter_id": "sg-268d5fdb9625dbd60",
+        "provider": "aws",
+        "rule": "inbound"
+       }
+      ],
+      "note": "",
+      "ports": {
+       "tcp": [
+        "22"
+       ]
+      },
+      "summary": "tcp:22"
+     }
+    ],
+    "possible": []
+   },
+   "definite": {
+    "tcp": [
+     "22"
+    ]
+   },
+   "id": "8cd309ae-7b27-467e-ab59-430b87a2c64d",
+   "name": "shop-api",
+   "notes": [],
+   "possible": {},
+   "status": "exact",
+   "summary": {
+    "blocked": "tcp:80",
+    "definite": "tcp:22",
+    "possible": ""
+   },
+   "tier_a": "tcp:22,80"
+  },
+  {
+   "asset_key": "arn:aws:elasticloadbalancing:eu-west-1:123456789012:loadbalancer/app/shop-public/d7f0aacfccc9f769",
+   "asset_type": "LOAD_BALANCER",
+   "blocked": {},
+   "decisions": {
+    "blocked": [],
+    "definite": [],
+    "possible": [
+     {
+      "chain": [
+       {
+        "action": "allow",
+        "detail": "tcp:80 from 0.0.0.0/0",
+        "filter": "security-group",
+        "filter_id": "sg-9b3756f630480cdd7",
+        "provider": "aws",
+        "rule": "inbound"
+       }
+      ],
+      "note": "no subnet recorded, so the network ACL in front of it is unknown",
+      "ports": {
+       "tcp": [
+        "80"
+       ]
+      },
+      "summary": "tcp:80"
+     }
+    ]
+   },
+   "definite": {},
+   "id": "9fd56645-fef2-4b4c-a901-ae5eb96fe6b1",
+   "name": "shop-public",
+   "notes": [
+    "no subnet recorded, so the network ACL in front of it is unknown"
+   ],
+   "possible": {
+    "tcp": [
+     "80"
+    ]
+   },
+   "status": "approximate",
+   "summary": {
+    "blocked": "",
+    "definite": "",
+    "possible": "tcp:80"
+   },
+   "tier_a": "tcp:80"
+  },
+  {
+   "asset_key": "arn:aws:ec2:eu-west-1:123456789012:security-group/sg-268d5fdb9625dbd60",
+   "asset_type": "SECURITY_GROUP",
+   "blocked": {},
+   "decisions": {
+    "blocked": [],
+    "definite": [],
+    "possible": [
+     {
+      "chain": [],
+      "note": "cloudg has no provider model for this kind of resource; Tier A applies",
+      "ports": {
+       "tcp": [
+        "22"
+       ]
+      },
+      "summary": "tcp:22"
+     }
+    ]
+   },
+   "definite": {},
+   "id": "b1e712ea-f007-4c55-8369-84d32df94347",
+   "name": "shop-api",
+   "notes": [
+    "cloudg has no provider model for this kind of resource; Tier A applies"
+   ],
+   "possible": {
+    "tcp": [
+     "22"
+    ]
+   },
+   "status": "unmodelled",
+   "summary": {
+    "blocked": "",
+    "definite": "",
+    "possible": "tcp:22"
+   },
+   "tier_a": "tcp:22"
+  },
+  {
+   "asset_key": "arn:aws:ec2:eu-west-1:123456789012:network-interface/eni-90157cdc8590ef15f",
+   "asset_type": "NETWORK_INTERFACE",
+   "blocked": {},
+   "decisions": {
+    "blocked": [],
+    "definite": [
+     {
+      "chain": [
+       {
+        "action": "allow",
+        "detail": "all traffic from 0.0.0.0/0",
+        "filter": "nacl-inbound",
+        "filter_id": "acl-2685dd67aa3dffd83",
+        "provider": "aws",
+        "rule": "100"
+       },
+       {
+        "action": "allow",
+        "detail": "all traffic to 0.0.0.0/0",
+        "filter": "nacl-outbound",
+        "filter_id": "acl-2685dd67aa3dffd83",
+        "provider": "aws",
+        "rule": "100"
+       },
+       {
+        "action": "allow",
+        "detail": "tcp:22 from 0.0.0.0/0",
+        "filter": "security-group",
+        "filter_id": "sg-268d5fdb9625dbd60",
+        "provider": "aws",
+        "rule": "inbound"
+       }
+      ],
+      "note": "",
+      "ports": {
+       "tcp": [
+        "22"
+       ]
+      },
+      "summary": "tcp:22"
+     }
+    ],
+    "possible": []
+   },
+   "definite": {
+    "tcp": [
+     "22"
+    ]
+   },
+   "id": "b3b48c0f-38ef-4be0-ae2b-bd72fac00a1b",
+   "name": "eni-90157cdc8590ef15f",
+   "notes": [],
+   "possible": {},
+   "status": "exact",
+   "summary": {
+    "blocked": "",
+    "definite": "tcp:22",
+    "possible": ""
+   },
+   "tier_a": "tcp:22"
+  },
+  {
+   "asset_key": "arn:aws:ec2:eu-west-1:123456789012:network-interface/eni-f30c194a717458312",
+   "asset_type": "NETWORK_INTERFACE",
+   "blocked": {},
+   "decisions": {
+    "blocked": [],
+    "definite": [
+     {
+      "chain": [
+       {
+        "action": "allow",
+        "detail": "all traffic from 0.0.0.0/0",
+        "filter": "nacl-inbound",
+        "filter_id": "acl-2685dd67aa3dffd83",
+        "provider": "aws",
+        "rule": "100"
+       },
+       {
+        "action": "allow",
+        "detail": "all traffic to 0.0.0.0/0",
+        "filter": "nacl-outbound",
+        "filter_id": "acl-2685dd67aa3dffd83",
+        "provider": "aws",
+        "rule": "100"
+       },
+       {
+        "action": "allow",
+        "detail": "tcp:22 from 0.0.0.0/0",
+        "filter": "security-group",
+        "filter_id": "sg-268d5fdb9625dbd60",
+        "provider": "aws",
+        "rule": "inbound"
+       }
+      ],
+      "note": "",
+      "ports": {
+       "tcp": [
+        "22"
+       ]
+      },
+      "summary": "tcp:22"
+     }
+    ],
+    "possible": []
+   },
+   "definite": {
+    "tcp": [
+     "22"
+    ]
+   },
+   "id": "d673cff6-1e3b-4cf8-bcc2-258e3b3a9321",
+   "name": "eni-f30c194a717458312",
+   "notes": [],
+   "possible": {},
+   "status": "exact",
+   "summary": {
+    "blocked": "",
+    "definite": "tcp:22",
+    "possible": ""
+   },
+   "tier_a": "tcp:22"
+  },
+  {
+   "asset_key": "arn:aws:ec2:eu-west-1:123456789012:network-acl/acl-252869e6166442937",
+   "asset_type": "NACL",
+   "blocked": {},
+   "decisions": {
+    "blocked": [],
+    "definite": [],
+    "possible": [
+     {
+      "chain": [],
+      "note": "cloudg has no provider model for this kind of resource; Tier A applies",
+      "ports": {
+       "ah": [],
+       "esp": [],
+       "gre": [],
+       "icmp": [],
+       "icmpv6": [],
+       "ipip": [],
+       "other": [],
+       "sctp": [
+        "0-65535"
+       ],
+       "tcp": [
+        "0-65535"
+       ],
+       "udp": [
+        "0-65535"
+       ]
+      },
+      "summary": "tcp:0-65535;udp:0-65535;sctp:0-65535;icmp;icmpv6;esp;ah;gre;ipip;other"
+     }
+    ]
+   },
+   "definite": {},
+   "id": "dccbcf49-e8b5-4450-a158-4ae2472c0dbf",
+   "name": "acl-252869e6166442937",
+   "notes": [
+    "cloudg has no provider model for this kind of resource; Tier A applies"
+   ],
+   "possible": {
+    "ah": [],
+    "esp": [],
+    "gre": [],
+    "icmp": [],
+    "icmpv6": [],
+    "ipip": [],
+    "other": [],
+    "sctp": [
+     "0-65535"
+    ],
+    "tcp": [
+     "0-65535"
+    ],
+    "udp": [
+     "0-65535"
+    ]
+   },
+   "status": "unmodelled",
+   "summary": {
+    "blocked": "",
+    "definite": "",
+    "possible": "tcp:0-65535;udp:0-65535;sctp:0-65535;icmp;icmpv6;esp;ah;gre;ipip;other"
+   },
+   "tier_a": "tcp:0-65535;udp:0-65535;sctp:0-65535;icmp;icmpv6;esp;ah;gre;ipip;other"
+  },
+  {
+   "asset_key": "arn:aws:ec2:eu-west-1:123456789012:security-group/sg-9b3756f630480cdd7",
+   "asset_type": "SECURITY_GROUP",
+   "blocked": {},
+   "decisions": {
+    "blocked": [],
+    "definite": [],
+    "possible": [
+     {
+      "chain": [],
+      "note": "cloudg has no provider model for this kind of resource; Tier A applies",
+      "ports": {
+       "tcp": [
+        "80"
+       ]
+      },
+      "summary": "tcp:80"
+     }
+    ]
+   },
+   "definite": {},
+   "id": "ead5a652-7320-43f1-8a5c-4f18b1b49202",
+   "name": "shop-alb",
+   "notes": [
+    "cloudg has no provider model for this kind of resource; Tier A applies"
+   ],
+   "possible": {
+    "tcp": [
+     "80"
+    ]
+   },
+   "status": "unmodelled",
+   "summary": {
+    "blocked": "",
+    "definite": "",
+    "possible": "tcp:80"
+   },
+   "tier_a": "tcp:80"
+  }
+ ],
+ "source_tool": "cloudg-reachability-exact",
+ "tier": "B"
+}

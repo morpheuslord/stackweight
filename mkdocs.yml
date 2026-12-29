@@ -66,6 +66,7 @@ nav:
       - "A realistic example: a shop": getting-started/realistic-example.md
       - Map everything outside the stack: getting-started/outside-services.md
       - Private access: getting-started/private-access.md
+      - Look at the running cloud: getting-started/security-map.md
       - Scan from your terminal: getting-started/agent.md
       - Fill in what the code can't tell: getting-started/define.md
       - Comment on pull requests: getting-started/pull-requests.md

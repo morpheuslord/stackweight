@@ -1,0 +1,448 @@
+"""What the security map holds: the running cloud as it was read, and what it shows on the code.
+
+:class:`LiveCloud` is the small part of cloudg's output that the map needs. It is what the command
+line sends to a server, so it holds no setting that could be a secret: names, identifiers, firewall
+rules, findings in words, and the few settings that ``kinds.yaml`` lists.
+
+:class:`SecurityMap` is the answer: each resource of the code with what runs for it, who can reach
+it now, what the scanners found, the ways an attacker could take, and where the running cloud
+differs from the code.
+"""
+
+from __future__ import annotations
+
+from datetime import datetime
+from typing import Annotated, Final, Literal
+
+from pydantic import BaseModel, ConfigDict, StringConstraints
+
+from stackweight.access.model import AccessOrigin, ReachLevel
+
+__all__ = [
+    "LIVE_FORMAT",
+    "SEVERITIES",
+    "Difference",
+    "Gate",
+    "LiveAccount",
+    "LiveCloud",
+    "LiveFinding",
+    "LiveNetworkRule",
+    "LivePath",
+    "LiveResource",
+    "LiveRule",
+    "LiveStep",
+    "LiveSubnet",
+    "MapFinding",
+    "MapPath",
+    "MapStep",
+    "NotInCode",
+    "Running",
+    "SecurityCounts",
+    "SecurityMap",
+    "Severity",
+    "Verdict",
+]
+
+LIVE_FORMAT: Final = 1
+"""The version of :class:`LiveCloud`. A newer one is refused by an older reader."""
+
+type Severity = Literal["critical", "high", "medium", "low", "info"]
+SEVERITIES: Final[tuple[Severity, ...]] = ("critical", "high", "medium", "low", "info")
+
+type Verdict = Literal["holds", "refuted", "unsettled", "unchecked"]
+"""Whether what another tool says holds against the facts."""
+
+_Id = Annotated[str, StringConstraints(min_length=1, max_length=2048)]
+_Name = Annotated[str, StringConstraints(max_length=512)]
+_Text = Annotated[str, StringConstraints(max_length=4000)]
+type _Setting = bool | int | float | _Name | None
+
+
+class _Model(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+
+# -- the running cloud, as it was read ----------------------------------------------------------
+
+
+class LiveAccount(_Model):
+    """An account, a subscription or a project that was read.
+
+    Attributes:
+        provider: ``aws``, ``azure`` or ``gcp``.
+        id: Its number or name; ``None`` when cloudg does not say.
+        regions: The regions that were read; empty when all of them were, or nobody says.
+        steps: The steps of the reading that worked, by their name in cloudg. ``None`` when the
+            file does not say, so nothing can be called missing.
+        failed: The steps that did not work, or only in part.
+    """
+
+    provider: Literal["aws", "azure", "gcp"]
+    id: _Name | None = None
+    regions: list[_Name] = []
+    steps: list[_Name] | None = None
+    failed: list[_Name] = []
+
+
+class LiveRule(_Model):
+    """One rule of a running firewall that lets traffic in.
+
+    Attributes:
+        source: An address range, the id of a firewall, or a name such as ``Internet``.
+        kind: What ``source`` is.
+        ports: ``443``, ``8080-8090`` or ``all``.
+        protocol: ``tcp``, ``udp``, ``icmp`` or ``all``, or its number.
+    """
+
+    source: _Id
+    kind: Literal["address", "group", "service"]
+    ports: _Name = "all"
+    protocol: _Name = "all"
+
+
+class LiveNetworkRule(_Model):
+    """One rule of a network ACL. They are looked at in order, and the first that fits counts."""
+
+    allow: bool
+    source: _Id
+    ports: _Name = "all"
+    protocol: _Name = "all"
+
+
+class LiveSubnet(_Model):
+    """What decides whether traffic gets in and out of a subnet.
+
+    Attributes:
+        id: The subnet.
+        cidr: Its addresses.
+        outside: The kinds of address with a route to an internet gateway: ``v4``, ``v6``.
+            ``None`` when its route table was not read.
+        inbound: The rules for traffic coming in; ``None`` when they were not read.
+        outbound: The rules for the replies going out.
+    """
+
+    id: _Id
+    cidr: _Name | None = None
+    outside: list[Literal["v4", "v6"]] | None = None
+    inbound: list[LiveNetworkRule] | None = None
+    outbound: list[LiveNetworkRule] | None = None
+
+
+class LiveResource(_Model):
+    """A resource that runs.
+
+    Attributes:
+        id: Its ARN, Azure resource id or Google Cloud name.
+        kind: Its kind, as a key of ``kinds.yaml``: ``aws/ec2:instance``. Another kind is kept only
+            when a finding or a path names it.
+        name: What people call it.
+        region: Where it runs; ``global`` when it has no region.
+        account: The account it is in.
+        labels: The tags that tell where it comes from: its name, and the CloudFormation stack.
+        settings: The settings of ``kinds.yaml`` that both sides know.
+        exposed: Whether cloudg marks it as open to the internet.
+        public_address: Whether it has a public address; ``None`` when cloudg does not say.
+        subnets: The subnets it is in, by id; empty when it is in none, or cloudg does not say.
+        listens: The ports it listens on, such as ``80, 443``; ``None`` when cloudg does not say.
+        sends_to: Where a load balancer sends traffic, by id, and on which ports.
+        groups: The firewalls in front of it, by id. One that was not read is in no other place.
+            ``None`` when cloudg does not say.
+        rules: What it lets in, when it is a firewall itself; ``None`` for anything else.
+        policies: The permission policies of a role, by name; ``None`` for anything else.
+        admin: Whether it is a role that may do everything.
+        links: The ids of what it is connected to.
+        holder: What made it and looks after it, when that is no person: an auto scaling group, a
+            cluster, the provider itself.
+    """
+
+    id: _Id
+    kind: _Name
+    name: _Name
+    region: _Name = "global"
+    account: _Name | None = None
+    labels: dict[_Name, _Name] = {}
+    settings: dict[_Name, _Setting] = {}
+    exposed: bool = False
+    public_address: bool | None = None
+    subnets: list[_Id] = []
+    listens: _Name | None = None
+    sends_to: dict[_Id, _Name] = {}
+    groups: list[_Id] | None = None
+    rules: list[LiveRule] | None = None
+    policies: list[_Name] | None = None
+    admin: bool = False
+    links: list[_Id] = []
+    holder: _Name | None = None
+
+
+class LiveFinding(_Model):
+    """Something a scanner found, in its own words. What it quotes as evidence is left out."""
+
+    severity: Severity
+    title: _Text
+    advice: _Text | None = None
+    tool: _Name
+    code: _Name | None = None
+    resource: _Id | None = None
+
+
+class LiveStep(_Model):
+    """One resource on a way that an attacker could take, and how it is reached.
+
+    Attributes:
+        id: The resource, or a name such as ``internet``.
+        name: What people call it.
+        how: What the step before does to get here, in words; ``None`` at the start.
+    """
+
+    id: _Id
+    name: _Name
+    how: _Text | None = None
+
+
+class LivePath(_Model):
+    """A way from the outside, or from an identity, to something worth having.
+
+    Attributes:
+        id: cloudg's id of it, the same in every run.
+        score: From 0 to 10; it ranks the ways and is no probability.
+        target: What kind of thing is at its end, in cloudg's words: ``data_store``.
+    """
+
+    id: _Name
+    score: float
+    target: _Name
+    steps: list[LiveStep]
+
+
+class LiveCloud(_Model):
+    """The running cloud, as cloudg read it.
+
+    Attributes:
+        format: The version of this format.
+        tool: What read it.
+        read_at: When it was read.
+        accounts: What was read.
+        resources: What runs.
+        subnets: The networks that the resources are in.
+        findings: What the scanners found.
+        paths: The ways an attacker could take, the most likely first.
+        paths_read: Whether cloudg looked for such ways at all.
+        others: How many resources of kinds that the map does not know were left out.
+        addresses: The running resource of an address of the code, by its id, where a Terraform
+            state said so.
+    """
+
+    format: Literal[1] = LIVE_FORMAT
+    tool: _Name = "cloudg"
+    read_at: datetime
+    accounts: list[LiveAccount] = []
+    resources: list[LiveResource] = []
+    subnets: list[LiveSubnet] = []
+    findings: list[LiveFinding] = []
+    paths: list[LivePath] = []
+    paths_read: bool = False
+    others: int = 0
+    addresses: dict[_Id, _Id] = {}
+
+
+# -- the map ------------------------------------------------------------------------------------
+
+
+class Gate(_Model):
+    """One thing that has to be open for the internet to reach a resource.
+
+    Attributes:
+        name: What it is: its public ``address``, the ``route`` of its subnet, the ``network``
+            rules of its subnet, the ``firewall`` in front of it, what it ``listens`` on, or a
+            ``setting`` of a service that has no network of its own.
+        state: ``unknown`` when it was not read. That is never taken for closed.
+        ports: The ports that get through.
+        note: What was found, in words.
+        source: Who says so: the running cloud, cloudg's own judgement, or the code where the
+            running cloud does not say.
+    """
+
+    name: Literal["address", "route", "network", "firewall", "listens", "setting"]
+    state: Literal["open", "closed", "unknown"]
+    ports: str | None = None
+    note: str
+    source: Literal["live", "cloudg", "code"] = "live"
+
+
+class Running(_Model):
+    """What runs for one resource of the code.
+
+    Attributes:
+        address: The resource of the code.
+        state: ``running``; ``missing`` when cloudg looked where it should be and it is not there;
+            ``unsure`` when nothing says which running resource it is, or cloudg did not look.
+        why: Why it is unsure, in words.
+        id: The running resource.
+        name: What people call it.
+        found_by: How the two were matched: by the Terraform ``state``, by the CloudFormation
+            ``stack``, by ``name``, or by ``links`` to resources that were matched already.
+        internet: Whether the internet can reach it now, straight.
+        ports: The ports that are open to the internet, such as ``22, 443``.
+        because: Why the answer is what it is, in a sentence.
+        gates: What was looked at for the answer, in the order that traffic passes it.
+        through: The load balancers that the internet reaches it through, by their address in the
+            code or their name.
+        disputed: What another tool says that this answer contradicts.
+        code_level: The widest origin that the code lets in; ``None`` when the code does not say.
+        lets_in: What its firewalls let in now.
+        findings: How many findings it has of each severity.
+        differs: Whether it differs from the code.
+        on_path: Whether it is on a way that an attacker could take.
+    """
+
+    address: str
+    state: Literal["running", "missing", "unsure"]
+    why: str | None = None
+    id: str | None = None
+    name: str | None = None
+    found_by: Literal["state", "stack", "name", "links"] | None = None
+    internet: Literal["yes", "no", "unknown"] = "unknown"
+    ports: str | None = None
+    because: str | None = None
+    gates: list[Gate] = []
+    through: list[str] = []
+    disputed: str | None = None
+    code_level: ReachLevel | None = None
+    lets_in: list[AccessOrigin] = []
+    findings: dict[Severity, int] = {}
+    differs: bool = False
+    on_path: bool = False
+
+
+class Difference(_Model):
+    """One way in which the running cloud differs from the code.
+
+    Attributes:
+        kind: ``exposed`` (the internet reaches it, and the code says that it cannot), ``opened``
+            (a firewall lets in something that the code does not), ``closed`` (the code lets in
+            something that the firewall does not), ``missing``, ``not_in_code`` or ``changed`` (a
+            setting has another value).
+        severity: How much it matters.
+        address: The resource of the code; ``None`` for something that is not in the code.
+        id: The running resource.
+        name: What people call the running resource.
+        message: What differs, in a sentence.
+        setting: The setting, for ``changed``.
+        in_code: Its value in the code.
+        running: Its value in the running cloud.
+        affects: Resources of the code behind a firewall that was opened.
+    """
+
+    kind: Literal["exposed", "opened", "closed", "missing", "not_in_code", "changed"]
+    severity: Severity
+    address: str | None = None
+    id: str | None = None
+    name: str | None = None
+    message: str
+    setting: str | None = None
+    in_code: str | None = None
+    running: str | None = None
+    affects: list[str] = []
+
+
+class MapFinding(_Model):
+    """A finding, with the resource of the code it is about.
+
+    Attributes:
+        verdict: Whether it holds against what was read: ``holds``, ``refuted``, ``unsettled``
+            when something was not read, or ``unchecked`` when it is about something else.
+        why: Why it was refuted or is not settled.
+    """
+
+    severity: Severity
+    title: str
+    advice: str | None = None
+    tool: str
+    code: str | None = None
+    address: str | None = None
+    name: str | None = None
+    verdict: Verdict = "unchecked"
+    why: str | None = None
+
+
+class MapStep(_Model):
+    """A step of an attacker's way, with the resource of the code it is at."""
+
+    name: str
+    address: str | None = None
+    how: str | None = None
+
+
+class MapPath(_Model):
+    """A way that an attacker could take, over the resources of the code.
+
+    Attributes:
+        verdict: Whether its start holds against what was read.
+        why: Why it was refuted or is not settled.
+    """
+
+    id: str
+    score: float
+    severity: Severity
+    target: str
+    steps: list[MapStep]
+    verdict: Verdict = "unchecked"
+    why: str | None = None
+
+
+class NotInCode(_Model):
+    """Something that runs beside the code's own resources and is not in it.
+
+    Attributes:
+        beside: The resources of the code it is connected to.
+    """
+
+    id: str
+    name: str
+    type: str
+    region: str
+    internet: Literal["yes", "no", "unknown"] = "unknown"
+    ports: str | None = None
+    because: str | None = None
+    beside: list[str] = []
+
+
+class SecurityCounts(_Model):
+    """The map in numbers.
+
+    Attributes:
+        elsewhere: What runs in the same accounts with no connection to the code's resources.
+        refuted: Findings and ways of other tools that do not hold. They are not in ``findings``.
+    """
+
+    in_code: int = 0
+    running: int = 0
+    missing: int = 0
+    unsure: int = 0
+    open: int = 0
+    differences: int = 0
+    not_in_code: int = 0
+    elsewhere: int = 0
+    refuted: int = 0
+    findings: dict[Severity, int] = {}
+
+
+class SecurityMap(_Model):
+    """The running cloud over the map from the code."""
+
+    read_at: datetime
+    tool: str
+    accounts: list[LiveAccount] = []
+    counts: SecurityCounts = SecurityCounts()
+    resources: list[Running] = []
+    differences: list[Difference] = []
+    findings: list[MapFinding] = []
+    paths: list[MapPath] = []
+    paths_read: bool = False
+    not_in_code: list[NotInCode] = []
+    gaps: list[str] = []
+
+    def of(self, address: str) -> Running | None:
+        """Return what runs for a resource of the code."""
+        return next((r for r in self.resources if r.address == address), None)
