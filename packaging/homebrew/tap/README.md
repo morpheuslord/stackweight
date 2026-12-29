@@ -4,7 +4,7 @@
 users it holds, what is full first and what it costs. On a Mac:
 
 ```sh
-brew install morpheuslord/tap/stackweight
+brew install morpheuslord/stackweight-tap/stackweight
 stackweight --version
 ```
 

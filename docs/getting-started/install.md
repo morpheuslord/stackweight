@@ -9,7 +9,7 @@ line and tries it on a sample stack, which takes a few minutes and works offline
 ### With Homebrew, on a Mac
 
 ```sh
-brew install morpheuslord/tap/stackweight
+brew install morpheuslord/stackweight-tap/stackweight
 stackweight --version
 ```
 

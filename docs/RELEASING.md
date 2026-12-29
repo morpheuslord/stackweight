@@ -20,15 +20,16 @@ PyPI uploads use Trusted Publishing.
 
 ### The Homebrew tap
 
-`brew install morpheuslord/tap/stackweight` reads the public repository `morpheuslord/homebrew-tap`. Everything
-in it is in `packaging/homebrew/tap`, apart from the formula, which the tap takes from each release by itself. Make it
-once, from the folder that holds your clone of this repository:
+`brew install morpheuslord/stackweight-tap/stackweight` reads the public repository
+`morpheuslord/homebrew-stackweight-tap`. Homebrew leaves the `homebrew-` out of the name. Everything in the repository is in
+`packaging/homebrew/tap`, apart from the formula, which the tap takes from each release by itself. Make it once, from the
+folder that holds your clone of this repository:
 
 ```sh
-gh repo create morpheuslord/homebrew-tap --public --clone \
+gh repo create morpheuslord/homebrew-stackweight-tap --public --clone \
   --description "Homebrew tap of Stackweight"
-cp -R stackweight/packaging/homebrew/tap/. homebrew-tap/
-cd homebrew-tap
+cp -R stackweight/packaging/homebrew/tap/. homebrew-stackweight-tap/
+cd homebrew-stackweight-tap
 git add --all
 git commit -S -m "feat: add the tap"
 git push -u origin HEAD
@@ -96,7 +97,7 @@ script's list and to the notices.
    `docker buildx imagetools inspect ghcr.io/morpheuslord/stackweight-server:X.Y.Z` lists `linux/amd64`
    and `linux/arm64`; do the same for `stackweight-web`.
 6. Bring the release to Homebrew now, or leave it to the tap, which looks every six hours:
-   `gh workflow run update.yml --repo morpheuslord/homebrew-tap`. It takes no pre-releases.
+   `gh workflow run update.yml --repo morpheuslord/homebrew-stackweight-tap`. It takes no pre-releases.
 
 The workflow runs these jobs, and each one waits for the jobs it depends on:
 

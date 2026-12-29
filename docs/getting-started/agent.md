@@ -764,7 +764,7 @@ record:
 On a Mac, install it with [Homebrew](https://brew.sh):
 
 ```sh
-brew install morpheuslord/tap/stackweight
+brew install morpheuslord/stackweight-tap/stackweight
 ```
 
 Anywhere, install the Python package (Python 3.12 or later):
