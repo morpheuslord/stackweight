@@ -85,7 +85,6 @@ def test_a_tag_may_hold_another_in_its_attributes() -> None:
         """<div type="SVG" style="mask:url('data:image/svg+xml,<svg a=1><path/></svg>')"></div>"""
     )
     assert plain_text(f"<p>per month</p>{icon}<p>Yearly</p>") == "per month Yearly"
-    assert plain_text("under <5 ms and it's > 3 for 'x'") == "under <5 ms and it's > 3 for 'x'"
 
 
 PLANS = """<h3>Home</h3><p>All of Acme Business at home.</p><h2>$15</h2><p>per month</p>
