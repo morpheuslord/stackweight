@@ -49,7 +49,7 @@ from stackweight.security import (
     security_map,
     with_state,
 )
-from stackweight.security.model import SEVERITIES
+from stackweight.security.model import ACTIONS
 
 __all__ = ["security_cmd"]
 
@@ -63,12 +63,11 @@ _HOW: Final = (
 
 
 class FailOn(StrEnum):
-    """The least severe difference, finding or path that makes the command fail."""
+    """The least pressing problem that makes the command fail."""
 
-    CRITICAL = "critical"
-    HIGH = "high"
-    MEDIUM = "medium"
-    LOW = "low"
+    NOW = "now"
+    SOON = "soon"
+    LOOK = "look"
     NEVER = "never"
 
 
@@ -116,7 +115,8 @@ def security_cmd(
         typer.Option(
             "--state",
             help="Terraform state, as terraform state pull prints it. It says which running "
-            "resource is which. Only identifiers are read from it.",
+            "resource is which, and who changed what. Only identifiers, the settings that are "
+            "compared, firewall rules and policy names are read from it.",
             exists=True,
             dir_okay=False,
         ),
@@ -141,9 +141,15 @@ def security_cmd(
         FailOn,
         typer.Option(
             "--fail-on",
-            help="Exit with 1 when something on this code's resources is at least this severe.",
+            help="Exit with 1 when there is a problem to fix now, to fix soon, or to look at.",
         ),
     ] = FailOn.NEVER,
+    everything: Annotated[
+        bool,
+        typer.Option(
+            "--all", help="Also list every difference, way and finding that the problems sum up."
+        ),
+    ] = False,
     catalog: Annotated[
         Path | None,
         typer.Option(
@@ -195,7 +201,11 @@ def security_cmd(
         typer.echo(f"error: {exc}", err=True)
         raise typer.Exit(code=EXIT_ERROR) from None
     is_json = output_format is OutputFormat.JSON
-    text = found.model_dump_json(indent=2) + "\n" if is_json else render_security(found)
+    text = (
+        found.model_dump_json(indent=2) + "\n"
+        if is_json
+        else render_security(found, everything=everything)
+    )
     write_output(text, out, summary_line(found))
     if fail_on is not FailOn.NEVER and _worst(found, fail_on):
         raise typer.Exit(code=EXIT_ERROR)
@@ -248,19 +258,6 @@ def _saved(path: Path) -> LiveCloud | None:
 
 
 def _worst(found: SecurityMap, limit: FailOn) -> bool:
-    """Whether a difference, a finding or a path on the code's resources is severe enough.
-
-    What cloudg says and the facts do not bear out does not count.
-    """
-    bad = set(SEVERITIES[: SEVERITIES.index(limit.value) + 1])
-    return (
-        any(d.severity in bad for d in found.differences)
-        or any(
-            f.severity in bad and f.address is not None and f.verdict != "refuted"
-            for f in found.findings
-        )
-        or any(
-            p.severity in bad and p.verdict != "refuted" and any(s.address for s in p.steps)
-            for p in found.paths
-        )
-    )
+    """Whether a problem is at least as pressing as the limit."""
+    bad = ACTIONS[: ACTIONS.index(limit.value) + 1]
+    return any(p.action in bad for p in found.problems)
