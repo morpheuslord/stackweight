@@ -26,6 +26,8 @@ came before it are summed up in its entry.
 
 ### Fixed
 
+- The JSON of `data.aws_iam_policy_document` is worked out from the code in place of "requires live lookup". Only what a
+  statement does not know, such as the id of the account, stays open.
 - Tags of more CloudFormation types keep their names as written, among them hosted zones, file systems, user pools and launch
   templates. The list of tags that Ansible's module for Auto Scaling groups takes is read too.
 - `stackweight prices fetch` and the server's price refresh gave up after half a minute when a price site said that

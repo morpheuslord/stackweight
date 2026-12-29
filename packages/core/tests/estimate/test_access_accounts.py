@@ -105,3 +105,12 @@ def test_a_policy_with_comments_is_read() -> None:
     text = '{ // people\n "a": ["http://x", 1,], /* , */ "b": {}, }'
     assert read_hujson(text) == {"a": ["http://x", 1], "b": {}}
     assert read_hujson("not a policy") is None
+
+
+def test_a_small_team_is_assumed_when_the_code_names_nobody(tmp_path: Path) -> None:
+    (item,) = _estimate(tmp_path, TWINGATE, {}).line_items
+    assert (item.component_id, item.monthly_usd) == ("starter_plan", Decimal(0))
+    assert item.worked_out is not None
+    (figure,) = item.worked_out.figures
+    assert (figure.key, figure.value, figure.low, figure.high) == ("access_users", 5, 1, 25)
+    assert "small team" in figure.reason

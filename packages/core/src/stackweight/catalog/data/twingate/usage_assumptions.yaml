@@ -1,0 +1,14 @@
+# How many people an account has when nobody says: those the code names, else a small team.
+- types: [twingate_account]
+  usage_key: access_users
+  value: "attrs.declared_users"
+  range: [1, 1.5]
+  when: "has(attrs.declared_users)"
+  reason: The people that the code names as users or members of groups; more may be added by hand or by a directory
+  reference: https://www.twingate.com/pricing
+- types: [twingate_account]
+  usage_key: access_users
+  value: "5.0"
+  range: [0.2, 5]
+  reason: "Assumed: a small team of five, since the code names nobody"
+  reference: https://www.twingate.com/pricing

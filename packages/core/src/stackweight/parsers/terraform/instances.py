@@ -24,6 +24,7 @@ from stackweight.parsers.terraform.hclvalues import (
 from stackweight.parsers.terraform.loader import BlockKind, RawBlock
 from stackweight.parsers.terraform.placement import build_placement
 from stackweight.parsers.terraform.pointing import AFTER_APPLY
+from stackweight.parsers.terraform.policy_documents import POLICY_DOCUMENT, policy_json
 from stackweight.parsers.terraform.providers import (
     DATA_LOOKUP_REASON,
     ProviderConfigs,
@@ -32,6 +33,7 @@ from stackweight.parsers.terraform.providers import (
     provider_of,
 )
 from stackweight.parsers.terraform.remote_state import REMOTE_STATE
+from stackweight.parsers.terraform.scope import Provenance
 from stackweight.parsers.terraform.secrets import without_secrets
 from stackweight.parsers.terraform.syntax import Conditional
 from stackweight.parsers.terraform.targets import TargetFinder
@@ -102,7 +104,10 @@ class InstanceBuilder:
         cloud = provider_of(type_)
         region = providers.region_for(type_, inst.body, inst.scope) if cloud else None
         if block.kind is BlockKind.DATA:
-            attrs = evaluate_data_source(type_, attrs, self.catalog_assumptions, region)
+            if type_ == POLICY_DOCUMENT:
+                _with_policy(attrs, values, provenance, block.origin)
+            else:
+                attrs = evaluate_data_source(type_, attrs, self.catalog_assumptions, region)
             out.value = _data_value(inst.address, type_, attrs, values, provenance)
         else:
             out.value = ComputedObject(values, inst.address, provenance=provenance)
@@ -144,6 +149,23 @@ def _edges(address: str, targets: Mapping[str, list[str]]) -> list[Edge]:
     return edges
 
 
+def _with_policy(
+    attrs: dict[str, AttrValue],
+    values: dict[str, HclValue],
+    provenance: dict[str, object],
+    origin: Origin,
+) -> None:
+    """Add the JSON a policy document writes, which needs no answer from AWS."""
+    json = policy_json(values)
+    read = Provenance()
+    for one in provenance.values():
+        read = read.merge(one) if isinstance(one, Provenance) else read
+    for name in ("json", "minified_json"):
+        values[name] = json
+        provenance[name] = read
+    attrs["json"] = attr_value(Evaluation(json, read), origin)
+
+
 def _only_after_apply(value: HclValue) -> bool:
     unknown = find_unknown(value)
     return unknown is not None and all(r.startswith(AFTER_APPLY) for r in unknown.reasons)
@@ -160,6 +182,8 @@ def _data_value(
     for name, attr in attrs.items():
         if attr.reason and attr.source.value == "assumed":
             data[name] = Assumed(from_json_value(attr.value), attr.reason)
+    if type_ == POLICY_DOCUMENT:
+        return ComputedObject(data, address, provenance=provenance)
     data.pop("id", None)
     lookup = attrs.get("id")
     reason = DATA_LOOKUP_REASON.format(type=type_)
