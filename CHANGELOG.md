@@ -18,9 +18,17 @@ came before it are summed up in its entry.
   `owner`, `env=prod|staging`, or `backup=daily for aws_db_*` for some types. It works for every format, counts the default
   tags of a provider, takes labels on Google Cloud and Kubernetes, and needs no server and no prices. The comment names each
   resource with its file and line.
+- Usage figures that nobody gave are worked out from the stack and its load, so an estimate leaves far less without a price:
+  what AWS Config, GuardDuty, Security Hub, Inspector and Macie look at, the logs and files that resources write to their
+  log group, bucket and key, and a stated light use for the rest. The total says how much rests on them, between which
+  lowest and highest cost, and why. Your own figure or a load definition always wins; `worked_out_usage: false` switches it off.
+- The protection plans of GuardDuty are priced at the detector: S3, EKS, Lambda, RDS, malware and runtime.
 
 ### Fixed
 
+- A resource with a price for some of its charges, such as the hours of an interface endpoint, was counted as not priced. It
+  is counted as priced, and as one of those priced only in part, which take their share off the coverage.
+- A load balancer under a load had no price for its capacity units until someone gave its open connections.
 - Tags of more CloudFormation types keep their names as written, among them hosted zones, file systems, user pools and launch
   templates. The list of tags that Ansible's module for Auto Scaling groups takes is read too.
 - `stackweight prices fetch` and the server's price refresh gave up after half a minute when a price site said that
