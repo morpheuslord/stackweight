@@ -555,3 +555,23 @@
   description: Data uploaded through S3 Transfer Acceleration a month, in bytes
 - key: accelerated_bytes_out_per_month
   description: Data downloaded through S3 Transfer Acceleration a month, in bytes
+- key: built_in_actions_per_month
+  description: Built-in triggers and actions that the runs of a workflow use a month
+- key: standard_connector_calls_per_month
+  description: Calls of standard connectors, such as Office 365 or Service Bus, a month
+- key: enterprise_connector_calls_per_month
+  description: Calls of enterprise connectors, such as SAP or MQ, a month
+- key: nodes_per_profile
+  description: Average number of nodes that each dedicated workload profile runs, when more than its minimum
+- key: analysed_storage_accounts
+  description: Storage accounts that Storage Discovery analyses
+- key: analysed_objects
+  description: Objects that Storage Discovery analyses in all its storage accounts
+- key: text_messages_per_month
+  description: Alerts sent as text messages a month, all receivers counted
+- key: voice_calls_per_month
+  description: Alerts sent as phone calls a month, all receivers counted
+- key: empty_instances
+  description: 1 when no App Service plan is in the environment, otherwise 0
+- key: relay_hours_per_month
+  description: Hours that WCF relays are open a month, all relays added up

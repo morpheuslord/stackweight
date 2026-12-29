@@ -984,3 +984,222 @@
   stack:
     azurerm_orchestrated_virtual_machine_scale_set.v: {sku_name: Standard_D4as_v5, instances: 1}
   expect: {total: '125.56'}
+- id: logic-app-with-its-connectors
+  source: https://azure.microsoft.com/en-us/pricing/details/logic-apps/
+  read: '2026-12-29'
+  says: "104,000 built-in actions, the first 4,000 free, at 0.000025 dollars; 50,000 standard connector calls at 0.000125, 1,000 enterprise ones at 0.001 and 10 GB of run history at 0.12. By hand from the price list."
+  stack:
+    azurerm_logic_app_workflow.w: {logic_app_integration_account_id: a}
+    azurerm_logic_app_workflow.o: {enabled: false}
+  usage:
+    azurerm_logic_app_workflow.w: {built_in_actions_per_month: 104000, standard_connector_calls_per_month: 50000, enterprise_connector_calls_per_month: 1000, stored_bytes: 10737418240}
+  expect: {total: '10.95'}
+- id: container-apps-dedicated-profiles
+  source: https://azure.microsoft.com/en-us/pricing/details/container-apps/
+  read: '2026-12-29'
+  says: "Three nodes D4 (4 vCPUs, 16 GiB) and one E8 (8 vCPUs, 64 GiB): 20 vCPUs at 0.057077 dollars an hour, 112 GiB at 0.004978 and one management fee of 0.10. An environment with the Consumption profile only is free. By hand from the price list."
+  stack:
+    azurerm_container_app_environment.d: {workload_profile: [{name: a, workload_profile_type: D4, minimum_count: 3}, {name: b, workload_profile_type: E8}, {name: Consumption, workload_profile_type: Consumption}]}
+    azurerm_container_app_environment.c: {workload_profile: [{name: Consumption, workload_profile_type: Consumption}]}
+  usage:
+    azurerm_container_app_environment.d: {nodes_per_profile: 1}
+  expect: {total: '1313.33'}
+- id: container-group-shapes
+  source: https://azure.microsoft.com/en-us/pricing/details/container-instances/
+  read: '2026-12-29'
+  says: "Two containers of a Windows group with 1.5 vCPUs and 3.5 GB: 0.0405 and 0.00445 dollars an hour, and 0.000012 for each vCPU second of Windows. A Linux spot group with 1 vCPU and 2 GB at 0.01215 and 0.001335, a confidential one at 0.04455 and 0.004895. By hand from the price list."
+  stack:
+    azurerm_container_group.w: {os_type: Windows, container: [{cpu: 1, memory: 2}, {cpu: 0.5, memory: 1.5}]}
+    azurerm_container_group.s: {os_type: Linux, priority: Spot, container: [{cpu: 1, memory: 2}]}
+    azurerm_container_group.c: {os_type: Linux, sku: Confidential, container: [{cpu: 1, memory: 2}]}
+  expect: {total: '153.51'}
+- id: storage-discovery-tiers
+  source: https://learn.microsoft.com/en-us/azure/storage-discovery/pricing
+  read: '2026-12-29'
+  says: "1,500 storage accounts, 1,000 of them at 1 dollar and the rest at 0.60; 30,000 million objects, 25,000 million at 0.18 a million and the rest at 0.16. By hand from the price list."
+  stack:
+    azurerm_storage_discovery_workspace.w: {}
+    azurerm_storage_discovery_workspace.f: {sku: Free}
+  usage:
+    azurerm_storage_discovery_workspace.w: {analysed_storage_accounts: 1500, analysed_objects: 30000000000}
+  expect: {total: '6600.00'}
+- id: events-of-a-partner
+  source: https://azure.microsoft.com/en-us/pricing/details/event-grid/
+  read: '2026-12-29'
+  says: "1.1 million events, the first 100,000 free, at 0.06 dollars for 100,000. By hand from the price list."
+  stack:
+    azurerm_eventgrid_partner_namespace.p: {}
+  usage:
+    azurerm_eventgrid_partner_namespace.p: {messages_per_month: 1100000}
+  expect: {total: '0.60'}
+- id: alerts-by-text-message-and-call
+  source: https://azure.microsoft.com/en-us/pricing/details/monitor/
+  read: '2026-12-29'
+  says: "200 text messages to the United Kingdom at 0.036 dollars and 110 calls to the United States, ten of them free, at 0.013; 200 text messages to the United States, a hundred free, at 0.00645, and 30 calls to Germany, ten free, at 0.20. By hand from the price list."
+  stack:
+    azurerm_monitor_action_group.a: {sms_receiver: [{country_code: '44'}], voice_receiver: [{country_code: '1'}]}
+    azurerm_monitor_action_group.b: {sms_receiver: [{country_code: '1'}], voice_receiver: [{country_code: '49'}]}
+  usage:
+    azurerm_monitor_action_group.a: {text_messages_per_month: 200, voice_calls_per_month: 110}
+    azurerm_monitor_action_group.b: {text_messages_per_month: 200, voice_calls_per_month: 30}
+  expect: {total: '13.14'}
+- id: machine-learning-compute
+  source: https://azure.microsoft.com/en-us/pricing/details/machine-learning/
+  read: '2026-12-29'
+  says: "A cluster that keeps one D4s v3 (0.192 dollars an hour) all month, one with 100 hours of low priority DS2 v2 (0.029), and an instance DS3 v2 that runs 160 hours at 0.293 and keeps its P10 disk, 19.71. By hand from the price list."
+  stack:
+    azurerm_machine_learning_compute_cluster.k: {vm_size: Standard_D4s_v3, vm_priority: Dedicated, scale_settings: [{min_node_count: 1, max_node_count: 4}]}
+    azurerm_machine_learning_compute_cluster.l: {vm_size: STANDARD_DS2_V2, vm_priority: LowPriority, scale_settings: [{min_node_count: 0, max_node_count: 4}]}
+    azurerm_machine_learning_compute_instance.i: {virtual_machine_size: Standard_DS3_v2}
+  usage:
+    azurerm_machine_learning_compute_cluster.k: {running_hours_per_month: 100}
+    azurerm_machine_learning_compute_cluster.l: {running_hours_per_month: 100}
+    azurerm_machine_learning_compute_instance.i: {running_hours_per_month: 160}
+  expect: {total: '209.65'}
+- id: machine-learning-registry-in-two-regions
+  source: https://azure.microsoft.com/en-us/pricing/details/container-registry/
+  read: '2026-12-29'
+  says: "Two Premium container registries at 1.6666 dollars a day, and 100 GB in each of two storage accounts that are read in a second region, at 0.0589. By hand from the price list."
+  stack:
+    azurerm_machine_learning_registry.r: {replication_region: [{location: westus2}], system_created_storage_account_type: Standard_RAGRS}
+  usage:
+    azurerm_machine_learning_registry.r: {stored_bytes: 107374182400}
+  expect: {total: '113.16'}
+- id: batch-pools
+  source: https://azure.microsoft.com/en-us/pricing/details/batch/
+  read: '2026-12-29'
+  says: "Two Linux nodes A1 v2 at 0.043 dollars an hour and three low priority ones at 0.0086, with S4 disks at 1.536; two Windows nodes D2s v3 at 0.188 and a low priority one at 0.075, with P10 disks at 19.71; and 365 hours of Windows nodes D2s v3 in a pool that scales. By hand from the price list."
+  stack:
+    azurerm_batch_pool.l: {vm_size: STANDARD_A1_V2, node_agent_sku_id: batch.node.ubuntu 22.04, fixed_scale: [{target_dedicated_nodes: 2, target_low_priority_nodes: 3}]}
+    azurerm_batch_pool.w: {vm_size: Standard_D2s_v3, node_agent_sku_id: batch.node.windows amd64, fixed_scale: [{target_dedicated_nodes: 2, target_low_priority_nodes: 1}]}
+    azurerm_batch_pool.a: {vm_size: Standard_D2s_v3, node_agent_sku_id: batch.node.windows amd64, auto_scale: [{formula: f}]}
+  usage:
+    azurerm_batch_pool.a: {running_hours_per_month: 365}
+  expect: {total: '556.13'}
+- id: empty-app-service-environment
+  source: https://learn.microsoft.com/en-us/azure/app-service/environment/overview#pricing
+  read: '2026-12-29'
+  says: "An environment with no plan in it pays for one I1v2 Windows instance, 0.547 dollars an hour. By hand from the price list."
+  stack:
+    azurerm_app_service_environment_v3.e: {}
+  usage:
+    azurerm_app_service_environment_v3.e: {empty_instances: 1}
+  expect: {total: '399.31'}
+- id: sql-database-other-hardware
+  source: https://azure.microsoft.com/en-us/pricing/details/azure-sql-database/single/
+  read: '2026-12-29'
+  says: "Eight FSv2 vCores at 0.13358 dollars an hour, two General Purpose ones of the DC series at 0.304, two Business Critical at 0.609 and eight of the M series at 1.678781; the licence at 0.099966 and 0.375 for each vCore. 100 GB and 30 percent of log at 0.115 or 0.25. By hand from the price list."
+  stack:
+    azurerm_mssql_database.f: {sku_name: GP_Fsv2_8, max_size_gb: 100}
+    azurerm_mssql_database.d: {sku_name: GP_DC_2, max_size_gb: 100}
+    azurerm_mssql_database.b: {sku_name: BC_DC_2, max_size_gb: 100}
+    azurerm_mssql_database.m: {sku_name: BC_M_8, max_size_gb: 100}
+  expect: {total: '15479.32'}
+- id: sql-hyperscale-other-hardware
+  source: https://azure.microsoft.com/en-us/pricing/details/azure-sql-database/single/
+  read: '2026-12-29'
+  says: "Four premium series vCores with one replica at 0.18266 dollars an hour, four memory optimized ones at 0.255724 and two of the DC series at 0.365, each with 100 GB at 0.25; new Hyperscale databases pay no licence. By hand from the price list."
+  stack:
+    azurerm_mssql_database.p: {sku_name: HS_PRMS_4, read_replica_count: 1}
+    azurerm_mssql_database.o: {sku_name: HS_MOPRMS_4}
+    azurerm_mssql_database.d: {sku_name: HS_DC_2}
+  usage:
+    azurerm_mssql_database.p: {stored_bytes: 107374182400}
+    azurerm_mssql_database.o: {stored_bytes: 107374182400}
+    azurerm_mssql_database.d: {stored_bytes: 107374182400}
+  expect: {total: '2421.35'}
+- id: sql-serverless-across-zones
+  source: https://azure.microsoft.com/en-us/pricing/details/azure-sql-database/single/
+  read: '2026-12-29'
+  says: "100 vCore hours at 0.521758 dollars and 0.313055 more for zone redundancy; 32 GB and 30 percent of log at 0.23. By hand from the price list."
+  stack:
+    azurerm_mssql_database.s: {sku_name: GP_S_Gen5_2, max_size_gb: 32, zone_redundant: true}
+  usage:
+    azurerm_mssql_database.s: {vcore_hours_per_month: 100}
+  expect: {total: '93.05'}
+- id: sql-pools-other-hardware
+  source: https://azure.microsoft.com/en-us/pricing/details/azure-sql-database/elastic/
+  read: '2026-12-29'
+  says: "Pools of eight FSv2 vCores at 0.13358 dollars an hour, four of the DC series at 0.609 and four memory optimized Hyperscale ones at 0.255724 with 100 GB at 0.25. By hand from the price list."
+  stack:
+    azurerm_mssql_elasticpool.f: {max_size_gb: 100, sku: [{name: GP_Fsv2, tier: GeneralPurpose, family: Fsv2, capacity: 8}]}
+    azurerm_mssql_elasticpool.d: {max_size_gb: 100, sku: [{name: BC_DC, tier: BusinessCritical, family: DC, capacity: 4}]}
+    azurerm_mssql_elasticpool.h: {sku: [{name: HS_MOPRMS, tier: Hyperscale, family: MOPRMS, capacity: 4}]}
+  usage:
+    azurerm_mssql_elasticpool.h: {stored_bytes: 107374182400}
+  expect: {total: '5056.35'}
+- id: postgresql-second-burstable-series
+  source: https://azure.microsoft.com/en-us/pricing/details/postgresql/flexible-server/
+  read: '2026-12-29'
+  says: "Two vCores B2ats v2 at 0.009 dollars an hour each, two B2als v2 at 0.036 and four B4as v2 at 0.0725, each with 32 GB at 0.115. By hand from the price list."
+  stack:
+    azurerm_postgresql_flexible_server.t: {sku_name: B_Standard_B2ats_v2, storage_mb: 32768}
+    azurerm_postgresql_flexible_server.l: {sku_name: B_Standard_B2als_v2, storage_mb: 32768}
+    azurerm_postgresql_flexible_server.s: {sku_name: B_Standard_B4as_v2, storage_mb: 32768}
+  expect: {total: '288.44'}
+- id: mysql-extended-support
+  source: https://azure.microsoft.com/en-us/pricing/details/mysql/flexible-server/
+  read: '2026-12-29'
+  says: "MySQL 5.7 after October 2026: four vCores of Dadsv5 and a standby at 0.0855 dollars an hour and 0.07 more for each vCore, with 20 GB each at 0.115. By hand from the price list."
+  stack:
+    azurerm_mysql_flexible_server.o: {sku_name: GP_Standard_D4ads_v5, version: '5.7', high_availability: [{mode: ZoneRedundant}], storage: [{size_gb: 20}]}
+  expect: {total: '912.72'}
+- id: scale-set-with-fast-data-disks
+  source: https://azure.microsoft.com/en-us/pricing/details/managed-disks/
+  read: '2026-12-29'
+  says: "Two instances D2s v5 at 0.096 dollars an hour, each with an S4 disk (1.536), a Premium SSD v2 of 100 GiB (0.00011 an hour) with 2,000 IOPS (0.000007) and 175 MB/s (0.000055) above what is included, and an Ultra Disk of 64 GiB (0.000164) with 1,000 IOPS (0.000068) and 100 MB/s (0.000479). By hand from the price list."
+  stack:
+    azurerm_linux_virtual_machine_scale_set.v: {sku: Standard_D2s_v5, instances: 2, os_disk: [{storage_account_type: Standard_LRS, disk_size_gb: 30}], data_disk: [{storage_account_type: PremiumV2_LRS, disk_size_gb: 100, disk_iops_read_write: 5000, disk_mbps_read_write: 300}, {storage_account_type: UltraSSD_LRS, disk_size_gb: 64, disk_iops_read_write: 1000, disk_mbps_read_write: 100}]}
+  expect: {total: '378.32'}
+- id: flexible-scale-sets
+  source: https://azure.microsoft.com/en-us/pricing/details/virtual-machine-scale-sets/linux/
+  read: '2026-12-29'
+  says: "Ten machines D2s v3, two always regular and half of the rest: six at 0.096 dollars an hour and four spot at 0.019277, each with a P4 disk at 5.28; two Windows spot machines at 0.037581 with an E10 disk at 9.60 and a data disk P10 at 19.71. By hand from the price list."
+  stack:
+    azurerm_orchestrated_virtual_machine_scale_set.m: {sku_name: Standard_D2s_v3, instances: 10, priority: Spot, priority_mix: [{base_regular_count: 2, regular_percentage_above_base: 50}], os_disk: [{storage_account_type: Premium_LRS, disk_size_gb: 30}]}
+    azurerm_orchestrated_virtual_machine_scale_set.w: {sku_name: Standard_D2s_v3, instances: 2, priority: Spot, os_profile: [{windows_configuration: [{}]}], os_disk: [{storage_account_type: StandardSSD_LRS, disk_size_gb: 127}], data_disk: [{storage_account_type: Premium_LRS, disk_size_gb: 100}]}
+    azurerm_orchestrated_virtual_machine_scale_set.e: {}
+  expect: {total: '643.06'}
+- id: wcf-relays
+  source: https://azure.microsoft.com/en-us/pricing/details/service-bus/
+  read: '2026-12-29'
+  says: "Two WCF relays open all month at 0.10 dollars for 100 hours, and a million messages at 0.01 for 10,000. By hand from the price list."
+  stack:
+    azurerm_relay_namespace.n: {}
+  usage:
+    azurerm_relay_namespace.n: {relay_hours_per_month: 1460, messages_per_month: 1000000}
+  expect: {total: '2.46'}
+- id: ssis-with-its-catalog
+  source: https://azure.microsoft.com/en-us/pricing/details/data-factory/ssis/
+  read: '2026-12-29'
+  says: "100 hours of a D4 v3 node with its licence at 0.969 dollars and an S1 database for the catalog at 0.9677 a day. By hand from the price list."
+  stack:
+    azurerm_data_factory_integration_runtime_azure_ssis.s: {node_size: Standard_D4_v3, number_of_nodes: 1, catalog_info: [{pricing_tier: S1}]}
+  usage:
+    azurerm_data_factory_integration_runtime_azure_ssis.s: {running_hours_per_month: 100}
+  expect: {total: '126.33'}
+- id: batch-nodes-with-data-disks
+  source: https://learn.microsoft.com/en-us/azure/batch/plan-to-manage-costs
+  read: '2026-12-29'
+  says: "Two Linux nodes D2s v3 at 0.096 dollars an hour, each with a P4 system disk at 5.28, a P10 data disk at 19.71 and an S6 one at 3.008. By hand from the price list."
+  stack:
+    azurerm_batch_pool.d: {vm_size: Standard_D2s_v3, node_agent_sku_id: batch.node.ubuntu 22.04, fixed_scale: [{target_dedicated_nodes: 2}], data_disks: [{disk_size_gb: 100, storage_account_type: Premium_LRS}, {disk_size_gb: 64}]}
+  expect: {total: '196.16'}
+- id: machine-learning-registry-on-premium-storage
+  source: https://azure.microsoft.com/en-us/pricing/details/storage/blobs/
+  read: '2026-12-29'
+  says: "A Premium container registry at 1.6666 dollars a day and 100 GB of premium block blobs at 0.15. By hand from the price list."
+  stack:
+    azurerm_machine_learning_registry.p: {system_created_storage_account_type: Premium_LRS}
+  usage:
+    azurerm_machine_learning_registry.p: {stored_bytes: 107374182400}
+  expect: {total: '65.69'}
+- id: container-app-with-a-gpu
+  source: https://azure.microsoft.com/en-us/pricing/details/container-apps/
+  read: '2026-12-29'
+  says: "100 hours of one replica with a T4 at 0.000073 dollars a second, and two containers of 6 vCPUs (0.000024) and 52 GiB (0.000003) together. The first 180,000 vCPU seconds and 360,000 GiB seconds are free. By hand from the price list."
+  stack:
+    azurerm_container_app.g: {workload_profile_name: gpu, environment_profiles: [{name: gpu, workload_profile_type: Consumption-GPU-NC8as-T4}], template: [{min_replicas: 0, container: [{cpu: 4, memory: 40Gi}, {cpu: 2, memory: 12Gi}]}]}
+  usage:
+    azurerm_container_app.g: {running_hours_per_month: 100, requests_per_month: 0}
+  expect: {total: '128.88'}

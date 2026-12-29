@@ -1707,7 +1707,7 @@ Free types (no charge of their own):
 | `azurerm_app_service_certificate_binding` | `ip_ssl` (fixed) |
 | `azurerm_app_service_certificate_order` | `certificate` (fixed) |
 | `azurerm_app_service_custom_hostname_binding` | `ip_ssl` (fixed) |
-| `azurerm_app_service_environment_v3` |  |
+| `azurerm_app_service_environment_v3` | `empty_environment` (usage) |
 | `azurerm_app_service_plan` | `linux_worker_hours` (fixed), `windows_worker_hours` (fixed), `shared_app_hours` (fixed), `elastic_premium_vcpu` (fixed), `elastic_premium_memory` (fixed) |
 | `azurerm_app_service_slot_custom_hostname_binding` | `ip_ssl` (fixed) |
 | `azurerm_application_gateway` | `fixed_hours` (fixed), `capacity_units` (usage), `v1_instance_hours` (fixed), `v1_data_processed` (usage) |
@@ -1725,7 +1725,7 @@ Free types (no charge of their own):
 | `azurerm_backup_protected_file_share` | `snapshot_instance` (usage), `vaulted_instance` (usage) |
 | `azurerm_backup_protected_vm` | `protected_instance` (usage) |
 | `azurerm_bastion_host` | `host_hours` (fixed), `data_out` (usage) |
-| `azurerm_batch_pool` |  |
+| `azurerm_batch_pool` | `node_hours` (fixed), `windows_node_hours` (fixed), `low_priority_node_hours` (fixed), `windows_low_priority_node_hours` (fixed), `scaled_node_hours` (usage), `windows_scaled_node_hours` (usage), `os_disks` (fixed), `scaled_os_disks` (usage), `data_disk_0` (fixed), `scaled_data_disk_0` (usage), `data_disk_1` (fixed), `scaled_data_disk_1` (usage) |
 | `azurerm_bot_channels_registration` |  |
 | `azurerm_bot_service_azure_bot` |  |
 | `azurerm_bot_web_app` |  |
@@ -1737,10 +1737,10 @@ Free types (no charge of their own):
 | `azurerm_cognitive_deployment` |  |
 | `azurerm_communication_service` |  |
 | `azurerm_confidential_ledger` |  |
-| `azurerm_container_app` | `vcpu_seconds` (usage), `memory_seconds` (usage), `requests` (usage) |
-| `azurerm_container_app_environment` |  |
+| `azurerm_container_app` | `vcpu_seconds` (usage), `memory_seconds` (usage), `requests` (usage), `gpu_seconds` (usage) |
+| `azurerm_container_app_environment` | `plan_management` (fixed), `dedicated_vcpu_hours` (usage), `dedicated_memory_hours` (usage) |
 | `azurerm_container_app_job` | `vcpu_seconds` (usage), `memory_seconds` (usage) |
-| `azurerm_container_group` | `vcpu_hours` (fixed), `memory_hours` (fixed) |
+| `azurerm_container_group` | `vcpu_hours` (fixed), `memory_hours` (fixed), `windows_software` (fixed) |
 | `azurerm_container_registry` | `registry_days` (fixed), `extra_storage` (usage) |
 | `azurerm_container_registry_agent_pool` | `vcpu_seconds` (fixed) |
 | `azurerm_cosmosdb_account` | `provisioned_throughput` (usage), `serverless_request_units` (usage), `storage` (usage), `backup_storage` (usage) |
@@ -1759,7 +1759,7 @@ Free types (no charge of their own):
 | `azurerm_dashboard_grafana` |  |
 | `azurerm_data_factory` | `activity_runs` (usage), `data_movement` (usage), `pipeline_activities` (usage) |
 | `azurerm_data_factory_integration_runtime_azure` | `data_flow_vcores` (usage) |
-| `azurerm_data_factory_integration_runtime_azure_ssis` | `node_hours` (usage) |
+| `azurerm_data_factory_integration_runtime_azure_ssis` | `node_hours` (usage), `catalog_database` (fixed) |
 | `azurerm_data_protection_backup_instance_blob_storage` | `protected_instance` (usage), `writes` (usage) |
 | `azurerm_data_protection_backup_instance_cosmosdb_account` | `protected_instance` (usage) |
 | `azurerm_data_protection_backup_instance_data_lake_storage` | `protected_instance` (usage), `writes` (usage) |
@@ -1784,7 +1784,7 @@ Free types (no charge of their own):
 | `azurerm_elastic_san` | `base_capacity` (fixed), `extended_capacity` (fixed) |
 | `azurerm_eventgrid_domain` | `operations` (usage) |
 | `azurerm_eventgrid_namespace` | `throughput_units` (fixed), `event_operations` (usage), `mqtt_operations` (usage) |
-| `azurerm_eventgrid_partner_namespace` |  |
+| `azurerm_eventgrid_partner_namespace` | `operations` (usage) |
 | `azurerm_eventgrid_system_topic` | `operations` (usage) |
 | `azurerm_eventgrid_topic` | `operations` (usage) |
 | `azurerm_eventhub_cluster` | `capacity_units` (fixed) |
@@ -1838,10 +1838,10 @@ Free types (no charge of their own):
 | `azurerm_log_analytics_solution` |  |
 | `azurerm_log_analytics_workspace` | `ingestion` (usage), `sentinel_ingestion` (usage), `commitment_tier` (fixed), `sentinel_commitment_tier` (fixed), `retention` (usage) |
 | `azurerm_logic_app_integration_account` | `account` (fixed) |
-| `azurerm_logic_app_workflow` |  |
-| `azurerm_machine_learning_compute_cluster` |  |
-| `azurerm_machine_learning_compute_instance` |  |
-| `azurerm_machine_learning_registry` |  |
+| `azurerm_logic_app_workflow` | `built_in_actions` (usage), `standard_connector_calls` (usage), `enterprise_connector_calls` (usage), `run_history` (usage) |
+| `azurerm_machine_learning_compute_cluster` | `node_hours` (usage), `low_priority_node_hours` (usage) |
+| `azurerm_machine_learning_compute_instance` | `vm_hours` (usage), `os_disk` (fixed) |
+| `azurerm_machine_learning_registry` | `registry_days` (fixed), `stored_data` (usage), `premium_stored_data` (usage) |
 | `azurerm_managed_devops_pool` | `linux_agent_hours` (usage), `windows_agent_hours` (usage) |
 | `azurerm_managed_disk` | `disk_months` (fixed), `operations` (usage), `v2_capacity` (fixed), `v2_iops` (fixed), `v2_throughput` (fixed), `ultra_capacity` (fixed), `ultra_iops` (fixed), `ultra_throughput` (fixed), `bursting` (fixed) |
 | `azurerm_managed_lustre_file_system` | `capacity` (fixed) |
@@ -1849,20 +1849,20 @@ Free types (no charge of their own):
 | `azurerm_maps_account` |  |
 | `azurerm_mariadb_server` | `vcore_hours` (fixed), `storage` (fixed), `backup_storage` (usage) |
 | `azurerm_mongo_cluster` | `node_hours` (fixed), `storage` (fixed) |
-| `azurerm_monitor_action_group` | `emails` (usage) |
+| `azurerm_monitor_action_group` | `emails` (usage), `text_messages` (usage), `voice_calls` (usage) |
 | `azurerm_monitor_metric_alert` | `watched_metrics` (fixed) |
 | `azurerm_monitor_scheduled_query_rules_alert` | `rule` (fixed) |
 | `azurerm_monitor_scheduled_query_rules_alert_v2` | `rule` (fixed) |
 | `azurerm_monitor_workspace` | `samples_ingested` (usage), `query_samples` (usage) |
-| `azurerm_mssql_database` | `general_purpose_vcores` (fixed), `zone_redundancy_vcores` (fixed), `business_critical_vcores` (fixed), `hyperscale_vcores` (fixed), `serverless_vcores` (usage), `hyperscale_serverless_vcores` (usage), `general_purpose_licence` (fixed), `business_critical_licence` (fixed), `dtu_days` (fixed), `general_purpose_storage` (fixed), `business_critical_storage` (fixed), `hyperscale_storage` (usage), `extra_dtu_storage` (fixed), `backup_storage` (usage) |
-| `azurerm_mssql_elasticpool` | `dtu_days` (fixed), `general_purpose_vcores` (fixed), `business_critical_vcores` (fixed), `hyperscale_vcores` (fixed), `general_purpose_licence` (fixed), `business_critical_licence` (fixed), `general_purpose_storage` (fixed), `business_critical_storage` (fixed) |
+| `azurerm_mssql_database` | `general_purpose_vcores` (fixed), `zone_redundancy_vcores` (fixed), `business_critical_vcores` (fixed), `hyperscale_vcores` (fixed), `serverless_vcores` (usage), `serverless_zone_redundancy` (usage), `hyperscale_serverless_vcores` (usage), `general_purpose_licence` (fixed), `business_critical_licence` (fixed), `dtu_days` (fixed), `general_purpose_storage` (fixed), `business_critical_storage` (fixed), `hyperscale_storage` (usage), `extra_dtu_storage` (fixed), `backup_storage` (usage) |
+| `azurerm_mssql_elasticpool` | `dtu_days` (fixed), `general_purpose_vcores` (fixed), `business_critical_vcores` (fixed), `hyperscale_vcores` (fixed), `general_purpose_licence` (fixed), `business_critical_licence` (fixed), `general_purpose_storage` (fixed), `business_critical_storage` (fixed), `hyperscale_storage` (usage) |
 | `azurerm_mssql_job_agent` | `agent_hours` (fixed) |
 | `azurerm_mssql_managed_database` | `long_term_backups` (usage) |
 | `azurerm_mssql_managed_instance` | `vcore_hours` (fixed), `licence_hours` (fixed), `extra_storage` (fixed), `backup_storage` (usage) |
 | `azurerm_mssql_managed_instance_security_alert_policy` | `defender` (fixed) |
 | `azurerm_mssql_server_security_alert_policy` | `defender` (fixed) |
 | `azurerm_mssql_virtual_machine` |  |
-| `azurerm_mysql_flexible_server` | `vcore_hours` (fixed), `burstable_hours` (fixed), `storage` (fixed), `backup_storage` (usage) |
+| `azurerm_mysql_flexible_server` | `vcore_hours` (fixed), `burstable_hours` (fixed), `storage` (fixed), `backup_storage` (usage), `extended_support` (fixed) |
 | `azurerm_mysql_server` | `vcore_hours` (fixed), `storage` (fixed), `backup_storage` (usage) |
 | `azurerm_nat_gateway` | `gateway_hours` (fixed), `data_processed` (usage) |
 | `azurerm_netapp_pool` | `capacity` (fixed) |
@@ -1882,7 +1882,7 @@ Free types (no charge of their own):
 | `azurerm_oracle_cloud_vm_cluster` |  |
 | `azurerm_oracle_exadata_infrastructure` |  |
 | `azurerm_oracle_exascale_database_storage_vault` |  |
-| `azurerm_orchestrated_virtual_machine_scale_set` | `vm_hours` (fixed), `windows_vm_hours` (fixed) |
+| `azurerm_orchestrated_virtual_machine_scale_set` | `vm_hours` (fixed), `windows_vm_hours` (fixed), `spot_vm_hours` (fixed), `windows_spot_vm_hours` (fixed) |
 | `azurerm_palo_alto_next_generation_firewall_virtual_hub_local_rulestack` |  |
 | `azurerm_palo_alto_next_generation_firewall_virtual_hub_panorama` |  |
 | `azurerm_palo_alto_next_generation_firewall_virtual_hub_strata_cloud_manager` |  |
@@ -1892,7 +1892,7 @@ Free types (no charge of their own):
 | `azurerm_palo_alto_virtual_network_appliance` |  |
 | `azurerm_playwright_workspace` |  |
 | `azurerm_point_to_site_vpn_gateway` | `scale_unit_hours` (fixed), `user_hours` (usage) |
-| `azurerm_postgresql_flexible_server` | `vcore_hours` (fixed), `burstable_hours` (fixed), `storage` (fixed), `premium_v2_storage` (fixed), `backup_storage` (usage), `extended_support` (fixed) |
+| `azurerm_postgresql_flexible_server` | `vcore_hours` (fixed), `burstable_hours` (fixed), `burstable_v2_vcores` (fixed), `storage` (fixed), `premium_v2_storage` (fixed), `backup_storage` (usage), `extended_support` (fixed) |
 | `azurerm_postgresql_server` | `vcore_hours` (fixed), `storage` (fixed), `backup_storage` (usage) |
 | `azurerm_powerbi_embedded` | `node_hours` (fixed) |
 | `azurerm_private_dns_resolver_dns_forwarding_ruleset` | `ruleset` (fixed) |
@@ -1908,7 +1908,7 @@ Free types (no charge of their own):
 | `azurerm_redhat_openshift_cluster` | `main_vm_hours` (fixed), `worker_vm_hours` (fixed), `main_disks` (fixed), `worker_disks` (fixed) |
 | `azurerm_redis_cache` | `cache_hours` (fixed), `extra_replica_hours` (fixed) |
 | `azurerm_relay_hybrid_connection` | `listeners` (usage), `data` (usage) |
-| `azurerm_relay_namespace` |  |
+| `azurerm_relay_namespace` | `wcf_relay_hours` (usage), `wcf_relay_messages` (usage) |
 | `azurerm_resource_deployment_script_azure_cli` | `vcpu_hours` (usage), `memory_hours` (usage) |
 | `azurerm_resource_deployment_script_azure_power_shell` | `vcpu_hours` (usage), `memory_hours` (usage) |
 | `azurerm_route_server` |  |
@@ -1931,7 +1931,7 @@ Free types (no charge of their own):
 | `azurerm_static_site` | `app` (fixed) |
 | `azurerm_static_web_app` | `app` (fixed) |
 | `azurerm_storage_account` | `blob_capacity` (usage), `write_operations` (usage), `read_operations` (usage), `data_retrieval` (usage), `early_deletion` (usage), `geo_replication` (usage), `premium_capacity` (usage), `premium_write_operations` (usage), `premium_read_operations` (usage), `general_purpose_v1_capacity` (usage) |
-| `azurerm_storage_discovery_workspace` |  |
+| `azurerm_storage_discovery_workspace` | `storage_accounts` (usage), `objects` (usage) |
 | `azurerm_storage_encryption_scope` | `scope` (fixed) |
 | `azurerm_storage_queue` | `capacity` (usage), `operations` (usage) |
 | `azurerm_storage_share` | `capacity` (usage), `write_operations` (usage), `read_operations` (usage), `premium_provisioned` (fixed) |
@@ -4849,8 +4849,8 @@ Free types (no charge of their own):
 | `azure.bandwidth_egress` | flow | `*` | Data sent from Azure to the internet is charged per GB in tiers after the first 100 GB each month. The bandwidth pricing page lists no charge for transfer between availability zones in one region, so inter-zone flows add nothing here. |
 | `azure.inter_region_transfer` | flow | `*` | Data sent to another Azure region, to a resource of this stack or to a hosted service that runs there, is charged per GB by the sending region, and more from North America and Europe to other continents. Data coming in is free. |
 | `azure.log_analytics_ingestion` | resource | `azurerm_monitor_diagnostic_setting` | A diagnostic setting that sends logs or metrics to a Log Analytics workspace is charged per GB ingested by the workspace, on top of the resource it watches. |
-| `azure.managed_disk_data` | resource | `azurerm_linux_virtual_machine_scale_set`, `azurerm_windows_virtual_machine_scale_set` | Every instance of a scale set gets a managed disk of its own for each data disk of the model, billed at the size tier that holds it. The first eight are priced. |
-| `azure.managed_disk_os` | resource | `azurerm_linux_virtual_machine`, `azurerm_windows_virtual_machine`, `azurerm_linux_virtual_machine_scale_set`, `azurerm_windows_virtual_machine_scale_set` | Every virtual machine and scale set instance has a managed OS disk, billed at the size tier that holds it, even when the code declares no azurerm_managed_disk. A disk kept on the host itself (diff_disk_settings) is free. |
+| `azure.managed_disk_data` | resource | `azurerm_linux_virtual_machine_scale_set`, `azurerm_windows_virtual_machine_scale_set`, `azurerm_orchestrated_virtual_machine_scale_set` | Every instance of a scale set gets a managed disk of its own for each data disk of the model, billed at the size tier that holds it. The first eight are priced. Premium SSD v2 and Ultra Disk pay for their size, IOPS and throughput by the hour. |
+| `azure.managed_disk_os` | resource | `azurerm_linux_virtual_machine`, `azurerm_windows_virtual_machine`, `azurerm_linux_virtual_machine_scale_set`, `azurerm_windows_virtual_machine_scale_set`, `azurerm_orchestrated_virtual_machine_scale_set` | Every virtual machine and scale set instance has a managed OS disk, billed at the size tier that holds it, even when the code declares no azurerm_managed_disk. A disk kept on the host itself (diff_disk_settings) is free. |
 | `azure.public_ip` | resource | `azurerm_kubernetes_cluster`, `azurerm_linux_virtual_machine_scale_set`, `azurerm_windows_virtual_machine_scale_set` | Standard public IP addresses are charged by the hour. AKS creates one for the outbound load balancer unless another outbound type is set. That load balancer has an outbound rule, so it is charged by the hour as well. And a scale set with a public IP configuration gives every instance its own address. Addresses declared as azurerm_public_ip are priced by their own cost model. |
 | `gcp.boot_disks` | resource | `google_compute_instance` | Every instance has a boot disk, charged per GiB-month by disk type, even when the code declares no google_compute_disk, and also while the instance is stopped. |
 | `gcp.cloud_logging_ingestion` | resource | `google_container_cluster`, `google_cloud_run_v2_service`, `google_cloud_run_service`, `google_cloud_run_v2_job`, `google_cloudfunctions2_function`, `google_cloudfunctions_function` | Cloud Logging charges per GiB of logs stored above the free allotment each project gets per month. GKE clusters, Cloud Run services and functions write logs by default. The free allotment is shared by the whole project. |

@@ -1,13 +1,42 @@
-# azurerm_machine_learning_registry: the registry is free; it makes a container registry and a
-# storage account in each of its regions.
+# azurerm_machine_learning_registry: in every region it is in, a Premium container registry and a storage
+# account that it makes for itself.
 type: azurerm_machine_learning_registry
 provider: azure
 references:
-  - https://azure.microsoft.com/en-us/pricing/details/machine-learning/
-components: []
-gaps:
-  - id: price
-    when: "true"
-    reason: >-
-      the registry makes a Premium container registry and a storage account in every region it is
-      in; add an azurerm_container_registry and an azurerm_storage_account for each
+  - https://azure.microsoft.com/en-us/pricing/details/container-registry/
+  - https://azure.microsoft.com/en-us/pricing/details/storage/blobs/
+  - https://learn.microsoft.com/en-us/azure/machine-learning/how-to-manage-registries
+components:
+  - id: registry_days
+    unit: day
+    quantity: "month_hours / 24.0 * (1.0 + (has(attrs.replication_region) ? size(attrs.replication_region) : 0.0))"
+    filters_checked: 2026-12-29
+    price:
+      service: Container Registry
+      filters:
+        productName: Container Registry
+        meterName: Premium Registry Unit
+  - id: stored_data
+    unit: GB-month
+    unit_bytes: 1073741824
+    quantity: "usage.stored_bytes / unit_bytes * (1.0 + (has(attrs.replication_region) ? size(attrs.replication_region) : 0.0))"
+    usage_keys: [stored_bytes]
+    when: "!(has(attrs.system_created_storage_account_type) && attrs.system_created_storage_account_type.startsWith('Premium'))"
+    filters_checked: 2026-12-29
+    price:
+      service: Storage
+      filters:
+        productName: General Block Blob v2
+        meterName: "Hot ${has(attrs.system_created_storage_account_type) ? attrs.system_created_storage_account_type.part('_', 1).replace('RAG', 'RA-G') : 'LRS'} Data Stored"
+  - id: premium_stored_data
+    unit: GB-month
+    unit_bytes: 1073741824
+    quantity: "usage.stored_bytes / unit_bytes * (1.0 + (has(attrs.replication_region) ? size(attrs.replication_region) : 0.0))"
+    usage_keys: [stored_bytes]
+    when: "has(attrs.system_created_storage_account_type) && attrs.system_created_storage_account_type.startsWith('Premium')"
+    filters_checked: 2026-12-29
+    price:
+      service: Storage
+      filters:
+        productName: Premium Block Blob
+        meterName: "Premium ${attrs.system_created_storage_account_type.part('_', 1)} Data Stored"

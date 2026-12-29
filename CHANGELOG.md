@@ -80,6 +80,12 @@ it is, and says in one line what is wrong with a file. An upgrade from 1.0.2 nee
   (266 before), 1 on Azure (162) and 81 on Google Cloud (707). Every other one has a price, is free, or says what to add. New
   ones are Bedrock agents, AppStream and Shield Advanced, Defender for Cloud, Microsoft Sentinel and DocumentDB, and Security
   Command Center, NetApp Volumes and TPUs.
+- Prices for more of Azure: Logic Apps, Batch pools, Machine Learning compute and registries, dedicated profiles of Container
+  Apps, WCF relays, alerts by text message and call, every hardware of SQL Database, the second burstable series of PostgreSQL
+  and the extended support of MySQL. A container group or app now counts all of its containers.
+- [Your own prices](https://morpheuslord.github.io/stackweight/getting-started/own-prices/): enter one where a resource has no
+  price, in the app or in the adjustments file, with its unit, currency and where it comes from. It is marked as yours in
+  every estimate, stays when prices are pulled, and takes the place of a pulled price only where you say so.
 - Twingate and Tailscale are read from their Terraform providers and priced: one account for the whole stack, on the lowest
   plan with room for its people, with prices from their pricing pages.
 - `stackweight access` and the Access tab show the ways in that are not open to the internet: who gets in through Twingate,

@@ -15,9 +15,21 @@ components:
       filters:
         productName: "SSIS ${has(attrs.edition) ? attrs.edition : 'Standard'} ${attrs.node_size.capture('^Standard_([A-Z])')}-series ${attrs.node_size.part('_', -1)} VM"
         meterName: "${attrs.node_size.part('_', 1)} ${attrs.node_size.part('_', -1)} ${has(attrs.license_type) && attrs.license_type == 'BasePrice' ? 'AHB' : 'License Included'}"
+  - id: catalog_database
+    unit: day
+    quantity: "month_hours / 24.0"
+    when: "has(attrs.catalog_info) && has(attrs.catalog_info[0].pricing_tier) && attrs.catalog_info[0].pricing_tier.matches('^(Basic|S[0-9]+|P[0-9]+)$')"
+    filters_checked: 2026-12-29
+    price:
+      service: SQL Database
+      filters:
+        productName_prefix: "SQL Database Single "
+        skuName: "${attrs.catalog_info[0].pricing_tier == 'Basic' ? 'B' : attrs.catalog_info[0].pricing_tier}"
+        meterName_contains: DTU
 gaps:
   - id: catalog_database
-    when: "has(attrs.catalog_info) && has(attrs.catalog_info[0].pricing_tier)"
+    when: "has(attrs.catalog_info) && has(attrs.catalog_info[0].pricing_tier) && !attrs.catalog_info[0].pricing_tier.matches('^(Basic|S[0-9]+|P[0-9]+)$')"
     reason: >-
-      the runtime creates a database for the SSIS catalog on the SQL server in catalog_info, billed
-      by its pricing tier; add an azurerm_mssql_database of that tier or an outside service for it
+      the runtime creates a database for the SSIS catalog on the SQL server in catalog_info, billed by its
+      pricing tier; only Basic, Standard and Premium tiers are priced here, so add an azurerm_mssql_database
+      of this tier

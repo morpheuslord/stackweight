@@ -98,6 +98,8 @@ types:
           create_option: createOption
           disk_size_gb: diskSizeGB
           storage_account_type: managedDisk.storageAccountType
+          disk_iops_read_write: diskIOPSReadWrite
+          disk_mbps_read_write: diskMBpsReadWrite
       network_interface:
         each: properties.virtualMachineProfile.networkProfile.networkInterfaceConfigurations
         object:
