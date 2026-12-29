@@ -633,6 +633,9 @@ connects the folder, and the next push sends every scan you made, in order and o
 
 ## In a build
 
+On GitHub and GitLab, [a ready-made action and template](pull-requests.md) do all of this in a few lines. Here is what they
+do, for a build of your own.
+
 On a pull request, `scan` compares its files with the newest scan and stops the build when a limit is passed. After the
 merge, `push` records it. Here somebody asks for two more API servers, `count = 6`:
 
@@ -659,7 +662,8 @@ limit passed: cost>+3%: $1,547 to $1,699, +9.8%
 ```
 
 The exit code is 5. `comment.md` has the reasons, ready for a comment or a job summary. In a build, `--comment` writes them on
-the pull request: [Comment on pull requests](pull-requests.md) has the files. `--ci` prints JSON instead of the
+the pull request. `--require-tag` also stops a change whose resources
+[miss a tag](pull-requests.md#tags-that-resources-must-have). `--ci` prints JSON instead of the
 text and never asks. [Limits](compare.md#in-a-build-with-a-project) are explained there.
 
 The job needs an address and a key:

@@ -108,9 +108,10 @@ def extra_volumes(properties: Properties) -> Any:  # noqa: ANN401
 
 
 def template_tags(properties: Properties) -> Any:  # noqa: ANN401
-    """The tags a launch template gives its instances."""
-    for item in _items(_get(properties, "LaunchTemplateData.TagSpecifications")):
-        if item.get("ResourceType") == "instance":
+    """The tags a launch template gives its instances, or else its own."""
+    given = _items(_get(properties, "LaunchTemplateData.TagSpecifications"))
+    for item in [*given, *_items(properties.get("TagSpecifications"))]:
+        if item.get("ResourceType") in ("instance", "launch-template"):
             tags = _items(item.get("Tags"))
             return {t["Key"]: t.get("Value") for t in tags if isinstance(t.get("Key"), str)}
     return None

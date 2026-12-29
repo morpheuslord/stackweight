@@ -35,6 +35,7 @@ from typing import Final
 
 from stackweight.catalog.loader import Catalog
 from stackweight.catalog.schema import DataSourceAssumption
+from stackweight.characters import load_json
 from stackweight.environments.found import Picked
 from stackweight.environments.reading import described, not_found, picks, with_effects
 from stackweight.hiding.stack import without_secrets
@@ -195,6 +196,7 @@ class StackParser:
         allow_external_var_files: bool = False,
         inventory: StackInventory | None = None,
         settings: SystemSettings | None = None,
+        wanted: Callable[[str], bool] | None = None,
     ) -> ParsedStack:
         """Parse every root of every framework under ``root`` into one ``ParsedStack``.
 
@@ -206,6 +208,8 @@ class StackParser:
                 set this for files a person named directly, never for uploaded options.
             inventory: What to parse, when it is already known; else ``root`` is searched.
             settings: What people decided about the deployments, such as their names.
+            wanted: Says whether a file, relative to ``root``, is a part of the system. One that
+                is not is never told as unread. Goes with an ``inventory`` of the same choice.
 
         Returns:
             The merged stack.
@@ -217,7 +221,7 @@ class StackParser:
         created_at = self.clock()
         base = root.resolve()
         inventory = inventory or detect_stack(base)
-        unread = Unread(base)
+        unread = Unread(base, wanted)
         if inventory.kind == "empty":
             msg = f"no infrastructure code found in {root}: looked for {_known_frameworks()}"
             if broken := unread.warnings(frozenset()):
@@ -267,6 +271,9 @@ class StackParser:
             tf_options = _terraform_options(
                 base, base / tf_root, options, allow_external_var_files, warnings
             )
+            if inventory.roots.get("cloudformation"):
+                files = [f for f in tf_options.var_files if not _is_parameter_list(f)]
+                tf_options = tf_options.model_copy(update={"var_files": files})
             picked = options.picked_for("terraform", base / tf_root, base)
             tf_options = _for_environment(tf_options, picked)
             part = self.terraform.parse_root_with_files(base / tf_root, base, tf_options)
@@ -400,6 +407,7 @@ def parse_stack(
     allow_external_var_files: bool = False,
     inventory: StackInventory | None = None,
     settings: SystemSettings | None = None,
+    wanted: Callable[[str], bool] | None = None,
 ) -> ParsedStack:
     """Parse ``root`` with the default parsers. See :meth:`StackParser.parse`."""
     return StackParser().parse(
@@ -408,6 +416,7 @@ def parse_stack(
         allow_external_var_files=allow_external_var_files,
         inventory=inventory,
         settings=settings,
+        wanted=wanted,
     )
 
 
@@ -454,6 +463,16 @@ def _terraform_options(
 def _is_values_file(path: Path) -> bool:
     """Whether a variable file is for Helm: YAML, which Terraform does not read."""
     return path.name.lower().endswith((".yaml", ".yml"))
+
+
+def _is_parameter_list(path: Path) -> bool:
+    """Whether a file is a list in JSON, as the AWS CLI takes the parameters of a template."""
+    if not path.name.lower().endswith(".json"):
+        return False
+    try:
+        return isinstance(load_json(path.read_text(encoding="utf-8-sig")), list)
+    except (ValueError, OSError, RecursionError):
+        return False  # the parser that reads it says what is wrong
 
 
 def _values_options(

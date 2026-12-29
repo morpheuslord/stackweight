@@ -32,8 +32,10 @@ __all__ = [
     "Comment",
     "CommentError",
     "PullRequest",
+    "event_of",
     "find_pull_request",
     "fitted",
+    "from_a_fork",
     "marked",
     "publish",
     "with_limits",
@@ -131,8 +133,9 @@ def _address(url: str) -> str:
     return url.rstrip("/")
 
 
-def _event(path: str | None) -> dict[str, object]:
+def event_of(env: Mapping[str, str]) -> dict[str, object]:
     """Return what GitHub wrote about the event that started the build."""
+    path = env.get("GITHUB_EVENT_PATH")
     if not path:
         return {}
     try:
@@ -148,15 +151,22 @@ def _repository(side: object) -> str | None:
     return name if isinstance(name, str) else None
 
 
+def from_a_fork(pull_request: Mapping[str, object]) -> bool:
+    """Whether the code of a pull request on GitHub is in another repository.
+
+    A fork that was deleted since has no repository any more: it is a fork all the same.
+    """
+    return _repository(pull_request.get("head")) != _repository(pull_request.get("base"))
+
+
 def _on_github(env: Mapping[str, str]) -> PullRequest | str:
-    event = _event(env.get("GITHUB_EVENT_PATH"))
+    event = event_of(env)
     found = event.get("pull_request")
     number = found.get("number") if isinstance(found, dict) else None
     if not isinstance(found, dict) or not isinstance(number, int):
         return "this build is not for a pull request"
     repository = env.get("GITHUB_REPOSITORY", "")
-    # A fork that was deleted since has no repository any more: it is a fork all the same.
-    if _repository(found.get("head")) != _repository(found.get("base")):
+    if from_a_fork(found):
         if env.get("GITHUB_EVENT_NAME") == "pull_request_target":
             msg = "this build reads a fork's code with your secrets, so it stops here"
             hint = "Start it with pull_request instead of pull_request_target."

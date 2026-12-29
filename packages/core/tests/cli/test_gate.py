@@ -87,6 +87,11 @@ def test_compare_ends_a_build(tmp_path: Path) -> None:
     assert over.exit_code == EXIT_LIMIT
     assert "limit passed: cost>1: it costs $" in over.stderr
     assert "limit passed: users<5: how many users it holds is not known" in over.stderr
+    tagged = CliRunner().invoke(app, [*text, "--require-tag", "Name for aws_instance"])
+    assert tagged.exit_code == 0, tagged.output
+    bare = CliRunner().invoke(app, [*text, "--require-tag", "owner for aws_instance"])
+    assert bare.exit_code == EXIT_LIMIT
+    assert "tags to fix: " in bare.stderr
     wrong = CliRunner().invoke(app, [*text, "--fail-if", "cost"])
     assert wrong.exit_code == 2
     assert "is not a limit" in wrong.stderr

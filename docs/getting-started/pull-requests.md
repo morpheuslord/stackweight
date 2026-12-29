@@ -1,10 +1,12 @@
 # Comment on pull requests
 
-A build can write what a change costs, and why, on the pull request it runs for. There is one comment. Every later
-build changes it instead of adding another. A [limit](compare.md#in-a-build-with-a-project) turns the check red.
+A build can write what a change costs, and why, on the pull request it runs for, and stop the change when it is over
+your limits or when a resource misses a tag. There is one comment. Every later build changes it instead of adding
+another. After the merge the same build records the scan, so the next pull request is compared with it.
 
-It works from your build alone: the build's own token writes the comment. Your Stackweight server needs no access
-to your repository, and never gets any.
+On GitHub it is an action, on GitLab a template. Both need a version after 1.0.2. It works from your build alone:
+the build's own token writes the comment. Your Stackweight server needs no access to your repository, and never gets
+any.
 
 ## Before you start
 
@@ -16,10 +18,12 @@ to your repository, and never gets any.
 4. The build can reach your server. A server at home that only your own network sees needs a runner in that
    network, or a public address.
 
+Only want to check tags? Then you need none of this: see [Tags alone](#tags-alone).
+
 ## GitHub
 
 Keep the key as a repository secret named `STACKWEIGHT_AGENT_KEY`, under **Settings > Secrets and variables >
-Actions**. Then add this file and change the address:
+Actions**. Then add this file, and change the address, the limits and the tags:
 
 ```yaml title=".github/workflows/stackweight.yml"
 name: Stackweight
@@ -31,59 +35,39 @@ on:
 
 permissions:
   contents: read
-
-concurrency:
-  group: stackweight-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
-
-env:
-  STACKWEIGHT_AGENT_URL: https://sw.example.com
+  pull-requests: write
 
 jobs:
-  check:
-    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      pull-requests: write
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: "3.13"
-      - run: python -m pip install "stackweight==<version>"
-      - name: Cost and load of this change
-        env:
-          STACKWEIGHT_AGENT_KEY: ${{ secrets.STACKWEIGHT_AGENT_KEY }}
-          GITHUB_TOKEN: ${{ github.token }}
-        run: stackweight scan --comment --fail-if "cost>+10%" --fail-if "users<100000"
-
-  record:
-    if: github.event_name == 'push'
+  stackweight:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@v7
+      - uses: morpheuslord/stackweight@v<version>
         with:
-          persist-credentials: false
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: "3.13"
-      - run: python -m pip install "stackweight==<version>"
-      - name: Record it
-        env:
-          STACKWEIGHT_AGENT_KEY: ${{ secrets.STACKWEIGHT_AGENT_KEY }}
-          MESSAGE: ${{ github.event.head_commit.message }}
-        run: stackweight push --commit -m "$MESSAGE"
+          server: https://sw.example.com
+          key: ${{ secrets.STACKWEIGHT_AGENT_KEY }}
+          fail-if: |
+            cost>+10%
+            users<100000
+          require-tags: |
+            owner
+            env=prod|staging
 ```
 
-`check` compares a pull request with the newest scan. `record` adds the scan after the merge, so that the next pull
-request is compared with it. To keep a change from being merged over a limit, make `check` a required check in the
-rules of your main branch.
+To keep a change from being merged over a limit, make `stackweight` a required check in the rules of your main branch.
 
-There is no token to make: `github.token` is there in every build, and `pull-requests: write` lets this one job
-comment. The same text is on the summary page of the build.
+| Input | What it takes |
+| --- | --- |
+| `server` | Address of your Stackweight server. Without one, only tags are checked |
+| `key` | The agent key, from a secret |
+| `fail-if` | [Limits](compare.md#in-a-script) on cost and users, one on each line. Leave it out to only comment |
+| `require-tags` | [Tags](#tags-that-resources-must-have), one on each line |
+| `folder` | The folder with `.stackweight` in it, when it isn't the top of the repository |
+| `github-token` | What writes the comment. It is the build's own token unless you give another |
+
+The action runs on Linux and Windows, brings its own Python and leaves the one of your build alone. The same text is on
+the summary page of the build. A tag such as `v1.0.2` can be moved, so for a stricter build write the commit of the
+release after the `@` instead.
 
 ## GitLab
 
@@ -96,31 +80,76 @@ GitLab's own job token can read comments but not write them, so make a token onc
 Leave **Protect variable** off for both, or builds of merge requests don't get them.
 
 ```yaml title=".gitlab-ci.yml"
-.stackweight:
-  image: python:3.13-slim
-  variables:
-    STACKWEIGHT_AGENT_URL: https://sw.example.com
-  before_script:
-    - python -m pip install "stackweight==<version>"
+include:
+  - remote: https://raw.githubusercontent.com/morpheuslord/stackweight/v<version>/ci/gitlab.yml
 
-check:
-  extends: .stackweight
-  interruptible: true
-  rules:
-    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
-  script:
-    - stackweight scan --comment --fail-if "cost>+10%" --fail-if "users<100000"
-
-record:
-  extends: .stackweight
-  rules:
-    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
-  script:
-    - stackweight push --commit -m "$CI_COMMIT_TITLE"
+variables:
+  STACKWEIGHT_AGENT_URL: https://sw.example.com
+  STACKWEIGHT_FAIL_IF: "cost>+10%; users<100000"
+  STACKWEIGHT_REQUIRE_TAGS: "owner; env=prod|staging"
 ```
 
-It works on gitlab.com and on a GitLab of your own. If the project has a `.gitlab-ci.yml`
-already, add the three parts to it.
+It works on gitlab.com and on a GitLab of your own that can reach GitHub. If the project has a `.gitlab-ci.yml` already,
+add the two parts to it. The job is called `stackweight` and runs in the stage `test`. To change something about it, write
+it under that name in your own file:
+
+```yaml
+stackweight:
+  stage: check
+  tags: [home]
+```
+
+## Tags that resources must have
+
+Each rule names one tag. Every resource that can have tags needs it:
+
+```text
+owner                         any value but an empty one
+env=prod|staging              one of these values
+cost-center=CC-*              a value that starts with CC-; * stands for anything
+backup=daily for aws_db_*     only for these types of resources
+owner for aws_*, azurerm_*    for several types
+```
+
+Types have their Terraform names in every format, so `aws_db_instance` is also an `AWS::RDS::DBInstance` in CloudFormation. The
+JSON of `stackweight scan --json` names the type of each resource that is not right.
+
+The same rules work in your terminal, before you open a pull request:
+
+```console
+$ stackweight scan --require-tag owner --require-tag "env=prod|staging for aws_instance"
+...
+tags to fix: shop-primary (infra/main.tf:18): no owner tag
+tags to fix: api-1 and 1 more like it (infra/main.tf:6): no owner tag, env is test, not prod or staging
+$ echo $?
+5
+```
+
+What counts:
+
+- The code is checked, not your account. A tag that somebody sets by hand, or that CloudFormation puts on a whole stack
+  when it is deployed, isn't seen.
+- `default_tags` and `default_labels` of a Terraform provider count for every resource they go on. An Auto Scaling group
+  gets none of them, as on AWS.
+- On Google Cloud and Kubernetes, labels are the tags. Kubernetes objects are checked too. To leave them out, name the
+  types you want.
+- Names and values have to match exactly. On Azure and Google Cloud, capitals in the name don't matter.
+- A value that isn't known, such as a variable without one, passes `owner` but not `env=prod|staging`. When a
+  resource's tags can't be read at all, it doesn't pass.
+- Resources that can't have tags, such as a route or an attachment, are left out. So are other platforms, such as
+  Cloudflare.
+
+### Tags alone
+
+Rules about tags need no server, no key and no prices. On GitHub, two inputs less are enough:
+
+```yaml
+      - uses: morpheuslord/stackweight@v<version>
+        with:
+          require-tags: owner
+```
+
+On GitLab, leave out `STACKWEIGHT_AGENT_URL` and the key.
 
 ## What the comment says
 
@@ -129,6 +158,8 @@ The example shop, with a third API server:
 > ### Cost and load: $76 a month more ($4,633 to $4,709, 2%)
 >
 > Within all 2 limits.
+>
+> Every resource has the tags it needs.
 >
 > The largest rise is api-3 (+$493). The system now holds up to 595,862 users, up from 397,241.
 >
@@ -148,7 +179,8 @@ The example shop, with a third API server:
 Below that, folded away, are every resource that differs and everything that has a part without a price. The last line
 links to the page of the scan it was compared with.
 
-- Over a limit, the comment names it under the heading and the build ends with exit code 5.
+- Over a limit, the comment names it under the heading and the build ends with exit code 5. The same goes for tags: it
+  names each resource with its file and line and what is wrong. After twenty, the rest is in the log of the build.
 - A deployment that can't be read is named with its file and line, and the build ends with exit code 1.
 - When the comment can't be written, the build says why and goes on. Only the change decides whether it passes.
 - Several projects in one repository get a comment each. They need different names in `.stackweight/project`.
@@ -157,10 +189,11 @@ links to the page of the scan it was compared with.
 
 The code in a fork is a stranger's. Never let it run beside your keys.
 
-- **GitHub** gives a build of a fork no secrets and a token that can only read. The file above leaves such builds out.
+- **GitHub** gives a build of a fork no secrets and a token that can only read, and a build of Dependabot neither. Such a
+  build checks the tags, says that nothing else was checked, and doesn't fail because of it.
 - **Don't use `pull_request_target`** to get around it: it hands your keys to code nobody has looked at. `--comment` stops
   the build when it finds a fork there.
-- **GitLab** runs the pipeline of a fork's merge request in the fork, without your variables.
+- **GitLab** runs the pipeline of a fork's merge request in the fork, without your variables. The same goes there.
 - To check one all the same, look at the code first and push it to a branch of your own repository.
 
 A name in the code can't add a link, a mention, a command or a hidden sign to the comment. A comment by somebody else
@@ -173,13 +206,23 @@ The build prints `note: no comment, because` and the reason:
 | Reason | What to do |
 | --- | --- |
 | `the token may not write here (403)` | GitHub: add `pull-requests: write` to the job. GitLab: the token needs `api` and Reporter |
-| `GITHUB_TOKEN is not set` | Add `GITHUB_TOKEN: ${{ github.token }}` to the `env` of the step |
+| `GITHUB_TOKEN is not set` | Only without the action: add `GITHUB_TOKEN: ${{ github.token }}` to the `env` of the step |
 | `STACKWEIGHT_COMMENT_TOKEN is not set` | Add the variable, and check that it isn't protected |
 | `this build is not for a pull request` (or `merge request`) | It runs for a push. Start it on `pull_request` |
 | `the pull request comes from a fork` | See above |
 | `the host can't be reached` | It was tried three times. Run the build again |
 
-To post the text yourself, for example on another host, write it to a file with `--markdown comment.md`.
+## Without the action or the template
+
+Both run one command, `stackweight ci`. It finds out by itself whether the build is for a pull request or for the main
+branch. In a build of your own, install Stackweight, set `STACKWEIGHT_AGENT_URL` and `STACKWEIGHT_AGENT_KEY`, and run:
+
+```sh
+stackweight ci --fail-if "cost>+10%" --require-tag owner
+```
+
+To post the text yourself, for example on another host, use `stackweight scan --markdown comment.md`.
+[In a build](agent.md#in-a-build) shows the steps one by one.
 
 ## Next
 
