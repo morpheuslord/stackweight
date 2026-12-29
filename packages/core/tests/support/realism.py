@@ -208,13 +208,13 @@ def estimate(
     source: SnapshotPriceSource | None = None,
     **adjustments: Any,
 ) -> Estimate:
-    """Estimate a stack written as attributes by address."""
+    """Estimate a stack written as attributes by address, from the figures given alone."""
     samples = list(page_prices)
     source = source or (price_source(samples) if samples else official_prices())
     graph = build_graph(stack_of(resources, region), catalog())
     engine = EstimateEngine(catalog(), source)
     figures = {address: dict(values) for address, values in (usage or {}).items()}
-    settings = PricingAdjustments.model_validate(adjustments)
+    settings = PricingAdjustments.model_validate({"worked_out_usage": False, **adjustments})
     return engine.estimate(graph, figures, settings, flows, context=context)
 
 

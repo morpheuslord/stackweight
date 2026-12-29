@@ -49,6 +49,7 @@ __all__ = [
     "component_references",
     "price_component",
     "unpriced_component",
+    "with_item",
 ]
 
 type PoolKey = tuple[str, str, str, str, str]
@@ -396,13 +397,13 @@ def _seen(activation: Mapping[str, Any], path: tuple[str, ...]) -> object:
 
 def _moved(priced: PricedComponent, address: str) -> PricedComponent:
     """Return the line item another resource gets that is alike in every input."""
-    return _with_item(
+    return with_item(
         priced,
         {"address": address, "input_sources": dict(priced.item.input_sources)},
     )
 
 
-def _with_item(priced: PricedComponent, update: dict[str, object]) -> PricedComponent:
+def with_item(priced: PricedComponent, update: dict[str, object]) -> PricedComponent:
     """Return ``priced`` with fields of its line item replaced."""
     return PricedComponent(
         priced.item.model_copy(update=update),
@@ -422,7 +423,7 @@ def _again(kept: tuple[PricedComponent, bool], request: ComponentRequest) -> Pri
     sources = dict(request.sources)
     if region_assumed:
         sources["price_region"] = Source.ASSUMED
-    return _with_item(
+    return with_item(
         priced, {"address": request.address, "input_sources": sources, "flow": request.flow}
     )
 

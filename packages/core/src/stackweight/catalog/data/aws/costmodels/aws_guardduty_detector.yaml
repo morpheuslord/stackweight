@@ -54,3 +54,35 @@ components:
       service: AmazonGuardDuty
       filters:
         usagetype_name: PaidEC2vCPUMonitored
+  - id: lambda_network_logs
+    unit: GB
+    unit_bytes: 1073741824
+    quantity: "usage.function_log_bytes_analysed_per_month / unit_bytes"
+    usage_keys: [function_log_bytes_analysed_per_month]
+    skip_without_usage: true
+    filters_checked: 2026-12-29
+    price:
+      service: AmazonGuardDuty
+      filters:
+        usagetype_name: PaidLambdaNetworkLogsAnalyzed-Bytes
+  - id: database_logins
+    unit: vCPU-month
+    quantity: "usage.monitored_database_vcpus"
+    usage_keys: [monitored_database_vcpus]
+    skip_without_usage: true
+    filters_checked: 2026-12-29
+    price:
+      service: AmazonGuardDuty
+      filters:
+        usagetype_name: PaidRDSvCPUMonitored
+  - id: malware_scans
+    unit: GB
+    unit_bytes: 1073741824
+    quantity: "usage.malware_scanned_bytes_per_month / unit_bytes"
+    usage_keys: [malware_scanned_bytes_per_month]
+    skip_without_usage: true
+    filters_checked: 2026-12-29
+    price:
+      service: AmazonGuardDuty
+      filters:
+        usagetype_name: PaidMalwareProtectionEBSDataScanned

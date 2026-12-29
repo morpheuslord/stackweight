@@ -159,7 +159,7 @@ def test_what_has_no_price_is_not_called_no_change(prices: list[str], tmp_path: 
     assert second == "events has no known price, so nobody can say what that costs."
     assert not any("no change" in line or "0.00  together" in line for line in rest)
     assert (
-        "the aws price file has no prices of AmazonKinesis, so 1 charge is not in the total; "
+        "the aws price file has no prices of AmazonKinesis, so 2 charges are not in the total; "
         "add --service AmazonKinesis to stackweight prices fetch aws"
     ) in result.stderr
     found = json.loads(

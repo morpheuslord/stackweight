@@ -66,7 +66,7 @@ from stackweight.pricing.missing import MissingPrices, missing_prices
 from stackweight.pricing.source import PriceSource
 from stackweight.progress import ProgressCallback, ProgressStage, StageReporter
 from stackweight.scenario.apply import apply_scenario
-from stackweight.scenario.costing import RunCosting
+from stackweight.scenario.costing import RunCosting, with_requests
 from stackweight.scenario.model import Scenario, ScenarioError
 from stackweight.timeline.at_rest import scales_of
 from stackweight.timeline.nodes import with_nodes
@@ -334,7 +334,10 @@ class Evaluator:
                 with_saturation=with_saturation,
                 on_step=step,
             )
-        context = self._context(scenario, definitions, graph, excluded, usage)
+        context = with_requests(
+            self._context(scenario, definitions, graph, excluded, usage),
+            self._load.action_rates(definitions, scenario.load_inputs) if definitions else {},
+        )
         memo = PricingMemo()  # for this evaluation only: its graph and prices do not change
         estimate = self._estimate.estimate(
             graph,
@@ -458,7 +461,10 @@ class Evaluator:
             load.routing.flows if load is not None else (),
             excluded,
             memo=memo_for(graph) if memo_for is not None else None,
-            context=self._context(scenario, definitions, graph, excluded, usage),
+            context=with_requests(
+                self._context(scenario, definitions, graph, excluded, usage),
+                self._load.action_rates(definitions, scenario.load_inputs) if definitions else {},
+            ),
             offers=False,
         )
         runtime = definitions.doc.runtime if definitions is not None else ()
@@ -682,7 +688,8 @@ class Evaluator:
 
         def at(scale: float) -> tuple[Decimal | None, dict[str, float], int]:
             scaled = inputs.model_copy(update={"scale": inputs.scale * scale})
-            peaks, usage, flows = basis.at(self._load.action_rates(definitions, scaled))
+            rates = self._load.action_rates(definitions, scaled)
+            peaks, usage, flows = basis.at(rates)
             usage = with_definition_usage(usage, definitions, graph)
             calm = self._load.steady_usage(graph, definitions, scaled, excluded)
             peaks |= clusters.peaks(usage, peak, peaks, calm)
@@ -693,7 +700,7 @@ class Evaluator:
                 flows,
                 excluded,
                 memo,
-                replace(context, steady=calm),
+                with_requests(replace(context, steady=calm), rates),
             )
             return total, peaks, unpriced
 
