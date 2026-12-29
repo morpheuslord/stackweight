@@ -24,6 +24,7 @@ from stackweight.cli.stack_inputs import (
     Also,
     InputFailure,
     Regions,
+    warn_about_values,
     with_others,
     with_regions,
 )
@@ -60,9 +61,12 @@ def parse_cmd(
     except (InputFailure, StackweightError, NotADirectoryError) as exc:
         typer.echo(f"error: {exc}", err=True)
         raise typer.Exit(code=EXIT_STACK_ERROR) from None
+    warn_about_values(stack)
     data = stack.model_dump(mode="json", by_alias=True)
     try:
-        out.write_text(json.dumps(data, indent=2, sort_keys=True, ensure_ascii=False) + "\n")
+        out.write_text(
+            json.dumps(data, indent=2, sort_keys=True, ensure_ascii=False) + "\n", encoding="utf-8"
+        )
     except OSError as exc:
         typer.echo(f"error: cannot write {out}: {exc.strerror}", err=True)
         raise typer.Exit(code=EXIT_STACK_ERROR) from None

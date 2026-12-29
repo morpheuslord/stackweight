@@ -220,6 +220,23 @@ describe("costSummary", () => {
     );
   });
 
+  it("says which part rests on usage nobody gave, and what has a price in part", () => {
+    const found: Evaluation = {
+      ...evaluation,
+      estimate: {
+        ...evaluation.estimate,
+        worked_out: { total: 14, low: 6, high: 183 },
+        coverage: { ...evaluation.estimate.coverage, unpriced: 0, partly_priced: 1 },
+      },
+    };
+    const lead = plain(costSummary(graph, found).lead);
+    expect(lead).toMatch(/^At least \$897 a month/);
+    expect(lead).toContain(
+      "$14 of it rests on usage that nobody gave, worked out from the stack: between $6 and $183.",
+    );
+    expect(lead).toContain("1 resource has a charge without a price.");
+  });
+
   it("never shows a partial sum as the cost when nothing is priced", () => {
     const none: Evaluation = {
       ...evaluation,

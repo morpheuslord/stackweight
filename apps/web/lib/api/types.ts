@@ -229,6 +229,11 @@ export interface Estimate {
   currency: string;
   total_monthly: number;
   range: { low: number; high: number };
+  /**
+   * The part of the total that rests on usage figures nobody gave, worked out from the stack, with
+   * its lowest and highest cost; null when there is none.
+   */
+  worked_out: { total: number; low: number; high: number } | null;
   /** The total in the organisation's own currency, at the rate it set; null for US dollars. */
   display: { code: string; total: number; rate: string; note: string } | null;
   totals_by_provider: Record<string, number>;

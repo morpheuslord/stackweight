@@ -40,6 +40,20 @@ came before it are summed up in its entry.
 - A Lambda function that a load never calls had no price, because its run time was not known. It costs nothing.
 - The logs of a Lambda function or a flow log were asked for twice, there and on their log group, so one of the two
   stayed without a price. The figure on either of them is now enough.
+- A file with values (`--var-file`) goes only to the code that it is for, in every format: a parameter file for
+  Azure is no longer a mistake to Terraform, nor a Helm values file one to CloudFormation. One that is for nothing
+  in the project is named in a warning, and so is one that no reader can read, once and with what was expected.
+  `stackweight parse` prints these warnings.
+- An error that a command did not expect ends in one line that says what was being read, not in a page of
+  traceback. `stackweight --traceback` or `STACKWEIGHT_TRACEBACK=1` shows the traceback for a bug report.
+- Objects or lists nested thousands deep in a variable file, or in Terraform's list of modules, stopped a scan.
+- Scans and projects that 1.0.2 or older saved on Windows with backslashes in the folders of their deployments are
+  read as if they had slashes, and each deployment has its resources again.
+- `stackweight parse` stopped on Windows when a stack has characters that the system's own code page lacks.
+- How many users a system holds was too low with work that is always there, such as containers that run all day:
+  it was taken to grow with the users. An action whose rate has no count driver in it now stays as it is, as it
+  already did in the saturation scale. One with a `steady` shape of its own in the load profile is no busier at the
+  peak either, and asks for no more pods or nodes in a cluster then. See [Work that is always there](https://morpheuslord.github.io/stackweight/definitions/#work-that-is-always-there).
 
 ## [1.0.2] - 2026-12-28
 

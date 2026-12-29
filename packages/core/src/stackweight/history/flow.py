@@ -232,7 +232,7 @@ def flow(
         title=title_of(chosen),
         actions=names,
         scale=scale,
-        per_s=walker.first * load.routing.peak_factor * scale,
+        per_s=walker.first * load.routing.peak_of(chosen) * scale,
         inputs=_inputs(definitions, chosen, inputs.driver_values if inputs is not None else {})
         if definitions is not None
         else [],
@@ -334,7 +334,7 @@ def _finish(
             addresses=list(node.addresses),
             label="",
             calls=node.calls,
-            per_s=node.calls * walker.first * load.routing.peak_factor * scale,
+            per_s=node.calls * walker.first * load.routing.peak_of(walker.nodes[0].action) * scale,
             detail=node.detail,
             adds_ms=node.adds_ms,
             waits=node.waits,

@@ -2,12 +2,12 @@
 import type { Coverage, GraphView, LeftOut } from "./api/types";
 
 /**
- * How many things the total leaves out: the resources without a price, and what the code asks
- * for that was not read or is not known. The server counts them this way for a project, so a
+ * How many things the total leaves out: the resources without a price or with a charge that has
+ * none, and what the code asks for that was not read or is not known. The server counts them this way for a project, so a
  * scan and its project say the same.
  */
 export function withoutPrice(coverage: Coverage): number {
-  return coverage.unpriced + coverage.left_out.length;
+  return coverage.unpriced + coverage.partly_priced + coverage.left_out.length;
 }
 
 /** What kept a scan without any resource from being read; null when there is something to draw. */
