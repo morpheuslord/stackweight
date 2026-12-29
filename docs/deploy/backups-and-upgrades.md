@@ -126,9 +126,18 @@ The version that runs is shown by:
 docker compose exec server python -c "import stackweight; print(stackweight.__version__)"
 ```
 
+### From 1.0.2 to 1.0.3
+
+Change the version and start the stack again. The database stays as it is: there is no migration, no new setting and no
+change of the compose file but the version in it. Leave `COMPOSE_PROFILES=postgres-upgrade` out.
+
+The newest scan of each open branch and the live one are computed again in the background, because 1.0.3 fixes how
+work that is always there and idle functions are counted. How many users a system holds can go up, and what it costs can
+change. The history of the project says so on the scan.
+
 ### From PostgreSQL 16 to 19
 
-Stackweight 1.0.1 and earlier ran on PostgreSQL 16, and 1.0.2 runs on 19, which cannot open the old
+Stackweight 1.0.1 and earlier ran on PostgreSQL 16. From 1.0.2 on it is 19, which cannot open the old
 files. Bringing the data along is one extra start. It makes a backup, loads it into a new database, and
 checks that every table has as many rows as before. Your old data is only read, so you can
 [go back](#roll-back).
@@ -155,7 +164,7 @@ docker compose rm postgres-backup postgres-restore
 #### With Komodo
 
 1. Replace the compose file with the new `deploy/komodo/compose.yaml`, with your own edits.
-2. In the environment, set `STACKWEIGHT_VERSION=1.0.2` and add the line
+2. In the environment, set `STACKWEIGHT_VERSION=1.0.3` and add the line
    `COMPOSE_PROFILES=postgres-upgrade`. Leave `POSTGRES_DIR` as it is.
 3. Deploy. If Komodo gives up waiting on a large database, the work goes on. Deploy again, and it picks
    up where it is.
@@ -168,7 +177,7 @@ docker compose rm postgres-backup postgres-restore
 
 #### Where everything is
 
-If you start 1.0.2 without the profile, `postgres` stops with a message that says to use it. To read what
+If you start the new version without the profile, `postgres` stops with a message that says to use it. To read what
 happened, look at the logs of `postgres-backup`, `postgres-restore` and `postgres`.
 
 | | Docker Compose | Komodo |
@@ -196,7 +205,7 @@ the server stored them in its database, where everybody who may read the project
 download them. From 1.0.2 on they are hidden first, but **upgrading does not change scans that are already
 stored**, nor backups. If your code held secrets:
 
-1. Upgrade the server and the agents. A 1.0.2 server also hides what an older agent sends.
+1. Upgrade the server and the agents. A newer server also hides what an older agent sends.
 2. Change the passwords, keys and tokens that were in the code. This is the step that counts: deleting a copy
    does not make a secret unknown again.
 3. Scan again, then [delete](../getting-started/web.md#managing-scans) the older scans. Their stored results go with
@@ -209,14 +218,14 @@ Migrations only move forward. To go back to an older version, set `STACKWEIGHT_V
 the files that belong to it (`git checkout v1.0.1`), and [restore](#restore) the backup you took before
 the upgrade.
 
-From 1.0.2 back to 1.0.1 or earlier you need no backup, because the data of PostgreSQL 16 is still where
+From 1.0.2 or 1.0.3 back to 1.0.1 or earlier you need no backup, because the data of PostgreSQL 16 is still where
 it was. Put the old version and the old compose file back and start the stack, on Komodo without the
 `COMPOSE_PROFILES` line. What was added since the upgrade is not there, but stays in the new volume or
 folder.
 
-If you upgrade again after that, the two databases differ, and 1.0.2 stops and says so. To keep what
+If you upgrade again after that, the two databases differ, and the new version stops and says so. To keep what
 1.0.1 has now, rename the new folder (or remove the volume `postgres-19-data`) and do the upgrade
-again. To keep what 1.0.2 had, move the old data away instead.
+again. To keep what the newer version had, move the old data away instead.
 
 ## The Komodo stack
 

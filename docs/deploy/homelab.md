@@ -72,8 +72,8 @@ cp .env.example .env
 ```
 
 The images are those of the newest release, since `STACKWEIGHT_VERSION` in `.env` is `latest`. To stay on
-one version, set it there, such as `STACKWEIGHT_VERSION=1.0.2`, and take the files that belong to it with
-`git checkout v1.0.2`.
+one version, set it there, such as `STACKWEIGHT_VERSION=1.0.3`, and take the files that belong to it with
+`git checkout v1.0.3`.
 
 `generate-secrets.sh` creates `./secrets` with the PostgreSQL and Redis passwords, the
 encryption key and the connection URLs. The folder is readable only by you. Running the

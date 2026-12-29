@@ -1,7 +1,7 @@
 # Pricing gaps
 
 Where an estimate can still differ from the bill, what was closed and how, and what you can do
-about the rest. This page describes Stackweight 1.0.2. The [pricing model](pricing-model.md)
+about the rest. This page describes Stackweight 1.0.3. The [pricing model](pricing-model.md)
 explains the charges themselves.
 
 An amount that is not known is never shown as zero. It shows as not priced, with the reason and

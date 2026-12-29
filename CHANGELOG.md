@@ -9,6 +9,12 @@ came before it are summed up in its entry.
 
 ## [Unreleased]
 
+## [1.0.3] - 2026-12-29
+
+Brings Stackweight to the Mac with Homebrew, and to a pull request in one step. Counts work that is always there as
+it is, and says in one line what is wrong with a file. An upgrade from 1.0.2 needs nothing but the new version. See
+[From 1.0.2 to 1.0.3](https://morpheuslord.github.io/stackweight/deploy/backups-and-upgrades/#from-102-to-103).
+
 ### Added
 
 - macOS executables in every release, for Apple silicon and for Intel. They need no Python and are signed like the
@@ -21,8 +27,9 @@ came before it are summed up in its entry.
   `owner`, `env=prod|staging`, or `backup=daily for aws_db_*` for some types. It works for every format, counts the default
   tags of a provider, takes labels on Google Cloud and Kubernetes, and needs no server and no prices. The comment names each
   resource with its file and line.
-- [`stackweight security`](https://morpheuslord.github.io/stackweight/getting-started/security-map/), an optional step after a
-  deployment: [cloudg](https://github.com/morpheuslord/cloudg) reads your account, and the command shows what runs over your
+- An early version of [`stackweight security`](https://morpheuslord.github.io/stackweight/getting-started/security-map/), for
+  AWS and on the command line only. It is an optional step after a deployment, and nothing else in Stackweight uses it or
+  needs access to an account: [cloudg](https://github.com/morpheuslord/cloudg) reads your account, and the command shows what runs over your
   code. It works out on AWS whether the internet really reaches a resource (address, route, network rules, firewall and
   listener all have to be open), says which of them closes it, and lists where the running cloud differs from the code. What
   cloudg reports and these facts do not bear out is listed apart, with the reason. What was not read is shown as not known,

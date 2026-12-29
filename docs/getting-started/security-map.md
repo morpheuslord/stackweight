@@ -1,7 +1,13 @@
 # Look at the running cloud
 
 Everything else in Stackweight works from your code alone. This step is optional and comes after a
-deployment: it looks at what really runs, and lays it over the map from your code. You see
+deployment: it looks at what really runs, and lays it over the map from your code.
+
+!!! note "An early version"
+    It came with 1.0.3, works in the terminal only, and knows AWS best. [What it does not do yet](#what-it-does-not-do-yet)
+    says what is missing. Nothing else in Stackweight uses it.
+
+You see
 
 - what the internet reaches, and which setting closes the rest,
 - where the running cloud differs from the code, such as a port that somebody opened by hand,

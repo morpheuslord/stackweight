@@ -1,6 +1,6 @@
 # Roadmap
 
-What comes after 1.0.2. The order can change, and help with any of it is welcome:
+What comes after 1.0.3. The order can change, and help with any of it is welcome:
 [Contributing](https://morpheuslord.github.io/stackweight/project/contributing/) says how to start.
 
 - [ ] **Tests on real systems, with the community.** People run Stackweight on their own stacks and compare it
@@ -17,11 +17,10 @@ What comes after 1.0.2. The order can change, and help with any of it is welcome
       the most used first, on AWS, Azure and Google Cloud. The
       [catalog guide](https://morpheuslord.github.io/stackweight/catalog/CONTRIBUTING-CATALOG/) explains how to
       add one without writing Python.
-- [x] **Homebrew and macOS.** Every release after 1.0.2 has a macOS executable for Apple silicon and one for Intel,
+- [x] **Homebrew and macOS.** Every release from 1.0.3 on has a macOS executable for Apple silicon and one for Intel,
       signed like the others, and a Homebrew tap: `brew install morpheuslord/stackweight-tap/stackweight`.
-- [x] **A ready-made GitHub Action and GitLab template.** A check of a pull request or merge request should take a
-      few lines, with a short quick start. Today you copy the files from
-      [the guide](https://morpheuslord.github.io/stackweight/getting-started/pull-requests/).
+- [x] **A ready-made GitHub Action and GitLab template.** A check of a pull request or merge request takes a few
+      lines, as [the guide](https://morpheuslord.github.io/stackweight/getting-started/pull-requests/) shows.
 - [x] **Policies.** Rules on the tags that resources must have, checked in a build next to the limits on cost and
       users that `--fail-if` has.
 - [ ] **A security map of the running cloud, with cloudg.** An optional step after deployment:
@@ -29,6 +28,7 @@ What comes after 1.0.2. The order can change, and help with any of it is welcome
       accounts and gathers security findings, reads the account. Stackweight lays what it found over the map from
       your code, so that one map shows the attack surface next to cost and load: what is open to the internet, who
       can reach what, and the paths an attacker could take. It also shows where the running cloud differs from the
-      code, such as a port that somebody opened by hand. It will be off until you switch it on, and everything else
-      keeps working from the code alone, without access to an account. Today `stackweight access` shows who can reach
-      each resource as far as the code says it.
+      code, such as a port that somebody opened by hand. Everything else keeps working from the code alone, without
+      access to an account. 1.0.3 has an early version for AWS, on the command line only:
+      [`stackweight security`](https://morpheuslord.github.io/stackweight/getting-started/security-map/). The map in the
+      web app, scans in the background, and who reaches what on Azure and Google Cloud come later.
