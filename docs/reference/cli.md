@@ -13,6 +13,7 @@ current version, with its options and exit codes. The guides show how to use the
 | See response times, limits and what a spike does | [`load`](#stackweight-load) | [Load over time](../getting-started/load.md#load-over-time) |
 | See what a change does | [`compare`](#stackweight-compare) | [Compare two versions](../getting-started/compare.md) |
 | See who can reach what | [`access`](#stackweight-access) | [Map everything outside the stack](../getting-started/outside-services.md#see-who-can-reach-what) |
+| See what runs in the cloud over the code | [`security`](#stackweight-security) | [Look at the running cloud](../getting-started/security-map.md) |
 | Use what your own load test measured | [`benchmarks import`](#stackweight-benchmarks-import) | [Your own measurements](../getting-started/load.md#your-own-measurements) |
 | Give what the code can't tell | [`define`](#stackweight-define) | [Fill in what the code can't tell](../getting-started/define.md) |
 | Keep the scans of a project with their history, here or on a server | [`scan`, `push`](#stackweight-scan-and-push), [`log`, `diff`](#stackweight-status-log-diff-show-and-blame), [`branch`, `merge`](#stackweight-branch-switch-merge-and-tag) and the commands after them | [Scan from your terminal](../getting-started/agent.md) |
@@ -227,6 +228,35 @@ access to every resource of a service, and for a function in a network with no w
 
 Exit code 0 on success; 1 when the stack cannot be used, the output cannot be written, or
 `--fail-on-findings` is given and a warning was found; 2 for a usage error.
+
+## `stackweight security`
+
+```text
+stackweight security [PATH] (--cloud FOLDER | --run) [--regions LIST] [--profile NAME] [--subscription ID] [--project-id ID] [--state FILE] [--save FILE] [--format table|json] [--out FILE] [--fail-on SEVERITY] [--catalog DIRECTORY] [--env NAME] [--var-file F]... [--var KEY=VALUE]... [--workspace W] [--extra-var KEY=VALUE]... [--cluster [ROOT:]KEY=VALUE,...]...
+```
+
+Shows what runs in the cloud over the code: what the internet reaches, and what differs. This is an
+optional step after a deployment, and the only command that needs access to an account, which
+[cloudg](https://github.com/morpheuslord/cloudg) reads. No other command needs it.
+[Look at the running cloud](../getting-started/security-map.md) shows how to read the result.
+
+| Argument or option | Required | Meaning |
+|---|---|---|
+| `PATH` | no | Stack directory (this one by default), `.zip` archive, or ParsedStack JSON file |
+| `--cloud FOLDER` | this or `--run` | The folder that cloudg wrote its reports to, or a file made with `--save` |
+| `--run` | this or `--cloud` | Have cloudg read the account now, in the clouds and regions of the code. With `--cloud`, its files are kept there |
+| `--regions LIST` | no | With `--run`: read these regions, or `all` |
+| `--profile NAME`, `--subscription ID`, `--project-id ID` | no | With `--run`: the AWS profile, Azure subscription or Google Cloud project |
+| `--state FILE` | no | Terraform state, as `terraform state pull` prints it. It says which running resource is which. Only identifiers are read from it |
+| `--save FILE` | no | Also write what the map needs of the running cloud to this file, without secrets |
+| `--format FORMAT` | no | `table` (the default) or `json` |
+| `--out FILE` | no | Write to this file instead of standard output |
+| `--fail-on SEVERITY` | no | Exit with 1 when a difference, a finding or a path on this code's resources is at least this severe: `critical`, `high`, `medium`, `low` or `never` (the default). What does not hold does not count |
+| `--catalog DIRECTORY` | no | Catalog directory to use instead of the one shipped with the package |
+| `--env`, `--var-file`, `--var`, `--workspace`, `--extra-var`, `--cluster` | no | As for `stackweight parse` |
+
+Exit code 0 on success; 1 when cloudg fails, something cannot be read or written, or `--fail-on`
+finds something; 2 for a usage error, such as neither `--cloud` nor `--run`.
 
 ## `stackweight prices fetch`
 

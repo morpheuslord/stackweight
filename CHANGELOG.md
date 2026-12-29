@@ -23,6 +23,12 @@ came before it are summed up in its entry.
   log group, bucket and key, and a stated light use for the rest. The total says how much rests on them, between which
   lowest and highest cost, and why. Your own figure or a load definition always wins; `worked_out_usage: false` switches it off.
 - The protection plans of GuardDuty are priced at the detector: S3, EKS, Lambda, RDS, malware and runtime.
+- [`stackweight security`](https://morpheuslord.github.io/stackweight/getting-started/security-map/), an optional step after a
+  deployment: [cloudg](https://github.com/morpheuslord/cloudg) reads your account, and the command shows what runs over your
+  code. It works out on AWS whether the internet really reaches a resource (address, route, network rules, firewall and
+  listener all have to be open), says which of them closes it, and lists where the running cloud differs from the code. What
+  cloudg reports and these facts do not bear out is listed apart, with the reason. What was not read is shown as not known,
+  never as closed. Azure and Google Cloud have the differences; who reaches what is not worked out there yet.
 
 ### Fixed
 

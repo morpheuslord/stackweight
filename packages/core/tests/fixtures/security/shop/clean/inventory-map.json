@@ -1,0 +1,2784 @@
+{
+ "schema_version": "1.0",
+ "providers": [
+  "aws"
+ ],
+ "regions": {
+  "aws": [
+   "eu-west-1"
+  ]
+ },
+ "assets": [
+  {
+   "id": "38a5dd60-5bf1-4386-b7e7-8d1f5d0f6bde",
+   "arn": "arn:aws:ec2:eu-west-1:123456789012:instance/i-9fdc279e8e1675518",
+   "name": "shop-api",
+   "asset_type": "EC2",
+   "provider": "AWS",
+   "region": "eu-west-1",
+   "account_id": "123456789012",
+   "tags": {
+    "Name": "shop-api"
+   },
+   "metadata": {
+    "instance_type": "t3.medium",
+    "state": "running",
+    "vpc_id": "vpc-eba23efd2e827bbce",
+    "subnet_id": "subnet-07f1fc377f91ffb12",
+    "public_ip": "54.214.135.138",
+    "private_ip": "10.0.1.4",
+    "image_id": "ami-12c6146b",
+    "security_groups": [
+     "sg-268d5fdb9625dbd60"
+    ]
+   },
+   "collected_at": "2026-12-28T14:15:18.420169",
+   "is_internet_exposed": false,
+   "display_id": "arn:aws:ec2:eu-west-1:123456789012:instance/i-9fdc279e8e1675518"
+  },
+  {
+   "id": "ebcfb8b9-e971-4589-af15-f1f207fdcd78",
+   "arn": "arn:aws:ec2:eu-west-1:123456789012:instance/i-2ba669180a3720f80",
+   "name": "shop-api",
+   "asset_type": "EC2",
+   "provider": "AWS",
+   "region": "eu-west-1",
+   "account_id": "123456789012",
+   "tags": {
+    "Name": "shop-api"
+   },
+   "metadata": {
+    "instance_type": "t3.medium",
+    "state": "running",
+    "vpc_id": "vpc-eba23efd2e827bbce",
+    "subnet_id": "subnet-2bf1118052431d92b",
+    "public_ip": "54.214.193.253",
+    "private_ip": "10.0.0.4",
+    "image_id": "ami-12c6146b",
+    "security_groups": [
+     "sg-268d5fdb9625dbd60"
+    ]
+   },
+   "collected_at": "2026-12-28T14:15:18.420195",
+   "is_internet_exposed": false,
+   "display_id": "arn:aws:ec2:eu-west-1:123456789012:instance/i-2ba669180a3720f80"
+  },
+  {
+   "id": "e2f3fe92-61e9-4fc1-9556-1a179c82de74",
+   "arn": "arn:aws:s3:::shop-media-example",
+   "name": "shop-media-example",
+   "asset_type": "S3_BUCKET",
+   "provider": "AWS",
+   "region": "eu-west-1",
+   "account_id": "123456789012",
+   "tags": {},
+   "metadata": {
+    "creation_date": "2026-12-28 14:15:14+00:00",
+    "acl_grants": 1,
+    "public_access_block": {
+     "BlockPublicAcls": true,
+     "IgnorePublicAcls": true,
+     "BlockPublicPolicy": true,
+     "RestrictPublicBuckets": true
+    },
+    "account_public_access_block": null,
+    "encryption": false,
+    "sse_algorithm": null,
+    "kms_key_id": null,
+    "eventbridge_notifications": false,
+    "replication_rules": 0,
+    "access_logging_target": null,
+    "policy_allows_public": false
+   },
+   "collected_at": "2026-12-28T14:16:35.891120",
+   "is_internet_exposed": false,
+   "display_id": "arn:aws:s3:::shop-media-example"
+  },
+  {
+   "id": "0307cb90-21ca-44f8-a967-8a20aec705c6",
+   "arn": "arn:aws:rds:eu-west-1:123456789012:db:shop-main",
+   "name": "shop-main",
+   "asset_type": "RDS_INSTANCE",
+   "provider": "AWS",
+   "region": "eu-west-1",
+   "account_id": "123456789012",
+   "tags": {},
+   "metadata": {
+    "engine": "postgres",
+    "engine_version": "16.3",
+    "instance_class": "db.t4g.medium",
+    "multi_az": false,
+    "publicly_accessible": false,
+    "storage_encrypted": true,
+    "kms_key_id": "default_kms_key_id",
+    "vpc_id": "vpc-eba23efd2e827bbce",
+    "security_groups": [
+     "sg-52647973b8d133ac6"
+    ],
+    "endpoint": "shop-main.aaaaaaaaaa.eu-west-1.rds.amazonaws.com",
+    "cluster": null,
+    "deletion_protection": false
+   },
+   "collected_at": "2026-12-28T14:15:18.433690",
+   "is_internet_exposed": false,
+   "display_id": "arn:aws:rds:eu-west-1:123456789012:db:shop-main"
+  },
+  {
+   "id": "b10aa4cd-e50d-47d6-a6cb-325d54766f96",
+   "arn": "arn:aws:ec2:eu-west-1:123456789012:vpc/vpc-edde0d38e85d7d05e",
+   "name": "vpc-edde0d38e85d7d05e",
+   "asset_type": "VPC",
+   "provider": "AWS",
+   "region": "eu-west-1",
+   "account_id": "123456789012",
+   "tags": {},
+   "metadata": {
+    "vpc_id": "vpc-edde0d38e85d7d05e",
+    "cidr_block": "172.31.0.0/16",
+    "is_default": true,
+    "state": "available"
+   },
+   "collected_at": "2026-12-28T14:15:18.501212",
+   "is_internet_exposed": false,
+   "display_id": "arn:aws:ec2:eu-west-1:123456789012:vpc/vpc-edde0d38e85d7d05e"
+  },
+  {
+   "id": "e8ef97fb-7d29-412b-8195-9700390a5f54",
+   "arn": "arn:aws:ec2:eu-west-1:123456789012:vpc/vpc-eba23efd2e827bbce",
+   "name": "shop",
+   "asset_type": "VPC",
+   "provider": "AWS",
+   "region": "eu-west-1",
+   "account_id": "123456789012",
+   "tags": {
+    "Name": "shop"
+   },
+   "metadata": {
+    "vpc_id": "vpc-eba23efd2e827bbce",
+    "cidr_block": "10.0.0.0/16",
+    "is_default": false,
+    "state": "available"
+   },
+   "collected_at": "2026-12-28T14:15:18.501232",
+   "is_internet_exposed": false,
+   "display_id": "arn:aws:ec2:eu-west-1:123456789012:vpc/vpc-eba23efd2e827bbce"
+  },
+  {
+   "id": "19c8cfe7-1676-43fb-8c52-7b2e616aeb5d",
+   "arn": "arn:aws:ec2:eu-west-1:123456789012:subnet/subnet-3dba79ab0572f8e10",
+   "name": "subnet-3dba79ab0572f8e10",
+   "asset_type": "SUBNET",
+   "provider": "AWS",
+   "region": "eu-west-1",
+   "account_id": "123456789012",
+   "tags": {},
+   "metadata": {
+    "subnet_id": "subnet-3dba79ab0572f8e10",
+    "vpc_id": "vpc-edde0d38e85d7d05e",
+    "cidr_block": "172.31.0.0/20",
+    "availability_zone": "eu-west-1a",
+    "map_public_ip": true
+   },
+   "collected_at": "2026-12-28T14:15:18.443875",
+   "is_internet_exposed": false,
+   "display_id": "arn:aws:ec2:eu-west-1:123456789012:subnet/subnet-3dba79ab0572f8e10"
+  },
+  {
+   "id": "e625f708-31e2-41a8-a334-880d191c65fa",
+   "arn": "arn:aws:ec2:eu-west-1:123456789012:subnet/subnet-2bf1118052431d92b",
+   "name": "shop-public-0",
+   "asset_type": "SUBNET",
+   "provider": "AWS",
+   "region": "eu-west-1",
+   "account_id": "123456789012",
+   "tags": {
+    "Name": "shop-public-0"
+   },
+   "metadata": {
+    "subnet_id": "subnet-2bf1118052431d92b",
+    "vpc_id": "vpc-eba23efd2e827bbce",
+    "cidr_block": "10.0.0.0/24",
+    "availability_zone": "eu-west-1a",
+    "map_public_ip": true
+   },
+   "collected_at": "2026-12-28T14:15:18.443893",
+   "is_internet_exposed": false,
+   "display_id": "arn:aws:ec2:eu-west-1:123456789012:subnet/subnet-2bf1118052431d92b"
+  },
+  {
+   "id": "2df12752-f559-47eb-ac54-321cfc79235e",
+   "arn": "arn:aws:ec2:eu-west-1:123456789012:subnet/subnet-b19daed932f91fc45",
+   "name": "subnet-b19daed932f91fc45",
+   "asset_type": "SUBNET",
+   "provider": "AWS",
+   "region": "eu-west-1",
+   "account_id": "123456789012",
+   "tags": {},
+   "metadata": {
+    "subnet_id": "subnet-b19daed932f91fc45",
+    "vpc_id": "vpc-edde0d38e85d7d05e",
+    "cidr_block": "172.31.16.0/20",
+    "availability_zone": "eu-west-1b",
+    "map_public_ip": true
+   },
+   "collected_at": "2026-12-28T14:15:18.443903",
+   "is_internet_exposed": false,
+   "display_id": "arn:aws:ec2:eu-west-1:123456789012:subnet/subnet-b19daed932f91fc45"
+  },
+  {
+   "id": "6cbde3a6-738f-4c4f-8d6f-92186e39dd6e",
+   "arn": "arn:aws:ec2:eu-west-1:123456789012:subnet/subnet-07f1fc377f91ffb12",
+   "name": "shop-public-1",
+   "asset_type": "SUBNET",
+   "provider": "AWS",
+   "region": "eu-west-1",
+   "account_id": "123456789012",
+   "tags": {
+    "Name": "shop-public-1"
+   },
+   "metadata": {
+    "subnet_id": "subnet-07f1fc377f91ffb12",
+    "vpc_id": "vpc-eba23efd2e827bbce",
+    "cidr_block": "10.0.1.0/24",
+    "availability_zone": "eu-west-1b",
+    "map_public_ip": true
+   },
+   "collected_at": "2026-12-28T14:15:18.443911",
+   "is_internet_exposed": false,
+   "display_id": "arn:aws:ec2:eu-west-1:123456789012:subnet/subnet-07f1fc377f91ffb12"
+  },
+  {
+   "id": "818f82a5-884a-4ad3-9707-579a83ddc1be",
+   "arn": "arn:aws:ec2:eu-west-1:123456789012:subnet/subnet-6e0517b4234ed808d",
+   "name": "subnet-6e0517b4234ed808d",
+   "asset_type": "SUBNET",
+   "provider": "AWS",
+   "region": "eu-west-1",
+   "account_id": "123456789012",
+   "tags": {},
+   "metadata": {
+    "subnet_id": "subnet-6e0517b4234ed808d",
+    "vpc_id": "vpc-edde0d38e85d7d05e",
+    "cidr_block": "172.31.32.0/20",
+    "availability_zone": "eu-west-1c",
+    "map_public_ip": true
+   },
+   "collected_at": "2026-12-28T14:15:18.443919",
+   "is_internet_exposed": false,
+   "display_id": "arn:aws:ec2:eu-west-1:123456789012:subnet/subnet-6e0517b4234ed808d"
+  },
+  {
+   "id": "024b978c-6b07-4c52-9d6f-c92484fedce8",
+   "arn": "arn:aws:ec2:eu-west-1:123456789012:security-group/sg-23c745caf2b7aa346",
+   "name": "default",
+   "asset_type": "SECURITY_GROUP",
+   "provider": "AWS",
+   "region": "eu-west-1",
+   "account_id": "123456789012",
+   "tags": {},
+   "metadata": {
+    "group_id": "sg-23c745caf2b7aa346",
+    "vpc_id": "vpc-edde0d38e85d7d05e",
+    "description": "default VPC security group",
+    "ingress_rules": [],
+    "egress_rules": [
+     {
+      "IpProtocol": "-1",
+      "UserIdGroupPairs": [],
+      "IpRanges": [
+       {
+        "CidrIp": "0.0.0.0/0"
+       }
+      ],
+      "Ipv6Ranges": [],
+      "PrefixListIds": []
+     }
+    ]
+   },
+   "collected_at": "2026-12-28T14:15:18.426775",
+   "is_internet_exposed": false,
+   "display_id": "arn:aws:ec2:eu-west-1:123456789012:security-group/sg-23c745caf2b7aa346"
+  },
+  {
+   "id": "dbf102cb-b6ad-40bf-9255-dfc186298ff1",
+   "arn": "arn:aws:ec2:eu-west-1:123456789012:security-group/sg-245031b8487fe5df8",
+   "name": "default",
+   "asset_type": "SECURITY_GROUP",
+   "provider": "AWS",
+   "region": "eu-west-1",
+   "account_id": "123456789012",
+   "tags": {},
+   "metadata": {
+    "group_id": "sg-245031b8487fe5df8",
+    "vpc_id": "vpc-eba23efd2e827bbce",
+    "description": "default VPC security group",
+    "ingress_rules": [],
+    "egress_rules": [
+     {
+      "IpProtocol": "-1",
+      "UserIdGroupPairs": [],
+      "IpRanges": [
+       {
+        "CidrIp": "0.0.0.0/0"
+       }
+      ],
+      "Ipv6Ranges": [],
+      "PrefixListIds": []
+     }
+    ]
+   },
+   "collected_at": "2026-12-28T14:15:18.426792",
+   "is_internet_exposed": false,
+   "display_id": "arn:aws:ec2:eu-west-1:123456789012:security-group/sg-245031b8487fe5df8"
+  },
+  {
+   "id": "3873e2d6-c19b-41ed-b4a0-7e7ebe53d097",
+   "arn": "arn:aws:ec2:eu-west-1:123456789012:security-group/sg-9b3756f630480cdd7",
+   "name": "shop-alb",
+   "asset_type": "SECURITY_GROUP",
+   "provider": "AWS",
+   "region": "eu-west-1",
+   "account_id": "123456789012",
+   "tags": {},
+   "metadata": {
+    "group_id": "sg-9b3756f630480cdd7",
+    "vpc_id": "vpc-eba23efd2e827bbce",
+    "description": "Managed by Terraform",
+    "ingress_rules": [
+     {
+      "IpProtocol": "tcp",
+      "FromPort": 443,
+      "ToPort": 443,
+      "UserIdGroupPairs": [],
+      "IpRanges": [
+       {
+        "CidrIp": "0.0.0.0/0"
+       }
+      ],
+      "Ipv6Ranges": [],
+      "PrefixListIds": []
+     }
+    ],
+    "egress_rules": [
+     {
+      "IpProtocol": "-1",
+      "UserIdGroupPairs": [],
+      "IpRanges": [
+       {
+        "CidrIp": "0.0.0.0/0"
+       }
+      ],
+      "Ipv6Ranges": [],
+      "PrefixListIds": []
+     }
+    ]
+   },
+   "collected_at": "2026-12-28T14:15:18.426801",
+   "is_internet_exposed": false,
+   "display_id": "arn:aws:ec2:eu-west-1:123456789012:security-group/sg-9b3756f630480cdd7"
+  },
+  {
+   "id": "1619c652-3c7b-4e81-9937-faeac94d1588",
+   "arn": "arn:aws:ec2:eu-west-1:123456789012:security-group/sg-268d5fdb9625dbd60",
+   "name": "shop-api",
+   "asset_type": "SECURITY_GROUP",
+   "provider": "AWS",
+   "region": "eu-west-1",
+   "account_id": "123456789012",
+   "tags": {},
+   "metadata": {
+    "group_id": "sg-268d5fdb9625dbd60",
+    "vpc_id": "vpc-eba23efd2e827bbce",
+    "description": "Managed by Terraform",
+    "ingress_rules": [
+     {
+      "IpProtocol": "tcp",
+      "FromPort": 8080,
+      "ToPort": 8080,
+      "UserIdGroupPairs": [
+       {
+        "UserId": "123456789012",
+        "GroupId": "sg-9b3756f630480cdd7"
+       }
+      ],
+      "IpRanges": [],
+      "Ipv6Ranges": [],
+      "PrefixListIds": []
+     }
+    ],
+    "egress_rules": []
+   },
+   "collected_at": "2026-12-28T14:15:18.426809",
+   "is_internet_exposed": false,
+   "display_id": "arn:aws:ec2:eu-west-1:123456789012:security-group/sg-268d5fdb9625dbd60"
+  },
+  {
+   "id": "e454e437-385b-4bfa-881a-7ae39e2eaf7f",
+   "arn": "arn:aws:ec2:eu-west-1:123456789012:security-group/sg-52647973b8d133ac6",
+   "name": "shop-db",
+   "asset_type": "SECURITY_GROUP",
+   "provider": "AWS",
+   "region": "eu-west-1",
+   "account_id": "123456789012",
+   "tags": {},
+   "metadata": {
+    "group_id": "sg-52647973b8d133ac6",
+    "vpc_id": "vpc-eba23efd2e827bbce",
+    "description": "Managed by Terraform",
+    "ingress_rules": [
+     {
+      "IpProtocol": "tcp",
+      "FromPort": 5432,
+      "ToPort": 5432,
+      "UserIdGroupPairs": [
+       {
+        "UserId": "123456789012",
+        "GroupId": "sg-268d5fdb9625dbd60"
+       }
+      ],
+      "IpRanges": [],
+      "Ipv6Ranges": [],
+      "PrefixListIds": []
+     }
+    ],
+    "egress_rules": []
+   },
+   "collected_at": "2026-12-28T14:15:18.426816",
+   "is_internet_exposed": false,
+   "display_id": "arn:aws:ec2:eu-west-1:123456789012:security-group/sg-52647973b8d133ac6"
+  },
+  {
+   "id": "c7e77102-1ae5-4773-a455-d43e0f2f3d71",
+   "arn": "arn:aws:lambda:eu-west-1:123456789012:function:shop-worker",
+   "name": "shop-worker",
+   "asset_type": "LAMBDA_FUNCTION",
+   "provider": "AWS",
+   "region": "eu-west-1",
+   "account_id": "123456789012",
+   "tags": {},
+   "metadata": {
+    "runtime": "python3.12",
+    "handler": "app.handler",
+    "package_type": "Zip",
+    "image_uri": null,
+    "architectures": [
+     "x86_64"
+    ],
+    "memory_size": 512,
+    "timeout": 3,
+    "last_modified": "2026-12-28T14:13:59.866504000Z",
+    "vpc_config": null,
+    "role_arn": "arn:aws:iam::123456789012:role/shop-worker",
+    "environment_keys": [
+     "DB_PASSWORD",
+     "QUEUE_URL"
+    ],
+    "layers": [],
+    "event_sources": [
+     "arn:aws:sqs:eu-west-1:123456789012:shop-orders"
+    ],
+    "function_url_auth": null,
+    "policy_allows_public": false,
+    "tracing": "PassThrough"
+   },
+   "collected_at": "2026-12-28T14:15:33.029913",
+   "is_internet_exposed": false,
+   "display_id": "arn:aws:lambda:eu-west-1:123456789012:function:shop-worker"
+  },
+  {
+   "id": "eb82b6f1-a116-4cbc-8cb9-c92b9bae3c0e",
+   "arn": "arn:aws:elasticloadbalancing:eu-west-1:123456789012:loadbalancer/app/shop-public/d7f0aacfccc9f769",
+   "name": "shop-public",
+   "asset_type": "LOAD_BALANCER",
+   "provider": "AWS",
+   "region": "eu-west-1",
+   "account_id": "123456789012",
+   "tags": {},
+   "metadata": {
+    "type": "application",
+    "scheme": null,
+    "vpc_id": "vpc-eba23efd2e827bbce",
+    "state": "active",
+    "dns_name": "shop-public-1.eu-west-1.elb.amazonaws.com",
+    "security_groups": [
+     "sg-9b3756f630480cdd7"
+    ],
+    "listeners": [
+     {
+      "port": 443,
+      "protocol": "HTTP",
+      "ssl_policy": "ELBSecurityPolicy-2016-08"
+     }
+    ],
+    "deletion_protection": false,
+    "drops_invalid_headers": false
+   },
+   "collected_at": "2026-12-28T14:15:32.994113",
+   "is_internet_exposed": false,
+   "display_id": "arn:aws:elasticloadbalancing:eu-west-1:123456789012:loadbalancer/app/shop-public/d7f0aacfccc9f769"
+  },
+  {
+   "id": "94e377d7-8980-4a57-b627-80a053785739",
+   "arn": "arn:aws:elasticloadbalancing:eu-west-1:123456789012:targetgroup/shop-api/bb26d321e29d69e8",
+   "name": "shop-api",
+   "asset_type": "TARGET_GROUP",
+   "provider": "AWS",
+   "region": "eu-west-1",
+   "account_id": "123456789012",
+   "tags": {},
+   "metadata": {
+    "target_type": "instance",
+    "protocol": "HTTP",
+    "port": 8080,
+    "vpc_id": "vpc-eba23efd2e827bbce",
+    "targets": [
+     {
+      "id": "i-2ba669180a3720f80",
+      "port": 8080,
+      "state": "healthy"
+     },
+     {
+      "id": "i-9fdc279e8e1675518",
+      "port": 8080,
+      "state": "healthy"
+     }
+    ]
+   },
+   "collected_at": "2026-12-28T14:15:33.170425",
+   "is_internet_exposed": false,
+   "display_id": "arn:aws:elasticloadbalancing:eu-west-1:123456789012:targetgroup/shop-api/bb26d321e29d69e8"
+  },
+  {
+   "id": "47219e5a-9b08-4dd7-9090-ebe1906db25d",
+   "arn": "arn:aws:dynamodb:eu-west-1:123456789012:table/shop-sessions",
+   "name": "shop-sessions",
+   "asset_type": "DYNAMODB_TABLE",
+   "provider": "AWS",
+   "region": "eu-west-1",
+   "account_id": "123456789012",
+   "tags": {},
+   "metadata": {
+    "status": "ACTIVE",
+    "item_count": 0,
+    "size_bytes": 0,
+    "billing_mode": "PAY_PER_REQUEST",
+    "encryption": "DISABLED",
+    "sse_type": null,
+    "kms_key_id": null,
+    "stream_enabled": false,
+    "stream_view_type": null,
+    "stream_arn": null,
+    "global_table_version": null,
+    "replica_regions": [],
+    "pitr_enabled": false,
+    "pitr_recovery_days": null,
+    "deletion_protection": false,
+    "table_class": null,
+    "indexes": [],
+    "kinesis_destinations": []
+   },
+   "collected_at": "2026-12-28T14:16:30.625862",
+   "is_internet_exposed": false,
+   "display_id": "arn:aws:dynamodb:eu-west-1:123456789012:table/shop-sessions"
+  },
+  {
+   "id": "3c82963c-988e-4d91-930b-c5351a939317",
+   "arn": "arn:aws:iam::123456789012:role/shop-api",
+   "name": "shop-api",
+   "asset_type": "IAM_ROLE",
+   "provider": "AWS",
+   "region": "global",
+   "account_id": "123456789012",
+   "tags": {},
+   "metadata": {
+    "role_id": "AROARZPUZDIKMRXD6MWPV",
+    "path": "/",
+    "assume_role_policy": {
+     "Statement": [
+      {
+       "Action": "sts:AssumeRole",
+       "Effect": "Allow",
+       "Principal": {
+        "Service": "ec2.amazonaws.com"
+       }
+      }
+     ],
+     "Version": "2012-10-17"
+    },
+    "service_linked": false,
+    "attached_policies": [],
+    "inline_policies": [
+     "media"
+    ],
+    "is_admin": false,
+    "last_used": "",
+    "last_used_region": null,
+    "trusted_services": [
+     "ec2.amazonaws.com"
+    ],
+    "trusted_federated": [],
+    "trusted_external_accounts": [],
+    "publicly_assumable": false
+   },
+   "collected_at": "2026-12-28T14:15:30.900669",
+   "is_internet_exposed": false,
+   "display_id": "arn:aws:iam::123456789012:role/shop-api"
+  },
+  {
+   "id": "e9288d3e-ab0d-42bd-97c5-4ee9b17d59cb",
+   "arn": "arn:aws:iam::123456789012:role/shop-worker",
+   "name": "shop-worker",
+   "asset_type": "IAM_ROLE",
+   "provider": "AWS",
+   "region": "global",
+   "account_id": "123456789012",
+   "tags": {},
+   "metadata": {
+    "role_id": "AROARZPUZDIKA7UUPBYZE",
+    "path": "/",
+    "assume_role_policy": {
+     "Statement": [
+      {
+       "Action": "sts:AssumeRole",
+       "Effect": "Allow",
+       "Principal": {
+        "Service": "lambda.amazonaws.com"
+       }
+      }
+     ],
+     "Version": "2012-10-17"
+    },
+    "service_linked": false,
+    "attached_policies": [],
+    "inline_policies": [],
+    "is_admin": false,
+    "last_used": "",
+    "last_used_region": null,
+    "trusted_services": [
+     "lambda.amazonaws.com"
+    ],
+    "trusted_federated": [],
+    "trusted_external_accounts": [],
+    "publicly_assumable": false
+   },
+   "collected_at": "2026-12-28T14:15:30.900714",
+   "is_internet_exposed": false,
+   "display_id": "arn:aws:iam::123456789012:role/shop-worker"
+  },
+  {
+   "id": "07f4bb0b-d8de-449b-b2f3-e8e48f3f0aa5",
+   "arn": "arn:aws:iam::123456789012:instance-profile/shop-api",
+   "name": "shop-api",
+   "asset_type": "INSTANCE_PROFILE",
+   "provider": "AWS",
+   "region": "global",
+   "account_id": "123456789012",
+   "tags": {},
+   "metadata": {
+    "instance_profile_id": "qil53ief9zkld2pdcc93"
+   },
+   "collected_at": "2026-12-28T14:15:30.900740",
+   "is_internet_exposed": false,
+   "display_id": "arn:aws:iam::123456789012:instance-profile/shop-api"
+  },
+  {
+   "id": "dce006e4-b219-498b-9aa1-f196ddef2c89",
+   "arn": "arn:aws:ec2:eu-west-1:123456789012:route-table/rtb-b51c453d65fe558a7",
+   "name": "rtb-b51c453d65fe558a7",
+   "asset_type": "ROUTE_TABLE",
+   "provider": "AWS",
+   "region": "eu-west-1",
+   "account_id": "123456789012",
+   "tags": {},
+   "metadata": {
+    "route_table_id": "rtb-b51c453d65fe558a7",
+    "vpc_id": "vpc-edde0d38e85d7d05e",
+    "routes": [
+     {
+      "DestinationCidrBlock": "172.31.0.0/16",
+      "GatewayId": "local",
+      "Origin": "CreateRouteTable",
+      "State": "active"
+     }
+    ],
+    "associations": [
+     {
+      "Main": true,
+      "RouteTableAssociationId": "rtbassoc-f646a7d055546926e",
+      "RouteTableId": "rtb-b51c453d65fe558a7",
+      "AssociationState": {
+       "State": "associated"
+      }
+     }
+    ]
+   },
+   "collected_at": "2026-12-28T14:15:18.549087",
+   "is_internet_exposed": false,
+   "display_id": "arn:aws:ec2:eu-west-1:123456789012:route-table/rtb-b51c453d65fe558a7"
+  },
+  {
+   "id": "2a045e4e-b839-43b2-8362-641dbbd344da",
+   "arn": "arn:aws:ec2:eu-west-1:123456789012:route-table/rtb-6ce0f3b12bf2ac523",
+   "name": "rtb-6ce0f3b12bf2ac523",
+   "asset_type": "ROUTE_TABLE",
+   "provider": "AWS",
+   "region": "eu-west-1",
+   "account_id": "123456789012",
+   "tags": {},
+   "metadata": {
+    "route_table_id": "rtb-6ce0f3b12bf2ac523",
+    "vpc_id": "vpc-eba23efd2e827bbce",
+    "routes": [
+     {
+      "DestinationCidrBlock": "10.0.0.0/16",
+      "GatewayId": "local",
+      "Origin": "CreateRouteTable",
+      "State": "active"
+     }
+    ],
+    "associations": [
+     {
+      "Main": true,
+      "RouteTableAssociationId": "rtbassoc-81cdecf78620f8f2c",
+      "RouteTableId": "rtb-6ce0f3b12bf2ac523",
+      "AssociationState": {
+       "State": "associated"
+      }
+     }
+    ]
+   },
+   "collected_at": "2026-12-28T14:15:18.549105",
+   "is_internet_exposed": false,
+   "display_id": "arn:aws:ec2:eu-west-1:123456789012:route-table/rtb-6ce0f3b12bf2ac523"
+  },
+  {
+   "id": "f13316c8-f687-41b8-af6a-51814b8347fc",
+   "arn": "arn:aws:ec2:eu-west-1:123456789012:route-table/rtb-25e9c74dddf3345b0",
+   "name": "rtb-25e9c74dddf3345b0",
+   "asset_type": "ROUTE_TABLE",
+   "provider": "AWS",
+   "region": "eu-west-1",
+   "account_id": "123456789012",
+   "tags": {},
+   "metadata": {
+    "route_table_id": "rtb-25e9c74dddf3345b0",
+    "vpc_id": "vpc-eba23efd2e827bbce",
+    "routes": [
+     {
+      "DestinationCidrBlock": "10.0.0.0/16",
+      "GatewayId": "local",
+      "Origin": "CreateRouteTable",
+      "State": "active"
+     },
+     {
+      "DestinationCidrBlock": "0.0.0.0/0",
+      "GatewayId": "igw-3b5cd5005c407aeda",
+      "Origin": "CreateRoute",
+      "State": "active"
+     }
+    ],
+    "associations": [
+     {
+      "Main": false,
+      "RouteTableAssociationId": "rtbassoc-d7344d2f875a6e90d",
+      "RouteTableId": "rtb-25e9c74dddf3345b0",
+      "SubnetId": "subnet-2bf1118052431d92b",
+      "AssociationState": {
+       "State": "associated"
+      }
+     },
+     {
+      "Main": false,
+      "RouteTableAssociationId": "rtbassoc-cbb05a62c1c3e207e",
+      "RouteTableId": "rtb-25e9c74dddf3345b0",
+      "SubnetId": "subnet-07f1fc377f91ffb12",
+      "AssociationState": {
+       "State": "associated"
+      }
+     }
+    ]
+   },
+   "collected_at": "2026-12-28T14:15:18.549113",
+   "is_internet_exposed": false,
+   "display_id": "arn:aws:ec2:eu-west-1:123456789012:route-table/rtb-25e9c74dddf3345b0"
+  },
+  {
+   "id": "7236b2f0-f887-46a6-bf59-1a47b61a7c72",
+   "arn": "arn:aws:ec2:eu-west-1:123456789012:internet-gateway/igw-3b5cd5005c407aeda",
+   "name": "igw-3b5cd5005c407aeda",
+   "asset_type": "INTERNET_GATEWAY",
+   "provider": "AWS",
+   "region": "eu-west-1",
+   "account_id": "123456789012",
+   "tags": {},
+   "metadata": {
+    "internet_gateway_id": "igw-3b5cd5005c407aeda",
+    "attachments": [
+     {
+      "State": "available",
+      "VpcId": "vpc-eba23efd2e827bbce"
+     }
+    ]
+   },
+   "collected_at": "2026-12-28T14:15:18.555685",
+   "is_internet_exposed": true,
+   "display_id": "arn:aws:ec2:eu-west-1:123456789012:internet-gateway/igw-3b5cd5005c407aeda"
+  },
+  {
+   "id": "3ab9e30b-d889-47be-bad6-d0606eb23721",
+   "arn": "arn:aws:ec2:eu-west-1:123456789012:network-interface/eni-f7eb66b04ac08c81f",
+   "name": "eni-f7eb66b04ac08c81f",
+   "asset_type": "NETWORK_INTERFACE",
+   "provider": "AWS",
+   "region": "eu-west-1",
+   "account_id": "123456789012",
+   "tags": {},
+   "metadata": {
+    "network_interface_id": "eni-f7eb66b04ac08c81f",
+    "vpc_id": "vpc-eba23efd2e827bbce",
+    "subnet_id": "subnet-07f1fc377f91ffb12",
+    "security_groups": [
+     "sg-268d5fdb9625dbd60"
+    ],
+    "private_ip": "10.0.1.4",
+    "public_ip": "54.214.135.138",
+    "attached_instance_id": "i-9fdc279e8e1675518",
+    "interface_type": "interface",
+    "description": "Primary network interface"
+   },
+   "collected_at": "2026-12-28T14:15:18.581104",
+   "is_internet_exposed": false,
+   "display_id": "arn:aws:ec2:eu-west-1:123456789012:network-interface/eni-f7eb66b04ac08c81f"
+  },
+  {
+   "id": "89a6d6b2-5283-4149-b4be-c78775d2eef6",
+   "arn": "arn:aws:ec2:eu-west-1:123456789012:network-interface/eni-90157cdc8590ef15f",
+   "name": "eni-90157cdc8590ef15f",
+   "asset_type": "NETWORK_INTERFACE",
+   "provider": "AWS",
+   "region": "eu-west-1",
+   "account_id": "123456789012",
+   "tags": {},
+   "metadata": {
+    "network_interface_id": "eni-90157cdc8590ef15f",
+    "vpc_id": "vpc-eba23efd2e827bbce",
+    "subnet_id": "subnet-2bf1118052431d92b",
+    "security_groups": [
+     "sg-268d5fdb9625dbd60"
+    ],
+    "private_ip": "10.0.0.4",
+    "public_ip": "54.214.193.253",
+    "attached_instance_id": "i-2ba669180a3720f80",
+    "interface_type": "interface",
+    "description": "Primary network interface"
+   },
+   "collected_at": "2026-12-28T14:15:18.581120",
+   "is_internet_exposed": false,
+   "display_id": "arn:aws:ec2:eu-west-1:123456789012:network-interface/eni-90157cdc8590ef15f"
+  },
+  {
+   "id": "45095ac3-5d44-448b-b9e1-3d52b245b851",
+   "arn": "arn:aws:ec2:eu-west-1:123456789012:volume/vol-50176dc5486563972",
+   "name": "vol-50176dc5486563972",
+   "asset_type": "EBS_VOLUME",
+   "provider": "AWS",
+   "region": "eu-west-1",
+   "account_id": "123456789012",
+   "tags": {},
+   "metadata": {
+    "volume_id": "vol-50176dc5486563972",
+    "size_gb": 8,
+    "state": "in-use",
+    "encrypted": false,
+    "volume_type": "gp2",
+    "attached_instance_ids": [
+     "i-9fdc279e8e1675518"
+    ]
+   },
+   "collected_at": "2026-12-28T14:15:20.016075",
+   "is_internet_exposed": false,
+   "display_id": "arn:aws:ec2:eu-west-1:123456789012:volume/vol-50176dc5486563972"
+  },
+  {
+   "id": "160ecfa8-d9c5-4498-b233-097655ca114b",
+   "arn": "arn:aws:ec2:eu-west-1:123456789012:volume/vol-fddfd364c9233bc73",
+   "name": "vol-fddfd364c9233bc73",
+   "asset_type": "EBS_VOLUME",
+   "provider": "AWS",
+   "region": "eu-west-1",
+   "account_id": "123456789012",
+   "tags": {},
+   "metadata": {
+    "volume_id": "vol-fddfd364c9233bc73",
+    "size_gb": 8,
+    "state": "in-use",
+    "encrypted": false,
+    "volume_type": "gp2",
+    "attached_instance_ids": [
+     "i-2ba669180a3720f80"
+    ]
+   },
+   "collected_at": "2026-12-28T14:15:20.016093",
+   "is_internet_exposed": false,
+   "display_id": "arn:aws:ec2:eu-west-1:123456789012:volume/vol-fddfd364c9233bc73"
+  },
+  {
+   "id": "2134cbb8-25dc-41f5-9ce8-293b8b0fee2b",
+   "arn": "arn:aws:ec2:eu-west-1:123456789012:network-acl/acl-252869e6166442937",
+   "name": "acl-252869e6166442937",
+   "asset_type": "NACL",
+   "provider": "AWS",
+   "region": "eu-west-1",
+   "account_id": "123456789012",
+   "tags": {},
+   "metadata": {
+    "network_acl_id": "acl-252869e6166442937",
+    "vpc_id": "vpc-edde0d38e85d7d05e",
+    "is_default": true,
+    "entries": [
+     {
+      "CidrBlock": "0.0.0.0/0",
+      "Egress": true,
+      "Protocol": "-1",
+      "RuleAction": "allow",
+      "RuleNumber": 100
+     },
+     {
+      "CidrBlock": "0.0.0.0/0",
+      "Egress": true,
+      "Protocol": "-1",
+      "RuleAction": "deny",
+      "RuleNumber": 32767
+     },
+     {
+      "CidrBlock": "0.0.0.0/0",
+      "Egress": false,
+      "Protocol": "-1",
+      "RuleAction": "allow",
+      "RuleNumber": 100
+     },
+     {
+      "CidrBlock": "0.0.0.0/0",
+      "Egress": false,
+      "Protocol": "-1",
+      "RuleAction": "deny",
+      "RuleNumber": 32767
+     }
+    ],
+    "associations": [
+     {
+      "NetworkAclAssociationId": "aclassoc-286e58be8907cd8be",
+      "NetworkAclId": "acl-252869e6166442937",
+      "SubnetId": "subnet-3dba79ab0572f8e10"
+     },
+     {
+      "NetworkAclAssociationId": "aclassoc-0c896cabaf9da847d",
+      "NetworkAclId": "acl-252869e6166442937",
+      "SubnetId": "subnet-b19daed932f91fc45"
+     },
+     {
+      "NetworkAclAssociationId": "aclassoc-f6ddf3b09b35d48b2",
+      "NetworkAclId": "acl-252869e6166442937",
+      "SubnetId": "subnet-6e0517b4234ed808d"
+     }
+    ]
+   },
+   "collected_at": "2026-12-28T14:15:20.633019",
+   "is_internet_exposed": false,
+   "display_id": "arn:aws:ec2:eu-west-1:123456789012:network-acl/acl-252869e6166442937"
+  },
+  {
+   "id": "989bb108-d478-477c-9ae1-aa374950070a",
+   "arn": "arn:aws:ec2:eu-west-1:123456789012:network-acl/acl-2685dd67aa3dffd83",
+   "name": "acl-2685dd67aa3dffd83",
+   "asset_type": "NACL",
+   "provider": "AWS",
+   "region": "eu-west-1",
+   "account_id": "123456789012",
+   "tags": {},
+   "metadata": {
+    "network_acl_id": "acl-2685dd67aa3dffd83",
+    "vpc_id": "vpc-eba23efd2e827bbce",
+    "is_default": true,
+    "entries": [
+     {
+      "CidrBlock": "0.0.0.0/0",
+      "Egress": true,
+      "Protocol": "-1",
+      "RuleAction": "allow",
+      "RuleNumber": 100
+     },
+     {
+      "CidrBlock": "0.0.0.0/0",
+      "Egress": true,
+      "Protocol": "-1",
+      "RuleAction": "deny",
+      "RuleNumber": 32767
+     },
+     {
+      "CidrBlock": "0.0.0.0/0",
+      "Egress": false,
+      "Protocol": "-1",
+      "RuleAction": "allow",
+      "RuleNumber": 100
+     },
+     {
+      "CidrBlock": "0.0.0.0/0",
+      "Egress": false,
+      "Protocol": "-1",
+      "RuleAction": "deny",
+      "RuleNumber": 32767
+     }
+    ],
+    "associations": [
+     {
+      "NetworkAclAssociationId": "aclassoc-d191d1aedc22c80fb",
+      "NetworkAclId": "acl-2685dd67aa3dffd83",
+      "SubnetId": "subnet-2bf1118052431d92b"
+     },
+     {
+      "NetworkAclAssociationId": "aclassoc-d5d5bc314176d2e9a",
+      "NetworkAclId": "acl-2685dd67aa3dffd83",
+      "SubnetId": "subnet-07f1fc377f91ffb12"
+     }
+    ]
+   },
+   "collected_at": "2026-12-28T14:15:20.633037",
+   "is_internet_exposed": false,
+   "display_id": "arn:aws:ec2:eu-west-1:123456789012:network-acl/acl-2685dd67aa3dffd83"
+  },
+  {
+   "id": "838ac8a7-5d1c-4488-abfa-3dcdde21466e",
+   "arn": "arn:aws:sqs:eu-west-1:123456789012:shop-orders",
+   "name": "shop-orders",
+   "asset_type": "MESSAGE_QUEUE",
+   "provider": "AWS",
+   "region": "eu-west-1",
+   "account_id": "123456789012",
+   "tags": {},
+   "metadata": {
+    "queue_url": "http://127.0.0.1:5055/123456789012/shop-orders",
+    "fifo": false,
+    "kms_key_id": null,
+    "sse_sqs": true,
+    "visibility_timeout": "30",
+    "dead_letter_target": null,
+    "policy_allows_public": false
+   },
+   "collected_at": "2026-12-28T14:15:32.842526",
+   "is_internet_exposed": false,
+   "display_id": "arn:aws:sqs:eu-west-1:123456789012:shop-orders"
+  },
+  {
+   "id": "8cafd2ee-b58d-49ea-b712-2e4ad28f6410",
+   "arn": "arn:aws:events:eu-west-1:123456789012:event-bus/default",
+   "name": "default",
+   "asset_type": "EVENT_BUS",
+   "provider": "AWS",
+   "region": "eu-west-1",
+   "account_id": "123456789012",
+   "tags": {},
+   "metadata": {
+    "policy_allows_public": false
+   },
+   "collected_at": "2026-12-28T14:15:23.598973",
+   "is_internet_exposed": false,
+   "display_id": "arn:aws:events:eu-west-1:123456789012:event-bus/default"
+  },
+  {
+   "id": "aa30d8bf-161a-4d73-804e-bd7081b17ae3",
+   "arn": "arn:aws:elasticloadbalancing:eu-west-1:123456789012:listener/app/shop-public/d7f0aacfccc9f769/35aab853ed4c48d7",
+   "name": "shop-public:443",
+   "asset_type": "LB_LISTENER",
+   "provider": "AWS",
+   "region": "eu-west-1",
+   "account_id": "123456789012",
+   "tags": {},
+   "metadata": {
+    "resource_kind": "lb_listener",
+    "load_balancer": "shop-public",
+    "lb_type": "application",
+    "scheme": null,
+    "port": 443,
+    "protocol": "HTTP",
+    "ssl_policy": "ELBSecurityPolicy-2016-08",
+    "alpn_policy": [],
+    "mutual_tls_mode": null,
+    "default_actions": [
+     {
+      "type": "forward",
+      "target_groups": [
+       "arn:aws:elasticloadbalancing:eu-west-1:123456789012:targetgroup/shop-api/bb26d321e29d69e8"
+      ]
+     }
+    ],
+    "rules": [],
+    "rule_count": 0,
+    "authenticated": false,
+    "auth_types": [],
+    "redirects_to_https": false,
+    "target_groups": [
+     "arn:aws:elasticloadbalancing:eu-west-1:123456789012:targetgroup/shop-api/bb26d321e29d69e8"
+    ]
+   },
+   "collected_at": "2026-12-28T14:15:32.997127",
+   "is_internet_exposed": false,
+   "display_id": "arn:aws:elasticloadbalancing:eu-west-1:123456789012:listener/app/shop-public/d7f0aacfccc9f769/35aab853ed4c48d7"
+  },
+  {
+   "id": "70a4bd94-b033-4dd9-837f-a390bc915e75",
+   "arn": "arn:aws:iam::123456789012:root",
+   "name": "account 123456789012",
+   "asset_type": "CLOUD_ACCOUNT",
+   "provider": "AWS",
+   "region": "global",
+   "account_id": "123456789012",
+   "tags": {},
+   "metadata": {
+    "account_id": "123456789012",
+    "external": false
+   },
+   "collected_at": "2026-12-28T14:17:58.421517",
+   "is_internet_exposed": false,
+   "display_id": "arn:aws:iam::123456789012:root"
+  }
+ ],
+ "edges": [
+  {
+   "id": "54582f8b-587f-4f21-a580-89f5237d8a23",
+   "source_id": "e8ef97fb-7d29-412b-8195-9700390a5f54",
+   "target_id": "38a5dd60-5bf1-4386-b7e7-8d1f5d0f6bde",
+   "edge_type": "CONTAINS",
+   "ports": [],
+   "port_range": null,
+   "protocol": null,
+   "cidr": null,
+   "direction": "ingress",
+   "description": "VPC vpc-eba23efd2e827bbce contains shop-api",
+   "relationship": null,
+   "properties": {}
+  },
+  {
+   "id": "72d3f8b8-2eeb-453c-a56a-d5459c7d8158",
+   "source_id": "e8ef97fb-7d29-412b-8195-9700390a5f54",
+   "target_id": "ebcfb8b9-e971-4589-af15-f1f207fdcd78",
+   "edge_type": "CONTAINS",
+   "ports": [],
+   "port_range": null,
+   "protocol": null,
+   "cidr": null,
+   "direction": "ingress",
+   "description": "VPC vpc-eba23efd2e827bbce contains shop-api",
+   "relationship": null,
+   "properties": {}
+  },
+  {
+   "id": "e2f40152-7e57-4d98-96b5-836b00031d1f",
+   "source_id": "e8ef97fb-7d29-412b-8195-9700390a5f54",
+   "target_id": "0307cb90-21ca-44f8-a967-8a20aec705c6",
+   "edge_type": "CONTAINS",
+   "ports": [],
+   "port_range": null,
+   "protocol": null,
+   "cidr": null,
+   "direction": "ingress",
+   "description": "VPC vpc-eba23efd2e827bbce contains shop-main",
+   "relationship": null,
+   "properties": {}
+  },
+  {
+   "id": "988eb315-78d8-499b-9a9d-6cc1241abfdd",
+   "source_id": "b10aa4cd-e50d-47d6-a6cb-325d54766f96",
+   "target_id": "19c8cfe7-1676-43fb-8c52-7b2e616aeb5d",
+   "edge_type": "CONTAINS",
+   "ports": [],
+   "port_range": null,
+   "protocol": null,
+   "cidr": null,
+   "direction": "ingress",
+   "description": "VPC vpc-edde0d38e85d7d05e contains subnet-3dba79ab0572f8e10",
+   "relationship": null,
+   "properties": {}
+  },
+  {
+   "id": "dc1cf5fb-d2e7-4e33-bdd7-540ae080f8bb",
+   "source_id": "e8ef97fb-7d29-412b-8195-9700390a5f54",
+   "target_id": "e625f708-31e2-41a8-a334-880d191c65fa",
+   "edge_type": "CONTAINS",
+   "ports": [],
+   "port_range": null,
+   "protocol": null,
+   "cidr": null,
+   "direction": "ingress",
+   "description": "VPC vpc-eba23efd2e827bbce contains shop-public-0",
+   "relationship": null,
+   "properties": {}
+  },
+  {
+   "id": "eb774384-1675-46ab-bca8-476ced9f1381",
+   "source_id": "b10aa4cd-e50d-47d6-a6cb-325d54766f96",
+   "target_id": "2df12752-f559-47eb-ac54-321cfc79235e",
+   "edge_type": "CONTAINS",
+   "ports": [],
+   "port_range": null,
+   "protocol": null,
+   "cidr": null,
+   "direction": "ingress",
+   "description": "VPC vpc-edde0d38e85d7d05e contains subnet-b19daed932f91fc45",
+   "relationship": null,
+   "properties": {}
+  },
+  {
+   "id": "abd2985b-e81a-4943-b779-b437b3f1bf24",
+   "source_id": "e8ef97fb-7d29-412b-8195-9700390a5f54",
+   "target_id": "6cbde3a6-738f-4c4f-8d6f-92186e39dd6e",
+   "edge_type": "CONTAINS",
+   "ports": [],
+   "port_range": null,
+   "protocol": null,
+   "cidr": null,
+   "direction": "ingress",
+   "description": "VPC vpc-eba23efd2e827bbce contains shop-public-1",
+   "relationship": null,
+   "properties": {}
+  },
+  {
+   "id": "f142dab0-83f0-4a89-a1ed-d101dc33cf48",
+   "source_id": "b10aa4cd-e50d-47d6-a6cb-325d54766f96",
+   "target_id": "818f82a5-884a-4ad3-9707-579a83ddc1be",
+   "edge_type": "CONTAINS",
+   "ports": [],
+   "port_range": null,
+   "protocol": null,
+   "cidr": null,
+   "direction": "ingress",
+   "description": "VPC vpc-edde0d38e85d7d05e contains subnet-6e0517b4234ed808d",
+   "relationship": null,
+   "properties": {}
+  },
+  {
+   "id": "9367c643-c813-4de2-adc4-ed5febf873a1",
+   "source_id": "b10aa4cd-e50d-47d6-a6cb-325d54766f96",
+   "target_id": "024b978c-6b07-4c52-9d6f-c92484fedce8",
+   "edge_type": "CONTAINS",
+   "ports": [],
+   "port_range": null,
+   "protocol": null,
+   "cidr": null,
+   "direction": "ingress",
+   "description": "VPC vpc-edde0d38e85d7d05e contains default",
+   "relationship": null,
+   "properties": {}
+  },
+  {
+   "id": "9f0b248e-7d80-4fb5-b2d6-1b1553211220",
+   "source_id": "e8ef97fb-7d29-412b-8195-9700390a5f54",
+   "target_id": "dbf102cb-b6ad-40bf-9255-dfc186298ff1",
+   "edge_type": "CONTAINS",
+   "ports": [],
+   "port_range": null,
+   "protocol": null,
+   "cidr": null,
+   "direction": "ingress",
+   "description": "VPC vpc-eba23efd2e827bbce contains default",
+   "relationship": null,
+   "properties": {}
+  },
+  {
+   "id": "c881640b-fc83-439d-b0ee-e6f78522a886",
+   "source_id": "e8ef97fb-7d29-412b-8195-9700390a5f54",
+   "target_id": "3873e2d6-c19b-41ed-b4a0-7e7ebe53d097",
+   "edge_type": "CONTAINS",
+   "ports": [],
+   "port_range": null,
+   "protocol": null,
+   "cidr": null,
+   "direction": "ingress",
+   "description": "VPC vpc-eba23efd2e827bbce contains shop-alb",
+   "relationship": null,
+   "properties": {}
+  },
+  {
+   "id": "6bde39ff-6aaa-43f8-9ac9-c9f64377fd5b",
+   "source_id": "e8ef97fb-7d29-412b-8195-9700390a5f54",
+   "target_id": "1619c652-3c7b-4e81-9937-faeac94d1588",
+   "edge_type": "CONTAINS",
+   "ports": [],
+   "port_range": null,
+   "protocol": null,
+   "cidr": null,
+   "direction": "ingress",
+   "description": "VPC vpc-eba23efd2e827bbce contains shop-api",
+   "relationship": null,
+   "properties": {}
+  },
+  {
+   "id": "fe860ad5-4d95-4c36-8cd7-abacc8a46269",
+   "source_id": "e8ef97fb-7d29-412b-8195-9700390a5f54",
+   "target_id": "e454e437-385b-4bfa-881a-7ae39e2eaf7f",
+   "edge_type": "CONTAINS",
+   "ports": [],
+   "port_range": null,
+   "protocol": null,
+   "cidr": null,
+   "direction": "ingress",
+   "description": "VPC vpc-eba23efd2e827bbce contains shop-db",
+   "relationship": null,
+   "properties": {}
+  },
+  {
+   "id": "5d3bf42b-a64c-4280-a884-c65419760bec",
+   "source_id": "e8ef97fb-7d29-412b-8195-9700390a5f54",
+   "target_id": "eb82b6f1-a116-4cbc-8cb9-c92b9bae3c0e",
+   "edge_type": "CONTAINS",
+   "ports": [],
+   "port_range": null,
+   "protocol": null,
+   "cidr": null,
+   "direction": "ingress",
+   "description": "VPC vpc-eba23efd2e827bbce contains shop-public",
+   "relationship": null,
+   "properties": {}
+  },
+  {
+   "id": "8960b006-f370-478d-86c8-3352f615fed1",
+   "source_id": "e8ef97fb-7d29-412b-8195-9700390a5f54",
+   "target_id": "94e377d7-8980-4a57-b627-80a053785739",
+   "edge_type": "CONTAINS",
+   "ports": [],
+   "port_range": null,
+   "protocol": null,
+   "cidr": null,
+   "direction": "ingress",
+   "description": "VPC vpc-eba23efd2e827bbce contains shop-api",
+   "relationship": null,
+   "properties": {}
+  },
+  {
+   "id": "9bb1dad4-5efe-4664-abb1-8d0b2195d592",
+   "source_id": "b10aa4cd-e50d-47d6-a6cb-325d54766f96",
+   "target_id": "dce006e4-b219-498b-9aa1-f196ddef2c89",
+   "edge_type": "CONTAINS",
+   "ports": [],
+   "port_range": null,
+   "protocol": null,
+   "cidr": null,
+   "direction": "ingress",
+   "description": "VPC vpc-edde0d38e85d7d05e contains rtb-b51c453d65fe558a7",
+   "relationship": null,
+   "properties": {}
+  },
+  {
+   "id": "476bca4c-bf13-4740-b224-aa05f6d8b2a2",
+   "source_id": "e8ef97fb-7d29-412b-8195-9700390a5f54",
+   "target_id": "2a045e4e-b839-43b2-8362-641dbbd344da",
+   "edge_type": "CONTAINS",
+   "ports": [],
+   "port_range": null,
+   "protocol": null,
+   "cidr": null,
+   "direction": "ingress",
+   "description": "VPC vpc-eba23efd2e827bbce contains rtb-6ce0f3b12bf2ac523",
+   "relationship": null,
+   "properties": {}
+  },
+  {
+   "id": "71343d56-4227-4212-bdfe-a0cf2a54c68b",
+   "source_id": "e8ef97fb-7d29-412b-8195-9700390a5f54",
+   "target_id": "f13316c8-f687-41b8-af6a-51814b8347fc",
+   "edge_type": "CONTAINS",
+   "ports": [],
+   "port_range": null,
+   "protocol": null,
+   "cidr": null,
+   "direction": "ingress",
+   "description": "VPC vpc-eba23efd2e827bbce contains rtb-25e9c74dddf3345b0",
+   "relationship": null,
+   "properties": {}
+  },
+  {
+   "id": "eb8b4ed2-f97b-4eea-bd92-bb80db7eb94d",
+   "source_id": "e8ef97fb-7d29-412b-8195-9700390a5f54",
+   "target_id": "3ab9e30b-d889-47be-bad6-d0606eb23721",
+   "edge_type": "CONTAINS",
+   "ports": [],
+   "port_range": null,
+   "protocol": null,
+   "cidr": null,
+   "direction": "ingress",
+   "description": "VPC vpc-eba23efd2e827bbce contains eni-f7eb66b04ac08c81f",
+   "relationship": null,
+   "properties": {}
+  },
+  {
+   "id": "3646e076-9f3d-4c42-8eaf-d85ad5e74219",
+   "source_id": "e8ef97fb-7d29-412b-8195-9700390a5f54",
+   "target_id": "89a6d6b2-5283-4149-b4be-c78775d2eef6",
+   "edge_type": "CONTAINS",
+   "ports": [],
+   "port_range": null,
+   "protocol": null,
+   "cidr": null,
+   "direction": "ingress",
+   "description": "VPC vpc-eba23efd2e827bbce contains eni-90157cdc8590ef15f",
+   "relationship": null,
+   "properties": {}
+  },
+  {
+   "id": "f3facc3e-4f9d-479d-a16b-773e7ee39b25",
+   "source_id": "b10aa4cd-e50d-47d6-a6cb-325d54766f96",
+   "target_id": "2134cbb8-25dc-41f5-9ce8-293b8b0fee2b",
+   "edge_type": "CONTAINS",
+   "ports": [],
+   "port_range": null,
+   "protocol": null,
+   "cidr": null,
+   "direction": "ingress",
+   "description": "VPC vpc-edde0d38e85d7d05e contains acl-252869e6166442937",
+   "relationship": null,
+   "properties": {}
+  },
+  {
+   "id": "089deb88-71df-41fb-b454-e0794cced9c4",
+   "source_id": "e8ef97fb-7d29-412b-8195-9700390a5f54",
+   "target_id": "989bb108-d478-477c-9ae1-aa374950070a",
+   "edge_type": "CONTAINS",
+   "ports": [],
+   "port_range": null,
+   "protocol": null,
+   "cidr": null,
+   "direction": "ingress",
+   "description": "VPC vpc-eba23efd2e827bbce contains acl-2685dd67aa3dffd83",
+   "relationship": null,
+   "properties": {}
+  },
+  {
+   "id": "0fed55f1-cfdf-4c4b-8692-047920e71d9a",
+   "source_id": "e625f708-31e2-41a8-a334-880d191c65fa",
+   "target_id": "0307cb90-21ca-44f8-a967-8a20aec705c6",
+   "edge_type": "CONTAINS",
+   "ports": [],
+   "port_range": null,
+   "protocol": null,
+   "cidr": null,
+   "direction": "ingress",
+   "description": null,
+   "relationship": "SUBNET_CONTAINS_INSTANCE",
+   "properties": {}
+  },
+  {
+   "id": "467a85d1-45b4-4586-ab67-d34188895bb0",
+   "source_id": "6cbde3a6-738f-4c4f-8d6f-92186e39dd6e",
+   "target_id": "0307cb90-21ca-44f8-a967-8a20aec705c6",
+   "edge_type": "CONTAINS",
+   "ports": [],
+   "port_range": null,
+   "protocol": null,
+   "cidr": null,
+   "direction": "ingress",
+   "description": null,
+   "relationship": "SUBNET_CONTAINS_INSTANCE",
+   "properties": {}
+  },
+  {
+   "id": "96be1beb-6ab0-4751-a017-7d1c9910ad64",
+   "source_id": "c7e77102-1ae5-4773-a455-d43e0f2f3d71",
+   "target_id": "e9288d3e-ab0d-42bd-97c5-4ee9b17d59cb",
+   "edge_type": "ASSUMES_ROLE",
+   "ports": [],
+   "port_range": null,
+   "protocol": null,
+   "cidr": null,
+   "direction": "ingress",
+   "description": "execution role",
+   "relationship": "RUNS_ON",
+   "properties": {}
+  },
+  {
+   "id": "f638a5fe-8500-4051-9a9f-a543b4218be8",
+   "source_id": "838ac8a7-5d1c-4488-abfa-3dcdde21466e",
+   "target_id": "c7e77102-1ae5-4773-a455-d43e0f2f3d71",
+   "edge_type": "INVOKES",
+   "ports": [],
+   "port_range": null,
+   "protocol": null,
+   "cidr": null,
+   "direction": "ingress",
+   "description": "event source mapping",
+   "relationship": "TRIGGERED_BY",
+   "properties": {
+    "state": "Enabled",
+    "batch_size": 10
+   }
+  },
+  {
+   "id": "8178ecd7-804a-41c4-8eb8-f7398bb9ddd1",
+   "source_id": "e625f708-31e2-41a8-a334-880d191c65fa",
+   "target_id": "eb82b6f1-a116-4cbc-8cb9-c92b9bae3c0e",
+   "edge_type": "CONTAINS",
+   "ports": [],
+   "port_range": null,
+   "protocol": null,
+   "cidr": null,
+   "direction": "ingress",
+   "description": null,
+   "relationship": "SUBNET_CONTAINS_INSTANCE",
+   "properties": {}
+  },
+  {
+   "id": "5e28403f-8fd5-4e07-bf49-82847a3e8d0a",
+   "source_id": "6cbde3a6-738f-4c4f-8d6f-92186e39dd6e",
+   "target_id": "eb82b6f1-a116-4cbc-8cb9-c92b9bae3c0e",
+   "edge_type": "CONTAINS",
+   "ports": [],
+   "port_range": null,
+   "protocol": null,
+   "cidr": null,
+   "direction": "ingress",
+   "description": null,
+   "relationship": "SUBNET_CONTAINS_INSTANCE",
+   "properties": {}
+  },
+  {
+   "id": "4a7b354a-3073-4b12-b349-0fd8b711ac32",
+   "source_id": "eb82b6f1-a116-4cbc-8cb9-c92b9bae3c0e",
+   "target_id": "94e377d7-8980-4a57-b627-80a053785739",
+   "edge_type": "LOAD_BALANCER_TARGET",
+   "ports": [],
+   "port_range": null,
+   "protocol": null,
+   "cidr": null,
+   "direction": "ingress",
+   "description": null,
+   "relationship": "LOAD_BALANCED_BY",
+   "properties": {}
+  },
+  {
+   "id": "89bb4e14-6cc5-4d94-aa53-b196bf6e3c6c",
+   "source_id": "94e377d7-8980-4a57-b627-80a053785739",
+   "target_id": "ebcfb8b9-e971-4589-af15-f1f207fdcd78",
+   "edge_type": "LOAD_BALANCER_TARGET",
+   "ports": [],
+   "port_range": null,
+   "protocol": null,
+   "cidr": null,
+   "direction": "ingress",
+   "description": null,
+   "relationship": "LB_TARGETS_INSTANCE",
+   "properties": {
+    "health": "healthy"
+   }
+  },
+  {
+   "id": "92c94610-6b3f-4095-b42b-0af2a120cadf",
+   "source_id": "94e377d7-8980-4a57-b627-80a053785739",
+   "target_id": "38a5dd60-5bf1-4386-b7e7-8d1f5d0f6bde",
+   "edge_type": "LOAD_BALANCER_TARGET",
+   "ports": [],
+   "port_range": null,
+   "protocol": null,
+   "cidr": null,
+   "direction": "ingress",
+   "description": null,
+   "relationship": "LB_TARGETS_INSTANCE",
+   "properties": {
+    "health": "healthy"
+   }
+  },
+  {
+   "id": "17396741-e30d-4476-be94-7abcf6c2db79",
+   "source_id": "3c82963c-988e-4d91-930b-c5351a939317",
+   "target_id": "e2f3fe92-61e9-4fc1-9556-1a179c82de74",
+   "edge_type": "GRANTS_ACCESS",
+   "ports": [],
+   "port_range": null,
+   "protocol": null,
+   "cidr": null,
+   "direction": "ingress",
+   "description": null,
+   "relationship": "POLICY_ALLOWS_ACTION",
+   "properties": {
+    "actions": [
+     "s3:GetObject",
+     "s3:PutObject"
+    ]
+   }
+  },
+  {
+   "id": "2052621d-26eb-43fd-b339-7a53396ef22a",
+   "source_id": "07f4bb0b-d8de-449b-b2f3-e8e48f3f0aa5",
+   "target_id": "3c82963c-988e-4d91-930b-c5351a939317",
+   "edge_type": "ASSUMES_ROLE",
+   "ports": [],
+   "port_range": null,
+   "protocol": null,
+   "cidr": null,
+   "direction": "ingress",
+   "description": "instance profile role",
+   "relationship": "RUNS_ON",
+   "properties": {}
+  },
+  {
+   "id": "efc4cfef-3171-417f-b14e-578e92a1d6d0",
+   "source_id": "eb82b6f1-a116-4cbc-8cb9-c92b9bae3c0e",
+   "target_id": "aa30d8bf-161a-4d73-804e-bd7081b17ae3",
+   "edge_type": "CONTAINS",
+   "ports": [],
+   "port_range": null,
+   "protocol": null,
+   "cidr": null,
+   "direction": "ingress",
+   "description": "load balancer listener",
+   "relationship": null,
+   "properties": {}
+  },
+  {
+   "id": "d4f2d4f0-1a00-4593-9901-ae8a0e99487e",
+   "source_id": "aa30d8bf-161a-4d73-804e-bd7081b17ae3",
+   "target_id": "94e377d7-8980-4a57-b627-80a053785739",
+   "edge_type": "ROUTE",
+   "ports": [],
+   "port_range": null,
+   "protocol": null,
+   "cidr": null,
+   "direction": "ingress",
+   "description": "forward (default)",
+   "relationship": "SERVES_TRAFFIC_TO",
+   "properties": {}
+  },
+  {
+   "id": "0878ef11-2682-4084-b0e0-537a22d532f5",
+   "source_id": "38a5dd60-5bf1-4386-b7e7-8d1f5d0f6bde",
+   "target_id": "1619c652-3c7b-4e81-9937-faeac94d1588",
+   "edge_type": "ATTACHED_TO",
+   "ports": [],
+   "port_range": null,
+   "protocol": null,
+   "cidr": null,
+   "direction": "ingress",
+   "description": "shop-api uses security group sg-268d5fdb9625dbd60",
+   "relationship": "PROTECTED_BY_SG",
+   "properties": {}
+  },
+  {
+   "id": "19c13c35-5206-42b5-b30b-00a729469ddd",
+   "source_id": "6cbde3a6-738f-4c4f-8d6f-92186e39dd6e",
+   "target_id": "38a5dd60-5bf1-4386-b7e7-8d1f5d0f6bde",
+   "edge_type": "CONTAINS",
+   "ports": [],
+   "port_range": null,
+   "protocol": null,
+   "cidr": null,
+   "direction": "ingress",
+   "description": "Subnet subnet-07f1fc377f91ffb12 contains shop-api",
+   "relationship": "SUBNET_CONTAINS_INSTANCE",
+   "properties": {}
+  },
+  {
+   "id": "71bebe4d-d836-483b-905d-8769f265a69d",
+   "source_id": "38a5dd60-5bf1-4386-b7e7-8d1f5d0f6bde",
+   "target_id": "07f4bb0b-d8de-449b-b2f3-e8e48f3f0aa5",
+   "edge_type": "ASSUMES_ROLE",
+   "ports": [],
+   "port_range": null,
+   "protocol": null,
+   "cidr": null,
+   "direction": "ingress",
+   "description": "instance profile",
+   "relationship": "RUNS_ON",
+   "properties": {}
+  },
+  {
+   "id": "1f08c7d7-7f7b-4c06-a7e2-e3e0e54c4ecb",
+   "source_id": "ebcfb8b9-e971-4589-af15-f1f207fdcd78",
+   "target_id": "1619c652-3c7b-4e81-9937-faeac94d1588",
+   "edge_type": "ATTACHED_TO",
+   "ports": [],
+   "port_range": null,
+   "protocol": null,
+   "cidr": null,
+   "direction": "ingress",
+   "description": "shop-api uses security group sg-268d5fdb9625dbd60",
+   "relationship": "PROTECTED_BY_SG",
+   "properties": {}
+  },
+  {
+   "id": "8739e204-8faf-4dbf-91df-176b887a6632",
+   "source_id": "e625f708-31e2-41a8-a334-880d191c65fa",
+   "target_id": "ebcfb8b9-e971-4589-af15-f1f207fdcd78",
+   "edge_type": "CONTAINS",
+   "ports": [],
+   "port_range": null,
+   "protocol": null,
+   "cidr": null,
+   "direction": "ingress",
+   "description": "Subnet subnet-2bf1118052431d92b contains shop-api",
+   "relationship": "SUBNET_CONTAINS_INSTANCE",
+   "properties": {}
+  },
+  {
+   "id": "b7eb884d-5458-4794-a450-426a85b5a4b7",
+   "source_id": "ebcfb8b9-e971-4589-af15-f1f207fdcd78",
+   "target_id": "07f4bb0b-d8de-449b-b2f3-e8e48f3f0aa5",
+   "edge_type": "ASSUMES_ROLE",
+   "ports": [],
+   "port_range": null,
+   "protocol": null,
+   "cidr": null,
+   "direction": "ingress",
+   "description": "instance profile",
+   "relationship": "RUNS_ON",
+   "properties": {}
+  },
+  {
+   "id": "f14af107-9320-4ccc-a157-c1d4b981e2ad",
+   "source_id": "0307cb90-21ca-44f8-a967-8a20aec705c6",
+   "target_id": "e454e437-385b-4bfa-881a-7ae39e2eaf7f",
+   "edge_type": "ATTACHED_TO",
+   "ports": [],
+   "port_range": null,
+   "protocol": null,
+   "cidr": null,
+   "direction": "ingress",
+   "description": "shop-main uses security group sg-52647973b8d133ac6",
+   "relationship": "PROTECTED_BY_SG",
+   "properties": {}
+  },
+  {
+   "id": "63794611-3b1e-4256-9443-e01f049f7b23",
+   "source_id": "eb82b6f1-a116-4cbc-8cb9-c92b9bae3c0e",
+   "target_id": "3873e2d6-c19b-41ed-b4a0-7e7ebe53d097",
+   "edge_type": "ATTACHED_TO",
+   "ports": [],
+   "port_range": null,
+   "protocol": null,
+   "cidr": null,
+   "direction": "ingress",
+   "description": "shop-public uses security group sg-9b3756f630480cdd7",
+   "relationship": "PROTECTED_BY_SG",
+   "properties": {}
+  },
+  {
+   "id": "217cec0a-893d-4d1b-97d9-f6446a92e904",
+   "source_id": "f13316c8-f687-41b8-af6a-51814b8347fc",
+   "target_id": "7236b2f0-f887-46a6-bf59-1a47b61a7c72",
+   "edge_type": "ROUTE",
+   "ports": [],
+   "port_range": null,
+   "protocol": null,
+   "cidr": null,
+   "direction": "ingress",
+   "description": "route 0.0.0.0/0 via igw-3b5cd5005c407aeda",
+   "relationship": "TRANSIT_ROUTED",
+   "properties": {}
+  },
+  {
+   "id": "426078bc-567d-46ba-a724-631e90cf949f",
+   "source_id": "f13316c8-f687-41b8-af6a-51814b8347fc",
+   "target_id": "e625f708-31e2-41a8-a334-880d191c65fa",
+   "edge_type": "ATTACHED_TO",
+   "ports": [],
+   "port_range": null,
+   "protocol": null,
+   "cidr": null,
+   "direction": "ingress",
+   "description": null,
+   "relationship": null,
+   "properties": {}
+  },
+  {
+   "id": "9612ea9a-c5c3-45eb-b874-efbb2146f2f5",
+   "source_id": "f13316c8-f687-41b8-af6a-51814b8347fc",
+   "target_id": "6cbde3a6-738f-4c4f-8d6f-92186e39dd6e",
+   "edge_type": "ATTACHED_TO",
+   "ports": [],
+   "port_range": null,
+   "protocol": null,
+   "cidr": null,
+   "direction": "ingress",
+   "description": null,
+   "relationship": null,
+   "properties": {}
+  },
+  {
+   "id": "397c263a-3fe9-42d9-a222-928d502e3273",
+   "source_id": "7236b2f0-f887-46a6-bf59-1a47b61a7c72",
+   "target_id": "e8ef97fb-7d29-412b-8195-9700390a5f54",
+   "edge_type": "ATTACHED_TO",
+   "ports": [],
+   "port_range": null,
+   "protocol": null,
+   "cidr": null,
+   "direction": "ingress",
+   "description": null,
+   "relationship": null,
+   "properties": {}
+  },
+  {
+   "id": "da0b5eae-c4b1-4d20-a6bb-a48b8cbc2ae7",
+   "source_id": "3ab9e30b-d889-47be-bad6-d0606eb23721",
+   "target_id": "1619c652-3c7b-4e81-9937-faeac94d1588",
+   "edge_type": "ATTACHED_TO",
+   "ports": [],
+   "port_range": null,
+   "protocol": null,
+   "cidr": null,
+   "direction": "ingress",
+   "description": "eni-f7eb66b04ac08c81f uses security group sg-268d5fdb9625dbd60",
+   "relationship": "PROTECTED_BY_SG",
+   "properties": {}
+  },
+  {
+   "id": "daaf1036-3529-4ba0-af95-851ca357149e",
+   "source_id": "6cbde3a6-738f-4c4f-8d6f-92186e39dd6e",
+   "target_id": "3ab9e30b-d889-47be-bad6-d0606eb23721",
+   "edge_type": "CONTAINS",
+   "ports": [],
+   "port_range": null,
+   "protocol": null,
+   "cidr": null,
+   "direction": "ingress",
+   "description": "Subnet subnet-07f1fc377f91ffb12 contains eni-f7eb66b04ac08c81f",
+   "relationship": "SUBNET_CONTAINS_INSTANCE",
+   "properties": {}
+  },
+  {
+   "id": "a43bc979-aeba-4d85-8ec7-81e1a7422611",
+   "source_id": "3ab9e30b-d889-47be-bad6-d0606eb23721",
+   "target_id": "38a5dd60-5bf1-4386-b7e7-8d1f5d0f6bde",
+   "edge_type": "ATTACHED_TO",
+   "ports": [],
+   "port_range": null,
+   "protocol": null,
+   "cidr": null,
+   "direction": "ingress",
+   "description": null,
+   "relationship": null,
+   "properties": {}
+  },
+  {
+   "id": "ebd4f9e5-2d3d-4f12-afd5-6cefcc786436",
+   "source_id": "89a6d6b2-5283-4149-b4be-c78775d2eef6",
+   "target_id": "1619c652-3c7b-4e81-9937-faeac94d1588",
+   "edge_type": "ATTACHED_TO",
+   "ports": [],
+   "port_range": null,
+   "protocol": null,
+   "cidr": null,
+   "direction": "ingress",
+   "description": "eni-90157cdc8590ef15f uses security group sg-268d5fdb9625dbd60",
+   "relationship": "PROTECTED_BY_SG",
+   "properties": {}
+  },
+  {
+   "id": "7a4a14e9-c8fd-4573-9383-f1baf11dd22a",
+   "source_id": "e625f708-31e2-41a8-a334-880d191c65fa",
+   "target_id": "89a6d6b2-5283-4149-b4be-c78775d2eef6",
+   "edge_type": "CONTAINS",
+   "ports": [],
+   "port_range": null,
+   "protocol": null,
+   "cidr": null,
+   "direction": "ingress",
+   "description": "Subnet subnet-2bf1118052431d92b contains eni-90157cdc8590ef15f",
+   "relationship": "SUBNET_CONTAINS_INSTANCE",
+   "properties": {}
+  },
+  {
+   "id": "deaaa602-fab1-4a12-8c89-a8a4d8c61cde",
+   "source_id": "89a6d6b2-5283-4149-b4be-c78775d2eef6",
+   "target_id": "ebcfb8b9-e971-4589-af15-f1f207fdcd78",
+   "edge_type": "ATTACHED_TO",
+   "ports": [],
+   "port_range": null,
+   "protocol": null,
+   "cidr": null,
+   "direction": "ingress",
+   "description": null,
+   "relationship": null,
+   "properties": {}
+  },
+  {
+   "id": "851ad38f-a6b1-43f4-b7d1-61655ca132f2",
+   "source_id": "45095ac3-5d44-448b-b9e1-3d52b245b851",
+   "target_id": "38a5dd60-5bf1-4386-b7e7-8d1f5d0f6bde",
+   "edge_type": "ATTACHED_TO",
+   "ports": [],
+   "port_range": null,
+   "protocol": null,
+   "cidr": null,
+   "direction": "ingress",
+   "description": null,
+   "relationship": null,
+   "properties": {}
+  },
+  {
+   "id": "5f6b3a6f-caa1-4a92-94ae-657f938aa840",
+   "source_id": "160ecfa8-d9c5-4498-b233-097655ca114b",
+   "target_id": "ebcfb8b9-e971-4589-af15-f1f207fdcd78",
+   "edge_type": "ATTACHED_TO",
+   "ports": [],
+   "port_range": null,
+   "protocol": null,
+   "cidr": null,
+   "direction": "ingress",
+   "description": null,
+   "relationship": null,
+   "properties": {}
+  },
+  {
+   "id": "f97e28b3-c3c6-4a22-8bc3-c5a4f8f552b6",
+   "source_id": "1619c652-3c7b-4e81-9937-faeac94d1588",
+   "target_id": "3873e2d6-c19b-41ed-b4a0-7e7ebe53d097",
+   "edge_type": "REFERENCES",
+   "ports": [],
+   "port_range": null,
+   "protocol": null,
+   "cidr": null,
+   "direction": "ingress",
+   "description": "shop-api references sg-9b3756f630480cdd7",
+   "relationship": null,
+   "properties": {}
+  },
+  {
+   "id": "c1c22cf1-14d9-4ca9-b0a0-bc140155edb0",
+   "source_id": "e454e437-385b-4bfa-881a-7ae39e2eaf7f",
+   "target_id": "1619c652-3c7b-4e81-9937-faeac94d1588",
+   "edge_type": "REFERENCES",
+   "ports": [],
+   "port_range": null,
+   "protocol": null,
+   "cidr": null,
+   "direction": "ingress",
+   "description": "shop-db references sg-268d5fdb9625dbd60",
+   "relationship": null,
+   "properties": {}
+  },
+  {
+   "id": "527b1823-a073-4898-98e7-72e225dd2022",
+   "source_id": "2134cbb8-25dc-41f5-9ce8-293b8b0fee2b",
+   "target_id": "19c8cfe7-1676-43fb-8c52-7b2e616aeb5d",
+   "edge_type": "REFERENCES",
+   "ports": [],
+   "port_range": null,
+   "protocol": null,
+   "cidr": null,
+   "direction": "ingress",
+   "description": "acl-252869e6166442937 references subnet-3dba79ab0572f8e10",
+   "relationship": null,
+   "properties": {}
+  },
+  {
+   "id": "63de1539-bb8c-4d35-8721-c5618df7848b",
+   "source_id": "2134cbb8-25dc-41f5-9ce8-293b8b0fee2b",
+   "target_id": "2df12752-f559-47eb-ac54-321cfc79235e",
+   "edge_type": "REFERENCES",
+   "ports": [],
+   "port_range": null,
+   "protocol": null,
+   "cidr": null,
+   "direction": "ingress",
+   "description": "acl-252869e6166442937 references subnet-b19daed932f91fc45",
+   "relationship": null,
+   "properties": {}
+  },
+  {
+   "id": "b1d532d7-3de0-40e0-83e8-24b861ebd71b",
+   "source_id": "2134cbb8-25dc-41f5-9ce8-293b8b0fee2b",
+   "target_id": "818f82a5-884a-4ad3-9707-579a83ddc1be",
+   "edge_type": "REFERENCES",
+   "ports": [],
+   "port_range": null,
+   "protocol": null,
+   "cidr": null,
+   "direction": "ingress",
+   "description": "acl-252869e6166442937 references subnet-6e0517b4234ed808d",
+   "relationship": null,
+   "properties": {}
+  },
+  {
+   "id": "f2788306-04f2-48ec-a610-26ba4f7484e3",
+   "source_id": "989bb108-d478-477c-9ae1-aa374950070a",
+   "target_id": "e625f708-31e2-41a8-a334-880d191c65fa",
+   "edge_type": "REFERENCES",
+   "ports": [],
+   "port_range": null,
+   "protocol": null,
+   "cidr": null,
+   "direction": "ingress",
+   "description": "acl-2685dd67aa3dffd83 references subnet-2bf1118052431d92b",
+   "relationship": null,
+   "properties": {}
+  },
+  {
+   "id": "c5b88f87-930c-4704-8098-1c6534e9c50e",
+   "source_id": "989bb108-d478-477c-9ae1-aa374950070a",
+   "target_id": "6cbde3a6-738f-4c4f-8d6f-92186e39dd6e",
+   "edge_type": "REFERENCES",
+   "ports": [],
+   "port_range": null,
+   "protocol": null,
+   "cidr": null,
+   "direction": "ingress",
+   "description": "acl-2685dd67aa3dffd83 references subnet-07f1fc377f91ffb12",
+   "relationship": null,
+   "properties": {}
+  },
+  {
+   "id": "d4edddd0-8576-4073-ad5f-3501dd432f43",
+   "source_id": "70a4bd94-b033-4dd9-837f-a390bc915e75",
+   "target_id": "e2f3fe92-61e9-4fc1-9556-1a179c82de74",
+   "edge_type": "CONTAINS",
+   "ports": [],
+   "port_range": null,
+   "protocol": null,
+   "cidr": null,
+   "direction": "ingress",
+   "description": "account 123456789012 contains shop-media-example",
+   "relationship": "ACCOUNT_CONTAINS_REGION",
+   "properties": {
+    "hierarchy": true
+   }
+  },
+  {
+   "id": "404da922-7dcf-4663-9144-6b131cf84c1a",
+   "source_id": "70a4bd94-b033-4dd9-837f-a390bc915e75",
+   "target_id": "b10aa4cd-e50d-47d6-a6cb-325d54766f96",
+   "edge_type": "CONTAINS",
+   "ports": [],
+   "port_range": null,
+   "protocol": null,
+   "cidr": null,
+   "direction": "ingress",
+   "description": "account 123456789012 contains vpc-edde0d38e85d7d05e",
+   "relationship": "ACCOUNT_CONTAINS_REGION",
+   "properties": {
+    "hierarchy": true
+   }
+  },
+  {
+   "id": "8ab7c87a-0bf2-4bf3-bb48-8c50843f80da",
+   "source_id": "70a4bd94-b033-4dd9-837f-a390bc915e75",
+   "target_id": "e8ef97fb-7d29-412b-8195-9700390a5f54",
+   "edge_type": "CONTAINS",
+   "ports": [],
+   "port_range": null,
+   "protocol": null,
+   "cidr": null,
+   "direction": "ingress",
+   "description": "account 123456789012 contains shop",
+   "relationship": "ACCOUNT_CONTAINS_REGION",
+   "properties": {
+    "hierarchy": true
+   }
+  },
+  {
+   "id": "9eca66ee-07cd-46fb-a997-8a9f91d53d71",
+   "source_id": "70a4bd94-b033-4dd9-837f-a390bc915e75",
+   "target_id": "c7e77102-1ae5-4773-a455-d43e0f2f3d71",
+   "edge_type": "CONTAINS",
+   "ports": [],
+   "port_range": null,
+   "protocol": null,
+   "cidr": null,
+   "direction": "ingress",
+   "description": "account 123456789012 contains shop-worker",
+   "relationship": "ACCOUNT_CONTAINS_REGION",
+   "properties": {
+    "hierarchy": true
+   }
+  },
+  {
+   "id": "7606f1d9-1a5b-446c-960f-e4894012041c",
+   "source_id": "70a4bd94-b033-4dd9-837f-a390bc915e75",
+   "target_id": "47219e5a-9b08-4dd7-9090-ebe1906db25d",
+   "edge_type": "CONTAINS",
+   "ports": [],
+   "port_range": null,
+   "protocol": null,
+   "cidr": null,
+   "direction": "ingress",
+   "description": "account 123456789012 contains shop-sessions",
+   "relationship": "ACCOUNT_CONTAINS_REGION",
+   "properties": {
+    "hierarchy": true
+   }
+  },
+  {
+   "id": "0926e681-9720-4fd7-814a-7a19437aa35d",
+   "source_id": "70a4bd94-b033-4dd9-837f-a390bc915e75",
+   "target_id": "3c82963c-988e-4d91-930b-c5351a939317",
+   "edge_type": "CONTAINS",
+   "ports": [],
+   "port_range": null,
+   "protocol": null,
+   "cidr": null,
+   "direction": "ingress",
+   "description": "account 123456789012 contains shop-api",
+   "relationship": "ACCOUNT_CONTAINS_REGION",
+   "properties": {
+    "hierarchy": true
+   }
+  },
+  {
+   "id": "385576cd-18d8-440c-90df-3b6744809371",
+   "source_id": "70a4bd94-b033-4dd9-837f-a390bc915e75",
+   "target_id": "e9288d3e-ab0d-42bd-97c5-4ee9b17d59cb",
+   "edge_type": "CONTAINS",
+   "ports": [],
+   "port_range": null,
+   "protocol": null,
+   "cidr": null,
+   "direction": "ingress",
+   "description": "account 123456789012 contains shop-worker",
+   "relationship": "ACCOUNT_CONTAINS_REGION",
+   "properties": {
+    "hierarchy": true
+   }
+  },
+  {
+   "id": "575879bd-1ec2-4e62-9bf1-c6d3da55040f",
+   "source_id": "70a4bd94-b033-4dd9-837f-a390bc915e75",
+   "target_id": "07f4bb0b-d8de-449b-b2f3-e8e48f3f0aa5",
+   "edge_type": "CONTAINS",
+   "ports": [],
+   "port_range": null,
+   "protocol": null,
+   "cidr": null,
+   "direction": "ingress",
+   "description": "account 123456789012 contains shop-api",
+   "relationship": "ACCOUNT_CONTAINS_REGION",
+   "properties": {
+    "hierarchy": true
+   }
+  },
+  {
+   "id": "f9c12437-e5d7-446e-add2-ffb79d529e7b",
+   "source_id": "70a4bd94-b033-4dd9-837f-a390bc915e75",
+   "target_id": "7236b2f0-f887-46a6-bf59-1a47b61a7c72",
+   "edge_type": "CONTAINS",
+   "ports": [],
+   "port_range": null,
+   "protocol": null,
+   "cidr": null,
+   "direction": "ingress",
+   "description": "account 123456789012 contains igw-3b5cd5005c407aeda",
+   "relationship": "ACCOUNT_CONTAINS_REGION",
+   "properties": {
+    "hierarchy": true
+   }
+  },
+  {
+   "id": "59114401-8d56-415a-81e5-86696c5c7c95",
+   "source_id": "70a4bd94-b033-4dd9-837f-a390bc915e75",
+   "target_id": "45095ac3-5d44-448b-b9e1-3d52b245b851",
+   "edge_type": "CONTAINS",
+   "ports": [],
+   "port_range": null,
+   "protocol": null,
+   "cidr": null,
+   "direction": "ingress",
+   "description": "account 123456789012 contains vol-50176dc5486563972",
+   "relationship": "ACCOUNT_CONTAINS_REGION",
+   "properties": {
+    "hierarchy": true
+   }
+  },
+  {
+   "id": "bdb4c84d-9b74-449b-8c87-df07d646fcc4",
+   "source_id": "70a4bd94-b033-4dd9-837f-a390bc915e75",
+   "target_id": "160ecfa8-d9c5-4498-b233-097655ca114b",
+   "edge_type": "CONTAINS",
+   "ports": [],
+   "port_range": null,
+   "protocol": null,
+   "cidr": null,
+   "direction": "ingress",
+   "description": "account 123456789012 contains vol-fddfd364c9233bc73",
+   "relationship": "ACCOUNT_CONTAINS_REGION",
+   "properties": {
+    "hierarchy": true
+   }
+  },
+  {
+   "id": "c9816e01-ae36-46bf-8490-45ea3d410ec6",
+   "source_id": "70a4bd94-b033-4dd9-837f-a390bc915e75",
+   "target_id": "838ac8a7-5d1c-4488-abfa-3dcdde21466e",
+   "edge_type": "CONTAINS",
+   "ports": [],
+   "port_range": null,
+   "protocol": null,
+   "cidr": null,
+   "direction": "ingress",
+   "description": "account 123456789012 contains shop-orders",
+   "relationship": "ACCOUNT_CONTAINS_REGION",
+   "properties": {
+    "hierarchy": true
+   }
+  },
+  {
+   "id": "d5876680-857a-4755-bcaf-3ae1c1b19235",
+   "source_id": "70a4bd94-b033-4dd9-837f-a390bc915e75",
+   "target_id": "8cafd2ee-b58d-49ea-b712-2e4ad28f6410",
+   "edge_type": "CONTAINS",
+   "ports": [],
+   "port_range": null,
+   "protocol": null,
+   "cidr": null,
+   "direction": "ingress",
+   "description": "account 123456789012 contains default",
+   "relationship": "ACCOUNT_CONTAINS_REGION",
+   "properties": {
+    "hierarchy": true
+   }
+  }
+ ],
+ "unresolved_references": [],
+ "coverage": [
+  {
+   "provider": "aws",
+   "region": "eu-west-1",
+   "account_id": null,
+   "started_at": "2026-12-28T14:15:15.862081",
+   "completed_at": null,
+   "services": [
+    {
+     "service": "ec2",
+     "status": "SUCCESS"
+    },
+    {
+     "service": "security_groups",
+     "status": "SUCCESS"
+    },
+    {
+     "service": "subnets",
+     "status": "SUCCESS"
+    },
+    {
+     "service": "elastic_ips",
+     "status": "SUCCESS"
+    },
+    {
+     "service": "vpc",
+     "status": "SUCCESS"
+    },
+    {
+     "service": "launch_templates",
+     "status": "SUCCESS"
+    },
+    {
+     "service": "route_tables",
+     "status": "SUCCESS"
+    },
+    {
+     "service": "internet_gateways",
+     "status": "SUCCESS"
+    },
+    {
+     "service": "nat_gateways",
+     "status": "SUCCESS"
+    },
+    {
+     "service": "network_interfaces",
+     "status": "SUCCESS"
+    },
+    {
+     "service": "ecs",
+     "status": "SUCCESS"
+    },
+    {
+     "service": "vpc_peering",
+     "status": "SUCCESS"
+    },
+    {
+     "service": "vpc_endpoints",
+     "status": "SUCCESS"
+    },
+    {
+     "service": "flow_logs",
+     "status": "SUCCESS"
+    },
+    {
+     "service": "ebs_volumes",
+     "status": "SUCCESS"
+    },
+    {
+     "service": "nacls",
+     "status": "SUCCESS"
+    },
+    {
+     "service": "apigatewayv2",
+     "status": "SUCCESS"
+    },
+    {
+     "service": "redshift",
+     "status": "SUCCESS"
+    },
+    {
+     "service": "stepfunctions",
+     "status": "SUCCESS"
+    },
+    {
+     "service": "log_groups",
+     "status": "SUCCESS"
+    },
+    {
+     "service": "acm",
+     "status": "SUCCESS"
+    },
+    {
+     "service": "guardduty",
+     "status": "SUCCESS"
+    },
+    {
+     "service": "apigateway",
+     "status": "SUCCESS"
+    },
+    {
+     "service": "secretsmanager",
+     "status": "SUCCESS"
+    },
+    {
+     "service": "cloudformation",
+     "status": "SUCCESS"
+    },
+    {
+     "service": "eks",
+     "status": "SUCCESS"
+    },
+    {
+     "service": "opensearch",
+     "status": "SUCCESS"
+    },
+    {
+     "service": "autoscaling",
+     "status": "SUCCESS"
+    },
+    {
+     "service": "inspector2",
+     "status": "SUCCESS"
+    },
+    {
+     "service": "config",
+     "status": "SUCCESS"
+    },
+    {
+     "service": "macie",
+     "status": "SUCCESS"
+    },
+    {
+     "service": "elb_classic",
+     "status": "SUCCESS"
+    },
+    {
+     "service": "eventbridge_archives",
+     "status": "SUCCESS"
+    },
+    {
+     "service": "iam_access_keys",
+     "status": "SUCCESS"
+    },
+    {
+     "service": "securityhub",
+     "status": "SUCCESS"
+    },
+    {
+     "service": "machine_images",
+     "status": "SUCCESS"
+    },
+    {
+     "service": "egress_only_igw",
+     "status": "SUCCESS"
+    },
+    {
+     "service": "prefix_lists",
+     "status": "SUCCESS"
+    },
+    {
+     "service": "endpoint_services",
+     "status": "SUCCESS"
+    },
+    {
+     "service": "kinesis",
+     "status": "SUCCESS"
+    },
+    {
+     "service": "cloudtrail",
+     "status": "SUCCESS"
+    },
+    {
+     "service": "cognito_user_pools",
+     "status": "SUCCESS"
+    },
+    {
+     "service": "ssm_parameters",
+     "status": "SUCCESS"
+    },
+    {
+     "service": "fsx",
+     "status": "SUCCESS"
+    },
+    {
+     "service": "ssm_documents",
+     "status": "SUCCESS"
+    },
+    {
+     "service": "ssm_maintenance_windows",
+     "status": "SUCCESS"
+    },
+    {
+     "service": "shield",
+     "status": "SUCCESS"
+    },
+    {
+     "service": "codebuild",
+     "status": "SUCCESS"
+    },
+    {
+     "service": "ecs_container_instances",
+     "status": "SUCCESS"
+    },
+    {
+     "service": "codepipeline",
+     "status": "SUCCESS"
+    },
+    {
+     "service": "codedeploy",
+     "status": "SUCCESS"
+    },
+    {
+     "service": "route53",
+     "status": "SUCCESS"
+    },
+    {
+     "service": "backup_plans",
+     "status": "SUCCESS"
+    },
+    {
+     "service": "pipes",
+     "status": "SUCCESS"
+    },
+    {
+     "service": "rds_proxies",
+     "status": "SUCCESS"
+    },
+    {
+     "service": "rds_global_clusters",
+     "status": "SUCCESS"
+    },
+    {
+     "service": "network_firewall",
+     "status": "SUCCESS"
+    },
+    {
+     "service": "iam_saml_providers",
+     "status": "SUCCESS"
+    },
+    {
+     "service": "rds",
+     "status": "SUCCESS"
+    },
+    {
+     "service": "cloud_control",
+     "status": "FAILED"
+    },
+    {
+     "service": "cognito_identity_pools",
+     "status": "SUCCESS"
+    },
+    {
+     "service": "cloudwatch_alarms",
+     "status": "SUCCESS"
+    },
+    {
+     "service": "iam",
+     "status": "SUCCESS"
+    },
+    {
+     "service": "scheduler",
+     "status": "SUCCESS"
+    },
+    {
+     "service": "firehose",
+     "status": "SUCCESS"
+    },
+    {
+     "service": "amazon_mq",
+     "status": "SUCCESS"
+    },
+    {
+     "service": "msk",
+     "status": "SUCCESS"
+    },
+    {
+     "service": "transfer_family",
+     "status": "SUCCESS"
+    },
+    {
+     "service": "tagging_sweep",
+     "status": "SUCCESS"
+    },
+    {
+     "service": "sagemaker",
+     "status": "SUCCESS"
+    },
+    {
+     "service": "emr",
+     "status": "SUCCESS"
+    },
+    {
+     "service": "emr_serverless",
+     "status": "SUCCESS"
+    },
+    {
+     "service": "transit_gateways",
+     "status": "SUCCESS"
+    },
+    {
+     "service": "kms",
+     "status": "SUCCESS"
+    },
+    {
+     "service": "sqs",
+     "status": "SUCCESS"
+    },
+    {
+     "service": "efs",
+     "status": "SUCCESS"
+    },
+    {
+     "service": "sns",
+     "status": "SUCCESS"
+    },
+    {
+     "service": "eventbridge",
+     "status": "SUCCESS"
+    },
+    {
+     "service": "stack_sets",
+     "status": "SUCCESS"
+    },
+    {
+     "service": "rds_snapshots",
+     "status": "SUCCESS"
+    },
+    {
+     "service": "tgw_routing",
+     "status": "SUCCESS"
+    },
+    {
+     "service": "apigateway_authorizers",
+     "status": "SUCCESS"
+    },
+    {
+     "service": "apigateway_vpc_links",
+     "status": "SUCCESS"
+    },
+    {
+     "service": "apigateway_domains",
+     "status": "SUCCESS"
+    },
+    {
+     "service": "elasticache",
+     "status": "SUCCESS"
+    },
+    {
+     "service": "wafv2",
+     "status": "SUCCESS"
+    },
+    {
+     "service": "log_destinations",
+     "status": "SUCCESS"
+    },
+    {
+     "service": "lambda_aliases",
+     "status": "SUCCESS"
+    },
+    {
+     "service": "eventbridge_api_destinations",
+     "status": "SUCCESS"
+    },
+    {
+     "service": "network_manager",
+     "status": "SUCCESS"
+    },
+    {
+     "service": "cloudmap",
+     "status": "SUCCESS"
+    },
+    {
+     "service": "elasticbeanstalk",
+     "status": "SUCCESS"
+    },
+    {
+     "service": "athena",
+     "status": "SUCCESS"
+    },
+    {
+     "service": "datasync",
+     "status": "SUCCESS"
+    },
+    {
+     "service": "memorydb",
+     "status": "SUCCESS"
+    },
+    {
+     "service": "backup_vaults",
+     "status": "SUCCESS"
+    },
+    {
+     "service": "cloudfront",
+     "status": "SUCCESS"
+    },
+    {
+     "service": "vpn",
+     "status": "SUCCESS"
+    },
+    {
+     "service": "ecr",
+     "status": "SUCCESS"
+    },
+    {
+     "service": "vpc_lattice",
+     "status": "SUCCESS"
+    },
+    {
+     "service": "lambda",
+     "status": "SUCCESS"
+    },
+    {
+     "service": "batch",
+     "status": "SUCCESS"
+    },
+    {
+     "service": "lakeformation",
+     "status": "SUCCESS"
+    },
+    {
+     "service": "elb_rules",
+     "status": "SUCCESS"
+    },
+    {
+     "service": "glue",
+     "status": "SUCCESS"
+    },
+    {
+     "service": "elbv2",
+     "status": "SUCCESS"
+    },
+    {
+     "service": "identity_center",
+     "status": "SUCCESS"
+    },
+    {
+     "service": "access_analyzer",
+     "status": "FAILED"
+    },
+    {
+     "service": "direct_connect_gateways",
+     "status": "FAILED"
+    },
+    {
+     "service": "s3_multi_region_access_points",
+     "status": "FAILED"
+    },
+    {
+     "service": "log_subscriptions",
+     "status": "SUCCESS"
+    },
+    {
+     "service": "ssm_associations",
+     "status": "FAILED"
+    },
+    {
+     "service": "oam",
+     "status": "FAILED"
+    },
+    {
+     "service": "dynamodb",
+     "status": "SUCCESS"
+    },
+    {
+     "service": "ecs_capacity_providers",
+     "status": "FAILED"
+    },
+    {
+     "service": "ebs_snapshots",
+     "status": "SUCCESS"
+    },
+    {
+     "service": "ssm_managed_instances",
+     "status": "FAILED"
+    },
+    {
+     "service": "s3",
+     "status": "SUCCESS"
+    },
+    {
+     "service": "ram_shares",
+     "status": "SUCCESS"
+    },
+    {
+     "service": "bedrock",
+     "status": "SUCCESS"
+    },
+    {
+     "service": "direct_connect",
+     "status": "SUCCESS"
+    },
+    {
+     "service": "service_catalog",
+     "status": "SUCCESS"
+    },
+    {
+     "service": "ecr_public",
+     "status": "FAILED"
+    },
+    {
+     "service": "s3_access_points",
+     "status": "FAILED"
+    },
+    {
+     "service": "opensearch_serverless",
+     "status": "SUCCESS"
+    },
+    {
+     "service": "dax",
+     "status": "SUCCESS"
+    },
+    {
+     "service": "apprunner",
+     "status": "FAILED"
+    },
+    {
+     "service": "rolesanywhere",
+     "status": "FAILED"
+    },
+    {
+     "service": "detective",
+     "status": "FAILED"
+    },
+    {
+     "service": "redshift_serverless",
+     "status": "FAILED"
+    },
+    {
+     "service": "global_accelerator",
+     "status": "FAILED"
+    },
+    {
+     "service": "codeconnections",
+     "status": "FAILED"
+    },
+    {
+     "service": "route53_resolver",
+     "status": "SUCCESS"
+    },
+    {
+     "service": "aws_full",
+     "status": "PARTIAL"
+    }
+   ]
+  }
+ ]
+}

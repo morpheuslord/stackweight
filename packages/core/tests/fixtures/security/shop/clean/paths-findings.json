@@ -1,0 +1,11 @@
+{
+ "schema_version": "1.0",
+ "counts": {
+  "CRITICAL": 0,
+  "HIGH": 0,
+  "MEDIUM": 0,
+  "LOW": 0,
+  "INFO": 0
+ },
+ "findings": []
+}
