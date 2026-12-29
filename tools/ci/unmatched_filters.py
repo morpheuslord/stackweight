@@ -4,7 +4,7 @@ A provider renames its services and meters without notice, and a filter that fin
 leaves a cost unknown. This compares every filter of one provider's cost models with a price
 list and prints each filter that no row matches, with the closest names that the list has. A
 filter that nobody has compared with real rows yet (it has no ``filters_checked``) is printed
-with the names it did find. No amount is printed.
+with the names and units it did find. No amount is printed.
 
 A part of a filter that comes from the code (``${attrs.sku}``) stands for any text here.
 
@@ -34,6 +34,9 @@ NAMES = {
 }
 """The attributes that name a price, by provider."""
 
+UNIT = "unit of the row"
+"""The attribute that keeps a row's unit here; no price list has one of this name."""
+
 Rows = list[dict[str, str]]
 
 _TEMPLATE = re.compile(r"\$\{[^{}]*\}")
@@ -56,8 +59,9 @@ def matching(rows: Rows, selector: PriceSelector) -> Rows:
 
 
 def names(rows: Rows, provider: str) -> list[str]:
-    """Return the different names of ``rows``, sorted."""
-    return sorted({" | ".join(row.get(k, "") for k in NAMES[provider]) for row in rows})
+    """Return the different names of ``rows`` with their units, sorted."""
+    keys = (*NAMES[provider], UNIT)
+    return sorted({" | ".join(row.get(k, "") for k in keys) for row in rows})
 
 
 def report(provider: str, prices: Path) -> tuple[list[str], int]:
@@ -74,7 +78,7 @@ def report(provider: str, prices: Path) -> tuple[list[str], int]:
     _, rows = read_snapshot(prices)
     for row in rows:
         if row.service in services:
-            by_service[row.service].append(dict(row.attributes))
+            by_service[row.service].append({**row.attributes, UNIT: row.unit})
     lines: list[str] = []
     missing = 0
     for name, selector, checked in selectors:
