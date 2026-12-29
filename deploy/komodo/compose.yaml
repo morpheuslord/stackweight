@@ -191,6 +191,7 @@ services:
     image: ghcr.io/morpheuslord/stackweight-scanner:${STACKWEIGHT_VERSION:-1.0.2}
     profiles: [security-scan]
     restart: unless-stopped
+    read_only: true
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     # What cloudg reads stays in memory and is gone when the scan is over.
@@ -214,6 +215,7 @@ services:
       GOOGLE_CLOUD_PROJECT: ${SCANNER_GOOGLE_PROJECT:-}
     volumes:
       - ${SCANNER_SIGN_IN_DIR:-./data/sign-in}:/sign-in:ro
+      - scanner-cache:/cache
     mem_limit: ${SCANNER_MEM_LIMIT:-4g}
     # A network with nothing on it but the server, and the way out to the cloud.
     networks: [scanner]
@@ -284,6 +286,10 @@ networks:
   default:
   # The server and, with the profile security-scan, the cloud scanner.
   scanner:
+
+volumes:
+  # The lists of known holes that Trivy downloads. They can be deleted at any time.
+  scanner-cache:
 
 configs:
   caddyfile:

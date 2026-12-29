@@ -57,7 +57,9 @@ function withAccepted(map: SecurityMap): SecurityMap {
   const said = settingsOf("prj_7f3a").accepted ?? [];
   const accepted = map.problems.flatMap((problem) => {
     const one = said.find((a) => a.key === problem.key && a.title === problem.title);
-    return one ? [{ problem, reason: one.reason, until: one.until ?? null }] : [];
+    return one
+      ? [{ problem, reason: one.reason, until: one.until ?? null, with_code: one.with_code }]
+      : [];
   });
   const problems = map.problems.filter((p) => !accepted.some((a) => a.problem === p));
   const counted: Record<string, number> = {};

@@ -270,6 +270,11 @@ def security_cmd(
             held = accept(found, accept_, reason or "", until.date() if until else None, held)
             write_accepted(listed, held)
             found = security_map(graph, live, held)
+        if remote is not None:
+            sent = live.model_copy(update={"accepted": held})
+            with answering():
+                shared = remote.set_live_cloud(sent, env or _environment(stack))
+            found = security_map(graph, sent, shared)
         if save is not None:
             save.write_text(live.model_dump_json(indent=2) + "\n", encoding="utf-8")
     except (StackweightError, InputFailure, OSError) as exc:
@@ -283,8 +288,6 @@ def security_cmd(
     )
     write_output(text, out, summary_line(found))
     if remote is not None:
-        with answering():
-            remote.set_live_cloud(live, env or _environment(stack))
         typer.echo(f"Sent to {remote.config.base_url}.", err=True)
     if fail_on is not FailOn.NEVER and _worst(found, fail_on):
         raise typer.Exit(code=EXIT_ERROR)

@@ -2946,6 +2946,7 @@ export interface components {
          *         action: What there was to do about it then.
          *         reason: Why it may stay.
          *         until: The last day on which it may; ``None`` for as long as nothing changes.
+         *         with_code: Whether it is in the file next to the code, where it is taken back too.
          */
         Accepted: {
             /** Key */
@@ -2957,6 +2958,11 @@ export interface components {
             reason: string;
             /** Until */
             until?: string | null;
+            /**
+             * With Code
+             * @default false
+             */
+            with_code: boolean;
         };
         /**
          * AcceptedProblem
@@ -2968,6 +2974,11 @@ export interface components {
             reason: string;
             /** Until */
             until?: string | null;
+            /**
+             * With Code
+             * @default false
+             */
+            with_code: boolean;
         };
         /**
          * AccessMap
@@ -4346,6 +4357,23 @@ export interface components {
             adds_ms: number | null;
             /** Usd */
             usd: string | null;
+        };
+        /**
+         * CloudReadingKept
+         * @description What was sent, with what the terminal has to know of the project.
+         */
+        CloudReadingKept: {
+            /**
+             * Read At
+             * Format: date-time
+             */
+            read_at: string;
+            /** Scan Id */
+            scan_id: string | null;
+            /** Environment */
+            environment: string;
+            /** Accepted */
+            accepted: components["schemas"]["Accepted"][];
         };
         /**
          * CloudReadingOut
@@ -7105,6 +7133,31 @@ export interface components {
              * @default []
              */
             failed: string[];
+        };
+        /**
+         * LiveAlert
+         * @description What a rule of GVA's own says about the logs, for everybody it is about together.
+         *
+         *     Attributes:
+         *         code: The rule.
+         *         severity: How bad GVA takes it to be.
+         *         title: What happened, in the words of the rule.
+         *         times: How many different people, machines or sources it is about.
+         *         by: The users and roles among them, by name. Addresses are not kept.
+         */
+        LiveAlert: {
+            /** Code */
+            code: string;
+            severity: components["schemas"]["RiskSeverity"];
+            /** Title */
+            title: string;
+            /** Times */
+            times: number;
+            /**
+             * By
+             * @default []
+             */
+            by: string[];
         };
         /**
          * LoadChangeOut
@@ -10396,6 +10449,11 @@ export interface components {
              * @default []
              */
             not_in_code: components["schemas"]["NotInCode"][];
+            /**
+             * Alerts
+             * @default []
+             */
+            alerts: components["schemas"]["LiveAlert"][];
             /**
              * Gaps
              * @default []
@@ -19174,7 +19232,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["CloudReadingOut"];
+                    "application/json": components["schemas"]["CloudReadingKept"];
                 };
             };
             /** @description Not signed in, or the credentials are not valid */

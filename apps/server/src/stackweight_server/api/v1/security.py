@@ -10,6 +10,7 @@ from fastapi import APIRouter, Query, Request, Response
 from pydantic import BaseModel, Field, StringConstraints
 
 from stackweight.security import SecurityMap
+from stackweight.security.model import Accepted
 from stackweight_server.api.v1.deps import Context
 from stackweight_server.api.v1.schemas import StrictModel
 from stackweight_server.db.models import CloudReading, CloudScan
@@ -102,6 +103,13 @@ class CloudReadingOut(BaseModel):
         )
 
 
+class CloudReadingKept(CloudReadingOut):
+    """What was sent, with what the terminal has to know of the project."""
+
+    accepted: list[Accepted]
+    """The problems that people leave as they are in the web app."""
+
+
 class SecurityStateOut(BaseModel):
     """Where a project's security map stands."""
 
@@ -179,17 +187,17 @@ async def cancel(project_id: uuid.UUID, cloud_scan_id: uuid.UUID, ctx: Context) 
 )
 async def store(
     project_id: uuid.UUID, request: Request, ctx: Context, environment: Environment = None
-) -> CloudReadingOut:
+) -> CloudReadingKept:
     """Keep a reading made with ``stackweight security``, in place of the one before.
 
     Each environment keeps one of its own.
 
     For agent keys with the ``scan.submit`` scope.
     """
-    reading = await SecurityService(ctx).store(
+    reading, accepted = await SecurityService(ctx).store(
         project_id, request.stream(), request.headers.get("content-length"), environment
     )
-    return CloudReadingOut.of(reading)
+    return CloudReadingKept(**CloudReadingOut.of(reading).model_dump(), accepted=accepted)
 
 
 @router.delete(

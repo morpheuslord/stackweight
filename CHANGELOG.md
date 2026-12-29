@@ -70,7 +70,16 @@ it is, and says in one line what is wrong with a file. An upgrade from 1.0.2 nee
   groups behind a load balancer and the DNS address of a GKE cluster. AWS WAF is shown on the way in. What two scanners say
   about one resource counts once when it is plainly the same thing.
 - A problem of the security map can be left as it is, with a reason and an end date: `stackweight security --accept` in the
-  terminal, **Leave it as it is** in the web app. It is a problem again when it changes, gets worse, or its day is over.
+  terminal, **Leave it as it is** in the web app. It is a problem again when it changes, gets worse, or its day is over. With
+  `--push` both are one list.
+- The security map keeps one reading for each environment. `stackweight security --push --env prod` and a scanner with
+  `SCANNER_ENVIRONMENT=prod` fill it, and a scan of the code gets the map of the environment it was read for. The general
+  reading stands in for the others.
+- A problem of the security map says what the open resource costs and carries in the estimate, and names Twingate, Tailscale or a
+  tunnel when one leads there already. With logs, a door that somebody on the internet has used is more pressing, and what GVA's
+  own rules say about the logs is listed apart.
+- The scanner's container has a read-only file system, and a release stops at a critical hole with a fix in its image unless it is
+  listed with a reason.
 - Usage figures that nobody gave are worked out from the stack and its load, so an estimate leaves far less without a price:
   what AWS Config, GuardDuty, Security Hub, Inspector and Macie look at, the logs and files that resources write to their
   log group, bucket and key, and a stated light use for the rest. The total says how much rests on them, between which

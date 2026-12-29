@@ -61,6 +61,10 @@ class Evidence:
         ports = functools.reduce(operator.or_, (Ports.read(v.port) for v in rows), NO_PORT)
         return ports, max((v.last for v in rows), default=None)
 
+    def came_in(self, resource: str, ports: Ports) -> bool:
+        """Whether somebody outside got in on one of these ports in the days that count."""
+        return any(Ports.read(v.port) & ports for v in self.visits.get(resource, ()))
+
     def said(self, resource: str, name: str, ports: str | None) -> str | None:
         """Say who got in on some ports of a resource; ``None`` when no log looked at it."""
         if self.logs is None:

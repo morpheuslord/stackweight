@@ -10042,7 +10042,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/CloudReadingOut"
+                  "$ref": "#/components/schemas/CloudReadingKept"
                 }
               }
             }
@@ -13405,6 +13405,11 @@
               }
             ],
             "title": "Until"
+          },
+          "with_code": {
+            "type": "boolean",
+            "title": "With Code",
+            "default": false
           }
         },
         "additionalProperties": false,
@@ -13416,7 +13421,7 @@
           "reason"
         ],
         "title": "Accepted",
-        "description": "A problem that somebody looked at and leaves as it is.\n\nIt holds for the problem as it was then: with other words, which is what another port or another\nresource makes of it, or when it is more pressing now, it is a problem again.\n\nAttributes:\n    key: The problem's key.\n    title: Its title then.\n    action: What there was to do about it then.\n    reason: Why it may stay.\n    until: The last day on which it may; ``None`` for as long as nothing changes."
+        "description": "A problem that somebody looked at and leaves as it is.\n\nIt holds for the problem as it was then: with other words, which is what another port or another\nresource makes of it, or when it is more pressing now, it is a problem again.\n\nAttributes:\n    key: The problem's key.\n    title: Its title then.\n    action: What there was to do about it then.\n    reason: Why it may stay.\n    until: The last day on which it may; ``None`` for as long as nothing changes.\n    with_code: Whether it is in the file next to the code, where it is taken back too."
       },
       "AcceptedProblem": {
         "properties": {
@@ -13438,6 +13443,11 @@
               }
             ],
             "title": "Until"
+          },
+          "with_code": {
+            "type": "boolean",
+            "title": "With Code",
+            "default": false
           }
         },
         "additionalProperties": false,
@@ -16918,6 +16928,47 @@
         ],
         "title": "CloudCrossing",
         "description": "Data that goes from one cloud to another."
+      },
+      "CloudReadingKept": {
+        "properties": {
+          "read_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Read At"
+          },
+          "scan_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scan Id"
+          },
+          "environment": {
+            "type": "string",
+            "title": "Environment"
+          },
+          "accepted": {
+            "items": {
+              "$ref": "#/components/schemas/Accepted"
+            },
+            "type": "array",
+            "title": "Accepted"
+          }
+        },
+        "type": "object",
+        "required": [
+          "read_at",
+          "scan_id",
+          "environment",
+          "accepted"
+        ],
+        "title": "CloudReadingKept",
+        "description": "What was sent, with what the terminal has to know of the project."
       },
       "CloudReadingOut": {
         "properties": {
@@ -22797,6 +22848,46 @@
         ],
         "title": "LiveAccount",
         "description": "An account, a subscription or a project that was read.\n\nAttributes:\n    provider: ``aws``, ``azure`` or ``gcp``.\n    id: Its number or name; ``None`` when cloudg does not say.\n    regions: The regions that were read; empty when all of them were, or nobody says.\n    steps: The steps of the reading that worked, by their name in cloudg. ``None`` when the\n        file does not say, so nothing can be called missing.\n    failed: The steps that did not work, or only in part."
+      },
+      "LiveAlert": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "maxLength": 512,
+            "title": "Code"
+          },
+          "severity": {
+            "$ref": "#/components/schemas/RiskSeverity"
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 512,
+            "title": "Title"
+          },
+          "times": {
+            "type": "integer",
+            "title": "Times"
+          },
+          "by": {
+            "items": {
+              "type": "string",
+              "maxLength": 512
+            },
+            "type": "array",
+            "title": "By",
+            "default": []
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "code",
+          "severity",
+          "title",
+          "times"
+        ],
+        "title": "LiveAlert",
+        "description": "What a rule of GVA's own says about the logs, for everybody it is about together.\n\nAttributes:\n    code: The rule.\n    severity: How bad GVA takes it to be.\n    title: What happened, in the words of the rule.\n    times: How many different people, machines or sources it is about.\n    by: The users and roles among them, by name. Addresses are not kept."
       },
       "LoadChangeOut": {
         "properties": {
@@ -30023,6 +30114,14 @@
             },
             "type": "array",
             "title": "Not In Code",
+            "default": []
+          },
+          "alerts": {
+            "items": {
+              "$ref": "#/components/schemas/LiveAlert"
+            },
+            "type": "array",
+            "title": "Alerts",
             "default": []
           },
           "gaps": {

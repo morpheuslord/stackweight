@@ -95,6 +95,23 @@ export function SecurityFindings({
           <p className="px-[18px] py-3.5 text-ink-2">Nothing in this code.</p>
         )}
       </Sheet>
+      {map.alerts.length ? (
+        <Sheet
+          id="alerts-heading"
+          title="What GVA says about the logs"
+          about="From its own rules. Nothing here checked them, and they are not counted."
+        >
+          <ul className="px-[18px] py-1.5">
+            {map.alerts.map((a) => (
+              <Line
+                key={a.code}
+                name={a.by.slice(0, 3).join(", ")}
+                note={`${a.title}, ${a.severity}${a.times > 1 ? `, ${a.times} times` : ""}.`}
+              />
+            ))}
+          </ul>
+        </Sheet>
+      ) : null}
       {unknown.length || unsure.length || map.gaps.length ? (
         <Sheet
           id="unknown-heading"

@@ -420,8 +420,8 @@ jobs:
           load: true
           push: false
           tags: stackweight-${{ matrix.image }}:scan
-      # The scanner image is cloudg's with three more scanners in it. What is found in those is
-      # theirs to fix, so it is printed and does not stop a release.
+      # The scanner image is cloudg's with three more scanners in it. A critical hole with a fix
+      # stops the release there too, unless docker/scanner-holes.toml has it with a reason.
       - name: Trivy scan (fails on HIGH or CRITICAL findings that have a fix)
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
@@ -433,6 +433,20 @@ jobs:
           format: sarif
           output: trivy-${{ matrix.image }}-${{ matrix.arch }}.sarif
           limit-severities-for-sarif: true
+      - name: Look for known holes in the scanner image
+        if: ${{ matrix.image == 'scanner' }}
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: image
+          image-ref: stackweight-scanner:scan
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: "0"
+          format: json
+          output: scanner-holes.json
+      - name: Stop at a critical one that is not on the list
+        if: ${{ matrix.image == 'scanner' }}
+        run: python3 tools/ci/scanner_holes.py scanner-holes.json docker/scanner-holes.toml
       - name: List the Trivy findings
         if: ${{ failure() || (success() && matrix.image == 'scanner') }}
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0

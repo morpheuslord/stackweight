@@ -27,6 +27,7 @@ from stackweight.security.model import (
     SEVERITIES,
     Accepted,
     LiveAccount,
+    LiveAlert,
     LiveCloud,
     LiveFinding,
     LiveResource,
@@ -40,6 +41,7 @@ from stackweight.security.model import (
     SecurityMap,
 )
 from stackweight.security.ports import NO_PORT, Ports
+from stackweight.security.worth import Worth
 
 __all__ = ["security_map"]
 
@@ -68,6 +70,7 @@ def security_map(
     live: LiveCloud,
     accepted: Sequence[Accepted] = (),
     today: date | None = None,
+    worth: Mapping[str, Worth] | None = None,
 ) -> SecurityMap:
     """Return the running cloud over the resources of ``graph``.
 
@@ -76,10 +79,12 @@ def security_map(
         live: The running cloud.
         accepted: The problems that somebody leaves as they are.
         today: The day for which they hold; the current one unless given.
+        worth: What the estimate says that each resource costs and carries, by its address.
     """
     reader = GraphReader(graph)
     matches = match(reader, live)
-    reach = {r.address: r for r in access_map(graph)[0].reach}
+    access = access_map(graph)[0]
+    reach = {r.address: r for r in access.reach}
     sides = Sides(reader, live, matches, reach)
     internet = _Internet(sides)
     claims = Claims(live, internet.doors, internet.fronts)
@@ -106,8 +111,10 @@ def security_map(
     ]
     findings = _findings(live, matches, claims)
     held, left = grouped.without_accepted(
-        grouped.problems(sides, running, beside, found, findings, ways),
-        accepted,
+        grouped.problems(
+            sides, running, beside, found, findings, ways, worth or {}, access.private
+        ),
+        _together(accepted, live.accepted),
         today or datetime.now(UTC).date(),
     )
     return SecurityMap(
@@ -133,8 +140,24 @@ def security_map(
         paths=ways,
         paths_read=live.paths_read,
         not_in_code=beside,
+        alerts=_alerts(live),
         gaps=[*_gaps(graph, live), *_older(sides), *_ignored(sides), *_logs(live)],
     )
+
+
+def _alerts(live: LiveCloud) -> list[LiveAlert]:
+    """Return what GVA's rules say about the logs, the worst first."""
+    rows = live.logs.alerts if live.logs is not None else []
+    return sorted(rows, key=lambda a: (SEVERITIES.index(a.severity), a.title))
+
+
+def _together(own: Sequence[Accepted], sent: Sequence[Accepted]) -> list[Accepted]:
+    """Return the one list of what may stay: the project's, and the file next to the code.
+
+    Where both have a problem, the file counts, because it is reviewed with the code.
+    """
+    in_code = {a.key: a.model_copy(update={"with_code": True}) for a in sent}
+    return [*(a for a in own if a.key not in in_code), *in_code.values()]
 
 
 # -- each resource of the code -------------------------------------------------------------------

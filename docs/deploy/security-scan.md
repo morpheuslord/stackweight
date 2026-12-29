@@ -165,6 +165,13 @@ Over the API, add the name to the address: `.../security/scans?environment=prod`
   content of buckets or databases.
 - Between containers of the stack, the scanner talks plain HTTP to the server. To a server anywhere else it insists on HTTPS.
 
+The container can write to two places only: its memory, which is empty again when a scan is over, and the volume `scanner-cache`,
+where Trivy keeps its lists of known holes. You can delete that volume at any time.
+
+A release of Stackweight stops when Trivy finds a critical hole with a fix in this image. One that can wait is listed with a
+reason and a last day in
+[`docker/scanner-holes.toml`](https://github.com/morpheuslord/stackweight/blob/main/docker/scanner-holes.toml).
+
 ## When something does not work
 
 The page shows the reason of a failed scan. The log of the container says the same: `docker compose logs security-scanner`.

@@ -1,0 +1,11 @@
+# Known holes in the scanner image that may be released, and why.
+#
+# The image is cloudg's, with Prowler, Checkov, Trivy and GVA in it. A release stops at a hole that
+# Trivy calls critical and that has a fix, unless it is listed here with a reason and a last day:
+#
+#   [[holes]]
+#   id = "CVE-2026-0001"
+#   reason = "Only Checkov has it, and it reads no file that a stranger wrote."
+#   until = 2027-02-01
+#
+# After its last day, or once nothing in the image has it any more, the entry has to go.

@@ -226,6 +226,7 @@ services:
       dockerfile: docker/scanner.Dockerfile
     profiles: [security-scan]
     restart: unless-stopped
+    read_only: true
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     # What cloudg reads stays in memory and is gone when the scan is over.
@@ -249,6 +250,7 @@ services:
       GOOGLE_CLOUD_PROJECT: ${SCANNER_GOOGLE_PROJECT:-}
     volumes:
       - ${SCANNER_SIGN_IN_DIR:-./sign-in}:/sign-in:ro
+      - scanner-cache:/cache
     mem_limit: ${SCANNER_MEM_LIMIT:-4g}
     # A network with nothing on it but the server, and the way out to the cloud.
     networks: [scanner]
@@ -327,6 +329,7 @@ volumes:
   postgres-data:
   redis-data:
   uploads:
+  scanner-cache:
   caddy-data:
   caddy-config:
   # ollama-data:

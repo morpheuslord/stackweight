@@ -86,6 +86,10 @@ their own, so they still get in. Where the open rule is the only one that lets a
 the fix starts with a rule for that service. It knows the services whose settings name the resource, the load balancers that
 send to it, and those that the code lets in. A person who signs in from an office is not in the code, and so not in this list.
 
+Two more lines help you decide. In the web app, an open resource says what it costs a month and how many requests a second it
+carries in the estimate, so that closing it is no surprise. And when Twingate, Tailscale or a Cloudflare tunnel in your code
+leads to it already, the fix names that [private way in](private-access.md), because the open port may not be needed then.
+
 With a Terraform state, each problem also says where it comes from:
 
 | Code and state | State and cloud | What it means |
@@ -187,10 +191,17 @@ How logs count:
 - **A connection that was let in proves that the way was open then.** When it was in the last day, it settles an answer that was
   not known. On something that is closed now, it is shown as a contradiction, with the time.
 - **Nobody seen proves nothing.** A way that nobody used stays open on the map, and the map says from when to when the logs go.
+- **A door that somebody used is more pressing.** When somebody on the internet got in on a port that was opened besides the code,
+  or on one for administrators and databases, "fix soon" becomes "fix now" and "look at it" becomes "fix soon". It never goes
+  the other way: a door that nobody used is as open as before.
 - **What was refused is no change.** A call that AWS turned down is left out, and so is one that only reads.
 
+GVA has rules of its own, for example for guessed passwords or a firewall that was opened to everybody. What they say is listed
+apart, as GVA's word: nothing here checked it, and it counts no problem. When such an alert is about the person who made a
+change, the problem says so. For this GVA reads the logs a second time.
+
 **What is kept:** how many connections, from how many addresses, on which port, the first and the last time, and the name of
-whoever changed something. No address of a visitor, no request and no line of a log is kept or written to a disk, and nothing
+whoever changed something or is named in an alert. No address of a visitor, no request and no line of a log is kept or written to a disk, and nothing
 goes to an AI provider: GVA's AI is not used here, and it is started without any key but the ones for AWS. What logs said counts
 for 30 days.
 
@@ -208,6 +219,10 @@ take one back, delete its lines.
 
 In the web app, a maintainer finds **Leave it as it is** under each problem, and **Show it again** in the list of those that were
 left.
+
+`--push` makes them one list. It sends the file along, and a problem on either list is no longer counted in both places, also with
+`--fail-on`. What is in the file is taken back in the file. A key that may push can so leave a problem as it is; who has one is
+up to you.
 
 It holds for the problem as it was. When another port opens, another resource is part of it or it presses more than before, it is a
 problem again, and so it is after the day given with `--until`.
@@ -266,8 +281,12 @@ Either way, the web app then shows the map on the project's **Security** tab, an
 - A Cloud SQL server with a public address also answers its own proxy on port 3307, whatever its list says. That port is not shown.
 - A finding that two scanners report in different words counts once only for topics that are easy to tell, such as logging,
   versioning, MFA or encryption, and when each scanner has one finding about it. In doubt it counts twice.
-- What you accept in the terminal and what you leave as it is in the web app are two lists: the file belongs to the terminal, the
-  project's list to the server.
+- How deep and how often the server reads, which regions, and which problems stay as they are is set for the whole project, not for
+  each environment. The Security tab shows the environment of the newest scan of the code; the map of another one is in the
+  diagram of a scan that was read for it.
+- What an open door costs and carries is shown on the server only, where the estimate is, and it is what the estimate says, not
+  what was measured.
+- GVA's alerts are not matched with a resource, only with the person who made a change.
 - On a way from one resource to the next, what a security group lets out is not looked at, and neither is whether two networks are
   joined: a way between two networks stays "not settled". On Azure and Google Cloud only the way in is checked.
 - From logs, only those three kinds on AWS count, and only as files: flow logs that are kept in CloudWatch alone can't be read. A

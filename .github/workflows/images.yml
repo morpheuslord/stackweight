@@ -136,3 +136,16 @@ jobs:
           push: false
       - name: Start it and look inside
         run: tools/ci/scanner-smoke.sh stackweight-scanner:smoke
+      - name: Look for known holes in it
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: image
+          image-ref: stackweight-scanner:smoke
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: "0"
+          format: json
+          output: scanner-holes.json
+      # A hole that was found since says nothing about a pull request, so only a release stops at it.
+      - name: Say which ones would stop a release
+        run: python3 tools/ci/scanner_holes.py scanner-holes.json docker/scanner-holes.toml --only-say

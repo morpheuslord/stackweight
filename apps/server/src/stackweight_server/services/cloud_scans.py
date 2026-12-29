@@ -354,12 +354,16 @@ async def keep(
     environment: str = "",
 ) -> CloudReading:
     """Put a reading in place of the one before of its environment. The caller commits."""
-    packed = await asyncio.to_thread(live.packed)
     found = await db.scalar(
         select(CloudReading)
         .where(CloudReading.project_id == project_id, CloudReading.environment == environment)
         .with_for_update()
     )
+    if scan_id is not None and found is not None:
+        # A scanner has no code, so the list that was sent with the code stays.
+        before = await asyncio.to_thread(LiveCloud.unpacked, found.document)
+        live = live.model_copy(update={"accepted": before.accepted})
+    packed = await asyncio.to_thread(live.packed)
     if found is None:
         found = CloudReading(project_id=project_id, environment=environment)
         db.add(found)

@@ -20,12 +20,14 @@ from sqlalchemy import select, update
 from stackweight.cli.agent_config import AgentConfig
 from stackweight.cli.scanner_cmd import Scanner as RealScanner
 from stackweight.cli.scanner_cmd import ScannerClient
+from stackweight.graph.build import build_graph
 from stackweight.models.parsed_stack import ParsedStack
 from stackweight.parsers.base import ParseOptions
 from stackweight.parsers.registry import parse_stack
-from stackweight.security import LiveCloud, read_cloudg
-from stackweight.security.model import LiveLogs
+from stackweight.security import LiveCloud, read_cloudg, security_map
+from stackweight.security.model import Accepted, LiveLogs
 from stackweight_server.db.models import AgentKey, CloudReading, CloudScan, Project
+from stackweight_server.jobs.runtime import builtin_catalog
 from stackweight_server.rbac.permissions import AgentKeyScope
 from stackweight_server.services import cloud_scans
 
@@ -191,6 +193,33 @@ async def test_a_problem_that_a_maintainer_leaves_is_not_counted(repo: Repo) -> 
         "PATCH", f"/api/v1/projects/{repo.project.id}", wrong, repo.world.maintainer
     )
     assert refused.status_code == 422
+
+
+async def test_the_file_of_the_code_and_the_project_are_one_list(
+    repo: Repo, scanner: Scanner
+) -> None:
+    await repo.commit(parse_stack(SHOP, ParseOptions()), run=False)
+    await switch_on(repo)
+    live = LiveCloud.model_validate_json(READING)
+    graph = build_graph(parse_stack(SHOP, ParseOptions()), builtin_catalog())
+    first, other = [p for p in security_map(graph, live).problems if p.action == "look"][:2]
+    said = {"key": other.key, "title": other.title, "action": "look", "reason": "In the app"}
+    await switch_on(repo, accepted=[said])
+    file = Accepted(key=first.key, title=first.title, action="look", reason="In the file")
+    sent = live.model_copy(update={"accepted": [file]})
+    async with repo.agent() as http:
+        kept = await http.put(repo.url("live-cloud"), content=sent.packed())
+    assert [a["key"] for a in kept.json()["accepted"]] == [other.key]
+    path = f"/api/v1/scans/{(await repo.get('scans'))[0]['id']}/security"
+    both = {(first.key, True), (other.key, False)}
+    rows = (await repo.get(path))["accepted"]
+    assert {(a["problem"]["key"], a["with_code"]) for a in rows} == both
+    await start(repo)  # a scanner has no code, so it can't send the file again
+    taken = await scanner.claim()
+    assert taken is not None
+    await scanner.result(taken)
+    rows = (await repo.get(path))["accepted"]
+    assert {(a["problem"]["key"], a["with_code"]) for a in rows} == both
 
 
 async def test_what_logs_said_is_deleted_after_a_month(repo: Repo) -> None:

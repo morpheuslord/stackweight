@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shutil
 import subprocess  # nosec B404  # runs GVA's own Python, without a shell
 import tempfile
@@ -23,12 +24,14 @@ from pydantic import ValidationError
 from stackweight.errors import StackweightError
 from stackweight.hiding.values import hide_message
 from stackweight.security.model import (
+    LiveAlert,
     LiveChange,
     LiveCloud,
     LiveLogs,
     LiveResource,
     LiveRule,
     LiveVisits,
+    RiskSeverity,
 )
 
 __all__ = ["GVA_INSTALL", "LogsError", "count_logs", "with_logs"]
@@ -39,6 +42,9 @@ GVA_INSTALL: Final = (
 _PROGRAM: Final = Path(__file__).with_name("gva_counts.py")
 _KEEPS: Final = ("PATH", "HOME", "LANG", "TZ", "SYSTEMROOT", "SSL_CERT_FILE", "REQUESTS_CA_BUNDLE")
 _LONGEST_RUN: Final = 3600.0
+_PERSON: Final = re.compile(r"arn:aws[\w-]*:(?:iam|sts)::\d*:(?P<name>.+)")
+_ROLE: Final = re.compile(r"assumed-role/(?P<role>[^/]+)/(?P<session>.+)")
+_MOST_NAMES: Final = 20
 
 _NAMES: Final[Mapping[str, str]] = {
     "groupId": ":security-group/{}",
@@ -75,20 +81,38 @@ def count_logs(
     Raises:
         LogsError: GVA is not installed, it failed, or it was ended.
     """
-    line = [str(_python()), "-I", str(_PROGRAM), where, str(days), json.dumps(dict(options))]
+    if "://" not in where:
+        where = str(Path(where).resolve())
+    python = str(_python())
+    with tempfile.TemporaryDirectory(prefix="stackweight-gva-") as folder:
+        line = [python, "-I", str(_PROGRAM), where, str(days), json.dumps(dict(options))]
+        out = _asked(line, where, folder, go_on)
+        try:
+            counts = json.loads(out)
+        except ValueError:
+            counts = None
+        if not isinstance(counts, dict):
+            msg = "GVA gave no counts back"
+            raise LogsError(msg)
+        try:
+            counts["alerts"] = _alerts(python, where, days, options, Path(folder), go_on)
+        except LogsError:
+            if not go_on():
+                raise
+            counts["alerts"] = None  # the counts are there all the same
+    return counts
+
+
+def _asked(line: list[str], where: str, folder: str, go_on: Callable[[], bool]) -> bytes:
+    """Run GVA's Python and return what it wrote."""
     # GVA gets how to sign in to AWS and nothing else: no key of an AI provider, for one.
     # An empty setting is left out, because an empty profile is one that does not exist.
     env = {k: v for k, v in os.environ.items() if v and (k in _KEEPS or k.startswith("AWS_"))}
-    if "://" not in where:
-        line[3] = str(Path(where).resolve())
     try:
-        with (
-            tempfile.TemporaryDirectory(prefix="stackweight-gva-") as folder,
-            # The arguments are a list, and none of them is run by a shell.
-            subprocess.Popen(  # noqa: S603  # nosec B603
-                line, stdout=subprocess.PIPE, stderr=subprocess.PIPE, cwd=folder, env=env
-            ) as process,
-        ):
+        # The arguments are a list, and none of them is run by a shell.
+        with subprocess.Popen(  # noqa: S603  # nosec B603
+            line, stdout=subprocess.PIPE, stderr=subprocess.PIPE, cwd=folder, env=env
+        ) as process:
             out, errors = _ended(process, go_on)
     except OSError as exc:
         msg = f"GVA can't be started: {exc}"
@@ -98,14 +122,49 @@ def count_logs(
         why = hide_message(said[-1])[:300] if said else "no reason given"
         msg = f"GVA can't read the logs in {where}: {why}"
         raise LogsError(msg)
-    try:
-        counts = json.loads(out)
-    except ValueError:
-        counts = None
-    if not isinstance(counts, dict):
-        msg = "GVA gave no counts back"
-        raise LogsError(msg)
-    return counts
+    return out
+
+
+def _alerts(
+    python: str,
+    where: str,
+    days: float,
+    options: Mapping[str, str],
+    folder: Path,
+    go_on: Callable[[], bool],
+) -> list[dict[str, Any]]:
+    """Return what GVA's own rules say about the logs, without the addresses they name.
+
+    No model is asked, nothing is stored, and no rule is downloaded.
+    """
+    line = [python, "-I", "-m", "gva", "ingest", where, "--since", f"{max(1, round(days))}d"]
+    line += ["--dry-run", "--no-automap", "--no-prompt", "--llm-mode", "off", "--quiet"]
+    line += ["--progress", "off", "--no-coverage", "-o", "json", "--out-dir", str(folder / "said")]
+    line += ["--state", str(folder / "said.db")]
+    names = {"profile": "--profile", "region": "--region", "role_arn": "--role-arn"}
+    line += [part for k, flag in names.items() if k in options for part in (flag, options[k])]
+    _asked(line, where, str(folder), go_on)
+    rows: dict[str, dict[str, Any]] = {}
+    for file in (folder / "said").glob("*.json"):
+        try:
+            found = json.loads(file.read_text(encoding="utf-8"))["findings"]
+            for one in found:
+                row = rows.setdefault(
+                    str(one["rule_id"]),
+                    {"code": str(one["rule_id"]), "severity": 0, "title": str(one["title"])}
+                    | {"times": 0, "by": []},
+                )
+                row["times"] += 1
+                row["severity"] = max(row["severity"], int(one["severity"]))
+                named = _PERSON.fullmatch(str(one.get("subject")))
+                if named is not None and len(row["by"]) < _MOST_NAMES:
+                    role = _ROLE.fullmatch(named["name"])
+                    said = f"{role['role']} ({role['session']})" if role else named["name"]
+                    row["by"].append(said)
+        except (KeyError, TypeError, ValueError, OSError):
+            msg = "GVA gave something back that is not a list of alerts"
+            raise LogsError(msg) from None
+    return list(rows.values())
 
 
 def _ended(process: subprocess.Popen[bytes], go_on: Callable[[], bool]) -> tuple[bytes, bytes]:
@@ -163,11 +222,24 @@ def with_logs(live: LiveCloud, counts: Mapping[str, Any]) -> LiveCloud:
             watched=_watched(counts["watched"], named),
             visits=sorted(_visits(counts["visits"], named), key=lambda v: (v.resource, v.port)),
             changes=sorted(_changes(counts["changes"], named), key=lambda c: c.at),
+            alerts=[_alert(a) for a in counts.get("alerts") or () if a["severity"] > 0],
         )
     except (KeyError, TypeError, ValueError, ValidationError):
         msg = "GVA gave something back that is not a count of logs"
         raise LogsError(msg) from None
-    return live.model_copy(update={"logs": logs})
+    missed = [] if counts.get("alerts", []) is not None else ["The rules of GVA did not run."]
+    return live.model_copy(update={"logs": logs, "missed": [*live.missed, *missed]})
+
+
+def _alert(row: Mapping[str, Any]) -> LiveAlert:
+    severities: tuple[RiskSeverity, ...] = ("low", "medium", "high", "critical")
+    return LiveAlert(
+        code=row["code"][:512],
+        severity=severities[min(row["severity"], 4) - 1],
+        title=hide_message(row["title"])[:512],
+        times=row["times"],
+        by=sorted({hide_message(b)[:512] for b in row["by"]}),
+    )
 
 
 def _time(seconds: float) -> datetime:

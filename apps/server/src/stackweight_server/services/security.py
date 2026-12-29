@@ -12,6 +12,7 @@ from pydantic import ValidationError
 from sqlalchemy import select
 
 from stackweight.security import LiveCloud, SecurityMap, security_map
+from stackweight.security.model import Accepted
 from stackweight_server.db.models import CloudReading, CloudScan, Project
 from stackweight_server.ingest.bodies import check_declared_length, read_gzip_body
 from stackweight_server.problems import ConflictProblem, NotFoundProblem, UnprocessableProblem
@@ -167,16 +168,21 @@ class SecurityService:
         stream: AsyncIterator[bytes],
         content_length: str | None,
         environment: str | None = None,
-    ) -> CloudReading:
-        """Keep a reading that somebody made on their own machine."""
+    ) -> tuple[CloudReading, list[Accepted]]:
+        """Keep a reading that somebody made on their own machine.
+
+        Returns:
+            The reading, and the problems that people leave as they are in the project.
+        """
         project = await self._project(project_id, Permission.SCAN_SUBMIT)
         self._must_be_on(project)
         live = await self.received(stream, content_length)
         named = cloud_scans.environment_of(environment)
         reading = await cloud_scans.keep(self.ctx.db, project_id, live, environment=named)
         await self._audit("cloud_reading.stored", project, reading.id)
+        accepted = cloud_scans.settings_of(project).accepted
         await self.ctx.commit()
-        return reading
+        return reading, accepted
 
     async def received(self, stream: AsyncIterator[bytes], content_length: str | None) -> LiveCloud:
         """Return the reading in a request's body."""
@@ -215,11 +221,13 @@ class SecurityService:
                 "The running cloud was not read yet.", extra={"code": "no_reading"}
             )
         graph = await evaluation.drawn(scan, None)
+        worth = await evaluation.worth(scan)
         return await asyncio.to_thread(
             lambda: security_map(
                 graph,
                 LiveCloud.unpacked(reading.document),
                 cloud_scans.settings_of(project).accepted,
+                worth=worth,
             )
         )
 

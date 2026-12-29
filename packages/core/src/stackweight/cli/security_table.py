@@ -12,6 +12,7 @@ from stackweight.security.model import (
     AcceptedProblem,
     Action,
     Difference,
+    LiveAlert,
     MapFinding,
     MapPath,
     SecurityMap,
@@ -68,6 +69,7 @@ def render_security(found: SecurityMap, *, everything: bool = False) -> str:
         f"  {summary_line(found)}",
         *_problems(found.problems),
         *_accepted(found.accepted),
+        *_alerts(found.alerts),
         *_open(found),
         *(_lines(found) if everything else ()),
         *_refuted(found),
@@ -102,6 +104,17 @@ def _accepted(rows: Sequence[AcceptedProblem]) -> Iterator[str]:
         until = f", until {row.until.isoformat()}" if row.until else ""
         yield f"  {row.problem.title}"
         yield f"      {row.reason}{until}"
+
+
+def _alerts(rows: Sequence[LiveAlert]) -> Iterator[str]:
+    if not rows:
+        return
+    yield ""
+    yield "GVA's own rules say of the logs, which nothing here checked:"
+    for row in rows:
+        by = f", {', '.join(row.by[:3])}" if row.by else ""
+        times = f" {row.times} times" if row.times > 1 else ""
+        yield f"  {row.severity}: {row.title}{times}{by}"
 
 
 def _lines(found: SecurityMap) -> Iterator[str]:

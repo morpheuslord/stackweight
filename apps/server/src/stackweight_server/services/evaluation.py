@@ -34,6 +34,7 @@ from stackweight.models.resource import Resource
 from stackweight.scenario.apply import apply_scenario
 from stackweight.scenario.model import ScenarioError
 from stackweight.scenario.review import ReviewedUnknown, review
+from stackweight.security.worth import Worth
 from stackweight_server.auth.principal import Principal
 from stackweight_server.db.models import EvaluationRecord, Project, Scan, ScenarioRecord
 from stackweight_server.evaluation.cache import OutputCache
@@ -537,6 +538,21 @@ class EvaluationService:
         found = (await self.ctx.db.execute(query)).scalar_one_or_none() or {}
         return {address: ResourceState(state) for address, state in found.items()}
 
+    async def worth(self, scan: Scan) -> dict[str, Worth]:
+        """Return what each resource of a scan costs and carries, as its baseline says."""
+        query = (
+            select(
+                EvaluationRecord.estimate["line_items"],
+                EvaluationRecord.load["result"]["division"],
+            )
+            .join(ScenarioRecord, ScenarioRecord.id == EvaluationRecord.scenario_id)
+            .where(ScenarioRecord.scan_id == scan.id, ScenarioRecord.is_baseline.is_(True))
+            .order_by(EvaluationRecord.computed_at.desc())
+            .limit(1)
+        )
+        found = (await self.ctx.db.execute(query)).one_or_none()
+        return _worth(*found) if found is not None else {}
+
     async def unknowns(self, scan_id: uuid.UUID) -> UnknownsView:
         """Return the scan's unknowns and warnings."""
         scan = await self.scans.require_scan(scan_id, Permission.SCAN_READ)
@@ -547,6 +563,21 @@ class EvaluationService:
             fillable_count=sum(1 for u in unknowns if u.fillable and u.read_by is not None),
             warnings=stack.warnings,
         )
+
+
+def _worth(items: list[dict[str, Any]] | None, load: dict[str, Any] | None) -> dict[str, Worth]:
+    """Return the monthly cost and the requests a second by address, from a stored evaluation."""
+    monthly: dict[str, Decimal] = {}
+    for item in items or []:
+        if item.get("monthly_usd") is not None:
+            address = item["address"]
+            monthly[address] = monthly.get(address, Decimal(0)) + Decimal(str(item["monthly_usd"]))
+    requests: dict[str, float] = {}
+    if load is not None:
+        for row in load["ops_per_s"]:
+            for address, rate in zip(load["resources"], row, strict=True):
+                requests[address] = requests.get(address, 0.0) + rate
+    return {a: Worth(monthly.get(a), requests.get(a)) for a in monthly.keys() | requests.keys()}
 
 
 def evaluation_body(result: Evaluated, unpriced: list[UnpricedNote]) -> dict[str, Any]:

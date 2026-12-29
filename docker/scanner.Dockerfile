@@ -66,9 +66,16 @@ ENV PYTHONUNBUFFERED=1 \
     AWS_CONFIG_FILE=/sign-in/aws-config \
     GOOGLE_APPLICATION_CREDENTIALS=/sign-in/google.json \
     STACKWEIGHT_SCANNER_KEYS_FILE=/sign-in/keys \
-    STACKWEIGHT_GVA_PYTHON=/opt/gva/bin/python
+    STACKWEIGHT_GVA_PYTHON=/opt/gva/bin/python \
+    HOME=/cache
 
+# The one folder that is kept and written to: the lists of known holes that Trivy downloads. All
+# the rest of the image can be read-only.
+USER root
+RUN install --directory --owner cloudg --mode 700 /cache
 USER cloudg
+VOLUME ["/cache"]
+WORKDIR /tmp
 
 # It touches the file every few seconds, also in the middle of a scan.
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \

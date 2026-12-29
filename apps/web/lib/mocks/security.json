@@ -1301,6 +1301,15 @@
       "beside": ["aws_security_group.api", "aws_subnet.public[1]", "aws_vpc.main"]
     }
   ],
+  "alerts": [
+    {
+      "code": "GVA-ING-023",
+      "severity": "high",
+      "title": "Admin or database port reachable from the internet",
+      "times": 2,
+      "by": []
+    }
+  ],
   "gaps": [
     "cloudg does not read VPC Block Public Access. Where that is on, what is shown as open may be closed."
   ]
