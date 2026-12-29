@@ -212,6 +212,27 @@ def test_a_full_scan_runs_the_others_after_the_map(cloudg: Callable[[str], Path]
     assert server.last()[1].missed == []
 
 
+def test_a_scanner_that_did_not_look_is_said(cloudg: Callable[[str], Path]) -> None:
+    log = {"level": "WARNING", "logger": "cloudg.scanners.prowler"}
+    exited = [
+        json.dumps({**log, "message": f"[Prowler] Exited with code {code} after 0s"})
+        for code in (1, 3)
+    ]
+    cloudg(
+        COPY + "else:\n"
+        "    print('  \\u2298 Trivy: not installed (https://trivy.dev/)')\n"
+        "    print('  \\u2298 ScoutSuite: not enabled')\n"
+        "    print('  \\u2713 Checkov: 3 findings')\n"
+        f"    print(*{exited!r}, sep=chr(10), file=sys.stderr)\n"
+    )
+    server = Server({"depth": "full"})
+    server.scanner().turn()
+    assert sorted(server.last()[1].missed) == [
+        "Not every scanner looked. Trivy: not installed (https://trivy.dev/)",
+        "Not every scanner looked. [Prowler] Exited with code 1 after 0s",
+    ]
+
+
 def test_a_full_scan_that_fails_keeps_the_map(cloudg: Callable[[str], Path]) -> None:
     cloudg(COPY + "else:\n    sys.exit(1)\n")
     server = Server({"depth": "full"})
@@ -281,7 +302,10 @@ def test_what_is_missing_is_said(monkeypatch: pytest.MonkeyPatch, tmp_path: Path
     assert "takes aws, azure and gcp" in run(*url, "--clouds", "ibm")
     assert "is not valid" in run("--url", "nothing")
     monkeypatch.setenv("STACKWEIGHT_SCANNER_KEYS_FILE", str(tmp_path / "keys"))
+    assert f"or write it to {tmp_path / 'keys'}. A project's" in run(*url)
+    (tmp_path / "keys").mkdir()
     assert "can't be read" in run(*url)
+    (tmp_path / "keys").rmdir()
     (tmp_path / "keys").write_text("wrong\n", encoding="utf-8")
     assert "not in the expected format" in run(*url)
 

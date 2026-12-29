@@ -524,7 +524,7 @@ not exist: they get "not found".
 - **New key** makes a key for the [agent](agent.md) in CI: a name, how long it works (30, 90, 180 or
   365 days) and what it may do. **Send scans** is enough to push. **Read results** lets CI fail a build
   over a limit, **Manage scans** renames and deletes, **Change the history** starts, merges and tags
-  branches. The key is shown once, so copy it then. It works on this project only.
+  branches, and **Read the cloud** is for the [cloud scanner](../deploy/security-scan.md). The key is shown once, so copy it then. It works on this project only.
 - **Revoke** ends a key at once. The list shows when each one was last used.
 - People's terminals that may change the project are in the list too. **Stop its changes** takes that right
   away; the terminal goes on sending and reading scans.

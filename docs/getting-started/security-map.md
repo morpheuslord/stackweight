@@ -121,6 +121,18 @@ stackweight security . --run --fail-on soon
 `--save cloud.json` keeps what the map needs of the running cloud, without secrets. Give that file to `--cloud` later to get the
 same map again.
 
+## Send it to the server
+
+`--push` also sends what the map needs to the project on your server, in place of what was sent before. The security map has to be
+on for the project, and off is what it is until somebody changes that.
+
+```bash
+stackweight security . --run --push
+```
+
+The server can also have the account read by itself, in the background and on a schedule, without anybody's terminal:
+[Read your running cloud from the server](../deploy/security-scan.md).
+
 ## What it does not do yet
 
 - For Azure and Google Cloud, differences and findings are shown, and whether the internet reaches a resource is not worked out.

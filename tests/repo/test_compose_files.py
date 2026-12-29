@@ -36,3 +36,23 @@ def test_the_old_data_is_only_ever_mounted_read_only() -> None:
             old = [str(v) for v in services[name]["volumes"] if ":/postgres-16" in str(v)]
             assert len(old) == 1
             assert old[0].endswith(":/postgres-16:ro")
+
+
+def test_the_cloud_scanner_is_off_and_knows_no_password() -> None:
+    settings = []
+    for setup in ("compose", "komodo"):
+        services = _compose(setup)["services"]
+        scanner = services["security-scanner"]
+        assert scanner["profiles"] == ["security-scan"]
+        # A value that Compose requires would stop everybody, also without the profile.
+        assert ":?" not in str(scanner)
+        assert not {"secrets", "env_file", "ports"} & set(scanner)
+        given = scanner["environment"]
+        assert not [k for k in given if "PASSWORD" in k or k.startswith(("DATABASE", "REDIS"))]
+        settings.append(given)
+        # Nothing but the server is on its network.
+        assert scanner["networks"] == ["scanner"]
+        near = [n for n, s in services.items() if "scanner" in s.get("networks", [])]
+        assert near == ["server", "security-scanner"]
+        assert all(str(v).endswith(":ro") for v in scanner["volumes"])
+    assert settings[0] == settings[1]

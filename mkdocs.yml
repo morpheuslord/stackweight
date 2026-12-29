@@ -80,6 +80,7 @@ nav:
       - Behind a reverse proxy: deploy/reverse-proxy.md
       - Email: deploy/email.md
       - AI explanations: deploy/ai-explanations.md
+      - Read your running cloud: deploy/security-scan.md
       - Backups and upgrades: deploy/backups-and-upgrades.md
   - Reference:
       - Command line: reference/cli.md

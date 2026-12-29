@@ -220,10 +220,21 @@ token for your repository.
   the action gets 403. Project grants count only while the user is a member of the
   organisation; removing a member removes their team memberships and direct grants.
 - A project's agent keys act on that project only: `scan.submit` by default, and more when created
-  with the scopes `results.read`, `scans.manage` or `history.write`. Superadmins hold only instance
+  with the scopes `results.read`, `scans.manage`, `history.write` or `security.scan`. Superadmins hold only instance
   permissions.
 - Every change to organisations, members, invitations, teams, projects, grants, agent keys,
   branches, tags, deployment settings, passwords and second factors writes an audit event with the actor, address and user agent.
+
+### Reading the running cloud
+
+- Off by default, twice: the container only starts with a compose profile, and each project has to switch its map on.
+- The scanner is the only part that is signed in to a cloud. The server never sees that sign-in, and the scanner has neither the
+  database, Redis nor the encryption key. Its key does one thing in one project: take scans and send what they read.
+- The server names clouds and regions, both checked against a fixed form. It can't send a command or an argument, and cloudg is
+  started without a shell.
+- cloudg does not get the scanner's own keys, and what it says when it fails has secrets hidden before it is kept.
+- A result is checked against its schema, limited in size also after unpacking, and kept only when complete.
+- The scanner accepts plain HTTP only to a host name without a dot, which is a container on the same network.
 
 ### Uploads, jobs and exports
 

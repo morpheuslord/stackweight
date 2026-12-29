@@ -194,6 +194,18 @@ async def test_viewers_look_and_do_not_start(repo: Repo, scanner: Scanner) -> No
     assert (await repo.get("security/scans")) == []
 
 
+async def test_a_deployment_asks_for_a_scan_with_the_key_that_pushes(
+    repo: Repo, scanner: Scanner
+) -> None:
+    async with repo.agent() as http:
+        asked = await http.post(repo.url("security/scans"))
+        assert asked.status_code == 202, asked.text
+        ended = await http.post(repo.url(f"security/scans/{asked.json()['id']}/cancel"))
+        assert ended.json()["status"] == "cancelled"
+    async with bearer(repo.app, scanner.token) as http:
+        assert (await http.post(repo.url("security/scans"))).status_code == 403
+
+
 async def test_a_scanners_key_does_nothing_else(repo: Repo, scanner: Scanner) -> None:
     async with bearer(repo.app, scanner.token) as http:
         for path in ("security", "scans", "security/scans"):

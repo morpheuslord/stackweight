@@ -26,6 +26,12 @@ came before it are summed up in its entry.
   never as closed. Everything that comes from one change is one problem, with what to do about it: fix now, fix soon, look
   at it, or fine. With a Terraform state it also says whether the cloud was changed by hand or the code is not applied yet.
   Azure and Google Cloud have the differences; who reaches what is not worked out there yet.
+- [Scans of the running cloud in the background](https://morpheuslord.github.io/stackweight/deploy/security-scan/), off by
+  default: the compose profile `security-scan` starts a container with cloudg, Prowler, Checkov and Trivy, the only part that is
+  signed in to your cloud. Starting a scan returns at once, and it can be watched, cancelled and put on a schedule. A project
+  has one scan at a time, an account too, and a restart of the server or the scanner loses nothing. The last good map stays
+  until a new one is complete. `stackweight security --push` sends a map from a terminal, and `stackweight agent scanner` runs
+  the scanner without a container.
 
 ### Fixed
 

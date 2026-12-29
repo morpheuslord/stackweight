@@ -1,0 +1,137 @@
+# Read your running cloud from the server
+
+The [security map](../getting-started/security-map.md) shows what runs in your cloud over your code. You can make it from a
+terminal. This page has the server do it instead: somebody asks for a scan, goes on working, and the map is there when it is
+done.
+
+It is optional and off. It starts one more container, `security-scanner`, with
+[cloudg](https://github.com/morpheuslord/cloudg) and three more scanners in it: Prowler, Checkov and Trivy. Nothing else in
+Stackweight signs in to your cloud, and everything else works without this.
+
+## Set it up
+
+You need a project whose code has been pushed, and a sign-in to its cloud that may only read. On AWS, make a user or a role
+with the managed policies `SecurityAudit` and `ViewOnlyAccess`. The scanner never changes anything, and with these policies it
+could not.
+
+1. **Make a key.** Open the project's **Access** page, **New key**, and tick only **Read the cloud**. The key can take scans of
+   this project and send what they read, and nothing else.
+2. **Give the scanner the key and the sign-in.** In `.env`, or in the Environment box of Komodo:
+
+    ```sh
+    SCANNER_KEYS=swk_...
+    SCANNER_AWS_ACCESS_KEY_ID=...
+    SCANNER_AWS_SECRET_ACCESS_KEY=...
+    ```
+
+3. **Start it.** With Docker Compose:
+
+    ```sh
+    docker compose --profile security-scan up -d
+    ```
+
+    In Komodo, add `COMPOSE_PROFILES=security-scan` to the Environment box and deploy. When you use another profile already, put
+    a comma between them. The first start downloads about 700 MB.
+
+4. **Switch the map on for the project.** It takes somebody who may change the project's settings:
+
+    ```sh
+    curl -X PATCH "$SERVER/api/v1/projects/$PROJECT" -H "Authorization: Bearer $KEY" \
+      -H "Content-Type: application/json" \
+      -d '{"settings": {"cloud_security": {"enabled": true}}}'
+    ```
+
+    `KEY` is a personal key with the right to change settings, which `stackweight login --allow-changes` makes.
+
+## Scan
+
+A key that may push can also ask for a scan, so a deployment can end with this line:
+
+```sh
+curl -X POST "$SERVER/api/v1/projects/$PROJECT/security/scans" -H "Authorization: Bearer $KEY"
+```
+
+The answer comes at once, with the scan's `id`. The scanner takes it within ten seconds. Everybody who may
+upload a scan of the code may ask for one of the cloud.
+
+- **How it goes**: `GET /projects/{id}/security` says what the scan does now, and whether a scanner is connected at all.
+- **Cancel**: `POST /projects/{id}/security/scans/{scan}/cancel` stops the scanner within half a minute, and what it had read
+  is thrown away.
+- **The result**: `GET /scans/{id}/security` is the map, over any version of the code. It stays until the next scan is complete:
+  a scan that fails or is cancelled does not take the last map away.
+
+A project has one scan at a time. Two projects in the same AWS account wait for each other, so that they do not use up the
+account's limit on questions together.
+
+## Settings
+
+These are in the project's `cloud_security` settings, all of them optional:
+
+| Setting | Values | Meaning |
+| --- | --- | --- |
+| `enabled` | `false` (the default), `true` | Whether this project has a security map at all |
+| `depth` | `map` (the default), `full` | `map` has cloudg read the account, which takes minutes. `full` also runs Prowler, Checkov and Trivy, which can take an hour and more, and most of the container's 4 GB of memory |
+| `schedule` | `off` (the default), `daily`, `weekly` | Start a scan by itself, when a scanner is connected |
+| `regions` | a list | Read these regions instead of those the code uses. `["all"]` reads every one |
+
+In a full scan, Prowler asks the account, Trivy looks at the container images that run, and Checkov looks at Terraform that
+cloudg writes from what runs. When one of them can't look, the map says so.
+
+These are for the container, in `.env`:
+
+| Setting | Default | Meaning |
+| --- | --- | --- |
+| `SCANNER_KEYS` | | One key per project, with commas between them |
+| `SCANNER_CLOUDS` | `aws` | The clouds that it is signed in to: `aws`, `azure`, `gcp`, with commas |
+| `SCANNER_AWS_ACCESS_KEY_ID`, `SCANNER_AWS_SECRET_ACCESS_KEY`, `SCANNER_AWS_SESSION_TOKEN` | | An AWS access key |
+| `SCANNER_AWS_PROFILE` | | A profile of the file `aws-config` |
+| `SCANNER_AZURE_TENANT_ID`, `SCANNER_AZURE_CLIENT_ID`, `SCANNER_AZURE_CLIENT_SECRET`, `SCANNER_AZURE_SUBSCRIPTION_ID` | | An Azure service principal with the role Reader |
+| `SCANNER_GOOGLE_PROJECT` | | The Google Cloud project, with the key file `google.json` |
+| `SCANNER_SIGN_IN_DIR` | `./sign-in`, in Komodo `./data/sign-in` | A folder with the files below |
+| `SCANNER_MEM_LIMIT` | `4g` | The most memory it may use |
+
+Files work as well as variables. Put any of these into the folder: `keys` with the Stackweight keys, `aws-credentials` and
+`aws-config` as the AWS command line writes them, and `google.json`, the key of a service account with the roles Viewer and Security
+Reviewer. The container reads them as user 1000, so they have to be readable for it, and it can't change them.
+
+### Several accounts
+
+One container has one sign-in per cloud. For projects in different accounts, run one container for each, with the keys of its
+projects. The scanner also runs without a container, on any machine with cloudg and Stackweight:
+
+```sh
+STACKWEIGHT_SCANNER_KEYS=swk_... stackweight agent scanner --url https://stackweight.example.com
+```
+
+## What it can see, and what it can't
+
+- The scanner has no password of the database, of Redis or of the server, no encryption key, and no port that is open. It is on a
+  network of its own, with nothing on it but the server.
+- It asks the server for work. The server never calls it, and can only name clouds and regions, not commands.
+- Its sign-in to your cloud stays with it. The server never gets it, and it is not in any log.
+- cloudg's files are kept in memory while a scan runs, and are gone after it. What goes to the server is what the map needs:
+  identifiers, addresses, firewall rules, the settings that are compared, and findings. No values of variables, no secrets, no
+  content of buckets or databases.
+- Between containers of the stack, the scanner talks plain HTTP to the server. To a server anywhere else it insists on HTTPS.
+
+## When something does not work
+
+The reason of a failed scan is in its `error`. The log of the container says the same: `docker compose logs security-scanner`.
+
+| What it says | What to do |
+| --- | --- |
+| No scanner is connected | The container is not running, or its key is not one of this project. Its log says which |
+| `no key: set STACKWEIGHT_SCANNER_KEYS` | Fill in `SCANNER_KEYS`, or the file `keys`, and start it again |
+| `cloudg could read nothing of the account` | The first reason is behind it, mostly a sign-in that is missing or has expired |
+| `The code runs on Azure, and the scanner is signed in to AWS` | Add the cloud to `SCANNER_CLOUDS`, with a sign-in |
+| The scanner stopped answering while it read the account, twice | Most often it ran out of memory. Raise `SCANNER_MEM_LIMIT`, or use `depth: map` |
+| Reading the account took longer than 4 hours | Read fewer regions, or no full scan |
+
+A server or a scanner that starts again in the middle of a scan does no harm. The server keeps the scan, and the scanner begins it
+once more, one time. After that it counts as failed, and you can start another.
+
+## Switch it off
+
+Set `enabled` to `false`, and scans of the project stop. `DELETE /projects/{id}/live-cloud` deletes what was read. Leave the
+profile out of `docker compose up`, and remove the container with
+`docker compose --profile security-scan rm --stop security-scanner`.

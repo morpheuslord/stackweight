@@ -17,7 +17,7 @@ Compared with the [Docker Compose guide](homelab.md) it is deliberately simple:
 
 - passwords and the encryption key come straight from `.env`, with no secret files;
 - data lives in host folders (bind mounts) that you choose in `.env`;
-- no extra container hardening, one Docker network;
+- no extra container hardening, one Docker network (the optional cloud scanner has its own);
 - the app is open on your LAN, and a `cloudflared` container publishes it through a
   Cloudflare Tunnel without opening ports on your router;
 - images come from `ghcr.io/morpheuslord/stackweight-*`, nothing is built.
@@ -42,6 +42,7 @@ Compared with the [Docker Compose guide](homelab.md) it is deliberately simple:
     | `CLOUDFLARE_TUNNEL_TOKEN` | The tunnel's token (see below). Not using Cloudflare? Delete the `cloudflared` service from the compose file |
     | `MAIL_PROVIDER` and its settings | Optional. `gmail`, `resend` or `smtp` for invitation emails and password resets; leave empty to send no mail. See [Email](email.md) |
     | `AI_PROVIDER` and its settings | Optional, and easier to set in the web app. See [AI explanations](ai-explanations.md) |
+    | `COMPOSE_PROFILES`, `SCANNER_KEYS` and the sign-in to your cloud | Optional. Starts the container that [reads your running cloud](security-scan.md) for the security map |
 
 3. Deploy the stack. Every container (`postgres`, `redis`, `server`, `worker`,
    `pricing-worker`, `scheduler`, `web`, `caddy`, `cloudflared`) stays running and shows as

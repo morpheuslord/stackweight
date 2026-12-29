@@ -41,6 +41,10 @@ _LOOK_EVERY: Final = 0.5
 _KIND: Final = 5.0
 """How long cloudg may take to end when it is asked to, in seconds."""
 _IMAGE: Final = re.compile(r"(?=.*[/.])[\w][\w.:/@-]{1,300}")
+_PAINTED: Final = re.compile(r"([⊘✗⚠])\s+((?:Prowler|Checkov|Trivy|IAM linter)\b.*)")
+"""A line on a scanner that was skipped or failed, as cloudg paints it."""
+_FOUND: Final = re.compile(r"\[Prowler\] Exited with code 3 ")
+"""Prowler ends with 3 when it found something, which is what it is there for."""
 _WHO: Final = (
     "import boto3; from botocore.config import Config; "
     "c = Config(connect_timeout=5, read_timeout=5, retries={'max_attempts': 1}); "
@@ -64,8 +68,18 @@ def _program() -> str:
 
 
 def _environment() -> dict[str, str]:
-    """Return what cloudg gets of the environment: the cloud's sign-in, and no key of ours."""
-    return {k: v for k, v in os.environ.items() if not k.startswith("STACKWEIGHT_")}
+    """Return what cloudg gets of the environment: the cloud's sign-in, and no key of ours.
+
+    A setting that a compose file passes on empty is left out, because an empty profile is one
+    that does not exist.
+    """
+    ours = ("STACKWEIGHT_",)
+    clouds = ("AWS_", "AZURE_", "GOOGLE_")
+    return {
+        k: v
+        for k, v in os.environ.items()
+        if not k.startswith(ours) and (v or not k.startswith(clouds))
+    }
 
 
 def accounts(clouds: Sequence[str]) -> list[str]:
@@ -137,37 +151,38 @@ def read_cloud(scope: Scope, watcher: Watcher, *, full: bool = False) -> LiveClo
         said = "Running Prowler, Checkov and Trivy"
         line = full_command(program, scope, config, out, _images(out))
         try:
-            _run(line, said, watcher)
-            return read_cloudg(out)
+            left = _run(line, said, watcher)
+            return read_cloudg(out).model_copy(update={"missed": left})
         except (CloudgRun, CloudgError) as exc:
             missed = f"The full scan did not get through, so only cloudg's own part is here: {exc}"
             return live.model_copy(update={"missed": [missed[:900]]})
 
 
-def _run(line: Sequence[str], step: str, watcher: Watcher) -> None:
-    """Run cloudg to its end, or to the watcher's.
+def _run(line: Sequence[str], step: str, watcher: Watcher) -> list[str]:
+    """Run cloudg to its end, or to the watcher's. Returns which scanners did not look, and why.
 
     Raises:
         CloudgRun: It could not be started or failed.
         Stopped: The watcher said so.
     """
-    # Its log as JSON, one line each; what it paints for a terminal is not wanted.
+    # Its log as JSON, one line each, between the lines that it paints for a terminal.
     whole = [line[0], "--log-format", "json", *line[1:]]
     try:
         # The arguments are a list, and none of them is run by a shell.
         process = subprocess.Popen(  # noqa: S603  # nosec B603  # pylint: disable=consider-using-with
             whole,
             stdin=subprocess.DEVNULL,
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.PIPE,
-            env=_environment(),
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            env={**_environment(), "COLUMNS": "400", "NO_COLOR": "1"},
             start_new_session=sys.platform != "win32",
         )
     except OSError as exc:
         msg = f"cloudg can't be started: {exc}"
         raise CloudgRun(msg) from None
     said: deque[str] = deque(maxlen=5)
-    listener = threading.Thread(target=_listen, args=(process, said), daemon=True)
+    left: dict[str, None] = {}
+    listener = threading.Thread(target=_listen, args=(process, said, left), daemon=True)
     listener.start()
     try:
         while process.poll() is None:
@@ -181,17 +196,44 @@ def _run(line: Sequence[str], step: str, watcher: Watcher) -> None:
         why = f": {said[-1]}" if said else ""
         msg = f"cloudg ended with status {process.returncode}{why}"
         raise CloudgRun(msg)
+    return list(left)[:10]
 
 
-def _listen(process: subprocess.Popen[bytes], said: deque[str]) -> None:
-    """Read what cloudg says, so that it never waits for us, and remember its last errors."""
-    if process.stderr is None:  # pragma: no cover - it is a pipe
+def _listen(process: subprocess.Popen[bytes], said: deque[str], left: dict[str, None]) -> None:
+    """Read what cloudg says, so that it never waits for us, and remember what went wrong."""
+    if process.stdout is None:  # pragma: no cover - it is a pipe
         return
-    with process.stderr as lines:
+    with process.stdout as lines:
         for raw in lines:
-            text = _error(raw[:20_000].decode("utf-8", "replace").strip())
+            line = raw[:20_000].decode("utf-8", "replace").strip()
+            text = _error(line)
             if text:
                 said.append(text)
+            scanner = _left_out(line)
+            if scanner:
+                left[scanner] = None
+
+
+def _left_out(line: str) -> str | None:
+    """Return which scanner did not look, and why; ``None`` for every other line.
+
+    cloudg goes on without a scanner that is missing or fails and still ends well, so only what
+    it says tells that nobody looked.
+    """
+    painted = _PAINTED.fullmatch(line)
+    if painted is not None:
+        why = painted[2]
+    else:
+        try:
+            row = json.loads(line)
+            why, bad = str(row["message"]), row["level"] in ("WARNING", "ERROR", "CRITICAL")
+            if not bad or not str(row["logger"]).startswith("cloudg.scanners."):
+                return None
+        except (ValueError, KeyError, TypeError):
+            return None
+        if _FOUND.match(why):
+            return None
+    return f"Not every scanner looked. {hide_message(why)[:300]}"
 
 
 def _error(line: str) -> str | None:

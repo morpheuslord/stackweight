@@ -14,7 +14,7 @@ The commands use version 1.0.2. For another release, put its number in every pla
 | CycloneDX SBOMs for the core package, the server and the web app (`*.cdx.json`) | GitHub release assets | The same: Sigstore bundles, provenance attestations and `SHA256SUMS` |
 | OpenAPI document and `ParsedStack` JSON Schema | GitHub release assets | The same |
 | Price snapshots (`stackweight-prices-<provider>-X.Y.Z.jsonl.gz`) | GitHub release assets | The same, then `stackweight prices verify`, which checks the rows against the hash in the file's header |
-| Server and web images | GHCR (`ghcr.io/morpheuslord/stackweight-server`, `stackweight-web`) | cosign keyless signature, SBOM and provenance attestations |
+| Server, web and scanner images | GHCR (`ghcr.io/morpheuslord/stackweight-server`, `stackweight-web`, `stackweight-scanner`) | cosign keyless signature, SBOM and provenance attestations |
 | Source | The signed commit under the git tag `vX.Y.Z` | `git verify-commit` |
 
 Checksums alone are never treated as proof: `SHA256SUMS` is only trusted after the files it

@@ -266,7 +266,7 @@ def _keys(given: str | None, file: str | None) -> list[str]:
         AgentConfigError: There is none, or one does not look like a key.
     """
     text = given or ""
-    if not text.strip() and file:
+    if not text.strip() and file and Path(file).exists():
         try:
             text = Path(file).read_text(encoding="utf-8")
         except (OSError, UnicodeDecodeError) as exc:
@@ -275,8 +275,9 @@ def _keys(given: str | None, file: str | None) -> list[str]:
     keys = list(dict.fromkeys(k for k in re.split(r"[\s,]+", text) if k))
     if not keys:
         msg = (
-            f"no key: set {ENV_KEYS} to a key with the scope security.scan, made on the project's "
-            "Access page. Several projects need one each, with a comma between them"
+            f"no key: set {ENV_KEYS} to a key with the scope security.scan, or write it to "
+            f"{file or f'a file and name that in {ENV_KEYS_FILE}'}. A project's Access page "
+            "makes one. Several projects need one each, with a comma between them"
         )
         raise AgentConfigError(msg)
     for key in keys:

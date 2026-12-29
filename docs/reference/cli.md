@@ -922,6 +922,28 @@ then calls `GET /api/v1/agent/whoami` and prints the key's name, its project and
 Warns on standard error when the key belongs to another project than the configured one or
 expires within 14 days. Options and exit codes as for `agent scan`.
 
+## `stackweight agent scanner`
+
+```text
+stackweight agent scanner [--url URL] [--clouds LIST] [--ca-bundle FILE] [--alive FILE] [--once]
+```
+
+Reads the running cloud whenever the server asks for it, until it is stopped. It needs
+[cloudg](https://github.com/morpheuslord/cloudg) and a sign-in to the cloud that may only read. The compose profile
+`security-scan` runs it in a container; [Read your running cloud from the server](../deploy/security-scan.md) is the guide.
+
+| Option | Environment variable | Meaning |
+|---|---|---|
+| | `STACKWEIGHT_SCANNER_KEYS` | Agent keys with the scope `security.scan`, one per project, with commas between them |
+| | `STACKWEIGHT_SCANNER_KEYS_FILE` | A file with them instead |
+| `--url URL` | `STACKWEIGHT_AGENT_URL` | Server URL. Plain HTTP only to a container on the same network |
+| `--clouds LIST` | `STACKWEIGHT_SCANNER_CLOUDS` | The clouds that this machine is signed in to: `aws` (the default), `azure`, `gcp` |
+| `--ca-bundle FILE` | `STACKWEIGHT_AGENT_CA_BUNDLE` | PEM file of certificate authorities to trust, for a private CA |
+| `--alive FILE` | | Touch this file while it works, for a health check |
+| `--once` | | Do what waits now, and end |
+
+Exit code 0 when it is stopped; 2 when the URL or a key is missing or not valid.
+
 ## `stackweight agent scans`
 
 ```text

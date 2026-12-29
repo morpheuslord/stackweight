@@ -55,6 +55,12 @@ export const SCOPES: {
     short: "changes the history",
   },
   {
+    id: "security.scan",
+    label: "Read the cloud",
+    detail: "For the cloud scanner of the security map. It takes scans and sends what it read.",
+    short: "reads the cloud",
+  },
+  {
     id: "project.settings",
     label: "Change the project",
     detail: "Its name, settings and deployments, and which scan is live.",

@@ -112,15 +112,23 @@ class SecurityService:
         Raises:
             ConflictProblem: The map is off, no scanner has a key, or one waits or runs already.
         """
-        project = await self._project(project_id, Permission.SCAN_CREATE)
+        project = await self._project(project_id, self._asking)
         self._must_be_on(project)
         if await cloud_scans.scanner_seen(self.ctx.db, project_id) is None:
             raise ConflictProblem(cloud_scans.NO_SCANNER, extra={"code": "no_scanner"})
-        who = self.ctx.require_user()
-        scan = await cloud_scans.start(self.ctx.db, project, by=who)
+        scan = await cloud_scans.start(self.ctx.db, project, by=self.ctx.principal.user_id)
         await self._audit("cloud_scan.requested", project, scan.id)
         await self.ctx.commit()
         return scan
+
+    @property
+    def _asking(self) -> Permission:
+        """What it takes to ask for a scan: what it takes to make one of the code.
+
+        A key that pushes may ask as well, so that a deployment can end with a look at the cloud.
+        """
+        key = self.ctx.principal.agent_key_id is not None
+        return Permission.SCAN_SUBMIT if key else Permission.SCAN_CREATE
 
     @staticmethod
     def _must_be_on(project: Project) -> None:
@@ -133,7 +141,7 @@ class SecurityService:
 
     async def cancel(self, project_id: uuid.UUID, scan_id: uuid.UUID) -> CloudScan:
         """Stop a scan. One that is over stays as it is."""
-        project = await self._project(project_id, Permission.SCAN_CREATE)
+        project = await self._project(project_id, self._asking)
         scan = await cloud_scans.of_scanner(self.ctx.db, scan_id, project_id)
         if scan.status in cloud_scans.ACTIVE:
             cloud_scans.cancel(scan)
