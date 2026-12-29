@@ -29,7 +29,7 @@ from stackweight.benchmarks.source import BenchmarkSource
 from stackweight.catalog.activation import plain_attributes
 from stackweight.kubernetes.describe import WORKLOAD_TYPES
 from stackweight.kubernetes.fitting import Fitter, Moment, Prepared
-from stackweight.kubernetes.replicas import CPU_KEY
+from stackweight.kubernetes.replicas import CPU_KEY, SteadyUsage, scaled
 from stackweight.load.operations import DIMENSION_UNITS, Dimension
 from stackweight.models.resource import Resource
 from stackweight.models.values import Unknown
@@ -210,16 +210,22 @@ def _figure(
 
 
 def cluster_limits(
-    fitter: Fitter, usage: Mapping[str, Mapping[str, object]], scale: float = 1.0
+    fitter: Fitter,
+    usage: Mapping[str, Mapping[str, object]],
+    scale: float = 1.0,
+    steady: SteadyUsage | None = None,
 ) -> list[ClusterLimit]:
-    """Return every limit the clusters meet at ``scale`` times the load in ``usage``."""
+    """Return every limit the clusters meet at ``scale`` times the load in ``usage``.
+
+    ``steady`` is the part of ``usage`` that is the same at any scale.
+    """
     out: list[ClusterLimit] = []
     for number, prepared in enumerate(fitter.clusters):
-        moment = fitter.moment(number, usage, scale)
+        moment = fitter.moment(number, usage, scale, steady)
         out += _scaled(prepared, moment)
         if fitter.countable(number, moment):
             out += _pools(fitter, number, prepared, moment)
-            out += _cores(prepared, moment, usage, scale)
+            out += _cores(prepared, moment, usage, scale, steady or {})
     return out
 
 
@@ -271,7 +277,11 @@ def _pools(
 
 
 def _cores(
-    prepared: Prepared, moment: Moment, usage: Mapping[str, Mapping[str, object]], scale: float
+    prepared: Prepared,
+    moment: Moment,
+    usage: Mapping[str, Mapping[str, object]],
+    scale: float,
+    steady: SteadyUsage,
 ) -> Iterator[ClusterLimit]:
     """Yield the CPU time the load needs on each pool against the cores its nodes have now."""
     totals: dict[str, int] = {}
@@ -285,7 +295,9 @@ def _cores(
         for (address, where), placed in moment.packed.placed.items():
             figures = usage.get(address)
             if where == index and figures:
-                busy += (_known(figures.get(CPU_KEY)) or 0.0) * scale * placed / totals[address]
+                calm = steady.get(address, {}).get(CPU_KEY, 0.0)
+                cpu = scaled(_known(figures.get(CPU_KEY)) or 0.0, scale, calm)
+                busy += cpu * placed / totals[address]
         if busy <= 0:
             continue
         figure = _figure(
