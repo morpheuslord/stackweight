@@ -29,7 +29,9 @@ If you use cloudg already, give the folder with its reports instead:
 stackweight security path/to/stack --cloud cloudg-reports
 ```
 
-To have every running resource matched for certain, also give the Terraform state. Only identifiers are read from it.
+Give the Terraform state as well when you have it. Every running resource is then matched for certain, and the map can say
+whether somebody changed the cloud by hand or the code is only not applied yet. From the state, only identifiers, the
+settings that the map compares, firewall rules and the names of policies are read.
 
 ```bash
 terraform state pull > state.json
@@ -46,17 +48,45 @@ uv run stackweight security packages/core/tests/fixtures/security/shop \
 ```
 
 ```text
-  19 of 20 resources found running, 4 open to the internet, 12 differences
+  19 of 20 resources found running, 4 open to the internet, 4 to fix now, 1 to fix soon, 3 to look at
 
-Open to the internet:
-  aws_db_instance.main  port 5432       closed in the code
-  aws_instance.api[0]   port 22         closed in the code
+Fix now:
+  aws_db_instance.main is open to the internet on port 5432.
+      aws_security_group.db lets in anyone on port 5432, and the code does not.
+      aws_db_instance.main holds data.
+      Fix: Take the rule for anyone on port 5432 out of aws_security_group.db.
 ...
-Different from the code:
-  critical  aws_db_instance.main is open to the internet on port 5432. In the code, nobody outside may reach it.
+Look at it:
+  aws_instance.api[0] runs with instance_type m5.4xlarge. The code says t3.medium.
+      Fix: Apply the code again, or write m5.4xlarge in the code.
 ...
-  low       aws_instance.api[0] runs with instance_type m5.4xlarge. The code says t3.medium.
 ```
+
+Everything that comes from one change is one problem. In the shop, 8 changes by hand show up as 12 differences, 7 findings and
+several ways in, and are 8 problems. `--all` lists the single lines as well.
+
+There is no score. What to do about a problem comes from the answers to four questions, and the answers are shown with it:
+
+| | Holds data, or gives full rights | Anything else |
+| --- | --- | --- |
+| Open to the internet, and not in the code | Fix now | Fix soon |
+| Open to the internet, as the code says | Fix soon, if the port is one for administrators or databases | Fine |
+| Open to named addresses only, and not in the code | Fix soon | Look at it |
+| Not known, because something was not read | Look at it | Look at it |
+| Closed by something else on the way | Fine, and the map says by what | Fine |
+
+With a Terraform state, each problem also says where it comes from:
+
+| Code and state | State and cloud | What it means |
+| --- | --- | --- |
+| The same | Different | Somebody changed it by hand, or another tool did |
+| Different | The same | The code was changed and is not applied yet. That is no problem by itself |
+| Different | Different | Both changed. When code and cloud are the same, the state is old, and the map says so |
+
+Machines that a scaling group or a cluster starts by itself, and minor versions that the provider installs, are no
+differences.
+
+### Is it really open?
 
 A firewall rule for every address does not make a machine reachable by itself. On AWS, Stackweight calls a resource open
 only when the same port gets through everything in its way:
@@ -74,18 +104,18 @@ Lambda, depend on one setting, which cloudg reads.
 
 Other parts of the result:
 
-- **Not known whether the internet reaches it**: something in the way could not be read, for example because the role may not
-  list route tables. This is never shown as closed.
+- **Nobody knows whether the internet reaches it**: something in the way could not be read, for example because the role may
+  not list route tables. This is never shown as closed.
 - **Said by cloudg, but not so**: a finding or a path that these facts do not bear out, with the reason. It is not counted.
 - **Not looked at**: what cloudg did not read, and what that leaves open.
 
 ## Hold a deployment to it
 
-`--fail-on high` ends with exit code 1 when a difference, a finding or an attack path on this code's resources is high or
-critical. What does not hold does not count.
+`--fail-on soon` ends with exit code 1 when there is something to fix now or soon. `--fail-on now` waits for the worst, and
+`--fail-on look` takes everything but what is fine.
 
 ```bash
-stackweight security . --run --fail-on high
+stackweight security . --run --fail-on soon
 ```
 
 `--save cloud.json` keeps what the map needs of the running cloud, without secrets. Give that file to `--cloud` later to get the
@@ -97,4 +127,7 @@ same map again.
 - cloudg does not read VPC Block Public Access. Where that is on, what is shown as open may be closed.
 - Classic load balancers are looked at without their listeners, OpenSearch domains with a public address are shown as not known,
   and so is a machine that only IPv6 could reach.
+- A finding that two scanners report in different words counts twice, unless cloudg knows that they are the same.
+- Settings that the code tells Terraform to ignore (`ignore_changes`) are still compared, and there is no way yet to accept a
+  difference for good.
 - It sends nothing to your machines to try a port. It says what the settings let through.

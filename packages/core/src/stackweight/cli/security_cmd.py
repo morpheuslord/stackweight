@@ -115,7 +115,8 @@ def security_cmd(
         typer.Option(
             "--state",
             help="Terraform state, as terraform state pull prints it. It says which running "
-            "resource is which. Only identifiers are read from it.",
+            "resource is which, and who changed what. Only identifiers, the settings that are "
+            "compared, firewall rules and policy names are read from it.",
             exists=True,
             dir_okay=False,
         ),
