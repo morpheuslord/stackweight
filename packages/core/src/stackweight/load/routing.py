@@ -43,7 +43,7 @@ what it sends and what it receives as two flows, one each way.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from math import ceil
 from typing import Final, Literal, Protocol
 
@@ -62,6 +62,7 @@ from stackweight.load.operations import (
     amount_kind,
     dimension_of,
 )
+from stackweight.load.parts import owner_of
 from stackweight.load.schema import Diagnostic, RelationDef
 from stackweight.load.targets import target_key
 from stackweight.load.trace import TraceStore
@@ -202,6 +203,7 @@ class RoutingResult(_Model):
             target)`` of the data flows; what a flow costs is divided among actions by it.
         diagnostics: Warnings found while routing.
         peak_factor: The peak factor used.
+        steady: Actions that are no busier at the peak.
     """
 
     demand: PairDict[DemandFigure]
@@ -217,6 +219,12 @@ class RoutingResult(_Model):
     flow_bytes: PairDict[dict[str, float]] = {}
     diagnostics: list[Diagnostic] = []
     peak_factor: float = 1.0
+    steady: list[str] = []
+
+    def peak_of(self, action: str) -> float:
+        """Return the load of an action at the peak as a multiple of its average."""
+        calm = any(action in (name, owner_of(name)) for name in self.steady)
+        return 1.0 if calm else self.peak_factor
 
     @field_serializer(
         "demand", "op_rates", "request_units", "call_bytes", "call_ms", "busy_ms", "flow_bytes"
@@ -507,6 +515,7 @@ class Router:
         excluded: frozenset[str],
         peak_factor: float,
         trace: TraceStore,
+        steady: Collection[str] = (),
     ) -> RoutingResult:
         """Route every operation; see the module docstring.
 
@@ -517,6 +526,7 @@ class Router:
             excluded: Addresses switched off in the scenario.
             peak_factor: Peak load as a multiple of average.
             trace: Where demand nodes are added.
+            steady: Actions that are no busier at the peak.
 
         Returns:
             Demand, flows, edges and unserved demand.
@@ -570,7 +580,7 @@ class Router:
                         walks[key] = (walk_relation(resolver, relation, start), start)
                     walk, sources = walks[key]
                     self._apply(state, index, relation, action, value, node, walk, sources)
-        return self._result(state, peak_factor, trace)
+        return self._result(state, peak_factor, trace, frozenset(steady))
 
     @staticmethod
     def _units(
@@ -804,7 +814,9 @@ class Router:
                 state.flow(source, via, None, bytes_per_s, assumed)
 
     @staticmethod
-    def _result(state: _Routing, peak_factor: float, trace: TraceStore) -> RoutingResult:
+    def _result(
+        state: _Routing, peak_factor: float, trace: TraceStore, steady: frozenset[str]
+    ) -> RoutingResult:
         demand: dict[tuple[str, str], DemandFigure] = {}
         for key in sorted(state.contrib):
             address, dimension = key
@@ -826,7 +838,9 @@ class Router:
                 children=sorted({n for (_, _, n) in parts}, key=lambda n: int(n[1:])),
                 ref=address,
             )
-            peak = total if dimension == Dimension.STORAGE_BYTES else total * peak_factor
+            calm = sum(amount for action, amount in by_action.items() if action in steady)
+            grows = dimension != Dimension.STORAGE_BYTES
+            peak = (total - calm) * peak_factor + calm if grows else total
             demand[key] = DemandFigure(
                 per_s_avg=total,
                 per_s_peak=peak,
@@ -878,4 +892,5 @@ class Router:
             busy_ms={k: dict(sorted(v.items())) for k, v in sorted(state.busy_ms.items())},
             diagnostics=state.diagnostics,
             peak_factor=peak_factor,
+            steady=sorted(steady),
         )

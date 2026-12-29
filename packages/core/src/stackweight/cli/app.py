@@ -16,6 +16,16 @@ from typer.core import TyperCommand, TyperGroup
 from stackweight.collector import collect_rarely
 from stackweight.version import __version__
 
+ISSUES: Final = "https://github.com/morpheuslord/stackweight/issues"
+_LONGEST: Final = 200
+_FORESEEN: Final[tuple[type[BaseException], ...]] = (
+    typer.Exit,
+    typer.Abort,
+    BrokenPipeError,
+    *(c for c in typer.BadParameter.__mro__ if c.__name__ == "ClickException"),
+)
+"""How a command ends by itself. Typer may bring its own click, whose errors have a message."""
+
 type Target = Callable[..., None] | typer.Typer
 
 
@@ -378,6 +388,29 @@ class _Commands(TyperGroup):
         name, command, rest = super().resolve_command(ctx, args)
         return (name, load_command(name), rest) if name in COMMANDS else (name, command, rest)
 
+    def invoke(self, ctx: Any) -> Any:  # noqa: ANN401
+        """Run the command. An error that no command foresaw ends in one line, not in a page."""
+        try:
+            return super().invoke(ctx)
+        except _FORESEEN:
+            raise
+        except Exception as exc:
+            if ctx.params.get("traceback"):
+                raise
+            typer.echo(unforeseen(exc), err=True)
+            raise typer.Exit(code=1) from None
+
+
+def unforeseen(exc: Exception) -> str:
+    """Return what is said of an error that no command foresaw: where it was, and what to do."""
+    first = " ".join(str(exc).split())[:_LONGEST]
+    said = f"{type(exc).__name__}: {first}" if first else type(exc).__name__
+    where = "; ".join(getattr(exc, "__notes__", ())) or "running this command"
+    return (
+        f"error: stopped while {where} ({said}). This is a bug in Stackweight: to report it, run "
+        f"the command again as stackweight --traceback ... and send what it prints to {ISSUES}"
+    )
+
 
 app = typer.Typer(
     name="stackweight",
@@ -396,7 +429,7 @@ def _version_callback(value: bool) -> None:
 
 
 @app.callback()
-def root(  # pylint: disable=unused-argument  # --version is handled by its callback
+def root(  # pylint: disable=unused-argument  # both are handled elsewhere
     version: Annotated[
         bool,
         typer.Option(
@@ -404,6 +437,14 @@ def root(  # pylint: disable=unused-argument  # --version is handled by its call
             help="Print the version and exit.",
             callback=_version_callback,
             is_eager=True,
+        ),
+    ] = False,
+    traceback: Annotated[
+        bool,
+        typer.Option(
+            "--traceback",
+            help="Show the whole traceback of an unexpected error, for a bug report.",
+            envvar="STACKWEIGHT_TRACEBACK",
         ),
     ] = False,
 ) -> None:

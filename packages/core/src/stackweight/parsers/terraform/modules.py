@@ -47,7 +47,7 @@ class ModuleResolver:
         path = self.module_root / MANIFEST
         try:
             data = json.loads(path.read_text(encoding="utf-8-sig"))
-        except (OSError, ValueError):
+        except (OSError, ValueError, RecursionError):
             return {}
         entries = data.get("Modules", []) if isinstance(data, dict) else []
         out: dict[str, str] = {}
