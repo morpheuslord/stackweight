@@ -327,3 +327,61 @@ def test_it_ends_when_it_is_asked_to(tmp_path: Path) -> None:
     _, said = process.communicate(timeout=20)
     assert process.returncode == 0
     assert said.rstrip().endswith("stopped")
+
+
+def counting(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, body: str) -> None:
+    """Put a stand-in for GVA's Python in place."""
+    program = tmp_path / "gva-python"
+    program.write_text(f"#!{sys.executable}\nimport json, sys, time\n{body}\n", encoding="utf-8")
+    program.chmod(0o755)
+    monkeypatch.setenv("STACKWEIGHT_GVA_PYTHON", str(program))
+
+
+EMPTY = {
+    "first": 1798437600,
+    "last": 1798437900,
+    "kinds": ["vpc_flow"],
+    "records": 2,
+    "cut": False,
+    "watched": {},
+    "visits": [],
+    "changes": [],
+}
+
+
+@pytest.mark.parametrize(("body", "read"), [(f"print(json.dumps({EMPTY}))", True), ("1/0", False)])
+def test_logs_come_with_the_map_or_the_map_says_why_not(
+    body: str,
+    read: bool,
+    cloudg: Callable[[str], Path],
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    cloudg(COPY)
+    counting(tmp_path, monkeypatch, body)
+    server = Server()
+    assert server.scanner(logs=("s3://logs/x", 7)).turn()
+    what, live = server.last()
+    assert what == "result"
+    assert (live.logs is not None) is read
+    assert any("The logs were not read" in m for m in live.missed) is not read
+
+
+def test_a_cancel_also_stops_the_reading_of_logs(
+    cloudg: Callable[[str], Path], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    cloudg(COPY)
+    counting(tmp_path, monkeypatch, "time.sleep(30)")
+    monkeypatch.setattr(scanner_cmd, "SAY_EVERY", 0.0)
+    server = Server()
+    answer = server.answer
+
+    def cancelled(request: httpx.Request) -> httpx.Response:
+        server.go_on = b"logs" not in (request.content or b"")
+        return answer(request)
+
+    monkeypatch.setattr(server, "answer", cancelled)
+    started = time.monotonic()
+    assert server.scanner(logs=("s3://logs/x", 7)).turn()
+    assert time.monotonic() - started < 10
+    assert server.last() == ("progress", {"step": "Reading the logs"})

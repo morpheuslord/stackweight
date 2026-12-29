@@ -26,6 +26,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from stackweight.models.parsed_stack import ParsedStack
 from stackweight.security import LiveCloud
+from stackweight.security.evidence import KEPT_DAYS
 from stackweight.security.running import CloudgRun, scope_of
 from stackweight_server.db.models import AgentKey, CloudReading, CloudScan, Project
 from stackweight_server.db.models.enums import CloudScanStatus
@@ -45,6 +46,8 @@ SILENT: Final = timedelta(minutes=5)
 """How long a scanner may say nothing about its scan before it is taken to be gone."""
 NOBODY: Final = timedelta(minutes=30)
 """How long a scan waits when no scanner is connected."""
+LOGS_KEPT: Final = timedelta(days=KEPT_DAYS)
+"""How long the counts of logs, and the names of who changed something, stay in a reading."""
 LONGEST: Final = timedelta(hours=4)
 MOST_TRIES: Final = 2
 EVERY: Final = {"daily": timedelta(days=1), "weekly": timedelta(days=7)}
@@ -263,6 +266,7 @@ async def keep(
         found = CloudReading(project_id=project_id)
         db.add(found)
     found.scan_id, found.read_at, found.document = scan_id, live.read_at, packed
+    found.logs_until = live.logs.last + LOGS_KEPT if live.logs is not None else None
     await db.flush()
     return found
 
@@ -319,7 +323,26 @@ async def look_after(sessionmaker: async_sessionmaker[AsyncSession]) -> int:
                 changed += 1
                 _log.warning("cloud_scan_lost", scan_id=str(scan.id), status=scan.status.value)
         await db.commit()
+    await _drop_logs(sessionmaker, now)
     return changed + await _start_due(sessionmaker, now)
+
+
+async def _drop_logs(sessionmaker: async_sessionmaker[AsyncSession], now: datetime) -> None:
+    """Take what logs said out of a reading when it is too old to keep. The rest stays."""
+    async with sessionmaker() as db:
+        rows = await db.scalars(
+            select(CloudReading)
+            .where(CloudReading.logs_until < now)
+            .limit(20)
+            .with_for_update(skip_locked=True)
+        )
+        for reading in rows:
+            live = await asyncio.to_thread(LiveCloud.unpacked, reading.document)
+            without = live.model_copy(update={"logs": None})
+            reading.document = await asyncio.to_thread(without.packed)
+            reading.logs_until = None
+            _log.info("cloud_reading_logs_dropped", project_id=str(reading.project_id))
+        await db.commit()
 
 
 async def _start_due(sessionmaker: async_sessionmaker[AsyncSession], now: datetime) -> int:

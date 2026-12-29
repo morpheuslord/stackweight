@@ -304,7 +304,14 @@ async def count(where: str, days: float, options: Mapping[str, str]) -> dict[str
     return out.shown()
 
 
+def main() -> None:
+    """Write the counts of the logs that the arguments name."""
+    try:
+        found = asyncio.run(count(sys.argv[1], float(sys.argv[2]), json.loads(sys.argv[3])))
+    except (ImportError, AttributeError, TypeError) as exc:
+        sys.exit(f"this is not a version of GVA that Stackweight knows ({exc})")
+    sys.stdout.write(json.dumps(found))
+
+
 if __name__ == "__main__":
-    sys.stdout.write(
-        json.dumps(asyncio.run(count(sys.argv[1], float(sys.argv[2]), json.loads(sys.argv[3]))))
-    )
+    main()

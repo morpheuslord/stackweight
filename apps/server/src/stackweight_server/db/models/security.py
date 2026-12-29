@@ -88,3 +88,5 @@ class CloudReading(Keyed, Base):
     read_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     document: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
     """A :class:`stackweight.security.LiveCloud` as gzip-compressed JSON."""
+    logs_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    """When what the logs said is taken out of the document; ``None`` when there is nothing."""

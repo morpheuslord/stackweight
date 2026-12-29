@@ -12,7 +12,8 @@ import os
 import shutil
 import subprocess  # nosec B404  # runs GVA's own Python, without a shell
 import tempfile
-from collections.abc import Iterator, Mapping
+import time
+from collections.abc import Callable, Iterator, Mapping
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Final
@@ -20,6 +21,7 @@ from typing import Any, Final
 from pydantic import ValidationError
 
 from stackweight.errors import StackweightError
+from stackweight.hiding.values import hide_message
 from stackweight.security.model import (
     LiveChange,
     LiveCloud,
@@ -56,51 +58,70 @@ class LogsError(StackweightError):
     """GVA is not installed, or the logs cannot be read."""
 
 
-def count_logs(where: str, days: float, options: Mapping[str, str]) -> dict[str, Any]:
+def count_logs(
+    where: str,
+    days: float,
+    options: Mapping[str, str],
+    go_on: Callable[[], bool] = lambda: True,
+) -> dict[str, Any]:
     """Have GVA read logs and return what they add up to.
 
     Args:
         where: A folder, or a bucket such as ``s3://logs/AWSLogs``.
         days: How far back to read.
         options: How to sign in to the bucket: ``profile``, ``region``, ``role_arn``.
+        go_on: Asked about twice a second. When it says no, GVA is ended.
 
     Raises:
-        LogsError: GVA is not installed, or it failed.
+        LogsError: GVA is not installed, it failed, or it was ended.
     """
     line = [str(_python()), "-I", str(_PROGRAM), where, str(days), json.dumps(dict(options))]
     # GVA gets how to sign in to AWS and nothing else: no key of an AI provider, for one.
-    env = {k: v for k, v in os.environ.items() if k in _KEEPS or k.startswith("AWS_")}
+    # An empty setting is left out, because an empty profile is one that does not exist.
+    env = {k: v for k, v in os.environ.items() if v and (k in _KEEPS or k.startswith("AWS_"))}
+    if "://" not in where:
+        line[3] = str(Path(where).resolve())
     try:
-        with tempfile.TemporaryDirectory(prefix="stackweight-gva-") as folder:
-            if "://" not in where:
-                line[3] = str(Path(where).resolve())
+        with (
+            tempfile.TemporaryDirectory(prefix="stackweight-gva-") as folder,
             # The arguments are a list, and none of them is run by a shell.
-            done = subprocess.run(  # noqa: S603  # nosec B603
-                line,
-                capture_output=True,
-                check=False,
-                cwd=folder,
-                env=env,
-                timeout=_LONGEST_RUN,
-            )
-    except subprocess.TimeoutExpired:
-        msg = "GVA did not finish reading the logs in an hour; read fewer days"
-        raise LogsError(msg) from None
+            subprocess.Popen(  # noqa: S603  # nosec B603
+                line, stdout=subprocess.PIPE, stderr=subprocess.PIPE, cwd=folder, env=env
+            ) as process,
+        ):
+            out, errors = _ended(process, go_on)
     except OSError as exc:
         msg = f"GVA can't be started: {exc}"
         raise LogsError(msg) from None
-    if done.returncode:
-        said = done.stderr.decode("utf-8", "replace").strip().splitlines()
-        msg = f"GVA can't read the logs in {where}: {said[-1][:300] if said else 'no reason given'}"
+    if process.returncode:
+        said = errors.decode("utf-8", "replace").strip().splitlines()
+        why = hide_message(said[-1])[:300] if said else "no reason given"
+        msg = f"GVA can't read the logs in {where}: {why}"
         raise LogsError(msg)
     try:
-        counts = json.loads(done.stdout)
+        counts = json.loads(out)
     except ValueError:
         counts = None
     if not isinstance(counts, dict):
         msg = "GVA gave no counts back"
         raise LogsError(msg)
     return counts
+
+
+def _ended(process: subprocess.Popen[bytes], go_on: Callable[[], bool]) -> tuple[bytes, bytes]:
+    """Wait for GVA and return what it wrote, as long as somebody wants that."""
+    until = time.monotonic() + _LONGEST_RUN
+    while True:
+        try:
+            return process.communicate(timeout=0.5)
+        except subprocess.TimeoutExpired:
+            late = time.monotonic() > until
+            if not late and go_on():
+                continue
+        process.kill()
+        process.communicate()
+        msg = "GVA was still reading the logs after an hour; read fewer days" if late else "stopped"
+        raise LogsError(msg)
 
 
 def _python() -> Path:

@@ -29,6 +29,9 @@ inside '/opt/stackweight/bin/stackweight --version; id -u | grep -qvx 0'
 # shellcheck disable=SC2016  # expanded in the container
 inside '$(head -1 "$(command -v cloudg)" | cut -c3-) -I -c "import boto3, azure.identity, google.auth"'
 
+# shellcheck disable=SC2016  # expanded in the container
+inside '"$STACKWEIGHT_GVA_PYTHON" -I -c "import boto3, gva.ingest.fingerprints, gva.ingest.sources"'
+
 echo "it says what is missing"
 docker run --rm "$image" 2>&1 | tee /dev/stderr | grep -q "no server URL"
 

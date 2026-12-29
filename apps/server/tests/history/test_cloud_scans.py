@@ -22,8 +22,9 @@ from stackweight.cli.scanner_cmd import Scanner as RealScanner
 from stackweight.cli.scanner_cmd import ScannerClient
 from stackweight.parsers.base import ParseOptions
 from stackweight.parsers.registry import parse_stack
-from stackweight.security import read_cloudg
-from stackweight_server.db.models import AgentKey, CloudScan, Project
+from stackweight.security import LiveCloud, read_cloudg
+from stackweight.security.model import LiveLogs
+from stackweight_server.db.models import AgentKey, CloudReading, CloudScan, Project
 from stackweight_server.rbac.permissions import AgentKeyScope
 from stackweight_server.services import cloud_scans
 
@@ -160,6 +161,25 @@ async def test_a_reading_from_a_terminal_needs_no_scanner(repo: Repo) -> None:
     newest = (await repo.get("scans"))[0]["id"]
     missing = await repo.send("GET", f"/api/v1/scans/{newest}/security")
     assert (missing.status_code, missing.json()["code"]) == (404, "no_reading")
+
+
+async def test_what_logs_said_is_deleted_after_a_month(repo: Repo) -> None:
+    await repo.commit(parse_stack(SHOP, ParseOptions()), run=False)
+    await switch_on(repo)
+    live = LiveCloud.model_validate_json(READING)
+    for age, kept in ((29, True), (31, False)):
+        last = datetime.now(UTC) - timedelta(days=age)
+        logs = LiveLogs(first=last, last=last, kinds=["vpc_flow"], records=1)
+        async with services(repo.app).sessionmaker() as db:
+            await cloud_scans.keep(db, repo.project.id, live.model_copy(update={"logs": logs}))
+            await db.commit()
+        await look(repo)
+        async with services(repo.app).sessionmaker() as db:
+            reading = await db.scalar(select(CloudReading))
+        assert reading is not None
+        held = LiveCloud.unpacked(reading.document)
+        assert (held.logs is not None, reading.logs_until is not None) == (kept, kept)
+        assert held.resources == live.resources
 
 
 # -- off, and who may -----------------------------------------------------------------------------

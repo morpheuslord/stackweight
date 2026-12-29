@@ -83,11 +83,41 @@ These are for the container, in `.env`:
 | `SCANNER_AZURE_TENANT_ID`, `SCANNER_AZURE_CLIENT_ID`, `SCANNER_AZURE_CLIENT_SECRET`, `SCANNER_AZURE_SUBSCRIPTION_ID` | | An Azure service principal with the role Reader |
 | `SCANNER_GOOGLE_PROJECT` | | The Google Cloud project, with the key file `google.json` |
 | `SCANNER_SIGN_IN_DIR` | `./sign-in`, in Komodo `./data/sign-in` | A folder with the files below |
+| `SCANNER_LOGS` | | A bucket or folder with logs of AWS, [see below](#read-the-logs-too). Not read as long as it is empty |
+| `SCANNER_LOGS_DAYS` | `7` | How many days back they are read, at most 30 |
 | `SCANNER_MEM_LIMIT` | `4g` | The most memory it may use |
 
 Files work as well as variables. Put any of these into the folder: `keys` with the Stackweight keys, `aws-credentials` and
 `aws-config` as the AWS command line writes them, and `google.json`, the key of a service account with the roles Viewer and Security
 Reviewer. The container reads them as user 1000, so they have to be readable for it, and it can't change them.
+
+### Read the logs too
+
+The scanner can also read logs of AWS, so that the map says who changed something, when, and whether anybody on the internet used
+what is open. It is off until you name the bucket:
+
+```sh
+SCANNER_LOGS=s3://my-logs/AWSLogs
+SCANNER_LOGS_DAYS=7
+```
+
+VPC flow logs, the logs of an Application Load Balancer and CloudTrail count; other files in the bucket are passed over.
+`SecurityAudit` and `ViewOnlyAccess` do not let anybody read what is in a bucket, so give the scanner this as well:
+
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    { "Effect": "Allow", "Action": "s3:ListBucket", "Resource": "arn:aws:s3:::my-logs" },
+    { "Effect": "Allow", "Action": "s3:GetObject", "Resource": "arn:aws:s3:::my-logs/AWSLogs/*" }
+  ]
+}
+```
+
+Only the scanner knows the bucket: the server can't name one. [GVA](https://github.com/morpheuslord/GPT_Vuln-analyzer), which reads the
+files, runs in the same container, without its AI and without a key for one. No log is kept, not even for the time of the scan.
+[What is kept](../getting-started/security-map.md#ask-the-logs-as-well) are counts and the names of those who changed something, and the
+server deletes those 30 days after the last log. When the logs can't be read, the map is there all the same and says so.
 
 ### Several accounts
 

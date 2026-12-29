@@ -31,6 +31,7 @@ from stackweight.cli.agent_config import (
     check_key_format,
 )
 from stackweight.errors import StackweightError
+from stackweight.security.logs import LogsError, count_logs, with_logs
 from stackweight.security.model import LiveCloud
 from stackweight.security.reader import Stopped, accounts, read_cloud
 from stackweight.security.running import CloudgRun, Scope
@@ -40,6 +41,8 @@ __all__ = ["Scanner", "ScannerClient", "scanner_cmd"]
 ENV_KEYS: Final = "STACKWEIGHT_SCANNER_KEYS"
 ENV_KEYS_FILE: Final = "STACKWEIGHT_SCANNER_KEYS_FILE"
 ENV_CLOUDS: Final = "STACKWEIGHT_SCANNER_CLOUDS"
+ENV_LOGS: Final = "STACKWEIGHT_SCANNER_LOGS"
+ENV_LOGS_DAYS: Final = "STACKWEIGHT_SCANNER_LOGS_DAYS"
 
 ASK_EVERY: Final = 10.0
 """Seconds between two questions for work."""
@@ -136,13 +139,19 @@ class Scanner:
         say: Callable[[str], None],
         sleep: Callable[[float], None] = time.sleep,
         alive: Path | None = None,
+        logs: tuple[str, int] | None = None,
     ) -> None:
-        """Prepare it. ``alive`` is a file that is touched as long as everything goes on."""
+        """Prepare it.
+
+        ``alive`` is a file that is touched as long as everything goes on. ``logs`` says where the
+        logs of the account are and how many days of them count; the server has no say in it.
+        """
         self._clients = clients
         self._clouds = clouds
         self._say = say
         self._sleep = sleep
         self._alive = alive
+        self._logs = logs
         self._new = {id(c) for c in clients}
         self._held: list[str] = []
         self._asked_who = -WHO_EVERY
@@ -181,7 +190,10 @@ class Scanner:
         started = time.monotonic()
         try:
             scope = job.scope(self._clouds)
-            live = read_cloud(scope, self._watcher(client, job), full=job.depth == "full")
+            watch = self._watcher(client, job)
+            live = read_cloud(scope, watch, full=job.depth == "full")
+            if self._logs is not None and "aws" in scope.providers:
+                live = self._with_logs(live, watch)
         except Stopped:
             self._once("stopped, because it was cancelled on the server")
             return
@@ -197,6 +209,27 @@ class Scanner:
         if self._send(lambda: client.result(job, live)):
             took = round(time.monotonic() - started)
             self._once(f"done in {took} s, {len(live.resources)} resources read")
+
+    def _with_logs(self, live: LiveCloud, watch: Callable[[str], bool]) -> LiveCloud:
+        """Add what the logs say. Without them the map is there all the same, and says so."""
+        if self._logs is None:
+            return live
+        where, days = self._logs
+        wanted = True
+
+        def go_on() -> bool:
+            nonlocal wanted
+            wanted = watch("Reading the logs")
+            return wanted
+
+        try:
+            return with_logs(live, count_logs(where, days, {}, go_on))
+        except LogsError as exc:
+            if not wanted:
+                raise Stopped from None
+            missed = f"The logs were not read: {exc}"
+            self._once(missed)
+            return live.model_copy(update={"missed": [*live.missed, missed[:500]]})
 
     def _watcher(self, client: ScannerClient, job: Job) -> Callable[[str], bool]:
         """Return what is asked twice a second whether to go on."""
@@ -311,6 +344,26 @@ def scanner_cmd(
         Path | None,
         typer.Option("--alive", help="Touch this file while it works, for a health check."),
     ] = None,
+    logs: Annotated[
+        str | None,
+        typer.Option(
+            "--logs",
+            help="Also have GVA read flow logs, load balancer logs and CloudTrail of AWS from this "
+            "bucket. Only counts and the names of those who changed something are sent.",
+            envvar=ENV_LOGS,
+            metavar="FOLDER|s3://...",
+        ),
+    ] = None,
+    logs_days: Annotated[
+        int,
+        typer.Option(
+            "--logs-days",
+            help="With --logs: read this many days back.",
+            envvar=ENV_LOGS_DAYS,
+            min=1,
+            max=30,
+        ),
+    ] = 7,
     once: Annotated[bool, typer.Option("--once", help="Do what waits now, and end.")] = False,
 ) -> None:
     """Read the running cloud whenever the server asks for it, until it is stopped.
@@ -337,7 +390,13 @@ def scanner_cmd(
     except AgentConfigError as exc:
         typer.echo(f"error: {exc}", err=True)
         raise typer.Exit(code=exc.exit_code) from None
-    scanner = Scanner(clients, named, say=lambda word: typer.echo(word, err=True), alive=alive)
+    scanner = Scanner(
+        clients,
+        named,
+        say=lambda word: typer.echo(word, err=True),
+        alive=alive,
+        logs=(logs, logs_days) if logs else None,
+    )
 
     def stop(_number: int, _frame: object) -> None:
         raise KeyboardInterrupt  # out of a wait, or out of a scan, which the next start takes up
