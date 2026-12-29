@@ -10,16 +10,24 @@ derived_from_infracost: true
 references:
   - https://azure.microsoft.com/en-us/pricing/details/azure-sql-database/single/
   - https://learn.microsoft.com/en-us/azure/azure-sql/database/service-tiers-vcore
+tables:
+  # The name of each hardware in the price list. A vCore of the DC series is a physical core.
+  hardware: {"Gen5": "Gen5", "Fsv2": "FSv2 Series", "DC": "DC-Series", "M": "M Series"}
+  hyperscale:
+    "Gen5": "SQL Database SingleDB/Elastic Pool Hyperscale - Compute Gen5"
+    "DC": "SQL Database Single/Elastic Pool Hyperscale - Compute DC-Series"
+    "PRMS": "SQL Database Single/Elastic Pool Hyperscale - Premium Series Compute"
+    "MOPRMS": "SQL Database Single/Elastic Pool Hyperscale - Premium Series Memory Optimized Compute"
 components:
   - id: general_purpose_vcores
     unit: hour
     quantity: "month_hours * double(attrs.sku_name.part('_', -1))"
-    when: "attrs.sku_name.startsWith('GP_Gen5_')"
-    filters_checked: 2026-12-25
+    when: "attrs.sku_name.matches('^GP_(Gen5|Fsv2|DC)_[0-9]+$')"
+    filters_checked: 2026-12-29
     price:
       service: SQL Database
       filters:
-        productName: SQL Database Single/Elastic Pool General Purpose - Compute Gen5
+        productName: "SQL Database Single/Elastic Pool General Purpose - Compute ${tables.hardware[attrs.sku_name.part('_', 1)]}"
         skuName: "1 vCore"
         meterName: vCore
   - id: zone_redundancy_vcores
@@ -36,23 +44,23 @@ components:
   - id: business_critical_vcores
     unit: hour
     quantity: "month_hours * double(attrs.sku_name.part('_', -1))"
-    when: "attrs.sku_name.startsWith('BC_Gen5_')"
-    filters_checked: 2026-12-25
+    when: "attrs.sku_name.matches('^BC_(Gen5|DC|M)_[0-9]+$')"
+    filters_checked: 2026-12-29
     price:
       service: SQL Database
       filters:
-        productName: SQL Database Single/Elastic Pool Business Critical - Compute Gen5
+        productName: "SQL Database Single/Elastic Pool Business Critical - Compute ${tables.hardware[attrs.sku_name.part('_', 1)]}"
         skuName: "1 vCore"
         meterName: vCore
   - id: hyperscale_vcores
     unit: hour
     quantity: "month_hours * double(attrs.sku_name.part('_', -1)) * (1.0 + (has(attrs.read_replica_count) ? attrs.read_replica_count : 0.0))"
-    when: "attrs.sku_name.startsWith('HS_Gen5_')"
-    filters_checked: 2026-12-25
+    when: "attrs.sku_name.matches('^HS_(Gen5|DC|PRMS|MOPRMS)_[0-9]+$')"
+    filters_checked: 2026-12-29
     price:
       service: SQL Database
       filters:
-        productName: SQL Database SingleDB/Elastic Pool Hyperscale - Compute Gen5
+        productName: "${tables.hyperscale[attrs.sku_name.part('_', 1)]}"
         skuName: "1 vCore"
         meterName: vCore
   - id: serverless_vcores
@@ -67,6 +75,18 @@ components:
         productName: SQL Database General Purpose - Serverless - Compute Gen5
         skuName: "1 vCore"
         meterName: vCore
+  - id: serverless_zone_redundancy
+    unit: vCore-hour
+    quantity: "usage.vcore_hours_per_month"
+    usage_keys: [vcore_hours_per_month]
+    when: "attrs.sku_name.startsWith('GP_S_Gen5_') && has(attrs.zone_redundant) && attrs.zone_redundant"
+    filters_checked: 2026-12-29
+    price:
+      service: SQL Database
+      filters:
+        productName: SQL Database General Purpose - Serverless - Compute Gen5
+        skuName: "1 vCore Zone Redundancy"
+        meterName: Zone Redundancy vCore
   - id: hyperscale_serverless_vcores
     unit: vCore-hour
     quantity: "usage.vcore_hours_per_month"
@@ -81,7 +101,7 @@ components:
   - id: general_purpose_licence
     unit: hour
     quantity: "month_hours * double(attrs.sku_name.part('_', -1))"
-    when: "attrs.sku_name.startsWith('GP_Gen5_') && !(has(attrs.license_type) && attrs.license_type == 'BasePrice')"
+    when: "attrs.sku_name.matches('^GP_(Gen5|Fsv2|DC)_[0-9]+$') && !(has(attrs.license_type) && attrs.license_type == 'BasePrice')"
     filters_checked: 2026-12-25
     price:
       service: SQL Database
@@ -91,7 +111,7 @@ components:
   - id: business_critical_licence
     unit: hour
     quantity: "month_hours * double(attrs.sku_name.part('_', -1))"
-    when: "attrs.sku_name.startsWith('BC_Gen5_') && !(has(attrs.license_type) && attrs.license_type == 'BasePrice')"
+    when: "attrs.sku_name.matches('^BC_(Gen5|DC|M)_[0-9]+$') && !(has(attrs.license_type) && attrs.license_type == 'BasePrice')"
     filters_checked: 2026-12-25
     price:
       service: SQL Database
@@ -170,7 +190,7 @@ gaps:
     reason: >-
       the database is in an elastic pool, which carries the price (azurerm_mssql_elasticpool)
   - id: other_hardware
-    when: "!(attrs.sku_name.startsWith('GP_Gen5_') || attrs.sku_name.startsWith('BC_Gen5_') || attrs.sku_name.startsWith('HS_Gen5_') || attrs.sku_name.startsWith('GP_S_Gen5_') || attrs.sku_name.startsWith('HS_S_Gen5_') || attrs.sku_name == 'Basic' || attrs.sku_name.matches('^[SP][0-9]+$') || attrs.sku_name == 'ElasticPool' || attrs.sku_name == 'Free')"
+    when: "!(attrs.sku_name.matches('^GP_(Gen5|Fsv2|DC)_[0-9]+$') || attrs.sku_name.matches('^BC_(Gen5|DC|M)_[0-9]+$') || attrs.sku_name.matches('^HS_(Gen5|DC|PRMS|MOPRMS)_[0-9]+$') || attrs.sku_name.startsWith('GP_S_Gen5_') || attrs.sku_name.startsWith('HS_S_Gen5_') || attrs.sku_name == 'Basic' || attrs.sku_name.matches('^[SP][0-9]+$') || attrs.sku_name == 'ElasticPool' || attrs.sku_name == 'Free')"
     reason: >-
-      only Gen5, serverless and DTU sizes are priced so far; add this one as an outside
-      service with the price from the SQL Database page
+      this hardware is not priced: Gen4 is retired, and the price list has no serverless rate for other
+      hardware than Gen5 that fits every region; move to Gen5, or add your price as an outside service

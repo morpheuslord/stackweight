@@ -49,11 +49,21 @@ components:
       filters:
         productName: Azure Database for MySQL Flexible Server Backup Storage
         meterName: Backup Storage LRS Data Stored
+  - id: extended_support
+    unit: vCore-hour
+    quantity: "month_hours * double(attrs.sku_name.capture('Standard_[DE]([0-9]+)')) * (has(attrs.high_availability) && size(attrs.high_availability) > 0 ? 2.0 : 1.0)"
+    when: "!attrs.sku_name.startsWith('B_') && has(attrs.version) && ((string(attrs.version).startsWith('5.7') && '2026-10-01' <= priced_on) || (string(attrs.version).startsWith('8.0') && '2027-02-01' <= priced_on))"
+    filters_checked: 2026-12-29
+    price:
+      service: Azure Database for MySQL
+      filters:
+        productName: Azure Database for MySQL Extended Support
+        meterName: Extended Support vCore
 gaps:
   - id: extended_support
-    when: "has(attrs.version) && ((string(attrs.version).startsWith('5.7') && '2026-10-01' <= priced_on) || (string(attrs.version).startsWith('8.0') && '2027-02-01' <= priced_on))"
+    when: "attrs.sku_name.startsWith('B_') && has(attrs.version) && ((string(attrs.version).startsWith('5.7') && '2026-10-01' <= priced_on) || (string(attrs.version).startsWith('8.0') && '2027-02-01' <= priced_on))"
     reason: >-
-      this MySQL version is past the end of Azure's standard support and pays for every vCore
-      hour on top (https://learn.microsoft.com/azure/mysql/concepts-version-policy); the price
-      snapshot has no meter for it yet, so add it under services in the load definitions with
-      the price from the Azure Database for MySQL page
+      this MySQL version is past the end of Azure's standard support
+      (https://learn.microsoft.com/azure/mysql/concepts-version-policy); the price list has a free and a
+      paid rate for it and does not say which one a burstable server pays, so add it as an outside service
+      with the price from the Azure Database for MySQL page

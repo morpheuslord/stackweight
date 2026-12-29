@@ -46,6 +46,8 @@ gaps:
   - id: many_data_disks
     when: "has(attrs.data_disk) && size(attrs.data_disk) > 8"
     reason: only the first eight data disks of an instance are priced
-  - id: other_data_disks
-    when: "has(attrs.data_disk) && attrs.data_disk.exists(d, has(d.storage_account_type) && (d.storage_account_type.startsWith('PremiumV2') || d.storage_account_type.startsWith('Ultra')))"
-    reason: data disks of the kinds Premium SSD v2 and Ultra Disk are not priced on a scale set
+  - id: ultra_disk_performance
+    when: "has(attrs.data_disk) && attrs.data_disk.exists(d, d.storage_account_type == 'UltraSSD_LRS' && !(has(d.disk_iops_read_write) && has(d.disk_mbps_read_write)))"
+    reason: >-
+      the code does not say how many IOPS and MB per second an Ultra Disk has, so only its size is priced;
+      set disk_iops_read_write and disk_mbps_read_write

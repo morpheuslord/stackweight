@@ -4,6 +4,14 @@ type: azurerm_mssql_elasticpool
 provider: azure
 references:
   - https://azure.microsoft.com/en-us/pricing/details/azure-sql-database/elastic/
+tables:
+  # The name of each hardware in the price list. A vCore of the DC series is a physical core.
+  hardware: {"Gen5": "Gen5", "Fsv2": "FSv2 Series", "DC": "DC-Series", "M": "M Series"}
+  hyperscale:
+    "Gen5": "SQL Database SingleDB/Elastic Pool Hyperscale - Compute Gen5"
+    "DC": "SQL Database Single/Elastic Pool Hyperscale - Compute DC-Series"
+    "PRMS": "SQL Database Single/Elastic Pool Hyperscale - Premium Series Compute"
+    "MOPRMS": "SQL Database Single/Elastic Pool Hyperscale - Premium Series Memory Optimized Compute"
 components:
   - id: dtu_days
     unit: day
@@ -19,40 +27,40 @@ components:
   - id: general_purpose_vcores
     unit: hour
     quantity: "month_hours * attrs.sku[0].capacity"
-    when: "attrs.sku[0].name.startsWith('GP_Gen5')"
-    filters_checked: 2026-12-25
+    when: "attrs.sku[0].name.matches('^GP_(Gen5|Fsv2|DC)')"
+    filters_checked: 2026-12-29
     price:
       service: SQL Database
       filters:
-        productName: SQL Database Single/Elastic Pool General Purpose - Compute Gen5
+        productName: "SQL Database Single/Elastic Pool General Purpose - Compute ${tables.hardware[attrs.sku[0].name.part('_', 1)]}"
         skuName: "1 vCore"
         meterName: vCore
   - id: business_critical_vcores
     unit: hour
     quantity: "month_hours * attrs.sku[0].capacity"
-    when: "attrs.sku[0].name.startsWith('BC_Gen5')"
-    filters_checked: 2026-12-25
+    when: "attrs.sku[0].name.matches('^BC_(Gen5|DC|M)')"
+    filters_checked: 2026-12-29
     price:
       service: SQL Database
       filters:
-        productName: SQL Database Single/Elastic Pool Business Critical - Compute Gen5
+        productName: "SQL Database Single/Elastic Pool Business Critical - Compute ${tables.hardware[attrs.sku[0].name.part('_', 1)]}"
         skuName: "1 vCore"
         meterName: vCore
   - id: hyperscale_vcores
     unit: hour
     quantity: "month_hours * attrs.sku[0].capacity"
-    when: "attrs.sku[0].name.startsWith('HS_Gen5')"
-    filters_checked: 2026-12-25
+    when: "attrs.sku[0].name.matches('^HS_(Gen5|DC|PRMS|MOPRMS)')"
+    filters_checked: 2026-12-29
     price:
       service: SQL Database
       filters:
-        productName: SQL Database SingleDB/Elastic Pool Hyperscale - Compute Gen5
+        productName: "${tables.hyperscale[attrs.sku[0].name.part('_', 1)]}"
         skuName: "1 vCore"
         meterName: vCore
   - id: general_purpose_licence
     unit: hour
     quantity: "month_hours * attrs.sku[0].capacity"
-    when: "attrs.sku[0].name.startsWith('GP_Gen5') && !(has(attrs.license_type) && attrs.license_type == 'BasePrice')"
+    when: "attrs.sku[0].name.matches('^GP_(Gen5|Fsv2|DC)') && !(has(attrs.license_type) && attrs.license_type == 'BasePrice')"
     filters_checked: 2026-12-25
     price:
       service: SQL Database
@@ -62,7 +70,7 @@ components:
   - id: business_critical_licence
     unit: hour
     quantity: "month_hours * attrs.sku[0].capacity"
-    when: "attrs.sku[0].name.startsWith('BC_Gen5') && !(has(attrs.license_type) && attrs.license_type == 'BasePrice')"
+    when: "attrs.sku[0].name.matches('^BC_(Gen5|DC|M)') && !(has(attrs.license_type) && attrs.license_type == 'BasePrice')"
     filters_checked: 2026-12-25
     price:
       service: SQL Database
@@ -89,3 +97,21 @@ components:
       filters:
         productName: SQL Database Single/Elastic Pool Business Critical - Storage
         meterName: Business Critical Data Stored
+  - id: hyperscale_storage
+    unit: GB-month
+    unit_bytes: 1073741824
+    quantity: "usage.stored_bytes / unit_bytes"
+    usage_keys: [stored_bytes]
+    when: "attrs.sku[0].tier == 'Hyperscale'"
+    filters_checked: 2026-12-29
+    price:
+      service: SQL Database
+      filters:
+        productName: SQL Database Hyperscale - Storage
+        meterName: Hyperscale Data Stored
+gaps:
+  - id: other_hardware
+    when: "!(attrs.sku[0].tier in ['Basic', 'Standard', 'Premium']) && !(attrs.sku[0].name.matches('^GP_(Gen5|Fsv2|DC)') || attrs.sku[0].name.matches('^BC_(Gen5|DC|M)') || attrs.sku[0].name.matches('^HS_(Gen5|DC|PRMS|MOPRMS)'))"
+    reason: >-
+      this hardware is not priced, as Gen4 is retired; move to Gen5, or add your price as an outside
+      service

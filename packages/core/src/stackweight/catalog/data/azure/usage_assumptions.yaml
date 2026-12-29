@@ -726,7 +726,7 @@
   value: "100"
   range: [0, 20]
   reason: "Assumed, light use: 100 node hours a month in a pool that scales by a formula"
-  reference: https://learn.microsoft.com/en-us/azure/batch/budget
+  reference: https://learn.microsoft.com/en-us/azure/batch/plan-to-manage-costs
 
 - types: [azurerm_machine_learning_registry]
   usage_key: stored_bytes
@@ -741,3 +741,11 @@
   range: [1, 1]
   reason: "An environment pays for one instance only while no App Service plan is in it; the plans of this stack are taken to be in it"
   reference: https://learn.microsoft.com/en-us/azure/app-service/environment/overview#pricing
+
+- types: [azurerm_mssql_elasticpool]
+  usage_key: stored_bytes
+  when: "attrs.sku[0].tier == 'Hyperscale'"
+  value: "107374182400.0"
+  range: [0.1, 50]
+  reason: "Assumed, light use: 100 GB of data in all the databases of a Hyperscale pool"
+  reference: https://azure.microsoft.com/en-us/pricing/details/azure-sql-database/elastic/

@@ -57,6 +57,16 @@ components:
       filters:
         productName: Azure Database for PostgreSQL Flexible Server Burstable BS Series Compute
         skuName_isuffix: "${attrs.sku_name.part('_', -1)}"
+  - id: burstable_v2_vcores
+    unit: vCore-hour
+    quantity: "month_hours * double(attrs.sku_name.capture('Standard_B([0-9]+)')) * (has(attrs.high_availability) && size(attrs.high_availability) > 0 ? 2.0 : 1.0)"
+    when: "attrs.sku_name.startsWith('B_') && attrs.sku_name.matches('_v2$')"
+    filters_checked: 2026-12-29
+    price:
+      service: Azure Database for PostgreSQL
+      filters:
+        productName: "Azure Database for PostgreSQL Flexible Server Burstable B${attrs.sku_name.capture('Standard_B[0-9]+([a-z]+)_v2$')}v2"
+        skuName: "1 vCore"
   - id: storage
     unit: GB-month
     quantity: "attrs.storage_mb / 1024.0 * (has(attrs.high_availability) && size(attrs.high_availability) > 0 ? 2.0 : 1.0)"
@@ -99,9 +109,3 @@ components:
       filters:
         productName: Azure Database for Postgres Extended Support
         meterName: Extended Support vCore
-gaps:
-  - id: burstable_v2
-    when: "attrs.sku_name.startsWith('B_') && attrs.sku_name.matches('_v2$')"
-    reason: >-
-      the second burstable series is not priced so far; add it as an outside service with the
-      price from the PostgreSQL page

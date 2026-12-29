@@ -32,8 +32,8 @@ it out. The one exception is named below: charges that are left out until you gi
 | Not known: shown as not priced | 112 | 1 | 81 |
 | Known, but without a price | 20 | 77 | 37 |
 | No price for some settings | 29 | 25 | 22 |
-| Charges in the catalog | 874 | 455 | 486 |
-| Billed by use, figure worked out | 412 | 141 | 189 |
+| Charges in the catalog | 874 | 461 | 486 |
+| Billed by use, figure worked out | 412 | 143 | 189 |
 | Billed by use, figure asked for | 0 | 0 | 0 |
 | Left out until you give a figure | 106 | 16 | 30 |
 | Price filters never compared with a real price row | 0 | 26 | 37 |
@@ -297,6 +297,7 @@ Compared with the documentation of `hashicorp/azurerm` of 2026-12-18, after vers
     | Type | Why, and what to do |
     | --- | --- |
     | `azurerm_app_service_environment_v3` | An environment on dedicated hosts pays for the hosts when it is made; add them as an outside service with the price from the App Service page |
+    | `azurerm_batch_pool` | The system of the nodes is not known, so they are priced as Linux; Windows nodes cost more, and node_agent_sku_id says which one it is |
     | `azurerm_batch_pool` | The data disks of the nodes are not priced; add an azurerm_managed_disk of the size and type for each node |
     | `azurerm_container_app` | The app runs on a workload profile of an environment that is not in this stack, and the nodes of that profile carry its price; add the environment, or its nodes as an outside service |
     | `azurerm_container_app_environment` | The nodes of a dedicated profile with GPUs are not priced; add them as an outside service with the rates of the Container Apps page |
@@ -309,22 +310,20 @@ Compared with the documentation of `hashicorp/azurerm` of 2026-12-18, after vers
     | `azurerm_express_route_circuit_connection` | A circuit is not in this stack, so its bandwidth and billing zone are not known; add the Global Reach add-on from the ExpressRoute page as an outside service |
     | `azurerm_express_route_port` | Microsoft lists no price for ports with unlimited data at a metro location; ask for one and add it as an outside service |
     | `azurerm_kubernetes_automatic_cluster` | The cluster picks its own nodes; say what they usually are with --cluster node_type=, or describe them as azurerm_linux_virtual_machine |
-    | `azurerm_linux_virtual_machine_scale_set`, `azurerm_windows_virtual_machine_scale_set` | Only the first eight data disks of an instance are priced |
-    | `azurerm_linux_virtual_machine_scale_set`, `azurerm_windows_virtual_machine_scale_set` | Data disks of the kinds Premium SSD v2 and Ultra Disk are not priced on a scale set |
+    | `azurerm_linux_virtual_machine_scale_set`, `azurerm_orchestrated_virtual_machine_scale_set`, `azurerm_windows_virtual_machine_scale_set` | Only the first eight data disks of an instance are priced |
+    | `azurerm_linux_virtual_machine_scale_set`, `azurerm_windows_virtual_machine_scale_set` | The code does not say how many IOPS and MB per second an Ultra Disk has, so only its size is priced; set disk_iops_read_write and disk_mbps_read_write |
     | `azurerm_machine_learning_registry` | The storage of a registry on a premium account is not priced; add its size as an outside service |
     | `azurerm_monitor_action_group` | The receivers are in several countries, each with a price of its own; all messages and calls take the price of the first receiver's country, so put the others in an action group of their own |
     | `azurerm_mssql_database` | The database is in an elastic pool, which carries the price (azurerm_mssql_elasticpool) |
-    | `azurerm_mssql_database` | Only Gen5, serverless and DTU sizes are priced so far; add this one as an outside service with the price from the SQL Database page |
-    | `azurerm_mysql_flexible_server` | This MySQL version is past the end of Azure's standard support and pays for every vCore hour on top (https://learn.microsoft.com/azure/mysql/concepts-version-policy); the price snapshot has no meter for it yet, so add it under services in the load definitions with the price from the Azure Database for MySQL page |
-    | `azurerm_orchestrated_virtual_machine_scale_set` | The scale set names no size of its own; its machines are priced on azurerm_linux_virtual_machine or azurerm_windows_virtual_machine |
-    | `azurerm_postgresql_flexible_server` | The second burstable series is not priced so far; add it as an outside service with the price from the PostgreSQL page |
+    | `azurerm_mssql_database` | This hardware is not priced: Gen4 is retired, and the price list has no serverless rate for other hardware than Gen5 that fits every region; move to Gen5, or add your price as an outside service |
+    | `azurerm_mssql_elasticpool` | This hardware is not priced, as Gen4 is retired; move to Gen5, or add your price as an outside service |
+    | `azurerm_mysql_flexible_server` | This MySQL version is past the end of Azure's standard support (https://learn.microsoft.com/azure/mysql/concepts-version-policy); the price list has a free and a paid rate for it and does not say which one a burstable server pays, so add it as an outside service with the price from the Azure Database for MySQL page |
     | `azurerm_redhat_openshift_cluster` | OpenShift has a fee for each vCPU of the worker nodes that is on the Azure Red Hat OpenShift page; add node_count times the vCPUs of a worker as an outside service. The machines and disks are priced |
     | `azurerm_security_center_subscription_pricing` | The Containers plan replaces this one; use the resource type Containers, which is priced |
     | `azurerm_security_center_subscription_pricing` | This is a classic plan that bills by the request, and its rate is no longer on the Defender page; move to the current plan, which is priced, or add your rate as an outside service |
     | `azurerm_security_center_subscription_pricing` | Defender for APIs has a fixed monthly price for each of its five plans and one for calls above it; add the price of your plan from the Defender page as an outside service |
     | `azurerm_security_center_subscription_pricing` | Defender for AI services bills the tokens it scans; add your monthly tokens with the price for 1,000 tokens from the Defender page as an outside service |
     | `azurerm_service_fabric_managed_cluster` | Only the first four node types are priced; add the others as machines of their own |
-    | `azurerm_storage_account` | A FileStorage account is priced by the shares in it (azurerm_storage_share) |
     | `azurerm_storage_account` | Premium page blobs are billed by the size of each blob; give each disk as azurerm_managed_disk |
     | `azurerm_virtual_machine` | Unmanaged disks are page blobs of a storage account; give their size as stored data there |
 
@@ -360,7 +359,7 @@ Compared with the documentation of `hashicorp/azurerm` of 2026-12-18, after vers
     - `azurerm_security_center_storage_defender`: `storage_account`, `storage_transactions`, `malware_scanning`
     - `azurerm_security_center_subscription_pricing`: `servers`, `sql_servers`, `sql_machines`, `mysql_servers`, `postgresql_servers`, `cosmos_request_units`, `storage_accounts`, `storage_transactions`, `malware_scanning`, `container_vcpus`, `image_scans`, `app_service_instances`, `key_vaults`, `subscription`, `posture`, `dns_queries`
 
-The figures of 141 charges are [worked out](../getting-started/estimate.md#figures-nobody-gave).
+The figures of 143 charges are [worked out](../getting-started/estimate.md#figures-nobody-gave).
 
 ### Google Cloud
 
