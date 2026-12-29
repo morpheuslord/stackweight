@@ -127,6 +127,12 @@ def _push() -> Target:
     return push_cmd
 
 
+def _ci() -> Target:
+    from stackweight.cli.build_cmd import ci_cmd
+
+    return ci_cmd
+
+
 def _init() -> Target:
     from stackweight.cli.repo_setup import init_cmd
 
@@ -249,6 +255,10 @@ COMMANDS: Final[dict[str, tuple[Callable[[], Target], str]]] = {
     "push": (
         _push,
         "Check every deployment and record them as one scan, here and on the server.",
+    ),
+    "ci": (
+        _ci,
+        "In a build on GitHub or GitLab: check a pull request, or record the scan after a merge.",
     ),
     "define": (
         _define,

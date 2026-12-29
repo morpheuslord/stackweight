@@ -26,8 +26,13 @@ def run(tmp_path: pathlib.Path, sums: str, url: str = URL) -> subprocess.Complet
 def test_each_chip_gets_its_own_file_and_checksum(tmp_path: pathlib.Path) -> None:
     result = run(tmp_path, SUMS)
     assert result.returncode == 0, result.stderr
-    pairs = re.findall(r'on_(\w+) do\n    url "([^"]+)"\n    sha256 "([^"]+)"', result.stdout)
-    assert pairs == [("arm", f"{URL}/{ARM}", "a" * 64), ("intel", f"{URL}/{INTEL}", "b" * 64)]
+    names = re.search(r'executable = on_arch_conditional arm: "(.+)", intel: "(.+)"', result.stdout)
+    digests = re.search(r'arm: +"([0-9a-f]+)",\n +intel: "([0-9a-f]+)"', result.stdout)
+    assert names is not None
+    assert digests is not None
+    assert names.groups() == (ARM, INTEL)
+    assert digests.groups() == ("a" * 64, "b" * 64)
+    assert f'url "{URL}/#{{executable}}"' in result.stdout
 
 
 def test_no_placeholder_is_left(tmp_path: pathlib.Path) -> None:

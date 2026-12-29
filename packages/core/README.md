@@ -207,8 +207,9 @@ can't say, such as how many users there are, and [writes the load file](https://
 
 - **On a pull request**, `stackweight scan --comment --fail-if "cost>+10%" --fail-if "users<100000"` writes one comment:
   what the change costs and why, how many users the system then holds, and what would break first. Past a limit the
-  check turns red. [Comment on pull requests](https://github.com/morpheuslord/stackweight/blob/main/docs/getting-started/pull-requests.md) has the files for GitHub Actions
-  and GitLab.
+  check turns red. [A GitHub Action and a GitLab template](https://github.com/morpheuslord/stackweight/blob/main/docs/getting-started/pull-requests.md) do it in a few lines.
+- **`--require-tag owner`** ends a build when a resource misses a tag, and `"env=prod|staging"` says which values are
+  right. [Tags that resources must have](https://github.com/morpheuslord/stackweight/blob/main/docs/getting-started/pull-requests.md#tags-that-resources-must-have) has the rules.
 - **`stackweight load --check`** ends a build when something breaks under load or an answer takes longer than its goal.
 - **[Alerts](https://github.com/morpheuslord/stackweight/blob/main/docs/getting-started/alerts.md)** say by mail, in Slack or to a webhook when a project passes its budget, holds
   too few users, gets a new weakest part, or when a provider changes a price.

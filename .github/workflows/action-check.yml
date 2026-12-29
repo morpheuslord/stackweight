@@ -1,0 +1,51 @@
+name: GitHub Action
+
+# Runs action.yml, the action that people use in their own repositories, on a system of the tests.
+
+on:
+  pull_request:
+    branches: [main]
+    paths: [action.yml, "packages/core/**", .github/workflows/action-check.yml]
+  push:
+    branches: [main]
+    paths: [action.yml, "packages/core/**", .github/workflows/action-check.yml]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: action-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  run:
+    name: Action on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Tags that are there
+        uses: ./
+        with:
+          folder: packages/core/tests/fixtures/systems/photo_shop
+          require-tags: Name for aws_instance
+      - name: Tags that are missing
+        id: missing
+        continue-on-error: true
+        uses: ./
+        with:
+          folder: packages/core/tests/fixtures/systems/photo_shop
+          require-tags: |
+            Name for aws_instance
+            owner for aws_instance, aws_sqs_*
+      - name: The second one has to fail
+        shell: bash
+        env:
+          OUTCOME: ${{ steps.missing.outcome }}
+        run: test "$OUTCOME" = failure

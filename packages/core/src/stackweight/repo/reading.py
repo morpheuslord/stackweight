@@ -8,7 +8,7 @@ file and the line, and nothing is recorded until it reads again or its last good
 from __future__ import annotations
 
 import re
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from fnmatch import fnmatch
@@ -174,16 +174,23 @@ def _under(root: str, folder: str) -> bool:
     return folder in ("", ".") or root == folder or root.startswith(f"{folder}/")
 
 
-def _wanted(inventory: StackInventory, project: Project, paths: Sequence[str]) -> StackInventory:
-    """Leave out the roots that are ignored or not asked for."""
+def _choice_of(project: Project, paths: Sequence[str]) -> Callable[[str], bool]:
+    """Return what says whether a file or folder is asked for and not ignored."""
 
-    def takes(root: Path) -> bool:
-        text = root.as_posix()
-        if any(fnmatch(text, p) or _under(text, p.rstrip("/")) for p in project.ignore):
-            return False
+    def takes(text: str) -> bool:
+        # A folder that is ignored takes everything below it along.
+        within = [text, *(p.as_posix() for p in PurePosixPath(text).parents if p.name)]
+        for pattern in project.ignore:
+            if _under(text, pattern.rstrip("/")) or any(fnmatch(f, pattern) for f in within):
+                return False
         return not paths or any(_under(text, p) for p in paths)
 
-    roots = {f: [r for r in found if takes(r)] for f, found in inventory.roots.items()}
+    return takes
+
+
+def _wanted(inventory: StackInventory, takes: Callable[[str], bool]) -> StackInventory:
+    """Leave out the roots that are ignored or not asked for."""
+    roots = {f: [r for r in found if takes(r.as_posix())] for f, found in inventory.roots.items()}
     roots = {f: found for f, found in roots.items() if found}
     kinds = list(roots)
     kind = "empty" if not kinds else kinds[0] if len(kinds) == 1 else "mixed"
@@ -431,7 +438,8 @@ def _inside(
     options: ParseOptions,
     settings: SystemSettings,
 ) -> ParsedStack | None:
-    inventory = _wanted(detect_stack(repo.root), project, flags.paths)
+    takes = _choice_of(project, flags.paths)
+    inventory = _wanted(detect_stack(repo.root), takes)
     if inventory.kind == "empty":
         return None
     here = {r: n for r, n in options.environments.items() if repo.is_inside(r)}
@@ -441,6 +449,7 @@ def _inside(
         allow_external_var_files=True,
         inventory=inventory,
         settings=settings,
+        wanted=takes,
     )
     check_found(stack)
     return stack

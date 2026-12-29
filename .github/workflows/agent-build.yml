@@ -120,11 +120,6 @@ jobs:
           "./dist/${ASSET}" agent status | tee "$RUNNER_TEMP/status.txt" || true
           security delete-generic-password -s stackweight > /dev/null
           grep -q "key from: operating system keyring" "$RUNNER_TEMP/status.txt"
-      - name: TRY fetch prices
-        if: runner.os == 'macOS'
-        run: |
-          "./dist/${ASSET}" prices fetch aws --region eu-west-1 --service AWSELB --out "$RUNNER_TEMP/p.jsonl.gz"
-          for i in 1 2 3 4; do /usr/bin/time -p "./dist/${ASSET}" --version; done
       # The checksum of the other chip's file is made up here: Homebrew reads only its own.
       - name: Install it with the Homebrew formula
         if: runner.os == 'macOS'

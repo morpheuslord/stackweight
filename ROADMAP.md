@@ -19,10 +19,10 @@ What comes after 1.0.2. The order can change, and help with any of it is welcome
       add one without writing Python.
 - [x] **Homebrew and macOS.** Every release after 1.0.2 has a macOS executable for Apple silicon and one for Intel,
       signed like the others, and a Homebrew tap: `brew install morpheuslord/tap/stackweight`.
-- [ ] **A ready-made GitHub Action and GitLab template.** A check of a pull request or merge request should take a
+- [x] **A ready-made GitHub Action and GitLab template.** A check of a pull request or merge request should take a
       few lines, with a short quick start. Today you copy the files from
       [the guide](https://morpheuslord.github.io/stackweight/getting-started/pull-requests/).
-- [ ] **Policies.** Rules on the tags that resources must have, checked in a build next to the limits on cost and
+- [x] **Policies.** Rules on the tags that resources must have, checked in a build next to the limits on cost and
       users that `--fail-if` has.
 - [ ] **A security map of the running cloud, with cloudg.** An optional step after deployment:
       [cloudg](https://github.com/morpheuslord/cloudg), an open-source tool that maps AWS, Azure and Google Cloud

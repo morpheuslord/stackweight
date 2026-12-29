@@ -103,7 +103,7 @@ describe("the files for builds", () => {
       resolve(process.cwd(), "../../docs/getting-started/pull-requests.md"),
       "utf8",
     );
-    const blocks = [...guide.matchAll(/```yaml[^\n]*\n([\s\S]*?)```/g)].map((m) => m[1]);
+    const blocks = [...guide.matchAll(/```yaml title=[^\n]*\n([\s\S]*?)```/g)].map((m) => m[1]);
     expect(CI_FILES.map((f) => f.text("https://sw.example.com"))).toEqual(blocks);
     for (const f of CI_FILES) {
       expect(guide).toContain(`title="${f.path}"`);

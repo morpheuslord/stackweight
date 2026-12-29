@@ -26,8 +26,16 @@ _FORMULA = """\
 # Written by Stackweight's release workflow. The next release replaces this file; change
 # tools/ci/homebrew_formula.py in https://github.com/morpheuslord/stackweight instead.
 class Stackweight < Formula
+  # Homebrew's rules allow no address inside on_arm and on_intel blocks.
+  executable = on_arch_conditional arm: "{arm}", intel: "{intel}"
+
   desc "Estimate cost, load and bottlenecks from infrastructure code"
   homepage "https://morpheuslord.github.io/stackweight/"
+  url "{base_url}/#{{executable}}"
+  sha256 on_arch_conditional(
+    arm:   "{arm_digest}",
+    intel: "{intel_digest}",
+  )
   license "Apache-2.0"
 
   livecheck do
@@ -37,23 +45,10 @@ class Stackweight < Formula
 
   depends_on :macos
 
-  # The rule allows no download per chip, since Homebrew's own formulae build from source.
-  # rubocop:disable FormulaAudit/ComponentsOrder
-  on_arm do
-    url "{base_url}/{arm}"
-    sha256 "{arm_digest}"
-  end
-
-  on_intel do
-    url "{base_url}/{intel}"
-    sha256 "{intel_digest}"
-  end
-  # rubocop:enable FormulaAudit/ComponentsOrder
-
   def install
-    executable = Dir["stackweight-agent-macos-*"].first
-    chmod 0755, executable
-    bin.install executable => "stackweight"
+    file = Dir["stackweight-agent-macos-*"].first
+    chmod 0755, file
+    bin.install file => "stackweight"
     generate_completions_from_executable(bin/"stackweight", "completion")
   end
 

@@ -66,12 +66,13 @@ script's list and to the notices.
 1. Set the version in `packages/core/src/stackweight/version.py`, rename the
    `## [Unreleased]` heading in `CHANGELOG.md` to `## [X.Y.Z] - YYYY-MM-DD` (list any fixed
    vulnerabilities with their advisory or CVE id under `### Security`) and add a fresh
-   `## [Unreleased]` heading above it. Three more places hold the version:
+   `## [Unreleased]` heading above it. Four more places hold the version:
 
    - the image tag in `deploy/komodo/compose.yaml` (twice) and `deploy/komodo/.env.example`;
    - the OpenAPI document. Write it again, or the `contracts` job stops the release:
      `uv run stackweight-server openapi export --out apps/web/lib/api/openapi.json`;
-   - the commands in `docs/verifying-releases.md` and `docs/index.md`.
+   - the commands in `docs/verifying-releases.md` and `docs/index.md`;
+   - the line in `ci/gitlab.yml` that installs it. A test compares it.
 
    Commit everything to `main`.
 2. Wait for CI on that commit to pass. Start the workflow **Test matrices** on it too, and wait

@@ -24,7 +24,8 @@ export function PullRequests() {
       <h2 id="pr-heading">Comment on pull requests</h2>
       <p className="mt-1 max-w-[80ch] text-control text-ink-2">
         A build writes one comment with the price, the reasons and what breaks first, and updates it
-        every time. A limit turns the check red. This server needs no access to your repository.
+        every time. A limit or a missing tag turns the check red. This server needs no access to
+        your repository.
       </p>
       <Tabs
         idBase="pr"
@@ -51,8 +52,8 @@ export function PullRequests() {
           {text}
         </CodeBlock>
         <p className="mt-2 text-caption text-ink-3">
-          Put the version you use in place of &lt;version&gt;. Builds of forks are left out, because
-          they get no keys.{" "}
+          Put the version you use in place of &lt;version&gt;. Builds of forks get no keys, so only
+          their tags are checked.{" "}
           <a
             className="link"
             href="https://morpheuslord.github.io/stackweight/getting-started/pull-requests/"

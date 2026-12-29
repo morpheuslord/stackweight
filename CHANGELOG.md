@@ -14,15 +14,35 @@ came before it are summed up in its entry.
 - macOS executables in every release, for Apple silicon and for Intel. They need no Python and are signed like the
   others. See [Get the command](https://morpheuslord.github.io/stackweight/getting-started/agent/#get-the-command).
 - `brew install morpheuslord/tap/stackweight` on a Mac, with tab completion for bash, zsh and fish.
+- A [GitHub Action and a GitLab template](https://morpheuslord.github.io/stackweight/getting-started/pull-requests/): one step
+  or one `include` comments on every pull request, holds it to your limits, and records the scan after the merge. Both run
+  the new command `stackweight ci`, which finds out by itself what the build is for.
+- `--require-tag` on `scan`, `push`, `compare` and `ci` ends a build when a resource misses a tag, next to `--fail-if`:
+  `owner`, `env=prod|staging`, or `backup=daily for aws_db_*` for some types. It works for every format, counts the default
+  tags of a provider, takes labels on Google Cloud and Kubernetes, and needs no server and no prices. The comment names each
+  resource with its file and line.
 
 ### Fixed
 
+- Tags of more CloudFormation types keep their names as written, among them hosted zones, file systems, user pools and launch
+  templates. The list of tags that Ansible's module for Auto Scaling groups takes is read too.
 - `stackweight prices fetch` and the server's price refresh gave up after half a minute when a price site said that
   it had too many requests, as Azure's does during a full download. They wait for up to 20 minutes, go slower
   after it, and the command says that it is waiting.
 - Containers close to or above their CPU limit under a load that rises, such as pods before new ones are ready:
   the queue was taken as shorter than it is just below the limit, so too few requests were refused and response
   times at the peak came out up to a quarter too high.
+- On Windows, a project with several CloudFormation templates (or several roots of any framework but Terraform)
+  showed each of them empty, at no cost: their paths were written with backslashes, which no address has.
+- A file that can't be read no longer stops a scan or a push when it is in a folder that the project ignores,
+  or outside the folders asked for. A pattern in `ignore` that names a folder, such as `*/examples`, now leaves
+  out everything below it too.
+- A CloudFormation parameter file written as a list, as the AWS CLI takes it, stopped the scan of a project that
+  also has Terraform. Terraform now leaves it to the templates. A `.tfvars.json` file that holds no object is named
+  in a warning.
+- A Lambda function that a load never calls had no price, because its run time was not known. It costs nothing.
+- The logs of a Lambda function or a flow log were asked for twice, there and on their log group, so one of the two
+  stayed without a price. The figure on either of them is now enough.
 
 ## [1.0.2] - 2026-12-28
 
