@@ -18,6 +18,7 @@ from stackweight.estimate.components import Outcomes, PricedComponent
 from stackweight.estimate.derived import UsageTargets
 from stackweight.estimate.inputs import EstimateGraph, ResourceFacts
 from stackweight.estimate.model import ResourceState
+from stackweight.estimate.worked_out import StackFacts
 from stackweight.kubernetes.fitting import Fitter
 from stackweight.models.resource import Resource
 from stackweight.models.values import Unknown
@@ -80,7 +81,8 @@ class PricingMemo:
     """Priced resources and resource-scope hidden-cost items, by :func:`usage_key`.
 
     ``whole`` keeps what depends on the stack as a whole: its free allowances, plan fees and
-    plan credits. ``targets`` are the resources whose usage may be derived.
+    plan credits. ``targets`` are the resources whose usage may be derived, ``stack_facts`` what
+    the rules for figures nobody gave read of the stack.
     ``facts`` keeps what expressions read of each resource, ``region_zones`` the zones the
     graph uses per region, read by cross-zone rules, and ``flows`` what flow-scope rules read
     of each flow (a sweep point changes only its bytes). ``decisions`` keeps, by provider and
@@ -99,6 +101,7 @@ class PricingMemo:
     facts: dict[str, ResourceFacts] = field(default_factory=dict)
     whole: tuple[Allowances, list[PricedComponent], list[AccountCredit]] | None = None
     targets: UsageTargets | None = None
+    stack_facts: StackFacts | None = None
     region_zones: dict[str, frozenset[str]] | None = None
     fitter: Fitter | None = None
     flows: dict[FlowKey, FlowFacts] = field(default_factory=dict)

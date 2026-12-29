@@ -67,19 +67,19 @@
   "estimate": {
     "alternatives": [],
     "coverage": {
-      "charges_without_price": 12,
+      "charges_without_price": 13,
       "counts": {
         "excluded": 0,
         "free": 26,
-        "priced": 4,
+        "priced": 5,
         "priced_with_assumptions": 4,
-        "unpriced": 3
+        "unpriced": 2
       },
       "left_out": [],
-      "partly_priced": 5,
-      "score": 0.8620334620334621,
+      "partly_priced": 6,
+      "score": 0.88005148005148,
       "unpriced_reasons": {
-        "unknown_input": 3
+        "unknown_input": 2
       }
     },
     "display": null,
@@ -1118,7 +1118,7 @@
       "aws_route_table.private": "free",
       "aws_route_table_association.private[\"a\"]": "free",
       "aws_route_table_association.private[\"b\"]": "free",
-      "aws_s3_bucket.media": "unpriced",
+      "aws_s3_bucket.media": "priced",
       "aws_s3_bucket_lifecycle_configuration.media": "free",
       "aws_security_group.alb": "free",
       "aws_security_group.api": "free",
@@ -1154,7 +1154,7 @@
     },
     "viewers": null
   },
-  "input_hash": "a3bbb66123203390f4a6b6f817f14c07a763b2073ecdc729424fc4d0b539c4c3",
+  "input_hash": "1dcbe4af92c14bed25a9fcd29528d24fbd15c4ef7689aaeaddf1ad1c883c9872",
   "load": {
     "balancing": [
       {
