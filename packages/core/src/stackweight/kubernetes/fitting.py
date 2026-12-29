@@ -41,7 +41,7 @@ from stackweight.kubernetes.pools import (
     NodePool,
     with_nodes,
 )
-from stackweight.kubernetes.replicas import RUN_KEY, Pods, Use, job_pods, pods_at
+from stackweight.kubernetes.replicas import RUN_KEY, Pods, SteadyUsage, Use, job_pods, pods_at
 from stackweight.kubernetes.scheduling import allowed_pools
 from stackweight.kubernetes.services import SELF_MANAGED
 from stackweight.kubernetes.states import AVERAGE_NODES, AVERAGE_PODS, CLUSTER
@@ -393,26 +393,37 @@ class Fitter:
     # Fitting
 
     def fit(
-        self, usage: Mapping[str, Mapping[str, object]], profile: Sequence[float] | None = None
+        self,
+        usage: Mapping[str, Mapping[str, object]],
+        profile: Sequence[float] | None = None,
+        steady: SteadyUsage | None = None,
     ) -> Fitted:
         """Fit every cluster at the load in ``usage``.
 
         Args:
             usage: Usage figures per address, at average load.
             profile: Hourly multipliers of average load; a flat day when ``None``.
+            steady: The part of ``usage`` that is the same at every hour.
         """
         result = Fitted()
         for number, prepared in enumerate(self.clusters):
-            hours = [self._moment(number, prepared, usage, s) for s in (profile or (1.0,))]
+            hours = [self.moment(number, usage, s, steady) for s in (profile or (1.0,))]
             self._record(prepared, hours, usage, result)
-            self._cpu_time(prepared, hours, usage, profile or (1.0,), result)
+            self._cpu_time(prepared, hours, usage, profile or (1.0,), result, steady or {})
         return result
 
     def moment(
-        self, number: int, usage: Mapping[str, Mapping[str, object]], scale: float
+        self,
+        number: int,
+        usage: Mapping[str, Mapping[str, object]],
+        scale: float,
+        steady: SteadyUsage | None = None,
     ) -> Moment:
-        """Return cluster ``number`` at ``scale`` times the load in ``usage``."""
-        return self._moment(number, self.clusters[number], usage, scale)
+        """Return cluster ``number`` at ``scale`` times the load in ``usage``.
+
+        ``steady`` is the part of ``usage`` that is the same at any scale.
+        """
+        return self._moment(number, self.clusters[number], usage, scale, steady or {})
 
     def countable(self, number: int, moment: Moment) -> bool:
         """Whether every workload of cluster ``number`` has a known size and pod count."""
@@ -498,13 +509,15 @@ class Fitter:
         prepared: Prepared,
         usage: Mapping[str, Mapping[str, object]],
         scale: float,
+        steady: SteadyUsage,
     ) -> Moment:
         pods: dict[str, Pods] = {}
         held: dict[str, tuple[int, str]] = {}
         spent: dict[str, list[float]] = {}
         counts: list[int] = []
         for workload in prepared.workloads:
-            found = self._count(workload, Use.of(usage.get(workload.address, {}), scale))
+            calm = steady.get(workload.address)
+            found = self._count(workload, Use.of(usage.get(workload.address, {}), scale, calm))
             count = 0 if found is None else self._allowed(prepared, workload, found, spent, held)
             if found is not None:
                 pods[workload.address] = replace(found, count=count)
@@ -636,6 +649,7 @@ class Fitter:
         usage: Mapping[str, Mapping[str, object]],
         profile: Sequence[float],
         result: Fitted,
+        steady: SteadyUsage,
     ) -> None:
         """Say how much CPU time a second the pods take of each pool with burst credits."""
         for index, pool in enumerate(prepared.pools):
@@ -647,7 +661,7 @@ class Fitter:
                 nodes += hour.packed.nodes[index]
                 for (address, at), pods in hour.packed.placed.items():
                     if at == index and pods and address in hour.pods:
-                        cores = Use.of(usage.get(address, {}), scale).cpu
+                        cores = Use.of(usage.get(address, {}), scale, steady.get(address)).cpu
                         taken += cores * pods / max(hour.pods[address].count, 1)
             figures = result.figures.setdefault(pool.address, {})
             figures.setdefault("nodes", nodes / len(hours))

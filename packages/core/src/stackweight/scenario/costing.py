@@ -126,7 +126,7 @@ class RunCosting:
         """Return the cost over the profile, or None when nothing that costs money has a price."""
         averages = averages_of(model, run, self._graph)
         shape = hourly_shape(curve)
-        context = replace(self._context, time_profile=shape) if shape else self._context
+        context = replace(self._context, time_profile=shape, steady={}) if shape else self._context
         estimate = self._estimate(averages, context)
         items = estimate.line_items
         if not any(i.monthly_usd for i in items) and (

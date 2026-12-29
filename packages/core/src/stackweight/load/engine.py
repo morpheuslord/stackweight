@@ -261,12 +261,30 @@ class LoadEngine:
             sizes = self.sizes(graph, defs, inputs, excluded, routed)
         rows = clusters or self.clusters(graph, excluded)
         usage = self._usage(graph, defs, routed) if rows else {}
-        return routed, self._utils(graph, routed, trace, sizes, rows, usage, peak)
+        calm = self.steady_usage(graph, defs, inputs, excluded) if rows else {}
+        return routed, self._utils(graph, routed, trace, sizes, rows, usage, peak, calm)
 
     def _usage(
         self, graph: StackGraph, defs: CompiledDefinitions, routed: RoutingResult
     ) -> dict[str, dict[str, float]]:
         return with_definition_usage(usage_from_load(routed, graph, self._catalog), defs, graph)
+
+    def steady_usage(
+        self,
+        graph: StackGraph,
+        defs: CompiledDefinitions,
+        inputs: LoadInputs,
+        excluded: frozenset[str],
+    ) -> dict[str, dict[str, float]]:
+        """Return the part of the usage that is the same at the peak, for what follows the load."""
+        steady = steady_actions(defs, inputs)
+        if not steady:
+            return {}
+        trace = TraceStore()
+        rates = action_rates(defs, resolve_drivers(defs, inputs, trace), trace)
+        calm = {a: (rate if a in steady else 0.0, node) for a, (rate, node) in rates.items()}
+        routed = Router().route(defs, calm, graph, excluded, 1.0, trace, steady)
+        return usage_from_load(routed, graph, self._catalog)
 
     def _utils(
         self,
@@ -277,10 +295,11 @@ class LoadEngine:
         rows: ClusterRows,
         usage: Mapping[str, Mapping[str, float]],
         peak: float,
+        steady: Mapping[str, Mapping[str, float]],
     ) -> list[Utilisation]:
         """Compare routed demand with the capacities, the clusters' own rows included."""
         utils = utilisation(routed, graph, self._benchmarks, self._prices, trace, sizes)
-        return rows.added(utils, routed, usage, peak, trace) if rows else utils
+        return rows.added(utils, routed, usage, peak, trace, steady) if rows else utils
 
     def sizes(
         self,
@@ -381,10 +400,11 @@ class LoadEngine:
         usage = self._usage(graph, defs, routed)
         model = self.model(graph, defs, inputs, excluded, routed=routed, stored=stored_bytes(usage))
         staying = self._staying(defs, inputs)
-        pods = clusters.pods(usage, 1.0), clusters.pods(usage, peak)
+        calm = self.steady_usage(graph, defs, inputs, excluded) if clusters else {}
+        pods = clusters.pods(usage, 1.0, calm), clusters.pods(usage, peak, calm)
         settled = self._settled(model, staying, *pods)
         sizes = sizes_of(model, *settled)
-        utils = self._utils(graph, routed, trace, sizes, clusters, usage, peak)
+        utils = self._utils(graph, routed, trace, sizes, clusters, usage, peak, calm)
         if on_step is not None:
             on_step("load", 1, 1)
         left = {pair: size.most / size.peak for pair, size in sizes.items()}

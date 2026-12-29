@@ -24,6 +24,7 @@ from typing import Any, Final, NamedTuple
 from stackweight.kubernetes.fitting import MANY_NODES, Fitter, Prepared
 from stackweight.kubernetes.pools import NodePool
 from stackweight.kubernetes.quantities import parse_quantity, seconds
+from stackweight.kubernetes.replicas import SteadyUsage
 from stackweight.timeline.billed import Bill
 from stackweight.timeline.facts import value_of
 from stackweight.timeline.infra import NODE_POOL, Group
@@ -57,6 +58,7 @@ def with_nodes(
     usage: Mapping[str, Mapping[str, object]],
     peak: float = 1.0,
     starts: Mapping[str, float] | None = None,
+    steady: SteadyUsage | None = None,
 ) -> LoadModel:
     """Add the node pools of every cluster whose pods can be counted.
 
@@ -69,6 +71,7 @@ def with_nodes(
             day, so where nobody says how many machines there are, this load decides.
         starts: Seconds a new node of a pool takes until it accepts pods, by the pool's address,
             where the definition says so.
+        steady: The part of ``usage`` that is no higher at the peak.
     """
     given = starts or {}
     where = {address: p for p, pool in enumerate(model.pools) for address in pool.members}
@@ -86,7 +89,7 @@ def with_nodes(
             continue
         model.gaps.extend(_unlike_here(prepared))
         first = len(model.pools)
-        most_needed = fitter.moment(number, usage, max(1.0, peak)).packed.nodes
+        most_needed = fitter.moment(number, usage, max(1.0, peak), steady).packed.nodes
         for pool, room, now, most_now in zip(
             prepared.pools, prepared.rooms, moment.packed.nodes, most_needed, strict=True
         ):
